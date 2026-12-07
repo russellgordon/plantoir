@@ -95,6 +95,22 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByAutomationId(automationId)), Patience).Result
         ?? throw new InvalidOperationException($"Never found {describedAs} (automation id '{automationId}') in the second window.");
 
+    /// <summary>
+    /// A physical click on an element of window 2, asked again while Windows
+    /// refuses to bring window 2 in front (window 1's sheet can hold the
+    /// foreground for a moment); a refusal that lasts past the patience fails.
+    /// </summary>
+    private void ClickIn(AutomationElement window, string automationId, string describedAs)
+    {
+        string why = "";
+        bool clicked = Retry.WhileFalse(() =>
+        {
+            try { _app!.ClickMiddleOf(In(window, automationId, describedAs), window); return true; }
+            catch (InvalidOperationException error) { why = error.Message; return false; }
+        }, Patience).Result;
+        Assert.True(clicked, $"{describedAs} in window 2 could not be clicked: {why}");
+    }
+
     /// <summary>Clicks the course in window 2's sidebar unless its Course name box is showing; null once it is.</summary>
     private string? SelectedAgain(AutomationElement window)
     {
@@ -105,6 +121,7 @@ public sealed class RenameFolderBusyUiTests : IDisposable
             if (entry is not null) _app!.ClickMiddleOf(entry, window);
         }
         catch (System.Runtime.InteropServices.COMException) { }
+        catch (InvalidOperationException) { }   // not brought in front this time: asked again
         return "not yet";
     }
 
@@ -123,7 +140,7 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         if (group.Patterns.ExpandCollapse.IsSupported
             && group.Patterns.ExpandCollapse.Pattern.ExpandCollapseState.Value != ExpandCollapseState.Expanded)
             group.Patterns.ExpandCollapse.Pattern.Expand();
-        _app!.ClickMiddleOf(In(window, "backup-" + backupName, "the backup's sidebar row"), window);
+        ClickIn(window, "backup-" + backupName, "the backup's sidebar row");
         var restore = Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByName("Restore…").And(cf.ByControlType(ControlType.Button))),
                                       Patience).Result;
         Assert.True(restore is not null, "the backup's pane shows no Restore… button");
@@ -149,6 +166,10 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         var second = Retry.WhileNull(() => SecondWindow(app), TimeSpan.FromSeconds(30)).Result;
         Assert.True(second is not null, "File ▸ New Window opened no second window on the folder");
 
+        // Window 2, on the same course, before window 1's sheet is up.
+        ClickIn(second!, "sidebar-" + Code, "the course's sidebar entry");
+        In(second!, "openFoldersHelpButton", "Course Settings");
+
         // Window 1: Rename… on a shared folder, then Rename; the rename is now held.
         app.SelectCourse(Code);
         app.Find("rename:Concepts", "Rename Concepts…").AsButton().Invoke();
@@ -161,10 +182,6 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         }, Patience).Result;
         Assert.True(renameButton is not null, "the sheet's Rename never became enabled");
         renameButton!.AsButton().Invoke();
-
-        // Window 2, on the same course.
-        app.ClickMiddleOf(In(second!, "sidebar-" + Code, "the course's sidebar entry"), second);
-        In(second!, "openFoldersHelpButton", "Course Settings");
 
         // Save is refused on its own line with the one sentence.
         ChangeANameAndSave(second!, "Held Rename Course");
