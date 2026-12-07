@@ -1026,7 +1026,7 @@
         "why": "Added with #96. An undo that skips files is a partial undo, and 'some of my pages came back and some did not' needs the skipped count on record."
       },
       {
-        "carries": "the course and section; where it was asked from; the reason: changedSinceShown, deployUnderWay, backupFailed, writeFailed, noFirstClass, missingPlanCode, or nothingToDo. nothingToDo and missingPlanCode come only from an assistant: the app's Go button is not offered when there is nothing to do, and the app always has the plan it showed.",
+        "carries": "the course and section; where it was asked from; the reason: changedSinceShown, deployUnderWay, folderRenameUnderWay (Windows since #899 W8b-19a4c; the Mac owes it), backupFailed, writeFailed, noFirstClass, missingPlanCode, or nothingToDo. nothingToDo and missingPlanCode come only from an assistant: the app's Go button is not offered when there is nothing to do, and the app always has the plan it showed.",
         "event": "start of the year not done",
         "line": "{course}/{section} · did not get ready for the start of the year {from …} — nothing was changed ({reason})",
         "why": "Added with #96. 'I pressed the button and nothing happened': a refused Go leaves no file changed, so without this line nothing records that it was pressed."

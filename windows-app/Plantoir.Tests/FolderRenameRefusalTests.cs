@@ -53,7 +53,26 @@ public sealed class FolderRenameRefusalTests : IDisposable
         ("Plantoir/Views/CopyAPageDialog.cs", "private async Task CopyNow(", One, "Task.Run("),
         ("Plantoir/Views/CopyAPageDialog.cs", "private async Task CopyNow(", One, "CourseActivity.IsPublishing("),
         ("Plantoir/Views/CourseSettingsView.xaml.cs", "private async Task OpenRenameUnitWordDialog(", One, "CourseActivity.IsPreviewing("),
+        // W8b-19a4c (the same ruling): the Links checklist offer before the
+        // dialog (nothing offered or noted) and again after the answer
+        // (EachDeployQuestionHasItsOwnRenameQuestionJustBeforeIt); Get
+        // Ready's Go before the deploy check and the write; Get Ready's Undo
+        // before the deploy check and again after the sheet's answer
+        // (GetReadysUndoAsksTheRenameAgainAfterTheSheetsAnswer).
+        (LinksFile, LinksOffer, One, "CourseActivity.IsPublishing("),
+        (LinksFile, LinksOffer, One, "AssistWorkspace.NoteOffered("),
+        (LinksFile, LinksOffer, One, "await show("),
+        (GetReadyFile, GetReadysGo, One, "CourseActivity.IsPublishing("),
+        (GetReadyFile, GetReadysGo, One, "workspace.PrepareForStartOfYear("),
+        (GetReadyFile, GetReadysUndo, One, "CourseActivity.IsPublishing("),
+        (GetReadyFile, GetReadysUndo, One, "AssistWorkspace.UndoStartOfYear("),
     ];
+
+    private const string LinksFile = "Plantoir/Views/LinksChecklistDialog.cs";
+    private const string LinksOffer = "public static async Task<string?> OfferAsync(";
+    private const string GetReadyFile = "Plantoir/Views/StartOfYearDialog.cs";
+    private const string GetReadysGo = "private static string? Go(";
+    private const string GetReadysUndo = "public static async Task<string?> UndoAsync(";
 
     /// <summary>
     /// Methods that ask whether a course is busy (or reach a preview or a
@@ -74,10 +93,7 @@ public sealed class FolderRenameRefusalTests : IDisposable
         ("SectionDetailView.xaml.cs", "RaiseTheProblemsAlertIfDueAsync", "decides whether Preview Again is offered; the press refuses"),
         ("SectionDetailView.xaml.cs", "RepairFromTheProblemsTabAsync", "decides whether Preview Again is offered; the press refuses"),
         ("AssistWindow.xaml.cs", "Begin", "the assistant's (19a3)"),
-        ("LinksChecklistDialog.cs", "OfferAsync", "not among this piece's acts"),
         ("StartOfYearDialog.cs", "OfferAsync", "Restore Course's press refuses in StartOfYearRestoreOffer"),
-        ("StartOfYearDialog.cs", "Go", "not among this piece's acts"),
-        ("StartOfYearDialog.cs", "UndoAsync", "not among this piece's acts"),
     ];
 
     private const string One = "CourseActivity.FolderRenameRefusal(";
@@ -340,6 +356,72 @@ public sealed class FolderRenameRefusalTests : IDisposable
         int asked = body.IndexOf(One, renameCase, StringComparison.Ordinal);
         int nextCase = body.IndexOf("case CourseRestorer.WholeCourseRefusal.Busy", renameCase, StringComparison.Ordinal);
         Assert.True(asked > renameCase && asked < nextCase, "the rename case does not say the sentence the one function returned");
+    }
+
+    // 6. W8b-19a4c: the Links checklist offer, Get Ready's Go and Undo.
+
+    [Theory]
+    [InlineData(LinksFile, LinksOffer)]
+    [InlineData(GetReadyFile, GetReadysGo)]
+    [InlineData(GetReadyFile, GetReadysUndo)]
+    public void EachDeployQuestionHasItsOwnRenameQuestionJustBeforeIt(string file, string method)
+    {
+        // Every place the act asks whether a deploy is under way, the rename
+        // is asked first, at that place: the Links offer asks twice (before
+        // the dialog and after the answer), so it asks the rename twice.
+        string body = MethodBody(File.ReadAllText(Path.Combine(WindowsApp, file)), method, file);
+        int previous = 0;
+        int deploy = body.IndexOf("CourseActivity.IsPublishing(", StringComparison.Ordinal);
+        Assert.True(deploy >= 0, $"{method} in {file} no longer asks about a deploy: update this test");
+        while (deploy >= 0)
+        {
+            int asked = body.IndexOf(One, previous, StringComparison.Ordinal);
+            Assert.True(asked >= 0 && asked < deploy, $"{method} in {file} asks about a deploy at {deploy} with no rename question since {previous}");
+            previous = deploy + 1;
+            deploy = body.IndexOf("CourseActivity.IsPublishing(", previous, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void GetReadysUndoAsksTheRenameAgainAfterTheSheetsAnswer()
+    {
+        // A rename may have begun in another window while the sheet was up:
+        // asked again between the answer and the put-back, and a refusal
+        // ends nothing (the session undo stays).
+        string body = MethodBody(File.ReadAllText(Path.Combine(WindowsApp, GetReadyFile)), GetReadysUndo, GetReadyFile);
+        int answered = body.IndexOf("await show(", StringComparison.Ordinal);
+        int putBack = body.IndexOf("AssistWorkspace.UndoStartOfYear(", StringComparison.Ordinal);
+        Assert.True(answered >= 0 && putBack > answered, "the undo sheet's answer or put-back moved: update this test");
+        int askedAgain = body.IndexOf(One, answered, StringComparison.Ordinal);
+        Assert.True(askedAgain > answered && askedAgain < putBack, "Undo does not ask the rename again between the sheet's answer and the put-back");
+        Assert.DoesNotContain("StartOfYearSessionUndo.End(", body.Substring(askedAgain, putBack - askedAgain));
+    }
+
+    [Fact]
+    public void GetReadysGoRefusedForARenameWritesTheTrailLineWithItsReasonBeforeAnythingIsWritten()
+    {
+        string body = MethodBody(File.ReadAllText(Path.Combine(WindowsApp, GetReadyFile)), GetReadysGo, GetReadyFile);
+        int asked = body.IndexOf(One, StringComparison.Ordinal);
+        int line = body.IndexOf("nothing was changed (folderRenameUnderWay)", StringComparison.Ordinal);
+        int written = body.IndexOf("workspace.PrepareForStartOfYear(", StringComparison.Ordinal);
+        Assert.True(asked >= 0 && line > asked && line < written, "Go's rename refusal does not write its trail line before the write");
+        Assert.Contains("ActivityTrail.Event.StartOfYearNotDone", body.Substring(asked, line - asked));
+        string reasons = ContractLoader.LoadJson("shared-rules.json")["activityTrail"]!["mustRecord"]!.AsArray()
+            .First(row => row!["event"]!.ToString() == "start of the year not done")!["carries"]!.ToString();
+        Assert.Contains("folderRenameUnderWay", reasons);
+    }
+
+    // 7. 19a2 review 2 LOW 1: the rebuild answers as soon as it is refused.
+
+    [Fact]
+    public void RebuildPreviewAnswersTheRenameBeforeTheAlertIsAwaited()
+    {
+        const string file = "Plantoir/Views/SectionDetailView.xaml.cs";
+        string body = MethodBody(File.ReadAllText(Path.Combine(WindowsApp, file)), "public async Task<string?> RebuildPreviewAsync(", file);
+        int answered = body.IndexOf("return renaming;", StringComparison.Ordinal);
+        Assert.True(answered >= 0, "RebuildPreviewAsync no longer returns the rename sentence");
+        Assert.DoesNotContain("await ShowPreviewRefusal(", body.Substring(0, answered));
+        Assert.Contains("ShowPreviewRefusal(renaming)", body.Substring(0, answered));
     }
 
     private static string NameOf(string method)
