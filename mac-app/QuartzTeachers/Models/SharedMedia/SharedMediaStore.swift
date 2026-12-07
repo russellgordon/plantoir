@@ -48,6 +48,7 @@ nonisolated struct SharedMediaStore: Sendable {
         case notASmallBackupName(String)
         case nameAlreadyTaken(String)
         case mediaUnreadable(String)
+        case mediaNameCannotBeKept(String)
         case mediaChangedWhileBeingSaved(String)
         case storeCopyDidNotMatch(String)
         case mediaHasTooManyEntries(Int)
@@ -65,6 +66,8 @@ nonisolated struct SharedMediaStore: Sendable {
                 return "A backup called \(name) is already there, so nothing was written over it."
             case .mediaUnreadable(let path):
                 return "The backup could not read \(path) from the course's Media folder, so no backup was saved."
+            case .mediaNameCannotBeKept(let path):
+                return "\(path) has a name a backup cannot keep, because it holds a backslash, so no backup was saved. Rename it, then try again."
             case .mediaChangedWhileBeingSaved(let path):
                 return "\(path) changed while the backup was being saved, so no backup was saved. Try again."
             case .storeCopyDidNotMatch(let path):
@@ -344,10 +347,15 @@ nonisolated struct SharedMediaStore: Sendable {
     /// would hold it, minus its top-level `Media` folder, plus the list of
     /// what that folder held; each Media file kept once in the store.
     ///
-    /// **The order is the safety.** A crash at any point leaves files in the
-    /// store that nothing names (swept later), never a zip whose files are
-    /// missing:
+    /// **The order is the safety.** Every refusal the walk can make comes
+    /// before anything is written: the store, its folders and the course's
+    /// backups folder are untouched by a refused backup (785b-2). After the
+    /// walk, a crash at any point leaves files in the store that nothing
+    /// names (swept later), never a zip whose files are missing:
     ///
+    /// 0. The course's Media folder is walked: a name the list cannot carry
+    ///    (`SharedMediaList.isSafeMediaPath`) or more than `mostMediaEntries`
+    ///    entries refuses the backup here.
     /// 1. The shared lock, so no sweep runs while this does.
     /// 2. Every Media file is read and its checksum taken, every time. A
     ///    shortcut that trusted an unchanged size and date was measured
@@ -383,6 +391,13 @@ nonisolated struct SharedMediaStore: Sendable {
         if fileManager.fileExists(atPath: finalZipURL.path) {
             throw Problem.nameAlreadyTaken(zipName)
         }
+
+        // 0.
+        let walked: WalkedMedia? = try SharedMediaStore.walkMedia(
+            inCourseAt: courseFolderURL,
+            namesLeftOut: rules.namesLeftOut,
+            refusingNamesTheListCannotCarry: true
+        )
         try createStoreFolders()
         try fileManager.createDirectory(at: courseBackupsURL, withIntermediateDirectories: true)
 
@@ -393,9 +408,6 @@ nonisolated struct SharedMediaStore: Sendable {
         }
 
         // 2.
-        let walked: WalkedMedia? = try SharedMediaStore.walkMedia(
-            inCourseAt: courseFolderURL, namesLeftOut: rules.namesLeftOut
-        )
         var listedFiles: [SharedMediaList.MediaFile] = []
         var sourceForChecksum: [String: String] = [:]
         var folders: [SharedMediaList.MediaFolder] = []
@@ -781,7 +793,9 @@ nonisolated struct SharedMediaStore: Sendable {
     /// store.
     static func checksumsOfMedia(inCourseAt courseFolderURL: URL?) -> (folder: SharedMediaFiles.Folder, byChecksum: [String: String])? {
         guard let courseFolderURL,
-              let walked = try? walkMedia(inCourseAt: courseFolderURL, namesLeftOut: []) else {
+              let walked = try? walkMedia(
+                inCourseAt: courseFolderURL, namesLeftOut: [], refusingNamesTheListCannotCarry: false
+              ) else {
             return nil
         }
         var found: [String: String] = [:]
@@ -1242,13 +1256,22 @@ nonisolated struct SharedMediaStore: Sendable {
     /// - a link that leads nowhere is left out, and so is a path through so
     ///   many links that the system refuses it (32 on macOS), which is where
     ///   `zip -r` stops a loop;
-    /// - names are carried as the listing's own bytes.
+    /// - names are carried as the listing's own bytes;
+    /// - with `refusingNamesTheListCannotCarry`, a kept file or folder whose
+    ///   path the list's own rule (`SharedMediaList.isSafeMediaPath`) refuses
+    ///   throws `mediaNameCannotBeKept` with that path, so a small backup is
+    ///   refused by name before anything is written. A restore's search of
+    ///   the course passes false: it reads names, it never lists them.
     ///
     /// Nil when there is no folder listed as exactly `Media` (a folder
     /// listed as `media` is kept in the zip, as the whole zip's
     /// case-sensitive `zip -x` keeps it), and then a small backup leaves
     /// nothing out.
-    static func walkMedia(inCourseAt courseFolderURL: URL, namesLeftOut: Set<String>) throws -> WalkedMedia? {
+    static func walkMedia(
+        inCourseAt courseFolderURL: URL,
+        namesLeftOut: Set<String>,
+        refusingNamesTheListCannotCarry: Bool
+    ) throws -> WalkedMedia? {
         let courseName: String = courseFolderURL.lastPathComponent
         guard let parent = SharedMediaFiles.Folder(path: courseFolderURL.deletingLastPathComponent().path),
               let topNames = SharedMediaFiles.names(in: parent, at: courseName) else {
@@ -1273,6 +1296,7 @@ nonisolated struct SharedMediaStore: Sendable {
             sourcePath: mediaSource,
             relativePath: SharedMediaList.mediaFolderName,
             namesLeftOut: namesLeftOut,
+            refusingNamesTheListCannotCarry: refusingNamesTheListCannotCarry,
             files: &files,
             folders: &folders
         )
@@ -1284,6 +1308,7 @@ nonisolated struct SharedMediaStore: Sendable {
         sourcePath: String,
         relativePath: String,
         namesLeftOut: Set<String>,
+        refusingNamesTheListCannotCarry: Bool,
         files: inout [WalkedFile],
         folders: inout [SharedMediaList.MediaFolder]
     ) throws {
@@ -1304,6 +1329,10 @@ nonisolated struct SharedMediaStore: Sendable {
             if files.count + folders.count >= mostMediaEntries {
                 throw Problem.mediaHasTooManyEntries(mostMediaEntries)
             }
+            let isKept: Bool = facts.isFolder || facts.isRegularFile
+            if isKept && refusingNamesTheListCannotCarry && !SharedMediaList.isSafeMediaPath(childPath) {
+                throw Problem.mediaNameCannotBeKept(childPath)
+            }
             if facts.isFolder {
                 folders.append(SharedMediaList.MediaFolder(path: childPath, mode: facts.mode))
                 try walk(
@@ -1311,6 +1340,7 @@ nonisolated struct SharedMediaStore: Sendable {
                     sourcePath: childSource,
                     relativePath: childPath,
                     namesLeftOut: namesLeftOut,
+                    refusingNamesTheListCannotCarry: refusingNamesTheListCannotCarry,
                     files: &files,
                     folders: &folders
                 )
