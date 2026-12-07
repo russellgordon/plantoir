@@ -87,6 +87,16 @@ public static class SpecialFolderRenamer
     /// <summary>The hold itself: waits on the release file's creation, never a sleep or a poll.</summary>
     private static void HoldThePlanForTests()
     {
+        string? release = HoldsItsPlanForTestsUntil;
+        if (release is null) return;
+        using var released = new System.Threading.ManualResetEventSlim(false);
+        using var watcher = new FileSystemWatcher(Path.GetDirectoryName(Path.GetFullPath(release))!, Path.GetFileName(release));
+        watcher.Created += (_, _) => released.Set();
+        watcher.Renamed += (_, _) => released.Set();
+        // Watching first, then looking once: a file made in between is seen by one or the other.
+        watcher.EnableRaisingEvents = true;
+        PlanIsHeldForTests?.Invoke();
+        if (!File.Exists(release)) released.Wait();
     }
 #endif
 
