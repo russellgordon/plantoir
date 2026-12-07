@@ -71,24 +71,19 @@ nonisolated enum SharedMediaWording {
     }
 
     /// What the Backups list shows for a backup's file name: `BackupItem`'s
-    /// own reading of it, a small backup's ending taken off first (it is
-    /// the only difference, THE MODEL line 1). A name that does not read as
+    /// own reading of it, which reads a small backup as its whole twin
+    /// (THE MODEL line 1). A name that does not read as
     /// a backup is reached only by a programmer's mistake; it is shown as
     /// `codeNotRead` and `whenNotRead` (the code before `_backup_` when
     /// there is one), so no sentence shows a file name (785b-4, LOW 2).
     static func shownInBackups(_ fileName: String) -> (code: String, when: String) {
-        var wholeName: String = fileName
-        let smallEnding: String = SharedMediaStore.smallBackupEnding + ".zip"
-        if wholeName.hasSuffix(smallEnding) {
-            wholeName = String(wholeName.dropLast(smallEnding.count)) + ".zip"
-        }
         let marker: String = "_backup_"
-        guard let markerRange = wholeName.range(of: marker) else {
+        guard let markerRange = fileName.range(of: marker) else {
             return (code: codeNotRead, when: whenNotRead)
         }
-        let code: String = String(wholeName[..<markerRange.lowerBound])
+        let code: String = String(fileName[..<markerRange.lowerBound])
         let listed: BackupItem? = BackupItem.from(
-            fileURL: URL(fileURLWithPath: "/").appendingPathComponent(wholeName), courseCode: code
+            fileURL: URL(fileURLWithPath: "/").appendingPathComponent(fileName), courseCode: code
         )
         guard let listed else {
             return (code: code, when: whenNotRead)

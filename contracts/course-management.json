@@ -262,41 +262,47 @@
       ],
       "whichWhy": "Russell's ruling on #785 (2026-11-13, question dialog). REJECTED there: only the two kinds that are pruned (the others are never pruned and fill the disk just the same); every backup including Back Up (the copy a teacher presses is the one they carry to another computer or keep apart, and a small one is useless away from its store). The setup wizard's own <time>.zip, the only copy made before adding a class, is not in the Backups list and stays whole (ANSWERS 2026-12-06, reading 3; director's reading). Every caller of the backup door names why its copy is made (BackupOccasion on the mac, no default), and only teacherPressedBackUp stays whole (785b-4).",
       "nameEnding": "_shared-media",
-      "nameEndingWhy": "A small backup is named as a whole one of the same maker would be, with _shared-media before .zip: ICS3U_backup_2026-11-13_183800_assistant-section1_shared-media.zip. Every parser Plantoir has released (BackupItem at v1.0.0, v1.1.0, v1.4.5, v1.7.1, v1.9.3 on the mac; BackupItem.From on Windows) refuses a name with a fourth _ piece after _backup_, and a third piece that is not a maker it knows, so an older version never lists one: it can neither restore a small backup without its pictures nor delete or prune it. Checked by the #785 plan review against each tag. REJECTED: a new extension (.plantoirbackup), which an older app ignores just as well but which a teacher cannot open in Finder or Explorer at all.",
+      "nameEndingWhy": "A small backup is named as a whole one of the same maker would be, with _shared-media before .zip: ICS3U_backup_2026-11-13_183800_assistant-section1_shared-media.zip. Every parser Plantoir has released (BackupItem at v1.0.0, v1.1.0, v1.4.5, v1.7.1, v1.9.3 on the mac; BackupItem.From on Windows) refuses a name with a fourth _ piece after _backup_, and a third piece that is not a maker it knows, so an older version never lists one: it can neither restore a small backup without its pictures nor delete or prune it. Checked by the #785 plan review against each tag. This version lists a small backup exactly as its whole twin (the same name without _shared-media, each nameCases entry's listedAs): every backup in the list is a whole course at a point in time, and nothing a teacher sees tells a small one from a whole one; every released version lists none. REJECTED: a new extension (.plantoirbackup), which an older app ignores just as well but which a teacher cannot open in Finder or Explorer at all.",
       "nameCases": [
         {
           "name": "ICS3U_backup_2026-11-13_183800_assistant-section1_shared-media.zip",
           "small": true,
+          "listedAs": "ICS3U_backup_2026-11-13_183800_assistant-section1.zip",
           "readByOlderVersions": false,
           "why": "The assistant's backup, small."
         },
         {
           "name": "ICS3U_backup_2026-11-13_183800-2_menu-section2_shared-media.zip",
           "small": true,
+          "listedAs": "ICS3U_backup_2026-11-13_183800-2_menu-section2.zip",
           "readByOlderVersions": false,
           "why": "The Section menu's second backup in one second, small: the -2 comes before the maker, as for a whole one."
         },
         {
           "name": "ICS3U_backup_2026-11-13_183800_shared-media.zip",
           "small": true,
+          "listedAs": "ICS3U_backup_2026-11-13_183800.zip",
           "readByOlderVersions": false,
           "why": "The copy Plantoir saves before an action (getting a course ready for a new year, renaming the word for a unit, replacing a reference course, Copy a Page), small: the same name as a teacher's own with the ending, and listed as one (ANSWERS 2026-12-06: nothing a teacher sees tells it from a whole backup). Left unlisted by an older version: shared-media is not a maker it knows."
         },
         {
           "name": "ICS3U_backup_2026-11-13_183800_assistant-section1.zip",
           "small": false,
+          "listedAs": "ICS3U_backup_2026-11-13_183800_assistant-section1.zip",
           "readByOlderVersions": true,
           "why": "A whole backup, as every version has written and read it."
         },
         {
           "name": "ICS3U_backup_2026-11-13_183800.zip",
           "small": false,
+          "listedAs": "ICS3U_backup_2026-11-13_183800.zip",
           "readByOlderVersions": true,
           "why": "A teacher's own Back Up: whole."
         },
         {
           "name": ".ICS3U_backup_2026-11-13_183800_menu-section2_shared-media.zip.icloud",
           "small": false,
+          "listedAs": null,
           "behindPlaceholder": "ICS3U_backup_2026-11-13_183800_menu-section2_shared-media.zip",
           "readByOlderVersions": false,
           "why": "iCloud Drive's placeholder for an evicted zip. The sweep counts it as the small backup it stands for, so its pictures are kept while it is in the cloud; its list is read from the store's lists/ copy, and when there is none the sweep deletes nothing."
@@ -304,6 +310,7 @@
         {
           "name": ".writing-6F1C2A6E-2B7D-4C1A-9E55-0A1B2C3D4E5F.zip",
           "small": false,
+          "listedAs": null,
           "readByOlderVersions": false,
           "why": "A small backup being written, under its temporary name in _backups/<CODE>/. Never listed, never protecting anything: it is renamed to its real name only once whole and tested."
         }

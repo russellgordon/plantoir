@@ -187,6 +187,14 @@ struct BackupItem: Identifiable, Hashable {
         return courseCode
     }
 
+    /// Whether this is a small backup (its Media pictures kept once, in the
+    /// store, rather than in the zip). Read from the file's own name by the
+    /// store's rule, so it cannot disagree with the file. Read by code only:
+    /// nothing a teacher sees changes with it (THE MODEL, line 1).
+    nonisolated var isSmall: Bool {
+        return SharedMediaStore.isSmallBackupName(fileURL.lastPathComponent)
+    }
+
     /// "11 August 2026 at 10:15 PM" — the moment alone, with the time,
     /// because a careful teacher may make several backups in one evening.
     nonisolated var whenDescription: String {
@@ -243,11 +251,18 @@ struct BackupItem: Identifiable, Hashable {
     /// teacher made, and `<CODE>_backup_<timestamp>_assistant-section<N>.zip`
     /// for one the assistant made. Returns nil for anything else — archives
     /// and the wizard's automatic zips included.
+    ///
+    /// A small backup's name is read as its whole twin's: the same name
+    /// without `SharedMediaStore.smallBackupEnding`, so it lists, sorts and
+    /// prunes exactly as that backup would (785b-5a-1).
     nonisolated static func from(fileURL: URL, courseCode: String) -> BackupItem? {
         if fileURL.pathExtension.lowercased() != "zip" {
             return nil
         }
-        let name: String = fileURL.deletingPathExtension().lastPathComponent
+        var name: String = fileURL.deletingPathExtension().lastPathComponent
+        if SharedMediaStore.isSmallBackupName(fileURL.lastPathComponent) {
+            name = String(name.dropLast(SharedMediaStore.smallBackupEnding.count))
+        }
         let expectedPrefix: String = "\(courseCode)_backup_"
         if !name.hasPrefix(expectedPrefix) {
             return nil

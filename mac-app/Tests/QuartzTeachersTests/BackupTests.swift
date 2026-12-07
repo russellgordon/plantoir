@@ -509,6 +509,41 @@ final class BackupTests: XCTestCase {
         return sources
     }
 
+    // MARK: - A small backup in the list (785b-5a)
+
+    /// A small backup is listed beside a whole one as a backup like any
+    /// other; the store's own folder and a backup still being written are
+    /// never listed (THE MODEL, line 1).
+    @MainActor
+    func testASmallBackupIsListedAndTheStoreIsNot() throws {
+        let fixture: BackupFixture = try BackupFixture()
+        defer { fixture.tearDown() }
+        let fileManager: FileManager = FileManager.default
+        let backupsURL: URL = fixture.coursesDirectoryURL.appendingPathComponent("_backups")
+        let courseFolderURL: URL = backupsURL.appendingPathComponent("ICS3U")
+        try fileManager.createDirectory(at: courseFolderURL, withIntermediateDirectories: true)
+
+        let wholeName: String = "ICS3U_backup_2026-11-13_183800.zip"
+        let smallName: String = "ICS3U_backup_2026-11-13_183801_assistant-section1_shared-media.zip"
+        let writingName: String = ".writing-\(UUID().uuidString).zip"
+        let plantedNames: [String] = [wholeName, smallName, writingName]
+        for name in plantedNames {
+            try Data("planted".utf8).write(to: courseFolderURL.appendingPathComponent(name))
+        }
+        let listsURL: URL = backupsURL
+            .appendingPathComponent(SharedMediaStore.storeFolderName)
+            .appendingPathComponent("lists")
+        try fileManager.createDirectory(at: listsURL, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: listsURL.appendingPathComponent("ICS3U_backup_2026-11-13_183801.json"))
+
+        let listed: [BackupItem] = WorkspaceModel.findBackupItems(in: fixture.coursesDirectoryURL)
+        var listedNames: [String] = []
+        for item in listed {
+            listedNames.append(item.fileURL.lastPathComponent)
+        }
+        XCTAssertEqual(listedNames, [smallName, wholeName], "the two backups, newest first, and nothing else")
+    }
+
     @MainActor
     func testRestoringIntoAMissingCourseRecreatesIt() async throws {
         let fixture: BackupFixture = try BackupFixture()
