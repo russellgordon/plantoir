@@ -126,6 +126,10 @@ internal sealed class SectionSwapFixture : IDisposable
             ? Directory.EnumerateDirectories(RestoringDir).Select(id => Path.Combine(id, "as-it-was")).Where(Directory.Exists).ToList()
             : new List<string>();
 
+    /// <summary>The one "ICS3U not in the archive …" folder beside the course's backups, where a section restore keeps what backups leave out (873-3c).</summary>
+    public string NotInTheArchiveFolder() =>
+        Directory.EnumerateDirectories(Path.Combine(CoursesDir, "_backups", "ICS3U"), RestoreSwap.NotInTheArchiveName("ICS3U") + " *").Single();
+
     /// <summary>Every "Section 2 before a restore …" folder beside the course's backups.</summary>
     public IEnumerable<string> KeptFoldersInBackups() =>
         Directory.Exists(Path.Combine(CoursesDir, "_backups", "ICS3U"))

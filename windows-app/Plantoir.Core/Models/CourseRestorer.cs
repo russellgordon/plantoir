@@ -365,8 +365,7 @@ public static class CourseRestorer
                 throw new SectionRestoreStoppedPartWay(StoppedPartWaySentence(sectionNumber, kept.PathToSay, archived: true));
             }
 
-            // Anything left out that could not be kept: the copy stays in staging, and nothing is said.
-            staging.KeepAside = !leftOutKept.EverythingMoved;
+            staging.KeepAside = !leftOutKept.EverythingMoved;   // anything left out not kept: the copy stays staged, nothing said
             DiscardBuiltSiteKeepingItsWebsiteMarker(sectionNumber, item.CourseCode, coursesDirectory);
             return new OneSectionRestore.Outcome(keys.NotPutBack, keys.NotSaved, keys.MadeSinceHidden, websiteRecordDiffers,
                 leftOutKept.KeptAt, leftOutKept.InsideTheSection);

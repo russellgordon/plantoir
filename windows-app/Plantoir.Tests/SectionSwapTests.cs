@@ -224,10 +224,10 @@ public sealed class SectionSwapTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(Path.GetDirectoryName(aside)!, "backup")), "the unpacked backup still goes");
     }
 
-    // ---- what backups leave out is never moved aside or deleted -------------
+    // ---- what backups leave out is kept beside the backups (873-3c) --------
 
     [Fact]
-    public void AGitFolderAndNodeModulesInTheSectionStayWhereTheyAre()
+    public void AGitFolderAndNodeModulesInTheSectionAreKeptBesideTheBackups()
     {
         _fixture.Write("a.md", "a, as backed up");
         var backup = _fixture.BackUp();
@@ -240,15 +240,17 @@ public sealed class SectionSwapTests : IDisposable
 
         CourseRestorer.RestoreSection(2, backup, _fixture.CoursesDir);
 
-        Assert.Equal(gitBefore, SectionSwapFixture.Snapshot(Path.Combine(_fixture.Section2, ".git")));
-        Assert.Equal(modulesBefore, SectionSwapFixture.Snapshot(Path.Combine(_fixture.Section2, "node_modules")));
+        string kept = Path.Combine(_fixture.NotInTheArchiveFolder(), "section2");
+        Assert.Equal(gitBefore, SectionSwapFixture.Snapshot(Path.Combine(kept, ".git")));
+        Assert.Equal(modulesBefore, SectionSwapFixture.Snapshot(Path.Combine(kept, "node_modules")));
+        Assert.False(Directory.Exists(Path.Combine(_fixture.Section2, ".git")), "the backup has no .git");
         Assert.Equal("a, as backed up", File.ReadAllText(Path.Combine(_fixture.Section2, "a.md")));
-        Assert.False(Directory.Exists(Path.Combine(_fixture.CoursesDir, ".internal")), "nothing went aside to keep");
-        File.SetAttributes(Path.Combine(_fixture.Section2, ".git", "objects", "pack", "pack-1.idx"), FileAttributes.Normal);
+        Assert.False(Directory.Exists(Path.Combine(_fixture.CoursesDir, ".internal")), "everything kept, so the staging folders are tidied away");
+        File.SetAttributes(Path.Combine(kept, ".git", "objects", "pack", "pack-1.idx"), FileAttributes.Normal);
     }
 
     [Fact]
-    public void ADeeperGitFolderThatWentAsideWithItsFolderIsKeptNotDeleted()
+    public void ADeeperGitFolderThatWentAsideWithItsFolderIsKeptBesideTheBackups()
     {
         _fixture.Write(Path.Combine("project", "main.md"), "as backed up");
         var backup = _fixture.BackUp();
@@ -256,12 +258,12 @@ public sealed class SectionSwapTests : IDisposable
 
         CourseRestorer.RestoreSection(2, backup, _fixture.CoursesDir);
 
-        string aside = Assert.Single(_fixture.AsideFoldersInStaging());
-        Assert.Equal("ref: refs/heads/main", File.ReadAllText(Path.Combine(aside, "section2", "project", ".git", "HEAD")));
+        Assert.Equal("ref: refs/heads/main", File.ReadAllText(Path.Combine(_fixture.NotInTheArchiveFolder(), "section2", "project", ".git", "HEAD")));
+        Assert.Empty(_fixture.AsideFoldersInStaging());
     }
 
     [Fact]
-    public void ADeeperFolderOfWorkABackupLeavesOutKeepsTheAsideCopy()
+    public void ADeeperFolderOfWorkABackupLeavesOutIsKeptBesideTheBackups()
     {
         _fixture.Write(Path.Combine("project", "main.md"), "as backed up");
         var backup = _fixture.BackUp();
@@ -269,8 +271,8 @@ public sealed class SectionSwapTests : IDisposable
 
         CourseRestorer.RestoreSection(2, backup, _fixture.CoursesDir);
 
-        string aside = Assert.Single(_fixture.AsideFoldersInStaging());
-        Assert.Equal("module", File.ReadAllText(Path.Combine(aside, "section2", "project", "node_modules", "x", "index.js")));
+        Assert.Equal("module", File.ReadAllText(Path.Combine(_fixture.NotInTheArchiveFolder(), "section2", "project", "node_modules", "x", "index.js")));
+        Assert.Empty(_fixture.AsideFoldersInStaging());
     }
 
     /// <summary>A course made on a Mac has a <c>.DS_Store</c> at every depth; it, and a tool's cache, never keep a replaced section aside (the review of steps 1 and 2, LOW 3).</summary>

@@ -189,7 +189,8 @@ public sealed class MenuSectionRestoreTests : IDisposable
         Assert.False(PageFrontmatter.IsDraft(page, 1), "and only from Section 2");
         Assert.Equal(hiddenBefore, SectionSwapFixture.Hash(InCourse("Notes/Hidden already.md")));
         Assert.Equal(templateBefore, SectionSwapFixture.Hash(InCourse("templates/Class.md")));
-        Assert.Equal(new OneSectionRestore.Outcome(0, 0, 1, false), outcome);
+        Assert.Equal(new OneSectionRestore.Outcome(0, 0, 1, false), outcome with { LeftOutFoldersKept = null });
+        Assert.Empty(outcome.LeftOutFoldersKept ?? []);
     }
 
     [Fact]
@@ -327,7 +328,7 @@ public sealed class MenuSectionRestoreTests : IDisposable
     // ---- what backups leave out stays; the website marker stays -----------
 
     [Fact]
-    public void AGitFolderAndNodeModulesInTheSectionStayWhereTheyAre()
+    public void AGitFolderAndNodeModulesInTheSectionAreKeptBesideTheBackups()
     {
         _fixture.Write("a.md", "a, as backed up");
         var backup = _fixture.BackUp();
@@ -341,10 +342,11 @@ public sealed class MenuSectionRestoreTests : IDisposable
 
         CourseRestorer.RestoreSectionFromTheMenu(2, backup, _fixture.CoursesDir);
 
-        Assert.Equal(gitBefore, SectionSwapFixture.Snapshot(Path.Combine(_fixture.Section2, ".git")));
-        Assert.Equal(modulesBefore, SectionSwapFixture.Snapshot(Path.Combine(_fixture.Section2, "node_modules")));
+        string kept = Path.Combine(_fixture.NotInTheArchiveFolder(), "section2");
+        Assert.Equal(gitBefore, SectionSwapFixture.Snapshot(Path.Combine(kept, ".git")));
+        Assert.Equal(modulesBefore, SectionSwapFixture.Snapshot(Path.Combine(kept, "node_modules")));
         Assert.Equal("a, as backed up", File.ReadAllText(Path.Combine(_fixture.Section2, "a.md")));
-        File.SetAttributes(pack, FileAttributes.Normal);
+        File.SetAttributes(Path.Combine(kept, ".git", "objects", "pack", "pack-1.idx"), FileAttributes.Normal);
     }
 
     [Fact]
