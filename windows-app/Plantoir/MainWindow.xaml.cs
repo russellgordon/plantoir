@@ -617,7 +617,8 @@ public sealed partial class MainWindow : Window
 
             if (!_quitConfirmed)
             {
-                var underWay = CourseActivity.UnderWay();
+                // A copy being saved off the window's thread counts too (873-9d1f; the mac's activeCopies).
+                var underWay = CourseActivity.UnderWay() with { CopiesBeingSaved = SidebarPane.CopiesBeingSaved() };
                 var reason = Services.SessionEnding.IsEnding
                     ? QuitConfirmation.Reason.TheSystemIsEnding
                     : QuitConfirmation.Reason.TheTeacherAskedToQuit;

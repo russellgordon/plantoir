@@ -72,7 +72,9 @@ public static class CourseActivity
             // Each section once however many starts hold a claim on it
             // (previewBuildRecord.rule, #928): a window's start beside the
             // assistant's rebuild is one preview being built — and one folder
-            // however it is spelled, through SectionKey (#769).
+            // however it is spelled, through SectionKey (#769). Copies being
+            // saved are the window's mark, not Core's: the quit question adds
+            // them (SidebarPane.CopiesBeingSaved, 873-9d1f).
             return new QuitConfirmation.UnderWay(_publishes.Count, PreviewLeases.Active.Count(), _previewBuilds.Select(b => SectionKey.For(b.FolderPath, b.CourseCode, b.SectionNumber)).Distinct().Count(), 0,
                                                  DeployedFolderShows.Shared.Count);
     }

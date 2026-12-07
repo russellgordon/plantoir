@@ -2128,7 +2128,10 @@ public sealed partial class SidebarPane : UserControl
         }
         catch (Exception error)
         {
-            await ShowError(BackupProblemTitle.Restoring(item.CourseCode), error.Message);
+            // A failure, or a refusal at any of the three asks (before the archive, after it, just before the swap):
+            // the window is free while the archive is made, so a dialog the teacher opened meanwhile may hold the
+            // slot; the sentence waits for it and is shown once, never dropped (873-9d1f, as the one-section restore's).
+            await ShowError(BackupProblemTitle.Restoring(item.CourseCode), error.Message, waitForTheSlot: true);
             return;
         }
         // What it kept is said once, where it is (873-9a, the mac's restoreBackup 2967 to 2973: the backup alert
