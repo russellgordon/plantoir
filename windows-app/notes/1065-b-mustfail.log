@@ -1,0 +1,41 @@
+== M1 (Models/StartOfYear/StartOfYearPreparation.swift) exit=65 wanted=testGoIsRefusedWhileAFolderIsRenamedAndTheTrailSaysWhy RED=True restored=yes
+/Users/russellgordon/plantoir/wt-1065-b/mac-app/Tests/QuartzTeachersTests/FolderRenameRefusesLinksAndGetReadyTests.swift:58: error: -[QuartzTeachersTests.FolderRenameRefusesLinksAndGetReadyTests testGoIsRefusedWhileAFolderIsRenamedAndTheTrailSaysWhy] : failed - not refused: done(QuartzTeachers.StartOfYearPreparation.Done(pagesWritten: 2, leftAlone: [], backupFileName: "ICS3U_backup_2026-12-07_0301
+Test Case '-[QuartzTeachersTests.FolderRenameRefusesLinksAndGetReadyTests testGoIsRefusedWhileAFolderIsRenamedAndTheTrailSaysWhy]' failed (0.174 seconds).
+	 Executed 5 tests, with 1 failure (0 unexpected) in 0.278 (0.279) seconds
+	 Executed 5 tests, with 1 failure (0 unexpected) in 0.278 (0.279) seconds
+	 Executed 5 tests, with 1 failure (0 unexpected) in 0.278 (0.280) seconds
+== M2 (Models/StartOfYear/StartOfYearPreparation.swift) exit=65 wanted=testGoIsRefusedWhileAFolderIsRenamedAndTheTrailSaysWhy RED=True restored=yes
+/Users/russellgordon/plantoir/wt-1065-b/mac-app/Tests/QuartzTeachersTests/FolderRenameRefusesLinksAndGetReadyTests.swift:81: error: -[QuartzTeachersTests.FolderRenameRefusesLinksAndGetReadyTests testGoIsRefusedWhileAFolderIsRenamedAndTheTrailSaysWhy] : XCTAssertEqual failed: ("ICS3U is being deployed right now, so nothing was changed. Try again once the deploy has finished.") is not equal to ("A f
+/Users/russellgordon/plantoir/wt-1065-b/mac-app/Tests/QuartzTeachersTests/FolderRenameRefusesLinksAndGetReadyTests.swift:83: error: -[QuartzTeachersTests.FolderRenameRefusesLinksAndGetReadyTests testGoIsRefusedWhileAFolderIsRenamedAndTheTrailSaysWhy] : XCTAssertFalse failed - 2026-12-07 03:02:27 · opened the working folder /var/folders/23/hdyncr1d1j74cglsgvqbd0t40000gn/T/assist-tools-A90D12F3-D992
+Test Case '-[QuartzTeachersTests.FolderRenameRefusesLinksAndGetReadyTests testGoIsRefusedWhileAFolderIsRenamedAndTheTrailSaysWhy]' failed (0.165 seconds).
+	 Executed 5 tests, with 2 failures (0 unexpected) in 0.279 (0.280) seconds
+	 Executed 5 tests, with 2 failures (0 unexpected) in 0.279 (0.281) seconds
+	 Executed 5 tests, with 2 failures (0 unexpected) in 0.279 (0.281) seconds
+== M3 (Views/Section/StartOfYearSheet.swift) exit=65 wanted=testUndoIsRefusedWhileAFolderIsRenamedAndStaysHeld RED=True restored=yes
+/Users/russellgordon/plantoir/wt-1065-b/mac-app/Tests/QuartzTeachersTests/FolderRenameRefusesLinksAndGetReadyTests.swift:129: error: -[QuartzTeachersTests.FolderRenameRefusesLinksAndGetReadyTests testUndoIsRefusedWhileAFolderIsRenamedAndStaysHeld] : failed - the undo ran during a rename: undone(QuartzTeachers.StartOfYearPreparation.Undone(putBack: 2, skipped: []), backupFileName: "ICS3U_backup_202
+Test Case '-[QuartzTeachersTests.FolderRenameRefusesLinksAndGetReadyTests testUndoIsRefusedWhileAFolderIsRenamedAndStaysHeld]' failed (0.218 seconds).
+	 Executed 5 tests, with 1 failure (0 unexpected) in 0.309 (0.310) seconds
+	 Executed 5 tests, with 1 failure (0 unexpected) in 0.309 (0.310) seconds
+	 Executed 5 tests, with 1 failure (0 unexpected) in 0.309 (0.311) seconds
+== M4 (Views/Section/StartOfYearSheet.swift) exit=65 wanted=testUndoIsRefusedWhileAFolderIsRenamedAndStaysHeld RED=True restored=yes
+/Users/russellgordon/plantoir/wt-1065-b/mac-app/Tests/QuartzTeachersTests/FolderRenameRefusesLinksAndGetReadyTests.swift:123: error: -[QuartzTeachersTests.FolderRenameRefusesLinksAndGetReadyTests testUndoIsRefusedWhileAFolderIsRenamedAndStaysHeld] : failed - the undo was offered during a rename: undoReady(QuartzTeachers.StartOfYearUndoRegistry.Entry(change: QuartzTeachers.AssistChange(whatHappened
+Test Case '-[QuartzTeachersTests.FolderRenameRefusesLinksAndGetReadyTests testUndoIsRefusedWhileAFolderIsRenamedAndStaysHeld]' failed (0.191 seconds).
+	 Executed 5 tests, with 1 failure (0 unexpected) in 0.289 (0.291) seconds
+	 Executed 5 tests, with 1 failure (0 unexpected) in 0.289 (0.291) seconds
+	 Executed 5 tests, with 1 failure (0 unexpected) in 0.289 (0.292) seconds
+== M5 (Models/LinksChecklist/LinksChecklistPublisher.swift) exit=65 wanted=testPublishingTheLinksChecklistIsRefusedWhileAFolderIsRenamed RED=True restored=yes
+/Users/russellgordon/plantoir/wt-1065-b/mac-app/Tests/QuartzTeachersTests/FolderRenameRefusesLinksAndGetReadyTests.swift:175: error: -[QuartzTeachersTests.FolderRenameRefusesLinksAndGetReadyTests testPublishingTheLinksChecklistIsRefusedWhileAFolderIsRenamed] : XCTAssertEqual failed: ("published(QuartzTeachers.LinksChecklistPublisher.Outcome(publishedPlaces: ["Concepts/Published Once", "Concepts/Wo
+/Users/russellgordon/plantoir/wt-1065-b/mac-app/Tests/QuartzTeachersTests/FolderRenameRefusesLinksAndGetReadyTests.swift:184: error: -[QuartzTeachersTests.FolderRenameRefusesLinksAndGetReadyTests testPublishingTheLinksChecklistIsRefusedWhileAFolderIsRenamed] : XCTAssertEqual failed: ("refused("ICS3U is being deployed just now. Try again when that has finished.")") is not equal to ("refused("A fold
+/Users/russellgordon/plantoir/wt-1065-b/mac-app/Tests/QuartzTeachersTests/FolderRenameRefusesLinksAndGetReadyTests.swift:187: error: -[QuartzTeachersTests.FolderRenameRefusesLinksAndGetReadyTests testPublishingTheLinksChecklistIsRefusedWhileAFolderIsRenamed] : XCTAssertEqual failed: ("Optional("---\ntitle: Worksheet\npublishForSection1: true\ncreatedSection1: 2026-09-08T07:00:00.000-0400\n---\n\nA
+/Users/russellgordon/plantoir/wt-1065-b/mac-app/Tests/QuartzTeachersTests/FolderRenameRefusesLinksAndGetReadyTests.swift:187: error: -[QuartzTeachersTests.FolderRenameRefusesLinksAndGetReadyTests testPublishingTheLinksChecklistIsRefusedWhileAFolderIsRenamed] : XCTAssertEqual failed: ("Optional("---\ntitle: Published Once\npublishForSection1: true\ncreatedSection1: 2026-02-01T07:00:00.000-0400\n---
+/Users/russellgordon/plantoir/wt-1065-b/mac-app/Tests/QuartzTeachersTests/FolderRenameRefusesLinksAndGetReadyTests.swift:189: error: -[QuartzTeachersTests.FolderRenameRefusesLinksAndGetReadyTests testPublishingTheLinksChecklistIsRefusedWhileAFolderIsRenamed] : XCTAssertNil failed: "LinksChecklistAnswered(offered: Set(["Concepts/Worksheet", "Concepts/Published Once", "section1/All Classes/Unit 2, D
+Test Case '-[QuartzTeachersTests.FolderRenameRefusesLinksAndGetReadyTests testPublishingTheLinksChecklistIsRefusedWhileAFolderIsRenamed]' failed (0.181 seconds).
+	 Executed 5 tests, with 5 failures (0 unexpected) in 0.284 (0.285) seconds
+	 Executed 5 tests, with 5 failures (0 unexpected) in 0.284 (0.285) seconds
+	 Executed 5 tests, with 5 failures (0 unexpected) in 0.284 (0.286) seconds
+== M6 (Views/Section/SectionDetailView.swift) exit=65 wanted=testTheLinksChecklistIsNotOfferedWhileAFolderIsRenamed RED=True restored=yes
+/Users/russellgordon/plantoir/wt-1065-b/mac-app/Tests/QuartzTeachersTests/FolderRenameRefusesLinksAndGetReadyTests.swift:284: error: -[QuartzTeachersTests.FolderRenameRefusesLinksAndGetReadyTests testTheLinksChecklistIsNotOfferedWhileAFolderIsRenamed] : XCTUnwrap failed: expected non-nil value of type "Range<Index>" - courseIsRenamingAFolder( is not asked: _ model: LinksChecklistSheetModel) {
+Test Case '-[QuartzTeachersTests.FolderRenameRefusesLinksAndGetReadyTests testTheLinksChecklistIsNotOfferedWhileAFolderIsRenamed]' failed (0.154 seconds).
+	 Executed 5 tests, with 1 failure (0 unexpected) in 0.281 (0.282) seconds
+	 Executed 5 tests, with 1 failure (0 unexpected) in 0.281 (0.283) seconds
+	 Executed 5 tests, with 1 failure (0 unexpected) in 0.281 (0.283) seconds
