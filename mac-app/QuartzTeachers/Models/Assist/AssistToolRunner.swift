@@ -3285,7 +3285,7 @@ final class AssistToolRunner {
         var detail: String = said
         detail += "\n\n" + StartOfYearWording.publishingFromNowOn(noun: plan.noun.singular)
         detail += "\n\nundo_last_change takes this back while this session lasts. The course was backed up "
-                + "first, as “\(backupURL.lastPathComponent)”, which is the way back after that."
+                + "first, as “\(BackupItem.nameAsShown(backupURL.lastPathComponent))”, which is the way back after that."
         detail += "\n\n" + (await bringThePreviewUpToDate(for: course, sectionNumber: sectionNumber))
         return AssistToolOutcome.wrote(said, detail: detail)
     }

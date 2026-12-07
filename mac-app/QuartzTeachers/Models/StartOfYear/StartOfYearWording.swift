@@ -171,7 +171,10 @@ nonisolated enum StartOfYearWording {
              + "you deploy."
     }
 
-    static func undoAvailable(backup: String) -> String {
+    /// Every builder here that names a backup's file names it as
+    /// `BackupItem.nameAsShown` gives it (785b-5a-2).
+    static func undoAvailable(backup fileName: String) -> String {
+        let backup: String = BackupItem.nameAsShown(fileName)
         return "You can undo this from this section's menu until the section is next deployed, until "
              + "any of its pages is next published or put into draft, or until you quit Plantoir. "
              + "After that, the backup “\(backup)” is the way back."
@@ -190,7 +193,8 @@ nonisolated enum StartOfYearWording {
         return "Plantoir could not save a copy of \(course) first, so nothing was changed."
     }
 
-    static func writeFailed(backup: String) -> String {
+    static func writeFailed(backup fileName: String) -> String {
+        let backup: String = BackupItem.nameAsShown(fileName)
         return "Plantoir could not finish putting the pages into draft. The backup “\(backup)” holds "
              + "the course as it was before you pressed the button."
     }
@@ -206,7 +210,8 @@ nonisolated enum StartOfYearWording {
 
     /// The offer under it. Names `restoreCourseButton` and `goButton` as
     /// they are titled (`StartOfYearRestoreOfferTests` holds them together).
-    static func restoreOffer(course: String, backup: String) -> String {
+    static func restoreOffer(course: String, backup fileName: String) -> String {
+        let backup: String = BackupItem.nameAsShown(fileName)
         return "Restore Course puts \(course) back as it was before you pressed Put These into Draft, "
              + "from the backup “\(backup)”. The course as it is now moves to Archived, at the bottom of "
              + "the sidebar, so nothing is lost."
@@ -242,7 +247,8 @@ nonisolated enum StartOfYearWording {
         return "Put back as they were: \(pages)."
     }
 
-    static func undoLeftSome(pages: String, backup: String) -> String {
+    static func undoLeftSome(pages: String, backup fileName: String) -> String {
+        let backup: String = BackupItem.nameAsShown(fileName)
         return "Left as they are, because they changed after the section was got ready: \(pages). "
              + "The backup “\(backup)” holds them as they were."
     }
@@ -253,7 +259,8 @@ nonisolated enum StartOfYearWording {
         "This can no longer be undone here: the section has been deployed, or its pages have "
       + "changed, since."
 
-    static func backupHoldsIt(backup: String) -> String {
+    static func backupHoldsIt(backup fileName: String) -> String {
+        let backup: String = BackupItem.nameAsShown(fileName)
         return "The backup “\(backup)” holds the course as it was before."
     }
 

@@ -13944,7 +13944,11 @@ MODEL line 4).
   and prunes with the whole backups of its maker; `isSmall`, from the name by
   `SharedMediaStore.isSmallBackupName`, is read only by code), pinned by
   `SharedMediaContractTests` against each `nameCases` entry's `listedAs`
-  (785b-5a-1, THE MODEL line 1).
+  (785b-5a-1, THE MODEL line 1). A sentence that names a backup's file
+  names it without the small ending, as it always read (`BackupItem.nameAsShown`,
+  applied inside each builder, and pinned against `shownNameCases`); the
+  trail keeps the real name, because support needs the file on disk
+  (785b-5a-2, THE MODEL lines 1 and 4).
 - **What both zips leave out comes from one place.** `CourseArchiver.
   archiveRules(forFolderAt:)` builds the `zip -x` patterns AND the names the
   Media walk leaves out from `excludedFromArchives`; the whole zip's `archive`

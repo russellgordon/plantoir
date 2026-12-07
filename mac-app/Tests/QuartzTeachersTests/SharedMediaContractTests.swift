@@ -468,6 +468,7 @@ final class SharedMediaContractTests: XCTestCase {
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let shownAs: String = try XCTUnwrap(testCase["shownAs"] as? String)
+            XCTAssertEqual(BackupItem.nameAsShown(name), shownAs, name)
             let sentence: String = CopyPageWording.theBackupTaken(course: "ICS3U", named: name)
             XCTAssertEqual(sentence, CopyPageWording.theBackupTaken(course: "ICS3U", named: shownAs), name)
             XCTAssertTrue(sentence.contains(shownAs), "\(name): \(sentence)")

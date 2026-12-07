@@ -77,7 +77,9 @@ nonisolated enum CopyPageWording {
         return "Saving a copy of \(course) first…"
     }
 
-    static func theBackupTaken(course: String, named: String) -> String {
+    /// Names the backup as `BackupItem.nameAsShown` gives it (785b-5a-2).
+    static func theBackupTaken(course: String, named fileName: String) -> String {
+        let named: String = BackupItem.nameAsShown(fileName)
         return "A copy of \(course) from before this is saved as \(named)."
     }
 
