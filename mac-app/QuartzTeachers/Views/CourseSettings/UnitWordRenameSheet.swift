@@ -196,7 +196,7 @@ struct UnitWordRenameSheet: View {
     /// process's previews, deploys and copies — and deliberately NOT a Claude or
     /// Codex session holding the course elsewhere (#458 ruling 2: Windows does not
     /// hold its unit-word rename, so the mac does not either).
-    static func busyProblem(courseCode: String, workingFolderPath: String) -> String? {
+    static func busyProblem(courseCode: String, displayCode: String, workingFolderPath: String) -> String? {
         if CourseActivity.courseIsBusy(folderPath: workingFolderPath, courseCode: courseCode) {
             return UnitWordRenameWording.problemBusy(courseCode: courseCode)
         }
@@ -208,7 +208,9 @@ struct UnitWordRenameSheet: View {
             return
         }
         failure = nil
-        if let busy = UnitWordRenameSheet.busyProblem(courseCode: course.code, workingFolderPath: workingFolderPath) {
+        if let busy = UnitWordRenameSheet.busyProblem(
+            courseCode: course.code, displayCode: course.displayCode, workingFolderPath: workingFolderPath
+        ) {
             failure = busy
             return
         }

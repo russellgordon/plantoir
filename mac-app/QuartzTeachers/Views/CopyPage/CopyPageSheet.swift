@@ -131,12 +131,9 @@ struct CopyPageSheet: View {
                 course: destinationCourse.displayCode
             )
         }
-        if let workspaceURL = workspace.workspaceURL,
-           CourseActivity.coursePublishIsRunning(
-            folderPath: workspaceURL.path, courseCode: destinationCourse.code
-           ) {
-            return CopyPageWording.thatCourseIsDeployingRightNow(
-                course: destinationCourse.displayCode
+        if let workspaceURL = workspace.workspaceURL {
+            return CopyPageSheet.whyTheDestinationWaits(
+                workspacePath: workspaceURL.path, destination: destinationCourse
             )
         }
         return nil
@@ -396,6 +393,15 @@ struct CopyPageSheet: View {
     }
 
     // MARK: - Functions
+
+    /// Why the course a page would be copied INTO cannot take it right now,
+    /// or nil: while it deploys.
+    static func whyTheDestinationWaits(workspacePath: String, destination: Course) -> String? {
+        if CourseActivity.coursePublishIsRunning(folderPath: workspacePath, courseCode: destination.code) {
+            return CopyPageWording.thatCourseIsDeployingRightNow(course: destination.displayCode)
+        }
+        return nil
+    }
 
     /// What a skip reads as. The sentence is chosen here rather than carried
     /// on the skip, so the rule and the wording stay in separate places.
