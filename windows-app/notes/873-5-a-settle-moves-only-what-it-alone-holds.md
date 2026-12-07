@@ -1,6 +1,6 @@
 # 873-5: a settle acts only under its own claim, and never moves by another computer's record (#873, the mac's #909), 2026-12-07
 
-Branch `issue/873-5-a-settle-moves-only-its-own`, stacked on `issue/873-4e-killed-restores` at 9901e2999. Tests first: c8163f6d0. Code: fc1384d75.
+Branch `issue/873-5-a-settle-moves-only-its-own`, stacked on `issue/873-4e-killed-restores` at 9901e2999. Tests first: c8163f6d0. Code: fc1384d75; fixes 048c075e4 (a settled folder's claim files go with it; the writer scan's count 2 to 4; a name clash in `Reload`) and d4e38f16a (a dead settler's file goes when its claim is taken).
 
 ## For PROGRESS
 
@@ -21,7 +21,7 @@ c8163f6d0, VM A: app build succeeded; `RestoreSettleTests` 11 failed of 29 (rows
 
 ## Runs (VM A, once each)
 
-See the hand-back; filled in below at the head.
+At d4e38f16a: app build x64 succeeded; `RestoreSettleTests` 34 of 34, `RestoreWholeCourseContractTests` 89 of 89, `NamedGapLedgerTests` 8 of 8, `UndoWriterScanTests` 5 of 5, `UndoOpKindsContractTests` 78 of 78. 214 of 214.
 
 ## Contract cases now run
 
@@ -39,7 +39,7 @@ See the hand-back; filled in below at the head.
 
 ## For the clerk
 
-`win-proof.sh vma 873-5 <head> RestoreSettleTests,RestoreWholeCourseContractTests,NamedGapLedgerTests,UndoWriterScanTests,UndoOpKindsContractTests --red c8163f6d0 --red-classes RestoreSettleTests --mustfail guest/873-5-mustfail.json`
+`win-proof.sh vma 873-5 d4e38f16a RestoreSettleTests,RestoreWholeCourseContractTests,NamedGapLedgerTests,UndoWriterScanTests,UndoOpKindsContractTests --red c8163f6d0 --red-classes RestoreSettleTests --mustfail guest/873-5-mustfail.json`
 
 ## Parked questions
 
