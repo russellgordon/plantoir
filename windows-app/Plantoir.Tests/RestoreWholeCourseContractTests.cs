@@ -1587,6 +1587,8 @@ public class RestoreWholeCourseContractTests : IDisposable
         finally { ActivityTrail.SetCustomLogPathForTesting(null); }
 
         // trail (873-7b): exactly one line of the event the case names, and never the other; none when it names none.
+        string? trail = faultCase["trail"]?.GetValue<string>();
+        string name = faultCase["name"]!.GetValue<string>();
         string[] trailLines = File.Exists(trailPath) ? File.ReadAllLines(trailPath) : [];
         int leftLines = trailLines.Count(line => line.Contains("did not go ahead, and the course was left as it was", StringComparison.Ordinal));
         int stoppedLines = trailLines.Count(line => line.Contains("a whole-course restore stopped part way", StringComparison.Ordinal));
