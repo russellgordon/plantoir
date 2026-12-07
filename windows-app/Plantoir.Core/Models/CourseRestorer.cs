@@ -217,6 +217,17 @@ public static class CourseRestorer
     /// refuses before anything moves, with <c>wording.leftAsItWas</c>.
     /// </summary>
     internal static int RestoreSection(int sectionNumber, BackupItem item, string coursesDirectory,
+                                       Func<UndoListForARestore> theList, SectionSwapHooks? hooks = null) =>
+        RestoreSectionSayingWhatWasKept(sectionNumber, item, coursesDirectory, theList, hooks).PagesNotPutBack;
+
+    /// <summary>What the assistant window's section restore did, for its success sentence and the line after it (the mac's <c>SectionPutBack</c>).</summary>
+    /// <param name="PagesNotPutBack">Shared pages that kept their current setting (#308).</param>
+    /// <param name="LeftOutFoldersKeptAt">Where, inside the working folder, the folders backups leave out that were inside the section were kept; null when none was.</param>
+    /// <param name="LeftOutFoldersKept">Each kept folder's path inside the section, parts joined by <c>/</c>.</param>
+    public sealed record SectionPutBack(int PagesNotPutBack, string? LeftOutFoldersKeptAt, IReadOnlyList<string> LeftOutFoldersKept);
+
+    /// <summary><see cref="RestoreSection(int, BackupItem, string, Func{UndoListForARestore}, SectionSwapHooks?)"/>, saying what it kept of what backups leave out (<c>leftOutFolders</c>).</summary>
+    internal static SectionPutBack RestoreSectionSayingWhatWasKept(int sectionNumber, BackupItem item, string coursesDirectory,
                                        Func<UndoListForARestore> theList, SectionSwapHooks? hooks = null)
     {
         hooks ??= SectionSwapHooks.Real;
@@ -258,7 +269,7 @@ public static class CourseRestorer
             // level (builds\<id>\<CODE>\.geogebra-cache), so a section's discard
             // never reaches them (#805; KeptCopiesTests).
             CourseArchiver.DiscardBuilds(coursesDirectory, item.CourseCode, sectionNumber);
-            return notPutBack;
+            return new SectionPutBack(notPutBack, null, []);
         }
         finally
         {

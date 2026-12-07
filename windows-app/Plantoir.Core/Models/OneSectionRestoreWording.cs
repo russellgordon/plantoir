@@ -57,7 +57,34 @@ public static class OneSectionRestoreWording
             text += $"\n\n{outcome.PagesNotSaved} shared pages could not be saved, so they were left as they are. Their settings for Section {section} may not be what the backup had.";
         if (outcome.WebsiteRecordDiffers)
             text += $"\n\nSection {section} still goes to the website address it has now. A restore does not change where students read it.";
+        if (LeftOutKept(outcome.LeftOutFoldersKept ?? [], outcome.LeftOutFoldersKeptAt) is { } kept)
+            text += "\n\n" + kept;
         return text;
+    }
+
+    /// <summary><c>wording.leftOutKeptOne</c>: <paramref name="name"/> the kept folder's path inside the section, parts joined by <c>/</c>; <paramref name="kept"/> the kept folder's own name.</summary>
+    public static string LeftOutKeptOne(string name, string kept) =>
+        $"Backups leave out the folder \u201c{name}\u201d, so it was not put back. It is kept in \u201c{kept}\u201d beside your backups.";
+
+    /// <summary><c>wording.leftOutKeptMany</c>.</summary>
+    public static string LeftOutKeptMany(int count, string kept) =>
+        $"Backups leave out {count} folders in this section, so they were not put back. They are kept in \u201c{kept}\u201d beside your backups.";
+
+    /// <summary>
+    /// Russell's sentence for the folders backups leave out that a
+    /// one-section restore kept beside the backups (#909, ruled 2026-11-26;
+    /// the mac's <c>leftOutKept</c>): <paramref name="inside"/> each kept
+    /// folder's path inside the section, <paramref name="keptAt"/> the kept
+    /// folder's path inside the working folder, of which only its own name
+    /// is said (<c>wording.doneJoin</c>). Null when none was kept.
+    /// </summary>
+    public static string? LeftOutKept(IReadOnlyList<string> inside, string? keptAt)
+    {
+        if (keptAt is null || inside.Count == 0) return null;
+        string[] parts = keptAt.Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries);
+        string keptName = parts[parts.Length - 1];
+        if (inside.Count == 1) return LeftOutKeptOne(inside[0], keptName);
+        return LeftOutKeptMany(inside.Count, keptName);
     }
 
     /// <summary><c>wording.notMadeForThisSection</c>: only a caller that skips the dialog's offer meets it.</summary>

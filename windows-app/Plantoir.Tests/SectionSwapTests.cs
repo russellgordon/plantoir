@@ -290,15 +290,19 @@ public sealed class SectionSwapTests : IDisposable
         Assert.Equal("as backed up", File.ReadAllText(Path.Combine(_fixture.Section2, "project", "main.md")));
     }
 
-    /// <summary>Every name of work is on the backups' left-out list, and the litter is the rest of it, named here so a name added to the list is decided, not defaulted.</summary>
+    /// <summary>The backups' left-out list splits into the contract's two (<c>keptFolders.leftOutNamesKeptAtAnyDepth</c> and <c>leftOutNamesMadeAgain</c>, through <see cref="RestoreSwap"/>), so a name added to the list is decided, not defaulted.</summary>
     [Fact]
-    public void TheLeftOutListSplitsIntoWorkAndLitter()
+    public void TheLeftOutListSplitsIntoTheContractsKeptAndMadeAgainNames()
     {
-        var litter = new[] { ".merged_output", ".quartz-cache", ".cache", "__pycache__", ".DS_Store" };
-        foreach (string name in CourseRestorer.LeftOutWork) Assert.Contains(name, CourseArchiver.ExcludedFromArchives);
-        foreach (string name in litter) Assert.DoesNotContain(name, CourseRestorer.LeftOutWork);
+        var keptFolders = ContractLoader.LoadJson("course-management.json")["backups"]!["restoreWholeCourse"]!["keptFolders"]!;
+        var kept = new List<string>();
+        foreach (var name in keptFolders["leftOutNamesKeptAtAnyDepth"]!.AsArray()) kept.Add(name!.GetValue<string>());
+        var madeAgain = new List<string>();
+        foreach (var name in keptFolders["leftOutNamesMadeAgain"]!.AsArray()) madeAgain.Add(name!.GetValue<string>());
+        Assert.Equal(kept, RestoreSwap.LeftOutNamesKeptAtAnyDepth);
+        Assert.Equal(madeAgain, RestoreSwap.LeftOutNamesMadeAgain);
         Assert.Equal(CourseArchiver.ExcludedFromArchives.OrderBy(name => name, StringComparer.Ordinal),
-                     CourseRestorer.LeftOutWork.Concat(litter).OrderBy(name => name, StringComparer.Ordinal));
+                     kept.Concat(madeAgain).OrderBy(name => name, StringComparer.Ordinal));
     }
 
     // ---- the double-failure sweep (the mac's 12 of 91) ---------------------

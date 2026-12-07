@@ -1,3 +1,4 @@
+using System.Security.AccessControl;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
 
@@ -178,6 +179,177 @@ public sealed class OneSectionRestoreContractTests
         var none = OneSectionRestore.ReadFacts(broken);
         Assert.Empty(none.SectionsInside);
         Assert.Null(none.Naming);
+    }
+
+    // ---- leftOutFolders (#873-3c, the mac's #909 and #911) -----------------
+
+    /// <summary>Every <c>leftOutFoldersCases</c> row, by both routes.</summary>
+    public static IEnumerable<object[]> LeftOutFoldersCaseRows()
+    {
+        foreach (var row in Rule["leftOutFoldersCases"]!.AsArray())
+        {
+            string name = row!["name"]!.GetValue<string>();
+            yield return new object[] { name, "menu" };
+            yield return new object[] { name, "assistant" };
+        }
+    }
+
+    /// <summary>
+    /// <c>leftOutFoldersCases</c> (the mac's <c>testEveryLeftOutFoldersCase</c>):
+    /// a course with section1 and section2, each path of <c>files</c> written
+    /// holding its own path, backed up as the Section menu does for Section 2,
+    /// then Section 2 restored by <paramref name="route"/>. <c>kept</c> is
+    /// every path in the one <c>notInTheArchive</c> folder, <c>inPlace</c>
+    /// every path still where it was with its text, every other path in
+    /// neither; the set-aside copy goes once all is kept.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(LeftOutFoldersCaseRows))]
+    public void EveryLeftOutFoldersCase(string name, string route)
+    {
+        JsonNode row = Rule["leftOutFoldersCases"]!.AsArray().First(found => found!["name"]!.GetValue<string>() == name)!;
+        using var fixture = new SectionSwapFixture();
+        List<string> files = Strings(row["files"]!);
+        foreach (string path in files) WriteInCourse(fixture, path, path);
+        var backup = fixture.BackUp(new BackupMaker.Menu(2, SubjectMenuLayout.Menu.Section));
+
+        if (route == "menu") CourseRestorer.RestoreSectionFromTheMenu(2, backup, fixture.CoursesDir);
+        else CourseRestorer.RestoreSection(2, backup, fixture.CoursesDir);
+
+        List<string> kept = KeptBesideTheBackups(fixture);
+        var inPlace = new List<string>();
+        foreach (string path in files)
+        {
+            string live = Path.Combine(fixture.CourseDir, path.Replace('/', Path.DirectorySeparatorChar));
+            if (File.Exists(live) && File.ReadAllText(live) == path) inPlace.Add(path);
+        }
+        Assert.Equal(Sorted(Strings(row["kept"]!)), Sorted(kept));
+        Assert.Equal(Sorted(Strings(row["inPlace"]!)), Sorted(inPlace));
+        Assert.Empty(fixture.AsideFoldersInStaging());
+    }
+
+    /// <summary><c>leftOutKeptOne</c> and <c>leftOutKeptMany</c> are the contract's templates, filled.</summary>
+    [Fact]
+    public void TheLeftOutKeptSentencesAreTheContractsTemplates()
+    {
+        string kept = "ICS3U not in the archive 2026-12-07 at 04.30.00";
+        Assert.Equal(Template("leftOutKeptOne").Replace("{NAME}", "Unit 1/My App/.git").Replace("{KEPT}", kept),
+                     OneSectionRestoreWording.LeftOutKeptOne("Unit 1/My App/.git", kept));
+        Assert.Equal(Filled("leftOutKeptMany", 2, kept: kept, count: 6), OneSectionRestoreWording.LeftOutKeptMany(6, kept));
+        Assert.Null(OneSectionRestoreWording.LeftOutKept([], "courses/_backups/ICS3U/" + kept));
+    }
+
+    /// <summary>Row 1 by the menu: the finished sentence ends with <c>leftOutKeptMany</c> after <c>doneJoin</c>'s blank line, naming the kept folder by its own name.</summary>
+    [Fact]
+    public void TheMenusFinishedSentenceEndsWithTheKeptFoldersAfterABlankLine()
+    {
+        JsonNode row = Rule["leftOutFoldersCases"]!.AsArray()[0]!;
+        using var fixture = new SectionSwapFixture();
+        foreach (string path in Strings(row["files"]!)) WriteInCourse(fixture, path, path);
+        var backup = fixture.BackUp(new BackupMaker.Menu(2, SubjectMenuLayout.Menu.Section));
+
+        var outcome = CourseRestorer.RestoreSectionFromTheMenu(2, backup, fixture.CoursesDir);
+
+        string keptName = Path.GetFileName(KeptFolder(fixture));
+        Assert.StartsWith(RestoreSwap.NotInTheArchiveName("ICS3U") + " ", keptName);
+        string done = OneSectionRestoreWording.Done(2, "December 7, 2026 at 4:30 AM", outcome);
+        Assert.EndsWith("\n\n" + Filled("leftOutKeptMany", 2, kept: keptName, count: 6), done);
+    }
+
+    /// <summary>One folder, deeper, by the assistant window: its own line is <c>leftOutKeptOne</c> with the path inside the section joined by <c>/</c>, and its frozen success sentence is unchanged.</summary>
+    [Fact]
+    public void TheAssistantsLineForOneFolderIsLeftOutKeptOne()
+    {
+        using var fixture = new SectionSwapFixture();
+        WriteInCourse(fixture, "section2/Unit 1/My App/.git/HEAD", "ref: main");
+        var backup = fixture.BackUp(new BackupMaker.Menu(2, SubjectMenuLayout.Menu.Section));
+
+        var put = CourseRestorer.RestoreSectionSayingWhatWasKept(2, backup, fixture.CoursesDir, Plantoir.Core.Undo.UndoListForARestore.OfThisProcess);
+
+        string keptName = Path.GetFileName(KeptFolder(fixture));
+        Assert.Equal(new[] { "Unit 1/My App/.git" }, put.LeftOutFoldersKept);
+        Assert.Equal(Template("leftOutKeptOne").Replace("{NAME}", "Unit 1/My App/.git").Replace("{KEPT}", keptName),
+                     OneSectionRestoreWording.LeftOutKept(put.LeftOutFoldersKept, put.LeftOutFoldersKeptAt));
+        Assert.DoesNotContain("Backups leave out", Plantoir.Core.Assist.AssistSectionRestore.DoneMessage("ICS3U", 2, put.PagesNotPutBack));
+    }
+
+    /// <summary>
+    /// Must-fail's refused-folder row: with <c>courses\_backups\ICS3U</c>
+    /// refusing a new folder (a deny entry of AddSubdirectory for this
+    /// account, removed in teardown), the section is the backup's, the
+    /// set-aside copy stays in <c>courses\.internal\restoring\</c> with the
+    /// left-out folder in it, and nothing is said about kept folders.
+    /// </summary>
+    [Fact]
+    public void WhenTheKeptFolderIsRefusedTheCopyStaysInStagingAndNothingIsSaid()
+    {
+        using var fixture = new SectionSwapFixture();
+        fixture.Write("a.md", "as backed up");
+        WriteInCourse(fixture, "section2/.git/HEAD", "ref: main");
+        var backup = fixture.BackUp(new BackupMaker.Menu(2, SubjectMenuLayout.Menu.Section));
+        fixture.Write("a.md", "changed since");
+        string shelf = CourseArchiver.BackupsDirectory(fixture.CoursesDir, "ICS3U");
+        OneSectionRestore.Outcome outcome;
+        try
+        {
+            RestoreWholeCourseContractTests.Denies.Lay(shelf, FileSystemRights.CreateDirectories, InheritanceFlags.None, PropagationFlags.None);
+            outcome = CourseRestorer.RestoreSectionFromTheMenu(2, backup, fixture.CoursesDir);
+        }
+        finally { RestoreWholeCourseContractTests.Denies.RemoveEvery(fixture.Folder); }
+
+        Assert.Equal("as backed up", File.ReadAllText(Path.Combine(fixture.Section2, "a.md")));
+        Assert.Null(outcome.LeftOutFoldersKeptAt);
+        Assert.Empty(KeptBesideTheBackups(fixture));
+        string aside = fixture.AsideFoldersInStaging().Single();
+        Assert.Equal("ref: main", File.ReadAllText(Path.Combine(aside, "section2", ".git", "HEAD")));
+        Assert.DoesNotContain("Backups leave out", OneSectionRestoreWording.Done(2, "December 7, 2026 at 4:30 AM", outcome));
+    }
+
+    private static List<string> Strings(JsonNode array)
+    {
+        var strings = new List<string>();
+        foreach (var item in array.AsArray()) strings.Add(item!.GetValue<string>());
+        return strings;
+    }
+
+    private static List<string> Sorted(List<string> paths)
+    {
+        var sorted = new List<string>(paths);
+        sorted.Sort(StringComparer.Ordinal);
+        return sorted;
+    }
+
+    private static void WriteInCourse(SectionSwapFixture fixture, string pathInsideTheCourse, string text)
+    {
+        string path = Path.Combine(fixture.CourseDir, pathInsideTheCourse.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+    }
+
+    /// <summary>The folders beside the backups named <c>notInTheArchive</c>, filled, and a space.</summary>
+    private static List<string> NotInTheArchiveFolders(SectionSwapFixture fixture)
+    {
+        var folders = new List<string>();
+        string shelf = CourseArchiver.BackupsDirectory(fixture.CoursesDir, "ICS3U");
+        if (!Directory.Exists(shelf)) return folders;
+        string prefix = RestoreSwap.NotInTheArchiveName("ICS3U") + " ";
+        foreach (string folder in Directory.GetDirectories(shelf))
+            if (Path.GetFileName(folder).StartsWith(prefix, StringComparison.Ordinal)) folders.Add(folder);
+        return folders;
+    }
+
+    private static string KeptFolder(SectionSwapFixture fixture) => NotInTheArchiveFolders(fixture).Single();
+
+    /// <summary>Every file inside the one kept folder, as its path inside the course with <c>/</c>; none when there is no such folder.</summary>
+    private static List<string> KeptBesideTheBackups(SectionSwapFixture fixture)
+    {
+        var kept = new List<string>();
+        var folders = NotInTheArchiveFolders(fixture);
+        Assert.True(folders.Count <= 1, "more than one kept folder");
+        foreach (string folder in folders)
+            foreach (string file in Directory.EnumerateFiles(folder, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
+                kept.Add(Path.GetRelativePath(folder, file).Replace('\\', '/'));
+        return kept;
     }
 
     private static string JsonName(OneSectionRestore.Treatment treatment) => treatment switch

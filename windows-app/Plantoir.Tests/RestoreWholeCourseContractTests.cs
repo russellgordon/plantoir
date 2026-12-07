@@ -1372,7 +1372,7 @@ public class RestoreWholeCourseContractTests : IDisposable
     }
 
     /// <summary>The deny entries a test lays for this account, and their removal, pass or fail.</summary>
-    private static class Denies
+    internal static class Denies
     {
         private static SecurityIdentifier Me => WindowsIdentity.GetCurrent().User!;
 
