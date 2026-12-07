@@ -210,6 +210,77 @@ public class RestoreWholeCourseContractTests : IDisposable
         Assert.Equal(Kept("keptWhatWasInTheFolder", KeptWhole) + "\n\n" + Kept("keptWhatTheArchiveMayNotHold", KeptSome),
             RestoreWholeCourseWording.WhatWasKept(new RestoreSwap.Restored(3, false, KeptWhole, KeptSome), Code));
 
+    // ---- The whole-course question's last paragraph (873-9b, the mac's wholeCourseRestoreConfirmation(for:))
+
+    [Fact]
+    public void ConfirmArchivedIsTheContracts() =>
+        Assert.Equal(Wording["confirmArchived"]!.GetValue<string>(), RestoreWholeCourseWording.ConfirmArchived);
+
+    [Fact]
+    public void ConfirmKeptWithItsBackupsIsTheContracts() =>
+        Assert.Equal(Wording["confirmKeptWithItsBackups"]!.GetValue<string>().Replace("{CODE}", Code),
+            RestoreWholeCourseWording.ConfirmKeptWithItsBackups(Code));
+
+    [Fact]
+    public void ConfirmNoCourseFolderIsTheContracts() =>
+        Assert.Equal(Wording["confirmNoCourseFolder"]!.GetValue<string>().Replace("{CODE}", Code),
+            RestoreWholeCourseWording.ConfirmNoCourseFolder(Code));
+
+    /// <summary>The three ways a course can be as the question is asked: listed, a folder that is not listed, no folder.</summary>
+    public static IEnumerable<object[]> CourseAsItIs() =>
+        new[] { "listed", "folderNotListed", "noFolder" }.Select(way => new object[] { way });
+
+    private static (Fixture Fixture, Course? Current) CourseThatIs(string root, string way)
+    {
+        var fixture = new Fixture(root, noCourse: way == "noFolder", backupSettingsUnreadable: false);
+        string folder = Path.Combine(fixture.Courses, Code);
+        Course? current = way == "listed"
+            ? new Course(Code, folder, CourseConfiguration.Load(Path.Combine(folder, "course_config.json")))
+            : null;
+        return (fixture, current);
+    }
+
+    /// <summary>
+    /// Picked by the contract's <c>joins</c>: <c>confirmArchived</c> when the course is listed (and so archived
+    /// first), <c>confirmKeptWithItsBackups</c> when its folder is there but it is not listed, else
+    /// <c>confirmNoCourseFolder</c>.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(CourseAsItIs))]
+    public void TheQuestionsLastParagraphIsPickedByWhatHappensToTheCourse(string way)
+    {
+        var (fixture, current) = CourseThatIs(_root, way);
+        string key = way switch
+        {
+            "listed" => "confirmArchived",
+            "folderNotListed" => "confirmKeptWithItsBackups",
+            _ => "confirmNoCourseFolder",
+        };
+        var whatHappens = CourseRestorer.WhatHappensToTheCourseNow(current, fixture.Courses, Code);
+        Assert.Equal(Wording[key]!.GetValue<string>().Replace("{CODE}", Code),
+            RestoreWholeCourseWording.Confirmation(whatHappens, Code));
+    }
+
+    /// <summary>The question and the restore decide "archived first" alike: the restore archives exactly when the pick says so.</summary>
+    [Theory]
+    [MemberData(nameof(CourseAsItIs))]
+    public void TheRestoreArchivesExactlyWhenTheQuestionSaysItWill(string way)
+    {
+        var (fixture, current) = CourseThatIs(_root, way);
+        var whatHappens = CourseRestorer.WhatHappensToTheCourseNow(current, fixture.Courses, Code);
+        string workingFolder = Path.GetDirectoryName(fixture.Courses)!;
+        int archivedBefore = Workspace.FindArchivedItems(workingFolder).Count;
+
+        // The trail line the restore writes goes to the test's own folder.
+        ActivityTrail.SetCustomLogPathForTesting(Path.Combine(fixture.Place, "activity.txt"));
+        try { CourseRestorer.RestoreWholeCourse(new BackupItem(Code, DateTime.Now, fixture.Zip), current, fixture.Courses); }
+        finally { ActivityTrail.SetCustomLogPathForTesting(null); }
+
+        bool archived = Workspace.FindArchivedItems(workingFolder).Count > archivedBefore;
+        Assert.Equal(whatHappens == CourseRestorer.WhatHappensToTheCourse.ArchivedFirst, archived);
+        Assert.Equal(way == "listed", archived);
+    }
+
     /// <summary>The keys 873-2 says, each filled from its template (and unlockIt from the Windows placeholder) and from the app.</summary>
     public static IEnumerable<object[]> LockKeys() =>
         new[] { "leftAsItWasLocked", "leftAsItWasFolderLocked", "leftAsItWasInUse", "unlockIt" }

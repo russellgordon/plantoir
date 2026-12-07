@@ -45,8 +45,8 @@ public class WholeCourseRestoreUiTests
         });
     }
 
-    /// <summary>All Backups…, the backup's Restore…, and the whole-course question's Restore (the default, Enter).</summary>
-    private static void RestoreTheWholeCourse(DrivenApp app, string backupName)
+    /// <summary>All Backups…, the backup's Restore…, and the whole-course question, returned as it is on screen.</summary>
+    private static AutomationElement OpenTheWholeCourseQuestion(DrivenApp app, string backupName)
     {
         app.PressRowMenuItem("backupsGroup", "All Backups…");
         var row = Retry.WhileNull(() => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("allBackups-" + backupName)),
@@ -63,8 +63,71 @@ public class WholeCourseRestoreUiTests
             return dialog?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))?.Name == "Restore" ? dialog : null;
         }, Patience).Result;
         Assert.True(question is not null, "Restore… did not ask the whole-course question");
+        return question!;
+    }
+
+    /// <summary>All Backups…, the backup's Restore…, and the whole-course question's Restore (the default, Enter).</summary>
+    private static void RestoreTheWholeCourse(DrivenApp app, string backupName)
+    {
+        OpenTheWholeCourseQuestion(app, backupName);
         CopyAPageEscapeUiTests.Front(app);
         FlaUI.Core.Input.Keyboard.Type(VirtualKeyShort.RETURN);
+    }
+
+    /// <summary>The question's title as the mac's (<c>restoreOneSection.wording.title</c>), read from the contract.</summary>
+    private static string QuestionTitle =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "contracts", "course-management.json")))!
+            ["backups"]!["restoreOneSection"]!["wording"]!["title"]!.GetValue<string>().Replace("{CODE}", Code);
+
+    /// <summary>The question's message: its longest text (the title and the buttons' words are short), line ends as "\n".</summary>
+    private static string MessageOf(AutomationElement question)
+    {
+        string longest = "";
+        foreach (string text in DrivenApp.TextsUnder(question))
+            if (text.Length > longest.Length) longest = text;
+        return longest.Replace("\r\n", "\n").Replace("\r", "\n");
+    }
+
+    /// <summary>Escape cancels the question: nothing is restored or archived.</summary>
+    private static void CancelTheQuestion(DrivenApp app)
+    {
+        CopyAPageEscapeUiTests.Front(app);
+        FlaUI.Core.Input.Keyboard.Type(VirtualKeyShort.ESCAPE);
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "Escape did not close the question");
+        Assert.Equal(0, ArchivedCount(app));
+    }
+
+    /// <summary>
+    /// (c) 873-9b, the mac's <c>SidebarView.swift</c> 457 to 466: the question for a listed course's backup is
+    /// titled as the mac's and its message ends with <c>confirmArchived</c>, then "This backup is kept.".
+    /// </summary>
+    [UiFact]
+    public void TheQuestionForAListedCourseSaysItIsArchivedFirst()
+    {
+        using var app = Launch(_ => { }, out var backupName);
+
+        var question = OpenTheWholeCourseQuestion(app, backupName());
+
+        Assert.Equal(QuestionTitle, question.Name);
+        string message = MessageOf(question);
+        Assert.True(message.EndsWith(Wording["confirmArchived"]!.GetValue<string>() + "\n\nThis backup is kept.", StringComparison.Ordinal),
+            "the question said: " + message);
+        CancelTheQuestion(app);
+    }
+
+    /// <summary>(d) A course folder that is there without <c>course_config.json</c>: the question says <c>confirmKeptWithItsBackups</c>.</summary>
+    [UiFact]
+    public void TheQuestionForAFolderThatIsNotAListedCourseSaysItIsKeptWithItsBackups()
+    {
+        using var app = Launch(course => File.Delete(Path.Combine(course, "course_config.json")), out var backupName);
+
+        var question = OpenTheWholeCourseQuestion(app, backupName());
+
+        Assert.Equal(QuestionTitle, question.Name);
+        string message = MessageOf(question);
+        Assert.True(message.EndsWith(Template("confirmKeptWithItsBackups") + "\n\nThis backup is kept.", StringComparison.Ordinal),
+            "the question said: " + message);
+        CancelTheQuestion(app);
     }
 
     /// <summary>

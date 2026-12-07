@@ -94,6 +94,18 @@ public static class RestoreWholeCourseWording
         return sentences.Count == 0 ? null : string.Join("\n\n", sentences);
     }
 
+    /// <summary><c>confirmArchived</c>: the whole-course question's last paragraph before "This backup is kept." when the course is archived first.</summary>
+    public static string ConfirmArchived => "";
+
+    /// <summary><c>confirmKeptWithItsBackups</c>: the course's folder is there but is not a listed course.</summary>
+    public static string ConfirmKeptWithItsBackups(string course) => "";
+
+    /// <summary><c>confirmNoCourseFolder</c>: there is no folder of the course.</summary>
+    public static string ConfirmNoCourseFolder(string course) => "";
+
+    /// <summary>The paragraph the whole-course question says for <paramref name="whatHappens"/> (the mac's <c>wholeCourseRestoreConfirmation(for:)</c>).</summary>
+    public static string Confirmation(CourseRestorer.WhatHappensToTheCourse whatHappens, string course) => "";
+
     /// <summary><c>newcomersKept</c>: <paramref name="keptAt"/> is a path inside the working folder.</summary>
     public static string NewcomersKept(string course, string keptAt) =>
         $"Files made in {course} while the restore was unfinished are in the folder \"{keptAt}\" inside your working folder.";

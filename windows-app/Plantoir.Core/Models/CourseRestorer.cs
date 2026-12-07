@@ -68,6 +68,27 @@ public static class CourseRestorer
         try { File.Delete(item.FilePath); } catch { }
     }
 
+    /// <summary>What a whole-course restore does with the course as it is now (the mac's <c>wholeCourseRestoreConfirmation(for:)</c>).</summary>
+    public enum WhatHappensToTheCourse
+    {
+        /// <summary>A course the sidebar lists: archived first, then replaced.</summary>
+        ArchivedFirst,
+        /// <summary>Its folder is there but is not a listed course: kept in a folder of its own with its backups.</summary>
+        KeptWithItsBackups,
+        /// <summary>No folder of the course: nothing is replaced.</summary>
+        NothingReplaced,
+    }
+
+    /// <summary>
+    /// What a whole-course restore of <paramref name="courseCode"/> does with the
+    /// course as it is now, from <paramref name="current"/> (the course as the
+    /// sidebar lists it, or null) and whether its folder is there. Both the
+    /// question and <see cref="RestoreWholeCourse"/> read it, so the question
+    /// cannot say "archived" when the restore will not archive.
+    /// </summary>
+    public static WhatHappensToTheCourse WhatHappensToTheCourseNow(Course? current, string coursesDirectory, string courseCode) =>
+        WhatHappensToTheCourse.NothingReplaced;
+
     /// <summary>The whole-course restore's refusals, in <c>backups.restoreWholeCourse.refusalWhy</c>'s order (the mac's <c>WholeCourseRestore.Refusal</c>).</summary>
     public enum WholeCourseRefusal
     {
