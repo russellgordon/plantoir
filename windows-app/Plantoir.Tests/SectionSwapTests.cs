@@ -47,6 +47,34 @@ public sealed class SectionSwapTests : IDisposable
         return backup;
     }
 
+    // ---- 873-7a: a disk that fills while unpacking, through a section route ----
+
+    /// <summary>
+    /// The assistant window's section route meets a full disk in the one
+    /// unpack and still says the archive's unreadable sentence (its words do
+    /// not change in 873-7a; only the whole-course engine says ranOutOfSpace).
+    /// </summary>
+    [Fact]
+    public void ADiskThatFillsWhileUnpackingASectionIsSaidAsTheArchivesUnreadableSentence()
+    {
+        var backup = BackupThenChange();
+        var courseBefore = SectionSwapFixture.Snapshot(_fixture.CourseDir);
+        var hooks = new CourseRestorer.SectionSwapHooks
+        {
+            Move = CourseRestorer.SectionSwapHooks.Real.Move,
+            Reached = CourseRestorer.SectionSwapHooks.Real.Reached,
+            UnpackedAnEntry = _ => throw new IOException(
+                @"C:\Users\t\Teaching\courses\.internal\restoring\1\backup\ICS3U\a.md: There is not enough space on the disk.",
+                unchecked((int)0x80070070)),
+        };
+
+        var error = Assert.Throws<AssistSectionRestore.Problem>(() =>
+            AssistSectionRestore.Restore(backup.FilePath, "ICS3U", 2, _fixture.CoursesDir, hooks));
+
+        Assert.Equal(CourseRestorer.ArchiveUnreadable(new System.ComponentModel.Win32Exception(112).Message), error.Message);
+        Assert.Equal(courseBefore, SectionSwapFixture.Snapshot(_fixture.CourseDir));
+    }
+
     // ---- a move that fails part way: refused, the section as it was --------
 
     [Fact]

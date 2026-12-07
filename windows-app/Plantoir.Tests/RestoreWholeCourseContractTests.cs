@@ -337,6 +337,7 @@ public class RestoreWholeCourseContractTests : IDisposable
         said.Add("anotherRestoreUnderWay");
         said.Add("anEarlierRestoreDidNotFinish");
         said.Add("notEnoughSpace");
+        said.Add("ranOutOfSpace");
         // Said by the settle at the next reading since 873-4b, 873-4c and 873-5 (RestoreSettleTests.TheSentencesAreTheContracts).
         said.UnionWith(["didNotFinish", "didNotFinishFromArchived", "setAsideFilesKept", "keptWhatWasInTheFolder", "keptWhatTheArchiveMayNotHold", "unfinishedOnAnotherComputer"]);
         var keys = new List<string>();
@@ -366,6 +367,181 @@ public class RestoreWholeCourseContractTests : IDisposable
         string message = row["error"]!["message"]!.GetValue<string>();
         Assert.True(RestoreSwap.MentionsStaging(message));
         Assert.Equal(row["reason"]!.GetValue<string>(), RestoreSwap.ReasonWithoutStagingPaths(new IOException(message)));
+    }
+
+    // ---- 873-7a: the reason names no path, and a disk that fills is said as that
+
+    private static JsonArray ReasonCases => Whole["reasonCases"]!.AsArray();
+
+    public static IEnumerable<object[]> ReasonCaseNames()
+    {
+        foreach (var row in ReasonCases)
+            yield return new object[] { row!["name"]!.GetValue<string>() };
+    }
+
+    /// <summary>
+    /// Every <c>reasonCases</c> row by name through the one reason function:
+    /// through its <c>windows</c> form when it has one (the error as Windows
+    /// meets it), else its own; an error Windows does not meet fails the row.
+    /// A Win32 code is thrown with a message naming a staging folder, so the
+    /// code must be asked first.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(ReasonCaseNames))]
+    public void EveryReasonCase(string name)
+    {
+        JsonObject row = ReasonCases.First(node => node!["name"]!.GetValue<string>() == name)!.AsObject();
+        JsonObject asWindowsMeetsIt = row["windows"]?.AsObject() ?? row;
+        JsonObject error = asWindowsMeetsIt["error"]!.AsObject();
+        foreach (var pair in error)
+            Assert.True(pair.Key is "win32" or "message", $"{name}: an error Windows does not meet: {pair.Key}");
+        Exception thrown = error["win32"] is { } code
+            ? new IOException(@"C:\Users\t\Teaching\courses\.internal\restoring\1\as-it-was\ICS3U could not be moved",
+                unchecked((int)0x80070000) | code.GetValue<int>())
+            : new IOException(error["message"]!.GetValue<string>());
+        Assert.Equal(asWindowsMeetsIt["reason"]!.GetValue<string>(), RestoreSwap.ReasonWithoutStagingPaths(thrown));
+    }
+
+    public static IEnumerable<object[]> DiskFullRows()
+    {
+        for (int index = 0; index < Whole["diskFullCases"]!.AsArray().Count; index++)
+            yield return new object[] { index + 1 };
+    }
+
+    /// <summary>Every <c>diskFullCases</c> row through its <c>windows</c> form (a Win32 code), as the error and as an inner one.</summary>
+    [Theory]
+    [MemberData(nameof(DiskFullRows))]
+    public void EveryDiskFullCase(int row)
+    {
+        JsonObject diskFullCase = Whole["diskFullCases"]![row - 1]!.AsObject();
+        Assert.True(diskFullCase["windows"] is not null, $"diskFullCases row {row}: no windows form");
+        int code = diskFullCase["windows"]!["win32"]!.GetValue<int>();
+        var error = new IOException("the unpack failed", unchecked((int)0x80070000) | code);
+        bool expected = diskFullCase["diskFull"]!.GetValue<bool>();
+        Assert.Equal(expected, RestoreSwap.SaysTheDiskIsFull(error));
+        Assert.Equal(expected, RestoreSwap.SaysTheDiskIsFull(new InvalidOperationException("wrapped", error)));
+    }
+
+    /// <summary><c>summaryCases</c> pin the text the mac's unpacker prints; Windows reads the zip's central directory (873-6b).</summary>
+    [Fact]
+    public void EverySummaryCaseIsTheMacs()
+    {
+        int row = 0;
+        foreach (var summaryCase in Whole["summaryCases"]!.AsArray())
+        {
+            row++;
+            Assert.True(summaryCase!["appliesOn"]?.GetValue<string>() == "mac", $"summaryCases row {row} does not say appliesOn mac");
+        }
+    }
+
+    [Fact]
+    public void RanOutOfSpaceIsTheContracts()
+    {
+        string expected = Wording["ranOutOfSpace"]!.GetValue<string>().Replace("{CODE}", Code);
+        Assert.Equal(expected, RestoreWholeCourseWording.RanOutOfSpace(Code));
+    }
+
+    /// <summary>A disk that fills while the backup is unpacked: <c>ranOutOfSpace</c>, the staging gone, the course as it was.</summary>
+    [Fact]
+    public void ADiskThatFillsWhileUnpackingSaysRanOutOfSpace()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        string course = Path.Combine(fixture.Courses, Code);
+        var before = BytesIn(course);
+        var hooks = RestoreSwap.Hooks.Real with
+        {
+            UnpackedAnEntry = _ => throw new IOException(
+                @"C:\Users\t\Teaching\courses\.internal\restoring\1\backup\ICS3U\a.md: There is not enough space on the disk.",
+                unchecked((int)0x80070070)),
+        };
+
+        var refused = Assert.Throws<CourseRestorer.RestoreException>(
+            () => CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, hooks));
+
+        Assert.Equal(RestoreWholeCourseWording.RanOutOfSpace(Code), refused.Message);
+        AssertNoStagingLeft(fixture.Courses);
+        AssertSameBytes(before, BytesIn(course));
+    }
+
+    /// <summary>A staging folder that cannot be made (a FILE named .internal in courses\): leftAsItWas, a reason with no path, the course as it was.</summary>
+    [Fact]
+    public void AStagingFolderThatCannotBeMadeLeavesTheCourseAsItWas()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        string course = Path.Combine(fixture.Courses, Code);
+        string internalFolder = Path.Combine(fixture.Courses, ".internal");
+        if (Directory.Exists(internalFolder)) CourseRestorer.DeleteTree(internalFolder);
+        File.WriteAllText(internalFolder, "a file where the folder would be");
+        var before = BytesIn(course);
+
+        var refused = Assert.Throws<CourseRestorer.RestoreException>(
+            () => CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, RestoreSwap.Hooks.Real));
+
+        AssertLeftAsItWasWithNoPath(refused.Message);
+        Assert.True(File.Exists(internalFolder), "the file named .internal is gone");
+        AssertSameBytes(before, BytesIn(course));
+    }
+
+    /// <summary>A record that cannot be written (its flush throws): leftAsItWas, a reason with no path, the staging gone, the course as it was.</summary>
+    [Fact]
+    public void ARecordThatCannotBeWrittenLeavesTheCourseAsItWas()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        string course = Path.Combine(fixture.Courses, Code);
+        var before = BytesIn(course);
+        var hooks = RestoreSwap.Hooks.Real with
+        {
+            Flushed = flushed => throw new UnauthorizedAccessException($"Access to the path '{flushed}' is denied."),
+        };
+
+        var refused = Assert.Throws<CourseRestorer.RestoreException>(
+            () => CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, hooks));
+
+        AssertLeftAsItWasWithNoPath(refused.Message);
+        AssertNoStagingLeft(fixture.Courses);
+        AssertSameBytes(before, BytesIn(course));
+    }
+
+    /// <summary>A reason made from an UnauthorizedAccessException naming a course path holds no path.</summary>
+    [Fact]
+    public void AReasonFromADeniedCoursePathHoldsNoPath()
+    {
+        string reason = RestoreSwap.ReasonWithoutStagingPaths(
+            new UnauthorizedAccessException(@"Access to the path 'C:\Users\t\Teaching\courses\ICS3U\index.md' is denied."));
+        Assert.DoesNotContain("\\", reason);
+        Assert.DoesNotContain("ICS3U", reason);
+    }
+
+    private static void AssertLeftAsItWasWithNoPath(string said)
+    {
+        string opening = RestoreWholeCourseWording.LeftAsItWas(Code, "");
+        Assert.StartsWith(opening, said, StringComparison.Ordinal);
+        string reason = said.Substring(opening.Length);
+        Assert.False(string.IsNullOrWhiteSpace(reason), "no reason was given");
+        Assert.DoesNotContain("\\", reason);
+        Assert.DoesNotContain(".internal", reason);
+    }
+
+    private static void AssertNoStagingLeft(string courses)
+    {
+        string restoring = Path.Combine(courses, ".internal", RestoreSwap.RestoringName);
+        Assert.True(!Directory.Exists(restoring) || Directory.GetFileSystemEntries(restoring).Length == 0,
+            "a staging folder was left: " + (Directory.Exists(restoring) ? string.Join(", ", Directory.GetFileSystemEntries(restoring)) : ""));
+    }
+
+    private static SortedDictionary<string, string> BytesIn(string folder)
+    {
+        var found = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (string file in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))
+            found[Path.GetRelativePath(folder, file)] = Convert.ToBase64String(File.ReadAllBytes(file));
+        return found;
+    }
+
+    private static void AssertSameBytes(SortedDictionary<string, string> before, SortedDictionary<string, string> after)
+    {
+        Assert.Equal(before.Keys, after.Keys);
+        foreach (var pair in before)
+            Assert.True(after[pair.Key] == pair.Value, $"{pair.Key} changed");
     }
 
     // ---- Own facts

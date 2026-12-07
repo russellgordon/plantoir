@@ -153,6 +153,9 @@ public static class RestoreSwap
 
         /// <summary>The backup could not be used; nothing of the course was touched.</summary>
         public sealed class Unreadable(string reason) : Failure(reason) { public string Reason { get; } = reason; }
+
+        /// <summary>The disk ran out of room while the backup was unpacked (<c>diskFullCases</c>); nothing of the course was touched.</summary>
+        public sealed class NoSpace() : Failure("the disk ran out of room while the backup was opened");
     }
 
     /// <summary>Thrown by <see cref="Swap"/>: how many moves were made, the one that failed, and why.</summary>
@@ -1357,6 +1360,8 @@ public static class RestoreSwap
     /// </summary>
     public static string ReasonWithoutStagingPaths(Exception error) =>
         MentionsStaging(error.Message) ? "a file could not be moved" : error.Message;
+
+    public static bool SaysTheDiskIsFull(Exception? error) => throw new NotImplementedException();
 
     /// <summary>Whether a sentence names a staging folder (the mac's <c>mentionsStaging</c>).</summary>
     public static bool MentionsStaging(string text)
