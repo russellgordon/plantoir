@@ -54,7 +54,7 @@ internal sealed record UndoReading
 /// </summary>
 internal sealed class UndoJournal
 {
-    private static readonly Regex SegmentName = new(@"^journal-(\d{6})\.jsonl$", RegexOptions.CultureInvariant);
+    private static readonly Regex SegmentName = new(@"^journal-([0-9]{6})\.jsonl$", RegexOptions.CultureInvariant);
 
     /// <summary>The live wait for the lock (<c>rule.oneLock</c>: 2 seconds).</summary>
     internal static readonly TimeSpan LiveWait = TimeSpan.FromSeconds(2);
