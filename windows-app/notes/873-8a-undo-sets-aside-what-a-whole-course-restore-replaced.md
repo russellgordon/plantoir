@@ -20,7 +20,9 @@ The settle of a `done` record sets the course's steps aside before it finishes; 
 
 ## Red lines and runs (VM B)
 
-RESULTS
+Tests first cd4ffa018, VM B: app build x64 succeeded; `UndoRestoreSetAsideSectionTests` 4 failed of 21 (wholly inside, across two courses, another course's step, busy list; the put-back case green before and after, as it should be); `RestoreSettleTests` 4 failed of 49 (`done` settle sets aside, one course leaves another's, one course leaves no-record, blocked put-back into the claim); `ASwappingRecordPutBackSetsNothingAside` green before and after.
+
+Code 3c3493ff1 then 1dc7a9edb (two test set-ups corrected: the other course's step written as a raw begin line after the door's own recovery had settled it; the blocked put-back made by a file held open, since a missing aside file is judged `keep`, not put back). VM B, once each: app build succeeded; `UndoRestoreSetAsideSectionTests` 21/21, `RestoreSettleTests` 49/49, `RestoreWholeCourseContractTests` 110/110, `RestoreTrailTests` 11/11, `RestoreRecordTests` 13/13, `NamedGapLedgerTests` 8/8, `UndoWriterScanTests` 5/5, `UndoOpKindsContractTests` 78/78, `UndoStackContractTests` 125/125, `UndoRestoreSetAsideTests` 11/11. `RestoreKillTests` 32 of 33: `AKilledWholeCourseRestoreLosesNothingAndTheNextReadingSettlesIt(point: "record:unpacking")` failed twice in VM B (its message not captured by `winvm.sh suite`); a kill row, the clerk's on the PC; not investigated within the budget. Whether it fails at 0dcb5fef4 in VM B too is the first thing to check.
 
 ## Must-fail lines
 
