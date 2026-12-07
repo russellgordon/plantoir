@@ -1,0 +1,23 @@
+785b-6d must-fail log. Each sabotage built and run (ReferenceCreationTests + ReferenceReplacerTests), then restored by git checkout (0 tracked files changed after each). M1 with M3 in one build and M2 with M4 in another: each pair touches different tests, so every failing line below belongs to one sabotage.
+
+M1 (ReferenceZipSource.putPicturesBack returns nil at once: no fill) and M3 (namesABackupHolds adds every listed picture, never asking pathsNotHeld): .dd/run-m1m3.log
+  M1 lines: ReferenceCreationTests.swift:1003, :1005 (and :1028, :1032: with no fill there is no refusal either)
+  M3 lines: ReferenceReplacerTests.swift:1108, :1109, :1111
+    ReferenceCreationTests.swift:1003: error: -[QuartzTeachersTests.ReferenceCreationTests testImportingASmallBackupBringsItsPictures] : XCTAssertEqual failed: ("nil") is not equal to ("Optional(21 bytes)") - The picture did not come in with the course.
+    ReferenceCreationTests.swift:1005: error: -[QuartzTeachersTests.ReferenceCreationTests testImportingASmallBackupBringsItsPictures] : XCTAssertFalse failed - The list is left beside the course.
+    ReferenceCreationTests.swift:1028: error: -[QuartzTeachersTests.ReferenceCreationTests testImportingASmallBackupWithNoPicturesFoundIsRefused] : XCTAssertEqual failed: ("opened(courseFolderURL: file:///private/var/folders/23/hdyncr1d1j74cglsgvqbd0t40000gn/T
+    ReferenceCreationTests.swift:1032: error: -[QuartzTeachersTests.ReferenceCreationTests testImportingASmallBackupWithNoPicturesFoundIsRefused] : XCTAssertEqual failed: ("["Plantoir-reference-zip-07957D93-9C2A-4705-892C-41D78BBFA3E2"]") is not equal to ("[]"
+    ReferenceReplacerTests.swift:1108: error: -[QuartzTeachersTests.ReferenceReplacerTests testAReplaceRefusesASmallBackupWhosePictureIsNotHeld] : XCTAssertEqual failed: ("nil") is not equal to ("Optional("backupIsIncomplete")")
+    ReferenceReplacerTests.swift:1109: error: -[QuartzTeachersTests.ReferenceReplacerTests testAReplaceRefusesASmallBackupWhosePictureIsNotHeld] : XCTAssertEqual failed: ("Optional("new")") is not equal to ("Optional("old")") - The old course was touched.
+    ReferenceReplacerTests.swift:1111: error: -[QuartzTeachersTests.ReferenceReplacerTests testAReplaceRefusesASmallBackupWhosePictureIsNotHeld] : XCTAssertEqual failed: ("nil") is not equal to ("Optional(21 bytes)") - The old course's picture was touched.
+
+M2 (SharedMediaStore.putPicturesBack fills when canBeRestored is false) and M4 (backupThatHolds calls zipListing again): .dd/run-m2m4.log
+  M2 lines: ReferenceCreationTests.swift:1028, :1032
+  M4 lines: ReferenceReplacerTests.swift:1136, :1137, :1138
+    ReferenceCreationTests.swift:1028: error: -[QuartzTeachersTests.ReferenceCreationTests testImportingASmallBackupWithNoPicturesFoundIsRefused] : XCTAssertEqual failed: ("opened(courseFolderURL: file:///private/var/folders/23/hdyncr1d1j74cglsgvqbd0t40000gn/T
+    ReferenceCreationTests.swift:1032: error: -[QuartzTeachersTests.ReferenceCreationTests testImportingASmallBackupWithNoPicturesFoundIsRefused] : XCTAssertEqual failed: ("["Plantoir-reference-zip-F8BABC96-A712-457E-ADFD-A69B9A611A06"]") is not equal to ("[]"
+    ReferenceReplacerTests.swift:1136: error: -[QuartzTeachersTests.ReferenceReplacerTests testTheSettleFindsASmallBackupThatHoldsTheOldCopy] : XCTAssertEqual failed: ("0") is not equal to ("1")
+    ReferenceReplacerTests.swift:1137: error: -[QuartzTeachersTests.ReferenceReplacerTests testTheSettleFindsASmallBackupThatHoldsTheOldCopy] : XCTAssertEqual failed: ("nil") is not equal to ("Optional("ICS3U-2025_backup_2026-12-06_101500_shared-media.zip")")
+    ReferenceReplacerTests.swift:1138: error: -[QuartzTeachersTests.ReferenceReplacerTests testTheSettleFindsASmallBackupThatHoldsTheOldCopy] : XCTAssertFalse failed - The old copy was not tidied away.
+
+4 of 4 RED.

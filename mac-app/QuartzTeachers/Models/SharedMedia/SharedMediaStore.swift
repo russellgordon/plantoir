@@ -808,6 +808,45 @@ nonisolated struct SharedMediaStore: Sendable {
 
     // MARK: - Functions: putting a small backup's Media back
 
+    /// The store a backup's pictures are kept in: the one of the working
+    /// folder the backup sits in, `<courses>/_backups/<CODE>/<zip>`, so the
+    /// `courses` folder three folders above the zip. A zip from anywhere
+    /// else gets a store that holds nothing it lists (785b-6d).
+    static func forBackup(at zipURL: URL) -> SharedMediaStore {
+        let codeFolderURL: URL = zipURL.deletingLastPathComponent()
+        let backupsFolderURL: URL = codeFolderURL.deletingLastPathComponent()
+        let coursesDirectoryURL: URL = backupsFolderURL.deletingLastPathComponent()
+        return SharedMediaStore(coursesDirectoryURL: coursesDirectoryURL)
+    }
+
+    /// The one filling every door that unpacks a whole backup shares (the
+    /// whole-course restore, 785b-6a; Import for Reference, 785b-6d): reads
+    /// the list the backup unpacked into `unpackedURL` carried (none: a
+    /// whole zip, and nothing is asked of the store), starts the restore
+    /// (`holding` receives it at once, so the caller lets go of the lock
+    /// whatever happens next), and fills the course at `payloadURL` when
+    /// any listed picture can be found. Returns the paths (inside the
+    /// course) not put back. When none can be found nothing is filled and
+    /// the marker stays, so `refuseUnlessItsMediaWasPutBack` refuses.
+    func putPicturesBack(
+        unpackedAt unpackedURL: URL,
+        intoCourseAt payloadURL: URL,
+        currentCourseFolderURL: URL?,
+        backupFileName: String,
+        holding: (SharedMediaRestore) -> Void
+    ) throws -> [String] {
+        guard let list = try SharedMediaStore.list(inUnpackedBackupAt: unpackedURL, backupFileName: backupFileName) else {
+            return []
+        }
+        let restore: SharedMediaRestore = beginRestore(of: list, currentCourseFolderURL: currentCourseFolderURL)
+        holding(restore)
+        if !restore.canBeRestored {
+            return []
+        }
+        let filled: SharedMediaRestore.Filled = try restore.fill(intoCourseAt: payloadURL, backupFileName: backupFileName)
+        return filled.missing
+    }
+
     /// Starts putting a small backup's Media back: takes the shared lock
     /// (so no sweep runs until `end()`), and finds each listed file, in the
     /// store first, then in the course's CURRENT Media folder, checking

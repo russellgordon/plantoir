@@ -1050,3 +1050,92 @@ final class ReferenceReplacerTests: XCTestCase {
         return found
     }
 }
+
+extension ReferenceReplacerTests {
+
+    // MARK: - A small backup before a replace (785b-6d)
+
+    /// The reference course holds `Media/diagram.png` too; the backup saved
+    /// before the replace is a small one. `withoutThePicture` removes the
+    /// picture's file from the store once the backup is written.
+    func replaceWithASmallBackup(withoutThePicture: Bool) async throws -> String? {
+        try prepareWorkingFolder()
+        // The picture is added after the course was locked, so it is not
+        // locked itself: writing a small backup of a LOCKED picture is
+        // 5b's to settle (see this piece's notes, "Left for the next piece").
+        let mediaURL: URL = oldURL.appendingPathComponent("Media")
+        try FileManager.default.createDirectory(at: mediaURL, withIntermediateDirectories: true)
+        try SmallReferenceBackupFixture.diagram.write(to: mediaURL.appendingPathComponent("diagram.png"))
+        try stageTheNewCourse()
+
+        var world: ReferenceReplacer.World = ReferenceReplacerTests.quietWorld()
+        world.backUp = { course, coursesDirectoryURL, occasion in
+            XCTAssertEqual(occasion, .beforeAnAction)
+            let zipURL: URL = try SmallReferenceBackupFixture.writeSmallBackup(
+                ofCourseAt: course.directoryURL, courseCode: course.code, coursesDirectoryURL: coursesDirectoryURL
+            )
+            if withoutThePicture {
+                try SmallReferenceBackupFixture.emptyTheStore(of: coursesDirectoryURL)
+            }
+            return zipURL
+        }
+        var said: String?
+        do {
+            _ = try await ReferenceReplacer.replace(
+                ReferenceReplacer.Asked(folderName: "ICS3U-2025", source: "a test course"),
+                withStagedAt: stagingURL,
+                coursesDirectoryURL: coursesDirectoryURL,
+                world: world
+            )
+        } catch let problem as ReferenceReplacer.Problem {
+            said = problem.wordingKey
+        }
+        ReferenceStaging.giveBack("ICS3U-2025", inCoursesDirectory: coursesDirectoryURL)
+        return said
+    }
+
+    func testAReplaceTrustsASmallBackupThatHoldsEveryPicture() async throws {
+        let said: String? = try await replaceWithASmallBackup(withoutThePicture: false)
+
+        XCTAssertNil(said, "The replace was refused.")
+        XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "new")
+    }
+
+    /// A guard, green on the base.
+    func testAReplaceRefusesASmallBackupWhosePictureIsNotHeld() async throws {
+        let said: String? = try await replaceWithASmallBackup(withoutThePicture: true)
+
+        XCTAssertEqual(said, "backupIsIncomplete")
+        XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "old", "The old course was touched.")
+        let picture: Data? = try? Data(contentsOf: oldURL.appendingPathComponent("Media/diagram.png"))
+        XCTAssertEqual(picture, SmallReferenceBackupFixture.diagram, "The old course's picture was touched.")
+    }
+
+    /// The settle of a replace that stopped after the new course was renamed
+    /// in: a small backup of the old copy, whose picture the store holds,
+    /// holds it, so the old copy is tidied away.
+    func testTheSettleFindsASmallBackupThatHoldsTheOldCopy() throws {
+        try prepareWorkingFolder()
+        let fileManager: FileManager = FileManager.default
+        ReferenceLock.clearLock(at: oldURL)
+        try fileManager.moveItem(at: oldURL, to: asideURL)
+        try SmallReferenceBackupFixture.writeCourse(at: asideURL, says: "old")
+        try ReferenceReplacerTests.writeCourse(at: oldURL, reference: true, says: "new")
+        // The backup was made under the course's own name, before it moved aside.
+        let source: URL = rootURL.appendingPathComponent("zip-source").appendingPathComponent("ICS3U-2025")
+        try fileManager.createDirectory(at: source.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fileManager.copyItem(at: asideURL, to: source)
+        _ = try SmallReferenceBackupFixture.writeSmallBackup(
+            ofCourseAt: source, courseCode: "ICS3U-2025", coursesDirectoryURL: coursesDirectoryURL
+        )
+
+        let outcomes: [ReferenceReplacer.SweepOutcome] = ReferenceReplacer.sweepLeftovers(
+            inCoursesDirectory: coursesDirectoryURL
+        )
+
+        XCTAssertEqual(outcomes.count, 1)
+        XCTAssertEqual(outcomes.first?.backupFileName, SmallReferenceBackupFixture.smallZipName)
+        XCTAssertFalse(fileManager.fileExists(atPath: asideURL.path), "The old copy was not tidied away.")
+        XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "new")
+    }
+}
