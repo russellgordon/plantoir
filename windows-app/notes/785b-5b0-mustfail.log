@@ -1,0 +1,38 @@
+785b-5b0 must-fail log. Each sabotage built and run over the piece's ten classes (.dd/run.sh), then restored by git checkout (0 tracked files changed after each). Run A held F1, F3 and F4 together and run B F2, F5 and F6: within a run each sabotage turns different tests red, so every line below belongs to one sabotage. Sabotage text in .dd/sabotage.py.
+
+F1 (SharedMediaFiles.copy does not clear a clone's flags): SharedMediaStoreTests testASmallBackupOfALockedCourseIsKeptAndPutBack, testARestoreFillsFromALockedLiveCourse, testTheStoresTemporaryFilesAreRemovableAfterAFailure; ReferenceReplacerTests testAReplaceTrustsASmallBackupThatHoldsEveryPicture (couldNotBackUp), testAReplaceRefusesASmallBackupWhosePictureIsNotHeld. RED.
+F3 (no AppLog.restore line in problemWhenTheUnpackerFails): CourseRestorerStagedTests testTheUnpackersOwnWordsGoToTheAppLog :839, :840. RED.
+F4 (zipTrailLine without the zip's name): ReferenceImportTests testARefusedZipsTrailLineNamesItsRealFile :1363. RED.
+Run A (.dd/run-mA.log):
+    CourseRestorerStagedTests.swift:839: error: -[QuartzTeachersTests.CourseRestorerStagedTests testTheUnpackersOwnWordsGoToTheAppLog] : XCTAssertTrue failed - the unpacker's words are not written to the app's log
+    CourseRestorerStagedTests.swift:840: error: -[QuartzTeachersTests.CourseRestorerStagedTests testTheUnpackersOwnWordsGoToTheAppLog] : XCTAssertTrue failed - the unpacker's words name a file: private in the log
+    ReferenceImportTests.swift:1363: error: -[QuartzTeachersTests.ReferenceImportTests testARefusedZipsTrailLineNamesItsRealFile] : XCTAssertTrue failed - a zip was not read for reference — The sentence shown.
+    ReferenceReplacerTests.swift:1110: error: -[QuartzTeachersTests.ReferenceReplacerTests testAReplaceRefusesASmallBackupWhosePictureIsNotHeld] : XCTAssertEqual failed: ("Optional("couldNotBackUp")") is not equal to ("Optional("backupIsIncompl
+    ReferenceReplacerTests.swift:1102: error: -[QuartzTeachersTests.ReferenceReplacerTests testAReplaceTrustsASmallBackupThatHoldsEveryPicture] : XCTAssertNil failed: "couldNotBackUp" - The replace was refused.
+    ReferenceReplacerTests.swift:1103: error: -[QuartzTeachersTests.ReferenceReplacerTests testAReplaceTrustsASmallBackupThatHoldsEveryPicture] : XCTAssertEqual failed: ("Optional("old")") is not equal to ("Optional("new")")
+    SharedMediaStoreTests.swift:1168: error: -[QuartzTeachersTests.SharedMediaStoreTests testARestoreFillsFromALockedLiveCourse] : XCTAssertEqual failed: ("["Media/diagram.png", "Media/unit 2/graph.png"]") is not equal to ("[]") - every picture
+    SharedMediaStoreTests.swift:1169: error: -[QuartzTeachersTests.SharedMediaStoreTests testARestoreFillsFromALockedLiveCourse] : XCTAssertEqual failed: ("0") is not equal to ("2")
+    SharedMediaStoreTests.swift:1170: error: -[QuartzTeachersTests.SharedMediaStoreTests testARestoreFillsFromALockedLiveCourse] : XCTAssertEqual failed: ("["Media/unit 2/.incoming-D279207B-6279-4DD6-AD56-2310F18387A0", "Media/.incoming-1780B7F
+    SharedMediaStoreTests.swift:1173: error: -[QuartzTeachersTests.SharedMediaStoreTests testARestoreFillsFromALockedLiveCourse] : XCTAssertEqual failed: ("nil") is not equal to ("Optional(900 bytes)") - Media/diagram.png
+    SharedMediaStoreTests.swift:1174: error: -[QuartzTeachersTests.SharedMediaStoreTests testARestoreFillsFromALockedLiveCourse] : XCTAssertEqual failed: ("4294967295") is not equal to ("0") - Media/diagram.png comes back unlocked
+    SharedMediaStoreTests.swift:1173: error: -[QuartzTeachersTests.SharedMediaStoreTests testARestoreFillsFromALockedLiveCourse] : XCTAssertEqual failed: ("nil") is not equal to ("Optional(700 bytes)") - Media/unit 2/graph.png
+    SharedMediaStoreTests.swift:1174: error: -[QuartzTeachersTests.SharedMediaStoreTests testARestoreFillsFromALockedLiveCourse] : XCTAssertEqual failed: ("4294967295") is not equal to ("0") - Media/unit 2/graph.png comes back unlocked
+    SharedMediaStoreTests.swift:1095: error: -[QuartzTeachersTests.SharedMediaStoreTests testASmallBackupOfALockedCourseIsKeptAndPutBack] : failed: caught error: "couldNotSave("Operation not permitted")"
+    SharedMediaStoreTests.swift:1201: error: -[QuartzTeachersTests.SharedMediaStoreTests testTheStoresTemporaryFilesAreRemovableAfterAFailure] : failed - tidies true: expected storeCopyDidNotMatch, got couldNotSave("Operation not permitted")
+    SharedMediaStoreTests.swift:1207: error: -[QuartzTeachersTests.SharedMediaStoreTests testTheStoresTemporaryFilesAreRemovableAfterAFailure] : XCTAssertEqual failed: ("["files/16/.incoming-587D2D9B-73A6-49B4-957A-17FBE3DBE2BB"]") is not equal
+    SharedMediaStoreTests.swift:1213: error: -[QuartzTeachersTests.SharedMediaStoreTests testTheStoresTemporaryFilesAreRemovableAfterAFailure] : XCTAssertEqual failed: ("2") is not equal to ("0") - files/16/.incoming-587D2D9B-73A6-49B4-957A-17F
+    SharedMediaStoreTests.swift:1214: error: -[QuartzTeachersTests.SharedMediaStoreTests testTheStoresTemporaryFilesAreRemovableAfterAFailure] : XCTAssertNoThrow failed: threw error "Error Domain=NSCocoaErrorDomain Code=513 "“.incoming-587D2D9B
+    SharedMediaStoreTests.swift:1201: error: -[QuartzTeachersTests.SharedMediaStoreTests testTheStoresTemporaryFilesAreRemovableAfterAFailure] : failed - tidies false: expected storeCopyDidNotMatch, got couldNotSave("Operation not permitted")
+    SharedMediaStoreTests.swift:1213: error: -[QuartzTeachersTests.SharedMediaStoreTests testTheStoresTemporaryFilesAreRemovableAfterAFailure] : XCTAssertEqual failed: ("2") is not equal to ("0") - files/22/.incoming-42F53228-F662-4C4A-AC83-656
+    SharedMediaStoreTests.swift:1214: error: -[QuartzTeachersTests.SharedMediaStoreTests testTheStoresTemporaryFilesAreRemovableAfterAFailure] : XCTAssertNoThrow failed: threw error "Error Domain=NSCocoaErrorDomain Code=513 "“.incoming-42F53228
+
+F2 (no saysTheDiskIsFull check): CourseRestorerStagedTests testASectionUnpackOnAFullDiskSaysTheDiskIsFull :806. RED.
+F5 (one picture said in the plural): RestoreWholeCourseContractTests :553, WholeCourseRestoreDoorTests :237. RED.
+F6 (the import never lets go of the store: restore retained instead of end()): ReferenceCreationTests testImportingASmallBackupBringsItsPictures :1017. RED.
+Run B (.dd/run-mB.log):
+    CourseRestorerStagedTests.swift:806: error: -[QuartzTeachersTests.CourseRestorerStagedTests testASectionUnpackOnAFullDiskSaysTheDiskIsFull] : XCTAssertEqual failed: ("The archive could not be opened: it is damaged or incomplete") is not equ
+    ReferenceCreationTests.swift:1017: error: -[QuartzTeachersTests.ReferenceCreationTests testImportingASmallBackupBringsItsPictures] : XCTAssertNotNil failed - The import still holds the store.
+    RestoreWholeCourseContractTests.swift:553: error: -[QuartzTeachersTests.RestoreWholeCourseContractTests testEverySentenceIsTheContractsTemplate] : XCTAssertEqual failed: ("Some pictures from the backup could not be found, so they were not p
+    WholeCourseRestoreDoorTests.swift:237: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testTheRestoredAlertNamesThePicturesNotPutBack] : XCTAssertTrue failed - Some pictures from the backup could not be found, so they were not put 
+
+6 of 6 RED.
