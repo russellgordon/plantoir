@@ -1,0 +1,140 @@
+using Plantoir.Core.Models;
+using Plantoir.Core.Undo;
+
+namespace Plantoir.Tests;
+
+/// <summary>
+/// #899 W8b-19a4a: a Debug build's hold on a Rename folder, for the UI test
+/// that sees a rename under way from a second window. The hook
+/// (<c>SpecialFolderRenamer.HoldsItsPlanForTestsUntil</c>) holds every
+/// <c>Rename</c> after its claim is taken and before its plan reads
+/// anything, until a release file exists; it waits on the file's creation,
+/// never a sleep or a poll. It and the app's argument that sets it exist only
+/// in a Debug build.
+/// </summary>
+[Collection(SharedActivityState.Name)]
+public sealed class RenameFolderHeldForTestsTests : IDisposable
+{
+    // MARK: - Stored properties
+
+    private readonly string _root = RunOwnedTempFolders.Create("plantoir-rename-held-");
+
+    private const string Settings =
+        "{\"course_code\":\"ICS3U\",\"num_sections\":2,\"section_numbers\":[1,2],\"per_section_folders\":[\"All Classes\",\"Tasks\"],"
+        + "\"shared_folders\":[\"Concepts\"],\"hidden\":[],\"expandable\":[\"Concepts\",\"Tasks\"]}";
+
+    // MARK: - Computed properties
+
+    private string Folder => Path.Combine(_root, "wf");
+    private string CourseFolder => Path.Combine(Folder, "courses", "ICS3U");
+    private string ConfigPath => Path.Combine(CourseFolder, "course_config.json");
+    private string ListFolder => Path.Combine(_root, "state", "undo");
+    private string ReleaseFile => Path.Combine(_root, "release", "go");
+
+    // MARK: - Initializer
+
+    public RenameFolderHeldForTestsTests()
+    {
+        CourseActivity.Reset();
+        Directory.CreateDirectory(CourseFolder);
+        Directory.CreateDirectory(Path.GetDirectoryName(ReleaseFile)!);
+        File.WriteAllText(Path.Combine(Folder, Workspace.MarkerLauncher), "");
+        File.WriteAllText(ConfigPath, Settings);
+        Directory.CreateDirectory(Path.Combine(CourseFolder, "section1", "Tasks"));
+        File.WriteAllText(Path.Combine(CourseFolder, "section1", "Tasks", "Quiz 1.md"), "Quiz one.\n");
+        Directory.CreateDirectory(Path.Combine(CourseFolder, "section2", "Tasks"));
+    }
+
+    // MARK: - Functions
+
+    public void Dispose()
+    {
+#if DEBUG
+        // However the test ends, nothing stays held.
+        if (!File.Exists(ReleaseFile)) File.WriteAllText(ReleaseFile, "");
+        SpecialFolderRenamer.HoldsItsPlanForTestsUntil = null;
+#endif
+        CourseActivity.Reset();
+        try { Directory.Delete(_root, recursive: true); } catch { }
+    }
+
+    private static string Source(params string[] parts) =>
+        File.ReadAllText(Path.Combine(new[] { ContractLoader.RepositoryRoot, "windows-app" }.Concat(parts).ToArray()));
+
+    /// <summary>Every place <paramref name="name"/> occurs in <paramref name="source"/> lies between a <c>#if DEBUG</c> and its <c>#endif</c> (no <c>#else</c> between).</summary>
+    private static void OnlyInsideDebug(string source, string name, string file)
+    {
+        int found = 0;
+        int at = source.IndexOf(name, StringComparison.Ordinal);
+        while (at >= 0)
+        {
+            found++;
+            int opened = source.LastIndexOf("#if DEBUG", at, StringComparison.Ordinal);
+            Assert.True(opened >= 0, $"{name} in {file} at {at} is not inside #if DEBUG");
+            string between = source.Substring(opened, at - opened);
+            Assert.False(between.Contains("#endif", StringComparison.Ordinal) || between.Contains("#else", StringComparison.Ordinal),
+                         $"{name} in {file} at {at} is outside its #if DEBUG block");
+            at = source.IndexOf(name, at + name.Length, StringComparison.Ordinal);
+        }
+        Assert.True(found > 0, $"{name} is not in {file}");
+    }
+
+    /// <summary>The rename as the sheet runs it, through a test's own list and door, asking the claim's swap question.</summary>
+    private RenameOutcome RenameAsTheSheetDoes(CourseActivity.FolderRenameClaim claim)
+    {
+        var list = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null);
+        var door = new UndoDoor(list.Journal, list.Mode, list.Maintainers, null, trail: list.Trail);
+        return SpecialFolderRenamer.Rename("Tasks", "Assessments", FolderScope.PerSection, CourseFolder, new[] { 1, 2 },
+                                           null, false, list, door, () => CourseActivity.RenameSwapBegins(claim));
+    }
+
+#if DEBUG
+    // (a) The hold.
+
+    [Fact]
+    public async Task AHeldRenameReadsNothingAndKeepsItsClaimUntilTheReleaseFileExists()
+    {
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Held() => held.TrySetResult();
+        SpecialFolderRenamer.HoldsItsPlanForTestsUntil = ReleaseFile;
+        SpecialFolderRenamer.PlanIsHeldForTests += Held;
+        try
+        {
+            Task<RenameOutcome> rename = Task.Run(() => SpecialFolderRenamer.RenameHoldingTheCourse(Folder, "ICS3U", claim =>
+                Task.FromResult(RenameAsTheSheetDoes(claim))));
+
+            // The probe: the hold says it has begun; nothing has moved and the claim holds.
+            await held.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            Assert.False(rename.IsCompleted, "the plan ran on");
+            Assert.True(Directory.Exists(Path.Combine(CourseFolder, "section1", "Tasks")), "the plan did not move the folder");
+            Assert.False(Directory.Exists(Path.Combine(CourseFolder, "section1", "Assessments")));
+            string sentence = ContractLoader.LoadJson("shared-rules.json")["undo"]!["wording"]!["renameFolderUnderWay"]!.ToString();
+            Assert.Equal(sentence.Replace("{course}", "ICS3U"), CourseActivity.FolderRenameRefusal(Folder, "ICS3U"));
+
+            File.WriteAllText(ReleaseFile, "");
+            await rename.WaitAsync(TimeSpan.FromSeconds(60));
+
+            Assert.True(Directory.Exists(Path.Combine(CourseFolder, "section1", "Assessments")), "the rename finished once let go");
+            Assert.Null(CourseActivity.FolderRenameRefusal(Folder, "ICS3U"));
+        }
+        finally
+        {
+            SpecialFolderRenamer.PlanIsHeldForTests -= Held;
+        }
+    }
+#endif
+
+    // (b) A Debug build only.
+
+    [Fact]
+    public void TheArgumentAndTheHookExistOnlyInADebugBuild()
+    {
+        // Spelled in two halves so the argument's name stays in the app and the UI class only.
+        string argument = "--rename-folder-holds-its-plan" + "-for-tests";
+        OnlyInsideDebug(Source("Plantoir", "App.xaml.cs"), argument, "App.xaml.cs");
+        string renamer = Source("Plantoir.Core", "Models", "SpecialFolderRenamer.cs");
+        OnlyInsideDebug(renamer, "HoldsItsPlanForTestsUntil", "SpecialFolderRenamer.cs");
+        OnlyInsideDebug(renamer, "HoldThePlanForTests", "SpecialFolderRenamer.cs");
+        OnlyInsideDebug(renamer, "PlanIsHeldForTests", "SpecialFolderRenamer.cs");
+    }
+}
