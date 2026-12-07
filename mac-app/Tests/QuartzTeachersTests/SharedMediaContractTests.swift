@@ -38,18 +38,60 @@ final class SharedMediaContractTests: XCTestCase {
         }
     }
 
-    /// The frozen parser is still today's: until 785b, `BackupItem.from`
-    /// must agree with it on every name case, small ones included, so no
-    /// version of the app lists a small backup it cannot restore (#785 plan
-    /// review, amendment 7).
+    /// Today's parser lists a small backup exactly as its whole twin would
+    /// be listed (THE MODEL, line 1: every backup in the list is a whole
+    /// course at a point in time), and every RELEASED parser still lists no
+    /// small backup at all, so an older version never restores one without
+    /// its pictures (785b-5a-1).
     @MainActor
-    func testTodaysParserLeavesSmallBackupsUnlisted() throws {
+    func testTodaysParserListsASmallBackupAsItsWholeTwin() throws {
         let shared: [String: Any] = try SharedMediaContractTests.sharedMedia()
         for testCase in try XCTUnwrap(shared["nameCases"] as? [[String: Any]]) {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
-            let listed: Bool = BackupItem.from(fileURL: URL(fileURLWithPath: "/x/\(name)"), courseCode: "ICS3U") != nil
-            XCTAssertEqual(listed, FrozenBackupNames.isListed(name, courseCode: "ICS3U"), name)
+            let small: Bool = try XCTUnwrap(testCase["small"] as? Bool)
+            let listedAs: String? = testCase["listedAs"] as? String
+            XCTAssertTrue(testCase.keys.contains("listedAs"), "\(name): the case says how it is listed")
+            let listed: BackupItem? = BackupItem.from(
+                fileURL: URL(fileURLWithPath: "/x/\(name)"), courseCode: "ICS3U"
+            )
+            XCTAssertEqual(listed != nil, listedAs != nil, "\(name): listed exactly when the contract says")
+            if small {
+                XCTAssertFalse(
+                    FrozenBackupNames.isListed(name, courseCode: "ICS3U"),
+                    "\(name): no released Plantoir lists a small backup"
+                )
+            }
+            guard let listed, let listedAs else {
+                continue
+            }
+            let twin: BackupItem = try XCTUnwrap(
+                BackupItem.from(fileURL: URL(fileURLWithPath: "/x/\(listedAs)"), courseCode: "ICS3U"),
+                "\(listedAs): the whole twin is a backup"
+            )
+            XCTAssertEqual(listed.courseCode, twin.courseCode, name)
+            XCTAssertEqual(listed.backedUpAt, twin.backedUpAt, name)
+            XCTAssertEqual(listed.maker, twin.maker, name)
+            XCTAssertEqual(listed.title, twin.title, name)
+            let nouns: [ClassNoun] = [.class, .meeting]
+            for noun in nouns {
+                XCTAssertEqual(listed.subtitle(noun: noun), twin.subtitle(noun: noun), name)
+                XCTAssertEqual(listed.keptDescription(noun: noun), twin.keptDescription(noun: noun), name)
+            }
+            XCTAssertEqual(listed.symbolName, twin.symbolName, name)
         }
+    }
+
+    /// What a sentence shows for a small backup is what it shows for its
+    /// whole twin (piece 4 took the ending off itself; this guards the one
+    /// reader that replaced it).
+    func testASmallBackupIsShownInSentencesAsItsWholeTwin() {
+        let small: String = "ICS3U_backup_2026-11-13_183800_assistant-section1_shared-media.zip"
+        let whole: String = "ICS3U_backup_2026-11-13_183800_assistant-section1.zip"
+        let shownForSmall: (code: String, when: String) = SharedMediaWording.shownInBackups(small)
+        let shownForWhole: (code: String, when: String) = SharedMediaWording.shownInBackups(whole)
+        XCTAssertEqual(shownForSmall.code, shownForWhole.code)
+        XCTAssertEqual(shownForSmall.when, shownForWhole.when)
+        XCTAssertNotEqual(shownForSmall.when, SharedMediaWording.whenNotRead)
     }
 
     // MARK: - The sweep

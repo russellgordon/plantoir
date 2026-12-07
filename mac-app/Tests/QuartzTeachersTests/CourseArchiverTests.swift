@@ -33,6 +33,42 @@ final class CourseArchiverTests: XCTestCase {
         return (course: course, coursesURL: coursesURL)
     }
 
+    /// Small copies are counted with whole ones of the same maker: six small
+    /// assistant copies and one whole keep the five newest of the seven,
+    /// small and whole alike (785b-5a-1, THE MODEL line 1).
+    @MainActor
+    func testSmallAndWholeAssistantCopiesArePrunedTogether() throws {
+        let coursesURL: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("cq4t-prune-\(UUID().uuidString)")
+            .appendingPathComponent("courses")
+        removeWhenTestEnds(coursesURL.deletingLastPathComponent())
+        let folderURL: URL = coursesURL.appendingPathComponent("_backups").appendingPathComponent("ICS3U")
+        try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+
+        // Newest first: days 1 to 7 ago; the whole one is the third newest.
+        var namesNewestFirst: [String] = []
+        let secondsPerDay: TimeInterval = 24 * 60 * 60
+        for daysAgo in 1...7 {
+            let moment: Date = Date().addingTimeInterval(-secondsPerDay * TimeInterval(daysAgo))
+            let stamp: String = ArchiveStamp.text(for: moment)
+            var name: String = "ICS3U_backup_\(stamp)_assistant-section1_shared-media.zip"
+            if daysAgo == 3 {
+                name = "ICS3U_backup_\(stamp)_assistant-section1.zip"
+            }
+            namesNewestFirst.append(name)
+            try Data("planted".utf8).write(to: folderURL.appendingPathComponent(name))
+        }
+
+        CourseArchiver.pruneBackups(forCourseCode: "ICS3U", coursesDirectoryURL: coursesURL)
+
+        for (position, name) in namesNewestFirst.enumerated() {
+            let stillThere: Bool = FileManager.default.fileExists(
+                atPath: folderURL.appendingPathComponent(name).path
+            )
+            XCTAssertEqual(stillThere, position < 5, "\(name): the five newest are kept, small or whole")
+        }
+    }
+
     @MainActor
     func testRemovingASectionArchivesItAndUpdatesTheCourse() async throws {
         let fixture = try makeCourse()
