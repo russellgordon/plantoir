@@ -13937,7 +13937,12 @@ piece 785b moves the automatic backups onto it. The code is
   from the course's parent folder (`openat`, `fstatat`), as zip resolves them
   from its working folder, so a link above the working folder does not stop
   the walk one level early. More than 200,000 entries refuses the small
-  backup. Until the implementation review (W1) the walk skipped any folder it
+  backup, and so does a file or folder whose path the list's own rule
+  (`SharedMediaList.isSafeMediaPath`, called from the walk, never copied)
+  refuses: `mediaNameCannotBeKept` names that path (785b-2, F2). Both are
+  thrown before the store is touched. The restore's search of a course's
+  current Media (`checksumsOfMedia`) walks with the name check off: it reads
+  names, it never lists them. Until the implementation review (W1) the walk skipped any folder it
   had already been through, so a link that sorted before its sibling folder
   made the real folder vanish from the restore while the restore reported
   nothing missing.
@@ -13949,7 +13954,10 @@ piece 785b moves the automatic backups onto it. The code is
   on APFS do not tell them apart; the website builder, reading the course
   from Linux, does. The tests compare trees by name BYTES, since Swift's
   `String` equality treats the two forms as one and hid the fault.
-- **Writing, in this order.** Shared lock; every Media file read and hashed,
+- **Writing, in this order.** The course's Media folder walked first, before
+  the store, its folders or the course's backups folder are touched, so a
+  refused backup writes nothing (785b-2: until then the walk ran under the
+  lock, after the store's folders were made); then the shared lock; every Media file read and hashed,
   every time; a pending list; each file not kept copied into the store under
   `.incoming-<uuid>`, checked against its checksum after writing, flushed,
   renamed (a kept file is re-checked and replaced if damaged; a mismatch fails
@@ -14089,9 +14097,11 @@ piece 785b moves the automatic backups onto it. The code is
   (`SharedMediaList.pathParts`), and the writer DECODES the read-back list as
   a restore will before the zip is given its name: a list this version would
   refuse is never published. A Media name holding a backslash, legal on the
-  mac, is still refused by the path rule (it is a separator on Windows), so
-  such a course's small backup now fails in words and publishes nothing;
-  785b's fallback must handle that (below). A name that is not UTF-8 makes
+  mac, is still refused by the path rule (it is a separator on Windows); since
+  785b-2 the walk refuses it as `mediaNameCannotBeKept`, naming the picture or
+  folder, before anything is copied, so the read-back decode is reached by no
+  known name and stays as a guard. What a caller does then is 785b's question
+  (below). A name that is not UTF-8 makes
   its folder unreadable rather than decoded with replacement characters and
   skipped (fix review M-c; APFS and exFAT cannot hold one).
 - **Rejected.** A guard on a store file's modification date (a copy keeps the
@@ -14134,10 +14144,11 @@ piece 785b moves the automatic backups onto it. The code is
     days' wait hides a clock up to about 15 days behind. #899's Undo piece
     decides whether to change it.
   - **A Media name holding a backslash refuses every small backup of that
-    course** (the N1 bullet above): the backup fails as `zipFailed`, which
-    says the zip's list could not be read back, after the
-    Media files have been hashed and copied into the store and the pages
-    zipped. Nothing is published. 785b's fallback must handle it.
+    course** (the N1 bullet above). Since 785b-2 the refusal is
+    `mediaNameCannotBeKept`, naming the picture or folder, thrown by the walk
+    before the store or the backups folder is touched (until then it was
+    `zipFailed`, after every Media file had been copied into the store).
+    Nothing is published. What a caller does then is 785b's question.
 
 **Where the space is shown.** The sidebar's Backups header carries the total
 once every backup has been measured; each backup's tooltip, its own pane and

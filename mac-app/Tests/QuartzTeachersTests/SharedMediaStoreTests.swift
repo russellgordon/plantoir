@@ -854,6 +854,9 @@ final class SharedMediaStoreTests: XCTestCase {
             courseFolderURL: course, courseCode: "ICS3U", zipName: zipName,
             rules: CourseArchiver.archiveRules(forFolderAt: course)
         ), file: file, line: line) { error in
+            XCTAssertEqual(
+                error as? SharedMediaStore.Problem, .mediaNameCannotBeKept(refusedPath), file: file, line: line
+            )
             XCTAssertTrue(
                 error.localizedDescription.contains(refusedPath + " "),
                 "the refusal names \(refusedPath): \(error.localizedDescription)", file: file, line: line
