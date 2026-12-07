@@ -828,6 +828,9 @@ public static class RestoreSwap
 
     // ---- What a way back keeps (keptFolders)
 
+    /// <summary>873-4d's tests-first stub.</summary>
+    internal static string WrittenAfterMoment(DateTime swappingUtc, string zipPath) => throw new NotImplementedException("873-4d");
+
     /// <summary>
     /// After a way back that did not finish (the mac's <c>keepTheSetAside</c>):
     /// moves the set-aside copy to <c>courses\_backups\&lt;CODE&gt;\&lt;CODE&gt; before a restore &lt;stamp&gt;</c>

@@ -46,8 +46,9 @@ public sealed class RestoreSettleTests : IDisposable
     // ---- settleCases, by row (1-based, as the contract lists them)
     //
     // Owned here: 1, 2, 4, 5, 7 (873-4b); 3, 9, 10, 12 (a done record,
-    // 873-4c: ADoneRecordIsFinished). Held by name until their piece: 11, 13
-    // (what was written into the backup's items: 873-4d); 6, 8 (a live
+    // 873-4c: ADoneRecordIsFinished); 11, 13 (what was written into the
+    // backup's items, 873-4d: WhatWasWrittenIntoTheBackupsItemsIsKept). Held
+    // by name until their piece: 6, 8 (a live
     // settler's claim and another computer's record: 873-5).
 
     [Theory]
@@ -227,6 +228,87 @@ public sealed class RestoreSettleTests : IDisposable
 
     // ---- Own facts
 
+    /// <summary>
+    /// A crash mid-swap with every move made, then the next reading (873-4d,
+    /// the mac's <c>RestoreRecoveryTests</c> 385 and 448): row 11, a page
+    /// added to and a page edited in a folder of the backup's after
+    /// <c>writtenAfter</c>, both kept with the newcomers at their paths and
+    /// nothing else; row 13, nothing written, from a zip made a moment ago
+    /// whose times are rounded UP to the even second as a mac's zip stores
+    /// them, and nothing kept.
+    /// </summary>
+    [Theory]
+    [InlineData(11)]
+    [InlineData(13)]
+    public void WhatWasWrittenIntoTheBackupsItemsIsKept(int row)
+    {
+        var settleCase = SettleCases[row - 1]!.AsObject();
+        string name = settleCase["name"]!.GetValue<string>();
+        var fixture = new Fixture(_root);
+        var asItWas = fixture.CourseNow();
+        string staging = fixture.SwappingFromAZip(zipMadeAMomentAgo: row == 13, out var writtenAfter);
+        var written = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        if (row == 11) written = fixture.WriteIntoTheBackupsFolder(writtenAfter);
+
+        var settled = RestoreSettle.Settle(fixture.Courses);
+
+        Assert.True(settled.Count == 1, name);
+        Assert.Equal("asItWas", settleCase["course"]!.GetValue<string>());
+        Assert.Equal(asItWas, fixture.CourseNow());
+        string? says = RestoreSettle.Sentence(settled[0]);
+        if (settleCase["says"]!.GetValue<string>() == "didNotFinish+newcomersKept")
+        {
+            Assert.Equal("newcomers", settleCase["kept"]!.GetValue<string>());
+            Assert.NotNull(settled[0].NewcomersKeptAt);
+            Assert.NotNull(says);
+            Assert.StartsWith(Filled("didNotFinish", null), says);
+            Assert.Contains(Filled("newcomersKept", settled[0].NewcomersKeptAt), says);
+            Assert.Equal(written, Fixture.FilesIn(Path.Combine(fixture.WorkingFolder, settled[0].NewcomersKeptAt!)));
+        }
+        else
+        {
+            Assert.Equal("didNotFinish", settleCase["says"]!.GetValue<string>());
+            Assert.Null(settleCase["kept"]);
+            Assert.Equal(Filled("didNotFinish", null), says);
+            Assert.Null(settled[0].NewcomersKeptAt);
+            string shelf = CourseArchiver.BackupsDirectory(fixture.Courses, Code);
+            Assert.False(Directory.Exists(shelf) && Directory.EnumerateFileSystemEntries(shelf).Any(), name);
+        }
+        Assert.Equal("removed", settleCase["staging"]!.GetValue<string>());
+        Assert.False(Directory.Exists(staging), name);
+    }
+
+    /// <summary>
+    /// Row 11's state, with the newcomers' folder refusing this account
+    /// (873-4d): a written file that cannot be moved out keeps the staging
+    /// folder, its swapping record and everything in it.
+    /// </summary>
+    [Fact]
+    public void AWrittenFileThatCannotBeMovedOutKeepsTheStagingFolder()
+    {
+        var fixture = new Fixture(_root);
+        var asItWas = fixture.CourseNow();
+        string staging = fixture.SwappingFromAZip(zipMadeAMomentAgo: false, out var writtenAfter);
+        var written = fixture.WriteIntoTheBackupsFolder(writtenAfter);
+        string newcomers = Path.Combine(staging, RestoreSwap.NewcomersName);
+        Directory.CreateDirectory(newcomers);
+        try
+        {
+            RestoreWholeCourseContractTests.Denies.Lay(newcomers, FileSystemRights.CreateDirectories | FileSystemRights.CreateFiles,
+                InheritanceFlags.None, PropagationFlags.None);
+            RestoreSettle.Settle(fixture.Courses);
+        }
+        finally { RestoreWholeCourseContractTests.Denies.RemoveEvery(_root); }
+
+        Assert.Equal(asItWas, fixture.CourseNow());
+        Assert.Equal(RestoreRecord.Swapping, RestoreRecord.Read(Path.Combine(staging, RestoreRecord.FileName))?.Phase);
+        var stagedNow = Fixture.FilesIn(Path.Combine(staging, RestoreSwap.UnpackName, Code));
+        foreach (var pair in fixture.BackupFiles)
+            if (!written.ContainsKey(pair.Key)) Assert.Equal(pair.Value, stagedNow[pair.Key]);
+        foreach (var pair in written)
+            Assert.Equal(pair.Value, stagedNow[pair.Key]);
+    }
+
     [Fact]
     public void AnUnpackingRecordWhoseOwnerIsGoneIsRemoved()
     {
@@ -403,6 +485,67 @@ public sealed class RestoreSettleTests : IDisposable
             return staging;
         }
 
+        /// <summary>
+        /// A swapping record with every move made, the backup unpacked from a
+        /// zip by the engine's own unpack and <c>writtenAfter</c> taken before
+        /// the first move, as the engine takes it. A zip made a moment ago
+        /// stores its entries' times rounded UP to the even second, as a mac's
+        /// zip does (the zip file itself two seconds earlier); otherwise the
+        /// zip and its entries are an hour old.
+        /// </summary>
+        public string SwappingFromAZip(bool zipMadeAMomentAgo, out DateTime writtenAfter)
+        {
+            string place = Path.GetDirectoryName(WorkingFolder)!;
+            string source = Path.Combine(place, "then", Code);
+            WriteCourse(source, "BACKUP", keptForReference: false);
+            DateTime now = DateTime.UtcNow;
+            DateTime evenSecond = new DateTime(now.Ticks - now.Ticks % (2 * TimeSpan.TicksPerSecond), DateTimeKind.Utc);
+            DateTime entryTime = zipMadeAMomentAgo ? evenSecond.AddSeconds(now - evenSecond < TimeSpan.FromSeconds(1) ? 2 : 4) : evenSecond.AddHours(-1);
+            string zip = Path.Combine(place, "ICS3U backup.zip");
+            using (var archive = System.IO.Compression.ZipFile.Open(zip, System.IO.Compression.ZipArchiveMode.Create))
+            {
+                foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+                {
+                    var entry = archive.CreateEntry(Code + "/" + Path.GetRelativePath(source, file).Replace('\\', '/'));
+                    entry.LastWriteTime = new DateTimeOffset(entryTime.ToLocalTime());
+                    using var stream = entry.Open();
+                    stream.Write(File.ReadAllBytes(file));
+                }
+            }
+            File.SetLastWriteTimeUtc(zip, zipMadeAMomentAgo ? entryTime.AddSeconds(-2) : entryTime);
+            string staging = NewStaging();
+            string payload = RestoreSwap.UnpackBesideTheCourses(zip, Code, Path.Combine(staging, RestoreSwap.UnpackName), unpackedAnEntry: null);
+            BackupFiles = FilesIn(payload);
+            string after = RestoreSwap.WrittenAfterMoment(DateTime.UtcNow, zip);
+            writtenAfter = RestoreRecord.ParsedMoment(after)!.Value;
+            var moves = RestoreSwap.PlanCourseSwap(Course, payload, Path.Combine(staging, RestoreSwap.AsideName), Courses, RestoreSwap.KeptInPlace);
+            WriteRecord(staging, RestoreRecord.Swapping, moves, null, "backups", record => record.WrittenAfter = after);
+            RestoreSwap.Swap(moves, Courses, RestoreSwap.Hooks.Real);
+            return staging;
+        }
+
+        /// <summary>
+        /// A page added to and a page edited in the backup's <c>section1\All Classes</c>
+        /// while it is in the course, an hour after <paramref name="writtenAfter"/>,
+        /// as a teacher would write them; returns them by path inside the course.
+        /// </summary>
+        public SortedDictionary<string, string> WriteIntoTheBackupsFolder(DateTime writtenAfter)
+        {
+            string folder = Path.Combine("section1", "All Classes");
+            string added = Path.Combine(folder, "Written after the crash.md");
+            string edited = Path.Combine(folder, "Unit 1, Day 1.md");
+            Assert.Equal("BACKUP class\n", File.ReadAllText(Path.Combine(Course, edited)));
+            Write(Path.Combine(Course, added), "written in Obsidian\n");
+            File.WriteAllText(Path.Combine(Course, edited), "BACKUP class, edited in Obsidian\n");
+            File.SetLastWriteTimeUtc(Path.Combine(Course, added), writtenAfter.AddHours(1));
+            File.SetLastWriteTimeUtc(Path.Combine(Course, edited), writtenAfter.AddHours(1));
+            return new SortedDictionary<string, string>(StringComparer.Ordinal)
+            {
+                [added] = "written in Obsidian\n",
+                [edited] = "BACKUP class, edited in Obsidian\n",
+            };
+        }
+
         /// <summary>The backup's files, by path inside the course, as <see cref="Done"/> unpacked them.</summary>
         public SortedDictionary<string, string> BackupFiles { get; private set; } = new(StringComparer.Ordinal);
 
@@ -464,7 +607,7 @@ public sealed class RestoreSettleTests : IDisposable
         /// <summary>Every file in the course, by its path inside it, with its text.</summary>
         public SortedDictionary<string, string> CourseNow() => FilesIn(Course);
 
-        private static SortedDictionary<string, string> FilesIn(string folder)
+        public static SortedDictionary<string, string> FilesIn(string folder)
         {
             var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
             if (!Directory.Exists(folder)) return files;

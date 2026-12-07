@@ -129,6 +129,82 @@ public sealed class RestoreRecordTests : IDisposable
         Assert.False(fixture.AnythingStaged(), "the record stayed after the staging folder went");
     }
 
+    // ---- writtenAfter (873-4d)
+
+    /// <summary>
+    /// The swapping record carries <c>writtenAfter</c>, never earlier than
+    /// the zip's own last write time plus two seconds (a zip stores times to
+    /// the even second, rounded up), here a zip whose time is a minute ahead.
+    /// </summary>
+    [Fact]
+    public void TheSwappingRecordCarriesWrittenAfterNeverBeforeTheZipsTimePlusTwoSeconds()
+    {
+        var fixture = new Fixture(_root);
+        DateTime zipTime = DateTime.UtcNow.AddMinutes(1);
+        File.SetLastWriteTimeUtc(fixture.Zip, zipTime);
+        zipTime = File.GetLastWriteTimeUtc(fixture.Zip);
+        RestoreRecord? atTheFirstMove = null;
+        var hooks = new RestoreSwap.Hooks(
+            (from, to) => { atTheFirstMove ??= fixture.Record(); CourseRestorer.MoveEntry(from, to); },
+            CourseRestorer.MoveEntry);
+
+        CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, hooks);
+
+        Assert.Equal(RestoreRecord.Swapping, atTheFirstMove?.Phase);
+        Assert.NotNull(atTheFirstMove!.WrittenAfter);
+        DateTime writtenAfter = RestoreRecord.ParsedMoment(atTheFirstMove.WrittenAfter!)!.Value;
+        Assert.True(writtenAfter >= zipTime.AddSeconds(2).AddMilliseconds(-1), $"{atTheFirstMove.WrittenAfter} against the zip's {zipTime:O}");
+        Assert.True(writtenAfter <= zipTime.AddSeconds(2), atTheFirstMove.WrittenAfter);
+    }
+
+    /// <summary>
+    /// The live way back (873-4d): a page written into a backup's folder
+    /// already moved in, then a forward move that fails; the page is kept
+    /// with the newcomers at its path, the course is as it was, and nothing
+    /// is left in staging.
+    /// </summary>
+    [Fact]
+    public void APageWrittenIntoTheBackupsFolderBeforeAMoveFailsIsKeptWithTheNewcomers()
+    {
+        var fixture = new Fixture(_root);
+        string course = Path.Combine(fixture.Courses, Code);
+        var asItWas = FilesIn(course);
+        string inside = Path.Combine("section1", "All Classes", "Written while restoring.md");
+        string settingsInTheCourse = Path.Combine(course, "course_config.json");
+        var hooks = new RestoreSwap.Hooks(
+            (from, to) =>
+            {
+                if (to.Equals(settingsInTheCourse, StringComparison.OrdinalIgnoreCase) && from.Contains(".internal", StringComparison.Ordinal))
+                {
+                    string page = Path.Combine(course, inside);
+                    File.WriteAllText(page, "written while restoring\n");
+                    DateTime after = RestoreRecord.ParsedMoment(fixture.Record()!.WrittenAfter!)!.Value;
+                    File.SetLastWriteTimeUtc(page, after.AddHours(1));
+                    throw new IOException("a forward move the test made fail");
+                }
+                CourseRestorer.MoveEntry(from, to);
+            },
+            CourseRestorer.MoveEntry);
+
+        Assert.Throws<CourseRestorer.RestoreException>(
+            () => CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, hooks));
+
+        Assert.Equal(asItWas, FilesIn(course));
+        string shelf = CourseArchiver.BackupsDirectory(fixture.Courses, Code);
+        var kept = Directory.GetDirectories(shelf, RestoreSwap.NewcomersKeptName(Code) + "*");
+        Assert.Single(kept);
+        Assert.Equal(new SortedDictionary<string, string>(StringComparer.Ordinal) { [inside] = "written while restoring\n" }, FilesIn(kept[0]));
+        Assert.False(fixture.AnythingStaged(), "the staging folder stayed");
+    }
+
+    private static SortedDictionary<string, string> FilesIn(string folder)
+    {
+        var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (string file in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))
+            files[Path.GetRelativePath(folder, file)] = File.ReadAllText(file);
+        return files;
+    }
+
     // ---- The shape
 
     [Fact]
