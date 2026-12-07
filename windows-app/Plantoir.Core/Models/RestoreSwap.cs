@@ -754,6 +754,9 @@ public static class RestoreSwap
                 // Nothing of the copy is removed while anything picked is still in it.
                 if (!gathered.EverythingMoved)
                     return new Finished(Tidied: false, KeptWhatWasReplacedAt: null, KeptWhatTheArchiveMayNotHoldAt: notInTheArchiveAt);
+                // Undo's seam has the copy before it goes (873-8b, the contract's undoSeam): never on the branch that
+                // keeps it whole, and every door passes none.
+                hooks.KeepingWhatWasReplaced?.Invoke(aside);
             }
         }
         if (ItemExists(aside) && !RemoveUnlocking(aside))

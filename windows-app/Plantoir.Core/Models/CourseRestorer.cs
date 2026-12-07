@@ -432,7 +432,7 @@ public static class CourseRestorer
             LeftOutFoldersKept leftOutKept;
             try
             {
-                leftOutKept = SwapSectionHoldingTheList(sectionNumber, courseDir, payload, Array.Empty<OneSectionRestore.OutsideFile>(), staging.Aside, hooks,
+                leftOutKept = SwapSectionHoldingTheList(sectionNumber, courseDir, payload, Array.Empty<OneSectionRestore.OutsideFile>(), staging, hooks,
                     keepingWhatWasReplaced: null, theList,
                     thenInsideTheLock: () =>
                     {
@@ -450,8 +450,6 @@ public static class CourseRestorer
             // The course's kept copies of geogebra.org sketches live at course
             // level (builds\<id>\<CODE>\.geogebra-cache), so a section's discard
             // never reaches them (#805; KeptCopiesTests).
-            // Anything left out that could not be kept: the copy stays in staging, and nothing is said.
-            staging.KeepAside = !leftOutKept.EverythingMoved;
             CourseArchiver.DiscardBuilds(coursesDirectory, item.CourseCode, sectionNumber);
             return new SectionPutBack(notPutBack, leftOutKept.KeptAt, leftOutKept.InsideTheSection);
         }
@@ -529,7 +527,7 @@ public static class CourseRestorer
             LeftOutFoldersKept leftOutKept;
             try
             {
-                leftOutKept = SwapSectionHoldingTheList(sectionNumber, courseDir, payload, OneSectionRestore.FilesOutsideTheSection, staging.Aside, hooks,
+                leftOutKept = SwapSectionHoldingTheList(sectionNumber, courseDir, payload, OneSectionRestore.FilesOutsideTheSection, staging, hooks,
                     keepingWhatWasReplaced, theList,
                     thenInsideTheLock: () =>
                     {
@@ -546,7 +544,6 @@ public static class CourseRestorer
                 throw new SectionRestoreStoppedPartWay(StoppedPartWaySentence(sectionNumber, kept.PathToSay, archived: true));
             }
 
-            staging.KeepAside = !leftOutKept.EverythingMoved;   // anything left out not kept: the copy stays staged, nothing said
             DiscardBuiltSiteKeepingItsWebsiteMarker(sectionNumber, item.CourseCode, coursesDirectory);
             return new OneSectionRestore.Outcome(keys.NotPutBack, keys.NotSaved, keys.MadeSinceHidden, websiteRecordDiffers,
                 leftOutKept.KeptAt, leftOutKept.InsideTheSection);
@@ -955,13 +952,17 @@ public static class CourseRestorer
     /// (<see cref="UndoRestoreSetAside.SwapHoldingTheList"/>, the mac's
     /// <c>swapSectionInPlace</c> with its <c>thenInsideTheLock</c>): once files
     /// are replaced, every step in flight naming one is set aside in the same
-    /// lock. A list still busy after the finish wait refuses before anything
+    /// lock. The left-out keep's result marks the staging copy kept the moment
+    /// the swap returns, before anything else inside the lock, so a throw after
+    /// a part keep never deletes a left-out folder that did not move (873-8b,
+    /// review 2a LOW 2): anything left out that could not be kept stays in
+    /// staging, and nothing is said. A list still busy after the finish wait refuses before anything
     /// moves, with <c>wording.leftAsItWas</c> and <see cref="ListBusyReason"/>.
     /// The swap's own error (<c>wording.leftAsItWas</c>,
     /// <see cref="WayBackDidNotFinish"/>) is thrown once the lock is let go.
     /// </summary>
     private static LeftOutFoldersKept SwapSectionHoldingTheList(int sectionNumber, string courseDir, string payload,
-        IReadOnlyList<OneSectionRestore.OutsideFile> outsideFiles, string aside, SectionSwapHooks hooks,
+        IReadOnlyList<OneSectionRestore.OutsideFile> outsideFiles, RestoreStaging staging, SectionSwapHooks hooks,
         Action<string>? keepingWhatWasReplaced, Func<UndoListForARestore> theList, Action thenInsideTheLock)
     {
         string trimmed = courseDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
@@ -977,7 +978,8 @@ public static class CourseRestorer
                 bool moved = false;
                 try
                 {
-                    kept = SwapSectionInPlace(sectionNumber, courseDir, payload, outsideFiles, aside, hooks, keepingWhatWasReplaced);
+                    kept = SwapSectionInPlace(sectionNumber, courseDir, payload, outsideFiles, staging.Aside, hooks, keepingWhatWasReplaced);
+                    staging.KeepAside = !kept.EverythingMoved;
                     moved = true;
                     thenInsideTheLock();
                     return true;

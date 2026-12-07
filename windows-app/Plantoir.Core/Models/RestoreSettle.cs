@@ -766,7 +766,8 @@ public static class RestoreSettle
         // put-back, a remove or a keep sets nothing aside.
         Plantoir.Core.Undo.UndoRestoreSetAside.SetAsideAfterASettledRestore(record.Course, courses,
             seams.TheList ?? Plantoir.Core.Undo.UndoListForARestore.OfThisProcess);
-        var finished = RestoreSwap.FinishAfterTheCommit(staging, record, courses, RestoreSwap.Hooks.Real);
+        var hooks = RestoreSwap.Hooks.Real with { KeepingWhatWasReplaced = seams.KeepingWhatWasReplaced };
+        var finished = RestoreSwap.FinishAfterTheCommit(staging, record, courses, hooks);
         string? keptAt = finished.KeptWhatWasReplacedAt ?? finished.KeptWhatTheArchiveMayNotHoldAt;
         RestoreSettleRule.Saying? says = null;
         if (finished.KeptWhatWasReplacedAt is not null) says = RestoreSettleRule.Saying.KeptWhatWasInTheFolder;
