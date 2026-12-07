@@ -138,7 +138,7 @@ public static class CourseRestorer
     internal static void RestoreWholeCourseFrom(string zipPath, string courseCode, string coursesDirectory, RestoreSwap.Hooks hooks)
     {
         try { RestoreSwap.Restore(zipPath, courseCode, coursesDirectory, hooks); }
-        catch (RestoreSwap.Failure failure) { throw RestoreWholeCourseWording.Problem(failure, courseCode); }
+        catch (RestoreSwap.Failure failure) { throw RestoreWholeCourseWording.Problem(failure, courseCode, settingsAreBack: true, archived: false); }
     }
 
     /// <summary>

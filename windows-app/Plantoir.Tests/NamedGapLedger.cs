@@ -481,9 +481,8 @@ internal static class NamedGapLedger
     private const string Reason829 = "a lease whose start is in WHOLE seconds, compared on whole seconds (the one deploy.sh writes since the mac's #829), is #956's piece of v2.0.0 (Windows' issue for the mac's #829, now closed); until it lands nothing on Windows writes such a lease (deploy.ps1 takes none yet, and this app's own leases carry the start to the microsecond), so no hold here is read as gone this way";
     // The same hold, brought up to dev 39d83a0a7 (2026-11-18): stack 14's #901 piece 901a and #952.
     // The mac's #909 (2026-11-26): a whole-course restore staged, with a record and a settle at the next reading.
-    private const string Reason873 = "a whole-course restore with a record in courses/.internal/restoring and a settle at the next reading (the mac's #909, backups.restoreWholeCourse) is #873's piece of v2.0.0; Windows' whole-course restore is staged since 873-1a (unpacked into courses/.internal/restoring, settings out first and in last, a failed move put back), but it writes none of these events yet (873-7), keeps no files aside and settles nothing (873-1b, 873-3b, 873-4), so none of them is written here; the staged restore will also call UndoRestoreSetAside.SetAsideSteps with courses/<CODE> inside the list's lock it holds across its swap, once it has replaced files, and again at the settle of a done record (the mac's #899 restore piece, 873-8; the list's side landed in W8c-3a); and its one-section restore keeps the folders backups leave out in its aside copy (#911), never beside the backups, so 'section restore kept files' (the mac's #909, backups.restoreOneSection.leftOutFolders, 873-3c) cannot happen here either";
+    private const string Reason873 = "a whole-course restore with a record in courses/.internal/restoring and a settle at the next reading (the mac's #909, backups.restoreWholeCourse) is #873's piece of v2.0.0; Windows' whole-course restore is staged since 873-1a (unpacked into courses/.internal/restoring, settings out first and in last, a failed move put back), but it writes none of these events yet (873-7) and settles nothing (873-4), so none of them is written here; the staged restore will also call UndoRestoreSetAside.SetAsideSteps with courses/<CODE> inside the list's lock it holds across its swap, once it has replaced files, and again at the settle of a done record (the mac's #899 restore piece, 873-8; the list's side landed in W8c-3a); and its one-section restore keeps the folders backups leave out in its aside copy (#911), never beside the backups, so 'section restore kept files' (the mac's #909, backups.restoreOneSection.leftOutFolders, 873-3c) cannot happen here either";
     // #873 re-cut (2026-12-07): one reason per piece that owns the rest of restoreWholeCourse.
-    private const string Reason873WayBack = "the way back that does not finish is 873-1b's piece of #873: until it lands Windows' staged restore puts every move back when each move back succeeds, and a move back that fails, a course end taken by a newcomer, or settings that must stay aside over a mix stops at a named not-yet-built exception, so this replay lays no failBack and no intruder, and the app says none of these sentences";
     private const string Reason873Locks = "a move refused for a lock, a permission or a program holding a file is 873-2's piece of #873: until it lands Windows' staged restore says such a refusal as leftAsItWas with the file system's reason, names no locked item or folder, and this replay lays no lock";
     private const string Reason873Record = "the record restore.json and the hold against another restore of the course are 873-3's piece of #873: until it lands Windows' staged restore writes no record and refuses no second restore by a hold of its own";
     private const string Reason873KeptFolders = "keeping what the archive may not hold (names backups leave out, deeper than the top) is 873-3b's piece of #873: until it lands Windows' staged restore removes the set-aside copy whole once every move is made";
@@ -736,11 +735,6 @@ internal static class NamedGapLedger
              "section restore kept files"),
 
         // #873 re-cut (2026-12-07): the whole-course restore's fault cases and sentences, held by the piece that owns each.
-        Owed(RestoreWholeCourseFaultCases, 873, V200, Reason873WayBack,
-             "a move in fails and the first move back fails too: the course's settings stay aside, so the mix is not a course",
-             "a move in fails and a later move back fails: the settings stay aside, the course is not in the sidebar, and the sentence says so",
-             "a move out fails part way and the first move back fails: the settings, which moved out first, are not put back over a mix (the implementation review's I1: 101 of 119 double-fault mixes had them back)",
-             "something writes into the course while its items are aside: the original goes back, the newcomer is kept"),
         Owed(RestoreWholeCourseFaultCases, 873, V200, Reason873Locks,
              "the course folder itself is read-only: nothing changes, and the folder is named, not the item that moved first (the implementation review's M-b)",
              "a file at the top locked in the Finder: nothing changes, and it is named",
@@ -754,8 +748,6 @@ internal static class NamedGapLedger
              "refused immediately before the swap"),
         Owed(RestoreWholeCourseFaultCases, 912, V200, Reason912SmallBackupRestore,
              "a small backup whose Media was not put back is refused before anything moves"),
-        Owed(RestoreWholeCourseWording, 873, V200, Reason873WayBack,
-             "stoppedPartWay", "stoppedPartWayNothingToOpen", "notInTheSidebar", "restoreAgainToPutItRight", "newcomersKept"),
         Owed(RestoreWholeCourseWording, 873, V200, Reason873Locks,
              "leftAsItWasLocked", "unlockIt", "leftAsItWasFolderLocked", "leftAsItWasInUse"),
         Owed(RestoreWholeCourseWording, 873, V200, Reason873Record, "anotherRestoreUnderWay"),

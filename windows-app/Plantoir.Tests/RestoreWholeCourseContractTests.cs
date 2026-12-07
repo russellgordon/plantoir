@@ -18,13 +18,13 @@ public class RestoreWholeCourseContractTests : IDisposable
     /// <summary>The fault keys this replay lays; any other stops the case at "a fault this replay does not lay".</summary>
     private static readonly HashSet<string> FaultsLaid = new(StringComparer.Ordinal)
     {
-        "failForward", "noCourse", "backupSettingsUnreadable",
+        "failForward", "failBack", "intruder", "noCourse", "backupSettingsUnreadable",
     };
 
     /// <summary>The case keys this replay checks; any other stops the case at "a key this replay does not check".</summary>
     private static readonly HashSet<string> KeysChecked = new(StringComparer.Ordinal)
     {
-        "name", "fault", "expectMoves", "course", "kept", "staging", "says", "trail",
+        "name", "fault", "expectMoves", "settingsInTheCourse", "course", "kept", "staging", "says", "trail",
     };
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"plantoir-restore-whole-{Guid.NewGuid():N}");
@@ -82,14 +82,46 @@ public class RestoreWholeCourseContractTests : IDisposable
         Assert.Equal(expected, RestoreWholeCourseWording.LeftAsItWas("MPM2D", "the disk is not responding."));
     }
 
+    /// <summary>The keys 873-1b says, each filled from its template and from the app.</summary>
+    public static IEnumerable<object[]> SaidKeys() =>
+        new[] { "stoppedPartWay", "stoppedPartWayNothingToOpen", "notInTheSidebar", "restoreAgainToPutItRight", "newcomersKept" }
+            .Select(key => new object[] { key });
+
+    [Theory]
+    [MemberData(nameof(SaidKeys))]
+    public void EachSentenceOfTheWayBackIsTheContracts(string key)
+    {
+        string kept = "courses\\_backups\\ICS3U\\ICS3U before a restore 2026-12-07_101500";
+        string expected = Wording[key]!.GetValue<string>().Replace("{CODE}", Code).Replace("{KEPT}", kept);
+        string said = key switch
+        {
+            "stoppedPartWay" => RestoreWholeCourseWording.StoppedPartWay(Code, kept),
+            "stoppedPartWayNothingToOpen" => RestoreWholeCourseWording.StoppedPartWayNothingToOpen(Code),
+            "notInTheSidebar" => RestoreWholeCourseWording.NotInTheSidebar(Code),
+            "restoreAgainToPutItRight" => RestoreWholeCourseWording.RestoreAgainToPutItRight(Code),
+            "newcomersKept" => RestoreWholeCourseWording.NewcomersKept(Code, kept),
+            _ => throw new InvalidOperationException(key),
+        };
+        Assert.Equal(expected, said);
+    }
+
+    [Fact]
+    public void TheKeptFoldersAreNamedAsTheContractNamesThem()
+    {
+        var names = Whole["keptFolders"]!["names"]!;
+        Assert.Equal(names["stoppedPartWay"]!.GetValue<string>().Replace("<CODE>", Code), RestoreSwap.StoppedRestoreName(Code));
+        Assert.Equal(names["newcomers"]!.GetValue<string>().Replace("<CODE>", Code), RestoreSwap.NewcomersKeptName(Code));
+    }
+
     [Fact]
     public void EveryOtherWordingKeyIsHeldByName()
     {
+        var said = SaidKeys().Select(row => (string)row[0]).ToHashSet(StringComparer.Ordinal);
         var keys = new List<string>();
         foreach (var pair in Wording)
         {
-            // leftAsItWas is said (above); joins says how sentences join, and is no sentence.
-            if (pair.Key is "leftAsItWas" or "joins") continue;
+            // leftAsItWas and the way back's keys are said (above); joins says how sentences join, and is no sentence.
+            if (pair.Key is "leftAsItWas" or "joins" || said.Contains(pair.Key)) continue;
             keys.Add(pair.Key);
             Assert.True(NamedGapLedger.Holding(NamedGapLedger.RestoreWholeCourseWording, pair.Key) is not null,
                 $"wording.{pair.Key} is neither said here nor held by name in the ledger");
@@ -167,6 +199,132 @@ public class RestoreWholeCourseContractTests : IDisposable
         Assert.True(File.Exists(archived), "the archive went although nothing was restored");
     }
 
+    /// <summary>
+    /// The way back's stop at the backup's settings: a forward failure after
+    /// the backup's course_config.json had moved in (the rename landed, then
+    /// an error), and that settings file will not move back out. The way back
+    /// stops there, so the course is the backup's whole, under its settings,
+    /// rather than a mix.
+    /// </summary>
+    [Fact]
+    public void TheBackupsSettingsThatWillNotLeaveStopTheWayBack()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        int forward = 0;
+        int back = 0;
+        var hooks = new RestoreSwap.Hooks(
+            (from, to) =>
+            {
+                forward++;
+                CourseRestorer.MoveEntry(from, to);
+                if (forward == 10) throw new IOException("an error after the last move in had landed");
+            },
+            (from, to) =>
+            {
+                back++;
+                if (back == 1) throw new IOException("a move back the test made fail");
+                CourseRestorer.MoveEntry(from, to);
+            });
+
+        var stopped = Assert.Throws<CourseRestorer.RestoreException>(
+            () => CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, hooks));
+
+        var expected = new SortedDictionary<string, string>(fixture.BackupFiles(), StringComparer.Ordinal);
+        expected[".git/HEAD"] = "ref: refs/heads/main\n";
+        AssertSameFiles(expected, fixture.CourseFiles(), "the backup's course, whole, under its settings");
+        Assert.Equal(1, back);
+        Assert.StartsWith(StoppedPartWayUpToTheStamp(), stopped.Message, StringComparison.Ordinal);
+        Assert.True(KeptFiles(fixture.Courses).ContainsKey("course_config.json"), "the course's own settings were not kept");
+    }
+
+    /// <summary>A stopped restore whose kept folder holds only .obsidian names it: hidden files count (joins, the review's M-c).</summary>
+    [Fact]
+    public void AKeptFolderHoldingOnlyHiddenFilesIsNamed()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        string course = Path.Combine(fixture.Courses, Code);
+        foreach (string entry in Directory.EnumerateFileSystemEntries(course))
+            if (Path.GetFileName(entry) is not (".obsidian" or ".git")) CourseRestorer.DeleteTree(entry);
+        int forward = 0;
+        int back = 0;
+        var hooks = new RestoreSwap.Hooks(
+            (from, to) =>
+            {
+                forward++;
+                if (forward == 2) throw new IOException("a forward move the test made fail");
+                CourseRestorer.MoveEntry(from, to);
+            },
+            (from, to) =>
+            {
+                back++;
+                if (back == 1) throw new IOException("a move back the test made fail");
+                CourseRestorer.MoveEntry(from, to);
+            });
+
+        var stopped = Assert.Throws<CourseRestorer.RestoreException>(
+            () => CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, hooks));
+
+        Assert.StartsWith(StoppedPartWayUpToTheStamp(), stopped.Message, StringComparison.Ordinal);
+        Assert.True(KeptFiles(fixture.Courses).ContainsKey(".obsidian/app.json"), "the course's .obsidian was not kept");
+    }
+
+    /// <summary>A kept folder's name already taken in courses\_backups\ICS3U\ gets " (2)", and nothing there is moved over.</summary>
+    [Fact]
+    public void ANameAlreadyTakenInTheBackupsFolderGetsANumber()
+    {
+        string courses = Path.Combine(_root, "taken", "courses");
+        string shelf = Path.Combine(courses, "_backups", Code);
+        string taken = Path.Combine(shelf, RestoreSwap.StoppedRestoreName(Code) + " 2026-12-07_101500");
+        Directory.CreateDirectory(taken);
+        File.WriteAllText(Path.Combine(taken, "first.md"), "first\n");
+        string item = Path.Combine(courses, ".internal", "restoring", "X", RestoreSwap.AsideName);
+        Directory.CreateDirectory(item);
+        File.WriteAllText(Path.Combine(item, "second.md"), "second\n");
+
+        string? kept = RestoreSwap.MoveToTheBackupsFolder(item, Code, RestoreSwap.StoppedRestoreName(Code), courses, "2026-12-07_101500");
+
+        Assert.Equal(taken + " (2)", kept);
+        Assert.Equal("first\n", File.ReadAllText(Path.Combine(taken, "first.md")));
+        Assert.Equal("second\n", File.ReadAllText(Path.Combine(taken + " (2)", "second.md")));
+    }
+
+    /// <summary>With the course archived first, the stopped sentence ends with stoppedPartWayArchived (joins).</summary>
+    [Fact]
+    public void AStoppedRestoreOfAnArchivedCourseSaysWhereItIs()
+    {
+        string kept = "courses\\_backups\\ICS3U\\ICS3U before a restore 2026-12-07_101500";
+        string said = RestoreWholeCourseWording.Problem(new RestoreSwap.Failure.StoppedPartWay(kept, true), Code, settingsAreBack: false, archived: true).Message;
+        Assert.Equal(
+            RestoreWholeCourseWording.StoppedPartWay(Code, kept) + " " + RestoreWholeCourseWording.NotInTheSidebar(Code) + " "
+            + RestoreWholeCourseWording.RestoreAgainToPutItRight(Code) + " " + OneSectionRestoreWording.StoppedPartWayArchived,
+            said);
+        string settingsBack = RestoreWholeCourseWording.Problem(new RestoreSwap.Failure.StoppedPartWay(kept, false), Code, settingsAreBack: true, archived: false).Message;
+        Assert.Equal(RestoreWholeCourseWording.StoppedPartWayNothingToOpen(Code), settingsBack);
+    }
+
+    /// <summary>The filled stoppedPartWay for ICS3U up to the kept folder's stamp.</summary>
+    private static string StoppedPartWayUpToTheStamp() =>
+        UpToTheStamp(RestoreWholeCourseWording.StoppedPartWay(Code, "\0"), RestoreSwap.StoppedRestoreName(Code));
+
+    /// <summary>The filled newcomersKept for ICS3U up to the kept folder's stamp.</summary>
+    private static string NewcomersKeptUpToTheStamp() =>
+        UpToTheStamp(RestoreWholeCourseWording.NewcomersKept(Code, "\0"), RestoreSwap.NewcomersKeptName(Code));
+
+    private static string UpToTheStamp(string filledWithAMarker, string keptName) =>
+        filledWithAMarker[..filledWithAMarker.IndexOf('\0')] + Path.Combine("courses", "_backups", Code, keptName) + " ";
+
+    /// <summary>Every file kept in a folder under courses\_backups\ICS3U\, by its path inside the course (the mac's everythingKept).</summary>
+    private static Dictionary<string, string> KeptFiles(string courses)
+    {
+        var all = new Dictionary<string, string>(StringComparer.Ordinal);
+        string shelf = CourseArchiver.BackupsDirectory(courses, Code);
+        if (!Directory.Exists(shelf)) return all;
+        foreach (string folder in Directory.EnumerateDirectories(shelf))
+            foreach (string file in Directory.EnumerateFiles(folder, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
+                all[Path.GetRelativePath(folder, file).Replace('\\', '/')] = File.ReadAllText(file);
+        return all;
+    }
+
     // ---- The replay
 
     private void RunFaultCase(string name)
@@ -184,9 +342,11 @@ public class RestoreWholeCourseContractTests : IDisposable
         bool noCourse = fault?["noCourse"]?.GetValue<bool>() == true;
         bool unreadable = fault?["backupSettingsUnreadable"]?.GetValue<bool>() == true;
         int failForward = fault?["failForward"]?.GetValue<int>() ?? 0;
+        int failBack = fault?["failBack"]?.GetValue<int>() ?? 0;
+        string? intruder = fault?["intruder"]?.GetValue<string>();
 
         string says = faultCase["says"]?.GetValue<string>() ?? "";
-        if (says is not ("" or "leftAsItWas" or "archiveUnreadable"))
+        if (says is not ("" or "leftAsItWas" or "archiveUnreadable" or "stoppedPartWay+notInTheSidebar" or "leftAsItWas+newcomersKept"))
             throw new InvalidOperationException("a key this replay does not check: says " + says);
         string? trail = faultCase["trail"]?.GetValue<string>();
         if (trail is not null && NamedGapLedger.Holding(NamedGapLedger.ActivityTrailEvents, trail) is null)
@@ -197,16 +357,32 @@ public class RestoreWholeCourseContractTests : IDisposable
         var before = fixture.CourseFiles();
         var moves = new List<string>();
         int forward = 0;
+        int back = 0;
+        bool intruded = false;
         var hooks = new RestoreSwap.Hooks(
             (from, to) =>
             {
                 bool goesAside = Path.GetFileName(Path.GetDirectoryName(to)) == RestoreSwap.AsideName;
                 moves.Add(goesAside ? "out " + Path.GetFileName(from) : "in " + Path.GetFileName(to));
                 forward++;
+                // The mac's hooks: an intruder written into the course just before the first move in.
+                // On Windows that move then meets an existing folder and fails, as a rename onto one does.
+                if (!goesAside && intruder is not null && !intruded)
+                {
+                    intruded = true;
+                    string intruding = Path.Combine(fixture.Courses, Code, intruder.Replace('/', Path.DirectorySeparatorChar));
+                    Directory.CreateDirectory(Path.GetDirectoryName(intruding)!);
+                    File.WriteAllText(intruding, "intruder\n");
+                }
                 if (forward == failForward) throw new IOException("a forward move the replay made fail");
                 CourseRestorer.MoveEntry(from, to);
             },
-            CourseRestorer.MoveEntry);
+            (from, to) =>
+            {
+                back++;
+                if (back == failBack) throw new IOException("a move back the replay made fail");
+                CourseRestorer.MoveEntry(from, to);
+            });
 
         string? said = null;
         try { CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, hooks); }
@@ -214,6 +390,13 @@ public class RestoreWholeCourseContractTests : IDisposable
 
         if (faultCase["expectMoves"] is JsonArray expectMoves)
             Assert.Equal(expectMoves.Select(move => move!.GetValue<string>()).ToList(), moves);
+
+        if (faultCase["settingsInTheCourse"] is JsonNode settingsNode)
+        {
+            // The implementation review's I1: a course that is a mix never has its settings.
+            bool settings = File.Exists(Path.Combine(fixture.Courses, Code, RestoreSwap.SettingsFileName));
+            Assert.True(settingsNode.GetValue<bool>() == settings, $"settingsInTheCourse: expected {settingsNode.GetValue<bool>()}, found {settings}");
+        }
 
         switch (faultCase["course"]?.GetValue<string>())
         {
@@ -224,6 +407,21 @@ public class RestoreWholeCourseContractTests : IDisposable
                 var expected = new SortedDictionary<string, string>(fixture.BackupFiles(), StringComparer.Ordinal);
                 if (before.TryGetValue(".git/HEAD", out string? head)) expected[".git/HEAD"] = head;
                 AssertSameFiles(expected, fixture.CourseFiles(), "the backup's course with .git where it was");
+                break;
+            case "mix":
+                var now = fixture.CourseFiles();
+                var theBackup = new SortedDictionary<string, string>(fixture.BackupFiles(), StringComparer.Ordinal);
+                if (before.TryGetValue(".git/HEAD", out string? liveHead)) theBackup[".git/HEAD"] = liveHead;
+                Assert.False(SameFiles(before, now), "a mix: the course is as it was");
+                Assert.False(SameFiles(theBackup, now), "a mix: the course is the backup's");
+                // Nothing lost: every original is in the course or in a kept folder, at its path inside the course.
+                var kept = KeptFiles(fixture.Courses);
+                foreach (var pair in before)
+                {
+                    bool inTheCourse = now.TryGetValue(pair.Key, out string? text) && text == pair.Value;
+                    bool keptAside = kept.TryGetValue(pair.Key, out string? keptText) && keptText == pair.Value;
+                    Assert.True(inTheCourse || keptAside, $"a mix: {pair.Key} is in neither the course nor a kept folder");
+                }
                 break;
             case null:
                 break;
@@ -259,8 +457,21 @@ public class RestoreWholeCourseContractTests : IDisposable
                 Assert.NotNull(said);
                 Assert.StartsWith(CourseRestorer.ArchiveUnreadable(""), said, StringComparison.Ordinal);
                 break;
+            case "stoppedPartWay+notInTheSidebar":
+                Assert.NotNull(said);
+                Assert.StartsWith(StoppedPartWayUpToTheStamp(), said, StringComparison.Ordinal);
+                Assert.Contains(RestoreWholeCourseWording.NotInTheSidebar(Code) + " " + RestoreWholeCourseWording.RestoreAgainToPutItRight(Code), said, StringComparison.Ordinal);
+                break;
+            case "leftAsItWas+newcomersKept":
+                Assert.NotNull(said);
+                Assert.StartsWith(RestoreWholeCourseWording.LeftAsItWas(Code, ""), said, StringComparison.Ordinal);
+                Assert.Contains(NewcomersKeptUpToTheStamp(), said, StringComparison.Ordinal);
+                break;
         }
     }
+
+    private static bool SameFiles(IDictionary<string, string> expected, IDictionary<string, string> found) =>
+        expected.Count == found.Count && expected.All(pair => found.TryGetValue(pair.Key, out var text) && text == pair.Value);
 
     private static void AssertSameFiles(IDictionary<string, string> expected, IDictionary<string, string> found, string what)
     {

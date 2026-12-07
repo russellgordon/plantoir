@@ -57,7 +57,24 @@ public static class RestoreSwap
     public abstract class Failure(string message) : Exception(message)
     {
         /// <summary>Nothing of the course changed; the reason names no staging folder.</summary>
-        public sealed class LeftAsItWas(string reason) : Failure(reason) { public string Reason { get; } = reason; }
+        public sealed class LeftAsItWas(string reason, string? newcomersKeptAt = null) : Failure(reason)
+        {
+            public string Reason { get; } = reason;
+
+            /// <summary>Where newcomers found where an original went back were kept, a path inside the working folder; null when there were none.</summary>
+            public string? NewcomersKeptAt { get; } = newcomersKeptAt;
+        }
+
+        /// <summary>
+        /// The way back did not finish: the course may be a mix. Nothing was
+        /// deleted: the set-aside copy (and any newcomers) are kept at
+        /// <paramref name="keptAt"/>, a path inside the working folder.
+        /// </summary>
+        public sealed class StoppedPartWay(string keptAt, bool holdsSomethingToOpen) : Failure("the restore stopped part way")
+        {
+            public string KeptAt { get; } = keptAt;
+            public bool HoldsSomethingToOpen { get; } = holdsSomethingToOpen;
+        }
 
         /// <summary>The backup could not be used; nothing of the course was touched.</summary>
         public sealed class Unreadable(string reason) : Failure(reason) { public string Reason { get; } = reason; }
@@ -78,6 +95,14 @@ public static class RestoreSwap
     /// </summary>
     public sealed class WayBackDidNotFinishIsNotBuiltYet(string what)
         : Exception("the way back that does not finish is not built yet (873-1b): " + what);
+
+    // ---- The kept folders' names (keptFolders.names)
+
+    /// <summary><c>keptFolders.names.stoppedPartWay</c>: a stop's kept folder.</summary>
+    public static string StoppedRestoreName(string courseCode) => throw new NotImplementedException("873-1b");
+
+    /// <summary><c>keptFolders.names.newcomers</c>: the newcomers' kept folder.</summary>
+    public static string NewcomersKeptName(string courseCode) => throw new NotImplementedException("873-1b");
 
     // ---- One restore
 
@@ -327,6 +352,16 @@ public static class RestoreSwap
             folder = Path.GetDirectoryName(folder);
         }
     }
+
+    // ---- The backups folder
+
+    /// <summary>
+    /// Moves an item into <c>courses\_backups\&lt;CODE&gt;\</c> as
+    /// <c>&lt;name&gt; &lt;stamp&gt;</c>, then <c> (2)</c> and on when taken,
+    /// never over anything there. Null when it could not.
+    /// </summary>
+    internal static string? MoveToTheBackupsFolder(string item, string courseCode, string name, string courses, string stamp) =>
+        throw new NotImplementedException("873-1b");
 
     // ---- What is said
 
