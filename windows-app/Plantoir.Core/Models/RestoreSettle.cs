@@ -502,6 +502,10 @@ public static class RestoreSettle
                 }
             }
             catch { return null; }
+            // A dead settler's claim, taken: its settler's file goes with it.
+            string taken = Path.GetFileName(recordPath);
+            if (taken.StartsWith(SettlingPrefix, StringComparison.Ordinal))
+                DeleteQuietly(Path.Combine(staging, SettlerPrefix + taken[SettlingPrefix.Length..^".json".Length]));
             seams.JustAfterTheClaim?.Invoke(staging);
             return new Claim(staging, mine, pid);
         }
