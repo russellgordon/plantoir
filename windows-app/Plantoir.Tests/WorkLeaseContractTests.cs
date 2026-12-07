@@ -205,4 +205,81 @@ public class WorkLeaseContractTests
         }
         finally { try { Directory.Delete(folder, true); } catch { } }
     }
+
+    // ---- 873-9d2: one lease file per folder, course and kind for this process ----
+    // The mac's WorkLeaseRegistry (header, lines 1 to 37): "One file per folder, course and kind ... ending one
+    // keeps it, ending both removes it". Written by the first holder, removed by the last, its body as first written.
+
+    private static string NewLeaseFolder()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "plantoir-tests", "lease-holders-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(folder, "courses"));
+        return folder;
+    }
+
+    private static string BuildLeaseFile(string folder) =>
+        Path.Combine(folder, "courses", ".internal", "activity", $"ICS3U.build.{Environment.ProcessId}.lease");
+
+    [Fact]
+    public void TwoHoldersInThisProcessShareOneFileThatStaysWithItsFirstBodyUntilTheLastLetsGo()
+    {
+        string folder = NewLeaseFolder();
+        try
+        {
+            var first = WorkLease.Take(folder, "ics3u", WorkLease.Building);
+            string firstBody = File.ReadAllText(BuildLeaseFile(folder));
+            var second = WorkLease.Take(folder, "ics3u", WorkLease.Building);
+            Assert.Equal(firstBody, File.ReadAllText(BuildLeaseFile(folder)));
+
+            first.Dispose();
+            Assert.True(File.Exists(BuildLeaseFile(folder)), "letting go of the first holder removed the file the second still holds");
+            Assert.Equal(firstBody, File.ReadAllText(BuildLeaseFile(folder)));
+
+            second.Dispose();
+            Assert.False(File.Exists(BuildLeaseFile(folder)), "the file is still there after both holders let go");
+        }
+        finally { try { Directory.Delete(folder, true); } catch { } }
+    }
+
+    [Fact]
+    public void AHolderDisposedTwiceDoesNotRemoveTheFileAnotherHolderHolds()
+    {
+        string folder = NewLeaseFolder();
+        try
+        {
+            var first = WorkLease.Take(folder, "ics3u", WorkLease.Building);
+            var second = WorkLease.Take(folder, "ics3u", WorkLease.Building);
+            first.Dispose();
+            first.Dispose();
+            Assert.True(File.Exists(BuildLeaseFile(folder)), "a second dispose of one holder removed the file another holder holds");
+            second.Dispose();
+            Assert.False(File.Exists(BuildLeaseFile(folder)));
+        }
+        finally { try { Directory.Delete(folder, true); } catch { } }
+    }
+
+    [Fact]
+    public void AnotherProgramsBuildTakenBetweenTheTwoTakesIsDeclinedByTheFirstClaimsMoment()
+    {
+        string folder = NewLeaseFolder();
+        try
+        {
+            using var first = WorkLease.Take(folder, "ics3u", WorkLease.Building);
+            // Another program claims the course one tick after this process's first claim.
+            int otherPid = Environment.ProcessId + 1;
+            string otherMoment = DateTime.Parse(first.Claim.Moment, null, System.Globalization.DateTimeStyles.RoundtripKind)
+                .AddTicks(1).ToString("O");
+            using var second = WorkLease.Take(folder, "ics3u", WorkLease.Building);
+
+            // What the other program reads off this process's file: line 3 is the first claim's moment.
+            string lineThree = File.ReadAllText(BuildLeaseFile(folder)).Split('\n')[2];
+            Assert.Equal(first.Claim.Moment, lineThree);
+            var inTheWay = WorkLease.FirstInTheWay(WorkLease.Asker.ABuild, "ICS3U", otherPid, new WorkLease.Claim(otherMoment, otherPid),
+                new[] { new WorkLease.Other("ICS3U", WorkLease.Building, Environment.ProcessId, lineThree, Alive: true) });
+            Assert.NotNull(inTheWay);
+            // Each holder keeps its own claim for this process's own asks.
+            Assert.Equal(Environment.ProcessId, second.Claim.Pid);
+        }
+        finally { try { Directory.Delete(folder, true); } catch { } }
+    }
 }

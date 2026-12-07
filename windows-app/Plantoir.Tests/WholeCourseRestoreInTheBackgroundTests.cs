@@ -140,6 +140,31 @@ public sealed class WholeCourseRestoreInTheBackgroundTests : IDisposable
     }
 
     /// <summary>
+    /// 873-9d2 (the mac's <c>WorkLeaseRegistry</c>, "ending one keeps it, ending both removes it"): a Preview
+    /// pressed during the archive takes the same build lease file in this process and lets it go first; the
+    /// restore's lease file stays on disk, with its first body, until the restore ends.
+    /// </summary>
+    [Fact]
+    public void ABuildLeaseTakenAndLetGoDuringTheArchiveLeavesTheRestoresLeaseUntilTheRestoreEnds()
+    {
+        var held = HoldTheArchive(out var entered, out var gate);
+        using var caller = new OneThreadContext();
+        var restore = caller.Start(RestoreAsync);
+        Assert.True(entered.Task.Wait(Deadline), "the archive was never reached");
+
+        string restoresBody = File.ReadAllText(OwnLease);
+        var preview = WorkLease.Take(Folder, Code, WorkLease.Building);
+        preview.Dispose();
+        Assert.True(File.Exists(OwnLease), "a build lease let go during the archive removed the restore's lease file");
+        Assert.Equal(restoresBody, File.ReadAllText(OwnLease));
+
+        gate.SetResult();
+        Finish(restore);
+        Assert.False(File.Exists(OwnLease), "the restore's own lease is still there after it finished");
+        GC.KeepAlive(held);
+    }
+
+    /// <summary>
     /// 5b: a Preview or Deploy of the course started while the archive is made
     /// is refused at the second ask as <c>busy</c> (<c>refusalCases</c> by name);
     /// the archive stays, nothing moves, and the lease and the hold are let go.
