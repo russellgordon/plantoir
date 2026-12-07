@@ -35,6 +35,20 @@ class BackupsPageNamesNoSizeTests(unittest.TestCase):
         self.assertNotIn("how much room", lowered)
         self.assertNotIn("room it takes", lowered)
 
+    def test_the_page_lists_no_space_keywords(self) -> None:
+        text = (HELP_FOLDER / "pages" / "backups.md").read_text(encoding="utf-8")
+        front_matter = text[: len(text) - len(page_body(text))]
+        for keyword in ("- disk space", "- storage"):
+            self.assertNotIn(keyword, front_matter, f"the Backups page still lists the keyword {keyword[2:]!r}")
+
+    def test_the_reference_doors_pages_name_no_size(self) -> None:
+        # Russell, 2026-12-07, of Import for Reference and Replace a
+        # Reference Course: "Remove it too."
+        for name in ("import-for-reference.md", "replace-reference-course.md"):
+            text = (HELP_FOLDER / "pages" / name).read_text(encoding="utf-8")
+            lowered = page_body(text).lower()
+            self.assertIsNone(re.search(r"\bsize\b", lowered), f"{name} still says 'size'")
+
     def test_the_size_column_has_no_control(self) -> None:
         controls = json.loads((HELP_FOLDER / "controls.json").read_text(encoding="utf-8"))
         entries = controls.get("entries", {})

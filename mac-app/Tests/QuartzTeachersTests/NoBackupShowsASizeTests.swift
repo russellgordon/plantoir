@@ -155,6 +155,67 @@ final class NoBackupShowsASizeTests: XCTestCase {
             }
         }
         XCTAssertTrue(foundDeletedLine, "No \"backups deleted\" entry in shared-rules.json")
+
+        let prunedWhy: String = try XCTUnwrap(backups["teacherBackupsPrunedWhy"] as? String)
+        XCTAssertFalse(prunedWhy.contains("space is shown"), "backups.teacherBackupsPrunedWhy still says the space is shown")
+    }
+
+    // MARK: - No reference door shows a course's size (785b-7)
+
+    /// Import for Reference and Replace a Reference Course name no size of
+    /// the course being copied, from any source (Russell, 2026-12-07:
+    /// "Remove it too.").
+    func testTheReferenceDoorsNameNoCourseSize() throws {
+        let productFolder: URL = ActivityTrailWiringTests.productSourceFolderURL()
+        let tokensByFile: [(path: String, tokens: [String])] = [
+            (
+                "Views/Wizard/ImportCoursesForReferenceSheet.swift",
+                ["courseSummary(", "copiedSoFar(", "ByteCountFormatter", "ReferenceImportWording.size("]
+            ),
+            ("Models/ReferenceImportWording.swift", ["func courseSummary", "func copiedSoFar"]),
+            ("Models/ReferenceReplaceWording.swift", ["size:", "ReferenceImportWording.size"]),
+            ("Models/ReferenceReplacer.swift", ["size: size", "ReferenceImportWording.size(counted"]),
+        ]
+        var findings: [String] = []
+        for entry in tokensByFile {
+            let fileURL: URL = productFolder.appendingPathComponent(entry.path)
+            let lines: [String] = try String(contentsOf: fileURL, encoding: .utf8).components(separatedBy: "\n")
+            var lineNumber: Int = 0
+            for line in lines {
+                lineNumber += 1
+                for token in entry.tokens where line.contains(token) {
+                    findings.append("\(fileURL.lastPathComponent):\(lineNumber) holds \(token)")
+                }
+            }
+        }
+        XCTAssertEqual(findings, [], findings.joined(separator: "\n"))
+    }
+
+    /// The contract's Replace question carries no size, and the import
+    /// sheet's two size sentences are marked as said on Windows only.
+    func testTheContractCarriesNoReferenceCourseSize() throws {
+        let sharedRulesURL: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("contracts/shared-rules.json")
+        let sharedRules: [String: Any] = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: try Data(contentsOf: sharedRulesURL)) as? [String: Any]
+        )
+        let referenceCourses: [String: Any] = try XCTUnwrap(sharedRules["referenceCourses"] as? [String: Any])
+        let replacing: [String: Any] = try XCTUnwrap(referenceCourses["replacing"] as? [String: Any])
+        let replacingWording: [String: Any] = try XCTUnwrap(replacing["wording"] as? [String: Any])
+        let beingReplaced: String = try XCTUnwrap(replacingWording["beingReplacedValue"] as? String)
+        XCTAssertFalse(beingReplaced.contains("{size}"), "replacing.wording.beingReplacedValue still carries a size")
+        let replacingRule: String = try XCTUnwrap(replacingWording["rule"] as? String)
+        XCTAssertFalse(replacingRule.contains("{size}"), "replacing.wording.rule still explains {size}")
+
+        let importing: [String: Any] = try XCTUnwrap(referenceCourses["importing"] as? [String: Any])
+        let importingWording: [String: Any] = try XCTUnwrap(importing["wording"] as? [String: Any])
+        let importingRule: String = try XCTUnwrap(importingWording["rule"] as? String)
+        XCTAssertTrue(
+            importingRule.contains("courseSummary and copiedSoFar are said on Windows only"),
+            "importing.wording.rule does not mark the two size sentences as Windows only"
+        )
     }
 
     // MARK: - Helpers
