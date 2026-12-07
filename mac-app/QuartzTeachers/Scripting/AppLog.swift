@@ -15,4 +15,8 @@ enum AppLog {
 
     /// Interface responsiveness — notably any stall between refreshes.
     static let interface: Logger = Logger(subsystem: subsystem, category: "interface")
+
+    /// Restores: a program's own words when it fails (785b-5b0), which can
+    /// name a backup's file, so they are logged private and shown nowhere.
+    static let restore: Logger = Logger(subsystem: subsystem, category: "restore")
 }
