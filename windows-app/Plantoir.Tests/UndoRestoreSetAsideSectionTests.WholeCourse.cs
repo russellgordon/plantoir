@@ -143,7 +143,7 @@ public sealed partial class UndoRestoreSetAsideSectionTests
 
         var lines = File.Exists(_trailPath) ? File.ReadAllLines(_trailPath) : [];
         Assert.DoesNotContain(lines, line => line.Contains("a file could not be moved", StringComparison.Ordinal));
-        Assert.Contains(lines, line => line.Contains("course restore left as it was", StringComparison.Ordinal)
+        Assert.Contains(lines, line => line.Contains("did not go ahead, and the course was left as it was", StringComparison.Ordinal)
                                        && line.EndsWith(": it could not finish", StringComparison.Ordinal));
     }
 }
