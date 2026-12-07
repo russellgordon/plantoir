@@ -45,6 +45,14 @@ public sealed class FolderRenameRefusalTests : IDisposable
         ("Plantoir/Views/SectionDetailView.xaml.cs", "private async Task PreviewAgainAfterRepairAsync(", "WhyTheRepairCannotBePreviewedNow(", "PreviewAgainPresses.CarryOutAsync("),
         ("Plantoir/Views/SectionDetailView.xaml.cs", "private void StartPreviewAgainAfterTheStop(", "WhyTheRepairCannotBePreviewedNow(", "StartAutomatedPreview("),
         ("Plantoir/Views/CourseSettingsView.xaml.cs", "private async void PreviewAgain_Click(", One, "StopPreviewForAsync("),
+        // W8b-19a4b (Russell, 2026-12-06, #899 ruling 1): Copy a Page INTO the
+        // course refuses at its press, before the plan, and again just before
+        // the write (a rename may have begun in another window meanwhile);
+        // Rename Unit Word at its sheet's Rename press, before the deploy check.
+        ("Plantoir/Views/CopyAPageDialog.cs", "private async Task PrimaryPressed(", One, "CoursePageCopy.MakePlan("),
+        ("Plantoir/Views/CopyAPageDialog.cs", "private async Task CopyNow(", One, "Task.Run("),
+        ("Plantoir/Views/CopyAPageDialog.cs", "private async Task CopyNow(", One, "CourseActivity.IsPublishing("),
+        ("Plantoir/Views/CourseSettingsView.xaml.cs", "private async Task OpenRenameUnitWordDialog(", One, "CourseActivity.IsPreviewing("),
     ];
 
     /// <summary>
@@ -66,8 +74,6 @@ public sealed class FolderRenameRefusalTests : IDisposable
         ("SectionDetailView.xaml.cs", "RaiseTheProblemsAlertIfDueAsync", "decides whether Preview Again is offered; the press refuses"),
         ("SectionDetailView.xaml.cs", "RepairFromTheProblemsTabAsync", "decides whether Preview Again is offered; the press refuses"),
         ("AssistWindow.xaml.cs", "Begin", "the assistant's (19a3)"),
-        ("CopyAPageDialog.cs", "CopyNow", "not among this piece's acts"),
-        ("CourseSettingsView.xaml.cs", "OpenRenameUnitWordDialog", "not among this piece's acts"),
         ("LinksChecklistDialog.cs", "OfferAsync", "not among this piece's acts"),
         ("StartOfYearDialog.cs", "OfferAsync", "Restore Course's press refuses in StartOfYearRestoreOffer"),
         ("StartOfYearDialog.cs", "Go", "not among this piece's acts"),
@@ -75,6 +81,15 @@ public sealed class FolderRenameRefusalTests : IDisposable
     ];
 
     private const string One = "CourseActivity.FolderRenameRefusal(";
+
+    /// <summary>
+    /// A member's opening line, and its own name: the name is the last word
+    /// before the declaration's first <c>(</c> or <c>=&gt;</c>, so an
+    /// expression-bodied member such as <c>private bool X =&gt; Foo(</c> is
+    /// named X, never Foo (19a2 review 2, LOW 2). A tuple return type's
+    /// parentheses are stepped over as a whole.
+    /// </summary>
+    private static readonly Regex MemberHeader = new(@"^    (?:private|public|internal|protected)(?:[^\n(=]|\([^)\n]*\))*?\s(?<name>\w+)(?:<[^>\n]*>)?\s*(?:\(|=>)", RegexOptions.Multiline);
 
     // MARK: - Computed properties
 
@@ -244,7 +259,7 @@ public sealed class FolderRenameRefusalTests : IDisposable
         // method NAME (the old test compared header text, and a header with
         // a tuple return type never matched its entry).
         var busyCall = new Regex(@"(?<![A-Za-z])(?:CourseActivity\.(?:IsPreviewingOrPublishing|AssistHoldRefusal|IsPublishing|IsPublishingSection)|RefusedWhileThisSectionDeploys|RefusedWhileTheFolderIsGettingReady|WhyTheRepairCannotBePreviewedNow)\(");
-        var header = new Regex(@"^    (?:private|public|internal|protected)[^\n]*?\s(?<name>\w+)(?:<[^>\n]*>)?\(", RegexOptions.Multiline);
+        var header = MemberHeader;
         var paths = new List<string>();
         paths.AddRange(Directory.EnumerateFiles(Path.Combine(WindowsApp, "Plantoir", "Views"), "*.cs"));
         paths.AddRange(Directory.EnumerateFiles(Path.Combine(WindowsApp, "Plantoir"), "*.cs"));
@@ -295,6 +310,36 @@ public sealed class FolderRenameRefusalTests : IDisposable
             Assert.True(renaming >= 0, $"{call} does not ask {One}");
             Assert.True(renaming < why.IndexOf("WorkLease.InTheWay(", StringComparison.Ordinal), $"{call} asks {One} after another program's build");
         }
+    }
+
+    // 6. 19a2 review 2, LOW 2: the guard names a member by its own name.
+
+    [Theory]
+    [InlineData("    private bool X => Foo(", "X")]
+    [InlineData("    private static string? Why(string a) => Bar(a);", "Why")]
+    [InlineData("    private async Task<(RestoreChoice Choice, int Section)> AskWhichRestore(BackupItem item)", "AskWhichRestore")]
+    [InlineData("    public async Task<string?> RebuildPreviewAsync(", "RebuildPreviewAsync")]
+    public void TheGuardNamesAMemberByItsOwnName(string line, string name)
+    {
+        Match header = MemberHeader.Match(line + "\n");
+        Assert.True(header.Success, $"no member header found in {line}");
+        Assert.Equal(name, header.Groups["name"].Value);
+    }
+
+    // 7. 19a2 review 1, LOW 3: Restore from Backup's whole-course refusal says
+    // the sentence the one function returned, never a second spelling of it.
+
+    [Fact]
+    public void AskWhichRestoreSaysTheRenameSentenceTheOneFunctionReturned()
+    {
+        const string file = "Plantoir/Views/SidebarPane.xaml.cs";
+        string body = MethodBody(File.ReadAllText(Path.Combine(WindowsApp, file)), "AskWhichRestore(BackupItem item)", file);
+        Assert.DoesNotContain("CourseActivity.FolderRenameIsUnderWay(", body);
+        int renameCase = body.IndexOf("case CourseRestorer.WholeCourseRefusal.FolderRenameUnderWay", StringComparison.Ordinal);
+        Assert.True(renameCase >= 0, "AskWhichRestore no longer has the rename case: update this test");
+        int asked = body.IndexOf(One, renameCase, StringComparison.Ordinal);
+        int nextCase = body.IndexOf("case CourseRestorer.WholeCourseRefusal.Busy", renameCase, StringComparison.Ordinal);
+        Assert.True(asked > renameCase && asked < nextCase, "the rename case does not say the sentence the one function returned");
     }
 
     private static string NameOf(string method)
