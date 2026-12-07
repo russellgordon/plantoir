@@ -85,6 +85,12 @@ public sealed partial class AssistWindow : Window
         AppWindow.Changed += (sender, args) => { if (args.DidPositionChange) _lastPosition = sender.Position; };
         Closed += (_, _) => { RememberPlacement(); _backupHold?.Dispose(); Shutdown(); };
 
+        // #899 W8b-19b2: Restore Section N… waits for a Rename folder of the
+        // course, in any window (the mac's waitsForARename). Static, so let go
+        // on close.
+        CourseActivity.FolderRenameChanged += OnFolderRenameChanged;
+        Closed += (_, _) => CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
+
         // Started on Loaded, not here: the download offer is a ContentDialog,
         // and a dialog needs a XamlRoot, which does not exist until the
         // window's content has actually been loaded. Raised once.
@@ -206,8 +212,19 @@ public sealed partial class AssistWindow : Window
         RestoreBannerTitle.Text = AssistSectionRestore.BannerTitle(_section);
         RestoreBannerDetail.Text = AssistSectionRestore.BannerDetail();
         RestoreSectionButton.Content = AssistSectionRestore.ButtonTitle(_section);
+        RefreshRestoreButton();
         RestoreBanner.Visibility = Visibility.Visible;
     }
+
+    /// <summary>
+    /// Disabled while a Rename folder of the course runs (#899 W8b-19b2;
+    /// 19a3's review, LOW 3: the confirmation no longer opens first). No
+    /// reason is shown here, as on the mac; the click's refusal stays.
+    /// </summary>
+    private void RefreshRestoreButton() =>
+        RestoreSectionButton.IsEnabled = !AssistSectionRestore.WaitsForARename(_course.Code, Workspace.CoursesDirectory(_folder));
+
+    private void OnFolderRenameChanged() => DispatcherQueue?.TryEnqueue(RefreshRestoreButton);
 
     /// <summary>
     /// Ask, then put the section back — and write the outcome into the

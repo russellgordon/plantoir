@@ -377,6 +377,10 @@ public sealed partial class SectionDetailView : UserControl
         // #889: a deployed folder shown or stopped (from any place, or on its own).
         DeployedFolderShows.Shared.Changed -= OnDeployedFolderShowsChanged;
         DeployedFolderShows.Shared.Changed += OnDeployedFolderShowsChanged;
+        // #899 W8b-19b2: a Rename folder's claim beginning or ending greys or
+        // ungreys Preview and Deploy. Static, so let go on Unloaded.
+        CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
+        CourseActivity.FolderRenameChanged += OnFolderRenameChanged;
         ReadTheOfferAgain();   // #889 offeredWhen: the section shows
         ShowTheProblems();
         ReadTheProblems();
@@ -415,6 +419,7 @@ public sealed partial class SectionDetailView : UserControl
         _deployRun.Runner.PropertyChanged -= OnDeployRunnerChanged;
         SectionProblems.Changed -= OnProblemsChanged;
         DeployedFolderShows.Shared.Changed -= OnDeployedFolderShowsChanged;
+        CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
         // A preview being built still stops when its section is left
         // (#706 kept it so: its port, its web view and the quit record are the
         // window's). The DEPLOY goes on — it is the run's, claims and all.
@@ -552,6 +557,10 @@ public sealed partial class SectionDetailView : UserControl
     }
 
     /// <summary>Alt went down or up in this view's window (#514): only the button's title can change.</summary>
+    /// <summary>Raised on any thread: re-applied on this view's own (#899 W8b-19b2).</summary>
+    private void OnFolderRenameChanged() =>
+        DispatcherQueue?.TryEnqueue(() => { if (!_isTornDown) RefreshChrome(); });
+
     internal void RefreshPreviewTitle()
     {
         if (_isTornDown) return;
@@ -584,13 +593,13 @@ public sealed partial class SectionDetailView : UserControl
         // queued (Russell's decision), with the banner's own sentence as the
         // reason. Read from the folder on screen, like `building` above.
         string? notReady = ToolchainReadiness.Refusal(_window.Workspace.WorkspacePath);
-        DeployButton.IsEnabled = !DeployIsUnderWay && !building && notReady is null;
-        if (notReady is not null)
-            ToolTipService.SetToolTip(DeployButton, notReady);
-        else if (building)
-            ToolTipService.SetToolTip(DeployButton, $"Available in a moment — {_course.Code} is being built");
-        else
-            ToolTipService.SetToolTip(DeployButton, "Deploy this section's website");
+        // #899 W8b-19b2: a Rename folder of the course, in any window, greys
+        // both, said after the folder's readiness (the mac's greyedReason).
+        bool renaming = _window.Workspace.WorkspacePath is { } renamingIn
+                        && CourseActivity.CourseIsRenamingAFolder(renamingIn, _course.Code);
+        var deploy = SectionButtons.Deploy(DeployIsUnderWay, building, notReady, renaming, _course.Code);
+        DeployButton.IsEnabled = deploy.Enabled;
+        ToolTipService.SetToolTip(DeployButton, deploy.Tip);
 
         bool running = _previewRunner.IsRunning;
         // #514: titled by what a press will do — the setting, or the other
@@ -599,16 +608,13 @@ public sealed partial class SectionDetailView : UserControl
             PreviewStartPage.Read(App.Settings.PreviewOpensAt), _window.ModifierHeldForTitles, running));
         AutomationProperties.SetName(PreviewButton, PreviewLabel.Text);
         PreviewIcon.Glyph = running ? Glyphs.Stop : Glyphs.Play;
-        ToolTipService.SetToolTip(PreviewButton,
-            running ? "Stop previewing this section"
-            : notReady is not null ? notReady
-            : building ? $"Available in a moment — {_course.Code} is being built"
-            : "Preview this section's website");
         // Stopping a preview already under way is always allowed.
-        PreviewButton.IsEnabled = running || (!IsBusy && !building && notReady is null);
+        var preview = SectionButtons.Preview(running, IsBusy, building, notReady, renaming, _course.Code);
+        ToolTipService.SetToolTip(PreviewButton, preview.Tip);
+        PreviewButton.IsEnabled = preview.Enabled;
         // The reason, where a screen reader reads it too (a tooltip is not).
-        AutomationProperties.SetHelpText(PreviewButton, running ? "" : notReady ?? "");
-        AutomationProperties.SetHelpText(DeployButton, notReady ?? "");
+        AutomationProperties.SetHelpText(PreviewButton, preview.HelpText);
+        AutomationProperties.SetHelpText(DeployButton, deploy.HelpText);
 
         // Which task owns the console: the running one, else the most recent.
         // Bind ONCE per runner (in the constructor) and only swap which is

@@ -38,12 +38,21 @@ public static class SettingsSaveState
     /// <param name="RevertEnabled">Revert can be pressed.</param>
     /// <param name="Check">Which check holds Save back, or null.</param>
     /// <param name="Reason">The problem's own sentence, or null.</param>
-    public sealed record State(bool SaveEnabled, bool RevertEnabled, string? Check, string? Reason)
+    /// <param name="WaitsForTheRename">Save waits for a Rename folder of the course, with an unsaved change and no destination problem to say first.</param>
+    public sealed record State(bool SaveEnabled, bool RevertEnabled, string? Check, string? Reason, bool WaitsForTheRename = false)
     {
         public bool HeldBack => Check is not null;
 
-        /// <summary>The sentence beside Save, or null when nothing is held back.</summary>
-        public string? Sentence => Reason is null ? null : SaveHeldBack(Reason);
+        /// <summary>
+        /// The sentence beside Save, or null when nothing is held back: a
+        /// destination problem's first, else, while a Rename folder of the
+        /// course runs, <c>undo.wording.renameFolderUnderWayMenuReason</c>
+        /// (#899 W8b-19b2, the mac's <c>CourseSettingsView</c> "saveWaitsForTheRename").
+        /// </summary>
+        public string? Sentence =>
+            Reason is not null ? SaveHeldBack(Reason)
+            : WaitsForTheRename ? SpecialNames.RenameFolderUnderWayMenuReason
+            : null;
     }
 
     /// <summary>Decide the buttons for this copy of a course's settings.</summary>
@@ -57,7 +66,10 @@ public static class SettingsSaveState
         var (check, reason) = MovesTheDestination(configuration)
             ? Problem(configuration, cloudflareAccountId)
             : (null, null);
-        return new State(check is null, true, check, reason);
+        // #899 W8b-19b2 (the mac's CourseDetailView maySave: "&& !course.isRenamingAFolder"):
+        // Save is disabled while a Rename folder of the course runs, in any window.
+        return new State(check is null && !renamingAFolder, true, check, reason,
+                         WaitsForTheRename: renamingAFolder && check is null);
     }
 
     /// <summary>Whether the unsaved edit changes where the course publishes.</summary>
