@@ -113,16 +113,17 @@ enum StartOfYearPreparation {
 
     /// Press Go.
     ///
-    /// `backUp` is injectable so a test can make the backup fail; it is
-    /// `CourseArchiver.backUpCourse(…, madeBy: .teacher)` otherwise.
+    /// `backUp` is injectable so a test can make the backup fail or see why
+    /// the copy is asked for; it is `CourseArchiver.backUpCourse` otherwise.
+    /// The copy is Plantoir's own, saved before an action (785b-4).
     static func carryOut(
         shownFingerprint: String,
         forSection sectionNumber: Int,
         in course: Course,
         workspaceURL: URL,
         today: CalendarDay,
-        backUp: (Course, URL) async throws -> URL = { course, coursesDirectoryURL in
-            return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, madeBy: .teacher)
+        backUp: (Course, URL, BackupOccasion) async throws -> URL = { course, coursesDirectoryURL, occasion in
+            return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
         }
     ) async -> Outcome {
         let folderPath: String = workspaceURL.path
@@ -165,7 +166,7 @@ enum StartOfYearPreparation {
         let coursesDirectoryURL: URL = workspaceURL.appendingPathComponent("courses", isDirectory: true)
         let backupURL: URL
         do {
-            backupURL = try await backUp(course, coursesDirectoryURL)
+            backupURL = try await backUp(course, coursesDirectoryURL, .beforeAnAction)
         } catch {
             noteNotDone("backupFailed", course: course, section: sectionNumber)
             return .refused(StartOfYearWording.backupFailed(course: course.displayCode))

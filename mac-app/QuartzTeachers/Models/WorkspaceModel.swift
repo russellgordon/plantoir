@@ -2487,7 +2487,7 @@ class WorkspaceModel {
             return
         }
         do {
-            try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL)
+            try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: .teacherPressedBackUp)
         } catch {
             backupProblemTitle = BackupProblemTitle.backingUp(course.displayCode)
             backupProblem = error.localizedDescription

@@ -377,7 +377,7 @@ struct SectionRestoreFixture {
         let backupURL: URL = try await CourseArchiver.backUpCourse(
             course,
             coursesDirectoryURL: coursesDirectoryURL,
-            madeBy: .assistant(sectionNumber: 1)
+            for: .assistant(sectionNumber: 1)
         )
         guard let item = BackupItem.from(fileURL: backupURL, courseCode: "ICS3U") else {
             throw SectionRestoreFixtureError.unreadableBackupName(backupURL.lastPathComponent)

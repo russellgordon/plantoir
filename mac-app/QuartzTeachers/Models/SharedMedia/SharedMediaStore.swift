@@ -62,7 +62,11 @@ nonisolated struct SharedMediaStore: Sendable {
         case restoreFolderUnreadable
         case couldNotMakeAFolder(String)
         case listUnreadable(String)
-        case badUndoStepID(String)
+        /// Undo's hold on a step's files could not be written, whatever the
+        /// reason (a step id Undo should never write, a folder that cannot
+        /// be made, a write that fails): Undo's own sentence, never a
+        /// backup's (785b-4, LOW 1). The value is for the trail only.
+        case couldNotKeepForUndo(String)
         case mediaNotPutBack(String)
 
         /// Built only from `SharedMediaWording`'s templates, which are
@@ -95,8 +99,8 @@ nonisolated struct SharedMediaStore: Sendable {
                 return SharedMediaWording.withPath(SharedMediaWording.couldNotMakeAFolder, path)
             case .listUnreadable(let name):
                 return SharedMediaWording.withBackup(SharedMediaWording.listUnreadable, name)
-            case .badUndoStepID:
-                return SharedMediaWording.badUndoStepID
+            case .couldNotKeepForUndo:
+                return SharedMediaWording.couldNotKeepForUndo
             case .mediaNotPutBack(let name):
                 return SharedMediaWording.withBackup(SharedMediaWording.mediaNotPutBack, name)
             }
@@ -906,19 +910,26 @@ nonisolated struct SharedMediaStore: Sendable {
     /// written here and never by the file's dates. Written whole or not at
     /// all, under the shared lock, so a sweep either sees all of it or runs
     /// before it.
+    ///
+    /// Every failure is thrown as `couldNotKeepForUndo`, so the sentence is
+    /// Undo's own and never says a backup was not saved (785b-4, LOW 1).
     func keepForUndo(stepID: String, checksums: Set<String>, writtenAt: Date) throws {
         if !SharedMediaStore.isUsableStepID(stepID) {
-            throw Problem.badUndoStepID(stepID)
+            throw Problem.couldNotKeepForUndo(stepID)
         }
-        try createStoreFolders()
-        let lock: SharedMediaLock = SharedMediaLock.shared(at: lockURL)
-        defer {
-            lock.release()
+        do {
+            try createStoreFolders()
+            let lock: SharedMediaLock = SharedMediaLock.shared(at: lockURL)
+            defer {
+                lock.release()
+            }
+            let hold: SharedMediaHold = SharedMediaHold(
+                kind: .undo, id: stepID, writtenAt: writtenAt, host: computer, pid: 0, checksums: checksums
+            )
+            try SharedMediaStore.writeWhole(try hold.encoded(), to: listsURL.appendingPathComponent("undo-\(stepID).json"))
+        } catch {
+            throw Problem.couldNotKeepForUndo(String(describing: error))
         }
-        let hold: SharedMediaHold = SharedMediaHold(
-            kind: .undo, id: stepID, writtenAt: writtenAt, host: computer, pid: 0, checksums: checksums
-        )
-        try SharedMediaStore.writeWhole(try hold.encoded(), to: listsURL.appendingPathComponent("undo-\(stepID).json"))
     }
 
     /// The step has left the Undo list: its files are kept by nothing of its

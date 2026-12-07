@@ -1029,7 +1029,7 @@ final class ReferenceShelfTests: XCTestCase {
             code: "ICS3U-2025", directoryURL: folderURL,
             configuration: try CourseConfiguration(contentsOf: folderURL.appendingPathComponent("course_config.json"))
         )
-        let backupURL: URL = try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL)
+        let backupURL: URL = try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: .teacherPressedBackUp)
         ReferenceLock.clearLock(at: folderURL)
         try FileManager.default.removeItem(at: folderURL)
         try writeAStalePlacement(for: "ICS3U-2025")

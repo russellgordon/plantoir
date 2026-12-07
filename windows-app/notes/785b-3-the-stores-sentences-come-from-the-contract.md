@@ -4,7 +4,7 @@ Branch `issue/785b-3-the-stores-sentences-come-from-the-contract`, stacked on pi
 
 ## For PROGRESS
 
-- `contracts/course-management.json` → `backups.sharedMedia.wording`: sixteen keys, one per `SharedMediaStore.Problem` case, plus `wordingWhy`. Placeholders `{NAME}`, `{PATH}`, `{COUNT}`, `{REASON}`, `{ID}`.
+- `contracts/course-management.json` → `backups.sharedMedia.wording`: fifteen keys (corrected by 785b-4: it said sixteen), one per `SharedMediaStore.Problem` case, plus `wordingWhy`. Placeholders `{NAME}`, `{PATH}`, `{COUNT}`, `{REASON}`, `{ID}`.
 - Mac: new `Models/SharedMedia/SharedMediaWording.swift` holds the templates; `Problem.errorDescription` fills them and nothing else.
 - `zipFailed(String)` is renamed `couldNotSave(String)` and carries only the system's (`strerror`) or the zip and unzip programs' own message. Plantoir's own reasons became cases: `backupFolderUnreadable` (the store's group folder), `backupDidNotReadBack` (both "list inside the zip" checks), `restoreFolderUnreadable` (the restore's payload folder), `couldNotMakeAFolder(path)` (a Media folder while putting Media back).
 - Piece 2's `SharedMediaStoreTests.assertRefusal` now looks for the path in quotation marks (the sentence quotes it).
@@ -103,9 +103,9 @@ First version:
 ## Self-check
 
 1. Tests-first commit `7136de4d8` compiles and was seen red; failing lines quoted under Runs. Yes.
-2. Sixteen cases, sixteen keys; `contractKey(for:)` has no `default`, and the test checks the sampled keys equal the contract's keys. Yes.
+2. Fifteen cases, fifteen keys (corrected by 785b-4: the line said sixteen; `SharedMediaStore.Problem` has fifteen cases and `backups.sharedMedia.wording` fifteen keys); `contractKey(for:)` has no `default`, and the test checks the sampled keys equal the contract's keys. Yes.
 3. `grep -n "zipFailed(\"\|couldNotSave(\"" SharedMediaStore.swift`: empty. Yes.
 4. HIG "Writing" read live; guidance named above. Yes.
 5. House-style grep over the new lines: empty; MARK sections in `SharedMediaWording`. Yes.
 6. Windows check above; no row held. Yes.
-7. No caller, alert or trail line changed (`SharedMediaTrail.swift` untouched); no edge case built. Yes.
+7. No caller or alert changed; no edge case built. Yes. (Corrected by 785b-4: review 1's fix added the trail event `backup could not be saved`, so a trail line did change.)

@@ -61,8 +61,10 @@ final class StartOfYearSheetModel {
     /// The day "already taught" is counted from. Injectable for tests.
     private let readToday: () -> CalendarDay
 
-    /// How the backup is made. Injectable so a test can make it fail.
-    private let backUp: (Course, URL) async throws -> URL
+    /// How the backup is made. Injectable so a test can make it fail; it
+    /// receives why the copy is made, which `StartOfYearPreparation`
+    /// passes as `.beforeAnAction` (785b-4).
+    private let backUp: (Course, URL, BackupOccasion) async throws -> URL
 
     /// When this section's own scheduled deploy will run, if one is set.
     /// Injectable so a test can show the sheet with that warning (#589's
@@ -109,8 +111,8 @@ final class StartOfYearSheetModel {
          workspaceURL: URL,
          mode: StartOfYearSheetMode,
          today: @escaping () -> CalendarDay = { return CalendarDay.today() },
-         backUp: @escaping (Course, URL) async throws -> URL = { course, coursesDirectoryURL in
-             return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, madeBy: .teacher)
+         backUp: @escaping (Course, URL, BackupOccasion) async throws -> URL = { course, coursesDirectoryURL, occasion in
+             return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
          },
          scheduledDeploy: @escaping (Course, Int, URL) -> Date? = { course, sectionNumber, workspaceURL in
              return ScheduledDeploy.nextRun(

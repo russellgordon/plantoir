@@ -13897,11 +13897,20 @@ with `pruneCases`, `sizeCases` and `deleteCases`.
 
 **Small backups: each Media file kept once (#785).** Russell's ruling,
 2026-11-13: every backup Plantoir makes on its own (the assistant's, the
-Section menu's, and those saved before adding a class, starting a new year,
-renaming the unit word, replacing a reference course and Copy a Page) keeps
-the course's pages in an ordinary zip and each Media file ONCE, in a store
-shared by the working folder's backups. Only a Back Up the teacher presses
-stays a whole zip that can be carried anywhere. Piece 785a (2026-11-13) built
+Section menu's, and those saved before starting a new year, renaming the
+unit word, replacing a reference course and Copy a Page) keeps the course's
+pages in an ordinary zip and each Media file ONCE, in a store shared by the
+working folder's backups. Only a Back Up the teacher presses stays a whole
+zip that can be carried anywhere. Every caller of the backup door
+(`CourseArchiver.backUpCourse` and `backingUp`) names why its copy is made,
+a `BackupOccasion` with no default (785b-4): `teacherPressedBackUp` from
+`WorkspaceModel.backUp(_:)` alone, `beforeAnAction` from the four actions,
+or the assistant's or a menu's; the occasion's `maker` is the only way a
+maker is chosen, so a copy saved before an action keeps the teacher's name
+form, "made by you" and is never pruned. Nothing in Backups tells a small
+copy from a whole one (ANSWERS, 2026-12-06). The setup wizard's own
+`<time>.zip`, the only copy made before adding a class, is not in the
+Backups list and stays whole. Piece 785a (2026-11-13) built
 the store and nothing calls it yet, so every backup on disk is still whole;
 piece 785b moves the automatic backups onto it. The code is
 `Models/SharedMedia/` (`SharedMediaStore`, `SharedMediaList`,

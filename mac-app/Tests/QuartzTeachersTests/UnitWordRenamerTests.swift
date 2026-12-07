@@ -420,7 +420,7 @@ final class UnitWordRenamerTests: XCTestCase {
     func testRestoringABackupClearsTheRecordOfARenameUnderWay() async throws {
         let (course, root) = try makeCourse()
         defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
-        let backupURL: URL = try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: root)
+        let backupURL: URL = try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: root, for: .teacherPressedBackUp)
         try UnitWordRenamer.recordRenameStarting(from: "Unit", to: "Module", courseDirectory: course.directoryURL)
         let folder: URL = course.directoryURL.appendingPathComponent("section1/All Classes")
         try FileManager.default.moveItem(

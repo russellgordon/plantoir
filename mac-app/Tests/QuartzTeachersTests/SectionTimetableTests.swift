@@ -224,7 +224,7 @@ final class SectionTimetableTests: XCTestCase {
         )
         try SectionTimetableStore.applyRememberTimetable(plan)
 
-        let backupURL: URL = try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesURL)
+        let backupURL: URL = try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesURL, for: .teacherPressedBackUp)
 
         // The teacher wipes the remembered dates — or moves machines, or an
         // Obsidian sync eats the hidden folder.

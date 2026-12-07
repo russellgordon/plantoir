@@ -250,7 +250,9 @@ struct UnitWordRenameSheet: View {
         //    zip does since #351; the pruning after it comes back here.
         let backupURL: URL
         do {
-            backupURL = try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL)
+            backupURL = try await CourseArchiver.backUpCourse(
+                course, coursesDirectoryURL: coursesDirectoryURL, for: .beforeAnAction
+            )
         } catch {
             failure = error.localizedDescription
             return

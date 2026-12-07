@@ -1,0 +1,47 @@
+785b-4 must-fail log, 2026-12-06. Each change made in place, built, run, failing lines below, restored with git checkout (git status clean after).
+
+M1, M3, M4, M5 built together in one run (each touches a different test; classes BackupTests, SharedMediaStoreTests, SharedMediaContractTests), log .dd/run-mf1345.log:
+  M1: StartOfYearPreparation default closure passes .teacherPressedBackUp
+  M3: BackupOccasion.beforeAnAction.maker returns .assistant(sectionNumber: 1)
+  M4: keepForUndo calls createStoreFolders() outside the do/catch
+  M5: "Plantoir, before adding a class" back in smallWhenMadeBy
+BackupTests.swift:479: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertNotNil failed - “ICS3U_backup_2026-12-06_222003_assistant-section1.zip” is not a teacher's name form
+BackupTests.swift:481: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("assistant(sectionNumber: 1)") is not equal to ("teacher")
+BackupTests.swift:482: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("assistant(sectionNumber: 1)") is not equal to ("teacher")
+BackupTests.swift:483: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("before an assistant chat about Section 1") is not equal to ("made by you")
+BackupTests.swift:484: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("before an assistant chat about Section 1") is not equal to ("made by you")
+BackupTests.swift:479: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertNotNil failed - “ICS3U_backup_2026-12-06_222003-2_assistant-section1.zip” is not a teacher's name form
+BackupTests.swift:481: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("assistant(sectionNumber: 1)") is not equal to ("teacher")
+BackupTests.swift:482: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("assistant(sectionNumber: 1)") is not equal to ("teacher")
+BackupTests.swift:483: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("before an assistant chat about Section 1") is not equal to ("made by you")
+BackupTests.swift:484: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("before an assistant chat about Section 1") is not equal to ("made by you")
+BackupTests.swift:479: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertNotNil failed - “ICS3U_backup_2026-12-06_222003-3_assistant-section1.zip” is not a teacher's name form
+BackupTests.swift:481: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("assistant(sectionNumber: 1)") is not equal to ("teacher")
+BackupTests.swift:482: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("assistant(sectionNumber: 1)") is not equal to ("teacher")
+BackupTests.swift:483: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("before an assistant chat about Section 1") is not equal to ("made by you")
+BackupTests.swift:484: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("before an assistant chat about Section 1") is not equal to ("made by you")
+BackupTests.swift:479: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertNotNil failed - “ICS3U_backup_2026-12-06_222003-4_assistant-section1.zip” is not a teacher's name form
+BackupTests.swift:481: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("assistant(sectionNumber: 1)") is not equal to ("teacher")
+BackupTests.swift:482: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("assistant(sectionNumber: 1)") is not equal to ("teacher")
+BackupTests.swift:483: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("before an assistant chat about Section 1") is not equal to ("made by you")
+BackupTests.swift:484: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("before an assistant chat about Section 1") is not equal to ("made by you")
+BackupTests.swift:479: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertNotNil failed - “ICS3U_backup_2026-12-06_222003-5_assistant-section1.zip” is not a teacher's name form
+BackupTests.swift:481: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("assistant(sectionNumber: 1)") is not equal to ("teacher")
+BackupTests.swift:482: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("assistant(sectionNumber: 1)") is not equal to ("teacher")
+BackupTests.swift:483: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("before an assistant chat about Section 1") is not equal to ("made by you")
+BackupTests.swift:484: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("before an assistant chat about Section 1") is not equal to ("made by you")
+BackupTests.swift:479: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertNotNil failed - “ICS3U_backup_2026-12-06_222003-6_assistant-section1.zip” is not a teacher's name form
+BackupTests.swift:481: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("assistant(sectionNumber: 1)") is not equal to ("teacher")
+BackupTests.swift:482: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("assistant(sectionNumber: 1)") is not equal to ("teacher")
+BackupTests.swift:483: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("before an assistant chat about Section 1") is not equal to ("made by you")
+BackupTests.swift:484: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("before an assistant chat about Section 1") is not equal to ("made by you")
+BackupTests.swift:487: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertTrue failed - ICS3U_backup_2026-12-06_222003-2_assistant-section1.zip was pruned
+BackupTests.swift:490: error: -[QuartzTeachersTests.BackupTests testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp] : XCTAssertEqual failed: ("6") is not equal to ("7") - every copy is listed
+BackupTests.swift:416: error: -[QuartzTeachersTests.BackupTests testOnlyThePressedBackUpIsTheTeachersOwnCopy] : XCTAssertEqual failed: ("["StartOfYearPreparation.swift", "WorkspaceModel.swift"]") is not equal to ("["WorkspaceModel.swift"]") - only the pressed Back Up is the teacher's own copy
+SharedMediaContractTests.swift:365: error: -[QuartzTeachersTests.SharedMediaContractTests testNoCopyBeforeAddingAClassIsSmall] : XCTAssertFalse failed - smallWhenMadeBy holds "Plantoir, before adding a class"
+SharedMediaStoreTests.swift:743: error: -[QuartzTeachersTests.SharedMediaStoreTests testKeepForUndoInAFolderThatCannotBeWrittenSaysUndosSentence] : XCTAssertTrue failed - a raw error: Error Domain=NSCocoaErrorDomain Code=513 "You don’t have permission to save the file “files” in the folder “.shared-
+SharedMediaStoreTests.swift:745: error: -[QuartzTeachersTests.SharedMediaStoreTests testKeepForUndoInAFolderThatCannotBeWrittenSaysUndosSentence] : XCTAssertEqual failed: ("You don’t have permission to save the file “files” in the folder “.shared-media”.") is not equal to ("This change could not be 
+
+M2: default '= .teacherPressedBackUp' on backUpCourse's occasion, UnitWordRenamer's argument removed (BackupTests), log .dd/run-mf2.log:
+BackupTests.swift:453: error: -[QuartzTeachersTests.BackupTests testEveryActionsCopyIsPlantoirsOwn] : XCTAssertTrue failed - UnitWordRenamer.swift does not say its copy is saved before an action
+BackupTests.swift:416: error: -[QuartzTeachersTests.BackupTests testOnlyThePressedBackUpIsTheTeachersOwnCopy] : XCTAssertEqual failed: ("["WorkspaceModel.swift", "CourseArchiver.swift"]") is not equal to ("["WorkspaceModel.swift"]") - only the pressed Back Up is the teacher's own copy

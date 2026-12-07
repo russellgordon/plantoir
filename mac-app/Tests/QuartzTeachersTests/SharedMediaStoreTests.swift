@@ -41,7 +41,7 @@ final class SharedMediaStoreTests: XCTestCase {
         let course: URL = try SharedMediaTestFiles.makeAwkwardCourse(in: courses)
 
         let wholeURL: URL = try await CourseArchiver.backingUp(
-            courseDirectoryPath: course.path, code: "ICS3U", coursesDirectoryPath: courses.path
+            courseDirectoryPath: course.path, code: "ICS3U", coursesDirectoryPath: courses.path, for: .teacherPressedBackUp
         )
         let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
         let name: String = "ICS3U_backup_2026-11-13_183800_menu-section1_shared-media.zip"
@@ -708,6 +708,42 @@ final class SharedMediaStoreTests: XCTestCase {
         XCTAssertEqual(written.list.media.count, 0)
         XCTAssertEqual(written.filesAdded, 0)
         XCTAssertTrue(SharedMediaTestFiles.zipEntries(written.zipURL).contains("ICS3U/media/u/p.png"))
+    }
+
+    // MARK: - Undo's sentence (785b-4, LOW 1 of 785b-1 to 3 review 2)
+
+    /// A step id Undo should never write is refused with Undo's own
+    /// sentence, never a backup's. Matched by its words, the contract's
+    /// `couldNotKeepForUndo` read as JSON.
+    func testKeepForUndoWithAnUnusableIDSaysUndosSentence() throws {
+        let undoSentence: String = try XCTUnwrap(
+            SharedMediaContractTests.storeWording()["couldNotKeepForUndo"], "No backups.sharedMedia.wording.couldNotKeepForUndo"
+        )
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: topURL.appendingPathComponent("courses"))
+        XCTAssertThrowsError(try store.keepForUndo(stepID: "../escape", checksums: [], writtenAt: Date())) { (error: Error) in
+            XCTAssertEqual(error.localizedDescription, undoSentence)
+        }
+    }
+
+    /// The store's folders cannot be made: still Undo's own sentence, never
+    /// "The backup could not be saved." and never the system's own words.
+    func testKeepForUndoInAFolderThatCannotBeWrittenSaysUndosSentence() throws {
+        let undoSentence: String = try XCTUnwrap(
+            SharedMediaContractTests.storeWording()["couldNotKeepForUndo"], "No backups.sharedMedia.wording.couldNotKeepForUndo"
+        )
+        let courses: URL = topURL.appendingPathComponent("courses")
+        let backups: URL = courses.appendingPathComponent("_backups")
+        try FileManager.default.createDirectory(at: backups, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: backups.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: backups.path)
+        }
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
+        XCTAssertThrowsError(try store.keepForUndo(stepID: "THIS-MAC-1", checksums: [], writtenAt: Date())) { (error: Error) in
+            XCTAssertTrue(error is SharedMediaStore.Problem, "a raw error: \(error)")
+            XCTAssertNotEqual(error.localizedDescription, SharedMediaWording.couldNotSave)
+            XCTAssertEqual(error.localizedDescription, undoSentence)
+        }
     }
 
     // MARK: - A failure's words (785b-3, review 1)

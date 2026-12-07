@@ -461,7 +461,7 @@ final class ReferenceLockTests: XCTestCase {
         ReferenceLock.ensureLocked(course)
 
         let backupURL: URL = try await CourseArchiver.backUpCourse(
-            course, coursesDirectoryURL: coursesDirectoryURL
+            course, coursesDirectoryURL: coursesDirectoryURL, for: .teacherPressedBackUp
         )
         let item: BackupItem = try XCTUnwrap(
             BackupItem.from(fileURL: backupURL, courseCode: course.code)
