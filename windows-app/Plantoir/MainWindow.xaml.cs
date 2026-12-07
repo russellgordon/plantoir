@@ -305,6 +305,8 @@ public sealed partial class MainWindow : Window
             catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: the section view could not let go: {ex.Message}"); }
             // Course Settings the same way (#899 W8b-19b review 1, MEDIUM 1):
             // its static notices would otherwise root this closed window.
+            try { (DetailHost.Content as CourseSettingsView)?.HaltTheRenameStillPlanningAsTheWindowCloses(); }
+            catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: Course Settings could not halt its rename: {ex.Message}"); }
             try { (DetailHost.Content as CourseSettingsView)?.LetGo(); }
             catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: Course Settings could not let go: {ex.Message}"); }
             // Then whatever this window still holds (#928 review 2, L10): a
@@ -558,6 +560,9 @@ public sealed partial class MainWindow : Window
     /// <summary>This window is being held open until the folder's tools copy has finished (#484).</summary>
     private bool _waitingForCopies;
 
+    /// <summary>While the last window's close waits for a Rename folder's swap to end (#899 W8b-20b1): a second close asks nothing.</summary>
+    private bool _waitingForSwaps;
+
     /// <summary>The wait above has been done once; the close that follows does not wait again.</summary>
     private bool _copiesWaitedFor;
 
@@ -595,7 +600,10 @@ public sealed partial class MainWindow : Window
         try
         {
             // A second close while this one waits does nothing new.
-            if (_waitingForCopies) { args.Cancel = true; pass.NotAQuit(); return; }
+            // A second close while this one waits (another close, a sign-out)
+            // asks nothing and refuses nothing: this close finishes as it
+            // would have (#899 W8b-20b1; the mac's answerWhileAQuitGoesAhead).
+            if (_waitingForCopies || _waitingForSwaps) { args.Cancel = true; pass.NotAQuit(); return; }
             if (!App.ClosingThisQuits(this)) { pass.NotAQuit(); return; }
 
             if (!_quitConfirmed)
@@ -651,9 +659,13 @@ public sealed partial class MainWindow : Window
             // Past the question: the quit goes ahead (#928). A preview start
             // parked behind an old stop, or a repair's Preview Again, starts
             // nothing from here on.
+            // In the same step (#899 W8b-20b1): every Rename folder still
+            // planning is halted, and whether a swap begun must be waited for.
             pass.GoAhead();
-            if (!ToolchainReadiness.ClosingWaitsForTheCopy(closingQuits: true, ToolchainReadiness.AnyCopyIsWriting,
-                                                           Services.SessionEnding.IsEnding, _copiesWaitedFor))
+            bool waitsForSwaps = FolderRenameRun.CloseWaitsAfterHaltingWhatOnlyPlans(Plantoir.Core.Models.QuitGoingAhead.Shared, Services.SessionEnding.IsEnding);
+            bool waitsForCopies = ToolchainReadiness.ClosingWaitsForTheCopy(closingQuits: true, ToolchainReadiness.AnyCopyIsWriting,
+                                                                            Services.SessionEnding.IsEnding, _copiesWaitedFor);
+            if (!waitsForCopies && !waitsForSwaps)
             {
                 pass.TheCloseGoesThrough();
                 return;
@@ -661,17 +673,29 @@ public sealed partial class MainWindow : Window
 
             // Cancelled synchronously, before any await, or the close goes ahead.
             args.Cancel = true;
-            _waitingForCopies = true;
-            App.LogDiagnostic("closing waits for the tools copy to finish");
-            // The banner shows at once, delay or no delay: the window staying
-            // up is the thing the teacher must be able to read.
-            _shownAt = DateTime.UtcNow - ToolchainReadiness.BannerDelay;
-            RefreshReadiness();
-            try { await ToolchainReadiness.WhenWritingCopiesFinish(); }
-            catch (Exception ex) { App.LogDiagnostic($"closing: waiting for the tools copy: {ex.Message}"); }
-            _copiesWaitedFor = true;
-            _waitingForCopies = false;   // before Close(), or the close below cancels itself (the review's H2)
-            App.LogDiagnostic("closing: the tools copy has finished");
+            if (waitsForCopies)
+            {
+                _waitingForCopies = true;
+                App.LogDiagnostic("closing waits for the tools copy to finish");
+                // The banner shows at once, delay or no delay: the window staying
+                // up is the thing the teacher must be able to read.
+                _shownAt = DateTime.UtcNow - ToolchainReadiness.BannerDelay;
+                RefreshReadiness();
+                try { await ToolchainReadiness.WhenWritingCopiesFinish(); }
+                catch (Exception ex) { App.LogDiagnostic($"closing: waiting for the tools copy: {ex.Message}"); }
+                _copiesWaitedFor = true;
+                _waitingForCopies = false;   // before Close(), or the close below cancels itself (the review's H2)
+                App.LogDiagnostic("closing: the tools copy has finished");
+            }
+            if (waitsForSwaps)
+            {
+                // Shows nothing new: the rename's own sheet keeps its ring (19b3).
+                _waitingForSwaps = true;
+                App.LogDiagnostic("closing waits for a Rename folder's swap to end");
+                await CourseActivity.WhenEveryFolderRenameSwapEnds();
+                _waitingForSwaps = false;   // before Close(), as the copy's flag
+                App.LogDiagnostic("closing: the Rename folder's swap has ended");
+            }
             // A window opened while this one waited: this close no longer
             // quits, so the pass ends taking the quit back and the copies held
             // back for it go ahead after all. Otherwise the next pass decides.
@@ -684,6 +708,7 @@ public sealed partial class MainWindow : Window
             // Whatever failed, the window is still up: a hold left set would
             // keep every later copy waiting for the life of the process.
             _waitingForCopies = false;
+            _waitingForSwaps = false;
             pass.TakeBack();
         }
     }

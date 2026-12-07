@@ -392,17 +392,72 @@ public static class CourseActivity
         lock (_gate) return !(_folderRenames.Contains(claim) && claim.IsSwapping);
     }
 
-    /// <summary>Whether any rename's swap has begun and not ended (tests-first stub).</summary>
-    public static bool AnyFolderRenameSwapIsUnderWay() => false;
+    /// <summary>
+    /// Waiting for every swap under way to end (#899 W8b-20b1): completed,
+    /// outside the gate, by the claim's end that leaves no swap under way
+    /// (the mac's <c>folderRenameSwapWaiters</c>).
+    /// </summary>
+    private static readonly List<TaskCompletionSource> _swapsEndWaiters = new();
 
-    /// <summary>Completes as the last swap ends (tests-first stub).</summary>
-    public static Task WhenEveryFolderRenameSwapEnds() => Task.CompletedTask;
+    /// <summary>Whether any rename's swap has begun and not ended, in any window (the mac's <c>anyFolderRenameSwapIsUnderWay</c>).</summary>
+    public static bool AnyFolderRenameSwapIsUnderWay()
+    {
+        lock (_gate) return AnySwapLocked();
+    }
+
+    /// <summary>
+    /// A task that completes as the last rename whose swap has begun ends:
+    /// what a close that went ahead waits on (#899 W8b-20b1; the mac's
+    /// <c>waitForEveryFolderRenameSwap</c>). An event, never a poll or a
+    /// timed wait; completed already when no swap is under way.
+    /// </summary>
+    public static Task WhenEveryFolderRenameSwapEnds()
+    {
+        lock (_gate)
+        {
+            if (!AnySwapLocked()) return Task.CompletedTask;
+            var waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _swapsEndWaiters.Add(waiter);
+            return waiter.Task;
+        }
+    }
+
+    /// <summary>Under <c>_gate</c>: whether any claim held has begun its swap.</summary>
+    private static bool AnySwapLocked()
+    {
+        foreach (FolderRenameClaim claim in _folderRenames)
+        {
+            if (claim.IsSwapping) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Under <c>_gate</c>: once no swap is under way, takes every waiter, for completing outside the gate.</summary>
+    private static List<TaskCompletionSource> TakeSwapWaitersIfNoneSwapsLocked()
+    {
+        var waiters = new List<TaskCompletionSource>();
+        if (AnySwapLocked()) return waiters;
+        waiters.AddRange(_swapsEndWaiters);
+        _swapsEndWaiters.Clear();
+        return waiters;
+    }
+
+    private static void CompleteSwapWaiters(List<TaskCompletionSource> waiters)
+    {
+        foreach (TaskCompletionSource waiter in waiters) waiter.TrySetResult();
+    }
 
     /// <summary>Records that a rename has ended, however it ended. Safe to call twice. The mac's <c>endFolderRename</c>.</summary>
     public static void EndFolderRename(FolderRenameClaim claim)
     {
         bool ended;
-        lock (_gate) ended = _folderRenames.Remove(claim);
+        List<TaskCompletionSource> swapsEnded;
+        lock (_gate)
+        {
+            ended = _folderRenames.Remove(claim);
+            swapsEnded = TakeSwapWaitersIfNoneSwapsLocked();
+        }
+        CompleteSwapWaiters(swapsEnded);
         if (ended) FolderRenameChanged?.Invoke();
     }
 
@@ -476,7 +531,13 @@ public static class CourseActivity
 
     public static void Reset()
     {
-        lock (_gate) { _publishes.Clear(); _previewBuilds.Clear(); _folderRenames.Clear(); _restores.Clear(); }
+        List<TaskCompletionSource> swapsEnded;
+        lock (_gate)
+        {
+            _publishes.Clear(); _previewBuilds.Clear(); _folderRenames.Clear(); _restores.Clear();
+            swapsEnded = TakeSwapWaitersIfNoneSwapsLocked();
+        }
+        CompleteSwapWaiters(swapsEnded);
         PreviewLeases.Reset();
     }
 }
