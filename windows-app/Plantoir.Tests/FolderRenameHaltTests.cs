@@ -21,6 +21,9 @@ public sealed class FolderRenameHaltTests : IDisposable
     private readonly string _root = RunOwnedTempFolders.Create("plantoir-rename-halt-");
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
+    /// <summary>Lets a held walk go; set in Dispose too, so a failed test leaves no thread waiting.</summary>
+    private readonly ManualResetEventSlim _letGo = new(false);
+
     private const string Settings =
         "{\"course_code\":\"ICS3U\",\"num_sections\":2,\"section_numbers\":[1,2],\"per_section_folders\":[\"All Classes\",\"Tasks\"],"
         + "\"shared_folders\":[\"Concepts\"],\"hidden\":[],\"expandable\":[\"Concepts\",\"Tasks\"]}";
@@ -51,6 +54,7 @@ public sealed class FolderRenameHaltTests : IDisposable
     public void Dispose()
     {
         SpecialFolderRenamer.PlanReadAPage = null;
+        _letGo.Set();
         CourseActivity.Reset();
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
@@ -111,7 +115,7 @@ public sealed class FolderRenameHaltTests : IDisposable
     {
         var before = TreeOf(Folder);
         using var reached = new ManualResetEventSlim(false);
-        using var letGo = new ManualResetEventSlim(false);
+        var letGo = _letGo;
         SpecialFolderRenamer.PlanReadAPage = page =>
         {
             reached.Set();
@@ -180,7 +184,7 @@ public sealed class FolderRenameHaltTests : IDisposable
         var run = new FolderRenameRun();
         Assert.True(run.CancelIsEnabled, "Cancel is disabled before Rename is pressed");
         using var reached = new ManualResetEventSlim(false);
-        using var letGo = new ManualResetEventSlim(false);
+        var letGo = _letGo;
         SpecialFolderRenamer.PlanReadAPage = page =>
         {
             reached.Set();
@@ -208,7 +212,7 @@ public sealed class FolderRenameHaltTests : IDisposable
     public async Task TheRegistryHoldsARunWhileItRunsAndForgetsItHoweverItEnds()
     {
         using var reached = new ManualResetEventSlim(false);
-        using var letGo = new ManualResetEventSlim(false);
+        var letGo = _letGo;
         SpecialFolderRenamer.PlanReadAPage = page =>
         {
             reached.Set();
