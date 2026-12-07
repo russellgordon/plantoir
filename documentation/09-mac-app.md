@@ -13983,6 +13983,19 @@ MODEL line 4).
   backup `ditto` cannot open with the same `reasonWhenTheUnpackerFails`, so
   no door shows the unpacker's own words (no section door writes a trail
   line when it does not go ahead, so those words are not kept).
+- **The reference doors read a small backup as a whole course (785b-6d).**
+  A backup's pictures are in the store of the working folder it sits in,
+  three folders above the zip (`SharedMediaStore.forBackup(at:)`); a zip
+  from anywhere else gets a store that holds nothing. Import for Reference
+  (`ReferenceZipSource.openNow`) puts a small backup's pictures back into
+  the opened course with the whole-course restore's own filling
+  (`SharedMediaStore.putPicturesBack`), and refuses with `mediaNotPutBack`,
+  the opened folder removed, when the backup lists pictures and none can
+  be found; some missing goes ahead, the trail keeping the count.
+  Replacing a reference course, and the settle of a replace that did not
+  finish, read a backup through `ReferenceReplacer.namesABackupHolds`,
+  which counts a listed picture as in a small backup only when the store
+  holds it, checked against its checksum (`pathsNotHeld(by:)`).
 - **What both zips leave out comes from one place.** `CourseArchiver.
   archiveRules(forFolderAt:)` builds the `zip -x` patterns AND the names the
   Media walk leaves out from `excludedFromArchives`; the whole zip's `archive`

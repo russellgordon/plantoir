@@ -363,17 +363,16 @@ enum WholeCourseRestore {
                 // its marker stays, and the guard below refuses it with
                 // nothing moved. Otherwise it goes ahead with every picture
                 // found, and the rest reach the caller (#1002).
-                guard let list = try SharedMediaStore.list(inUnpackedBackupAt: unpacked, backupFileName: backupFileName) else {
-                    return
-                }
                 let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: coursesDirectoryURL)
-                let restore: SharedMediaRestore = store.beginRestore(of: list, currentCourseFolderURL: liveCourse)
-                mediaRestore = restore
-                if !restore.canBeRestored {
-                    return
-                }
-                let filled: SharedMediaRestore.Filled = try restore.fill(intoCourseAt: payload, backupFileName: backupFileName)
-                picturesNotPutBack = filled.missing
+                picturesNotPutBack = try store.putPicturesBack(
+                    unpackedAt: unpacked,
+                    intoCourseAt: payload,
+                    currentCourseFolderURL: liveCourse,
+                    backupFileName: backupFileName,
+                    holding: { (restore: SharedMediaRestore) in
+                        mediaRestore = restore
+                    }
+                )
             },
             refuseUnlessMediaWasPutBack: { (unpacked: URL) throws in
                 try SharedMediaStore.refuseUnlessItsMediaWasPutBack(unpackedAt: unpacked, backupFileName: backupFileName)

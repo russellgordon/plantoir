@@ -310,7 +310,53 @@ nonisolated enum ReferenceZipSource {
             ReferenceZipSource.remove(openedURL)
             return .refused(ReferenceImportWording.zipHoldsNoCourse(zip: zipName))
         }
+        if let refusal = ReferenceZipSource.putPicturesBack(
+            from: zipURL, openedInto: openedURL, courseFolderURL: courseFolderURL
+        ) {
+            ReferenceZipSource.remove(openedURL)
+            return .refused(refusal)
+        }
         return .opened(courseFolderURL: courseFolderURL, openedIntoURL: openedURL)
+    }
+
+    /// A small backup comes in as the whole course it is (THE MODEL, line
+    /// 1; 785b-6d): its pictures are put back into the opened course from
+    /// the store of the working folder the backup sits in, with the
+    /// whole-course restore's own filling. Nil when the course may go on: a
+    /// whole zip, or a small one with its pictures found (some missing go
+    /// ahead, the trail keeping the count). Otherwise the sentence to refuse
+    /// with: `mediaNotPutBack` when none can be found, `listUnreadable` when
+    /// its list cannot be read, and the zip's ordinary "could not be
+    /// opened" for anything else, so no system's words reach a teacher.
+    static func putPicturesBack(from zipURL: URL, openedInto openedURL: URL, courseFolderURL: URL) -> String? {
+        let zipName: String = zipURL.lastPathComponent
+        let store: SharedMediaStore = SharedMediaStore.forBackup(at: zipURL)
+        var restoreHeld: SharedMediaRestore? = nil
+        defer {
+            restoreHeld?.end()
+        }
+        do {
+            _ = try store.putPicturesBack(
+                unpackedAt: openedURL,
+                intoCourseAt: courseFolderURL,
+                currentCourseFolderURL: nil,
+                backupFileName: zipName,
+                holding: { (restore: SharedMediaRestore) in
+                    restoreHeld = restore
+                }
+            )
+            try SharedMediaStore.refuseUnlessItsMediaWasPutBack(unpackedAt: openedURL, backupFileName: zipName)
+        } catch let problem as SharedMediaStore.Problem {
+            switch problem {
+            case .mediaNotPutBack, .listUnreadable:
+                return problem.localizedDescription
+            default:
+                return ReferenceImportWording.zipCouldNotBeOpened(zip: zipName)
+            }
+        } catch {
+            return ReferenceImportWording.zipCouldNotBeOpened(zip: zipName)
+        }
+        return nil
     }
 
     /// The one course folder at the top of what was unpacked, or nil.

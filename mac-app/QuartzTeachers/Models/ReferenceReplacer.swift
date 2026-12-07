@@ -730,7 +730,7 @@ enum ReferenceReplacer {
         courseDirectoryPath: String,
         mayBeMissing: [String]
     ) async -> BackupCheck {
-        guard let listing = ReferenceReplacer.zipListing(atPath: backupPath) else {
+        guard let listing = ReferenceReplacer.namesABackupHolds(atPath: backupPath) else {
             return .couldNotBeRead
         }
         return ReferenceReplacer.compare(
@@ -738,6 +738,51 @@ enum ReferenceReplacer {
             courseDirectoryURL: URL(fileURLWithPath: courseDirectoryPath),
             mayBeMissing: mayBeMissing
         )
+    }
+
+    /// The names a backup holds, as `compare` reads them, or nil when it
+    /// could not be read: the zip's own names and, for a small backup, each
+    /// picture its list names that the store of the working folder it sits
+    /// in holds, checked against its checksum, named as the zip would name
+    /// it (its own top folder, then the list's path). A small backup holds
+    /// the old course only when the store holds every picture (#785 plan
+    /// review, amendment 2; 785b-6d). The one reader of `zipListing`, so
+    /// the replace's check and the settle read a backup the same way.
+    nonisolated static func namesABackupHolds(atPath zipPath: String) -> [String]? {
+        guard var names = ReferenceReplacer.zipListing(atPath: zipPath) else {
+            return nil
+        }
+        if !names.contains(SharedMediaList.nameInsideTheZip) {
+            return names
+        }
+        let zipURL: URL = URL(fileURLWithPath: zipPath)
+        guard let list = try? SharedMediaStore.list(insideZipAt: zipURL) else {
+            return nil
+        }
+        guard let topFolder = ReferenceReplacer.topFolder(of: names) else {
+            return names
+        }
+        var notHeld: Set<String> = []
+        for path in SharedMediaStore.forBackup(at: zipURL).pathsNotHeld(by: list) {
+            notHeld.insert(path)
+        }
+        for file in list.media {
+            if !notHeld.contains(file.path) {
+                names.append(topFolder + "/" + file.path)
+            }
+        }
+        return names
+    }
+
+    /// The folder a zip's names begin with: what comes before the first `/`
+    /// of the first name that has one, or nil when no name has one.
+    nonisolated static func topFolder(of names: [String]) -> String? {
+        for name in names {
+            if let slash = name.firstIndex(of: "/") {
+                return String(name[..<slash])
+            }
+        }
+        return nil
     }
 
     /// Every name in a zip, or nil when it could not be listed.
@@ -1079,7 +1124,7 @@ enum ReferenceReplacer {
             mayBeMissing.append(ObsidianAddOns.settingsFolderName + "/plugins/" + name)
         }
         for backup in backups {
-            guard let names = ReferenceReplacer.zipListing(atPath: backup.fileURL.path) else {
+            guard let names = ReferenceReplacer.namesABackupHolds(atPath: backup.fileURL.path) else {
                 continue
             }
             let check: BackupCheck = ReferenceReplacer.compare(
