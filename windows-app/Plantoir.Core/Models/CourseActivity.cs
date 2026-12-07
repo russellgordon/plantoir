@@ -317,11 +317,23 @@ public static class CourseActivity
         bool began;
         lock (_gate)
         {
-            if (!_folderRenames.Contains(claim)) return false;
-            began = !claim.IsSwapping;
-            claim.IsSwapping = true;
+            if (!MarkSwappingLocked(claim, out began)) return false;
         }
         if (began) FolderRenameChanged?.Invoke();
+        return true;
+    }
+
+    /// <summary>
+    /// THE swap mark, under <c>_gate</c> (19a2 review 1, LOW 2): false,
+    /// marking nothing, when the claim is no longer held; otherwise marks it
+    /// swapping, <paramref name="began"/> true the first time.
+    /// </summary>
+    private static bool MarkSwappingLocked(FolderRenameClaim claim, out bool began)
+    {
+        began = false;
+        if (!_folderRenames.Contains(claim)) return false;
+        began = !claim.IsSwapping;
+        claim.IsSwapping = true;
         return true;
     }
 
@@ -336,15 +348,13 @@ public static class CourseActivity
         // The restore check and the swap mark in one turn of the gate, as the
         // mac's are in one main-actor turn (19a1's review, LOW 1): a restore
         // that takes its claim in between can no longer go ahead beside it.
-        bool began;
+        bool swapBegan;
         lock (_gate)
         {
-            if (_restores.Any(r => r.CourseCode == claim.CourseCode && WorkingFolder.IsTheSame(r.FolderPath, claim.FolderPath))) return false;
-            if (!_folderRenames.Contains(claim)) return false;
-            began = !claim.IsSwapping;
-            claim.IsSwapping = true;
+            if (CourseIsBeingRestoredLocked(claim.FolderPath, claim.CourseCode)) return false;
+            if (!MarkSwappingLocked(claim, out swapBegan)) return false;
         }
-        if (began) FolderRenameChanged?.Invoke();
+        if (swapBegan) FolderRenameChanged?.Invoke();
         return true;
     }
 
@@ -417,8 +427,12 @@ public static class CourseActivity
     /// <summary>True while a whole course is being restored, in any window: a Rename folder of it may not begin its swap. The mac's <c>courseIsBeingRestored</c>.</summary>
     public static bool CourseIsBeingRestored(string folderPath, string courseCode)
     {
-        lock (_gate) return _restores.Any(r => r.CourseCode == courseCode && WorkingFolder.IsTheSame(r.FolderPath, folderPath));
+        lock (_gate) return CourseIsBeingRestoredLocked(folderPath, courseCode);
     }
+
+    /// <summary>THE restore question, under <c>_gate</c> (19a2 review 1, LOW 2).</summary>
+    private static bool CourseIsBeingRestoredLocked(string folderPath, string courseCode) =>
+        _restores.Any(r => r.CourseCode == courseCode && WorkingFolder.IsTheSame(r.FolderPath, folderPath));
 
     public static void Reset()
     {

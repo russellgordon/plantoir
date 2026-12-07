@@ -430,8 +430,9 @@ public static class SpecialFolderRenamer
     /// </summary>
     public static RenameOutcome Rename(
         string oldName, string newName, FolderScope scope, string courseDirectory, IReadOnlyList<int> sectionNumbers,
-        SettingsChange? settings = null, bool finishing = false, Func<bool>? swapBegins = null)
-        => Rename(oldName, newName, scope, courseDirectory, sectionNumbers, settings, finishing, null, null, swapBegins);
+        SettingsChange? settings = null, bool finishing = false, Func<bool>? swapBegins = null,
+        CancellationToken cancellation = default)
+        => Rename(oldName, newName, scope, courseDirectory, sectionNumbers, settings, finishing, null, null, swapBegins, cancellation);
 
     /// <summary>
     /// The click on Rename (#899 W8b-19a1, the mac's <c>renameFolder</c>):
@@ -451,8 +452,42 @@ public static class SpecialFolderRenamer
         return await rename(claim);
     }
 
+    /// <summary>
+    /// Starts a rename's work (its plan, and the make that follows it) on a
+    /// THREAD OF ITS OWN, never a thread of the shared pool (#899 W8b-20a1;
+    /// documentation 12, "What W8 owes from U4b2-8"; the mac's
+    /// <c>planHaltingAtCancel</c>). A read that blocks inside the system (a
+    /// OneDrive page not on this PC, a network folder gone away) cannot be
+    /// interrupted; on the pool, a walk stuck there holds one of the threads
+    /// every other piece of the app's background work waits on. On its own
+    /// thread it costs that thread and nothing else. The caller awaits the
+    /// returned task as before.
+    /// </summary>
+    public static Task<T> OnItsOwnThread<T>(Func<T> work) =>
+        // LongRunning gives the delegate a thread of its own, made for it and
+        // ended with it; TaskScheduler.Default, so a caller's own scheduler is
+        // never borrowed.
+        Task.Factory.StartNew(work, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+    /// <summary>
+    /// THE test of "was this plan halted?" (#899 W8b-20a1; the mac's
+    /// <c>stopIfThePlanIsHalted</c>), asked between folders and before and
+    /// after each page the plan reads: once <paramref name="cancellation"/>
+    /// is cancelled, the plan stops here by throwing
+    /// <see cref="OperationCanceledException"/>. Every check is before the
+    /// swap, so a halted plan has written nothing and made no rename record.
+    /// </summary>
+    internal static void StopIfThePlanIsHalted(CancellationToken cancellation) => cancellation.ThrowIfCancellationRequested();
+
     /// <param name="undo">The list, mode and trail: this process's by default, a test's own in a test.</param>
     /// <param name="door">A test's door over <paramref name="undo"/>; the list's own by default.</param>
+    /// <param name="cancellation">
+    /// Halts the plan (#899 W8b-20a1): checked between folders and before and
+    /// after each page is read (<see cref="StopIfThePlanIsHalted"/>); once
+    /// cancelled, <c>Rename</c> throws <see cref="OperationCanceledException"/>
+    /// at the next check, having written nothing and made no record. Never
+    /// checked once the swap is asked. None by default.
+    /// </param>
     /// <param name="swapBegins">
     /// The claim's swap question, asked ONCE, after the plan and before the
     /// record and the door's check and swap (#899 W8b-19a1): refused (an ended
@@ -462,7 +497,8 @@ public static class SpecialFolderRenamer
     /// </param>
     internal static RenameOutcome Rename(
         string oldName, string newName, FolderScope scope, string courseDirectory, IReadOnlyList<int> sectionNumbers,
-        SettingsChange? settings, bool finishing, UndoForThisProcess? undo, UndoDoor? door, Func<bool>? swapBegins = null)
+        SettingsChange? settings, bool finishing, UndoForThisProcess? undo, UndoDoor? door, Func<bool>? swapBegins = null,
+        CancellationToken cancellation = default)
     {
 #if DEBUG
         HoldThePlanForTests();
@@ -495,10 +531,12 @@ public static class SpecialFolderRenamer
             {
                 foreach (var move in moves)
                 {
+                    StopIfThePlanIsHalted(cancellation); // between folders
                     step.MoveFolder(move.From, move.To);
                     planned.Add(move.To);
+                    PlanPlannedAFolder?.Invoke(move.From);
                 }
-                relinked = PlanRelinkedPages(step, courseDirectory, oldName, newName, moves);
+                relinked = PlanRelinkedPages(step, courseDirectory, oldName, newName, moves, cancellation);
                 if (settings is not null) plannedSettings = settings.Configuration.PlanRecordOnDisk(settings.Change, settings.Path, step);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException)
@@ -608,8 +646,16 @@ public static class SpecialFolderRenamer
     /// </summary>
     internal static Action<string>? PlanReadAPage;
 
+    /// <summary>
+    /// Tests only: called once the plan has planned each folder's move and
+    /// before it goes on to the next (#899 W8b-20a1), so a test can halt the
+    /// plan between folders. Null in the app.
+    /// </summary>
+    internal static Action<string>? PlanPlannedAFolder;
+
     internal static int PlanRelinkedPages(UndoActionStep step, string courseDirectory, string oldName, string newName,
-                                          IReadOnlyList<(string From, string To, int? Section)> moves)
+                                          IReadOnlyList<(string From, string To, int? Section)> moves,
+                                          CancellationToken cancellation = default)
     {
         var strict = new UTF8Encoding(false, throwOnInvalidBytes: true);
         var planned = new List<(string Place, byte[] Read, byte[] Rewritten)>();
@@ -617,9 +663,11 @@ public static class SpecialFolderRenamer
         {
             string text;
             byte[] read;
+            StopIfThePlanIsHalted(cancellation); // before the page is read
             try { read = File.ReadAllBytes(page); text = strict.GetString(read); }
             catch (Exception) { continue; }
             PlanReadAPage?.Invoke(page);
+            StopIfThePlanIsHalted(cancellation); // after the page is read
             if (FolderPathRewriter.Count(text, oldName) == 0) continue;
             string rewritten = FolderPathRewriter.Rewritten(text, oldName, newName);
             if (rewritten == text) continue;
