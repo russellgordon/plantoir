@@ -51,3 +51,8 @@ The close and a Rename folder (20b1, 20b2): when the last window's close goes ah
 4. Both Debug arguments only inside `#if DEBUG` (source tests); their holds wait on file-watcher events. Yes.
 5. Tests-first commit compiles; 7 red, named above; every must-fail `old` once at af4a28da3. Yes.
 6. No run left going; VM A's lock was mine and is released; VM A parked. Yes.
+
+## 20b review 1, LOW 1 (8809036ad red, 3f620314c fix)
+
+- The Rename sheet's quit notice is held in `_followTheQuit` and dropped by `StopFollowingTheQuit()`, called from the sheet's `finally` and from `LetGo()` (Unloaded, `MainWindow.Closed`), safe twice. Red at 8809036ad: 3 of 32 (`FolderRenameButtonsTests` both let-go pins, `FolderRenameCloseTests.TheSheetsRenameFollowsTheQuitsNotice...`). Must-fail row 6 added.
+- VM A at 3f620314c: `~Rename` 369/369, `~QuitGoingAhead` 9/9, `774-app-build.ps1` Build succeeded, `RenameFolderCloseUiTests` 2/2; parked and unlocked.
