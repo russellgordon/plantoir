@@ -209,6 +209,7 @@ public sealed class OneSectionRestoreContractTests
     {
         JsonNode row = Rule["leftOutFoldersCases"]!.AsArray().First(found => found!["name"]!.GetValue<string>() == name)!;
         using var fixture = new SectionSwapFixture();
+        fixture.Write("a.md", "as backed up");          // a backup holds no empty folder: the section needs a page
         List<string> files = Strings(row["files"]!);
         foreach (string path in files) WriteInCourse(fixture, path, path);
         var backup = fixture.BackUp(new BackupMaker.Menu(2, SubjectMenuLayout.Menu.Section));
@@ -245,6 +246,7 @@ public sealed class OneSectionRestoreContractTests
     {
         JsonNode row = Rule["leftOutFoldersCases"]!.AsArray()[0]!;
         using var fixture = new SectionSwapFixture();
+        fixture.Write("a.md", "as backed up");
         foreach (string path in Strings(row["files"]!)) WriteInCourse(fixture, path, path);
         var backup = fixture.BackUp(new BackupMaker.Menu(2, SubjectMenuLayout.Menu.Section));
 
@@ -261,6 +263,7 @@ public sealed class OneSectionRestoreContractTests
     public void TheAssistantsLineForOneFolderIsLeftOutKeptOne()
     {
         using var fixture = new SectionSwapFixture();
+        fixture.Write("a.md", "as backed up");
         WriteInCourse(fixture, "section2/Unit 1/My App/.git/HEAD", "ref: main");
         var backup = fixture.BackUp(new BackupMaker.Menu(2, SubjectMenuLayout.Menu.Section));
 
