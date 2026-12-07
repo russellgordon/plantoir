@@ -23814,8 +23814,8 @@ path ends `.MD` names the same page as `.md` (`deployedCases`); a fragment
 whose moment, and a segment whose number, is written in digits that are not
 ASCII is not one (`deployedCases`, and `stackCases` call
 `aSegmentNamedWithOtherDigits`; Windows' fragment pattern already says
-`[0-9]`, its segment pattern's `\d` still matches any Unicode digit, held
-under `Reason1004JournalReading`); and a step whose `madeAt` is not a moment
+`[0-9]`, and its segment pattern says `[0-9]` since #1045, which also took
+the three held rows off its ledger); and a step whose `madeAt` is not a moment
 is a barrier that carries the step before's time, so it is never pruned as
 old on its own (`stackCases` call `stepWithAMadeAtThatIsNotAMoment`). An
 unreadable `madeAt` read as the oldest moment would carry the same time,
