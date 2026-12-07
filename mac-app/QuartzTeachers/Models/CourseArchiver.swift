@@ -350,6 +350,16 @@ enum CourseArchiver {
         )
     }
 
+    /// The name a copy made now for `occasion` takes in `folderPath`.
+    nonisolated static func backupName(code: String, stamp: String, for occasion: BackupOccasion, inFolder folderPath: String) -> String {
+        return unusedBackupName(code: code, stamp: stamp, suffix: occasion.maker.nameSuffix, inFolder: folderPath)
+    }
+
+    /// The sentence a teacher reads when their Back Up failed.
+    nonisolated static func sentenceForAFailedBackUp(courseCode: String, error: Error) -> String {
+        return error.localizedDescription
+    }
+
     /// A backup's name no other backup of the course already has.
     ///
     /// Stamped to the second, so two copies saved within one second — the
