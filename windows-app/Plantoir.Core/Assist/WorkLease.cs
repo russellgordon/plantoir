@@ -72,7 +72,19 @@ public static class WorkLease
     /// </summary>
     public sealed record Claim(string Moment, int Pid);
 
-    /// <summary>A lease this process holds. Disposing releases it.</summary>
+    /// <summary>
+    /// How many holders in this process hold each lease file, by its path, under
+    /// <see cref="HoldersLock"/> (873-9d2, the mac's <c>WorkLeaseRegistry</c>: "One
+    /// file per folder, course and kind ... ending one keeps it, ending both removes
+    /// it"). A restore's build lease and a Preview's share one file name, so the
+    /// file is written by the first holder and removed only by the last; its body
+    /// as first written stays, so another program reads the earliest claim.
+    /// </summary>
+    private static readonly Dictionary<string, int> HoldersOfEachFile = new(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly object HoldersLock = new();
+
+    /// <summary>A lease this process holds. Disposing releases it; the file goes when the last holder of it does.</summary>
     public sealed class Held : IDisposable
     {
         private readonly string _path;
@@ -84,14 +96,25 @@ public static class WorkLease
             Claim = claim;
         }
 
-        /// <summary>This lease's moment and owner — the claim a build compares against.</summary>
+        /// <summary>This holder's own moment and owner — the claim this process's build compares against.</summary>
         public Claim Claim { get; }
 
         public void Dispose()
         {
-            if (_done) return;
-            _done = true;
-            try { File.Delete(_path); } catch { }
+            lock (HoldersLock)
+            {
+                // A second dispose of one holder changes nothing.
+                if (_done) return;
+                _done = true;
+                int holders = HoldersOfEachFile.TryGetValue(_path, out int count) ? count - 1 : 0;
+                if (holders > 0)
+                {
+                    HoldersOfEachFile[_path] = holders;
+                    return;
+                }
+                HoldersOfEachFile.Remove(_path);
+                try { File.Delete(_path); } catch { }
+            }
         }
     }
 
@@ -104,13 +127,22 @@ public static class WorkLease
         string path = Path.Combine(Directory(workspacePath),
             $"{courseCode.ToUpperInvariant()}.{kind}.{Environment.ProcessId}.lease");
         string moment = DateTime.UtcNow.ToString("O");
-        try
+        lock (HoldersLock)
         {
-            System.IO.Directory.CreateDirectory(Directory(workspacePath));
-            File.WriteAllText(path,
-                $"{Environment.ProcessId}\n{Process.GetCurrentProcess().ProcessName}\n{moment}\n");
+            int holders = HoldersOfEachFile.TryGetValue(path, out int count) ? count : 0;
+            HoldersOfEachFile[path] = holders + 1;
+            // Written only by the first holder in this process: a later one keeps the body, and its moment, as first written.
+            if (holders == 0)
+            {
+                try
+                {
+                    System.IO.Directory.CreateDirectory(Directory(workspacePath));
+                    File.WriteAllText(path,
+                        $"{Environment.ProcessId}\n{Process.GetCurrentProcess().ProcessName}\n{moment}\n");
+                }
+                catch { /* an unwritable folder must not stop the work itself */ }
+            }
         }
-        catch { /* an unwritable folder must not stop the work itself */ }
         return new Held(path, new Claim(moment, Environment.ProcessId));
     }
 

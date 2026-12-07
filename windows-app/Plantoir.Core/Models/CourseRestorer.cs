@@ -326,8 +326,9 @@ public static class CourseRestorer
         }
         string? archivedFirst = null;
         DateTime? archiveBegan = null;
-        // Archived first exactly when the question said so (873-9b): one function decides both.
-        if (current is not null && WhatHappensToTheCourseNow(current, coursesDirectory, item.CourseCode) == WhatHappensToTheCourse.ArchivedFirst)
+        // Archived first exactly when the question said so (873-9b): one function decides both, and it says
+        // ArchivedFirst only for a course the sidebar lists (current is then not null).
+        if (WhatHappensToTheCourseNow(current, coursesDirectory, item.CourseCode) == WhatHappensToTheCourse.ArchivedFirst)
         {
             // The moment the archive begins, taken just before it: a file of the course written after it may not
             // be in the archive, so the restore keeps it rather than removing it with the copy it sets aside.
@@ -340,7 +341,7 @@ public static class CourseRestorer
             {
                 archivedFirst = await Task.Run(async () =>
                 {
-                    string made = CourseArchiver.ArchiveCourseWithoutRemoving(current, coursesDirectory);
+                    string made = CourseArchiver.ArchiveCourseWithoutRemoving(current!, coursesDirectory);
                     if (WhileArchiving is { } whileArchiving) await whileArchiving();
                     return made;
                 });
