@@ -68,15 +68,33 @@ public sealed class RestoreRecord
     /// write-through), so a power cut leaves the old record or the new one,
     /// never half of one. <paramref name="flushed"/> is a test's look at each flush.
     /// </summary>
-    public static void Write(RestoreRecord record, string staging, Action<string>? flushed = null) =>
-        throw new NotImplementedException("873-3");
+    public static void Write(RestoreRecord record, string staging, Action<string>? flushed = null)
+    {
+        string temporary = Path.Combine(staging, TemporaryName);
+        File.WriteAllBytes(temporary, System.Text.Encoding.UTF8.GetBytes(record.ToJson()));
+        Flush(temporary, flushed);
+        // MOVEFILE_WRITE_THROUGH (or the POSIX-semantics rename): the rename is on the disk when it returns.
+        // Windows has no handle on a folder to flush, so this is the folder's flush (the mac flushes the folder after).
+        int error = UndoSwap.Rename(temporary, Path.Combine(staging, FileName), replace: true);
+        if (error != 0) throw new IOException(new System.ComponentModel.Win32Exception(error).Message);
+    }
 
     /// <summary>The record in a file, or null when there is none that reads (the mac's <c>readRecord</c>).</summary>
-    public static RestoreRecord? Read(string path) => throw new NotImplementedException("873-3");
+    public static RestoreRecord? Read(string path)
+    {
+        try { return JsonSerializer.Deserialize<RestoreRecord>(File.ReadAllBytes(path), Options); }
+        catch (Exception) { return null; }
+    }
 
     /// <summary>
     /// Flushes a file past the disk's cache (<c>FileStream.Flush(true)</c>,
     /// FlushFileBuffers): the record's temporary, and the archive made first.
     /// </summary>
-    public static void Flush(string path, Action<string>? flushed = null) => throw new NotImplementedException("873-3");
+    public static void Flush(string path, Action<string>? flushed = null)
+    {
+        // FlushFileBuffers needs a handle that may write; nothing is written through it.
+        using (var stream = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+            stream.Flush(flushToDisk: true);
+        flushed?.Invoke(path);
+    }
 }

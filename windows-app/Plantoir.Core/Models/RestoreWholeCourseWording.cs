@@ -16,7 +16,8 @@ public static class RestoreWholeCourseWording
         $"{course} was left as it was, because the restore could not finish: {reason}";
 
     /// <summary><c>anotherRestoreUnderWay</c>: another restore of the course holds it.</summary>
-    public static string AnotherRestoreUnderWay(string course) => throw new NotImplementedException("873-3");
+    public static string AnotherRestoreUnderWay(string course) =>
+        $"{course} is being restored somewhere else right now, in another copy of Plantoir or on another computer that uses this folder. Wait for that to finish, then restore.";
 
     /// <summary><c>leftAsItWasLocked</c>: <paramref name="name"/> is the course's top-level item a move was refused for by a lock.</summary>
     public static string LeftAsItWasLocked(string course, string name) =>
@@ -69,6 +70,8 @@ public static class RestoreWholeCourseWording
     /// </summary>
     public static CourseRestorer.RestoreException Problem(RestoreSwap.Failure failure, string courseCode, bool settingsAreBack, bool archived)
     {
+        if (failure is RestoreSwap.Failure.AnotherRestoreUnderWay)
+            return new CourseRestorer.RestoreException(AnotherRestoreUnderWay(courseCode));
         if (failure is RestoreSwap.Failure.Unreadable unreadable)
             return new CourseRestorer.RestoreException(CourseRestorer.ArchiveUnreadable(unreadable.Reason));
         if (failure is RestoreSwap.Failure.LeftAsItWas leftAsItWas)

@@ -155,14 +155,34 @@ public static class RestoreSwap
         string? archivedFirst = null, bool fromArchived = false)
     {
         string courses = Path.GetFullPath(coursesDirectory);
+        // Held before anything is written, so a restore that loses writes nothing (sequence step 6, the mac's
+        // holdTheCourse); let go however this ends, on this thread (the engine is synchronous).
+        using var hold = HoldTheCourse(courseCode, courses) ?? throw new Failure.AnotherRestoreUnderWay();
         string course = Path.Combine(courses, courseCode);
         string staging = Path.Combine(courses, ".internal", RestoringName, Guid.NewGuid().ToString("D").ToUpperInvariant());
         var moves = new List<Move>();
+        var record = new RestoreRecord
+        {
+            Course = courseCode,
+            Backup = Path.GetFileName(zipPath),
+            From = fromArchived ? "archived" : "backups",
+            Archive = archivedFirst is null ? null : Path.GetFileName(archivedFirst),
+            Phase = RestoreRecord.Unpacking,
+            Computer = ThisComputer.Id,
+            Owner = Assist.WorkLease.LeaseBody(withStart: true),
+        };
+        Directory.CreateDirectory(staging); // the staging folder, made under the hold
         try
         {
+            WriteRecord(record, staging, hooks); // unpacking, before the unpack
+            hooks.Reached?.Invoke("unpack");
             string payload = UnpackBesideTheCourses(zipPath, courseCode, Path.Combine(staging, UnpackName), unpackedAnEntry: null);
             ReadTheSettings(payload);
             // Here #912 will put a small backup's Media back, before anything of the course moves.
+            // The archive made first is on the disk before the first move (sequence step 12). A flush that
+            // fails is no refusal: the archive was written and closed whole, and only its place in the
+            // disk's own cache is in question.
+            if (archivedFirst is not null) FlushTheArchive(archivedFirst, hooks);
 
             // An arrival is decided here, in the step that plans the moves it acts on.
             if (!Directory.Exists(course))
@@ -175,13 +195,35 @@ public static class RestoreSwap
                 Directory.CreateDirectory(aside);
                 moves = PlanCourseSwap(course, payload, aside, courses, KeptInPlace);
             }
+            record.Phase = RestoreRecord.Swapping;
+            record.Moves = moves;
+            // A failure to write it: nothing has moved, the staging goes, and the error is the restore's.
+            WriteRecord(record, staging, hooks); // swapping, every move listed, before the first move
         }
         catch
         {
             RemoveStaging(staging);
             throw;
         }
-        SwapWithItsWayBack(moves, courses, courseCode, staging, hooks);
+        SwapWithItsWayBack(moves, courses, courseCode, staging, hooks, record);
+    }
+
+    /// <summary>
+    /// The record of this restore, at its phase, written durably into the
+    /// staging folder (<see cref="RestoreRecord.Write"/>) before the step it
+    /// names, stamped with the moment it is written.
+    /// </summary>
+    private static void WriteRecord(RestoreRecord record, string staging, Hooks hooks)
+    {
+        hooks.Reached?.Invoke("record " + record.Phase);
+        record.WrittenAt = RestoreRecord.MomentText(DateTime.UtcNow);
+        RestoreRecord.Write(record, staging, hooks.Flushed);
+    }
+
+    private static void FlushTheArchive(string archive, Hooks hooks)
+    {
+        try { RestoreRecord.Flush(archive, hooks.Flushed); }
+        catch (Exception) { /* no refusal: see the caller */ }
     }
 
     /// <summary>
@@ -194,7 +236,7 @@ public static class RestoreSwap
     /// <c>leftAsItWas</c>, with where newcomers were kept; one that does not
     /// keeps the set-aside copy and says <c>stoppedPartWay</c>.
     /// </summary>
-    internal static void SwapWithItsWayBack(IReadOnlyList<Move> moves, string courses, string courseCode, string staging, Hooks hooks)
+    internal static void SwapWithItsWayBack(IReadOnlyList<Move> moves, string courses, string courseCode, string staging, Hooks hooks, RestoreRecord record)
     {
         string course = Path.Combine(courses, courseCode);
         if (Directory.Exists(course)) ReferenceLock.Unlock(course);
@@ -202,6 +244,9 @@ public static class RestoreSwap
         try
         {
             Swap(moves, courses, hooks);
+            // Every move was made: the restore has happened. A record that cannot say so stays swapping.
+            record.Phase = RestoreRecord.Done;
+            try { WriteRecord(record, staging, hooks); } catch (Exception) { }
         }
         catch (SwapStopped stopped)
         {
@@ -216,6 +261,10 @@ public static class RestoreSwap
                 // Decided once, after a way back that put every file back (the mac's lockedItemName and folderRefusesChanges).
                 throw new Failure.LeftAsItWas(ReasonWithoutStagingPaths(stopped.InnerException!), kept, WhatRefused(stopped, course, courses));
             }
+            // Said before the set-aside copy is kept; a failure to write it changes nothing that is kept.
+            record.Phase = RestoreRecord.Stopped;
+            try { WriteRecord(record, staging, hooks); } catch (Exception) { }
+            hooks.Reached?.Invoke("keep");
             var keptAside = KeepTheSetAside(staging, courseCode, courses, stamp);
             throw new Failure.StoppedPartWay(keptAside.Path, keptAside.HoldsSomethingToOpen);
         }
@@ -231,11 +280,48 @@ public static class RestoreSwap
     /// Holds the course for one restore against another restore of it on this
     /// computer (sequence step 6). Returns null when another restore holds it.
     /// </summary>
-    internal static CourseHold? HoldTheCourse(string courseCode, string courses) =>
-        throw new NotImplementedException("873-3");
+    ///
+    /// <para>A named mutex, <c>Local\Plantoir-restore-</c> and the hex
+    /// SHA-256 of the full path of <c>courses\_backups\&lt;CODE&gt;</c>
+    /// lower-cased (one spelling for every copy of the app on this computer),
+    /// taken with no wait. One held by another thread or process is
+    /// <c>heldByAnotherRestore</c>; an abandoned one (its holder died) is
+    /// taken, as the mac's <c>flock</c> is let go when its process ends.
+    /// Windows has no <c>flock</c> on a folder. Rejected: a lock FILE (litter
+    /// in a folder a teacher sees and OneDrive syncs; the mac rejected one in
+    /// <c>restoring\</c> for a removal race), a new lease kind (a contract
+    /// row nobody has ruled), and <see cref="CourseActivity.BeginRestore"/>
+    /// alone (it does not see another process). A mutex that cannot be made
+    /// at all goes ahead unheld, as the mac's <c>notHeld</c> does. Another
+    /// computer is not held by this: a synced folder carries no lock.</para>
+    /// </summary>
+    internal static CourseHold? HoldTheCourse(string courseCode, string courses)
+    {
+        string shelf = Path.TrimEndingDirectorySeparator(Path.GetFullPath(CourseArchiver.BackupsDirectory(courses, courseCode)));
+        string name = @"Local\Plantoir-restore-"
+            + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(shelf.ToLowerInvariant()))).ToLowerInvariant();
+        Mutex mutex;
+        try { mutex = new Mutex(initiallyOwned: false, name); }
+        catch (Exception) { return new CourseHold(null); }
+        bool taken;
+        try { taken = mutex.WaitOne(0); }
+        catch (AbandonedMutexException) { taken = true; }
+        if (!taken)
+        {
+            mutex.Dispose();
+            return null;
+        }
+        return new CourseHold(mutex);
+    }
 
     /// <summary>Lets go of a hold, on the thread that took it; a second call does nothing.</summary>
-    internal static void LetGo(CourseHold hold) => throw new NotImplementedException("873-3");
+    internal static void LetGo(CourseHold hold)
+    {
+        if (hold.Held is not { } mutex) return;
+        hold.Held = null;
+        mutex.ReleaseMutex();
+        mutex.Dispose();
+    }
 
     // ---- The plan
 
@@ -494,7 +580,7 @@ public static class RestoreSwap
         catch (Exception) { throw new Failure.Unreadable("its course settings could not be read"); }
     }
 
-    /// <summary>Removes a staging folder's <c>backup\</c> and <c>as-it-was\</c>, then the folder, <c>restoring</c> and <c>.internal</c>, each only when empty.</summary>
+    /// <summary>Removes a staging folder's <c>backup\</c> and <c>as-it-was\</c>, then its record, then the folder, <c>restoring</c> and <c>.internal</c>, each only when empty.</summary>
     internal static void RemoveStaging(string staging)
     {
         foreach (string inner in new[] { Path.Combine(staging, UnpackName), Path.Combine(staging, AsideName) })
@@ -506,6 +592,12 @@ public static class RestoreSwap
                 CourseRestorer.DeleteTree(inner);
             }
             catch { return; /* litter, never loss */ }
+        }
+        // The record goes with the staging folder.
+        foreach (string name in new[] { RestoreRecord.TemporaryName, RecordName })
+        {
+            try { File.Delete(Path.Combine(staging, name)); }
+            catch { return; }
         }
         RemoveTheStagingFoldersWhenEmpty(staging);
     }

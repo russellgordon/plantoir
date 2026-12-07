@@ -12,5 +12,17 @@ namespace Plantoir.Core.Models;
 public static class ThisComputer
 {
     /// <summary><c>HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid</c>, read from the 64-bit view; <c>unknown-windows</c> when it does not read.</summary>
-    public static string Id => throw new NotImplementedException("873-3");
+    public static string Id { get; } = Read();
+
+    private static string Read()
+    {
+        try
+        {
+            using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+            using var cryptography = machine.OpenSubKey(@"SOFTWARE\Microsoft\Cryptography");
+            if (cryptography?.GetValue("MachineGuid") is string id && id.Length > 0) return id;
+        }
+        catch (Exception) { /* said as unknown below */ }
+        return "unknown-windows";
+    }
 }
