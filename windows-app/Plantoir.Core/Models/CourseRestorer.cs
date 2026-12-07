@@ -86,8 +86,12 @@ public static class CourseRestorer
     /// question and <see cref="RestoreWholeCourse"/> read it, so the question
     /// cannot say "archived" when the restore will not archive.
     /// </summary>
-    public static WhatHappensToTheCourse WhatHappensToTheCourseNow(Course? current, string coursesDirectory, string courseCode) =>
-        WhatHappensToTheCourse.NothingReplaced;
+    public static WhatHappensToTheCourse WhatHappensToTheCourseNow(Course? current, string coursesDirectory, string courseCode)
+    {
+        if (current is not null) return WhatHappensToTheCourse.ArchivedFirst;
+        if (RestoreSwap.ItemExists(Path.Combine(coursesDirectory, courseCode))) return WhatHappensToTheCourse.KeptWithItsBackups;
+        return WhatHappensToTheCourse.NothingReplaced;
+    }
 
     /// <summary>The whole-course restore's refusals, in <c>backups.restoreWholeCourse.refusalWhy</c>'s order (the mac's <c>WholeCourseRestore.Refusal</c>).</summary>
     public enum WholeCourseRefusal
@@ -284,7 +288,8 @@ public static class CourseRestorer
         }
         string? archivedFirst = null;
         DateTime? archiveBegan = null;
-        if (current is not null)
+        // Archived first exactly when the question said so (873-9b): one function decides both.
+        if (current is not null && WhatHappensToTheCourseNow(current, coursesDirectory, item.CourseCode) == WhatHappensToTheCourse.ArchivedFirst)
         {
             // The moment the archive begins, taken just before it: a file of the course written after it may not
             // be in the archive, so the restore keeps it rather than removing it with the copy it sets aside.

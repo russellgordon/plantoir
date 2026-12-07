@@ -248,8 +248,8 @@ public sealed class MenuSectionRestoreClickTests : IDisposable
         var method = Regex.Match(source, @"private async Task RestoreOneSection\(int section, BackupItem item, OneSectionRestore\.BackupFacts facts\)\s*\{(?<body>.*?)\r?\n    \}\r?\n", RegexOptions.Singleline);
         Assert.True(method.Success, "RestoreOneSection is not where the scan looks");
         string body = method.Groups["body"].Value;
-        Assert.Matches(@"if \(folder is null \|\| RestoreWaits\(item\.CourseCode\)\) return;\s*string zipKey = ZipKey\(folder, item\.CourseCode\);\s*lock \(_zipping\) _zipping\.Add\(zipKey\);\s*_window\.ApplyMenuEnablement\(\);\s*RestoreAvailabilityChanged\?\.Invoke\(this, EventArgs\.Empty\);", body);
-        Assert.Matches(@"try \{ result = await Task\.Run\(\(\) => MenuSectionRestore\.Run\([^;]*\); \}\s*finally\s*\{\s*lock \(_zipping\) _zipping\.Remove\(zipKey\);\s*_window\.ApplyMenuEnablement\(\);\s*RestoreAvailabilityChanged\?\.Invoke\(this, EventArgs\.Empty\);\s*\}", body);
+        // The mark is taken inside the try, so the finally takes it away whatever the first redraw does (873-9b, lane H's LOW 4).
+        Assert.Matches(@"if \(folder is null \|\| RestoreWaits\(item\.CourseCode\)\) return;\s*string zipKey = ZipKey\(folder, item\.CourseCode\);\s*MenuSectionRestore\.Result result;(\s*//[^\n]*\n)*\s*try\s*\{\s*lock \(_zipping\) _zipping\.Add\(zipKey\);\s*_window\.ApplyMenuEnablement\(\);\s*RestoreAvailabilityChanged\?\.Invoke\(this, EventArgs\.Empty\);\s*result = await Task\.Run\(\(\) => MenuSectionRestore\.Run\([^;]*\);\s*\}\s*finally\s*\{\s*lock \(_zipping\) _zipping\.Remove\(zipKey\);\s*_window\.ApplyMenuEnablement\(\);\s*RestoreAvailabilityChanged\?\.Invoke\(this, EventArgs\.Empty\);\s*\}", body);
         Assert.Equal(1, Regex.Matches(body, @"MenuSectionRestore\.Run\(").Count);
         Assert.Contains("await ShowError(result.Title, result.Message, waitForTheSlot: true);", body);
         Assert.Equal(1, Regex.Matches(body, @"ShowError\(").Count);

@@ -95,16 +95,24 @@ public static class RestoreWholeCourseWording
     }
 
     /// <summary><c>confirmArchived</c>: the whole-course question's last paragraph before "This backup is kept." when the course is archived first.</summary>
-    public static string ConfirmArchived => "";
+    public static string ConfirmArchived =>
+        "Nothing is lost, though: the version you have right now moves to Archived, at the bottom of the sidebar, where you can get it back.";
 
     /// <summary><c>confirmKeptWithItsBackups</c>: the course's folder is there but is not a listed course.</summary>
-    public static string ConfirmKeptWithItsBackups(string course) => "";
+    public static string ConfirmKeptWithItsBackups(string course) =>
+        $"Nothing is lost, though: what is in the {course} folder now is kept in a folder of its own with its backups, and you are told where once the restore is done.";
 
     /// <summary><c>confirmNoCourseFolder</c>: there is no folder of the course.</summary>
-    public static string ConfirmNoCourseFolder(string course) => "";
+    public static string ConfirmNoCourseFolder(string course) =>
+        $"There is no {course} folder now, so nothing is replaced.";
 
     /// <summary>The paragraph the whole-course question says for <paramref name="whatHappens"/> (the mac's <c>wholeCourseRestoreConfirmation(for:)</c>).</summary>
-    public static string Confirmation(CourseRestorer.WhatHappensToTheCourse whatHappens, string course) => "";
+    public static string Confirmation(CourseRestorer.WhatHappensToTheCourse whatHappens, string course) => whatHappens switch
+    {
+        CourseRestorer.WhatHappensToTheCourse.ArchivedFirst => ConfirmArchived,
+        CourseRestorer.WhatHappensToTheCourse.KeptWithItsBackups => ConfirmKeptWithItsBackups(course),
+        _ => ConfirmNoCourseFolder(course),
+    };
 
     /// <summary><c>newcomersKept</c>: <paramref name="keptAt"/> is a path inside the working folder.</summary>
     public static string NewcomersKept(string course, string keptAt) =>

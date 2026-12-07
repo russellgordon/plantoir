@@ -799,9 +799,11 @@ public sealed partial class SidebarPane : UserControl
                 target.IsSelected = true;
             }
             int count = list.SelectedItems.Count;
-            // One backup, and not while a Rename folder of its course runs
-            // (#899 W8b-19b2b, the mac's AllBackupsView 229). Read as the menu opens.
-            restoreItem.IsEnabled = Chosen() is [var one] && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode);
+            // One backup, not while a question is asked or a copy of its course
+            // is made (RestoreWaits, 873-9b), and not while a Rename folder of
+            // its course runs (#899 W8b-19b2b, the mac's AllBackupsView 229).
+            // Read as the menu opens.
+            restoreItem.IsEnabled = Chosen() is [var one] && !RestoreWaits(one.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode);
             showItem.IsEnabled = count > 0;
             deleteItem.IsEnabled = count > 0;
         };
@@ -1793,10 +1795,13 @@ public sealed partial class SidebarPane : UserControl
             // Marked while it zips, so Back Up Now and Remove Course grey in
             // the menu bar meanwhile (subjectMenus.situationKeys.copying, #488).
             string zipKey = ZipKey(Workspace.WorkspacePath!, course.Code);
-            lock (_zipping) _zipping.Add(zipKey);
-            _window.ApplyMenuEnablement();
             string zipPath;
-            try { zipPath = await Task.Run(() => CourseArchiver.BackUpCourse(course, courses)); }
+            try
+            {
+                lock (_zipping) _zipping.Add(zipKey);
+                _window.ApplyMenuEnablement();
+                zipPath = await Task.Run(() => CourseArchiver.BackUpCourse(course, courses));
+            }
             finally
             {
                 lock (_zipping) _zipping.Remove(zipKey);
@@ -1986,13 +1991,17 @@ public sealed partial class SidebarPane : UserControl
             return (chosen, section, facts);
         }
 
+        // The mac's whole-course question (SidebarView.swift 423 to 466; 873-9b): its title, and its four paragraphs,
+        // the last said by what the restore does with the course as it is, decided by the restore's own test.
+        var whatHappens = CourseRestorer.WhatHappensToTheCourseNow(course, Workspace.CoursesDirectory(), item.CourseCode);
         var dialog = new ContentDialog
         {
-            Title = $"Restore {item.CourseCode}?",
-            Content = $"{item.CourseCode} goes back to the way it was at this moment:\n\n" +
+            Title = OneSectionRestoreWording.Title(item.CourseCode),
+            Content = $"{item.CourseCode} goes back to how it was when this backup was made:\n\n" +
                       $"{item.WhenDescription}\n\n" +
-                      "Anything added since then won't be in it — so the current version is " +
-                      "archived first, without being removed. This backup is kept.",
+                      "Anything added since then isn\u2019t in the backup.\n\n" +
+                      $"{RestoreWholeCourseWording.Confirmation(whatHappens, item.CourseCode)}\n\n" +
+                      "This backup is kept.",
             PrimaryButtonText = "Restore",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
@@ -2044,11 +2053,15 @@ public sealed partial class SidebarPane : UserControl
         // the top of restoreOneSection on isBeingCopied for the same reason.
         if (folder is null || RestoreWaits(item.CourseCode)) return;
         string zipKey = ZipKey(folder, item.CourseCode);
-        lock (_zipping) _zipping.Add(zipKey);
-        _window.ApplyMenuEnablement();
-        RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
         MenuSectionRestore.Result result;
-        try { result = await Task.Run(() => MenuSectionRestore.Run(section, item, course, facts, coursesDirectory, BusyRefusal)); }
+        // The mark is taken inside the try, so the finally takes it away whatever the redraw does (873-9b).
+        try
+        {
+            lock (_zipping) _zipping.Add(zipKey);
+            _window.ApplyMenuEnablement();
+            RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
+            result = await Task.Run(() => MenuSectionRestore.Run(section, item, course, facts, coursesDirectory, BusyRefusal));
+        }
         finally
         {
             lock (_zipping) _zipping.Remove(zipKey);
@@ -2406,7 +2419,7 @@ public sealed partial class SidebarPane : UserControl
     {
         while (EffectiveXamlRoot is { } root && PopupHoldingADialog(root) is { } holder)
         {
-            var closed = new TaskCompletionSource();
+            var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             void Closed(object? sender, object args) => closed.TrySetResult();
             holder.Closed += Closed;
             // Closed between the read and the subscription: nothing to wait for.

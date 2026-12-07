@@ -481,6 +481,8 @@ public class RestoreWholeCourseContractTests : IDisposable
         said.UnionWith(["didNotFinish", "didNotFinishFromArchived", "setAsideFilesKept", "keptWhatWasInTheFolder", "keptWhatTheArchiveMayNotHold", "unfinishedOnAnotherComputer"]);
         // The title of the alert a restore that worked shows when it kept files (873-9a, RestoredTitleIsTheContracts).
         said.Add("restoredTitle");
+        // The whole-course question's last paragraph (873-9b, TheQuestionsLastParagraphIsPickedByWhatHappensToTheCourse).
+        said.UnionWith(["confirmArchived", "confirmKeptWithItsBackups", "confirmNoCourseFolder"]);
         var keys = new List<string>();
         foreach (var pair in Wording)
         {

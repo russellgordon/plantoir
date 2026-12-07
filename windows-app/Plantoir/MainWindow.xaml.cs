@@ -1584,11 +1584,14 @@ public sealed partial class MainWindow : Window
         DetailHost.Content = drawn(made => _restorePaneButton = made);
         if (enabled && _restoreFocus != FocusState.Unfocused && _restorePaneButton is { } restore)
         {
+            // Remembered until this button has loaded and is given it (873-9b): a pane drawn again, greyed, before it
+            // loads (a one-section restore's zip, marked as its question goes) keeps the focus for the next one.
             FocusState give = _restoreFocus;
-            ForgetRestoreFocus();
             void GiveFocus(object sender, RoutedEventArgs args)
             {
                 restore.Loaded -= GiveFocus;
+                if (!ReferenceEquals(_restorePaneButton, restore) || !restore.IsEnabled) return;
+                ForgetRestoreFocus();
                 restore.Focus(give);
             }
             restore.Loaded += GiveFocus;
