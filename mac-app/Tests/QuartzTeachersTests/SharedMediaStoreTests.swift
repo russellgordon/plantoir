@@ -710,6 +710,108 @@ final class SharedMediaStoreTests: XCTestCase {
         XCTAssertTrue(SharedMediaTestFiles.zipEntries(written.zipURL).contains("ICS3U/media/u/p.png"))
     }
 
+    // MARK: - A failure's words (785b-3, review 1)
+
+    /// A program's own error output goes to the trail, and the sentence is
+    /// the contract's plain one (THE MODEL, line 4; review 1, MEDIUM 2).
+    func testAProgramsOwnErrorGoesToTheTrailNotTheSentence() throws {
+        let previous: ProblemReportStore = ActivityTrail.store
+        ActivityTrail.store = ProblemReportStore(folderURL: topURL.appendingPathComponent("trail"))
+        let courses: URL = topURL.appendingPathComponent("courses")
+        let course: URL = try SharedMediaTestFiles.makeAwkwardCourse(in: courses)
+        let courseBackups: URL = courses.appendingPathComponent("_backups/ICS3U")
+        try FileManager.default.createDirectory(at: courseBackups, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: courseBackups.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: courseBackups.path)
+            ActivityTrail.store = previous
+        }
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
+        XCTAssertThrowsError(try store.writeSmallBackup(
+            courseFolderURL: course, courseCode: "ICS3U",
+            zipName: "ICS3U_backup_2026-11-13_183800_shared-media.zip",
+            rules: CourseArchiver.archiveRules(forFolderAt: course)
+        )) { (error: Error) in
+            guard case .couldNotSave(let detail) = error as? SharedMediaStore.Problem else {
+                XCTFail("expected couldNotSave, got \(error)")
+                return
+            }
+            XCTAssertFalse(detail.isEmpty)
+            XCTAssertEqual(error.localizedDescription, SharedMediaWording.couldNotSave)
+            XCTAssertFalse(error.localizedDescription.contains(detail), error.localizedDescription)
+            let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+            XCTAssertTrue(trail.contains(detail), "the program's own words are on the trail: \(trail)")
+        }
+    }
+
+    /// The system's own error (a folder the backup needs cannot be made)
+    /// never reaches the sentence: it names the mechanism's folders.
+    func testASystemErrorIsNeverTheSentence() throws {
+        let previous: ProblemReportStore = ActivityTrail.store
+        ActivityTrail.store = ProblemReportStore(folderURL: topURL.appendingPathComponent("trail"))
+        defer {
+            ActivityTrail.store = previous
+        }
+        let courses: URL = topURL.appendingPathComponent("courses")
+        let course: URL = try SharedMediaTestFiles.makeAwkwardCourse(in: courses)
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
+        try SharedMediaTestFiles.write(Data("in the way".utf8), to: store.storeURL)
+        XCTAssertThrowsError(try store.writeSmallBackup(
+            courseFolderURL: course, courseCode: "ICS3U",
+            zipName: "ICS3U_backup_2026-11-13_183800_shared-media.zip",
+            rules: CourseArchiver.archiveRules(forFolderAt: course)
+        )) { (error: Error) in
+            guard case .couldNotSave(let detail) = error as? SharedMediaStore.Problem else {
+                XCTFail("expected couldNotSave, got \(error)")
+                return
+            }
+            XCTAssertEqual(error.localizedDescription, SharedMediaWording.couldNotSave)
+            let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+            XCTAssertTrue(trail.contains(detail), "the system's own words are on the trail: \(trail)")
+        }
+    }
+
+    /// A picture that reads but cannot be written into the backup is not
+    /// called unreadable (review 1, L3).
+    func testAPictureThatCannotBeWrittenIsNotCalledUnreadable() throws {
+        let courses: URL = topURL.appendingPathComponent("courses")
+        let course: URL = courses.appendingPathComponent("ICS3U")
+        try SharedMediaTestFiles.write(Data("{}".utf8), to: course.appendingPathComponent("course_config.json"))
+        let bytes: Data = SharedMediaTestFiles.randomData(5000)
+        try SharedMediaTestFiles.write(bytes, to: course.appendingPathComponent("Media/p.png"))
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
+        let group: URL = store.fileURL(forChecksum: SharedMediaTestFiles.checksum(of: bytes)).deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: group, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: group.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: group.path)
+        }
+        XCTAssertThrowsError(try store.writeSmallBackup(
+            courseFolderURL: course, courseCode: "ICS3U",
+            zipName: "ICS3U_backup_2026-11-13_183800_shared-media.zip",
+            rules: CourseArchiver.archiveRules(forFolderAt: course)
+        )) { (error: Error) in
+            guard case .couldNotSave = error as? SharedMediaStore.Problem else {
+                XCTFail("expected couldNotSave, got \(error)")
+                return
+            }
+        }
+    }
+
+    /// A damaged list inside an unpacked backup is named as the Backups list
+    /// names the backup, never by the file inside it (review 1, MEDIUM 1).
+    func testADamagedListInsideAnUnpackedBackupNamesTheBackup() throws {
+        let staging: URL = topURL.appendingPathComponent("staging")
+        try SharedMediaTestFiles.write(
+            Data("not a list".utf8), to: staging.appendingPathComponent(SharedMediaList.nameInsideTheZip)
+        )
+        XCTAssertThrowsError(try SharedMediaStore.list(inUnpackedBackupAt: staging)) { (error: Error) in
+            let sentence: String = error.localizedDescription
+            XCTAssertFalse(sentence.contains(SharedMediaList.nameInsideTheZip), sentence)
+            XCTAssertTrue(sentence.contains("ICS3U"), sentence)
+        }
+    }
+
     // MARK: - The trail
 
     func testNoTrailLineNamesAMediaFile() throws {

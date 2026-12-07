@@ -261,6 +261,7 @@ final class SharedMediaContractTests: XCTestCase {
 
     /// Every case's sentence is the contract's template for its key, with
     /// the sample's values put in (F3; CLAUDE.md rule 2).
+    @MainActor
     func testEveryStoreSentenceIsTheContractsWording() throws {
         let wording: [String: String] = try SharedMediaContractTests.storeWording()
         var keysSampled: Set<String> = []
@@ -295,6 +296,7 @@ final class SharedMediaContractTests: XCTestCase {
     }
 
     /// Every placeholder a case carries is filled.
+    @MainActor
     func testEveryPlaceholderIsFilled() throws {
         let wording: [String: String] = try SharedMediaContractTests.storeWording()
         XCTAssertFalse(wording.isEmpty)
@@ -302,6 +304,32 @@ final class SharedMediaContractTests: XCTestCase {
             let sentence: String = try XCTUnwrap(sample.problem.errorDescription)
             XCTAssertFalse(sentence.contains("{"), sentence)
             XCTAssertFalse(sentence.contains("}"), sentence)
+        }
+    }
+
+    /// No BUILT sentence names the mechanism: not a small backup's file
+    /// name or its suffix, not the file inside a backup, not a folder of the
+    /// mechanism, and never a program's or the system's own message, which
+    /// goes to the trail (THE MODEL, line 4; review 1, MEDIUMs 1 and 2).
+    @MainActor
+    func testNoBuiltSentenceNamesTheMechanism() throws {
+        let barredWords: [String] = [
+            "store", "stores", "shared", "checksum", "checksums", "sha", "sha256", "json", "toolchain",
+            "script", "list", "lists", "sweep", "sweeps", "zip", "unzip", "ditto", "small", "pending"
+        ]
+        let barredText: [String] = [
+            "_shared-media", ".zip", SharedMediaList.nameInsideTheZip, ".writing-", "/usr/bin",
+            SharedMediaStore.storeFolderName, SharedMediaContractTests.rawProgramMessage
+        ]
+        for sample in SharedMediaContractTests.everyProblemSample() {
+            let sentence: String = try XCTUnwrap(sample.problem.errorDescription)
+            let wordsInSentence: [String] = SharedMediaContractTests.lowercaseWords(in: sentence)
+            for barred in barredWords {
+                XCTAssertFalse(wordsInSentence.contains(barred), "\(sentence) says \"\(barred)\"")
+            }
+            for text in barredText {
+                XCTAssertFalse(sentence.contains(text), "\(sentence) holds \"\(text)\"")
+            }
         }
     }
 
@@ -388,29 +416,43 @@ final class SharedMediaContractTests: XCTestCase {
         }
     }
 
-    /// One sample of every case, with the value each placeholder takes.
+    /// One sample of every case, with the value each placeholder takes. The
+    /// backup's name is a small backup's real file name, suffix and all, and
+    /// `{CODE}` and `{WHEN}` are what the Backups list shows for it: its
+    /// Course and Made columns (`BackupItem`), never the file name (THE
+    /// MODEL, lines 1 and 4; review 1, MEDIUM 1).
+    @MainActor
     static func everyProblemSample() -> [(problem: SharedMediaStore.Problem, values: [String: String])] {
-        let name: String = "ICS3U 2026-12-06_101500.zip"
+        let name: String = "ICS3U_backup_2026-12-06_101500_shared-media.zip"
+        let listed: BackupItem? = BackupItem.from(
+            fileURL: URL(fileURLWithPath: "/x/ICS3U_backup_2026-12-06_101500.zip"), courseCode: "ICS3U"
+        )
+        let when: String = listed?.whenDescription ?? "the Backups list's Made column"
+        let shown: [String: String] = ["{CODE}": "ICS3U", "{WHEN}": when]
         let path: String = "Media/Unit 1/diagram.png"
         return [
-            (.notASmallBackupName(name), ["{NAME}": name]),
-            (.nameAlreadyTaken(name), ["{NAME}": name]),
+            (.notASmallBackupName("ICS3U 2026-12-06.zip"), [:]),
+            (.nameAlreadyTaken(name), shown),
             (.mediaUnreadable(path), ["{PATH}": path]),
             (.mediaNameCannotBeKept(path), ["{PATH}": path]),
             (.mediaChangedWhileBeingSaved(path), ["{PATH}": path]),
             (.storeCopyDidNotMatch(path), ["{PATH}": path]),
-            (.mediaHasTooManyEntries(200_000), ["{COUNT}": "200000"]),
-            (.couldNotSave("No space left on device"), ["{REASON}": "No space left on device"]),
+            (.mediaHasTooManyEntries(200_000), ["{COUNT}": 200_000.formatted()]),
+            (.couldNotSave(SharedMediaContractTests.rawProgramMessage), [:]),
             (.backupFolderUnreadable, [:]),
             (.backupDidNotReadBack, [:]),
             (.restoreFolderUnreadable, [:]),
             (.couldNotMakeAFolder("Media/Unit 1"), ["{PATH}": "Media/Unit 1"]),
-            (.notASmallBackup(name), ["{NAME}": name]),
-            (.listUnreadable(name), ["{NAME}": name]),
-            (.badUndoStepID("step-1"), ["{ID}": "step-1"]),
-            (.mediaNotPutBack(name), ["{NAME}": name])
+            (.notASmallBackup(name), shown),
+            (.listUnreadable(name), shown),
+            (.badUndoStepID("step-1"), [:]),
+            (.mediaNotPutBack(name), shown)
         ]
     }
+
+    /// What `run` reports when a program cannot start: Plantoir's trail
+    /// text, never a teacher's (THE MODEL, line 4).
+    static let rawProgramMessage: String = "could not start /usr/bin/zip"
 
     static func sharedMedia() throws -> [String: Any] {
         let backups: [String: Any] = try contract("course-management.json", key: "backups")
