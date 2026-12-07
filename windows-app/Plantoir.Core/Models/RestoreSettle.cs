@@ -99,6 +99,46 @@ public static class RestoreSettleRule
     /// </summary>
     public static (Action Action, Saying? Says) Decide(Facts facts)
     {
-        throw new NotImplementedException("873-4a: the rule is written after its tests");
+        if (facts.ClaimedByALiveSettler)
+            return (Action.Leave, null);
+
+        if (!facts.HasRecord)
+        {
+            if (facts.AgeSeconds < UnrecordedWaitSeconds)
+                return (Action.Leave, null);
+            if (facts.HoldsOnlyAnUnpack)
+                return (Action.Remove, null);
+            return (Action.Keep, Saying.SetAsideFilesKept);
+        }
+
+        if (!facts.WrittenHere)
+        {
+            if (facts.AgeSeconds < AnotherComputersWaitSeconds)
+                return (Action.Leave, null);
+            if (facts.Phase == RestoreRecord.Swapping)
+                return (Action.Keep, Saying.StoppedPartWay);
+            return (Action.Keep, null);
+        }
+
+        if (facts.OwnerIsAlive)
+            return (Action.Leave, null);
+
+        switch (facts.Phase)
+        {
+            case RestoreRecord.Unpacking:
+                return (Action.Remove, null);
+            case RestoreRecord.Swapping:
+                if (facts.AnOriginalIsAtNeitherEnd)
+                    return (Action.Keep, Saying.StoppedPartWay);
+                return (Action.PutBack, Saying.DidNotFinish);
+            case RestoreRecord.Done:
+                return (Action.Finish, null);
+            case RestoreRecord.Stopped:
+                // Already said when it stopped; only its files are moved.
+                return (Action.Keep, null);
+            default:
+                // No phase (or one this build does not know): kept, never removed.
+                return (Action.Keep, Saying.SetAsideFilesKept);
+        }
     }
 }
