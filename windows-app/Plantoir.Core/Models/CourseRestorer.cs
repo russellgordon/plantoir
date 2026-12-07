@@ -197,8 +197,10 @@ public static class CourseRestorer
 
     // ---- The space check (spaceCases, 873-6b)
 
+#if DEBUG // test seams: none of them is in a Release build (sweep finding 8)
     /// <summary>The free space a test says the volume has, for this test's flow alone; null in the app.</summary>
     internal static readonly AsyncLocal<long?> FreeSpaceForTests = new();
+#endif
 
     /// <summary>
     /// The bytes still needed for the archive and the unpacked backup, or null
@@ -235,11 +237,14 @@ public static class CourseRestorer
     /// </summary>
     private static long? FreeSpace(string coursesDirectory)
     {
+#if DEBUG
         if (FreeSpaceForTests.Value is { } told) return told;
+#endif
         try { return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(coursesDirectory))!).AvailableFreeSpace; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
     }
 
+#if DEBUG // test seams: none of them is in a Release build (sweep finding 8)
     /// <summary>A test's look inside <see cref="RestoreWholeCourse"/> once it holds the course; null in the app.</summary>
     internal static Action? WhileRestoringTheWholeCourse;
 
@@ -284,6 +289,7 @@ public static class CourseRestorer
 
     /// <summary>A test's look inside <see cref="RestoreWholeCourse"/> just after the archive is made, before the second ask; null in the app.</summary>
     internal static Action? JustAfterTheArchive;
+#endif
 
     /// <summary>The whole-course restore's busy refusal: its title, while a preview or deploy of the course uses its folders.</summary>
     public static string BusyTitle(string courseCode) => $"{courseCode} is busy right now";
@@ -310,7 +316,9 @@ public static class CourseRestorer
         // 2858: take, then check), so this restore and another program's build cannot both go ahead; let go however
         // the restore ends (sequence 22).
         using var lease = Assist.WorkLease.Take(workingFolder, item.CourseCode, Assist.WorkLease.Building);
+#if DEBUG
         WhileRestoringTheWholeCourse?.Invoke();
+#endif
         // Asked the first time, before the archive (sequence 2): a refused restore leaves nothing archived. A
         // Rename folder under way first; one that begins after this cannot begin its swap.
         string backupFileName = Path.GetFileName(item.FilePath);
@@ -343,7 +351,9 @@ public static class CourseRestorer
                 archivedFirst = await Task.Run(async () =>
                 {
                     string made = CourseArchiver.ArchiveCourseWithoutRemoving(current!, coursesDirectory);
+#if DEBUG
                     if (WhileArchiving is { } whileArchiving) await whileArchiving();
+#endif
                     return made;
                 });
             }
@@ -353,7 +363,9 @@ public static class CourseRestorer
                 throw;
             }
         }
+#if DEBUG
         JustAfterTheArchive?.Invoke();
+#endif
         // The second time, after the archive (sequence 5): it can take a minute, and the archive stays when refused.
         RefuseIfAnyApplies(workingFolder, item.CourseCode, ownStaging: null, lease.Claim, WholeCourseRestoreTrail.AskedWhen.AfterTheArchive, backupFileName);
         // The third, immediately before the swapping record (sequence 13), with this restore's own staging folder,

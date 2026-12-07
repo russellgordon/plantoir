@@ -7179,8 +7179,7 @@ kept folder's own name: at the end of the menu route's finished line
 (`doneJoin`), and in the assistant window as a line of its own after the
 success sentence, which is not changed. Both routes then write
 `section restore kept files` (course, section, how many, the kept
-folder's path; held for #873 in `NamedGapLedger.cs`). Until #873 Windows
-keeps such a folder in its aside copy, as #911 built it, and says nothing.
+folder's path), on Windows since #873 (873-3c and 873-7b).
 
 **A whole course put back leaves `course restored from a backup`** — since
 step 0 of v2.0.0 (2026-11-13), the gap the mac's #572 closed on its side:
