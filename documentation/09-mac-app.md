@@ -13911,8 +13911,13 @@ form, "made by you" and is never pruned. Nothing in Backups tells a small
 copy from a whole one (ANSWERS, 2026-12-06). The setup wizard's own
 `<time>.zip`, the only copy made before adding a class, is not in the
 Backups list and stays whole. Piece 785a (2026-11-13) built
-the store; piece 785b moves the automatic backups onto it and has every
-restore door put a small backup's Media back. The code is
+the store; piece 785b has every restore door put a small backup's Media back
+and, last (785b-5b), moved the automatic backups onto it: the door
+(`CourseArchiver.backingUp`) writes every copy but the pressed Back Up small,
+off the main actor, and a copy the store refuses publishes nothing and is
+handled by each action as a failed copy is (ANSWERS 2026-12-06, reading 1).
+A failed pressed Back Up shows `couldNotSave` and puts `zip`'s own words on
+the trail (`CourseArchiver.sentenceForAFailedBackUp`). The code is
 `Models/SharedMedia/` (`SharedMediaStore`, `SharedMediaList`,
 `SharedMediaSweepRule`); the format is `contracts/file-formats.json` →
 `sharedMediaStore`, the rules and cases `course-management.json` →
@@ -14207,12 +14212,11 @@ MODEL line 4).
   restore as the old one). Git, hard links, compressing the store, a store
   per course; a `.plantoirbackup` extension; reporting missing pictures after
   the swap instead of before it.
-- **For 785b: never fall back to an unbounded whole zip when a small backup
-  is refused.** A course with two loop links in Media stops a small backup in
+- **No fall-back to a whole zip when a small backup is refused** (785b-5b
+  built none): a course with two loop links in Media stops a small backup in
   11.2 s with `mediaHasTooManyEntries`; the whole zip of the same course did
   not finish in 100 s and left its `zip` orphaned and still looping (fix
-  review, measured). Issue #908 owns the whole zip's loop; until it lands, a
-  door that falls back must bound the whole zip or report the refusal.
+  review, measured). Issue #908 owns the pressed Back Up's loop.
 - **Known limits.** The two-computer race above. A clock set days forward
   deletes for real while it is forward and can end an Undo list's 61 days
   early (review M2). Since macOS 14 iCloud Drive keeps an evicted file under

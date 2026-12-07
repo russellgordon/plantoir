@@ -322,15 +322,19 @@ enum CourseArchiver {
     /// rather than a loaded course — without the pruning, which a caller that
     /// wants it does back on its own actor.
     ///
-    /// **A real backup takes real time.** Measured on Russell's ICS4U with
+    /// **A whole backup takes real time.** Measured on Russell's ICS4U with
     /// this very command: **9.7 s and 467 MB**, because `Media` is not in
     /// `excludedFromArchives` and 487 MB of pictures are zipped every time.
+    /// So only a Back Up the teacher pressed is whole; every other copy keeps
+    /// its pictures once (`keepingPicturesOnce`, #785, 785b-5b).
     /// `Course` is `@Observable` and not `Sendable`, so the folder and the
     /// code are what cross rather than the course itself.
     ///
-    /// `occasion` says why the copy is made (785b-4), and its maker's
-    /// `nameSuffix` ends the name: empty for a teacher's backup and for one
-    /// saved before an action, which are never pruned — see `pruneBackups`.
+    /// `occasion` says why the copy is made (785b-4) and is the one thing
+    /// that chooses whole or small (`keepsPicturesOnce`); its maker's
+    /// `nameSuffix` ends the name (`backupName`): empty for a teacher's
+    /// backup and for one saved before an action, which are never pruned —
+    /// see `pruneBackups`.
     @concurrent
     static func backingUp(
         courseDirectoryPath: String,
@@ -340,14 +344,99 @@ enum CourseArchiver {
     ) async throws -> URL {
         let backupsPath: String = URL(fileURLWithPath: coursesDirectoryPath)
             .appendingPathComponent("_backups").appendingPathComponent(code).path
+        let backupName: String = backupName(
+            code: code, stamp: ArchiveStamp.text(for: Date()), for: occasion, inFolder: backupsPath
+        )
+        if occasion.keepsPicturesOnce {
+            return try await keepingPicturesOnce(
+                folderPath: courseDirectoryPath,
+                zipName: backupName,
+                courseCode: code,
+                coursesDirectoryPath: coursesDirectoryPath
+            )
+        }
         return try await zipping(
             folderPath: courseDirectoryPath,
-            archiveName: unusedBackupName(
-                code: code, stamp: ArchiveStamp.text(for: Date()), suffix: occasion.maker.nameSuffix, inFolder: backupsPath
-            ),
+            archiveName: backupName,
             courseCode: code,
             coursesDirectoryPath: coursesDirectoryPath
         )
+    }
+
+    /// **A copy Plantoir saves on its own keeps each Media file once**
+    /// (#785, 785b-5b): its pages in the zip, each picture once in the
+    /// working folder's store (`SharedMediaStore.writeSmallBackup`), so the
+    /// Section menu's copy before every change no longer zips every picture
+    /// again. Off the main actor for the same reason as `zipping`; paths and
+    /// the code cross, never a `Course`.
+    ///
+    /// A copy the store refuses throws its `SharedMediaStore.Problem`, whose
+    /// words are the contract's, and nothing is published: each action
+    /// handles it exactly as it handles a failed copy (ANSWERS 2026-12-06,
+    /// reading 1). There is no whole-zip fall-back.
+    @concurrent
+    private static func keepingPicturesOnce(
+        folderPath: String,
+        zipName: String,
+        courseCode: String,
+        coursesDirectoryPath: String
+    ) async throws -> URL {
+        return try writeKeepingPicturesOnce(
+            folderURL: URL(fileURLWithPath: folderPath),
+            zipName: zipName,
+            courseCode: courseCode,
+            coursesDirectoryURL: URL(fileURLWithPath: coursesDirectoryPath)
+        )
+    }
+
+    /// Synchronous and private: the only caller is `keepingPicturesOnce`,
+    /// which is what keeps it off the main actor.
+    nonisolated private static func writeKeepingPicturesOnce(
+        folderURL: URL,
+        zipName: String,
+        courseCode: String,
+        coursesDirectoryURL: URL
+    ) throws -> URL {
+        CourseArchiver.lastZipRanOnTheMainThread = Thread.isMainThread
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: coursesDirectoryURL)
+        let written: SharedMediaStore.Written = try store.writeSmallBackup(
+            courseFolderURL: folderURL,
+            courseCode: courseCode,
+            zipName: zipName,
+            rules: archiveRules(forFolderAt: folderURL)
+        )
+        return written.zipURL
+    }
+
+    /// The name a copy made now for `occasion` takes in `folderPath`: its
+    /// maker's piece, then, for a copy that keeps its pictures once,
+    /// `SharedMediaStore.smallBackupEnding`, which is how `BackupItem` and
+    /// the store tell it from its whole twin (`zipNames`).
+    nonisolated static func backupName(code: String, stamp: String, for occasion: BackupOccasion, inFolder folderPath: String) -> String {
+        var suffix: String = occasion.maker.nameSuffix
+        if occasion.keepsPicturesOnce {
+            suffix += SharedMediaStore.smallBackupEnding
+        }
+        return unusedBackupName(code: code, stamp: stamp, suffix: suffix, inFolder: folderPath)
+    }
+
+    /// The sentence a teacher reads when the Back Up they pressed failed.
+    /// A program's or the system's own words (`zip`'s, which can name a file
+    /// under `courses/_backups/`) go to the trail as `backup could not be
+    /// saved`, and the teacher reads the store's plain `couldNotSave`
+    /// (THE MODEL, line 4). A sentence Plantoir wrote itself is shown as it
+    /// is.
+    nonisolated static func sentenceForAFailedBackUp(courseCode: String, error: Error) -> String {
+        if let problem = error as? SharedMediaStore.Problem {
+            return problem.localizedDescription
+        }
+        ActivityTrail.note(
+            .backupCouldNotBeSaved,
+            ActivityTrail.backupCouldNotBeSavedLine(
+                course: courseCode, backupFileName: "a backup", detail: error.localizedDescription
+            )
+        )
+        return SharedMediaWording.couldNotSave
     }
 
     /// A backup's name no other backup of the course already has.

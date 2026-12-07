@@ -186,7 +186,7 @@ final class UndoWriterScanTests: XCTestCase {
         "Models/SetUp/AssistantSetUpCentre.swift": (5, "notAStep: setting up an outside assistant, outside every course (it changes no course: not on the list; ruling 16's reason, asked again under ruling 17)"),
         "Models/SetUp/SetUpRecord.swift": (8, "notAStep: the record of the assistants Plantoir set up, outside every course (as AssistantSetUpCentre)"),
         "Models/SetUp/SetUpRunner.swift": (3, "notAStep: a set-up's own work folder, outside every course (as AssistantSetUpCentre)"),
-        "Models/SharedMedia/SharedMediaFiles.swift": (2, "waitsFor: U5 (the shared Media store of #785, written by a small backup; a step that deletes or moves one keeps its files through keepForUndo)"),
+        "Models/SharedMedia/SharedMediaFiles.swift": (3, "waitsFor: U5 (the shared Media store of #785, written by a small backup; a step that deletes or moves one keeps its files through keepForUndo; the third is 785b-5b0's fchflags, which unlocks the store's own fresh copy)"),
         "Models/SharedMedia/SharedMediaStore.swift": (36, "waitsFor: U5 (the shared Media store of #785 and its sweep, outside every course's pages, under _backups; Undo's seam keepForUndo and releaseForUndo is U5's)"),
         "Models/SiteHealthRepair.swift": (3, "waitsFor: U4"),
         "Models/SpecialFolderRenamer.swift": (5, "waitsFor: U7 (the rename record, written before the rename's step and cleared after it, or an earlier run's record put back by `rename` (U4b2-3), which finishes a rename killed part way while the switch is off; the folders, pages and settings are one step through the door since U4b)"),

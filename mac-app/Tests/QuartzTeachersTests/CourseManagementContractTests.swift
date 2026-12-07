@@ -693,6 +693,9 @@ final class CourseManagementContractTests: XCTestCase {
         XCTAssertEqual(backups["assistantKept"] as? Int, CourseArchiver.mostBackupsKept)
         XCTAssertEqual(backups["teacherBackupsPruned"] as? String, "never")
         XCTAssertEqual(backups["mediaIsAlwaysIncluded"] as? Bool, true)
+        let mediaWhy: String = backups["mediaIsAlwaysIncludedWhy"] as? String ?? ""
+        XCTAssertFalse(mediaWhy.contains("until") || mediaWhy.contains("Until"), "a final description (785b-5b): \(mediaWhy)")
+        XCTAssertFalse(mediaWhy.contains("785b moves"), mediaWhy)
         XCTAssertEqual(backups["sizeIsLogical"] as? Bool, true)
         XCTAssertEqual(backups["neverDeletedWhileAConversationCanRestoreFromIt"] as? Bool, true)
         XCTAssertFalse(

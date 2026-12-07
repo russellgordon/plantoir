@@ -2490,7 +2490,7 @@ class WorkspaceModel {
             try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: .teacherPressedBackUp)
         } catch {
             backupProblemTitle = BackupProblemTitle.backingUp(course.displayCode)
-            backupProblem = error.localizedDescription
+            backupProblem = CourseArchiver.sentenceForAFailedBackUp(courseCode: course.code, error: error)
             return
         }
         isShowingBackups = true

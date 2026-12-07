@@ -114,6 +114,17 @@ final class AssistBackupOffTheMainActorTests: XCTestCase {
                        "the assistant's copy was zipped on the main thread — the window froze while it ran (#351)")
     }
 
+    /// The assistant's copy is small since 785b-5b, and the small path is
+    /// pinned off the main thread as the whole zip was.
+    func testTheAssistantsSmallCopyIsMadeOffTheMainThread() async throws {
+        let made: AssistFixture.Made = try makeRunner()
+        _ = await publish("Unit 1, Day 1", on: made.runner)
+        let backupURL: URL = try XCTUnwrap(made.runner.conversationBackupURL, "the write made its copy")
+        XCTAssertTrue(SharedMediaStore.isSmallBackupName(backupURL.lastPathComponent), backupURL.lastPathComponent)
+        XCTAssertEqual(CourseArchiver.lastZipRanOnTheMainThread, false,
+                       "the assistant's small copy was made on the main thread (#351)")
+    }
+
     func testTheBackUpToolZipsOffTheMainThread() async throws {
         let made: AssistFixture.Made = try makeRunner()
         let outcome: AssistToolOutcome = await AssistFixture.run("back_up_course", with: [:], on: made.runner)

@@ -36,3 +36,9 @@ Run B (.dd/run-mB.log):
     WholeCourseRestoreDoorTests.swift:237: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testTheRestoredAlertNamesThePicturesNotPutBack] : XCTAssertTrue failed - Some pictures from the backup could not be found, so they were not put 
 
 6 of 6 RED.
+
+M-L1 (review 1 L1, the fix reverted: clearFlags sets every flag to 0, as at 81748f644; the red run is the tests-first commit c80558935 on that code): SharedMediaStoreTests testACompressedPictureIsKeptWholeAndPutBack. RED.
+Run (.dd/run-l1-red.log):
+    SharedMediaStoreTests.swift:1247: error: -[QuartzTeachersTests.SharedMediaStoreTests testACompressedPictureIsKeptWholeAndPutBack] : failed - locked false: the small backup was refused: storeCopyDidNotMatch("Media/diagram.png")
+    SharedMediaStoreTests.swift:1247: error: -[QuartzTeachersTests.SharedMediaStoreTests testACompressedPictureIsKeptWholeAndPutBack] : failed - locked true: the small backup was refused: storeCopyDidNotMatch("Media/unit 2/graph.png")
+L2 has no must-fail line: no test (see the notes).
