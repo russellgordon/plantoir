@@ -203,7 +203,27 @@ public sealed class FolderRenameButtonsTests : IDisposable
         string window = ViewSource("MainWindow.xaml.cs");
         Assert.Contains("CourseActivity.FolderRenameChanged += RestorePaneChanged;", window);
         Assert.Contains("CourseActivity.FolderRenameChanged -= RestorePaneChanged;", window);
-        Assert.Matches(@"void RestorePaneChanged\(\)\s*\{[\s\S]{0,300}?DispatcherQueue\.TryEnqueue\([\s\S]{0,300}?Workspace\.Selection is SidebarSelection\.BackupEntry or SidebarSelection\.ArchivedEntry\) ShowDetailForSelection\(\);", window);
+        Assert.Matches(@"void RestorePaneChanged\(\)\s*\{[\s\S]{0,300}?DispatcherQueue\.TryEnqueue\([\s\S]{0,300}?RestorePaneIsStale\(\)\) ShowDetailForSelection\(\);", window);
+    }
+
+    /// <summary>
+    /// 19b review 1, LOW 3: the pane is drawn again only when its Restore…
+    /// would now be drawn otherwise, so a rename of ANOTHER course leaves it,
+    /// and the keyboard focus on its Delete…, alone. The drawn state and the
+    /// redraw's question are read from the same two functions.
+    /// </summary>
+    [Fact]
+    public void TheRestorePaneIsDrawnAgainOnlyWhenItsRestoreWouldChange()
+    {
+        string window = ViewSource("MainWindow.xaml.cs");
+        int start = window.IndexOf("private bool RestorePaneIsStale()", StringComparison.Ordinal);
+        Assert.True(start >= 0, "MainWindow has no RestorePaneIsStale");
+        string stale = window.Substring(start, Math.Min(1200, window.Length - start));
+        Assert.Contains("BackupRestoreEnabled(backup)", stale);
+        Assert.Contains("ArchivedRestoreEnabled(item)", stale);
+        Assert.Contains("_restorePaneButton?.IsEnabled != enabled", stale);
+        Assert.Contains("bool enabled = BackupRestoreEnabled(backup);", window);
+        Assert.Contains("bool archivedEnabled = ArchivedRestoreEnabled(item);", window);
     }
 
     [Fact]
@@ -234,5 +254,72 @@ public sealed class FolderRenameButtonsTests : IDisposable
         string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", file));
         Assert.Contains("CourseActivity.FolderRenameChanged +=", source);
         Assert.Contains("CourseActivity.FolderRenameChanged -=", source);
+    }
+
+    /// <summary>
+    /// 19b review 1, MEDIUM 1: every subscriber to the change notice is one
+    /// whose window's <c>Closed</c> lets go of it, never Unloaded alone. A
+    /// new subscriber fails here until it is added to this list and to the
+    /// close.
+    /// </summary>
+    [Fact]
+    public void EverySubscriberToTheChangeNoticeIsOneTheClosingWindowLetsGoOf()
+    {
+        string root = Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir");
+        var subscribers = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (string file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+        {
+            string relative = Path.GetRelativePath(root, file).Replace('\\', '/');
+            if (relative.StartsWith("bin/", StringComparison.Ordinal) || relative.StartsWith("obj/", StringComparison.Ordinal)) continue;
+            if (File.ReadAllText(file).Contains("CourseActivity.FolderRenameChanged +=", StringComparison.Ordinal))
+                subscribers.Add(Path.GetFileName(file));
+        }
+        Assert.Equal(new[] { "AssistWindow.xaml.cs", "CourseSettingsView.xaml.cs", "MainWindow.xaml.cs", "SectionDetailView.xaml.cs" },
+                     subscribers.ToArray());
+
+        string closed = ClosedBody(ViewSource("MainWindow.xaml.cs"));
+        Assert.Contains("CourseActivity.FolderRenameChanged -= ActivityChanged;", closed);
+        Assert.Contains("CourseActivity.FolderRenameChanged -= RestorePaneChanged;", closed);
+        Assert.Contains("CourseActivity.FolderRenameChanged -= RowWorkChanged;", closed);
+        Assert.Contains("(DetailHost.Content as SectionDetailView)?.LetGoAsTheWindowCloses();", closed);
+        Assert.Contains("(DetailHost.Content as CourseSettingsView)?.LetGo();", closed);
+        Assert.Contains("Closed += (_, _) => CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;",
+                        ViewSource("Views", "AssistWindow.xaml.cs"));
+    }
+
+    /// <summary>
+    /// 19b review 1, MEDIUM 1: Course Settings lets go of the change notice
+    /// (and the Account ID's, which shares its lifetime) through ONE function,
+    /// safe to call twice, from its Unloaded and from the window's close.
+    /// </summary>
+    [Fact]
+    public void CourseSettingsLetsGoThroughOneFunctionFromUnloadedAndFromTheClose()
+    {
+        string settings = ViewSource("Views", "CourseSettingsView.xaml.cs");
+        Assert.Contains("internal void LetGo() => ListenForTheAccount(false);", settings);
+        Assert.Contains("if (!IsLoaded) LetGo();", settings);
+        // Safe twice: a second let-go finds nothing to undo.
+        Assert.Contains("if (listen == _listeningForTheAccount) return;", settings);
+        Assert.Equal(1, Count(settings, "CourseActivity.FolderRenameChanged -="));
+        Assert.Equal(1, Count(settings, "ListenForTheAccount(false)"));
+        string closed = ClosedBody(ViewSource("MainWindow.xaml.cs"));
+        Assert.Contains("(DetailHost.Content as CourseSettingsView)?.LetGo();", closed);
+    }
+
+    private static string ClosedBody(string window)
+    {
+        int start = window.IndexOf("Closed += (_, _) =>", StringComparison.Ordinal);
+        Assert.True(start >= 0, "MainWindow has no Closed handler");
+        int end = window.IndexOf("Workspace.UnregisterWindow();", start, StringComparison.Ordinal);
+        Assert.True(end > start, "MainWindow's Closed handler does not end where expected");
+        return window[start..end];
+    }
+
+    private static int Count(string text, string part)
+    {
+        int count = 0;
+        for (int at = text.IndexOf(part, StringComparison.Ordinal); at >= 0; at = text.IndexOf(part, at + part.Length, StringComparison.Ordinal))
+            count++;
+        return count;
     }
 }

@@ -225,6 +225,9 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
         var rowSpinner = In(second!, RowSpinnerId, "the course row's spinner");
         Assert.True(Retry.WhileFalse(() => SpinnerIsNamed(rowSpinner, rowWord), Patience).Result,
                     $"the row's spinner is named \"{NameOf(rowSpinner)}\", not \"{rowWord}\"");
+        // 19b review 1, LOW 5: and the row itself says it, as its help text, for Narrator.
+        Assert.True(Retry.WhileFalse(() => HelpTextOf(In(second!, "sidebar-" + Code, "the course's sidebar row")).Contains(rowWord), Patience).Result,
+                    "the course row's help text does not say the work under way");
 
         // 19b1: the course menu's Rename is disabled, the reason beneath.
         var menuDuring = CourseMenuIn(second!, reason);
@@ -257,6 +260,8 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
         Assert.True(secondAfter is not null, "window 2 was not found again after the rename");
         Assert.True(Retry.WhileFalse(() => FirstIn(secondAfter!, cf => cf.ByAutomationId(RowSpinnerId)) is null, Patience).Result,
                     "the course row's spinner is still shown after the rename");
+        Assert.True(Retry.WhileFalse(() => !HelpTextOf(In(secondAfter!, "sidebar-" + Code, "the course's sidebar row")).Contains(rowWord), Patience).Result,
+                    "the course row's help text still says the work under way after the rename");
         var menuAfter = CourseMenuIn(secondAfter!, reason);
         Assert.Equal(menuBefore, menuAfter);
         Assert.True(Retry.WhileFalse(() => PreviewIn(secondAfter!) == previewBefore, Patience).Result,

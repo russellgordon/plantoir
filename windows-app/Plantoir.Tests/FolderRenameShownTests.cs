@@ -110,4 +110,56 @@ public sealed class FolderRenameShownTests : IDisposable
         Assert.Contains("ShowRestorePane(\"backup:\" + backup.Id", window);
         Assert.Contains("ShowRestorePane(\"archived:\" + item.Id", window);
     }
+
+    /// <summary>
+    /// 19b review 1, LOW 4: when the sheet stays up after the rename answers
+    /// (a refusal), the keyboard focus goes back to the name field, which
+    /// was disabled while it held it; a sheet that closes does not take it.
+    /// </summary>
+    [Fact]
+    public void TheNameFieldTakesTheFocusBackWhenTheSheetStaysUp()
+    {
+        string settings = WindowsSource("Plantoir", "Views", "CourseSettingsView.xaml.cs");
+        Assert.Matches(@"sheetStaysUp = false;\s*dialog\.Hide\(\);", settings);
+        Assert.Matches(@"finally\s*\{\s*renaming = false;\s*ShowRenaming\(false\);\s*if \(sheetStaysUp\) field\.Focus\(FocusState\.Programmatic\);", settings);
+    }
+
+    /// <summary>
+    /// 19b review 1, LOW 5: the course row itself says the work under way, as
+    /// its help text, beside a section's warning (#734): Narrator reads the
+    /// row, not the ring after its code.
+    /// </summary>
+    [Fact]
+    public void TheRowsHelpTextSaysTheWorkUnderWay()
+    {
+        string sidebar = WindowsSource("Plantoir", "Views", "SidebarPane.xaml.cs");
+        string xaml = WindowsSource("Plantoir", "Views", "SidebarPane.xaml");
+        Assert.Contains("AutomationProperties.HelpText=\"{x:Bind RowHelpText, Mode=OneWay}\">", xaml);
+        Assert.Contains("public string RowHelpText => string.Join(\" \", new[] { WarningTooltip, WorkUnderWayName }", sidebar);
+        Assert.Matches(@"_workUnderWay = value;[\s\S]{0,300}?Raise\(nameof\(RowHelpText\)\);", sidebar);
+        Assert.Matches(@"void RaiseTheWarning\(\)\s*\{[\s\S]{0,200}?Raise\(nameof\(RowHelpText\)\);", sidebar);
+    }
+
+    /// <summary>
+    /// 19b review 1, LOWs 1 and 2: no member the 19b pieces touched carries
+    /// two summaries, one of them its neighbour's.
+    /// </summary>
+    [Theory]
+    [InlineData("Plantoir.Core", "Assist", "AssistSectionRestore.cs")]
+    [InlineData("Plantoir", "Views", "SectionDetailView.xaml.cs")]
+    [InlineData("Plantoir", "MainWindow.xaml.cs")]
+    public void NoMemberCarriesItsNeighboursSummary(params string[] parts)
+    {
+        string source = WindowsSource(parts);
+        foreach (string neighbour in new[]
+                 {
+                     "/// <summary>The ellipsis is the promise that a question comes next.</summary>\n    public static string ButtonTitle(",
+                     "/// <summary>Alt went down or up in this view's window (#514): only the button's title can change.</summary>\n    internal void RefreshPreviewTitle()",
+                 })
+        {
+            if (source.Contains(neighbour.Split('\n')[1].Trim(), StringComparison.Ordinal))
+                Assert.Contains(neighbour, source.Replace("\r\n", "\n"));
+        }
+        Assert.DoesNotMatch(@"</summary>\r?\n\s*/// <summary>The (ellipsis|backup or archived)|</summary>\r?\n\s*/// <summary>Raised on any thread", source);
+    }
 }
