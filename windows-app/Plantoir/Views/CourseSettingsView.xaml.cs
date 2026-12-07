@@ -63,6 +63,18 @@ public sealed partial class CourseSettingsView : UserControl
     private Action? _showTheSheetsCancel;
 
     /// <summary>
+    /// The window this page is in is closing (#899 W8b-20b1): the Rename
+    /// sheet is modal over its window, so closing the window is how a teacher
+    /// leaves a rename that is only planning. It is halted through the one
+    /// halt; one whose swap has begun is left to finish (the last window's
+    /// close waits for it). Called from <c>MainWindow.Closed</c>.
+    /// </summary>
+    internal void HaltTheRenameStillPlanningAsTheWindowCloses()
+    {
+        _renameRun?.HaltIfStillPlanning();
+    }
+
+    /// <summary>
     /// Lets go of the static notices this view listens to (the Account ID's
     /// and a Rename folder's). Called from Unloaded and from
     /// <c>MainWindow.Closed</c>, which does not rely on WinUI raising Unloaded

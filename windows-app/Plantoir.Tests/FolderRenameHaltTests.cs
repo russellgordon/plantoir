@@ -274,7 +274,8 @@ public sealed class FolderRenameHaltTests : IDisposable
     public void TheSheetsCancelAndThePageGoingAwayEachCallTheOneHalt()
     {
         string view = Source("Plantoir", "Views", "CourseSettingsView.xaml.cs");
-        Assert.Equal(2, Count(view, ".HaltIfStillPlanning()"));
+        // The third is the window's close (20b1): HaltTheRenameStillPlanningAsTheWindowCloses.
+        Assert.Equal(3, Count(view, ".HaltIfStillPlanning()"));
 
         int unloaded = view.IndexOf("Unloaded += (_, _) =>", StringComparison.Ordinal);
         Assert.True(unloaded >= 0, "Course Settings has no Unloaded handler");

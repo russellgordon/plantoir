@@ -88,7 +88,8 @@ public sealed class FolderRenameRun
 
     /// <summary>
     /// THE halt (the mac's <c>haltIfStillPlanning</c>): Cancel and the Course
-    /// Settings page going away both come here, and 20b1's close will too.
+    /// Settings page going away both come here, and so do a window's close and
+    /// the last window's close that goes ahead (20b1).
     /// In one entry of the activity lock with the swap's one moment
     /// (<see cref="CourseActivity.RenameSwapBegins"/>), it refuses once the
     /// swap has begun, and otherwise ends the claim and cancels the plan's
@@ -103,6 +104,37 @@ public sealed class FolderRenameRun
         if (!CourseActivity.EndFolderRenameIfStillPlanning(claim, _halting)) return false;
         _halted.TrySetResult();
         return true;
+    }
+
+    /// <summary>
+    /// THE close's decision (#899 W8b-20b1; the mac's
+    /// <c>AppDelegate.quitWaitsAfterHaltingWhatOnlyPlans</c>), called by the
+    /// last window's close in the same step as <c>pass.GoAhead()</c>. Only
+    /// when the quit has gone ahead (THE flag,
+    /// <see cref="QuitGoingAhead.HasGoneAhead"/>; a close called off never
+    /// sets it): every Rename folder still planning is halted through the
+    /// one halt, <see cref="HaltIfStillPlanning"/>, so the course is given
+    /// back and nothing waits for it; then answers whether the close must
+    /// wait, asking nothing, for a rename whose swap has begun
+    /// (<see cref="CourseActivity.WhenEveryFolderRenameSwapEnds"/>). Not
+    /// while Windows ends the session, the tools copy's rule
+    /// (<c>ToolchainReadiness.ClosingWaitsForTheCopy</c>): Windows ends the
+    /// process at sign-out whatever the window does.
+    /// </summary>
+    public static bool CloseWaitsAfterHaltingWhatOnlyPlans(QuitGoingAhead quit, bool sessionIsEnding)
+    {
+        if (!quit.HasGoneAhead) return false;
+        foreach (FolderRenameRun run in RunsUnderWay())
+        {
+            run.HaltIfStillPlanning();
+        }
+        return CourseActivity.AnyFolderRenameSwapIsUnderWay() && !sessionIsEnding;
+    }
+
+    /// <summary>Forgets every run (tests only, beside <see cref="CourseActivity.Reset"/>).</summary>
+    internal static void ForgetEveryRunForTests()
+    {
+        lock (_registryGate) _runsUnderWay.Clear();
     }
 
     /// <summary>The walk's late answer after a halt: its exception observed, its result unread.</summary>
