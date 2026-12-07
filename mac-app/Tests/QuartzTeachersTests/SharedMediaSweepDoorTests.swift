@@ -18,6 +18,7 @@ final class SharedMediaSweepDoorTests: XCTestCase {
     private let nameOfTheOtherComputers: String = "ICS3U_backup_2026-11-09_090000_assistant-section1_shared-media.zip"
     private let nameOfTheListWithoutItsZip: String = "ICS3U_backup_2026-12-01_070000_assistant-section2_shared-media.zip"
     private let nameOfAWholeBackup: String = "ICS3U_backup_2026-11-08_090000.zip"
+    private let nameOfC: String = "ICS3U_backup_2026-12-04_090000_menu-section1_shared-media.zip"
 
     /// The pictures, by name, and their checksums once written.
     private var checksums: [String: String] = [:]
@@ -185,6 +186,31 @@ final class SharedMediaSweepDoorTests: XCTestCase {
         XCTAssertEqual(SharedMediaSweeping.lastRanOnTheMainThread, false)
     }
 
+    // MARK: - A picture listed again waits again (785b-8 review 1, L1)
+
+    /// The review's sequence. A backup listing `x` was deleted and a sweep
+    /// found `x` unneeded 15 days ago; a new backup C listed `x` again 3 days
+    /// ago (reusing the store file); every sweep while C was here found the
+    /// store busy; C is deleted now. The wait runs from the LATEST moment `x`
+    /// stopped being needed, so the delete's sweep keeps `x`.
+    func testAPictureListedAgainWaitsAgainAfterItsBackupIsDeleted() async throws {
+        let root: URL = try makeFixtureWithAPictureListedAgain()
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: root.appendingPathComponent("courses"))
+        let x: URL = store.fileURL(forChecksum: try XCTUnwrap(checksums["x"]))
+
+        let lock: SharedMediaLock = SharedMediaLock.shared(at: store.lockURL)
+        let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        model.chooseWorkspace(at: root)
+        let openingSweep: SharedMediaStore.SweepResult? = await SharedMediaSweeping.lastStarted?.value
+        XCTAssertEqual(openingSweep?.keptEverything, .theStoreIsBusy, "every sweep while C was here was blocked")
+        lock.release()
+
+        model.deleteBackup(try item(named: nameOfC, in: model))
+        let deletesSweep: SharedMediaStore.SweepResult? = await SharedMediaSweeping.lastStarted?.value
+        XCTAssertNil(deletesSweep?.keptEverything, "the delete's sweep ran")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: x.path), "x waits again from the delete's sweep, not from 15 days ago")
+    }
+
     // MARK: - Functions
 
     /// The fixture, opened in a window, and the sweep that opening starts
@@ -205,18 +231,9 @@ final class SharedMediaSweepDoorTests: XCTestCase {
     /// days ago by this computer, so nothing young holds a picture but the
     /// lists the fixture means to.
     private func makeFixture() throws -> URL {
-        let root: URL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("sweep-doors-\(UUID().uuidString)", isDirectory: true)
-        rootURL = root
+        let root: URL = try makeWorkingFolder()
         let courses: URL = root.appendingPathComponent("courses")
         let course: URL = courses.appendingPathComponent("ICS3U")
-        try FileManager.default.createDirectory(at: course.appendingPathComponent("section1"), withIntermediateDirectories: true)
-        FileManager.default.createFile(atPath: root.appendingPathComponent("preview.sh").path, contents: Data())
-        try Data("# lesson\n".utf8).write(to: course.appendingPathComponent("section1/index.md"))
-        let values: [String: Any] = [
-            "course_code": "ICS3U", "course_name": "Intro to Comp Sci", "section_numbers": [1], "num_sections": 1,
-        ]
-        try JSONSerialization.data(withJSONObject: values).write(to: course.appendingPathComponent("course_config.json"))
 
         var pictures: [String: Data] = [:]
         for name in ["p", "q", "r", "s"] {
@@ -251,6 +268,50 @@ final class SharedMediaSweepDoorTests: XCTestCase {
             try Data(repeating: 1, count: 100).write(to: backups.appendingPathComponent("ICS3U_backup_\(stamp)_menu-section1.zip"))
         }
         try Data(repeating: 2, count: 100).write(to: backups.appendingPathComponent(nameOfAWholeBackup))
+        return root
+    }
+
+    /// A scratch working folder holding the course ICS3U, with no backups.
+    private func makeWorkingFolder() throws -> URL {
+        let root: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("sweep-doors-\(UUID().uuidString)", isDirectory: true)
+        rootURL = root
+        let course: URL = root.appendingPathComponent("courses/ICS3U")
+        try FileManager.default.createDirectory(at: course.appendingPathComponent("section1"), withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: root.appendingPathComponent("preview.sh").path, contents: Data())
+        try Data("# lesson\n".utf8).write(to: course.appendingPathComponent("section1/index.md"))
+        let values: [String: Any] = [
+            "course_code": "ICS3U", "course_name": "Intro to Comp Sci", "section_numbers": [1], "num_sections": 1,
+        ]
+        try JSONSerialization.data(withJSONObject: values).write(to: course.appendingPathComponent("course_config.json"))
+        return root
+    }
+
+    /// The review's sequence up to C's delete: A (x) written 20 days ago
+    /// and its zip removed; a sweep 15 days ago that found x unneeded; C (x)
+    /// written 3 days ago by this computer, so neither C's list copy nor its
+    /// finished pending list still holds x once C's zip is gone.
+    private func makeFixtureWithAPictureListedAgain() throws -> URL {
+        let root: URL = try makeWorkingFolder()
+        let courses: URL = root.appendingPathComponent("courses")
+        let course: URL = courses.appendingPathComponent("ICS3U")
+        let rules: SharedMediaStore.ArchiveRules = CourseArchiver.archiveRules(forFolderAt: course)
+        let twentyDaysAgo: Date = Date().addingTimeInterval(-20 * 86_400)
+        let fifteenDaysAgo: Date = Date().addingTimeInterval(-15 * 86_400)
+        let threeDaysAgo: Date = Date().addingTimeInterval(-3 * 86_400)
+        try putMedia(["x"], of: ["x": SharedMediaTestFiles.randomData(4000)], in: course)
+
+        let a: SharedMediaStore.Written = try SharedMediaStore(coursesDirectoryURL: courses, clock: { twentyDaysAgo })
+            .writeSmallBackup(courseFolderURL: course, courseCode: "ICS3U", zipName: nameOfA, rules: rules)
+        for file in a.list.media {
+            checksums["x"] = file.sha256
+        }
+        try FileManager.default.removeItem(at: a.zipURL)
+        let firstFound: SharedMediaStore.SweepResult = SharedMediaStore(coursesDirectoryURL: courses, clock: { fifteenDaysAgo }).sweep()
+        XCTAssertEqual(firstFound.filesFoundUnneededForTheFirstTime, 1, "x was found unneeded 15 days ago")
+
+        _ = try SharedMediaStore(coursesDirectoryURL: courses, clock: { threeDaysAgo })
+            .writeSmallBackup(courseFolderURL: course, courseCode: "ICS3U", zipName: nameOfC, rules: rules)
         return root
     }
 
