@@ -53,13 +53,15 @@ restore's search of a course's current Media does not apply the name rule.
 `windows-app/notes/785b-2-mustfail.log` (each sabotage built, run, failing
 lines kept, source restored byte for byte by the script).
 
-- M1 walk after `createStoreFolders()`: see log.
-- M2 name check removed: see log.
+- M1 walk after `createStoreFolders()`: RED, 3 failures, "no store was made"
+  in the file, folder and combining-mark tests.
+- M2 name check removed: RED, 19 failures (`zipFailed` instead of the case,
+  store made, `_backups` tree changed, `storeEntryCount` 1).
 - M3 hand-written `name.contains("\\")` instead of `isSafeMediaPath(childPath)`:
-  the combining-mark test fails (added for this). Judging the NAME through
+  RED, 6 failures, all in the combining-mark test (added for this). Judging the NAME through
   `isSafeMediaPath("Media/" + name)` is the same rule part by part, so
   nothing fails and nothing should.
-- M4 `checksumsOfMedia` passes true: the restore-search test fails.
+- M4 `checksumsOfMedia` passes true: RED, 2 failures (nil; `[]` not the path).
 - M5 not run: F5 parked.
 
 ## Runs
@@ -72,7 +74,10 @@ lines kept, source restored byte for byte by the script).
   compiles by matching the refusal's words (`localizedDescription` contains
   the path followed by a space), not by naming the case; the code commit adds
   the exact case check.
-- Green: see "For the director".
+- Green (`run-final.log`, after merging `origin/dev`: already up to date at
+  a45cb9b9d, so no merge commit): SharedMediaStoreTests 22, SharedMediaContractTests,
+  UndoWriterScanTests, SharedRulesContractTests, RestoreRecoveryTests,
+  CourseManagementContractTests: 140 tests, 0 failures.
 
 ## Left for the next piece
 
@@ -90,4 +95,11 @@ lines kept, source restored byte for byte by the script).
 
 ## For the director
 
-See the hand-back; merge of `origin/dev` and the final run are recorded below.
+Self-check: 1 tests-first d5dc9c983 compiles (words, not the case), red 9;
+2 one rule: `grep 'ascii: "\\'` in Models/SharedMedia/ finds only
+SharedMediaList.swift:251; 3 the walk is step 0, before `createStoreFolders()`
+(SharedMediaStore.swift `// 0.` then the lock); 4 `checksumsOfMedia` passes
+false, test green; 5 UndoWriterScanTests green at 36 (no writing call added);
+6 style grep empty, no new type; 7 contract `writeRule` and doc 09 say the
+same; no Windows code changed (notes only); 8 no caller, no fallback, nothing
+a teacher sees; F5 parked, not built.
