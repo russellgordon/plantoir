@@ -63,6 +63,12 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
     public string? WorkspacePath => _state.FolderPath;
 
     public WorkspaceState? State { get; private set; }
+
+    /// <summary>
+    /// What the last reading's settle of unfinished restores said, in order
+    /// (#873-4b); 873-9 shows it, as the mac does in the backup alert's slot.
+    /// </summary>
+    public IReadOnlyList<string> UnfinishedRestoresSaid { get; private set; } = [];
     public string? WorkspaceProblem { get; private set; }
     public List<Course> Courses { get; private set; } = new();
     public List<ArchivedItem> ArchivedItems { get; private set; } = new();
@@ -376,6 +382,19 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
                 WorkspaceProblem = "There are no courses in this folder yet. Click New Course to create your first one.";
             else
             {
+                // What this computer's unfinished restore left is settled
+                // BEFORE the listing, so a course put back as it was is in the
+                // list (#873-4b, the mac's WorkspaceModel; recoveryWhy). Never
+                // by plantoir-mcp.exe, which runs no Reload.
+                try
+                {
+                    UnfinishedRestoresSaid = RestoreSettle.Sentences(RestoreSettle.Settle(Workspace.CoursesDirectory(_state.FolderPath)));
+                }
+                catch (Exception error)
+                {
+                    UnfinishedRestoresSaid = [];
+                    App.LogDiagnostic("restore settle: " + error.Message);
+                }
                 App.LogDiagnostic("WorkspaceViewModel.Reload: DiscoverCourses starting");
                 Courses = Workspace.DiscoverCourses(_state.FolderPath);
                 App.LogDiagnostic($"WorkspaceViewModel.Reload: DiscoverCourses found {Courses.Count} courses");

@@ -167,14 +167,241 @@ public static class RestoreSettle
 
     // MARK: - Functions
 
-    public static RestoreSettleRule.Facts FactsOf(string staging, RestoreRecord? record, string courses, DateTime nowUtc) =>
-        throw new NotImplementedException();
+    /// <summary>
+    /// The facts of one staging folder, read from the disk (the mac's
+    /// <c>facts(of:)</c>). A live settler's claim is 873-5's: false here.
+    /// </summary>
+    public static RestoreSettleRule.Facts FactsOf(string staging, RestoreRecord? record, string courses, DateTime nowUtc)
+    {
+        if (record is null)
+        {
+            return new RestoreSettleRule.Facts
+            {
+                HasRecord = false,
+                WrittenHere = true,
+                AgeSeconds = AgeOfFolder(staging, nowUtc),
+                HoldsOnlyAnUnpack = HoldsOnlyAnUnpack(staging),
+            };
+        }
+        bool writtenHere = record.Computer == ThisComputer.Id;
+        double age = RestoreRecord.ParsedMoment(record.WrittenAt) is { } written
+            ? (nowUtc - written.ToUniversalTime()).TotalSeconds
+            : AgeOfFolder(staging, nowUtc);
+        return new RestoreSettleRule.Facts
+        {
+            HasRecord = true,
+            Phase = record.Phase,
+            OwnerIsAlive = writtenHere && OwnerIsAlive(record.Owner),
+            WrittenHere = writtenHere,
+            AgeSeconds = age,
+            AnOriginalIsAtNeitherEnd = record.Phase == RestoreRecord.Swapping && AnOriginalIsAtNeitherEnd(record.Moves, courses),
+        };
+    }
 
     public static List<Settled> Settle(string courses) => Settle(courses, DateTime.UtcNow);
 
-    internal static List<Settled> Settle(string courses, DateTime nowUtc) => throw new NotImplementedException();
+    /// <summary>
+    /// Every staging folder under <c>courses\.internal\restoring\</c>, judged
+    /// by <see cref="RestoreSettleRule.Decide"/> and acted on (the mac's
+    /// <c>settle</c> and <c>settleOne</c>, without the claim: 873-5).
+    /// </summary>
+    internal static List<Settled> Settle(string courses, DateTime nowUtc)
+    {
+        courses = Path.GetFullPath(courses);
+        string restoring = Path.Combine(courses, ".internal", RestoreSwap.RestoringName);
+        var settled = new List<Settled>();
+        if (!Directory.Exists(restoring)) return settled;
+        string[] folders;
+        try { folders = Directory.GetDirectories(restoring); }
+        catch { return settled; }
+        Array.Sort(folders, StringComparer.Ordinal);
+        foreach (string staging in folders)
+        {
+            if (Path.GetFileName(staging).StartsWith('.')) continue;
+            try
+            {
+                if (SettleOne(staging, courses, nowUtc) is { } outcome) settled.Add(outcome);
+            }
+            catch { /* left as found: the next reading tries again */ }
+        }
+        // restoring and .internal go when they are left empty.
+        try
+        {
+            Directory.Delete(restoring, recursive: false);
+            Directory.Delete(Path.GetDirectoryName(restoring)!, recursive: false);
+        }
+        catch { }
+        return settled;
+    }
 
-    public static string? Sentence(Settled settled) => throw new NotImplementedException();
+    /// <summary>The sentence one settle says, by its key, or null for none (the mac's sentences in <c>WorkspaceModel</c>).</summary>
+    public static string? Sentence(Settled settled)
+    {
+        string course = settled.Course ?? "";
+        switch (settled.Says)
+        {
+            case RestoreSettleRule.Saying.DidNotFinish:
+                string said = settled.From == "archived"
+                    ? RestoreWholeCourseWording.DidNotFinishFromArchived(course)
+                    : RestoreWholeCourseWording.DidNotFinish(course);
+                if (settled.NewcomersKeptAt is { } newcomers)
+                    said += " " + RestoreWholeCourseWording.NewcomersKept(course, newcomers);
+                return said;
+            case RestoreSettleRule.Saying.StoppedPartWay:
+                // As 1b's joins give it (RestoreWholeCourseWording.Problem).
+                string stopped = settled.HoldsSomethingToOpen && settled.KeptAt is { } keptAt
+                    ? RestoreWholeCourseWording.StoppedPartWay(course, keptAt)
+                    : RestoreWholeCourseWording.StoppedPartWayNothingToOpen(course);
+                if (!settled.SettingsAreBack)
+                    stopped += " " + RestoreWholeCourseWording.NotInTheSidebar(course) + " " + RestoreWholeCourseWording.RestoreAgainToPutItRight(course);
+                if (settled.From == "archived")
+                    stopped += " " + OneSectionRestoreWording.StoppedPartWayArchived;
+                return stopped;
+            case RestoreSettleRule.Saying.SetAsideFilesKept:
+                return settled.KeptAt is { } kept ? RestoreWholeCourseWording.SetAsideFilesKept(kept) : null;
+            default:
+                return null;
+        }
+    }
 
-    public static List<string> Sentences(IReadOnlyList<Settled> settled) => throw new NotImplementedException();
+    public static List<string> Sentences(IReadOnlyList<Settled> settled)
+    {
+        var sentences = new List<string>();
+        foreach (var one in settled)
+            if (Sentence(one) is { } sentence) sentences.Add(sentence);
+        return sentences;
+    }
+
+    // MARK: - Functions: one staging folder
+
+    private static Settled? SettleOne(string staging, string courses, DateTime nowUtc)
+    {
+        string recordPath = Path.Combine(staging, RestoreRecord.FileName);
+        RestoreRecord? record = null;
+        if (File.Exists(recordPath))
+        {
+            record = RestoreRecord.Read(recordPath);
+            if (record is null) return null; // a record that does not read is left alone
+        }
+        var facts = FactsOf(staging, record, courses, nowUtc);
+        var (action, says) = RestoreSettleRule.Decide(facts);
+        string stamp = DateTime.Now.ToString(ArchivedItem.StampFormat, System.Globalization.CultureInfo.InvariantCulture);
+        switch (action)
+        {
+            case RestoreSettleRule.Action.Remove:
+                RestoreSwap.RemoveStaging(staging);
+                return new Settled(record?.Course, record?.From, action, null, null, false, null, true);
+
+            case RestoreSettleRule.Action.PutBack when record is not null:
+                return PutBack(staging, record, courses, nowUtc, stamp);
+
+            case RestoreSettleRule.Action.Keep when record is not null && facts.WrittenHere:
+            {
+                // This computer's own (stopped, or an original at neither end):
+                // the set-aside copy and any newcomers go to the backups folder.
+                var kept = RestoreSwap.KeepTheSetAside(staging, record.Course, courses, stamp);
+                string course = Path.Combine(courses, record.Course);
+                CourseRestorer.LockAgainIfKeptForReference(course);
+                return new Settled(record.Course, record.From, action, says, kept.Path, kept.HoldsSomethingToOpen, null, SettingsAreBack(course));
+            }
+
+            case RestoreSettleRule.Action.Keep when record is null:
+            {
+                // No record: the whole folder, as one item, nothing inside it moved.
+                string courseCode = CourseNamedInUnrecorded(staging) ?? "";
+                string? kept = RestoreSwap.MoveToTheBackupsFolder(staging, courseCode, "Files a restore set aside", courses, stamp);
+                if (kept is null) return null;
+                return new Settled(courseCode.Length > 0 ? courseCode : null, null, action, says,
+                    RestoreSwap.InsideTheWorkingFolder(kept, courses), RestoreSwap.HoldsAnyFile(kept), null, true);
+            }
+
+            default:
+                // Leave; a finish is 873-4c's; another computer's keep is 873-5's.
+                return null;
+        }
+    }
+
+    /// <summary>The way back over the record's moves (the engine's own WayBack); a way back that cannot finish keeps everything.</summary>
+    private static Settled PutBack(string staging, RestoreRecord record, string courses, DateTime nowUtc, string stamp)
+    {
+        string course = Path.Combine(courses, record.Course);
+        var back = RestoreSwap.WayBack(record.Moves, courses, course,
+            Path.Combine(staging, RestoreSwap.NewcomersName), RestoreSwap.Hooks.Real);
+        CourseRestorer.LockAgainIfKeptForReference(course);
+        if (back.EveryFileIsBack)
+        {
+            string? newcomersAt = RestoreSwap.KeepNewcomers(staging, record.Course, courses, stamp);
+            if (newcomersAt is null) RestoreSwap.RemoveStaging(staging);
+            return new Settled(record.Course, record.From, RestoreSettleRule.Action.PutBack,
+                RestoreSettleRule.Saying.DidNotFinish, null, false, newcomersAt, SettingsAreBack(course));
+        }
+        // Blocked: nothing is deleted while it may hold an original.
+        record.Phase = RestoreRecord.Stopped;
+        record.WrittenAt = RestoreRecord.MomentText(nowUtc);
+        try { RestoreRecord.Write(record, staging); } catch { }
+        var kept = RestoreSwap.KeepTheSetAside(staging, record.Course, courses, stamp);
+        return new Settled(record.Course, record.From, RestoreSettleRule.Action.Keep,
+            RestoreSettleRule.Saying.StoppedPartWay, kept.Path, kept.HoldsSomethingToOpen, null, SettingsAreBack(course));
+    }
+
+    // MARK: - Functions: facts
+
+    /// <summary>The record's owner, a lease body (pid, name, time, start), judged as a whole-course restore's lease is.</summary>
+    private static bool OwnerIsAlive(string owner)
+    {
+        string firstLine = owner.Replace("\r", "").Split('\n')[0].Trim();
+        if (!int.TryParse(firstLine, out int pid)) return false;
+        var (name, start) = Assist.WorkLease.ReadBody(owner);
+        return Assist.WorkLease.OwnerIsAlive(pid, name, start, "restore");
+    }
+
+    /// <summary>A swapping move whose item is at neither its from nor its to (the mac's <c>anOriginalIsAtNeitherEnd</c>).</summary>
+    private static bool AnOriginalIsAtNeitherEnd(IReadOnlyList<RestoreSwap.Move> moves, string courses)
+    {
+        foreach (var move in moves)
+        {
+            if (!move.Out) continue;
+            string from = Path.Combine(courses, move.From.Replace('/', Path.DirectorySeparatorChar));
+            string to = Path.Combine(courses, move.To.Replace('/', Path.DirectorySeparatorChar));
+            if (!RestoreSwap.ItemExists(from) && !RestoreSwap.ItemExists(to)) return true;
+        }
+        return false;
+    }
+
+    /// <summary><c>backup\</c> and a record's temporary, and nothing else.</summary>
+    private static bool HoldsOnlyAnUnpack(string staging)
+    {
+        try
+        {
+            foreach (string entry in Directory.EnumerateFileSystemEntries(staging))
+            {
+                string name = Path.GetFileName(entry);
+                if (name != RestoreSwap.UnpackName && name != RestoreRecord.TemporaryName) return false;
+            }
+            return true;
+        }
+        catch { return false; }
+    }
+
+    private static double AgeOfFolder(string folder, DateTime nowUtc)
+    {
+        try { return (nowUtc - Directory.GetLastWriteTimeUtc(folder)).TotalSeconds; }
+        catch { return 0; }
+    }
+
+    /// <summary>The course a recordless folder was for: a folder holding the settings file, under <c>backup\</c> or the staging folder.</summary>
+    private static string? CourseNamedInUnrecorded(string staging)
+    {
+        foreach (string folder in new[] { Path.Combine(staging, RestoreSwap.UnpackName), staging })
+        {
+            if (!Directory.Exists(folder)) continue;
+            var names = Directory.GetDirectories(folder).Select(Path.GetFileName).OfType<string>()
+                .Where(name => !name.StartsWith('.')).OrderBy(name => name, StringComparer.Ordinal);
+            foreach (string name in names)
+                if (File.Exists(Path.Combine(folder, name, RestoreSwap.SettingsFileName))) return name;
+        }
+        return null;
+    }
+
+    private static bool SettingsAreBack(string course) => File.Exists(Path.Combine(course, RestoreSwap.SettingsFileName));
 }

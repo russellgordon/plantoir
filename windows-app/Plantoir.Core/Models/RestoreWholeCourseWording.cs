@@ -40,13 +40,16 @@ public static class RestoreWholeCourseWording
 
     /// <summary><c>newcomersKept</c>: <paramref name="keptAt"/> is a path inside the working folder.</summary>
     /// <summary><c>didNotFinish</c>: a restore from a backup put back as it was at the next reading.</summary>
-    public static string DidNotFinish(string course) => throw new NotImplementedException();
+    public static string DidNotFinish(string course) =>
+        $"The restore of {course} from a backup did not finish, so {course} was left as it was. The backup is still in Backups, and you can restore it again.";
 
     /// <summary><c>didNotFinishFromArchived</c>: the same, for a restore from Archived.</summary>
-    public static string DidNotFinishFromArchived(string course) => throw new NotImplementedException();
+    public static string DidNotFinishFromArchived(string course) =>
+        $"The restore of {course} from Archived did not finish, so {course} was left as it was. Its archive is still in Archived, and you can restore it again.";
 
     /// <summary><c>setAsideFilesKept</c>: a staging folder with no record, kept in the backups folder.</summary>
-    public static string SetAsideFilesKept(string keptAt) => throw new NotImplementedException();
+    public static string SetAsideFilesKept(string keptAt) =>
+        $"A restore that did not finish had set some files aside. Nothing was deleted: they are in the folder \"{keptAt}\" inside your working folder.";
 
     public static string NewcomersKept(string course, string keptAt) =>
         $"Files made in {course} while the restore was unfinished are in the folder \"{keptAt}\" inside your working folder.";
