@@ -125,7 +125,7 @@ public sealed class UndoWriterScanTests
         ["Plantoir.Core/Models/ReferenceLock.cs"] = (3, W8 + " (a reference course's locks, lifted and put back inside the step that changes it, plan 2.6)"),
         ["Plantoir.Core/Models/ReferenceStaging.cs"] = (7, W8),
         ["Plantoir.Core/Models/ReferenceTreeCopier.cs"] = (3, W8),
-        ["Plantoir.Core/Models/RestoreSwap.cs"] = (10, W9 + " (the staged whole-course restore, #873: the backup unpacked beside the courses, the swap and its way back, newcomers and the set-aside copy kept in courses\\_backups\\<CODE>\\ when it does not finish, the staging folder removed; the mac's RestoreSwap)"),
+        ["Plantoir.Core/Models/RestoreSwap.cs"] = (12, W9 + " (the staged whole-course restore, #873: the backup unpacked beside the courses, the swap and its way back, newcomers and the set-aside copy kept in courses\\_backups\\<CODE>\\ when it does not finish, the staging folder removed, its old copy's deny entries that refuse a delete cleared first (873-2); the mac's RestoreSwap)"),
         ["Plantoir.Core/Models/SectionAdder.cs"] = (11, W8 + " (Add Section, the mac's SectionAdder)"),
         ["Plantoir.Core/Models/SectionPublishState.cs"] = (3, "notAStep: the site markers, written by a deploy (rulings 17 and 18) and read by undo.rule.deployed"),
         ["Plantoir.Core/Models/SiteHealthRepair.cs"] = (3, W8),
