@@ -22,7 +22,7 @@ Branch `issue/873-9d2-one-lease-file-held-while-any-holder-holds`, stacked on `o
 
 ## Runs
 
-See "Totals" (filled at the end of the run).
+VM A, once each (after `refetch-runtime.ps1`), at 4375b3a0e: WholeCourseRestoreInTheBackgroundTests 9/9, RestoreWholeCourseContractTests 126/126, FolderRenameRefusalTests 25/25, PublishAndLauncherContractTests 15/16 (the known #1034 `EveryQuestionTheMacDeployLauncherAsksIsGuardedAtTheTopLevel` only), NamedGapLedgerTests 8/8, UndoWriterScanTests 5/5, UndoOpKindsContractTests 78/78. At 4b8cb7be5: WorkLeaseContractTests 9/9 (its first send printed a Parallels line; `ready`, then sent once more), UI RestoreSectionDialogUiTests 3/3 (LOW 1's test green: 9b's fix holds).
 
 ## Must-fail lines
 
