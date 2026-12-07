@@ -166,6 +166,12 @@ final class StartOfYearSheetModel {
                 )
                 return
             }
+            // A Rename folder holding the course refuses the undo without
+            // ending it: it is offered again once the rename ends (#1065).
+            if CourseActivity.courseIsRenamingAFolder(folderPath: workspaceURL.path, courseCode: course.code) {
+                stage = .problem(CourseActivity.folderRenameIsUnderWay(course: course.displayCode))
+                return
+            }
             let preview: (putBack: [URL], skipped: [URL]) = StartOfYearPreparation.whatAnUndoWouldDo(entry)
             stage = .undoReady(entry, putBack: preview.putBack, skipped: preview.skipped)
         }
@@ -281,6 +287,12 @@ final class StartOfYearSheetModel {
     /// Press "Put Them Back".
     func undo() async {
         guard case .undoReady(let entry, _, _) = stage else {
+            return
+        }
+        // A Rename folder that began while this sheet was open refuses the
+        // undo and leaves it held (#1065): nothing is forgotten or put back.
+        if CourseActivity.courseIsRenamingAFolder(folderPath: workspaceURL.path, courseCode: course.code) {
+            stage = .problem(CourseActivity.folderRenameIsUnderWay(course: course.displayCode))
             return
         }
         // A deploy that began while this sheet was open ends the undo; the

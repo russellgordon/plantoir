@@ -751,7 +751,7 @@ final class DoorCourseHoldTests: XCTestCase {
         try writeOthersLeases(["assist"], in: made.root)
         XCTAssertNotNil(CourseActivity.structuralHoldReason(folderPath: made.root.path, courseCode: "ICS3U"),
                         "The hold is there to be ignored.")
-        XCTAssertNil(UnitWordRenameSheet.busyProblem(courseCode: "ICS3U", workingFolderPath: made.root.path))
+        XCTAssertNil(UnitWordRenameSheet.busyProblem(courseCode: "ICS3U", displayCode: "ICS3U", workingFolderPath: made.root.path))
     }
 
     // MARK: - The words

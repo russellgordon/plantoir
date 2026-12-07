@@ -467,6 +467,10 @@ enum LinksChecklistPublisher {
         workspaceURL: URL,
         shownComingWith: Set<String>
     ) -> Result {
+        // A Rename folder holding the course is asked first (#1065).
+        if CourseActivity.courseIsRenamingAFolder(folderPath: workspaceURL.path, courseCode: course.code) {
+            return .refused(CourseActivity.folderRenameIsUnderWay(course: course.displayCode))
+        }
         if CourseActivity.coursePublishIsRunning(folderPath: workspaceURL.path, courseCode: course.code) {
             return .refused(LinksChecklistWording.deployUnderWay(course: course.displayCode))
         }

@@ -77,6 +77,22 @@ public sealed class UndoJournalReadingTests : IDisposable
     }
 
     [Fact]
+    public void ASegmentNameWithDigitsThatAreNotAsciiIsNotASegment()
+    {
+        // #1004-b: journal- and six ARABIC-INDIC digits (U+0660 five times,
+        // then U+0662) and .jsonl: .NET's \d would match them.
+        Write(1, Begin(1) + "\n" + Applied(1) + "\n");
+        string otherDigits = "journal-\u0660\u0660\u0660\u0660\u0660\u0662.jsonl";
+        File.WriteAllBytes(Path.Combine(_folder, otherDigits), new UTF8Encoding(false).GetBytes(Begin(2) + "\n" + Applied(2) + "\n"));
+        UndoJournal journal = Journal();
+        Assert.Single(journal.Segments());
+        UndoReading reading = journal.Read();
+        Assert.Equal([1], reading.SegmentsOnDisk);
+        Assert.Equal(1, reading.Folded.Highest);
+        Assert.False(reading.Folded.Steps.ContainsKey(2));
+    }
+
+    [Fact]
     public void AnEmptyOrMissingFolderIsAnEmptyList()
     {
         Assert.Empty(Journal(Path.Combine(_folder, "not-there")).Read().Folded.Steps);
