@@ -19,6 +19,9 @@ public static class RestoreWholeCourseWording
     public static string AnotherRestoreUnderWay(string course) =>
         $"{course} is being restored somewhere else right now, in another copy of Plantoir or on another computer that uses this folder. Wait for that to finish, then restore.";
 
+    /// <summary><c>anEarlierRestoreDidNotFinish</c>: this computer wrote a record of the course that nothing is restoring.</summary>
+    public static string AnEarlierRestoreDidNotFinish(string course) => throw new NotImplementedException();
+
     /// <summary><c>leftAsItWasLocked</c>: <paramref name="name"/> is the course's top-level item a move was refused for by a lock.</summary>
     public static string LeftAsItWasLocked(string course, string name) =>
         $"{course} was left as it was, because \"{name}\" in it is locked or cannot be changed. Unlock it, then restore again.";

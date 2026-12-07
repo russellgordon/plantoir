@@ -22,6 +22,7 @@ public class RestoreWholeCourseContractTests : IDisposable
     {
         "failForward", "failBack", "intruder", "noCourse", "backupSettingsUnreadable",
         "readOnlyCourseFolder", "lockedAtTop", "readOnlyAtTop", "lockedInside", "heldByAnotherRestore", "deeperLeftOut",
+        "refusedBeforeTheSwap",
     };
 
     /// <summary>The case keys this replay checks; any other stops the case at "a key this replay does not check".</summary>
@@ -188,6 +189,14 @@ public class RestoreWholeCourseContractTests : IDisposable
         Wording[key]!.GetValue<string>().Replace("{CODE}", Code).Replace("{NAME}", name)
             .Replace("{unlockInTheFileManager}", UnlockInTheFileManager);
 
+    /// <summary>What the replay's refusal before the swap says: a refusal's own sentence, by key.</summary>
+    private static string TheReplaysRefusal => RestoreWholeCourseWording.AnotherRestoreUnderWay(Code);
+
+    /// <summary><c>anEarlierRestoreDidNotFinish</c>, filled from its template and from the app (873-6a).</summary>
+    [Fact]
+    public void AnEarlierRestoreDidNotFinishIsTheContracts() =>
+        Assert.Equal(Filled("anEarlierRestoreDidNotFinish", ""), RestoreWholeCourseWording.AnEarlierRestoreDidNotFinish(Code));
+
     /// <summary><c>anotherRestoreUnderWay</c>, filled from its template and from the app (873-3).</summary>
     [Fact]
     public void AnotherRestoreUnderWayIsTheContracts() =>
@@ -242,6 +251,7 @@ public class RestoreWholeCourseContractTests : IDisposable
     {
         var said = SaidKeys().Concat(LockKeys()).Select(row => (string)row[0]).ToHashSet(StringComparer.Ordinal);
         said.Add("anotherRestoreUnderWay");
+        said.Add("anEarlierRestoreDidNotFinish");
         // Said by the settle at the next reading since 873-4b, 873-4c and 873-5 (RestoreSettleTests.TheSentencesAreTheContracts).
         said.UnionWith(["didNotFinish", "didNotFinishFromArchived", "setAsideFilesKept", "keptWhatWasInTheFolder", "keptWhatTheArchiveMayNotHold", "unfinishedOnAnotherComputer"]);
         var keys = new List<string>();
@@ -1167,7 +1177,7 @@ public class RestoreWholeCourseContractTests : IDisposable
 
         string says = faultCase["says"]?.GetValue<string>() ?? "";
         if (says is not ("" or "leftAsItWas" or "archiveUnreadable" or "stoppedPartWay+notInTheSidebar" or "leftAsItWas+newcomersKept"
-                         or "leftAsItWasLocked" or "leftAsItWasFolderLocked" or "anotherRestoreUnderWay"))
+                         or "leftAsItWasLocked" or "leftAsItWasFolderLocked" or "anotherRestoreUnderWay" or "the refusal"))
             throw new InvalidOperationException("a key this replay does not check: says " + says);
         string? trail = faultCase["trail"]?.GetValue<string>();
         if (trail is not null && NamedGapLedger.Holding(NamedGapLedger.ActivityTrailEvents, trail) is null)
@@ -1199,7 +1209,8 @@ public class RestoreWholeCourseContractTests : IDisposable
         try
         {
             LayTheLocks(fault, Path.Combine(fixture.Courses, Code));
-            ReplayAndCheck(faultCase, fixture, before, says, failForward, failBack, intruder, archivedFirst);
+            ReplayAndCheck(faultCase, fixture, before, says, failForward, failBack, intruder, archivedFirst,
+                refusedBeforeTheSwap: fault?["refusedBeforeTheSwap"]?.GetValue<bool>() == true);
             switch (faultCase["keptIn"]?.GetValue<string>())
             {
                 case null:
@@ -1256,7 +1267,7 @@ public class RestoreWholeCourseContractTests : IDisposable
     }
 
     private void ReplayAndCheck(JsonObject faultCase, Fixture fixture, SortedDictionary<string, string> before,
-        string says, int failForward, int failBack, string? intruder, string? archivedFirst)
+        string says, int failForward, int failBack, string? intruder, string? archivedFirst, bool refusedBeforeTheSwap)
     {
         var moves = new List<string>();
         int forward = 0;
@@ -1286,6 +1297,18 @@ public class RestoreWholeCourseContractTests : IDisposable
                 if (back == failBack) throw new IOException("a move back the replay made fail");
                 CourseRestorer.MoveEntry(from, to);
             });
+        // refusedBeforeTheSwap: the one seam the engine asks immediately before the swapping record (sequence 13,
+        // the mac's replay 91 to 95), given this restore's own staging folder; the replay's refusal is a throw.
+        bool? seamSawItsOwnRecord = null;
+        if (refusedBeforeTheSwap)
+            hooks = hooks with
+            {
+                BeforeTheSwap = staging =>
+                {
+                    seamSawItsOwnRecord = File.Exists(Path.Combine(staging, RestoreRecord.FileName));
+                    throw new CourseRestorer.RestoreException(TheReplaysRefusal);
+                },
+            };
 
         string? said = null;
         try
@@ -1395,6 +1418,10 @@ public class RestoreWholeCourseContractTests : IDisposable
                 break;
             case "anotherRestoreUnderWay":
                 Assert.Equal(Filled("anotherRestoreUnderWay", ""), said);
+                break;
+            case "the refusal":
+                Assert.Equal(TheReplaysRefusal, said);
+                Assert.True(seamSawItsOwnRecord == true, "the seam was not given this restore's staging folder, its record written");
                 break;
         }
     }

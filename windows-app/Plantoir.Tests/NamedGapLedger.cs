@@ -483,7 +483,7 @@ internal static class NamedGapLedger
     // The mac's #909 (2026-11-26): a whole-course restore staged, with a record and a settle at the next reading.
     private const string Reason873 = "a whole-course restore with a record in courses/.internal/restoring and a settle at the next reading (the mac's #909, backups.restoreWholeCourse) is #873's piece of v2.0.0; Windows' whole-course restore is staged since 873-1a (unpacked into courses/.internal/restoring, settings out first and in last, a failed move put back), and since 873-4b the next reading settles what this computer's unfinished swapping, unpacking or stopped restore left and since 873-4c finishes this computer's done record (and since 873-5 settles only under its own claim and never moves by another computer's record), but it writes none of these events yet (873-7), so none of them is written here; the staged restore will also call UndoRestoreSetAside.SetAsideSteps with courses/<CODE> inside the list's lock it holds across its swap, once it has replaced files, and again at the settle of a done record (the mac's #899 restore piece, 873-8; the list's side landed in W8c-3a); and its one-section restore keeps the folders backups leave out beside the backups since 873-3c (the mac's #909, backups.restoreOneSection.leftOutFolders) and tells the teacher, but writes no 'section restore kept files' to the trail yet (873-7)";
     // #873 re-cut (2026-12-07): one reason per piece that owns the rest of restoreWholeCourse.
-    private const string Reason873Refusals = "the refusals asked at their three times and the space check are 873-6's piece of #873: until it lands Windows asks the refusals it has before the archive only, checks no space and says none of these sentences";
+    private const string Reason873Refusals = "the space check is 873-6b's piece of #873: until it lands Windows checks no free space before a whole-course restore and does not say notEnoughSpace";
     private const string Reason873Said = "a disk that fills while the backup is unpacked is 873-7's piece of #873 (diskFullCases): until it lands Windows says it as the archive's unreadable sentence";
     private const string Reason873Shown = "what a teacher sees after a whole-course restore (its titles, the confirmation's last sentence, and what the kept folders take) is 873-9's piece of #873: until it lands Windows says none of these sentences (what was kept is said by the settle at the next reading since 873-4c, and 873-9 shows it)";
     private const string Reason912SmallBackupRestore = "a small backup, whose Media must be put back before anything moves (backups.sharedMedia), is #912's piece of v2.0.0: until it lands Windows makes no small backup and its restore reads no marker, so this replay lays none";
@@ -731,11 +731,9 @@ internal static class NamedGapLedger
              "section restore kept files"),
 
         // #873 re-cut (2026-12-07): the whole-course restore's fault cases and sentences, held by the piece that owns each.
-        Owed(RestoreWholeCourseFaultCases, 873, V200, Reason873Refusals,
-             "refused immediately before the swap"),
         Owed(RestoreWholeCourseFaultCases, 912, V200, Reason912SmallBackupRestore,
              "a small backup whose Media was not put back is refused before anything moves"),
-        Owed(RestoreWholeCourseWording, 873, V200, Reason873Refusals, "notEnoughSpace", "anEarlierRestoreDidNotFinish"),
+        Owed(RestoreWholeCourseWording, 873, V200, Reason873Refusals, "notEnoughSpace"),
         Owed(RestoreWholeCourseWording, 873, V200, Reason873Said, "ranOutOfSpace"),
         Owed(RestoreWholeCourseWording, 873, V200, Reason873Shown,
              "didNotFinishTitle", "restoredTitle", "confirmArchived", "confirmKeptWithItsBackups", "confirmNoCourseFolder", "keptFoldersTake"),

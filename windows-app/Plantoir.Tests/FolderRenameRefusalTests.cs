@@ -222,6 +222,8 @@ public sealed class FolderRenameRefusalTests : IDisposable
     [Fact]
     public void TheWholeCourseRestoreRunIsRefusedWithTheSentenceAndWritesNothingWhileARenameHolds()
     {
+        // The restore takes its build lease first (sequence 1, 873-6a): the lease folder is the working folder's own.
+        Directory.CreateDirectory(Path.Combine(Folder, "courses", ".internal", "activity"));
         var before = Tree();
         using var claim = CourseActivity.BeginFolderRename(Folder, "ICS3U")!;
         var missing = new BackupItem("ICS3U", DateTime.Now, Path.Combine(_root, "no such backup.zip"));

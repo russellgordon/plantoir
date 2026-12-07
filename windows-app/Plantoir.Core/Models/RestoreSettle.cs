@@ -228,6 +228,19 @@ public static class RestoreSettle
 
     internal static List<Settled> Settle(string courses, DateTime nowUtc) => Settle(courses, nowUtc, new Seams());
 
+    /// <summary>What kind of unsettled record a course has, for the whole-course restore's refusals (the mac's <c>Unsettled</c>).</summary>
+    public enum Unsettled
+    {
+        /// <summary>Its owner is at work, a live settler holds it, or another computer wrote it: <c>anotherRestoreUnderWay</c>.</summary>
+        UnderWay,
+
+        /// <summary>This computer wrote it, by a process that is gone or by this very process, and no live settler holds it: <c>anEarlierRestoreDidNotFinish</c>.</summary>
+        LeftOver,
+    }
+
+    /// <summary>The unsettled record a course has, other than the one in <paramref name="ownStaging"/>, or null (the mac's <c>unsettledRecord</c>).</summary>
+    public static Unsettled? UnsettledRecord(string courses, string courseCode, string? ownStaging) => null;
+
     /// <summary>
     /// Another computer's restores this one leaves alone while the course they
     /// name has no settings here, so it is missing from the sidebar: one

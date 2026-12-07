@@ -70,6 +70,15 @@ public static class RestoreSwap
         /// <summary>A test's seam at the moment just before the first move, after the reference lock is taken off and the built sites thrown away (the mac's <c>context.justBeforeTheSwap</c>); null in the app.</summary>
         public Action? JustBeforeTheSwap { get; init; }
 
+        /// <summary>
+        /// The refusal asked immediately before the <c>swapping</c> record
+        /// (sequence 13, the mac's <c>context.beforeTheSwap</c>), given this
+        /// restore's own staging folder: after the archive's flush, before the
+        /// arrival is decided. A throw refuses the restore: the staging goes and
+        /// nothing has moved. The app passes the refusal; null asks nothing.
+        /// </summary>
+        public Action<string>? BeforeTheSwap { get; init; }
+
         /// <summary>A test's look at the unpack, after each entry of the backup is written (its count); null in the app.</summary>
         public Action<int>? UnpackedAnEntry { get; init; }
 

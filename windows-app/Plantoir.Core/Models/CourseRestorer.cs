@@ -58,11 +58,22 @@ public static class CourseRestorer
         try { File.Delete(item.FilePath); } catch { }
     }
 
-    /// <summary>The whole-course restore's refusals Windows decides today, in <c>backups.restoreWholeCourse.refusalWhy</c>'s order (the rest of <c>refusalCases</c> is #873-6's).</summary>
-    public enum WholeCourseRefusal { FolderRenameUnderWay, Busy, ClaudeIsRevisingTheCourseRestore }
+    /// <summary>The whole-course restore's refusals, in <c>backups.restoreWholeCourse.refusalWhy</c>'s order (the mac's <c>WholeCourseRestore.Refusal</c>).</summary>
+    public enum WholeCourseRefusal
+    {
+        FolderRenameUnderWay, Busy, ClaudeIsRevisingTheCourseRestore,
+        AnotherRestoreUnderWay, AnEarlierRestoreDidNotFinish, CourseIsBeingBuiltElsewhere,
+    }
 
-    /// <summary>The facts of <c>refusalCases</c> Windows reads: a Rename folder under way, a preview or deploy here, an assistant's hold.</summary>
-    public sealed record WholeCourseRefusalFacts(bool FolderRenameUnderWay, bool BusyHere, bool RevisingAssistant);
+    /// <summary>
+    /// The facts of <c>refusalCases</c> (the mac's <c>RefusalFacts</c>): a
+    /// Rename folder under way, a preview or deploy here, an assistant's
+    /// hold; a record of the course another restore has not settled; one
+    /// this computer wrote that nothing is restoring; another program's
+    /// build or publish lease taken before this restore's.
+    /// </summary>
+    public sealed record WholeCourseRefusalFacts(bool FolderRenameUnderWay, bool BusyHere, bool RevisingAssistant,
+        bool UnsettledRestore = false, bool EarlierRestoreLeftOver = false, bool BuildingElsewhere = false);
 
     /// <summary>The first refusal of a whole-course restore, or null (the mac's <c>WholeCourseRestore.refusal</c>).</summary>
     public static WholeCourseRefusal? FirstWholeCourseRefusal(WholeCourseRefusalFacts facts)
@@ -77,7 +88,8 @@ public static class CourseRestorer
     }
 
     /// <summary>The facts as they stand now, for the course in the working folder.</summary>
-    public static WholeCourseRefusalFacts WholeCourseRefusalFactsNow(string workingFolder, string courseCode) => new(
+    public static WholeCourseRefusalFacts WholeCourseRefusalFactsNow(string workingFolder, string courseCode,
+        string? ownStaging = null, Assist.WorkLease.Claim? claim = null) => new(
         FolderRenameUnderWay: CourseActivity.FolderRenameRefusal(workingFolder, courseCode) is not null,
         BusyHere: CourseActivity.IsPreviewingOrPublishing(workingFolder, courseCode),
         RevisingAssistant: CourseActivity.AssistHoldRefusal(workingFolder, courseCode, CourseActivity.StructuralWork.Restore) is not null);
@@ -91,8 +103,15 @@ public static class CourseRestorer
         _ => null,
     };
 
+    /// <summary>A refusal's own sentence, by its key (the mac's <c>WholeCourseRestore.sentence</c>).</summary>
+    public static string RefusalSentence(WholeCourseRefusal refusal, string workingFolder, string courseCode) =>
+        throw new NotImplementedException();
+
     /// <summary>A test's look inside <see cref="RestoreWholeCourse"/> once it holds the course; null in the app.</summary>
     internal static Action? WhileRestoringTheWholeCourse;
+
+    /// <summary>A test's look inside <see cref="RestoreWholeCourse"/> just after the archive is made, before the second ask; null in the app.</summary>
+    internal static Action? JustAfterTheArchive;
 
     /// <summary>The whole-course restore's busy refusal: its title, while a preview or deploy of the course uses its folders.</summary>
     public static string BusyTitle(string courseCode) => $"{courseCode} is busy right now";
@@ -130,6 +149,7 @@ public static class CourseRestorer
             archiveBegan = DateTime.UtcNow;
             archivedFirst = CourseArchiver.ArchiveCourseWithoutRemoving(current, coursesDirectory);
         }
+        JustAfterTheArchive?.Invoke();
         // RestoreBackup's one call, told whether the course was archived first and when, so a stop says where it is.
         var restored = RestoreWholeCourseFrom(item.FilePath, item.CourseCode, coursesDirectory, RestoreSwap.Hooks.Real,
             archivedFirst: archivedFirst, archiveBegan: archiveBegan);
