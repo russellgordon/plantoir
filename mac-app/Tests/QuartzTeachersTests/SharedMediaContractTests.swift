@@ -110,6 +110,9 @@ final class SharedMediaContractTests: XCTestCase {
         XCTAssertEqual(honoured["futureAllowedHours"] as? Int, Int(SharedMediaSweepRule.futureAllowed / 3600))
         XCTAssertEqual(honoured["leftoverHours"] as? Int, Int(SharedMediaSweepRule.leftoverAge / 3600))
 
+        // When the sweep runs: words for Windows, built by 785b-8's doors.
+        XCTAssertNotNil(shared["sweepRunsWhen"] as? String)
+
         let cases: [[String: Any]] = try XCTUnwrap(shared["sweepCases"] as? [[String: Any]])
         XCTAssertGreaterThanOrEqual(cases.count, 38)
         let now: Date = Date(timeIntervalSince1970: 1_800_000_000)

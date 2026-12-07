@@ -1,6 +1,7 @@
 import CryptoKit
 import Darwin
 import Foundation
+import os
 
 /// The working folder's shared store of Media files, which lets a backup
 /// Plantoir makes on its own keep each picture ONCE (#785).
@@ -1006,8 +1007,10 @@ nonisolated struct SharedMediaStore: Sendable {
 
     /// Deletes the store files nothing needs any more, by
     /// `SharedMediaSweepRule`. Never waits: when a backup or a restore holds
-    /// the lock, it deletes nothing and says so. Run after a backup is
-    /// deleted or pruned; running it more often only finds less to do.
+    /// the lock, it deletes nothing (and writes no trail line). Started by
+    /// `SharedMediaSweeping` after a delete, after each pruning, and when a
+    /// window opens a working folder; the only thing that deletes in the
+    /// store.
     @discardableResult
     func sweep() -> SweepResult {
         let fileManager: FileManager = FileManager.default
@@ -1080,14 +1083,33 @@ nonisolated struct SharedMediaStore: Sendable {
         return result
     }
 
+    /// A sweep that kept everything. The trail stays bounded now that a
+    /// sweep follows every delete, every saved copy and every opening of a
+    /// folder (785b-8): a busy store writes NO line (a backup or a restore
+    /// was running, and the next sweep runs), and any other reason writes
+    /// its line once per working folder per reason per run of the app.
     private func kept(_ why: SharedMediaSweepRule.KeptEverything) -> SweepResult {
         let result: SweepResult = SweepResult(
             keptEverything: why, filesDeleted: 0, bytesFreed: 0, listsRemoved: 0,
             filesFoundUnneededForTheFirstTime: 0
         )
-        ActivityTrail.note(.sharedMediaSwept, ActivityTrail.sharedMediaSweptLine(result))
+        if why == .theStoreIsBusy {
+            return result
+        }
+        let line: String = ActivityTrail.sharedMediaSweptLine(result)
+        let key: String = storeURL.path + "\n" + line
+        let isNew: Bool = SharedMediaStore.keptLinesWritten.withLock { (written: inout Set<String>) -> Bool in
+            return written.insert(key).inserted
+        }
+        if isNew {
+            ActivityTrail.note(.sharedMediaSwept, line)
+        }
         return result
     }
+
+    /// Which kept-everything lines this run of the app has written, by the
+    /// store's path and the reason's words.
+    private static let keptLinesWritten: OSAllocatedUnfairLock<Set<String>> = OSAllocatedUnfairLock(initialState: [])
 
     /// A crash's leftover in `folderURL`, by its path from `courses/`, when
     /// its name is one only this store writes for a moment.

@@ -14090,7 +14090,7 @@ MODEL line 4).
   holds every file (`zipinfo` listing, plan review amendment 2), which must
   ask `pathsNotHeld(by:)` for Media. Windows' `CourseRestorer` and its import
   are the same doors there. A test should walk every caller of `unpack`.
-- **The sweep** (`SharedMediaSweepRule.decide`, pure, with the contract's 36
+- **The sweep** (`SharedMediaSweepRule.decide`, pure, with the contract's 38
   cases): anything unreadable stops it; needed is every checksum named by a
   small backup that is there (or its pre-macOS 14 `.icloud` placeholder,
   through its list copy), a list whose zip has not arrived and is under a day
@@ -14122,7 +14122,24 @@ MODEL line 4).
   the store's `.incoming-*` folders, `.writing-*` temporaries) is removed once
   its own date is more than a day old (review I1). It takes the lock
   exclusively without waiting, and deletes nothing while a backup or a
-  restore holds it on this computer. The lock is `flock` on the lock file, so
+  restore holds it on this computer. **When it runs (785b-8, `sweepRunsWhen`):** `SharedMediaSweeping.start`
+  starts ONE sweep, off the main actor and awaited by nothing, after
+  `deleteBackups` has removed every zip of a delete (one backup or several),
+  after every `pruneBackups` (so every saved copy, from the app, the
+  assistant or the MCP server), and when `pointAtFolder` opens a working
+  folder in a window (which catches a backup removed in Finder or by an
+  older Plantoir). Nothing else deletes under `.shared-media/`. Later sweeps
+  are what free the space: the sweep a delete starts only writes down that a
+  picture is unneeded, and a sweep a day or more later (fourteen days once
+  another computer has written to the store) deletes it. A busy store writes
+  no trail line, and any other kept-everything reason writes its line once
+  per working folder per reason per run of the app, so the trail stays
+  bounded now that sweeps are frequent. The delete door removes only the
+  zip, one `removeItem` per backup inside its loop with the sweep after the
+  loop: that is the seam where U5 puts `keepForUndo(stepID:checksums:writtenAt:)`
+  with `list(ofBackupNamed:zipURL:).checksums` before the zip leaves. Measured
+  on an Apple M4 Pro: one sweep of a store holding 10 small backups of a
+  300-picture course (310 files) takes about 385 ms, off the main actor. The lock is `flock` on the lock file, so
   a working folder reached through a symbolic link or in another case is one
   lock (tested).
 - **Two computers on one synced folder** (review W3). A picture computer B
