@@ -297,11 +297,28 @@ public static class RestoreSwap
     /// the copy. Every other file, hidden ones included, is picked unless
     /// <see cref="HeldByTheArchive"/>. With no listing every file is picked.
     /// </summary>
-    internal static List<string> WhatTheArchiveMayNotHold(string aside, ArchiveListing? listing, DateTime? archiveBegan, IReadOnlyList<string> leftOutOnPurpose)
+    internal static List<string> WhatTheArchiveMayNotHold(string aside, ArchiveListing? listing, DateTime? archiveBegan, IReadOnlyList<string> leftOutOnPurpose) =>
+        Walk(aside, "", listing, archiveBegan, leftOutOnPurpose, leftOutNamesOnly: false);
+
+    /// <summary>
+    /// The items of <paramref name="folder"/>, at any depth, its own top
+    /// included, named in <see cref="LeftOutNamesKeptAtAnyDepth"/>, as paths
+    /// inside the set-aside copy (<paramref name="insideTheCopy"/> is the
+    /// folder's own path there, such as <c>section2</c>), by the same walk
+    /// (the mac's <c>leftOutItemsKeptAtAnyDepth</c>; for the one-section
+    /// restores, 873-3c): each picked whole and not looked inside; a link
+    /// never followed, so a <c>.git</c> in its target is never touched.
+    /// </summary>
+    internal static List<string> LeftOutItemsKeptAtAnyDepth(string folder, string insideTheCopy) =>
+        Walk(folder, insideTheCopy, listing: null, archiveBegan: null, leftOutOnPurpose: [], leftOutNamesOnly: true);
+
+    /// <summary>The one walk of a set-aside copy: with <paramref name="leftOutNamesOnly"/> it picks the left-out names alone, otherwise also what the archive may not hold.</summary>
+    private static List<string> Walk(string start, string startInside, ArchiveListing? listing, DateTime? archiveBegan,
+                                     IReadOnlyList<string> leftOutOnPurpose, bool leftOutNamesOnly)
     {
         var picked = new List<string>();
         var pending = new Stack<(string Folder, string Inside)>();
-        pending.Push((aside, ""));
+        pending.Push((start, startInside));
         while (pending.Count > 0)
         {
             var (folder, folderInside) = pending.Pop();
@@ -322,7 +339,7 @@ public static class RestoreSwap
                 if (UndoLinks.Look(entry.FullName) == UndoLinks.What.Link)
                 {
                     // An archive never holds a link (CourseArchiver skips a linked folder): kept as the link unless listed.
-                    if (listing?.HoldsAnything(inside) != true) picked.Add(inside);
+                    if (!leftOutNamesOnly && listing?.HoldsAnything(inside) != true) picked.Add(inside);
                     continue;
                 }
                 if (entry is DirectoryInfo)
@@ -330,6 +347,7 @@ public static class RestoreSwap
                     pending.Push((entry.FullName, inside));
                     continue;
                 }
+                if (leftOutNamesOnly) continue;
                 if (!HeldByTheArchive(inside, (FileInfo)entry, listing, archiveBegan)) picked.Add(inside);
             }
         }

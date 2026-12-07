@@ -103,6 +103,20 @@ public static class AssistSectionRestore
     /// the window through the <see cref="CourseRestorer.RestoreException"/> below.
     /// </summary>
     internal static int Restore(string? backupPath, string courseCode, int sectionNumber, string? coursesDirectory,
+                                Func<Plantoir.Core.Undo.UndoListForARestore> theList, CourseRestorer.SectionSwapHooks? hooks = null) =>
+        RestoreSayingWhatWasKept(backupPath, courseCode, sectionNumber, coursesDirectory, theList, hooks).PagesNotPutBack;
+
+    /// <summary>
+    /// <see cref="Restore(string?, string, int, string?, CourseRestorer.SectionSwapHooks?)"/>,
+    /// saying also where it kept the folders backups leave out that were
+    /// inside the section (<c>leftOutFolders</c>, 873-3c): the window says
+    /// <see cref="OneSectionRestoreWording.LeftOutKept"/> as a line of its own
+    /// after its success sentence, which #897 froze.
+    /// </summary>
+    public static CourseRestorer.SectionPutBack RestoreSayingWhatWasKept(string? backupPath, string courseCode, int sectionNumber, string? coursesDirectory) =>
+        RestoreSayingWhatWasKept(backupPath, courseCode, sectionNumber, coursesDirectory, Plantoir.Core.Undo.UndoListForARestore.OfThisProcess);
+
+    internal static CourseRestorer.SectionPutBack RestoreSayingWhatWasKept(string? backupPath, string courseCode, int sectionNumber, string? coursesDirectory,
                                 Func<Plantoir.Core.Undo.UndoListForARestore> theList, CourseRestorer.SectionSwapHooks? hooks = null)
     {
         if (backupPath is null) throw new Problem(NothingToRestore);
@@ -115,13 +129,13 @@ public static class AssistSectionRestore
             throw new Problem(renaming);
         if (!File.Exists(backupPath) || BackupItem.From(backupPath, courseCode) is not { } item)
             throw new Problem(UnreadableBackup(Path.GetFileName(backupPath)));
-        int notPutBack;
-        try { notPutBack = CourseRestorer.RestoreSection(sectionNumber, item, coursesDirectory, theList, hooks); }
+        CourseRestorer.SectionPutBack put;
+        try { put = CourseRestorer.RestoreSectionSayingWhatWasKept(sectionNumber, item, coursesDirectory, theList, hooks); }
         catch (CourseRestorer.SectionRestoreStoppedPartWay stopped) { throw new StoppedPartWay(stopped.Message); }
         catch (CourseRestorer.RestoreException error) { throw new Problem(error.Message); }
         catch (IOException error) { throw new Problem(error.Message); }
         catch (UnauthorizedAccessException error) { throw new Problem(error.Message); }
-        NotePagesNotPutBack(notPutBack, courseCode, sectionNumber);
-        return notPutBack;
+        NotePagesNotPutBack(put.PagesNotPutBack, courseCode, sectionNumber);
+        return put;
     }
 }

@@ -248,9 +248,10 @@ public static class CourseRestorer
 
             int notPutBack = 0;
             SectionSwapHooks theHooks = hooks;
+            LeftOutFoldersKept leftOutKept;
             try
             {
-                SwapSectionHoldingTheList(sectionNumber, courseDir, payload, Array.Empty<OneSectionRestore.OutsideFile>(), staging.Aside, hooks,
+                leftOutKept = SwapSectionHoldingTheList(sectionNumber, courseDir, payload, Array.Empty<OneSectionRestore.OutsideFile>(), staging.Aside, hooks,
                     keepingWhatWasReplaced: null, theList,
                     thenInsideTheLock: () =>
                     {
@@ -268,8 +269,10 @@ public static class CourseRestorer
             // The course's kept copies of geogebra.org sketches live at course
             // level (builds\<id>\<CODE>\.geogebra-cache), so a section's discard
             // never reaches them (#805; KeptCopiesTests).
+            // Anything left out that could not be kept: the copy stays in staging, and nothing is said.
+            staging.KeepAside = !leftOutKept.EverythingMoved;
             CourseArchiver.DiscardBuilds(coursesDirectory, item.CourseCode, sectionNumber);
-            return new SectionPutBack(notPutBack, null, []);
+            return new SectionPutBack(notPutBack, leftOutKept.KeptAt, leftOutKept.InsideTheSection);
         }
         finally
         {
@@ -342,9 +345,10 @@ public static class CourseRestorer
 
             (int NotPutBack, int NotSaved, int MadeSinceHidden) keys = (0, 0, 0);
             SectionSwapHooks theHooks = hooks;
+            LeftOutFoldersKept leftOutKept;
             try
             {
-                SwapSectionHoldingTheList(sectionNumber, courseDir, payload, OneSectionRestore.FilesOutsideTheSection, staging.Aside, hooks,
+                leftOutKept = SwapSectionHoldingTheList(sectionNumber, courseDir, payload, OneSectionRestore.FilesOutsideTheSection, staging.Aside, hooks,
                     keepingWhatWasReplaced, theList,
                     thenInsideTheLock: () =>
                     {
@@ -361,8 +365,11 @@ public static class CourseRestorer
                 throw new SectionRestoreStoppedPartWay(StoppedPartWaySentence(sectionNumber, kept.PathToSay, archived: true));
             }
 
+            // Anything left out that could not be kept: the copy stays in staging, and nothing is said.
+            staging.KeepAside = !leftOutKept.EverythingMoved;
             DiscardBuiltSiteKeepingItsWebsiteMarker(sectionNumber, item.CourseCode, coursesDirectory);
-            return new OneSectionRestore.Outcome(keys.NotPutBack, keys.NotSaved, keys.MadeSinceHidden, websiteRecordDiffers);
+            return new OneSectionRestore.Outcome(keys.NotPutBack, keys.NotSaved, keys.MadeSinceHidden, websiteRecordDiffers,
+                leftOutKept.KeptAt, leftOutKept.InsideTheSection);
         }
         finally
         {
@@ -592,10 +599,9 @@ public static class CourseRestorer
 
         /// <summary>
         /// The unpacked backup always goes. The aside folder goes unless it
-        /// must stay: kept by a way back that did not finish, or holding
-        /// something backups leave out that went aside inside a folder of the
-        /// section (a deeper <c>.git</c>: invariant 2 of the brief, "an only
-        /// copy is never deleted"; the question is parked in the notes). Then
+        /// must stay: kept by a way back that did not finish, or still
+        /// holding something backups leave out that could not be kept beside
+        /// the backups (<c>leftOutFolders</c>, 873-3c). Then
         /// <c>restoring</c> and <c>.internal</c>, each only when empty
         /// (<c>Directory.Delete</c> non-recursive refuses a folder that is not,
         /// so a lease written into <c>.internal\activity</c> meanwhile is safe:
@@ -604,51 +610,12 @@ public static class CourseRestorer
         public void Finish()
         {
             try { if (Directory.Exists(_unpacked)) DeleteTree(_unpacked); } catch { /* litter, never loss */ }
-            bool keep = KeepAside || HoldsSomethingBackupsLeaveOut(Aside);
-            if (!keep)
+            if (!KeepAside)
             {
                 try { if (Directory.Exists(Aside)) DeleteTree(Aside); } catch { return; }
             }
             RestoreSwap.RemoveTheStagingFoldersWhenEmpty(_root);
         }
-    }
-
-    /// <summary>
-    /// The names in <see cref="CourseArchiver.ExcludedFromArchives"/> that are
-    /// a teacher's WORK when they turn up deeper inside a section folder: a
-    /// project's history (<c>.git</c>), its installed packages
-    /// (<c>node_modules</c>) and what its own tools made (<c>dist</c>,
-    /// <c>build</c>, <c>out</c>), which a backup leaves out and so cannot put
-    /// back. The rest of the list is litter the system or a tool makes again
-    /// on its own (<c>.DS_Store</c>, <c>__pycache__</c>, <c>.cache</c>,
-    /// <c>.quartz-cache</c>, <c>.merged_output</c>), which never keeps a
-    /// replaced section aside: a course made on a Mac has a <c>.DS_Store</c>
-    /// at every depth, and keeping one section's full copy per restore for it
-    /// is growth nobody would miss losing (the review of steps 1 and 2, LOW 3).
-    /// </summary>
-    internal static readonly IReadOnlySet<string> LeftOutWork =
-        new HashSet<string>(StringComparer.Ordinal) { ".git", "node_modules", "dist", "build", "out" };
-
-    /// <summary>Whether anything at any depth of <paramref name="folder"/> is work a backup leaves out (<see cref="LeftOutWork"/>), so the folder must be kept.</summary>
-    private static bool HoldsSomethingBackupsLeaveOut(string folder)
-    {
-        if (!Directory.Exists(folder)) return false;
-        var pending = new Stack<string>();
-        pending.Push(folder);
-        while (pending.Count > 0)
-        {
-            string current = pending.Pop();
-            IEnumerable<FileSystemInfo> entries;
-            try { entries = new DirectoryInfo(current).EnumerateFileSystemInfos("*", ReferenceLock.Unfiltered).ToList(); }
-            catch { return true; }                                   // cannot tell: keep it
-            foreach (var entry in entries)
-            {
-                if (LeftOutWork.Contains(entry.Name)) return true;
-                if ((entry.Attributes & FileAttributes.Directory) != 0 && (entry.Attributes & FileAttributes.ReparsePoint) == 0)
-                    pending.Push(entry.FullName);
-            }
-        }
-        return false;
     }
 
     /// <summary>
@@ -666,16 +633,15 @@ public static class CourseRestorer
     /// must be kept, because it then holds the only copy of what the section
     /// had.</para>
     ///
-    /// <para><b>One difference from the mac, on purpose:</b> a child of the
-    /// section folder named as backups leave out
-    /// (<see cref="CourseArchiver.ExcludedFromArchives"/>, <c>.git</c> and
-    /// <c>node_modules</c> among them) is in neither the backup nor the
-    /// archive made first, so it is LEFT WHERE IT IS: never moved aside, never
-    /// deleted (Russell's ruling on #909, "a restore never deletes a course's
-    /// <c>.git</c>"). The mac's swap on <c>dev</c> moves it aside and deletes
-    /// it with the aside folder (documentation 09, "Two edges").</para>
+    /// <para>Every child of the section moves aside, the names backups
+    /// leave out included; after the swap has worked, and before the set-aside
+    /// copy goes, those named in <see cref="RestoreSwap.LeftOutNamesKeptAtAnyDepth"/>,
+    /// at any depth, are kept beside the backups under <c>notInTheArchive</c>'s
+    /// name (<c>leftOutFolders</c>, Russell's ruling of 2026-11-25 on #909 and
+    /// #911; the mac's 888 to 905). The course's top and the other sections
+    /// are never in the swap.</para>
     /// </summary>
-    private static void SwapSectionInPlace(int sectionNumber, string courseDir, string payload,
+    private static LeftOutFoldersKept SwapSectionInPlace(int sectionNumber, string courseDir, string payload,
         IReadOnlyList<OneSectionRestore.OutsideFile> outsideFiles, string aside, SectionSwapHooks hooks,
         Action<string>? keepingWhatWasReplaced = null)
     {
@@ -694,7 +660,6 @@ public static class CourseRestorer
             // Out: the section's own entries, hidden ones included.
             foreach (var child in new DirectoryInfo(liveSection).EnumerateFileSystemInfos("*", ReferenceLock.Unfiltered).ToList())
             {
-                if (CourseArchiver.ExcludedFromArchives.Contains(child.Name)) continue;
                 string destination = Path.Combine(asideSection, child.Name);
                 hooks.Move(child.FullName, destination);
                 done.Add((child.FullName, destination));
@@ -743,7 +708,44 @@ public static class CourseRestorer
             if (!everyFileIsBack) throw new WayBackDidNotFinish();
             throw new RestoreException(OneSectionRestoreWording.LeftAsItWas(sectionNumber, error.Message));
         }
+        LeftOutFoldersKept kept = KeepWhatBackupsLeaveOut(folderName, asideSection, aside, courseDir);
         keepingWhatWasReplaced?.Invoke(aside);
+        return kept;
+    }
+
+    /// <summary>
+    /// What a one-section restore kept of what backups leave out (the mac's
+    /// <c>LeftOutFoldersKept</c>): where, inside the working folder (null when
+    /// none was kept); whether everything picked moved, so the set-aside copy
+    /// may go; and each kept item's path inside the section, parts joined by <c>/</c>.
+    /// </summary>
+    internal sealed record LeftOutFoldersKept(string? KeptAt, bool EverythingMoved, IReadOnlyList<string> InsideTheSection)
+    {
+        public static LeftOutFoldersKept Nothing { get; } = new(null, true, []);
+    }
+
+    /// <summary>
+    /// After the swap has worked, before the set-aside copy goes: every item
+    /// of the set-aside <c>section&lt;N&gt;\</c> named in
+    /// <see cref="RestoreSwap.LeftOutNamesKeptAtAnyDepth"/>, at any depth, is
+    /// moved to <c>courses\_backups\&lt;CODE&gt;\&lt;CODE&gt; not in the archive &lt;stamp&gt;\</c>
+    /// at its path inside the course, through 3b2's one walk and one mover
+    /// (the mac's <c>swapSectionInPlace</c> 888 to 905).
+    /// </summary>
+    private static LeftOutFoldersKept KeepWhatBackupsLeaveOut(string folderName, string asideSection, string aside, string courseDir)
+    {
+        string trimmed = courseDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string courseCode = Path.GetFileName(trimmed);
+        string courses = Path.GetDirectoryName(trimmed)!;
+        string stamp = DateTime.Now.ToString(ArchivedItem.StampFormat, System.Globalization.CultureInfo.InvariantCulture);
+        var kept = RestoreSwap.KeepInANotInTheArchiveFolderSayingWhich(
+            RestoreSwap.LeftOutItemsKeptAtAnyDepth(asideSection, folderName), aside, courseCode, courses, stamp);
+        // Each moved path is inside the set-aside copy ("section2/Unit 1/My App/.git"); the teacher is told its path inside the section.
+        string sectionPrefix = folderName + "/";
+        var insideTheSection = new List<string>();
+        foreach (string path in kept.Moved)
+            insideTheSection.Add(path.StartsWith(sectionPrefix, StringComparison.Ordinal) ? path.Substring(sectionPrefix.Length) : path);
+        return new LeftOutFoldersKept(kept.KeptAt, kept.EverythingMoved, insideTheSection);
     }
 
     /// <summary>The reason a restore refused because the Undo list stayed busy (the mac's <c>RestoreSwap.listBusyReason</c>), in <c>wording.leftAsItWas</c>'s reason slot.</summary>
@@ -778,7 +780,7 @@ public static class CourseRestorer
     /// The swap's own error (<c>wording.leftAsItWas</c>,
     /// <see cref="WayBackDidNotFinish"/>) is thrown once the lock is let go.
     /// </summary>
-    private static void SwapSectionHoldingTheList(int sectionNumber, string courseDir, string payload,
+    private static LeftOutFoldersKept SwapSectionHoldingTheList(int sectionNumber, string courseDir, string payload,
         IReadOnlyList<OneSectionRestore.OutsideFile> outsideFiles, string aside, SectionSwapHooks hooks,
         Action<string>? keepingWhatWasReplaced, Func<UndoListForARestore> theList, Action thenInsideTheLock)
     {
@@ -787,6 +789,7 @@ public static class CourseRestorer
         string workingFolderRoot = Path.GetDirectoryName(Path.GetDirectoryName(trimmed)!)!;
         List<string> replaced = ReplacedByASectionRestore(sectionNumber, courseCode, outsideFiles);
         Exception? swapError = null;
+        LeftOutFoldersKept kept = LeftOutFoldersKept.Nothing;
         try
         {
             UndoRestoreSetAside.SwapHoldingTheList(replaced, workingFolderRoot, courseCode, theList, () =>
@@ -794,7 +797,7 @@ public static class CourseRestorer
                 bool moved = false;
                 try
                 {
-                    SwapSectionInPlace(sectionNumber, courseDir, payload, outsideFiles, aside, hooks, keepingWhatWasReplaced);
+                    kept = SwapSectionInPlace(sectionNumber, courseDir, payload, outsideFiles, aside, hooks, keepingWhatWasReplaced);
                     moved = true;
                     thenInsideTheLock();
                     return true;
@@ -817,6 +820,7 @@ public static class CourseRestorer
             throw new RestoreException(OneSectionRestoreWording.LeftAsItWas(sectionNumber, ListBusyReason));
         }
         if (swapError is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(swapError).Throw();
+        return kept;
     }
 
     /// <summary>Where a stopped restore kept what it set aside, and whether a teacher would find anything there.</summary>
