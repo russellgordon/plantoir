@@ -1801,12 +1801,14 @@ public sealed partial class SidebarPane : UserControl
             try
             {
                 lock (_zipping) _zipping.Add(zipKey);
+                CopyMarkChanged?.Invoke();
                 _window.ApplyMenuEnablement();
                 zipPath = await Task.Run(() => CourseArchiver.BackUpCourse(course, courses));
             }
             finally
             {
                 lock (_zipping) _zipping.Remove(zipKey);
+                CopyMarkChanged?.Invoke();
                 _window.ApplyMenuEnablement();
             }
             when = BackupItem.From(zipPath, course.Code)?.WhenDescription ?? "just now";
@@ -2060,6 +2062,7 @@ public sealed partial class SidebarPane : UserControl
         try
         {
             lock (_zipping) _zipping.Add(zipKey);
+            CopyMarkChanged?.Invoke();
             _window.ApplyMenuEnablement();
             RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
             result = await Task.Run(() => MenuSectionRestore.Run(section, item, course, facts, coursesDirectory, BusyRefusal));
@@ -2067,6 +2070,7 @@ public sealed partial class SidebarPane : UserControl
         finally
         {
             lock (_zipping) _zipping.Remove(zipKey);
+            CopyMarkChanged?.Invoke();
             _window.ApplyMenuEnablement();
             RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -2084,6 +2088,11 @@ public sealed partial class SidebarPane : UserControl
 
     private async Task RestoreWholeCourse(BackupItem item)
     {
+        // A press that got through while a copy of the course is being made returns, saying nothing (873-9d1, the
+        // mac's restoreBackup 2859: if isBeingCopied(item.courseCode) { return }); every Restore… is greyed then.
+        string? folder = Workspace.WorkspacePath;
+        if (folder is null || RestoreWaits(item.CourseCode)) return;
+        string zipKey = ZipKey(folder, item.CourseCode);
         string? kept;
         try
         {
@@ -2091,8 +2100,27 @@ public sealed partial class SidebarPane : UserControl
             // (and stays in place) before the backup's contents move in; the
             // trail line once it has happened, never for a refused one (step
             // 0 of v2.0.0). The one restore Get Ready's Restore Course runs too.
-            var restored = await CourseRestorer.RestoreWholeCourse(item, Workspace.Courses.FirstOrDefault(c => c.Code == item.CourseCode),
-                Workspace.CoursesDirectory());
+            RestoreSwap.Restored restored;
+            // The archive is made off this thread (CourseRestorer.RestoreWholeCourse), so the course is marked as
+            // being copied meanwhile by the one mark Back Up Now and the one-section restore set: its Restore…,
+            // Back Up Now and Remove grey, its row says "Saving a copy", in every window; taken inside the try, so
+            // the finally takes it away however the restore ends.
+            try
+            {
+                lock (_zipping) _zipping.Add(zipKey);
+                CopyMarkChanged?.Invoke();
+                _window.ApplyMenuEnablement();
+                RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
+                restored = await CourseRestorer.RestoreWholeCourse(item, Workspace.Courses.FirstOrDefault(c => c.Code == item.CourseCode),
+                    Workspace.CoursesDirectory());
+            }
+            finally
+            {
+                lock (_zipping) _zipping.Remove(zipKey);
+                CopyMarkChanged?.Invoke();
+                _window.ApplyMenuEnablement();
+                RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
+            }
             Workspace.Reload();
             Workspace.Selection = new SidebarSelection.CourseItem(item.CourseCode);
             _window.ApplyState();

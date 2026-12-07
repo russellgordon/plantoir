@@ -321,10 +321,18 @@ public static class CourseRestorer
             // The moment the archive begins, taken just before it: a file of the course written after it may not
             // be in the archive, so the restore keeps it rather than removing it with the copy it sets aside.
             archiveBegan = DateTime.UtcNow;
+            // The archive, and only it, off the caller's thread (873-9d1, Russell's ruling 4; the mac's restoreBackup
+            // 2905, its one await): the asks before and after, the unpack and the swap continue on the caller's
+            // context (no ConfigureAwait(false)), the window's thread, as the mac's stay on the main actor. The lease
+            // and the hold on the course above are held across the await.
             try
             {
-                archivedFirst = CourseArchiver.ArchiveCourseWithoutRemoving(current, coursesDirectory);
-                if (WhileArchiving is { } whileArchiving) await whileArchiving();
+                archivedFirst = await Task.Run(async () =>
+                {
+                    string made = CourseArchiver.ArchiveCourseWithoutRemoving(current, coursesDirectory);
+                    if (WhileArchiving is { } whileArchiving) await whileArchiving();
+                    return made;
+                });
             }
             catch
             {

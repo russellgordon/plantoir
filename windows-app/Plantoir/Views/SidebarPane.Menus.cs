@@ -214,6 +214,13 @@ public sealed partial class SidebarPane
     /// <summary>Courses this app is zipping right now from Back Up Now, by folder and code (#351's "copying").</summary>
     private static readonly HashSet<string> _zipping = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Raised whenever a course is marked or unmarked in <c>_zipping</c> (873-9d1): every open window of this
+    /// process greys or ungreys what reads the mark and sets its rows' "Saving a copy" spinners, as a Rename
+    /// folder's <c>CourseActivity.FolderRenameChanged</c> does. Raised on the thread that changed the mark.
+    /// </summary>
+    internal static event Action? CopyMarkChanged;
+
     private static string ZipKey(string folder, string code) => WorkingFolder.Resolved(folder) + "|" + code;
 
     /// <summary>Whether this app is zipping a copy of the course — another program's copy is the work lease's to say.</summary>

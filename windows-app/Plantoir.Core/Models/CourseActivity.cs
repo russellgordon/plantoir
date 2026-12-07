@@ -491,6 +491,7 @@ public static class CourseActivity
     /// </summary>
     public static string? WorkUnderWay(string folderPath, string courseCode, bool zippingHere)
     {
+        if (zippingHere || Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Copying)) return SavingACopySidebarRow;
         return CourseIsRenamingAFolder(folderPath, courseCode) ? SpecialNames.RenameFolderUnderWaySidebarRow : null;
     }
 

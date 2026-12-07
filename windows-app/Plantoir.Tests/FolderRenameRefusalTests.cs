@@ -353,11 +353,14 @@ public sealed class FolderRenameRefusalTests : IDisposable
         const string file = "Plantoir/Views/SidebarPane.xaml.cs";
         string body = MethodBody(File.ReadAllText(Path.Combine(WindowsApp, file)), "AskWhichRestore(BackupItem item)", file);
         Assert.DoesNotContain("CourseActivity.FolderRenameIsUnderWay(", body);
-        int renameCase = body.IndexOf("case CourseRestorer.WholeCourseRefusal.FolderRenameUnderWay", StringComparison.Ordinal);
+        // Since 7b (08ba8eb9c) the refusal is a switch expression: the rename's arm names the refusal, asks the one
+        // function in its guard, and says exactly what it returned (renaming), before the busy arm begins.
+        int renameCase = body.IndexOf("CourseRestorer.WholeCourseRefusal.FolderRenameUnderWay", StringComparison.Ordinal);
         Assert.True(renameCase >= 0, "AskWhichRestore no longer has the rename case: update this test");
-        int asked = body.IndexOf(One, renameCase, StringComparison.Ordinal);
-        int nextCase = body.IndexOf("case CourseRestorer.WholeCourseRefusal.Busy", renameCase, StringComparison.Ordinal);
-        Assert.True(asked > renameCase && asked < nextCase, "the rename case does not say the sentence the one function returned");
+        int nextCase = body.IndexOf("CourseRestorer.WholeCourseRefusal.Busy =>", renameCase, StringComparison.Ordinal);
+        Assert.True(nextCase > renameCase, "AskWhichRestore no longer has the busy arm after the rename's: update this test");
+        string renameArm = body.Substring(renameCase, nextCase - renameCase);
+        Assert.Matches(@"when " + System.Text.RegularExpressions.Regex.Escape(One) + @"folder, item\.CourseCode\) is \{ \} renaming =>\s*\(CourseRestorer\.BusyTitle\(item\.CourseCode\), renaming\),\s*$", renameArm);
     }
 
     // 6. W8b-19a4c: the Links checklist offer, Get Ready's Go and Undo.

@@ -289,6 +289,12 @@ public sealed partial class MainWindow : Window
             DispatcherQueue.TryEnqueue(() => { if (!IsClosed) Sidebar.RefreshWorkUnderWay(); });
         }
         CourseActivity.FolderRenameChanged += RowWorkChanged;
+        // 873-9d1: a copy of a course begun or ended in any window of this process (Back Up Now, a restore's
+        // archive) greys or ungreys what reads the copy mark, redraws a stale Restore… pane, and sets the rows'
+        // "Saving a copy" spinners, in every window, as a Rename folder's claim does.
+        SidebarPane.CopyMarkChanged += ActivityChanged;
+        SidebarPane.CopyMarkChanged += RestorePaneChanged;
+        SidebarPane.CopyMarkChanged += RowWorkChanged;
 
         Closed += (_, _) =>
         {
@@ -320,6 +326,9 @@ public sealed partial class MainWindow : Window
             CourseActivity.FolderRenameChanged -= ActivityChanged;
             CourseActivity.FolderRenameChanged -= RestorePaneChanged;
             CourseActivity.FolderRenameChanged -= RowWorkChanged;
+            SidebarPane.CopyMarkChanged -= ActivityChanged;
+            SidebarPane.CopyMarkChanged -= RestorePaneChanged;
+            SidebarPane.CopyMarkChanged -= RowWorkChanged;
             DropVerbs();   // this window's menu server stops; its undo list goes with it (#489)
             ToolchainReadiness.Changed -= ReadinessChanged;
             Views.SectionDetailView.SectionOutcomeDismissed -= OutcomeDismissed;
