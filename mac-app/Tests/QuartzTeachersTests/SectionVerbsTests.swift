@@ -132,7 +132,10 @@ final class SectionVerbsTests: XCTestCase {
         var menuCopies: [String] = []
         for name in try FileManager.default.contentsOfDirectory(atPath: backups.path).sorted() {
             XCTAssertFalse(name.contains("_assistant-section"), "the menu's copy is named for the assistant: \(name)")
-            if name.hasSuffix("_menu-section1.zip") {
+            // A small backup carries `_shared-media` on disk; the name it is
+            // listed by is the one that says which menu made it.
+            let shownName: String = BackupItem.nameAsShown(name)
+            if shownName.hasSuffix("_menu-section1.zip") {
                 menuCopies.append(name)
                 let item: BackupItem? = BackupItem.from(fileURL: backups.appendingPathComponent(name), courseCode: "ICS3U")
                 XCTAssertEqual(item?.maker, .menu(sectionNumber: 1, inMenu: .section))
@@ -637,8 +640,11 @@ final class SectionVerbsEndingTests: XCTestCase {
         let backups: URL = made.root.appendingPathComponent("courses/_backups/ICS3U")
         var classesCopies: [String] = []
         for name in try FileManager.default.contentsOfDirectory(atPath: backups.path).sorted() {
-            XCTAssertFalse(name.hasSuffix("_menu-section1.zip"), "a Classes item's copy named for Section: \(name)")
-            if name.hasSuffix("_classes-section1.zip") {
+            // A small backup carries `_shared-media` on disk; the name it is
+            // listed by is the one that says which menu made it.
+            let shownName: String = BackupItem.nameAsShown(name)
+            XCTAssertFalse(shownName.hasSuffix("_menu-section1.zip"), "a Classes item's copy named for Section: \(name)")
+            if shownName.hasSuffix("_classes-section1.zip") {
                 classesCopies.append(name)
                 let item: BackupItem? = BackupItem.from(fileURL: backups.appendingPathComponent(name), courseCode: "ICS3U")
                 XCTAssertEqual(item?.maker, .menu(sectionNumber: 1, inMenu: .classes))

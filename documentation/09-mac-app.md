@@ -12843,7 +12843,7 @@ and "Questions as one sentence and labelled facts (#834)"). Composed by
    (below). An aside folder of that name already there refuses too. The LIVE course of the same code is refused like anything
    else; a test takes the guard out and watches the live course be backed up
    and swapped, which is what it is there for.
-2. Back it up: `CourseArchiver.backUpCourse(madeBy: .teacher)`. From here to
+2. Back it up: `CourseArchiver.backUpCourse(for: .beforeAnAction)`. From here to
    the end the course counts as being copied (`CourseActivity.beginCopy`), so
    no removal, restore, backup or preview starts on it.
 3. Check the backup (plan review M3, `backupCheck`): its listing must name
@@ -14010,8 +14010,11 @@ MODEL line 4).
   source's BSD flags, so a store copy of a locked picture could be neither
   renamed into place (EPERM) nor removed, and a small backup of a reference
   course failed. `SharedMediaFiles.copy`, the one copy the backup's `keep`
-  and the restore's `fill` both make, takes every flag off a clone
-  (`fchflags(fd, 0)`) before anything else; its `fcopyfile` fallback
+  and the restore's `fill` both make, takes the two lock flags (`uchg`,
+  `uappnd`) off a clone that carries either (`SharedMediaFiles.clearFlags`)
+  before anything else, and leaves every other flag as it is: clearing every
+  flag also cleared `UF_COMPRESSED` and emptied a compressed picture (5b0
+  review, L1); its `fcopyfile` fallback
   carries none (measured). So nothing in the store or in a staged restore
   is ever locked, and what a small restore puts back is unlocked, exactly
   as the whole zip leaves it (`zip -X` stores no flags, and `ditto -x -k`
@@ -17593,8 +17596,9 @@ interpolates a `relativePath` into a line).
 
 **Go** (`StartOfYearPreparation.carryOut`), in order: re-plan from disk and,
 if the plan differs from the one on screen, write nothing and show the new one
-with `changedSinceShown`; back the course up as the TEACHER's
-(`CourseArchiver.backUpCourse(madeBy: .teacher)`, file name unchanged) and
+with `changedSinceShown`; back the course up as Plantoir's own copy before an
+action (`CourseArchiver.backUpCourse(for: .beforeAnAction)`, a small backup:
+its file carries `_shared-media`, and the name it is listed by is unchanged) and
 refuse if that fails; stop the preview if one is running and no other program
 holds the course (#156 — then the preview is left up and the result says it
 was not rebuilt); write; hold the undo; write the trail line; start the preview

@@ -18263,7 +18263,7 @@ One held row (item 7).
 
 ### What W8 owes from U4b2-7, a rename that is only planning holds nothing (#899, 2026-11-26)
 
-What Windows must do (W8). (No longer true since W8b-20b1, which built the quit wait for a folder rename; the section "While a folder is renamed, what else the app does" below says how.) The rule it follows:
+Windows does this now: W8b-20b1 and 20b2 built it (the close waits for a rename whose swap has begun; the section "While a folder is renamed, what else the app does" below says how). The rule it follows:
 
 - A Rename folder has two phases. **Planning** reads the course and writes nothing. **Swap** begins at the moment the rename is marked as begun (the same moment Cancel greys), and from then on it moves folders and rewrites pages and settings as one step.
 - When the app is closing and the close is going ahead (after any question about work under way has been answered "quit"), every rename that is still planning is halted the same way its dialog's Cancel halts it: its cancellation is signalled, its claim on the course ends, and nothing it planned is ever written. The close does not wait for it.

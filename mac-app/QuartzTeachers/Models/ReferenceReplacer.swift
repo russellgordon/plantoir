@@ -507,12 +507,13 @@ enum ReferenceReplacer {
         do {
             backupURL = try await world.backUp(old, coursesDirectoryURL, .beforeAnAction)
         } catch {
-            // The code `zip` stopped with, never its own words: they name
-            // the file it could not read, and a page's file name is its title.
-            let code: Int = (error as NSError).code
+            // The copy is a small backup (785b-5b): its writer has already
+            // put why on the trail ("backup could not be saved"), so this
+            // line only points there; the error's code is a case number of
+            // `SharedMediaStore.Problem`, which says nothing to support.
             throw ReferenceReplacer.givingUp(
                 .couldNotBackUp(course: course), asked: asked, group: group, stagingURL: stagingURL,
-                world: world, detail: "the backup could not be written (code \(code))"
+                world: world, detail: "the backup could not be written (the backup could not be saved line says why)"
             )
         }
 

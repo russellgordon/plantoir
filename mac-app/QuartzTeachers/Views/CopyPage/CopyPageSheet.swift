@@ -557,10 +557,10 @@ struct CopyPageSheet: View {
                     )
                     backupFileName = backupURL.lastPathComponent
                 } catch {
-                    // NEVER the file system's own words: the one error that
-                    // reaches here carried `/usr/bin/zip`'s stderr and the
-                    // word "archive", which is machinery a teacher has never
-                    // met.
+                    // NEVER the error's own words: they are the backup
+                    // writer's machinery, which a teacher has never met, and
+                    // the writer has already put them on the trail
+                    // ("backup could not be saved").
                     stage = .choosing
                     problem = CopyPageWording.theCopyOfTheCourseCouldNotBeSaved(
                         course: destinationCourse.displayCode

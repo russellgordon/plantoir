@@ -4,7 +4,7 @@ Branch `issue/785b-5b0-a-locked-picture-is-kept-and-put-back`, base b81b47e78 (6
 
 ## For PROGRESS
 
-- `SharedMediaFiles.copy` clears every BSD flag on a clone (`SharedMediaFiles.clearFlags`: `openat` plus `fchflags(fd, 0)`) before the xattr and mode steps; if the flags cannot be cleared the copy is removed and the copy fails. The `fcopyfile(COPYFILE_DATA)` fallback carries no flags, so nothing is added there. One place: the backup's `keep` and the restore's `fill` both copy through it.
+- `SharedMediaFiles.copy` clears the lock flags `uchg` and `uappnd` on a clone that carries either, keeping every other flag (`SharedMediaFiles.clearFlags`: `openat`, `fstat`, then `fchflags`; it cleared every flag until the L1 fix below) before the xattr and mode steps; if the flags cannot be cleared the copy is removed and the copy fails. The `fcopyfile(COPYFILE_DATA)` fallback carries no flags, so nothing is added there. One place: the backup's `keep` and the restore's `fill` both copy through it.
 - `CourseRestorer.problemWhenTheUnpackerFails(said:courseCode:)` (new seam, used by `CourseRestorer.unpack`, which now reads `ditto`'s standard error before waiting): a full disk (`RestoreSwap.saysTheDiskIsFull`) is `courseRanOutOfSpace`, which says `RestoreWholeCourseWording.ranOutOfSpace`; anything else is `archiveUnreadable(reasonWhenTheUnpackerFails)` as before. `ditto`'s words go to `AppLog.restore` (new `Logger` category "restore"), course code public, the words `privacy: .private`. No trail event.
 - L1: `ImportCoursesForReferenceSheet.zipTrailLine` is "a zip was not read for reference — <real file name> — <sentence shown>".
 - L3: `RestoreWholeCourseWording.picturesNotPutBack(paths:)` says one picture in the singular, from the new contract key.
