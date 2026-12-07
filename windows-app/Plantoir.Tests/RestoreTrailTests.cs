@@ -136,6 +136,29 @@ public sealed class RestoreTrailTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// Review 3a LOW 1 (873-7c): a failure before anything moved (here, at the
+    /// unpack's first step) is noted as the mac notes it, otherProblem ("it
+    /// could not finish"), never as a move that failed.
+    /// </summary>
+    [Fact]
+    public void AFailureBeforeAnythingMovedWritesItCouldNotFinish()
+    {
+        var hooks = RestoreSwap.Hooks.Real with
+        {
+            Reached = point =>
+            {
+                if (point == "unpack") throw new IOException("the disk said no");
+            },
+        };
+
+        Assert.ThrowsAny<Exception>(() => CourseRestorer.RestoreWholeCourseFrom(Zip, Code, Courses, hooks));
+
+        string line = Assert.Single(Lines(LeftAsItWas));
+        Assert.EndsWith(": it could not finish", line);
+        Assert.DoesNotContain("a file could not be moved", line);
+    }
+
     [Fact]
     public void ABackupWhoseSettingsDoNotReadWritesTheBackupCouldNotBeRead()
     {
