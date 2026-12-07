@@ -91,8 +91,10 @@ public sealed partial class UndoRestoreSetAsideSectionTests
     public void AWholeCourseRestoreNeverTouchesAnotherCoursesStep()
     {
         BackupItem backup = BackUpHoldingTheNewPages();
-        long other = StopAStep([OtherOne, OtherTwo], stopBefore: 1);
         long inside = StopAStep([DayOne, DayTwo], stopBefore: 1);
+        // Written as its begin line alone, after the door's own recovery has run, so it is still in flight.
+        long other = _scribe.Fold().NextSeq;
+        _scribe.Append(_scribe.BeginLine(other, _scribe.OpsFor(OtherOne, Old(OtherOne), New(OtherOne)), "A", pid: UndoScribe.AProcessThatIsGone));
 
         RestoreTheWholeCourse(backup);
 

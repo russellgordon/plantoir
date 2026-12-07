@@ -946,8 +946,9 @@ public sealed class RestoreSettleTests : IDisposable
     {
         var fixture = new Fixture(_root);
         string staging = fixture.Swapping(movesMade: Fixture.EveryMoveOut);
-        File.Delete(Path.Combine(staging, RestoreSwap.AsideName, "index.md"));
         bool looked = false;
+        // Held open with no sharing, so the way back cannot move it in: a put-back that is blocked.
+        using var held = new FileStream(Path.Combine(staging, RestoreSwap.AsideName, "index.md"), FileMode.Open, FileAccess.Read, FileShare.None);
 
         RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, new RestoreSettle.Seams
         {
