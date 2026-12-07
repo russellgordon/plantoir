@@ -2434,29 +2434,38 @@
           "shortfall": null
         }
       ],
-      "spaceWhy": "The plan review, M2: asked BEFORE the archive, which is written to the same disk (9.7 s and 467 MB for a real course, doc 09) and would otherwise eat the room the unpack needs. courseBytes is every regular file an archive would hold (links not followed, keptInPlace's names and .merged_output skipped at any depth); unpackedBytes the zip's uncompressed total from its central directory (summaryCases); free the space the system lets important work use on the volume holding courses/. {SIZE} is the shortfall as the Finder writes a size. The unpack's own full-disk error stays as the fallback (diskFullCases, ranOutOfSpace).",
+      "spaceWhy": "The plan review, M2: asked BEFORE the archive, which is written to the same disk (9.7 s and 467 MB for a real course, doc 09) and would otherwise eat the room the unpack needs. courseBytes is every regular file an archive would hold (links not followed, keptInPlace's names and .merged_output skipped at any depth); unpackedBytes the zip's uncompressed total from its central directory (summaryCases); free the space the system lets important work use on the volume holding courses/. {SIZE} is the shortfall as the Finder writes a size. The unpack's own full-disk error stays as the fallback (diskFullCases, ranOutOfSpace). summaryCases are the mac's (the text its unpacker prints); Windows reads the uncompressed total from the zip's central directory itself (873-6b).",
       "summaryCases": [
         {
           "summary": "45 files, 104859157 bytes uncompressed, 104812345 bytes compressed:  0.0%",
-          "bytes": 104859157
+          "bytes": 104859157,
+          "appliesOn": "mac"
         },
         {
           "summary": "1 file, 12 bytes uncompressed, 14 bytes compressed:  -16.7%",
-          "bytes": 12
+          "bytes": 12,
+          "appliesOn": "mac"
         },
         {
           "summary": "no summary at all",
-          "bytes": null
+          "bytes": null,
+          "appliesOn": "mac"
         }
       ],
       "diskFullCases": [
         {
           "message": "ditto: /Users/t/Teaching/courses/.internal/restoring/1/backup/ICS3U/Media/a.jpg: No space left on device",
-          "diskFull": true
+          "diskFull": true,
+          "windows": {
+            "win32": 112
+          }
         },
         {
           "message": "ditto: Couldn't read PKZip signature",
-          "diskFull": false
+          "diskFull": false,
+          "windows": {
+            "win32": 13
+          }
         }
       ],
       "reasonCases": [
@@ -2465,24 +2474,42 @@
           "error": {
             "posix": 1
           },
-          "reason": "Operation not permitted"
+          "reason": "Operation not permitted",
+          "windows": {
+            "error": {
+              "win32": 5
+            },
+            "reason": "Access is denied."
+          }
         },
         {
           "name": "a message that names a staging folder is not shown",
           "error": {
             "message": "“section1” couldn’t be moved to “as-it-was”."
           },
-          "reason": "a file could not be moved"
+          "reason": "a file could not be moved",
+          "windows": {
+            "error": {
+              "message": "\u201csection1\u201d couldn\u2019t be moved to \u201cas-it-was\u201d."
+            },
+            "reason": "a file could not be moved"
+          }
         },
         {
           "name": "a message that names none is shown as it is",
           "error": {
             "message": "The disk is not responding."
           },
-          "reason": "The disk is not responding."
+          "reason": "The disk is not responding.",
+          "windows": {
+            "error": {
+              "message": "The disk is not responding."
+            },
+            "reason": "The disk is not responding."
+          }
         }
       ],
-      "reasonWhy": "The plan review, M6: {REASON} is the file system's words, and Foundation's move error names both ends, so a teacher could be shown a staging folder or an id. A POSIX code is said through strerror; a message naming .internal, restoring, as-it-was, the newcomers' folder or restore.json is replaced.",
+      "reasonWhy": "The plan review, M6: {REASON} is the file system's words, and Foundation's move error names both ends, so a teacher could be shown a staging folder or an id. A POSIX code is said through strerror. On Windows an error carrying a Win32 code is said in the system's words for that code, which name no path, and each row's windows form is the error as Windows meets it and the reason Windows says. Otherwise a message naming .internal, restoring, as-it-was, the newcomers' folder or restore.json is replaced.",
       "wording": {
         "leftAsItWas": "{CODE} was left as it was, because the restore could not finish: {REASON}",
         "leftAsItWasLocked": "{CODE} was left as it was, because \"{NAME}\" in it is locked or cannot be changed. Unlock it, then restore again.",
