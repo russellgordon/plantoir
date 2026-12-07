@@ -531,7 +531,7 @@ public static class SpecialFolderRenamer
             {
                 foreach (var move in moves)
                 {
-                    StopIfThePlanIsHalted(cancellation);
+                    StopIfThePlanIsHalted(cancellation); // between folders
                     step.MoveFolder(move.From, move.To);
                     planned.Add(move.To);
                     PlanPlannedAFolder?.Invoke(move.From);
@@ -663,11 +663,11 @@ public static class SpecialFolderRenamer
         {
             string text;
             byte[] read;
-            StopIfThePlanIsHalted(cancellation);
+            StopIfThePlanIsHalted(cancellation); // before the page is read
             try { read = File.ReadAllBytes(page); text = strict.GetString(read); }
             catch (Exception) { continue; }
             PlanReadAPage?.Invoke(page);
-            StopIfThePlanIsHalted(cancellation);
+            StopIfThePlanIsHalted(cancellation); // after the page is read
             if (FolderPathRewriter.Count(text, oldName) == 0) continue;
             string rewritten = FolderPathRewriter.Rewritten(text, oldName, newName);
             if (rewritten == text) continue;
