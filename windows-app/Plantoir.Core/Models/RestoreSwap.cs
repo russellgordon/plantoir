@@ -65,7 +65,22 @@ public static class RestoreSwap
 
         /// <summary>A test's look at each file flushed past the disk's cache: each record's temporary, and the archive made first.</summary>
         public Action<string>? Flushed { get; init; }
+
+        /// <summary>A test's seam at the moment just before the first move, after the reference lock is taken off and the built sites thrown away (the mac's <c>context.justBeforeTheSwap</c>); null in the app.</summary>
+        public Action? JustBeforeTheSwap { get; init; }
     }
+
+    /// <summary>
+    /// What one restore did when it worked (the mac's <c>Restored</c>): the
+    /// moves made; whether the set-aside copy could not be removed or kept,
+    /// so the staging folder stays with its <c>done</c> record for the next
+    /// reading; and where what it replaced was kept, as paths inside the
+    /// working folder. <see cref="KeptWhatTheArchiveMayNotHoldAt"/> is 873-3b2's.
+    /// </summary>
+    public sealed record Restored(int MovesMade, bool LeftTidyingForLater, string? KeptWhatWasReplacedAt, string? KeptWhatTheArchiveMayNotHoldAt);
+
+    /// <summary>What the steps after the commit came to (the mac's <c>Finished</c>): whether the staging folder is gone, and where what was replaced was kept.</summary>
+    public sealed record Finished(bool Tidied, string? KeptWhatWasReplacedAt, string? KeptWhatTheArchiveMayNotHoldAt);
 
     /// <summary>
     /// A restore's hold on its course (<see cref="HoldTheCourse"/>), let go
@@ -144,6 +159,14 @@ public static class RestoreSwap
     /// <summary><c>keptFolders.names.newcomers</c>: the newcomers' kept folder.</summary>
     public static string NewcomersKeptName(string courseCode) => $"{courseCode} made while a restore was unfinished";
 
+    /// <summary>
+    /// <c>keptFolders.names.keptWhatWasReplaced</c> (the mac's
+    /// <c>keptBeforeRestoringAgainName</c>): what was in a course folder no
+    /// archive was made of, kept whole. A name of its own, so it is never
+    /// taken for a stop's kept folder.
+    /// </summary>
+    public static string KeptBeforeRestoringAgainName(string courseCode) => $"{courseCode} as it was before restoring again";
+
     // ---- One restore
 
     /// <summary>
@@ -151,7 +174,7 @@ public static class RestoreSwap
     /// <paramref name="courseCode"/>'s folder is not there, this is an
     /// ARRIVAL: one move of the whole unpacked folder into place.
     /// </summary>
-    public static void Restore(string zipPath, string courseCode, string coursesDirectory, Hooks hooks,
+    public static Restored Restore(string zipPath, string courseCode, string coursesDirectory, Hooks hooks,
         string? archivedFirst = null, bool fromArchived = false)
     {
         string courses = Path.GetFullPath(coursesDirectory);
@@ -205,7 +228,7 @@ public static class RestoreSwap
             RemoveStaging(staging);
             throw;
         }
-        SwapWithItsWayBack(moves, courses, courseCode, staging, hooks, record);
+        return SwapWithItsWayBack(moves, courses, courseCode, staging, hooks, record);
     }
 
     /// <summary>
@@ -236,7 +259,7 @@ public static class RestoreSwap
     /// <c>leftAsItWas</c>, with where newcomers were kept; one that does not
     /// keeps the set-aside copy and says <c>stoppedPartWay</c>.
     /// </summary>
-    internal static void SwapWithItsWayBack(IReadOnlyList<Move> moves, string courses, string courseCode, string staging, Hooks hooks, RestoreRecord record)
+    internal static Restored SwapWithItsWayBack(IReadOnlyList<Move> moves, string courses, string courseCode, string staging, Hooks hooks, RestoreRecord record)
     {
         string course = Path.Combine(courses, courseCode);
         if (Directory.Exists(course)) ReferenceLock.Unlock(course);
@@ -272,6 +295,7 @@ public static class RestoreSwap
         UnitWordRenamer.ClearRenameRecord(course);
         CourseRestorer.LockAgainIfKeptForReference(course);
         RemoveStaging(staging);
+        return new Restored(moves.Count, LeftTidyingForLater: false, KeptWhatWasReplacedAt: null, KeptWhatTheArchiveMayNotHoldAt: null);
     }
 
     // ---- Holding the course

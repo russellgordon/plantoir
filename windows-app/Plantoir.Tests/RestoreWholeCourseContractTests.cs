@@ -148,6 +148,7 @@ public class RestoreWholeCourseContractTests : IDisposable
         var names = Whole["keptFolders"]!["names"]!;
         Assert.Equal(names["stoppedPartWay"]!.GetValue<string>().Replace("<CODE>", Code), RestoreSwap.StoppedRestoreName(Code));
         Assert.Equal(names["newcomers"]!.GetValue<string>().Replace("<CODE>", Code), RestoreSwap.NewcomersKeptName(Code));
+        Assert.Equal(KeptWhatWasReplacedName, RestoreSwap.KeptBeforeRestoringAgainName(Code));
     }
 
     [Fact]
@@ -225,9 +226,10 @@ public class RestoreWholeCourseContractTests : IDisposable
     {
         var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
         var before = fixture.CourseFiles();
+        string archive = fixture.ArchiveTheCourse();
         string? said;
         using (File.Open(Path.Combine(fixture.Courses, Code, "index.md"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
-            said = RestoreSaid(fixture);
+            said = RestoreSaid(fixture, archive);
         AssertSameFiles(before, fixture.CourseFiles(), "the course as it was");
         Assert.Equal(Filled("leftAsItWasInUse", "index.md"), said);
     }
@@ -243,9 +245,10 @@ public class RestoreWholeCourseContractTests : IDisposable
     {
         var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
         var before = fixture.CourseFiles();
+        string archive = fixture.ArchiveTheCourse();
         string? said;
         using (File.Open(Path.Combine(fixture.Courses, Code, "Concepts", "Unit 1", "Concept 1.md"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
-            said = RestoreSaid(fixture);
+            said = RestoreSaid(fixture, archive);
         AssertSameFiles(before, fixture.CourseFiles(), "the course as it was");
         Assert.Equal(Filled("leftAsItWasInUse", "Concepts"), said);
     }
@@ -260,10 +263,11 @@ public class RestoreWholeCourseContractTests : IDisposable
     {
         var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
         var before = fixture.CourseFiles();
+        string archive = fixture.ArchiveTheCourse();
         string index = Path.Combine(fixture.Courses, Code, "index.md");
         File.SetAttributes(index, File.GetAttributes(index) | FileAttributes.ReadOnly);
 
-        string? said = RestoreSaid(fixture);
+        string? said = RestoreSaid(fixture, archive);
 
         Assert.True(said is null, "the restore said: " + said);
         var expected = new SortedDictionary<string, string>(fixture.BackupFiles(), StringComparer.Ordinal);
@@ -274,9 +278,10 @@ public class RestoreWholeCourseContractTests : IDisposable
             "something was left in courses\\.internal\\restoring");
     }
 
-    private static string? RestoreSaid(Fixture fixture)
+    /// <summary>What a restore said, run as the door runs it: with the course's archive made first.</summary>
+    private static string? RestoreSaid(Fixture fixture, string archive)
     {
-        try { CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, RestoreSwap.Hooks.Real); }
+        try { CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, RestoreSwap.Hooks.Real, archivedFirst: archive); }
         catch (CourseRestorer.RestoreException refused) { return refused.Message; }
         return null;
     }
@@ -402,6 +407,303 @@ public class RestoreWholeCourseContractTests : IDisposable
         Assert.Equal(RestoreWholeCourseWording.StoppedPartWayNothingToOpen(Code), settingsBack);
     }
 
+    // ---- What was replaced is kept (873-3b1, the mac's keptFolders)
+
+    /// <summary><c>keptFolders.names.keptWhatWasReplaced</c>, filled for ICS3U.</summary>
+    private static string KeptWhatWasReplacedName =>
+        Whole["keptFolders"]!["names"]!["keptWhatWasReplaced"]!.GetValue<string>().Replace("<CODE>", Code);
+
+    /// <summary>The course's files a restore moves aside: every file but those under a name kept in place.</summary>
+    private static SortedDictionary<string, string> MovedAside(IDictionary<string, string> course)
+    {
+        var aside = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var pair in course)
+            if (!RestoreSwap.KeptInPlace.Contains(pair.Key.Split('/')[0])) aside[pair.Key] = pair.Value;
+        return aside;
+    }
+
+    /// <summary>The folders under courses\_backups\ICS3U\ whose name is the filled keptWhatWasReplaced, a space and more.</summary>
+    private static List<string> KeptWhatWasReplacedFolders(string courses)
+    {
+        string shelf = CourseArchiver.BackupsDirectory(courses, Code);
+        var found = new List<string>();
+        if (!Directory.Exists(shelf)) return found;
+        foreach (string folder in Directory.EnumerateDirectories(shelf))
+            if (Path.GetFileName(folder).StartsWith(KeptWhatWasReplacedName + " ", StringComparison.Ordinal)) found.Add(folder);
+        return found;
+    }
+
+    /// <summary>Hooks that move as the app moves, and read restore.json as it is at the first move: the swapping record.</summary>
+    private static RestoreSwap.Hooks ReadingTheSwappingRecord(string courses, Action<JsonObject> read)
+    {
+        bool first = true;
+        return new RestoreSwap.Hooks(
+            (from, to) =>
+            {
+                if (first)
+                {
+                    first = false;
+                    string record = Directory.GetFiles(Path.Combine(courses, ".internal", RestoreSwap.RestoringName),
+                        RestoreRecord.FileName, SearchOption.AllDirectories).Single();
+                    read(JsonNode.Parse(File.ReadAllText(record))!.AsObject());
+                }
+                CourseRestorer.MoveEntry(from, to);
+            },
+            CourseRestorer.MoveEntry);
+    }
+
+    private static bool StagingIsEmpty(string courses)
+    {
+        string restoring = Path.Combine(courses, ".internal", RestoreSwap.RestoringName);
+        return !(Directory.Exists(restoring) && Directory.EnumerateFileSystemEntries(restoring).Any());
+    }
+
+    /// <summary>
+    /// Must-fail 1's: a restore with NO archive over a course folder that is
+    /// there keeps every file of the old course, at its path inside the
+    /// course, in one folder named keptWhatWasReplaced and its stamp; the
+    /// course is the backup's, and the restore says where it kept them.
+    /// </summary>
+    [Fact]
+    public void ARestoreWithNoArchiveOverACourseKeepsWhatWasReplacedWhole()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        var before = fixture.CourseFiles();
+
+        var restored = CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, RestoreSwap.Hooks.Real);
+
+        var expected = new SortedDictionary<string, string>(fixture.BackupFiles(), StringComparer.Ordinal);
+        expected[".git/HEAD"] = before[".git/HEAD"];
+        AssertSameFiles(expected, fixture.CourseFiles(), "the backup's course with .git where it was");
+        var kept = KeptWhatWasReplacedFolders(fixture.Courses);
+        Assert.True(kept.Count == 1, $"{kept.Count} folders named '{KeptWhatWasReplacedName} <stamp>'");
+        var keptFiles = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (string file in Directory.EnumerateFiles(kept[0], "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
+            keptFiles[Path.GetRelativePath(kept[0], file).Replace('\\', '/')] = File.ReadAllText(file);
+        AssertSameFiles(MovedAside(before), keptFiles, "every file of the old course, at its path");
+        string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(fixture.Courses)))!;
+        Assert.Equal(Path.GetRelativePath(workingFolder, kept[0]), restored.KeptWhatWasReplacedAt);
+        Assert.Null(restored.KeptWhatTheArchiveMayNotHoldAt);
+        Assert.False(restored.LeftTidyingForLater);
+        Assert.True(StagingIsEmpty(fixture.Courses), "something was left in courses\\.internal\\restoring");
+    }
+
+    /// <summary>Must-fail 3's: an arrival keeps nothing, and its swapping record carries no keepsWhatWasReplaced.</summary>
+    [Fact]
+    public void AnArrivalKeepsNothing()
+    {
+        var fixture = new Fixture(_root, noCourse: true, backupSettingsUnreadable: false);
+        JsonObject? swapping = null;
+
+        var restored = CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses,
+            ReadingTheSwappingRecord(fixture.Courses, record => swapping = record));
+
+        AssertSameFiles(fixture.BackupFiles(), fixture.CourseFiles(), "the backup's course");
+        Assert.NotNull(swapping);
+        Assert.Equal(RestoreRecord.Swapping, swapping!["phase"]!.GetValue<string>());
+        Assert.False(swapping.ContainsKey("keepsWhatWasReplaced"), "an arrival's record says keepsWhatWasReplaced");
+        Assert.Empty(KeptWhatWasReplacedFolders(fixture.Courses));
+        Assert.Null(restored.KeptWhatWasReplacedAt);
+        Assert.True(StagingIsEmpty(fixture.Courses), "something was left in courses\\.internal\\restoring");
+    }
+
+    /// <summary>The swapping record says keepsWhatWasReplaced: true with no archive over a course folder, and carries no such key when the course was archived first.</summary>
+    [Fact]
+    public void TheSwappingRecordSaysKeepsWhatWasReplacedOnlyWhenNoArchiveWasMade()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        JsonObject? withNoArchive = null;
+        CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses,
+            ReadingTheSwappingRecord(fixture.Courses, record => withNoArchive = record));
+        Assert.NotNull(withNoArchive);
+        Assert.True(withNoArchive!["keepsWhatWasReplaced"]?.GetValue<bool>() == true,
+            "with no archive: " + withNoArchive.ToJsonString());
+
+        fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        string archive = fixture.ArchiveTheCourse();
+        JsonObject? archived = null;
+        var restored = CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses,
+            ReadingTheSwappingRecord(fixture.Courses, record => archived = record), archivedFirst: archive);
+        Assert.NotNull(archived);
+        Assert.False(archived!.ContainsKey("keepsWhatWasReplaced"), "archived first: " + archived.ToJsonString());
+        Assert.Empty(KeptWhatWasReplacedFolders(fixture.Courses));
+        Assert.Null(restored.KeptWhatWasReplacedAt);
+    }
+
+    /// <summary>
+    /// Must-fail 2's: with the backups folder refusing a new folder (a deny
+    /// entry of AddSubdirectory for this account, removed in teardown), the
+    /// keep fails: the restore still counts as done, the set-aside copy and
+    /// a done record stay in the staging folder, and nothing of the copy is
+    /// removed.
+    /// </summary>
+    [Fact]
+    public void WhenTheKeepFailsNothingOfTheCopyIsRemoved()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        var before = fixture.CourseFiles();
+        string shelf = CourseArchiver.BackupsDirectory(fixture.Courses, Code);
+        Directory.CreateDirectory(shelf);
+        RestoreSwap.Restored restored;
+        try
+        {
+            Denies.Lay(shelf, FileSystemRights.CreateDirectories, InheritanceFlags.None, PropagationFlags.None);
+            restored = CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, RestoreSwap.Hooks.Real);
+        }
+        finally { Denies.RemoveEvery(_root); }
+
+        var expected = new SortedDictionary<string, string>(fixture.BackupFiles(), StringComparer.Ordinal);
+        expected[".git/HEAD"] = before[".git/HEAD"];
+        AssertSameFiles(expected, fixture.CourseFiles(), "the backup's course: the restore happened");
+        Assert.True(restored.LeftTidyingForLater, "the restore says it tidied");
+        Assert.Null(restored.KeptWhatWasReplacedAt);
+        Assert.Empty(KeptWhatWasReplacedFolders(fixture.Courses));
+        string staging = Directory.GetDirectories(Path.Combine(fixture.Courses, ".internal", RestoreSwap.RestoringName)).Single();
+        Assert.Equal(RestoreRecord.Done, RestoreRecord.Read(Path.Combine(staging, RestoreRecord.FileName))?.Phase);
+        var aside = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        string asideFolder = Path.Combine(staging, RestoreSwap.AsideName);
+        foreach (string file in Directory.EnumerateFiles(asideFolder, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
+            aside[Path.GetRelativePath(asideFolder, file).Replace('\\', '/')] = File.ReadAllText(file);
+        AssertSameFiles(MovedAside(before), aside, "the set-aside copy, whole, in the staging folder");
+    }
+
+    /// <summary>
+    /// Must-fail 4's (review LOW 1): an unpack that fails on an entry already
+    /// there (a zip that holds index.md twice) says archiveUnreadable with a
+    /// reason that names no staging folder.
+    /// </summary>
+    [Fact]
+    public void AnUnpackThatFailsNamesNoStagingFolder()
+    {
+        var fixture = new Fixture(_root, noCourse: true, backupSettingsUnreadable: false);
+        using (var zip = System.IO.Compression.ZipFile.Open(fixture.Zip, System.IO.Compression.ZipArchiveMode.Update))
+        {
+            using var writer = new StreamWriter(zip.CreateEntry(Code + "/index.md").Open());
+            writer.Write("a second index.md\n");
+        }
+
+        var refused = Assert.Throws<CourseRestorer.RestoreException>(
+            () => CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, RestoreSwap.Hooks.Real));
+
+        Assert.StartsWith(CourseRestorer.ArchiveUnreadable(""), refused.Message, StringComparison.Ordinal);
+        Assert.False(RestoreSwap.MentionsStaging(refused.Message), "the sentence names a staging folder: " + refused.Message);
+        Assert.False(Directory.Exists(Path.Combine(fixture.Courses, Code)), "a course arrived");
+    }
+
+    /// <summary>Review LOW 2: a file moved onto a name already there is refused with ERROR_ALREADY_EXISTS (183), and both files stay.</summary>
+    [Fact]
+    public void AFileMovedOntoANameAlreadyThereIsRefusedAndBothStay()
+    {
+        string from = Path.Combine(_root, "from.md");
+        string onto = Path.Combine(_root, "onto.md");
+        File.WriteAllText(from, "from\n");
+        File.WriteAllText(onto, "onto\n");
+
+        var error = Assert.ThrowsAny<IOException>(() => CourseRestorer.MoveEntry(from, onto));
+
+        Assert.Equal(unchecked((int)0x800700B7), error.HResult);
+        Assert.Equal("from\n", File.ReadAllText(from));
+        Assert.Equal("onto\n", File.ReadAllText(onto));
+    }
+
+    /// <summary>Review LOW 2: a file another program holds open (FileShare.None) is refused through MoveEntry with a sharing violation (32), which WhatRefused reads as in use.</summary>
+    [Fact]
+    public void AFileHeldOpenIsRefusedThroughMoveEntryAsASharingViolation()
+    {
+        string from = Path.Combine(_root, "held.md");
+        File.WriteAllText(from, "held\n");
+        IOException error;
+        using (File.Open(from, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            error = Assert.ThrowsAny<IOException>(() => CourseRestorer.MoveEntry(from, Path.Combine(_root, "moved.md")));
+        Assert.Equal(unchecked((int)0x80070020), error.HResult);
+        Assert.True(File.Exists(from));
+    }
+
+    /// <summary>
+    /// Must-fail 5's (review LOW 2): MoveEntry moves a file by a rename that
+    /// never copies (UndoSwap.Rename: MoveFileEx with no MOVEFILE_COPY_ALLOWED),
+    /// never by File.Move, which copies and deletes across volumes.
+    /// </summary>
+    [Fact]
+    public void MoveEntryMovesAFileByARenameNeverByACopy()
+    {
+        string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Models", "CourseRestorer.cs"))
+            .Replace("\r\n", "\n");
+        int start = source.IndexOf("public static void MoveEntry(", StringComparison.Ordinal);
+        Assert.True(start >= 0, "MoveEntry was not found");
+        int end = source.IndexOf("\n    }\n", start, StringComparison.Ordinal);
+        string body = source[start..end];
+        Assert.DoesNotContain("File.Move(", body, StringComparison.Ordinal);
+        Assert.Contains("UndoSwap.Rename(", body, StringComparison.Ordinal);
+    }
+
+    /// <summary>A live course kept for reference, its lock laid as the app lays it.</summary>
+    private static void KeepForReference(Fixture fixture)
+    {
+        string course = Path.Combine(fixture.Courses, Code);
+        File.WriteAllText(Path.Combine(course, RestoreSwap.SettingsFileName),
+            $"{{\"course_code\": \"{Code}\", \"tag\": \"LIVE\", \"kept_for_reference\": true}}");
+        ReferenceLock.Lock(course);
+        Assert.True(ReferenceLock.IsLocked(Path.Combine(course, "index.md")), "the reference lock was not laid");
+    }
+
+    /// <summary>
+    /// Must-fail 6's (review LOW 3): on a course kept for reference, an out
+    /// move of index.md refused with access denied is judged before the
+    /// reference lock is put back, so the app's own lock is not read as the
+    /// teacher's: the file is named as in use, and the course is locked again.
+    /// </summary>
+    [Fact]
+    public void WhatRefusedIsReadBeforeTheReferenceLockIsPutBack()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        KeepForReference(fixture);
+        var before = fixture.CourseFiles();
+        var hooks = new RestoreSwap.Hooks(
+            (from, to) =>
+            {
+                if (Path.GetFileName(from) == "index.md" && Path.GetFileName(Path.GetDirectoryName(to)) == RestoreSwap.AsideName)
+                    throw new UnauthorizedAccessException("Access to the path is denied.") { HResult = unchecked((int)0x80070005) };
+                CourseRestorer.MoveEntry(from, to);
+            },
+            CourseRestorer.MoveEntry);
+
+        var refused = Assert.Throws<CourseRestorer.RestoreException>(
+            () => CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, hooks));
+
+        Assert.Equal(Filled("leftAsItWasInUse", "index.md"), refused.Message);
+        AssertSameFiles(before, fixture.CourseFiles(), "the course as it was");
+        Assert.True(ReferenceLock.IsLocked(Path.Combine(fixture.Courses, Code, "index.md")), "the course was not locked again");
+    }
+
+    /// <summary>
+    /// Must-fail 7's (review LOW 6): a throw at the moment just before the
+    /// swap (after the reference lock is taken off and the built sites
+    /// thrown away) takes the way back with no move made: the course as it
+    /// was and locked again, the staging folder gone, and leftAsItWas with
+    /// a reason that names no staging folder.
+    /// </summary>
+    [Fact]
+    public void AThrowJustBeforeTheSwapTakesTheWayBack()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        KeepForReference(fixture);
+        var before = fixture.CourseFiles();
+        var hooks = RestoreSwap.Hooks.Real with
+        {
+            JustBeforeTheSwap = () => throw new IOException("the moment before the swap the test made fail"),
+        };
+
+        var refused = Assert.Throws<CourseRestorer.RestoreException>(
+            () => CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, hooks));
+
+        Assert.StartsWith(RestoreWholeCourseWording.LeftAsItWas(Code, ""), refused.Message, StringComparison.Ordinal);
+        Assert.False(RestoreSwap.MentionsStaging(refused.Message), "the sentence names a staging folder: " + refused.Message);
+        AssertSameFiles(before, fixture.CourseFiles(), "the course as it was");
+        Assert.True(ReferenceLock.IsLocked(Path.Combine(fixture.Courses, Code, "index.md")), "the course was not locked again");
+        Assert.True(StagingIsEmpty(fixture.Courses), "something was left in courses\\.internal\\restoring");
+    }
+
     /// <summary>The filled stoppedPartWay for ICS3U up to the kept folder's stamp.</summary>
     private static string StoppedPartWayUpToTheStamp() =>
         UpToTheStamp(RestoreWholeCourseWording.StoppedPartWay(Code, "\0"), RestoreSwap.StoppedRestoreName(Code));
@@ -456,6 +758,10 @@ public class RestoreWholeCourseContractTests : IDisposable
 
         var fixture = new Fixture(_root, noCourse, unreadable);
         var before = fixture.CourseFiles();
+        // As the door runs it (the mac's replay): the course archived first when its folder is there. With no
+        // archive over a folder that is there the engine keeps the old copy whole (keptFolders), and row 1's
+        // kept: false is the door's restore, not that one (873-3b1).
+        string? archivedFirst = Directory.Exists(Path.Combine(fixture.Courses, Code)) ? fixture.ArchiveTheCourse() : null;
         // heldByAnotherRestore: the hold taken through the engine's own function on a DEDICATED thread
         // (a mutex is re-entrant on the thread that owns it), let go on that thread after the case.
         using var anotherRestore = fault?["heldByAnotherRestore"]?.GetValue<bool>() == true
@@ -464,7 +770,7 @@ public class RestoreWholeCourseContractTests : IDisposable
         try
         {
             LayTheLocks(fault, Path.Combine(fixture.Courses, Code));
-            ReplayAndCheck(faultCase, fixture, before, says, failForward, failBack, intruder);
+            ReplayAndCheck(faultCase, fixture, before, says, failForward, failBack, intruder, archivedFirst);
             if (anotherRestore is not null)
                 Assert.False(Directory.Exists(Path.Combine(fixture.Courses, ".internal", RestoreSwap.RestoringName)),
                     "a refused restore staged something");
@@ -510,7 +816,7 @@ public class RestoreWholeCourseContractTests : IDisposable
     }
 
     private void ReplayAndCheck(JsonObject faultCase, Fixture fixture, SortedDictionary<string, string> before,
-        string says, int failForward, int failBack, string? intruder)
+        string says, int failForward, int failBack, string? intruder, string? archivedFirst)
     {
         var moves = new List<string>();
         int forward = 0;
@@ -542,7 +848,7 @@ public class RestoreWholeCourseContractTests : IDisposable
             });
 
         string? said = null;
-        try { CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, hooks); }
+        try { CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, hooks, archivedFirst: archivedFirst); }
         catch (CourseRestorer.RestoreException refused) { said = refused.Message; }
 
         if (faultCase["expectMoves"] is JsonArray expectMoves)
@@ -793,6 +1099,32 @@ public class RestoreWholeCourseContractTests : IDisposable
         }
 
         public SortedDictionary<string, string> CourseFiles() => FilesIn(Path.Combine(Courses, Code));
+
+        /// <summary>The mac's <c>secondsBeforeTheStart</c>: how much older than the archive's start every file of the course is dated.</summary>
+        public const int SecondsBeforeTheStart = 60;
+
+        /// <summary>
+        /// The course archived into courses\_backups\ICS3U\, as the door archives it before a restore
+        /// (the mac's <c>archiveTheCourse</c>): every file of the course dated <see cref="SecondsBeforeTheStart"/>
+        /// before the archive's start (made and changed), so the archive holds each as clearly older.
+        /// </summary>
+        public string ArchiveTheCourse()
+        {
+            string course = Path.Combine(Courses, Code);
+            string shelf = CourseArchiver.BackupsDirectory(Courses, Code);
+            Directory.CreateDirectory(shelf);
+            string archive = Path.Combine(shelf, "ICS3U_2026-11-14_031500.zip");
+            DateTime now = DateTime.UtcNow;
+            DateTime began = new(now.Year, now.Month, now.Day, now.Hour, now.Minute, now.Second, DateTimeKind.Utc);
+            DateTime older = began.AddSeconds(-SecondsBeforeTheStart);
+            foreach (string file in Directory.EnumerateFiles(course, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
+            {
+                File.SetCreationTimeUtc(file, older);
+                File.SetLastWriteTimeUtc(file, older);
+            }
+            CourseArchiver.ZipFolder(course, archive);
+            return archive;
+        }
 
         public SortedDictionary<string, string> BackupFiles() => FilesIn(_source);
 

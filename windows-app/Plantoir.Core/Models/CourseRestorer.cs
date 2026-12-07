@@ -108,7 +108,7 @@ public static class CourseRestorer
     /// is now archived first and left in place, then <see cref="RestoreBackup"/>,
     /// then the trail line, once it has happened. Throws as they do.
     /// </summary>
-    public static void RestoreWholeCourse(BackupItem item, Course? current, string coursesDirectory)
+    public static RestoreSwap.Restored RestoreWholeCourse(BackupItem item, Course? current, string coursesDirectory)
     {
         // The course held for the whole run, given back however it ends
         // (#899 W8b-19a1, the mac's restoreBackup: take first, then work): a
@@ -125,9 +125,10 @@ public static class CourseRestorer
         if (current is not null)
             archivedFirst = CourseArchiver.ArchiveCourseWithoutRemoving(current, coursesDirectory);
         // RestoreBackup's one call, told whether the course was archived first, so a stop says where it is.
-        RestoreWholeCourseFrom(item.FilePath, item.CourseCode, coursesDirectory, RestoreSwap.Hooks.Real, archivedFirst: archivedFirst);
+        var restored = RestoreWholeCourseFrom(item.FilePath, item.CourseCode, coursesDirectory, RestoreSwap.Hooks.Real, archivedFirst: archivedFirst);
         ActivityTrail.Note(ActivityTrail.Event.CourseRestoredFromABackup,
             RestoredTrailLine(item, archivedFirst, coursesDirectory));
+        return restored;
     }
 
     /// <summary>
@@ -136,11 +137,11 @@ public static class CourseRestorer
     /// says it. Restore from Backup…, Restore Whole Course, Get Ready's
     /// Restore Course and the Archived whole course all come through here.
     /// </summary>
-    internal static void RestoreWholeCourseFrom(string zipPath, string courseCode, string coursesDirectory, RestoreSwap.Hooks hooks,
+    internal static RestoreSwap.Restored RestoreWholeCourseFrom(string zipPath, string courseCode, string coursesDirectory, RestoreSwap.Hooks hooks,
         string? archivedFirst = null, bool fromArchived = false)
     {
         bool archived = archivedFirst is not null;
-        try { RestoreSwap.Restore(zipPath, courseCode, coursesDirectory, hooks, archivedFirst, fromArchived); }
+        try { return RestoreSwap.Restore(zipPath, courseCode, coursesDirectory, hooks, archivedFirst, fromArchived); }
         catch (RestoreSwap.Failure failure)
         {
             // Read from the course after the way back: a mix never has its settings (sequence step 17).
