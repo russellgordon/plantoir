@@ -1731,11 +1731,13 @@ public sealed partial class SectionDetailView : UserControl
             // Never while a Rename folder of the course is under way, in any
             // window (#899 W8b-19a2, the mac's AssistToolRunner 2797): asked
             // before the serving preview is stopped, and said under "Cannot
-            // Preview Yet" as the start's other refusals are.
+            // Preview Yet" as the start's other refusals are. Answered as soon
+            // as it is refused, then shown (as RunTheAutomatedStart does, #928
+            // review 2 M3): the runner and the assistant never wait on the OK.
             if (_window.Workspace.WorkspacePath is { } renamingIn
                 && CourseActivity.FolderRenameRefusal(renamingIn, _course.Code) is { } renaming)
             {
-                await ShowPreviewRefusal(renaming);
+                _ = ShowPreviewRefusal(renaming);
                 return renaming;
             }
             await StopPreviewIfRunningAsync();

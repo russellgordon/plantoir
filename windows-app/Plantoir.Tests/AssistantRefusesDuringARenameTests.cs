@@ -5,8 +5,8 @@ using Plantoir.Core.Models;
 namespace Plantoir.Tests;
 
 /// <summary>
-/// #899 W8b-19a3 (the mac's <c>AssistSiteWork</c> 161 and 278,
-/// <c>AssistToolRunner.bringThePreviewUpToDate</c> and
+/// #899 W8b-19a3 (the mac's <c>AssistSiteWork</c> 161 and 278 for the tools,
+/// its <c>bringThePreviewUpToDate</c> reached by <c>rebuild_preview</c> only, and
 /// <c>AssistSectionRestore</c>'s <c>folderRenameUnderWay</c>): while a Rename
 /// folder holds a course, the window's own assistant refuses its site work and
 /// its section restore before anything is asked, stopped or written, with

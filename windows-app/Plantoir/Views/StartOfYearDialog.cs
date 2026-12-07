@@ -166,6 +166,14 @@ public static class StartOfYearDialog
                               out StartOfYearStoppedPartWay? stop)
     {
         stop = null;
+        // Never while a Rename folder holds the course, in any window (#899
+        // W8b-19a4c), asked before the deploy: nothing written, no backup.
+        if (CourseActivity.FolderRenameRefusal(folder, course.Code) is { } renaming)
+        {
+            ActivityTrail.Note(ActivityTrail.Event.StartOfYearNotDone,
+                "did not get ready for the start of the year from the app — nothing was changed (folderRenameUnderWay)", course.Code, section);
+            return renaming;
+        }
         if (CourseActivity.IsPublishing(folder, course.Code))
         {
             ActivityTrail.Note(ActivityTrail.Event.StartOfYearNotDone,
@@ -230,6 +238,10 @@ public static class StartOfYearDialog
             StartOfYearSessionUndo.End(folder, course.Code, section);
             return StartOfYearWording.UndoHasEnded + " " + StartOfYearWording.Fill(StartOfYearWording.BackupHoldsIt, ("backup", backupName));
         }
+        // Never while a Rename folder holds the course (#899 W8b-19a4c), asked
+        // before the deploy; the undo is not ended (asked again once it ends).
+        if (CourseActivity.FolderRenameRefusal(folder, course.Code) is { } renaming)
+            return renaming;
         if (CourseActivity.IsPublishing(folder, course.Code))
             return StartOfYearWording.Fill(StartOfYearWording.DeployUnderWay, ("course", course.Code));
 
@@ -275,6 +287,10 @@ public static class StartOfYearDialog
         if (wouldPutBack.Count == 0) DialogButtons.AskWithNoDefault(dialog);
         AutomationProperties.SetAutomationId(dialog, "startOfYearUndoDialog");
         if (await show(dialog) != ContentDialogResult.Primary || folderMovedMeanwhile()) return null;
+        // Asked again at the press: a rename may have begun in another window
+        // while the sheet was up. Nothing is put back; the undo stays.
+        if (CourseActivity.FolderRenameRefusal(folder, course.Code) is { } renamingNow)
+            return renamingNow;
 
         var (putBack, left) = AssistWorkspace.UndoStartOfYear(entry.Written);
         StartOfYearSessionUndo.End(folder, course.Code, section);

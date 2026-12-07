@@ -241,7 +241,8 @@ public sealed class AssistToolRunner
         if (Surface == AssistSurface.LocalWindow && IsWriteTool(name) && SectionIsChangingFromTheMenu?.Invoke() == true)
             return Handed(AssistWording.SectionIsChangingFromTheMenu(_courseCode, _section.ToString(), CourseNoun));
 
-        // #899 W8b-19a3 (the mac's AssistSiteWork and bringThePreviewUpToDate):
+        // #899 W8b-19a3 (the mac's AssistSiteWork 161 and 278, for the tools;
+        // its bringThePreviewUpToDate is reached by rebuild_preview only):
         // while a Rename folder of this course is under way in any window, its
         // site work is refused here, before a question is asked, a preview
         // stopped or the server called. Reading tools still answer.
