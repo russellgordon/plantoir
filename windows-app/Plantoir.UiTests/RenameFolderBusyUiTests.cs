@@ -15,8 +15,8 @@ namespace Plantoir.UiTests;
 /// build's <c>--rename-folder-holds-its-plan-for-tests</c> holds every
 /// rename after its claim is taken and before its plan reads anything, until
 /// this test's release file exists. While it is held, window 2's Course
-/// Settings Save says <c>undo.wording.renameFolderUnderWay</c> on its status
-/// line, and Restore from Backup… shows that sentence in an alert and asks
+/// Settings Save is disabled with <c>undo.wording.renameFolderUnderWayMenuReason</c>
+/// on its status line (19b2), and Restore from Backup… shows that sentence in an alert and asks
 /// nothing; once the rename has ended, both go ahead. Every wait is on an
 /// element's state, never a fixed delay; the release file is created however
 /// the test ends, before the app is closed.
@@ -185,10 +185,14 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         Assert.True(renameButton is not null, "the sheet's Rename never became enabled");
         renameButton!.AsButton().Invoke();
 
-        // Save is refused on its own line with the one sentence.
-        ChangeANameAndSave(second!, "Held Rename Course");
-        Assert.True(Retry.WhileFalse(() => StatusOf(second!) == underWay, Patience).Result,
-                    $"Save's line reads \"{StatusOf(second!)}\", not the rename sentence");
+        // Save waits for the rename: disabled before the click, its line
+        // reading the menu reason (#899 W8b-19b2, which this class predates).
+        string menuReason = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "contracts", "shared-rules.json")))!
+            ["undo"]!["wording"]!["renameFolderUnderWayMenuReason"]!.ToString();
+        In(second!, "courseNameField", "Course name").AsTextBox().Text = "Held Rename Course";
+        Assert.True(Retry.WhileFalse(() => StatusOf(second!) == menuReason, Patience).Result,
+                    $"Save's line reads \"{StatusOf(second!)}\", not the rename reason");
+        Assert.False(In(second!, "saveButton", "Save").IsEnabled, "Save is enabled while the rename is held");
 
         // Restore from Backup… is refused in an alert with the one sentence, and asks nothing.
         PressRestoreFromBackup(second!, backupName);

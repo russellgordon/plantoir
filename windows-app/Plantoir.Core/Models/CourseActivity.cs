@@ -366,6 +366,21 @@ public static class CourseActivity
     public static string? FolderRenameRefusal(string folderPath, string courseCode) =>
         CourseIsRenamingAFolder(folderPath, courseCode) ? FolderRenameIsUnderWay(courseCode) : null;
 
+    /// <summary>
+    /// What a course's sidebar row says is under way, as its spinner's
+    /// accessible name and tooltip, or null when nothing is (#899 W8b-19b3,
+    /// the mac's <c>SidebarView.workUnderWay</c>): a Rename folder of the
+    /// course, <c>undo.wording.renameFolderUnderWaySidebarRow</c>. The mac's
+    /// "Saving a copy" for a copy is not built on Windows (a separate gap).
+    /// </summary>
+    public static string? WorkUnderWay(string folderPath, string courseCode) => null;
+
+    /// <summary>
+    /// The accessible name of the Rename sheet's spinner while the rename runs:
+    /// <c>undo.wording.renameFolderUnderWaySpinner</c>. The mac's <c>renamingSpinnerLabel</c>.
+    /// </summary>
+    public static string RenamingSpinnerLabel => "";
+
     /// <summary>True while a Rename folder of the course is under way, in any window. The mac's <c>courseIsRenamingAFolder</c>.</summary>
     public static bool CourseIsRenamingAFolder(string folderPath, string courseCode)
     {
