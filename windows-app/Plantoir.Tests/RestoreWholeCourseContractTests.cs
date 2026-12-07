@@ -591,6 +591,17 @@ public class RestoreWholeCourseContractTests : IDisposable
             string backups = CourseArchiver.BackupsDirectory(fixture.Courses, Code);
             bool kept = Directory.Exists(backups) && Directory.EnumerateDirectories(backups).Any();
             Assert.True(keptNode.GetValue<bool>() == kept, $"kept: expected {keptNode.GetValue<bool>()}, found {kept}");
+            if (keptNode.GetValue<bool>() && intruder is not null)
+            {
+                // The newcomer itself, by its content, at its path inside the course, in the
+                // newcomers' kept folder (keptFolders.names.newcomers): kept, never deleted.
+                string newcomer = intruder.Replace('/', Path.DirectorySeparatorChar);
+                bool newcomerKept = Directory.EnumerateDirectories(backups)
+                    .Where(folder => Path.GetFileName(folder).StartsWith(RestoreSwap.NewcomersKeptName(Code) + " ", StringComparison.Ordinal))
+                    .Select(folder => Path.Combine(folder, newcomer))
+                    .Any(file => File.Exists(file) && File.ReadAllText(file) == "intruder\n");
+                Assert.True(newcomerKept, $"the newcomer {intruder} is not in a '{RestoreSwap.NewcomersKeptName(Code)} <stamp>' folder");
+            }
         }
 
         if (faultCase["staging"]?.GetValue<string>() == "removed")
