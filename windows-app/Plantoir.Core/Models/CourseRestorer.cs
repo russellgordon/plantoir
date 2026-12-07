@@ -133,7 +133,15 @@ public static class CourseRestorer
         WholeCourseRestoreTrail.AskedWhen? asked = null, string? backupFileName = null)
     {
         if (FirstWholeCourseRefusal(WholeCourseRefusalFactsNow(workingFolder, courseCode, ownStaging, claim)) is { } refusal)
-            throw new RestoreException(RefusalSentence(refusal, workingFolder, courseCode));
+        {
+            // Noted where it is decided, which knows when it was asked (873-7b, the mac's restoreBackup); the
+            // engine's catch never notes it again.
+            if (asked is { } when && backupFileName is not null)
+                WholeCourseRestoreTrail.NoteDidNotGoAhead(WholeCourseRestoreTrail.Refused(refusal), courseCode, backupFileName, asked: when);
+            var refused = new RestoreException(RefusalSentence(refusal, workingFolder, courseCode));
+            refused.Data[WholeCourseRestoreTrail.Kind] = WholeCourseRestoreTrail.Refusal;
+            throw refused;
+        }
     }
 
     /// <summary>A refusal's name in <c>refusalCases</c>, or null for none.</summary>
@@ -241,13 +249,18 @@ public static class CourseRestorer
         WhileRestoringTheWholeCourse?.Invoke();
         // Asked the first time, before the archive (sequence 2): a refused restore leaves nothing archived. A
         // Rename folder under way first; one that begins after this cannot begin its swap.
-        RefuseIfAnyApplies(workingFolder, item.CourseCode, ownStaging: null, lease.Claim);
+        string backupFileName = Path.GetFileName(item.FilePath);
+        RefuseIfAnyApplies(workingFolder, item.CourseCode, ownStaging: null, lease.Claim, WholeCourseRestoreTrail.AskedWhen.BeforeTheArchive, backupFileName);
         // Room on the course's own disk for the archive and the unpacked backup, asked before the archive (sequence
         // 3), which is written to the same disk and would eat the room the unpack needs; an arrival archives nothing.
         string liveCourse = Path.Combine(coursesDirectory, item.CourseCode);
         string? archivedCourse = current is not null && Directory.Exists(liveCourse) ? liveCourse : null;
         if (SpaceShortfall(archivedCourse, item.FilePath, coursesDirectory) is { } shortfall)
+        {
+            // The line names no size (Russell, 2026-12-07, ruling 5), unlike the mac's "about … more needed".
+            WholeCourseRestoreTrail.NoteDidNotGoAhead(WholeCourseRestoreTrail.DidNotGoAhead.NotEnoughSpace, item.CourseCode, backupFileName);
             throw new RestoreException(RestoreWholeCourseWording.NotEnoughSpace(item.CourseCode, shortfall));
+        }
         string? archivedFirst = null;
         DateTime? archiveBegan = null;
         if (current is not null)
@@ -255,16 +268,22 @@ public static class CourseRestorer
             // The moment the archive begins, taken just before it: a file of the course written after it may not
             // be in the archive, so the restore keeps it rather than removing it with the copy it sets aside.
             archiveBegan = DateTime.UtcNow;
-            archivedFirst = CourseArchiver.ArchiveCourseWithoutRemoving(current, coursesDirectory);
+            try { archivedFirst = CourseArchiver.ArchiveCourseWithoutRemoving(current, coursesDirectory); }
+            catch
+            {
+                WholeCourseRestoreTrail.NoteDidNotGoAhead(WholeCourseRestoreTrail.DidNotGoAhead.OtherProblem, item.CourseCode, backupFileName);
+                throw;
+            }
         }
         JustAfterTheArchive?.Invoke();
         // The second time, after the archive (sequence 5): it can take a minute, and the archive stays when refused.
-        RefuseIfAnyApplies(workingFolder, item.CourseCode, ownStaging: null, lease.Claim);
+        RefuseIfAnyApplies(workingFolder, item.CourseCode, ownStaging: null, lease.Claim, WholeCourseRestoreTrail.AskedWhen.AfterTheArchive, backupFileName);
         // The third, immediately before the swapping record (sequence 13), with this restore's own staging folder,
         // whose record is written by then and is not counted; refused there, the staging goes and nothing moved.
         var hooks = RestoreSwap.Hooks.Real with
         {
-            BeforeTheSwap = staging => RefuseIfAnyApplies(workingFolder, item.CourseCode, staging, lease.Claim),
+            BeforeTheSwap = staging => RefuseIfAnyApplies(workingFolder, item.CourseCode, staging, lease.Claim,
+                WholeCourseRestoreTrail.AskedWhen.BeforeTheSwap, backupFileName),
         };
         // RestoreBackup's one call, told whether the course was archived first and when, so a stop says where it is.
         var restored = RestoreWholeCourseFrom(item.FilePath, item.CourseCode, coursesDirectory, hooks,
@@ -284,13 +303,29 @@ public static class CourseRestorer
         string? archivedFirst = null, bool fromArchived = false, DateTime? archiveBegan = null)
     {
         bool archived = archivedFirst is not null;
-        try { return RestoreSwap.Restore(zipPath, courseCode, coursesDirectory, hooks, archivedFirst, fromArchived, archiveBegan); }
+        string backupFileName = Path.GetFileName(zipPath);
+        RestoreSwap.Restored restored;
+        try { restored = RestoreSwap.Restore(zipPath, courseCode, coursesDirectory, hooks, archivedFirst, fromArchived, archiveBegan); }
         catch (RestoreSwap.Failure failure)
         {
+            // The one place the engine's failure is said, so its line goes here, once (873-7b).
+            WholeCourseRestoreTrail.NoteTheEngineFailure(failure, courseCode, backupFileName);
             // Read from the course after the way back: a mix never has its settings (sequence step 17).
             bool settingsAreBack = File.Exists(Path.Combine(coursesDirectory, courseCode, RestoreSwap.SettingsFileName));
             throw RestoreWholeCourseWording.Problem(failure, courseCode, settingsAreBack, archived);
         }
+        catch (Exception error)
+        {
+            // A refusal was noted where it was asked; the unpack's unreadable archive is the backup that could not be read.
+            object? kind = error.Data[WholeCourseRestoreTrail.Kind];
+            if (kind is not WholeCourseRestoreTrail.Refusal)
+                WholeCourseRestoreTrail.NoteDidNotGoAhead(kind is WholeCourseRestoreTrail.Unreadable
+                    ? WholeCourseRestoreTrail.DidNotGoAhead.Unreadable : WholeCourseRestoreTrail.DidNotGoAhead.OtherProblem,
+                    courseCode, backupFileName);
+            throw;
+        }
+        WholeCourseRestoreTrail.NoteWhatWasKept(restored, courseCode);
+        return restored;
     }
 
     /// <summary>
@@ -841,7 +876,7 @@ public static class CourseRestorer
                 catch { everyFileIsBack = false; }
             }
             if (!everyFileIsBack) throw new WayBackDidNotFinish();
-            throw new RestoreException(OneSectionRestoreWording.LeftAsItWas(sectionNumber, error.Message));
+            throw new RestoreException(OneSectionRestoreWording.LeftAsItWas(sectionNumber, RestoreSwap.ReasonWithoutStagingPaths(error)));
         }
         LeftOutFoldersKept kept = KeepWhatBackupsLeaveOut(folderName, asideSection, aside, courseDir);
         keepingWhatWasReplaced?.Invoke(aside);

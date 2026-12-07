@@ -24,6 +24,15 @@ public static class WholeCourseRestoreTrail
     /// <summary>When a refusal was asked (the mac's <c>AskedWhen</c>); <see cref="Phrase(AskedWhen)"/> says it.</summary>
     public enum AskedWhen { BeforeTheArchive, AfterTheArchive, BeforeTheSwap, WhenItBegan }
 
+    /// <summary>The key in an exception's <c>Data</c> that says what the trail already knows of it (873-7b).</summary>
+    public const string Kind = "Plantoir.WholeCourseRestoreTrail";
+
+    /// <summary>A refusal: its line was written where it was asked, never again by the engine's catch.</summary>
+    public const string Refusal = "refusal";
+
+    /// <summary>The unpack's unreadable archive: <c>the backup could not be read</c>.</summary>
+    public const string Unreadable = "unreadable";
+
     // MARK: - Functions
 
     /// <summary>The mac's <c>DidNotGoAhead</c> phrases, word for word.</summary>

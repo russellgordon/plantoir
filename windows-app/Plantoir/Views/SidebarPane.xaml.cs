@@ -1924,27 +1924,32 @@ public sealed partial class SidebarPane : UserControl
         if (Workspace.WorkspacePath is { } folder)
         {
             var refusalAtTheClick = CourseRestorer.FirstWholeCourseRefusal(CourseRestorer.WholeCourseRefusalFactsNow(folder, item.CourseCode));
-            switch (refusalAtTheClick)
+            (string Title, string Message)? saidAtTheClick = refusalAtTheClick switch
             {
-                case CourseRestorer.WholeCourseRefusal.FolderRenameUnderWay
-                    when CourseActivity.FolderRenameRefusal(folder, item.CourseCode) is { } renaming:
-                    await ShowError(CourseRestorer.BusyTitle(item.CourseCode), renaming);
-                    return nothing;
-                case CourseRestorer.WholeCourseRefusal.Busy:
-                    await ShowError(CourseRestorer.BusyTitle(item.CourseCode), CourseRestorer.BusyMessage);
-                    return nothing;
-                case CourseRestorer.WholeCourseRefusal.ClaudeIsRevisingTheCourseRestore
-                    when CourseActivity.AssistHoldRefusal(folder, item.CourseCode, CourseActivity.StructuralWork.Restore) is { } held:
-                    await ShowError(AssistWording.CourseIsAlreadyBeingRevised(item.CourseCode), held);
-                    return nothing;
+                CourseRestorer.WholeCourseRefusal.FolderRenameUnderWay
+                    when CourseActivity.FolderRenameRefusal(folder, item.CourseCode) is { } renaming =>
+                    (CourseRestorer.BusyTitle(item.CourseCode), renaming),
+                CourseRestorer.WholeCourseRefusal.Busy =>
+                    (CourseRestorer.BusyTitle(item.CourseCode), CourseRestorer.BusyMessage),
+                CourseRestorer.WholeCourseRefusal.ClaudeIsRevisingTheCourseRestore
+                    when CourseActivity.AssistHoldRefusal(folder, item.CourseCode, CourseActivity.StructuralWork.Restore) is { } held =>
+                    (AssistWording.CourseIsAlreadyBeingRevised(item.CourseCode), held),
                 // An unsettled or left-over restore, or another program's build (873-6a): in the alert a restore's
                 // failure is said in, by its own sentence, before anything is asked.
-                case CourseRestorer.WholeCourseRefusal.AnotherRestoreUnderWay
+                CourseRestorer.WholeCourseRefusal.AnotherRestoreUnderWay
                     or CourseRestorer.WholeCourseRefusal.AnEarlierRestoreDidNotFinish
-                    or CourseRestorer.WholeCourseRefusal.CourseIsBeingBuiltElsewhere:
-                    await ShowError(BackupProblemTitle.Restoring(item.CourseCode),
-                        CourseRestorer.RefusalSentence(refusalAtTheClick!.Value, folder, item.CourseCode));
-                    return nothing;
+                    or CourseRestorer.WholeCourseRefusal.CourseIsBeingBuiltElsewhere =>
+                    (BackupProblemTitle.Restoring(item.CourseCode),
+                        CourseRestorer.RefusalSentence(refusalAtTheClick!.Value, folder, item.CourseCode)),
+                _ => null,
+            };
+            if (saidAtTheClick is { } said)
+            {
+                // The trail's line for a refusal the teacher is shown at the click, asked before the archive (873-7b).
+                WholeCourseRestoreTrail.NoteDidNotGoAhead(WholeCourseRestoreTrail.Refused(refusalAtTheClick!.Value), item.CourseCode,
+                    Path.GetFileName(item.FilePath), asked: WholeCourseRestoreTrail.AskedWhen.BeforeTheArchive);
+                await ShowError(said.Title, said.Message);
+                return nothing;
             }
         }
 

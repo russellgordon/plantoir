@@ -50,6 +50,8 @@ public static class MenuSectionRestore
                 ActivityTrail.RestoredOneSectionFromTheMenuLine(Path.GetFileName(item.FilePath), Path.GetFileName(archive),
                     outcome.PagesMadeSinceHidden, outcome.PagesNotSaved),
                 item.CourseCode, sectionNumber);
+            ActivityTrail.NoteSectionRestoreKeptFiles(outcome.LeftOutFoldersKeptAt, outcome.LeftOutFoldersKept?.Count ?? 0,
+                item.CourseCode, sectionNumber);
             if (outcome.PagesNotPutBack > 0)
                 ActivityTrail.Note(ActivityTrail.Event.PageSettingsLeftAsTheyWere,
                     ActivityTrail.PageSettingsLeftAsTheyWereLine("putting the section back from a backup", outcome.PagesNotPutBack),

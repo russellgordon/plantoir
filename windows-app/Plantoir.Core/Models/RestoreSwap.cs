@@ -1143,7 +1143,9 @@ public static class RestoreSwap
             // whole-course engine says it as ranOutOfSpace; a section route still says the archive's sentence.
             string said = CourseRestorer.ArchiveUnreadable(ReasonWithoutStagingPaths(error));
             if (SaysTheDiskIsFull(error)) throw new DiskFilledWhileUnpacking(said);
-            throw new CourseRestorer.RestoreException(said);
+            var unreadable = new CourseRestorer.RestoreException(said);
+            unreadable.Data[WholeCourseRestoreTrail.Kind] = WholeCourseRestoreTrail.Unreadable;
+            throw unreadable;
         }
         return CourseRestorer.PayloadIn(unpacked, courseCode);
     }

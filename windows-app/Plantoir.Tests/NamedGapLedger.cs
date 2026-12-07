@@ -481,7 +481,7 @@ internal static class NamedGapLedger
     private const string Reason829 = "a lease whose start is in WHOLE seconds, compared on whole seconds (the one deploy.sh writes since the mac's #829), is #956's piece of v2.0.0 (Windows' issue for the mac's #829, now closed); until it lands nothing on Windows writes such a lease (deploy.ps1 takes none yet, and this app's own leases carry the start to the microsecond), so no hold here is read as gone this way";
     // The same hold, brought up to dev 39d83a0a7 (2026-11-18): stack 14's #901 piece 901a and #952.
     // The mac's #909 (2026-11-26): a whole-course restore staged, with a record and a settle at the next reading.
-    private const string Reason873 = "a whole-course restore with a record in courses/.internal/restoring and a settle at the next reading (the mac's #909, backups.restoreWholeCourse) is #873's piece of v2.0.0; Windows' whole-course restore is staged since 873-1a (unpacked into courses/.internal/restoring, settings out first and in last, a failed move put back), and since 873-4b the next reading settles what this computer's unfinished swapping, unpacking or stopped restore left and since 873-4c finishes this computer's done record (and since 873-5 settles only under its own claim and never moves by another computer's record), but it writes none of these events yet (873-7), so none of them is written here; the staged restore will also call UndoRestoreSetAside.SetAsideSteps with courses/<CODE> inside the list's lock it holds across its swap, once it has replaced files, and again at the settle of a done record (the mac's #899 restore piece, 873-8; the list's side landed in W8c-3a); and its one-section restore keeps the folders backups leave out beside the backups since 873-3c (the mac's #909, backups.restoreOneSection.leftOutFolders) and tells the teacher, but writes no 'section restore kept files' to the trail yet (873-7)";
+    private const string Reason873 = "a whole-course restore that a crash interrupted is settled at the next reading (the mac's #909, backups.restoreWholeCourse; since 873-4b on Windows), and the line that settle leaves, 'unfinished restore settled', is 873-7c's piece of #873: until it lands Windows writes none, though every restore said to the teacher leaves its own line at the restore since 873-7b";
     // #873 re-cut (2026-12-07): one reason per piece that owns the rest of restoreWholeCourse.
     private const string Reason873Shown = "what a teacher sees after a whole-course restore (its titles, the confirmation's last sentence, and what the kept folders take) is 873-9's piece of #873: until it lands Windows says none of these sentences (what was kept is said by the settle at the next reading since 873-4c, and 873-9 shows it)";
     private const string Reason912SmallBackupRestore = "a small backup, whose Media must be put back before anything moves (backups.sharedMedia), is #912's piece of v2.0.0: until it lands Windows makes no small backup and its restore reads no marker, so this replay lays none";
@@ -722,11 +722,7 @@ internal static class NamedGapLedger
              "The same stop in a preview (siteFiles.words.followLimitStoppedPreview), lifted the same way."),
         Owed(CredentialRequestsSaidDifferently, 921, V200, Reason921NetlifyStep, "netlifyToken"),
         // The mac's #909 (2026-11-26): the whole-course restore is staged.
-        Owed(ActivityTrailEvents, 873, V200, Reason873,
-             "course restore left as it was", "course restore stopped part way",
-             "unfinished restore settled", "course restore kept files",
-             // The mac's #909 (2026-11-26): a one-section restore keeps the left-out folders beside the backups.
-             "section restore kept files"),
+        Owed(ActivityTrailEvents, 873, V200, Reason873, "unfinished restore settled"),
 
         // #873 re-cut (2026-12-07): the whole-course restore's fault cases and sentences, held by the piece that owns each.
         Owed(RestoreWholeCourseFaultCases, 912, V200, Reason912SmallBackupRestore,
