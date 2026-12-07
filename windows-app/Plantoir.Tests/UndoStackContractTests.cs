@@ -488,6 +488,43 @@ public sealed class UndoStackContractTests
                     if (outcome.Cleared is { } reason) Clearings.Add((reason, outcome.ClearedSeq!.Value));
                     return;
                 }
+                case "newestSegmentGoesWhileRead":
+                {
+                    // #1004-a: an undo whose reader lists the segments, then
+                    // finds the newest taken away before it opens it; the
+                    // segment comes back once the undo has answered, as a sync
+                    // service puts a file back.
+                    string listFolder = _scribe.JournalFolder;
+                    IReadOnlyList<(int Number, string Path)> segments = _scribe.Journal.Segments();
+                    Assert.True(segments.Count > 0, "no segment to take away");
+                    string newestPath = segments[^1].Path;
+                    string awayPath = Path.Combine(Path.GetDirectoryName(listFolder)!, "segment-away");
+                    bool taken = false;
+                    _scribe.Journal.AfterTheSegmentsAreListed = listed =>
+                    {
+                        if (!taken && string.Equals(Path.GetFullPath(listed), Path.GetFullPath(listFolder), StringComparison.OrdinalIgnoreCase))
+                        {
+                            taken = true;
+                            File.Move(newestPath, awayPath);
+                        }
+                    };
+                    UndoScribe.Outcome outcome;
+                    try { outcome = _scribe.Undo(); }
+                    finally { _scribe.Journal.AfterTheSegmentsAreListed = null; }
+                    if (taken) File.Move(awayPath, newestPath);
+                    Assert.True(taken, "the undo never listed the segments");
+                    Last = outcome.Name;
+                    if (outcome.Cleared is { } reason) Clearings.Add((reason, outcome.ClearedSeq!.Value));
+                    return;
+                }
+                case "aSegmentNamedWithOtherDigits":
+                    // #1004-b: journal- and six ARABIC-INDIC digits (U+0660
+                    // five times, then U+0662) and .jsonl: not a segment.
+                    StepFromAnotherVersion("", segmentNamed: "journal-\u0660\u0660\u0660\u0660\u0660\u0662.jsonl");
+                    return;
+                case "stepWithAMadeAtThatIsNotAMoment":
+                    StepFromAnotherVersion("", madeAtText: "yesterday");
+                    return;
                 case "moveTheMarker":
                 {
                     if (_scribe.Page("A", UndoKindsForTheCases.MarkerFrom) is null && _scribe.Page("A", UndoKindsForTheCases.MarkerTo) is null)
@@ -806,7 +843,15 @@ public sealed class UndoStackContractTests
             _held.Push((seq, after));
         }
 
-        private void StepFromAnotherVersion(string variant)
+        /// <summary>
+        /// A step as another version writes it (the mac's
+        /// <c>stepFromAnotherVersion</c>): <paramref name="variant"/> changes
+        /// what the step holds ("" for none); <paramref name="madeAtText"/>
+        /// replaces its <c>madeAt</c> and writes the begin raw;
+        /// <paramref name="segmentNamed"/> writes the begin and applied lines
+        /// alone into a file of that name in the list's folder, p1 unchanged.
+        /// </summary>
+        private void StepFromAnotherVersion(string variant, string? segmentNamed = null, string? madeAtText = null)
         {
             byte[] after = Flipped("A", _p1);
             long seq = _scribe.Fold().NextSeq;
@@ -837,7 +882,26 @@ public sealed class UndoStackContractTests
                         ops.Add(new JsonObject { ["kind"] = "createTree", ["path"] = path, ["listingSha"] = empty.Sha, ["blobs"] = new JsonArray(empty.Sha) });
                     break;
                 }
+                case "": break;
                 default: Assert.Fail("a variant this replay does not know: " + variant); break;
+            }
+            if (madeAtText is not null) step["madeAt"] = madeAtText;
+            if (segmentNamed is not null || madeAtText is not null)
+            {
+                string moment = UndoMoment.Format(_scribe.Clock.GetUtcNow());
+                begin["v"] = 1;
+                begin["at"] = moment;
+                var applied = new JsonObject { ["v"] = 1, ["seq"] = seq, ["event"] = "applied", ["at"] = moment };
+                if (segmentNamed is not null)
+                {
+                    File.WriteAllText(Path.Combine(_scribe.JournalFolder, segmentNamed),
+                                      begin.ToJsonString() + "\n" + applied.ToJsonString() + "\n", new UTF8Encoding(false));
+                    return;
+                }
+                _scribe.AppendRaw(begin.ToJsonString());
+                _scribe.WritePage("A", _p1, after);
+                _scribe.AppendRaw(applied.ToJsonString());
+                return;
             }
             _scribe.Append(begin);
             _scribe.WritePage("A", _p1, after);

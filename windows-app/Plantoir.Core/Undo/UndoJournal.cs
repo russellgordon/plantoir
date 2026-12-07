@@ -54,7 +54,7 @@ internal sealed record UndoReading
 /// </summary>
 internal sealed class UndoJournal
 {
-    private static readonly Regex SegmentName = new(@"^journal-(\d{6})\.jsonl$", RegexOptions.CultureInvariant);
+    private static readonly Regex SegmentName = new(@"^journal-([0-9]{6})\.jsonl$", RegexOptions.CultureInvariant);
 
     /// <summary>The live wait for the lock (<c>rule.oneLock</c>: 2 seconds).</summary>
     internal static readonly TimeSpan LiveWait = TimeSpan.FromSeconds(2);
@@ -415,6 +415,14 @@ internal sealed class UndoJournal
     }
 
     /// <summary>
+    /// A seam for tests (the mac's <c>UndoKillPoints.afterTheSegmentsAreListed</c>):
+    /// called by <see cref="Read"/> with the list's folder once the segments
+    /// are listed and before any is opened. An instance member, never a static
+    /// (test classes run in parallel). Nothing in the app sets it.
+    /// </summary>
+    internal Action<string>? AfterTheSegmentsAreListed { get; set; }
+
+    /// <summary>
     /// Reads and folds the whole journal. A file of the list that is there
     /// and cannot be read, a folder that cannot be listed, or a NEWEST segment
     /// gone since the listing makes a reading that is not fresh (the mac's
@@ -455,6 +463,7 @@ internal sealed class UndoJournal
             {
                 return new UndoReading { Folded = _lastRead, IsFresh = false };
             }
+            AfterTheSegmentsAreListed?.Invoke(Folder);
             var numbers = segments.Select(s => s.Number).ToList();
             bool readOn = CanReadOn;
             ReadOutcome outcome = readOn ? ReadSegments(segments, _cache) : ReadOutcome.Invalid;
