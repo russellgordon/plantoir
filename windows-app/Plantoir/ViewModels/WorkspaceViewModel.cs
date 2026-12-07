@@ -391,10 +391,10 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
                 // by plantoir-mcp.exe, which runs no Reload.
                 try
                 {
-                    string courses = Workspace.CoursesDirectory(_state.FolderPath);
-                    var said = RestoreSettle.Sentences(RestoreSettle.Settle(courses));
+                    string coursesFolder = Workspace.CoursesDirectory(_state.FolderPath);
+                    var said = RestoreSettle.Sentences(RestoreSettle.Settle(coursesFolder));
                     // Another computer's unfinished restore, its course missing here: said once per window (873-5).
-                    said.AddRange(RestoreSettle.UnfinishedOnAnotherComputer(courses, _restoresElsewhereAlreadyTold, DateTime.UtcNow));
+                    said.AddRange(RestoreSettle.UnfinishedOnAnotherComputer(coursesFolder, _restoresElsewhereAlreadyTold, DateTime.UtcNow));
                     UnfinishedRestoresSaid = said;
                 }
                 catch (Exception error)
