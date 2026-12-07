@@ -1,6 +1,6 @@
 # 873-7c: every restore the next reading settles leaves its line on the activity trail, and the contract stops saying Windows owes the staged restore (#873, the mac's #909), 2026-12-07
 
-Branch `issue/873-7c-the-trail-at-the-reading`, stacked on `issue/873-5f-one-settler-takes-a-claim` at 7b3f6b5b4 (the prompt's base; the brief named 7b, written before 5 to 5f). Tests first: 875ad26ed (the trail at the reading, built in VM A before any push) and 7f34b257c (review 3a LOW 1, carried here at the coordinator's word). Code: 86b2c4c6d, fef677fe9 (LOW 1). Contract prose: 23b48fdb3.
+Branch `issue/873-7c-the-trail-at-the-reading`, stacked on `issue/873-5f-one-settler-takes-a-claim` at 7b3f6b5b4 (the prompt's base; the brief named 7b, written before 5 to 5f). Tests first: 875ad26ed (the trail at the reading) and d13401e9c (review 3a LOW 1, carried here at the coordinator's word), each built in VM A before any push. Code: a5bf5eef5, ce4383605 (LOW 1). Contract prose: 324703393.
 
 ## For PROGRESS
 
@@ -39,7 +39,9 @@ A whole-course failure before anything moved is noted "it could not finish", nev
 
 ## Red lines and runs (VM A)
 
-See the hand-back totals; recorded below once run.
+Red: at 875ad26ed `RestoreSettleTests` 7 failed of 44 (every new test, no line written); at d13401e9c `RestoreTrailTests` 1 failed of 11 (`AFailureBeforeAnythingMovedWritesItCouldNotFinish`). All three builds succeeded at each.
+
+At 31f632a6c (app x64, tests and UI tests built): `RestoreSettleTests` 44/44, `RestoreTrailTests` 11/11, `RestoreWholeCourseContractTests` 110/110, `ActivityTrailWiringTests` 4/4, `ContractTests` filter 1632/1633 (the one is `EveryQuestionTheMacDeployLauncherAsksIsGuardedAtTheTopLevel`, #1034, red on `dev`), `NamedGapLedgerTests` 8/8, `UndoWriterScanTests` 5/5, `UndoOpKindsContractTests` 78/78.
 
 ## Must-fail lines
 
