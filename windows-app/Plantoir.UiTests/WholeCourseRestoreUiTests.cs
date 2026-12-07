@@ -293,7 +293,9 @@ public class WholeCourseRestoreUiTests
             File.WriteAllText(release, "");
             Assert.True(Retry.WhileFalse(() => app.FindOrNull("sidebar-" + Code + "-work", TimeSpan.Zero) is not { IsOffscreen: false } shown
                                                || string.IsNullOrEmpty(shown.Name), TimeSpan.FromSeconds(60)).Result,
-                        "the row's spinner did not go once the archive was made");
+                        "the row's spinner did not go once the archive was made; it reads \""
+                        + (app.FindOrNull("sidebar-" + Code + "-work", TimeSpan.Zero)?.Name ?? "(none)") + "\"; archived "
+                        + ArchivedCount(app) + "; dialog " + (app.OpenDialog() is { } open ? open.Name + ": " + string.Join(" | ", DrivenApp.TextsUnder(open)) : "none"));
             Assert.True(Retry.WhileFalse(() => ArchivedCount(app) == 1, TimeSpan.FromSeconds(60)).Result, "the course was not archived");
             if (app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton")) is { } ok) ok.AsButton().Invoke();
             app.SelectCourse(Code);
