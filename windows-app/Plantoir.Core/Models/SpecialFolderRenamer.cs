@@ -71,6 +71,35 @@ public sealed record RenameOutcome(
 /// </summary>
 public static class SpecialFolderRenamer
 {
+#if DEBUG
+    /// <summary>
+    /// A UI test's (#899 W8b-19a4a): when set, every <c>Rename</c> holds after
+    /// its claim is taken and before its plan reads anything, until this
+    /// release file exists. Set only by the app's own test argument, read in
+    /// <c>App.xaml.cs</c>'s Debug block, which exists only in a Debug build:
+    /// compiled out of a Release build, so no teacher reaches it.
+    /// </summary>
+    public static string? HoldsItsPlanForTestsUntil { get; set; }
+
+    /// <summary>Raised as a held plan begins to wait (a test's probe); a Debug build only.</summary>
+    public static event Action? PlanIsHeldForTests;
+
+    /// <summary>The hold itself: waits on the release file's creation, never a sleep or a poll.</summary>
+    private static void HoldThePlanForTests()
+    {
+        string? release = HoldsItsPlanForTestsUntil;
+        if (release is null) return;
+        using var released = new System.Threading.ManualResetEventSlim(false);
+        using var watcher = new FileSystemWatcher(Path.GetDirectoryName(Path.GetFullPath(release))!, Path.GetFileName(release));
+        watcher.Created += (_, _) => released.Set();
+        watcher.Renamed += (_, _) => released.Set();
+        // Watching first, then looking once: a file made in between is seen by one or the other.
+        watcher.EnableRaisingEvents = true;
+        PlanIsHeldForTests?.Invoke();
+        if (!File.Exists(release)) released.Wait();
+    }
+#endif
+
     /// <summary>Names Plantoir keeps for itself.</summary>
     private const string MediaFolderName = "Media";
 
@@ -435,6 +464,9 @@ public static class SpecialFolderRenamer
         string oldName, string newName, FolderScope scope, string courseDirectory, IReadOnlyList<int> sectionNumbers,
         SettingsChange? settings, bool finishing, UndoForThisProcess? undo, UndoDoor? door, Func<bool>? swapBegins = null)
     {
+#if DEBUG
+        HoldThePlanForTests();
+#endif
         bool swapAsked = false;
         IReadOnlyList<(string From, string To, int? Section)> moves = finishing
             ? new List<(string, string, int?)>()
