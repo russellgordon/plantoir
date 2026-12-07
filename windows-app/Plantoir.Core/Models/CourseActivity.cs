@@ -338,19 +338,25 @@ public static class CourseActivity
     }
 
     /// <summary>
-    /// The one place a rename passes from planning to its swap: refused while
-    /// a whole-course restore of the same course is under way in any window,
-    /// and when the claim is no longer held. The mac's
-    /// <c>FolderRenameRun.swapBegins</c>, less its quit half (20b's).
+    /// The one place a rename passes from planning to its swap: refused once
+    /// the close has gone ahead (THE flag, <see cref="QuitGoingAhead.HasGoneAhead"/>,
+    /// #899 W8b-20b2), while a whole-course restore of the same course is
+    /// under way in any window, and when the claim is no longer held; refused,
+    /// nothing is marked. The mac's <c>FolderRenameRun.swapBegins</c>.
     /// </summary>
     public static bool RenameSwapBegins(FolderRenameClaim claim)
     {
         // The restore check and the swap mark in one turn of the gate, as the
         // mac's are in one main-actor turn (19a1's review, LOW 1): a restore
         // that takes its claim in between can no longer go ahead beside it.
+        // THE flag is read in the same entry (#899 W8b-20b2): the close sets
+        // it before it asks, under this gate, whether a swap is under way, so
+        // a swap either begins before that question (and is waited for) or
+        // reads the flag set (and is refused, writing nothing).
         bool swapBegan;
         lock (_gate)
         {
+            if (QuitGoingAhead.Shared.HasGoneAhead) return false;
             if (CourseIsBeingRestoredLocked(claim.FolderPath, claim.CourseCode)) return false;
             if (!MarkSwappingLocked(claim, out swapBegan)) return false;
         }

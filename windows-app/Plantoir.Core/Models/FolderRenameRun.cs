@@ -51,7 +51,7 @@ public sealed class FolderRenameRun
     /// sheet's Rename is disabled, in its standard disabled state, whenever
     /// this is false, and the press starts nothing then too.
     /// </summary>
-    public static bool RenameCanStart(bool renaming, QuitGoingAhead quit) => !renaming;
+    public static bool RenameCanStart(bool renaming, QuitGoingAhead quit) => !renaming && !quit.HasGoneAhead;
 
     /// <summary>Every run under way, in any window (a copy).</summary>
     public static IReadOnlyList<FolderRenameRun> RunsUnderWay()
