@@ -202,7 +202,8 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
 
         // The sheet: its spinner, named by the contract; the field and Rename disabled.
         var spinner = app.Find("renameSpinner", "the Rename sheet's spinner");
-        Assert.Equal(spinnerWord, NameOf(spinner));
+        Assert.True(Retry.WhileFalse(() => NameOf(spinner) == spinnerWord, Patience).Result,
+                    $"the sheet's spinner is named \"{NameOf(spinner)}\", not \"{spinnerWord}\"");
         Assert.True(Retry.WhileTrue(() => EnabledOrFalse(app.Find("renameField", "the new name")), Patience).Result is false,
                     "the name field stayed enabled while the rename runs");
         Assert.False(EnabledOrFalse(app.OpenDialog()!.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!),
@@ -210,7 +211,8 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
 
         // Window 2: the course's row shows its spinner, named by the contract.
         var rowSpinner = In(second!, RowSpinnerId, "the course row's spinner");
-        Assert.Equal(rowWord, NameOf(rowSpinner));
+        Assert.True(Retry.WhileFalse(() => NameOf(rowSpinner) == rowWord, Patience).Result,
+                    $"the row's spinner is named \"{NameOf(rowSpinner)}\", not \"{rowWord}\"");
 
         // 19b1: the course menu's Rename is disabled, the reason beneath.
         var menuDuring = CourseMenuIn(second!, reason);
