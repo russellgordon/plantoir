@@ -358,6 +358,40 @@ public static class CourseActivity
         return true;
     }
 
+    /// <summary>
+    /// THE halt's decision (#899 W8b-20a2; called only by
+    /// <see cref="FolderRenameRun.HaltIfStillPlanning"/>): in ONE entry of
+    /// the gate, as <see cref="RenameSwapBegins"/> decides in one, it refuses
+    /// a claim whose swap has begun, and otherwise ends the claim (the course
+    /// is given back at once) and cancels the plan's token. So a halt lands
+    /// either before the swap (the swap is then refused to the ended claim,
+    /// and the rename writes nothing) or after it (the halt is refused).
+    /// True for a claim already ended: nothing is left to halt.
+    /// </summary>
+    internal static bool EndFolderRenameIfStillPlanning(FolderRenameClaim claim, CancellationTokenSource halting)
+    {
+        bool ended;
+        lock (_gate)
+        {
+            if (_folderRenames.Contains(claim) && claim.IsSwapping) return false;
+            ended = _folderRenames.Remove(claim);
+            halting.Cancel();
+        }
+        if (ended) FolderRenameChanged?.Invoke();
+        return true;
+    }
+
+    /// <summary>
+    /// Whether a rename holding <paramref name="claim"/> may still be halted:
+    /// the sheet's Cancel is enabled exactly then (the mac's
+    /// <c>canBeHalted</c>). True with no claim or an ended one.
+    /// </summary>
+    public static bool FolderRenameCanBeHalted(FolderRenameClaim? claim)
+    {
+        if (claim is null) return true;
+        lock (_gate) return !(_folderRenames.Contains(claim) && claim.IsSwapping);
+    }
+
     /// <summary>Records that a rename has ended, however it ended. Safe to call twice. The mac's <c>endFolderRename</c>.</summary>
     public static void EndFolderRename(FolderRenameClaim claim)
     {
