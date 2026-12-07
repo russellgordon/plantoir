@@ -32,7 +32,7 @@ Branch `issue/873-9d3-preview-and-deploy-wait-for-the-copy`, stacked on `origin/
 
 `CopyGreysPreviewAndDeployTests` 7 of 9 failed: `CopyingGreysPreviewAndDeployWithTheOrdinaryTips`, `RefreshChromePassesTheOneCopyFactToBothButtons`, `TheViewHearsTheCopyMarkAndLetsGoOfIt`, `PreviewsPressReturnsSayingNothingAfterTheStopLine`, `DeploySaysCannotDeployYetWithTheCopySentenceBeforeTheRename`, and both rows of `TheAssistantsPreviewAndRebuildAnswerTheCopyWithNoDialogBeforeAnythingIsStopped`. Green at the stub, as expected: `ARunningPreviewStaysLiveAsStopPreviewWhileCopying`, `NotCopyingChangesNothing`.
 
-The UI test `WholeCourseRestoreUiTests.WhileTheArchiveIsMadeTheCoursesPreviewAndDeployAreGreyedAndAnotherCoursesAreNot` was not seen red, and cannot be: the whole-course restore holds the course's `Building` lease for its whole run (`CourseRestorer.cs` 311), so `IsBuildingElsewhere` already greys both buttons during its archive (with the "being built" tip). It guards the look (greyed for the course, enabled for another course, enabled after) but cannot tell the copy fact from the lease; the unit pins are what turn red. No test seam holds Back Up Now or the one-section restore, where the copy fact alone greys.
+The UI test `WholeCourseRestoreUiTests.WhileTheArchiveIsMadeTheCoursesPreviewAndDeployAreGreyedAndAnotherCoursesAreNot` was not seen red. Corrected by 873-9d3f (review 3e LOW 1): it CAN turn red. The restore's own `Building` lease greys nothing in its own app (`CourseActivity.IsBuildingElsewhere` is `WorkLease.IsHeld`, through `HeldBy`, which drops this process's pid), so the copy fact alone greys both buttons during the archive. Its released check selects the section again, so it does not see the redraw when the copy ends.
 
 ## Runs
 
@@ -44,7 +44,7 @@ VM A, once each, at 2d11da084 (both builds: the UI run builds the app, the unit 
 
 1. `SectionButtons.Preview` ignores `copying`: `CopyGreysPreviewAndDeployTests.CopyingGreysPreviewAndDeployWithTheOrdinaryTips`.
 2. `SectionButtons.Deploy` ignores `copying`: the same test, at its Deploy assertion.
-3. `RefreshChrome` passes `false`: `RefreshChromePassesTheOneCopyFactToBothButtons` (a unit pin, not the UI row: see above, the UI test cannot see it).
+3. `RefreshChrome` passes `false`: the UI test above (`"suite": "ui"`, corrected by 873-9d3f); row 6, the same change, keeps the unit pin `RefreshChromePassesTheOneCopyFactToBothButtons`.
 4. The subscription to `CopyMarkChanged` removed: `TheViewHearsTheCopyMarkAndLetsGoOfIt` (the UI test's released check reselects the section after the restore, so it cannot see this either).
 5. `DeployAsync`'s copy refusal removed: `DeploySaysCannotDeployYetWithTheCopySentenceBeforeTheRename`.
 
