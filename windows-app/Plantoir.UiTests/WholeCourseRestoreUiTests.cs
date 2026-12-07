@@ -190,7 +190,9 @@ public class WholeCourseRestoreUiTests
 
     // 873-9d1 (Russell's ruling 4; the mac's SidebarView.swift CourseRowLabel 2555 to 2612): while a whole-course
     // restore's archive is made the course's row shows the small spinner named "Saving a copy", and the course's
-    // Back Up Now and Remove Course are greyed; another course's are not. The Debug build's
+    // Back Up Now and Remove Course are greyed; another course's are not; the backup's pane draws its Restore… greyed
+    // and the menu bar's Restore from Backup… is greyed (the mac's restoreOfABackupWaits and isBeingCopied,
+    // WorkspaceModel.swift 2446 and 2459). The Debug build's
     // --whole-course-restore-holds-its-archive-for-tests holds the archive, once written, until the release file exists.
 
     private const string OtherCode = "WCS3U";
@@ -210,6 +212,43 @@ public class WholeCourseRestoreUiTests
         Assert.True(Retry.WhileFalse(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(itemAutomationId)) is null, Patience).Result,
                     "Escape did not close the Course menu");
         return enabled;
+    }
+
+    /// <summary>
+    /// Whether a turning spinner's UI Automation name is <paramref name="word"/>. WinUI's own ProgressRing peer
+    /// puts its localized indeterminate status before the name it is given while the ring is active
+    /// ("Busy Saving a copy", measured in VM A; RenameFolderUnderWayUiTests reads "Busy Renaming" the same way).
+    /// </summary>
+    private static bool SpinnerIsNamed(AutomationElement spinner, string word)
+    {
+        string name;
+        try { name = spinner.Properties.Name.ValueOrDefault ?? ""; }
+        catch (System.Runtime.InteropServices.COMException) { name = ""; }
+        return name == word || name.EndsWith(" " + word, StringComparison.Ordinal);
+    }
+
+    /// <summary>Selects the backup's sidebar row in the main window; its pane shows a Restore… button.</summary>
+    private static void SelectTheBackup(DrivenApp app, string backupName)
+    {
+        CopyAPageEscapeUiTests.Front(app);
+        var group = app.Find("backupsGroup", "the Backups group");
+        if (group.Patterns.ExpandCollapse.IsSupported
+            && group.Patterns.ExpandCollapse.Pattern.ExpandCollapseState.Value != ExpandCollapseState.Expanded)
+            group.Patterns.ExpandCollapse.Pattern.Expand();
+        var row = app.FindOrNull("backup-" + backupName, Patience);
+        Assert.True(row is not null, "the sidebar does not list the backup");
+        app.ClickMiddleOf(row!);
+        Assert.True(Retry.WhileNull(() => PaneRestore(app), Patience).Result is not null, "the backup's pane shows no Restore… button");
+    }
+
+    private static AutomationElement? PaneRestore(DrivenApp app) =>
+        app.Window.FindFirstDescendant(cf => cf.ByName("Restore…").And(cf.ByControlType(ControlType.Button)));
+
+    /// <summary>Whether the pane's Restore… is drawn now and is enabled as <paramref name="enabled"/> says (read afresh each time).</summary>
+    private static bool PaneRestoreIs(DrivenApp app, bool enabled)
+    {
+        try { return PaneRestore(app) is { } restore && restore.IsEnabled == enabled; }
+        catch (System.Runtime.InteropServices.COMException) { return false; }
     }
 
     [UiFact]
@@ -234,7 +273,7 @@ public class WholeCourseRestoreUiTests
             // The row's spinner, named by the one constant.
             var spinner = Retry.WhileNull(() => app.FindOrNull("sidebar-" + Code + "-work", TimeSpan.Zero), TimeSpan.FromSeconds(60)).Result;
             Assert.True(spinner is not null, "the course's row shows no spinner while its archive is made");
-            Assert.True(Retry.WhileFalse(() => spinner!.Name == CourseActivity.SavingACopySidebarRow, Patience).Result,
+            Assert.True(Retry.WhileFalse(() => SpinnerIsNamed(spinner!, CourseActivity.SavingACopySidebarRow), Patience).Result,
                         $"the row's spinner is named \"{spinner!.Name}\", not \"{CourseActivity.SavingACopySidebarRow}\"");
 
             // The course's Back Up Now and Remove Course are greyed; another course's Back Up Now is not.
@@ -243,6 +282,12 @@ public class WholeCourseRestoreUiTests
             Assert.False(CourseMenuItemEnabled(app, "courseRemoveCourse"), "Remove Course is enabled while a copy of the course is made");
             app.SelectCourse(OtherCode);
             Assert.True(CourseMenuItemEnabled(app, "courseBackUpNow"), "another course's Back Up Now is greyed");
+
+            // The backup's pane draws its Restore… greyed, and the menu bar's Restore from Backup… is greyed.
+            SelectTheBackup(app, name);
+            Assert.True(Retry.WhileFalse(() => PaneRestoreIs(app, enabled: false), Patience).Result,
+                        "the backup's pane draws Restore… enabled while a copy of its course is made");
+            Assert.False(CourseMenuItemEnabled(app, "courseRestoreFromBackup"), "Restore from Backup… is enabled while a copy of the course is made");
 
             // Released: the restore finishes, the spinner goes, and the course's acts come back.
             File.WriteAllText(release, "");
@@ -254,6 +299,9 @@ public class WholeCourseRestoreUiTests
             app.SelectCourse(Code);
             Assert.True(CourseMenuItemEnabled(app, "courseBackUpNow"), "Back Up Now stayed greyed after the restore");
             Assert.True(CourseMenuItemEnabled(app, "courseRemoveCourse"), "Remove Course stayed greyed after the restore");
+            SelectTheBackup(app, name);
+            Assert.True(Retry.WhileFalse(() => PaneRestoreIs(app, enabled: true), Patience).Result, "the backup's pane drew Restore… greyed after the restore");
+            Assert.True(CourseMenuItemEnabled(app, "courseRestoreFromBackup"), "Restore from Backup… stayed greyed after the restore");
         }
         finally
         {
