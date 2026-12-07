@@ -16,7 +16,7 @@ Branch `issue/785b-6a-a-small-backup-restores-with-its-pictures`, base 253787dc5
 
 ## Recovery after a kill
 
-Checked on the branch: `putMediaBack` runs at `RestoreSwap.swift` 1097, before the record's `swapping` write (about 1141), so every move the record lists already carries the pictures, and a settle (which never unpacks) finishes or puts back a small restore exactly as a whole one. No code, no kill test (ANSWERS).
+Checked on the branch: `putMediaBack` runs at `RestoreSwap.swift` 1104, before the record's `swapping` write at 1144, so every move the record lists already carries the pictures, and a settle (which never unpacks) finishes or puts back a small restore exactly as a whole one. No code, no kill test (ANSWERS).
 
 ## Must-fail lines
 
