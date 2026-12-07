@@ -44,3 +44,7 @@ No parked question. No `contracts/` change, no Mac change.
 5. The tests-first commit compiled (it ran on VM A); its red tests are named above, and the two rows that passed at once are said so.
 6. Every must-fail `old` is ASCII and occurs exactly once at the head (`git grep -cF`).
 7. No run left going; VM A's lock was mine and is released; VM A parked (suspended on 02).
+
+## Must-fail row 3, corrected (2026-12-07)
+
+The first row 3 (`times[step.Seq] = running ?? DateTimeOffset.MinValue;`) changed nothing the `stepWithAMadeAtThatIsNotAMoment` case reaches: there the unreadable step sits on a readable one, so `running` is never null and the step takes the step before's time either way (0 of 125 failed). The row now breaks what the case judges, in the same function: a step whose `madeAt` is not a moment gets the oldest moment instead of the step before's time (`times[step.Seq] = step.Step.MadeAt is null ? DateTimeOffset.MinValue : running!.Value;`). Product and test unchanged.
