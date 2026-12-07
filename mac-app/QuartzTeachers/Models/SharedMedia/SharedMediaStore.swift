@@ -1,6 +1,7 @@
 import CryptoKit
 import Darwin
 import Foundation
+import os
 
 /// The working folder's shared store of Media files, which lets a backup
 /// Plantoir makes on its own keep each picture ONCE (#785).
@@ -281,6 +282,10 @@ nonisolated struct SharedMediaStore: Sendable {
     /// either.
     static let mostMediaEntries: Int = 200_000
 
+    /// Which kept-everything lines this run of the app has written, by the
+    /// store's path and the reason's words.
+    private static let keptLinesWritten: OSAllocatedUnfairLock<Set<String>> = OSAllocatedUnfairLock(initialState: [])
+
     // MARK: - Computed properties
 
     var backupsURL: URL {
@@ -394,6 +399,9 @@ nonisolated struct SharedMediaStore: Sendable {
     ///    (0.02 s against 0.25 s for 526 MB) and rejected: a picture edited
     ///    by a tool that keeps its date would be restored as the old one.
     /// 3. A pending list names every checksum, before anything is copied.
+    ///    This computer's sweep record then forgets when it first found any
+    ///    of them unneeded: they are needed again, so the wait starts afresh
+    ///    the next time a sweep finds them unneeded (785b-8 review 1, L1).
     /// 4. Each file not already kept is copied into the store under a
     ///    temporary name, checked against its checksum, and only then moved
     ///    to its name. A copy that does not match fails the backup. A kept
@@ -510,6 +518,7 @@ nonisolated struct SharedMediaStore: Sendable {
             checksums: list.checksums
         )
         try SharedMediaStore.writeWhole(try pending.encoded(), to: pendingFileURL)
+        forgetWhenFoundUnneeded(list.checksums)
         let listCopyURL: URL = listsURL.appendingPathComponent("backup-\(zipName).json")
         var zipIsPublished: Bool = false
         var listIsCopied: Bool = false
@@ -1006,8 +1015,10 @@ nonisolated struct SharedMediaStore: Sendable {
 
     /// Deletes the store files nothing needs any more, by
     /// `SharedMediaSweepRule`. Never waits: when a backup or a restore holds
-    /// the lock, it deletes nothing and says so. Run after a backup is
-    /// deleted or pruned; running it more often only finds less to do.
+    /// the lock, it deletes nothing (and writes no trail line). Started by
+    /// `SharedMediaSweeping` after a delete, after each pruning, and when a
+    /// window opens a working folder; the only thing that deletes in the
+    /// store.
     @discardableResult
     func sweep() -> SweepResult {
         let fileManager: FileManager = FileManager.default
@@ -1080,12 +1091,27 @@ nonisolated struct SharedMediaStore: Sendable {
         return result
     }
 
+    /// A sweep that kept everything. The trail stays bounded now that a
+    /// sweep follows every delete, every saved copy and every opening of a
+    /// folder (785b-8): a busy store writes NO line (a backup or a restore
+    /// was running, and the next sweep runs), and any other reason writes
+    /// its line once per working folder per reason per run of the app.
     private func kept(_ why: SharedMediaSweepRule.KeptEverything) -> SweepResult {
         let result: SweepResult = SweepResult(
             keptEverything: why, filesDeleted: 0, bytesFreed: 0, listsRemoved: 0,
             filesFoundUnneededForTheFirstTime: 0
         )
-        ActivityTrail.note(.sharedMediaSwept, ActivityTrail.sharedMediaSweptLine(result))
+        if why == .theStoreIsBusy {
+            return result
+        }
+        let line: String = ActivityTrail.sharedMediaSweptLine(result)
+        let key: String = storeURL.path + "\n" + line
+        let isNew: Bool = SharedMediaStore.keptLinesWritten.withLock { (written: inout Set<String>) -> Bool in
+            return written.insert(key).inserted
+        }
+        if isNew {
+            ActivityTrail.note(.sharedMediaSwept, line)
+        }
         return result
     }
 
@@ -1350,6 +1376,48 @@ nonisolated struct SharedMediaStore: Sendable {
             "listsFirstSeen": seen,
         ]
         return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+    }
+
+    /// Removes `checksums` from this computer's record of when each store
+    /// file was first found unneeded, because a backup being written lists
+    /// them: they are needed again. Without this, a picture found unneeded,
+    /// listed again by a new backup, and never seen needed by a sweep (every
+    /// sweep while that backup was here found the store busy) would keep its
+    /// old moment, and go at once when that backup is deleted instead of
+    /// after the full wait (785b-8 review 1, L1). A sweep that finds a file
+    /// needed drops its moment the same way (`SharedMediaSweepRule.decide`).
+    ///
+    /// Called under the store's shared lock, so no sweep writes the record
+    /// meanwhile; two backups written at once (the app and the MCP server)
+    /// take turns through `SharedMediaLock.exclusiveWaiting(onFolder:)` on
+    /// the store's folder, so neither puts back a moment the other removed.
+    /// A record that cannot be read or written is left as it is: the backup
+    /// is not refused for it.
+    private func forgetWhenFoundUnneeded(_ checksums: Set<String>) {
+        let recordLock: SharedMediaLock = SharedMediaLock.exclusiveWaiting(onFolder: storeURL)
+        defer {
+            recordLock.release()
+        }
+        guard let data = try? Data(contentsOf: sweepRecordURL),
+              var object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              object["format"] as? Int == SharedMediaList.formatNumber,
+              var since = object["unneededSince"] as? [String: String] else {
+            return
+        }
+        var forgotAny: Bool = false
+        for checksum in checksums {
+            let relativePath: String = String(checksum.prefix(2)) + "/" + checksum
+            if since.removeValue(forKey: relativePath) != nil {
+                forgotAny = true
+            }
+        }
+        if !forgotAny {
+            return
+        }
+        object["unneededSince"] = since
+        if let rewritten = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) {
+            try? SharedMediaStore.writeWhole(rewritten, to: sweepRecordURL)
+        }
     }
 
     // MARK: - Functions: the disk
@@ -1840,6 +1908,22 @@ nonisolated final class SharedMediaLock: @unchecked Sendable {
         if result != 0 {
             close(descriptor)
             return nil
+        }
+        return SharedMediaLock(descriptor: descriptor)
+    }
+
+    /// `flock` held exclusively on a folder itself, waiting for anyone else
+    /// who holds it: used only around rewriting this computer's sweep
+    /// record from a backup being written (`forgetWhenFoundUnneeded`). A
+    /// folder that cannot be opened or locked goes ahead without it.
+    static func exclusiveWaiting(onFolder folderURL: URL) -> SharedMediaLock {
+        let descriptor: Int32 = open(folderURL.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        if descriptor < 0 {
+            return SharedMediaLock(descriptor: -1)
+        }
+        var result: Int32 = flock(descriptor, LOCK_EX)
+        while result != 0 && errno == EINTR {
+            result = flock(descriptor, LOCK_EX)
         }
         return SharedMediaLock(descriptor: descriptor)
     }

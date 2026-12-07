@@ -130,6 +130,10 @@ enum CourseArchiver {
         }
         removeAllButTheNewest(backups)
         removeAllButTheNewest(menuBackups)
+        // One sweep after the removals, every time (785b-8): the only way a
+        // picture a pruned small backup listed can leave the disk. Not
+        // awaited: a saved copy never waits for a sweep.
+        SharedMediaSweeping.start(coursesDirectoryURL: coursesDirectoryURL)
     }
 
     /// Deletes all but the `mostBackupsKept` newest of `backups`.
