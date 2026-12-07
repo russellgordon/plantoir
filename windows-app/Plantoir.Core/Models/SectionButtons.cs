@@ -35,7 +35,7 @@ public static class SectionButtons
     /// allowed (the mac's <c>previewButtonIsEnabled</c>); otherwise it waits
     /// for the greyed reason, a build elsewhere, and this section's own work.
     /// </summary>
-    public static Look Preview(bool running, bool busy, bool building, string? notReady, bool renamingAFolder, string courseCode)
+    public static Look Preview(bool running, bool busy, bool building, string? notReady, bool renamingAFolder, bool copying, string courseCode)
     {
         if (running) return new Look(true, StopPreviewHelp, "");
         string? greyed = GreyedReason(notReady, renamingAFolder);
@@ -49,7 +49,7 @@ public static class SectionButtons
     /// build elsewhere runs, or the greyed reason holds (a rename counts as a
     /// copy being zipped, the mac's <c>deployButtonIsEnabled</c>).
     /// </summary>
-    public static Look Deploy(bool deployUnderWay, bool building, string? notReady, bool renamingAFolder, string courseCode)
+    public static Look Deploy(bool deployUnderWay, bool building, string? notReady, bool renamingAFolder, bool copying, string courseCode)
     {
         string? greyed = GreyedReason(notReady, renamingAFolder);
         return new Look(!deployUnderWay && !building && greyed is null,

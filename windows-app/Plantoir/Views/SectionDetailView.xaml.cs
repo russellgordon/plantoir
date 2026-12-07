@@ -597,7 +597,7 @@ public sealed partial class SectionDetailView : UserControl
         // both, said after the folder's readiness (the mac's greyedReason).
         bool renaming = _window.Workspace.WorkspacePath is { } renamingIn
                         && CourseActivity.CourseIsRenamingAFolder(renamingIn, _course.Code);
-        var deploy = SectionButtons.Deploy(DeployIsUnderWay, building, notReady, renaming, _course.Code);
+        var deploy = SectionButtons.Deploy(DeployIsUnderWay, building, notReady, renaming, false, _course.Code);
         DeployButton.IsEnabled = deploy.Enabled;
         ToolTipService.SetToolTip(DeployButton, deploy.Tip);
 
@@ -609,7 +609,7 @@ public sealed partial class SectionDetailView : UserControl
         AutomationProperties.SetName(PreviewButton, PreviewLabel.Text);
         PreviewIcon.Glyph = running ? Glyphs.Stop : Glyphs.Play;
         // Stopping a preview already under way is always allowed.
-        var preview = SectionButtons.Preview(running, IsBusy, building, notReady, renaming, _course.Code);
+        var preview = SectionButtons.Preview(running, IsBusy, building, notReady, renaming, false, _course.Code);
         ToolTipService.SetToolTip(PreviewButton, preview.Tip);
         PreviewButton.IsEnabled = preview.Enabled;
         // The reason, where a screen reader reads it too (a tooltip is not).

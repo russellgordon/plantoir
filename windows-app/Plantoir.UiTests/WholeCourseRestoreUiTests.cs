@@ -311,4 +311,85 @@ public class WholeCourseRestoreUiTests
             try { Directory.Delete(releaseFolder, recursive: true); } catch { }
         }
     }
+    // #873-9d3 (Russell's ruling 6): while the archive is held, the course's section has Preview and Deploy greyed,
+    // in its toolbar and in Section > Preview and Deploy..., and another course's section has both enabled; once the
+    // copy is saved, both are enabled again. NOTE: the whole-course restore also holds the course's Building lease
+    // for its whole run (CourseRestorer.RestoreWholeCourse), which greys both on its own, so this test guards the
+    // look but cannot tell the copy fact from the lease; CopyGreysPreviewAndDeployTests is what turns red without it.
+
+    /// <summary>The section's toolbar button, read afresh; false when it is not drawn or cannot be read.</summary>
+    private static bool ButtonIs(DrivenApp app, string automationId, bool enabled)
+    {
+        try { return app.Window.FindFirstDescendant(cf => cf.ByAutomationId(automationId)) is { } button && button.IsEnabled == enabled; }
+        catch (System.Runtime.InteropServices.COMException) { return false; }
+    }
+
+    /// <summary>Section > Preview and Deploy...: whether each is enabled; the menu is closed after.</summary>
+    private static (bool Preview, bool Deploy) SectionMenu(DrivenApp app)
+    {
+        var items = MenuBar.Open(app, "Section", "sectionDeploy");
+        bool preview = items.TryGetValue("sectionPreview", out var p) && p.IsEnabled;
+        bool deploy = items.TryGetValue("sectionDeploy", out var d) && d.IsEnabled;
+        MenuBar.Close();
+        return (preview, deploy);
+    }
+
+    private static void AssertSectionLooks(DrivenApp app, bool enabled, string when)
+    {
+        Assert.True(Retry.WhileFalse(() => ButtonIs(app, "previewButton", enabled), Patience).Result,
+                    $"the section's Preview is not {(enabled ? "enabled" : "greyed")} {when}");
+        Assert.True(Retry.WhileFalse(() => ButtonIs(app, "deployButton", enabled), Patience).Result,
+                    $"the section's Deploy is not {(enabled ? "enabled" : "greyed")} {when}");
+        var menu = SectionMenu(app);
+        Assert.True(menu.Preview == enabled, $"Section > Preview is not {(enabled ? "enabled" : "greyed")} {when}");
+        Assert.True(menu.Deploy == enabled, $"Section > Deploy... is not {(enabled ? "enabled" : "greyed")} {when}");
+    }
+
+    [UiFact]
+    public void WhileTheArchiveIsMadeTheCoursesPreviewAndDeployAreGreyedAndAnotherCoursesAreNot()
+    {
+        string releaseFolder = Path.Combine(Path.GetTempPath(), "plantoir-ui-archive-held-" + Guid.NewGuid().ToString("N"));
+        string publishFolder = Path.Combine(releaseFolder, "published");
+        Directory.CreateDirectory(publishFolder);
+        string release = Path.Combine(releaseFolder, "release");
+        string name = "";
+        try
+        {
+            using var app = new DrivenApp(courses =>
+            {
+                EndToEnd.WriteCourse(courses, Code, "Whole Course Restore", new[] { "Concepts" }, EndToEnd.PublishesTo(publishFolder));
+                EndToEnd.WriteCourse(courses, OtherCode, "Another Course", new[] { "Concepts" }, EndToEnd.PublishesTo(publishFolder));
+                var course = Workspace.DiscoverCourses(Path.GetDirectoryName(courses)!).First(found => found.Code == Code);
+                name = Path.GetFileName(CourseArchiver.BackUpCourse(course, courses));
+            }, extraArguments: new[] { HoldArgument, release });
+
+            // The control: with nothing in the way, the course's section has both enabled.
+            app.SelectSection(Code, 1);
+            AssertSectionLooks(app, enabled: true, "before the restore");
+
+            RestoreTheWholeCourse(app, name);
+            var spinner = Retry.WhileNull(() => app.FindOrNull("sidebar-" + Code + "-work", TimeSpan.Zero), TimeSpan.FromSeconds(60)).Result;
+            Assert.True(spinner is not null, "the course's row shows no spinner while its archive is made");
+
+            app.SelectSection(Code, 1);
+            AssertSectionLooks(app, enabled: false, "while a copy of the course is made");
+            app.SelectSection(OtherCode, 1);
+            AssertSectionLooks(app, enabled: true, "for another course while a copy of the first is made");
+
+            // Released: the restore finishes (it selects the course row), and the section's two come back.
+            File.WriteAllText(release, "");
+            Assert.True(Retry.WhileFalse(() => ArchivedCount(app) == 1, TimeSpan.FromSeconds(60)).Result, "the course was not archived");
+            Assert.True(Retry.WhileFalse(() => app.FindOrNull("sidebar-" + Code + "-work", TimeSpan.Zero) is not { IsOffscreen: false } shown
+                                               || string.IsNullOrEmpty(shown.Name), TimeSpan.FromSeconds(60)).Result,
+                        "the row's spinner did not go once the archive was made");
+            if (app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton")) is { } ok) ok.AsButton().Invoke();
+            app.SelectSection(Code, 1);
+            AssertSectionLooks(app, enabled: true, "once the copy is saved");
+        }
+        finally
+        {
+            if (!File.Exists(release)) File.WriteAllText(release, "");
+            try { Directory.Delete(releaseFolder, recursive: true); } catch { }
+        }
+    }
 }
