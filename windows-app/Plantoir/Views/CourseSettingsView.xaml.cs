@@ -57,7 +57,17 @@ public sealed partial class CourseSettingsView : UserControl
         _listeningForTheAccount = listen;
         if (listen) AppSettings.CloudflareAccountIdChanged += OnAccountChangedInSettings;
         else AppSettings.CloudflareAccountIdChanged -= OnAccountChangedInSettings;
+        // #899 W8b-19b2: a Rename folder's claim beginning or ending, in any
+        // window, disables or frees Save; listened to for the same lifetime.
+        if (listen) CourseActivity.FolderRenameChanged += OnFolderRenameChanged;
+        else CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
     }
+
+    private void OnFolderRenameChanged() => DispatcherQueue?.TryEnqueue(RefreshDirtyState);
+
+    /// <summary>A Rename folder of this course is under way, in any window.</summary>
+    private bool RenamingAFolder =>
+        _window.Workspace.WorkspacePath is { } folder && CourseActivity.CourseIsRenamingAFolder(folder, _course.Code);
 
     private void OnAccountChangedInSettings() => DispatcherQueue?.TryEnqueue(RefreshDirtyState);
 
@@ -636,7 +646,9 @@ public sealed partial class CourseSettingsView : UserControl
         // course publishes. Before, `dirty && Problem is null` meant a course
         // whose folder is missing on this PC could not save a colour scheme,
         // and nothing near Save said why.
-        var state = SettingsSaveState.Decide(Config, _window.Workspace.Settings.CloudflareAccountId ?? "");
+        // #899 W8b-19b2: and not while a Rename folder of the course runs
+        // (the mac's maySave), the reason said beside Save.
+        var state = SettingsSaveState.Decide(Config, _window.Workspace.Settings.CloudflareAccountId ?? "", RenamingAFolder);
         SaveButton.IsEnabled = state.SaveEnabled;
         RevertButton.IsEnabled = state.RevertEnabled;
 
@@ -644,7 +656,7 @@ public sealed partial class CourseSettingsView : UserControl
         {
             SaveStatus.Text = sentence;
             _heldBackShown = sentence;
-            if (!_heldBackRecorded)
+            if (state.HeldBack && !_heldBackRecorded)
             {
                 _heldBackRecorded = true;
                 ActivityTrail.Note(ActivityTrail.Event.SettingsSaveHeldBack,

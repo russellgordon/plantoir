@@ -1,0 +1,59 @@
+namespace Plantoir.Core.Models;
+
+/// <summary>
+/// What a section window's Preview and Deploy buttons show: enabled or not,
+/// their tooltip, and the help text a screen reader reads (#473, #899 W8b-19b2).
+/// One function per button; <c>SectionDetailView.RefreshChrome</c> applies them,
+/// and the Section menu's Preview and Deploy… read the buttons.
+/// </summary>
+public static class SectionButtons
+{
+    public const string PreviewOrdinaryHelp = "Preview this section's website";
+    public const string StopPreviewHelp = "Stop previewing this section";
+    public const string DeployOrdinaryHelp = "Deploy this section's website";
+
+    /// <summary>Why a button waits while another build of the course runs in this app.</summary>
+    public static string BuildingElsewhere(string courseCode) => $"Available in a moment — {courseCode} is being built";
+
+    /// <summary>One button's state.</summary>
+    public sealed record Look(bool Enabled, string Tip, string HelpText);
+
+    /// <summary>
+    /// Why both buttons are greyed, or null: the folder's readiness first,
+    /// then a Rename folder of the course (<c>undo.wording.renameFolderUnderWayMenuReason</c>).
+    /// The mac's <c>SectionDetailView.greyedReason</c>.
+    /// </summary>
+    public static string? GreyedReason(string? notReady, bool renamingAFolder)
+    {
+        if (notReady is not null) return notReady;
+        if (renamingAFolder) return SpecialNames.RenameFolderUnderWayMenuReason;
+        return null;
+    }
+
+    /// <summary>
+    /// The Preview button. Stopping a preview already under way is always
+    /// allowed (the mac's <c>previewButtonIsEnabled</c>); otherwise it waits
+    /// for the greyed reason, a build elsewhere, and this section's own work.
+    /// </summary>
+    public static Look Preview(bool running, bool busy, bool building, string? notReady, bool renamingAFolder, string courseCode)
+    {
+        if (running) return new Look(true, StopPreviewHelp, "");
+        string? greyed = GreyedReason(notReady, renamingAFolder);
+        return new Look(!busy && !building && greyed is null,
+            greyed ?? (building ? BuildingElsewhere(courseCode) : PreviewOrdinaryHelp),
+            greyed ?? "");
+    }
+
+    /// <summary>
+    /// The Deploy button: not while a deploy of the section is under way, a
+    /// build elsewhere runs, or the greyed reason holds (a rename counts as a
+    /// copy being zipped, the mac's <c>deployButtonIsEnabled</c>).
+    /// </summary>
+    public static Look Deploy(bool deployUnderWay, bool building, string? notReady, bool renamingAFolder, string courseCode)
+    {
+        string? greyed = GreyedReason(notReady, renamingAFolder);
+        return new Look(!deployUnderWay && !building && greyed is null,
+            greyed ?? (building ? BuildingElsewhere(courseCode) : DeployOrdinaryHelp),
+            greyed ?? "");
+    }
+}
