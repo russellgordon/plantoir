@@ -313,9 +313,10 @@ public class WholeCourseRestoreUiTests
     }
     // #873-9d3 (Russell's ruling 6): while the archive is held, the course's section has Preview and Deploy greyed,
     // in its toolbar and in Section > Preview and Deploy..., and another course's section has both enabled; once the
-    // copy is saved, both are enabled again. NOTE: the whole-course restore also holds the course's Building lease
-    // for its whole run (CourseRestorer.RestoreWholeCourse), which greys both on its own, so this test guards the
-    // look but cannot tell the copy fact from the lease; CopyGreysPreviewAndDeployTests is what turns red without it.
+    // copy is saved, both are enabled again. The restore's own Building lease greys nothing in its own app
+    // (WorkLease.HeldBy drops this process's leases, so IsBuildingElsewhere is false), so the copy fact alone greys
+    // both during the archive and this test turns red without it (873-9d3f). The released check selects the section
+    // again, so it does not see the menu being set when the copy ends; CopyGreysPreviewAndDeployTests pins that.
 
     /// <summary>The section's toolbar button, read afresh; false when it is not drawn or cannot be read.</summary>
     private static bool ButtonIs(DrivenApp app, string automationId, bool enabled)

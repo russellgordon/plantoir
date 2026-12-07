@@ -124,8 +124,10 @@ public static class WorkLease
     /// </summary>
     public static Held Take(string workspacePath, string courseCode, string kind)
     {
-        string path = Path.Combine(Directory(workspacePath),
-            $"{courseCode.ToUpperInvariant()}.{kind}.{Environment.ProcessId}.lease");
+        // Resolved, as SidebarPane.ZipKey and the mac's WorkLeaseRegistry.Wanted (#189) are (873-9d3f): two
+        // spellings of one folder share one count, so one holder never removes the file under the other.
+        string path = WorkingFolder.Resolved(Path.Combine(Directory(workspacePath),
+            $"{courseCode.ToUpperInvariant()}.{kind}.{Environment.ProcessId}.lease"));
         string moment = DateTime.UtcNow.ToString("O");
         lock (HoldersLock)
         {

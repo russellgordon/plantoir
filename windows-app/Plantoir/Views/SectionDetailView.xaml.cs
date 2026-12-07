@@ -561,14 +561,33 @@ public sealed partial class SectionDetailView : UserControl
         });
     }
 
-    /// <summary>Raised on any thread: re-applied on this view's own (#899 W8b-19b2).</summary>
-    private void OnFolderRenameChanged() =>
-        DispatcherQueue?.TryEnqueue(() => { if (!_isTornDown) RefreshChrome(); });
+    /// <summary>
+    /// Raised on any thread: re-applied on this view's own (#899 W8b-19b2). The window's menu reads the buttons, so
+    /// it is set again after them (873-9d3f), as <see cref="OnDeployedFolderShowsChanged"/> does.
+    /// </summary>
+    private void OnFolderRenameChanged()
+    {
+        DispatcherQueue?.TryEnqueue(() =>
+        {
+            if (_isTornDown) return;
+            RefreshChrome();
+            _window.ApplyMenuEnablement();
+        });
+    }
 
-    /// <summary>Raised on the thread that changed the copy mark (873-9d3): re-applied on this view's own.</summary>
+    /// <summary>
+    /// Raised on the thread that changed the copy mark (873-9d3): re-applied on this view's own. The window's own
+    /// menu refresh for the mark runs before this redraw, so the menu is set again after the buttons it reads
+    /// (873-9d3f): Section > Preview and Deploy..., and their keys, come back the moment the copy ends.
+    /// </summary>
     private void OnCopyMarkChanged()
     {
-        DispatcherQueue?.TryEnqueue(() => { if (!_isTornDown) RefreshChrome(); });
+        DispatcherQueue?.TryEnqueue(() =>
+        {
+            if (_isTornDown) return;
+            RefreshChrome();
+            _window.ApplyMenuEnablement();
+        });
     }
 
     /// <summary>
@@ -2125,6 +2144,10 @@ public sealed partial class SectionDetailView : UserControl
         // first, then the preview's (#289, takeThenCheck), so a Preview
         // and an outside build that race cannot both back off.
         // Dropped as soon as the server answers — see ReleaseBuildClaim.
+        // A holder never let go keeps its file until Plantoir quits (873-9d2),
+        // so whatever this view still holds is let go of first (873-9d3f).
+        _buildWork?.Dispose();
+        _previewWork?.Dispose();
         _buildWork = WorkLease.Take(workspacePath, _course.Code, WorkLease.Building);
         _previewWork = WorkLease.Take(workspacePath, _course.Code, WorkLease.Previewing);
         declinedBy = DeclinedAfterTaking(workspacePath, _buildWork.Claim, asked);
