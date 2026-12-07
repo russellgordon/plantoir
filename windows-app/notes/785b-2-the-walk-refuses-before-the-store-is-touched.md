@@ -91,7 +91,9 @@ lines kept, source restored byte for byte by the script).
   not built, per the ANSWERS of 2026-12-06 (no work for cases outside an
   ordinary course). A teacher reaches it only by removing read permission
   from a course folder in Finder or Terminal; the whole zip of such a folder
-  fails too. Build it?
+  does not fail: it succeeds with an archive that holds only the folder
+  entry (measured by review 1; corrected in 785b-3's fix). Build it, and the
+  same guard for the whole zip?
 
 ## For the director
 
