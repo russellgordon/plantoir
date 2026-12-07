@@ -188,4 +188,9 @@ nonisolated enum RestoreWholeCourseWording {
              + "computer can tell, has not finished. Until it does, \(course) does not show in the sidebar here, "
              + "and this computer moves none of its files. Opening Plantoir on the computer that started it lets it finish."
     }
+
+    /// TESTS-FIRST STUB (785b-6b): replaced by the sentence in the next commit.
+    static func picturesNotPutBack(paths: [String]) -> String {
+        return ""
+    }
 }

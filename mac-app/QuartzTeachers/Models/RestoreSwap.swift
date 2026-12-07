@@ -243,6 +243,9 @@ nonisolated enum RestoreSwap {
     /// `RestoreWholeCourseWording.leftAsItWas` (review 2, L3).
     static let listBusyReason: String = "another change in Plantoir was still being made"
 
+    /// TESTS-FIRST STUB (785b-6b): replaced in the next commit.
+    static let reasonWhenTheUnpackerFails: String = ""
+
     /// What a restore that did not happen comes to.
     enum Failure: Error, Equatable {
         /// The backup could not be unpacked or does not hold the course.
