@@ -1857,8 +1857,9 @@ public sealed partial class SidebarPane : UserControl
         {
             switch (CourseRestorer.FirstWholeCourseRefusal(CourseRestorer.WholeCourseRefusalFactsNow(folder, item.CourseCode)))
             {
-                case CourseRestorer.WholeCourseRefusal.FolderRenameUnderWay:
-                    await ShowError(CourseRestorer.BusyTitle(item.CourseCode), CourseActivity.FolderRenameIsUnderWay(item.CourseCode));
+                case CourseRestorer.WholeCourseRefusal.FolderRenameUnderWay
+                    when CourseActivity.FolderRenameRefusal(folder, item.CourseCode) is { } renaming:
+                    await ShowError(CourseRestorer.BusyTitle(item.CourseCode), renaming);
                     return nothing;
                 case CourseRestorer.WholeCourseRefusal.Busy:
                     await ShowError(CourseRestorer.BusyTitle(item.CourseCode), CourseRestorer.BusyMessage);

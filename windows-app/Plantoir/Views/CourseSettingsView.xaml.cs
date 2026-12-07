@@ -304,6 +304,15 @@ public sealed partial class CourseSettingsView : UserControl
             string coursesDirectory = System.IO.Path.GetDirectoryName(_course.DirectoryPath)!;
             try
             {
+                // A Rename folder of the course first (#899 W8b-19a4b): the
+                // sheet stays open with the sentence on its problem line.
+                if (CourseActivity.FolderRenameRefusal(workingFolder, _course.Code) is { } renaming)
+                {
+                    problem.Text = renaming;
+                    problem.Visibility = Visibility.Visible;
+                    args.Cancel = true;
+                    return;
+                }
                 if (CourseActivity.IsPreviewing(workingFolder, _course.Code) || CourseActivity.IsPublishing(workingFolder, _course.Code))
                 {
                     problem.Text = UnitWordRenameWording.ProblemBusy(_course.Code);

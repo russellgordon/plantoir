@@ -89,7 +89,7 @@ public sealed class FolderRenameRefusalTests : IDisposable
     /// named X, never Foo (19a2 review 2, LOW 2). A tuple return type's
     /// parentheses are stepped over as a whole.
     /// </summary>
-    private static readonly Regex MemberHeader = new(@"^    (?:private|public|internal|protected)[^\n]*?\s(?<name>\w+)(?:<[^>\n]*>)?\(", RegexOptions.Multiline);
+    private static readonly Regex MemberHeader = new(@"^    (?:private|public|internal|protected)(?:[^\n(=]|\([^)\n]*\))*?\s(?<name>\w+)(?:<[^>\n]*>)?\s*(?:\(|=>)", RegexOptions.Multiline);
 
     // MARK: - Computed properties
 
