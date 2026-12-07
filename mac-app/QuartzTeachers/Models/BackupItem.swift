@@ -247,22 +247,35 @@ struct BackupItem: Identifiable, Hashable {
 
     // MARK: - Functions
 
+    /// A backup's file name as every sentence that names it shows it: a
+    /// small backup's name without `SharedMediaStore.smallBackupEnding`,
+    /// which is exactly the name its whole twin has and the name every such
+    /// sentence has always shown; any other name unchanged. The one place
+    /// the ending is taken off (THE MODEL, lines 1 and 4). The trail keeps
+    /// the real file name, because support needs the file on disk
+    /// (785b-5a-2).
+    nonisolated static func nameAsShown(_ fileName: String) -> String {
+        if !SharedMediaStore.isSmallBackupName(fileName) {
+            return fileName
+        }
+        let ending: String = SharedMediaStore.smallBackupEnding + ".zip"
+        return String(fileName.dropLast(ending.count)) + ".zip"
+    }
+
     /// Reads a backup's name: `<CODE>_backup_<timestamp>.zip` for one the
     /// teacher made, and `<CODE>_backup_<timestamp>_assistant-section<N>.zip`
     /// for one the assistant made. Returns nil for anything else — archives
     /// and the wizard's automatic zips included.
     ///
-    /// A small backup's name is read as its whole twin's: the same name
-    /// without `SharedMediaStore.smallBackupEnding`, so it lists, sorts and
-    /// prunes exactly as that backup would (785b-5a-1).
+    /// A small backup's name is read as its whole twin's (`nameAsShown`),
+    /// so it lists, sorts and prunes exactly as that backup would
+    /// (785b-5a-1).
     nonisolated static func from(fileURL: URL, courseCode: String) -> BackupItem? {
         if fileURL.pathExtension.lowercased() != "zip" {
             return nil
         }
-        var name: String = fileURL.deletingPathExtension().lastPathComponent
-        if SharedMediaStore.isSmallBackupName(fileURL.lastPathComponent) {
-            name = String(name.dropLast(SharedMediaStore.smallBackupEnding.count))
-        }
+        let shownFileName: String = BackupItem.nameAsShown(fileURL.lastPathComponent)
+        let name: String = (shownFileName as NSString).deletingPathExtension
         let expectedPrefix: String = "\(courseCode)_backup_"
         if !name.hasPrefix(expectedPrefix) {
             return nil

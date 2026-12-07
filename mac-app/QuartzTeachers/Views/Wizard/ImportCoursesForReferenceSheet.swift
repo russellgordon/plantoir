@@ -363,7 +363,9 @@ struct ImportCoursesForReferenceSheet: View {
             HStack(spacing: 8) {
                 ProgressView()
                     .controlSize(.small)
-                Text(chosenURL.lastPathComponent)
+                // A small backup chosen on a Backups row shows its whole
+                // twin's name (785b-5a-2, review 1 M1).
+                Text(BackupItem.nameAsShown(chosenURL.lastPathComponent))
                     .foregroundStyle(.secondary)
             }
             HStack {

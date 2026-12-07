@@ -315,6 +315,34 @@
           "why": "A small backup being written, under its temporary name in _backups/<CODE>/. Never listed, never protecting anything: it is renamed to its real name only once whole and tested."
         }
       ],
+      "shownNameCases": [
+        {
+          "name": "ICS3U_backup_2026-12-06_101500_menu-section2_shared-media.zip",
+          "shownAs": "ICS3U_backup_2026-12-06_101500_menu-section2.zip",
+          "why": "The Section menu's backup, small: shown as its whole twin."
+        },
+        {
+          "name": "ICS3U_backup_2026-12-06_101500_assistant-section1_shared-media.zip",
+          "shownAs": "ICS3U_backup_2026-12-06_101500_assistant-section1.zip",
+          "why": "The assistant's backup, small: shown as its whole twin."
+        },
+        {
+          "name": "ICS3U_backup_2026-12-06_101500_shared-media.zip",
+          "shownAs": "ICS3U_backup_2026-12-06_101500.zip",
+          "why": "The copy saved before an action, small: shown as a teacher's own backup of that moment, which is what its whole twin is called."
+        },
+        {
+          "name": "ICS3U_backup_2026-12-06_101500-2_menu-section2_shared-media.zip",
+          "shownAs": "ICS3U_backup_2026-12-06_101500-2_menu-section2.zip",
+          "why": "The second backup in one second, small: only the ending comes off; the -2 and the maker stay."
+        },
+        {
+          "name": "ICS3U_backup_2026-12-06_101500-2_menu-section2.zip",
+          "shownAs": "ICS3U_backup_2026-12-06_101500-2_menu-section2.zip",
+          "why": "A whole backup: shown unchanged."
+        }
+      ],
+      "shownNameWhy": "Every sentence a teacher reads (or an assistant speaking for one says) that names a backup by its file names it as shownNameCases gives: the file name with a small backup's ending taken off, which is exactly the name its whole twin has, so every such sentence reads word for word as it always did. Every backup in the list is a whole course at a point in time (THE MODEL, line 1), and no word of the mechanism reaches a teacher (THE MODEL, line 4; ANSWERS 2026-12-06: nothing a teacher sees changes). The activity trail keeps the real file name, ending and all, because support needs the file that is on disk. Finder shows the real name too; nothing is built for it, since the ending is what keeps every released Plantoir from listing a backup it cannot restore (nameEndingWhy).",
       "honoured": {
         "pendingListHours": 24,
         "listWithoutItsZipHours": 24,

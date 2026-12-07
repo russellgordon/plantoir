@@ -395,6 +395,34 @@ final class StartOfYearTests: XCTestCase {
         XCTAssertTrue(StartOfYearTests.trail().contains("undid getting ready for the start of the year from an outside assistant"))
     }
 
+    /// What the assistant is told names a small backup as its whole twin,
+    /// as it always read; the trail keeps the real file, because support
+    /// needs the file on disk (785b-5a-2).
+    func testTheAssistantIsToldASmallBackupsNameAsItsWholeTwin() async throws {
+        let made = try StartOfYearTests.aSmallYear()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        let small: String = "ICS3U_backup_2026-12-06_101500_assistant-section1_shared-media.zip"
+        let whole: String = "ICS3U_backup_2026-12-06_101500_assistant-section1.zip"
+        let smallURL: URL = made.root.appendingPathComponent(small)
+        made.runner.backUpACourse = { _, _, _ in
+            try Data("zip".utf8).write(to: smallURL)
+            return smallURL
+        }
+        let planned: AssistToolOutcome = await made.runner.run(call: StartOfYearTests.call(
+            "plan_prepare_for_start_of_year", ["course": "ICS3U", "section": 1]
+        ))
+        let code: String = try XCTUnwrap(StartOfYearPlanner.planCode(in: planned.detail))
+        let done: AssistToolOutcome = await made.runner.run(call: StartOfYearTests.call(
+            "prepare_for_start_of_year", ["course": "ICS3U", "section": 1, "planCode": code]
+        ))
+        XCTAssertTrue(done.detail.contains("“\(whole)”"), done.detail)
+        XCTAssertFalse(done.detail.contains("shared-media"), done.detail)
+        XCTAssertTrue(
+            StartOfYearTests.trail().contains("assistant backed up the course as \(small) "),
+            StartOfYearTests.trail()
+        )
+    }
+
     func testAnUndoLeavesAPageEditedSinceAndNamesIt() async throws {
         let made = try StartOfYearTests.aSmallYear()
         defer { try? FileManager.default.removeItem(at: made.root) }

@@ -35,7 +35,8 @@ enum AssistSectionRestore {
                 return "This conversation hasn't changed anything yet, so there is nothing to put back."
             case .noWorkingFolder:
                 return "Plantoir cannot find the working folder these courses live in."
-            case .unreadableBackup(let name):
+            case .unreadableBackup(let fileName):
+                let name: String = BackupItem.nameAsShown(fileName)
                 return "The copy saved for this conversation (\(name)) could not be read."
             case .folderRenameUnderWay(let course):
                 return CourseActivity.folderRenameIsUnderWay(course: course)
