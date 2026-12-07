@@ -190,7 +190,7 @@ public sealed class RenameFolderBusyUiTests : IDisposable
 
         // Save goes ahead. The finished rename reloads the folder's courses, so
         // window 2 opens the course's settings again first.
-        Assert.True(Retry.WhileNotNull(() => SelectedAgain(second!), Patience).Result is null,
+        Assert.True(Retry.WhileFalse(() => SelectedAgain(second!) is null, Patience).Result,
                     "window 2 never showed the course's settings again after the rename");
         ChangeANameAndSave(second!, "After Rename Course");
         Assert.True(Retry.WhileFalse(() => StatusOf(second!) is { Length: > 0 } line && line != underWay, Patience).Result,
