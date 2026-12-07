@@ -568,8 +568,10 @@ public sealed partial class CourseSettingsView : UserControl
         {
             // Off the UI thread: reading every page in the course to rewrite
             // links is not quick on a synced vault, and neither is the door's
-            // check of every file in a moved folder. A rename found interrupted
-            // (finishing) moves nothing: its folders already moved.
+            // check of every file in a moved folder. On a thread of its own,
+            // never the shared pool (#899 W8b-20a1): a read stuck in the
+            // system holds that thread and nothing else. A rename found
+            // interrupted (finishing) moves nothing: its folders already moved.
             //
             // The course's ONE claim is taken here, at the click, and given
             // back however the rename ends (#899 W8b-19a1): a second rename of

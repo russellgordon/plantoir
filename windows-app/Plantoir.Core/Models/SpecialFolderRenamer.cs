@@ -463,10 +463,31 @@ public static class SpecialFolderRenamer
     /// thread it costs that thread and nothing else. The caller awaits the
     /// returned task as before.
     /// </summary>
-    public static Task<T> OnItsOwnThread<T>(Func<T> work) => Task.Run(work);
+    public static Task<T> OnItsOwnThread<T>(Func<T> work) =>
+        // LongRunning gives the delegate a thread of its own, made for it and
+        // ended with it; TaskScheduler.Default, so a caller's own scheduler is
+        // never borrowed.
+        Task.Factory.StartNew(work, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+    /// <summary>
+    /// THE test of "was this plan halted?" (#899 W8b-20a1; the mac's
+    /// <c>stopIfThePlanIsHalted</c>), asked between folders and before and
+    /// after each page the plan reads: once <paramref name="cancellation"/>
+    /// is cancelled, the plan stops here by throwing
+    /// <see cref="OperationCanceledException"/>. Every check is before the
+    /// swap, so a halted plan has written nothing and made no rename record.
+    /// </summary>
+    internal static void StopIfThePlanIsHalted(CancellationToken cancellation) => cancellation.ThrowIfCancellationRequested();
 
     /// <param name="undo">The list, mode and trail: this process's by default, a test's own in a test.</param>
     /// <param name="door">A test's door over <paramref name="undo"/>; the list's own by default.</param>
+    /// <param name="cancellation">
+    /// Halts the plan (#899 W8b-20a1): checked between folders and before and
+    /// after each page is read (<see cref="StopIfThePlanIsHalted"/>); once
+    /// cancelled, <c>Rename</c> throws <see cref="OperationCanceledException"/>
+    /// at the next check, having written nothing and made no record. Never
+    /// checked once the swap is asked. None by default.
+    /// </param>
     /// <param name="swapBegins">
     /// The claim's swap question, asked ONCE, after the plan and before the
     /// record and the door's check and swap (#899 W8b-19a1): refused (an ended
@@ -510,6 +531,7 @@ public static class SpecialFolderRenamer
             {
                 foreach (var move in moves)
                 {
+                    StopIfThePlanIsHalted(cancellation);
                     step.MoveFolder(move.From, move.To);
                     planned.Add(move.To);
                     PlanPlannedAFolder?.Invoke(move.From);
@@ -641,9 +663,11 @@ public static class SpecialFolderRenamer
         {
             string text;
             byte[] read;
+            StopIfThePlanIsHalted(cancellation);
             try { read = File.ReadAllBytes(page); text = strict.GetString(read); }
             catch (Exception) { continue; }
             PlanReadAPage?.Invoke(page);
+            StopIfThePlanIsHalted(cancellation);
             if (FolderPathRewriter.Count(text, oldName) == 0) continue;
             string rewritten = FolderPathRewriter.Rewritten(text, oldName, newName);
             if (rewritten == text) continue;
