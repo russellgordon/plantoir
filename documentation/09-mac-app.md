@@ -14009,7 +14009,11 @@ piece 785b moves the automatic backups onto it. The code is
   kept it and B's restore put it back. A list this computer wrote keeps its
   own moment, since it was dated by this clock and did not travel; counting
   it from first sight too would hold a deleted backup's pictures one more
-  day for nothing (measured in the harness, which caught it). What a crash
+  day for nothing (measured in the harness, which caught it). A first sight
+  recorded in this computer's future counts from now, in `moment` and in
+  `honouredFrom` alike, as a first finding of unneeded does (785b-1, #785
+  F1: with this computer's clock 400 days ahead for one sweep, another
+  computer's pending list had been honoured until day 416). What a crash
   leaves that names nothing (a `.writing-*.zip`,
   the store's `.incoming-*` folders, `.writing-*` temporaries) is removed once
   its own date is more than a day old (review I1). It takes the lock
@@ -14118,7 +14122,7 @@ piece 785b moves the automatic backups onto it. The code is
   backup does not (measured); attributes are not a teacher's content. A server that tells
   the two Unicode forms apart was not available to measure. Not measured on a
   real iCloud Drive folder, nor with tens of thousands of Media files.
-  Three more, measured by the pre-merge sweep (2026-11-13):
+  Two more, measured by the pre-merge sweep (2026-11-13):
   - **An Undo list is counted from its own written moment only**, not from
     when another computer first saw it, so a computer whose clock runs
     behind shortens it everywhere else (measured with the 31 days it then
@@ -14129,12 +14133,6 @@ piece 785b moves the automatic backups onto it. The code is
     pictures 15 days later, while B's step still had 30 days. The fourteen
     days' wait hides a clock up to about 15 days behind. #899's Undo piece
     decides whether to change it.
-  - **A first sight recorded while this computer's clock is far ahead is
-    kept.** `listsFirstSeen` has no guard against this computer's own
-    future, where `unneededSince` has one. With A's clock 400 days ahead
-    for the one sweep that first saw B's pending list, and B's zip never
-    arriving, the list was honoured until day 416.5 and the picture deleted
-    at day 431. It keeps and never loses.
   - **A Media name holding a backslash refuses every small backup of that
     course** (the N1 bullet above): the backup fails as `zipFailed`, which
     says the zip's list could not be read back, after the

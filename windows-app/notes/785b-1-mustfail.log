@@ -1,0 +1,44 @@
+== M1
+	 Executed 19 tests, with 0 failures (0 unexpected) in 0.122 (0.125) seconds
+SharedMediaContractTests.swift:109: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("Optional(2028-02-19 08:00:00 +0000)") is not equal to ("Optional(2027-01-15 08:00:00 +0000)") - an Undo list dated years ahead, first recorded as seen at a moment in this computer's future, is counted from now: undo0 first seen at
+	 Executed 6 tests, with 1 failure (0 unexpected) in 0.576 (0.577) seconds
+	 Executed 25 tests, with 1 failure (0 unexpected) in 0.698 (0.703) seconds
+	 Executed 25 tests, with 1 failure (0 unexpected) in 0.698 (0.703) seconds
+** TEST FAILED **
+== M2
+	 Executed 19 tests, with 0 failures (0 unexpected) in 0.123 (0.127) seconds
+SharedMediaContractTests.swift:156: error: -[QuartzTeachersTests.SharedMediaContractTests testAFirstSightInTheFutureDoesNotHoldTheNextSweep] : XCTAssertEqual failed: ("[]") is not equal to ("["pending0"]") - the pending list is no longer honoured
+SharedMediaContractTests.swift:158: error: -[QuartzTeachersTests.SharedMediaContractTests testAFirstSightInTheFutureDoesNotHoldTheNextSweep] : XCTAssertEqual failed: ("nil") is not equal to ("Optional(2027-01-16 09:00:00 +0000)") - a is found unneeded from this sweep on
+SharedMediaContractTests.swift:109: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("Optional(2028-02-19 08:00:00 +0000)") is not equal to ("Optional(2027-01-15 08:00:00 +0000)") - another computer's finished pending list, first recorded as seen at a moment in this computer's future, is counted from now: pending0 first s
+	 Executed 6 tests, with 3 failures (0 unexpected) in 0.150 (0.151) seconds
+	 Executed 25 tests, with 3 failures (0 unexpected) in 0.274 (0.279) seconds
+	 Executed 25 tests, with 3 failures (0 unexpected) in 0.274 (0.279) seconds
+** TEST FAILED **
+== M3
+	 Executed 19 tests, with 0 failures (0 unexpected) in 0.125 (0.128) seconds
+SharedMediaContractTests.swift:156: error: -[QuartzTeachersTests.SharedMediaContractTests testAFirstSightInTheFutureDoesNotHoldTheNextSweep] : XCTAssertEqual failed: ("[]") is not equal to ("["pending0"]") - the pending list is no longer honoured
+SharedMediaContractTests.swift:158: error: -[QuartzTeachersTests.SharedMediaContractTests testAFirstSightInTheFutureDoesNotHoldTheNextSweep] : XCTAssertEqual failed: ("nil") is not equal to ("Optional(2027-01-16 09:00:00 +0000)") - a is found unneeded from this sweep on
+SharedMediaContractTests.swift:85: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("[]") is not equal to ("["aa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]") - a backup's list whose zip is gone, written 30 hours ago, keeps nothing and is removed: deleted
+SharedMediaContractTests.swift:96: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("[]") is not equal to ("["withoutZip0"]") - a backup's list whose zip is gone, written 30 hours ago, keeps nothing and is removed: lists removed
+SharedMediaContractTests.swift:94: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("[]") is not equal to ("["bb/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "aa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]") - a course's backups folder deleted by an older version: its files go 
+SharedMediaContractTests.swift:96: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("[]") is not equal to ("["withoutZip0", "withoutZip1"]") - a course's backups folder deleted by an older version: its files go after their day: lists removed
+SharedMediaContractTests.swift:96: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("[]") is not equal to ("["withoutZip0"]") - an Undo list with no zip of its own is honoured as an Undo list, not removed as an orphan: lists removed
+SharedMediaContractTests.swift:94: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("[]") is not equal to ("["dd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"]") - a pending list 30 hours old from another computer keeps nothing, whatever runs here, and the wait is then fourteen days: recorded as unneed
+SharedMediaContractTests.swift:96: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("[]") is not equal to ("["pending0"]") - a pending list 30 hours old from another computer keeps nothing, whatever runs here, and the wait is then fourteen days: lists removed
+SharedMediaContractTests.swift:85: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("[]") is not equal to ("["cc/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"]") - an Undo list dated years ahead, first seen here 62 days ago, keeps nothing and is removed: deleted
+SharedMediaContractTests.swift:96: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("[]") is not equal to ("["undo0"]") - an Undo list dated years ahead, first seen here 62 days ago, keeps nothing and is removed: lists removed
+SharedMediaContractTests.swift:85: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("[]") is not equal to ("["aa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]") - the same list, first seen here 25 hours ago, keeps nothing and is removed: deleted
+SharedMediaContractTests.swift:96: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("[]") is not equal to ("["pending0"]") - the same list, first seen here 25 hours ago, keeps nothing and is removed: lists removed
+SharedMediaContractTests.swift:109: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("Optional(2028-02-19 08:00:00 +0000)") is not equal to ("Optional(2027-01-15 08:00:00 +0000)") - another computer's finished pending list, first recorded as seen at a moment in this computer's future, is counted from now: pending0 first s
+SharedMediaContractTests.swift:109: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("Optional(2028-02-19 08:00:00 +0000)") is not equal to ("Optional(2027-01-15 08:00:00 +0000)") - an Undo list dated years ahead, first recorded as seen at a moment in this computer's future, is counted from now: undo0 first seen at
+	 Executed 6 tests, with 15 failures (0 unexpected) in 0.151 (0.152) seconds
+	 Executed 25 tests, with 15 failures (0 unexpected) in 0.276 (0.281) seconds
+	 Executed 25 tests, with 15 failures (0 unexpected) in 0.276 (0.281) seconds
+** TEST FAILED **
+== M4
+SharedMediaContractTests.swift:156: error: -[QuartzTeachersTests.SharedMediaContractTests testAFirstSightInTheFutureDoesNotHoldTheNextSweep] : XCTAssertEqual failed: ("[]") is not equal to ("["pending0"]") - the pending list is no longer honoured
+SharedMediaContractTests.swift:158: error: -[QuartzTeachersTests.SharedMediaContractTests testAFirstSightInTheFutureDoesNotHoldTheNextSweep] : XCTAssertEqual failed: ("nil") is not equal to ("Optional(2027-01-16 09:00:00 +0000)") - a is found unneeded from this sweep on
+	 Executed 6 tests, with 2 failures (0 unexpected) in 0.560 (0.562) seconds
+	 Executed 6 tests, with 2 failures (0 unexpected) in 0.560 (0.562) seconds
+	 Executed 6 tests, with 2 failures (0 unexpected) in 0.560 (0.562) seconds
+** TEST FAILED **
