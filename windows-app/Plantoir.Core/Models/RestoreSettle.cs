@@ -142,3 +142,39 @@ public static class RestoreSettleRule
         }
     }
 }
+
+/// <summary>
+/// The pass at the next reading of a working folder (#873-4b, the mac's
+/// <c>RestoreSettle.settle</c>): each staging folder under
+/// <c>courses\.internal\restoring\</c> is read into its facts, judged by
+/// <see cref="RestoreSettleRule.Decide"/> and acted on, before the courses are
+/// listed. Never run by the outside assistant's server.
+/// </summary>
+public static class RestoreSettle
+{
+    // MARK: - Types
+
+    /// <summary>What one staging folder's settle did (the mac's <c>Settled</c>).</summary>
+    public sealed record Settled(
+        string? Course,
+        string? From,
+        RestoreSettleRule.Action Action,
+        RestoreSettleRule.Saying? Says,
+        string? KeptAt,
+        bool HoldsSomethingToOpen,
+        string? NewcomersKeptAt,
+        bool SettingsAreBack);
+
+    // MARK: - Functions
+
+    public static RestoreSettleRule.Facts FactsOf(string staging, RestoreRecord? record, string courses, DateTime nowUtc) =>
+        throw new NotImplementedException();
+
+    public static List<Settled> Settle(string courses) => Settle(courses, DateTime.UtcNow);
+
+    internal static List<Settled> Settle(string courses, DateTime nowUtc) => throw new NotImplementedException();
+
+    public static string? Sentence(Settled settled) => throw new NotImplementedException();
+
+    public static List<string> Sentences(IReadOnlyList<Settled> settled) => throw new NotImplementedException();
+}

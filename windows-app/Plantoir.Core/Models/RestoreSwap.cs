@@ -35,7 +35,7 @@ public static class RestoreSwap
     public const string SettingsFileName = "course_config.json";
 
     /// <summary>The mac's <c>newcomersName</c>: the staging folder's folder for newcomers found where an original goes back, said nowhere a teacher reads.</summary>
-    private const string NewcomersName = "made while the restore was unfinished";
+    internal const string NewcomersName = "made while the restore was unfinished";
 
     /// <summary>The mac's <c>recordName</c>.</summary>
     private const string RecordName = RestoreRecord.FileName;
@@ -882,7 +882,7 @@ public static class RestoreSwap
     }
 
     /// <summary>A path inside the working folder (the folder that holds <c>courses\</c>), as a teacher reads it.</summary>
-    private static string InsideTheWorkingFolder(string path, string courses) =>
+    internal static string InsideTheWorkingFolder(string path, string courses) =>
         Path.GetRelativePath(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(courses))!, path);
 
     /// <summary>Whether a folder holds any file at all, at any depth, hidden and dot-named ones included (the mac's <c>holdsAnyFile</c>).</summary>
@@ -1184,7 +1184,7 @@ public static class RestoreSwap
 
     private static string Absolute(string relative, string courses) => Path.Combine(courses, relative.Replace('/', Path.DirectorySeparatorChar));
 
-    private static bool ItemExists(string path)
+    internal static bool ItemExists(string path)
     {
         try { File.GetAttributes(path); return true; }
         catch { return false; }

@@ -39,6 +39,15 @@ public static class RestoreWholeCourseWording
         "In File Explorer, right-click it, choose Properties, and untick Read-only, or give yourself Modify on the Security tab.";
 
     /// <summary><c>newcomersKept</c>: <paramref name="keptAt"/> is a path inside the working folder.</summary>
+    /// <summary><c>didNotFinish</c>: a restore from a backup put back as it was at the next reading.</summary>
+    public static string DidNotFinish(string course) => throw new NotImplementedException();
+
+    /// <summary><c>didNotFinishFromArchived</c>: the same, for a restore from Archived.</summary>
+    public static string DidNotFinishFromArchived(string course) => throw new NotImplementedException();
+
+    /// <summary><c>setAsideFilesKept</c>: a staging folder with no record, kept in the backups folder.</summary>
+    public static string SetAsideFilesKept(string keptAt) => throw new NotImplementedException();
+
     public static string NewcomersKept(string course, string keptAt) =>
         $"Files made in {course} while the restore was unfinished are in the folder \"{keptAt}\" inside your working folder.";
 
