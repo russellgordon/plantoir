@@ -1,6 +1,6 @@
 # 873-4c: a restore that died after its commit is finished at the next reading, and what it kept is said once (#873, the mac's #909), 2026-12-07
 
-Branch `issue/873-4c-a-done-record-is-finished`, stacked on `origin/issue/873-4b-the-next-reading-puts-it-back` at bccdcffab. Tests first: 13bf53a7c. Code: CODE_COMMIT.
+Branch `issue/873-4c-a-done-record-is-finished`, stacked on `origin/issue/873-4b-the-next-reading-puts-it-back` at bccdcffab. Tests first: 13bf53a7c. Code: c4171b4fd (row 12 also checks that ONLY the file the archive does not hold is kept, tightened after the red run so must-fail 2 has a test to turn red).
 
 ## For PROGRESS
 
@@ -20,11 +20,11 @@ At the next reading a `done` record of this computer is finished through the res
 
 ## Red lines (tests first)
 
-RED_LINES
+13bf53a7c, VM B: app, tests and UI tests built. `RestoreSettleTests` 6 of 22 failed: `ADoneRecordIsFinished` rows 3, 9, 10, 12 (the finish was not acted on: no settle returned) and `TheSentencesAreTheContracts` for `keptWhatWasInTheFolder` and `keptWhatTheArchiveMayNotHold` (the stubs threw). `AFinishThatCannotKeepLeavesTheCopyAndItsDoneRecord` passed on red, as it must (nothing acted on removes nothing); it is must-fail 3's guard.
 
 ## Runs (VM B, once each)
 
-RUNS
+At c4171b4fd: app, tests and UI tests built. `RestoreSettleTests` 22 of 22, `RestoreWholeCourseContractTests` 89 of 89, `NamedGapLedgerTests` 8 of 8, `UndoWriterScanTests` 5 of 5, `UndoOpKindsContractTests` 78 of 78, `ModelTests` 8 of 8, `CourseBackupTests` 15 of 15 (the two riding tests are in this class of `ModelTests.cs`), `KeptCopiesTests` 12 of 12. 237 of 237.
 
 ## Contract cases now run
 
@@ -41,11 +41,11 @@ RUNS
 
 ## For the clerk
 
-`win-proof.sh vmb 873-4c CODE_COMMIT RestoreSettleTests,RestoreWholeCourseContractTests,NamedGapLedgerTests,UndoWriterScanTests,UndoOpKindsContractTests,ModelTests,KeptCopiesTests --red 13bf53a7c --red-classes RestoreSettleTests --mustfail guest/873-4c-mustfail.json`
+`win-proof.sh vma 873-4c c4171b4fd RestoreSettleTests,RestoreWholeCourseContractTests,NamedGapLedgerTests,UndoWriterScanTests,UndoOpKindsContractTests,CourseBackupTests,ModelTests,KeptCopiesTests --red 13bf53a7c --red-classes RestoreSettleTests --mustfail guest/873-4c-mustfail.json`
 
 ## Parked questions
 
-PARKED
+- A finish that is not tidied but kept part of what the archive does not hold says `keptWhatTheArchiveMayNotHold` for the part kept, and the next reading may keep the rest into a second folder and say it again (as the Mac does); is two sentences right there? A teacher reaches it only when a file in the old copy cannot be moved (open in another program) during the reading after a crash.
 
 ## Self-check
 
@@ -53,6 +53,6 @@ PARKED
 2. One finish: 3b1's `FinishAfterTheCommit`, called by the restore and the settle alike; no second keep.
 3. Every case and sentence read from the contract by row or key; the ledger true (two keys out, three reasons rewritten).
 4. Nothing removed when the finish was not tidied: `AFinishThatCannotKeepLeavesTheCopyAndItsDoneRecord` proves it.
-5. The tests-first commit 13bf53a7c compiled in VM B (app, tests, UI tests); red: RED_SHORT.
+5. The tests-first commit 13bf53a7c compiled in VM B (app, tests, UI tests); red: `RestoreSettleTests` 6 of 22.
 6. Every must-fail `old` is ASCII and occurs exactly once at the head (script).
 7. No run left going; only VM B's lock, mine, taken and released; VM B parked.
