@@ -51,7 +51,17 @@ public static class CourseRestorer
                     $"{item.CourseCode} is already in Courses & Clubs. Remove it first if you want the archived copy back.");
             // An arrival through the one staged engine (#873): unpacked beside
             // the courses and its settings read before it moves into place.
-            RestoreWholeCourseFrom(item.FilePath, item.CourseCode, coursesDirectory, RestoreSwap.Hooks.Real, fromArchived: true);
+            // The same lease and the same refusal as a restore from Backups
+            // (873-6a), asked before the unpack and immediately before the
+            // swap; no archive is made on this route, so there is no second ask.
+            string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)))!;
+            using var lease = Assist.WorkLease.Take(workingFolder, item.CourseCode, Assist.WorkLease.Building);
+            RefuseIfAnyApplies(workingFolder, item.CourseCode, ownStaging: null, lease.Claim);
+            var hooks = RestoreSwap.Hooks.Real with
+            {
+                BeforeTheSwap = staging => RefuseIfAnyApplies(workingFolder, item.CourseCode, staging, lease.Claim),
+            };
+            RestoreWholeCourseFrom(item.FilePath, item.CourseCode, coursesDirectory, hooks, fromArchived: true);
             CourseArchiver.DiscardBuilds(coursesDirectory, item.CourseCode);
         }
         // A restored thing is no longer archived (failure to delete is not fatal).
@@ -84,15 +94,46 @@ public static class CourseRestorer
         if (facts.FolderRenameUnderWay) return WholeCourseRefusal.FolderRenameUnderWay;
         if (facts.BusyHere) return WholeCourseRefusal.Busy;
         if (facts.RevisingAssistant) return WholeCourseRefusal.ClaudeIsRevisingTheCourseRestore;
+        if (facts.UnsettledRestore) return WholeCourseRefusal.AnotherRestoreUnderWay;
+        if (facts.EarlierRestoreLeftOver) return WholeCourseRefusal.AnEarlierRestoreDidNotFinish;
+        if (facts.BuildingElsewhere) return WholeCourseRefusal.CourseIsBeingBuiltElsewhere;
         return null;
     }
 
-    /// <summary>The facts as they stand now, for the course in the working folder.</summary>
+    /// <summary>
+    /// The facts as they stand now, for the course in the working folder (the
+    /// mac's <c>wholeCourseRestoreRefusal</c>). The records of the course are
+    /// read through the settle's own reading (<see cref="RestoreSettle.UnsettledRecord"/>:
+    /// 4a's facts, 5's claim), every record but <paramref name="ownStaging"/>'s,
+    /// which the restore has written by its third ask (the implementation
+    /// review's W1). Another program's lease is counted against this
+    /// restore's own build lease, <paramref name="claim"/>: only one taken
+    /// before it declines (<c>workLeases.declining</c>, take then check); with
+    /// no claim (the click's ask) every blocking lease counts.
+    /// </summary>
     public static WholeCourseRefusalFacts WholeCourseRefusalFactsNow(string workingFolder, string courseCode,
-        string? ownStaging = null, Assist.WorkLease.Claim? claim = null) => new(
-        FolderRenameUnderWay: CourseActivity.FolderRenameRefusal(workingFolder, courseCode) is not null,
-        BusyHere: CourseActivity.IsPreviewingOrPublishing(workingFolder, courseCode),
-        RevisingAssistant: CourseActivity.AssistHoldRefusal(workingFolder, courseCode, CourseActivity.StructuralWork.Restore) is not null);
+        string? ownStaging = null, Assist.WorkLease.Claim? claim = null)
+    {
+        var unsettled = RestoreSettle.UnsettledRecord(Workspace.CoursesDirectory(workingFolder), courseCode, ownStaging);
+        return new(
+            FolderRenameUnderWay: CourseActivity.FolderRenameRefusal(workingFolder, courseCode) is not null,
+            BusyHere: CourseActivity.IsPreviewingOrPublishing(workingFolder, courseCode),
+            RevisingAssistant: CourseActivity.AssistHoldRefusal(workingFolder, courseCode, CourseActivity.StructuralWork.Restore) is not null,
+            UnsettledRestore: unsettled == RestoreSettle.Unsettled.UnderWay,
+            EarlierRestoreLeftOver: unsettled == RestoreSettle.Unsettled.LeftOver,
+            BuildingElsewhere: Assist.WorkLease.InTheWay(Assist.WorkLease.Asker.ABuild, workingFolder, courseCode, claim) is not null);
+    }
+
+    /// <summary>
+    /// The one refusal a whole-course restore asks, at each of its three
+    /// times: the first that applies, thrown as a <see cref="RestoreException"/>
+    /// in its own sentence so the door's alert says it.
+    /// </summary>
+    internal static void RefuseIfAnyApplies(string workingFolder, string courseCode, string? ownStaging, Assist.WorkLease.Claim? claim)
+    {
+        if (FirstWholeCourseRefusal(WholeCourseRefusalFactsNow(workingFolder, courseCode, ownStaging, claim)) is { } refusal)
+            throw new RestoreException(RefusalSentence(refusal, workingFolder, courseCode));
+    }
 
     /// <summary>A refusal's name in <c>refusalCases</c>, or null for none.</summary>
     public static string? ContractNameOf(WholeCourseRefusal? refusal) => refusal switch
@@ -100,12 +141,25 @@ public static class CourseRestorer
         WholeCourseRefusal.FolderRenameUnderWay => "folderRenameUnderWay",
         WholeCourseRefusal.Busy => "busy",
         WholeCourseRefusal.ClaudeIsRevisingTheCourseRestore => "claudeIsRevisingTheCourseRestore",
+        WholeCourseRefusal.AnotherRestoreUnderWay => "anotherRestoreUnderWay",
+        WholeCourseRefusal.AnEarlierRestoreDidNotFinish => "anEarlierRestoreDidNotFinish",
+        WholeCourseRefusal.CourseIsBeingBuiltElsewhere => "courseIsBeingBuiltElsewhere",
         _ => null,
     };
 
     /// <summary>A refusal's own sentence, by its key (the mac's <c>WholeCourseRestore.sentence</c>).</summary>
-    public static string RefusalSentence(WholeCourseRefusal refusal, string workingFolder, string courseCode) =>
-        throw new NotImplementedException();
+    public static string RefusalSentence(WholeCourseRefusal refusal, string workingFolder, string courseCode) => refusal switch
+    {
+        // undo.wording.renameFolderUnderWay: one sentence for every act a Rename folder refuses.
+        WholeCourseRefusal.FolderRenameUnderWay => CourseActivity.FolderRenameIsUnderWay(courseCode),
+        WholeCourseRefusal.Busy => BusyMessage,
+        WholeCourseRefusal.ClaudeIsRevisingTheCourseRestore =>
+            CourseActivity.AssistHoldRefusal(workingFolder, courseCode, CourseActivity.StructuralWork.Restore)
+            ?? Assist.AssistWording.ClaudeIsRevisingTheCourseRestore(courseCode),
+        WholeCourseRefusal.AnotherRestoreUnderWay => RestoreWholeCourseWording.AnotherRestoreUnderWay(courseCode),
+        WholeCourseRefusal.AnEarlierRestoreDidNotFinish => RestoreWholeCourseWording.AnEarlierRestoreDidNotFinish(courseCode),
+        _ => Assist.AssistWording.CourseIsBeingBuiltElsewhere(courseCode),
+    };
 
     /// <summary>A test's look inside <see cref="RestoreWholeCourse"/> once it holds the course; null in the app.</summary>
     internal static Action? WhileRestoringTheWholeCourse;
@@ -134,12 +188,14 @@ public static class CourseRestorer
         // Rename folder of it may not begin its swap meanwhile.
         string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)))!;
         using var holding = CourseActivity.BeginRestore(workingFolder, item.CourseCode);
+        // A course-wide build lease, taken before anything is asked (sequence 1, the mac's restoreBackup 2856 to
+        // 2858: take, then check), so this restore and another program's build cannot both go ahead; let go however
+        // the restore ends (sequence 22).
+        using var lease = Assist.WorkLease.Take(workingFolder, item.CourseCode, Assist.WorkLease.Building);
         WhileRestoringTheWholeCourse?.Invoke();
-        // Taken first, then asked (#899 W8b-19a2): a Rename folder of the
-        // course under way in any window refuses the run before anything is
-        // written, and one that begins after this cannot begin its swap.
-        if (CourseActivity.FolderRenameRefusal(workingFolder, item.CourseCode) is { } renaming)
-            throw new RestoreException(renaming);
+        // Asked the first time, before the archive (sequence 2): a refused restore leaves nothing archived. A
+        // Rename folder under way first; one that begins after this cannot begin its swap.
+        RefuseIfAnyApplies(workingFolder, item.CourseCode, ownStaging: null, lease.Claim);
         string? archivedFirst = null;
         DateTime? archiveBegan = null;
         if (current is not null)
@@ -150,8 +206,16 @@ public static class CourseRestorer
             archivedFirst = CourseArchiver.ArchiveCourseWithoutRemoving(current, coursesDirectory);
         }
         JustAfterTheArchive?.Invoke();
+        // The second time, after the archive (sequence 5): it can take a minute, and the archive stays when refused.
+        RefuseIfAnyApplies(workingFolder, item.CourseCode, ownStaging: null, lease.Claim);
+        // The third, immediately before the swapping record (sequence 13), with this restore's own staging folder,
+        // whose record is written by then and is not counted; refused there, the staging goes and nothing moved.
+        var hooks = RestoreSwap.Hooks.Real with
+        {
+            BeforeTheSwap = staging => RefuseIfAnyApplies(workingFolder, item.CourseCode, staging, lease.Claim),
+        };
         // RestoreBackup's one call, told whether the course was archived first and when, so a stop says where it is.
-        var restored = RestoreWholeCourseFrom(item.FilePath, item.CourseCode, coursesDirectory, RestoreSwap.Hooks.Real,
+        var restored = RestoreWholeCourseFrom(item.FilePath, item.CourseCode, coursesDirectory, hooks,
             archivedFirst: archivedFirst, archiveBegan: archiveBegan);
         ActivityTrail.Note(ActivityTrail.Event.CourseRestoredFromABackup,
             RestoredTrailLine(item, archivedFirst, coursesDirectory));

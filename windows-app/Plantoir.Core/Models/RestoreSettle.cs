@@ -239,7 +239,51 @@ public static class RestoreSettle
     }
 
     /// <summary>The unsettled record a course has, other than the one in <paramref name="ownStaging"/>, or null (the mac's <c>unsettledRecord</c>).</summary>
-    public static Unsettled? UnsettledRecord(string courses, string courseCode, string? ownStaging) => null;
+    /// <remarks>
+    /// Read as the settle reads a folder: its record through <c>RecordFile</c>
+    /// (a settler's claim included), the facts through 4a's <c>FactsOf</c>
+    /// with 873-5's <c>ClaimedByALiveSettler</c>. A folder with no record, or one claimed
+    /// whole (its name starts with a dot), holds no restore of a course and is not counted.
+    /// </remarks>
+    public static Unsettled? UnsettledRecord(string courses, string courseCode, string? ownStaging)
+    {
+        courses = Path.GetFullPath(courses);
+        string restoring = Path.Combine(courses, ".internal", RestoreSwap.RestoringName);
+        string[] folders;
+        try { folders = Directory.GetDirectories(restoring); }
+        catch { return null; }
+        Array.Sort(folders, StringComparer.Ordinal);
+        string? own = ownStaging is null ? null : Path.GetFileName(Path.TrimEndingDirectorySeparator(ownStaging));
+        DateTime now = DateTime.UtcNow;
+        Unsettled? found = null;
+        foreach (string staging in folders)
+        {
+            string name = Path.GetFileName(staging);
+            if (name.StartsWith('.')) continue;
+            // The asking restore's own record (the implementation review's W1).
+            if (own is not null && string.Equals(name, own, StringComparison.OrdinalIgnoreCase)) continue;
+            if (RecordFile(staging) is not { } file) continue;
+            if (RestoreRecord.Read(file.Path) is not { } record
+                || !string.Equals(record.Course, courseCode, StringComparison.OrdinalIgnoreCase)) continue;
+            var facts = FactsOf(staging, record, courses, now, ClaimedByALiveSettler(staging, file.ClaimedBy, Environment.ProcessId));
+            bool byThisProcess = OwnerProcessId(record.Owner) == Environment.ProcessId;
+            if (facts.WrittenHere && (byThisProcess || !facts.OwnerIsAlive) && !facts.ClaimedByALiveSettler)
+            {
+                found ??= Unsettled.LeftOver;
+                continue;
+            }
+            return Unsettled.UnderWay;
+        }
+        return found;
+    }
+
+    /// <summary>The process id on a lease body's first line, or null.</summary>
+    private static int? OwnerProcessId(string? owner)
+    {
+        if (owner is null) return null;
+        string firstLine = owner.Replace("\r", "").Split('\n')[0].Trim();
+        return int.TryParse(firstLine, out int pid) ? pid : null;
+    }
 
     /// <summary>
     /// Another computer's restores this one leaves alone while the course they

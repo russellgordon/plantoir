@@ -479,6 +479,9 @@ public static class RestoreSwap
             // fails is no refusal: the archive was written and closed whole, and only its place in the
             // disk's own cache is in question.
             if (archivedFirst is not null) FlushTheArchive(archivedFirst, hooks);
+            // The refusal's third ask (sequence 13, the mac's context.beforeTheSwap): after the flush, before the
+            // arrival is decided and the swapping record written. A throw goes to the catch below: the staging goes.
+            hooks.BeforeTheSwap?.Invoke(staging);
 
             // Whether this is an arrival, and so whether the set-aside copy is the only copy of what was in the
             // folder, is decided HERE, under the hold, in the step that plans the moves it acts on (the mac's

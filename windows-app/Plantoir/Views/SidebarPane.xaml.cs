@@ -1923,7 +1923,8 @@ public sealed partial class SidebarPane : UserControl
         // assistant's hold, in its own words (#468).
         if (Workspace.WorkspacePath is { } folder)
         {
-            switch (CourseRestorer.FirstWholeCourseRefusal(CourseRestorer.WholeCourseRefusalFactsNow(folder, item.CourseCode)))
+            var refusalAtTheClick = CourseRestorer.FirstWholeCourseRefusal(CourseRestorer.WholeCourseRefusalFactsNow(folder, item.CourseCode));
+            switch (refusalAtTheClick)
             {
                 case CourseRestorer.WholeCourseRefusal.FolderRenameUnderWay
                     when CourseActivity.FolderRenameRefusal(folder, item.CourseCode) is { } renaming:
@@ -1935,6 +1936,14 @@ public sealed partial class SidebarPane : UserControl
                 case CourseRestorer.WholeCourseRefusal.ClaudeIsRevisingTheCourseRestore
                     when CourseActivity.AssistHoldRefusal(folder, item.CourseCode, CourseActivity.StructuralWork.Restore) is { } held:
                     await ShowError(AssistWording.CourseIsAlreadyBeingRevised(item.CourseCode), held);
+                    return nothing;
+                // An unsettled or left-over restore, or another program's build (873-6a): in the alert a restore's
+                // failure is said in, by its own sentence, before anything is asked.
+                case CourseRestorer.WholeCourseRefusal.AnotherRestoreUnderWay
+                    or CourseRestorer.WholeCourseRefusal.AnEarlierRestoreDidNotFinish
+                    or CourseRestorer.WholeCourseRefusal.CourseIsBeingBuiltElsewhere:
+                    await ShowError(BackupProblemTitle.Restoring(item.CourseCode),
+                        CourseRestorer.RefusalSentence(refusalAtTheClick!.Value, folder, item.CourseCode));
                     return nothing;
             }
         }

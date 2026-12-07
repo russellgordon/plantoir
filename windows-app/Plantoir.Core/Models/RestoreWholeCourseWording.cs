@@ -20,7 +20,8 @@ public static class RestoreWholeCourseWording
         $"{course} is being restored somewhere else right now, in another copy of Plantoir or on another computer that uses this folder. Wait for that to finish, then restore.";
 
     /// <summary><c>anEarlierRestoreDidNotFinish</c>: this computer wrote a record of the course that nothing is restoring.</summary>
-    public static string AnEarlierRestoreDidNotFinish(string course) => throw new NotImplementedException();
+    public static string AnEarlierRestoreDidNotFinish(string course) =>
+        $"An earlier restore of {course} did not finish, and the files it set aside could not be tidied away yet. Quit Plantoir and open it again, then restore.";
 
     /// <summary><c>leftAsItWasLocked</c>: <paramref name="name"/> is the course's top-level item a move was refused for by a lock.</summary>
     public static string LeftAsItWasLocked(string course, string name) =>
