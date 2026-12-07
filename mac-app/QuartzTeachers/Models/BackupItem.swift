@@ -144,6 +144,24 @@ nonisolated enum BackupOccasion: Hashable, Sendable {
             return .menu(sectionNumber: sectionNumber, inMenu: inMenu)
         }
     }
+
+    /// Whether the copy keeps each Media file once, in the working folder's
+    /// shared store (#785, Russell's ruling 2026-11-13): every copy Plantoir
+    /// saves on its own does; a Back Up the teacher pressed is a whole zip
+    /// that can be carried anywhere. Read by the backup door alone
+    /// (`CourseArchiver.backingUp`).
+    var keepsPicturesOnce: Bool {
+        switch self {
+        case .teacherPressedBackUp:
+            return false
+        case .beforeAnAction:
+            return true
+        case .assistant:
+            return true
+        case .menu:
+            return true
+        }
+    }
 }
 
 /// A saved copy of a whole course, made on purpose before risky editing —

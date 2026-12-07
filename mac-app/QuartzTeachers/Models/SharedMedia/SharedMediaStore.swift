@@ -34,7 +34,9 @@ import Foundation
 ///
 /// **What it is.** The store: writing a small backup, putting a small
 /// backup's Media back, sweeping, and the seam Undo (#899) keeps pictures
-/// through. The whole-course restore door
+/// through. The backup door (`CourseArchiver.backingUp`) writes every copy
+/// but a Back Up the teacher pressed through `writeSmallBackup`, off the
+/// main actor (785b-5b). The whole-course restore door
 /// (`WholeCourseRestore.restore(fromZipAt:…)`) puts a small backup's Media
 /// back through `beginRestore` and `SharedMediaRestore.fill`, in staging
 /// before the swap, under the store's lock until the restore ends (785b-6a).

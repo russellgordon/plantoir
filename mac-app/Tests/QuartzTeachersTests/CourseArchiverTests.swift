@@ -270,7 +270,7 @@ final class CourseArchiverTests: XCTestCase {
 
         XCTAssertEqual(sentence, SharedMediaWording.couldNotSave)
         let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
-        XCTAssertTrue(trail.contains("backup could not be saved"), trail)
+        XCTAssertTrue(trail.contains("ICS3U · could not save a backup: "), trail)
         XCTAssertTrue(trail.contains("zip I/O error"), "the words reach the trail: \(trail)")
         XCTAssertFalse(trailURL.path.isEmpty)
 

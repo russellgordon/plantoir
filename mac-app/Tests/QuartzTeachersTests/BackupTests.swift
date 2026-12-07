@@ -480,7 +480,9 @@ final class BackupTests: XCTestCase {
     func testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp() async throws {
         let fixture: BackupFixture = try BackupFixture()
         defer { fixture.tearDown() }
-        let namePattern: String = "^ICS3U_backup_\\d{4}-\\d{2}-\\d{2}_\\d{6}(-\\d+)?\\.zip$"
+        // Small since 785b-5b: the teacher's name form with the small
+        // ending, which `BackupItem` reads as its whole twin.
+        let namePattern: String = "^ICS3U_backup_\\d{4}-\\d{2}-\\d{2}_\\d{6}(-\\d+)?_shared-media\\.zip$"
 
         let pressed: URL = try await CourseArchiver.backUpCourse(
             fixture.course, coursesDirectoryURL: fixture.coursesDirectoryURL, for: .teacherPressedBackUp
