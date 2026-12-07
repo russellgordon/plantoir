@@ -750,7 +750,9 @@ public sealed partial class SidebarPane : UserControl
                 target.IsSelected = true;
             }
             int count = list.SelectedItems.Count;
-            restoreItem.IsEnabled = count == 1;
+            // One backup, and not while a Rename folder of its course runs
+            // (#899 W8b-19b2b, the mac's AllBackupsView 229). Read as the menu opens.
+            restoreItem.IsEnabled = Chosen() is [var one] && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode);
             showItem.IsEnabled = count > 0;
             deleteItem.IsEnabled = count > 0;
         };
@@ -1806,16 +1808,23 @@ public sealed partial class SidebarPane : UserControl
     /// (<c>subjectMenus.situationKeys.copying</c>). Every Restore… a teacher
     /// can press reads this.
     /// </summary>
-    /// <summary>A backup or archived row's hold for its course: the menu bar's own fact (<see cref="CourseActivity.StructuralHoldOn"/>).</summary>
-    private bool RenameHolds(SubjectMenuRules.Row row, string courseCode) =>
-        Workspace.WorkspacePath is { } folder && CourseActivity.StructuralHoldOn(row, folder, courseCode);
-
     internal bool RestoreWaits(string courseCode)
     {
         if (IsAskingWhichRestore) return true;
         if (Workspace.WorkspacePath is not { } folder) return false;
         return WorkLease.IsHeld(folder, courseCode, WorkLease.Copying) || IsZipping(folder, courseCode);
     }
+
+    /// <summary>
+    /// A backup or archived row's hold for its course: the menu bar's own fact
+    /// (<see cref="CourseActivity.StructuralHoldOn"/>, a Rename folder of the
+    /// course under way). Every Restore… of a backup or archive reads it: the
+    /// sidebar's rows, the backup and archived panes, and All Backups' (#899
+    /// W8b-19b1, W8b-19b2b; the mac's <c>restoreOfABackupWaits</c> and
+    /// <c>restoreFromArchivedWaits</c>).
+    /// </summary>
+    internal bool RenameHolds(SubjectMenuRules.Row row, string courseCode) =>
+        Workspace.WorkspacePath is { } folder && CourseActivity.StructuralHoldOn(row, folder, courseCode);
 
     /// <summary>What the teacher chose in Restore…'s question. Only an explicit button chooses; anything else is <see cref="Nothing"/>.</summary>
     private enum RestoreChoice { Nothing, OneSection, WholeCourse }

@@ -38,20 +38,21 @@ public static class SettingsSaveState
     /// <param name="RevertEnabled">Revert can be pressed.</param>
     /// <param name="Check">Which check holds Save back, or null.</param>
     /// <param name="Reason">The problem's own sentence, or null.</param>
-    /// <param name="WaitsForTheRename">Save waits for a Rename folder of the course, with an unsaved change and no destination problem to say first.</param>
+    /// <param name="WaitsForTheRename">Save waits for a Rename folder of the course, with an unsaved change.</param>
     public sealed record State(bool SaveEnabled, bool RevertEnabled, string? Check, string? Reason, bool WaitsForTheRename = false)
     {
         public bool HeldBack => Check is not null;
 
         /// <summary>
-        /// The sentence beside Save, or null when nothing is held back: a
-        /// destination problem's first, else, while a Rename folder of the
-        /// course runs, <c>undo.wording.renameFolderUnderWayMenuReason</c>
-        /// (#899 W8b-19b2, the mac's <c>CourseSettingsView</c> "saveWaitsForTheRename").
+        /// The sentence beside Save, or null when nothing is held back: while
+        /// a Rename folder of the course runs,
+        /// <c>undo.wording.renameFolderUnderWayMenuReason</c> first (#899
+        /// W8b-19b2b, the mac's <c>CourseSettingsView</c>: "saveWaitsForTheRename"
+        /// before "saveHeldBackReason"), else a destination problem's.
         /// </summary>
         public string? Sentence =>
-            Reason is not null ? SaveHeldBack(Reason)
-            : WaitsForTheRename ? SpecialNames.RenameFolderUnderWayMenuReason
+            WaitsForTheRename ? SpecialNames.RenameFolderUnderWayMenuReason
+            : Reason is not null ? SaveHeldBack(Reason)
             : null;
     }
 
@@ -69,7 +70,7 @@ public static class SettingsSaveState
         // #899 W8b-19b2 (the mac's CourseDetailView maySave: "&& !course.isRenamingAFolder"):
         // Save is disabled while a Rename folder of the course runs, in any window.
         return new State(check is null && !renamingAFolder, true, check, reason,
-                         WaitsForTheRename: renamingAFolder && check is null);
+                         WaitsForTheRename: renamingAFolder);
     }
 
     /// <summary>Whether the unsaved edit changes where the course publishes.</summary>
