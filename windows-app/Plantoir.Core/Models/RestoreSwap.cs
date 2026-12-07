@@ -86,6 +86,15 @@ public static class RestoreSwap
         public Action? AfterDoneBeforeTheKeep { get; init; }
 
         /// <summary>
+        /// Undo's seam (the mac's <c>context.keepingWhatWasReplaced</c>, the
+        /// contract's <c>undoSeam</c>): handed the set-aside copy once, in the
+        /// one finish, after what the archive may not hold has been kept and
+        /// before the copy is removed; never when the copy is kept whole. Null
+        /// in the app and on every door (873-8b).
+        /// </summary>
+        public Action<string>? KeepingWhatWasReplaced { get; init; }
+
+        /// <summary>
         /// Runs the swap (handed in, answering whether the restore has
         /// replaced files of the course: every move made, or stopped part way
         /// with some not put back), the mac's <c>holdingTheListAcrossTheSwap</c>.

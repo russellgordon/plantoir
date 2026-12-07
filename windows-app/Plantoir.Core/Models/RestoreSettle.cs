@@ -236,6 +236,9 @@ public static class RestoreSettle
 
         /// <summary>The Undo list a settled <c>done</c> record's set-aside holds: this process's in the app, a test's own in a test.</summary>
         public Func<Plantoir.Core.Undo.UndoListForARestore>? TheList { get; init; }
+
+        /// <summary>Undo's seam for a settled <c>done</c> record's finish (<see cref="RestoreSwap.Hooks.KeepingWhatWasReplaced"/>): null in the app.</summary>
+        public Action<string>? KeepingWhatWasReplaced { get; init; }
     }
 
     public static List<Settled> Settle(string courses) => Settle(courses, DateTime.UtcNow, new Seams());

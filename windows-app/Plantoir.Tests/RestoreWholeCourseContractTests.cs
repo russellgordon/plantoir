@@ -925,6 +925,66 @@ public class RestoreWholeCourseContractTests : IDisposable
         Assert.Null(restored.KeptWhatWasReplacedAt);
     }
 
+    // ---- The copy reaches Undo's seam before it goes (873-8b, the contract's undoSeam, the mac's 1314)
+
+    /// <summary>The files under a folder, by their path inside it with <c>/</c>, hidden ones included.</summary>
+    private static SortedDictionary<string, string> FilesUnder(string folder)
+    {
+        var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        if (!Directory.Exists(folder)) return files;
+        foreach (string file in Directory.EnumerateFiles(folder, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
+            files[Path.GetRelativePath(folder, file).Replace('\\', '/')] = File.ReadAllText(file);
+        return files;
+    }
+
+    /// <summary>
+    /// A restore archived first hands Undo's seam the set-aside copy once,
+    /// while every file of the old course is still in it, and the copy is
+    /// gone after (must-fail 1 of 873-8b: the seam called after the removal).
+    /// </summary>
+    [Fact]
+    public void ARestoreArchivedFirstHandsUndosSeamTheSetAsideCopyOnceBeforeItGoes()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        var before = fixture.CourseFiles();
+        string archive = fixture.ArchiveTheCourse();
+        var handed = new List<string>();
+        var inTheCopyWhenHanded = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var hooks = RestoreSwap.Hooks.Real with
+        {
+            KeepingWhatWasReplaced = copy =>
+            {
+                handed.Add(copy);
+                inTheCopyWhenHanded = FilesUnder(copy);
+            },
+        };
+
+        var restored = CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, hooks, archivedFirst: archive);
+
+        string handedCopy = Assert.Single(handed);
+        AssertSameFiles(MovedAside(before), inTheCopyWhenHanded, "every file of the old course, in the copy handed to Undo");
+        Assert.False(Directory.Exists(handedCopy), "the copy handed to Undo is still there after the restore");
+        Assert.False(restored.LeftTidyingForLater);
+        Assert.True(StagingIsEmpty(fixture.Courses), "something was left in courses\\.internal\\restoring");
+    }
+
+    /// <summary>
+    /// A restore with no archive over a course folder that is there keeps the
+    /// copy whole and never hands it to Undo's seam (must-fail 2 of 873-8b).
+    /// </summary>
+    [Fact]
+    public void ARestoreWithNoArchiveOverACourseNeverHandsUndosSeamTheCopy()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        int calls = 0;
+        var hooks = RestoreSwap.Hooks.Real with { KeepingWhatWasReplaced = copy => calls++ };
+
+        var restored = CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, hooks);
+
+        Assert.NotNull(restored.KeptWhatWasReplacedAt);
+        Assert.Equal(0, calls);
+    }
+
     /// <summary>
     /// Must-fail 2's: with the backups folder refusing a new folder (a deny
     /// entry of AddSubdirectory for this account, removed in teardown), the

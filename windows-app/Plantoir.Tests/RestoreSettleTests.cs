@@ -428,6 +428,37 @@ public sealed class RestoreSettleTests : IDisposable
     }
 
     /// <summary>
+    /// The settle of a <c>done</c> record archived first finishes through the
+    /// one finish, which hands Undo's seam the set-aside copy once while it is
+    /// there, and the copy is gone after (873-8b, the contract's <c>undoSeam</c>).
+    /// </summary>
+    [Fact]
+    public void ADoneRecordsSettleHandsUndosSeamTheSetAsideCopyOnceBeforeItGoes()
+    {
+        var fixture = new Fixture(_root);
+        string staging = fixture.Done(archivedFirst: true, keepsWhatWasReplaced: null);
+        var handed = new List<string>();
+        var filesInTheCopyWhenHanded = new List<int>();
+        var seams = new RestoreSettle.Seams
+        {
+            KeepingWhatWasReplaced = copy =>
+            {
+                handed.Add(copy);
+                filesInTheCopyWhenHanded.Add(Directory.Exists(copy) ? Directory.GetFiles(copy, "*", SearchOption.AllDirectories).Length : 0);
+            },
+        };
+
+        var settled = RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, seams);
+
+        Assert.Equal(RestoreSettleRule.Action.Finish, Assert.Single(settled).Action);
+        string handedCopy = Assert.Single(handed);
+        Assert.Equal(RestoreSwap.AsideName, Path.GetFileName(handedCopy));
+        Assert.True(filesInTheCopyWhenHanded[0] > 0, "the copy handed to Undo held no file");
+        Assert.False(Directory.Exists(handedCopy), "the copy handed to Undo is still there after the settle");
+        Assert.False(Directory.Exists(staging), "the staging folder is still there after the settle");
+    }
+
+    /// <summary>
     /// A finish that cannot keep (the backups folder refusing a new folder: a
     /// deny entry of AddSubdirectory for this account, removed in teardown)
     /// removes nothing: the copy stays whole with its done record for the next

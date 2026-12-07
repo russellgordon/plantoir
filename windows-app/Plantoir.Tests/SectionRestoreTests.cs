@@ -243,4 +243,49 @@ public sealed class SectionRestoreTests : IDisposable
         Assert.Equal("left the settings of 1 page as they were while putting the section back: no room at the top for a new setting",
             Plantoir.Core.Scripting.ActivityTrail.PageSettingsLeftAsTheyWereLine("putting the section back", 1));
     }
+
+    /// <summary>
+    /// 873-8b (review 2a, LOW 2), the assistant window's route: a left-out <c>.git</c> whose
+    /// file the test holds open, so the keep beside the backups moves
+    /// <c>node_modules</c> and not it, then a throw inside the list's lock (the
+    /// per-section keys step, the hold let go first): the set-aside copy stays
+    /// in staging with the <c>.git</c> that did not move.
+    /// </summary>
+    [Fact]
+    public void AThrowInsideTheLockAfterAPartLeftOutKeepKeepsTheCopyWithTheGitThatDidNotMove()
+    {
+        using var fixture = new SectionSwapFixture();
+        fixture.Write("a.md", "as backed up");
+        var backup = fixture.BackUp();
+        fixture.Write("a.md", "changed since");
+        fixture.Write(Path.Combine(".git", "HEAD"), "ref: main");
+        fixture.Write(Path.Combine("node_modules", "x", "index.js"), "module");
+        FileStream? held = null;
+        var hooks = new CourseRestorer.SectionSwapHooks
+        {
+            Move = CourseRestorer.MoveEntry,
+            Reached = point =>
+            {
+                if (point == CourseRestorer.SwapPoint.SetAside)
+                {
+                    string head = Path.Combine(fixture.AsideFoldersInStaging().Single(), "section2", ".git", "HEAD");
+                    held = new FileStream(head, FileMode.Open, FileAccess.Read, FileShare.Read);
+                }
+                if (point == CourseRestorer.SwapPoint.PerSectionKeysPutBack)
+                {
+                    held?.Dispose();
+                    throw new IOException("the per-section keys could not be written");
+                }
+            },
+        };
+        try
+        {
+            Assert.Throws<IOException>(() => CourseRestorer.RestoreSectionSayingWhatWasKept(2, backup, fixture.CoursesDir, Plantoir.Core.Undo.UndoListForARestore.OfThisProcess, hooks));
+        }
+        finally { held?.Dispose(); }
+
+        string aside = fixture.AsideFoldersInStaging().Single();
+        Assert.Equal("ref: main", File.ReadAllText(Path.Combine(aside, "section2", ".git", "HEAD")));
+        Assert.False(Directory.Exists(Path.Combine(aside, "section2", "node_modules")), "node_modules did not move");
+    }
 }
