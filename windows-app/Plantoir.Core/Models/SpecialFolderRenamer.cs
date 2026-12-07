@@ -430,8 +430,9 @@ public static class SpecialFolderRenamer
     /// </summary>
     public static RenameOutcome Rename(
         string oldName, string newName, FolderScope scope, string courseDirectory, IReadOnlyList<int> sectionNumbers,
-        SettingsChange? settings = null, bool finishing = false, Func<bool>? swapBegins = null)
-        => Rename(oldName, newName, scope, courseDirectory, sectionNumbers, settings, finishing, null, null, swapBegins);
+        SettingsChange? settings = null, bool finishing = false, Func<bool>? swapBegins = null,
+        CancellationToken cancellation = default)
+        => Rename(oldName, newName, scope, courseDirectory, sectionNumbers, settings, finishing, null, null, swapBegins, cancellation);
 
     /// <summary>
     /// The click on Rename (#899 W8b-19a1, the mac's <c>renameFolder</c>):
@@ -451,6 +452,19 @@ public static class SpecialFolderRenamer
         return await rename(claim);
     }
 
+    /// <summary>
+    /// Starts a rename's work (its plan, and the make that follows it) on a
+    /// THREAD OF ITS OWN, never a thread of the shared pool (#899 W8b-20a1;
+    /// documentation 12, "What W8 owes from U4b2-8"; the mac's
+    /// <c>planHaltingAtCancel</c>). A read that blocks inside the system (a
+    /// OneDrive page not on this PC, a network folder gone away) cannot be
+    /// interrupted; on the pool, a walk stuck there holds one of the threads
+    /// every other piece of the app's background work waits on. On its own
+    /// thread it costs that thread and nothing else. The caller awaits the
+    /// returned task as before.
+    /// </summary>
+    public static Task<T> OnItsOwnThread<T>(Func<T> work) => Task.Run(work);
+
     /// <param name="undo">The list, mode and trail: this process's by default, a test's own in a test.</param>
     /// <param name="door">A test's door over <paramref name="undo"/>; the list's own by default.</param>
     /// <param name="swapBegins">
@@ -462,7 +476,8 @@ public static class SpecialFolderRenamer
     /// </param>
     internal static RenameOutcome Rename(
         string oldName, string newName, FolderScope scope, string courseDirectory, IReadOnlyList<int> sectionNumbers,
-        SettingsChange? settings, bool finishing, UndoForThisProcess? undo, UndoDoor? door, Func<bool>? swapBegins = null)
+        SettingsChange? settings, bool finishing, UndoForThisProcess? undo, UndoDoor? door, Func<bool>? swapBegins = null,
+        CancellationToken cancellation = default)
     {
 #if DEBUG
         HoldThePlanForTests();
@@ -497,8 +512,9 @@ public static class SpecialFolderRenamer
                 {
                     step.MoveFolder(move.From, move.To);
                     planned.Add(move.To);
+                    PlanPlannedAFolder?.Invoke(move.From);
                 }
-                relinked = PlanRelinkedPages(step, courseDirectory, oldName, newName, moves);
+                relinked = PlanRelinkedPages(step, courseDirectory, oldName, newName, moves, cancellation);
                 if (settings is not null) plannedSettings = settings.Configuration.PlanRecordOnDisk(settings.Change, settings.Path, step);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException)
@@ -608,8 +624,16 @@ public static class SpecialFolderRenamer
     /// </summary>
     internal static Action<string>? PlanReadAPage;
 
+    /// <summary>
+    /// Tests only: called once the plan has planned each folder's move and
+    /// before it goes on to the next (#899 W8b-20a1), so a test can halt the
+    /// plan between folders. Null in the app.
+    /// </summary>
+    internal static Action<string>? PlanPlannedAFolder;
+
     internal static int PlanRelinkedPages(UndoActionStep step, string courseDirectory, string oldName, string newName,
-                                          IReadOnlyList<(string From, string To, int? Section)> moves)
+                                          IReadOnlyList<(string From, string To, int? Section)> moves,
+                                          CancellationToken cancellation = default)
     {
         var strict = new UTF8Encoding(false, throwOnInvalidBytes: true);
         var planned = new List<(string Place, byte[] Read, byte[] Rewritten)>();

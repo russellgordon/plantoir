@@ -576,7 +576,7 @@ public sealed partial class CourseSettingsView : UserControl
             // it, from any window, is refused with renameFolderUnderWay, and
             // its swap is refused while a whole-course restore holds it.
             string workingFolder = System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(courseDirectory)!)!;
-            outcome = await SpecialFolderRenamer.RenameHoldingTheCourse(workingFolder, _course.Code, claim => Task.Run(() =>
+            outcome = await SpecialFolderRenamer.RenameHoldingTheCourse(workingFolder, _course.Code, claim => SpecialFolderRenamer.OnItsOwnThread(() =>
             {
                 // The curriculum folders are decided from their pages, so they
                 // are read BEFORE the move (#345).
