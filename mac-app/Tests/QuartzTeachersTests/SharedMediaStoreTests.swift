@@ -1175,6 +1175,138 @@ extension SharedMediaStoreTests {
         }
     }
 
+    // MARK: - A compressed picture (785b-5b, review 1 L1)
+
+    /// Rewrites the file at `url` filesystem-compressed, as `ditto
+    /// --hfsCompression` writes one (a picture copied from
+    /// `/System/Library/Desktop Pictures` arrives this way), and checks it
+    /// carries the compression flag. Random bytes repeated compress; a run
+    /// of one short pattern was measured NOT to (flags 0), so the picture is
+    /// built from 1,000 random bytes repeated 75 times.
+    func compressPicture(at url: URL) throws {
+        let compressed: URL = url.deletingLastPathComponent()
+            .appendingPathComponent(".compressing-\(UUID().uuidString)")
+        let ditto: Process = Process()
+        ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        ditto.arguments = ["--hfsCompression", url.path, compressed.path]
+        try ditto.run()
+        ditto.waitUntilExit()
+        XCTAssertEqual(ditto.terminationStatus, 0, "ditto compressed the picture")
+        XCTAssertEqual(rename(compressed.path, url.path), 0, "the compressed copy took the picture's place")
+        XCTAssertNotEqual(
+            SharedMediaStoreTests.flags(at: url) & UInt32(UF_COMPRESSED), 0,
+            "\(url.lastPathComponent) is filesystem-compressed"
+        )
+    }
+
+    /// A course holding two filesystem-compressed pictures, locked or not.
+    func makeCompressedCourse(in courses: URL, locked: Bool) throws -> URL {
+        let course: URL = courses.appendingPathComponent("ICS3U")
+        try SharedMediaTestFiles.write(Data("{}".utf8), to: course.appendingPathComponent("course_config.json"))
+        try SharedMediaTestFiles.write(Data("a page\n".utf8), to: course.appendingPathComponent("section1/index.md"))
+        for path in ["Media/diagram.png", "Media/unit 2/graph.png"] {
+            let pattern: Data = SharedMediaTestFiles.randomData(1_000)
+            var picture: Data = Data()
+            for _ in 0..<75 {
+                picture.append(pattern)
+            }
+            let url: URL = course.appendingPathComponent(path)
+            try SharedMediaTestFiles.write(picture, to: url)
+            try compressPicture(at: url)
+        }
+        if locked {
+            ReferenceLock.lock(courseDirectory: course)
+            XCTAssertTrue(ReferenceLock.isLocked(course.appendingPathComponent("Media/diagram.png")))
+            XCTAssertNotEqual(
+                SharedMediaStoreTests.flags(at: course.appendingPathComponent("Media/diagram.png"))
+                    & UInt32(UF_COMPRESSED), 0,
+                "the locked picture is still compressed"
+            )
+        }
+        return course
+    }
+
+    /// A filesystem-compressed picture, locked or not, is copied into a small
+    /// backup with its bytes intact (so the backup is written, not refused
+    /// with `storeCopyDidNotMatch`), its store copy carries no lock, and it
+    /// is put back intact, both from the store and from the live course.
+    func testACompressedPictureIsKeptWholeAndPutBack() throws {
+        for locked in [false, true] {
+            let courses: URL = topURL.appendingPathComponent("locked-\(locked)/courses")
+            let course: URL = try makeCompressedCourse(in: courses, locked: locked)
+            let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
+            let name: String = "ICS3U_backup_2026-12-07_101500_shared-media.zip"
+
+            let written: SharedMediaStore.Written
+            do {
+                written = try store.writeSmallBackup(
+                    courseFolderURL: course, courseCode: "ICS3U", zipName: name,
+                    rules: CourseArchiver.archiveRules(forFolderAt: course)
+                )
+            } catch {
+                XCTFail("locked \(locked): the small backup was refused: \(error)")
+                continue
+            }
+            XCTAssertEqual(store.pathsNotHeld(by: written.list), [], "locked \(locked): the store holds every picture")
+            let lockFlags: UInt32 = UInt32(UF_IMMUTABLE) | UInt32(UF_APPEND)
+            for file in written.list.media {
+                let kept: URL = store.fileURL(forChecksum: file.sha256)
+                XCTAssertEqual(
+                    try? Data(contentsOf: kept), try Data(contentsOf: course.appendingPathComponent(file.path)),
+                    "locked \(locked): the store's copy of \(file.path) holds its bytes"
+                )
+                XCTAssertEqual(
+                    SharedMediaStoreTests.flags(at: kept) & lockFlags, 0,
+                    "locked \(locked): the store's copy of \(file.path) carries no lock"
+                )
+            }
+
+            let out: URL = topURL.appendingPathComponent("locked-\(locked)/out")
+            XCTAssertTrue(SharedMediaTestFiles.unpack(written.zipURL, into: out))
+            let list: SharedMediaList = try XCTUnwrap(
+                try SharedMediaStore.list(inUnpackedBackupAt: out, backupFileName: name)
+            )
+            let payload: URL = out.appendingPathComponent("ICS3U")
+            let restore: SharedMediaRestore = store.beginRestore(of: list, currentCourseFolderURL: nil)
+            let filled: SharedMediaRestore.Filled = try restore.fill(intoCourseAt: payload, backupFileName: name)
+            restore.end()
+            XCTAssertEqual(filled.missing, [], "locked \(locked): every picture was put back from the store")
+
+            // The same restore with the store emptied takes each picture
+            // from the live, compressed course.
+            for file in written.list.media {
+                try FileManager.default.removeItem(at: store.fileURL(forChecksum: file.sha256))
+            }
+            let liveOut: URL = topURL.appendingPathComponent("locked-\(locked)/live-out")
+            XCTAssertTrue(SharedMediaTestFiles.unpack(written.zipURL, into: liveOut))
+            let livePayload: URL = liveOut.appendingPathComponent("ICS3U")
+            let liveRestore: SharedMediaRestore = store.beginRestore(of: list, currentCourseFolderURL: course)
+            let liveFilled: SharedMediaRestore.Filled = try liveRestore.fill(
+                intoCourseAt: livePayload, backupFileName: name
+            )
+            liveRestore.end()
+            XCTAssertEqual(liveFilled.missing, [], "locked \(locked): every picture was put back from the course")
+            XCTAssertEqual(liveFilled.filesTakenFromTheCourse, 2)
+
+            for path in ["Media/diagram.png", "Media/unit 2/graph.png"] {
+                let original: Data = try Data(contentsOf: course.appendingPathComponent(path))
+                XCTAssertEqual(original.count, 75_000)
+                XCTAssertEqual(
+                    try? Data(contentsOf: payload.appendingPathComponent(path)), original,
+                    "locked \(locked): \(path) comes back intact from the store"
+                )
+                XCTAssertEqual(
+                    try? Data(contentsOf: livePayload.appendingPathComponent(path)), original,
+                    "locked \(locked): \(path) comes back intact from the course"
+                )
+                XCTAssertEqual(
+                    SharedMediaStoreTests.flags(at: livePayload.appendingPathComponent(path)) & lockFlags, 0,
+                    "locked \(locked): \(path) comes back unlocked"
+                )
+            }
+        }
+    }
+
     /// A backup of a locked course that stops after a picture is copied into
     /// the store: a tidying store leaves no unfinished copy, and what a crash
     /// leaves can be removed.
