@@ -20,6 +20,9 @@ nonisolated enum SharedMediaSweeping {
 
     // MARK: - Stored properties
 
+    // The four test seams exist only in a Debug build, so a Release build
+    // cannot hold or call them (785b-8 review 1, L3).
+    #if DEBUG
     /// The sweep started last, so a test can await it. Nothing in the
     /// product reads it.
     nonisolated(unsafe) static var lastStarted: Task<SharedMediaStore.SweepResult, Never>?
@@ -36,9 +39,11 @@ nonisolated enum SharedMediaSweeping {
 
     /// Called at the moment a sweep is started, before it runs, so a test
     /// can see that a door starts its sweep only after its removals: the
-    /// task itself waits for the caller's actor, which would hide a start
-    /// moved before the removal loop. Nothing in the product sets it.
+    /// task runs on the global executor and can race the removal loop, so
+    /// a start moved before the loop can still find the zip gone. Nothing
+    /// in the product sets it.
     nonisolated(unsafe) static var whenStarting: ((URL) -> Void)?
+    #endif
 
     // MARK: - Functions
 
@@ -46,15 +51,21 @@ nonisolated enum SharedMediaSweeping {
     /// actor, and returns at once.
     @discardableResult
     static func start(coursesDirectoryURL: URL) -> Task<SharedMediaStore.SweepResult, Never> {
+        #if DEBUG
         whenStarting?(coursesDirectoryURL)
+        #endif
         let sweep: Task<SharedMediaStore.SweepResult, Never> = Task {
             return await sweepOffTheMainActor(coursesDirectoryURL: coursesDirectoryURL)
         }
+        #if DEBUG
         startCount += 1
         lastStarted = sweep
+        #endif
         return sweep
     }
 
+    /// One sweep of the store in `coursesDirectoryURL`, always off the main
+    /// actor (`@concurrent`), so a large store never holds up the window.
     @concurrent
     static func sweepOffTheMainActor(coursesDirectoryURL: URL) async -> SharedMediaStore.SweepResult {
         noteTheThread()
@@ -63,6 +74,8 @@ nonisolated enum SharedMediaSweeping {
 
     /// A synchronous function, so `Thread.isMainThread` can be asked.
     private static func noteTheThread() {
+        #if DEBUG
         lastRanOnTheMainThread = Thread.isMainThread
+        #endif
     }
 }

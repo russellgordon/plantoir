@@ -44,3 +44,6 @@
 /Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaSweepDoorTests.swift:185: error: -[QuartzTeachersTests.SharedMediaSweepDoorTests testTheSweepRunsOffTheMainThread] : XCTAssertEqual failed: ("Optional(true)") is not equal to ("Optional(false)")
 	 Executed 8 tests, with 1 failure (0 unexpected) in 13.862 (13.864) seconds
 	 Executed 8 tests, with 1 failure (0 unexpected) in 13.862 (13.865) seconds
+== M8 (review 1, L1: forgetWhenFoundUnneeded removed from step 3)
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaSweepDoorTests.swift:211: error: -[QuartzTeachersTests.SharedMediaSweepDoorTests testAPictureListedAgainWaitsAgainAfterItsBackupIsDeleted] : XCTAssertTrue failed - x waits again from the delete's sweep, not from 15 days ago
+	 Executed 9 tests, with 1 failure (0 unexpected) in 15.075 (15.078) seconds

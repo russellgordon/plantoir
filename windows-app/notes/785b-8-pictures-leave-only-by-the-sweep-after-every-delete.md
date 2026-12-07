@@ -46,9 +46,8 @@ restored with `git checkout`; the M3 entry appears twice: see M3).
   "one"/"several" doors, the list test's trail count.
 - M2 (no start in `pruneBackups`): RED, `testPruningIsFollowedByOneSweep` and the guard's
   "prune" door.
-- M3 (start moved before the loop): first run GREEN, because the sweep's task waits for the
-  main actor, which `deleteBackups` holds until it returns, so the zip was always gone when
-  the sweep ran. Added a test seam `SharedMediaSweeping.whenStarting` (called at the moment
+- M3 (start moved before the loop): first run GREEN by a timing race: `start` is `nonisolated`, so
+  the task runs on the global executor, and the removal loop happened to win it. Added a test seam `SharedMediaSweeping.whenStarting` (called at the moment
   of the start; nothing in the product sets it) and an assertion in
   `testDeletingOneBackupIsFollowedByOneSweep` that A's zip was already gone at the one start.
   Second run RED at line 53: `XCTAssertEqual failed … one sweep, started after the zip was gone`.
@@ -58,6 +57,10 @@ restored with `git checkout`; the M3 entry appears twice: see M3).
 - M6 (`undoHonouredFor` one day): RED, `SharedMediaContractTests` lines 105 and 140
   (`testEverySweepCaseIsDecidedAsTheContractSays`); restored.
 - M7 (`sweepOffTheMainActor` `@MainActor`): RED, `testTheSweepRunsOffTheMainThread`.
+
+- M8 (review 1, L1: `forgetWhenFoundUnneeded(list.checksums)` removed from step 3): RED,
+  `testAPictureListedAgainWaitsAgainAfterItsBackupIsDeleted` line 211 "x waits again from the
+  delete's sweep, not from 15 days ago"; restored.
 
 ## Runs
 
@@ -73,6 +76,26 @@ restored with `git checkout`; the M3 entry appears twice: see M3).
 - With the code, after merging `origin/dev` (merge 4afe2aba5): the brief's 12 classes, 236
   tests, 0 failures (SharedMediaSweepDoorTests 8, SharedMediaStoreTests 32, UndoWriterScanTests
   6 among them). Final run after the M3 seam: the same 12 classes, 236 tests, 0 failures.
+
+- Review 1 fixes. Tests first (dfa3b7e5b): compiled, `SharedMediaSweepDoorTests` 9 tests, 1
+  failure, line 211 (L1's sequence: the picture went at the delete's sweep). With the fixes: the
+  same 12 classes, 237 tests, 0 failures.
+
+## Review 1 (L1 to L4)
+
+- L1: a backup being written now drops the pictures it lists from this computer's sweep record
+  (`SharedMediaStore.forgetWhenFoundUnneeded`, step 3, under the shared lock; two writers take
+  turns by an exclusive `flock` on the store's folder). With a sweep that finds a file needed
+  dropping its moment already (`decide`), the wait always runs from the latest moment a picture
+  stopped being needed. `decide`, `sweepCases` and `honoured` unchanged; no new case: the sweep
+  rule's "the first sweep to find a file unneeded writes the moment down" already reads this
+  way. For the director: `writeRule` does not name this step; one clause after "a pending list
+  naming every checksum" ("and this computer's sweep record forgets when it found them
+  unneeded") would, at the next contract edit.
+- L2: `keptLinesWritten` moved to the store's stored properties; `sweepOffTheMainActor` has a
+  doc comment.
+- L3: the four seams of `SharedMediaSweeping` and their uses are behind `#if DEBUG`.
+- L4: M3's explanation above corrected.
 
 ## For U5
 
@@ -95,7 +118,9 @@ Piece 7 (sizes) is not built; this branch does not depend on it. Help (piece 9) 
 
 ## Parked
 
-None.
+- Question for Russell (edge case, not built): a picture listed ONLY by another computer's new
+  backup, whose zip is deleted on that computer before any sweep here sees it, keeps this
+  computer's old moment; the 14-day shared wait from that old moment still applies.
 
 ## For the director
 
