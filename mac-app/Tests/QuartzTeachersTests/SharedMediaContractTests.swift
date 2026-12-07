@@ -476,7 +476,118 @@ final class SharedMediaContractTests: XCTestCase {
         }
     }
 
+    /// Import for Reference on a Backups row hands the sheet the backup's
+    /// own zip. Every refusal sentence the sheet can show names a small
+    /// backup as its whole twin; a zip chosen from elsewhere that is not a
+    /// backup keeps its own name, exactly as today (review 1, M1).
+    func testEveryImportRefusalNamesASmallBackupAsItsWholeTwin() {
+        let small: String = "ICS3U_backup_2026-12-06_101500_menu-section2_shared-media.zip"
+        let whole: String = "ICS3U_backup_2026-12-06_101500_menu-section2.zip"
+        let chosenElsewhere: String = "Last year's ICS3U.zip"
+        let sentencesForSmall: [(builder: String, sentence: String)] =
+            SharedMediaContractTests.everyImportRefusalNaming(small)
+        let sentencesForWhole: [(builder: String, sentence: String)] =
+            SharedMediaContractTests.everyImportRefusalNaming(whole)
+        let sentencesForElsewhere: [(builder: String, sentence: String)] =
+            SharedMediaContractTests.everyImportRefusalNaming(chosenElsewhere)
+        XCTAssertEqual(sentencesForSmall.count, 6)
+        var index: Int = 0
+        while index < sentencesForSmall.count {
+            let builder: String = sentencesForSmall[index].builder
+            let sentence: String = sentencesForSmall[index].sentence
+            XCTAssertEqual(sentence, sentencesForWhole[index].sentence, builder)
+            XCTAssertTrue(sentence.contains(whole), "\(builder): \(sentence)")
+            XCTAssertFalse(sentence.contains("shared-media"), "\(builder): \(sentence)")
+            XCTAssertTrue(
+                sentencesForElsewhere[index].sentence.contains(chosenElsewhere),
+                "\(builder): \(sentencesForElsewhere[index].sentence)"
+            )
+            index += 1
+        }
+    }
+
+    /// The same, through the door the sheet calls: a small backup that
+    /// cannot be opened is refused by its whole twin's name, and a zip from
+    /// elsewhere by its own.
+    func testAnImportFromASmallBackupIsRefusedByItsWholeTwinsName() throws {
+        let folder: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ImportRefusal-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let small: URL = folder.appendingPathComponent("ICS3U_backup_2026-12-06_101500_shared-media.zip")
+        let elsewhere: URL = folder.appendingPathComponent("Last year's ICS3U.zip")
+        try Data("not a zip".utf8).write(to: small)
+        try Data("not a zip".utf8).write(to: elsewhere)
+
+        let smallOutcome: ReferenceZipSource.Outcome = ReferenceZipSource.openNow(small, into: folder)
+        XCTAssertEqual(
+            smallOutcome,
+            .refused(ReferenceImportWording.zipCouldNotBeOpened(zip: "ICS3U_backup_2026-12-06_101500.zip"))
+        )
+        if case .refused(let sentence) = smallOutcome {
+            XCTAssertTrue(sentence.hasPrefix("ICS3U_backup_2026-12-06_101500.zip "), sentence)
+        }
+        let elsewhereOutcome: ReferenceZipSource.Outcome = ReferenceZipSource.openNow(elsewhere, into: folder)
+        if case .refused(let sentence) = elsewhereOutcome {
+            XCTAssertTrue(sentence.hasPrefix("Last year's ICS3U.zip "), sentence)
+        } else {
+            XCTFail("a file that is not a zip was opened")
+        }
+    }
+
+    /// The sheet's reading view shows the chosen zip's name while it reads;
+    /// every `Text` that shows the chosen file goes through the one function
+    /// (review 1, M1). Code lines only: a comment neither passes nor fails it.
+    func testTheImportSheetShowsTheChosenZipByItsShownName() throws {
+        let sourceURL: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("QuartzTeachers/Views/Wizard/ImportCoursesForReferenceSheet.swift")
+        let source: String = try String(contentsOf: sourceURL, encoding: .utf8)
+        var lineNumber: Int = 0
+        var textsOfTheChosenFile: Int = 0
+        for line in source.components(separatedBy: "\n") {
+            lineNumber += 1
+            var code: String = line
+            if let commentStart = code.range(of: "//") {
+                code = String(code[code.startIndex..<commentStart.lowerBound])
+            }
+            if code.contains("Text(") && code.contains("chosenURL") {
+                textsOfTheChosenFile += 1
+                XCTAssertTrue(
+                    code.contains("BackupItem.nameAsShown(chosenURL.lastPathComponent)"),
+                    "ImportCoursesForReferenceSheet.swift:\(lineNumber) shows the chosen file's real name"
+                )
+            }
+        }
+        XCTAssertEqual(textsOfTheChosenFile, 1, "the reading view's name was not found")
+    }
+
     // MARK: - Functions
+
+    /// Every import refusal that names the chosen zip, by builder.
+    static func everyImportRefusalNaming(_ zip: String) -> [(builder: String, sentence: String)] {
+        var sentences: [(builder: String, sentence: String)] = []
+        sentences.append((
+            builder: "zipCouldNotBeOpened", sentence: ReferenceImportWording.zipCouldNotBeOpened(zip: zip)
+        ))
+        sentences.append((
+            builder: "zipIsNotSafeToOpen", sentence: ReferenceImportWording.zipIsNotSafeToOpen(zip: zip)
+        ))
+        sentences.append((
+            builder: "zipHoldsSeveralCourses", sentence: ReferenceImportWording.zipHoldsSeveralCourses(zip: zip)
+        ))
+        sentences.append((
+            builder: "zipIsFarLargerThanACourse",
+            sentence: ReferenceImportWording.zipIsFarLargerThanACourse(zip: zip)
+        ))
+        sentences.append((
+            builder: "zipNeedsMoreRoom", sentence: ReferenceImportWording.zipNeedsMoreRoom(zip: zip, size: "2 GB")
+        ))
+        sentences.append((
+            builder: "zipHoldsNoCourse", sentence: ReferenceImportWording.zipHoldsNoCourse(zip: zip)
+        ))
+        return sentences
+    }
 
     /// Every sentence a teacher (or an assistant speaking for one) reads
     /// that names a backup by its file, filled with `fileName`, each with

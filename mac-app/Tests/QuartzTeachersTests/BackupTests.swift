@@ -443,15 +443,34 @@ final class BackupTests: XCTestCase {
     /// Every copy Plantoir saves before an action says so at the door, so
     /// it is never taken for the teacher's own (#785).
     func testEveryActionsCopyIsPlantoirsOwn() throws {
+        // StartOfYearSheet forwards the occasion StartOfYearPreparation
+        // names, so it is pinned by the behaviour test with OccasionsAsked
+        // in StartOfYearTests, not here (review 1, L1).
         let callers: [String] = [
-            "StartOfYearPreparation.swift", "StartOfYearSheet.swift", "UnitWordRenamer.swift",
+            "StartOfYearPreparation.swift", "UnitWordRenamer.swift",
             "UnitWordRenameSheet.swift", "ReferenceReplacer.swift", "CoursePageCopier.swift"
         ]
         let sources: [String: String] = try BackupTests.productSources()
         for caller in callers {
             let source: String = try XCTUnwrap(sources[caller], "\(caller) is not among the product sources")
-            XCTAssertTrue(source.contains("beforeAnAction"), "\(caller) does not say its copy is saved before an action")
+            let code: String = BackupTests.codeWithoutComments(source)
+            XCTAssertTrue(code.contains(".beforeAnAction"), "\(caller) does not say its copy is saved before an action")
         }
+    }
+
+    /// The code of a source, every comment taken out, so a comment can
+    /// neither pass a scan nor fail it (review 1, L1). Everything from `//`
+    /// to the end of its line goes; the app's sources use no block comments.
+    private static func codeWithoutComments(_ source: String) -> String {
+        var codeLines: [String] = []
+        for line in source.components(separatedBy: "\n") {
+            if let commentStart = line.range(of: "//") {
+                codeLines.append(String(line[line.startIndex..<commentStart.lowerBound]))
+            } else {
+                codeLines.append(line)
+            }
+        }
+        return codeLines.joined(separator: "\n")
     }
 
     /// A copy saved before an action is named, listed and described exactly
