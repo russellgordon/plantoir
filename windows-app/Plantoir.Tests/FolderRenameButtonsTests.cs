@@ -80,8 +80,14 @@ public sealed class FolderRenameButtonsTests : IDisposable
         Assert.Null(held.Sentence);
     }
 
+    /// <summary>
+    /// #899 W8b-19b2b (19b2's parked question; Windows copies the mac): the
+    /// mac's <c>CourseSettingsView</c> says the rename BEFORE a destination
+    /// problem's "held back" sentence, so a teacher reads the rename first.
+    /// The held-back check is still found, for the trail.
+    /// </summary>
     [Fact]
-    public void ADestinationProblemsSentenceStillComesFirstDuringARename()
+    public void TheRenameReasonComesBeforeADestinationProblemsSentence()
     {
         var config = Saved();
         config.DeployTarget = "local_folder";
@@ -91,7 +97,11 @@ public sealed class FolderRenameButtonsTests : IDisposable
 
         var held = SettingsSaveState.Decide(config, "", renamingAFolder: true);
         Assert.False(held.SaveEnabled);
-        Assert.Equal(alone.Sentence, held.Sentence);
+        Assert.Equal(MenuReason, held.Sentence);
+        Assert.Equal(alone.Check, held.Check);
+
+        var after = SettingsSaveState.Decide(config, "", renamingAFolder: false);
+        Assert.Equal(alone.Sentence, after.Sentence);
     }
 
     // 2. Preview and Deploy (SectionDetailView greyedReason, previewButtonIsEnabled, deployButtonIsEnabled).
@@ -155,7 +165,63 @@ public sealed class FolderRenameButtonsTests : IDisposable
         Assert.False(AssistSectionRestore.WaitsForARename("ICS3U", CoursesDirectory));
     }
 
-    // 4. Each view follows the change notice and lets go of it.
+    // 4. The three Restore controls of a backup or archive (#899 W8b-19b2b):
+    // the mac's MainWindowView 214 (restoreOfABackupWaits) and 193
+    // (restoreFromArchivedWaits), AllBackupsView 229. Each reads the row's
+    // hold, CourseActivity.StructuralHoldOn, through SidebarPane.RenameHolds.
+
+    private static string ViewSource(params string[] parts) =>
+        File.ReadAllText(Path.Combine(new[] { ContractLoader.RepositoryRoot, "windows-app", "Plantoir" }.Concat(parts).ToArray()));
+
+    [Fact]
+    public void TheBackupPanesRestoreIsDisabledWhileTheCourseIsRenamingAFolder()
+    {
+        string window = ViewSource("MainWindow.xaml.cs");
+        Assert.Contains("bool enabled = !Sidebar.RestoreWaits(backup.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Backup, backup.CourseCode);", window);
+    }
+
+    [Fact]
+    public void TheArchivedPanesRestoreIsDisabledWhileTheCourseIsRenamingAFolder()
+    {
+        string window = ViewSource("MainWindow.xaml.cs");
+        Assert.Matches(@"""Restore…"", \(\) => Sidebar\.ConfirmRestore\(item\),[\s\S]{0,400}?""Delete Archive…"", \(\) => Sidebar\.ConfirmDeleteArchive\(item\),\s*actionEnabled: !Sidebar\.RenameHolds\(SubjectMenuRules\.Row\.Archived, item\.CourseCode\)\);", window);
+    }
+
+    [Fact]
+    public void AllBackupsRestoreIsDisabledWhileTheChosenBackupsCourseIsRenamingAFolder()
+    {
+        string sidebar = ViewSource("Views", "SidebarPane.xaml.cs");
+        Assert.Contains("restoreItem.IsEnabled = Chosen() is [var one] && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode);", sidebar);
+        Assert.DoesNotContain("restoreItem.IsEnabled = count == 1;", sidebar);
+    }
+
+    [Fact]
+    public void TheWindowRedrawsABackupOrArchivedPaneOnTheChangeNoticeAndLetsGo()
+    {
+        string window = ViewSource("MainWindow.xaml.cs");
+        Assert.Contains("CourseActivity.FolderRenameChanged += RestorePaneChanged;", window);
+        Assert.Contains("CourseActivity.FolderRenameChanged -= RestorePaneChanged;", window);
+        Assert.Matches(@"void RestorePaneChanged\(\)\s*\{[\s\S]{0,300}?DispatcherQueue\.TryEnqueue\([\s\S]{0,300}?Workspace\.Selection is SidebarSelection\.BackupEntry or SidebarSelection\.ArchivedEntry\) ShowDetailForSelection\(\);", window);
+    }
+
+    [Fact]
+    public void ARenameHoldsTheRestoreControlsOfItsCourseOnlyAndOnlyWhileItRuns()
+    {
+        Directory.CreateDirectory(CoursesDirectory);
+        var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
+        Assert.NotNull(claim);
+        foreach (var row in new[] { SubjectMenuRules.Row.Backup, SubjectMenuRules.Row.Archived })
+        {
+            Assert.True(CourseActivity.StructuralHoldOn(row, _folder, "ICS3U"));
+            Assert.False(CourseActivity.StructuralHoldOn(row, _folder, "MPM2D"), "another course's Restore is untouched");
+        }
+
+        claim!.Dispose();
+        foreach (var row in new[] { SubjectMenuRules.Row.Backup, SubjectMenuRules.Row.Archived })
+            Assert.False(CourseActivity.StructuralHoldOn(row, _folder, "ICS3U"), "back the moment the rename ends");
+    }
+
+    // 5. Each view follows the change notice and lets go of it.
 
     [Theory]
     [InlineData("CourseSettingsView.xaml.cs")]
