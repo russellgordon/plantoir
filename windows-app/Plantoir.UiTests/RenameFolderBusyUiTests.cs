@@ -202,10 +202,20 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         Assert.True(Retry.WhileNull(() => DialogIn(second!), TimeSpan.FromSeconds(2)).Result is null,
                     "a question opened after the refusal");
 
-        // Let the rename go: window 1's sheet closes once it has ended.
+        // Let the rename go: window 1's sheet closes once it has ended, and the
+        // app is still running (an absent sheet alone is what a crashed app
+        // reads as too: the Rename sheet's deferral once crashed it here).
         File.WriteAllText(ReleaseFile, "");
         Assert.True(Retry.WhileFalse(() => app.FindOrNull("renameFolderDialog", TimeSpan.Zero) is null,
                                      TimeSpan.FromSeconds(60)).Result, "window 1's Rename sheet never closed");
+        bool stillRunning;
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(app.ProcessId);
+            stillRunning = !process.HasExited;
+        }
+        catch (ArgumentException) { stillRunning = false; }   // no process with that id any more
+        Assert.True(stillRunning, "Plantoir ended when the held rename ended");
 
         // Restore from Backup… asks its question, which the test cancels. The
         // rename's end rebuilds window 2's content, so window 2 is found again
