@@ -320,7 +320,7 @@
       },
       "sweepRule": "Applied in this order. (1) A small backup whose list cannot be read, or any file in lists/ or pending/ that cannot be read or is of a kind or format this version does not know, stops the sweep: NOTHING is deleted or removed, and the trail says why. (2) Needed: every checksum named by a small backup that is in _backups/<any folder>/ (or its sync placeholder); by a backup's list in lists/ whose zip is not there but which was written less than listWithoutItsZipHours ago (another computer's list that synced before its zip); by an Undo list written less than undoListDays ago, whichever computer wrote it (#899 plan 4.5); by a pending list of a backup still being written, for pendingListHours from its writtenAt, or longer while the process it names still runs on THIS computer (a process id means nothing on another); and by a FINISHED backup's pending list (finishedAt set) for pendingListHours after finishedAt, whatever runs. Every age is a moment a list wrote down, never a file's date. When ANOTHER computer wrote a pending list or a list whose zip is not here (or the list does not say which computer), its hours count from the LATER of that moment and when this computer first saw the list (listsFirstSeen in its sweep record, kept for every such list), so a computer whose clock runs behind, or a list that syncs late, still gets its hours here (#785 fix review, M-a); a list this computer wrote keeps its own moment. A moment more than futureAllowedHours ahead of this computer's clock, on any list, is counted from when this computer first saw that list. (3) A store file that is not needed is deleted only when THIS computer first found it unneeded unneededBeforeDeletedHours or more ago, by its own record (sweep-<computer>.json), or unneededBeforeDeletedWhenSharedDays once another computer has written to the store: a list, a pending list or a small backup naming another computer as its host, or another computer's sweep record, ever seen (the record keeps sharedWithAnotherComputer once true). The first sweep to find a file unneeded writes the moment down; a first moment in this computer's future is replaced by now. (4) A name in files/ that is neither a checksum nor an unfinished copy (.incoming-...) is never touched. (5) Lists and pending lists that protect nothing are removed after the files. (6) What a crash left that names nothing (_backups/<CODE>/.writing-*.zip, the store's .incoming-* folders, .writing-* temporaries in the store, lists/ and pending/) is removed once its own modification date is more than leftoverHours old. The sweep takes the store's lock exclusively and never waits: while a backup or a restore holds it on this computer, the sweep deletes nothing.",
       "sweepRuleWhy": "Deleting a store file is the one step that can lose a teacher's only copy of a picture, so every doubt keeps the file: what cannot be read stops everything, and nothing is deleted the first time it is found unneeded. The wait is recorded by the sweeping computer itself because a file's own dates cannot carry it: a copy keeps the source's modification date (#785 plan review, amendment 1: a picture taken in 2024 and copied in today looks two years old). TWO COMPUTERS on one synced folder: a picture computer B has just listed again in a new backup copies nothing into the store, so the only sign of B's reliance is B's pending list; it is the first file B writes, and it is kept for a day after B's backup finishes so a sync service can carry it to A before A's sweep, and once A has seen any sign of another computer it waits fourteen days rather than one. Fourteen days covers up to fourteen days between A first finding a file unneeded and B's lists naming it arriving at A; the wait runs from A's first finding, not from B's backup, so a file A found unneeded on day 1 goes on day 15 even if B wrote on day 2 and its lists arrive on day 16. The cost is only that space comes back two weeks after a delete on a shared folder. Measured before this rule by the #785 implementation review (W3): with an hour of sync lag, A deleted the picture and B's restore then could not find it. NO WAIT CLOSES THIS RACE against a sync delay of any length: if B's lists arrive after A's wait, the picture is gone, and B's restore then names it as missing, in words, before anything changes (restoreRule), never skipping it. REJECTED: a guard on the store file's modification date (copies keep the source's); an added/ record of when each file ENTERED the store, reconsidered after W3 and still rejected, because a file B lists again entered the store long ago, so the record says nothing about B's reliance: the kept pending list names every file a backup relies on, new and old, and is the stronger record; honouring a pending list by its process id on any computer (meaningless on another).",
-      "howToRunASweepCase": "Each single letter a to f stands for a checksum of 64 of that letter; store lists files/ entries, as a letter or as a literal name (kept under files/aa/). backups are the small backups present, each with the letters its list names (or unreadable true) and, when not this computer, computer another. listsWithoutTheirZips, undoLists and pendingLists give each list's age (hoursAgo or daysAgo; a negative age is in the future), its computer (this or another), when this computer first saw it (firstSeenDaysAgo for an Undo list, used only when its moment is far ahead; firstSeenHoursAgo for a pending list or a list without its zip that another computer wrote; absent means now; a list without its zip with no computer is treated as another computer's), and for a pending list whether its process still runs on this computer and, for a finished backup, finishedHoursAgo. sharedWithAnotherComputer and anotherComputersSweepRecord are what this computer already knows. leftovers are a crash's leftovers by path from courses/ with hoursAgo, their own modification date. unneededSinceHoursAgo is this computer's record before the sweep. Expected: expectKeptEverything (and nothing deleted or removed), expectDeleted (letters or names), expectStillRecorded (entries the record holds after the sweep), expectListsRemoved (by index: undo0, pending1, withoutZip0), expectFirstSeenRecorded (every list recorded as first seen: each pending list and list without its zip another computer wrote, and a far-future list), expectLeftoversRemoved (by path).",
+      "howToRunASweepCase": "Each single letter a to f stands for a checksum of 64 of that letter; store lists files/ entries, as a letter or as a literal name (kept under files/aa/). backups are the small backups present, each with the letters its list names (or unreadable true) and, when not this computer, computer another. listsWithoutTheirZips, undoLists and pendingLists give each list's age (hoursAgo or daysAgo; a negative age is in the future), its computer (this or another), when this computer first saw it (firstSeenDaysAgo for an Undo list, used only when its moment is far ahead; firstSeenHoursAgo for a pending list or a list without its zip that another computer wrote; absent means now; a list without its zip with no computer is treated as another computer's), and for a pending list whether its process still runs on this computer and, for a finished backup, finishedHoursAgo. sharedWithAnotherComputer and anotherComputersSweepRecord are what this computer already knows. leftovers are a crash's leftovers by path from courses/ with hoursAgo, their own modification date. unneededSinceHoursAgo is this computer's record before the sweep. Expected: expectKeptEverything (and nothing deleted or removed), expectDeleted (letters or names), expectStillRecorded (entries the record holds after the sweep), expectListsRemoved (by index: undo0, pending1, withoutZip0), expectFirstSeenRecorded (every list recorded as first seen: each pending list and list without its zip another computer wrote, and a far-future list), expectLeftoversRemoved (by path). expectFirstSeenHoursAgo gives, by list index name, the moment recorded as first seen after the sweep, in hours before now (0 means recorded as now).",
       "sweepCases": [
         {
           "name": "a file a small backup names is kept",
@@ -1058,6 +1058,69 @@
           "expectListsRemoved": [
             "pending0"
           ]
+        },
+        {
+          "name": "another computer's finished pending list, first recorded as seen at a moment in this computer's future, is counted from now",
+          "store": [
+            "a"
+          ],
+          "backups": [],
+          "sharedWithAnotherComputer": true,
+          "pendingLists": [
+            {
+              "hoursAgo": 50,
+              "firstSeenHoursAgo": -9600,
+              "finishedHoursAgo": 49,
+              "computer": "another",
+              "running": false,
+              "lists": [
+                "a"
+              ]
+            }
+          ],
+          "unneededSinceHoursAgo": {
+            "a": 400
+          },
+          "expectDeleted": [],
+          "expectStillRecorded": [],
+          "expectListsRemoved": [],
+          "expectFirstSeenRecorded": [
+            "pending0"
+          ],
+          "expectFirstSeenHoursAgo": {
+            "pending0": 0
+          },
+          "why": "A first sight recorded while this computer's clock was far ahead is a clock that was wrong when it was written, as a first finding of unneeded is: it is replaced by now. Kept as recorded, a first sight 400 days ahead held another computer's pending list, and the picture it named, until day 416 (#785, F1, Fable sweep of 785a)."
+        },
+        {
+          "name": "an Undo list dated years ahead, first recorded as seen at a moment in this computer's future, is counted from now",
+          "store": [
+            "c"
+          ],
+          "backups": [],
+          "undoLists": [
+            {
+              "daysAgo": -3000,
+              "firstSeenDaysAgo": -400,
+              "computer": "another",
+              "lists": [
+                "c"
+              ]
+            }
+          ],
+          "unneededSinceHoursAgo": {
+            "c": 48
+          },
+          "expectDeleted": [],
+          "expectStillRecorded": [],
+          "expectListsRemoved": [],
+          "expectFirstSeenRecorded": [
+            "undo0"
+          ],
+          "expectFirstSeenHoursAgo": {
+            "undo0": 0
+          },
+          "why": "A list dated far ahead counts from first sight, and a first sight in this computer's future is replaced by now, so a clock that was wrong when the list was first seen cannot hold its files for longer than a right clock would (#785, F1)."
         },
         {
           "name": "a backup's list whose zip is not here, written three days ago and synced only now, keeps its files for a day",

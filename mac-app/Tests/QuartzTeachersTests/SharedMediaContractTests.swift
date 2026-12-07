@@ -68,7 +68,7 @@ final class SharedMediaContractTests: XCTestCase {
         XCTAssertEqual(honoured["leftoverHours"] as? Int, Int(SharedMediaSweepRule.leftoverAge / 3600))
 
         let cases: [[String: Any]] = try XCTUnwrap(shared["sweepCases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 35)
+        XCTAssertGreaterThanOrEqual(cases.count, 38)
         let now: Date = Date(timeIntervalSince1970: 1_800_000_000)
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
@@ -102,10 +102,60 @@ final class SharedMediaContractTests: XCTestCase {
                 }
                 XCTAssertEqual(recordedSeen, Set(firstSeen), "\(name): first seen")
             }
+            if let firstSeenHours = testCase["expectFirstSeenHoursAgo"] as? [String: Any] {
+                for (fileName, hours) in firstSeenHours {
+                    let hoursAgo: Double = try XCTUnwrap(hours as? NSNumber).doubleValue
+                    let expectedMoment: Date = now.addingTimeInterval(-hoursAgo * 3600)
+                    XCTAssertEqual(
+                        decision.listsFirstSeen[fileName], expectedMoment, "\(name): \(fileName) first seen at"
+                    )
+                }
+            }
             if let leftovers = testCase["expectLeftoversRemoved"] as? [String] {
                 XCTAssertEqual(decision.leftoversToRemove, leftovers.sorted(), "\(name): leftovers removed")
             }
         }
+    }
+
+    // MARK: - First sight never in the future (785b-1)
+
+    /// The measured F1 scenario in miniature (#785): a first sight recorded
+    /// 400 days in this computer's future is replaced by now, so the sweep
+    /// after a day and an hour no longer honours the finished pending list.
+    /// Kept as recorded, the list was honoured for 400 days more.
+    func testAFirstSightInTheFutureDoesNotHoldTheNextSweep() throws {
+        let shared: [String: Any] = try SharedMediaContractTests.sharedMedia()
+        let cases: [[String: Any]] = try XCTUnwrap(shared["sweepCases"] as? [[String: Any]])
+        var futureCase: [String: Any]? = nil
+        for testCase in cases {
+            let name: String = (testCase["name"] as? String) ?? ""
+            if name.hasPrefix("another computer's finished pending list, first recorded as seen at a moment in this") {
+                futureCase = testCase
+            }
+        }
+        let firstCase: [String: Any] = try XCTUnwrap(futureCase, "No F1 pending-list case in sweepCases")
+        let now: Date = Date(timeIntervalSince1970: 1_800_000_000)
+        let firstInputs: SharedMediaSweepRule.Inputs = try SharedMediaContractTests.inputs(of: firstCase, now: now)
+        let firstDecision: SharedMediaSweepRule.Decision = SharedMediaSweepRule.decide(firstInputs)
+
+        let later: Date = now.addingTimeInterval(25 * 3600)
+        var secondInputs: SharedMediaSweepRule.Inputs = SharedMediaSweepRule.Inputs(
+            storeEntries: firstInputs.storeEntries,
+            backups: firstInputs.backups,
+            listsWithoutTheirZips: firstInputs.listsWithoutTheirZips,
+            holds: firstInputs.holds,
+            unreadableListFiles: firstInputs.unreadableListFiles,
+            unneededSince: firstDecision.unneededSince,
+            now: later,
+            thisComputer: firstInputs.thisComputer
+        )
+        secondInputs.listsFirstSeen = firstDecision.listsFirstSeen
+        secondInputs.sharedWithAnotherComputer = firstDecision.sharedWithAnotherComputer
+        let secondDecision: SharedMediaSweepRule.Decision = SharedMediaSweepRule.decide(secondInputs)
+
+        XCTAssertEqual(secondDecision.listFilesToRemove, ["pending0"], "the pending list is no longer honoured")
+        let entryA: String = SharedMediaContractTests.entryPath("a")
+        XCTAssertEqual(secondDecision.unneededSince[entryA], later, "a is found unneeded from this sweep on")
     }
 
     // MARK: - The restore, through a real store
