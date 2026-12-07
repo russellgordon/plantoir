@@ -13907,7 +13907,10 @@ piece 785b moves the automatic backups onto it. The code is
 `Models/SharedMedia/` (`SharedMediaStore`, `SharedMediaList`,
 `SharedMediaSweepRule`); the format is `contracts/file-formats.json` →
 `sharedMediaStore`, the rules and cases `course-management.json` →
-`backups.sharedMedia`.
+`backups.sharedMedia`. Every sentence the store can show a teacher is
+`backups.sharedMedia.wording`, one key per `SharedMediaStore.Problem` case,
+built only from those templates (`SharedMediaWording`) and pinned by
+`SharedMediaContractTests` (785b-3, F3).
 
 - **Where and what.** `courses/_backups/.shared-media/`: `files/<aa>/<sha256>`
   for the bytes, `lists/backup-<zip>.json` for a copy of each small backup's
@@ -14147,7 +14150,8 @@ piece 785b moves the automatic backups onto it. The code is
     course** (the N1 bullet above). Since 785b-2 the refusal is
     `mediaNameCannotBeKept`, naming the picture or folder, thrown by the walk
     before the store or the backups folder is touched (until then it was
-    `zipFailed`, after every Media file had been copied into the store).
+    `zipFailed`, now `couldNotSave`, after every Media file had been copied
+    into the store).
     Nothing is published. What a caller does then is 785b's question.
 
 **Where the space is shown.** The sidebar's Backups header carries the total

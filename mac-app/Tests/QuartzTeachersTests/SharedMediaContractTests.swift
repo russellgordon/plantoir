@@ -305,6 +305,21 @@ final class SharedMediaContractTests: XCTestCase {
         }
     }
 
+    /// `couldNotSave` carries only the system's or a program's own message:
+    /// a reason Plantoir writes is a case with its own contract sentence, so
+    /// no throw in the store's source hands it words in quotes (785b-3, M4).
+    func testNoReasonIsWrittenInSwift() throws {
+        let sourceURL: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("QuartzTeachers/Models/SharedMedia/SharedMediaStore.swift")
+        let source: String = try String(contentsOf: sourceURL, encoding: .utf8)
+        var lineNumber: Int = 0
+        for line in source.components(separatedBy: "\n") {
+            lineNumber += 1
+            XCTAssertFalse(line.contains("couldNotSave(\""), "SharedMediaStore.swift:\(lineNumber) writes its own reason")
+        }
+    }
+
     // MARK: - Functions
 
     /// `backups.sharedMedia.wording`, every key a sentence.
@@ -352,8 +367,16 @@ final class SharedMediaContractTests: XCTestCase {
             return "copyDidNotMatch"
         case .mediaHasTooManyEntries:
             return "tooManyEntries"
-        case .zipFailed:
+        case .couldNotSave:
             return "couldNotSave"
+        case .backupFolderUnreadable:
+            return "backupFolderUnreadable"
+        case .backupDidNotReadBack:
+            return "backupDidNotReadBack"
+        case .restoreFolderUnreadable:
+            return "restoreFolderUnreadable"
+        case .couldNotMakeAFolder:
+            return "couldNotMakeAFolder"
         case .notASmallBackup:
             return "notASmallBackup"
         case .listUnreadable:
@@ -368,7 +391,7 @@ final class SharedMediaContractTests: XCTestCase {
     /// One sample of every case, with the value each placeholder takes.
     static func everyProblemSample() -> [(problem: SharedMediaStore.Problem, values: [String: String])] {
         let name: String = "ICS3U 2026-12-06_101500.zip"
-        let path: String = "Unit 1/diagram.png"
+        let path: String = "Media/Unit 1/diagram.png"
         return [
             (.notASmallBackupName(name), ["{NAME}": name]),
             (.nameAlreadyTaken(name), ["{NAME}": name]),
@@ -377,7 +400,11 @@ final class SharedMediaContractTests: XCTestCase {
             (.mediaChangedWhileBeingSaved(path), ["{PATH}": path]),
             (.storeCopyDidNotMatch(path), ["{PATH}": path]),
             (.mediaHasTooManyEntries(200_000), ["{COUNT}": "200000"]),
-            (.zipFailed("No space left on device"), ["{REASON}": "No space left on device"]),
+            (.couldNotSave("No space left on device"), ["{REASON}": "No space left on device"]),
+            (.backupFolderUnreadable, [:]),
+            (.backupDidNotReadBack, [:]),
+            (.restoreFolderUnreadable, [:]),
+            (.couldNotMakeAFolder("Media/Unit 1"), ["{PATH}": "Media/Unit 1"]),
             (.notASmallBackup(name), ["{NAME}": name]),
             (.listUnreadable(name), ["{NAME}": name]),
             (.badUndoStepID("step-1"), ["{ID}": "step-1"]),

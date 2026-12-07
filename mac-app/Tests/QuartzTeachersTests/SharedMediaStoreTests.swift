@@ -867,7 +867,7 @@ final class SharedMediaStoreTests: XCTestCase {
                 error as? SharedMediaStore.Problem, .mediaNameCannotBeKept(refusedPath), file: file, line: line
             )
             XCTAssertTrue(
-                error.localizedDescription.contains(refusedPath + " "),
+                error.localizedDescription.contains("\"" + refusedPath + "\""),
                 "the refusal names \(refusedPath): \(error.localizedDescription)", file: file, line: line
             )
         }
