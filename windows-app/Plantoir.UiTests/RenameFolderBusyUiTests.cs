@@ -95,6 +95,19 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByAutomationId(automationId)), Patience).Result
         ?? throw new InvalidOperationException($"Never found {describedAs} (automation id '{automationId}') in the second window.");
 
+    /// <summary>Clicks the course in window 2's sidebar unless its Course name box is showing; null once it is.</summary>
+    private string? SelectedAgain(AutomationElement window)
+    {
+        try
+        {
+            if (window.FindFirstDescendant(cf => cf.ByAutomationId("courseNameField")) is not null) return null;
+            var entry = window.FindFirstDescendant(cf => cf.ByAutomationId("sidebar-" + Code));
+            if (entry is not null) _app!.ClickMiddleOf(entry, window);
+        }
+        catch (System.Runtime.InteropServices.COMException) { }
+        return "not yet";
+    }
+
     /// <summary>Changes the course's name in window 2's Course Settings and presses Save.</summary>
     private static void ChangeANameAndSave(AutomationElement window, string newName)
     {
@@ -175,7 +188,10 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         Assert.True(Retry.WhileFalse(() => app.FindOrNull("renameFolderDialog", TimeSpan.Zero) is null,
                                      TimeSpan.FromSeconds(60)).Result, "window 1's Rename sheet never closed");
 
-        // Save goes ahead.
+        // Save goes ahead. The finished rename reloads the folder's courses, so
+        // window 2 opens the course's settings again first.
+        Assert.True(Retry.WhileNotNull(() => SelectedAgain(second!), Patience).Result is null,
+                    "window 2 never showed the course's settings again after the rename");
         ChangeANameAndSave(second!, "After Rename Course");
         Assert.True(Retry.WhileFalse(() => StatusOf(second!) is { Length: > 0 } line && line != underWay, Patience).Result,
                     $"Save's line still reads \"{StatusOf(second!)}\"");
