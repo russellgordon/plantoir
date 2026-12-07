@@ -140,6 +140,10 @@ public static class CourseRestorer
     /// refreshes on its own. Unpacked and verified BEFORE anything is
     /// touched, so an unreadable zip can never leave an emptied folder.
     /// </summary>
+    /// <summary>A whole course from a zip through the staged engine, its failure said as the contract says it.</summary>
+    internal static void RestoreWholeCourseFrom(string zipPath, string courseCode, string coursesDirectory, RestoreSwap.Hooks hooks) =>
+        throw new NotImplementedException();
+
     public static void RestoreBackup(BackupItem item, string coursesDirectory)
     {
         string destination = Path.Combine(coursesDirectory, item.CourseCode);
