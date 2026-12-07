@@ -174,8 +174,8 @@ nonisolated enum SharedMediaFiles {
 
     /// Copies one file's bytes from `source` in one folder to a NEW name in
     /// another: cloned where the volume can (APFS: no new blocks until
-    /// either copy changes), copied where it cannot. BSD flags (the lock)
-    /// and extended attributes are taken off and the permissions set to
+    /// either copy changes), copied where it cannot. The lock flags and
+    /// extended attributes are taken off and the permissions set to
     /// 0644, so the copy carries what a whole zip's restore would (`zip -X`
     /// keeps none of them).
     static func copy(
@@ -197,7 +197,11 @@ nonisolated enum SharedMediaFiles {
             // (785b-5b0). The plain copy below carries no flags (measured:
             // `fcopyfile` with COPYFILE_DATA, flags 0).
             if !clearFlags(in: destinationFolder, at: destinationPath) {
+                // The caller reads `errno` for the trail: keep the failing
+                // call's, not the unlink's (785b-5b review 1, L2).
+                let failure: Int32 = errno
                 unlinkat(destinationFolder.descriptor, destinationPath, 0)
+                errno = failure
                 return false
             }
         } else {
@@ -209,9 +213,11 @@ nonisolated enum SharedMediaFiles {
                 return false
             }
             let copied: Int32 = fcopyfile(source, destination, nil, copyfile_flags_t(COPYFILE_DATA))
+            let copyFailure: Int32 = errno
             Darwin.close(destination)
             if copied != 0 {
                 unlinkat(destinationFolder.descriptor, destinationPath, 0)
+                errno = copyFailure
                 return false
             }
         }
@@ -220,17 +226,38 @@ nonisolated enum SharedMediaFiles {
         return true
     }
 
-    /// Takes every BSD flag off a file this store has just made. True when
-    /// the file carries none afterwards.
+    /// Takes the lock flags (`uchg` and `uappnd`) off a file this store has
+    /// just made, and leaves every other flag as it is. True when the file
+    /// carries neither afterwards; when false, `errno` is the failing call's.
+    ///
+    /// Only those two: setting every flag to 0, as 785b-5b0 first did, also
+    /// clears `UF_COMPRESSED`, and a clone of a filesystem-compressed
+    /// picture then reads as 0 bytes (measured: a 75,001-byte
+    /// `ditto --hfsCompression` file, cloned, flags 0x20; with every flag
+    /// set to 0, flags 0 and size 0), so its re-hash refused every small
+    /// backup of a course holding one (review 1, L1).
     static func clearFlags(in folder: Folder, at relativePath: String) -> Bool {
         let opened: Int32 = openat(folder.descriptor, relativePath, O_RDONLY | O_CLOEXEC)
         if opened < 0 {
             return false
         }
-        defer {
+        var status: stat = stat()
+        if fstat(opened, &status) != 0 {
+            let failure: Int32 = errno
             Darwin.close(opened)
+            errno = failure
+            return false
         }
-        return fchflags(opened, 0) == 0
+        let lockFlags: UInt32 = UInt32(UF_IMMUTABLE) | UInt32(UF_APPEND)
+        if status.st_flags & lockFlags == 0 {
+            Darwin.close(opened)
+            return true
+        }
+        let cleared: Int32 = fchflags(opened, status.st_flags & ~lockFlags)
+        let failure: Int32 = errno
+        Darwin.close(opened)
+        errno = failure
+        return cleared == 0
     }
 
     static func removeExtendedAttributes(in folder: Folder, at relativePath: String) {
