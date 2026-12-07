@@ -271,6 +271,17 @@ public sealed partial class MainWindow : Window
         // #899 W8b-19b1: a Rename folder's claim beginning, swapping or ending
         // greys or ungreys what it holds, in every window.
         CourseActivity.FolderRenameChanged += ActivityChanged;
+        // #899 W8b-19b2b: and the backup or archived pane's Restore… is drawn
+        // again, greyed or not, as Restore…'s question does (ShowBackupPane).
+        void RestorePaneChanged()
+        {
+            if (IsClosed) return;
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!IsClosed && Workspace.Selection is SidebarSelection.BackupEntry or SidebarSelection.ArchivedEntry) ShowDetailForSelection();
+            });
+        }
+        CourseActivity.FolderRenameChanged += RestorePaneChanged;
 
         Closed += (_, _) =>
         {
@@ -294,6 +305,7 @@ public sealed partial class MainWindow : Window
             SectionMenuActivity.Changed -= ActivityChanged;
             AssistActivity.Changed -= ActivityChanged;
             CourseActivity.FolderRenameChanged -= ActivityChanged;
+            CourseActivity.FolderRenameChanged -= RestorePaneChanged;
             DropVerbs();   // this window's menu server stops; its undo list goes with it (#489)
             ToolchainReadiness.Changed -= ReadinessChanged;
             Views.SectionDetailView.SectionOutcomeDismissed -= OutcomeDismissed;
@@ -1395,13 +1407,17 @@ public sealed partial class MainWindow : Window
                 break;
             case SidebarSelection.ArchivedEntry(var id)
                 when Workspace.ArchivedItems.FirstOrDefault(a => a.Id == id) is { } item:
+                // Restore… is disabled while a Rename folder of the course
+                // runs (#899 W8b-19b2b, the mac's MainWindowView 193,
+                // restoreFromArchivedWaits); no reason shown, as on the mac.
                 DetailHost.Content = EmptyState(item.Title,
                     $"{item.Subtitle}. It is not part of your courses until you restore it.",
                     "Restore…", () => Sidebar.ConfirmRestore(item),
                     // The SAME confirmation the sidebar's menu asks: a
                     // destructive action reached from a different place must
                     // not ask a different question.
-                    "Delete Archive…", () => Sidebar.ConfirmDeleteArchive(item));
+                    "Delete Archive…", () => Sidebar.ConfirmDeleteArchive(item),
+                    actionEnabled: !Sidebar.RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode));
                 break;
             case SidebarSelection.BackupEntry(var backupId)
                 when Workspace.BackupItems.FirstOrDefault(b => b.Id == backupId) is { } backup:
@@ -1462,7 +1478,9 @@ public sealed partial class MainWindow : Window
             _restoreFocusBackupId = backup.Id;
             _restoreFocus = old.FocusState;
         }
-        bool enabled = !Sidebar.RestoreWaits(backup.CourseCode);
+        // And while a Rename folder of the course runs (#899 W8b-19b2b, the
+        // mac's MainWindowView 214, restoreOfABackupWaits); no reason shown, as on the mac.
+        bool enabled = !Sidebar.RestoreWaits(backup.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Backup, backup.CourseCode);
         DetailHost.Content = EmptyState(backup.Title,
             $"{backup.SubtitleFor(Workspace.ClassNounOf(backup.CourseCode))}. Restoring puts {backup.CourseCode} back to exactly this " +
             "moment — the current version is archived first, and the backup is kept.",
