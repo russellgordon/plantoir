@@ -13907,7 +13907,17 @@ piece 785b moves the automatic backups onto it. The code is
 `Models/SharedMedia/` (`SharedMediaStore`, `SharedMediaList`,
 `SharedMediaSweepRule`); the format is `contracts/file-formats.json` →
 `sharedMediaStore`, the rules and cases `course-management.json` →
-`backups.sharedMedia`.
+`backups.sharedMedia`. Every sentence the store can show a teacher is
+`backups.sharedMedia.wording`, one key per `SharedMediaStore.Problem` case,
+built only from those templates (`SharedMediaWording`) and pinned by
+`SharedMediaContractTests` (785b-3, F3). A backup is named in them as the
+Backups list shows it, course and when it was made (`BackupItem`'s own
+reading of the name, the small backup's ending taken off), never by a file
+name; and no sentence carries a program's or the system's own error text:
+`writeSmallBackup` throws any such failure as `couldNotSave`, whose sentence
+says only that no backup was saved and to try again, and writes the raw
+words to the trail as `backup could not be saved` (785b-3 review 1, THE
+MODEL line 4).
 
 - **Where and what.** `courses/_backups/.shared-media/`: `files/<aa>/<sha256>`
   for the bytes, `lists/backup-<zip>.json` for a copy of each small backup's
@@ -14100,8 +14110,8 @@ piece 785b moves the automatic backups onto it. The code is
   mac, is still refused by the path rule (it is a separator on Windows); since
   785b-2 the walk refuses it as `mediaNameCannotBeKept`, naming the picture or
   folder, before anything is copied, so the read-back decode is reached by no
-  known name and stays as a guard. What a caller does then is 785b's question
-  (below). A name that is not UTF-8 makes
+  known name and stays as a guard. A caller handles it as a backup that
+  fails is handled today by that action (ANSWERS 1, 2026-12-06). A name that is not UTF-8 makes
   its folder unreadable rather than decoded with replacement characters and
   skipped (fix review M-c; APFS and exFAT cannot hold one).
 - **Rejected.** A guard on a store file's modification date (a copy keeps the
@@ -14147,8 +14157,10 @@ piece 785b moves the automatic backups onto it. The code is
     course** (the N1 bullet above). Since 785b-2 the refusal is
     `mediaNameCannotBeKept`, naming the picture or folder, thrown by the walk
     before the store or the backups folder is touched (until then it was
-    `zipFailed`, after every Media file had been copied into the store).
-    Nothing is published. What a caller does then is 785b's question.
+    `zipFailed`, now `couldNotSave`, after every Media file had been copied
+    into the store).
+    Nothing is published. A caller handles it as a backup that fails is
+    handled today by that action (ANSWERS 1, 2026-12-06).
 
 **Where the space is shown.** The sidebar's Backups header carries the total
 once every backup has been measured; each backup's tooltip, its own pane and

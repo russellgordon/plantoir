@@ -683,6 +683,12 @@
         "why": "Added with #785 (Russell's ruling, 2026-11-13: every backup Plantoir makes on its own keeps each Media file once in a store shared by the working folder's backups). It dates when the store grew and by how much, which is what 'my disk filled up' and 'my backups stopped growing' are both answered by. Written by the store's own writer (SharedMediaStore.writeSmallBackup on the mac), so no route to a small backup can leave it out; nothing calls that writer until piece 785b, and Windows records it when it writes small backups too. No appliesOn: the same store is written by both apps."
       },
       {
+        "carries": "the course, the backup's FILE NAME, and the program's or the system's own words for why it could not be saved (zip's or unzip's error output or exit status, or the system's error) - the words the teacher's sentence never carries",
+        "event": "backup could not be saved",
+        "line": "{course} · could not save {backup}: {words}",
+        "why": "Added with 785b-3's review (THE MODEL, line 4, 2026-12-06): no program's or system's raw error text reaches a teacher's sentence, which says only that no backup was saved and to try again (backups.sharedMedia.wording.couldNotSave). The raw words are what a problem report needs, so they are written here instead. Written by the store's own writer (SharedMediaStore.writeSmallBackup on the mac). No appliesOn: Windows writes the same backups."
+      },
+      {
         "carries": "how many store files no backup needs were removed and what they took, how many lists that kept nothing were removed, and how many leftovers of a backup that stopped part way were removed; or that the sweep kept EVERYTHING, and why: the list of a named backup could not be read, a named list file could not be read, a backup or a restore was using the store, or a part of the store could not be read - never a Media file's name",
         "event": "shared backup Media swept",
         "line": "removed {n} files no backup needs from the backups' shared Media ({size}), and {k} lists that kept nothing any more[; removed {j} left by a backup that stopped part way] | kept every file in the backups' shared Media: {why}",

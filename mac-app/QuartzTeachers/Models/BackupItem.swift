@@ -65,7 +65,7 @@ enum BackupMaker: Hashable {
     /// Reads the "assistant-section3" piece of a backup's name. Returns nil
     /// for anything else, so an unrecognised piece makes the whole name
     /// unrecognised rather than quietly reading as a teacher's own backup.
-    static func reading(_ piece: String) -> BackupMaker? {
+    nonisolated static func reading(_ piece: String) -> BackupMaker? {
         let assistantPrefix: String = "assistant-section"
         if piece.hasPrefix(assistantPrefix) {
             if let sectionNumber = Int(piece.dropFirst(assistantPrefix.count)) {
@@ -87,7 +87,7 @@ enum BackupMaker: Hashable {
     /// "menu-section" for Section (every menu copy before #990 reads as
     /// Section's, which is what it was written with) and "classes-section"
     /// for Classes (`course-management.json` → `zipNames`).
-    static func namePrefix(of inMenu: SubjectMenuLayout.Menu) -> String {
+    nonisolated static func namePrefix(of inMenu: SubjectMenuLayout.Menu) -> String {
         switch inMenu {
         case .section:
             return "menu-section"
@@ -140,7 +140,7 @@ struct BackupItem: Identifiable, Hashable {
 
     /// "11 August 2026 at 10:15 PM" — the moment alone, with the time,
     /// because a careful teacher may make several backups in one evening.
-    var whenDescription: String {
+    nonisolated var whenDescription: String {
         let formatter: DateFormatter = DateFormatter()
         formatter.dateStyle = .long
         formatter.timeStyle = .short
@@ -194,7 +194,7 @@ struct BackupItem: Identifiable, Hashable {
     /// teacher made, and `<CODE>_backup_<timestamp>_assistant-section<N>.zip`
     /// for one the assistant made. Returns nil for anything else — archives
     /// and the wizard's automatic zips included.
-    static func from(fileURL: URL, courseCode: String) -> BackupItem? {
+    nonisolated static func from(fileURL: URL, courseCode: String) -> BackupItem? {
         if fileURL.pathExtension.lowercased() != "zip" {
             return nil
         }

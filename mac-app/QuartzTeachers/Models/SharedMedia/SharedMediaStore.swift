@@ -52,38 +52,53 @@ nonisolated struct SharedMediaStore: Sendable {
         case mediaChangedWhileBeingSaved(String)
         case storeCopyDidNotMatch(String)
         case mediaHasTooManyEntries(Int)
-        case zipFailed(String)
-        case notASmallBackup(String)
+        /// A program or the system failed. The value is its own message (or
+        /// the program's exit status), for the trail only: the sentence a
+        /// teacher reads never carries it (THE MODEL, line 4; 785b-3 review
+        /// 1). A reason Plantoir can name is a case of its own.
+        case couldNotSave(String)
+        case backupFolderUnreadable
+        case backupDidNotReadBack
+        case restoreFolderUnreadable
+        case couldNotMakeAFolder(String)
         case listUnreadable(String)
         case badUndoStepID(String)
         case mediaNotPutBack(String)
 
+        /// Built only from `SharedMediaWording`'s templates, which are
+        /// `backups.sharedMedia.wording`'s (785b-3).
         var errorDescription: String? {
             switch self {
-            case .notASmallBackupName(let name):
-                return "\(name) is not the name of a backup that keeps its Media files once."
+            case .notASmallBackupName:
+                return SharedMediaWording.notASmallBackupName
             case .nameAlreadyTaken(let name):
-                return "A backup called \(name) is already there, so nothing was written over it."
+                return SharedMediaWording.withBackup(SharedMediaWording.nameAlreadyTaken, name)
             case .mediaUnreadable(let path):
-                return "The backup could not read \(path) from the course's Media folder, so no backup was saved."
+                return SharedMediaWording.withPath(SharedMediaWording.mediaUnreadable, path)
             case .mediaNameCannotBeKept(let path):
-                return "\(path) has a name a backup cannot keep, because it holds a backslash, so no backup was saved. Rename it, then try again."
+                return SharedMediaWording.withPath(SharedMediaWording.mediaNameCannotBeKept, path)
             case .mediaChangedWhileBeingSaved(let path):
-                return "\(path) changed while the backup was being saved, so no backup was saved. Try again."
+                return SharedMediaWording.withPath(SharedMediaWording.mediaChangedWhileBeingSaved, path)
             case .storeCopyDidNotMatch(let path):
-                return "The copy of \(path) did not match the original after it was saved, so no backup was saved."
+                return SharedMediaWording.withPath(SharedMediaWording.copyDidNotMatch, path)
             case .mediaHasTooManyEntries(let count):
-                return "The course's Media folder holds more than \(count) files and folders, counting the ones its links lead to, so no small backup was saved."
-            case .zipFailed(let reason):
-                return "Could not write the backup: \(reason)"
-            case .notASmallBackup(let name):
-                return "\(name) does not say which Media files it keeps."
+                return SharedMediaWording.withCount(SharedMediaWording.tooManyEntries, count)
+            case .couldNotSave:
+                return SharedMediaWording.couldNotSave
+            case .backupFolderUnreadable:
+                return SharedMediaWording.backupFolderUnreadable
+            case .backupDidNotReadBack:
+                return SharedMediaWording.backupDidNotReadBack
+            case .restoreFolderUnreadable:
+                return SharedMediaWording.restoreFolderUnreadable
+            case .couldNotMakeAFolder(let path):
+                return SharedMediaWording.withPath(SharedMediaWording.couldNotMakeAFolder, path)
             case .listUnreadable(let name):
-                return "The list of Media files in \(name) could not be read."
-            case .badUndoStepID(let id):
-                return "\(id) cannot name a step on the Undo list."
+                return SharedMediaWording.withBackup(SharedMediaWording.listUnreadable, name)
+            case .badUndoStepID:
+                return SharedMediaWording.badUndoStepID
             case .mediaNotPutBack(let name):
-                return "\(name) keeps its pictures with the other backups, and they were not put back, so nothing was changed."
+                return SharedMediaWording.withBackup(SharedMediaWording.mediaNotPutBack, name)
             }
         }
     }
@@ -212,6 +227,17 @@ nonisolated struct SharedMediaStore: Sendable {
         let status: Int32
         let output: Data
         let errors: String
+
+        // MARK: - Computed properties
+
+        /// The program's own error output, or its exit status when it wrote
+        /// none: trail text, never a teacher's (785b-3 review 1, L5).
+        var whatWentWrong: String {
+            if errors.isEmpty {
+                return "exit status \(status)"
+            }
+            return errors
+        }
     }
 
     // MARK: - Stored properties
@@ -376,7 +402,39 @@ nonisolated struct SharedMediaStore: Sendable {
     ///    first thing a sync service carries to another computer, and it
     ///    names every picture this backup relies on (#785 implementation
     ///    review, W3).
+    ///
+    /// Any failure that is not one of `Problem`'s named cases (the system's
+    /// own error, a program's) is thrown as `couldNotSave`, and its own words
+    /// go on the trail, never into the sentence (THE MODEL, line 4; 785b-3
+    /// review 1, MEDIUM 2).
     func writeSmallBackup(
+        courseFolderURL: URL,
+        courseCode: String,
+        zipName: String,
+        rules: ArchiveRules
+    ) throws -> Written {
+        var detail: String = ""
+        do {
+            return try writeSmallBackupSteps(
+                courseFolderURL: courseFolderURL, courseCode: courseCode, zipName: zipName, rules: rules
+            )
+        } catch let problem as Problem {
+            guard case .couldNotSave(let words) = problem else {
+                throw problem
+            }
+            detail = words
+        } catch {
+            detail = error.localizedDescription
+        }
+        ActivityTrail.note(
+            .backupCouldNotBeSaved,
+            ActivityTrail.backupCouldNotBeSavedLine(course: courseCode, backupFileName: zipName, detail: detail)
+        )
+        throw Problem.couldNotSave(detail)
+    }
+
+    /// `writeSmallBackup`'s steps, which may throw the system's own errors.
+    private func writeSmallBackupSteps(
         courseFolderURL: URL,
         courseCode: String,
         zipName: String,
@@ -562,13 +620,19 @@ nonisolated struct SharedMediaStore: Sendable {
         let groupURL: URL = destination.deletingLastPathComponent()
         try fileManager.createDirectory(at: groupURL, withIntermediateDirectories: true)
         guard let group = SharedMediaFiles.Folder(path: groupURL.path) else {
-            throw Problem.zipFailed("the store's folder \(groupURL.lastPathComponent) could not be opened")
+            throw Problem.backupFolderUnreadable
         }
         let temporaryName: String = ".incoming-\(UUID().uuidString)"
         let temporary: URL = groupURL.appendingPathComponent(temporaryName)
         do {
             if !SharedMediaFiles.copy(from: parent, at: sourcePath, to: group, at: temporaryName) {
-                throw Problem.mediaUnreadable(pathForWords)
+                let failure: String = String(cString: strerror(errno))
+                // A picture that still reads was not the fault: the write
+                // into the backup was (785b-3 review 1, L3).
+                if SharedMediaFiles.checksum(in: parent, at: sourcePath) == nil {
+                    throw Problem.mediaUnreadable(pathForWords)
+                }
+                throw Problem.couldNotSave(failure)
             }
             hooks.copiedIntoTheStore(temporary)
             let copied: String? = SharedMediaFiles.checksum(in: group, at: temporaryName)
@@ -582,7 +646,7 @@ nonisolated struct SharedMediaStore: Sendable {
             }
             SharedMediaFiles.flush(in: group, at: temporaryName)
             if !SharedMediaFiles.rename(in: group, from: temporaryName, to: checksum) {
-                throw Problem.zipFailed(String(cString: strerror(errno)))
+                throw Problem.couldNotSave(String(cString: strerror(errno)))
             }
         } catch {
             if hooks.tidiesUpAfterAFailure {
@@ -620,7 +684,7 @@ nonisolated struct SharedMediaStore: Sendable {
             "/usr/bin/zip", arguments, in: courseFolderURL.deletingLastPathComponent()
         )
         if pages.status != 0 {
-            throw Problem.zipFailed(pages.errors)
+            throw Problem.couldNotSave(pages.whatWentWrong)
         }
 
         // The list goes in from a folder of its own, so the zip holds it at
@@ -634,7 +698,7 @@ nonisolated struct SharedMediaStore: Sendable {
                 "/usr/bin/zip", ["-q", "-X", temporaryZipURL.path, SharedMediaList.nameInsideTheZip], in: listFolder
             )
             if adding.status != 0 {
-                throw Problem.zipFailed(adding.errors)
+                throw Problem.couldNotSave(adding.whatWentWrong)
             }
             // Tested before it is given its name: a backup that says it was
             // made and cannot be opened is the worst fault there is here.
@@ -642,18 +706,18 @@ nonisolated struct SharedMediaStore: Sendable {
                 "/usr/bin/unzip", ["-tqq", temporaryZipURL.path], in: listFolder
             )
             if test.status != 0 {
-                throw Problem.zipFailed(test.errors)
+                throw Problem.couldNotSave(test.whatWentWrong)
             }
             let readBack: Data? = try? SharedMediaStore.listData(insideZipAt: temporaryZipURL)
             guard let readBack, readBack == list else {
-                throw Problem.zipFailed("the list inside the zip did not read back")
+                throw Problem.backupDidNotReadBack
             }
             // Read back as a restore and a sweep will read it, so a list this
             // version would refuse is never published as a backup that was
             // made (#785 fix review, N1: such a backup could not be restored
             // at all, and stopped every sweep while it existed).
             if (try? SharedMediaList.decoded(from: readBack)) == nil {
-                throw Problem.zipFailed("the list inside the zip could not be read back")
+                throw Problem.backupDidNotReadBack
             }
             try hooks.reached(.zipWritten)
         } catch {
@@ -678,19 +742,20 @@ nonisolated struct SharedMediaStore: Sendable {
     }
 
     /// The list a backup unpacked into `stagingURL` carried at its root, or
-    /// nil when it carried none: a whole zip.
-    static func list(inUnpackedBackupAt stagingURL: URL) throws -> SharedMediaList? {
+    /// nil when it carried none: a whole zip. `backupFileName` is the
+    /// backup's, for the words if the list cannot be read.
+    static func list(inUnpackedBackupAt stagingURL: URL, backupFileName: String) throws -> SharedMediaList? {
         let url: URL = stagingURL.appendingPathComponent(SharedMediaList.nameInsideTheZip)
         if !FileManager.default.fileExists(atPath: url.path) {
             return nil
         }
         guard let data = try? Data(contentsOf: url) else {
-            throw Problem.listUnreadable(SharedMediaList.nameInsideTheZip)
+            throw Problem.listUnreadable(backupFileName)
         }
         do {
             return try SharedMediaList.decoded(from: data)
         } catch {
-            throw Problem.listUnreadable(SharedMediaList.nameInsideTheZip)
+            throw Problem.listUnreadable(backupFileName)
         }
     }
 
@@ -1392,7 +1457,7 @@ nonisolated struct SharedMediaStore: Sendable {
         if rename(temporary.path, destination.path) != 0 {
             let reason: String = String(cString: strerror(errno))
             try? FileManager.default.removeItem(at: temporary)
-            throw Problem.zipFailed(reason)
+            throw Problem.couldNotSave(reason)
         }
     }
 
@@ -1415,7 +1480,7 @@ nonisolated struct SharedMediaStore: Sendable {
                 return
             }
         }
-        throw Problem.zipFailed(String(cString: strerror(errno)))
+        throw Problem.couldNotSave(String(cString: strerror(errno)))
     }
 
     /// A name as `zip -x` reads it literally (`ObsidianFigureAddOns.zipLiteral`
@@ -1565,7 +1630,7 @@ nonisolated final class SharedMediaRestore: @unchecked Sendable {
         let fileManager: FileManager = FileManager.default
         try fileManager.createDirectory(at: payloadURL, withIntermediateDirectories: true)
         guard let payload = SharedMediaFiles.Folder(path: payloadURL.path) else {
-            throw SharedMediaStore.Problem.zipFailed("the restore's folder could not be opened")
+            throw SharedMediaStore.Problem.restoreFolderUnreadable
         }
         var folders: [SharedMediaList.MediaFolder] = list.folders
         folders.sort { (first: SharedMediaList.MediaFolder, second: SharedMediaList.MediaFolder) -> Bool in
@@ -1573,7 +1638,7 @@ nonisolated final class SharedMediaRestore: @unchecked Sendable {
         }
         for folder in folders {
             if !SharedMediaFiles.makeFolders(in: payload, at: folder.path) {
-                throw SharedMediaStore.Problem.zipFailed("could not make \(folder.path)")
+                throw SharedMediaStore.Problem.couldNotMakeAFolder(folder.path)
             }
         }
         var putBack: Int = 0

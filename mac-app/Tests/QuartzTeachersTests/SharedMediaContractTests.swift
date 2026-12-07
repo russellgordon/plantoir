@@ -257,7 +257,200 @@ final class SharedMediaContractTests: XCTestCase {
         XCTAssertEqual(SharedMediaList.nameInsideTheZip, ".plantoir-backup.json")
     }
 
+    // MARK: - The store's sentences (785b-3)
+
+    /// Every case's sentence is the contract's template for its key, with
+    /// the sample's values put in (F3; CLAUDE.md rule 2).
+    @MainActor
+    func testEveryStoreSentenceIsTheContractsWording() throws {
+        let wording: [String: String] = try SharedMediaContractTests.storeWording()
+        var keysSampled: Set<String> = []
+        for sample in SharedMediaContractTests.everyProblemSample() {
+            let key: String = SharedMediaContractTests.contractKey(for: sample.problem)
+            keysSampled.insert(key)
+            let template: String = try XCTUnwrap(wording[key], "No backups.sharedMedia.wording.\(key)")
+            var expected: String = template
+            for (placeholder, value) in sample.values {
+                expected = expected.replacingOccurrences(of: placeholder, with: value)
+            }
+            XCTAssertEqual(sample.problem.errorDescription, expected, key)
+        }
+        XCTAssertEqual(keysSampled, Set(wording.keys), "Every key has a case, and every case a key")
+    }
+
+    /// No template names the machinery (CLAUDE.md rule 1; THE MODEL, line
+    /// 4), word by word and case ignored, so "restore" is not "store".
+    func testNoStoreSentenceNamesTheMachinery() throws {
+        let barredWords: [String] = [
+            "store", "stores", "shared", "checksum", "checksums", "sha", "sha256", "json", "toolchain",
+            "script", "list", "lists", "sweep", "sweeps", "zip", "unzip", "ditto", "small"
+        ]
+        let wording: [String: String] = try SharedMediaContractTests.storeWording()
+        XCTAssertFalse(wording.isEmpty)
+        for (key, template) in wording {
+            let wordsInTemplate: [String] = SharedMediaContractTests.lowercaseWords(in: template)
+            for barred in barredWords {
+                XCTAssertFalse(wordsInTemplate.contains(barred), "\(key) says \"\(barred)\"")
+            }
+        }
+    }
+
+    /// Every placeholder a case carries is filled.
+    @MainActor
+    func testEveryPlaceholderIsFilled() throws {
+        let wording: [String: String] = try SharedMediaContractTests.storeWording()
+        XCTAssertFalse(wording.isEmpty)
+        for sample in SharedMediaContractTests.everyProblemSample() {
+            let sentence: String = try XCTUnwrap(sample.problem.errorDescription)
+            XCTAssertFalse(sentence.contains("{"), sentence)
+            XCTAssertFalse(sentence.contains("}"), sentence)
+        }
+    }
+
+    /// No BUILT sentence names the mechanism: not a small backup's file
+    /// name or its suffix, not the file inside a backup, not a folder of the
+    /// mechanism, and never a program's or the system's own message, which
+    /// goes to the trail (THE MODEL, line 4; review 1, MEDIUMs 1 and 2).
+    @MainActor
+    func testNoBuiltSentenceNamesTheMechanism() throws {
+        let barredWords: [String] = [
+            "store", "stores", "shared", "checksum", "checksums", "sha", "sha256", "json", "toolchain",
+            "script", "list", "lists", "sweep", "sweeps", "zip", "unzip", "ditto", "small", "pending"
+        ]
+        let barredText: [String] = [
+            "_shared-media", ".zip", SharedMediaList.nameInsideTheZip, ".writing-", "/usr/bin",
+            SharedMediaStore.storeFolderName, SharedMediaContractTests.rawProgramMessage
+        ]
+        for sample in SharedMediaContractTests.everyProblemSample() {
+            let sentence: String = try XCTUnwrap(sample.problem.errorDescription)
+            let wordsInSentence: [String] = SharedMediaContractTests.lowercaseWords(in: sentence)
+            for barred in barredWords {
+                XCTAssertFalse(wordsInSentence.contains(barred), "\(sentence) says \"\(barred)\"")
+            }
+            for text in barredText {
+                XCTAssertFalse(sentence.contains(text), "\(sentence) holds \"\(text)\"")
+            }
+        }
+    }
+
+    /// A reason Plantoir can name is a case with its own contract sentence,
+    /// so no throw in the store's source hands `couldNotSave` words in
+    /// quotes; `couldNotSave` carries only the system's or a program's own
+    /// message, for the trail (785b-3, M4; review 1, MEDIUM 2).
+    func testNoReasonIsWrittenInSwift() throws {
+        let sourceURL: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("QuartzTeachers/Models/SharedMedia/SharedMediaStore.swift")
+        let source: String = try String(contentsOf: sourceURL, encoding: .utf8)
+        var lineNumber: Int = 0
+        for line in source.components(separatedBy: "\n") {
+            lineNumber += 1
+            XCTAssertFalse(line.contains("couldNotSave(\""), "SharedMediaStore.swift:\(lineNumber) writes its own reason")
+        }
+    }
+
     // MARK: - Functions
+
+    /// `backups.sharedMedia.wording`, every key a sentence.
+    static func storeWording() throws -> [String: String] {
+        let shared: [String: Any] = try sharedMedia()
+        return try XCTUnwrap(shared["wording"] as? [String: String], "No backups.sharedMedia.wording")
+    }
+
+    /// The words of a sentence, lowercased, split at anything not a letter
+    /// or a digit.
+    static func lowercaseWords(in sentence: String) -> [String] {
+        var words: [String] = []
+        var current: String = ""
+        for character in sentence.lowercased() {
+            if character.isLetter || character.isNumber {
+                current.append(character)
+            } else {
+                if !current.isEmpty {
+                    words.append(current)
+                }
+                current = ""
+            }
+        }
+        if !current.isEmpty {
+            words.append(current)
+        }
+        return words
+    }
+
+    /// The contract key of each case. No `default`: a case added later
+    /// without a key does not compile.
+    static func contractKey(for problem: SharedMediaStore.Problem) -> String {
+        switch problem {
+        case .notASmallBackupName:
+            return "notASmallBackupName"
+        case .nameAlreadyTaken:
+            return "nameAlreadyTaken"
+        case .mediaUnreadable:
+            return "mediaUnreadable"
+        case .mediaNameCannotBeKept:
+            return "mediaNameCannotBeKept"
+        case .mediaChangedWhileBeingSaved:
+            return "mediaChangedWhileBeingSaved"
+        case .storeCopyDidNotMatch:
+            return "copyDidNotMatch"
+        case .mediaHasTooManyEntries:
+            return "tooManyEntries"
+        case .couldNotSave:
+            return "couldNotSave"
+        case .backupFolderUnreadable:
+            return "backupFolderUnreadable"
+        case .backupDidNotReadBack:
+            return "backupDidNotReadBack"
+        case .restoreFolderUnreadable:
+            return "restoreFolderUnreadable"
+        case .couldNotMakeAFolder:
+            return "couldNotMakeAFolder"
+        case .listUnreadable:
+            return "listUnreadable"
+        case .badUndoStepID:
+            return "badUndoStepID"
+        case .mediaNotPutBack:
+            return "mediaNotPutBack"
+        }
+    }
+
+    /// One sample of every case, with the value each placeholder takes. The
+    /// backup's name is a small backup's real file name, suffix and all, and
+    /// `{CODE}` and `{WHEN}` are what the Backups list shows for it: its
+    /// Course and Made columns (`BackupItem`), never the file name (THE
+    /// MODEL, lines 1 and 4; review 1, MEDIUM 1).
+    @MainActor
+    static func everyProblemSample() -> [(problem: SharedMediaStore.Problem, values: [String: String])] {
+        let name: String = "ICS3U_backup_2026-12-06_101500_shared-media.zip"
+        let listed: BackupItem? = BackupItem.from(
+            fileURL: URL(fileURLWithPath: "/x/ICS3U_backup_2026-12-06_101500.zip"), courseCode: "ICS3U"
+        )
+        let when: String = listed?.whenDescription ?? "the Backups list's Made column"
+        let shown: [String: String] = ["{CODE}": "ICS3U", "{WHEN}": when]
+        let path: String = "Media/Unit 1/diagram.png"
+        return [
+            (.notASmallBackupName("ICS3U 2026-12-06.zip"), [:]),
+            (.nameAlreadyTaken(name), shown),
+            (.mediaUnreadable(path), ["{PATH}": path]),
+            (.mediaNameCannotBeKept(path), ["{PATH}": path]),
+            (.mediaChangedWhileBeingSaved(path), ["{PATH}": path]),
+            (.storeCopyDidNotMatch(path), ["{PATH}": path]),
+            (.mediaHasTooManyEntries(200_000), ["{COUNT}": 200_000.formatted()]),
+            (.couldNotSave(SharedMediaContractTests.rawProgramMessage), [:]),
+            (.backupFolderUnreadable, [:]),
+            (.backupDidNotReadBack, [:]),
+            (.restoreFolderUnreadable, [:]),
+            (.couldNotMakeAFolder("Media/Unit 1"), ["{PATH}": "Media/Unit 1"]),
+            (.listUnreadable(name), shown),
+            (.badUndoStepID("step-1"), [:]),
+            (.mediaNotPutBack(name), shown)
+        ]
+    }
+
+    /// What `run` reports when a program cannot start: Plantoir's trail
+    /// text, never a teacher's (THE MODEL, line 4).
+    static let rawProgramMessage: String = "could not start /usr/bin/zip"
 
     static func sharedMedia() throws -> [String: Any] {
         let backups: [String: Any] = try contract("course-management.json", key: "backups")
