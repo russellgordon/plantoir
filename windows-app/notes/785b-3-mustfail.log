@@ -1,0 +1,17 @@
+== M1: mac-app/QuartzTeachers/Models/SharedMedia/SharedMediaWording.swift: ""A backup called \"{NAME}\" is already there" -> ""A backup named \"{NAME}\" is already there"
+mac-app/Tests/QuartzTeachersTests/SharedMediaContractTests.swift:275: error: -[QuartzTeachersTests.SharedMediaContractTests testEveryStoreSentenceIsTheContractsWording] : XCTAssertEqual failed: ("Optional("A backup named \"ICS3U 2026-12-06_101500.zip\" is already there, so nothing was written over it.")") is not equal to ("Optional("A backup called \"ICS3U 2026-12-06_101500.zip\" is already there,
+restored byte for byte: yes
+
+== M2: mac-app/QuartzTeachers/Models/SharedMedia/SharedMediaStore.swift: "return SharedMediaWording.withPath(SharedMediaWording.mediaUnreadable, path)" -> "return "\"\(path)\" could not be opened, so no backup was saved.""
+mac-app/Tests/QuartzTeachersTests/SharedMediaContractTests.swift:275: error: -[QuartzTeachersTests.SharedMediaContractTests testEveryStoreSentenceIsTheContractsWording] : XCTAssertEqual failed: ("Optional("\"Media/Unit 1/diagram.png\" could not be opened, so no backup was saved.")") is not equal to ("Optional("\"Media/Unit 1/diagram.png\" could not be read, so no backup was saved.")") - mediaUnrea
+restored byte for byte: yes
+
+== M3: contracts/course-management.json: ""backupDidNotReadBack": "The backup did not read back" -> ""backupDidNotReadBack": "The zip did not read back"
+mac-app/Tests/QuartzTeachersTests/SharedMediaContractTests.swift:275: error: -[QuartzTeachersTests.SharedMediaContractTests testEveryStoreSentenceIsTheContractsWording] : XCTAssertEqual failed: ("Optional("The backup did not read back correctly, so no backup was saved. Try again.")") is not equal to ("Optional("The zip did not read back correctly, so no backup was saved. Try again.")") - backupDid
+mac-app/Tests/QuartzTeachersTests/SharedMediaContractTests.swift:292: error: -[QuartzTeachersTests.SharedMediaContractTests testNoStoreSentenceNamesTheMachinery] : XCTAssertFalse failed - backupDidNotReadBack says "zip"
+restored byte for byte: yes
+
+== M4: mac-app/QuartzTeachers/Models/SharedMedia/SharedMediaStore.swift: "throw Problem.backupDidNotReadBack" -> "throw Problem.couldNotSave("the list inside the zip did not read back")"
+mac-app/Tests/QuartzTeachersTests/SharedMediaContractTests.swift:319: error: -[QuartzTeachersTests.SharedMediaContractTests testNoReasonIsWrittenInSwift] : XCTAssertFalse failed - SharedMediaStore.swift:665 writes its own reason
+restored byte for byte: yes
+
