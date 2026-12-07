@@ -491,7 +491,7 @@ internal static class NamedGapLedger
     private const string Reason873Refusals = "the refusals asked at their three times and the space check are 873-6's piece of #873: until it lands Windows asks the refusals it has before the archive only, checks no space and says none of these sentences";
     private const string Reason873Said = "a disk that fills while the backup is unpacked is 873-7's piece of #873 (diskFullCases): until it lands Windows says it as the archive's unreadable sentence";
     private const string Reason873Shown = "what a teacher sees after a whole-course restore (its title, what was kept, and the confirmation's last sentence) is 873-9's piece of #873: until it lands Windows says none of these sentences";
-    private const string Reason912 = "a small backup, whose Media must be put back before anything moves (backups.sharedMedia), is #912's piece of v2.0.0: until it lands Windows makes no small backup and its restore reads no marker, so this replay lays none";
+    private const string Reason912SmallBackupRestore = "a small backup, whose Media must be put back before anything moves (backups.sharedMedia), is #912's piece of v2.0.0: until it lands Windows makes no small backup and its restore reads no marker, so this replay lays none";
     private const string Reason901 = "a built site that leaves off the course's files no published page uses, with its trail line and the build that stops at the follow limit (the mac's #901 piece 901a, shared code in build_site.py and site_files.py), is #901's piece of v2.0.0 to check and finish on Windows; until it lands this app records no 'site leaves off files' line and explains no follow-limit stop (the raw output is shown, the contract's honest fallback)";
     private const string Reason921NetlifyStep = "the Netlify token's TTL step now says that the next deploy names a saved token that no longer works and that Settings shows whether it still works (the mac's #696, corrected by #952); Windows' Settings shows neither until #921 lands, so its older words for that step are the true ones here";
     private const string Reason899Measured = "Windows refuses these editJSON cases until its key order and number reading are measured to match the mac's Foundation (#899 W6 review 2): the mac sorts keys beyond ASCII by Unicode collation, takes canonically equivalent keys (an accent written two ways, the Kelvin sign and K) and a key or text with a byte-order mark in front for one, and reads a number with an exponent and more than 17 digits, or more than 38 without, as a decimal number or not at all; Windows answers cannot tell, or refuses to write, rather than guess";
@@ -752,7 +752,7 @@ internal static class NamedGapLedger
              "names backups leave out, deeper than the top: kept, not removed with the copy set aside (keptFolders)"),
         Owed(RestoreWholeCourseFaultCases, 873, V200, Reason873Refusals,
              "refused immediately before the swap"),
-        Owed(RestoreWholeCourseFaultCases, 912, V200, Reason912,
+        Owed(RestoreWholeCourseFaultCases, 912, V200, Reason912SmallBackupRestore,
              "a small backup whose Media was not put back is refused before anything moves"),
         Owed(RestoreWholeCourseWording, 873, V200, Reason873WayBack,
              "stoppedPartWay", "stoppedPartWayNothingToOpen", "notInTheSidebar", "restoreAgainToPutItRight", "newcomersKept"),
