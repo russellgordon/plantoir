@@ -15,9 +15,8 @@ namespace Plantoir.UiTests;
 /// build's <c>--rename-folder-holds-its-plan-for-tests</c> holds every
 /// rename after its claim is taken and before its plan reads anything, until
 /// this test's release file exists. While it is held, window 2's Course
-/// Settings Save says <c>undo.wording.renameFolderUnderWay</c> on its status
-/// line, and Restore from Backup… shows that sentence in an alert and asks
-/// nothing; once the rename has ended, both go ahead. Every wait is on an
+/// Settings Save is disabled with <c>undo.wording.renameFolderUnderWayMenuReason</c>
+/// on its status line (19b2), and the backup pane's Restore… is disabled (19b2b); once the rename has ended, both go ahead. Every wait is on an
 /// element's state, never a fixed delay; the release file is created however
 /// the test ends, before the app is closed.
 /// </summary>
@@ -143,11 +142,14 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         }
         catch (System.Runtime.InteropServices.COMException) { }   // the row's click below says whether it is reachable
         ClickIn(window, "backup-" + backupName, "the backup's sidebar row");
-        var restore = Retry.WhileNull(() => FirstIn(window, cf => cf.ByName("Restore…").And(cf.ByControlType(ControlType.Button))),
-                                      Patience).Result;
+        var restore = RestoreButtonIn(window);
         Assert.True(restore is not null, "the backup's pane shows no Restore… button");
         restore!.AsButton().Invoke();
     }
+
+    /// <summary>The backup pane's Restore… in <paramref name="window"/>, as now drawn, or null.</summary>
+    private static AutomationElement? RestoreButtonIn(AutomationElement window) =>
+        Retry.WhileNull(() => FirstIn(window, cf => cf.ByName("Restore…").And(cf.ByControlType(ControlType.Button))), Patience).Result;
 
     [UiFact]
     public void ASecondWindowRefusesSaveAndRestoreWhileARenameIsHeld_AndBothGoAheadAfter()
@@ -185,22 +187,30 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         Assert.True(renameButton is not null, "the sheet's Rename never became enabled");
         renameButton!.AsButton().Invoke();
 
-        // Save is refused on its own line with the one sentence.
-        ChangeANameAndSave(second!, "Held Rename Course");
-        Assert.True(Retry.WhileFalse(() => StatusOf(second!) == underWay, Patience).Result,
-                    $"Save's line reads \"{StatusOf(second!)}\", not the rename sentence");
+        // Save waits for the rename: disabled before the click, its line
+        // reading the menu reason (#899 W8b-19b2, which this class predates).
+        string menuReason = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "contracts", "shared-rules.json")))!
+            ["undo"]!["wording"]!["renameFolderUnderWayMenuReason"]!.ToString();
+        In(second!, "courseNameField", "Course name").AsTextBox().Text = "Held Rename Course";
+        Assert.True(Retry.WhileFalse(() => StatusOf(second!) == menuReason, Patience).Result,
+                    $"Save's line reads \"{StatusOf(second!)}\", not the rename reason");
+        Assert.False(In(second!, "saveButton", "Save").IsEnabled, "Save is enabled while the rename is held");
 
-        // Restore from Backup… is refused in an alert with the one sentence, and asks nothing.
-        PressRestoreFromBackup(second!, backupName);
-        var alert = Retry.WhileNull(() => DialogIn(second!), Patience).Result;
-        Assert.True(alert is not null, "Restore from Backup… showed nothing");
-        Assert.True(alert!.FindFirstDescendant(cf => cf.ByName(underWay)) is not null,
-                    "the alert does not read the rename sentence: " + string.Join(" | ", DrivenApp.TextsUnder(alert)));
-        Assert.Null(alert.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton")));
-        alert.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.AsButton().Invoke();
-        Assert.True(Retry.WhileFalse(() => DialogIn(second!) is null, Patience).Result, "the alert did not close on OK");
-        Assert.True(Retry.WhileNull(() => DialogIn(second!), TimeSpan.FromSeconds(2)).Result is null,
-                    "a question opened after the refusal");
+        // The backup pane's Restore… is disabled before the click (#899
+        // W8b-19b2b, which this class predates); its click refusal with the
+        // one sentence stays as the backstop, proven by FolderRenameRefusalTests.
+        var group = In(second!, "backupsGroup", "the Backups group");
+        try
+        {
+            if (group.Patterns.ExpandCollapse.IsSupported
+                && group.Patterns.ExpandCollapse.Pattern.ExpandCollapseState.Value != ExpandCollapseState.Expanded)
+                group.Patterns.ExpandCollapse.Pattern.Expand();
+        }
+        catch (System.Runtime.InteropServices.COMException) { }
+        ClickIn(second!, "backup-" + backupName, "the backup's sidebar row");
+        Assert.True(Retry.WhileFalse(() => RestoreButtonIn(second!) is { } shown && !shown.IsEnabled, Patience).Result,
+                    "the backup pane's Restore… is enabled while the rename is held");
+        Assert.Null(DialogIn(second!));
 
         // Let the rename go: window 1's sheet closes once it has ended, and the
         // app is still running (an absent sheet alone is what a crashed app

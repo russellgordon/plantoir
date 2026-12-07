@@ -89,6 +89,33 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     /// </summary>
     public string TitleHelpText => TitleTooltip ?? "";
 
+    private string? _workUnderWay;
+    /// <summary>
+    /// What is under way on a course's row (#899 W8b-19b3, the mac's
+    /// <c>SidebarView.workUnderWay</c>): the spinner after the code shows
+    /// while it is set, and it is the spinner's accessible name and tooltip.
+    /// Null when nothing is under way. Set from <c>CourseActivity.WorkUnderWay</c>.
+    /// </summary>
+    public string? WorkUnderWay
+    {
+        get => _workUnderWay;
+        set
+        {
+            if (_workUnderWay == value) return;
+            _workUnderWay = value;
+            Raise(nameof(WorkUnderWay));
+            Raise(nameof(WorkUnderWayName));
+            Raise(nameof(WorkUnderWayIsShown));
+            Raise(nameof(WorkUnderWayVisibility));
+            Raise(nameof(RowHelpText));
+        }
+    }
+    public string WorkUnderWayName => _workUnderWay ?? "";
+    public bool WorkUnderWayIsShown => _workUnderWay is not null;
+    public Visibility WorkUnderWayVisibility => _workUnderWay is null ? Visibility.Collapsed : Visibility.Visible;
+    /// <summary>The spinner's own id, so a test can find it and read its name.</summary>
+    public string WorkUnderWayId => AutomationId.Length > 0 ? AutomationId + "-work" : "";
+
     public bool IsExpanded { get; set; }   // mutable: user toggles are recorded (row 99)
     public string AutomationId { get; init; } = "";
     /// <summary>The row's text's own id, so a test can read the text and its tooltip (#1024).</summary>
@@ -208,6 +235,7 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     {
         Raise(nameof(WarningVisibility));
         Raise(nameof(WarningTooltip));
+        Raise(nameof(RowHelpText));
         Raise(nameof(WarningId));
     }
 
@@ -241,6 +269,14 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
         PublishStopped is not null ? StoppedPublishWarning : "",
         HasProblems ? Plantoir.Core.Models.SectionProblemsWording.MarkerHelp : "",
     }.Where(sentence => sentence.Length > 0));
+
+    /// <summary>
+    /// The ROW's help text, what Narrator says on the row (a tooltip or name
+    /// on a child is not read): a section's warning (#734), and on a course
+    /// the work under way, its spinner's words (#899 W8b-19b review 1, LOW 5).
+    /// Empty when there is neither.
+    /// </summary>
+    public string RowHelpText => string.Join(" ", new[] { WarningTooltip, WorkUnderWayName }.Where(words => words.Length > 0));
 
     /// <summary>
     /// The warning's automation id, unique across the window: the course is
@@ -419,6 +455,19 @@ public sealed partial class SidebarPane : UserControl
             }
         }
         Walk(_roots);
+    }
+
+    /// <summary>
+    /// A Rename folder's claim began or ended (#899 W8b-19b3): every course
+    /// row's spinner is set from <c>CourseActivity.WorkUnderWay</c>, without
+    /// rebuilding the tree. Called on the window's own thread.
+    /// </summary>
+    public void RefreshWorkUnderWay()
+    {
+        if (_coursesGroup is null) return;
+        string folder = Workspace.WorkspacePath ?? "";
+        foreach (var row in _coursesGroup.Children)
+            row.WorkUnderWay = CourseActivity.WorkUnderWay(folder, row.Title);
     }
 
     // ---- Building the tree ----------------------------------------------
@@ -892,6 +941,7 @@ public sealed partial class SidebarPane : UserControl
             // Menus are remade every pass so their closures always hold the
             // freshly loaded Course, never a stale pre-reload instance.
             row.Menu = CourseMenu(course);
+            row.WorkUnderWay = CourseActivity.WorkUnderWay(Workspace.WorkspacePath ?? "", course.Code);
             ReconcileSections(row, course);
             desired.Add(row);
         }

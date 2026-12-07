@@ -235,10 +235,11 @@ public sealed class FolderRenameClaimTests : IDisposable
         NothingIsClaimed();
     }
 
+    // The sentence itself is pinned beside the rename's others
+    // (SpecialFolderRenamerTests.TheRenameSentencesAreTheContractsOwnByKey, #899 W8b-19b3).
     [Fact]
-    public void TheUnderWaySentenceIsTheContractsOwnByKey()
+    public void TheUnderWaySentenceIsFilledWithTheCourse()
     {
-        Assert.Equal(Wording("renameFolderUnderWay"), SpecialNames.RenameFolderUnderWay);
         Assert.Equal(Wording("renameFolderUnderWay").Replace("{course}", "MPM2D"), CourseActivity.FolderRenameIsUnderWay("MPM2D"));
     }
 

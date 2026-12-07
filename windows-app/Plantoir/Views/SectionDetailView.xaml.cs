@@ -556,11 +556,11 @@ public sealed partial class SectionDetailView : UserControl
         });
     }
 
-    /// <summary>Alt went down or up in this view's window (#514): only the button's title can change.</summary>
     /// <summary>Raised on any thread: re-applied on this view's own (#899 W8b-19b2).</summary>
     private void OnFolderRenameChanged() =>
         DispatcherQueue?.TryEnqueue(() => { if (!_isTornDown) RefreshChrome(); });
 
+    /// <summary>Alt went down or up in this view's window (#514): only the button's title can change.</summary>
     internal void RefreshPreviewTitle()
     {
         if (_isTornDown) return;

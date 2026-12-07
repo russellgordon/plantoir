@@ -141,7 +141,9 @@ public sealed class SectionProblemsSourceTests
         Assert.Contains("PublishStopped is not null || HasProblems ? Visibility.Visible : Visibility.Collapsed;", row);
         Assert.Contains("$\"problemsBadge-{CourseCode}-section{SectionNumber}\"", row);
         string xaml = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml"));
-        Assert.Contains("AutomationProperties.HelpText=\"{x:Bind WarningTooltip, Mode=OneWay}\"", xaml);
+        // The row's help text holds the warning's words (and, on a course, the work under way: #899 19b review 1, LOW 5).
+        Assert.Contains("AutomationProperties.HelpText=\"{x:Bind RowHelpText, Mode=OneWay}\"", xaml);
+        Assert.Contains("public string RowHelpText => string.Join(\" \", new[] { WarningTooltip, WorkUnderWayName }", row);
         Assert.Contains("AutomationProperties.AutomationId=\"{x:Bind WarningId, Mode=OneWay}\"", xaml);
         Assert.DoesNotContain("scheduledPublishWarning", xaml);
     }

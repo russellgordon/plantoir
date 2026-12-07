@@ -225,8 +225,8 @@ public static class SpecialNames
     /// <summary>
     /// <c>undo.wording.renameFolderUnderWay</c>: an act on a course refused at
     /// its click while a Rename folder of it is under way. Carries {course}.
-    /// Pinned by key (<c>FolderRenameClaimTests.TheUnderWaySentenceIsTheContractsOwnByKey</c>;
-    /// #899 W8b-19a1).
+    /// Pinned by key (<c>SpecialFolderRenamerTests.TheRenameSentencesAreTheContractsOwnByKey</c>;
+    /// #899 W8b-19a1, moved there in 19b3).
     /// </summary>
     public const string RenameFolderUnderWay =
         "A folder in {course} is being renamed right now. Try again once the rename has finished.";
@@ -235,10 +235,27 @@ public static class SpecialNames
     /// <c>undo.wording.renameFolderUnderWayMenuReason</c>: the reason under an
     /// item greyed while a Rename folder of its course is under way (the mac's
     /// <c>CourseActivity.availableOnceTheFolderIsRenamed</c>). Pinned by key
-    /// (<c>FolderRenameGreysTests.TheMenuReasonIsTheContractsOwnByKey</c>;
-    /// #899 W8b-19b1).
+    /// (<c>SpecialFolderRenamerTests.TheRenameSentencesAreTheContractsOwnByKey</c>;
+    /// #899 W8b-19b1, moved there in 19b3).
     /// </summary>
     public const string RenameFolderUnderWayMenuReason = "Available once the folder rename has finished";
+
+    /// <summary>
+    /// <c>undo.wording.renameFolderUnderWaySidebarRow</c>: the accessible name
+    /// and tooltip of the spinner on a course's sidebar row while a Rename
+    /// folder of it is under way (the mac's <c>SidebarView.workUnderWay</c>).
+    /// Pinned by key (<c>SpecialFolderRenamerTests.TheRenameSentencesAreTheContractsOwnByKey</c>;
+    /// #899 W8b-19b3).
+    /// </summary>
+    public const string RenameFolderUnderWaySidebarRow = "Renaming a folder";
+
+    /// <summary>
+    /// <c>undo.wording.renameFolderUnderWaySpinner</c>: the accessible name of
+    /// the Rename sheet's spinner while the rename runs (the mac's
+    /// <c>CourseActivity.renamingSpinnerLabel</c>). Pinned by key, beside the
+    /// other three (#899 W8b-19b3).
+    /// </summary>
+    public const string RenameFolderUnderWaySpinner = "Renaming";
 
     /// <summary><c>undo.wording.renameFolderStoppedPartWay</c>: part way, no folder at the new name. Carries {old} and {said}.</summary>
     public const string RenameFolderStoppedPartWay =

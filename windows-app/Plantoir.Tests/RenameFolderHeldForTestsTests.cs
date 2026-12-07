@@ -79,13 +79,21 @@ public sealed class RenameFolderHeldForTestsTests : IDisposable
         Assert.True(found > 0, $"{name} is not in {file}");
     }
 
-    /// <summary>The rename as the sheet runs it, through a test's own list and door, asking the claim's swap question.</summary>
-    private RenameOutcome RenameAsTheSheetDoes(CourseActivity.FolderRenameClaim claim)
+    /// <summary>
+    /// The rename as the sheet runs it, through a test's own list and door, asking the claim's swap question.
+    /// <paramref name="swapSawTheRelease"/> is told, as the swap question is asked (after the hold and the
+    /// plan, on the rename's own thread), whether the release file existed then.
+    /// </summary>
+    private RenameOutcome RenameAsTheSheetDoes(CourseActivity.FolderRenameClaim claim, Action<bool>? swapSawTheRelease = null)
     {
         var list = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null);
         var door = new UndoDoor(list.Journal, list.Mode, list.Maintainers, null, trail: list.Trail);
         return SpecialFolderRenamer.Rename("Tasks", "Assessments", FolderScope.PerSection, CourseFolder, new[] { 1, 2 },
-                                           null, false, list, door, () => CourseActivity.RenameSwapBegins(claim));
+                                           null, false, list, door, () =>
+                                           {
+                                               swapSawTheRelease?.Invoke(File.Exists(ReleaseFile));
+                                               return CourseActivity.RenameSwapBegins(claim);
+                                           });
     }
 
 #if DEBUG
@@ -100,8 +108,11 @@ public sealed class RenameFolderHeldForTestsTests : IDisposable
         SpecialFolderRenamer.PlanIsHeldForTests += Held;
         try
         {
+            // Read on the rename's thread as the swap is asked: a hold that did not wait reaches the
+            // swap before this test writes the release file, so the plan ran on without it.
+            bool? releaseExistedAtTheSwap = null;
             Task<RenameOutcome> rename = Task.Run(() => SpecialFolderRenamer.RenameHoldingTheCourse(Folder, "ICS3U", claim =>
-                Task.FromResult(RenameAsTheSheetDoes(claim))));
+                Task.FromResult(RenameAsTheSheetDoes(claim, existed => releaseExistedAtTheSwap = existed))));
 
             // The probe: the hold says it has begun; nothing has moved and the claim holds.
             await held.Task.WaitAsync(TimeSpan.FromSeconds(30));
@@ -114,6 +125,7 @@ public sealed class RenameFolderHeldForTestsTests : IDisposable
             File.WriteAllText(ReleaseFile, "");
             await rename.WaitAsync(TimeSpan.FromSeconds(60));
 
+            Assert.True(releaseExistedAtTheSwap == true, "the held rename reached its swap before the release file existed: the hold did not wait");
             Assert.True(Directory.Exists(Path.Combine(CourseFolder, "section1", "Assessments")), "the rename finished once let go");
             Assert.Null(CourseActivity.FolderRenameRefusal(Folder, "ICS3U"));
         }
