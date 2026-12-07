@@ -285,6 +285,22 @@ public sealed class FolderRenameButtonsTests : IDisposable
         Assert.Contains("(DetailHost.Content as CourseSettingsView)?.LetGo();", closed);
         Assert.Contains("Closed += (_, _) => CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;",
                         ViewSource("Views", "AssistWindow.xaml.cs"));
+
+        // 20b review 1, LOW 1: the quit's notice too. Its one subscriber is
+        // the Rename sheet, let go of by the same LetGo the close calls, so a
+        // window closed with the sheet up does not wait on ShowAsync returning.
+        var quitSubscribers = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (string file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+        {
+            string relative = Path.GetRelativePath(root, file).Replace('\\', '/');
+            if (relative.StartsWith("bin/", StringComparison.Ordinal) || relative.StartsWith("obj/", StringComparison.Ordinal)) continue;
+            if (File.ReadAllText(file).Contains("HasGoneAheadChanged +=", StringComparison.Ordinal))
+                quitSubscribers.Add(Path.GetFileName(file));
+        }
+        Assert.Equal(new[] { "CourseSettingsView.xaml.cs" }, quitSubscribers.ToArray());
+        string settings = ViewSource("Views", "CourseSettingsView.xaml.cs");
+        Assert.Contains("QuitGoingAhead.Shared.HasGoneAheadChanged += _followTheQuit;", settings);
+        Assert.Contains("StopFollowingTheQuit();", LetGoBody(settings));
     }
 
     /// <summary>
@@ -296,14 +312,30 @@ public sealed class FolderRenameButtonsTests : IDisposable
     public void CourseSettingsLetsGoThroughOneFunctionFromUnloadedAndFromTheClose()
     {
         string settings = ViewSource("Views", "CourseSettingsView.xaml.cs");
-        Assert.Contains("internal void LetGo() => ListenForTheAccount(false);", settings);
+        string letGo = LetGoBody(settings);
+        Assert.Contains("ListenForTheAccount(false);", letGo);
+        Assert.Contains("StopFollowingTheQuit();", letGo);
         Assert.Contains("if (!IsLoaded) LetGo();", settings);
         // Safe twice: a second let-go finds nothing to undo.
         Assert.Contains("if (listen == _listeningForTheAccount) return;", settings);
+        Assert.Contains("if (_followTheQuit is null) return;", settings);
         Assert.Equal(1, Count(settings, "CourseActivity.FolderRenameChanged -="));
         Assert.Equal(1, Count(settings, "ListenForTheAccount(false)"));
+        // 20b review 1, LOW 1: the quit's notice is dropped in ONE place, the
+        // function LetGo and the sheet's closing both call.
+        Assert.Equal(1, Count(settings, "HasGoneAheadChanged -="));
+        Assert.Equal(2, Count(settings, "StopFollowingTheQuit();"));
         string closed = ClosedBody(ViewSource("MainWindow.xaml.cs"));
         Assert.Contains("(DetailHost.Content as CourseSettingsView)?.LetGo();", closed);
+    }
+
+    private static string LetGoBody(string settings)
+    {
+        int start = settings.IndexOf("internal void LetGo()", StringComparison.Ordinal);
+        Assert.True(start >= 0, "Course Settings has no LetGo");
+        int end = settings.IndexOf("\n    }", start, StringComparison.Ordinal);
+        Assert.True(end > start, "Course Settings' LetGo is not a block body");
+        return settings[start..end];
     }
 
     private static string ClosedBody(string window)

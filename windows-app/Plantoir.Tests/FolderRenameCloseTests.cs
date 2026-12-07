@@ -427,7 +427,7 @@ public sealed class FolderRenameCloseTests : IDisposable
     {
         string sheet = MemberBody(Source("Plantoir", "Views", "CourseSettingsView.xaml.cs"), "private async Task OpenRenameFolderDialog(");
         Assert.Contains("QuitGoingAhead.Shared.HasGoneAheadChanged += ", sheet);
-        Assert.Contains("QuitGoingAhead.Shared.HasGoneAheadChanged -= ", sheet);
+        Assert.Contains("finally { StopFollowingTheQuit(); }", sheet);
         Assert.Contains("FolderRenameRun.RenameCanStart(renaming, QuitGoingAhead.Shared)", sheet);
 
         int press = sheet.IndexOf("dialog.PrimaryButtonClick += ", StringComparison.Ordinal);
