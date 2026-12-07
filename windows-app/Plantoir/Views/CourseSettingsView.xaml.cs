@@ -81,7 +81,26 @@ public sealed partial class CourseSettingsView : UserControl
     /// when a window closes (#899 W8b-19b review 1, MEDIUM 1). Safe twice: a
     /// second call finds nothing to let go of.
     /// </summary>
-    internal void LetGo() => ListenForTheAccount(false);
+    internal void LetGo()
+    {
+        ListenForTheAccount(false);
+        StopFollowingTheQuit();
+    }
+
+    /// <summary>While the Rename folder sheet is up: its handler for THE flag's notice (#899 W8b-20b2).</summary>
+    private Action? _followTheQuit;
+
+    /// <summary>
+    /// Lets go of THE flag's notice, from the sheet's closing and from
+    /// LetGo, so a window closed with the sheet up does not rely on
+    /// ShowAsync returning (20b review 1, LOW 1). Safe twice.
+    /// </summary>
+    private void StopFollowingTheQuit()
+    {
+        if (_followTheQuit is null) return;
+        QuitGoingAhead.Shared.HasGoneAheadChanged -= _followTheQuit;
+        _followTheQuit = null;
+    }
 
     private void ListenForTheAccount(bool listen)
     {
@@ -605,12 +624,12 @@ public sealed partial class CourseSettingsView : UserControl
 
         // THE flag's notice (#899 W8b-20b2): the close going ahead, or taken
         // back, redraws Rename; never a poll.
-        void OnQuitChanged() => DispatcherQueue?.TryEnqueue(ShowRename);
         _showTheSheetsCancel = ShowCancel;
-        QuitGoingAhead.Shared.HasGoneAheadChanged += OnQuitChanged;
+        _followTheQuit = () => DispatcherQueue?.TryEnqueue(ShowRename);
+        QuitGoingAhead.Shared.HasGoneAheadChanged += _followTheQuit;
         try { await dialog.ShowAsync(); }
         catch (Exception ex) { App.LogDiagnostic($"rename dialog: {ex.Message}"); }
-        finally { QuitGoingAhead.Shared.HasGoneAheadChanged -= OnQuitChanged; }
+        finally { StopFollowingTheQuit(); }
         _showTheSheetsCancel = null;
 
         if (renameOffer is { } offer)
