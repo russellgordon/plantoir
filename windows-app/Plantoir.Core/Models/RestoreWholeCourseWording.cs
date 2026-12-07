@@ -51,6 +51,14 @@ public static class RestoreWholeCourseWording
     public static string SetAsideFilesKept(string keptAt) =>
         $"A restore that did not finish had set some files aside. Nothing was deleted: they are in the folder \"{keptAt}\" inside your working folder.";
 
+    /// <summary><c>keptWhatWasInTheFolder</c>: <paramref name="keptAt"/> is a path inside the working folder.</summary>
+    public static string KeptWhatWasInTheFolder(string course, string keptAt) =>
+        throw new NotImplementedException("873-4c");
+
+    /// <summary><c>keptWhatTheArchiveMayNotHold</c>: <paramref name="keptAt"/> is a path inside the working folder.</summary>
+    public static string KeptWhatTheArchiveMayNotHold(string course, string keptAt) =>
+        throw new NotImplementedException("873-4c");
+
     public static string NewcomersKept(string course, string keptAt) =>
         $"Files made in {course} while the restore was unfinished are in the folder \"{keptAt}\" inside your working folder.";
 

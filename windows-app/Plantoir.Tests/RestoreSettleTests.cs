@@ -1,3 +1,4 @@
+using System.Security.AccessControl;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
 
@@ -44,10 +45,10 @@ public sealed class RestoreSettleTests : IDisposable
 
     // ---- settleCases, by row (1-based, as the contract lists them)
     //
-    // Owned here (873-4b): 1, 2, 4, 5, 7. Held by name until their piece:
-    // 3, 9, 10, 12 (a done record: 873-4c); 11, 13 (what was written into the
-    // backup's items: 873-4d); 6, 8 (a live settler's claim and another
-    // computer's record: 873-5).
+    // Owned here: 1, 2, 4, 5, 7 (873-4b); 3, 9, 10, 12 (a done record,
+    // 873-4c: ADoneRecordIsFinished). Held by name until their piece: 11, 13
+    // (what was written into the backup's items: 873-4d); 6, 8 (a live
+    // settler's claim and another computer's record: 873-5).
 
     [Theory]
     [InlineData(1)]
@@ -116,6 +117,99 @@ public sealed class RestoreSettleTests : IDisposable
             case "setAsideFilesKept":
                 Assert.Equal(Filled("setAsideFilesKept", settled[0].KeptAt), says);
                 Assert.True(File.Exists(Path.Combine(fixture.WorkingFolder, settled[0].KeptAt!, RestoreSwap.AsideName, "section2", "page.md")), name);
+                break;
+            default:
+                Assert.Fail($"{name}: says {expectedKey} is not this piece's");
+                break;
+        }
+
+        Assert.Equal("removed", settleCase["staging"]!.GetValue<string>());
+        Assert.False(Directory.Exists(staging), name);
+    }
+
+    /// <summary>
+    /// A <c>done</c> record whose owner is gone is FINISHED through the
+    /// engine's one finish, never put back (873-4c, the mac's
+    /// <c>RestoreRecoveryTests</c> 50, 315, 424): the course is the backup's,
+    /// what the record says to keep is kept, where is said once, and the
+    /// staging folder goes.
+    /// </summary>
+    [Theory]
+    [InlineData(3)]
+    [InlineData(9)]
+    [InlineData(10)]
+    [InlineData(12)]
+    public void ADoneRecordIsFinished(int row)
+    {
+        var settleCase = SettleCases[row - 1]!.AsObject();
+        string name = settleCase["name"]!.GetValue<string>();
+        var fixture = new Fixture(_root);
+        var asItWas = fixture.CourseNow();
+        string staging;
+        switch (row)
+        {
+            case 3:
+                staging = fixture.Done(archivedFirst: true, keepsWhatWasReplaced: null);
+                break;
+            case 9:
+                staging = fixture.Done(archivedFirst: false, keepsWhatWasReplaced: true);
+                break;
+            case 10:
+            {
+                staging = fixture.Done(archivedFirst: false, keepsWhatWasReplaced: true);
+                // The keep at the restore, refused by the backups folder: the copy and the done record wait.
+                string shelf = CourseArchiver.BackupsDirectory(fixture.Courses, Code);
+                Directory.CreateDirectory(shelf);
+                RestoreSwap.Finished atTheRestore;
+                try
+                {
+                    RestoreWholeCourseContractTests.Denies.Lay(shelf, FileSystemRights.CreateDirectories, InheritanceFlags.None, PropagationFlags.None);
+                    var record = RestoreRecord.Read(Path.Combine(staging, RestoreRecord.FileName))!;
+                    atTheRestore = RestoreSwap.FinishAfterTheCommit(staging, record, fixture.Courses, RestoreSwap.Hooks.Real);
+                }
+                finally { RestoreWholeCourseContractTests.Denies.RemoveEvery(_root); }
+                Assert.False(atTheRestore.Tidied, name);
+                Assert.True(File.Exists(Path.Combine(staging, RestoreSwap.AsideName, "index.md")), name);
+                break;
+            }
+            default:
+                staging = fixture.Done(archivedFirst: true, keepsWhatWasReplaced: null);
+                Fixture.Write(Path.Combine(staging, RestoreSwap.AsideName, "Concepts", "Arrived after the archive.md"), "arrived after the archive\n");
+                break;
+        }
+
+        var settled = RestoreSettle.Settle(fixture.Courses);
+
+        Assert.True(settled.Count == 1, name);
+        Assert.Equal(RestoreSettleRule.Action.Finish, settled[0].Action);
+        Assert.Equal("theBackup", settleCase["course"]!.GetValue<string>());
+        Assert.Equal(fixture.BackupFiles, fixture.CourseNow());
+
+        string? says = RestoreSettle.Sentence(settled[0]);
+        string? expectedKey = settleCase["says"]?.GetValue<string>();
+        string? kept = settleCase["kept"]?.GetValue<string>();
+        switch (expectedKey)
+        {
+            case null:
+                Assert.Null(says);
+                Assert.Null(kept);
+                Assert.Null(settled[0].KeptAt);
+                break;
+            case "keptWhatWasInTheFolder":
+                Assert.Equal("keptWhatWasReplaced", kept);
+                Assert.StartsWith(Path.Combine("courses", "_backups", Code, RestoreSwap.KeptBeforeRestoringAgainName(Code)) + " ", settled[0].KeptAt!, StringComparison.Ordinal);
+                Assert.Equal(Filled(expectedKey, settled[0].KeptAt), says);
+                var keptWhole = new SortedDictionary<string, string>(StringComparer.Ordinal);
+                string keptFolder = Path.Combine(fixture.WorkingFolder, settled[0].KeptAt!);
+                foreach (string file in Directory.GetFiles(keptFolder, "*", SearchOption.AllDirectories))
+                    keptWhole[Path.GetRelativePath(keptFolder, file)] = File.ReadAllText(file);
+                Assert.Equal(asItWas, keptWhole);
+                break;
+            case "keptWhatTheArchiveMayNotHold":
+                Assert.Equal("notInTheArchive", kept);
+                Assert.StartsWith(Path.Combine("courses", "_backups", Code, RestoreSwap.NotInTheArchiveName(Code)) + " ", settled[0].KeptAt!, StringComparison.Ordinal);
+                Assert.Equal(Filled(expectedKey, settled[0].KeptAt), says);
+                Assert.True(File.Exists(Path.Combine(fixture.WorkingFolder, settled[0].KeptAt!, "Concepts", "Arrived after the archive.md")), name);
                 break;
             default:
                 Assert.Fail($"{name}: says {expectedKey} is not this piece's");
@@ -215,12 +309,46 @@ public sealed class RestoreSettleTests : IDisposable
         Assert.True(settle > classify && settle < listing, "Reload settles between Classify and DiscoverCourses");
     }
 
+    /// <summary>
+    /// A finish that cannot keep (the backups folder refusing a new folder: a
+    /// deny entry of AddSubdirectory for this account, removed in teardown)
+    /// removes nothing: the copy stays whole with its done record for the next
+    /// reading, and nothing is said.
+    /// </summary>
+    [Fact]
+    public void AFinishThatCannotKeepLeavesTheCopyAndItsDoneRecord()
+    {
+        var fixture = new Fixture(_root);
+        var asItWas = fixture.CourseNow();
+        string staging = fixture.Done(archivedFirst: false, keepsWhatWasReplaced: true);
+        string shelf = CourseArchiver.BackupsDirectory(fixture.Courses, Code);
+        Directory.CreateDirectory(shelf);
+        List<RestoreSettle.Settled> settled;
+        try
+        {
+            RestoreWholeCourseContractTests.Denies.Lay(shelf, FileSystemRights.CreateDirectories, InheritanceFlags.None, PropagationFlags.None);
+            settled = RestoreSettle.Settle(fixture.Courses);
+        }
+        finally { RestoreWholeCourseContractTests.Denies.RemoveEvery(_root); }
+
+        Assert.Empty(RestoreSettle.Sentences(settled));
+        Assert.Equal(RestoreRecord.Done, RestoreRecord.Read(Path.Combine(staging, RestoreRecord.FileName))?.Phase);
+        var aside = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        string asideFolder = Path.Combine(staging, RestoreSwap.AsideName);
+        foreach (string file in Directory.GetFiles(asideFolder, "*", SearchOption.AllDirectories))
+            aside[Path.GetRelativePath(asideFolder, file)] = File.ReadAllText(file);
+        Assert.Equal(asItWas, aside);
+        Assert.Empty(Directory.GetDirectories(shelf));
+    }
+
     // ---- The sentences this piece takes out of the ledger
 
     [Theory]
     [InlineData("didNotFinish")]
     [InlineData("didNotFinishFromArchived")]
     [InlineData("setAsideFilesKept")]
+    [InlineData("keptWhatWasInTheFolder")]
+    [InlineData("keptWhatTheArchiveMayNotHold")]
     public void TheSentencesAreTheContracts(string key)
     {
         string kept = Path.Combine("courses", "_backups", "Files a restore set aside 2026-12-07_101500");
@@ -228,6 +356,8 @@ public sealed class RestoreSettleTests : IDisposable
         {
             "didNotFinish" => RestoreWholeCourseWording.DidNotFinish(Code),
             "didNotFinishFromArchived" => RestoreWholeCourseWording.DidNotFinishFromArchived(Code),
+            "keptWhatWasInTheFolder" => RestoreWholeCourseWording.KeptWhatWasInTheFolder(Code, kept),
+            "keptWhatTheArchiveMayNotHold" => RestoreWholeCourseWording.KeptWhatTheArchiveMayNotHold(Code, kept),
             _ => RestoreWholeCourseWording.SetAsideFilesKept(kept),
         };
         Assert.Equal(Filled(key, kept), said);
@@ -268,6 +398,47 @@ public sealed class RestoreSettleTests : IDisposable
             return staging;
         }
 
+        /// <summary>The backup's files, by path inside the course, as <see cref="Done"/> unpacked them.</summary>
+        public SortedDictionary<string, string> BackupFiles { get; private set; } = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// A done record: every move made, the old copy still aside. Archived
+        /// first: the course zipped as the door does, every file older than
+        /// <c>archiveBegan</c>, and the record naming both.
+        /// </summary>
+        public string Done(bool archivedFirst, bool? keepsWhatWasReplaced)
+        {
+            string? archive = null;
+            DateTime? began = null;
+            if (archivedFirst)
+            {
+                string shelf = CourseArchiver.BackupsDirectory(Courses, Code);
+                Directory.CreateDirectory(shelf);
+                archive = Path.Combine(shelf, "ICS3U_2026-11-14_031500.zip");
+                DateTime now = DateTime.UtcNow;
+                began = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, now.Second, DateTimeKind.Utc);
+                foreach (string file in Directory.GetFiles(Course, "*", SearchOption.AllDirectories))
+                {
+                    File.SetCreationTimeUtc(file, began.Value.AddSeconds(-60));
+                    File.SetLastWriteTimeUtc(file, began.Value.AddSeconds(-60));
+                }
+                CourseArchiver.ZipFolder(Course, archive);
+            }
+            string staging = NewStaging();
+            string payload = Path.Combine(staging, RestoreSwap.UnpackName, Code);
+            WriteCourse(payload, "BACKUP", keptForReference: false);
+            BackupFiles = FilesIn(payload);
+            var moves = RestoreSwap.PlanCourseSwap(Course, payload, Path.Combine(staging, RestoreSwap.AsideName), Courses, RestoreSwap.KeptInPlace);
+            RestoreSwap.Swap(moves, Courses, RestoreSwap.Hooks.Real);
+            WriteRecord(staging, RestoreRecord.Done, moves, null, "backups", record =>
+            {
+                record.Archive = archive is null ? null : Path.GetFileName(archive);
+                record.ArchiveBegan = began is { } moment ? RestoreRecord.MomentTextRoundedDown(moment) : null;
+                record.KeepsWhatWasReplaced = keepsWhatWasReplaced;
+            });
+            return staging;
+        }
+
         public string Unpacking()
         {
             string staging = NewStaging();
@@ -286,12 +457,14 @@ public sealed class RestoreSettleTests : IDisposable
         }
 
         /// <summary>Every file in the course, by its path inside it, with its text.</summary>
-        public SortedDictionary<string, string> CourseNow()
+        public SortedDictionary<string, string> CourseNow() => FilesIn(Course);
+
+        private static SortedDictionary<string, string> FilesIn(string folder)
         {
             var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
-            if (!Directory.Exists(Course)) return files;
-            foreach (string file in Directory.GetFiles(Course, "*", SearchOption.AllDirectories))
-                files[Path.GetRelativePath(Course, file)] = File.ReadAllText(file);
+            if (!Directory.Exists(folder)) return files;
+            foreach (string file in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))
+                files[Path.GetRelativePath(folder, file)] = File.ReadAllText(file);
             return files;
         }
 
@@ -308,7 +481,8 @@ public sealed class RestoreSettleTests : IDisposable
             return staging;
         }
 
-        private static void WriteRecord(string staging, string phase, List<RestoreSwap.Move> moves, string? owner, string from)
+        private static void WriteRecord(string staging, string phase, List<RestoreSwap.Move> moves, string? owner, string from,
+            Action<RestoreRecord>? more = null)
         {
             var record = new RestoreRecord
             {
@@ -321,6 +495,7 @@ public sealed class RestoreSettleTests : IDisposable
                 Owner = owner ?? GoneOwner,
                 WrittenAt = RestoreRecord.MomentText(DateTime.UtcNow),
             };
+            more?.Invoke(record);
             RestoreRecord.Write(record, staging);
         }
 
