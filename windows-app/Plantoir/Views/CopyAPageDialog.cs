@@ -302,6 +302,9 @@ public sealed class CopyAPageDialog
         {
             case Stage.Ask:
                 if (Destination is not { } destination || _chosenPage is null || _folder.SelectedItem is not string folder) return;
+                // A Rename folder of the destination refuses the copy at the
+                // press, before anything is planned (#899 W8b-19a4b).
+                if (CourseActivity.FolderRenameRefusal(_workspacePath, destination.Code) is { } renaming) { ShowRefusal(renaming); return; }
                 _unticked.Clear();
                 _request = new CoursePageCopy.Request(_source, destination, _chosenPage, folder, _alsoLinked.IsChecked == true);
                 _firstPlan = _plan = CoursePageCopy.MakePlan(_request);
@@ -324,6 +327,10 @@ public sealed class CopyAPageDialog
         var request = _request! with { Unticked = _unticked.ToHashSet() };
         var plan = _plan!;
         var destination = request.Destination;
+        // Asked again immediately before the write, and before the deploy: a
+        // Rename folder may have begun in another window while the checklist
+        // was up. Refused, nothing is written and no backup is taken.
+        if (CourseActivity.FolderRenameRefusal(_workspacePath, destination.Code) is { } renaming) { ShowRefusal(renaming); return; }
         string course = ReferenceCourse.ShownCode(destination);
         DialogButtons.EnablePrimary(_dialog, false);
         if (_session.BackupName is null)
@@ -345,16 +352,12 @@ public sealed class CopyAPageDialog
     {
         _stage = Stage.Result;
         string course = ReferenceCourse.ShownCode(request.Destination);
-        var outer = new StackPanel { Spacing = 10, MinWidth = 440 };
         if (outcome.Refusal is { } refusal)
         {
-            Add(outer, Say(refusal, ("course", course)));
-            _dialog.Content = outer;
-            _dialog.PrimaryButtonText = Say("copyAnother");
-            DialogButtons.EnablePrimary(_dialog, true);
-            _dialog.CloseButtonText = "Done";
+            ShowRefusal(Say(refusal, ("course", course)));
             return;
         }
+        var outer = new StackPanel { Spacing = 10, MinWidth = 440 };
         outer.Children.Add(new TextBlock
         {
             Text = outcome.PagesCreated.Count > 0
@@ -386,6 +389,21 @@ public sealed class CopyAPageDialog
 
         if (outcome.BackupName is { } named)
             outer.Children.Add(new TextBlock { Text = Say("theBackupTaken", ("course", course), ("named", named)), TextWrapping = TextWrapping.Wrap, Opacity = 0.8 });
+        _dialog.Content = outer;
+        _dialog.PrimaryButtonText = Say("copyAnother");
+        DialogButtons.EnablePrimary(_dialog, true);
+        _dialog.CloseButtonText = "Done";
+    }
+
+    /// <summary>
+    /// A refused copy, in the result stage's place: the sentence, then
+    /// Copy Another and Done. Nothing was planned or written.
+    /// </summary>
+    private void ShowRefusal(string sentence)
+    {
+        _stage = Stage.Result;
+        var outer = new StackPanel { Spacing = 10, MinWidth = 440 };
+        Add(outer, sentence);
         _dialog.Content = outer;
         _dialog.PrimaryButtonText = Say("copyAnother");
         DialogButtons.EnablePrimary(_dialog, true);

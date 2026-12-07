@@ -88,10 +88,13 @@ public sealed class DrivenApp : IDisposable
     /// behind the window and the typing followed it there. The bounding
     /// rectangle is in real pixels at every scale.
     /// </summary>
-    public void ClickMiddleOf(AutomationElement element)
+    /// <param name="inWindow">Another top-level window of this run's app that
+    /// holds <paramref name="element"/> (File ▸ New Window, #899 W8b-19a4a);
+    /// the main window by default.</param>
+    public void ClickMiddleOf(AutomationElement element, AutomationElement? inWindow = null)
     {
-        BringToFront();
-        FlaUI.Core.Input.Mouse.Click(MiddleOf(element, Window.BoundingRectangle));
+        BringToFront(inWindow);
+        FlaUI.Core.Input.Mouse.Click(MiddleOf(element, (inWindow ?? Window).BoundingRectangle));
     }
 
     /// <summary>The right-click twin of <see cref="ClickMiddleOf"/> (#428 item 4), for a row's menu.</summary>
@@ -159,9 +162,9 @@ public sealed class DrivenApp : IDisposable
     /// window that IS in front is what lets the request through. Throws,
     /// naming the window in the way, rather than letting a test type into it.
     /// </summary>
-    public void BringToFront()
+    public void BringToFront(AutomationElement? other = null)
     {
-        IntPtr window = Window.Properties.NativeWindowHandle.Value;
+        IntPtr window = (other ?? Window).Properties.NativeWindowHandle.Value;
         for (int attempt = 0; attempt < 5 && GetForegroundWindow() != window; attempt++)
         {
             uint front = GetWindowThreadProcessId(GetForegroundWindow(), out _);

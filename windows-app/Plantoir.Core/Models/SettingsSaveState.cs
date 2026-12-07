@@ -38,17 +38,28 @@ public static class SettingsSaveState
     /// <param name="RevertEnabled">Revert can be pressed.</param>
     /// <param name="Check">Which check holds Save back, or null.</param>
     /// <param name="Reason">The problem's own sentence, or null.</param>
-    public sealed record State(bool SaveEnabled, bool RevertEnabled, string? Check, string? Reason)
+    /// <param name="WaitsForTheRename">Save waits for a Rename folder of the course, with an unsaved change.</param>
+    public sealed record State(bool SaveEnabled, bool RevertEnabled, string? Check, string? Reason, bool WaitsForTheRename = false)
     {
         public bool HeldBack => Check is not null;
 
-        /// <summary>The sentence beside Save, or null when nothing is held back.</summary>
-        public string? Sentence => Reason is null ? null : SaveHeldBack(Reason);
+        /// <summary>
+        /// The sentence beside Save, or null when nothing is held back: while
+        /// a Rename folder of the course runs,
+        /// <c>undo.wording.renameFolderUnderWayMenuReason</c> first (#899
+        /// W8b-19b2b, the mac's <c>CourseSettingsView</c>: "saveWaitsForTheRename"
+        /// before "saveHeldBackReason"), else a destination problem's.
+        /// </summary>
+        public string? Sentence =>
+            WaitsForTheRename ? SpecialNames.RenameFolderUnderWayMenuReason
+            : Reason is not null ? SaveHeldBack(Reason)
+            : null;
     }
 
     /// <summary>Decide the buttons for this copy of a course's settings.</summary>
     /// <param name="cloudflareAccountId">The Account ID kept on THIS PC.</param>
-    public static State Decide(CourseConfiguration configuration, string cloudflareAccountId)
+    /// <param name="renamingAFolder">A Rename folder of this course is under way, in any window.</param>
+    public static State Decide(CourseConfiguration configuration, string cloudflareAccountId, bool renamingAFolder = false)
     {
         bool dirty = configuration.HasUnsavedChanges;
         if (!dirty) return new State(false, false, null, null);
@@ -56,7 +67,10 @@ public static class SettingsSaveState
         var (check, reason) = MovesTheDestination(configuration)
             ? Problem(configuration, cloudflareAccountId)
             : (null, null);
-        return new State(check is null, true, check, reason);
+        // #899 W8b-19b2 (the mac's CourseDetailView maySave: "&& !course.isRenamingAFolder"):
+        // Save is disabled while a Rename folder of the course runs, in any window.
+        return new State(check is null && !renamingAFolder, true, check, reason,
+                         WaitsForTheRename: renamingAFolder);
     }
 
     /// <summary>Whether the unsaved edit changes where the course publishes.</summary>

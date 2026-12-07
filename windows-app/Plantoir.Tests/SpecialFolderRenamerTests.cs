@@ -651,6 +651,12 @@ public class SpecialFolderRenamerTests : IDisposable
         Assert.Equal(Wording("renameFolderStoppedPartWay"), SpecialNames.RenameFolderStoppedPartWay);
         Assert.Equal(Wording("renameFolderRenamedOnlyInPart"), SpecialNames.RenameFolderRenamedOnlyInPart);
         Assert.Equal(Wording("renameFolderMayBeRenamedInPart"), SpecialNames.RenameFolderMayBeRenamedInPart);
+        // The four sentences of a rename under way, pinned here and nowhere
+        // else (#899 W8b-19b3, 19a1 review 1 LOW 3).
+        Assert.Equal(Wording("renameFolderUnderWay"), SpecialNames.RenameFolderUnderWay);
+        Assert.Equal(Wording("renameFolderUnderWayMenuReason"), SpecialNames.RenameFolderUnderWayMenuReason);
+        Assert.Equal(Wording("renameFolderUnderWaySidebarRow"), SpecialNames.RenameFolderUnderWaySidebarRow);
+        Assert.Equal(Wording("renameFolderUnderWaySpinner"), SpecialNames.RenameFolderUnderWaySpinner);
     }
 
     [Fact]

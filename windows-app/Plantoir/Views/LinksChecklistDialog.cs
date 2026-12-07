@@ -180,6 +180,10 @@ public sealed class LinksChecklistDialog
                                                  string occasion, Func<ContentDialog, Task<ContentDialogResult?>> show,
                                                  Func<bool>? folderMovedMeanwhile = null)
     {
+        // never: while a Rename folder holds the course, in any window (#899
+        // W8b-19a4c), asked first: nothing is offered or noted.
+        if (CourseActivity.FolderRenameRefusal(workspacePath, course.Code) is { } renaming)
+            return renaming;
         // never: while this app is publishing the course (it is offered when that finishes).
         if (CourseActivity.IsPublishing(workspacePath, course.Code))
             return LinksChecklistWording.Fill(LinksChecklistWording.DeployUnderWay,
@@ -201,6 +205,10 @@ public sealed class LinksChecklistDialog
             workspace.NotNow(sheet);
             return null;
         }
+        // Asked again at the press: a rename may have begun in another window
+        // while the checklist was up. Nothing is published.
+        if (CourseActivity.FolderRenameRefusal(workspacePath, course.Code) is { } renamingNow)
+            return renamingNow;
         if (CourseActivity.IsPublishing(workspacePath, course.Code))
             return LinksChecklistWording.Fill(LinksChecklistWording.DeployUnderWay,
                 new Dictionary<string, string> { ["course"] = course.Code });

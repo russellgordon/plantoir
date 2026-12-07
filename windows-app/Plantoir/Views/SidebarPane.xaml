@@ -28,7 +28,7 @@
                                       ContextFlyout="{x:Bind Menu, Mode=OneWay}"
                                       AutomationProperties.AutomationId="{x:Bind AutomationId}"
                                       AutomationProperties.Name="{x:Bind SpokenName}"
-                                      AutomationProperties.HelpText="{x:Bind WarningTooltip, Mode=OneWay}">
+                                      AutomationProperties.HelpText="{x:Bind RowHelpText, Mode=OneWay}">
                             <!-- A Grid, not a horizontal StackPanel (#1024): a StackPanel
                                  gives its text all the width it asks for, so a long code
                                  ran past the column's edge, clipped with no ellipsis and
@@ -43,6 +43,7 @@
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
@@ -79,6 +80,20 @@
                                           ToolTipService.ToolTip="{x:Bind WarningTooltip, Mode=OneWay}"
                                           AutomationProperties.Name="{x:Bind WarningTooltip, Mode=OneWay}"
                                           AutomationProperties.AutomationId="{x:Bind WarningId, Mode=OneWay}" />
+                                <!-- Work under way on a course (#899 W8b-19b3, the mac's
+                                     SidebarView: a small spinner after the code, its
+                                     label and help the work's words): a real
+                                     indeterminate ProgressRing, shown only while the
+                                     work runs. A course row carries no clock or warning,
+                                     so it sits straight after the code. 20 x 20 is the
+                                     smallest a ProgressRing draws (Microsoft Learn,
+                                     "Progress controls"). -->
+                                <ProgressRing Grid.Column="4" Margin="8,0,0,0" Width="20" Height="20"
+                                              IsActive="{x:Bind WorkUnderWayIsShown, Mode=OneWay}"
+                                              Visibility="{x:Bind WorkUnderWayVisibility, Mode=OneWay}"
+                                              ToolTipService.ToolTip="{x:Bind WorkUnderWay, Mode=OneWay}"
+                                              AutomationProperties.Name="{x:Bind WorkUnderWayName, Mode=OneWay}"
+                                              AutomationProperties.AutomationId="{x:Bind WorkUnderWayId}" />
                             </Grid>
                         </TreeViewItem>
                     </DataTemplate>

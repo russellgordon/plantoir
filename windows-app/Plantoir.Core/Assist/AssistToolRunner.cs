@@ -149,6 +149,14 @@ public sealed class AssistToolRunner
     /// </summary>
     public Func<string>? ShownCourseCode { get; init; }
 
+    /// <summary>
+    /// The working folder this runner's course is in (#899 W8b-19a3): while a
+    /// Rename folder of the course holds it there, in any window, the
+    /// assistant's site work is refused before anything is asked, stopped or
+    /// written, with <see cref="Plantoir.Core.Models.CourseActivity.FolderRenameRefusal"/>.
+    /// </summary>
+    public string? WorkingFolder { get; init; }
+
     // ---- Which tools do what to the preview
 
     /// <summary>
@@ -190,6 +198,16 @@ public sealed class AssistToolRunner
 
     internal static bool IsWriteTool(string name) => WriteTools.Contains(name);
 
+    /// <summary>
+    /// The tools whose work is the course's site: what the mac's
+    /// <c>AssistSiteWork</c> refuses while a Rename folder holds the course (#899 W8b-19a3).
+    /// <c>schedule_deploy</c> is not here: the mac schedules during a rename.
+    /// </summary>
+    internal static readonly HashSet<string> SiteWork = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "rebuild_preview", "deploy_section",
+    };
+
     private bool ThisSectionIsBeingDeployed() => SectionIsBeingDeployed?.Invoke() == true;
 
     /// <summary>
@@ -222,6 +240,15 @@ public sealed class AssistToolRunner
         // section. The menu itself, and every read, go ahead.
         if (Surface == AssistSurface.LocalWindow && IsWriteTool(name) && SectionIsChangingFromTheMenu?.Invoke() == true)
             return Handed(AssistWording.SectionIsChangingFromTheMenu(_courseCode, _section.ToString(), CourseNoun));
+
+        // #899 W8b-19a3 (the mac's AssistSiteWork 161 and 278, for the tools;
+        // its bringThePreviewUpToDate is reached by rebuild_preview only):
+        // while a Rename folder of this course is under way in any window, its
+        // site work is refused here, before a question is asked, a preview
+        // stopped or the server called. Reading tools still answer.
+        if (SiteWork.Contains(name) && WorkingFolder is { } folder
+            && Plantoir.Core.Models.CourseActivity.FolderRenameRefusal(folder, _courseCode) is { } renaming)
+            return Handed(renaming);
 
         // #690: Open in Obsidian is answered by the APP, by pressing the
         // section window's own button (#681's route), never by the server,

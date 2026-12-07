@@ -44,12 +44,63 @@ public sealed partial class CourseSettingsView : UserControl
         Loaded += (_, _) => ListenForTheAccount(true);
         Unloaded += (_, _) =>
         {
-            if (!IsLoaded) ListenForTheAccount(false);
+            // The page going away (left for a section, the course switched)
+            // halts a Rename folder still only planning (#899 W8b-20a2; the
+            // mac's pageIsGoingAway): the page owns it, never the sheet's
+            // closing alone. One whose swap has begun is left to finish.
+            if (!IsLoaded) _renameRun?.HaltIfStillPlanning();
+            if (!IsLoaded) LetGo();
             else App.LogDiagnostic("Course Settings: a late Unloaded while still loaded was ignored (still listening for the Account ID)");
         };
     }
 
     private bool _listeningForTheAccount;
+
+    /// <summary>The Rename folder started from this page's sheet, if any (#899 W8b-20a2): what the page's going away halts.</summary>
+    private FolderRenameRun? _renameRun;
+
+    /// <summary>While the Rename folder sheet is up: draws its Cancel as the rename allows (enabled unless its swap has begun).</summary>
+    private Action? _showTheSheetsCancel;
+
+    /// <summary>
+    /// The window this page is in is closing (#899 W8b-20b1): the Rename
+    /// sheet is modal over its window, so closing the window is how a teacher
+    /// leaves a rename that is only planning. It is halted through the one
+    /// halt; one whose swap has begun is left to finish (the last window's
+    /// close waits for it). Called from <c>MainWindow.Closed</c>.
+    /// </summary>
+    internal void HaltTheRenameStillPlanningAsTheWindowCloses()
+    {
+        _renameRun?.HaltIfStillPlanning();
+    }
+
+    /// <summary>
+    /// Lets go of the static notices this view listens to (the Account ID's
+    /// and a Rename folder's). Called from Unloaded and from
+    /// <c>MainWindow.Closed</c>, which does not rely on WinUI raising Unloaded
+    /// when a window closes (#899 W8b-19b review 1, MEDIUM 1). Safe twice: a
+    /// second call finds nothing to let go of.
+    /// </summary>
+    internal void LetGo()
+    {
+        ListenForTheAccount(false);
+        StopFollowingTheQuit();
+    }
+
+    /// <summary>While the Rename folder sheet is up: its handler for THE flag's notice (#899 W8b-20b2).</summary>
+    private Action? _followTheQuit;
+
+    /// <summary>
+    /// Lets go of THE flag's notice, from the sheet's closing and from
+    /// LetGo, so a window closed with the sheet up does not rely on
+    /// ShowAsync returning (20b review 1, LOW 1). Safe twice.
+    /// </summary>
+    private void StopFollowingTheQuit()
+    {
+        if (_followTheQuit is null) return;
+        QuitGoingAhead.Shared.HasGoneAheadChanged -= _followTheQuit;
+        _followTheQuit = null;
+    }
 
     private void ListenForTheAccount(bool listen)
     {
@@ -57,7 +108,23 @@ public sealed partial class CourseSettingsView : UserControl
         _listeningForTheAccount = listen;
         if (listen) AppSettings.CloudflareAccountIdChanged += OnAccountChangedInSettings;
         else AppSettings.CloudflareAccountIdChanged -= OnAccountChangedInSettings;
+        // #899 W8b-19b2: a Rename folder's claim beginning or ending, in any
+        // window, disables or frees Save; listened to for the same lifetime.
+        if (listen) CourseActivity.FolderRenameChanged += OnFolderRenameChanged;
+        else CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
     }
+
+    private void OnFolderRenameChanged() => DispatcherQueue?.TryEnqueue(() =>
+    {
+        RefreshDirtyState();
+        // #899 W8b-20a2: the swap beginning (or the rename ending) greys or
+        // frees the sheet's Cancel.
+        _showTheSheetsCancel?.Invoke();
+    });
+
+    /// <summary>A Rename folder of this course is under way, in any window.</summary>
+    private bool RenamingAFolder =>
+        _window.Workspace.WorkspacePath is { } folder && CourseActivity.CourseIsRenamingAFolder(folder, _course.Code);
 
     private void OnAccountChangedInSettings() => DispatcherQueue?.TryEnqueue(RefreshDirtyState);
 
@@ -304,6 +371,15 @@ public sealed partial class CourseSettingsView : UserControl
             string coursesDirectory = System.IO.Path.GetDirectoryName(_course.DirectoryPath)!;
             try
             {
+                // A Rename folder of the course first (#899 W8b-19a4b): the
+                // sheet stays open with the sentence on its problem line.
+                if (CourseActivity.FolderRenameRefusal(workingFolder, _course.Code) is { } renaming)
+                {
+                    problem.Text = renaming;
+                    problem.Visibility = Visibility.Visible;
+                    args.Cancel = true;
+                    return;
+                }
                 if (CourseActivity.IsPreviewing(workingFolder, _course.Code) || CourseActivity.IsPublishing(workingFolder, _course.Code))
                 {
                     problem.Text = UnitWordRenameWording.ProblemBusy(_course.Code);
@@ -395,6 +471,22 @@ public sealed partial class CourseSettingsView : UserControl
         body.Children.Add(field);
         body.Children.Add(explanation);
         body.Children.Add(problem);
+        // While the rename runs (#899 W8b-19b3, the mac's ring between Cancel
+        // and Rename, named renamingSpinnerLabel): a real indeterminate
+        // ProgressRing, shown only then. A ContentDialog's button row takes no
+        // other control, so it sits at the foot of the sheet's content, on
+        // the right, just above Rename: the nearest place the sheet allows.
+        var spinner = new ProgressRing
+        {
+            IsActive = false,
+            Visibility = Visibility.Collapsed,
+            Width = 20,
+            Height = 20,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        AutomationProperties.SetAutomationId(spinner, "renameSpinner");
+        AutomationProperties.SetName(spinner, CourseActivity.RenamingSpinnerLabel);
+        body.Children.Add(spinner);
 
         var dialog = new ContentDialog
         {
@@ -411,32 +503,105 @@ public sealed partial class CourseSettingsView : UserControl
 
         bool Finishing() => interruptedTarget is not null
             && interruptedTarget.Equals(field.Text.Trim(), StringComparison.OrdinalIgnoreCase);
+        // Whether a rename started from this sheet is running (see the press below).
+        bool renaming = false;
+        // Rename (#899 W8b-20b2, the mac's canStart): enabled only while the
+        // name may be used, nothing runs from this sheet, and no quit is going
+        // ahead; otherwise in its standard disabled state, visible, with no
+        // new sentence.
+        void ShowRename() =>
+            DialogButtons.EnablePrimary(dialog,
+                FolderRenameRun.RenameCanStart(renaming, QuitGoingAhead.Shared)
+                && SpecialFolderRenamer.Problem(field.Text, oldName, NamesInScope(scope), Finishing()) is null);
         void Recheck()
         {
             string? why = SpecialFolderRenamer.Problem(field.Text, oldName, NamesInScope(scope), Finishing());
             problem.Text = why ?? "";
             problem.Visibility = why is null ? Visibility.Collapsed : Visibility.Visible;
-            DialogButtons.EnablePrimary(dialog, why is null);
+            ShowRename();
         }
         field.TextChanged += (_, _) => Recheck();
         Recheck();
 
         // The sheet stays open on a failure, so the teacher can type a
         // different name rather than start again.
+        //
+        // The press never closes the sheet itself (Cancel, at once): the
+        // sheet stays up while the rename runs and is closed by Hide once the
+        // rename has ended whole. No button-click deferral is held across the
+        // rename (#899 W8b-19a4a): WinUI marks a pending one completed when
+        // ANOTHER ContentDialog on the UI thread is shown and answered in the
+        // meantime (a second window's alert, every window sharing the one
+        // thread), so the deferral's own Complete then threw "Deferral already
+        // completed." and the app crashed. Measured in VM A: with window 2's
+        // Restore from Backup… alert answered during a held rename, the crash
+        // every run; without that alert, none. A second press while the
+        // rename runs starts nothing, and so does a press once the close has
+        // gone ahead (#899 W8b-20b2).
+        // Whether the sheet is still up once the rename answers: a refusal
+        // leaves it open, and the field, disabled while it held the keyboard
+        // focus, takes the focus back (#899 W8b-19b review 1, LOW 4).
+        bool sheetStaysUp = true;
+        // The spinner turns and the name field and Rename are disabled from
+        // the press until the rename answers, however it answers; where the
+        // sheet stays open, the field and Rename come back, Rename as the
+        // name's check decides (not Recheck, which would clear a failure
+        // the sheet has just shown on its problem line).
+        // Cancel (#899 W8b-20a2): enabled while the rename only plans, and
+        // in its standard disabled state from the moment its swap begins
+        // until it ends, so a rename that has begun to write is never left
+        // running behind a closed sheet: its failure or its Put It Back offer
+        // is seen, as on the mac.
+        FolderRenameRun? run = null;
+        void ShowCancel()
+        {
+            if (DialogButtons.TemplatePart(dialog, "CloseButton") is Control close)
+                close.IsEnabled = run?.CancelIsEnabled ?? true;
+        }
+        // The sheet's Cancel, Escape, and Hide all close with no result: a
+        // rename still planning is halted through the one halt; once its swap
+        // has begun the halt is refused and the sheet stays up (a press that
+        // lands as Cancel greys, or Escape).
+        dialog.Closing += (_, args) =>
+        {
+            if (args.Result == ContentDialogResult.None && !(run?.HaltIfStillPlanning() ?? true))
+                args.Cancel = true;
+        };
+        void ShowRenaming(bool running)
+        {
+            ShowCancel();
+            spinner.IsActive = running;
+            spinner.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+            field.IsEnabled = !running;
+            ShowRename();
+        }
         dialog.PrimaryButtonClick += async (_, args) =>
         {
-            var deferral = args.GetDeferral();
+            args.Cancel = true;
+            if (!FolderRenameRun.RenameCanStart(renaming, QuitGoingAhead.Shared)) return;
+            renaming = true;
+            var thisRun = new FolderRenameRun();
+            run = thisRun;
+            _renameRun = thisRun;
+            ShowRenaming(true);
             try
             {
                 string newName = field.Text.Trim();
                 try
                 {
-                    string? failure = await RenameFolderAsync(oldName, newName, scope, Finishing());
+                    string? failure = await RenameFolderAsync(thisRun, oldName, newName, scope, Finishing());
+                    // Halted while it planned: the sheet has gone and nothing
+                    // was changed; it is said to no one (the mac's renameFolder).
+                    if (thisRun.WasHalted)
+                    {
+                        sheetStaysUp = false;
+                        return;
+                    }
                     if (failure is not null)
                     {
                         problem.Text = failure;
                         problem.Visibility = Visibility.Visible;
-                        args.Cancel = true;
+                        return;
                     }
                 }
                 catch (SettingCouldNotFinishException couldNotFinish)
@@ -446,12 +611,26 @@ public sealed partial class CourseSettingsView : UserControl
                     // it, in place of the sheet's problem line (#899 W8c-1b).
                     renameOffer = couldNotFinish.Offer;
                 }
+                sheetStaysUp = false;
+                dialog.Hide();
             }
-            finally { deferral.Complete(); }
+            finally
+            {
+                renaming = false;
+                ShowRenaming(false);
+                if (sheetStaysUp) field.Focus(FocusState.Programmatic);
+            }
         };
 
+        // THE flag's notice (#899 W8b-20b2): the close going ahead, or taken
+        // back, redraws Rename; never a poll.
+        _showTheSheetsCancel = ShowCancel;
+        _followTheQuit = () => DispatcherQueue?.TryEnqueue(ShowRename);
+        QuitGoingAhead.Shared.HasGoneAheadChanged += _followTheQuit;
         try { await dialog.ShowAsync(); }
         catch (Exception ex) { App.LogDiagnostic($"rename dialog: {ex.Message}"); }
+        finally { StopFollowingTheQuit(); }
+        _showTheSheetsCancel = null;
 
         if (renameOffer is { } offer)
         {
@@ -473,38 +652,44 @@ public sealed partial class CourseSettingsView : UserControl
     /// settings write follows it. Returns the sentence to show inside the
     /// sheet on failure, or null when the rename is whole.
     /// </summary>
-    private async Task<string?> RenameFolderAsync(string oldName, string newName, FolderScope scope, bool finishing)
+    private async Task<string?> RenameFolderAsync(FolderRenameRun run, string oldName, string newName, FolderScope scope, bool finishing)
     {
         string courseDirectory = _course.DirectoryPath;
         var sections = Config.SectionNumbers.ToList();
         CourseConfiguration configuration = Config;
         string configPath = _course.ConfigFilePath;
-        RenameOutcome outcome;
+        RenameOutcome? outcome;
         try
         {
             // Off the UI thread: reading every page in the course to rewrite
             // links is not quick on a synced vault, and neither is the door's
-            // check of every file in a moved folder. A rename found interrupted
-            // (finishing) moves nothing: its folders already moved.
+            // check of every file in a moved folder. On a thread of its own,
+            // never the shared pool (#899 W8b-20a1): a read stuck in the
+            // system holds that thread and nothing else. A rename found
+            // interrupted (finishing) moves nothing: its folders already moved.
             //
             // The course's ONE claim is taken here, at the click, and given
             // back however the rename ends (#899 W8b-19a1): a second rename of
             // it, from any window, is refused with renameFolderUnderWay, and
             // its swap is refused while a whole-course restore holds it.
             string workingFolder = System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(courseDirectory)!)!;
-            outcome = await SpecialFolderRenamer.RenameHoldingTheCourse(workingFolder, _course.Code, claim => Task.Run(() =>
+            // Halted while it plans (#899 W8b-20a2): the run returns null at
+            // once, the walk's token cancelled and its late answer dropped.
+            outcome = await run.Start(workingFolder, _course.Code, (claim, halting) => SpecialFolderRenamer.OnItsOwnThread(() =>
             {
                 // The curriculum folders are decided from their pages, so they
                 // are read BEFORE the move (#345).
                 var settings = SpecialFolderRenamer.RenamingTheSettings(configuration, configPath, oldName, newName, scope, courseDirectory);
                 return SpecialFolderRenamer.Rename(oldName, newName, scope, courseDirectory, sections, settings, finishing,
-                                                   () => CourseActivity.RenameSwapBegins(claim));
+                                                   () => CourseActivity.RenameSwapBegins(claim), halting);
             }));
         }
         catch (SpecialFolderRenamer.RenameException error)
         {
             return error.Message;
         }
+        // Halted: nothing was changed, no trail line (the mac writes none).
+        if (outcome is null) return null;
 
         // The interrupted-rename record is the rename's own to leave
         // (RenameRecordClaim, #899 W8b-17): it is cleared, put back or kept
@@ -611,7 +796,9 @@ public sealed partial class CourseSettingsView : UserControl
         // course publishes. Before, `dirty && Problem is null` meant a course
         // whose folder is missing on this PC could not save a colour scheme,
         // and nothing near Save said why.
-        var state = SettingsSaveState.Decide(Config, _window.Workspace.Settings.CloudflareAccountId ?? "");
+        // #899 W8b-19b2: and not while a Rename folder of the course runs
+        // (the mac's maySave), the reason said beside Save.
+        var state = SettingsSaveState.Decide(Config, _window.Workspace.Settings.CloudflareAccountId ?? "", RenamingAFolder);
         SaveButton.IsEnabled = state.SaveEnabled;
         RevertButton.IsEnabled = state.RevertEnabled;
 
@@ -619,7 +806,7 @@ public sealed partial class CourseSettingsView : UserControl
         {
             SaveStatus.Text = sentence;
             _heldBackShown = sentence;
-            if (!_heldBackRecorded)
+            if (state.HeldBack && !_heldBackRecorded)
             {
                 _heldBackRecorded = true;
                 ActivityTrail.Note(ActivityTrail.Event.SettingsSaveHeldBack,

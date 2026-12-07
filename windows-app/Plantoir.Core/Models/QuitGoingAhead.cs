@@ -23,8 +23,30 @@ public sealed class QuitGoingAhead
 
     private readonly PreviewAgainPresses _presses;
 
-    /// <summary>True from the moment a pass lets the quit go ahead until a pass takes it back.</summary>
-    public bool HasGoneAhead { get; private set; }
+    /// <summary>
+    /// True from the moment a pass lets the quit go ahead until a pass takes
+    /// it back. Written on the window's thread and read inside the activity
+    /// lock by a rename's thread (<c>CourseActivity.RenameSwapBegins</c>,
+    /// #899 W8b-20b2), hence volatile.
+    /// </summary>
+    public bool HasGoneAhead
+    {
+        get => _hasGoneAhead;
+        private set
+        {
+            if (_hasGoneAhead == value) return;
+            _hasGoneAhead = value;
+            HasGoneAheadChanged?.Invoke();
+        }
+    }
+
+    private volatile bool _hasGoneAhead;
+
+    /// <summary>
+    /// Raised when <see cref="HasGoneAhead"/> changes (#899 W8b-20b2): every
+    /// open Rename folder sheet redraws its Rename from it.
+    /// </summary>
+    public event Action? HasGoneAheadChanged;
 
     /// <summary>
     /// The window whose pass last handed the quit on to its next close, until

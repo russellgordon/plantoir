@@ -32,6 +32,16 @@ public static class AssistSectionRestore
     public static string UnreadableBackup(string name) =>
         $"The copy saved for this conversation ({name}) could not be read.";
 
+    /// <summary>Whether Restore Section N… waits for a Rename folder of the course (the mac's <c>waitsForARename</c>).</summary>
+    /// <remarks>Disables the button before the click (#899 W8b-19b2); <see cref="Restore"/>'s refusal stays as the backstop.</remarks>
+    public static bool WaitsForARename(string courseCode, string? coursesDirectory) =>
+        coursesDirectory is not null
+        && Plantoir.Core.Models.CourseActivity.CourseIsRenamingAFolder(WorkingFolderOf(coursesDirectory), courseCode);
+
+    /// <summary>The working folder a courses directory sits in.</summary>
+    private static string WorkingFolderOf(string coursesDirectory) =>
+        Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)))!;
+
     /// <summary>The ellipsis is the promise that a question comes next.</summary>
     public static string ButtonTitle(int sectionNumber) => $"Restore Section {sectionNumber}…";
     public static string BannerTitle(int sectionNumber) => $"This conversation has changed Section {sectionNumber}.";
@@ -97,6 +107,12 @@ public static class AssistSectionRestore
     {
         if (backupPath is null) throw new Problem(NothingToRestore);
         if (coursesDirectory is null) throw new Problem(NoWorkingFolder);
+        // #899 W8b-19a3 (the mac's Problem.folderRenameUnderWay): a Rename
+        // folder of the course under way in any window refuses before the
+        // backup is read or anything is moved.
+        string workingFolder = WorkingFolderOf(coursesDirectory);
+        if (Plantoir.Core.Models.CourseActivity.FolderRenameRefusal(workingFolder, courseCode) is { } renaming)
+            throw new Problem(renaming);
         if (!File.Exists(backupPath) || BackupItem.From(backupPath, courseCode) is not { } item)
             throw new Problem(UnreadableBackup(Path.GetFileName(backupPath)));
         int notPutBack;

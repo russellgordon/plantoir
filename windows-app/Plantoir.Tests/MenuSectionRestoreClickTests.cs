@@ -223,8 +223,8 @@ public sealed class MenuSectionRestoreClickTests : IDisposable
         string menus = File.ReadAllText(Path.Combine(root, "MainWindow.Menus.cs"));
         string window = File.ReadAllText(Path.Combine(root, "MainWindow.xaml.cs"));
         Assert.Contains("SheetIsUp = DialogGate.IsOpen(Content?.XamlRoot) || Sidebar.IsAskingWhichRestore,", menus);
-        Assert.Matches(@"var restoreItem = MenuItem\(""Restore…"", RestoreGlyph, Selecting\(row, \(\) => ConfirmRestoreBackup\(item\)\)\);\s*menu\.Items\.Add\(restoreItem\);\s*//[^\n]*\n\s*menu\.Opening \+= \(_, _\) => restoreItem\.IsEnabled = !RestoreWaits\(item\.CourseCode\);", sidebar);
-        Assert.Contains("bool enabled = !Sidebar.RestoreWaits(backup.CourseCode);", window);
+        Assert.Matches(@"var restoreItem = MenuItem\(""Restore…"", RestoreGlyph, Selecting\(row, \(\) => ConfirmRestoreBackup\(item\)\)\);\s*menu\.Items\.Add\(restoreItem\);(\s*//[^\n]*\n)+\s*menu\.Opening \+= \(_, _\) => restoreItem\.IsEnabled = !RestoreWaits\(item\.CourseCode\) && !RenameHolds\(SubjectMenuRules\.Row\.Backup, item\.CourseCode\);", sidebar);   // and a Rename folder's hold (#899 W8b-19b1)
+        Assert.Contains("bool enabled = !Sidebar.RestoreWaits(backup.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Backup, backup.CourseCode);", window);   // and a Rename folder's hold (#899 W8b-19b2b)
         Assert.Matches(@"""Restore…"", \(\) => Sidebar\.ConfirmRestoreBackup\(backup\),\s*""Delete Backup…"", \(\) => Sidebar\.ConfirmDeleteBackup\(backup\),\s*actionEnabled: enabled,", window);
         // RestoreWaits is the question OR the course being zipped (the menu bar's copying rule).
         Assert.Matches(@"internal bool RestoreWaits\(string courseCode\)\s*\{\s*if \(IsAskingWhichRestore\) return true;\s*if \(Workspace\.WorkspacePath is not \{ \} folder\) return false;\s*return WorkLease\.IsHeld\(folder, courseCode, WorkLease\.Copying\) \|\| IsZipping\(folder, courseCode\);", sidebar);

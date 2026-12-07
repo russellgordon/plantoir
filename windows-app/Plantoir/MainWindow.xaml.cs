@@ -268,6 +268,27 @@ public sealed partial class MainWindow : Window
         }
         SectionMenuActivity.Changed += ActivityChanged;
         AssistActivity.Changed += ActivityChanged;
+        // #899 W8b-19b1: a Rename folder's claim beginning, swapping or ending
+        // greys or ungreys what it holds, in every window.
+        CourseActivity.FolderRenameChanged += ActivityChanged;
+        // #899 W8b-19b2b: and the backup or archived pane's Restore… is drawn
+        // again, greyed or not, as Restore…'s question does (ShowBackupPane).
+        void RestorePaneChanged()
+        {
+            if (IsClosed) return;
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!IsClosed && RestorePaneIsStale()) ShowDetailForSelection();
+            });
+        }
+        CourseActivity.FolderRenameChanged += RestorePaneChanged;
+        // #899 W8b-19b3: and each course row's spinner shows or goes.
+        void RowWorkChanged()
+        {
+            if (IsClosed) return;
+            DispatcherQueue.TryEnqueue(() => { if (!IsClosed) Sidebar.RefreshWorkUnderWay(); });
+        }
+        CourseActivity.FolderRenameChanged += RowWorkChanged;
 
         Closed += (_, _) =>
         {
@@ -282,6 +303,12 @@ public sealed partial class MainWindow : Window
             // own task — and the quit question was asked before Closed.
             try { (DetailHost.Content as SectionDetailView)?.LetGoAsTheWindowCloses(); }
             catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: the section view could not let go: {ex.Message}"); }
+            // Course Settings the same way (#899 W8b-19b review 1, MEDIUM 1):
+            // its static notices would otherwise root this closed window.
+            try { (DetailHost.Content as CourseSettingsView)?.HaltTheRenameStillPlanningAsTheWindowCloses(); }
+            catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: Course Settings could not halt its rename: {ex.Message}"); }
+            try { (DetailHost.Content as CourseSettingsView)?.LetGo(); }
+            catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: Course Settings could not let go: {ex.Message}"); }
             // Then whatever this window still holds (#928 review 2, L10): a
             // row a replaced view left behind, whose Unloaded never ran, would
             // otherwise outlive its window and refuse every other window's
@@ -290,6 +317,9 @@ public sealed partial class MainWindow : Window
             catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: a preview lease could not be let go: {ex.Message}"); }
             SectionMenuActivity.Changed -= ActivityChanged;
             AssistActivity.Changed -= ActivityChanged;
+            CourseActivity.FolderRenameChanged -= ActivityChanged;
+            CourseActivity.FolderRenameChanged -= RestorePaneChanged;
+            CourseActivity.FolderRenameChanged -= RowWorkChanged;
             DropVerbs();   // this window's menu server stops; its undo list goes with it (#489)
             ToolchainReadiness.Changed -= ReadinessChanged;
             Views.SectionDetailView.SectionOutcomeDismissed -= OutcomeDismissed;
@@ -530,6 +560,9 @@ public sealed partial class MainWindow : Window
     /// <summary>This window is being held open until the folder's tools copy has finished (#484).</summary>
     private bool _waitingForCopies;
 
+    /// <summary>While the last window's close waits for a Rename folder's swap to end (#899 W8b-20b1): a second close asks nothing.</summary>
+    private bool _waitingForSwaps;
+
     /// <summary>The wait above has been done once; the close that follows does not wait again.</summary>
     private bool _copiesWaitedFor;
 
@@ -567,7 +600,10 @@ public sealed partial class MainWindow : Window
         try
         {
             // A second close while this one waits does nothing new.
-            if (_waitingForCopies) { args.Cancel = true; pass.NotAQuit(); return; }
+            // A second close while this one waits (another close, a sign-out)
+            // asks nothing and refuses nothing: this close finishes as it
+            // would have (#899 W8b-20b1; the mac's answerWhileAQuitGoesAhead).
+            if (_waitingForCopies || _waitingForSwaps) { args.Cancel = true; pass.NotAQuit(); return; }
             if (!App.ClosingThisQuits(this)) { pass.NotAQuit(); return; }
 
             if (!_quitConfirmed)
@@ -623,9 +659,13 @@ public sealed partial class MainWindow : Window
             // Past the question: the quit goes ahead (#928). A preview start
             // parked behind an old stop, or a repair's Preview Again, starts
             // nothing from here on.
+            // In the same step (#899 W8b-20b1): every Rename folder still
+            // planning is halted, and whether a swap begun must be waited for.
             pass.GoAhead();
-            if (!ToolchainReadiness.ClosingWaitsForTheCopy(closingQuits: true, ToolchainReadiness.AnyCopyIsWriting,
-                                                           Services.SessionEnding.IsEnding, _copiesWaitedFor))
+            bool waitsForSwaps = FolderRenameRun.CloseWaitsAfterHaltingWhatOnlyPlans(Plantoir.Core.Models.QuitGoingAhead.Shared, Services.SessionEnding.IsEnding);
+            bool waitsForCopies = ToolchainReadiness.ClosingWaitsForTheCopy(closingQuits: true, ToolchainReadiness.AnyCopyIsWriting,
+                                                                            Services.SessionEnding.IsEnding, _copiesWaitedFor);
+            if (!waitsForCopies && !waitsForSwaps)
             {
                 pass.TheCloseGoesThrough();
                 return;
@@ -633,17 +673,29 @@ public sealed partial class MainWindow : Window
 
             // Cancelled synchronously, before any await, or the close goes ahead.
             args.Cancel = true;
-            _waitingForCopies = true;
-            App.LogDiagnostic("closing waits for the tools copy to finish");
-            // The banner shows at once, delay or no delay: the window staying
-            // up is the thing the teacher must be able to read.
-            _shownAt = DateTime.UtcNow - ToolchainReadiness.BannerDelay;
-            RefreshReadiness();
-            try { await ToolchainReadiness.WhenWritingCopiesFinish(); }
-            catch (Exception ex) { App.LogDiagnostic($"closing: waiting for the tools copy: {ex.Message}"); }
-            _copiesWaitedFor = true;
-            _waitingForCopies = false;   // before Close(), or the close below cancels itself (the review's H2)
-            App.LogDiagnostic("closing: the tools copy has finished");
+            if (waitsForCopies)
+            {
+                _waitingForCopies = true;
+                App.LogDiagnostic("closing waits for the tools copy to finish");
+                // The banner shows at once, delay or no delay: the window staying
+                // up is the thing the teacher must be able to read.
+                _shownAt = DateTime.UtcNow - ToolchainReadiness.BannerDelay;
+                RefreshReadiness();
+                try { await ToolchainReadiness.WhenWritingCopiesFinish(); }
+                catch (Exception ex) { App.LogDiagnostic($"closing: waiting for the tools copy: {ex.Message}"); }
+                _copiesWaitedFor = true;
+                _waitingForCopies = false;   // before Close(), or the close below cancels itself (the review's H2)
+                App.LogDiagnostic("closing: the tools copy has finished");
+            }
+            if (waitsForSwaps)
+            {
+                // Shows nothing new: the rename's own sheet keeps its ring (19b3).
+                _waitingForSwaps = true;
+                App.LogDiagnostic("closing waits for a Rename folder's swap to end");
+                await CourseActivity.WhenEveryFolderRenameSwapEnds();
+                _waitingForSwaps = false;   // before Close(), as the copy's flag
+                App.LogDiagnostic("closing: the Rename folder's swap has ended");
+            }
             // A window opened while this one waited: this close no longer
             // quits, so the pass ends taking the quit back and the copies held
             // back for it go ahead after all. Otherwise the next pass decides.
@@ -656,6 +708,7 @@ public sealed partial class MainWindow : Window
             // Whatever failed, the window is still up: a hold left set would
             // keep every later copy waiting for the life of the process.
             _waitingForCopies = false;
+            _waitingForSwaps = false;
             pass.TakeBack();
         }
     }
@@ -1356,7 +1409,7 @@ public sealed partial class MainWindow : Window
 
     public void ShowDetailForSelection()
     {
-        if (Workspace.Selection is not SidebarSelection.BackupEntry) ForgetRestoreFocus();
+        if (Workspace.Selection is not (SidebarSelection.BackupEntry or SidebarSelection.ArchivedEntry)) ForgetRestoreFocus();
         switch (Workspace.Selection)
         {
             case SidebarSelection.SectionItem(var code, var number)
@@ -1391,13 +1444,21 @@ public sealed partial class MainWindow : Window
                 break;
             case SidebarSelection.ArchivedEntry(var id)
                 when Workspace.ArchivedItems.FirstOrDefault(a => a.Id == id) is { } item:
-                DetailHost.Content = EmptyState(item.Title,
+                // Restore… is disabled while a Rename folder of the course
+                // runs (#899 W8b-19b2b, the mac's MainWindowView 193,
+                // restoreFromArchivedWaits); no reason shown, as on the mac.
+                // Its Restore… carries the keyboard focus across a greying as
+                // the backup pane's does (#899 W8b-19b3, 19b2b's parked LOW).
+                bool archivedEnabled = ArchivedRestoreEnabled(item);
+                ShowRestorePane("archived:" + item.Id, archivedEnabled, made => EmptyState(item.Title,
                     $"{item.Subtitle}. It is not part of your courses until you restore it.",
                     "Restore…", () => Sidebar.ConfirmRestore(item),
                     // The SAME confirmation the sidebar's menu asks: a
                     // destructive action reached from a different place must
                     // not ask a different question.
-                    "Delete Archive…", () => Sidebar.ConfirmDeleteArchive(item));
+                    "Delete Archive…", () => Sidebar.ConfirmDeleteArchive(item),
+                    actionEnabled: archivedEnabled,
+                    actionMade: made));
                 break;
             case SidebarSelection.BackupEntry(var backupId)
                 when Workspace.BackupItems.FirstOrDefault(b => b.Id == backupId) is { } backup:
@@ -1422,27 +1483,26 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// A centred title, a sentence, and up to two buttons — the second only
-    /// ever beside a first: the accented one is the thing this pane is for,
-    /// the plain one beside it the other thing a teacher might have come here
-    /// to do (the mac's own archived and
-    /// backup panes, `Restore…` prominent and `Delete …` plain).
+    /// The backup or archived pane's Restore… button as last drawn, and the
+    /// keyboard focus it held when it was greyed (#911, review 3's LOW; the
+    /// archived pane since #899 W8b-19b3). The entry id carries its kind
+    /// ("backup:" or "archived:"), so a backup and an archive never share one.
     /// </summary>
-    /// <summary>The backup pane's Restore… button as last drawn, and the keyboard focus it held when it was greyed (#911, review 3's LOW).</summary>
-    private Button? _backupRestoreButton;
-    private string? _restoreFocusBackupId;
+    private Button? _restorePaneButton;
+    private string? _restoreFocusEntryId;
     private FocusState _restoreFocus = FocusState.Unfocused;
 
     private void ForgetRestoreFocus()
     {
-        _restoreFocusBackupId = null;
+        _restoreFocusEntryId = null;
         _restoreFocus = FocusState.Unfocused;
     }
 
     /// <summary>
     /// Draws a backup's pane. It is drawn again whenever every Restore…
     /// greys or ungreys (a question asked or answered, a restore's zip
-    /// started or finished), and a replaced or greyed button takes the
+    /// started or finished, a Rename folder of the course begun or ended),
+    /// through <see cref="ShowRestorePane"/>, and a replaced or greyed button takes the
     /// keyboard focus with it, so a teacher who pressed Restore… from the
     /// keyboard would come back to nothing focused. So the focus the old
     /// button held is kept for this backup while the button is greyed and
@@ -1451,22 +1511,78 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void ShowBackupPane(BackupItem backup)
     {
-        if (_restoreFocusBackupId != backup.Id) ForgetRestoreFocus();
-        if (_backupRestoreButton is { } old && old.FocusState != FocusState.Unfocused
-            && DetailHost.Content is DependencyObject shown && IsUnder(old, shown))
-        {
-            _restoreFocusBackupId = backup.Id;
-            _restoreFocus = old.FocusState;
-        }
-        bool enabled = !Sidebar.RestoreWaits(backup.CourseCode);
-        DetailHost.Content = EmptyState(backup.Title,
+        // And while a Rename folder of the course runs (#899 W8b-19b2b, the
+        // mac's MainWindowView 214, restoreOfABackupWaits); no reason shown, as on the mac.
+        bool enabled = BackupRestoreEnabled(backup);
+        ShowRestorePane("backup:" + backup.Id, enabled, made => EmptyState(backup.Title,
             $"{backup.SubtitleFor(Workspace.ClassNounOf(backup.CourseCode))}. Restoring puts {backup.CourseCode} back to exactly this " +
             "moment — the current version is archived first, and the backup is kept.",
             "Restore…", () => Sidebar.ConfirmRestoreBackup(backup),
             "Delete Backup…", () => Sidebar.ConfirmDeleteBackup(backup),
             actionEnabled: enabled,
-            actionMade: made => _backupRestoreButton = made);
-        if (enabled && _restoreFocus != FocusState.Unfocused && _backupRestoreButton is { } restore)
+            actionMade: made));
+    }
+
+    /// <summary>Whether a backup's pane draws its Restore… enabled: no question or zip, and no Rename folder of its course.</summary>
+    private bool BackupRestoreEnabled(BackupItem backup)
+    {
+        bool enabled = !Sidebar.RestoreWaits(backup.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Backup, backup.CourseCode);
+        return enabled;
+    }
+
+    /// <summary>Whether an archive's pane draws its Restore… enabled: no Rename folder of its course.</summary>
+    private bool ArchivedRestoreEnabled(ArchivedItem item)
+    {
+        bool archivedEnabled = !Sidebar.RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode);
+        return archivedEnabled;
+    }
+
+    /// <summary>
+    /// Whether the backup or archived pane on show would now draw its
+    /// Restore… otherwise than it did. Only then does a Rename folder's change
+    /// notice draw it again, so a rename of another course leaves the pane,
+    /// and the keyboard focus on its Delete…, alone (#899 W8b-19b review 1,
+    /// LOW 3). False when no such pane is shown.
+    /// </summary>
+    private bool RestorePaneIsStale()
+    {
+        bool enabled;
+        switch (Workspace.Selection)
+        {
+            case SidebarSelection.BackupEntry(var backupId)
+                when Workspace.BackupItems.FirstOrDefault(b => b.Id == backupId) is { } backup:
+                enabled = BackupRestoreEnabled(backup);
+                break;
+            case SidebarSelection.ArchivedEntry(var id)
+                when Workspace.ArchivedItems.FirstOrDefault(a => a.Id == id) is { } item:
+                enabled = ArchivedRestoreEnabled(item);
+                break;
+            default:
+                return false;
+        }
+        return _restorePaneButton?.IsEnabled != enabled;
+    }
+
+    /// <summary>
+    /// Draws a backup's or an archive's pane, carrying its Restore…'s keyboard
+    /// focus across a greying (see <see cref="ShowBackupPane"/>): the focus the
+    /// old button held is kept for this entry while the button is greyed and
+    /// given to the new one, in the same FocusState, once it is enabled and in
+    /// the tree. <paramref name="drawn"/> makes the pane, handing its Restore…
+    /// button to the callback it is given.
+    /// </summary>
+    private void ShowRestorePane(string entryId, bool enabled, Func<Action<Button>, UIElement> drawn)
+    {
+        if (_restoreFocusEntryId != entryId) ForgetRestoreFocus();
+        if (_restorePaneButton is { } old && old.FocusState != FocusState.Unfocused
+            && DetailHost.Content is DependencyObject shown && IsUnder(old, shown))
+        {
+            _restoreFocusEntryId = entryId;
+            _restoreFocus = old.FocusState;
+        }
+        _restorePaneButton = null;
+        DetailHost.Content = drawn(made => _restorePaneButton = made);
+        if (enabled && _restoreFocus != FocusState.Unfocused && _restorePaneButton is { } restore)
         {
             FocusState give = _restoreFocus;
             ForgetRestoreFocus();
@@ -1486,6 +1602,13 @@ public sealed partial class MainWindow : Window
         return false;
     }
 
+    /// <summary>
+    /// A centred title, a sentence, and up to two buttons — the second only
+    /// ever beside a first: the accented one is the thing this pane is for,
+    /// the plain one beside it the other thing a teacher might have come here
+    /// to do (the mac's own archived and
+    /// backup panes, `Restore…` prominent and `Delete …` plain).
+    /// </summary>
     private static UIElement EmptyState(string title, string description, string? actionLabel, Action? action,
                                         string? secondLabel = null, Action? secondAction = null,
                                         bool actionEnabled = true, Action<Button>? actionMade = null)
