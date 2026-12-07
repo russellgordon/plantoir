@@ -387,21 +387,34 @@ public static class CourseArchiver
     /// the names archives leave out are skipped at any depth, as
     /// <see cref="AddFolder"/> skips them.
     /// </summary>
+    /// <remarks>
+    /// An entry that vanishes or cannot be read while the count runs (a
+    /// temporary file Obsidian removes, a folder this account may not list) is
+    /// left out of the count, as the mac's walker skips it, so no raw error
+    /// leaves the restore (873-5f, review 2c's LOW 1).
+    /// </remarks>
     public static long SizeOfWhatAnArchiveHolds(string courseFolder)
     {
         long total = 0;
-        foreach (string entry in Directory.EnumerateFileSystemEntries(courseFolder))
+        IEnumerable<string> entries;
+        try { entries = Directory.GetFileSystemEntries(courseFolder); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return 0; }
+        foreach (string entry in entries)
         {
             if (ExcludedFromArchives.Contains(Path.GetFileName(entry))) continue;
-            switch (Plantoir.Core.Undo.UndoLinks.Look(entry))
+            try
             {
-                case Plantoir.Core.Undo.UndoLinks.What.File:
-                    total += new FileInfo(entry).Length;
-                    break;
-                case Plantoir.Core.Undo.UndoLinks.What.Folder:
-                    total += SizeOfWhatAnArchiveHolds(entry);
-                    break;
+                switch (Plantoir.Core.Undo.UndoLinks.Look(entry))
+                {
+                    case Plantoir.Core.Undo.UndoLinks.What.File:
+                        total += new FileInfo(entry).Length;
+                        break;
+                    case Plantoir.Core.Undo.UndoLinks.What.Folder:
+                        total += SizeOfWhatAnArchiveHolds(entry);
+                        break;
+                }
             }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
         return total;
     }

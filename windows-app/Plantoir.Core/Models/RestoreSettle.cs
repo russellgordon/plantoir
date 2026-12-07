@@ -441,9 +441,11 @@ public static class RestoreSettle
             {
                 if (HoldsOnlyTheClaim(claim))
                 {
-                    // Settled: the staging folder went but for the claim itself, which goes with it.
+                    // Settled: the staging folder went but for the claim itself, which goes with it:
+                    // every settler's file is the claim's (a loser's, or a dead settler's), so the
+                    // folder goes whole, as the mac removes it, and is never handed back as swapping.
                     if (claim.Record is not null) DeleteQuietly(claim.Record);
-                    DeleteQuietly(Path.Combine(claim.Folder, SettlerPrefix + claim.ProcessId));
+                    foreach (string settler in SettlerFilesIn(claim.Folder)) DeleteQuietly(settler);
                     RestoreSwap.RemoveStaging(claim.Folder);
                 }
                 else GiveTheClaimBack(claim, staging, seams.ProcessId);
@@ -550,7 +552,7 @@ public static class RestoreSettle
             {
                 File.WriteAllText(settlerFile, WorkLease.LeaseBody(withStart: true));
                 seams.JustBeforeTheClaimRename?.Invoke(staging);
-                int renamed = UndoSwap.Rename(recordPath, mine, replace: false);
+                int renamed = UndoSwap.RenameIfNoOneElseHasIt(recordPath, mine, isFolder: false);
                 if (renamed != 0)
                 {
                     // Lost: the settler's file goes, unless this process holds the claim from another pass.
@@ -568,7 +570,7 @@ public static class RestoreSettle
         }
         string folder = Path.Combine(Path.GetDirectoryName(staging)!, SettlingFolderPrefix + pid + "-" + Path.GetFileName(staging));
         seams.JustBeforeTheClaimRename?.Invoke(staging);
-        if (UndoSwap.Rename(staging, folder, replace: false) != 0) return null;
+        if (UndoSwap.RenameIfNoOneElseHasIt(staging, folder, isFolder: true) != 0) return null;
         seams.JustAfterTheClaim?.Invoke(folder);
         return new Claim(folder, null, pid);
     }
@@ -591,19 +593,42 @@ public static class RestoreSettle
             UndoSwap.Rename(claim.Folder, original, replace: false);
     }
 
-    /// <summary>Whether all a claimed folder still holds is the claim: the claimed record and the settler's file.</summary>
+    /// <summary>
+    /// Whether all a claimed folder still holds is the claim: the claimed
+    /// record and every <c>settler.*</c> file, this settler's and any other's
+    /// (a loser that has not removed its file yet, or a settler that died
+    /// before its rename): none of them is the course's (873-5f, review 2c's HIGH 2).
+    /// </summary>
     private static bool HoldsOnlyTheClaim(Claim claim)
     {
         try
         {
             foreach (string entry in Directory.EnumerateFileSystemEntries(claim.Folder))
             {
-                string name = Path.GetFileName(entry);
-                if (name != SettlerPrefix + claim.ProcessId && (claim.Record is null || entry != claim.Record)) return false;
+                if (IsASettlersFile(entry)) continue;
+                if (claim.Record is not null && entry == claim.Record) continue;
+                return false;
             }
             return true;
         }
         catch { return false; }
+    }
+
+    /// <summary>Whether an entry is a settler's file, <c>settler.&lt;anything&gt;</c>, and a file.</summary>
+    private static bool IsASettlersFile(string entry) =>
+        Path.GetFileName(entry).StartsWith(SettlerPrefix, StringComparison.Ordinal) && File.Exists(entry);
+
+    /// <summary>Every settler's file in a claimed folder.</summary>
+    private static List<string> SettlerFilesIn(string folder)
+    {
+        var files = new List<string>();
+        try
+        {
+            foreach (string entry in Directory.EnumerateFiles(folder, SettlerPrefix + "*"))
+                if (IsASettlersFile(entry)) files.Add(entry);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        return files;
     }
 
     private static void DeleteQuietly(string path)
