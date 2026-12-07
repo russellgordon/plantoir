@@ -13966,6 +13966,13 @@ MODEL line 4).
   which carries the count only. Because the pictures are in the payload
   before the record lists a single move, a settle after a kill (which never
   unpacks) finishes or puts back a small restore exactly as a whole one.
+  The alert titled `restoredTitle` then names them, each by its path inside
+  Media, in `RestoreWholeCourseWording.picturesNotPutBack` (contract
+  `restoreWholeCourse.wording.picturesNotPutBack`, added by
+  `sentenceForWhatWasKept` after the kept-folder sentences), and a backup
+  `ditto` cannot open is refused with the fixed reason
+  `RestoreSwap.reasonWhenTheUnpackerFails` while `ditto`'s own words, which
+  begin with the backup's real path, go only to the trail (785b-6b).
 - **What both zips leave out comes from one place.** `CourseArchiver.
   archiveRules(forFolderAt:)` builds the `zip -x` patterns AND the names the
   Media walk leaves out from `excludedFromArchives`; the whole zip's `archive`

@@ -417,6 +417,15 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         for testCase in try XCTUnwrap(block["reasonCases"] as? [[String: Any]]) {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let given: [String: Any] = try XCTUnwrap(testCase["error"] as? [String: Any], name)
+            // 785b-6b: the unpacker's own words name the backup's file, so
+            // the reason is a fixed one, never theirs.
+            if let unpackerSaid = given["unpacker"] as? String {
+                let reason: String = try XCTUnwrap(testCase["reason"] as? String, name)
+                XCTAssertEqual(RestoreSwap.reasonWhenTheUnpackerFails, reason, name)
+                XCTAssertFalse(reason.contains("/"), name)
+                XCTAssertTrue(unpackerSaid.contains("_backups"), "the row shows words that name a backup's file")
+                continue
+            }
             var error: Error = NSError(domain: "test", code: 0)
             if let code = given["posix"] as? Int {
                 error = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError, userInfo: [
@@ -536,6 +545,20 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         XCTAssertEqual(RestoreWholeCourseWording.confirmKeptWithItsBackups(course: "ICS3U"), try filled("confirmKeptWithItsBackups"))
         XCTAssertEqual(RestoreWholeCourseWording.confirmNoCourseFolder(course: "ICS3U"), try filled("confirmNoCourseFolder"))
         XCTAssertEqual(RestoreWholeCourseWording.keptFoldersTake(size: "3.4 MB"), try filled("keptFoldersTake", size: "3.4 MB"))
+        // 785b-6b: the pictures a restore could not put back, each by its
+        // path inside Media, quoted and joined as a short list is.
+        let picturesTemplate: String = try XCTUnwrap(wording["picturesNotPutBack"] as? String, "picturesNotPutBack")
+        XCTAssertEqual(
+            RestoreWholeCourseWording.picturesNotPutBack(paths: ["Media/unit 2/graph.png"]),
+            picturesTemplate.replacingOccurrences(of: "{PICTURES}", with: "\"unit 2/graph.png\"")
+        )
+        XCTAssertEqual(
+            RestoreWholeCourseWording.picturesNotPutBack(paths: ["Media/diagram.png", "Media/unit 2/graph.png", "Media/c.png"]),
+            picturesTemplate.replacingOccurrences(of: "{PICTURES}", with: "\"diagram.png\", \"unit 2/graph.png\" and \"c.png\"")
+        )
+        for word in ["store", "shared", "checksum", "list", "sweep"] {
+            XCTAssertFalse(picturesTemplate.lowercased().contains(word), "THE MODEL line 4: no \(word)")
+        }
 
         // The joins, as wording.joins says.
         XCTAssertEqual(

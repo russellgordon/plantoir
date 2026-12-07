@@ -188,4 +188,27 @@ nonisolated enum RestoreWholeCourseWording {
              + "computer can tell, has not finished. Until it does, \(course) does not show in the sidebar here, "
              + "and this computer moves none of its files. Opening Plantoir on the computer that started it lets it finish."
     }
+
+    /// After a restore some of whose pictures could not be found (785b-6b,
+    /// `backups.sharedMedia.restoreRule`): each one by its path inside the
+    /// Media folder, quoted, joined as a short list is said. `paths` are as
+    /// `RestoreSwap.Restored.picturesNotPutBack` holds them, inside the
+    /// course (`Media/...`).
+    static func picturesNotPutBack(paths: [String]) -> String {
+        var quotedPictures: [String] = []
+        for path in paths {
+            quotedPictures.append("\"" + pathInsideMedia(path) + "\"")
+        }
+        let pictures: String = MultiDestinationDeployRunner.joinedWithAnd(quotedPictures)
+        return "Some pictures from the backup could not be found, so they were not put back in the Media folder: \(pictures)."
+    }
+
+    /// A path inside the course, as the path inside its Media folder.
+    static func pathInsideMedia(_ pathInTheCourse: String) -> String {
+        let mediaPrefix: String = "Media/"
+        if pathInTheCourse.hasPrefix(mediaPrefix) {
+            return String(pathInTheCourse.dropFirst(mediaPrefix.count))
+        }
+        return pathInTheCourse
+    }
 }
