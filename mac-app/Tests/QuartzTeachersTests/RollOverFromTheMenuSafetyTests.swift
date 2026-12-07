@@ -144,7 +144,7 @@ final class RollOverFromTheMenuSafetyTests: XCTestCase {
 
     /// Every copy of the course the runner tries to save fails, as on a full disk.
     static func failEveryCopy(of made: AssistFixture.Made) {
-        made.runner.backUpACourse = { (course: Course, coursesDirectoryURL: URL, maker: BackupMaker) in
+        made.runner.backUpACourse = { (course: Course, coursesDirectoryURL: URL, occasion: BackupOccasion) in
             throw NSError(domain: "test", code: 1, userInfo: [NSLocalizedDescriptionKey: "the disk is full"])
         }
     }

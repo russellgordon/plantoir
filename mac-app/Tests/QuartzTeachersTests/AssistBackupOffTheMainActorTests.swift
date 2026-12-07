@@ -21,6 +21,7 @@ final class AssistBackupOffTheMainActorTests: XCTestCase {
 
     /// How many times the runner asked for a copy to be made.
     var copiesAskedFor: Int = 0
+    var occasionsAskedFor: [BackupOccasion] = []
 
     // MARK: - Setting up
 
@@ -72,12 +73,13 @@ final class AssistBackupOffTheMainActorTests: XCTestCase {
     /// Replaces the runner's copier with one that stops part-way until the
     /// test lets it go, then makes the real copy.
     private func holdEveryCopy(on runner: AssistToolRunner) {
-        runner.backUpACourse = { course, coursesDirectoryURL, maker in
+        runner.backUpACourse = { course, coursesDirectoryURL, occasion in
             self.copiesAskedFor += 1
+            self.occasionsAskedFor.append(occasion)
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                 self.heldCopies.append(continuation)
             }
-            return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, madeBy: maker)
+            return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
         }
     }
 
@@ -110,6 +112,17 @@ final class AssistBackupOffTheMainActorTests: XCTestCase {
         XCTAssertNotNil(made.runner.conversationBackupURL, "the write made its copy")
         XCTAssertEqual(CourseArchiver.lastZipRanOnTheMainThread, false,
                        "the assistant's copy was zipped on the main thread — the window froze while it ran (#351)")
+    }
+
+    /// The assistant's copy is small since 785b-5b, and the small path is
+    /// pinned off the main thread as the whole zip was.
+    func testTheAssistantsSmallCopyIsMadeOffTheMainThread() async throws {
+        let made: AssistFixture.Made = try makeRunner()
+        _ = await publish("Unit 1, Day 1", on: made.runner)
+        let backupURL: URL = try XCTUnwrap(made.runner.conversationBackupURL, "the write made its copy")
+        XCTAssertTrue(SharedMediaStore.isSmallBackupName(backupURL.lastPathComponent), backupURL.lastPathComponent)
+        XCTAssertEqual(CourseArchiver.lastZipRanOnTheMainThread, false,
+                       "the assistant's small copy was made on the main thread (#351)")
     }
 
     func testTheBackUpToolZipsOffTheMainThread() async throws {
@@ -169,6 +182,15 @@ final class AssistBackupOffTheMainActorTests: XCTestCase {
         let outcome: AssistToolOutcome = await writing.value
         XCTAssertNil(made.runner.courseBeingBackedUp, "and the line goes when the copy is done")
         XCTAssertTrue(outcome.detail.contains("backed up"), outcome.detail)
+        // The assistant's copy is saved as the assistant's, for its section
+        // (785b-4).
+        XCTAssertEqual(occasionsAskedFor.count, 1)
+        for occasion in occasionsAskedFor {
+            guard case .assistant = occasion else {
+                XCTFail("the assistant's copy is saved as \(occasion)")
+                continue
+            }
+        }
     }
 
     func testAFailedCopyClearsTheLineIsNotRememberedAndIsTriedAgain() async throws {

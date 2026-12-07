@@ -189,10 +189,10 @@ public static class ActivityTrail
         StartOfYearChangeUndone,
         /// <summary>
         /// Getting ready was asked for and nothing was changed, with the reason
-        /// (changedSinceShown, deployUnderWay, folderRenameUnderWay — Windows
-        /// since #899 W8b-19a4c, the Mac owes it — backupFailed, writeFailed,
-        /// noFirstClass, missingPlanCode, nothingToDo) — "I pressed the button
-        /// and nothing happened" leaves no file changed to show it.
+        /// (changedSinceShown, deployUnderWay, folderRenameUnderWay,
+        /// backupFailed, writeFailed, noFirstClass, missingPlanCode,
+        /// nothingToDo) — "I pressed the button and nothing happened" leaves
+        /// no file changed to show it.
         /// </summary>
         StartOfYearNotDone,
         /// <summary>

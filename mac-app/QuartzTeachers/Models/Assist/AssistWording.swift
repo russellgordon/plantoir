@@ -983,7 +983,7 @@ nonisolated enum AssistWording {
     static func thePlaceForTheCopyIsStillTaken(page: String, backupNamed name: String?, noun: ClassNoun = .class) -> String {
         var wayBack: String = "The copy of the course made before any of this is "
         if let name {
-            wayBack += "\(name), in Plantoir's Backups list."
+            wayBack += "\(BackupItem.nameAsShown(name)), in Plantoir's Backups list."
         } else {
             wayBack += "in Plantoir's Backups list."
         }
@@ -1013,7 +1013,7 @@ nonisolated enum AssistWording {
     ) -> String {
         var wayBack: String = "The copy of the course made before any of this is "
         if let name {
-            wayBack += "\(name), in Plantoir's Backups list."
+            wayBack += "\(BackupItem.nameAsShown(name)), in Plantoir's Backups list."
         } else {
             wayBack += "in Plantoir's Backups list."
         }
@@ -1460,7 +1460,8 @@ nonisolated enum AssistWording {
     }
 
     /// Where the copy went.
-    static func backedUpCourse(course: String, to name: String) -> String {
+    static func backedUpCourse(course: String, to fileName: String) -> String {
+        let name: String = BackupItem.nameAsShown(fileName)
         return "Backed up \(course) to \(name). It is in Plantoir's Backups list, and restoring "
              + "from it puts the whole course back as it is right now."
     }

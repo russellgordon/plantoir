@@ -1,0 +1,32 @@
+# 785b-5a-2 must-fail log (each sabotage in place, built, run, restored byte for byte: git diff empty after each)
+
+## M1: nameAsShown returns its argument unchanged (restored) - RED, 19 failing lines
+SharedMediaContractTests.swift:475: error: -[QuartzTeachersTests.SharedMediaContractTests testEveryShownNameCaseIsWhatTheContractSays] : XCTAssertFalse failed - ICS3U_backup_2026-12-06_101500_menu-section2_shared-media.zip: A copy of ICS3U from before this is saved as ICS3U_backup_2026-12-06_101500_menu-section2_shared-me
+SharedMediaContractTests.swift:471: error: -[QuartzTeachersTests.SharedMediaContractTests testEveryShownNameCaseIsWhatTheContractSays] : XCTAssertEqual failed: ("ICS3U_backup_2026-12-06_101500_assistant-section1_shared-media.zip") is not equal to ("ICS3U_backup_2026-12-06_101500_assistant-section1.zip") - ICS3U_backup_202
+SharedMediaContractTests.swift:473: error: -[QuartzTeachersTests.SharedMediaContractTests testEveryShownNameCaseIsWhatTheContractSays] : XCTAssertEqual failed: ("A copy of ICS3U from before this is saved as ICS3U_backup_2026-12-06_101500_assistant-section1_shared-media.zip.") is not equal to ("A copy of ICS3U from before 
+SharedMediaContractTests.swift:474: error: -[QuartzTeachersTests.SharedMediaContractTests testEveryShownNameCaseIsWhatTheContractSays] : XCTAssertTrue failed - ICS3U_backup_2026-12-06_101500_assistant-section1_shared-media.zip: A copy of ICS3U from before this is saved as ICS3U_backup_2026-12-06_101500_assistant-section1_
+Executed 16 tests, with 54 failures (0 unexpected) in 0.619 (0.623) seconds
+
+## M2: CopyPageWording.theBackupTaken stops calling nameAsShown (restored) - RED, 15 failing lines
+SharedMediaContractTests.swift:452: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySentenceNamesASmallBackupAsItsWholeTwin] : XCTAssertTrue failed - CopyPageWording.theBackupTaken: A copy of ICS3U from before this is saved as ICS3U_backup_2026-12-06_101500_menu-section2_shared-media.zip.
+SharedMediaContractTests.swift:453: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySentenceNamesASmallBackupAsItsWholeTwin] : XCTAssertFalse failed - CopyPageWording.theBackupTaken: A copy of ICS3U from before this is saved as ICS3U_backup_2026-12-06_101500_menu-section2_shared-media.zip.
+SharedMediaContractTests.swift:454: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySentenceNamesASmallBackupAsItsWholeTwin] : XCTAssertEqual failed: ("A copy of ICS3U from before this is saved as ICS3U_backup_2026-12-06_101500_menu-section2_shared-media.zip.") is not equal to ("A copy of ICS3U from before 
+SharedMediaContractTests.swift:473: error: -[QuartzTeachersTests.SharedMediaContractTests testEveryShownNameCaseIsWhatTheContractSays] : XCTAssertEqual failed: ("A copy of ICS3U from before this is saved as ICS3U_backup_2026-12-06_101500_menu-section2_shared-media.zip.") is not equal to ("A copy of ICS3U from before this 
+Executed 16 tests, with 15 failures (0 unexpected) in 0.575 (0.579) seconds
+
+## M3: nameAsShown keeps only the name up to the stamp, whole names too (restored) - RED, 18 failing lines
+SharedMediaContractTests.swift:452: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySentenceNamesASmallBackupAsItsWholeTwin] : XCTAssertTrue failed - StartOfYearWording.undoAvailable: You can undo this from this section's menu until the section is next deployed, until any of its pages is next published or p
+SharedMediaContractTests.swift:452: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySentenceNamesASmallBackupAsItsWholeTwin] : XCTAssertTrue failed - StartOfYearWording.writeFailed: Plantoir could not finish putting the pages into draft. The backup “ICS3U_backup_2026-12-06_101500.zip” holds the course as it
+SharedMediaContractTests.swift:452: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySentenceNamesASmallBackupAsItsWholeTwin] : XCTAssertTrue failed - StartOfYearWording.restoreOffer: Restore Course puts ICS3U back as it was before you pressed Put These into Draft, from the backup “ICS3U_backup_2026-12-06_10
+SharedMediaContractTests.swift:452: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySentenceNamesASmallBackupAsItsWholeTwin] : XCTAssertTrue failed - StartOfYearWording.undoLeftSome: Left as they are, because they changed after the section was got ready: 2 pages. The backup “ICS3U_backup_2026-12-06_101500.z
+Executed 16 tests, with 18 failures (0 unexpected) in 0.183 (0.187) seconds
+
+## M4: assistantBackedUpLine given the shown name (restored) - RED, 1 failing lines
+StartOfYearTests.swift:420: error: -[QuartzTeachersTests.StartOfYearTests testTheAssistantIsToldASmallBackupsNameAsItsWholeTwin] : XCTAssertTrue failed - 2026-12-06 23:10:13 · opened the working folder /var/folders/23/hdyncr1d1j74cglsgvqbd0t40000gn/T/assist-tools-0ACBBB7A-5919-4184-96DE-B69691679D8C
+Test Suite 'Selected tests' failed at 2026-12-06 23:10:13.458.
+
+# Fix 1 (review 1), one build, three mutations, each restored byte for byte
+F1 ReferenceImportWording.zipHoldsNoCourse without nameAsShown -> SharedMediaContractTests.swift:498,499,500 testEveryImportRefusalNamesASmallBackupAsItsWholeTwin "zipHoldsNoCourse" RED
+F2 ImportCoursesForReferenceSheet Text(chosenURL.lastPathComponent) -> SharedMediaContractTests.swift:556 "ImportCoursesForReferenceSheet.swift:366 shows the chosen file's real name" RED
+F3 UnitWordRenamer for: .teacherPressedBackUp // was .beforeAnAction -> BackupTests.swift:457 "UnitWordRenamer.swift does not say its copy is saved before an action" RED (plus BackupTests.swift:416)
+Result: 35 tests, 6 failures; git diff empty after restore.

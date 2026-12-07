@@ -1068,7 +1068,7 @@ final class ObsidianFigureAddOnsTests: XCTestCase {
                 }
             }
             let zipURL: URL = try await CourseArchiver.backingUp(
-                courseDirectoryPath: courseURL.path, code: "MPM2D", coursesDirectoryPath: coursesURL.path
+                courseDirectoryPath: courseURL.path, code: "MPM2D", coursesDirectoryPath: coursesURL.path, for: .teacherPressedBackUp
             )
             let listing: Set<String> = try ObsidianFigureAddOnsTests.zipListing(zipURL)
             for path in try XCTUnwrap(testCase["inZip"] as? [String]) {

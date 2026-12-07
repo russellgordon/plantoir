@@ -38,18 +38,61 @@ final class SharedMediaContractTests: XCTestCase {
         }
     }
 
-    /// The frozen parser is still today's: until 785b, `BackupItem.from`
-    /// must agree with it on every name case, small ones included, so no
-    /// version of the app lists a small backup it cannot restore (#785 plan
-    /// review, amendment 7).
+    /// Today's parser lists a small backup exactly as its whole twin would
+    /// be listed (THE MODEL, line 1: every backup in the list is a whole
+    /// course at a point in time), and every RELEASED parser still lists no
+    /// small backup at all, so an older version never restores one without
+    /// its pictures (785b-5a-1).
     @MainActor
-    func testTodaysParserLeavesSmallBackupsUnlisted() throws {
+    func testTodaysParserListsASmallBackupAsItsWholeTwin() throws {
         let shared: [String: Any] = try SharedMediaContractTests.sharedMedia()
         for testCase in try XCTUnwrap(shared["nameCases"] as? [[String: Any]]) {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
-            let listed: Bool = BackupItem.from(fileURL: URL(fileURLWithPath: "/x/\(name)"), courseCode: "ICS3U") != nil
-            XCTAssertEqual(listed, FrozenBackupNames.isListed(name, courseCode: "ICS3U"), name)
+            let small: Bool = try XCTUnwrap(testCase["small"] as? Bool)
+            let listedAs: String? = testCase["listedAs"] as? String
+            XCTAssertTrue(testCase.keys.contains("listedAs"), "\(name): the case says how it is listed")
+            let listed: BackupItem? = BackupItem.from(
+                fileURL: URL(fileURLWithPath: "/x/\(name)"), courseCode: "ICS3U"
+            )
+            XCTAssertEqual(listed != nil, listedAs != nil, "\(name): listed exactly when the contract says")
+            if small {
+                XCTAssertFalse(
+                    FrozenBackupNames.isListed(name, courseCode: "ICS3U"),
+                    "\(name): no released Plantoir lists a small backup"
+                )
+            }
+            guard let listed, let listedAs else {
+                continue
+            }
+            let twin: BackupItem = try XCTUnwrap(
+                BackupItem.from(fileURL: URL(fileURLWithPath: "/x/\(listedAs)"), courseCode: "ICS3U"),
+                "\(listedAs): the whole twin is a backup"
+            )
+            XCTAssertEqual(listed.courseCode, twin.courseCode, name)
+            XCTAssertEqual(listed.backedUpAt, twin.backedUpAt, name)
+            XCTAssertEqual(listed.maker, twin.maker, name)
+            XCTAssertEqual(listed.title, twin.title, name)
+            let nouns: [ClassNoun] = [.class, .meeting]
+            for noun in nouns {
+                XCTAssertEqual(listed.subtitle(noun: noun), twin.subtitle(noun: noun), name)
+                XCTAssertEqual(listed.keptDescription(noun: noun), twin.keptDescription(noun: noun), name)
+            }
+            XCTAssertEqual(listed.symbolName, twin.symbolName, name)
+            XCTAssertEqual(listed.isSmall, small, "\(name): small, read by code only")
         }
+    }
+
+    /// What a sentence shows for a small backup is what it shows for its
+    /// whole twin (piece 4 took the ending off itself; this guards the one
+    /// reader that replaced it).
+    func testASmallBackupIsShownInSentencesAsItsWholeTwin() {
+        let small: String = "ICS3U_backup_2026-11-13_183800_assistant-section1_shared-media.zip"
+        let whole: String = "ICS3U_backup_2026-11-13_183800_assistant-section1.zip"
+        let shownForSmall: (code: String, when: String) = SharedMediaWording.shownInBackups(small)
+        let shownForWhole: (code: String, when: String) = SharedMediaWording.shownInBackups(whole)
+        XCTAssertEqual(shownForSmall.code, shownForWhole.code)
+        XCTAssertEqual(shownForSmall.when, shownForWhole.when)
+        XCTAssertNotEqual(shownForSmall.when, SharedMediaWording.whenNotRead)
     }
 
     // MARK: - The sweep
@@ -67,8 +110,11 @@ final class SharedMediaContractTests: XCTestCase {
         XCTAssertEqual(honoured["futureAllowedHours"] as? Int, Int(SharedMediaSweepRule.futureAllowed / 3600))
         XCTAssertEqual(honoured["leftoverHours"] as? Int, Int(SharedMediaSweepRule.leftoverAge / 3600))
 
+        // When the sweep runs: words for Windows, built by 785b-8's doors.
+        XCTAssertNotNil(shared["sweepRunsWhen"] as? String)
+
         let cases: [[String: Any]] = try XCTUnwrap(shared["sweepCases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 35)
+        XCTAssertGreaterThanOrEqual(cases.count, 38)
         let now: Date = Date(timeIntervalSince1970: 1_800_000_000)
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
@@ -102,10 +148,60 @@ final class SharedMediaContractTests: XCTestCase {
                 }
                 XCTAssertEqual(recordedSeen, Set(firstSeen), "\(name): first seen")
             }
+            if let firstSeenHours = testCase["expectFirstSeenHoursAgo"] as? [String: Any] {
+                for (fileName, hours) in firstSeenHours {
+                    let hoursAgo: Double = try XCTUnwrap(hours as? NSNumber).doubleValue
+                    let expectedMoment: Date = now.addingTimeInterval(-hoursAgo * 3600)
+                    XCTAssertEqual(
+                        decision.listsFirstSeen[fileName], expectedMoment, "\(name): \(fileName) first seen at"
+                    )
+                }
+            }
             if let leftovers = testCase["expectLeftoversRemoved"] as? [String] {
                 XCTAssertEqual(decision.leftoversToRemove, leftovers.sorted(), "\(name): leftovers removed")
             }
         }
+    }
+
+    // MARK: - First sight never in the future (785b-1)
+
+    /// The measured F1 scenario in miniature (#785): a first sight recorded
+    /// 400 days in this computer's future is replaced by now, so the sweep
+    /// after a day and an hour no longer honours the finished pending list.
+    /// Kept as recorded, the list was honoured for 400 days more.
+    func testAFirstSightInTheFutureDoesNotHoldTheNextSweep() throws {
+        let shared: [String: Any] = try SharedMediaContractTests.sharedMedia()
+        let cases: [[String: Any]] = try XCTUnwrap(shared["sweepCases"] as? [[String: Any]])
+        var futureCase: [String: Any]? = nil
+        for testCase in cases {
+            let name: String = (testCase["name"] as? String) ?? ""
+            if name.hasPrefix("another computer's finished pending list, first recorded as seen at a moment in this") {
+                futureCase = testCase
+            }
+        }
+        let firstCase: [String: Any] = try XCTUnwrap(futureCase, "No F1 pending-list case in sweepCases")
+        let now: Date = Date(timeIntervalSince1970: 1_800_000_000)
+        let firstInputs: SharedMediaSweepRule.Inputs = try SharedMediaContractTests.inputs(of: firstCase, now: now)
+        let firstDecision: SharedMediaSweepRule.Decision = SharedMediaSweepRule.decide(firstInputs)
+
+        let later: Date = now.addingTimeInterval(25 * 3600)
+        var secondInputs: SharedMediaSweepRule.Inputs = SharedMediaSweepRule.Inputs(
+            storeEntries: firstInputs.storeEntries,
+            backups: firstInputs.backups,
+            listsWithoutTheirZips: firstInputs.listsWithoutTheirZips,
+            holds: firstInputs.holds,
+            unreadableListFiles: firstInputs.unreadableListFiles,
+            unneededSince: firstDecision.unneededSince,
+            now: later,
+            thisComputer: firstInputs.thisComputer
+        )
+        secondInputs.listsFirstSeen = firstDecision.listsFirstSeen
+        secondInputs.sharedWithAnotherComputer = firstDecision.sharedWithAnotherComputer
+        let secondDecision: SharedMediaSweepRule.Decision = SharedMediaSweepRule.decide(secondInputs)
+
+        XCTAssertEqual(secondDecision.listFilesToRemove, ["pending0"], "the pending list is no longer honoured")
+        let entryA: String = SharedMediaContractTests.entryPath("a")
+        XCTAssertEqual(secondDecision.unneededSince[entryA], later, "a is found unneeded from this sweep on")
     }
 
     // MARK: - The restore, through a real store
@@ -207,7 +303,430 @@ final class SharedMediaContractTests: XCTestCase {
         XCTAssertEqual(SharedMediaList.nameInsideTheZip, ".plantoir-backup.json")
     }
 
+    // MARK: - The store's sentences (785b-3)
+
+    /// Every case's sentence is the contract's template for its key, with
+    /// the sample's values put in (F3; CLAUDE.md rule 2).
+    @MainActor
+    func testEveryStoreSentenceIsTheContractsWording() throws {
+        let wording: [String: String] = try SharedMediaContractTests.storeWording()
+        var keysSampled: Set<String> = []
+        for sample in try SharedMediaContractTests.everyProblemSample() {
+            let key: String = SharedMediaContractTests.contractKey(for: sample.problem)
+            keysSampled.insert(key)
+            let template: String = try XCTUnwrap(wording[key], "No backups.sharedMedia.wording.\(key)")
+            var expected: String = template
+            for (placeholder, value) in sample.values {
+                expected = expected.replacingOccurrences(of: placeholder, with: value)
+            }
+            XCTAssertEqual(sample.problem.errorDescription, expected, key)
+        }
+        var caseKeys: Set<String> = Set(wording.keys)
+        for fillerKey in SharedMediaContractTests.notReadKeys {
+            caseKeys.remove(fillerKey)
+        }
+        XCTAssertEqual(keysSampled, caseKeys, "Every key has a case, and every case a key")
+    }
+
+    /// No template names the machinery (CLAUDE.md rule 1; THE MODEL, line
+    /// 4), word by word and case ignored, so "restore" is not "store".
+    func testNoStoreSentenceNamesTheMachinery() throws {
+        let barredWords: [String] = [
+            "store", "stores", "shared", "checksum", "checksums", "sha", "sha256", "json", "toolchain",
+            "script", "list", "lists", "sweep", "sweeps", "zip", "unzip", "ditto", "small"
+        ]
+        let wording: [String: String] = try SharedMediaContractTests.storeWording()
+        XCTAssertFalse(wording.isEmpty)
+        for (key, template) in wording {
+            let wordsInTemplate: [String] = SharedMediaContractTests.lowercaseWords(in: template)
+            for barred in barredWords {
+                XCTAssertFalse(wordsInTemplate.contains(barred), "\(key) says \"\(barred)\"")
+            }
+        }
+    }
+
+    /// Every placeholder a case carries is filled.
+    @MainActor
+    func testEveryPlaceholderIsFilled() throws {
+        let wording: [String: String] = try SharedMediaContractTests.storeWording()
+        XCTAssertFalse(wording.isEmpty)
+        for sample in try SharedMediaContractTests.everyProblemSample() {
+            let sentence: String = try XCTUnwrap(sample.problem.errorDescription)
+            XCTAssertFalse(sentence.contains("{"), sentence)
+            XCTAssertFalse(sentence.contains("}"), sentence)
+        }
+    }
+
+    /// No BUILT sentence names the mechanism: not a small backup's file
+    /// name or its suffix, not the file inside a backup, not a folder of the
+    /// mechanism, and never a program's or the system's own message, which
+    /// goes to the trail (THE MODEL, line 4; review 1, MEDIUMs 1 and 2).
+    @MainActor
+    func testNoBuiltSentenceNamesTheMechanism() throws {
+        let barredWords: [String] = [
+            "store", "stores", "shared", "checksum", "checksums", "sha", "sha256", "json", "toolchain",
+            "script", "list", "lists", "sweep", "sweeps", "zip", "unzip", "ditto", "small", "pending"
+        ]
+        let barredText: [String] = [
+            "_shared-media", ".zip", SharedMediaList.nameInsideTheZip, ".writing-", "/usr/bin",
+            SharedMediaStore.storeFolderName, SharedMediaContractTests.rawProgramMessage
+        ]
+        for sample in try SharedMediaContractTests.everyProblemSample() {
+            let sentence: String = try XCTUnwrap(sample.problem.errorDescription)
+            let wordsInSentence: [String] = SharedMediaContractTests.lowercaseWords(in: sentence)
+            for barred in barredWords {
+                XCTAssertFalse(wordsInSentence.contains(barred), "\(sentence) says \"\(barred)\"")
+            }
+            for text in barredText {
+                XCTAssertFalse(sentence.contains(text), "\(sentence) holds \"\(text)\"")
+            }
+        }
+    }
+
+    /// A reason Plantoir can name is a case with its own contract sentence,
+    /// so no throw in the store's source hands `couldNotSave` words in
+    /// quotes; `couldNotSave` carries only the system's or a program's own
+    /// message, for the trail (785b-3, M4; review 1, MEDIUM 2).
+    func testNoReasonIsWrittenInSwift() throws {
+        let sourceURL: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("QuartzTeachers/Models/SharedMedia/SharedMediaStore.swift")
+        let source: String = try String(contentsOf: sourceURL, encoding: .utf8)
+        var lineNumber: Int = 0
+        for line in source.components(separatedBy: "\n") {
+            lineNumber += 1
+            XCTAssertFalse(line.contains("couldNotSave(\""), "SharedMediaStore.swift:\(lineNumber) writes its own reason")
+        }
+    }
+
+    // MARK: - Why each copy is made (785b-4)
+
+    /// The setup wizard's own zip stays whole (ANSWERS, 2026-12-06, reading
+    /// 3), and it is the only copy made before adding a class.
+    func testNoCopyBeforeAddingAClassIsSmall() throws {
+        let shared: [String: Any] = try SharedMediaContractTests.sharedMedia()
+        let smallWhenMadeBy: [String] = try XCTUnwrap(shared["smallWhenMadeBy"] as? [String], "No smallWhenMadeBy")
+        XCTAssertFalse(smallWhenMadeBy.isEmpty)
+        for maker in smallWhenMadeBy {
+            XCTAssertFalse(maker.contains("adding a class"), "smallWhenMadeBy holds \"\(maker)\"")
+        }
+    }
+
+    /// A name that does not read as a backup is reached only by a
+    /// programmer's mistake; its sentence still never shows the file's name
+    /// (785b-1 to 3 review 2, LOW 2).
+    @MainActor
+    func testAnUnreadableNamesSentenceShowsNoFileName() throws {
+        let wording: [String: String] = try SharedMediaContractTests.storeWording()
+        let codeNotRead: String = try XCTUnwrap(wording["codeNotRead"], "No backups.sharedMedia.wording.codeNotRead")
+        let whenNotRead: String = try XCTUnwrap(wording["whenNotRead"], "No backups.sharedMedia.wording.whenNotRead")
+        let template: String = try XCTUnwrap(wording["listUnreadable"])
+        let cases: [(name: String, code: String)] = [
+            (name: "ICS3U_backup_not-a-time_shared-media.zip", code: "ICS3U"),
+            (name: "notes.zip", code: codeNotRead)
+        ]
+        for unreadable in cases {
+            let sentence: String = SharedMediaWording.withBackup(SharedMediaWording.listUnreadable, unreadable.name)
+            let stem: String = (unreadable.name as NSString).deletingPathExtension
+            XCTAssertFalse(sentence.contains(stem), sentence)
+            XCTAssertFalse(sentence.contains("_backup_"), sentence)
+            let expected: String = template
+                .replacingOccurrences(of: "{CODE}", with: unreadable.code)
+                .replacingOccurrences(of: "{WHEN}", with: whenNotRead)
+            XCTAssertEqual(sentence, expected)
+        }
+    }
+
+    // MARK: - A backup named as today (785b-5a-2)
+
+    /// Every sentence that names a backup by its file names a small backup
+    /// exactly as its whole twin, which is how every such sentence reads
+    /// today (THE MODEL, lines 1 and 4). Called with the whole name, each
+    /// builder gives byte for byte the same sentence.
+    @MainActor
+    func testEverySentenceNamesASmallBackupAsItsWholeTwin() {
+        let small: String = "ICS3U_backup_2026-12-06_101500_menu-section2_shared-media.zip"
+        let whole: String = "ICS3U_backup_2026-12-06_101500_menu-section2.zip"
+        let sentencesForSmall: [(builder: String, sentence: String)] = SharedMediaContractTests.everySentenceNaming(small)
+        let sentencesForWhole: [(builder: String, sentence: String)] = SharedMediaContractTests.everySentenceNaming(whole)
+        XCTAssertEqual(sentencesForSmall.count, sentencesForWhole.count)
+        var index: Int = 0
+        for built in sentencesForSmall {
+            XCTAssertTrue(built.sentence.contains(whole), "\(built.builder): \(built.sentence)")
+            XCTAssertFalse(built.sentence.contains("shared-media"), "\(built.builder): \(built.sentence)")
+            XCTAssertEqual(built.sentence, sentencesForWhole[index].sentence, built.builder)
+            index += 1
+        }
+    }
+
+    /// `shownNameCases`: each name, put in a sentence, is shown as the case
+    /// says, and never with the ending. Compared through a builder, so the
+    /// case is the sentence a teacher reads.
+    @MainActor
+    func testEveryShownNameCaseIsWhatTheContractSays() throws {
+        let shared: [String: Any] = try SharedMediaContractTests.sharedMedia()
+        let cases: [[String: Any]] = try XCTUnwrap(shared["shownNameCases"] as? [[String: Any]], "No shownNameCases")
+        XCTAssertGreaterThanOrEqual(cases.count, 4)
+        XCTAssertNotNil(shared["shownNameWhy"] as? String, "No shownNameWhy")
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let shownAs: String = try XCTUnwrap(testCase["shownAs"] as? String)
+            XCTAssertEqual(BackupItem.nameAsShown(name), shownAs, name)
+            let sentence: String = CopyPageWording.theBackupTaken(course: "ICS3U", named: name)
+            XCTAssertEqual(sentence, CopyPageWording.theBackupTaken(course: "ICS3U", named: shownAs), name)
+            XCTAssertTrue(sentence.contains(shownAs), "\(name): \(sentence)")
+            XCTAssertFalse(sentence.contains(SharedMediaStore.smallBackupEnding), "\(name): \(sentence)")
+        }
+    }
+
+    /// Import for Reference on a Backups row hands the sheet the backup's
+    /// own zip. Every refusal sentence the sheet can show names a small
+    /// backup as its whole twin; a zip chosen from elsewhere that is not a
+    /// backup keeps its own name, exactly as today (review 1, M1).
+    func testEveryImportRefusalNamesASmallBackupAsItsWholeTwin() {
+        let small: String = "ICS3U_backup_2026-12-06_101500_menu-section2_shared-media.zip"
+        let whole: String = "ICS3U_backup_2026-12-06_101500_menu-section2.zip"
+        let chosenElsewhere: String = "Last year's ICS3U.zip"
+        let sentencesForSmall: [(builder: String, sentence: String)] =
+            SharedMediaContractTests.everyImportRefusalNaming(small)
+        let sentencesForWhole: [(builder: String, sentence: String)] =
+            SharedMediaContractTests.everyImportRefusalNaming(whole)
+        let sentencesForElsewhere: [(builder: String, sentence: String)] =
+            SharedMediaContractTests.everyImportRefusalNaming(chosenElsewhere)
+        XCTAssertEqual(sentencesForSmall.count, 6)
+        var index: Int = 0
+        while index < sentencesForSmall.count {
+            let builder: String = sentencesForSmall[index].builder
+            let sentence: String = sentencesForSmall[index].sentence
+            XCTAssertEqual(sentence, sentencesForWhole[index].sentence, builder)
+            XCTAssertTrue(sentence.contains(whole), "\(builder): \(sentence)")
+            XCTAssertFalse(sentence.contains("shared-media"), "\(builder): \(sentence)")
+            XCTAssertTrue(
+                sentencesForElsewhere[index].sentence.contains(chosenElsewhere),
+                "\(builder): \(sentencesForElsewhere[index].sentence)"
+            )
+            index += 1
+        }
+    }
+
+    /// The same, through the door the sheet calls: a small backup that
+    /// cannot be opened is refused by its whole twin's name, and a zip from
+    /// elsewhere by its own.
+    func testAnImportFromASmallBackupIsRefusedByItsWholeTwinsName() throws {
+        let folder: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ImportRefusal-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let small: URL = folder.appendingPathComponent("ICS3U_backup_2026-12-06_101500_shared-media.zip")
+        let elsewhere: URL = folder.appendingPathComponent("Last year's ICS3U.zip")
+        try Data("not a zip".utf8).write(to: small)
+        try Data("not a zip".utf8).write(to: elsewhere)
+
+        let smallOutcome: ReferenceZipSource.Outcome = ReferenceZipSource.openNow(small, into: folder)
+        XCTAssertEqual(
+            smallOutcome,
+            .refused(ReferenceImportWording.zipCouldNotBeOpened(zip: "ICS3U_backup_2026-12-06_101500.zip"))
+        )
+        if case .refused(let sentence) = smallOutcome {
+            XCTAssertTrue(sentence.hasPrefix("ICS3U_backup_2026-12-06_101500.zip "), sentence)
+        }
+        let elsewhereOutcome: ReferenceZipSource.Outcome = ReferenceZipSource.openNow(elsewhere, into: folder)
+        if case .refused(let sentence) = elsewhereOutcome {
+            XCTAssertTrue(sentence.hasPrefix("Last year's ICS3U.zip "), sentence)
+        } else {
+            XCTFail("a file that is not a zip was opened")
+        }
+    }
+
+    /// The sheet's reading view shows the chosen zip's name while it reads;
+    /// every `Text` that shows the chosen file goes through the one function
+    /// (review 1, M1). Code lines only: a comment neither passes nor fails it.
+    func testTheImportSheetShowsTheChosenZipByItsShownName() throws {
+        let sourceURL: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("QuartzTeachers/Views/Wizard/ImportCoursesForReferenceSheet.swift")
+        let source: String = try String(contentsOf: sourceURL, encoding: .utf8)
+        var lineNumber: Int = 0
+        var textsOfTheChosenFile: Int = 0
+        for line in source.components(separatedBy: "\n") {
+            lineNumber += 1
+            var code: String = line
+            if let commentStart = code.range(of: "//") {
+                code = String(code[code.startIndex..<commentStart.lowerBound])
+            }
+            if code.contains("Text(") && code.contains("chosenURL") {
+                textsOfTheChosenFile += 1
+                XCTAssertTrue(
+                    code.contains("BackupItem.nameAsShown(chosenURL.lastPathComponent)"),
+                    "ImportCoursesForReferenceSheet.swift:\(lineNumber) shows the chosen file's real name"
+                )
+            }
+        }
+        XCTAssertEqual(textsOfTheChosenFile, 1, "the reading view's name was not found")
+    }
+
     // MARK: - Functions
+
+    /// Every import refusal that names the chosen zip, by builder.
+    static func everyImportRefusalNaming(_ zip: String) -> [(builder: String, sentence: String)] {
+        var sentences: [(builder: String, sentence: String)] = []
+        sentences.append((
+            builder: "zipCouldNotBeOpened", sentence: ReferenceImportWording.zipCouldNotBeOpened(zip: zip)
+        ))
+        sentences.append((
+            builder: "zipIsNotSafeToOpen", sentence: ReferenceImportWording.zipIsNotSafeToOpen(zip: zip)
+        ))
+        sentences.append((
+            builder: "zipHoldsSeveralCourses", sentence: ReferenceImportWording.zipHoldsSeveralCourses(zip: zip)
+        ))
+        sentences.append((
+            builder: "zipIsFarLargerThanACourse",
+            sentence: ReferenceImportWording.zipIsFarLargerThanACourse(zip: zip)
+        ))
+        sentences.append((
+            builder: "zipNeedsMoreRoom", sentence: ReferenceImportWording.zipNeedsMoreRoom(zip: zip, size: "2 GB")
+        ))
+        sentences.append((
+            builder: "zipHoldsNoCourse", sentence: ReferenceImportWording.zipHoldsNoCourse(zip: zip)
+        ))
+        return sentences
+    }
+
+    /// Every sentence a teacher (or an assistant speaking for one) reads
+    /// that names a backup by its file, filled with `fileName`, each with
+    /// the builder's name for a failing line (785b-5a-2).
+    @MainActor
+    static func everySentenceNaming(_ fileName: String) -> [(builder: String, sentence: String)] {
+        var sentences: [(builder: String, sentence: String)] = []
+        sentences.append((builder: "StartOfYearWording.undoAvailable",
+                          sentence: StartOfYearWording.undoAvailable(backup: fileName)))
+        sentences.append((builder: "StartOfYearWording.writeFailed",
+                          sentence: StartOfYearWording.writeFailed(backup: fileName)))
+        sentences.append((builder: "StartOfYearWording.restoreOffer",
+                          sentence: StartOfYearWording.restoreOffer(course: "ICS3U", backup: fileName)))
+        sentences.append((builder: "StartOfYearWording.undoLeftSome",
+                          sentence: StartOfYearWording.undoLeftSome(pages: "2 pages", backup: fileName)))
+        sentences.append((builder: "StartOfYearWording.backupHoldsIt",
+                          sentence: StartOfYearWording.backupHoldsIt(backup: fileName)))
+        sentences.append((builder: "CopyPageWording.theBackupTaken",
+                          sentence: CopyPageWording.theBackupTaken(course: "ICS3U", named: fileName)))
+        sentences.append((builder: "AssistWording.thePlaceForTheCopyIsStillTaken",
+                          sentence: AssistWording.thePlaceForTheCopyIsStillTaken(page: "Day 2", backupNamed: fileName)))
+        sentences.append((builder: "AssistWording.theCopyCouldNotBeMadeHidden",
+                          sentence: AssistWording.theCopyCouldNotBeMadeHidden(
+                            page: "Day 2", as: "Day 3", backupNamed: fileName
+                          )))
+        sentences.append((builder: "AssistWording.backedUpCourse",
+                          sentence: AssistWording.backedUpCourse(course: "ICS3U", to: fileName)))
+        sentences.append((builder: "AssistSectionRestore.Problem.unreadableBackup",
+                          sentence: AssistSectionRestore.Problem.unreadableBackup(fileName).errorDescription ?? ""))
+        return sentences
+    }
+
+    /// The two wording keys that fill `{CODE}` and `{WHEN}` for a name that
+    /// does not read, rather than being a case's sentence (785b-4, LOW 2).
+    static let notReadKeys: [String] = ["codeNotRead", "whenNotRead"]
+
+    /// `backups.sharedMedia.wording`, every key a sentence.
+    static func storeWording() throws -> [String: String] {
+        let shared: [String: Any] = try sharedMedia()
+        return try XCTUnwrap(shared["wording"] as? [String: String], "No backups.sharedMedia.wording")
+    }
+
+    /// The words of a sentence, lowercased, split at anything not a letter
+    /// or a digit.
+    static func lowercaseWords(in sentence: String) -> [String] {
+        var words: [String] = []
+        var current: String = ""
+        for character in sentence.lowercased() {
+            if character.isLetter || character.isNumber {
+                current.append(character)
+            } else {
+                if !current.isEmpty {
+                    words.append(current)
+                }
+                current = ""
+            }
+        }
+        if !current.isEmpty {
+            words.append(current)
+        }
+        return words
+    }
+
+    /// The contract key of each case. No `default`: a case added later
+    /// without a key does not compile.
+    static func contractKey(for problem: SharedMediaStore.Problem) -> String {
+        switch problem {
+        case .notASmallBackupName:
+            return "notASmallBackupName"
+        case .nameAlreadyTaken:
+            return "nameAlreadyTaken"
+        case .mediaUnreadable:
+            return "mediaUnreadable"
+        case .mediaNameCannotBeKept:
+            return "mediaNameCannotBeKept"
+        case .mediaChangedWhileBeingSaved:
+            return "mediaChangedWhileBeingSaved"
+        case .storeCopyDidNotMatch:
+            return "copyDidNotMatch"
+        case .mediaHasTooManyEntries:
+            return "tooManyEntries"
+        case .couldNotSave:
+            return "couldNotSave"
+        case .backupFolderUnreadable:
+            return "backupFolderUnreadable"
+        case .backupDidNotReadBack:
+            return "backupDidNotReadBack"
+        case .restoreFolderUnreadable:
+            return "restoreFolderUnreadable"
+        case .couldNotMakeAFolder:
+            return "couldNotMakeAFolder"
+        case .listUnreadable:
+            return "listUnreadable"
+        case .couldNotKeepForUndo:
+            return "couldNotKeepForUndo"
+        case .mediaNotPutBack:
+            return "mediaNotPutBack"
+        }
+    }
+
+    /// One sample of every case, with the value each placeholder takes. The
+    /// backup's name is a small backup's real file name, suffix and all, and
+    /// `{CODE}` and `{WHEN}` are what the Backups list shows for it: its
+    /// Course and Made columns (`BackupItem`), never the file name (THE
+    /// MODEL, lines 1 and 4; review 1, MEDIUM 1).
+    @MainActor
+    static func everyProblemSample() throws -> [(problem: SharedMediaStore.Problem, values: [String: String])] {
+        let name: String = "ICS3U_backup_2026-12-06_101500_shared-media.zip"
+        let listed: BackupItem? = BackupItem.from(
+            fileURL: URL(fileURLWithPath: "/x/ICS3U_backup_2026-12-06_101500.zip"), courseCode: "ICS3U"
+        )
+        let when: String = try XCTUnwrap(listed?.whenDescription, "the sample's name no longer reads as a backup")
+        let shown: [String: String] = ["{CODE}": "ICS3U", "{WHEN}": when]
+        let path: String = "Media/Unit 1/diagram.png"
+        return [
+            (.notASmallBackupName("ICS3U 2026-12-06.zip"), [:]),
+            (.nameAlreadyTaken(name), shown),
+            (.mediaUnreadable(path), ["{PATH}": path]),
+            (.mediaNameCannotBeKept(path), ["{PATH}": path]),
+            (.mediaChangedWhileBeingSaved(path), ["{PATH}": path]),
+            (.storeCopyDidNotMatch(path), ["{PATH}": path]),
+            (.mediaHasTooManyEntries(200_000), ["{COUNT}": 200_000.formatted()]),
+            (.couldNotSave(SharedMediaContractTests.rawProgramMessage), [:]),
+            (.backupFolderUnreadable, [:]),
+            (.backupDidNotReadBack, [:]),
+            (.restoreFolderUnreadable, [:]),
+            (.couldNotMakeAFolder("Media/Unit 1"), ["{PATH}": "Media/Unit 1"]),
+            (.listUnreadable(name), shown),
+            (.couldNotKeepForUndo("step-1"), [:]),
+            (.mediaNotPutBack(name), shown)
+        ]
+    }
+
+    /// What `run` reports when a program cannot start: Plantoir's trail
+    /// text, never a teacher's (THE MODEL, line 4).
+    static let rawProgramMessage: String = "could not start /usr/bin/zip"
 
     static func sharedMedia() throws -> [String: Any] {
         let backups: [String: Any] = try contract("course-management.json", key: "backups")

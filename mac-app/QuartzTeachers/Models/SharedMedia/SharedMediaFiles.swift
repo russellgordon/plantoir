@@ -174,9 +174,10 @@ nonisolated enum SharedMediaFiles {
 
     /// Copies one file's bytes from `source` in one folder to a NEW name in
     /// another: cloned where the volume can (APFS: no new blocks until
-    /// either copy changes), copied where it cannot. Extended attributes are
-    /// taken off and the permissions set to 0644, so the copy carries what a
-    /// whole zip's restore would (`zip -X` keeps neither).
+    /// either copy changes), copied where it cannot. The lock flags and
+    /// extended attributes are taken off and the permissions set to
+    /// 0644, so the copy carries what a whole zip's restore would (`zip -X`
+    /// keeps none of them).
     static func copy(
         from sourceFolder: Folder, at sourcePath: String,
         to destinationFolder: Folder, at destinationPath: String
@@ -188,7 +189,22 @@ nonisolated enum SharedMediaFiles {
         defer {
             Darwin.close(source)
         }
-        if fclonefileat(source, destinationFolder.descriptor, destinationPath, 0) != 0 {
+        if fclonefileat(source, destinationFolder.descriptor, destinationPath, 0) == 0 {
+            // A clone keeps the source's BSD flags, among them the lock
+            // (`uchg`) a reference course carries, and a locked copy can be
+            // neither renamed into place nor removed. Every copy is an
+            // ordinary unlocked file, as a whole zip's restore leaves one
+            // (785b-5b0). The plain copy below carries no flags (measured:
+            // `fcopyfile` with COPYFILE_DATA, flags 0).
+            if !clearFlags(in: destinationFolder, at: destinationPath) {
+                // The caller reads `errno` for the trail: keep the failing
+                // call's, not the unlink's (785b-5b review 1, L2).
+                let failure: Int32 = errno
+                unlinkat(destinationFolder.descriptor, destinationPath, 0)
+                errno = failure
+                return false
+            }
+        } else {
             let destination: Int32 = openat(
                 destinationFolder.descriptor, destinationPath,
                 O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o644
@@ -197,15 +213,51 @@ nonisolated enum SharedMediaFiles {
                 return false
             }
             let copied: Int32 = fcopyfile(source, destination, nil, copyfile_flags_t(COPYFILE_DATA))
+            let copyFailure: Int32 = errno
             Darwin.close(destination)
             if copied != 0 {
                 unlinkat(destinationFolder.descriptor, destinationPath, 0)
+                errno = copyFailure
                 return false
             }
         }
         removeExtendedAttributes(in: destinationFolder, at: destinationPath)
         fchmodat(destinationFolder.descriptor, destinationPath, 0o644, 0)
         return true
+    }
+
+    /// Takes the lock flags (`uchg` and `uappnd`) off a file this store has
+    /// just made, and leaves every other flag as it is. True when the file
+    /// carries neither afterwards; when false, `errno` is the failing call's.
+    ///
+    /// Only those two: setting every flag to 0, as 785b-5b0 first did, also
+    /// clears `UF_COMPRESSED`, and a clone of a filesystem-compressed
+    /// picture then reads as 0 bytes (measured: a 75,001-byte
+    /// `ditto --hfsCompression` file, cloned, flags 0x20; with every flag
+    /// set to 0, flags 0 and size 0), so its re-hash refused every small
+    /// backup of a course holding one (review 1, L1).
+    static func clearFlags(in folder: Folder, at relativePath: String) -> Bool {
+        let opened: Int32 = openat(folder.descriptor, relativePath, O_RDONLY | O_CLOEXEC)
+        if opened < 0 {
+            return false
+        }
+        var status: stat = stat()
+        if fstat(opened, &status) != 0 {
+            let failure: Int32 = errno
+            Darwin.close(opened)
+            errno = failure
+            return false
+        }
+        let lockFlags: UInt32 = UInt32(UF_IMMUTABLE) | UInt32(UF_APPEND)
+        if status.st_flags & lockFlags == 0 {
+            Darwin.close(opened)
+            return true
+        }
+        let cleared: Int32 = fchflags(opened, status.st_flags & ~lockFlags)
+        let failure: Int32 = errno
+        Darwin.close(opened)
+        errno = failure
+        return cleared == 0
     }
 
     static func removeExtendedAttributes(in folder: Folder, at relativePath: String) {

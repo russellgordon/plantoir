@@ -26,6 +26,9 @@ final class SharedMediaStoreTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
+        // A test that locks a course unlocks everything under its folder
+        // first, so nothing undeletable is left on this Mac (785b-5b0).
+        ReferenceLock.clearLock(at: topURL)
         try? FileManager.default.removeItem(at: topURL)
     }
 
@@ -41,7 +44,7 @@ final class SharedMediaStoreTests: XCTestCase {
         let course: URL = try SharedMediaTestFiles.makeAwkwardCourse(in: courses)
 
         let wholeURL: URL = try await CourseArchiver.backingUp(
-            courseDirectoryPath: course.path, code: "ICS3U", coursesDirectoryPath: courses.path
+            courseDirectoryPath: course.path, code: "ICS3U", coursesDirectoryPath: courses.path, for: .teacherPressedBackUp
         )
         let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
         let name: String = "ICS3U_backup_2026-11-13_183800_menu-section1_shared-media.zip"
@@ -57,8 +60,8 @@ final class SharedMediaStoreTests: XCTestCase {
         let smallOut: URL = topURL.appendingPathComponent("small-out")
         XCTAssertTrue(SharedMediaTestFiles.unpack(wholeURL, into: wholeOut))
         XCTAssertTrue(SharedMediaTestFiles.unpack(written.zipURL, into: smallOut))
-        let list: SharedMediaList = try XCTUnwrap(try SharedMediaStore.list(inUnpackedBackupAt: smallOut))
-        XCTAssertNil(try SharedMediaStore.list(inUnpackedBackupAt: wholeOut), "a whole zip carries no list")
+        let list: SharedMediaList = try XCTUnwrap(try SharedMediaStore.list(inUnpackedBackupAt: smallOut, backupFileName: "small"))
+        XCTAssertNil(try SharedMediaStore.list(inUnpackedBackupAt: wholeOut, backupFileName: "whole"), "a whole zip carries no list")
         let payload: URL = smallOut.appendingPathComponent("ICS3U")
         let restore: SharedMediaRestore = store.beginRestore(of: list, currentCourseFolderURL: course)
         XCTAssertEqual(restore.missing, [])
@@ -542,6 +545,7 @@ final class SharedMediaStoreTests: XCTestCase {
             let names: [String] = (try? fileManager.contentsOfDirectory(atPath: url.path)) ?? []
             XCTAssertEqual(names, [], "nothing left in \(folder)/")
         }
+        XCTAssertEqual(SharedMediaTestFiles.storeEntryCount(store), 0, "nothing copied into the store")
     }
 
     // MARK: - Two computers on one synced folder (#785 implementation review, W3)
@@ -661,7 +665,7 @@ final class SharedMediaStoreTests: XCTestCase {
         )) { (error: Error) in
             XCTAssertEqual(error as? SharedMediaStore.Problem, .mediaNotPutBack(written.list.backupName))
         }
-        let list: SharedMediaList = try XCTUnwrap(try SharedMediaStore.list(inUnpackedBackupAt: staging))
+        let list: SharedMediaList = try XCTUnwrap(try SharedMediaStore.list(inUnpackedBackupAt: staging, backupFileName: written.list.backupName))
         let restore: SharedMediaRestore = store.beginRestore(of: list, currentCourseFolderURL: nil)
         _ = try restore.fill(intoCourseAt: staging.appendingPathComponent("ICS3U"), backupFileName: list.backupName)
         restore.end()
@@ -709,6 +713,146 @@ final class SharedMediaStoreTests: XCTestCase {
         XCTAssertTrue(SharedMediaTestFiles.zipEntries(written.zipURL).contains("ICS3U/media/u/p.png"))
     }
 
+    // MARK: - Undo's sentence (785b-4, LOW 1 of 785b-1 to 3 review 2)
+
+    /// A step id Undo should never write is refused with Undo's own
+    /// sentence, never a backup's. Matched by its words, the contract's
+    /// `couldNotKeepForUndo` read as JSON.
+    func testKeepForUndoWithAnUnusableIDSaysUndosSentence() throws {
+        let undoSentence: String = try XCTUnwrap(
+            SharedMediaContractTests.storeWording()["couldNotKeepForUndo"], "No backups.sharedMedia.wording.couldNotKeepForUndo"
+        )
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: topURL.appendingPathComponent("courses"))
+        XCTAssertThrowsError(try store.keepForUndo(stepID: "../escape", checksums: [], writtenAt: Date())) { (error: Error) in
+            XCTAssertEqual(error.localizedDescription, undoSentence)
+        }
+    }
+
+    /// The store's folders cannot be made: still Undo's own sentence, never
+    /// "The backup could not be saved." and never the system's own words.
+    func testKeepForUndoInAFolderThatCannotBeWrittenSaysUndosSentence() throws {
+        let undoSentence: String = try XCTUnwrap(
+            SharedMediaContractTests.storeWording()["couldNotKeepForUndo"], "No backups.sharedMedia.wording.couldNotKeepForUndo"
+        )
+        let courses: URL = topURL.appendingPathComponent("courses")
+        let backups: URL = courses.appendingPathComponent("_backups")
+        try FileManager.default.createDirectory(at: backups, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: backups.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: backups.path)
+        }
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
+        XCTAssertThrowsError(try store.keepForUndo(stepID: "THIS-MAC-1", checksums: [], writtenAt: Date())) { (error: Error) in
+            XCTAssertTrue(error is SharedMediaStore.Problem, "a raw error: \(error)")
+            XCTAssertNotEqual(error.localizedDescription, SharedMediaWording.couldNotSave)
+            XCTAssertEqual(error.localizedDescription, undoSentence)
+        }
+    }
+
+    // MARK: - A failure's words (785b-3, review 1)
+
+    /// A program's own error output goes to the trail, and the sentence is
+    /// the contract's plain one (THE MODEL, line 4; review 1, MEDIUM 2).
+    func testAProgramsOwnErrorGoesToTheTrailNotTheSentence() throws {
+        let previous: ProblemReportStore = ActivityTrail.store
+        ActivityTrail.store = ProblemReportStore(folderURL: topURL.appendingPathComponent("trail"))
+        let courses: URL = topURL.appendingPathComponent("courses")
+        let course: URL = try SharedMediaTestFiles.makeAwkwardCourse(in: courses)
+        let courseBackups: URL = courses.appendingPathComponent("_backups/ICS3U")
+        try FileManager.default.createDirectory(at: courseBackups, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: courseBackups.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: courseBackups.path)
+            ActivityTrail.store = previous
+        }
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
+        XCTAssertThrowsError(try store.writeSmallBackup(
+            courseFolderURL: course, courseCode: "ICS3U",
+            zipName: "ICS3U_backup_2026-11-13_183800_shared-media.zip",
+            rules: CourseArchiver.archiveRules(forFolderAt: course)
+        )) { (error: Error) in
+            guard case .couldNotSave(let detail) = error as? SharedMediaStore.Problem else {
+                XCTFail("expected couldNotSave, got \(error)")
+                return
+            }
+            XCTAssertFalse(detail.isEmpty)
+            XCTAssertEqual(error.localizedDescription, SharedMediaWording.couldNotSave)
+            XCTAssertFalse(error.localizedDescription.contains(detail), error.localizedDescription)
+            let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+            XCTAssertTrue(trail.contains(detail), "the program's own words are on the trail: \(trail)")
+        }
+    }
+
+    /// The system's own error (a folder the backup needs cannot be made)
+    /// never reaches the sentence: it names the mechanism's folders.
+    func testASystemErrorIsNeverTheSentence() throws {
+        let previous: ProblemReportStore = ActivityTrail.store
+        ActivityTrail.store = ProblemReportStore(folderURL: topURL.appendingPathComponent("trail"))
+        defer {
+            ActivityTrail.store = previous
+        }
+        let courses: URL = topURL.appendingPathComponent("courses")
+        let course: URL = try SharedMediaTestFiles.makeAwkwardCourse(in: courses)
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
+        try SharedMediaTestFiles.write(Data("in the way".utf8), to: store.storeURL)
+        XCTAssertThrowsError(try store.writeSmallBackup(
+            courseFolderURL: course, courseCode: "ICS3U",
+            zipName: "ICS3U_backup_2026-11-13_183800_shared-media.zip",
+            rules: CourseArchiver.archiveRules(forFolderAt: course)
+        )) { (error: Error) in
+            guard case .couldNotSave(let detail) = error as? SharedMediaStore.Problem else {
+                XCTFail("expected couldNotSave, got \(error)")
+                return
+            }
+            XCTAssertEqual(error.localizedDescription, SharedMediaWording.couldNotSave)
+            let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+            XCTAssertTrue(trail.contains(detail), "the system's own words are on the trail: \(trail)")
+        }
+    }
+
+    /// A picture that reads but cannot be written into the backup is not
+    /// called unreadable (review 1, L3).
+    func testAPictureThatCannotBeWrittenIsNotCalledUnreadable() throws {
+        let courses: URL = topURL.appendingPathComponent("courses")
+        let course: URL = courses.appendingPathComponent("ICS3U")
+        try SharedMediaTestFiles.write(Data("{}".utf8), to: course.appendingPathComponent("course_config.json"))
+        let bytes: Data = SharedMediaTestFiles.randomData(5000)
+        try SharedMediaTestFiles.write(bytes, to: course.appendingPathComponent("Media/p.png"))
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
+        let group: URL = store.fileURL(forChecksum: SharedMediaTestFiles.checksum(of: bytes)).deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: group, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: group.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: group.path)
+        }
+        XCTAssertThrowsError(try store.writeSmallBackup(
+            courseFolderURL: course, courseCode: "ICS3U",
+            zipName: "ICS3U_backup_2026-11-13_183800_shared-media.zip",
+            rules: CourseArchiver.archiveRules(forFolderAt: course)
+        )) { (error: Error) in
+            guard case .couldNotSave = error as? SharedMediaStore.Problem else {
+                XCTFail("expected couldNotSave, got \(error)")
+                return
+            }
+        }
+    }
+
+    /// A damaged list inside an unpacked backup is named as the Backups list
+    /// names the backup, never by the file inside it (review 1, MEDIUM 1).
+    func testADamagedListInsideAnUnpackedBackupNamesTheBackup() throws {
+        let staging: URL = topURL.appendingPathComponent("staging")
+        try SharedMediaTestFiles.write(
+            Data("not a list".utf8), to: staging.appendingPathComponent(SharedMediaList.nameInsideTheZip)
+        )
+        XCTAssertThrowsError(try SharedMediaStore.list(
+            inUnpackedBackupAt: staging, backupFileName: "ICS3U_backup_2026-11-13_183800_shared-media.zip"
+        )) { (error: Error) in
+            let sentence: String = error.localizedDescription
+            XCTAssertFalse(sentence.contains(SharedMediaList.nameInsideTheZip), sentence)
+            XCTAssertTrue(sentence.contains("ICS3U"), sentence)
+        }
+    }
+
     // MARK: - The trail
 
     func testNoTrailLineNamesAMediaFile() throws {
@@ -745,6 +889,463 @@ final class SharedMediaStoreTests: XCTestCase {
             XCTAssertFalse(trail.contains(lastName), "the trail names \(lastName)")
         }
         XCTAssertFalse(trail.contains("Media/"), "the trail names a path inside Media")
+    }
+
+    // MARK: - Refused before the store is touched (785b-2)
+
+    func testAMediaNameTheListCannotCarryIsRefusedByNameBeforeTheStoreIsTouched() throws {
+        try assertRefusedBeforeTheStoreIsTouched(
+            badFilePath: "Media/back\\slash.png", refusedPath: "Media/back\\slash.png"
+        )
+    }
+
+    func testAMediaFolderNameTheListCannotCarryIsRefusedByNameBeforeTheStoreIsTouched() throws {
+        try assertRefusedBeforeTheStoreIsTouched(
+            badFilePath: "Media/a\\b/c.png", refusedPath: "Media/a\\b"
+        )
+    }
+
+    /// A backslash followed by a combining mark is one Character, which a
+    /// String search misses: the list's own rule, judged by bytes, is the
+    /// one the walk calls (785b-2, M3).
+    func testABackslashBeforeACombiningMarkIsRefusedByTheListsOwnRule() throws {
+        try assertRefusedBeforeTheStoreIsTouched(
+            badFilePath: "Media/\\\u{0301}x.png", refusedPath: "Media/\\\u{0301}x.png"
+        )
+    }
+
+    /// The restore's search of a course's current Media reads names; it
+    /// never lists them, so it keeps a name the list cannot carry.
+    func testTheRestoresSearchOfTheCourseStillReadsEveryName() throws {
+        let courses: URL = topURL.appendingPathComponent("courses")
+        let course: URL = courses.appendingPathComponent("ICS3U")
+        try SharedMediaTestFiles.write(
+            SharedMediaTestFiles.randomData(500), to: course.appendingPathComponent("Media/back\\slash.png")
+        )
+        let found = SharedMediaStore.checksumsOfMedia(inCourseAt: course)
+        XCTAssertNotNil(found)
+        var sourcePaths: [String] = []
+        for (_, sourcePath) in found?.byChecksum ?? [:] {
+            sourcePaths.append(sourcePath)
+        }
+        XCTAssertEqual(sourcePaths, ["ICS3U/Media/back\\slash.png"])
+    }
+
+    /// A course holding `Media/ok.png` and `badFilePath`: the backup is
+    /// refused naming `refusedPath`, first in a working folder with no
+    /// store, then in one whose store already holds another course's backup.
+    private func assertRefusedBeforeTheStoreIsTouched(
+        badFilePath: String,
+        refusedPath: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        let fileManager: FileManager = FileManager.default
+        let zipName: String = "ICS3U_backup_2026-11-13_183800_menu-section1_shared-media.zip"
+
+        // A working folder with no store.
+        let courses: URL = topURL.appendingPathComponent("first/courses")
+        let course: URL = try makeCourseWithABadName(in: courses, badFilePath: badFilePath)
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
+        assertRefusal(store: store, course: course, zipName: zipName, refusedPath: refusedPath, file: file, line: line)
+        XCTAssertFalse(
+            fileManager.fileExists(atPath: courses.appendingPathComponent("_backups/.shared-media").path),
+            "no store was made", file: file, line: line
+        )
+        let courseBackups: URL = courses.appendingPathComponent("_backups/ICS3U")
+        let inCourseBackups: [String] = (try? fileManager.contentsOfDirectory(atPath: courseBackups.path)) ?? []
+        XCTAssertEqual(inCourseBackups, [], "nothing in the course's backups folder", file: file, line: line)
+
+        // Another working folder, whose store already holds another course's backup.
+        let secondCourses: URL = topURL.appendingPathComponent("second/courses")
+        let secondCourse: URL = try makeCourseWithABadName(in: secondCourses, badFilePath: badFilePath)
+        let secondStore: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: secondCourses)
+        let other: URL = secondCourses.appendingPathComponent("MPM2D")
+        try SharedMediaTestFiles.write(Data("{}".utf8), to: other.appendingPathComponent("course_config.json"))
+        try SharedMediaTestFiles.write(
+            SharedMediaTestFiles.randomData(700), to: other.appendingPathComponent("Media/kept.png")
+        )
+        _ = try secondStore.writeSmallBackup(
+            courseFolderURL: other, courseCode: "MPM2D",
+            zipName: "MPM2D_backup_2026-11-13_183700_menu-section1_shared-media.zip",
+            rules: CourseArchiver.archiveRules(forFolderAt: other)
+        )
+        let backupsURL: URL = secondCourses.appendingPathComponent("_backups")
+        let backupsBefore: [String: Data] = try SharedMediaStoreTests.tree(at: backupsURL)
+        assertRefusal(
+            store: secondStore, course: secondCourse, zipName: zipName, refusedPath: refusedPath, file: file, line: line
+        )
+        let backupsAfter: [String: Data] = try SharedMediaStoreTests.tree(at: backupsURL)
+        XCTAssertEqual(
+            backupsAfter, backupsBefore, "the store and the backups folders are as they were", file: file, line: line
+        )
+    }
+
+    /// `ICS3U` holding `Media/ok.png` and a file at `badFilePath`.
+    private func makeCourseWithABadName(in courses: URL, badFilePath: String) throws -> URL {
+        let course: URL = courses.appendingPathComponent("ICS3U")
+        try SharedMediaTestFiles.write(Data("{}".utf8), to: course.appendingPathComponent("course_config.json"))
+        try SharedMediaTestFiles.write(
+            SharedMediaTestFiles.randomData(500), to: course.appendingPathComponent("Media/ok.png")
+        )
+        try SharedMediaTestFiles.write(
+            SharedMediaTestFiles.randomData(500), to: course.appendingPathComponent(badFilePath)
+        )
+        return course
+    }
+
+    private func assertRefusal(
+        store: SharedMediaStore,
+        course: URL,
+        zipName: String,
+        refusedPath: String,
+        file: StaticString,
+        line: UInt
+    ) {
+        XCTAssertThrowsError(try store.writeSmallBackup(
+            courseFolderURL: course, courseCode: "ICS3U", zipName: zipName,
+            rules: CourseArchiver.archiveRules(forFolderAt: course)
+        ), file: file, line: line) { error in
+            XCTAssertEqual(
+                error as? SharedMediaStore.Problem, .mediaNameCannotBeKept(refusedPath), file: file, line: line
+            )
+            XCTAssertTrue(
+                error.localizedDescription.contains("\"" + refusedPath + "\""),
+                "the refusal names \(refusedPath): \(error.localizedDescription)", file: file, line: line
+            )
+        }
+    }
+
+    /// Every file and folder under `url`, by path from it: a folder as an
+    /// empty value, a file as its contents.
+    static func tree(at url: URL) throws -> [String: Data] {
+        var found: [String: Data] = [:]
+        let fileManager: FileManager = FileManager.default
+        let paths: [String] = (try? fileManager.subpathsOfDirectory(atPath: url.path)) ?? []
+        for path in paths {
+            let itemURL: URL = url.appendingPathComponent(path)
+            var isFolder: ObjCBool = false
+            _ = fileManager.fileExists(atPath: itemURL.path, isDirectory: &isFolder)
+            if isFolder.boolValue {
+                found[path + "/"] = Data()
+            } else {
+                found[path] = try Data(contentsOf: itemURL)
+            }
+        }
+        return found
+    }
+}
+
+extension SharedMediaStoreTests {
+
+    // MARK: - A locked picture (785b-5b0)
+
+    /// A course kept for reference, locked as `ReferenceLock` locks one,
+    /// holding a page and two pictures.
+    func makeLockedCourse(in courses: URL) throws -> URL {
+        let course: URL = courses.appendingPathComponent("ICS3U")
+        try SharedMediaTestFiles.write(Data("{}".utf8), to: course.appendingPathComponent("course_config.json"))
+        try SharedMediaTestFiles.write(Data("a page\n".utf8), to: course.appendingPathComponent("section1/index.md"))
+        try SharedMediaTestFiles.write(
+            SharedMediaTestFiles.randomData(900), to: course.appendingPathComponent("Media/diagram.png")
+        )
+        try SharedMediaTestFiles.write(
+            SharedMediaTestFiles.randomData(700), to: course.appendingPathComponent("Media/unit 2/graph.png")
+        )
+        ReferenceLock.lock(courseDirectory: course)
+        XCTAssertTrue(
+            ReferenceLock.isLocked(course.appendingPathComponent("Media/diagram.png")), "the picture is locked"
+        )
+        return course
+    }
+
+    /// Every name under `url` that begins `.incoming-`, by its path from it.
+    static func unfinishedCopies(under url: URL) -> [String] {
+        var found: [String] = []
+        let paths: [String] = (try? FileManager.default.subpathsOfDirectory(atPath: url.path)) ?? []
+        for path in paths {
+            let name: String = (path as NSString).lastPathComponent
+            if name.hasPrefix(".incoming-") {
+                found.append(path)
+            }
+        }
+        return found
+    }
+
+    /// The BSD flags of the file at `url` (0 when it carries none), read
+    /// with `lstat` so nothing is cached.
+    static func flags(at url: URL) -> UInt32 {
+        var status: stat = stat()
+        if lstat(url.path, &status) != 0 {
+            return UInt32.max
+        }
+        return status.st_flags
+    }
+
+    /// A small backup of a locked course is written, is listed in the
+    /// course's backups, restores with its pictures, and leaves no
+    /// unfinished copy. What comes back is unlocked, as the whole zip's
+    /// restore of the same course leaves it (measured beside it).
+    func testASmallBackupOfALockedCourseIsKeptAndPutBack() async throws {
+        let courses: URL = topURL.appendingPathComponent("courses")
+        let course: URL = try makeLockedCourse(in: courses)
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
+        let name: String = "ICS3U_backup_2026-12-07_101500_shared-media.zip"
+
+        let written: SharedMediaStore.Written = try store.writeSmallBackup(
+            courseFolderURL: course, courseCode: "ICS3U", zipName: name,
+            rules: CourseArchiver.archiveRules(forFolderAt: course)
+        )
+
+        let listed: [String] = (try? FileManager.default.contentsOfDirectory(
+            atPath: courses.appendingPathComponent("_backups/ICS3U").path
+        )) ?? []
+        XCTAssertEqual(listed, [name], "the backup is in the course's backups")
+        XCTAssertEqual(store.pathsNotHeld(by: written.list), [], "the store holds every picture")
+        XCTAssertEqual(SharedMediaStoreTests.unfinishedCopies(under: store.storeURL), [], "no unfinished copy is left")
+        for file in written.list.media {
+            XCTAssertEqual(
+                SharedMediaStoreTests.flags(at: store.fileURL(forChecksum: file.sha256)), 0,
+                "the store's copy of \(file.path) carries no lock"
+            )
+        }
+
+        let smallOut: URL = topURL.appendingPathComponent("small-out")
+        XCTAssertTrue(SharedMediaTestFiles.unpack(written.zipURL, into: smallOut))
+        let list: SharedMediaList = try XCTUnwrap(try SharedMediaStore.list(inUnpackedBackupAt: smallOut, backupFileName: name))
+        let payload: URL = smallOut.appendingPathComponent("ICS3U")
+        let restore: SharedMediaRestore = store.beginRestore(of: list, currentCourseFolderURL: nil)
+        let filled: SharedMediaRestore.Filled = try restore.fill(intoCourseAt: payload, backupFileName: name)
+        restore.end()
+        XCTAssertEqual(filled.missing, [])
+        XCTAssertEqual(SharedMediaStoreTests.unfinishedCopies(under: payload), [])
+
+        let wholeURL: URL = try await CourseArchiver.backingUp(
+            courseDirectoryPath: course.path, code: "ICS3U", coursesDirectoryPath: courses.path, for: .teacherPressedBackUp
+        )
+        let wholeOut: URL = topURL.appendingPathComponent("whole-out")
+        XCTAssertTrue(SharedMediaTestFiles.unpack(wholeURL, into: wholeOut))
+        for path in ["Media/diagram.png", "Media/unit 2/graph.png"] {
+            let small: URL = payload.appendingPathComponent(path)
+            let whole: URL = wholeOut.appendingPathComponent("ICS3U").appendingPathComponent(path)
+            XCTAssertEqual(try Data(contentsOf: small), try Data(contentsOf: course.appendingPathComponent(path)), path)
+            XCTAssertEqual(SharedMediaStoreTests.flags(at: whole), 0, "the whole zip puts \(path) back unlocked")
+            XCTAssertEqual(
+                SharedMediaStoreTests.flags(at: small), SharedMediaStoreTests.flags(at: whole),
+                "\(path) comes back locked or not as the whole zip leaves it"
+            )
+        }
+    }
+
+    /// A restore that takes its pictures from the live course, which is
+    /// locked: each is put back, unlocked, and no unfinished copy is left in
+    /// what is being restored.
+    func testARestoreFillsFromALockedLiveCourse() throws {
+        let courses: URL = topURL.appendingPathComponent("courses")
+        let course: URL = try makeLockedCourse(in: courses)
+        ReferenceLock.clearLock(at: course)
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
+        let name: String = "ICS3U_backup_2026-12-07_101500_shared-media.zip"
+        let written: SharedMediaStore.Written = try store.writeSmallBackup(
+            courseFolderURL: course, courseCode: "ICS3U", zipName: name,
+            rules: CourseArchiver.archiveRules(forFolderAt: course)
+        )
+        for file in written.list.media {
+            try FileManager.default.removeItem(at: store.fileURL(forChecksum: file.sha256))
+        }
+        ReferenceLock.lock(courseDirectory: course)
+        XCTAssertTrue(ReferenceLock.isLocked(course.appendingPathComponent("Media/unit 2/graph.png")))
+
+        let out: URL = topURL.appendingPathComponent("out")
+        XCTAssertTrue(SharedMediaTestFiles.unpack(written.zipURL, into: out))
+        let list: SharedMediaList = try XCTUnwrap(try SharedMediaStore.list(inUnpackedBackupAt: out, backupFileName: name))
+        let payload: URL = out.appendingPathComponent("ICS3U")
+        let restore: SharedMediaRestore = store.beginRestore(of: list, currentCourseFolderURL: course)
+        XCTAssertEqual(restore.missing, [], "the live course holds every picture")
+        let filled: SharedMediaRestore.Filled = try restore.fill(intoCourseAt: payload, backupFileName: name)
+        restore.end()
+
+        XCTAssertEqual(filled.missing, [], "every picture was put back")
+        XCTAssertEqual(filled.filesTakenFromTheCourse, 2)
+        XCTAssertEqual(SharedMediaStoreTests.unfinishedCopies(under: payload), [], "no unfinished copy is left")
+        for path in ["Media/diagram.png", "Media/unit 2/graph.png"] {
+            let restored: URL = payload.appendingPathComponent(path)
+            XCTAssertEqual(try? Data(contentsOf: restored), try Data(contentsOf: course.appendingPathComponent(path)), path)
+            XCTAssertEqual(SharedMediaStoreTests.flags(at: restored), 0, "\(path) comes back unlocked")
+        }
+    }
+
+    // MARK: - A compressed picture (785b-5b, review 1 L1)
+
+    /// Rewrites the file at `url` filesystem-compressed, as `ditto
+    /// --hfsCompression` writes one (a picture copied from
+    /// `/System/Library/Desktop Pictures` arrives this way), and checks it
+    /// carries the compression flag. Random bytes repeated compress; a run
+    /// of one short pattern was measured NOT to (flags 0), so the picture is
+    /// built from 1,000 random bytes repeated 75 times.
+    func compressPicture(at url: URL) throws {
+        let compressed: URL = url.deletingLastPathComponent()
+            .appendingPathComponent(".compressing-\(UUID().uuidString)")
+        let ditto: Process = Process()
+        ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        ditto.arguments = ["--hfsCompression", url.path, compressed.path]
+        try ditto.run()
+        ditto.waitUntilExit()
+        XCTAssertEqual(ditto.terminationStatus, 0, "ditto compressed the picture")
+        XCTAssertEqual(rename(compressed.path, url.path), 0, "the compressed copy took the picture's place")
+        XCTAssertNotEqual(
+            SharedMediaStoreTests.flags(at: url) & UInt32(UF_COMPRESSED), 0,
+            "\(url.lastPathComponent) is filesystem-compressed"
+        )
+    }
+
+    /// A course holding two filesystem-compressed pictures, locked or not.
+    func makeCompressedCourse(in courses: URL, locked: Bool) throws -> URL {
+        let course: URL = courses.appendingPathComponent("ICS3U")
+        try SharedMediaTestFiles.write(Data("{}".utf8), to: course.appendingPathComponent("course_config.json"))
+        try SharedMediaTestFiles.write(Data("a page\n".utf8), to: course.appendingPathComponent("section1/index.md"))
+        for path in ["Media/diagram.png", "Media/unit 2/graph.png"] {
+            let pattern: Data = SharedMediaTestFiles.randomData(1_000)
+            var picture: Data = Data()
+            for _ in 0..<75 {
+                picture.append(pattern)
+            }
+            let url: URL = course.appendingPathComponent(path)
+            try SharedMediaTestFiles.write(picture, to: url)
+            try compressPicture(at: url)
+        }
+        if locked {
+            ReferenceLock.lock(courseDirectory: course)
+            XCTAssertTrue(ReferenceLock.isLocked(course.appendingPathComponent("Media/diagram.png")))
+            XCTAssertNotEqual(
+                SharedMediaStoreTests.flags(at: course.appendingPathComponent("Media/diagram.png"))
+                    & UInt32(UF_COMPRESSED), 0,
+                "the locked picture is still compressed"
+            )
+        }
+        return course
+    }
+
+    /// A filesystem-compressed picture, locked or not, is copied into a small
+    /// backup with its bytes intact (so the backup is written, not refused
+    /// with `storeCopyDidNotMatch`), its store copy carries no lock, and it
+    /// is put back intact, both from the store and from the live course.
+    func testACompressedPictureIsKeptWholeAndPutBack() throws {
+        for locked in [false, true] {
+            let courses: URL = topURL.appendingPathComponent("locked-\(locked)/courses")
+            let course: URL = try makeCompressedCourse(in: courses, locked: locked)
+            let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
+            let name: String = "ICS3U_backup_2026-12-07_101500_shared-media.zip"
+
+            let written: SharedMediaStore.Written
+            do {
+                written = try store.writeSmallBackup(
+                    courseFolderURL: course, courseCode: "ICS3U", zipName: name,
+                    rules: CourseArchiver.archiveRules(forFolderAt: course)
+                )
+            } catch {
+                XCTFail("locked \(locked): the small backup was refused: \(error)")
+                continue
+            }
+            XCTAssertEqual(store.pathsNotHeld(by: written.list), [], "locked \(locked): the store holds every picture")
+            let lockFlags: UInt32 = UInt32(UF_IMMUTABLE) | UInt32(UF_APPEND)
+            for file in written.list.media {
+                let kept: URL = store.fileURL(forChecksum: file.sha256)
+                XCTAssertEqual(
+                    try? Data(contentsOf: kept), try Data(contentsOf: course.appendingPathComponent(file.path)),
+                    "locked \(locked): the store's copy of \(file.path) holds its bytes"
+                )
+                XCTAssertEqual(
+                    SharedMediaStoreTests.flags(at: kept) & lockFlags, 0,
+                    "locked \(locked): the store's copy of \(file.path) carries no lock"
+                )
+            }
+
+            let out: URL = topURL.appendingPathComponent("locked-\(locked)/out")
+            XCTAssertTrue(SharedMediaTestFiles.unpack(written.zipURL, into: out))
+            let list: SharedMediaList = try XCTUnwrap(
+                try SharedMediaStore.list(inUnpackedBackupAt: out, backupFileName: name)
+            )
+            let payload: URL = out.appendingPathComponent("ICS3U")
+            let restore: SharedMediaRestore = store.beginRestore(of: list, currentCourseFolderURL: nil)
+            let filled: SharedMediaRestore.Filled = try restore.fill(intoCourseAt: payload, backupFileName: name)
+            restore.end()
+            XCTAssertEqual(filled.missing, [], "locked \(locked): every picture was put back from the store")
+
+            // The same restore with the store emptied takes each picture
+            // from the live, compressed course.
+            for file in written.list.media {
+                try FileManager.default.removeItem(at: store.fileURL(forChecksum: file.sha256))
+            }
+            let liveOut: URL = topURL.appendingPathComponent("locked-\(locked)/live-out")
+            XCTAssertTrue(SharedMediaTestFiles.unpack(written.zipURL, into: liveOut))
+            let livePayload: URL = liveOut.appendingPathComponent("ICS3U")
+            let liveRestore: SharedMediaRestore = store.beginRestore(of: list, currentCourseFolderURL: course)
+            let liveFilled: SharedMediaRestore.Filled = try liveRestore.fill(
+                intoCourseAt: livePayload, backupFileName: name
+            )
+            liveRestore.end()
+            XCTAssertEqual(liveFilled.missing, [], "locked \(locked): every picture was put back from the course")
+            XCTAssertEqual(liveFilled.filesTakenFromTheCourse, 2)
+
+            for path in ["Media/diagram.png", "Media/unit 2/graph.png"] {
+                let original: Data = try Data(contentsOf: course.appendingPathComponent(path))
+                XCTAssertEqual(original.count, 75_000)
+                XCTAssertEqual(
+                    try? Data(contentsOf: payload.appendingPathComponent(path)), original,
+                    "locked \(locked): \(path) comes back intact from the store"
+                )
+                XCTAssertEqual(
+                    try? Data(contentsOf: livePayload.appendingPathComponent(path)), original,
+                    "locked \(locked): \(path) comes back intact from the course"
+                )
+                XCTAssertEqual(
+                    SharedMediaStoreTests.flags(at: livePayload.appendingPathComponent(path)) & lockFlags, 0,
+                    "locked \(locked): \(path) comes back unlocked"
+                )
+            }
+        }
+    }
+
+    /// A backup of a locked course that stops after a picture is copied into
+    /// the store: a tidying store leaves no unfinished copy, and what a crash
+    /// leaves can be removed.
+    func testTheStoresTemporaryFilesAreRemovableAfterAFailure() throws {
+        for tidies in [true, false] {
+            let courses: URL = topURL.appendingPathComponent("tidies-\(tidies)/courses")
+            let course: URL = try makeLockedCourse(in: courses)
+            let failing: SharedMediaStore = SharedMediaStore(
+                coursesDirectoryURL: courses,
+                hooks: SharedMediaStore.Hooks(
+                    reached: { (_: SharedMediaStore.WritePoint) throws in },
+                    copiedIntoTheStore: { (temporary: URL) in
+                        try? Data("damaged".utf8).write(to: temporary)
+                    },
+                    tidiesUpAfterAFailure: tidies
+                )
+            )
+            XCTAssertThrowsError(try failing.writeSmallBackup(
+                courseFolderURL: course, courseCode: "ICS3U",
+                zipName: "ICS3U_backup_2026-12-07_101500_shared-media.zip",
+                rules: CourseArchiver.archiveRules(forFolderAt: course)
+            )) { (error: Error) in
+                guard case .storeCopyDidNotMatch = error as? SharedMediaStore.Problem else {
+                    XCTFail("tidies \(tidies): expected storeCopyDidNotMatch, got \(error)")
+                    return
+                }
+            }
+            let left: [String] = SharedMediaStoreTests.unfinishedCopies(under: failing.storeURL)
+            if tidies {
+                XCTAssertEqual(left, [], "a tidying store leaves no unfinished copy")
+            } else {
+                XCTAssertEqual(left.count, 1, "a crash leaves its one unfinished copy")
+            }
+            for path in left {
+                let url: URL = failing.storeURL.appendingPathComponent(path)
+                XCTAssertEqual(SharedMediaStoreTests.flags(at: url), 0, "\(path) carries no lock")
+                XCTAssertNoThrow(try FileManager.default.removeItem(at: url), "\(path) can be removed")
+            }
+        }
     }
 }
 

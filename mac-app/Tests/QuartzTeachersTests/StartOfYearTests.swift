@@ -395,6 +395,34 @@ final class StartOfYearTests: XCTestCase {
         XCTAssertTrue(StartOfYearTests.trail().contains("undid getting ready for the start of the year from an outside assistant"))
     }
 
+    /// What the assistant is told names a small backup as its whole twin,
+    /// as it always read; the trail keeps the real file, because support
+    /// needs the file on disk (785b-5a-2).
+    func testTheAssistantIsToldASmallBackupsNameAsItsWholeTwin() async throws {
+        let made = try StartOfYearTests.aSmallYear()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        let small: String = "ICS3U_backup_2026-12-06_101500_assistant-section1_shared-media.zip"
+        let whole: String = "ICS3U_backup_2026-12-06_101500_assistant-section1.zip"
+        let smallURL: URL = made.root.appendingPathComponent(small)
+        made.runner.backUpACourse = { _, _, _ in
+            try Data("zip".utf8).write(to: smallURL)
+            return smallURL
+        }
+        let planned: AssistToolOutcome = await made.runner.run(call: StartOfYearTests.call(
+            "plan_prepare_for_start_of_year", ["course": "ICS3U", "section": 1]
+        ))
+        let code: String = try XCTUnwrap(StartOfYearPlanner.planCode(in: planned.detail))
+        let done: AssistToolOutcome = await made.runner.run(call: StartOfYearTests.call(
+            "prepare_for_start_of_year", ["course": "ICS3U", "section": 1, "planCode": code]
+        ))
+        XCTAssertTrue(done.detail.contains("“\(whole)”"), done.detail)
+        XCTAssertFalse(done.detail.contains("shared-media"), done.detail)
+        XCTAssertTrue(
+            StartOfYearTests.trail().contains("assistant backed up the course as \(small) "),
+            StartOfYearTests.trail()
+        )
+    }
+
     func testAnUndoLeavesAPageEditedSinceAndNamesIt() async throws {
         let made = try StartOfYearTests.aSmallYear()
         defer { try? FileManager.default.removeItem(at: made.root) }
@@ -663,13 +691,39 @@ final class StartOfYearTests: XCTestCase {
         XCTAssertEqual(FakePreview.shared.events, [])
     }
 
+    /// The copy saved before getting the course ready is Plantoir's own,
+    /// never the teacher's pressed Back Up (785b-4).
+    func testTheCopyBeforeGettingReadyIsSavedBeforeAnAction() async throws {
+        let made = try StartOfYearTests.aSmallYear()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        let asked: OccasionsAsked = OccasionsAsked()
+        let model: StartOfYearSheetModel = StartOfYearSheetModel(
+            course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .getReady,
+            backUp: { _, _, occasion in
+                asked.occasions.append(occasion)
+                throw CocoaError(.fileWriteNoPermission)
+            }
+        )
+        model.load()
+        await model.goAhead()
+        XCTAssertEqual(asked.occasions, [.beforeAnAction])
+    }
+
+    /// What a replaced copy closure was asked for.
+    final class OccasionsAsked {
+
+        // MARK: - Stored properties
+
+        var occasions: [BackupOccasion] = []
+    }
+
     func testAFailedBackupChangesNothing() async throws {
         let made = try StartOfYearTests.aSmallYear()
         defer { try? FileManager.default.removeItem(at: made.root) }
         let before: String = try String(contentsOf: made.day2, encoding: .utf8)
         let model: StartOfYearSheetModel = StartOfYearSheetModel(
             course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .getReady,
-            backUp: { _, _ in throw CocoaError(.fileWriteNoPermission) }
+            backUp: { _, _, _ in throw CocoaError(.fileWriteNoPermission) }
         )
         model.load()
         await model.goAhead()

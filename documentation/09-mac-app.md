@@ -12843,7 +12843,7 @@ and "Questions as one sentence and labelled facts (#834)"). Composed by
    (below). An aside folder of that name already there refuses too. The LIVE course of the same code is refused like anything
    else; a test takes the guard out and watches the live course be backed up
    and swapped, which is what it is there for.
-2. Back it up: `CourseArchiver.backUpCourse(madeBy: .teacher)`. From here to
+2. Back it up: `CourseArchiver.backUpCourse(for: .beforeAnAction)`. From here to
    the end the course counts as being copied (`CourseActivity.beginCopy`), so
    no removal, restore, backup or preview starts on it.
 3. Check the backup (plan review M3, `backupCheck`): its listing must name
@@ -13897,17 +13897,41 @@ with `pruneCases`, `sizeCases` and `deleteCases`.
 
 **Small backups: each Media file kept once (#785).** Russell's ruling,
 2026-11-13: every backup Plantoir makes on its own (the assistant's, the
-Section menu's, and those saved before adding a class, starting a new year,
-renaming the unit word, replacing a reference course and Copy a Page) keeps
-the course's pages in an ordinary zip and each Media file ONCE, in a store
-shared by the working folder's backups. Only a Back Up the teacher presses
-stays a whole zip that can be carried anywhere. Piece 785a (2026-11-13) built
-the store and nothing calls it yet, so every backup on disk is still whole;
-piece 785b moves the automatic backups onto it. The code is
+Section menu's, and those saved before starting a new year, renaming the
+unit word, replacing a reference course and Copy a Page) keeps the course's
+pages in an ordinary zip and each Media file ONCE, in a store shared by the
+working folder's backups. Only a Back Up the teacher presses stays a whole
+zip that can be carried anywhere. Every caller of the backup door
+(`CourseArchiver.backUpCourse` and `backingUp`) names why its copy is made,
+a `BackupOccasion` with no default (785b-4): `teacherPressedBackUp` from
+`WorkspaceModel.backUp(_:)` alone, `beforeAnAction` from the four actions,
+or the assistant's or a menu's; the occasion's `maker` is the only way a
+maker is chosen, so a copy saved before an action keeps the teacher's name
+form, "made by you" and is never pruned. Nothing in Backups tells a small
+copy from a whole one (ANSWERS, 2026-12-06). The setup wizard's own
+`<time>.zip`, the only copy made before adding a class, is not in the
+Backups list and stays whole. Piece 785a (2026-11-13) built
+the store; piece 785b has every restore door put a small backup's Media back
+and, last (785b-5b), moved the automatic backups onto it: the door
+(`CourseArchiver.backingUp`) writes every copy but the pressed Back Up small,
+off the main actor, and a copy the store refuses publishes nothing and is
+handled by each action as a failed copy is (ANSWERS 2026-12-06, reading 1).
+A failed pressed Back Up shows `couldNotSave` and puts `zip`'s own words on
+the trail (`CourseArchiver.sentenceForAFailedBackUp`). The code is
 `Models/SharedMedia/` (`SharedMediaStore`, `SharedMediaList`,
 `SharedMediaSweepRule`); the format is `contracts/file-formats.json` →
 `sharedMediaStore`, the rules and cases `course-management.json` →
-`backups.sharedMedia`.
+`backups.sharedMedia`. Every sentence the store can show a teacher is
+`backups.sharedMedia.wording`, one key per `SharedMediaStore.Problem` case,
+built only from those templates (`SharedMediaWording`) and pinned by
+`SharedMediaContractTests` (785b-3, F3). A backup is named in them as the
+Backups list shows it, course and when it was made (`BackupItem`'s own
+reading of the name, which reads a small backup as its whole twin), never
+by a file name; and no sentence carries a program's or the system's own error text:
+`writeSmallBackup` throws any such failure as `couldNotSave`, whose sentence
+says only that no backup was saved and to try again, and writes the raw
+words to the trail as `backup could not be saved` (785b-3 review 1, THE
+MODEL line 4).
 
 - **Where and what.** `courses/_backups/.shared-media/`: `files/<aa>/<sha256>`
   for the bytes, `lists/backup-<zip>.json` for a copy of each small backup's
@@ -13919,7 +13943,82 @@ piece 785b moves the automatic backups onto it. The code is
   (path, SHA-256, size, date and permissions of every file; every folder, so
   empty ones come back). The `_shared-media` piece is also the guard for older
   versions: every released parser refuses a fourth `_` piece, so an older
-  Plantoir never lists a small backup it could not restore.
+  Plantoir never lists a small backup it could not restore. This version's
+  Backups list reads a small backup as its whole twin (`BackupItem.from`
+  takes the store's ending off before reading the name, so it lists, sorts
+  and prunes with the whole backups of its maker; `isSmall`, from the name by
+  `SharedMediaStore.isSmallBackupName`, is read only by code), pinned by
+  `SharedMediaContractTests` against each `nameCases` entry's `listedAs`
+  (785b-5a-1, THE MODEL line 1). A sentence that names a backup's file
+  names it without the small ending, as it always read (`BackupItem.nameAsShown`,
+  applied inside each builder, and pinned against `shownNameCases`); the
+  trail keeps the real name, because support needs the file on disk
+  (785b-5a-2, THE MODEL lines 1 and 4).
+- **A whole-course restore puts a small backup's Media back (785b-6a).**
+  `WholeCourseRestore.restore(fromZipAt:…)`, the one door every whole-course
+  restore goes through, fills `RestoreSwap.Context.putMediaBack`: it reads
+  the list the unpacked backup carries (none: a whole zip, and the store is
+  never touched), takes the store's shared lock with `beginRestore` and holds
+  it, in a `defer`, until the restore returns or throws, so no sweep runs
+  through the swap and its commit; then `fill` puts the Media into the
+  payload in staging BEFORE the record is first written `swapping`. When the
+  list names pictures and none can be found, nothing is filled, the marker
+  stays, and the existing guard (`refuseUnlessItsMediaWasPutBack`) refuses
+  with `mediaNotPutBack` and nothing changed: there is no second refusal
+  path. When some are missing the restore goes ahead with every picture
+  found (#1002; ANSWERS 2, 2026-12-06), and their paths inside Media reach
+  the caller as `RestoreSwap.Restored.picturesNotPutBack`, never the trail,
+  which carries the count only. Because the pictures are in the payload
+  before the record lists a single move, a settle after a kill (which never
+  unpacks) finishes or puts back a small restore exactly as a whole one.
+  The alert titled `restoredTitle` then names them, each by its path inside
+  Media, in `RestoreWholeCourseWording.picturesNotPutBack` (contract
+  `restoreWholeCourse.wording.picturesNotPutBack`, or `onePictureNotPutBack`
+  when exactly one is missing, 785b-5b0; added by
+  `sentenceForWhatWasKept` after the kept-folder sentences), and a backup
+  `ditto` cannot open is refused with the fixed reason
+  `RestoreSwap.reasonWhenTheUnpackerFails` while `ditto`'s own words, which
+  begin with the backup's real path, go only to the trail (785b-6b).
+- **A section restore reads a small backup as its whole twin and never
+  touches Media (785b-6c).** Restore Section N from Backups, the assistant
+  window's Restore Section N… and the offer that reads which sections a
+  backup holds (`OneSectionRestore.readFacts`) treat a small backup exactly
+  as its whole twin: the marker at the zip's root is neither a section nor
+  the settings, and no section door calls `SharedMediaStore`, so the
+  course's own Media stays as it is; and `CourseRestorer.unpack` refuses a
+  backup `ditto` cannot open with the same `reasonWhenTheUnpackerFails`, so
+  no door shows the unpacker's own words. No section door writes a trail
+  line when it does not go ahead; the words go to the app's log instead
+  (`AppLog.restore`, private), and a full disk is said as the whole-course
+  restore says it, `ranOutOfSpace`, never "damaged or incomplete"
+  (`CourseRestorer.problemWhenTheUnpackerFails`, 785b-5b0).
+- **The reference doors read a small backup as a whole course (785b-6d).**
+  A backup's pictures are in the store of the working folder it sits in,
+  three folders above the zip (`SharedMediaStore.forBackup(at:)`); a zip
+  from anywhere else gets a store that holds nothing. Import for Reference
+  (`ReferenceZipSource.openNow`) puts a small backup's pictures back into
+  the opened course with the whole-course restore's own filling
+  (`SharedMediaStore.putPicturesBack`), and refuses with `mediaNotPutBack`,
+  the opened folder removed, when the backup lists pictures and none can
+  be found; some missing goes ahead, the trail keeping the count.
+  Replacing a reference course, and the settle of a replace that did not
+  finish, read a backup through `ReferenceReplacer.namesABackupHolds`,
+  which counts a listed picture as in a small backup only when the store
+  holds it, checked against its checksum (`pathsNotHeld(by:)`).
+- **A locked picture is kept and put back (785b-5b0).** A reference
+  course is locked (`uchg`, `ReferenceLock`), and `fclonefileat` keeps a
+  source's BSD flags, so a store copy of a locked picture could be neither
+  renamed into place (EPERM) nor removed, and a small backup of a reference
+  course failed. `SharedMediaFiles.copy`, the one copy the backup's `keep`
+  and the restore's `fill` both make, takes the two lock flags (`uchg`,
+  `uappnd`) off a clone that carries either (`SharedMediaFiles.clearFlags`)
+  before anything else, and leaves every other flag as it is: clearing every
+  flag also cleared `UF_COMPRESSED` and emptied a compressed picture (5b0
+  review, L1); its `fcopyfile` fallback
+  carries none (measured). So nothing in the store or in a staged restore
+  is ever locked, and what a small restore puts back is unlocked, exactly
+  as the whole zip leaves it (`zip -X` stores no flags, and `ditto -x -k`
+  puts back an unlocked file: measured on macOS 26 with a locked picture).
 - **What both zips leave out comes from one place.** `CourseArchiver.
   archiveRules(forFolderAt:)` builds the `zip -x` patterns AND the names the
   Media walk leaves out from `excludedFromArchives`; the whole zip's `archive`
@@ -13937,7 +14036,12 @@ piece 785b moves the automatic backups onto it. The code is
   from the course's parent folder (`openat`, `fstatat`), as zip resolves them
   from its working folder, so a link above the working folder does not stop
   the walk one level early. More than 200,000 entries refuses the small
-  backup. Until the implementation review (W1) the walk skipped any folder it
+  backup, and so does a file or folder whose path the list's own rule
+  (`SharedMediaList.isSafeMediaPath`, called from the walk, never copied)
+  refuses: `mediaNameCannotBeKept` names that path (785b-2, F2). Both are
+  thrown before the store is touched. The restore's search of a course's
+  current Media (`checksumsOfMedia`) walks with the name check off: it reads
+  names, it never lists them. Until the implementation review (W1) the walk skipped any folder it
   had already been through, so a link that sorted before its sibling folder
   made the real folder vanish from the restore while the restore reported
   nothing missing.
@@ -13949,7 +14053,10 @@ piece 785b moves the automatic backups onto it. The code is
   on APFS do not tell them apart; the website builder, reading the course
   from Linux, does. The tests compare trees by name BYTES, since Swift's
   `String` equality treats the two forms as one and hid the fault.
-- **Writing, in this order.** Shared lock; every Media file read and hashed,
+- **Writing, in this order.** The course's Media folder walked first, before
+  the store, its folders or the course's backups folder are touched, so a
+  refused backup writes nothing (785b-2: until then the walk ran under the
+  lock, after the store's folders were made); then the shared lock; every Media file read and hashed,
   every time; a pending list; each file not kept copied into the store under
   `.incoming-<uuid>`, checked against its checksum after writing, flushed,
   renamed (a kept file is re-checked and replaced if damaged; a mismatch fails
@@ -13986,7 +14093,7 @@ piece 785b moves the automatic backups onto it. The code is
   holds every file (`zipinfo` listing, plan review amendment 2), which must
   ask `pathsNotHeld(by:)` for Media. Windows' `CourseRestorer` and its import
   are the same doors there. A test should walk every caller of `unpack`.
-- **The sweep** (`SharedMediaSweepRule.decide`, pure, with the contract's 36
+- **The sweep** (`SharedMediaSweepRule.decide`, pure, with the contract's 38
   cases): anything unreadable stops it; needed is every checksum named by a
   small backup that is there (or its pre-macOS 14 `.icloud` placeholder,
   through its list copy), a list whose zip has not arrived and is under a day
@@ -14009,12 +14116,33 @@ piece 785b moves the automatic backups onto it. The code is
   kept it and B's restore put it back. A list this computer wrote keeps its
   own moment, since it was dated by this clock and did not travel; counting
   it from first sight too would hold a deleted backup's pictures one more
-  day for nothing (measured in the harness, which caught it). What a crash
+  day for nothing (measured in the harness, which caught it). A first sight
+  recorded in this computer's future counts from now, in `moment` and in
+  `honouredFrom` alike, as a first finding of unneeded does (785b-1, #785
+  F1: with this computer's clock 400 days ahead for one sweep, another
+  computer's pending list had been honoured until day 416). What a crash
   leaves that names nothing (a `.writing-*.zip`,
   the store's `.incoming-*` folders, `.writing-*` temporaries) is removed once
   its own date is more than a day old (review I1). It takes the lock
   exclusively without waiting, and deletes nothing while a backup or a
-  restore holds it on this computer. The lock is `flock` on the lock file, so
+  restore holds it on this computer. **When it runs (785b-8, `sweepRunsWhen`):** `SharedMediaSweeping.start`
+  starts ONE sweep, off the main actor and awaited by nothing, after
+  `deleteBackups` has removed every zip of a delete (one backup or several),
+  after every `pruneBackups` (so every saved copy, from the app, the
+  assistant or the MCP server), and when `pointAtFolder` opens a working
+  folder in a window (which catches a backup removed in Finder or by an
+  older Plantoir). Nothing else deletes under `.shared-media/`. Later sweeps
+  are what free the space: the sweep a delete starts only writes down that a
+  picture is unneeded, and a sweep a day or more later (fourteen days once
+  another computer has written to the store) deletes it. A busy store writes
+  no trail line, and any other kept-everything reason writes its line once
+  per working folder per reason per run of the app, so the trail stays
+  bounded now that sweeps are frequent. The delete door removes only the
+  zip, one `removeItem` per backup inside its loop with the sweep after the
+  loop: that is the seam where U5 puts `keepForUndo(stepID:checksums:writtenAt:)`
+  with `list(ofBackupNamed:zipURL:).checksums` before the zip leaves. Measured
+  on an Apple M4 Pro: one sweep of a store holding 10 small backups of a
+  300-picture course (310 files) takes about 385 ms, off the main actor. The lock is `flock` on the lock file, so
   a working folder reached through a symbolic link or in another case is one
   lock (tested).
 - **Two computers on one synced folder** (review W3). A picture computer B
@@ -14031,9 +14159,9 @@ piece 785b moves the automatic backups onto it. The code is
   an hour of sync lag, A deleted the picture and B's restore could not find
   it; after it, A keeps it and B's restore finds it. **No wait closes this race
   against a sync delay of any length:** if nothing of B's reaches A before A's
-  wait ends, the picture is deleted, and B's restore then names it as missing,
-  in words, before anything changes, and refuses when it was the only one
-  (measured in the harness).
+  wait ends, the picture is deleted, and B's restore goes ahead without it and
+  names it as not put back, by path, afterwards, and refuses with nothing
+  changed when none of the backup's pictures can be found (785b-6a).
 - **Undo's seam (#899).** Before a step deletes or moves a small backup,
   Undo calls `keepForUndo(stepID:checksums:writtenAt:)` with the backup's
   `list(ofBackupNamed:zipURL:).checksums`; when the step leaves the Undo list
@@ -14085,9 +14213,11 @@ piece 785b moves the automatic backups onto it. The code is
   (`SharedMediaList.pathParts`), and the writer DECODES the read-back list as
   a restore will before the zip is given its name: a list this version would
   refuse is never published. A Media name holding a backslash, legal on the
-  mac, is still refused by the path rule (it is a separator on Windows), so
-  such a course's small backup now fails in words and publishes nothing;
-  785b's fallback must handle that (below). A name that is not UTF-8 makes
+  mac, is still refused by the path rule (it is a separator on Windows); since
+  785b-2 the walk refuses it as `mediaNameCannotBeKept`, naming the picture or
+  folder, before anything is copied, so the read-back decode is reached by no
+  known name and stays as a guard. A caller handles it as a backup that
+  fails is handled today by that action (ANSWERS 1, 2026-12-06). A name that is not UTF-8 makes
   its folder unreadable rather than decoded with replacement characters and
   skipped (fix review M-c; APFS and exFAT cannot hold one).
 - **Rejected.** A guard on a store file's modification date (a copy keeps the
@@ -14102,12 +14232,11 @@ piece 785b moves the automatic backups onto it. The code is
   restore as the old one). Git, hard links, compressing the store, a store
   per course; a `.plantoirbackup` extension; reporting missing pictures after
   the swap instead of before it.
-- **For 785b: never fall back to an unbounded whole zip when a small backup
-  is refused.** A course with two loop links in Media stops a small backup in
+- **No fall-back to a whole zip when a small backup is refused** (785b-5b
+  built none): a course with two loop links in Media stops a small backup in
   11.2 s with `mediaHasTooManyEntries`; the whole zip of the same course did
   not finish in 100 s and left its `zip` orphaned and still looping (fix
-  review, measured). Issue #908 owns the whole zip's loop; until it lands, a
-  door that falls back must bound the whole zip or report the refusal.
+  review, measured). Issue #908 owns the pressed Back Up's loop.
 - **Known limits.** The two-computer race above. A clock set days forward
   deletes for real while it is forward and can end an Undo list's 61 days
   early (review M2). Since macOS 14 iCloud Drive keeps an evicted file under
@@ -14118,7 +14247,7 @@ piece 785b moves the automatic backups onto it. The code is
   backup does not (measured); attributes are not a teacher's content. A server that tells
   the two Unicode forms apart was not available to measure. Not measured on a
   real iCloud Drive folder, nor with tens of thousands of Media files.
-  Three more, measured by the pre-merge sweep (2026-11-13):
+  Two more, measured by the pre-merge sweep (2026-11-13):
   - **An Undo list is counted from its own written moment only**, not from
     when another computer first saw it, so a computer whose clock runs
     behind shortens it everywhere else (measured with the 31 days it then
@@ -14129,17 +14258,14 @@ piece 785b moves the automatic backups onto it. The code is
     pictures 15 days later, while B's step still had 30 days. The fourteen
     days' wait hides a clock up to about 15 days behind. #899's Undo piece
     decides whether to change it.
-  - **A first sight recorded while this computer's clock is far ahead is
-    kept.** `listsFirstSeen` has no guard against this computer's own
-    future, where `unneededSince` has one. With A's clock 400 days ahead
-    for the one sweep that first saw B's pending list, and B's zip never
-    arriving, the list was honoured until day 416.5 and the picture deleted
-    at day 431. It keeps and never loses.
   - **A Media name holding a backslash refuses every small backup of that
-    course** (the N1 bullet above): the backup fails as `zipFailed`, which
-    says the zip's list could not be read back, after the
-    Media files have been hashed and copied into the store and the pages
-    zipped. Nothing is published. 785b's fallback must handle it.
+    course** (the N1 bullet above). Since 785b-2 the refusal is
+    `mediaNameCannotBeKept`, naming the picture or folder, thrown by the walk
+    before the store or the backups folder is touched (until then it was
+    `zipFailed`, now `couldNotSave`, after every Media file had been copied
+    into the store).
+    Nothing is published. A caller handles it as a backup that fails is
+    handled today by that action (ANSWERS 1, 2026-12-06).
 
 **Where the space is shown.** The sidebar's Backups header carries the total
 once every backup has been measured; each backup's tooltip, its own pane and
@@ -17470,8 +17596,9 @@ interpolates a `relativePath` into a line).
 
 **Go** (`StartOfYearPreparation.carryOut`), in order: re-plan from disk and,
 if the plan differs from the one on screen, write nothing and show the new one
-with `changedSinceShown`; back the course up as the TEACHER's
-(`CourseArchiver.backUpCourse(madeBy: .teacher)`, file name unchanged) and
+with `changedSinceShown`; back the course up as Plantoir's own copy before an
+action (`CourseArchiver.backUpCourse(for: .beforeAnAction)`, a small backup:
+its file carries `_shared-media`, and the name it is listed by is unchanged) and
 refuse if that fails; stop the preview if one is running and no other program
 holds the course (#156 — then the preview is left up and the result says it
 was not rebuilt); write; hold the undo; write the trail line; start the preview
@@ -23814,8 +23941,8 @@ path ends `.MD` names the same page as `.md` (`deployedCases`); a fragment
 whose moment, and a segment whose number, is written in digits that are not
 ASCII is not one (`deployedCases`, and `stackCases` call
 `aSegmentNamedWithOtherDigits`; Windows' fragment pattern already says
-`[0-9]`, its segment pattern's `\d` still matches any Unicode digit, held
-under `Reason1004JournalReading`); and a step whose `madeAt` is not a moment
+`[0-9]`, and its segment pattern says `[0-9]` since #1045, which also took
+the three held rows off its ledger); and a step whose `madeAt` is not a moment
 is a barrier that carries the step before's time, so it is never pruned as
 old on its own (`stackCases` call `stepWithAMadeAtThatIsNotAMoment`). An
 unreadable `madeAt` read as the oldest moment would carry the same time,

@@ -163,8 +163,9 @@ enum ReferenceReplacer {
         /// it, or cannot tell (`ReferenceReplacer.obsidianHoldsIt`).
         var obsidianHoldsIt: @MainActor (_ coursePath: String) -> Bool
 
-        /// Makes the backup, and returns it.
-        var backUp: @MainActor (_ course: Course, _ coursesDirectoryURL: URL) async throws -> URL
+        /// Makes the backup, and returns it. Receives why the copy is made:
+        /// Plantoir's own, before replacing the course (785b-4).
+        var backUp: @MainActor (_ course: Course, _ coursesDirectoryURL: URL, _ occasion: BackupOccasion) async throws -> URL
 
         /// Checks the backup against the course on disk.
         var checkTheBackUp: @MainActor (_ backupURL: URL, _ courseURL: URL) async -> BackupCheck
@@ -193,9 +194,9 @@ enum ReferenceReplacer {
                     registryData: obsidianOpening.registryData()
                 )
             }
-            backUp = { course, coursesDirectoryURL in
+            backUp = { course, coursesDirectoryURL, occasion in
                 return try await CourseArchiver.backUpCourse(
-                    course, coursesDirectoryURL: coursesDirectoryURL, madeBy: .teacher
+                    course, coursesDirectoryURL: coursesDirectoryURL, for: occasion
                 )
             }
             checkTheBackUp = { backupURL, courseURL in
@@ -504,14 +505,15 @@ enum ReferenceReplacer {
         // 2. The backup.
         let backupURL: URL
         do {
-            backupURL = try await world.backUp(old, coursesDirectoryURL)
+            backupURL = try await world.backUp(old, coursesDirectoryURL, .beforeAnAction)
         } catch {
-            // The code `zip` stopped with, never its own words: they name
-            // the file it could not read, and a page's file name is its title.
-            let code: Int = (error as NSError).code
+            // The copy is a small backup (785b-5b): its writer has already
+            // put why on the trail ("backup could not be saved"), so this
+            // line only points there; the error's code is a case number of
+            // `SharedMediaStore.Problem`, which says nothing to support.
             throw ReferenceReplacer.givingUp(
                 .couldNotBackUp(course: course), asked: asked, group: group, stagingURL: stagingURL,
-                world: world, detail: "the backup could not be written (code \(code))"
+                world: world, detail: "the backup could not be written (the backup could not be saved line says why)"
             )
         }
 
@@ -729,7 +731,7 @@ enum ReferenceReplacer {
         courseDirectoryPath: String,
         mayBeMissing: [String]
     ) async -> BackupCheck {
-        guard let listing = ReferenceReplacer.zipListing(atPath: backupPath) else {
+        guard let listing = ReferenceReplacer.namesABackupHolds(atPath: backupPath) else {
             return .couldNotBeRead
         }
         return ReferenceReplacer.compare(
@@ -737,6 +739,51 @@ enum ReferenceReplacer {
             courseDirectoryURL: URL(fileURLWithPath: courseDirectoryPath),
             mayBeMissing: mayBeMissing
         )
+    }
+
+    /// The names a backup holds, as `compare` reads them, or nil when it
+    /// could not be read: the zip's own names and, for a small backup, each
+    /// picture its list names that the store of the working folder it sits
+    /// in holds, checked against its checksum, named as the zip would name
+    /// it (its own top folder, then the list's path). A small backup holds
+    /// the old course only when the store holds every picture (#785 plan
+    /// review, amendment 2; 785b-6d). The one reader of `zipListing`, so
+    /// the replace's check and the settle read a backup the same way.
+    nonisolated static func namesABackupHolds(atPath zipPath: String) -> [String]? {
+        guard var names = ReferenceReplacer.zipListing(atPath: zipPath) else {
+            return nil
+        }
+        if !names.contains(SharedMediaList.nameInsideTheZip) {
+            return names
+        }
+        let zipURL: URL = URL(fileURLWithPath: zipPath)
+        guard let list = try? SharedMediaStore.list(insideZipAt: zipURL) else {
+            return nil
+        }
+        guard let topFolder = ReferenceReplacer.topFolder(of: names) else {
+            return names
+        }
+        var notHeld: Set<String> = []
+        for path in SharedMediaStore.forBackup(at: zipURL).pathsNotHeld(by: list) {
+            notHeld.insert(path)
+        }
+        for file in list.media {
+            if !notHeld.contains(file.path) {
+                names.append(topFolder + "/" + file.path)
+            }
+        }
+        return names
+    }
+
+    /// The folder a zip's names begin with: what comes before the first `/`
+    /// of the first name that has one, or nil when no name has one.
+    nonisolated static func topFolder(of names: [String]) -> String? {
+        for name in names {
+            if let slash = name.firstIndex(of: "/") {
+                return String(name[..<slash])
+            }
+        }
+        return nil
     }
 
     /// Every name in a zip, or nil when it could not be listed.
@@ -1078,7 +1125,7 @@ enum ReferenceReplacer {
             mayBeMissing.append(ObsidianAddOns.settingsFolderName + "/plugins/" + name)
         }
         for backup in backups {
-            guard let names = ReferenceReplacer.zipListing(atPath: backup.fileURL.path) else {
+            guard let names = ReferenceReplacer.namesABackupHolds(atPath: backup.fileURL.path) else {
                 continue
             }
             let check: BackupCheck = ReferenceReplacer.compare(

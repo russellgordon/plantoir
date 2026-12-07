@@ -57,31 +57,41 @@ nonisolated enum ReferenceImportWording {
 
     // MARK: - When a backup or archive zip cannot be used (#572)
 
+    // Each sentence names the zip as `BackupItem.nameAsShown` gives it: a
+    // small backup chosen from the Backups list by its whole twin's name,
+    // any other zip by its own (785b-5a-2, review 1 M1). The trail keeps
+    // the real file name.
+
     /// The zip could not be read at all.
     static func zipCouldNotBeOpened(zip: String) -> String {
+        let zip: String = BackupItem.nameAsShown(zip)
         return "\(zip) could not be opened. It may be damaged, or it may not be a zip file."
     }
 
     /// The zip would put files outside its own folder, or holds links to
     /// other places. Nothing is taken from it.
     static func zipIsNotSafeToOpen(zip: String) -> String {
+        let zip: String = BackupItem.nameAsShown(zip)
         return "\(zip) holds files that would be put outside its own folder, or shortcuts to "
             + "other places, so nothing was taken from it."
     }
 
     /// The zip opened, and it holds more than one course.
     static func zipHoldsSeveralCourses(zip: String) -> String {
+        let zip: String = BackupItem.nameAsShown(zip)
         return "\(zip) holds more than one course. Choose a backup or an archive of one course."
     }
 
     /// The zip unpacks to far more than any course holds: too many files,
     /// too many bytes, or a zip that grows far more than a course does.
     static func zipIsFarLargerThanACourse(zip: String) -> String {
+        let zip: String = BackupItem.nameAsShown(zip)
         return "\(zip) would unpack to far more than any course holds, so nothing was taken from it."
     }
 
     /// This Mac has not the room to unpack the zip and copy the course in.
     static func zipNeedsMoreRoom(zip: String, size: String) -> String {
+        let zip: String = BackupItem.nameAsShown(zip)
         return "There is not enough free space on this Mac to bring in \(zip), which unpacks to "
             + "\(size). Make some room and try again."
     }
@@ -96,6 +106,7 @@ nonisolated enum ReferenceImportWording {
 
     /// The zip opened, and there is not one course folder inside it.
     static func zipHoldsNoCourse(zip: String) -> String {
+        let zip: String = BackupItem.nameAsShown(zip)
         return "\(zip) does not hold a course. Choose a backup or an archive of a whole course, "
             + "or a folder."
     }

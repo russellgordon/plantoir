@@ -1,0 +1,49 @@
+== M1
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaSweepDoorTests.swift:125: error: -[QuartzTeachersTests.SharedMediaSweepDoorTests testAPictureAnyRemainingBackupNeedsSurvivesEveryDoor] : XCTAssertFalse failed - q, needed by A alone, is gone after the door one
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaSweepDoorTests.swift:125: error: -[QuartzTeachersTests.SharedMediaSweepDoorTests testAPictureAnyRemainingBackupNeedsSurvivesEveryDoor] : XCTAssertFalse failed - q, needed by A alone, is gone after the door several
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaSweepDoorTests.swift:48: error: -[QuartzTeachersTests.SharedMediaSweepDoorTests testDeletingOneBackupIsFollowedByOneSweep] : XCTAssertFalse failed - q, needed by A alone, is gone
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaSweepDoorTests.swift:59: error: -[QuartzTeachersTests.SharedMediaSweepDoorTests testDeletingSeveralIsFollowedByOneSweep] : XCTAssertEqual failed: ("7") is not equal to ("8") - one sweep for the whole delete, not one per backup
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaSweepDoorTests.swift:61: error: -[QuartzTeachersTests.SharedMediaSweepDoorTests testDeletingSeveralIsFollowedByOneSweep] : XCTAssertFalse failed - q, needed by A alone, is gone
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaSweepDoorTests.swift:148: error: -[QuartzTeachersTests.SharedMediaSweepDoorTests testNothingIsDeletedWhenAListCannotBeRead] : XCTAssertEqual failed: ("0") is not equal to ("1") - one kept-everything line
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaSweepDoorTests.swift:151: error: -[QuartzTeachersTests.SharedMediaSweepDoorTests testNothingIsDeletedWhenAListCannotBeRead] : XCTAssertEqual failed: ("0") is not equal to ("1") - the same reason in the same folder is not written again
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaSweepDoorTests.swift:165: error: -[QuartzTeachersTests.SharedMediaSweepDoorTests testTheSweepNeverWaitsForTheLock] : XCTUnwrap failed: expected non-nil value of type "Task<SweepResult, Never>" - a sweep was started
+	 Executed 8 tests, with 8 failures (0 unexpected) in 15.100 (15.103) seconds
+	 Executed 8 tests, with 8 failures (0 unexpected) in 15.100 (15.104) seconds
+== M2
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaSweepDoorTests.swift:125: error: -[QuartzTeachersTests.SharedMediaSweepDoorTests testAPictureAnyRemainingBackupNeedsSurvivesEveryDoor] : XCTAssertFalse failed - q, needed by A alone, is gone after the door prune
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaSweepDoorTests.swift:76: error: -[QuartzTeachersTests.SharedMediaSweepDoorTests testPruningIsFollowedByOneSweep] : XCTAssertFalse failed - q, needed by A alone, is gone
+	 Executed 8 tests, with 2 failures (0 unexpected) in 14.194 (14.198) seconds
+== M3
+	 Executed 8 tests, with 0 failures (0 unexpected) in 15.237 (15.241) seconds
+	 Executed 8 tests, with 0 failures (0 unexpected) in 15.237 (15.242) seconds
+== M4
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaSweepDoorTests.swift:125: error: -[QuartzTeachersTests.SharedMediaSweepDoorTests testAPictureAnyRemainingBackupNeedsSurvivesEveryDoor] : XCTAssertFalse failed - q, needed by A alone, is gone after the door several
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaSweepDoorTests.swift:59: error: -[QuartzTeachersTests.SharedMediaSweepDoorTests testDeletingSeveralIsFollowedByOneSweep] : XCTAssertEqual failed: ("13") is not equal to ("12") - one sweep for the whole delete, not one per backup
+	 Executed 8 tests, with 2 failures (0 unexpected) in 15.207 (15.211) seconds
+	 Executed 8 tests, with 2 failures (0 unexpected) in 15.207 (15.212) seconds
+== M3
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaSweepDoorTests.swift:53: error: -[QuartzTeachersTests.SharedMediaSweepDoorTests testDeletingOneBackupIsFollowedByOneSweep] : XCTAssertEqual failed: ("[true]") is not equal to ("[false]") - one sweep, started after the zip was gone
+	 Executed 8 tests, with 1 failure (0 unexpected) in 16.020 (16.026) seconds
+	 Executed 8 tests, with 1 failure (0 unexpected) in 16.020 (16.027) seconds
+== M5
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaSweepDoorTests.swift:177: error: -[QuartzTeachersTests.SharedMediaSweepDoorTests testTheSweepNeverWaitsForTheLock] : XCTAssertFalse failed - a busy store writes no trail line
+	 Executed 8 tests, with 1 failure (0 unexpected) in 15.671 (15.675) seconds
+	 Executed 8 tests, with 1 failure (0 unexpected) in 15.671 (15.676) seconds
+	 Executed 8 tests, with 1 failure (0 unexpected) in 15.671 (15.677) seconds
+== M6
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaContractTests.swift:105: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("Optional(61)") is not equal to ("Optional(1)")
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaContractTests.swift:140: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("["cc/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"]") is not equal to ("[]") - an Undo list from another computer, written 10 days ago, keeps its files: recorded as unneeded
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaContractTests.swift:142: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("["undo0"]") is not equal to ("[]") - an Undo list from another computer, written 10 days ago, keeps its files: lists removed
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaContractTests.swift:131: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("["cc/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"]") is not equal to ("[]") - an Undo list written 40 days ago still keeps its files: the journal keeps a step on the disk for 60 days, 30 offered and a grace of 30 for a clock set wrong (#899): deleted
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaContractTests.swift:142: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("["undo0"]") is not equal to ("[]") - an Undo list written 40 days ago still keeps its files: the journal keeps a step on the disk for 60 days, 30 offered and a grace of 30 for a clock set wrong (#899): lists removed
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaContractTests.swift:131: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("["cc/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"]") is not equal to ("[]") - an Undo list with no zip of its own is honoured as an Undo list, not removed as an orphan: deleted
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaContractTests.swift:142: error: -[QuartzTeachersTests.SharedMediaContractTests testEverySweepCaseIsDecidedAsTheContractSays] : XCTAssertEqual failed: ("["undo0", "withoutZip0"]") is not equal to ("["withoutZip0"]") - an Undo list with no zip of its own is honoured as an Undo list, not removed as an orphan: lists removed
+	 Executed 19 tests, with 7 failures (0 unexpected) in 0.217 (0.221) seconds
+	 Executed 19 tests, with 7 failures (0 unexpected) in 0.217 (0.222) seconds
+== M7
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaSweepDoorTests.swift:185: error: -[QuartzTeachersTests.SharedMediaSweepDoorTests testTheSweepRunsOffTheMainThread] : XCTAssertEqual failed: ("Optional(true)") is not equal to ("Optional(false)")
+	 Executed 8 tests, with 1 failure (0 unexpected) in 13.862 (13.864) seconds
+	 Executed 8 tests, with 1 failure (0 unexpected) in 13.862 (13.865) seconds
+== M8 (review 1, L1: forgetWhenFoundUnneeded removed from step 3)
+/Users/russellgordon/plantoir/wt-785b-8/mac-app/Tests/QuartzTeachersTests/SharedMediaSweepDoorTests.swift:211: error: -[QuartzTeachersTests.SharedMediaSweepDoorTests testAPictureListedAgainWaitsAgainAfterItsBackupIsDeleted] : XCTAssertTrue failed - x waits again from the delete's sweep, not from 15 days ago
+	 Executed 9 tests, with 1 failure (0 unexpected) in 15.075 (15.078) seconds

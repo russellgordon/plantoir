@@ -25,7 +25,7 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         let name: String = try XCTUnwrap(testCase["name"] as? String)
         let fault: [String: Any] = (testCase["fault"] as? [String: Any]) ?? [:]
         let fixture: WholeCourseFixture = try WholeCourseFixture(
-            smallBackupMarker: fault["smallBackupMarker"] as? Bool ?? false,
+            smallBackupNoPicturesFound: fault["smallBackupNoPicturesFound"] as? Bool ?? false,
             backupSettingsUnreadable: fault["backupSettingsUnreadable"] as? Bool ?? false
         )
         defer { fixture.tearDown() }
@@ -345,7 +345,7 @@ final class RestoreWholeCourseContractTests: XCTestCase {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let facts: [String: Any] = try XCTUnwrap(testCase["facts"] as? [String: Any], name)
             var given: WholeCourseRestore.RefusalFacts = WholeCourseRestore.RefusalFacts()
-            // Missing is false: the Mac's only until Windows' W8 (#909).
+            // Missing is false: the clause now holds on both platforms (Windows since W8b-19a2).
             given.folderRenameUnderWay = facts["folderRenameUnderWay"] as? Bool ?? false
             if given.folderRenameUnderWay {
                 renameCases += 1
@@ -417,6 +417,15 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         for testCase in try XCTUnwrap(block["reasonCases"] as? [[String: Any]]) {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let given: [String: Any] = try XCTUnwrap(testCase["error"] as? [String: Any], name)
+            // 785b-6b: the unpacker's own words name the backup's file, so
+            // the reason is a fixed one, never theirs.
+            if let unpackerSaid = given["unpacker"] as? String {
+                let reason: String = try XCTUnwrap(testCase["reason"] as? String, name)
+                XCTAssertEqual(RestoreSwap.reasonWhenTheUnpackerFails, reason, name)
+                XCTAssertFalse(reason.contains("/"), name)
+                XCTAssertTrue(unpackerSaid.contains("_backups"), "the row shows words that name a backup's file")
+                continue
+            }
             var error: Error = NSError(domain: "test", code: 0)
             if let code = given["posix"] as? Int {
                 error = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError, userInfo: [
@@ -536,6 +545,29 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         XCTAssertEqual(RestoreWholeCourseWording.confirmKeptWithItsBackups(course: "ICS3U"), try filled("confirmKeptWithItsBackups"))
         XCTAssertEqual(RestoreWholeCourseWording.confirmNoCourseFolder(course: "ICS3U"), try filled("confirmNoCourseFolder"))
         XCTAssertEqual(RestoreWholeCourseWording.keptFoldersTake(size: "3.4 MB"), try filled("keptFoldersTake", size: "3.4 MB"))
+        // 785b-6b: the pictures a restore could not put back, each by its
+        // path inside Media, quoted and joined as a short list is.
+        let picturesTemplate: String = try XCTUnwrap(wording["picturesNotPutBack"] as? String, "picturesNotPutBack")
+        // 785b-5b0 (review 1, L3): one picture has a sentence of its own.
+        let onePictureTemplate: String = try XCTUnwrap(wording["onePictureNotPutBack"] as? String, "onePictureNotPutBack")
+        XCTAssertEqual(
+            RestoreWholeCourseWording.picturesNotPutBack(paths: ["Media/unit 2/graph.png"]),
+            onePictureTemplate.replacingOccurrences(of: "{PICTURE}", with: "\"unit 2/graph.png\"")
+        )
+        XCTAssertEqual(
+            RestoreWholeCourseWording.picturesNotPutBack(paths: ["Media/diagram.png", "Media/c.png"]),
+            picturesTemplate.replacingOccurrences(of: "{PICTURES}", with: "\"diagram.png\" and \"c.png\"")
+        )
+        for word in ["store", "shared", "checksum", "list", "sweep"] {
+            XCTAssertFalse(onePictureTemplate.lowercased().contains(word), "THE MODEL line 4: no \(word)")
+        }
+        XCTAssertEqual(
+            RestoreWholeCourseWording.picturesNotPutBack(paths: ["Media/diagram.png", "Media/unit 2/graph.png", "Media/c.png"]),
+            picturesTemplate.replacingOccurrences(of: "{PICTURES}", with: "\"diagram.png\", \"unit 2/graph.png\" and \"c.png\"")
+        )
+        for word in ["store", "shared", "checksum", "list", "sweep"] {
+            XCTAssertFalse(picturesTemplate.lowercased().contains(word), "THE MODEL line 4: no \(word)")
+        }
 
         // The joins, as wording.joins says.
         XCTAssertEqual(
@@ -603,12 +635,15 @@ struct WholeCourseFixture {
 
     // MARK: - Initializer
 
-    init(smallBackupMarker: Bool = false, backupSettingsUnreadable: Bool = false, reference: Bool = false) throws {
+    /// `smallBackupNoPicturesFound` makes the backup a REAL small backup
+    /// (`SharedMediaStore.writeSmallBackup`, into `courses/_backups/ICS3U/`)
+    /// of a course holding `Media/diagram.png`, whose store's `files/` is
+    /// then emptied: a small backup none of whose pictures can be found.
+    init(smallBackupNoPicturesFound: Bool = false, backupSettingsUnreadable: Bool = false, reference: Bool = false) throws {
         let fileManager: FileManager = FileManager.default
         rootURL = fileManager.temporaryDirectory.appendingPathComponent("restore-909-\(UUID().uuidString)")
         coursesDirectoryURL = rootURL.appendingPathComponent("courses")
         courseURL = coursesDirectoryURL.appendingPathComponent("ICS3U")
-        zipURL = rootURL.appendingPathComponent("ICS3U_backup_2026-11-13_201500.zip")
         previousTrail = ActivityTrail.store
         ActivityTrail.store = ProblemReportStore(folderURL: rootURL.appendingPathComponent("trail"))
 
@@ -617,18 +652,33 @@ struct WholeCourseFixture {
         if backupSettingsUnreadable {
             try Data("not settings".utf8).write(to: then.appendingPathComponent("ICS3U/course_config.json"))
         }
-        backupFiles = try WholeCourseFixture.snapshot(of: then.appendingPathComponent("ICS3U"))
-        var arguments: [String] = ["-r", "-q", "-X", zipURL.path, "ICS3U"]
-        if smallBackupMarker {
-            try Data("{}".utf8).write(to: then.appendingPathComponent(SharedMediaList.nameInsideTheZip))
-            arguments.append(SharedMediaList.nameInsideTheZip)
+        if smallBackupNoPicturesFound {
+            let picture: URL = then.appendingPathComponent("ICS3U/Media/diagram.png")
+            try fileManager.createDirectory(at: picture.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("BACKUP diagram\n".utf8).write(to: picture)
         }
-        let zip: Process = Process()
-        zip.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
-        zip.arguments = arguments
-        zip.currentDirectoryURL = then
-        try zip.run()
-        zip.waitUntilExit()
+        backupFiles = try WholeCourseFixture.snapshot(of: then.appendingPathComponent("ICS3U"))
+        if smallBackupNoPicturesFound {
+            let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: coursesDirectoryURL)
+            let course: URL = then.appendingPathComponent("ICS3U")
+            let written: SharedMediaStore.Written = try store.writeSmallBackup(
+                courseFolderURL: course, courseCode: "ICS3U",
+                zipName: "ICS3U_backup_2026-11-13_201500_menu-section1_shared-media.zip",
+                rules: CourseArchiver.archiveRules(forFolderAt: course)
+            )
+            zipURL = written.zipURL
+            for name in try fileManager.contentsOfDirectory(atPath: store.filesURL.path) {
+                try fileManager.removeItem(at: store.filesURL.appendingPathComponent(name))
+            }
+        } else {
+            zipURL = rootURL.appendingPathComponent("ICS3U_backup_2026-11-13_201500.zip")
+            let zip: Process = Process()
+            zip.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
+            zip.arguments = ["-r", "-q", "-X", zipURL.path, "ICS3U"]
+            zip.currentDirectoryURL = then
+            try zip.run()
+            zip.waitUntilExit()
+        }
         try fileManager.removeItem(at: then)
 
         try WholeCourseFixture.writeCourse(at: courseURL, tag: "LIVE", reference: reference)

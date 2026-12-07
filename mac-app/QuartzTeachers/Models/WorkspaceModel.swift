@@ -1263,6 +1263,12 @@ class WorkspaceModel {
         rememberedBookmark = RememberedFolder.make(for: url).bookmark
         reloadCourses()
         sweepScheduledDeploysThatAreTooLate(inWorkingFolder: url)
+        // One sweep of the backups' pictures (785b-8): catches a backup
+        // removed outside Plantoir, and is one of the later sweeps the
+        // rule's day of waiting needs before space comes back.
+        if let coursesDirectoryURL {
+            SharedMediaSweeping.start(coursesDirectoryURL: coursesDirectoryURL)
+        }
         WorkspaceModel.watchTheLeasesOfTheOpenFolders()
     }
 
@@ -2487,10 +2493,10 @@ class WorkspaceModel {
             return
         }
         do {
-            try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL)
+            try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: .teacherPressedBackUp)
         } catch {
             backupProblemTitle = BackupProblemTitle.backingUp(course.displayCode)
-            backupProblem = error.localizedDescription
+            backupProblem = CourseArchiver.sentenceForAFailedBackUp(courseCode: course.code, error: error)
             return
         }
         isShowingBackups = true
@@ -3410,11 +3416,23 @@ class WorkspaceModel {
                 continue
             }
             do {
+                // Only the zip leaves here; its pictures and its list in the
+                // store are the sweep's, started once after this loop
+                // (785b-8). U5 inserts, BEFORE this removal,
+                // `SharedMediaStore.keepForUndo(stepID:checksums:writtenAt:)`
+                // with `list(ofBackupNamed:zipURL:).checksums`, so the sweep
+                // keeps the pictures while the step is on the Undo list.
                 try FileManager.default.removeItem(at: item.fileURL)
                 deleted.append(item)
             } catch {
                 failed.append((item: item, reason: error.localizedDescription))
             }
+        }
+
+        // ONE sweep for the whole delete, after every zip is gone (785b-8):
+        // the only way a picture a deleted small backup listed leaves the disk.
+        if !deleted.isEmpty, let coursesDirectoryURL {
+            SharedMediaSweeping.start(coursesDirectoryURL: coursesDirectoryURL)
         }
 
         let deletion: BackupDeletion = BackupDeletion(

@@ -213,6 +213,88 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
         XCTAssertEqual(workspace.wholeCourseRestoreConfirmation(for: item), RestoreWholeCourseWording.confirmNoCourseFolder(course: "ICS3U"))
     }
 
+    // MARK: - Functions: what the teacher is told (785b-6b)
+
+    /// Some of a small backup's pictures could not be found: the restore
+    /// goes ahead, and the alert that says the course is restored names
+    /// them by their path inside Media, in the contract's sentence, with no
+    /// word of how pictures are kept and no backup's file name. The trail
+    /// keeps the count only.
+    func testTheRestoredAlertNamesThePicturesNotPutBack() async throws {
+        let small: SmallBackupFixture = try SmallBackupFixture()
+        defer { small.fixture.tearDown() }
+        try FileManager.default.removeItem(at: small.store.fileURL(forChecksum: SmallBackupFixture.checksum(SmallBackupFixture.graph)))
+        try FileManager.default.removeItem(at: small.fixture.courseURL.appendingPathComponent("Media/unit 2/graph.png"))
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: small.fixture)
+
+        await workspace.restoreBackup(try small.item())
+
+        let said: String = try XCTUnwrap(workspace.backupProblem, "the restored alert is shown")
+        XCTAssertEqual(workspace.backupProblemTitle, RestoreWholeCourseWording.restoredTitle(course: "ICS3U"))
+        let wording: [String: Any] = try XCTUnwrap(RestoreWholeCourseContractTests.block()["wording"] as? [String: Any])
+        let template: String = try XCTUnwrap(wording["onePictureNotPutBack"] as? String, "the contract's sentence")
+        let expected: String = template.replacingOccurrences(of: "{PICTURE}", with: "\"unit 2/graph.png\"")
+        XCTAssertTrue(said.contains(expected), said)
+        let mechanism: [String] = ["shared", "store", "checksum", "list", "sweep", "_backup_", ".zip"]
+        for word in mechanism {
+            XCTAssertFalse(said.lowercased().contains(word), "no \(word) in: \(said)")
+        }
+        XCTAssertEqual(try Data(contentsOf: small.fixture.courseURL.appendingPathComponent("Media/diagram.png")), SmallBackupFixture.diagram)
+        let trail: String = small.fixture.trailText()
+        XCTAssertTrue(trail.contains("1 of 2 Media files could not be found"), trail)
+        XCTAssertFalse(trail.contains("graph"), "no picture's name on the trail: \(trail)")
+        XCTAssertFalse(trail.contains("diagram"), "no picture's name on the trail: \(trail)")
+    }
+
+    /// A guard: every picture found, so nothing is said about pictures, and
+    /// the restored alert is shown only when something was kept, as before.
+    func testAllPicturesPutBackSaysNothingAboutPictures() async throws {
+        let small: SmallBackupFixture = try SmallBackupFixture()
+        defer { small.fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: small.fixture)
+
+        await workspace.restoreBackup(try small.item())
+
+        XCTAssertNil(workspace.backupProblem, workspace.backupProblem ?? "")
+        XCTAssertEqual(try Data(contentsOf: small.fixture.courseURL.appendingPathComponent("Media/unit 2/graph.png")), SmallBackupFixture.graph)
+    }
+
+    /// A file named like a small backup that is not a zip: the alert gives
+    /// the contract's reason, never the unpacker's own words (which begin
+    /// with the backup's real path); those go to the trail.
+    func testAnUnreadableBackupIsNotNamedByTheUnpackersWords() async throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let notAZip: URL = fixture.zipURL.deletingLastPathComponent()
+            .appendingPathComponent("ICS3U_backup_2026-12-06_101500_menu-section1_shared-media.zip")
+        try Data("this is not a zip file\n".utf8).write(to: notAZip)
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let item: BackupItem = try XCTUnwrap(BackupItem.from(fileURL: notAZip, courseCode: "ICS3U"))
+
+        await workspace.restoreBackup(item)
+
+        let said: String = try XCTUnwrap(workspace.backupProblem, "the restore is refused in words")
+        var contractReason: String? = nil
+        let block: [String: Any] = try RestoreWholeCourseContractTests.block()
+        for row in try XCTUnwrap(block["reasonCases"] as? [[String: Any]]) {
+            if let given = row["error"] as? [String: Any], given["unpacker"] != nil {
+                contractReason = row["reason"] as? String
+            }
+        }
+        let reason: String = try XCTUnwrap(contractReason, "the contract's reason for what the unpacker said")
+        XCTAssertTrue(said.contains(reason), said)
+        let neverShown: [String] = ["/", "_backups", "_shared-media", "ditto", "PKZip"]
+        for word in neverShown {
+            XCTAssertFalse(said.contains(word), "no \(word) in: \(said)")
+        }
+        var leftLine: String = ""
+        for line in fixture.trailText().components(separatedBy: "\n") where line.contains("did not go ahead") {
+            leftLine = line
+        }
+        XCTAssertTrue(leftLine.contains(notAZip.lastPathComponent), fixture.trailText())
+        XCTAssertTrue(leftLine.contains("ditto"), "the unpacker's words are on the trail: \(fixture.trailText())")
+    }
+
     // MARK: - Helpers
 
     /// A window's model on the fixture's working folder.

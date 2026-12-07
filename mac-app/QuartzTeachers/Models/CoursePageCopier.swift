@@ -977,7 +977,8 @@ nonisolated enum CoursePageCopier {
         return try await CourseArchiver.backingUp(
             courseDirectoryPath: courseDirectoryPath,
             code: code,
-            coursesDirectoryPath: coursesDirectoryPath
+            coursesDirectoryPath: coursesDirectoryPath,
+            for: .beforeAnAction
         )
     }
 

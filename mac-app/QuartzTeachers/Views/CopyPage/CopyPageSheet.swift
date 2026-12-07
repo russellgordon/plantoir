@@ -131,12 +131,9 @@ struct CopyPageSheet: View {
                 course: destinationCourse.displayCode
             )
         }
-        if let workspaceURL = workspace.workspaceURL,
-           CourseActivity.coursePublishIsRunning(
-            folderPath: workspaceURL.path, courseCode: destinationCourse.code
-           ) {
-            return CopyPageWording.thatCourseIsDeployingRightNow(
-                course: destinationCourse.displayCode
+        if let workspaceURL = workspace.workspaceURL {
+            return CopyPageSheet.whyTheDestinationWaits(
+                workspacePath: workspaceURL.path, destination: destinationCourse
             )
         }
         return nil
@@ -397,6 +394,19 @@ struct CopyPageSheet: View {
 
     // MARK: - Functions
 
+    /// Why the course a page would be copied INTO cannot take it right now,
+    /// or nil: while a Rename folder holds it (#1065, asked first, as
+    /// `CourseActivity.structuralHoldReason` asks it), then while it deploys.
+    static func whyTheDestinationWaits(workspacePath: String, destination: Course) -> String? {
+        if CourseActivity.courseIsRenamingAFolder(folderPath: workspacePath, courseCode: destination.code) {
+            return CourseActivity.folderRenameIsUnderWay(course: destination.displayCode)
+        }
+        if CourseActivity.coursePublishIsRunning(folderPath: workspacePath, courseCode: destination.code) {
+            return CopyPageWording.thatCourseIsDeployingRightNow(course: destination.displayCode)
+        }
+        return nil
+    }
+
     /// What a skip reads as. The sentence is chosen here rather than carried
     /// on the skip, so the rule and the wording stay in separate places.
     static func sentence(for skip: CopySkip, couldNotBeRemoved: [String] = []) -> String {
@@ -557,10 +567,10 @@ struct CopyPageSheet: View {
                     )
                     backupFileName = backupURL.lastPathComponent
                 } catch {
-                    // NEVER the file system's own words: the one error that
-                    // reaches here carried `/usr/bin/zip`'s stderr and the
-                    // word "archive", which is machinery a teacher has never
-                    // met.
+                    // NEVER the error's own words: they are the backup
+                    // writer's machinery, which a teacher has never met, and
+                    // the writer has already put them on the trail
+                    // ("backup could not be saved").
                     stage = .choosing
                     problem = CopyPageWording.theCopyOfTheCourseCouldNotBeSaved(
                         course: destinationCourse.displayCode

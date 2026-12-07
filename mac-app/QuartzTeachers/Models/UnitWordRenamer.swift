@@ -362,7 +362,9 @@ nonisolated enum UnitWordRenamer {
         if let problem = plan.problems.first {
             throw UnitWordRenameProblem(sentence: problem, pagesRenamed: 0, linksRewritten: 0, changedTheCourse: false)
         }
-        let backupURL: URL = try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL)
+        let backupURL: URL = try await CourseArchiver.backUpCourse(
+            course, coursesDirectoryURL: coursesDirectoryURL, for: .beforeAnAction
+        )
         return try carryOut(plan, texts: texts, facts: facts(for: course), backupURL: backupURL)
     }
 

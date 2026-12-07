@@ -25,6 +25,7 @@ final class ReferenceReplacerTests: XCTestCase {
 
         var steps: [String] = []
         var obsidianAsked: Int = 0
+        var occasions: [BackupOccasion] = []
     }
 
     // MARK: - Stored properties
@@ -353,7 +354,7 @@ final class ReferenceReplacerTests: XCTestCase {
         )
         ReferenceLock.clearLock(at: oldURL)
         try Data("x".utf8).write(to: oldURL.appendingPathComponent(".DS_Store"))
-        let plain: URL = try await CourseArchiver.backUpCourse(old, coursesDirectoryURL: coursesDirectoryURL)
+        let plain: URL = try await CourseArchiver.backUpCourse(old, coursesDirectoryURL: coursesDirectoryURL, for: .teacherPressedBackUp)
         let plainCheck: ReferenceReplacer.BackupCheck = await ReferenceReplacer.checkTheBackUp(plain, against: oldURL)
         guard case .holdsTheCourse(let files, let pages, _) = plainCheck else {
             return XCTFail("An ordinary backup was not taken as holding the course: \(plainCheck)")
@@ -364,7 +365,7 @@ final class ReferenceReplacerTests: XCTestCase {
         let build: URL = oldURL.appendingPathComponent("build")
         try FileManager.default.createDirectory(at: build, withIntermediateDirectories: true)
         try Data("A teacher's notes.\n".utf8).write(to: build.appendingPathComponent("Notes.md"))
-        let second: URL = try await CourseArchiver.backUpCourse(old, coursesDirectoryURL: coursesDirectoryURL)
+        let second: URL = try await CourseArchiver.backUpCourse(old, coursesDirectoryURL: coursesDirectoryURL, for: .teacherPressedBackUp)
         let check: ReferenceReplacer.BackupCheck = await ReferenceReplacer.checkTheBackUp(second, against: oldURL)
         XCTAssertEqual(check, .isMissing(count: 1))
     }
@@ -388,7 +389,7 @@ final class ReferenceReplacerTests: XCTestCase {
         for name in names {
             let pageURL: URL = oldURL.appendingPathComponent("Lessons").appendingPathComponent(name)
             try Data("A page.\n".utf8).write(to: pageURL)
-            let backupURL: URL = try await CourseArchiver.backUpCourse(old, coursesDirectoryURL: coursesDirectoryURL)
+            let backupURL: URL = try await CourseArchiver.backUpCourse(old, coursesDirectoryURL: coursesDirectoryURL, for: .teacherPressedBackUp)
             let check: ReferenceReplacer.BackupCheck = await ReferenceReplacer.World().checkTheBackUp(backupURL, oldURL)
             guard case .holdsTheCourse = check else {
                 XCTFail("\(name): its real backup was not taken as holding the course: \(check)")
@@ -413,7 +414,7 @@ final class ReferenceReplacerTests: XCTestCase {
         )
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
-            let backupURL: URL = try await CourseArchiver.backUpCourse(old, coursesDirectoryURL: coursesDirectoryURL)
+            let backupURL: URL = try await CourseArchiver.backUpCourse(old, coursesDirectoryURL: coursesDirectoryURL, for: .teacherPressedBackUp)
             let whole: Data = try Data(contentsOf: backupURL)
             var kept: Data = Data()
             if let cutTo = testCase["cutTo"] as? Int {
@@ -527,14 +528,15 @@ final class ReferenceReplacerTests: XCTestCase {
             }
             return obsidian == "afterTheBackUp" && recorder.obsidianAsked == 2
         }
-        world.backUp = { course, coursesDirectoryURL in
+        world.backUp = { course, coursesDirectoryURL, occasion in
+            recorder.occasions.append(occasion)
             if failAt == "backUp" {
                 recorder.steps.append("backUp:fails")
                 throw NSError(domain: "test", code: 28, userInfo: [NSLocalizedDescriptionKey: "The disk is full."])
             }
             recorder.steps.append("backUp")
             let made: URL = try await CourseArchiver.backUpCourse(
-                course, coursesDirectoryURL: coursesDirectoryURL, madeBy: .teacher
+                course, coursesDirectoryURL: coursesDirectoryURL, for: occasion
             )
             if leavesTheShelf {
                 // Its settings, which are never locked, edited to say it is
@@ -599,6 +601,10 @@ final class ReferenceReplacerTests: XCTestCase {
         ReferenceStaging.giveBack("ICS3U-2025", inCoursesDirectory: coursesDirectoryURL)
 
         XCTAssertEqual(recorder.steps, try XCTUnwrap(expect["steps"] as? [String]), "\(name): the steps")
+        // The copy saved before replacing the course is Plantoir's own (785b-4).
+        for occasion in recorder.occasions {
+            XCTAssertEqual(occasion, .beforeAnAction, "\(name): the copy is saved before an action")
+        }
         XCTAssertEqual(said, expect["said"] as? String, "\(name): what was said")
 
         // Where the old course is now.
@@ -988,7 +994,7 @@ final class ReferenceReplacerTests: XCTestCase {
             live = course
         }
         let backupURL: URL = try await CourseArchiver.backUpCourse(
-            try XCTUnwrap(live), coursesDirectoryURL: coursesDirectoryURL
+            try XCTUnwrap(live), coursesDirectoryURL: coursesDirectoryURL, for: .teacherPressedBackUp
         )
         workspace.reloadCourses()
         var item: BackupItem?
@@ -1042,5 +1048,96 @@ final class ReferenceReplacerTests: XCTestCase {
             found.append(line)
         }
         return found
+    }
+}
+
+extension ReferenceReplacerTests {
+
+    // MARK: - A small backup before a replace (785b-6d)
+
+    /// The reference course holds `Media/diagram.png` too; the backup saved
+    /// before the replace is a small one. `withoutThePicture` removes the
+    /// picture's file from the store once the backup is written.
+    func replaceWithASmallBackup(withoutThePicture: Bool) async throws -> String? {
+        try prepareWorkingFolder()
+        // The course is locked holding its picture, as a reference course is
+        // (785b-5b0: a locked picture is kept and put back).
+        ReferenceLock.clearLock(at: oldURL)
+        let mediaURL: URL = oldURL.appendingPathComponent("Media")
+        try FileManager.default.createDirectory(at: mediaURL, withIntermediateDirectories: true)
+        try SmallReferenceBackupFixture.diagram.write(to: mediaURL.appendingPathComponent("diagram.png"))
+        ReferenceLock.lock(courseDirectory: oldURL)
+        XCTAssertTrue(ReferenceLock.isLocked(mediaURL.appendingPathComponent("diagram.png")), "The picture is locked.")
+        try stageTheNewCourse()
+
+        var world: ReferenceReplacer.World = ReferenceReplacerTests.quietWorld()
+        world.backUp = { course, coursesDirectoryURL, occasion in
+            XCTAssertEqual(occasion, .beforeAnAction)
+            let zipURL: URL = try SmallReferenceBackupFixture.writeSmallBackup(
+                ofCourseAt: course.directoryURL, courseCode: course.code, coursesDirectoryURL: coursesDirectoryURL
+            )
+            if withoutThePicture {
+                try SmallReferenceBackupFixture.emptyTheStore(of: coursesDirectoryURL)
+            }
+            return zipURL
+        }
+        var said: String?
+        do {
+            _ = try await ReferenceReplacer.replace(
+                ReferenceReplacer.Asked(folderName: "ICS3U-2025", source: "a test course"),
+                withStagedAt: stagingURL,
+                coursesDirectoryURL: coursesDirectoryURL,
+                world: world
+            )
+        } catch let problem as ReferenceReplacer.Problem {
+            said = problem.wordingKey
+        }
+        ReferenceStaging.giveBack("ICS3U-2025", inCoursesDirectory: coursesDirectoryURL)
+        return said
+    }
+
+    func testAReplaceTrustsASmallBackupThatHoldsEveryPicture() async throws {
+        let said: String? = try await replaceWithASmallBackup(withoutThePicture: false)
+
+        XCTAssertNil(said, "The replace was refused.")
+        XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "new")
+    }
+
+    /// A guard, green on the base.
+    func testAReplaceRefusesASmallBackupWhosePictureIsNotHeld() async throws {
+        let said: String? = try await replaceWithASmallBackup(withoutThePicture: true)
+
+        XCTAssertEqual(said, "backupIsIncomplete")
+        XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "old", "The old course was touched.")
+        let picture: Data? = try? Data(contentsOf: oldURL.appendingPathComponent("Media/diagram.png"))
+        XCTAssertEqual(picture, SmallReferenceBackupFixture.diagram, "The old course's picture was touched.")
+    }
+
+    /// The settle of a replace that stopped after the new course was renamed
+    /// in: a small backup of the old copy, whose picture the store holds,
+    /// holds it, so the old copy is tidied away.
+    func testTheSettleFindsASmallBackupThatHoldsTheOldCopy() throws {
+        try prepareWorkingFolder()
+        let fileManager: FileManager = FileManager.default
+        ReferenceLock.clearLock(at: oldURL)
+        try fileManager.moveItem(at: oldURL, to: asideURL)
+        try SmallReferenceBackupFixture.writeCourse(at: asideURL, says: "old")
+        try ReferenceReplacerTests.writeCourse(at: oldURL, reference: true, says: "new")
+        // The backup was made under the course's own name, before it moved aside.
+        let source: URL = rootURL.appendingPathComponent("zip-source").appendingPathComponent("ICS3U-2025")
+        try fileManager.createDirectory(at: source.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fileManager.copyItem(at: asideURL, to: source)
+        _ = try SmallReferenceBackupFixture.writeSmallBackup(
+            ofCourseAt: source, courseCode: "ICS3U-2025", coursesDirectoryURL: coursesDirectoryURL
+        )
+
+        let outcomes: [ReferenceReplacer.SweepOutcome] = ReferenceReplacer.sweepLeftovers(
+            inCoursesDirectory: coursesDirectoryURL
+        )
+
+        XCTAssertEqual(outcomes.count, 1)
+        XCTAssertEqual(outcomes.first?.backupFileName, SmallReferenceBackupFixture.smallZipName)
+        XCTAssertFalse(fileManager.fileExists(atPath: asideURL.path), "The old copy was not tidied away.")
+        XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "new")
     }
 }

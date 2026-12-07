@@ -363,7 +363,9 @@ struct ImportCoursesForReferenceSheet: View {
             HStack(spacing: 8) {
                 ProgressView()
                     .controlSize(.small)
-                Text(chosenURL.lastPathComponent)
+                // A small backup chosen on a Backups row shows its whole
+                // twin's name (785b-5a-2, review 1 M1).
+                Text(BackupItem.nameAsShown(chosenURL.lastPathComponent))
                     .foregroundStyle(.secondary)
             }
             HStack {
@@ -801,8 +803,10 @@ struct ImportCoursesForReferenceSheet: View {
     /// The trail line for a zip that could not be read for courses: its
     /// file name and the sentence the sheet showed. Nothing from inside it.
     static func zipTrailLine(zip: URL, reason: String) -> String {
-        // The sentence names the zip by its file name already.
-        return "a zip was not read for reference — \(reason)"
+        // The sentence names a small backup by its whole twin's name
+        // (`BackupItem.nameAsShown`), so the trail names the real file
+        // (785b-6 review 1, L1).
+        return "a zip was not read for reference — \(zip.lastPathComponent) — \(reason)"
     }
 
     /// The year chosen for a course, or the one proposed for it.

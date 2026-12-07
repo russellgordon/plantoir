@@ -241,6 +241,24 @@ final class AssistSectionRestoreTests: XCTestCase {
         }
     }
 
+    // MARK: - A small backup, section by section (785b-6c)
+
+    /// The assistant window's Restore Section N… from a small backup leaves
+    /// the course exactly as the same restore from its whole twin does, and
+    /// never touches the course's Media.
+    @MainActor
+    func testTheAssistantWindowRestoresASectionFromASmallBackup() async throws {
+        let twins: SmallSectionBackupFixture = try await SmallSectionBackupFixture()
+        defer { twins.sections.tearDown() }
+
+        let fromTheWholeBackup: [String: Data] = try twins.restoredByTheWindow(from: twins.wholeItem)
+        let fromTheSmallBackup: [String: Data] = try twins.restoredByTheWindow(from: twins.smallItem)
+
+        SmallSectionBackupFixture.assertSameFiles(fromTheSmallBackup, fromTheWholeBackup)
+        twins.assertTheSectionIsTheBackupsAndMediaIsLive(fromTheSmallBackup, door: "the small backup")
+        twins.assertTheSectionIsTheBackupsAndMediaIsLive(fromTheWholeBackup, door: "the whole backup")
+    }
+
     // MARK: - What the teacher is told
 
     /// The confirmation has to carry three things, and the third is the one
@@ -377,7 +395,7 @@ struct SectionRestoreFixture {
         let backupURL: URL = try await CourseArchiver.backUpCourse(
             course,
             coursesDirectoryURL: coursesDirectoryURL,
-            madeBy: .assistant(sectionNumber: 1)
+            for: .assistant(sectionNumber: 1)
         )
         guard let item = BackupItem.from(fileURL: backupURL, courseCode: "ICS3U") else {
             throw SectionRestoreFixtureError.unreadableBackupName(backupURL.lastPathComponent)

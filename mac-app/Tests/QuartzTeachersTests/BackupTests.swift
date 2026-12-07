@@ -306,7 +306,7 @@ final class BackupTests: XCTestCase {
         defer { fixture.tearDown() }
 
         let backupURL: URL = try await CourseArchiver.backUpCourse(
-            fixture.course, coursesDirectoryURL: fixture.coursesDirectoryURL
+            fixture.course, coursesDirectoryURL: fixture.coursesDirectoryURL, for: .teacherPressedBackUp
         )
 
         XCTAssertTrue(FileManager.default.fileExists(atPath: backupURL.path))
@@ -340,7 +340,7 @@ final class BackupTests: XCTestCase {
         let fileManager: FileManager = FileManager.default
 
         _ = try await CourseArchiver.backUpCourse(
-            fixture.course, coursesDirectoryURL: fixture.coursesDirectoryURL
+            fixture.course, coursesDirectoryURL: fixture.coursesDirectoryURL, for: .teacherPressedBackUp
         )
 
         // The LLM makes a mess: a ruined page and a stray new file.
@@ -380,7 +380,7 @@ final class BackupTests: XCTestCase {
         let fileManager: FileManager = FileManager.default
 
         _ = try await CourseArchiver.backUpCourse(
-            fixture.course, coursesDirectoryURL: fixture.coursesDirectoryURL
+            fixture.course, coursesDirectoryURL: fixture.coursesDirectoryURL, for: .teacherPressedBackUp
         )
         let identityBefore: Any? =
             try fileManager.attributesOfItem(atPath: fixture.courseURL.path)[.systemFileNumber]
@@ -397,13 +397,181 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(restored, "original")
     }
 
+    // MARK: - Why each copy is made (785b-4)
+
+    /// Only the teacher pressing Back Up names `teacherPressedBackUp`: it is
+    /// the one copy that stays whole (#785, Russell's ruling of 2026-11-13),
+    /// so no other caller may say it. And no call of the backup door chooses
+    /// a maker or a name ending itself: both come from the occasion.
+    func testOnlyThePressedBackUpIsTheTeachersOwnCopy() throws {
+        var filesNamingIt: [String] = []
+        for (fileName, source) in try BackupTests.productSources() {
+            if fileName == "BackupItem.swift" {
+                continue
+            }
+            if source.contains("teacherPressedBackUp") {
+                filesNamingIt.append(fileName)
+            }
+        }
+        XCTAssertEqual(filesNamingIt, ["WorkspaceModel.swift"], "only the pressed Back Up is the teacher's own copy")
+
+        for (fileName, source) in try BackupTests.productSources() {
+            let lines: [String] = source.components(separatedBy: "\n")
+            var functionNow: String = ""
+            for index in 0..<lines.count {
+                let line: String = lines[index]
+                if line.contains("func ") {
+                    functionNow = line
+                }
+                if fileName == "WorkspaceModel.swift" && line.contains("teacherPressedBackUp") {
+                    XCTAssertTrue(functionNow.contains("func backUp("), "WorkspaceModel.swift:\(index + 1) is not in backUp(_:)")
+                }
+                if line.contains("backUpCourse(") || line.contains("backingUp(") {
+                    var call: String = ""
+                    var lineInCall: Int = index
+                    while lineInCall < lines.count && lineInCall <= index + 4 {
+                        call += lines[lineInCall]
+                        lineInCall += 1
+                    }
+                    XCTAssertFalse(call.contains("madeBy:"), "\(fileName):\(index + 1) names a maker at the backup door")
+                    XCTAssertFalse(call.contains("nameSuffix:"), "\(fileName):\(index + 1) names a name ending at the backup door")
+                }
+            }
+        }
+    }
+
+    /// Every copy Plantoir saves before an action says so at the door, so
+    /// it is never taken for the teacher's own (#785).
+    func testEveryActionsCopyIsPlantoirsOwn() throws {
+        // StartOfYearSheet forwards the occasion StartOfYearPreparation
+        // names, so it is pinned by the behaviour test with OccasionsAsked
+        // in StartOfYearTests, not here (review 1, L1).
+        let callers: [String] = [
+            "StartOfYearPreparation.swift", "UnitWordRenamer.swift",
+            "UnitWordRenameSheet.swift", "ReferenceReplacer.swift", "CoursePageCopier.swift"
+        ]
+        let sources: [String: String] = try BackupTests.productSources()
+        for caller in callers {
+            let source: String = try XCTUnwrap(sources[caller], "\(caller) is not among the product sources")
+            let code: String = BackupTests.codeWithoutComments(source)
+            XCTAssertTrue(code.contains(".beforeAnAction"), "\(caller) does not say its copy is saved before an action")
+        }
+    }
+
+    /// The code of a source, every comment taken out, so a comment can
+    /// neither pass a scan nor fail it (review 1, L1). Everything from `//`
+    /// to the end of its line goes; the app's sources use no block comments.
+    private static func codeWithoutComments(_ source: String) -> String {
+        var codeLines: [String] = []
+        for line in source.components(separatedBy: "\n") {
+            if let commentStart = line.range(of: "//") {
+                codeLines.append(String(line[line.startIndex..<commentStart.lowerBound]))
+            } else {
+                codeLines.append(line)
+            }
+        }
+        return codeLines.joined(separator: "\n")
+    }
+
+    /// A copy saved before an action is named, listed and described exactly
+    /// as the teacher's own Back Up, and never pruned, however many (ANSWERS,
+    /// 2026-12-06: nothing a teacher sees tells them apart).
+    @MainActor
+    func testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp() async throws {
+        let fixture: BackupFixture = try BackupFixture()
+        defer { fixture.tearDown() }
+        // Small since 785b-5b: the teacher's name form with the small
+        // ending, which `BackupItem` reads as its whole twin.
+        let namePattern: String = "^ICS3U_backup_\\d{4}-\\d{2}-\\d{2}_\\d{6}(-\\d+)?_shared-media\\.zip$"
+
+        let pressed: URL = try await CourseArchiver.backUpCourse(
+            fixture.course, coursesDirectoryURL: fixture.coursesDirectoryURL, for: .teacherPressedBackUp
+        )
+        let pressedItem: BackupItem = try XCTUnwrap(BackupItem.from(fileURL: pressed, courseCode: "ICS3U"))
+        var copies: [URL] = []
+        for _ in 1...6 {
+            let copy: URL = try await CourseArchiver.backUpCourse(
+                fixture.course, coursesDirectoryURL: fixture.coursesDirectoryURL, for: .beforeAnAction
+            )
+            copies.append(copy)
+        }
+        for copy in copies {
+            let name: String = copy.lastPathComponent
+            XCTAssertNotNil(name.range(of: namePattern, options: .regularExpression), "“\(name)” is not a teacher's name form")
+            let item: BackupItem = try XCTUnwrap(BackupItem.from(fileURL: copy, courseCode: "ICS3U"), name)
+            XCTAssertEqual(item.maker, pressedItem.maker)
+            XCTAssertEqual(item.maker, .teacher)
+            XCTAssertEqual(item.maker.description(noun: .class), "made by you")
+            XCTAssertEqual(item.maker.description(noun: .class), pressedItem.maker.description(noun: .class))
+        }
+        for kept in [pressed] + copies {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: kept.path), "\(kept.lastPathComponent) was pruned")
+        }
+        let listed: [BackupItem] = WorkspaceModel.findBackupItems(in: fixture.coursesDirectoryURL)
+        XCTAssertEqual(listed.count, 7, "every copy is listed")
+    }
+
+    /// Every Swift file of the app, by file name.
+    private static func productSources() throws -> [String: String] {
+        let productURL: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("QuartzTeachers")
+        var sources: [String: String] = [:]
+        guard let walker = FileManager.default.enumerator(at: productURL, includingPropertiesForKeys: nil) else {
+            XCTFail("\(productURL.path) could not be read")
+            return sources
+        }
+        for case let fileURL as URL in walker {
+            if fileURL.pathExtension == "swift" {
+                sources[fileURL.lastPathComponent] = try String(contentsOf: fileURL, encoding: .utf8)
+            }
+        }
+        XCTAssertGreaterThan(sources.count, 100, "the scan found the app's sources")
+        return sources
+    }
+
+    // MARK: - A small backup in the list (785b-5a)
+
+    /// A small backup is listed beside a whole one as a backup like any
+    /// other; the store's own folder and a backup still being written are
+    /// never listed (THE MODEL, line 1).
+    @MainActor
+    func testASmallBackupIsListedAndTheStoreIsNot() throws {
+        let fixture: BackupFixture = try BackupFixture()
+        defer { fixture.tearDown() }
+        let fileManager: FileManager = FileManager.default
+        let backupsURL: URL = fixture.coursesDirectoryURL.appendingPathComponent("_backups")
+        let courseFolderURL: URL = backupsURL.appendingPathComponent("ICS3U")
+        try fileManager.createDirectory(at: courseFolderURL, withIntermediateDirectories: true)
+
+        let wholeName: String = "ICS3U_backup_2026-11-13_183800.zip"
+        let smallName: String = "ICS3U_backup_2026-11-13_183801_assistant-section1_shared-media.zip"
+        let writingName: String = ".writing-\(UUID().uuidString).zip"
+        let plantedNames: [String] = [wholeName, smallName, writingName]
+        for name in plantedNames {
+            try Data("planted".utf8).write(to: courseFolderURL.appendingPathComponent(name))
+        }
+        let listsURL: URL = backupsURL
+            .appendingPathComponent(SharedMediaStore.storeFolderName)
+            .appendingPathComponent("lists")
+        try fileManager.createDirectory(at: listsURL, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: listsURL.appendingPathComponent("ICS3U_backup_2026-11-13_183801.json"))
+
+        let listed: [BackupItem] = WorkspaceModel.findBackupItems(in: fixture.coursesDirectoryURL)
+        var listedNames: [String] = []
+        for item in listed {
+            listedNames.append(item.fileURL.lastPathComponent)
+        }
+        XCTAssertEqual(listedNames, [smallName, wholeName], "the two backups, newest first, and nothing else")
+    }
+
     @MainActor
     func testRestoringIntoAMissingCourseRecreatesIt() async throws {
         let fixture: BackupFixture = try BackupFixture()
         defer { fixture.tearDown() }
 
         _ = try await CourseArchiver.backUpCourse(
-            fixture.course, coursesDirectoryURL: fixture.coursesDirectoryURL
+            fixture.course, coursesDirectoryURL: fixture.coursesDirectoryURL, for: .teacherPressedBackUp
         )
         try FileManager.default.removeItem(at: fixture.courseURL)
 

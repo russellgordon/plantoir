@@ -219,6 +219,14 @@ final class RollOverFromTheMenuTests: XCTestCase {
         )
         XCTAssertEqual(made.runner.changeCount, changesBefore + 1, "one rollover, one undo entry: \(outcome.summary)")
         XCTAssertEqual(copies.count, 1)
+        // Saved by the menu, for section 1, never as the teacher's own (785b-4).
+        for occasion in copies.occasions {
+            guard case .menu(let sectionNumber, _) = occasion else {
+                XCTFail("the menu's copy is saved as \(occasion)")
+                continue
+            }
+            XCTAssertEqual(sectionNumber, 1)
+        }
         for marker in markers {
             XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path), marker.path)
         }
@@ -593,14 +601,19 @@ final class RollOverFromTheMenuTests: XCTestCase {
 
     /// How many copies the runner saved before a change.
     final class CopiesSaved {
+
+        // MARK: - Stored properties
+
         var count: Int = 0
+        var occasions: [BackupOccasion] = []
     }
 
     /// Counts the copies the runner saves before a change, without zipping.
     static func countCopies(of made: AssistFixture.Made) -> CopiesSaved {
         let copies: CopiesSaved = CopiesSaved()
-        made.runner.backUpACourse = { (course: Course, coursesDirectoryURL: URL, maker: BackupMaker) in
+        made.runner.backUpACourse = { (course: Course, coursesDirectoryURL: URL, occasion: BackupOccasion) in
             copies.count += 1
+            copies.occasions.append(occasion)
             let saved: URL = coursesDirectoryURL.appendingPathComponent("_backups")
                 .appendingPathComponent("\(course.code)-\(UUID().uuidString).zip")
             try FileManager.default.createDirectory(

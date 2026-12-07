@@ -1348,3 +1348,19 @@ final class LockedBox: @unchecked Sendable {
         }
     }
 }
+
+extension ReferenceImportTests {
+
+    // MARK: - The trail keeps the real file name (785b-5b0)
+
+    /// A refused import of a small backup shows the whole twin's name, so
+    /// the trail line carries the zip's REAL file name (785b-6 review 1, L1).
+    func testARefusedZipsTrailLineNamesItsRealFile() {
+        let zipURL: URL = URL(fileURLWithPath: "/tmp/courses/_backups/ICS3U-2025")
+            .appendingPathComponent("ICS3U-2025_backup_2026-12-06_101500_shared-media.zip")
+        let line: String = ImportCoursesForReferenceSheet.zipTrailLine(zip: zipURL, reason: "The sentence shown.")
+
+        XCTAssertTrue(line.contains("ICS3U-2025_backup_2026-12-06_101500_shared-media.zip"), line)
+        XCTAssertTrue(line.contains("The sentence shown."), line)
+    }
+}

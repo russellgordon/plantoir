@@ -743,7 +743,7 @@ nonisolated enum RestoreSettle {
             archiveURL: nil,
             checkPayload: { (_: URL) throws in
             },
-            putMediaBack: { (_: URL, _: URL?) throws in
+            putMediaBack: { (_: URL, _: URL, _: URL?) throws in
             },
             refuseUnlessMediaWasPutBack: { (_: URL) throws in
             },

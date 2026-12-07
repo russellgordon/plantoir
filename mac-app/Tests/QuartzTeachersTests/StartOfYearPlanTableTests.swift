@@ -473,7 +473,7 @@ final class StartOfYearPlanTableTests: XCTestCase {
         return StartOfYearSheetModel(
             course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .getReady,
             today: { return CalendarDay(year: 2026, month: 9, day: 8)! },
-            backUp: { _, _ in
+            backUp: { _, _, _ in
                 throw CocoaError(.fileWriteNoPermission)
             },
             scheduledDeploy: { _, _, _ in

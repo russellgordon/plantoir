@@ -307,7 +307,8 @@ nonisolated enum SharedMediaSweepRule {
 
     /// The moment a list's age is counted from: its own written moment, or,
     /// when that is more than a day ahead of this computer's clock, the
-    /// moment this computer first saw it (recorded in `firstSeen`).
+    /// moment this computer first saw it (recorded in `firstSeen`), a first
+    /// sight in this computer's future counting as now (`firstSight`).
     static func moment(
         _ written: Date,
         of fileName: String,
@@ -317,9 +318,26 @@ nonisolated enum SharedMediaSweepRule {
         if written.timeIntervalSince(inputs.now) <= futureAllowed {
             return written
         }
-        let seen: Date = inputs.listsFirstSeen[fileName] ?? inputs.now
+        let seen: Date = firstSight(of: fileName, inputs)
         firstSeen[fileName] = seen
         return seen
+    }
+
+    /// When this computer first saw a list, as its sweep record says, or now
+    /// for a list not seen before. A recorded first sight in this computer's
+    /// future is a clock that was wrong when it was written, as a first
+    /// finding of unneeded can be: it is replaced by now, which only ever
+    /// shortens a hold a wrong clock lengthened (#785, F1: a first sight
+    /// recorded 400 days ahead held another computer's pending list until
+    /// day 416). The one place a first sight is read for a moment.
+    private static func firstSight(of fileName: String, _ inputs: Inputs) -> Date {
+        guard let recorded = inputs.listsFirstSeen[fileName] else {
+            return inputs.now
+        }
+        if recorded > inputs.now {
+            return inputs.now
+        }
+        return recorded
     }
 
     /// A pending list being written is honoured for a day from its own
@@ -359,7 +377,8 @@ nonisolated enum SharedMediaSweepRule {
     /// computer wrote was dated by this clock and did not travel, so its own
     /// moment is kept: counting it from first sight would hold a deleted
     /// backup's pictures a day longer for nothing. A moment more than a day
-    /// ahead counts from first sight, as `moment` does.
+    /// ahead counts from first sight, as `moment` does, and a first sight
+    /// in this computer's future counts as now (`firstSight`).
     static func honouredFrom(
         _ written: Date,
         by host: String?,
@@ -370,7 +389,7 @@ nonisolated enum SharedMediaSweepRule {
         if host == inputs.thisComputer {
             return moment(written, of: fileName, inputs, &firstSeen)
         }
-        let seen: Date = inputs.listsFirstSeen[fileName] ?? inputs.now
+        let seen: Date = firstSight(of: fileName, inputs)
         firstSeen[fileName] = seen
         if written.timeIntervalSince(inputs.now) > futureAllowed {
             return seen

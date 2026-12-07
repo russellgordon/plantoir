@@ -1,6 +1,7 @@
 import CryptoKit
 import Darwin
 import Foundation
+import os
 
 /// The working folder's shared store of Media files, which lets a backup
 /// Plantoir makes on its own keep each picture ONCE (#785).
@@ -32,12 +33,14 @@ import Foundation
 /// `sharedMediaStore`. The rules are `contracts/course-management.json` →
 /// `backups.sharedMedia`.
 ///
-/// **What this piece (785a) is, and is not.** It is the store: writing a
-/// small backup, putting a small backup's Media back, sweeping, and the
-/// seam Undo (#899) keeps pictures through. Nothing in the app calls it yet,
-/// so every backup is still a whole zip; 785b moves the automatic backups
-/// onto it and teaches `BackupItem`, `CourseRestorer` and the sizes to read
-/// what it writes.
+/// **What it is.** The store: writing a small backup, putting a small
+/// backup's Media back, sweeping, and the seam Undo (#899) keeps pictures
+/// through. The backup door (`CourseArchiver.backingUp`) writes every copy
+/// but a Back Up the teacher pressed through `writeSmallBackup`, off the
+/// main actor (785b-5b). The whole-course restore door
+/// (`WholeCourseRestore.restore(fromZipAt:…)`) puts a small backup's Media
+/// back through `beginRestore` and `SharedMediaRestore.fill`, in staging
+/// before the swap, under the store's lock until the restore ends (785b-6a).
 nonisolated struct SharedMediaStore: Sendable {
 
     // MARK: - Types
@@ -48,39 +51,61 @@ nonisolated struct SharedMediaStore: Sendable {
         case notASmallBackupName(String)
         case nameAlreadyTaken(String)
         case mediaUnreadable(String)
+        case mediaNameCannotBeKept(String)
         case mediaChangedWhileBeingSaved(String)
         case storeCopyDidNotMatch(String)
         case mediaHasTooManyEntries(Int)
-        case zipFailed(String)
-        case notASmallBackup(String)
+        /// A program or the system failed. The value is its own message (or
+        /// the program's exit status), for the trail only: the sentence a
+        /// teacher reads never carries it (THE MODEL, line 4; 785b-3 review
+        /// 1). A reason Plantoir can name is a case of its own.
+        case couldNotSave(String)
+        case backupFolderUnreadable
+        case backupDidNotReadBack
+        case restoreFolderUnreadable
+        case couldNotMakeAFolder(String)
         case listUnreadable(String)
-        case badUndoStepID(String)
+        /// Undo's hold on a step's files could not be written, whatever the
+        /// reason (a step id Undo should never write, a folder that cannot
+        /// be made, a write that fails): Undo's own sentence, never a
+        /// backup's (785b-4, LOW 1). The value is for the trail only.
+        case couldNotKeepForUndo(String)
         case mediaNotPutBack(String)
 
+        /// Built only from `SharedMediaWording`'s templates, which are
+        /// `backups.sharedMedia.wording`'s (785b-3).
         var errorDescription: String? {
             switch self {
-            case .notASmallBackupName(let name):
-                return "\(name) is not the name of a backup that keeps its Media files once."
+            case .notASmallBackupName:
+                return SharedMediaWording.notASmallBackupName
             case .nameAlreadyTaken(let name):
-                return "A backup called \(name) is already there, so nothing was written over it."
+                return SharedMediaWording.withBackup(SharedMediaWording.nameAlreadyTaken, name)
             case .mediaUnreadable(let path):
-                return "The backup could not read \(path) from the course's Media folder, so no backup was saved."
+                return SharedMediaWording.withPath(SharedMediaWording.mediaUnreadable, path)
+            case .mediaNameCannotBeKept(let path):
+                return SharedMediaWording.withPath(SharedMediaWording.mediaNameCannotBeKept, path)
             case .mediaChangedWhileBeingSaved(let path):
-                return "\(path) changed while the backup was being saved, so no backup was saved. Try again."
+                return SharedMediaWording.withPath(SharedMediaWording.mediaChangedWhileBeingSaved, path)
             case .storeCopyDidNotMatch(let path):
-                return "The copy of \(path) did not match the original after it was saved, so no backup was saved."
+                return SharedMediaWording.withPath(SharedMediaWording.copyDidNotMatch, path)
             case .mediaHasTooManyEntries(let count):
-                return "The course's Media folder holds more than \(count) files and folders, counting the ones its links lead to, so no small backup was saved."
-            case .zipFailed(let reason):
-                return "Could not write the backup: \(reason)"
-            case .notASmallBackup(let name):
-                return "\(name) does not say which Media files it keeps."
+                return SharedMediaWording.withCount(SharedMediaWording.tooManyEntries, count)
+            case .couldNotSave:
+                return SharedMediaWording.couldNotSave
+            case .backupFolderUnreadable:
+                return SharedMediaWording.backupFolderUnreadable
+            case .backupDidNotReadBack:
+                return SharedMediaWording.backupDidNotReadBack
+            case .restoreFolderUnreadable:
+                return SharedMediaWording.restoreFolderUnreadable
+            case .couldNotMakeAFolder(let path):
+                return SharedMediaWording.withPath(SharedMediaWording.couldNotMakeAFolder, path)
             case .listUnreadable(let name):
-                return "The list of Media files in \(name) could not be read."
-            case .badUndoStepID(let id):
-                return "\(id) cannot name a step on the Undo list."
+                return SharedMediaWording.withBackup(SharedMediaWording.listUnreadable, name)
+            case .couldNotKeepForUndo:
+                return SharedMediaWording.couldNotKeepForUndo
             case .mediaNotPutBack(let name):
-                return "\(name) keeps its pictures with the other backups, and they were not put back, so nothing was changed."
+                return SharedMediaWording.withBackup(SharedMediaWording.mediaNotPutBack, name)
             }
         }
     }
@@ -209,6 +234,17 @@ nonisolated struct SharedMediaStore: Sendable {
         let status: Int32
         let output: Data
         let errors: String
+
+        // MARK: - Computed properties
+
+        /// The program's own error output, or its exit status when it wrote
+        /// none: trail text, never a teacher's (785b-3 review 1, L5).
+        var whatWentWrong: String {
+            if errors.isEmpty {
+                return "exit status \(status)"
+            }
+            return errors
+        }
     }
 
     // MARK: - Stored properties
@@ -245,6 +281,10 @@ nonisolated struct SharedMediaStore: Sendable {
     /// limit of 32 links in a path; a whole zip of such a course never ends
     /// either.
     static let mostMediaEntries: Int = 200_000
+
+    /// Which kept-everything lines this run of the app has written, by the
+    /// store's path and the reason's words.
+    private static let keptLinesWritten: OSAllocatedUnfairLock<Set<String>> = OSAllocatedUnfairLock(initialState: [])
 
     // MARK: - Computed properties
 
@@ -344,16 +384,24 @@ nonisolated struct SharedMediaStore: Sendable {
     /// would hold it, minus its top-level `Media` folder, plus the list of
     /// what that folder held; each Media file kept once in the store.
     ///
-    /// **The order is the safety.** A crash at any point leaves files in the
-    /// store that nothing names (swept later), never a zip whose files are
-    /// missing:
+    /// **The order is the safety.** Every refusal the walk can make comes
+    /// before anything is written: the store, its folders and the course's
+    /// backups folder are untouched by a refused backup (785b-2). After the
+    /// walk, a crash at any point leaves files in the store that nothing
+    /// names (swept later), never a zip whose files are missing:
     ///
+    /// 0. The course's Media folder is walked: a name the list cannot carry
+    ///    (`SharedMediaList.isSafeMediaPath`) or more than `mostMediaEntries`
+    ///    entries refuses the backup here.
     /// 1. The shared lock, so no sweep runs while this does.
     /// 2. Every Media file is read and its checksum taken, every time. A
     ///    shortcut that trusted an unchanged size and date was measured
     ///    (0.02 s against 0.25 s for 526 MB) and rejected: a picture edited
     ///    by a tool that keeps its date would be restored as the old one.
     /// 3. A pending list names every checksum, before anything is copied.
+    ///    This computer's sweep record then forgets when it first found any
+    ///    of them unneeded: they are needed again, so the wait starts afresh
+    ///    the next time a sweep finds them unneeded (785b-8 review 1, L1).
     /// 4. Each file not already kept is copied into the store under a
     ///    temporary name, checked against its checksum, and only then moved
     ///    to its name. A copy that does not match fails the backup. A kept
@@ -368,7 +416,39 @@ nonisolated struct SharedMediaStore: Sendable {
     ///    first thing a sync service carries to another computer, and it
     ///    names every picture this backup relies on (#785 implementation
     ///    review, W3).
+    ///
+    /// Any failure that is not one of `Problem`'s named cases (the system's
+    /// own error, a program's) is thrown as `couldNotSave`, and its own words
+    /// go on the trail, never into the sentence (THE MODEL, line 4; 785b-3
+    /// review 1, MEDIUM 2).
     func writeSmallBackup(
+        courseFolderURL: URL,
+        courseCode: String,
+        zipName: String,
+        rules: ArchiveRules
+    ) throws -> Written {
+        var detail: String = ""
+        do {
+            return try writeSmallBackupSteps(
+                courseFolderURL: courseFolderURL, courseCode: courseCode, zipName: zipName, rules: rules
+            )
+        } catch let problem as Problem {
+            guard case .couldNotSave(let words) = problem else {
+                throw problem
+            }
+            detail = words
+        } catch {
+            detail = error.localizedDescription
+        }
+        ActivityTrail.note(
+            .backupCouldNotBeSaved,
+            ActivityTrail.backupCouldNotBeSavedLine(course: courseCode, backupFileName: zipName, detail: detail)
+        )
+        throw Problem.couldNotSave(detail)
+    }
+
+    /// `writeSmallBackup`'s steps, which may throw the system's own errors.
+    private func writeSmallBackupSteps(
         courseFolderURL: URL,
         courseCode: String,
         zipName: String,
@@ -383,6 +463,13 @@ nonisolated struct SharedMediaStore: Sendable {
         if fileManager.fileExists(atPath: finalZipURL.path) {
             throw Problem.nameAlreadyTaken(zipName)
         }
+
+        // 0.
+        let walked: WalkedMedia? = try SharedMediaStore.walkMedia(
+            inCourseAt: courseFolderURL,
+            namesLeftOut: rules.namesLeftOut,
+            refusingNamesTheListCannotCarry: true
+        )
         try createStoreFolders()
         try fileManager.createDirectory(at: courseBackupsURL, withIntermediateDirectories: true)
 
@@ -393,9 +480,6 @@ nonisolated struct SharedMediaStore: Sendable {
         }
 
         // 2.
-        let walked: WalkedMedia? = try SharedMediaStore.walkMedia(
-            inCourseAt: courseFolderURL, namesLeftOut: rules.namesLeftOut
-        )
         var listedFiles: [SharedMediaList.MediaFile] = []
         var sourceForChecksum: [String: String] = [:]
         var folders: [SharedMediaList.MediaFolder] = []
@@ -434,6 +518,7 @@ nonisolated struct SharedMediaStore: Sendable {
             checksums: list.checksums
         )
         try SharedMediaStore.writeWhole(try pending.encoded(), to: pendingFileURL)
+        forgetWhenFoundUnneeded(list.checksums)
         let listCopyURL: URL = listsURL.appendingPathComponent("backup-\(zipName).json")
         var zipIsPublished: Bool = false
         var listIsCopied: Bool = false
@@ -550,13 +635,19 @@ nonisolated struct SharedMediaStore: Sendable {
         let groupURL: URL = destination.deletingLastPathComponent()
         try fileManager.createDirectory(at: groupURL, withIntermediateDirectories: true)
         guard let group = SharedMediaFiles.Folder(path: groupURL.path) else {
-            throw Problem.zipFailed("the store's folder \(groupURL.lastPathComponent) could not be opened")
+            throw Problem.backupFolderUnreadable
         }
         let temporaryName: String = ".incoming-\(UUID().uuidString)"
         let temporary: URL = groupURL.appendingPathComponent(temporaryName)
         do {
             if !SharedMediaFiles.copy(from: parent, at: sourcePath, to: group, at: temporaryName) {
-                throw Problem.mediaUnreadable(pathForWords)
+                let failure: String = String(cString: strerror(errno))
+                // A picture that still reads was not the fault: the write
+                // into the backup was (785b-3 review 1, L3).
+                if SharedMediaFiles.checksum(in: parent, at: sourcePath) == nil {
+                    throw Problem.mediaUnreadable(pathForWords)
+                }
+                throw Problem.couldNotSave(failure)
             }
             hooks.copiedIntoTheStore(temporary)
             let copied: String? = SharedMediaFiles.checksum(in: group, at: temporaryName)
@@ -570,7 +661,7 @@ nonisolated struct SharedMediaStore: Sendable {
             }
             SharedMediaFiles.flush(in: group, at: temporaryName)
             if !SharedMediaFiles.rename(in: group, from: temporaryName, to: checksum) {
-                throw Problem.zipFailed(String(cString: strerror(errno)))
+                throw Problem.couldNotSave(String(cString: strerror(errno)))
             }
         } catch {
             if hooks.tidiesUpAfterAFailure {
@@ -608,7 +699,7 @@ nonisolated struct SharedMediaStore: Sendable {
             "/usr/bin/zip", arguments, in: courseFolderURL.deletingLastPathComponent()
         )
         if pages.status != 0 {
-            throw Problem.zipFailed(pages.errors)
+            throw Problem.couldNotSave(pages.whatWentWrong)
         }
 
         // The list goes in from a folder of its own, so the zip holds it at
@@ -622,7 +713,7 @@ nonisolated struct SharedMediaStore: Sendable {
                 "/usr/bin/zip", ["-q", "-X", temporaryZipURL.path, SharedMediaList.nameInsideTheZip], in: listFolder
             )
             if adding.status != 0 {
-                throw Problem.zipFailed(adding.errors)
+                throw Problem.couldNotSave(adding.whatWentWrong)
             }
             // Tested before it is given its name: a backup that says it was
             // made and cannot be opened is the worst fault there is here.
@@ -630,18 +721,18 @@ nonisolated struct SharedMediaStore: Sendable {
                 "/usr/bin/unzip", ["-tqq", temporaryZipURL.path], in: listFolder
             )
             if test.status != 0 {
-                throw Problem.zipFailed(test.errors)
+                throw Problem.couldNotSave(test.whatWentWrong)
             }
             let readBack: Data? = try? SharedMediaStore.listData(insideZipAt: temporaryZipURL)
             guard let readBack, readBack == list else {
-                throw Problem.zipFailed("the list inside the zip did not read back")
+                throw Problem.backupDidNotReadBack
             }
             // Read back as a restore and a sweep will read it, so a list this
             // version would refuse is never published as a backup that was
             // made (#785 fix review, N1: such a backup could not be restored
             // at all, and stopped every sweep while it existed).
             if (try? SharedMediaList.decoded(from: readBack)) == nil {
-                throw Problem.zipFailed("the list inside the zip could not be read back")
+                throw Problem.backupDidNotReadBack
             }
             try hooks.reached(.zipWritten)
         } catch {
@@ -666,19 +757,20 @@ nonisolated struct SharedMediaStore: Sendable {
     }
 
     /// The list a backup unpacked into `stagingURL` carried at its root, or
-    /// nil when it carried none: a whole zip.
-    static func list(inUnpackedBackupAt stagingURL: URL) throws -> SharedMediaList? {
+    /// nil when it carried none: a whole zip. `backupFileName` is the
+    /// backup's, for the words if the list cannot be read.
+    static func list(inUnpackedBackupAt stagingURL: URL, backupFileName: String) throws -> SharedMediaList? {
         let url: URL = stagingURL.appendingPathComponent(SharedMediaList.nameInsideTheZip)
         if !FileManager.default.fileExists(atPath: url.path) {
             return nil
         }
         guard let data = try? Data(contentsOf: url) else {
-            throw Problem.listUnreadable(SharedMediaList.nameInsideTheZip)
+            throw Problem.listUnreadable(backupFileName)
         }
         do {
             return try SharedMediaList.decoded(from: data)
         } catch {
-            throw Problem.listUnreadable(SharedMediaList.nameInsideTheZip)
+            throw Problem.listUnreadable(backupFileName)
         }
     }
 
@@ -727,13 +819,55 @@ nonisolated struct SharedMediaStore: Sendable {
 
     // MARK: - Functions: putting a small backup's Media back
 
+    /// The store a backup's pictures are kept in: the one of the working
+    /// folder the backup sits in, `<courses>/_backups/<CODE>/<zip>`, so the
+    /// `courses` folder three folders above the zip. A zip from anywhere
+    /// else gets a store that holds nothing it lists (785b-6d).
+    static func forBackup(at zipURL: URL) -> SharedMediaStore {
+        let codeFolderURL: URL = zipURL.deletingLastPathComponent()
+        let backupsFolderURL: URL = codeFolderURL.deletingLastPathComponent()
+        let coursesDirectoryURL: URL = backupsFolderURL.deletingLastPathComponent()
+        return SharedMediaStore(coursesDirectoryURL: coursesDirectoryURL)
+    }
+
+    /// The one filling every door that unpacks a whole backup shares (the
+    /// whole-course restore, 785b-6a; Import for Reference, 785b-6d): reads
+    /// the list the backup unpacked into `unpackedURL` carried (none: a
+    /// whole zip, and nothing is asked of the store), starts the restore
+    /// (`holding` receives it at once, so the caller lets go of the lock
+    /// whatever happens next), and fills the course at `payloadURL` when
+    /// any listed picture can be found. Returns the paths (inside the
+    /// course) not put back. When none can be found nothing is filled and
+    /// the marker stays, so `refuseUnlessItsMediaWasPutBack` refuses.
+    func putPicturesBack(
+        unpackedAt unpackedURL: URL,
+        intoCourseAt payloadURL: URL,
+        currentCourseFolderURL: URL?,
+        backupFileName: String,
+        holding: (SharedMediaRestore) -> Void
+    ) throws -> [String] {
+        guard let list = try SharedMediaStore.list(inUnpackedBackupAt: unpackedURL, backupFileName: backupFileName) else {
+            return []
+        }
+        let restore: SharedMediaRestore = beginRestore(of: list, currentCourseFolderURL: currentCourseFolderURL)
+        holding(restore)
+        if !restore.canBeRestored {
+            return []
+        }
+        let filled: SharedMediaRestore.Filled = try restore.fill(intoCourseAt: payloadURL, backupFileName: backupFileName)
+        return filled.missing
+    }
+
     /// Starts putting a small backup's Media back: takes the shared lock
     /// (so no sweep runs until `end()`), and finds each listed file, in the
     /// store first, then in the course's CURRENT Media folder, checking
-    /// every one against its checksum. A file found in neither is MISSING,
-    /// and the caller can ask the teacher before anything changes (#785 plan
-    /// review, amendment 4): a restore that finishes and then says pictures
-    /// are missing has already replaced the course's own copies.
+    /// every one against its checksum. A file found in neither is MISSING.
+    /// When NONE can be found (`canBeRestored` false) the caller fills
+    /// nothing and the restore is refused with nothing changed; when only
+    /// some are missing the restore goes ahead with every file found and
+    /// the caller names the rest afterwards (#1002; ANSWERS 2, 2026-12-06).
+    /// The course's current Media is searched because the restore is about
+    /// to replace it (#785 plan review, amendment 4).
     ///
     /// `currentCourseFolderURL` is the course as it is now, read BEFORE the
     /// restore swaps it out; nil when the course is not there.
@@ -781,7 +915,9 @@ nonisolated struct SharedMediaStore: Sendable {
     /// store.
     static func checksumsOfMedia(inCourseAt courseFolderURL: URL?) -> (folder: SharedMediaFiles.Folder, byChecksum: [String: String])? {
         guard let courseFolderURL,
-              let walked = try? walkMedia(inCourseAt: courseFolderURL, namesLeftOut: []) else {
+              let walked = try? walkMedia(
+                inCourseAt: courseFolderURL, namesLeftOut: [], refusingNamesTheListCannotCarry: false
+              ) else {
             return nil
         }
         var found: [String: String] = [:]
@@ -827,19 +963,26 @@ nonisolated struct SharedMediaStore: Sendable {
     /// written here and never by the file's dates. Written whole or not at
     /// all, under the shared lock, so a sweep either sees all of it or runs
     /// before it.
+    ///
+    /// Every failure is thrown as `couldNotKeepForUndo`, so the sentence is
+    /// Undo's own and never says a backup was not saved (785b-4, LOW 1).
     func keepForUndo(stepID: String, checksums: Set<String>, writtenAt: Date) throws {
         if !SharedMediaStore.isUsableStepID(stepID) {
-            throw Problem.badUndoStepID(stepID)
+            throw Problem.couldNotKeepForUndo(stepID)
         }
-        try createStoreFolders()
-        let lock: SharedMediaLock = SharedMediaLock.shared(at: lockURL)
-        defer {
-            lock.release()
+        do {
+            try createStoreFolders()
+            let lock: SharedMediaLock = SharedMediaLock.shared(at: lockURL)
+            defer {
+                lock.release()
+            }
+            let hold: SharedMediaHold = SharedMediaHold(
+                kind: .undo, id: stepID, writtenAt: writtenAt, host: computer, pid: 0, checksums: checksums
+            )
+            try SharedMediaStore.writeWhole(try hold.encoded(), to: listsURL.appendingPathComponent("undo-\(stepID).json"))
+        } catch {
+            throw Problem.couldNotKeepForUndo(String(describing: error))
         }
-        let hold: SharedMediaHold = SharedMediaHold(
-            kind: .undo, id: stepID, writtenAt: writtenAt, host: computer, pid: 0, checksums: checksums
-        )
-        try SharedMediaStore.writeWhole(try hold.encoded(), to: listsURL.appendingPathComponent("undo-\(stepID).json"))
     }
 
     /// The step has left the Undo list: its files are kept by nothing of its
@@ -872,8 +1015,10 @@ nonisolated struct SharedMediaStore: Sendable {
 
     /// Deletes the store files nothing needs any more, by
     /// `SharedMediaSweepRule`. Never waits: when a backup or a restore holds
-    /// the lock, it deletes nothing and says so. Run after a backup is
-    /// deleted or pruned; running it more often only finds less to do.
+    /// the lock, it deletes nothing (and writes no trail line). Started by
+    /// `SharedMediaSweeping` after a delete, after each pruning, and when a
+    /// window opens a working folder; the only thing that deletes in the
+    /// store.
     @discardableResult
     func sweep() -> SweepResult {
         let fileManager: FileManager = FileManager.default
@@ -946,12 +1091,27 @@ nonisolated struct SharedMediaStore: Sendable {
         return result
     }
 
+    /// A sweep that kept everything. The trail stays bounded now that a
+    /// sweep follows every delete, every saved copy and every opening of a
+    /// folder (785b-8): a busy store writes NO line (a backup or a restore
+    /// was running, and the next sweep runs), and any other reason writes
+    /// its line once per working folder per reason per run of the app.
     private func kept(_ why: SharedMediaSweepRule.KeptEverything) -> SweepResult {
         let result: SweepResult = SweepResult(
             keptEverything: why, filesDeleted: 0, bytesFreed: 0, listsRemoved: 0,
             filesFoundUnneededForTheFirstTime: 0
         )
-        ActivityTrail.note(.sharedMediaSwept, ActivityTrail.sharedMediaSweptLine(result))
+        if why == .theStoreIsBusy {
+            return result
+        }
+        let line: String = ActivityTrail.sharedMediaSweptLine(result)
+        let key: String = storeURL.path + "\n" + line
+        let isNew: Bool = SharedMediaStore.keptLinesWritten.withLock { (written: inout Set<String>) -> Bool in
+            return written.insert(key).inserted
+        }
+        if isNew {
+            ActivityTrail.note(.sharedMediaSwept, line)
+        }
         return result
     }
 
@@ -1218,6 +1378,48 @@ nonisolated struct SharedMediaStore: Sendable {
         return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
     }
 
+    /// Removes `checksums` from this computer's record of when each store
+    /// file was first found unneeded, because a backup being written lists
+    /// them: they are needed again. Without this, a picture found unneeded,
+    /// listed again by a new backup, and never seen needed by a sweep (every
+    /// sweep while that backup was here found the store busy) would keep its
+    /// old moment, and go at once when that backup is deleted instead of
+    /// after the full wait (785b-8 review 1, L1). A sweep that finds a file
+    /// needed drops its moment the same way (`SharedMediaSweepRule.decide`).
+    ///
+    /// Called under the store's shared lock, so no sweep writes the record
+    /// meanwhile; two backups written at once (the app and the MCP server)
+    /// take turns through `SharedMediaLock.exclusiveWaiting(onFolder:)` on
+    /// the store's folder, so neither puts back a moment the other removed.
+    /// A record that cannot be read or written is left as it is: the backup
+    /// is not refused for it.
+    private func forgetWhenFoundUnneeded(_ checksums: Set<String>) {
+        let recordLock: SharedMediaLock = SharedMediaLock.exclusiveWaiting(onFolder: storeURL)
+        defer {
+            recordLock.release()
+        }
+        guard let data = try? Data(contentsOf: sweepRecordURL),
+              var object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              object["format"] as? Int == SharedMediaList.formatNumber,
+              var since = object["unneededSince"] as? [String: String] else {
+            return
+        }
+        var forgotAny: Bool = false
+        for checksum in checksums {
+            let relativePath: String = String(checksum.prefix(2)) + "/" + checksum
+            if since.removeValue(forKey: relativePath) != nil {
+                forgotAny = true
+            }
+        }
+        if !forgotAny {
+            return
+        }
+        object["unneededSince"] = since
+        if let rewritten = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) {
+            try? SharedMediaStore.writeWhole(rewritten, to: sweepRecordURL)
+        }
+    }
+
     // MARK: - Functions: the disk
 
     private func createStoreFolders() throws {
@@ -1242,13 +1444,22 @@ nonisolated struct SharedMediaStore: Sendable {
     /// - a link that leads nowhere is left out, and so is a path through so
     ///   many links that the system refuses it (32 on macOS), which is where
     ///   `zip -r` stops a loop;
-    /// - names are carried as the listing's own bytes.
+    /// - names are carried as the listing's own bytes;
+    /// - with `refusingNamesTheListCannotCarry`, a kept file or folder whose
+    ///   path the list's own rule (`SharedMediaList.isSafeMediaPath`) refuses
+    ///   throws `mediaNameCannotBeKept` with that path, so a small backup is
+    ///   refused by name before anything is written. A restore's search of
+    ///   the course passes false: it reads names, it never lists them.
     ///
     /// Nil when there is no folder listed as exactly `Media` (a folder
     /// listed as `media` is kept in the zip, as the whole zip's
     /// case-sensitive `zip -x` keeps it), and then a small backup leaves
     /// nothing out.
-    static func walkMedia(inCourseAt courseFolderURL: URL, namesLeftOut: Set<String>) throws -> WalkedMedia? {
+    static func walkMedia(
+        inCourseAt courseFolderURL: URL,
+        namesLeftOut: Set<String>,
+        refusingNamesTheListCannotCarry: Bool
+    ) throws -> WalkedMedia? {
         let courseName: String = courseFolderURL.lastPathComponent
         guard let parent = SharedMediaFiles.Folder(path: courseFolderURL.deletingLastPathComponent().path),
               let topNames = SharedMediaFiles.names(in: parent, at: courseName) else {
@@ -1273,6 +1484,7 @@ nonisolated struct SharedMediaStore: Sendable {
             sourcePath: mediaSource,
             relativePath: SharedMediaList.mediaFolderName,
             namesLeftOut: namesLeftOut,
+            refusingNamesTheListCannotCarry: refusingNamesTheListCannotCarry,
             files: &files,
             folders: &folders
         )
@@ -1284,6 +1496,7 @@ nonisolated struct SharedMediaStore: Sendable {
         sourcePath: String,
         relativePath: String,
         namesLeftOut: Set<String>,
+        refusingNamesTheListCannotCarry: Bool,
         files: inout [WalkedFile],
         folders: inout [SharedMediaList.MediaFolder]
     ) throws {
@@ -1304,6 +1517,10 @@ nonisolated struct SharedMediaStore: Sendable {
             if files.count + folders.count >= mostMediaEntries {
                 throw Problem.mediaHasTooManyEntries(mostMediaEntries)
             }
+            let isKept: Bool = facts.isFolder || facts.isRegularFile
+            if isKept && refusingNamesTheListCannotCarry && !SharedMediaList.isSafeMediaPath(childPath) {
+                throw Problem.mediaNameCannotBeKept(childPath)
+            }
             if facts.isFolder {
                 folders.append(SharedMediaList.MediaFolder(path: childPath, mode: facts.mode))
                 try walk(
@@ -1311,6 +1528,7 @@ nonisolated struct SharedMediaStore: Sendable {
                     sourcePath: childSource,
                     relativePath: childPath,
                     namesLeftOut: namesLeftOut,
+                    refusingNamesTheListCannotCarry: refusingNamesTheListCannotCarry,
                     files: &files,
                     folders: &folders
                 )
@@ -1362,7 +1580,7 @@ nonisolated struct SharedMediaStore: Sendable {
         if rename(temporary.path, destination.path) != 0 {
             let reason: String = String(cString: strerror(errno))
             try? FileManager.default.removeItem(at: temporary)
-            throw Problem.zipFailed(reason)
+            throw Problem.couldNotSave(reason)
         }
     }
 
@@ -1385,7 +1603,7 @@ nonisolated struct SharedMediaStore: Sendable {
                 return
             }
         }
-        throw Problem.zipFailed(String(cString: strerror(errno)))
+        throw Problem.couldNotSave(String(cString: strerror(errno)))
     }
 
     /// A name as `zip -x` reads it literally (`ObsidianFigureAddOns.zipLiteral`
@@ -1535,7 +1753,7 @@ nonisolated final class SharedMediaRestore: @unchecked Sendable {
         let fileManager: FileManager = FileManager.default
         try fileManager.createDirectory(at: payloadURL, withIntermediateDirectories: true)
         guard let payload = SharedMediaFiles.Folder(path: payloadURL.path) else {
-            throw SharedMediaStore.Problem.zipFailed("the restore's folder could not be opened")
+            throw SharedMediaStore.Problem.restoreFolderUnreadable
         }
         var folders: [SharedMediaList.MediaFolder] = list.folders
         folders.sort { (first: SharedMediaList.MediaFolder, second: SharedMediaList.MediaFolder) -> Bool in
@@ -1543,7 +1761,7 @@ nonisolated final class SharedMediaRestore: @unchecked Sendable {
         }
         for folder in folders {
             if !SharedMediaFiles.makeFolders(in: payload, at: folder.path) {
-                throw SharedMediaStore.Problem.zipFailed("could not make \(folder.path)")
+                throw SharedMediaStore.Problem.couldNotMakeAFolder(folder.path)
             }
         }
         var putBack: Int = 0
@@ -1690,6 +1908,22 @@ nonisolated final class SharedMediaLock: @unchecked Sendable {
         if result != 0 {
             close(descriptor)
             return nil
+        }
+        return SharedMediaLock(descriptor: descriptor)
+    }
+
+    /// `flock` held exclusively on a folder itself, waiting for anyone else
+    /// who holds it: used only around rewriting this computer's sweep
+    /// record from a backup being written (`forgetWhenFoundUnneeded`). A
+    /// folder that cannot be opened or locked goes ahead without it.
+    static func exclusiveWaiting(onFolder folderURL: URL) -> SharedMediaLock {
+        let descriptor: Int32 = open(folderURL.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        if descriptor < 0 {
+            return SharedMediaLock(descriptor: -1)
+        }
+        var result: Int32 = flock(descriptor, LOCK_EX)
+        while result != 0 && errno == EINTR {
+            result = flock(descriptor, LOCK_EX)
         }
         return SharedMediaLock(descriptor: descriptor)
     }

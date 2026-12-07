@@ -1,0 +1,36 @@
+== M1: mac-app/QuartzTeachers/Models/SharedMedia/SharedMediaWording.swift: ""A backup called \"{NAME}\" is already there" -> ""A backup named \"{NAME}\" is already there"
+mac-app/Tests/QuartzTeachersTests/SharedMediaContractTests.swift:275: error: -[QuartzTeachersTests.SharedMediaContractTests testEveryStoreSentenceIsTheContractsWording] : XCTAssertEqual failed: ("Optional("A backup named \"ICS3U 2026-12-06_101500.zip\" is already there, so nothing was written over it.")") is not equal to ("Optional("A backup called \"ICS3U 2026-12-06_101500.zip\" is already there,
+restored byte for byte: yes
+
+== M2: mac-app/QuartzTeachers/Models/SharedMedia/SharedMediaStore.swift: "return SharedMediaWording.withPath(SharedMediaWording.mediaUnreadable, path)" -> "return "\"\(path)\" could not be opened, so no backup was saved.""
+mac-app/Tests/QuartzTeachersTests/SharedMediaContractTests.swift:275: error: -[QuartzTeachersTests.SharedMediaContractTests testEveryStoreSentenceIsTheContractsWording] : XCTAssertEqual failed: ("Optional("\"Media/Unit 1/diagram.png\" could not be opened, so no backup was saved.")") is not equal to ("Optional("\"Media/Unit 1/diagram.png\" could not be read, so no backup was saved.")") - mediaUnrea
+restored byte for byte: yes
+
+== M3: contracts/course-management.json: ""backupDidNotReadBack": "The backup did not read back" -> ""backupDidNotReadBack": "The zip did not read back"
+mac-app/Tests/QuartzTeachersTests/SharedMediaContractTests.swift:275: error: -[QuartzTeachersTests.SharedMediaContractTests testEveryStoreSentenceIsTheContractsWording] : XCTAssertEqual failed: ("Optional("The backup did not read back correctly, so no backup was saved. Try again.")") is not equal to ("Optional("The zip did not read back correctly, so no backup was saved. Try again.")") - backupDid
+mac-app/Tests/QuartzTeachersTests/SharedMediaContractTests.swift:292: error: -[QuartzTeachersTests.SharedMediaContractTests testNoStoreSentenceNamesTheMachinery] : XCTAssertFalse failed - backupDidNotReadBack says "zip"
+restored byte for byte: yes
+
+== M4: mac-app/QuartzTeachers/Models/SharedMedia/SharedMediaStore.swift: "throw Problem.backupDidNotReadBack" -> "throw Problem.couldNotSave("the list inside the zip did not read back")"
+mac-app/Tests/QuartzTeachersTests/SharedMediaContractTests.swift:319: error: -[QuartzTeachersTests.SharedMediaContractTests testNoReasonIsWrittenInSwift] : XCTAssertFalse failed - SharedMediaStore.swift:665 writes its own reason
+restored byte for byte: yes
+
+
+== Review 1 fix (2026-12-06), base de30ae22f. Seven mutations applied together in one build, each failing its own test line; both files restored byte for byte (SHA-256 SharedMediaWording.swift 4763711a…966e, SharedMediaStore.swift 0b3a7bba…6573, before and after; git status clean).
+== F1: SharedMediaWording.withBackup fills {CODE} and {WHEN} with the raw file name
+SharedMediaContractTests.swift:276 testEveryStoreSentenceIsTheContractsWording: "A backup of ICS3U_backup_2026-12-06_101500_shared-media.zip made ICS3U_backu…" (nameAlreadyTaken, listUnreadable, mediaNotPutBack)
+SharedMediaContractTests.swift:328 and :331 testNoBuiltSentenceNamesTheMechanism: says "shared" / holds "_shared-media"
+== F2: couldNotSave's sentence carries its raw words again
+SharedMediaContractTests.swift:276 "The backup could not be saved. Try again. could not start /usr/bin/zip"; :328 and :331 the same sentence
+SharedMediaStoreTests.swift:740 testAProgramsOwnErrorGoesToTheTrailNotTheSentence: XCTAssertEqual failed
+== F3: writeSmallBackup rethrows a system error as it is
+SharedMediaStoreTests.swift:765 testASystemErrorIsNeverTheSentence: expected couldNotSave, got Error Domain=NSCocoaErrorDomain Code=512 "The file “.shared-media” could…"
+== F4: a failed copy is always mediaUnreadable (L3)
+SharedMediaStoreTests.swift:795 testAPictureThatCannotBeWrittenIsNotCalledUnreadable: expected couldNotSave, got mediaUnreadable("Media/p.png")
+== F5: the unpacked backup's damaged list is named by .plantoir-backup.json
+SharedMediaStoreTests.swift:812 and :813 testADamagedListInsideAnUnpackedBackupNamesTheBackup: "The backup of .plantoir-backup.json made .plantoir-backup.json cou…"
+== F6: whatWentWrong returns the empty error output (L5)
+SharedMediaStoreTests.swift:739 testAProgramsOwnErrorGoesToTheTrailNotTheSentence: XCTAssertFalse failed (detail empty); :743 the trail holds no words
+== F7: {COUNT} written as String(count) (L4)
+SharedMediaContractTests.swift:276: "The course's Media folder holds more than 200000 files an…"
+RED: 7 of 7
