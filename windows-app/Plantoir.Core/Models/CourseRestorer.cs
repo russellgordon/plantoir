@@ -124,7 +124,8 @@ public static class CourseRestorer
         string? archivedFirst = null;
         if (current is not null)
             archivedFirst = CourseArchiver.ArchiveCourseWithoutRemoving(current, coursesDirectory);
-        RestoreBackup(item, coursesDirectory);
+        // RestoreBackup's one call, told whether the course was archived first, so a stop says where it is.
+        RestoreWholeCourseFrom(item.FilePath, item.CourseCode, coursesDirectory, RestoreSwap.Hooks.Real, archived: archivedFirst is not null);
         ActivityTrail.Note(ActivityTrail.Event.CourseRestoredFromABackup,
             RestoredTrailLine(item, archivedFirst, coursesDirectory));
     }
@@ -135,10 +136,15 @@ public static class CourseRestorer
     /// says it. Restore from Backup…, Restore Whole Course, Get Ready's
     /// Restore Course and the Archived whole course all come through here.
     /// </summary>
-    internal static void RestoreWholeCourseFrom(string zipPath, string courseCode, string coursesDirectory, RestoreSwap.Hooks hooks)
+    internal static void RestoreWholeCourseFrom(string zipPath, string courseCode, string coursesDirectory, RestoreSwap.Hooks hooks, bool archived = false)
     {
         try { RestoreSwap.Restore(zipPath, courseCode, coursesDirectory, hooks); }
-        catch (RestoreSwap.Failure failure) { throw RestoreWholeCourseWording.Problem(failure, courseCode, settingsAreBack: true, archived: false); }
+        catch (RestoreSwap.Failure failure)
+        {
+            // Read from the course after the way back: a mix never has its settings (sequence step 17).
+            bool settingsAreBack = File.Exists(Path.Combine(coursesDirectory, courseCode, RestoreSwap.SettingsFileName));
+            throw RestoreWholeCourseWording.Problem(failure, courseCode, settingsAreBack, archived);
+        }
     }
 
     /// <summary>

@@ -28,7 +28,7 @@ public static class RestoreSwap
     public const string AsideName = "as-it-was";
     public const string SettingsFileName = "course_config.json";
 
-    /// <summary>The mac's <c>newcomersName</c>: a staging folder's name, said nowhere a teacher reads (1b makes it).</summary>
+    /// <summary>The mac's <c>newcomersName</c>: the staging folder's folder for newcomers found where an original goes back, said nowhere a teacher reads.</summary>
     private const string NewcomersName = "made while the restore was unfinished";
 
     /// <summary>The mac's <c>recordName</c> (873-3 writes it).</summary>
@@ -87,22 +87,16 @@ public static class RestoreSwap
         public Move Failed { get; } = failed;
     }
 
-    /// <summary>
-    /// A way back that cannot put everything back: a move back that fails, or
-    /// a course end taken by a newcomer. NOT BUILT YET: 873-1b replaces it
-    /// with the contract's way (the set-aside copy kept and named). Until
-    /// then the staging folder, which holds every original, is left whole.
-    /// </summary>
-    public sealed class WayBackDidNotFinishIsNotBuiltYet(string what)
-        : Exception("the way back that does not finish is not built yet (873-1b): " + what);
+    /// <summary>What the way back came to (the mac's <c>WayBack</c>): whether every file is back, and the newcomers kept, as paths inside the course.</summary>
+    public sealed record WayBackResult(bool EveryFileIsBack, IReadOnlyList<string> Newcomers);
 
     // ---- The kept folders' names (keptFolders.names)
 
     /// <summary><c>keptFolders.names.stoppedPartWay</c>: a stop's kept folder.</summary>
-    public static string StoppedRestoreName(string courseCode) => throw new NotImplementedException("873-1b");
+    public static string StoppedRestoreName(string courseCode) => $"{courseCode} before a restore";
 
     /// <summary><c>keptFolders.names.newcomers</c>: the newcomers' kept folder.</summary>
-    public static string NewcomersKeptName(string courseCode) => throw new NotImplementedException("873-1b");
+    public static string NewcomersKeptName(string courseCode) => $"{courseCode} made while a restore was unfinished";
 
     // ---- One restore
 
@@ -149,7 +143,9 @@ public static class RestoreSwap
     /// 16) a course kept for reference is unlocked and the built sites are
     /// thrown away; after every move (19) the unit-word rename record is
     /// cleared and the course locked again if kept for reference; then (21)
-    /// the staging folder goes.
+    /// the staging folder goes. A way back that puts every file back says
+    /// <c>leftAsItWas</c>, with where newcomers were kept; one that does not
+    /// keeps the set-aside copy and says <c>stoppedPartWay</c>.
     /// </summary>
     internal static void SwapWithItsWayBack(IReadOnlyList<Move> moves, string courses, string courseCode, string staging, Hooks hooks)
     {
@@ -162,10 +158,18 @@ public static class RestoreSwap
         }
         catch (SwapStopped stopped)
         {
-            try { WayBack(moves, courses, hooks); }
+            WayBackResult back;
+            try { back = WayBack(moves, courses, course, Path.Combine(staging, NewcomersName), hooks); }
             finally { CourseRestorer.LockAgainIfKeptForReference(course); }
-            RemoveStaging(staging);
-            throw new Failure.LeftAsItWas(ReasonWithoutStagingPaths(stopped.InnerException!));
+            string stamp = DateTime.Now.ToString(ArchivedItem.StampFormat, System.Globalization.CultureInfo.InvariantCulture);
+            if (back.EveryFileIsBack)
+            {
+                string? kept = KeepNewcomers(staging, courseCode, courses, stamp);
+                if (kept is null) RemoveStaging(staging);
+                throw new Failure.LeftAsItWas(ReasonWithoutStagingPaths(stopped.InnerException!), kept);
+            }
+            var keptAside = KeepTheSetAside(staging, courseCode, courses, stamp);
+            throw new Failure.StoppedPartWay(keptAside.Path, keptAside.HoldsSomethingToOpen);
         }
         // A restored course no longer holds what a stopped rename of its word for a unit was part way through (#158).
         UnitWordRenamer.ClearRenameRecord(course);
@@ -238,34 +242,140 @@ public static class RestoreSwap
     /// Makes the moves backwards, last first, judging each by its two ends
     /// (the mac's <c>wayBack</c>): an <c>out</c> move whose set-aside end is
     /// empty was not made, and an <c>in</c> move whose staging end still holds
-    /// the backup's item was not made: both skipped. The course's own
-    /// settings moved out first, so they go back last, over a course whose
-    /// every other item is back. A move back that fails, or a course end that
-    /// is taken, is 873-1b's (<see cref="WayBackDidNotFinishIsNotBuiltYet"/>).
+    /// the backup's item was not made: both skipped. An <c>out</c> move whose
+    /// course end is TAKEN (made meanwhile) first moves the newcomer into
+    /// <paramref name="newcomers"/> at its path inside the course, then puts
+    /// the original back: a newcomer is kept, never deleted or skipped (the
+    /// #909 plan review's H4). A move back that fails makes "every file is
+    /// back" false and the rest go on, but for two stops (sequence step 17,
+    /// the implementation review's I1): the course's own settings, which
+    /// moved out first, are not put back over a mix; and when the backup's
+    /// settings, which moved in last, will not move back out, the way back
+    /// stops there, so the course is the backup's whole rather than a mix
+    /// under its settings.
     /// </summary>
-    internal static void WayBack(IReadOnlyList<Move> moves, string courses, Hooks hooks)
+    internal static WayBackResult WayBack(IReadOnlyList<Move> moves, string courses, string course, string newcomers, Hooks hooks)
     {
+        string settingsInTheCourse = Relative(Path.Combine(course, SettingsFileName), courses);
+        bool everyFileIsBack = true;
+        var kept = new List<string>();
         for (int index = moves.Count - 1; index >= 0; index--)
         {
             var move = moves[index];
             string from = Absolute(move.From, courses);
             string to = Absolute(move.To, courses);
             if (!ItemExists(to)) continue;
-            if (ItemExists(from))
+            bool isTheSettings = (move.Out ? move.From : move.To) == settingsInTheCourse;
+            if (move.Out)
             {
-                if (!move.Out) continue;
-                throw new WayBackDidNotFinishIsNotBuiltYet("the course already holds " + Path.GetFileName(from));
+                if (ItemExists(from))
+                {
+                    string insideTheCourse = Path.GetRelativePath(course, from);
+                    string keptNewcomer = Path.Combine(newcomers, insideTheCourse);
+                    try
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(keptNewcomer)!);
+                        hooks.MoveBack(from, keptNewcomer);
+                        kept.Add(insideTheCourse.Replace('\\', '/'));
+                    }
+                    catch
+                    {
+                        everyFileIsBack = false;
+                        continue;
+                    }
+                }
+                // I1: over a mix, the settings stay aside.
+                if (isTheSettings && !everyFileIsBack) continue;
+                try { hooks.MoveBack(to, from); }
+                catch { everyFileIsBack = false; }
             }
-            try
+            else
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(from)!);
-                hooks.MoveBack(to, from);
-            }
-            catch (Exception error)
-            {
-                throw new WayBackDidNotFinishIsNotBuiltYet("a move back failed: " + error.Message);
+                // Never made: the backup's copy is still in staging, and what is in the course is not the backup's.
+                if (ItemExists(from)) continue;
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(from)!);
+                    hooks.MoveBack(to, from);
+                }
+                catch
+                {
+                    everyFileIsBack = false;
+                    // The backup's settings would not leave, and every other move was made: stop here.
+                    if (isTheSettings) return new WayBackResult(false, kept);
+                }
             }
         }
+        return new WayBackResult(everyFileIsBack, kept);
+    }
+
+    // ---- What a way back keeps (keptFolders)
+
+    /// <summary>
+    /// After a way back that did not finish (the mac's <c>keepTheSetAside</c>):
+    /// moves the set-aside copy to <c>courses\_backups\&lt;CODE&gt;\&lt;CODE&gt; before a restore &lt;stamp&gt;</c>
+    /// and any newcomers to their own kept folder, then removes the staging
+    /// folder, which holds only the backup's copies by then. Returns the
+    /// kept copy's path inside the working folder and whether it holds any
+    /// file at all, hidden ones included (the implementation review's M-c).
+    /// When a move fails the staging folder stays, and ITS path is said.
+    /// </summary>
+    internal static (string Path, bool HoldsSomethingToOpen) KeepTheSetAside(string staging, string courseCode, string courses, string stamp)
+    {
+        string aside = Path.Combine(staging, AsideName);
+        string newcomers = Path.Combine(staging, NewcomersName);
+        string? keptAside = null;
+        bool everythingMoved = true;
+        if (ItemExists(aside))
+        {
+            keptAside = MoveToTheBackupsFolder(aside, courseCode, StoppedRestoreName(courseCode), courses, stamp);
+            if (keptAside is null) everythingMoved = false;
+        }
+        if (ItemExists(newcomers)
+            && MoveToTheBackupsFolder(newcomers, courseCode, NewcomersKeptName(courseCode), courses, stamp) is null)
+            everythingMoved = false;
+        if (everythingMoved)
+        {
+            string said = keptAside ?? aside;
+            bool holds = keptAside is not null && HoldsAnyFile(said);
+            RemoveStaging(staging);
+            return (InsideTheWorkingFolder(said, courses), holds);
+        }
+        return (InsideTheWorkingFolder(staging, courses), HoldsAnyFile(staging));
+    }
+
+    /// <summary>
+    /// Moves newcomers kept by a way back that otherwise worked to
+    /// <c>courses\_backups\&lt;CODE&gt;\&lt;CODE&gt; made while a restore was unfinished &lt;stamp&gt;</c>
+    /// and removes the staging folder (the mac's <c>keepNewcomers</c>).
+    /// Returns where, as a path inside the working folder, or null when there
+    /// were none. When the move fails the staging folder is left, with them
+    /// in it, and their path there is returned.
+    /// </summary>
+    internal static string? KeepNewcomers(string staging, string courseCode, string courses, string stamp)
+    {
+        string newcomers = Path.Combine(staging, NewcomersName);
+        if (!ItemExists(newcomers)) return null;
+        if (MoveToTheBackupsFolder(newcomers, courseCode, NewcomersKeptName(courseCode), courses, stamp) is { } kept)
+        {
+            RemoveStaging(staging);
+            return InsideTheWorkingFolder(kept, courses);
+        }
+        return InsideTheWorkingFolder(newcomers, courses);
+    }
+
+    /// <summary>A path inside the working folder (the folder that holds <c>courses\</c>), as a teacher reads it.</summary>
+    private static string InsideTheWorkingFolder(string path, string courses) =>
+        Path.GetRelativePath(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(courses))!, path);
+
+    /// <summary>Whether a folder holds any file at all, at any depth, hidden and dot-named ones included (the mac's <c>holdsAnyFile</c>).</summary>
+    internal static bool HoldsAnyFile(string folder)
+    {
+        if (!Directory.Exists(folder)) return false;
+        var everything = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0, IgnoreInaccessible = true };
+        foreach (string file in Directory.EnumerateFiles(folder, "*", everything))
+            return true;
+        return false;
     }
 
     // ---- The staging folder
@@ -360,8 +470,37 @@ public static class RestoreSwap
     /// <c>&lt;name&gt; &lt;stamp&gt;</c>, then <c> (2)</c> and on when taken,
     /// never over anything there. Null when it could not.
     /// </summary>
-    internal static string? MoveToTheBackupsFolder(string item, string courseCode, string name, string courses, string stamp) =>
-        throw new NotImplementedException("873-1b");
+    internal static string? MoveToTheBackupsFolder(string item, string courseCode, string name, string courses, string stamp)
+    {
+        string? destination = UnusedPlaceInTheBackupsFolder(courseCode, name, courses, stamp);
+        if (destination is null) return null;
+        try
+        {
+            CourseRestorer.MoveEntry(item, destination);
+            return destination;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>A path in <c>courses\_backups\&lt;CODE&gt;\</c> (the folder made if missing) that nothing is at: <c>&lt;name&gt; &lt;stamp&gt;</c>, then <c> (2)</c> and on.</summary>
+    private static string? UnusedPlaceInTheBackupsFolder(string courseCode, string name, string courses, string stamp)
+    {
+        string shelf = CourseArchiver.BackupsDirectory(courses, courseCode);
+        try { Directory.CreateDirectory(shelf); }
+        catch { return null; }
+        string first = name + " " + stamp;
+        string destination = Path.Combine(shelf, first);
+        int attempt = 2;
+        while (ItemExists(destination) && attempt < 100)
+        {
+            destination = Path.Combine(shelf, first + $" ({attempt})");
+            attempt++;
+        }
+        return destination;
+    }
 
     // ---- What is said
 
