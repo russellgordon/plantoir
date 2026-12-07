@@ -37,17 +37,33 @@ Branch `issue/873-9d1-the-archive-is-made-in-the-background`, stacked on `origin
 
 ## Runs
 
-VM A, once each, at 1e1d5d4d9 (982579b7f for the last two): WholeCourseRestoreInTheBackgroundTests 8/8, RestoreWholeCourseContractTests 126/126, MenuSectionRestoreClickTests 11/11, FolderRenameShownTests 14/14, FolderRenameButtonsTests 18/18, RestoreSettleTests 52/52, StartOfYearTests 20/20, NamedGapLedgerTests 8/8, UndoWriterScanTests 5/5, UndoOpKindsContractTests 78/78, DialogTitleScanTests 7/7, QuestionDialogScanTests 16/16, FolderRenameRefusalTests 25/25, RestoreRefusalContractTests 18/18, RestoreTrailTests 11/11, FolderRenameClaimTests 13/13. UI: WholeCourseRestoreUiTests 4/5: the new held test `WhileTheArchiveIsMadeTheRowSaysSavingACopyAndTheCoursesCopyActsAreGreyed` FAILS after 29 s; the writer's stop came before its message was read (the suite's summary did not print it). NOT proven: the next writer reads the failure line first.
+VM A, once each, at 1e1d5d4d9 (982579b7f for the last two): WholeCourseRestoreInTheBackgroundTests 8/8, RestoreWholeCourseContractTests 126/126, MenuSectionRestoreClickTests 11/11, FolderRenameShownTests 14/14, FolderRenameButtonsTests 18/18, RestoreSettleTests 52/52, StartOfYearTests 20/20, NamedGapLedgerTests 8/8, UndoWriterScanTests 5/5, UndoOpKindsContractTests 78/78, DialogTitleScanTests 7/7, QuestionDialogScanTests 16/16, FolderRenameRefusalTests 25/25, RestoreRefusalContractTests 18/18, RestoreTrailTests 11/11, FolderRenameClaimTests 13/13. UI (first writer): WholeCourseRestoreUiTests 4/5, the held test failing.
+
+### The held UI test's failure (second writer)
+
+Its message, read in VM A: `the row's spinner is named "Busy Saving a copy", not "Saving a copy"`. Two faults, one each side, both fixed:
+
+1. The TEST was wrong (`Plantoir.UiTests/WholeCourseRestoreUiTests.cs` 276): WinUI's own ProgressRing peer puts its localized indeterminate status before the name it is given while it turns ("Busy ..."), as `RenameFolderUnderWayUiTests.SpinnerIsNamed` already reads for "Busy Renaming". The test now reads the name the same way (`SpinnerIsNamed`: the name, or the name's end after a space). The product names the ring by the one constant, as it should.
+2. Then the spinner never went after the release: the PRODUCT's Debug-only test seam was wrong (`Plantoir.Core/Models/CourseRestorer.cs` 258 to 283, `HoldTheArchiveForTestsUntil`). .NET's FileSystemWatcher on Windows reaches itself only weakly from its pending read, and nothing else held the awaited chain, so a garbage collection during the hold took the watcher and the release file was never seen. The watcher is now held in a static field (`HeldReleaseWatcher`) while it waits and let go in its continuation. Still an event (file creation), never a sleep or a poll. The app itself is unchanged (the seam is null outside the Debug test argument).
+
+The spinner-gone assertion's message now says what the row reads, how many archives there are and any dialog, so a later failure names itself.
+
+### Second writer's runs (VM A, once each, at 18aca42f4)
+
+UI: WholeCourseRestoreUiTests 5/5 (with the extension below), AllBackupsUiTests 3/3, RestoreSectionDialogUiTests 2/2. Unit: WholeCourseRestoreInTheBackgroundTests 8/8, MenuSectionRestoreClickTests 11/11, FolderRenameShownTests 14/14, FolderRenameButtonsTests 18/18, NamedGapLedgerTests 8/8, UndoWriterScanTests 5/5.
+
+VM A needed `winvm.sh run refetch-runtime.ps1` after its sync (the build refused: no Visual C++ runtime beside node.exe, #965), as the 873 briefs say.
 
 ## Must-fail lines
 
-`vm-tools/guest/873-9d1-mustfail.json`, five rows, ASCII, each `old` once at the head. Not run by the writer.
+`vm-tools/guest/873-9d1-mustfail.json`, six rows, ASCII, each `old` once at the head. Not run by either writer.
 
 1. The archive inline (a lambda invoked in place of `Task.Run`): `TheArchiveIsMadeOffTheCallersThreadWithNoContextOfItsOwn`.
 2. `.ConfigureAwait(false)` on the archive's await: `TheAsksRunOnTheCallersContextBeforeAndAfterTheArchive`.
 3. The door's `RestoreWaits` return removed: `TheDoorReturnsAtRestoreWaitsThenMarksTheCopyAndUnmarksItHoweverItEnds`.
 4. `WorkUnderWay` never names a copy: `FolderRenameShownTests.TheRowNamesACopyBeforeARename` (and the UI test).
 5. All Backups' Restore… without `RestoreWaits`: `AllBackupsRestoreReadsRestoreWaits` (and 9b's `AllBackupsUiTests.RestoreIsGreyedWhileACopyOfTheCourseIsBeingMade`).
+6. (`"suite": "ui"`) The backup's pane draws Restore… without `RestoreWaits` (`MainWindow.xaml.cs`, `BackupRestoreEnabled`): `WholeCourseRestoreUiTests.WhileTheArchiveIsMadeTheRowSaysSavingACopyAndTheCoursesCopyActsAreGreyed`, at its pane assertion during the hold.
 
 ## For documentation 12
 
@@ -56,7 +72,7 @@ While a copy of a course is being saved (Back Up Now, or a restore's archive) it
 
 ## For the director
 
-- Not built (scope of the UI test): the held UI test checks the row's spinner, the course's Back Up Now and Remove Course, another course's Back Up Now, and all back after; it does not yet look at the backup pane's Restore… or the menu bar's Restore from Backup… during the hold (both read `RestoreWaits`, pinned and covered by 9b's `AllBackupsUiTests` for All Backups).
+- Built by the second writer: the held UI test now also selects the backup's sidebar row during the hold and finds its pane's Restore… greyed and the menu bar's Course > Restore from Backup… greyed (the pane reads `RestoreWaits`, the menu `Copying`, the mac's `restoreOfABackupWaits` and `isBeingCopied`, `WorkspaceModel.swift` 2446 and 2459), and both usable again once the copy is saved.
 - Parked (edge case): another program's `copy` lease starting or ending shows or clears the row's "Saving a copy" only at the next tree refresh (a Reload, window activation), since no event announces another program's lease; a teacher reaches it by running Back Up Now from the assistant in Claude while Plantoir is open.
 
 ## Self-check
