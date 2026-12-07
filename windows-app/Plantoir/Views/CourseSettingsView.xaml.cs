@@ -423,9 +423,24 @@ public sealed partial class CourseSettingsView : UserControl
 
         // The sheet stays open on a failure, so the teacher can type a
         // different name rather than start again.
+        //
+        // The press never closes the sheet itself (Cancel, at once): the
+        // sheet stays up while the rename runs and is closed by Hide once the
+        // rename has ended whole. No button-click deferral is held across the
+        // rename (#899 W8b-19a4a): WinUI marks a pending one completed when
+        // ANOTHER ContentDialog on the UI thread is shown and answered in the
+        // meantime (a second window's alert, every window sharing the one
+        // thread), so the deferral's own Complete then threw "Deferral already
+        // completed." and the app crashed. Measured in VM A: with window 2's
+        // Restore from Backup… alert answered during a held rename, the crash
+        // every run; without that alert, none. A second press while the
+        // rename runs starts nothing.
+        bool renaming = false;
         dialog.PrimaryButtonClick += async (_, args) =>
         {
-            var deferral = args.GetDeferral();
+            args.Cancel = true;
+            if (renaming) return;
+            renaming = true;
             try
             {
                 string newName = field.Text.Trim();
@@ -436,7 +451,7 @@ public sealed partial class CourseSettingsView : UserControl
                     {
                         problem.Text = failure;
                         problem.Visibility = Visibility.Visible;
-                        args.Cancel = true;
+                        return;
                     }
                 }
                 catch (SettingCouldNotFinishException couldNotFinish)
@@ -446,8 +461,9 @@ public sealed partial class CourseSettingsView : UserControl
                     // it, in place of the sheet's problem line (#899 W8c-1b).
                     renameOffer = couldNotFinish.Offer;
                 }
+                dialog.Hide();
             }
-            finally { deferral.Complete(); }
+            finally { renaming = false; }
         };
 
         try { await dialog.ShowAsync(); }
