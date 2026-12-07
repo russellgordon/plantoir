@@ -1,0 +1,25 @@
+== M2:  1 file changed, 3 deletions(-)
+	 Executed 27 tests, with 3 failures (0 unexpected) in 1.800 (1.805) seconds
+	 Executed 27 tests, with 3 failures (0 unexpected) in 1.800 (1.806) seconds
+Tests/QuartzTeachersTests/CourseRestorerStagedTests.swift:103: error: -[QuartzTeachersTests.CourseRestorerStagedTests testASmallBackupIsRefusedUntilItsMediaIsPutBack] : XCTAssertEqual failed: ("["section1/All Classes/Unit 1, Day 1.md": 13 bytes, "index.md": 18
+Tests/QuartzTeachersTests/CourseRestorerStagedTests.swift:597: error: -[QuartzTeachersTests.CourseRestorerStagedTests testASmallBackupWithNoPicturesFoundIsRefusedWithNothingChanged] : XCTAssertThrowsError failed: did not throw an error
+Tests/QuartzTeachersTests/CourseRestorerStagedTests.swift:97: error: -[QuartzTeachersTests.CourseRestorerStagedTests testASmallBackupIsRefusedUntilItsMediaIsPutBack] : XCTAssertThrowsError failed: did not throw an error
+restored: 0 changed files
+== M3:  1 file changed, 1 insertion(+)
+	 Executed 27 tests, with 1 failure (0 unexpected) in 1.450 (1.456) seconds
+	 Executed 27 tests, with 1 failure (0 unexpected) in 1.450 (1.457) seconds
+Tests/QuartzTeachersTests/CourseRestorerStagedTests.swift:647: error: -[QuartzTeachersTests.CourseRestorerStagedTests testTheStoreIsHeldUntilTheRestoreEnds] : XCTAssertTrue failed - a sweep could have run during the restore
+restored: 0 changed files
+== M4:  1 file changed, 1 insertion(+), 1 deletion(-)
+	 Executed 27 tests, with 3 failures (3 unexpected) in 1.332 (1.338) seconds
+	 Executed 27 tests, with 3 failures (3 unexpected) in 1.332 (1.339) seconds
+Tests/QuartzTeachersTests/CourseRestorerStagedTests.swift:572: error: -[QuartzTeachersTests.CourseRestorerStagedTests testASmallBackupRestoresWithItsPictures] : failed: caught error: "mediaNotPutBack("ICS3U_backup_2026-12-06_101500_menu-section1_shared-media.z
+Tests/QuartzTeachersTests/CourseRestorerStagedTests.swift:617: error: -[QuartzTeachersTests.CourseRestorerStagedTests testSomePicturesMissingGoAheadAndAreHandedBack] : failed: caught error: "mediaNotPutBack("ICS3U_backup_2026-12-06_101500_menu-section1_shared-
+Tests/QuartzTeachersTests/CourseRestorerStagedTests.swift:637: error: -[QuartzTeachersTests.CourseRestorerStagedTests testTheStoreIsHeldUntilTheRestoreEnds] : failed: caught error: "mediaNotPutBack("ICS3U_backup_2026-12-06_101500_menu-section1_shared-media.zip
+restored: 0 changed files
+== M1 (the closure returns before fill):  1 file changed, 1 insertion(+), 1 deletion(-)
+	 Executed 27 tests, with 3 failures (3 unexpected) in 1.680 (1.686) seconds
+Tests/QuartzTeachersTests/CourseRestorerStagedTests.swift:572: error: -[QuartzTeachersTests.CourseRestorerStagedTests testASmallBackupRestoresWithItsPictures] : failed: caught error: "mediaNotPutBack("ICS3U_backup_2026-12-06_101500_menu-section1_shared-media.z
+Tests/QuartzTeachersTests/CourseRestorerStagedTests.swift:617: error: -[QuartzTeachersTests.CourseRestorerStagedTests testSomePicturesMissingGoAheadAndAreHandedBack] : failed: caught error: "mediaNotPutBack("ICS3U_backup_2026-12-06_101500_menu-section1_shared-
+Tests/QuartzTeachersTests/CourseRestorerStagedTests.swift:637: error: -[QuartzTeachersTests.CourseRestorerStagedTests testTheStoreIsHeldUntilTheRestoreEnds] : failed: caught error: "mediaNotPutBack("ICS3U_backup_2026-12-06_101500_menu-section1_shared-media.zip
+restored: 0 changed files
