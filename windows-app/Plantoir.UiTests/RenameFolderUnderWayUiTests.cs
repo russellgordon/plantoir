@@ -92,6 +92,18 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
         catch (System.Runtime.InteropServices.COMException) { return ""; }
     }
 
+    /// <summary>
+    /// Whether a turning spinner's UI Automation name is <paramref name="word"/>.
+    /// WinUI's own ProgressRing peer puts its localized indeterminate status
+    /// before the name it is given while the ring is active ("Busy Renaming",
+    /// measured in VM A): the word given is the name's end, after that status.
+    /// </summary>
+    private static bool SpinnerIsNamed(AutomationElement spinner, string word)
+    {
+        string name = NameOf(spinner);
+        return name == word || name.EndsWith(" " + word, StringComparison.Ordinal);
+    }
+
     private static string HelpTextOf(AutomationElement element)
     {
         try { return element.Properties.HelpText.ValueOrDefault ?? ""; }
@@ -202,7 +214,7 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
 
         // The sheet: its spinner, named by the contract; the field and Rename disabled.
         var spinner = app.Find("renameSpinner", "the Rename sheet's spinner");
-        Assert.True(Retry.WhileFalse(() => NameOf(spinner) == spinnerWord, Patience).Result,
+        Assert.True(Retry.WhileFalse(() => SpinnerIsNamed(spinner, spinnerWord), Patience).Result,
                     $"the sheet's spinner is named \"{NameOf(spinner)}\", not \"{spinnerWord}\"");
         Assert.True(Retry.WhileTrue(() => EnabledOrFalse(app.Find("renameField", "the new name")), Patience).Result is false,
                     "the name field stayed enabled while the rename runs");
@@ -211,7 +223,7 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
 
         // Window 2: the course's row shows its spinner, named by the contract.
         var rowSpinner = In(second!, RowSpinnerId, "the course row's spinner");
-        Assert.True(Retry.WhileFalse(() => NameOf(rowSpinner) == rowWord, Patience).Result,
+        Assert.True(Retry.WhileFalse(() => SpinnerIsNamed(rowSpinner, rowWord), Patience).Result,
                     $"the row's spinner is named \"{NameOf(rowSpinner)}\", not \"{rowWord}\"");
 
         // 19b1: the course menu's Rename is disabled, the reason beneath.
