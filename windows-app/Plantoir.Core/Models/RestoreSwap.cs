@@ -1,4 +1,7 @@
 using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Serialization;
 using System.Security.AccessControl;
 using System.Security.Principal;
 
@@ -33,8 +36,8 @@ public static class RestoreSwap
     /// <summary>The mac's <c>newcomersName</c>: the staging folder's folder for newcomers found where an original goes back, said nowhere a teacher reads.</summary>
     private const string NewcomersName = "made while the restore was unfinished";
 
-    /// <summary>The mac's <c>recordName</c> (873-3 writes it).</summary>
-    private const string RecordName = "restore.json";
+    /// <summary>The mac's <c>recordName</c>.</summary>
+    private const string RecordName = RestoreRecord.FileName;
 
     /// <summary>
     /// The top-level names a restore never moves (<c>keptInPlace</c>): the
@@ -47,12 +50,34 @@ public static class RestoreSwap
         CourseArchiver.ExcludedFromArchives.Where(name => name != ".merged_output").ToArray();
 
     /// <summary>One planned rename, both ends relative to <c>courses\</c> with <c>/</c>; <paramref name="Out"/> when the course's own item goes aside.</summary>
-    public sealed record Move(string From, string To, bool Out);
+    public sealed record Move(
+        [property: JsonPropertyName("from")] string From,
+        [property: JsonPropertyName("to")] string To,
+        [property: JsonPropertyName("out")] bool Out);
 
     /// <summary>The two kinds of rename, absolute paths, so a test can make one fail.</summary>
     public sealed record Hooks(Action<string, string> Move, Action<string, string> MoveBack)
     {
         public static readonly Hooks Real = new(CourseRestorer.MoveEntry, CourseRestorer.MoveEntry);
+
+        /// <summary>A test's look at each step as it is reached (the mac's <c>hooks.step</c>): <c>record &lt;phase&gt;</c> before each record is written, <c>unpack</c> before the unpack, <c>keep</c> before a stopped restore keeps its set-aside copy.</summary>
+        public Action<string>? Reached { get; init; }
+
+        /// <summary>A test's look at each file flushed past the disk's cache: each record's temporary, and the archive made first.</summary>
+        public Action<string>? Flushed { get; init; }
+    }
+
+    /// <summary>
+    /// A restore's hold on its course (<see cref="HoldTheCourse"/>), let go
+    /// by <see cref="LetGo"/> on the thread that took it.
+    /// </summary>
+    public sealed class CourseHold : IDisposable
+    {
+        internal Mutex? Held { get; set; }
+
+        internal CourseHold(Mutex? held) => Held = held;
+
+        public void Dispose() => LetGo(this);
     }
 
     /// <summary>What the engine reports; <see cref="RestoreWholeCourseWording.Problem"/> says it.</summary>
@@ -91,6 +116,9 @@ public static class RestoreSwap
             public bool HoldsSomethingToOpen { get; } = holdsSomethingToOpen;
         }
 
+        /// <summary>Another restore of the course on this computer holds it: refused before anything was written (<c>faultCases</c> 18).</summary>
+        public sealed class AnotherRestoreUnderWay() : Failure("another restore of the course holds it");
+
         /// <summary>The backup could not be used; nothing of the course was touched.</summary>
         public sealed class Unreadable(string reason) : Failure(reason) { public string Reason { get; } = reason; }
     }
@@ -123,7 +151,8 @@ public static class RestoreSwap
     /// <paramref name="courseCode"/>'s folder is not there, this is an
     /// ARRIVAL: one move of the whole unpacked folder into place.
     /// </summary>
-    public static void Restore(string zipPath, string courseCode, string coursesDirectory, Hooks hooks)
+    public static void Restore(string zipPath, string courseCode, string coursesDirectory, Hooks hooks,
+        string? archivedFirst = null, bool fromArchived = false)
     {
         string courses = Path.GetFullPath(coursesDirectory);
         string course = Path.Combine(courses, courseCode);
@@ -195,6 +224,18 @@ public static class RestoreSwap
         CourseRestorer.LockAgainIfKeptForReference(course);
         RemoveStaging(staging);
     }
+
+    // ---- Holding the course
+
+    /// <summary>
+    /// Holds the course for one restore against another restore of it on this
+    /// computer (sequence step 6). Returns null when another restore holds it.
+    /// </summary>
+    internal static CourseHold? HoldTheCourse(string courseCode, string courses) =>
+        throw new NotImplementedException("873-3");
+
+    /// <summary>Lets go of a hold, on the thread that took it; a second call does nothing.</summary>
+    internal static void LetGo(CourseHold hold) => throw new NotImplementedException("873-3");
 
     // ---- The plan
 

@@ -21,7 +21,7 @@ public class RestoreWholeCourseContractTests : IDisposable
     private static readonly HashSet<string> FaultsLaid = new(StringComparer.Ordinal)
     {
         "failForward", "failBack", "intruder", "noCourse", "backupSettingsUnreadable",
-        "readOnlyCourseFolder", "lockedAtTop", "readOnlyAtTop", "lockedInside",
+        "readOnlyCourseFolder", "lockedAtTop", "readOnlyAtTop", "lockedInside", "heldByAnotherRestore",
     };
 
     /// <summary>The case keys this replay checks; any other stops the case at "a key this replay does not check".</summary>
@@ -122,6 +122,11 @@ public class RestoreWholeCourseContractTests : IDisposable
         Wording[key]!.GetValue<string>().Replace("{CODE}", Code).Replace("{NAME}", name)
             .Replace("{unlockInTheFileManager}", UnlockInTheFileManager);
 
+    /// <summary><c>anotherRestoreUnderWay</c>, filled from its template and from the app (873-3).</summary>
+    [Fact]
+    public void AnotherRestoreUnderWayIsTheContracts() =>
+        Assert.Equal(Filled("anotherRestoreUnderWay", ""), RestoreWholeCourseWording.AnotherRestoreUnderWay(Code));
+
     [Theory]
     [MemberData(nameof(LockKeys))]
     public void EachSentenceOfALockIsTheContracts(string key)
@@ -149,6 +154,7 @@ public class RestoreWholeCourseContractTests : IDisposable
     public void EveryOtherWordingKeyIsHeldByName()
     {
         var said = SaidKeys().Concat(LockKeys()).Select(row => (string)row[0]).ToHashSet(StringComparer.Ordinal);
+        said.Add("anotherRestoreUnderWay");
         var keys = new List<string>();
         foreach (var pair in Wording)
         {
@@ -441,7 +447,7 @@ public class RestoreWholeCourseContractTests : IDisposable
 
         string says = faultCase["says"]?.GetValue<string>() ?? "";
         if (says is not ("" or "leftAsItWas" or "archiveUnreadable" or "stoppedPartWay+notInTheSidebar" or "leftAsItWas+newcomersKept"
-                         or "leftAsItWasLocked" or "leftAsItWasFolderLocked"))
+                         or "leftAsItWasLocked" or "leftAsItWasFolderLocked" or "anotherRestoreUnderWay"))
             throw new InvalidOperationException("a key this replay does not check: says " + says);
         string? trail = faultCase["trail"]?.GetValue<string>();
         if (trail is not null && NamedGapLedger.Holding(NamedGapLedger.ActivityTrailEvents, trail) is null)
@@ -450,10 +456,18 @@ public class RestoreWholeCourseContractTests : IDisposable
 
         var fixture = new Fixture(_root, noCourse, unreadable);
         var before = fixture.CourseFiles();
+        // heldByAnotherRestore: the hold taken through the engine's own function on a DEDICATED thread
+        // (a mutex is re-entrant on the thread that owns it), let go on that thread after the case.
+        using var anotherRestore = fault?["heldByAnotherRestore"]?.GetValue<bool>() == true
+            ? new HoldOnAnotherThread(Code, fixture.Courses)
+            : null;
         try
         {
             LayTheLocks(fault, Path.Combine(fixture.Courses, Code));
             ReplayAndCheck(faultCase, fixture, before, says, failForward, failBack, intruder);
+            if (anotherRestore is not null)
+                Assert.False(Directory.Exists(Path.Combine(fixture.Courses, ".internal", RestoreSwap.RestoringName)),
+                    "a refused restore staged something");
         }
         finally
         {
@@ -618,6 +632,49 @@ public class RestoreWholeCourseContractTests : IDisposable
             case "leftAsItWasFolderLocked":
                 Assert.Equal(Filled("leftAsItWasFolderLocked", "") + " " + Filled("unlockIt", ""), said);
                 break;
+            case "anotherRestoreUnderWay":
+                Assert.Equal(Filled("anotherRestoreUnderWay", ""), said);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Another restore's hold on a course: taken through the engine's own
+    /// function on a dedicated thread, which holds it until disposed and lets
+    /// go on that same thread (873-3).
+    /// </summary>
+    internal sealed class HoldOnAnotherThread : IDisposable
+    {
+        private readonly ManualResetEventSlim _taken = new();
+        private readonly ManualResetEventSlim _letGo = new();
+        private readonly Thread _thread;
+        private Exception? _error;
+
+        public HoldOnAnotherThread(string courseCode, string courses)
+        {
+            _thread = new Thread(() =>
+            {
+                try
+                {
+                    var hold = RestoreSwap.HoldTheCourse(courseCode, courses)
+                        ?? throw new InvalidOperationException("the course was already held");
+                    _taken.Set();
+                    _letGo.Wait();
+                    RestoreSwap.LetGo(hold);
+                }
+                catch (Exception error) { _error = error; _taken.Set(); }
+            }) { IsBackground = true };
+            _thread.Start();
+            _taken.Wait();
+            if (_error is not null) throw new InvalidOperationException("the hold was not taken", _error);
+        }
+
+        public void Dispose()
+        {
+            _letGo.Set();
+            _thread.Join();
+            _taken.Dispose();
+            _letGo.Dispose();
         }
     }
 

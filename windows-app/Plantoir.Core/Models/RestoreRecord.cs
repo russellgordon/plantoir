@@ -1,0 +1,82 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Plantoir.Core.Undo;
+
+namespace Plantoir.Core.Models;
+
+/// <summary>
+/// The record a whole-course restore keeps in its staging folder,
+/// <c>courses\.internal\restoring\&lt;id&gt;\restore.json</c>
+/// (<c>contracts/file-formats.json</c> → <c>restoreRecord</c>; the mac's
+/// <c>RestoreSwap.Record</c>, #873, the mac's #909). It says where the
+/// restore is before each step, so the next reading of the folder, on either
+/// platform, can settle one that did not finish (873-4, 873-5). Both apps
+/// read the other's: an absent key reads as null, an unknown key is ignored.
+/// </summary>
+public sealed class RestoreRecord
+{
+    public const string FileName = "restore.json";
+    public const string TemporaryName = ".restore.json.tmp";
+
+    public const string Unpacking = "unpacking";
+    public const string Swapping = "swapping";
+    public const string Done = "done";
+    public const string Stopped = "stopped";
+
+    [JsonPropertyName("version")] public int Version { get; set; } = 1;
+    [JsonPropertyName("kind")] public string Kind { get; set; } = "course";
+    [JsonPropertyName("course")] public string Course { get; set; } = "";
+    [JsonPropertyName("backup")] public string Backup { get; set; } = "";
+    /// <summary><c>backups</c> or <c>archived</c>; null (absent) reads as backups.</summary>
+    [JsonPropertyName("from")] public string? From { get; set; }
+    [JsonPropertyName("archive")] public string? Archive { get; set; }
+    [JsonPropertyName("phase")] public string Phase { get; set; } = Unpacking;
+    [JsonPropertyName("moves")] public List<RestoreSwap.Move> Moves { get; set; } = [];
+    [JsonPropertyName("computer")] public string Computer { get; set; } = "";
+    [JsonPropertyName("owner")] public string Owner { get; set; } = "";
+    [JsonPropertyName("writtenAt")] public string WrittenAt { get; set; } = "";
+    /// <summary>Undo's (U5); never written here.</summary>
+    [JsonPropertyName("journalStep")] public string? JournalStep { get; set; }
+    /// <summary>873-3b's; read, never written here. Absent reads as false.</summary>
+    [JsonPropertyName("keepsWhatWasReplaced")] public bool? KeepsWhatWasReplaced { get; set; }
+    /// <summary>873-3b's; read, never written here.</summary>
+    [JsonPropertyName("leftOutOnPurpose")] public List<string>? LeftOutOnPurpose { get; set; }
+    /// <summary>873-3b's; read, never written here.</summary>
+    [JsonPropertyName("archiveBegan")] public string? ArchiveBegan { get; set; }
+    /// <summary>873-4's; read, never written here.</summary>
+    [JsonPropertyName("writtenAfter")] public string? WrittenAfter { get; set; }
+
+    /// <summary>The mac leaves out a key with no value, and so does this writer.</summary>
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    /// <summary>A moment as a record writes it (the mac's <c>momentText</c>): ISO 8601, fractional seconds, UTC.</summary>
+    public static string MomentText(DateTime moment) =>
+        moment.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
+
+    /// <summary>The record as JSON, keys as the contract names them.</summary>
+    public string ToJson() => JsonSerializer.Serialize(this, Options);
+
+    /// <summary>
+    /// Writes the record into <paramref name="staging"/>: to
+    /// <see cref="TemporaryName"/>, flushed past the disk's cache, then renamed
+    /// over <see cref="FileName"/> durably (<see cref="UndoSwap.Rename"/>,
+    /// write-through), so a power cut leaves the old record or the new one,
+    /// never half of one. <paramref name="flushed"/> is a test's look at each flush.
+    /// </summary>
+    public static void Write(RestoreRecord record, string staging, Action<string>? flushed = null) =>
+        throw new NotImplementedException("873-3");
+
+    /// <summary>The record in a file, or null when there is none that reads (the mac's <c>readRecord</c>).</summary>
+    public static RestoreRecord? Read(string path) => throw new NotImplementedException("873-3");
+
+    /// <summary>
+    /// Flushes a file past the disk's cache (<c>FileStream.Flush(true)</c>,
+    /// FlushFileBuffers): the record's temporary, and the archive made first.
+    /// </summary>
+    public static void Flush(string path, Action<string>? flushed = null) => throw new NotImplementedException("873-3");
+}

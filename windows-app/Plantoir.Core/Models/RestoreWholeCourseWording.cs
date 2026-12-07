@@ -15,6 +15,9 @@ public static class RestoreWholeCourseWording
     public static string LeftAsItWas(string course, string reason) =>
         $"{course} was left as it was, because the restore could not finish: {reason}";
 
+    /// <summary><c>anotherRestoreUnderWay</c>: another restore of the course holds it.</summary>
+    public static string AnotherRestoreUnderWay(string course) => throw new NotImplementedException("873-3");
+
     /// <summary><c>leftAsItWasLocked</c>: <paramref name="name"/> is the course's top-level item a move was refused for by a lock.</summary>
     public static string LeftAsItWasLocked(string course, string name) =>
         $"{course} was left as it was, because \"{name}\" in it is locked or cannot be changed. Unlock it, then restore again.";
