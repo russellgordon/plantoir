@@ -243,13 +243,20 @@ nonisolated enum RestoreSwap {
     /// `RestoreWholeCourseWording.leftAsItWas` (review 2, L3).
     static let listBusyReason: String = "another change in Plantoir was still being made"
 
-    /// TESTS-FIRST STUB (785b-6b): replaced in the next commit.
-    static let reasonWhenTheUnpackerFails: String = ""
+    /// Why a backup the unpacker could not open was left unopened, said in
+    /// place of the unpacker's own words, which begin with the backup's
+    /// real path (785b-6b; `reasonCases`, "the unpacker's own words, which
+    /// name the backup's file, are not shown"). Those words go to the trail.
+    static let reasonWhenTheUnpackerFails: String = "it is damaged or incomplete"
 
     /// What a restore that did not happen comes to.
     enum Failure: Error, Equatable {
-        /// The backup could not be unpacked or does not hold the course.
+        /// The backup does not hold the course: Plantoir's own reason.
         case unreadable(String)
+        /// The unpacker could not open the backup. `unpackerSaid` is its own
+        /// words, which name the backup's file, so they go to the trail
+        /// only; a teacher is told `reasonWhenTheUnpackerFails` (785b-6b).
+        case unpackerFailed(unpackerSaid: String)
         /// The disk ran out of room while the backup was being unpacked
         /// beside the course. Nothing moved.
         case noSpace
@@ -1852,7 +1859,7 @@ nonisolated enum RestoreSwap {
             if saysTheDiskIsFull(reason) {
                 throw Failure.noSpace
             }
-            throw Failure.unreadable(reason.trimmingCharacters(in: .whitespacesAndNewlines))
+            throw Failure.unpackerFailed(unpackerSaid: wordsForTheTrail(reason))
         }
         var payload: URL = staging.appendingPathComponent(expectedName)
         if !fileManager.fileExists(atPath: payload.path) {
@@ -1866,6 +1873,12 @@ nonisolated enum RestoreSwap {
             }
         }
         return payload
+    }
+
+    /// An unpacker's message on one line, for the trail.
+    static func wordsForTheTrail(_ message: String) -> String {
+        let trimmed: String = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.replacingOccurrences(of: "\n", with: " ")
     }
 
     /// Whether an unpacker's message is the disk being full.

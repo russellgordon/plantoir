@@ -507,8 +507,9 @@ class MultiDestinationDeployRunner {
     /// Joins destination names the way a teacher would say them out loud:
     /// "Cloudflare Pages", or "Cloudflare Pages and your folder" — never
     /// assembled inside `AssistWording` itself, which holds only whole
-    /// sentences.
-    static func joinedWithAnd(_ items: [String]) -> String {
+    /// sentences. Nonisolated so a restore's sentence joins its pictures the
+    /// same way (785b-6b).
+    nonisolated static func joinedWithAnd(_ items: [String]) -> String {
         if items.isEmpty {
             return ""
         }
