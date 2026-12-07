@@ -548,10 +548,19 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         // 785b-6b: the pictures a restore could not put back, each by its
         // path inside Media, quoted and joined as a short list is.
         let picturesTemplate: String = try XCTUnwrap(wording["picturesNotPutBack"] as? String, "picturesNotPutBack")
+        // 785b-5b0 (review 1, L3): one picture has a sentence of its own.
+        let onePictureTemplate: String = try XCTUnwrap(wording["onePictureNotPutBack"] as? String, "onePictureNotPutBack")
         XCTAssertEqual(
             RestoreWholeCourseWording.picturesNotPutBack(paths: ["Media/unit 2/graph.png"]),
-            picturesTemplate.replacingOccurrences(of: "{PICTURES}", with: "\"unit 2/graph.png\"")
+            onePictureTemplate.replacingOccurrences(of: "{PICTURE}", with: "\"unit 2/graph.png\"")
         )
+        XCTAssertEqual(
+            RestoreWholeCourseWording.picturesNotPutBack(paths: ["Media/diagram.png", "Media/c.png"]),
+            picturesTemplate.replacingOccurrences(of: "{PICTURES}", with: "\"diagram.png\" and \"c.png\"")
+        )
+        for word in ["store", "shared", "checksum", "list", "sweep"] {
+            XCTAssertFalse(onePictureTemplate.lowercased().contains(word), "THE MODEL line 4: no \(word)")
+        }
         XCTAssertEqual(
             RestoreWholeCourseWording.picturesNotPutBack(paths: ["Media/diagram.png", "Media/unit 2/graph.png", "Media/c.png"]),
             picturesTemplate.replacingOccurrences(of: "{PICTURES}", with: "\"diagram.png\", \"unit 2/graph.png\" and \"c.png\"")

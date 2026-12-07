@@ -13968,7 +13968,8 @@ MODEL line 4).
   unpacks) finishes or puts back a small restore exactly as a whole one.
   The alert titled `restoredTitle` then names them, each by its path inside
   Media, in `RestoreWholeCourseWording.picturesNotPutBack` (contract
-  `restoreWholeCourse.wording.picturesNotPutBack`, added by
+  `restoreWholeCourse.wording.picturesNotPutBack`, or `onePictureNotPutBack`
+  when exactly one is missing, 785b-5b0; added by
   `sentenceForWhatWasKept` after the kept-folder sentences), and a backup
   `ditto` cannot open is refused with the fixed reason
   `RestoreSwap.reasonWhenTheUnpackerFails` while `ditto`'s own words, which
@@ -13981,8 +13982,11 @@ MODEL line 4).
   the settings, and no section door calls `SharedMediaStore`, so the
   course's own Media stays as it is; and `CourseRestorer.unpack` refuses a
   backup `ditto` cannot open with the same `reasonWhenTheUnpackerFails`, so
-  no door shows the unpacker's own words (no section door writes a trail
-  line when it does not go ahead, so those words are not kept).
+  no door shows the unpacker's own words. No section door writes a trail
+  line when it does not go ahead; the words go to the app's log instead
+  (`AppLog.restore`, private), and a full disk is said as the whole-course
+  restore says it, `ranOutOfSpace`, never "damaged or incomplete"
+  (`CourseRestorer.problemWhenTheUnpackerFails`, 785b-5b0).
 - **The reference doors read a small backup as a whole course (785b-6d).**
   A backup's pictures are in the store of the working folder it sits in,
   three folders above the zip (`SharedMediaStore.forBackup(at:)`); a zip
@@ -13996,6 +14000,17 @@ MODEL line 4).
   finish, read a backup through `ReferenceReplacer.namesABackupHolds`,
   which counts a listed picture as in a small backup only when the store
   holds it, checked against its checksum (`pathsNotHeld(by:)`).
+- **A locked picture is kept and put back (785b-5b0).** A reference
+  course is locked (`uchg`, `ReferenceLock`), and `fclonefileat` keeps a
+  source's BSD flags, so a store copy of a locked picture could be neither
+  renamed into place (EPERM) nor removed, and a small backup of a reference
+  course failed. `SharedMediaFiles.copy`, the one copy the backup's `keep`
+  and the restore's `fill` both make, takes every flag off a clone
+  (`fchflags(fd, 0)`) before anything else; its `fcopyfile` fallback
+  carries none (measured). So nothing in the store or in a staged restore
+  is ever locked, and what a small restore puts back is unlocked, exactly
+  as the whole zip leaves it (`zip -X` stores no flags, and `ditto -x -k`
+  puts back an unlocked file: measured on macOS 26 with a locked picture).
 - **What both zips leave out comes from one place.** `CourseArchiver.
   archiveRules(forFolderAt:)` builds the `zip -x` patterns AND the names the
   Media walk leaves out from `excludedFromArchives`; the whole zip's `archive`

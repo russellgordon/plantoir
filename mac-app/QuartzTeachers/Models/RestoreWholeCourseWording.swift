@@ -195,6 +195,11 @@ nonisolated enum RestoreWholeCourseWording {
     /// `RestoreSwap.Restored.picturesNotPutBack` holds them, inside the
     /// course (`Media/...`).
     static func picturesNotPutBack(paths: [String]) -> String {
+        if paths.count == 1 {
+            // One picture is said in the singular (785b-5b0, review 1 L3).
+            return "A picture from the backup could not be found, so it was not put back in the Media folder: "
+                 + "\"" + pathInsideMedia(paths[0]) + "\"."
+        }
         var quotedPictures: [String] = []
         for path in paths {
             quotedPictures.append("\"" + pathInsideMedia(path) + "\"")

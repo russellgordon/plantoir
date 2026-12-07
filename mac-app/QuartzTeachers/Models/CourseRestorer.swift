@@ -1442,6 +1442,23 @@ enum CourseRestorer {
         try fileManager.moveItem(at: payload, to: destinationParent.appendingPathComponent(expectedName))
     }
 
+    /// What a teacher is told when the unpacker fails, given its own words.
+    /// The unpacker's own words can begin with the zip's path under
+    /// `courses/_backups/`, so a teacher is told Plantoir's own reason, the
+    /// one a whole-course restore gives (785b-6b, 6c).
+    /// A full disk says so, as the whole-course restore does (785b-5b0),
+    /// rather than blaming a good backup. The unpacker's words go to the
+    /// app's log, private, so support can tell a damaged zip from a
+    /// permissions or disk fault (785b-6 review 1, L2); no trail event.
+    static func problemWhenTheUnpackerFails(said: String, courseCode: String) -> Problem {
+        let words: String = RestoreSwap.wordsForTheTrail(said)
+        AppLog.restore.error("The unpacker failed for \(courseCode, privacy: .public): \(words, privacy: .private)")
+        if RestoreSwap.saysTheDiskIsFull(said) {
+            return Problem.courseRanOutOfSpace(courseCode)
+        }
+        return Problem.archiveUnreadable(RestoreSwap.reasonWhenTheUnpackerFails)
+    }
+
     /// Unzips into the given staging folder and returns the payload — the
     /// folder the archive's name promised, or the single folder it holds.
     private static func unpack(_ archiveURL: URL, named expectedName: String, into staging: URL) throws -> URL {
@@ -1453,12 +1470,11 @@ enum CourseRestorer {
         let errors: Pipe = Pipe()
         unzip.standardError = errors
         try unzip.run()
+        let data: Data = errors.fileHandleForReading.readDataToEndOfFile()
         unzip.waitUntilExit()
         if unzip.terminationStatus != 0 {
-            // The unpacker's own words can begin with the zip's path under
-            // `courses/_backups/`, so a teacher is told Plantoir's own
-            // reason, the one a whole-course restore gives (785b-6b, 6c).
-            throw Problem.archiveUnreadable(RestoreSwap.reasonWhenTheUnpackerFails)
+            let said: String = String(data: data, encoding: .utf8) ?? "unknown error"
+            throw problemWhenTheUnpackerFails(said: said, courseCode: expectedName)
         }
 
         var payload: URL = staging.appendingPathComponent(expectedName)

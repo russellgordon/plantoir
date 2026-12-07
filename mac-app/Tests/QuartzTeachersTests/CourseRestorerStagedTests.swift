@@ -789,3 +789,55 @@ struct LinkedWorkingFolder {
         try? FileManager.default.removeItem(at: root)
     }
 }
+
+extension CourseRestorerStagedTests {
+
+    // MARK: - A section restore whose unpack fails (785b-5b0)
+
+    /// A full disk while a section restore unpacks says the disk ran out of
+    /// room, as the whole-course restore says, never that a good backup is
+    /// damaged (785b-6 review 1, parked one-line fix).
+    @MainActor
+    func testASectionUnpackOnAFullDiskSaysTheDiskIsFull() {
+        let said: String = CourseRestorer.problemWhenTheUnpackerFails(
+            said: "ditto: /tmp/x/ICS3U/section1/a.png: No space left on device\n", courseCode: "ICS3U"
+        ).localizedDescription
+
+        XCTAssertEqual(said, RestoreWholeCourseWording.ranOutOfSpace(course: "ICS3U"))
+    }
+
+    /// A guard, green on the base: any other failure is the unpacker's
+    /// reason in Plantoir's words, never its own.
+    @MainActor
+    func testASectionUnpackThatFailsOtherwiseSaysItIsDamaged() {
+        let said: String = CourseRestorer.problemWhenTheUnpackerFails(
+            said: "ditto: Couldn't read PKZip signature\n", courseCode: "ICS3U"
+        ).localizedDescription
+
+        XCTAssertEqual(said, "The archive could not be opened: \(RestoreSwap.reasonWhenTheUnpackerFails)")
+        XCTAssertFalse(said.contains("PKZip"), said)
+    }
+
+    /// The unpacker's own words go to the app's log, where support can tell
+    /// a damaged zip from a permissions or disk fault (785b-6 review 1, L2),
+    /// and to no trail event.
+    func testTheUnpackersOwnWordsGoToTheAppLog() throws {
+        let testsFolder: URL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let appFolder: URL = testsFolder.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("QuartzTeachers")
+        let restorer: String = try String(
+            contentsOf: appFolder.appendingPathComponent("Models/CourseRestorer.swift"), encoding: .utf8
+        )
+        let appLog: String = try String(
+            contentsOf: appFolder.appendingPathComponent("Scripting/AppLog.swift"), encoding: .utf8
+        )
+        XCTAssertTrue(appLog.contains("static let restore: Logger"), "AppLog has no restore category")
+        guard let start = restorer.range(of: "static func problemWhenTheUnpackerFails(") else {
+            return XCTFail("CourseRestorer has no problemWhenTheUnpackerFails")
+        }
+        let body: Substring = restorer[start.upperBound...].prefix(1200)
+        XCTAssertTrue(body.contains("AppLog.restore."), "the unpacker's words are not written to the app's log")
+        XCTAssertTrue(body.contains("privacy: .private"), "the unpacker's words name a file: private in the log")
+        XCTAssertFalse(body.contains("ActivityTrail"), "no trail event for it")
+    }
+}

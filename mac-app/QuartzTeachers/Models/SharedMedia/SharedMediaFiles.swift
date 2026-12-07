@@ -174,9 +174,10 @@ nonisolated enum SharedMediaFiles {
 
     /// Copies one file's bytes from `source` in one folder to a NEW name in
     /// another: cloned where the volume can (APFS: no new blocks until
-    /// either copy changes), copied where it cannot. Extended attributes are
-    /// taken off and the permissions set to 0644, so the copy carries what a
-    /// whole zip's restore would (`zip -X` keeps neither).
+    /// either copy changes), copied where it cannot. BSD flags (the lock)
+    /// and extended attributes are taken off and the permissions set to
+    /// 0644, so the copy carries what a whole zip's restore would (`zip -X`
+    /// keeps none of them).
     static func copy(
         from sourceFolder: Folder, at sourcePath: String,
         to destinationFolder: Folder, at destinationPath: String
@@ -188,7 +189,18 @@ nonisolated enum SharedMediaFiles {
         defer {
             Darwin.close(source)
         }
-        if fclonefileat(source, destinationFolder.descriptor, destinationPath, 0) != 0 {
+        if fclonefileat(source, destinationFolder.descriptor, destinationPath, 0) == 0 {
+            // A clone keeps the source's BSD flags, among them the lock
+            // (`uchg`) a reference course carries, and a locked copy can be
+            // neither renamed into place nor removed. Every copy is an
+            // ordinary unlocked file, as a whole zip's restore leaves one
+            // (785b-5b0). The plain copy below carries no flags (measured:
+            // `fcopyfile` with COPYFILE_DATA, flags 0).
+            if !clearFlags(in: destinationFolder, at: destinationPath) {
+                unlinkat(destinationFolder.descriptor, destinationPath, 0)
+                return false
+            }
+        } else {
             let destination: Int32 = openat(
                 destinationFolder.descriptor, destinationPath,
                 O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o644
@@ -206,6 +218,19 @@ nonisolated enum SharedMediaFiles {
         removeExtendedAttributes(in: destinationFolder, at: destinationPath)
         fchmodat(destinationFolder.descriptor, destinationPath, 0o644, 0)
         return true
+    }
+
+    /// Takes every BSD flag off a file this store has just made. True when
+    /// the file carries none afterwards.
+    static func clearFlags(in folder: Folder, at relativePath: String) -> Bool {
+        let opened: Int32 = openat(folder.descriptor, relativePath, O_RDONLY | O_CLOEXEC)
+        if opened < 0 {
+            return false
+        }
+        defer {
+            Darwin.close(opened)
+        }
+        return fchflags(opened, 0) == 0
     }
 
     static func removeExtendedAttributes(in folder: Folder, at relativePath: String) {
