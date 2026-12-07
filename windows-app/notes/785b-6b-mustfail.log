@@ -1,0 +1,28 @@
+== M1 (exit 65)
+	 Executed 11 tests, with 1 failure (0 unexpected) in 2.984 (2.988) seconds
+	 Executed 19 tests, with 1 failure (0 unexpected) in 4.271 (4.277) seconds
+	 Executed 8 tests, with 0 failures (0 unexpected) in 1.287 (1.289) seconds
+mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:232: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testTheRestoredAlertNamesThePicturesNotPutBack] : XCTUnwrap failed: expected non-nil value of type "String" - the restored alert is shown
+restored: 1 changed files
+== M2 (exit 65)
+	 Executed 11 tests, with 1 failure (0 unexpected) in 2.981 (2.985) seconds
+	 Executed 19 tests, with 2 failures (0 unexpected) in 4.386 (4.391) seconds
+	 Executed 8 tests, with 1 failure (0 unexpected) in 1.404 (1.406) seconds
+mac-app/Tests/QuartzTeachersTests/RestoreWholeCourseContractTests.swift:560: error: -[QuartzTeachersTests.RestoreWholeCourseContractTests testEverySentenceIsTheContractsTemplate] : XCTAssertFalse failed - THE MODEL line 4: no store
+mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:240: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testTheRestoredAlertNamesThePicturesNotPutBack] : XCTAssertFalse failed - no store in: Some pictures from the backup could not be found in the store, so they were not put back in the Media folder: "unit 2/graph.png".
+restored: 1 changed files
+== M3 (exit 65)
+	 Executed 11 tests, with 4 failures (0 unexpected) in 3.041 (3.045) seconds
+	 Executed 19 tests, with 4 failures (0 unexpected) in 4.352 (4.357) seconds
+	 Executed 8 tests, with 0 failures (0 unexpected) in 1.310 (1.312) seconds
+mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:285: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testAnUnreadableBackupIsNotNamedByTheUnpackersWords] : XCTAssertTrue failed - The archive could not be opened: ditto: Couldn't read PKZip signature
+mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:288: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testAnUnreadableBackupIsNotNamedByTheUnpackersWords] : XCTAssertFalse failed - no ditto in: The archive could not be opened: ditto: Couldn't read PKZip signature
+mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:288: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testAnUnreadableBackupIsNotNamedByTheUnpackersWords] : XCTAssertFalse failed - no PKZip in: The archive could not be opened: ditto: Couldn't read PKZip signature
+mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:295: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testAnUnreadableBackupIsNotNamedByTheUnpackersWords] : XCTAssertTrue failed - the unpacker's words are on the trail: 2026-12-06 23:51:30 · opened the working folder /var/folders/23/hdyncr1d1j74cglsgvqbd0t40000gn/T/restore-909-FF1A46C4-41F3-43FF-BFCF-A673B38A4E63
+restored: 1 changed files
+== M4 (exit 65)
+	 Executed 11 tests, with 1 failure (0 unexpected) in 3.095 (3.099) seconds
+	 Executed 19 tests, with 1 failure (0 unexpected) in 4.406 (4.412) seconds
+	 Executed 8 tests, with 0 failures (0 unexpected) in 1.311 (1.313) seconds
+mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:245: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testTheRestoredAlertNamesThePicturesNotPutBack] : XCTAssertFalse failed - no picture's name on the trail: 2026-12-06 23:52:00 · ICS3U · saved ICS3U_backup_2026-12-06_101500_menu-section1_shared-media.zip, keeping its Media files once: 0 already kept, 2 added (7 KB)
+restored: 1 changed files
