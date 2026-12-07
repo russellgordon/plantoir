@@ -483,6 +483,7 @@ public static class RestoreSwap
             }
             record.Phase = RestoreRecord.Swapping;
             record.Moves = moves;
+            record.WrittenAfter = WrittenAfterMoment(DateTime.UtcNow, zipPath);
             // A failure to write it: nothing has moved, the staging goes, and the error is the restore's.
             WriteRecord(record, staging, hooks); // swapping, every move listed, before the first move
         }
@@ -546,10 +547,19 @@ public static class RestoreSwap
             }
             finally { CourseRestorer.LockAgainIfKeptForReference(course); }
             string stamp = DateTime.Now.ToString(ArchivedItem.StampFormat, System.Globalization.CultureInfo.InvariantCulture);
+            // What was written into the backup's items while they were in the course goes with the newcomers,
+            // never with the staging folder (keptFolders.writtenIntoTheBackupsItems).
+            bool everyWrittenFileIsOut = KeepWhatWasWrittenIntoTheBackupsItems(moves, WrittenAfterMoment(record), course, courses,
+                Path.Combine(staging, NewcomersName));
             if (back.EveryFileIsBack)
             {
-                string? kept = KeepNewcomers(staging, courseCode, courses, stamp);
-                if (kept is null) RemoveStaging(staging);
+                string? kept = null;
+                // Otherwise the staging folder stays with its swapping record, and the next reading puts the rest out.
+                if (everyWrittenFileIsOut)
+                {
+                    kept = KeepNewcomers(staging, courseCode, courses, stamp);
+                    if (kept is null) RemoveStaging(staging);
+                }
                 // Decided once, after a way back that put every file back (the mac's lockedItemName and folderRefusesChanges).
                 throw new Failure.LeftAsItWas(ReasonWithoutStagingPaths(stopped.InnerException!), kept, refused);
             }
@@ -557,7 +567,7 @@ public static class RestoreSwap
             record.Phase = RestoreRecord.Stopped;
             try { WriteRecord(record, staging, hooks); } catch (Exception) { }
             hooks.Reached?.Invoke("keep");
-            var keptAside = KeepTheSetAside(staging, courseCode, courses, stamp);
+            var keptAside = KeepTheSetAside(staging, courseCode, courses, stamp, mayRemoveWhatIsLeft: everyWrittenFileIsOut);
             throw new Failure.StoppedPartWay(keptAside.Path, keptAside.HoldsSomethingToOpen);
         }
         var finished = FinishAfterTheCommit(staging, record, courses, hooks, archivedFirst);
@@ -828,8 +838,152 @@ public static class RestoreSwap
 
     // ---- What a way back keeps (keptFolders)
 
-    /// <summary>873-4d's tests-first stub.</summary>
-    internal static string WrittenAfterMoment(DateTime swappingUtc, string zipPath) => throw new NotImplementedException("873-4d");
+    /// <summary>A zip stores times to the even second, rounded up (<c>keptFolders.writtenIntoTheBackupsItems</c>).</summary>
+    internal const double ZipTimeRoundingSeconds = 2;
+
+    /// <summary>
+    /// <see cref="RestoreRecord.WrittenAfter"/> for a swap whose record is
+    /// written at <c>swapping</c> now (the mac's <c>writtenAfterMoment(swapping:zipURL:)</c>):
+    /// the swapping moment, or the zip's own last write time plus
+    /// <see cref="ZipTimeRoundingSeconds"/> when that is later, rounded DOWN.
+    /// Measured on NTFS (873-4d's notes): an unpacked file's creation and
+    /// change times are the unpack's, its last write time the zip entry's,
+    /// so a file untouched since has no time later than this.
+    /// </summary>
+    internal static string WrittenAfterMoment(DateTime swappingUtc, string zipPath)
+    {
+        DateTime moment = swappingUtc.ToUniversalTime();
+        if (File.Exists(zipPath))
+        {
+            DateTime latest = File.GetLastWriteTimeUtc(zipPath).AddSeconds(ZipTimeRoundingSeconds);
+            if (latest > moment) moment = latest;
+        }
+        return RestoreRecord.MomentTextRoundedDown(moment);
+    }
+
+    /// <summary>A record's <c>writtenAfter</c>, or null for a record without one: nothing is judged written.</summary>
+    internal static DateTime? WrittenAfterMoment(RestoreRecord record) =>
+        record.WrittenAfter is { } after ? RestoreRecord.ParsedMoment(after) : null;
+
+    /// <summary>
+    /// Whether one file was written after <paramref name="moment"/> (the
+    /// mac's <c>wasWrittenAfter</c>): a creation or last write time later
+    /// than it, or, deeper than the item's top, a change time later than it.
+    /// At the top the change time is the swap's own move (measured).
+    /// </summary>
+    internal static bool WasWrittenAfter(DateTime moment, string file, bool atTheTop)
+    {
+        if (File.GetCreationTimeUtc(file) > moment) return true;
+        if (File.GetLastWriteTimeUtc(file) > moment) return true;
+        if (!atTheTop && ChangeTimeUtc(file) is { } changed && changed > moment) return true;
+        return false;
+    }
+
+    /// <summary>What a walk of a backup's item sees: every file, hidden ones included; a link is never followed.</summary>
+    private static readonly EnumerationOptions EveryFileBelow = new()
+    {
+        AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true, RecurseSubdirectories = true, ReturnSpecialDirectories = false,
+    };
+
+    /// <summary>
+    /// After any way back (the mac's <c>keepWhatWasWrittenIntoTheBackupsItems</c>):
+    /// every file inside the backup's items that went back to staging and
+    /// was written after <paramref name="writtenAfter"/>
+    /// (<see cref="WasWrittenAfter"/>) is moved to
+    /// <paramref name="newcomers"/> at its path inside the course. A link is
+    /// never followed or taken. Returns false when any could not be moved:
+    /// the staging folder must then stay.
+    /// </summary>
+    internal static bool KeepWhatWasWrittenIntoTheBackupsItems(IReadOnlyList<Move> moves, DateTime? writtenAfter, string course,
+        string courses, string newcomers)
+    {
+        if (writtenAfter is not { } moment) return true;
+        bool everythingMoved = true;
+        foreach (var move in moves)
+        {
+            if (move.Out) continue;
+            string staged = Absolute(move.From, courses);
+            var what = UndoLinks.Look(staged);
+            if (what is UndoLinks.What.Nothing or UndoLinks.What.Link) continue;
+            string destination = Absolute(move.To, courses);
+            string insideTheCourse = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination))
+                .Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(course)), StringComparison.OrdinalIgnoreCase)
+                ? "" : Path.GetRelativePath(course, destination);
+            var picked = new List<(string From, string Inside)>();
+            if (what == UndoLinks.What.File)
+            {
+                if (WasWrittenAfter(moment, staged, atTheTop: true)) picked.Add((staged, insideTheCourse));
+            }
+            else if (what == UndoLinks.What.Folder)
+            {
+                IEnumerable<string> files;
+                try { files = Directory.EnumerateFiles(staged, "*", EveryFileBelow).ToList(); }
+                catch (Exception) { everythingMoved = false; continue; }
+                foreach (string file in files)
+                {
+                    if (!WasWrittenAfter(moment, file, atTheTop: false)) continue;
+                    string below = Path.GetRelativePath(staged, file);
+                    picked.Add((file, insideTheCourse.Length == 0 ? below : Path.Combine(insideTheCourse, below)));
+                }
+            }
+            foreach (var file in picked)
+            {
+                try
+                {
+                    string kept = UnusedPath(Path.Combine(newcomers, file.Inside));
+                    Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
+                    File.Move(file.From, kept);
+                }
+                catch (Exception) { everythingMoved = false; }
+            }
+        }
+        return everythingMoved;
+    }
+
+    /// <summary>A path with " (2)", " (3)" and so on before its extension until nothing is there (the mac's <c>unusedURL</c>).</summary>
+    private static string UnusedPath(string path)
+    {
+        if (!ItemExists(path)) return path;
+        string folder = Path.GetDirectoryName(path)!;
+        string name = Path.GetFileNameWithoutExtension(path);
+        string extension = Path.GetExtension(path);
+        for (int number = 2; ; number++)
+        {
+            string candidate = Path.Combine(folder, $"{name} ({number}){extension}");
+            if (!ItemExists(candidate)) return candidate;
+        }
+    }
+
+    /// <summary>NTFS's change time (<c>FILE_BASIC_INFO.ChangeTime</c>), which .NET does not expose; null when it cannot be read.</summary>
+    internal static DateTime? ChangeTimeUtc(string path)
+    {
+        using var handle = CreateFileW(path, FileReadAttributes, 7, IntPtr.Zero, 3, BackupSemantics | OpenReparsePoint, IntPtr.Zero);
+        if (handle.IsInvalid) return null;
+        if (!GetFileInformationByHandleEx(handle, 0, out var basic, (uint)System.Runtime.InteropServices.Marshal.SizeOf<FileBasicInfo>())) return null;
+        return DateTime.FromFileTimeUtc(basic.ChangeTime);
+    }
+
+    private const uint FileReadAttributes = 0x80;
+    private const uint BackupSemantics = 0x02000000;
+    private const uint OpenReparsePoint = 0x00200000;
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct FileBasicInfo
+    {
+        public long CreationTime;
+        public long LastAccessTime;
+        public long LastWriteTime;
+        public long ChangeTime;
+        public uint FileAttributes;
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security,
+        uint disposition, uint flags, IntPtr template);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetFileInformationByHandleEx(Microsoft.Win32.SafeHandles.SafeFileHandle handle, int infoClass,
+        out FileBasicInfo info, uint size);
 
     /// <summary>
     /// After a way back that did not finish (the mac's <c>keepTheSetAside</c>):
@@ -840,12 +994,13 @@ public static class RestoreSwap
     /// file at all, hidden ones included (the implementation review's M-c).
     /// When a move fails the staging folder stays, and ITS path is said.
     /// </summary>
-    internal static (string Path, bool HoldsSomethingToOpen) KeepTheSetAside(string staging, string courseCode, string courses, string stamp)
+    internal static (string Path, bool HoldsSomethingToOpen) KeepTheSetAside(string staging, string courseCode, string courses, string stamp,
+        bool mayRemoveWhatIsLeft = true)
     {
         string aside = Path.Combine(staging, AsideName);
         string newcomers = Path.Combine(staging, NewcomersName);
         string? keptAside = null;
-        bool everythingMoved = true;
+        bool everythingMoved = mayRemoveWhatIsLeft;
         if (ItemExists(aside))
         {
             keptAside = MoveToTheBackupsFolder(aside, courseCode, StoppedRestoreName(courseCode), courses, stamp);
@@ -854,6 +1009,9 @@ public static class RestoreSwap
         if (ItemExists(newcomers)
             && MoveToTheBackupsFolder(newcomers, courseCode, NewcomersKeptName(courseCode), courses, stamp) is null)
             everythingMoved = false;
+        // A written file still in staging (KeepWhatWasWrittenIntoTheBackupsItems could not move it): nothing is removed.
+        if (!mayRemoveWhatIsLeft && keptAside is not null)
+            return (InsideTheWorkingFolder(keptAside, courses), HoldsAnyFile(keptAside));
         if (everythingMoved)
         {
             string said = keptAside ?? aside;

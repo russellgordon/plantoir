@@ -306,9 +306,13 @@ public static class RestoreSettle
             case RestoreSettleRule.Action.Keep when record is not null && facts.WrittenHere:
             {
                 // This computer's own (stopped, or an original at neither end):
-                // the set-aside copy and any newcomers go to the backups folder.
-                var kept = RestoreSwap.KeepTheSetAside(staging, record.Course, courses, stamp);
+                // the set-aside copy and any newcomers go to the backups folder,
+                // and what was written into the backup's items first (a stop
+                // whose first try could not move all of it).
                 string course = Path.Combine(courses, record.Course);
+                bool everyWrittenFileIsOut = RestoreSwap.KeepWhatWasWrittenIntoTheBackupsItems(record.Moves,
+                    RestoreSwap.WrittenAfterMoment(record), course, courses, Path.Combine(staging, RestoreSwap.NewcomersName));
+                var kept = RestoreSwap.KeepTheSetAside(staging, record.Course, courses, stamp, mayRemoveWhatIsLeft: everyWrittenFileIsOut);
                 CourseRestorer.LockAgainIfKeptForReference(course);
                 return new Settled(record.Course, record.From, action, says, kept.Path, kept.HoldsSomethingToOpen, null, SettingsAreBack(course));
             }
@@ -357,8 +361,16 @@ public static class RestoreSettle
         var back = RestoreSwap.WayBack(record.Moves, courses, course,
             Path.Combine(staging, RestoreSwap.NewcomersName), RestoreSwap.Hooks.Real);
         CourseRestorer.LockAgainIfKeptForReference(course);
+        // What the teacher wrote into the backup's folders while they were in the course went back to staging
+        // with them: it is kept with the newcomers, never removed with staging (the third case).
+        bool everyWrittenFileIsOut = RestoreSwap.KeepWhatWasWrittenIntoTheBackupsItems(record.Moves,
+            RestoreSwap.WrittenAfterMoment(record), course, courses, Path.Combine(staging, RestoreSwap.NewcomersName));
         if (back.EveryFileIsBack)
         {
+            // Left with its record for the next reading, which puts the rest out; nothing in it is removed.
+            if (!everyWrittenFileIsOut)
+                return new Settled(record.Course, record.From, RestoreSettleRule.Action.PutBack,
+                    RestoreSettleRule.Saying.DidNotFinish, null, false, null, SettingsAreBack(course));
             string? newcomersAt = RestoreSwap.KeepNewcomers(staging, record.Course, courses, stamp);
             if (newcomersAt is null) RestoreSwap.RemoveStaging(staging);
             return new Settled(record.Course, record.From, RestoreSettleRule.Action.PutBack,
@@ -368,7 +380,7 @@ public static class RestoreSettle
         record.Phase = RestoreRecord.Stopped;
         record.WrittenAt = RestoreRecord.MomentText(nowUtc);
         try { RestoreRecord.Write(record, staging); } catch { }
-        var kept = RestoreSwap.KeepTheSetAside(staging, record.Course, courses, stamp);
+        var kept = RestoreSwap.KeepTheSetAside(staging, record.Course, courses, stamp, mayRemoveWhatIsLeft: everyWrittenFileIsOut);
         return new Settled(record.Course, record.From, RestoreSettleRule.Action.Keep,
             RestoreSettleRule.Saying.StoppedPartWay, kept.Path, kept.HoldsSomethingToOpen, null, SettingsAreBack(course));
     }

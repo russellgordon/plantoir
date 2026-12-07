@@ -44,7 +44,7 @@ public sealed class RestoreRecord
     [JsonPropertyName("leftOutOnPurpose")] public List<string>? LeftOutOnPurpose { get; set; }
     /// <summary>When the archive made first began, <see cref="MomentTextRoundedDown"/>, written in the unpacking record; absent with no archive (873-3b2).</summary>
     [JsonPropertyName("archiveBegan")] public string? ArchiveBegan { get; set; }
-    /// <summary>873-4's; read, never written here.</summary>
+    /// <summary>Written with phase swapping (<see cref="RestoreSwap.WrittenAfterMoment(DateTime, string)"/>): a file of the backup's items with a time later than it was written while they were in the course (873-4d). Absent: nothing is judged written.</summary>
     [JsonPropertyName("writtenAfter")] public string? WrittenAfter { get; set; }
 
     /// <summary>The mac leaves out a key with no value, and so does this writer.</summary>
