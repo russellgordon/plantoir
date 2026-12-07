@@ -37,7 +37,7 @@ Branch `issue/873-9d1-the-archive-is-made-in-the-background`, stacked on `origin
 
 ## Runs
 
-See "Totals" (filled at the end of the run).
+VM A, once each, at 1e1d5d4d9 (982579b7f for the last two): WholeCourseRestoreInTheBackgroundTests 8/8, RestoreWholeCourseContractTests 126/126, MenuSectionRestoreClickTests 11/11, FolderRenameShownTests 14/14, FolderRenameButtonsTests 18/18, RestoreSettleTests 52/52, StartOfYearTests 20/20, NamedGapLedgerTests 8/8, UndoWriterScanTests 5/5, UndoOpKindsContractTests 78/78, DialogTitleScanTests 7/7, QuestionDialogScanTests 16/16, FolderRenameRefusalTests 25/25, RestoreRefusalContractTests 18/18, RestoreTrailTests 11/11, FolderRenameClaimTests 13/13. UI: WholeCourseRestoreUiTests 4/5: the new held test `WhileTheArchiveIsMadeTheRowSaysSavingACopyAndTheCoursesCopyActsAreGreyed` FAILS after 29 s; the writer's stop came before its message was read (the suite's summary did not print it). NOT proven: the next writer reads the failure line first.
 
 ## Must-fail lines
 
