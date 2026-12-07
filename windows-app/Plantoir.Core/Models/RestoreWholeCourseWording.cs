@@ -21,7 +21,7 @@ public static class RestoreWholeCourseWording
 
     /// <summary><c>notEnoughSpace</c>: the course's disk has no room for the archive and the unpacked backup; <paramref name="shortfall"/> is the bytes still needed.</summary>
     public static string NotEnoughSpace(string course, long shortfall) =>
-        throw new NotImplementedException("873-6b");
+        $"{course} was left as it was, because the disk it is on does not have room for the restore. About {ReferenceImport.Size(shortfall)} more free space is needed.";
 
     /// <summary><c>anEarlierRestoreDidNotFinish</c>: this computer wrote a record of the course that nothing is restoring.</summary>
     public static string AnEarlierRestoreDidNotFinish(string course) =>

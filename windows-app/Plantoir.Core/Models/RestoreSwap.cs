@@ -218,7 +218,15 @@ public static class RestoreSwap
         private readonly HashSet<string> _folders = new(StringComparer.Ordinal);
 
         /// <summary>The zip's uncompressed total, every file it lists (<c>unpackedBytes</c> in <c>spaceCases</c>).</summary>
-        public long UncompressedBytes => throw new NotImplementedException("873-6b");
+        public long UncompressedBytes
+        {
+            get
+            {
+                long total = 0;
+                foreach (var entry in _files.Values) total += entry.Size;
+                return total;
+            }
+        }
 
         /// <summary>The entry for a path inside the course (<c>/</c> between parts), or null.</summary>
         public ArchiveEntry? FileAt(string inside) =>

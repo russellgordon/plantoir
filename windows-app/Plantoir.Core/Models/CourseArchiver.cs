@@ -383,9 +383,28 @@ public static class CourseArchiver
     /// <summary>
     /// The bytes of every file an archive of the course would hold (the mac's
     /// <c>sizeOfWhatAnArchiveHolds</c>, <c>courseBytes</c> in <c>spaceCases</c>).
+    /// Regular files only; a link is never followed (<c>UndoLinks.Look</c>);
+    /// the names archives leave out are skipped at any depth, as
+    /// <see cref="AddFolder"/> skips them.
     /// </summary>
-    public static long SizeOfWhatAnArchiveHolds(string courseFolder) =>
-        throw new NotImplementedException("873-6b");
+    public static long SizeOfWhatAnArchiveHolds(string courseFolder)
+    {
+        long total = 0;
+        foreach (string entry in Directory.EnumerateFileSystemEntries(courseFolder))
+        {
+            if (ExcludedFromArchives.Contains(Path.GetFileName(entry))) continue;
+            switch (Plantoir.Core.Undo.UndoLinks.Look(entry))
+            {
+                case Plantoir.Core.Undo.UndoLinks.What.File:
+                    total += new FileInfo(entry).Length;
+                    break;
+                case Plantoir.Core.Undo.UndoLinks.What.Folder:
+                    total += SizeOfWhatAnArchiveHolds(entry);
+                    break;
+            }
+        }
+        return total;
+    }
 
     private static void AddFolder(ZipArchive archive, string folderPath, string entryPrefix, IReadOnlySet<string> leftOut)
     {

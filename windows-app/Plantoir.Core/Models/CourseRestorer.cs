@@ -172,8 +172,39 @@ public static class CourseRestorer
     /// mac's <c>WholeCourseRestore.shortfall</c>. An arrival archives nothing,
     /// so it passes no <paramref name="courseBytes"/>.
     /// </summary>
-    public static long? Shortfall(long? courseBytes, long unpackedBytes, long free) =>
-        throw new NotImplementedException("873-6b");
+    public static long? Shortfall(long? courseBytes, long unpackedBytes, long free)
+    {
+        long needed = (courseBytes ?? 0) + unpackedBytes;
+        if (free >= needed) return null;
+        return needed - free;
+    }
+
+    /// <summary>
+    /// The shortfall for this restore (the mac's <c>spaceShortfall</c>), or
+    /// null when there is room or a number cannot be read: then the unpack's
+    /// own full-disk error is the fallback (<c>spaceWhy</c>).
+    /// <paramref name="courseFolder"/> is null for an arrival, which archives nothing.
+    /// </summary>
+    internal static long? SpaceShortfall(string? courseFolder, string zipPath, string coursesDirectory)
+    {
+        if (RestoreSwap.ArchiveListing.Read(zipPath) is not { } listing) return null;
+        long? courseBytes = null;
+        if (courseFolder is not null) courseBytes = CourseArchiver.SizeOfWhatAnArchiveHolds(courseFolder);
+        if (FreeSpace(coursesDirectory) is not { } free) return null;
+        return Shortfall(courseBytes, listing.UncompressedBytes, free);
+    }
+
+    /// <summary>
+    /// The free space this account may use on the volume that holds
+    /// <c>courses\</c> (<see cref="DriveInfo.AvailableFreeSpace"/>, quotas
+    /// included), or null when it cannot be read.
+    /// </summary>
+    private static long? FreeSpace(string coursesDirectory)
+    {
+        if (FreeSpaceForTests.Value is { } told) return told;
+        try { return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(coursesDirectory))!).AvailableFreeSpace; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
+    }
 
     /// <summary>A test's look inside <see cref="RestoreWholeCourse"/> once it holds the course; null in the app.</summary>
     internal static Action? WhileRestoringTheWholeCourse;
@@ -210,6 +241,12 @@ public static class CourseRestorer
         // Asked the first time, before the archive (sequence 2): a refused restore leaves nothing archived. A
         // Rename folder under way first; one that begins after this cannot begin its swap.
         RefuseIfAnyApplies(workingFolder, item.CourseCode, ownStaging: null, lease.Claim);
+        // Room on the course's own disk for the archive and the unpacked backup, asked before the archive (sequence
+        // 3), which is written to the same disk and would eat the room the unpack needs; an arrival archives nothing.
+        string liveCourse = Path.Combine(coursesDirectory, item.CourseCode);
+        string? archivedCourse = current is not null && Directory.Exists(liveCourse) ? liveCourse : null;
+        if (SpaceShortfall(archivedCourse, item.FilePath, coursesDirectory) is { } shortfall)
+            throw new RestoreException(RestoreWholeCourseWording.NotEnoughSpace(item.CourseCode, shortfall));
         string? archivedFirst = null;
         DateTime? archiveBegan = null;
         if (current is not null)
