@@ -343,6 +343,19 @@ public partial class StartOfYearTests
         Assert.Equal(new[] { "stop 1", "restore", "start 1" }, recorder.Calls);
     }
 
+    /// <summary>#873-7b (2b review LOW 5; the mac's StartOfYearSheet 222): a deploy holding Restore Course back writes one busy line, asked before the archive.</summary>
+    [Fact]
+    public void ADeployHoldingRestoreCourseBackWritesOneBusyLineAskedBeforeTheArchive()
+    {
+        var stop = StopPartWay();
+        var offer = new StartOfYearRestoreOffer(stop, () => true, Path.GetTempPath());
+        string trail = TrailWhile(() => Assert.Equal(RestoreCoursePress.HeldBackByADeploy, offer.RestoreCourseIsPressed()));
+        var lines = trail.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        string line = Assert.Single(lines, candidate => candidate.Contains("did not go ahead", StringComparison.Ordinal));
+        Assert.Contains("a whole-course restore from " + Path.GetFileName(stop.Backup.FilePath), line);
+        Assert.EndsWith("refused: the course is previewing or deploying here, asked before the archive", line.TrimEnd());
+    }
+
     [Fact]
     public void LeaveAsItIsWritesNothingAndKeepsTheBackup()
     {

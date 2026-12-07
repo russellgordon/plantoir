@@ -277,6 +277,9 @@ public sealed class MenuSectionRestoreTests : IDisposable
         }
 
         Assert.StartsWith(OneSectionRestoreWording.LeftAsItWas(2, ""), message);
+        // 873-7b rides with 7a: the reason names no path (Russell's ruling 3, 2026-12-07).
+        Assert.DoesNotContain(_fixture.Folder, message);
+        Assert.DoesNotContain(":\\", message);
         Assert.Equal(courseBefore, SectionSwapFixture.Snapshot(_fixture.CourseDir));
         Assert.False(Directory.Exists(Path.Combine(_fixture.CoursesDir, ".internal")), "nothing left in .internal\\restoring");
         Assert.DoesNotContain("put the section back from", _fixture.Trail());
@@ -347,6 +350,37 @@ public sealed class MenuSectionRestoreTests : IDisposable
         Assert.Equal(modulesBefore, SectionSwapFixture.Snapshot(Path.Combine(kept, "node_modules")));
         Assert.Equal("a, as backed up", File.ReadAllText(Path.Combine(_fixture.Section2, "a.md")));
         File.SetAttributes(Path.Combine(kept, ".git", "objects", "pack", "pack-1.idx"), FileAttributes.Normal);
+    }
+
+    /// <summary>#873-7b: a section restore from the menu that kept a .git writes section restore kept files, a count, after section restored.</summary>
+    [Fact]
+    public void ASectionRestoreThatKeptAGitFolderWritesSectionRestoreKeptFilesAfterSectionRestored()
+    {
+        _fixture.Write("a.md", "a, as backed up");
+        var backup = _fixture.BackUp();
+        _fixture.Write(Path.Combine(".git", "HEAD"), "ref: refs/heads/main");
+
+        MenuSectionRestore.Run(2, backup, _fixture.Course(), OneSectionRestore.ReadFacts(backup.FilePath), _fixture.CoursesDir, () => null);
+
+        var lines = _fixture.Trail().Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
+        int restored = lines.FindIndex(line => line.Contains("put the section back from", StringComparison.Ordinal));
+        int kept = lines.FindIndex(line => line.Contains("a one-section restore kept 1 folder backups leave out", StringComparison.Ordinal));
+        Assert.True(restored >= 0 && kept > restored, "no section restore kept files line after section restored");
+        Assert.DoesNotContain(".git", lines[kept]);
+        Assert.DoesNotContain(_fixture.Folder, lines[kept]);
+    }
+
+    /// <summary>#873-7b: a section restore that kept nothing writes no section restore kept files.</summary>
+    [Fact]
+    public void ASectionRestoreThatKeptNothingWritesNoKeptFilesLine()
+    {
+        _fixture.Write("a.md", "a, as backed up");
+        var backup = _fixture.BackUp();
+
+        MenuSectionRestore.Run(2, backup, _fixture.Course(), OneSectionRestore.ReadFacts(backup.FilePath), _fixture.CoursesDir, () => null);
+
+        Assert.Contains("put the section back from", _fixture.Trail());
+        Assert.DoesNotContain("a one-section restore kept", _fixture.Trail());
     }
 
     [Fact]

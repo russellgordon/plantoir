@@ -912,6 +912,29 @@ public static class ActivityTrail
         /// </summary>
         SectionRestoreStoppedPartWay,
         /// <summary>
+        /// A whole-course restore that did not go ahead and was said to the
+        /// teacher (#873, the mac's #909 I4): the backup's file name and why,
+        /// as a fixed phrase. <see cref="CourseRestoreLeftAsItWasLine"/>.
+        /// </summary>
+        CourseRestoreLeftAsItWas,
+        /// <summary>
+        /// A whole-course restore moved a file and could not move every file
+        /// back (#873, the mac's #909): where the set-aside files are kept.
+        /// <see cref="CourseRestoreStoppedPartWayLine"/>.
+        /// </summary>
+        CourseRestoreStoppedPartWay,
+        /// <summary>
+        /// A whole-course restore that worked kept files beside the backups
+        /// (#873, the mac's #909): why, and where. <see cref="CourseRestoreKeptFilesLine"/>.
+        /// </summary>
+        CourseRestoreKeptFiles,
+        /// <summary>
+        /// A one-section restore that worked kept folders backups leave out
+        /// (#873, the mac's #909): how many, and where, never which.
+        /// <see cref="SectionRestoreKeptFilesLine"/>.
+        /// </summary>
+        SectionRestoreKeptFiles,
+        /// <summary>
         /// #889 (the mac's #850): a section's deployed folder was opened in
         /// the web browser, from where (the result, the Section menu, the
         /// toolbar, the sidebar), whether it was already shown and whether its
@@ -1079,6 +1102,10 @@ public static class ActivityTrail
         Event.AskedAnAssistantToFixProblems => "asked an assistant to fix problems",
         Event.SiteBuiltAgainBeforeDeploying => "site built again before deploying",
         Event.SectionRestoreStoppedPartWay => "section restore stopped part way",
+        Event.CourseRestoreLeftAsItWas => "course restore left as it was",
+        Event.CourseRestoreStoppedPartWay => "course restore stopped part way",
+        Event.CourseRestoreKeptFiles => "course restore kept files",
+        Event.SectionRestoreKeptFiles => "section restore kept files",
         Event.DeployedFolderOpenedInTheWebBrowser => "deployed folder opened in the web browser",
         Event.DeployedFolderNoLongerShown => "deployed folder no longer shown",
         Event.DeployedFolderCouldNotBeOpened => "deployed folder could not be opened",
@@ -1296,6 +1323,58 @@ public static class ActivityTrail
     public static string SectionRestoreStoppedPartWayLine(string keptAt) =>
         "a section restore stopped part way and could not move every file back; the section may hold " +
         "some files from the backup and some as they were; the files set aside are kept in " + keptAt;
+
+    /// <summary>Why a restore that worked kept files (<c>course restore kept files</c>): the mac's <c>KeptBecause</c>.</summary>
+    public enum KeptBecause { NoArchive, NotInTheArchive }
+
+    /// <summary>The mac's <c>KeptBecause</c> phrases, word for word.</summary>
+    public static string Phrase(KeptBecause why) => why switch
+    {
+        KeptBecause.NoArchive => "no archive was made of what was in the course folder, so all of it is kept",
+        _ => "the archive made first does not hold them as they are (added or changed while it was made, a kind backups leave out, or an archive that could not be read)",
+    };
+
+    /// <summary>The words for <c>course restore kept files</c>: the mac's <c>courseRestoreKeptFilesLine</c> word for word. A path where files are kept, never a page.</summary>
+    public static string CourseRestoreKeptFilesLine(string keptAt, KeptBecause why) =>
+        "a whole-course restore kept files instead of removing them, because " + Phrase(why) + "; they are in " + keptAt;
+
+    /// <summary>The words for <c>section restore kept files</c>: the mac's <c>sectionRestoreKeptFilesLine</c> word for word. A count and a path, never which folders.</summary>
+    public static string SectionRestoreKeptFilesLine(string keptAt, int folders)
+    {
+        if (folders == 1)
+            return "a one-section restore kept 1 folder backups leave out, from inside the section, instead of " +
+                   "removing it; it is in " + keptAt;
+        return "a one-section restore kept " + folders.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+               " folders backups leave out, from inside the section, instead of removing them; they are in " + keptAt;
+    }
+
+    /// <summary>Writes <c>section restore kept files</c> after <c>section restored</c>, on either route (the mac's <c>noteSectionRestoreKeptFiles</c>); nothing when none was kept.</summary>
+    public static void NoteSectionRestoreKeptFiles(string? keptAt, int folders, string course, int section)
+    {
+        if (keptAt is null || folders <= 0) return;
+        Note(Event.SectionRestoreKeptFiles, SectionRestoreKeptFilesLine(keptAt, folders), course, section);
+    }
+
+    /// <summary>The words for <c>course restore stopped part way</c> at the restore: the mac's <c>courseRestoreStoppedPartWayLine</c> (not at the next reading: 873-7c) word for word.</summary>
+    public static string CourseRestoreStoppedPartWayLine(string keptAt) =>
+        "a whole-course restore stopped part way and could not move every file back; the course may hold some files " +
+        "from the backup and some as they were; the files set aside are kept in " + keptAt;
+
+    /// <summary>
+    /// The words for <c>course restore left as it was</c>: the mac's
+    /// <c>courseRestoreLeftAsItWasLine</c> word for word. The fixed phrase for
+    /// why, the item's name for a lock at the top, when a refusal was asked,
+    /// and where newcomers were kept. Never a size (Russell, 2026-12-07,
+    /// ruling 5), never a page.
+    /// </summary>
+    public static string CourseRestoreLeftAsItWasLine(string backup, string why, string? detail, string? asked, string? newcomersKeptAt)
+    {
+        string line = "a whole-course restore from " + backup + " did not go ahead, and the course was left as it was: " + why;
+        if (detail is not null) line += " (" + detail + ")";
+        if (asked is not null) line += ", asked " + asked;
+        if (newcomersKeptAt is not null) line += "; files made in the course meanwhile are kept in " + newcomersKeptAt;
+        return line;
+    }
 
     /// <summary>
     /// The words for <c>section restored</c> from Restore from Backup…'s

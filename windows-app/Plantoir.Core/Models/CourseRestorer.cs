@@ -129,7 +129,8 @@ public static class CourseRestorer
     /// times: the first that applies, thrown as a <see cref="RestoreException"/>
     /// in its own sentence so the door's alert says it.
     /// </summary>
-    internal static void RefuseIfAnyApplies(string workingFolder, string courseCode, string? ownStaging, Assist.WorkLease.Claim? claim)
+    internal static void RefuseIfAnyApplies(string workingFolder, string courseCode, string? ownStaging, Assist.WorkLease.Claim? claim,
+        WholeCourseRestoreTrail.AskedWhen? asked = null, string? backupFileName = null)
     {
         if (FirstWholeCourseRefusal(WholeCourseRefusalFactsNow(workingFolder, courseCode, ownStaging, claim)) is { } refusal)
             throw new RestoreException(RefusalSentence(refusal, workingFolder, courseCode));
