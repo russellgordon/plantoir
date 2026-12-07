@@ -139,10 +139,12 @@ public static class RestoreSwap
     }
 
     /// <summary>Thrown by <see cref="Swap"/>: how many moves were made, the one that failed, and why.</summary>
-    public sealed class SwapStopped(int made, Move failed, Exception error) : Exception(error.Message, error)
+    public sealed class SwapStopped(int made, Move? failed, Exception error) : Exception(error.Message, error)
     {
         public int Made { get; } = made;
-        public Move Failed { get; } = failed;
+
+        /// <summary>The move that failed; null for a stop just before the first move (<see cref="JustBeforeTheSwap"/>).</summary>
+        public Move? Failed { get; } = failed;
     }
 
     /// <summary>What refused a forward move (<see cref="WhatRefused"/>): the course's top-level item, whether the course folder itself refuses changes, and whether a program holds the item open.</summary>
@@ -207,8 +209,13 @@ public static class RestoreSwap
             // disk's own cache is in question.
             if (archivedFirst is not null) FlushTheArchive(archivedFirst, hooks);
 
-            // An arrival is decided here, in the step that plans the moves it acts on.
-            if (!Directory.Exists(course))
+            // Whether this is an arrival, and so whether the set-aside copy is the only copy of what was in the
+            // folder, is decided HERE, under the hold, in the step that plans the moves it acts on (the mac's
+            // round-three review: decided by the door a moment earlier, a folder made in that gap had its one page
+            // removed). No archive and a course folder that is there: the copy is kept whole (keptFolders).
+            bool isAnArrival = !Directory.Exists(course);
+            if (archivedFirst is null && !isAnArrival) record.KeepsWhatWasReplaced = true;
+            if (isAnArrival)
             {
                 moves.Add(new Move(Relative(payload, courses), Relative(course, courses), Out: false));
             }
@@ -252,20 +259,19 @@ public static class RestoreSwap
     /// <summary>
     /// The swap and, when it stops, its way back, as ONE call (873-8 runs it
     /// inside the Undo list's lock). Just before the first move (sequence
-    /// 16) a course kept for reference is unlocked and the built sites are
-    /// thrown away; after every move (19) the unit-word rename record is
-    /// cleared and the course locked again if kept for reference; then (21)
-    /// the staging folder goes. A way back that puts every file back says
-    /// <c>leftAsItWas</c>, with where newcomers were kept; one that does not
-    /// keeps the set-aside copy and says <c>stoppedPartWay</c>.
+    /// 16), inside the stop's reach, a course kept for reference is unlocked
+    /// and the built sites are thrown away: a throw there is a stop with no
+    /// move made (review 1, LOW 6). After every move,
+    /// <see cref="FinishAfterTheCommit"/>. A way back that puts every file
+    /// back says <c>leftAsItWas</c>, with where newcomers were kept; one that
+    /// does not keeps the set-aside copy and says <c>stoppedPartWay</c>.
     /// </summary>
     internal static Restored SwapWithItsWayBack(IReadOnlyList<Move> moves, string courses, string courseCode, string staging, Hooks hooks, RestoreRecord record)
     {
         string course = Path.Combine(courses, courseCode);
-        if (Directory.Exists(course)) ReferenceLock.Unlock(course);
-        CourseArchiver.DiscardBuiltSites(courses, courseCode);
         try
         {
+            JustBeforeTheSwap(course, courses, courseCode, hooks);
             Swap(moves, courses, hooks);
             // Every move was made: the restore has happened. A record that cannot say so stays swapping.
             record.Phase = RestoreRecord.Done;
@@ -274,7 +280,13 @@ public static class RestoreSwap
         catch (SwapStopped stopped)
         {
             WayBackResult back;
-            try { back = WayBack(moves, courses, course, Path.Combine(staging, NewcomersName), hooks); }
+            Refused? refused = null;
+            try
+            {
+                back = WayBack(moves, courses, course, Path.Combine(staging, NewcomersName), hooks);
+                // Read before the reference lock is put back, so Plantoir's own lock is never taken for the teacher's (review 1, LOW 3).
+                if (back.EveryFileIsBack) refused = WhatRefused(stopped, course, courses);
+            }
             finally { CourseRestorer.LockAgainIfKeptForReference(course); }
             string stamp = DateTime.Now.ToString(ArchivedItem.StampFormat, System.Globalization.CultureInfo.InvariantCulture);
             if (back.EveryFileIsBack)
@@ -282,7 +294,7 @@ public static class RestoreSwap
                 string? kept = KeepNewcomers(staging, courseCode, courses, stamp);
                 if (kept is null) RemoveStaging(staging);
                 // Decided once, after a way back that put every file back (the mac's lockedItemName and folderRefusesChanges).
-                throw new Failure.LeftAsItWas(ReasonWithoutStagingPaths(stopped.InnerException!), kept, WhatRefused(stopped, course, courses));
+                throw new Failure.LeftAsItWas(ReasonWithoutStagingPaths(stopped.InnerException!), kept, refused);
             }
             // Said before the set-aside copy is kept; a failure to write it changes nothing that is kept.
             record.Phase = RestoreRecord.Stopped;
@@ -291,11 +303,70 @@ public static class RestoreSwap
             var keptAside = KeepTheSetAside(staging, courseCode, courses, stamp);
             throw new Failure.StoppedPartWay(keptAside.Path, keptAside.HoldsSomethingToOpen);
         }
+        var finished = FinishAfterTheCommit(staging, record, courses, hooks);
+        return new Restored(moves.Count, LeftTidyingForLater: !finished.Tidied, finished.KeptWhatWasReplacedAt, finished.KeptWhatTheArchiveMayNotHoldAt);
+    }
+
+    /// <summary>
+    /// Sequence 16: a course kept for reference unlocked, the built sites
+    /// thrown away, then a test's seam. Inside the swap's <c>try</c>: a throw
+    /// here is a stop with no move made, so the way back (nothing to move),
+    /// the relock and the staging folder's removal all follow (the mac's
+    /// <c>justBeforeTheSwap</c> runs inside too).
+    /// </summary>
+    private static void JustBeforeTheSwap(string course, string courses, string courseCode, Hooks hooks)
+    {
+        try
+        {
+            if (Directory.Exists(course)) ReferenceLock.Unlock(course);
+            CourseArchiver.DiscardBuiltSites(courses, courseCode);
+            hooks.JustBeforeTheSwap?.Invoke();
+        }
+        catch (Exception error)
+        {
+            throw new SwapStopped(0, null, error);
+        }
+    }
+
+    /// <summary>
+    /// What is left once the restore has happened (sequence 19 to 21, the
+    /// mac's <c>finishAfterTheCommit</c>), by the restore itself and by the
+    /// settle of a <c>done</c> record (873-4c), so it reads only the record
+    /// and the disk: the unit-word rename record cleared and the course locked
+    /// again if kept for reference; then, when the record keeps what was
+    /// replaced, the set-aside copy moved whole to
+    /// <c>courses\_backups\&lt;CODE&gt;\&lt;CODE&gt; as it was before restoring again &lt;stamp&gt;</c>;
+    /// then the copy removed and the staging folder.
+    ///
+    /// <para><b>Nothing is removed that is not known to be somewhere else.</b>
+    /// A keep that fails removes nothing: the result is not tidied, and the
+    /// copy and its <c>done</c> record stay in the staging folder for the next
+    /// reading (the mac's fix review I-a).</para>
+    /// </summary>
+    internal static Finished FinishAfterTheCommit(string staging, RestoreRecord record, string courses, Hooks hooks)
+    {
+        string course = Path.Combine(courses, record.Course);
         // A restored course no longer holds what a stopped rename of its word for a unit was part way through (#158).
         UnitWordRenamer.ClearRenameRecord(course);
         CourseRestorer.LockAgainIfKeptForReference(course);
+        string aside = Path.Combine(staging, AsideName);
+        string? keptAt = null;
+        if (ItemExists(aside))
+        {
+            if (record.KeepsWhatWasReplaced == true)
+            {
+                string stamp = DateTime.Now.ToString(ArchivedItem.StampFormat, System.Globalization.CultureInfo.InvariantCulture);
+                string? kept = MoveToTheBackupsFolder(aside, record.Course, KeptBeforeRestoringAgainName(record.Course), courses, stamp);
+                // A keep that fails removes nothing: the copy and the done record stay for the next reading.
+                if (kept is null) return new Finished(Tidied: false, KeptWhatWasReplacedAt: null, KeptWhatTheArchiveMayNotHoldAt: null);
+                keptAt = InsideTheWorkingFolder(kept, courses);
+            }
+            // Otherwise 873-3b2 keeps here what the archive's own listing does not hold, before the copy is removed.
+        }
+        if (ItemExists(aside) && !RemoveUnlocking(aside))
+            return new Finished(Tidied: false, KeptWhatWasReplacedAt: keptAt, KeptWhatTheArchiveMayNotHoldAt: null);
         RemoveStaging(staging);
-        return new Restored(moves.Count, LeftTidyingForLater: false, KeptWhatWasReplacedAt: null, KeptWhatTheArchiveMayNotHoldAt: null);
+        return new Finished(Tidied: !ItemExists(staging), KeptWhatWasReplacedAt: keptAt, KeptWhatTheArchiveMayNotHoldAt: null);
     }
 
     // ---- Holding the course
@@ -587,7 +658,8 @@ public static class RestoreSwap
         }
         catch (Exception error)
         {
-            throw new CourseRestorer.RestoreException(CourseRestorer.ArchiveUnreadable(error.Message));
+            // A teacher never sees a staging folder or a raw path (review 1, LOW 1).
+            throw new CourseRestorer.RestoreException(CourseRestorer.ArchiveUnreadable(ReasonWithoutStagingPaths(error)));
         }
         return CourseRestorer.PayloadIn(unpacked, courseCode);
     }
@@ -609,13 +681,8 @@ public static class RestoreSwap
     {
         foreach (string inner in new[] { Path.Combine(staging, UnpackName), Path.Combine(staging, AsideName) })
         {
-            try
-            {
-                if (!Directory.Exists(inner)) continue;
-                ClearWhatStopsTheRemoval(inner);
-                CourseRestorer.DeleteTree(inner);
-            }
-            catch { return; /* litter, never loss */ }
+            // Litter, never loss.
+            if (Directory.Exists(inner) && !RemoveUnlocking(inner)) return;
         }
         // The record goes with the staging folder.
         foreach (string name in new[] { RestoreRecord.TemporaryName, RecordName })
@@ -648,8 +715,8 @@ public static class RestoreSwap
     internal static Refused? WhatRefused(SwapStopped stopped, string course, string courses)
     {
         int code = Win32Code(stopped.InnerException);
-        if (code is not (5 or 32 or 33) || !stopped.Failed.Out) return null;
-        string rest = Path.GetRelativePath(course, Absolute(stopped.Failed.From, courses));
+        if (code is not (5 or 32 or 33) || stopped.Failed is not { Out: true } failed) return null;
+        string rest = Path.GetRelativePath(course, Absolute(failed.From, courses));
         string item = rest.Split(Path.DirectorySeparatorChar)[0];
         if (item.Length == 0 || item == ".." || Path.IsPathRooted(rest)) return null;
         if (code != 5) return new Refused(item, CourseFolder: false, InUse: true);
@@ -744,6 +811,18 @@ public static class RestoreSwap
             else ((FileInfo)entry).SetAccessControl((FileSecurity)security);
         }
         catch { /* the removal after says what is wrong, as litter, never loss */ }
+    }
+
+    /// <summary>A folder removed with what would stop it going cleared first (sequence 21, the mac's <c>removeUnlocking</c>); false when it could not be.</summary>
+    private static bool RemoveUnlocking(string folder)
+    {
+        try
+        {
+            ClearWhatStopsTheRemoval(folder);
+            CourseRestorer.DeleteTree(folder);
+            return true;
+        }
+        catch { return false; }
     }
 
     /// <summary>

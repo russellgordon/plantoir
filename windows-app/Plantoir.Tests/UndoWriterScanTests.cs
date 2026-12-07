@@ -111,7 +111,7 @@ public sealed class UndoWriterScanTests
         ["Plantoir.Core/Models/CourseConfiguration.cs"] = (5, W8 + " (a course's course_config.json written whole by Write and RecordOnDisk, its one replace shared by both: Rename folder's settings write, W8b, and Add Section, archive, restore and rename, each with its own action. Course Settings' Save and Set School Year go through the door as editJSON steps since W8-12 and W8-11, SaveCourseSettings and WriteMemberAsOneStep, which hold no writing call)"),
         ["Plantoir.Core/Models/CoursePageCopy.cs"] = (6, W8 + " (Copy a Page, the mac's CoursePageCopier)"),
         ["Plantoir.Core/Models/CourseRenamer.cs"] = (1, W8),
-        ["Plantoir.Core/Models/CourseRestorer.cs"] = (22, W9 + " (restore, remove, archive and delete, the mac's CourseRestorer)"),
+        ["Plantoir.Core/Models/CourseRestorer.cs"] = (21, W9 + " (restore, remove, archive and delete, the mac's CourseRestorer; a file's move is UndoSwap.Rename's since 873-3b1)"),
         ["Plantoir.Core/Models/DeployCommand.cs"] = (1, "notAStep: names deploy.ps1; the deploy is not counted (rulings 17 and 18)"),
         ["Plantoir.Core/Models/FolderContainers.cs"] = (1, "notAStep: names powershell.exe to stop a folder's previews; writes no course file"),
         ["Plantoir.Core/Models/HeldFiles.cs"] = (3, "notAStep: opens a file for delete access with full sharing only to ask whether another program holds it (#953, #874), and sets the Hidden attribute of a caller's own temporary and clears it from the file that temporary became; writes no content"),

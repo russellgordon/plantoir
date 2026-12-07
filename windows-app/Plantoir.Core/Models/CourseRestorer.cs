@@ -514,15 +514,26 @@ public static class CourseRestorer
     }
 
     /// <summary>
-    /// Renames one entry: a folder (or a junction or folder link, which moves
-    /// AS a link) with <c>Directory.Move</c>, anything else with
-    /// <c>File.Move</c>. Never a copy: both refuse another volume, which the
-    /// staging folder beside the courses makes impossible.
+    /// Renames one entry, never by copying: a folder (or a junction or folder
+    /// link, which moves AS a link) with <c>Directory.Move</c>, which refuses
+    /// another volume; anything else with <see cref="UndoSwap.Rename"/>
+    /// (<c>MoveFileEx</c> with no <c>MOVEFILE_COPY_ALLOWED</c>), never
+    /// <c>File.Move</c>, which copies and deletes when the two ends are on
+    /// different volumes (a course or <c>courses\.internal</c> that is a link
+    /// or mount onto another; review 1 of #873, LOW 2). A move that cannot be
+    /// done in place is refused, and throws an <see cref="IOException"/>
+    /// whose HRESULT carries the Win32 error (5, 32, 33, 183 and the rest),
+    /// as <c>File.Move</c>'s did, so <see cref="RestoreSwap.WhatRefused"/> reads it.
     /// </summary>
     public static void MoveEntry(string source, string destination)
     {
-        if ((File.GetAttributes(source) & FileAttributes.Directory) != 0) Directory.Move(source, destination);
-        else File.Move(source, destination);
+        if ((File.GetAttributes(source) & FileAttributes.Directory) != 0)
+        {
+            Directory.Move(source, destination);
+            return;
+        }
+        int error = UndoSwap.Rename(source, destination, replace: false);
+        if (error != 0) throw new IOException(new System.ComponentModel.Win32Exception(error).Message, unchecked((int)(0x80070000u | (uint)error)));
     }
 
     /// <summary>Thrown by <see cref="SwapSectionInPlace"/> when a move failed AND a move back failed too.</summary>

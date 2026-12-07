@@ -38,7 +38,7 @@ public sealed class RestoreRecord
     [JsonPropertyName("writtenAt")] public string WrittenAt { get; set; } = "";
     /// <summary>Undo's (U5); never written here.</summary>
     [JsonPropertyName("journalStep")] public string? JournalStep { get; set; }
-    /// <summary>873-3b's; read, never written here. Absent reads as false.</summary>
+    /// <summary>True when no archive was made of a course folder that is there, decided under the hold when the moves are planned (873-3b1); never written false. Absent reads as false.</summary>
     [JsonPropertyName("keepsWhatWasReplaced")] public bool? KeepsWhatWasReplaced { get; set; }
     /// <summary>873-3b's; read, never written here.</summary>
     [JsonPropertyName("leftOutOnPurpose")] public List<string>? LeftOutOnPurpose { get; set; }
