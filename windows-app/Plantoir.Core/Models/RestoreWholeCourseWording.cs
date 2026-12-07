@@ -23,7 +23,9 @@ public static class RestoreWholeCourseWording
     public static string NotEnoughSpace(string course, long shortfall) =>
         $"{course} was left as it was, because the disk it is on does not have room for the restore. About {ReferenceImport.Size(shortfall)} more free space is needed.";
 
-    public static string RanOutOfSpace(string course) => throw new NotImplementedException();
+    /// <summary><c>ranOutOfSpace</c>: the disk filled while the backup was unpacked; nothing of the course changed.</summary>
+    public static string RanOutOfSpace(string course) =>
+        $"{course} was left as it was, because the disk it is on ran out of room while the backup was being opened.";
 
     /// <summary><c>anEarlierRestoreDidNotFinish</c>: this computer wrote a record of the course that nothing is restoring.</summary>
     public static string AnEarlierRestoreDidNotFinish(string course) =>
@@ -106,6 +108,8 @@ public static class RestoreWholeCourseWording
     {
         if (failure is RestoreSwap.Failure.AnotherRestoreUnderWay)
             return new CourseRestorer.RestoreException(AnotherRestoreUnderWay(courseCode));
+        if (failure is RestoreSwap.Failure.NoSpace)
+            return new CourseRestorer.RestoreException(RanOutOfSpace(courseCode));
         if (failure is RestoreSwap.Failure.Unreadable unreadable)
             return new CourseRestorer.RestoreException(CourseRestorer.ArchiveUnreadable(unreadable.Reason));
         if (failure is RestoreSwap.Failure.LeftAsItWas leftAsItWas)

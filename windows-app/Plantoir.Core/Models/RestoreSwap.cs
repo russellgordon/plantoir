@@ -481,9 +481,9 @@ public static class RestoreSwap
             var leftOut = CourseArchiver.PlantoirAddOnsIn(Path.Combine(courses, courseCode));
             if (leftOut.Count > 0) record.LeftOutOnPurpose = leftOut;
         }
-        Directory.CreateDirectory(staging); // the staging folder, made under the hold
         try
         {
+            Directory.CreateDirectory(staging); // the staging folder, made under the hold
             WriteRecord(record, staging, hooks); // unpacking, before the unpack
             hooks.Reached?.Invoke("unpack");
             string payload = UnpackBesideTheCourses(zipPath, courseCode, Path.Combine(staging, UnpackName), hooks.UnpackedAnEntry);
@@ -519,8 +519,22 @@ public static class RestoreSwap
             // A failure to write it: nothing has moved, the staging goes, and the error is the restore's.
             WriteRecord(record, staging, hooks); // swapping, every move listed, before the first move
         }
+        catch (DiskFilledWhileUnpacking)
+        {
+            // The unpack's own full-disk error, the fallback the space check leaves (spaceWhy): nothing has moved.
+            RemoveStaging(staging);
+            throw new Failure.NoSpace();
+        }
+        catch (Exception error) when (error is not Failure && error is not CourseRestorer.RestoreException)
+        {
+            // Before the swap (making the staging folder, either record, the aside folder, listing the course):
+            // nothing has moved, so the course is as it was, said by the contract's sentence, never raw (sequence).
+            RemoveStaging(staging);
+            throw new Failure.LeftAsItWas(ReasonWithoutStagingPaths(error));
+        }
         catch
         {
+            // A Failure (the settings unreadable), the unpack's unreadable archive, or a refusal: each keeps its kind.
             RemoveStaging(staging);
             throw;
         }
@@ -1125,8 +1139,11 @@ public static class RestoreSwap
         }
         catch (Exception error)
         {
-            // A teacher never sees a staging folder or a raw path (review 1, LOW 1).
-            throw new CourseRestorer.RestoreException(CourseRestorer.ArchiveUnreadable(ReasonWithoutStagingPaths(error)));
+            // A teacher never sees a staging folder or a raw path (review 1, LOW 1). A full disk is asked first: the
+            // whole-course engine says it as ranOutOfSpace; a section route still says the archive's sentence.
+            string said = CourseRestorer.ArchiveUnreadable(ReasonWithoutStagingPaths(error));
+            if (SaysTheDiskIsFull(error)) throw new DiskFilledWhileUnpacking(said);
+            throw new CourseRestorer.RestoreException(said);
         }
         return CourseRestorer.PayloadIn(unpacked, courseCode);
     }
@@ -1358,10 +1375,37 @@ public static class RestoreSwap
     /// name both ends' full paths, so a reason that names one becomes a plain
     /// phrase (<c>reasonCases</c>).
     /// </summary>
-    public static string ReasonWithoutStagingPaths(Exception error) =>
-        MentionsStaging(error.Message) ? "a file could not be moved" : error.Message;
+    public static string ReasonWithoutStagingPaths(Exception error)
+    {
+        // A Win32 code is said in the system's own words for it, which name no path (the Windows form of the
+        // mac's strerror); a Windows error message names full paths.
+        int code = Win32Code(error);
+        if (code != -1) return new System.ComponentModel.Win32Exception(code).Message;
+        return MentionsStaging(error.Message) ? "a file could not be moved" : error.Message;
+    }
 
-    public static bool SaysTheDiskIsFull(Exception? error) => throw new NotImplementedException();
+    /// <summary>
+    /// Whether an error, or any inner one, says the disk is full: Win32 112
+    /// <c>ERROR_DISK_FULL</c> or 39 <c>ERROR_HANDLE_DISK_FULL</c> (the mac's
+    /// <c>saysTheDiskIsFull</c>, <c>diskFullCases</c>).
+    /// </summary>
+    public static bool SaysTheDiskIsFull(Exception? error)
+    {
+        for (Exception? each = error; each is not null; each = each.InnerException)
+        {
+            int code = Win32Code(each);
+            if (code == 112 || code == 39) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The unpack ran out of room. Its message is the archive's unreadable
+    /// sentence, so a section route that catches a <see cref="CourseRestorer.RestoreException"/>
+    /// says exactly what it said before; the whole-course engine alone
+    /// recognises it and says <c>ranOutOfSpace</c>.
+    /// </summary>
+    public sealed class DiskFilledWhileUnpacking(string message) : CourseRestorer.RestoreException(message);
 
     /// <summary>Whether a sentence names a staging folder (the mac's <c>mentionsStaging</c>).</summary>
     public static bool MentionsStaging(string text)
