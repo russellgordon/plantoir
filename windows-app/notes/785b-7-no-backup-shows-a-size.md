@@ -25,7 +25,7 @@ No new control, sentence, column or alert; no invisible control.
 
 ## Places removed
 
-All in the code commit (see "Runs" for its hash) unless named.
+All in the code commit aa5f51ffe unless named.
 
 - S1 `AllBackupsView` Size column, cell and tooltip.
 - S2 to S7 `AllBackupsView.spaceSummary` (total, kept folders' line, unsized line, course lines, sync sentence, "Working out…"), `courseLine`, `unsizedLine`; the table is the pane's first element.
