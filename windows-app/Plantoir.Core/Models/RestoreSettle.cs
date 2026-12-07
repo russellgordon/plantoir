@@ -1,3 +1,6 @@
+using Plantoir.Core.Assist;
+using Plantoir.Core.Undo;
+
 namespace Plantoir.Core.Models;
 
 /// <summary>
@@ -171,12 +174,17 @@ public static class RestoreSettle
     /// The facts of one staging folder, read from the disk (the mac's
     /// <c>facts(of:)</c>). A live settler's claim is 873-5's: false here.
     /// </summary>
-    public static RestoreSettleRule.Facts FactsOf(string staging, RestoreRecord? record, string courses, DateTime nowUtc)
+    public static RestoreSettleRule.Facts FactsOf(string staging, RestoreRecord? record, string courses, DateTime nowUtc) =>
+        FactsOf(staging, record, courses, nowUtc, claimedByALiveSettler: false);
+
+    /// <summary>The facts, with whether another settler's claim on the folder is held by a live process.</summary>
+    public static RestoreSettleRule.Facts FactsOf(string staging, RestoreRecord? record, string courses, DateTime nowUtc, bool claimedByALiveSettler)
     {
         if (record is null)
         {
             return new RestoreSettleRule.Facts
             {
+                ClaimedByALiveSettler = claimedByALiveSettler,
                 HasRecord = false,
                 WrittenHere = true,
                 AgeSeconds = AgeOfFolder(staging, nowUtc),
@@ -189,6 +197,7 @@ public static class RestoreSettle
             : AgeOfFolder(staging, nowUtc);
         return new RestoreSettleRule.Facts
         {
+            ClaimedByALiveSettler = claimedByALiveSettler,
             HasRecord = true,
             Phase = record.Phase,
             OwnerIsAlive = writtenHere && OwnerIsAlive(record.Owner),
@@ -198,6 +207,15 @@ public static class RestoreSettle
         };
     }
 
+    /// <summary>A record claimed by a settler: <c>restore.settling.&lt;pid&gt;.json</c> (the mac's <c>settlingPrefix</c>).</summary>
+    public const string SettlingPrefix = "restore.settling.";
+
+    /// <summary>The settler's lease body, written BEFORE the claim's rename: <c>settler.&lt;pid&gt;</c> (the mac's <c>settlerPrefix</c>).</summary>
+    public const string SettlerPrefix = "settler.";
+
+    /// <summary>A folder with no record, claimed by renaming it to <c>.settling-&lt;pid&gt;-&lt;name&gt;</c>.</summary>
+    public const string SettlingFolderPrefix = ".settling-";
+
     /// <summary>What a test may set on a pass: the process it settles as, and two points to watch the claim at.</summary>
     internal sealed class Seams
     {
@@ -206,11 +224,40 @@ public static class RestoreSettle
         public Action<string>? JustAfterTheClaim { get; init; }
     }
 
-    public static List<Settled> Settle(string courses) => Settle(courses, DateTime.UtcNow);
+    public static List<Settled> Settle(string courses) => Settle(courses, DateTime.UtcNow, new Seams());
 
-    internal static List<Settled> Settle(string courses, DateTime nowUtc, Seams seams) => throw new NotImplementedException("873-5");
+    internal static List<Settled> Settle(string courses, DateTime nowUtc) => Settle(courses, nowUtc, new Seams());
 
-    public static List<string> UnfinishedOnAnotherComputer(string courses, ISet<string> alreadyTold, DateTime nowUtc) => throw new NotImplementedException("873-5");
+    /// <summary>
+    /// Another computer's restores this one leaves alone while the course they
+    /// name has no settings here, so it is missing from the sidebar: one
+    /// <c>unfinishedOnAnotherComputer</c> for each, keyed by its staging
+    /// folder's name and said once per window (<paramref name="alreadyTold"/>,
+    /// the mac's <c>restoresElsewhereAlreadyTold</c>). Older than
+    /// <c>recoveryWaits.anotherComputersSeconds</c> they are kept by the settle
+    /// instead. Moves nothing.
+    /// </summary>
+    public static List<string> UnfinishedOnAnotherComputer(string courses, ISet<string> alreadyTold, DateTime nowUtc)
+    {
+        var said = new List<string>();
+        string restoring = Path.Combine(Path.GetFullPath(courses), ".internal", RestoreSwap.RestoringName);
+        string[] folders;
+        try { folders = Directory.GetDirectories(restoring); }
+        catch { return said; }
+        Array.Sort(folders, StringComparer.Ordinal);
+        foreach (string staging in folders)
+        {
+            string name = Path.GetFileName(staging);
+            if (name.StartsWith('.')) continue;
+            if (RecordFile(staging) is not { } found) continue;
+            if (RestoreRecord.Read(found.Path) is not { } record || record.Computer == ThisComputer.Id) continue;
+            if (FactsOf(staging, record, courses, nowUtc).AgeSeconds >= RestoreSettleRule.AnotherComputersWaitSeconds) continue;
+            if (SettingsAreBack(Path.Combine(courses, record.Course))) continue;
+            if (!alreadyTold.Add(name)) continue;
+            said.Add(RestoreWholeCourseWording.UnfinishedOnAnotherComputer(record.Course));
+        }
+        return said;
+    }
 
     /// <summary>
     /// Every staging folder under <c>courses\.internal\restoring\</c>, judged
@@ -218,7 +265,7 @@ public static class RestoreSettle
     /// <c>settle</c> and <c>settleOne</c>, without the claim: 873-5; Undo's
     /// set-aside at a finished <c>done</c> record is 873-8's).
     /// </summary>
-    internal static List<Settled> Settle(string courses, DateTime nowUtc)
+    internal static List<Settled> Settle(string courses, DateTime nowUtc, Seams seams)
     {
         courses = Path.GetFullPath(courses);
         string restoring = Path.Combine(courses, ".internal", RestoreSwap.RestoringName);
@@ -228,12 +275,15 @@ public static class RestoreSettle
         try { folders = Directory.GetDirectories(restoring); }
         catch { return settled; }
         Array.Sort(folders, StringComparer.Ordinal);
-        foreach (string staging in folders)
+        foreach (string listed in folders)
         {
-            if (Path.GetFileName(staging).StartsWith('.')) continue;
+            string staging = listed;
+            if (FolderNameBackFromADeadClaim(listed, seams.ProcessId) is { } original) staging = original;
+            else if (Path.GetFileName(listed).StartsWith('.')) continue;
+            if (!Directory.Exists(staging)) continue;
             try
             {
-                if (SettleOne(staging, courses, nowUtc) is { } outcome) settled.Add(outcome);
+                if (SettleOne(staging, courses, nowUtc, seams) is { } outcome) settled.Add(outcome);
             }
             catch { /* left as found: the next reading tries again */ }
         }
@@ -291,16 +341,58 @@ public static class RestoreSettle
 
     // MARK: - Functions: one staging folder
 
-    private static Settled? SettleOne(string staging, string courses, DateTime nowUtc)
+    /// <summary>
+    /// One staging folder, acted on only under a claim this pass alone holds
+    /// (the mac's <c>settleOne</c>): judged once as found; then, for a folder
+    /// with a record, the settler's file written first and the record renamed
+    /// to this process's claim by one rename that cannot go over a name, and
+    /// the record read and judged again under it; for a folder with no record,
+    /// the folder renamed to this process's name. A claim not acted on is
+    /// given back.
+    /// </summary>
+    private static Settled? SettleOne(string staging, string courses, DateTime nowUtc, Seams seams)
     {
-        string recordPath = Path.Combine(staging, RestoreRecord.FileName);
+        var found = RecordFile(staging);
         RestoreRecord? record = null;
-        if (File.Exists(recordPath))
+        if (found is { } file)
         {
-            record = RestoreRecord.Read(recordPath);
+            record = RestoreRecord.Read(file.Path);
             if (record is null) return null; // a record that does not read is left alone
         }
-        var facts = FactsOf(staging, record, courses, nowUtc);
+        bool claimedByALiveSettler = ClaimedByALiveSettler(staging, found?.ClaimedBy, seams.ProcessId);
+        var before = FactsOf(staging, record, courses, nowUtc, claimedByALiveSettler);
+        if (RestoreSettleRule.Decide(before).Action == RestoreSettleRule.Action.Leave) return null;
+
+        if (TakeTheClaim(staging, found?.Path, seams) is not { } claim) return null;
+        try
+        {
+            if (claim.Record is not null)
+            {
+                // Read again under the claim: it is the record that is acted on.
+                record = RestoreRecord.Read(claim.Record);
+                if (record is null)
+                {
+                    GiveTheClaimBack(claim, staging, seams.ProcessId);
+                    return null;
+                }
+            }
+            // A folder with no record keeps the facts read before: renaming it
+            // can change its last write time, and its age is what was judged.
+            var facts = record is null ? before : FactsOf(claim.Folder, record, courses, nowUtc);
+            var settled = Act(claim, record, facts, courses, nowUtc);
+            if (Directory.Exists(claim.Folder)) GiveTheClaimBack(claim, staging, seams.ProcessId);
+            return settled;
+        }
+        catch
+        {
+            if (Directory.Exists(claim.Folder)) GiveTheClaimBack(claim, staging, seams.ProcessId);
+            throw;
+        }
+    }
+
+    private static Settled? Act(Claim claim, RestoreRecord? record, RestoreSettleRule.Facts facts, string courses, DateTime nowUtc)
+    {
+        string staging = claim.Folder;
         var (action, says) = RestoreSettleRule.Decide(facts);
         string stamp = DateTime.Now.ToString(ArchivedItem.StampFormat, System.Globalization.CultureInfo.InvariantCulture);
         switch (action)
@@ -339,10 +431,156 @@ public static class RestoreSettle
                     RestoreSwap.InsideTheWorkingFolder(kept, courses), RestoreSwap.HoldsAnyFile(kept), null, true);
             }
 
+            case RestoreSettleRule.Action.Keep when record is not null:
+                return KeepAnotherComputers(claim, record, says, courses, stamp);
+
             default:
-                // Leave; another computer's keep is 873-5's.
+                // Leave: the claim is given back.
                 return null;
         }
+    }
+
+    /// <summary>
+    /// Another computer's record past the wait: the whole folder kept as ONE
+    /// item, never moved by (a sync client delivers renames out of order, so
+    /// a way back computed from what has arrived is a guess): its record back
+    /// under its own name and the settler's file removed first, then the
+    /// folder moved as <c>&lt;CODE&gt; restore from another computer &lt;stamp&gt;</c>,
+    /// nothing inside it moved (the mac's <c>settleOne</c> keep).
+    /// </summary>
+    private static Settled? KeepAnotherComputers(Claim claim, RestoreRecord record, RestoreSettleRule.Saying? says, string courses, string stamp)
+    {
+        if (claim.Record is not null)
+            UndoSwap.Rename(claim.Record, Path.Combine(claim.Folder, RestoreRecord.FileName), replace: false);
+        try { File.Delete(Path.Combine(claim.Folder, SettlerPrefix + claim.ProcessId)); } catch { }
+        string? kept = RestoreSwap.MoveToTheBackupsFolder(claim.Folder, record.Course, record.Course + " restore from another computer", courses, stamp);
+        if (kept is null) return null;
+        return new Settled(record.Course, record.From, RestoreSettleRule.Action.Keep, says,
+            RestoreSwap.InsideTheWorkingFolder(kept, courses), RestoreSwap.HoldsAnyFile(kept), null, SettingsAreBack(Path.Combine(courses, record.Course)));
+    }
+
+    // MARK: - Functions: the claim
+
+    /// <summary>A claim this pass holds: the folder it acts on, the claimed record (null for a folder with no record), and its process.</summary>
+    private sealed record Claim(string Folder, string? Record, int ProcessId);
+
+    /// <summary>
+    /// Takes the claim (the mac's 475 to 502): for a record, <c>settler.&lt;pid&gt;</c>
+    /// written FIRST, then the record (<c>restore.json</c>, or a dead settler's
+    /// claim) renamed to <c>restore.settling.&lt;pid&gt;.json</c> by one rename
+    /// that never replaces, so one pass wins; for a folder with no record, the
+    /// folder renamed to <c>.settling-&lt;pid&gt;-&lt;name&gt;</c>. Null when
+    /// another pass won.
+    /// </summary>
+    private static Claim? TakeTheClaim(string staging, string? recordPath, Seams seams)
+    {
+        int pid = seams.ProcessId;
+        if (recordPath is not null)
+        {
+            string settlerFile = Path.Combine(staging, SettlerPrefix + pid);
+            string mine = Path.Combine(staging, SettlingPrefix + pid + ".json");
+            try
+            {
+                File.WriteAllText(settlerFile, WorkLease.LeaseBody(withStart: true));
+                seams.JustBeforeTheClaimRename?.Invoke(staging);
+                int renamed = UndoSwap.Rename(recordPath, mine, replace: false);
+                if (renamed != 0)
+                {
+                    // Lost: the settler's file goes, unless this process holds the claim from another pass.
+                    if (!File.Exists(mine)) File.Delete(settlerFile);
+                    return null;
+                }
+            }
+            catch { return null; }
+            seams.JustAfterTheClaim?.Invoke(staging);
+            return new Claim(staging, mine, pid);
+        }
+        string folder = Path.Combine(Path.GetDirectoryName(staging)!, SettlingFolderPrefix + pid + "-" + Path.GetFileName(staging));
+        seams.JustBeforeTheClaimRename?.Invoke(staging);
+        if (UndoSwap.Rename(staging, folder, replace: false) != 0) return null;
+        seams.JustAfterTheClaim?.Invoke(folder);
+        return new Claim(folder, null, pid);
+    }
+
+    /// <summary>
+    /// Gives a claim back (the mac's <c>releaseClaim</c>): the record renamed
+    /// to <c>restore.json</c> (or let go when a newer record was written there
+    /// under the claim), the settler's file removed, a claimed folder renamed back.
+    /// </summary>
+    private static void GiveTheClaimBack(Claim claim, string original, int pid)
+    {
+        if (claim.Record is not null && File.Exists(claim.Record))
+        {
+            string plain = Path.Combine(claim.Folder, RestoreRecord.FileName);
+            if (File.Exists(plain)) { try { File.Delete(claim.Record); } catch { } }
+            else UndoSwap.Rename(claim.Record, plain, replace: false);
+        }
+        try { File.Delete(Path.Combine(claim.Folder, SettlerPrefix + pid)); } catch { }
+        if (!string.Equals(claim.Folder, original, StringComparison.Ordinal))
+            UndoSwap.Rename(claim.Folder, original, replace: false);
+    }
+
+    /// <summary>The record file in a staging folder, and the settler that claimed it (null for <c>restore.json</c>).</summary>
+    private static (string Path, int? ClaimedBy)? RecordFile(string staging)
+    {
+        string plain = Path.Combine(staging, RestoreRecord.FileName);
+        if (File.Exists(plain)) return (plain, null);
+        string[] names;
+        try { names = Directory.GetFiles(staging, SettlingPrefix + "*.json"); }
+        catch { return null; }
+        Array.Sort(names, StringComparer.Ordinal);
+        foreach (string path in names)
+        {
+            string name = Path.GetFileName(path);
+            string middle = name[SettlingPrefix.Length..^".json".Length];
+            if (int.TryParse(middle, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int pid))
+                return (path, pid);
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Whether the claim on a record is held by a live settler: this process
+    /// (another pass in it), or the process <c>settler.&lt;pid&gt;</c> names,
+    /// judged as a restore's lease is. A claim with no settler's file is a dead one.
+    /// </summary>
+    private static bool ClaimedByALiveSettler(string staging, int? claimedBy, int thisProcess)
+    {
+        if (claimedBy is not { } settler) return false;
+        if (settler == thisProcess) return true;
+        string body;
+        try { body = File.ReadAllText(Path.Combine(staging, SettlerPrefix + settler)); }
+        catch { return false; }
+        return OwnerIsAlive(body);
+    }
+
+    /// <summary>
+    /// A folder with no record claimed as <c>.settling-&lt;pid&gt;-&lt;name&gt;</c>
+    /// whose process is gone is renamed back and its path returned, so a
+    /// settler that died part way never hides a teacher's files for good (the
+    /// mac's <c>folderNameBackFromADeadClaim</c>). Null otherwise.
+    /// </summary>
+    private static string? FolderNameBackFromADeadClaim(string listed, int thisProcess)
+    {
+        string name = Path.GetFileName(listed);
+        if (!name.StartsWith(SettlingFolderPrefix, StringComparison.Ordinal)) return null;
+        string rest = name[SettlingFolderPrefix.Length..];
+        int dash = rest.IndexOf('-');
+        if (dash <= 0 || !int.TryParse(rest[..dash], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int pid)) return null;
+        string original = rest[(dash + 1)..];
+        if (original.Length == 0 || pid == thisProcess || ProcessIsRunning(pid)) return null;
+        string back = Path.Combine(Path.GetDirectoryName(listed)!, original);
+        return UndoSwap.Rename(listed, back, replace: false) == 0 ? back : null;
+    }
+
+    private static bool ProcessIsRunning(int pid)
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(pid);
+            return !process.HasExited;
+        }
+        catch { return false; }
     }
 
     /// <summary>

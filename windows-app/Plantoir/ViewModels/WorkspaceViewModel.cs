@@ -69,6 +69,9 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
     /// (#873-4b); 873-9 shows it, as the mac does in the backup alert's slot.
     /// </summary>
     public IReadOnlyList<string> UnfinishedRestoresSaid { get; private set; } = [];
+
+    /// <summary>The staging folders whose <c>unfinishedOnAnotherComputer</c> this window has said (the mac's <c>restoresElsewhereAlreadyTold</c>).</summary>
+    private readonly HashSet<string> _restoresElsewhereAlreadyTold = new(StringComparer.Ordinal);
     public string? WorkspaceProblem { get; private set; }
     public List<Course> Courses { get; private set; } = new();
     public List<ArchivedItem> ArchivedItems { get; private set; } = new();
@@ -388,7 +391,11 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
                 // by plantoir-mcp.exe, which runs no Reload.
                 try
                 {
-                    UnfinishedRestoresSaid = RestoreSettle.Sentences(RestoreSettle.Settle(Workspace.CoursesDirectory(_state.FolderPath)));
+                    string courses = Workspace.CoursesDirectory(_state.FolderPath);
+                    var said = RestoreSettle.Sentences(RestoreSettle.Settle(courses));
+                    // Another computer's unfinished restore, its course missing here: said once per window (873-5).
+                    said.AddRange(RestoreSettle.UnfinishedOnAnotherComputer(courses, _restoresElsewhereAlreadyTold, DateTime.UtcNow));
+                    UnfinishedRestoresSaid = said;
                 }
                 catch (Exception error)
                 {
