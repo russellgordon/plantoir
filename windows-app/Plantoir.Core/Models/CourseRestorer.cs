@@ -36,7 +36,7 @@ public static class CourseRestorer
             if (Directory.Exists(sectionDir))
                 throw new RestoreException(
                     $"Section {section} of {item.CourseCode} already exists. Remove it first if you want the archived copy back.");
-            Extract(item.FilePath, "section" + section, course.DirectoryPath);
+            Extract(item.FilePath, "section" + section, course.DirectoryPath, coursesDirectory);
             PutSectionBack(course, section);
             // The restored section's notes can be OLDER than a built site left
             // standing outside the working folder, which would read as "already
@@ -49,9 +49,10 @@ public static class CourseRestorer
             if (Directory.Exists(courseDir))
                 throw new RestoreException(
                     $"{item.CourseCode} is already in Courses & Clubs. Remove it first if you want the archived copy back.");
-            Extract(item.FilePath, item.CourseCode, coursesDirectory);
+            // An arrival through the one staged engine (#873): unpacked beside
+            // the courses and its settings read before it moves into place.
+            RestoreWholeCourseFrom(item.FilePath, item.CourseCode, coursesDirectory, RestoreSwap.Hooks.Real);
             CourseArchiver.DiscardBuilds(coursesDirectory, item.CourseCode);
-            LockAgainIfKeptForReference(courseDir);
         }
         // A restored thing is no longer archived (failure to delete is not fatal).
         try { File.Delete(item.FilePath); } catch { }
@@ -129,6 +130,18 @@ public static class CourseRestorer
     }
 
     /// <summary>
+    /// A whole course from a zip through the staged engine (#873,
+    /// <see cref="RestoreSwap.Restore"/>), its failure said as the contract
+    /// says it. Restore from Backup…, Restore Whole Course, Get Ready's
+    /// Restore Course and the Archived whole course all come through here.
+    /// </summary>
+    internal static void RestoreWholeCourseFrom(string zipPath, string courseCode, string coursesDirectory, RestoreSwap.Hooks hooks)
+    {
+        try { RestoreSwap.Restore(zipPath, courseCode, coursesDirectory, hooks); }
+        catch (RestoreSwap.Failure failure) { throw RestoreWholeCourseWording.Problem(failure, courseCode); }
+    }
+
+    /// <summary>
     /// Puts a backup's contents back (row 106). The current version was
     /// already archived by the caller — even a restore has an undo — and the
     /// backup zip STAYS: only deleting removes it.
@@ -137,66 +150,13 @@ public static class CourseRestorer
     /// than the folder itself: the folder is Obsidian's vault, and Obsidian's
     /// file watcher is anchored to it — swap the folder and Obsidian shows
     /// stale files until the vault is reopened; swap the contents and it
-    /// refreshes on its own. Unpacked and verified BEFORE anything is
-    /// touched, so an unreadable zip can never leave an emptied folder.
+    /// refreshes on its own. Staged (#873, <see cref="RestoreSwap"/>):
+    /// unpacked and its settings read BEFORE anything is touched, the
+    /// course's items set aside and the backup's renamed in, and a failed
+    /// move put back, so a restore never leaves an emptied folder.
     /// </summary>
-    /// <summary>A whole course from a zip through the staged engine, its failure said as the contract says it.</summary>
-    internal static void RestoreWholeCourseFrom(string zipPath, string courseCode, string coursesDirectory, RestoreSwap.Hooks hooks) =>
-        throw new NotImplementedException();
-
-    public static void RestoreBackup(BackupItem item, string coursesDirectory)
-    {
-        string destination = Path.Combine(coursesDirectory, item.CourseCode);
-        if (!Directory.Exists(destination))
-        {
-            Extract(item.FilePath, item.CourseCode, coursesDirectory);
-            // The built sites go and the kept copies of geogebra.org sketches
-            // stay (#805, the mac's discardBuiltSites): a copy is named by its
-            // fence, so it is right for the pages that come back.
-            CourseArchiver.DiscardBuiltSites(coursesDirectory, item.CourseCode);
-            LockAgainIfKeptForReference(destination);
-            return;
-        }
-
-        string staging = Path.Combine(Path.GetTempPath(), "restore-" + Guid.NewGuid());
-        Directory.CreateDirectory(staging);
-        try
-        {
-            string payload = Unpack(item.FilePath, item.CourseCode, staging);
-
-            // A reference course is locked (#241): unlock what is about to be
-            // written over, and lock again below — asked of the settings AFTER
-            // the restore, so a backup made before the course was kept for
-            // reference restores a course that is not one.
-            ReferenceLock.Unlock(destination);
-
-            // Out with the current contents (hidden files included — the
-            // backup carries its own .obsidian), in with the backup's.
-            foreach (string child in Directory.EnumerateFileSystemEntries(destination))
-                DeleteTree(child);
-            foreach (string child in Directory.EnumerateFileSystemEntries(payload))
-            {
-                string target = Path.Combine(destination, Path.GetFileName(child));
-                if (Directory.Exists(child)) Directory.Move(child, target);
-                else File.Move(child, target);
-            }
-        }
-        finally
-        {
-            // Whatever happened to the contents, the built site no longer
-            // matches them: a backup's pages are by definition older than the
-            // ones just replaced, so a build left standing would read as newer
-            // and publish what the course used to say. The kept copies of
-            // geogebra.org sketches stay (#805): each is named by the fence
-            // that asked for it, which no restore can make older.
-            CourseArchiver.DiscardBuiltSites(coursesDirectory, item.CourseCode);
-            // A restored course no longer holds what a stopped rename of its
-            // word for a unit was part way through (#158, as the mac does).
-            UnitWordRenamer.ClearRenameRecord(destination);
-            LockAgainIfKeptForReference(destination);
-            try { Directory.Delete(staging, recursive: true); } catch { }
-        }
-    }
+    public static void RestoreBackup(BackupItem item, string coursesDirectory) =>
+        RestoreWholeCourseFrom(item.FilePath, item.CourseCode, coursesDirectory, RestoreSwap.Hooks.Real);
 
 
     /// <summary>
@@ -589,38 +549,8 @@ public static class CourseRestorer
         /// with <c>ZipFile.ExtractToDirectory</c>'s own guard: an entry whose
         /// path would land outside the folder refuses the whole backup.
         /// </summary>
-        public string Unpack(BackupItem item, SectionSwapHooks hooks)
-        {
-            Directory.CreateDirectory(_unpacked);
-            string root = Path.GetFullPath(_unpacked) + Path.DirectorySeparatorChar;
-            try
-            {
-                using var archive = ZipFile.OpenRead(item.FilePath);
-                int count = 0;
-                foreach (var entry in archive.Entries)
-                {
-                    string target = Path.GetFullPath(Path.Combine(root, entry.FullName));
-                    if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-                        throw new IOException("an entry would land outside the folder it is unpacked into");
-                    if (entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\'))
-                    {
-                        Directory.CreateDirectory(target);
-                    }
-                    else
-                    {
-                        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                        entry.ExtractToFile(target, overwrite: false);
-                    }
-                    count++;
-                    hooks.UnpackedAnEntry(count);
-                }
-            }
-            catch (Exception error)
-            {
-                throw new RestoreException($"The archive could not be opened: {error.Message}");
-            }
-            return PayloadIn(_unpacked, item.CourseCode);
-        }
+        public string Unpack(BackupItem item, SectionSwapHooks hooks) =>
+            RestoreSwap.UnpackBesideTheCourses(item.FilePath, item.CourseCode, _unpacked, hooks.UnpackedAnEntry);
 
         /// <summary>
         /// The unpacked backup always goes. The aside folder goes unless it
@@ -641,13 +571,7 @@ public static class CourseRestorer
             {
                 try { if (Directory.Exists(Aside)) DeleteTree(Aside); } catch { return; }
             }
-            string? folder = _root;
-            for (int level = 0; level < 3 && folder is not null; level++)
-            {
-                try { Directory.Delete(folder, recursive: false); }
-                catch { return; }
-                folder = Path.GetDirectoryName(folder);
-            }
+            RestoreSwap.RemoveTheStagingFoldersWhenEmpty(_root);
         }
     }
 
@@ -947,7 +871,7 @@ public static class CourseRestorer
     /// A zip carries no lock, so a restored reference course arrives thawed;
     /// the MARKER, which travels in the settings, is what puts it back.
     /// </summary>
-    private static void LockAgainIfKeptForReference(string courseDir)
+    internal static void LockAgainIfKeptForReference(string courseDir)
     {
         if (ReadsAsKeptForReference(courseDir) is not null) ReferenceLock.Lock(courseDir);
     }
@@ -1206,44 +1130,33 @@ public static class CourseRestorer
     }
 
     /// <summary>
-    /// Extract expecting the named folder at the archive root; when it is
-    /// absent but the archive holds exactly one folder, use that one (so
-    /// archives made by another version still restore).
+    /// An archived SECTION back into its course: unpacked beside the courses
+    /// (<see cref="RestoreSwap.UnpackBesideTheCourses"/>, the one unpack, on
+    /// the course's own volume so the move in is a rename), expecting the
+    /// named folder at the archive root; when it is absent but the archive
+    /// holds exactly one folder, that one (so archives made by another
+    /// version still restore). A whole course goes through the staged
+    /// engine instead (#873).
     /// </summary>
-    private static void Extract(string archivePath, string expectedName, string destinationParent)
+    private static void Extract(string archivePath, string expectedName, string destinationParent, string coursesDirectory)
     {
-        string staging = Path.Combine(Path.GetTempPath(), "restore-" + Guid.NewGuid());
-        Directory.CreateDirectory(staging);
+        string staging = Path.Combine(Path.GetFullPath(coursesDirectory), ".internal", RestoreSwap.RestoringName,
+            Guid.NewGuid().ToString("D").ToUpperInvariant());
         try
         {
-            string payload = Unpack(archivePath, expectedName, staging);
+            string payload = RestoreSwap.UnpackBesideTheCourses(
+                archivePath, expectedName, Path.Combine(staging, RestoreSwap.UnpackName), unpackedAnEntry: null);
             Directory.CreateDirectory(destinationParent);
             Directory.Move(payload, Path.Combine(destinationParent, expectedName));
         }
         finally
         {
-            try { Directory.Delete(staging, recursive: true); } catch { }
+            RestoreSwap.RemoveStaging(staging);
         }
-    }
-
-    /// <summary>
-    /// Unzips into the staging folder and returns the payload — the folder
-    /// the archive's name promised, or the single folder it holds (so an
-    /// archive made by another version still restores).
-    /// </summary>
-    private static string Unpack(string archivePath, string expectedName, string staging)
-    {
-        try { ZipFile.ExtractToDirectory(archivePath, staging); }
-        catch (Exception error)
-        {
-            throw new RestoreException($"The archive could not be opened: {error.Message}");
-        }
-
-        return PayloadIn(staging, expectedName);
     }
 
     /// <summary>The folder the archive's name promised inside <paramref name="staging"/>, or the single folder it holds.</summary>
-    private static string PayloadIn(string staging, string expectedName)
+    internal static string PayloadIn(string staging, string expectedName)
     {
         string payload = Path.Combine(staging, expectedName);
         if (!Directory.Exists(payload))
