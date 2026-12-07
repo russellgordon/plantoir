@@ -542,6 +542,7 @@ final class SharedMediaStoreTests: XCTestCase {
             let names: [String] = (try? fileManager.contentsOfDirectory(atPath: url.path)) ?? []
             XCTAssertEqual(names, [], "nothing left in \(folder)/")
         }
+        XCTAssertEqual(SharedMediaTestFiles.storeEntryCount(store), 0, "nothing copied into the store")
     }
 
     // MARK: - Two computers on one synced folder (#785 implementation review, W3)
@@ -745,6 +746,138 @@ final class SharedMediaStoreTests: XCTestCase {
             XCTAssertFalse(trail.contains(lastName), "the trail names \(lastName)")
         }
         XCTAssertFalse(trail.contains("Media/"), "the trail names a path inside Media")
+    }
+
+    // MARK: - Refused before the store is touched (785b-2)
+
+    func testAMediaNameTheListCannotCarryIsRefusedByNameBeforeTheStoreIsTouched() throws {
+        try assertRefusedBeforeTheStoreIsTouched(
+            badFilePath: "Media/back\\slash.png", refusedPath: "Media/back\\slash.png"
+        )
+    }
+
+    func testAMediaFolderNameTheListCannotCarryIsRefusedByNameBeforeTheStoreIsTouched() throws {
+        try assertRefusedBeforeTheStoreIsTouched(
+            badFilePath: "Media/a\\b/c.png", refusedPath: "Media/a\\b"
+        )
+    }
+
+    /// The restore's search of a course's current Media reads names; it
+    /// never lists them, so it keeps a name the list cannot carry.
+    func testTheRestoresSearchOfTheCourseStillReadsEveryName() throws {
+        let courses: URL = topURL.appendingPathComponent("courses")
+        let course: URL = courses.appendingPathComponent("ICS3U")
+        try SharedMediaTestFiles.write(
+            SharedMediaTestFiles.randomData(500), to: course.appendingPathComponent("Media/back\\slash.png")
+        )
+        let found = SharedMediaStore.checksumsOfMedia(inCourseAt: course)
+        XCTAssertNotNil(found)
+        var sourcePaths: [String] = []
+        for (_, sourcePath) in found?.byChecksum ?? [:] {
+            sourcePaths.append(sourcePath)
+        }
+        XCTAssertEqual(sourcePaths, ["ICS3U/Media/back\\slash.png"])
+    }
+
+    /// A course holding `Media/ok.png` and `badFilePath`: the backup is
+    /// refused naming `refusedPath`, first in a working folder with no
+    /// store, then in one whose store already holds another course's backup.
+    private func assertRefusedBeforeTheStoreIsTouched(
+        badFilePath: String,
+        refusedPath: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        let fileManager: FileManager = FileManager.default
+        let zipName: String = "ICS3U_backup_2026-11-13_183800_menu-section1_shared-media.zip"
+
+        // A working folder with no store.
+        let courses: URL = topURL.appendingPathComponent("first/courses")
+        let course: URL = try makeCourseWithABadName(in: courses, badFilePath: badFilePath)
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
+        assertRefusal(store: store, course: course, zipName: zipName, refusedPath: refusedPath, file: file, line: line)
+        XCTAssertFalse(
+            fileManager.fileExists(atPath: courses.appendingPathComponent("_backups/.shared-media").path),
+            "no store was made", file: file, line: line
+        )
+        let courseBackups: URL = courses.appendingPathComponent("_backups/ICS3U")
+        let inCourseBackups: [String] = (try? fileManager.contentsOfDirectory(atPath: courseBackups.path)) ?? []
+        XCTAssertEqual(inCourseBackups, [], "nothing in the course's backups folder", file: file, line: line)
+
+        // Another working folder, whose store already holds another course's backup.
+        let secondCourses: URL = topURL.appendingPathComponent("second/courses")
+        let secondCourse: URL = try makeCourseWithABadName(in: secondCourses, badFilePath: badFilePath)
+        let secondStore: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: secondCourses)
+        let other: URL = secondCourses.appendingPathComponent("MPM2D")
+        try SharedMediaTestFiles.write(Data("{}".utf8), to: other.appendingPathComponent("course_config.json"))
+        try SharedMediaTestFiles.write(
+            SharedMediaTestFiles.randomData(700), to: other.appendingPathComponent("Media/kept.png")
+        )
+        _ = try secondStore.writeSmallBackup(
+            courseFolderURL: other, courseCode: "MPM2D",
+            zipName: "MPM2D_backup_2026-11-13_183700_menu-section1_shared-media.zip",
+            rules: CourseArchiver.archiveRules(forFolderAt: other)
+        )
+        let backupsURL: URL = secondCourses.appendingPathComponent("_backups")
+        let backupsBefore: [String: Data] = try SharedMediaStoreTests.tree(at: backupsURL)
+        assertRefusal(
+            store: secondStore, course: secondCourse, zipName: zipName, refusedPath: refusedPath, file: file, line: line
+        )
+        let backupsAfter: [String: Data] = try SharedMediaStoreTests.tree(at: backupsURL)
+        XCTAssertEqual(
+            backupsAfter, backupsBefore, "the store and the backups folders are as they were", file: file, line: line
+        )
+    }
+
+    /// `ICS3U` holding `Media/ok.png` and a file at `badFilePath`.
+    private func makeCourseWithABadName(in courses: URL, badFilePath: String) throws -> URL {
+        let course: URL = courses.appendingPathComponent("ICS3U")
+        try SharedMediaTestFiles.write(Data("{}".utf8), to: course.appendingPathComponent("course_config.json"))
+        try SharedMediaTestFiles.write(
+            SharedMediaTestFiles.randomData(500), to: course.appendingPathComponent("Media/ok.png")
+        )
+        try SharedMediaTestFiles.write(
+            SharedMediaTestFiles.randomData(500), to: course.appendingPathComponent(badFilePath)
+        )
+        return course
+    }
+
+    private func assertRefusal(
+        store: SharedMediaStore,
+        course: URL,
+        zipName: String,
+        refusedPath: String,
+        file: StaticString,
+        line: UInt
+    ) {
+        XCTAssertThrowsError(try store.writeSmallBackup(
+            courseFolderURL: course, courseCode: "ICS3U", zipName: zipName,
+            rules: CourseArchiver.archiveRules(forFolderAt: course)
+        ), file: file, line: line) { error in
+            XCTAssertTrue(
+                error.localizedDescription.contains(refusedPath + " "),
+                "the refusal names \(refusedPath): \(error.localizedDescription)", file: file, line: line
+            )
+        }
+    }
+
+    /// Every file and folder under `url`, by path from it: a folder as an
+    /// empty value, a file as its contents.
+    static func tree(at url: URL) throws -> [String: Data] {
+        var found: [String: Data] = [:]
+        let fileManager: FileManager = FileManager.default
+        let paths: [String] = (try? fileManager.subpathsOfDirectory(atPath: url.path)) ?? []
+        for path in paths {
+            let itemURL: URL = url.appendingPathComponent(path)
+            var isFolder: ObjCBool = false
+            _ = fileManager.fileExists(atPath: itemURL.path, isDirectory: &isFolder)
+            if isFolder.boolValue {
+                found[path + "/"] = Data()
+            } else {
+                found[path] = try Data(contentsOf: itemURL)
+            }
+        }
+        return found
     }
 }
 
