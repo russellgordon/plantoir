@@ -169,6 +169,36 @@ public static class RestoreSwap
     /// </summary>
     public static string KeptBeforeRestoringAgainName(string courseCode) => $"{courseCode} as it was before restoring again";
 
+    /// <summary><c>keptFolders.names.notInTheArchive</c> (the mac's <c>notInTheArchiveName</c>): the files of the set-aside copy the archive made first may not hold.</summary>
+    public static string NotInTheArchiveName(string courseCode) => $"{courseCode} not in the archive";
+
+    // ---- What the archive made first holds (keptFolders.notInTheArchive)
+
+    /// <summary><c>keptFolders.leftOutNamesKeptAtAnyDepth</c> (the mac's 559): names a backup leaves out that a restore keeps wherever below the course's top it finds them.</summary>
+    public static IReadOnlyList<string> LeftOutNamesKeptAtAnyDepth { get; } = ["node_modules", ".git", "dist", "build", "out"];
+
+    /// <summary><c>keptFolders.leftOutNamesMadeAgain</c> (the mac's 566): the other names a backup leaves out, made again, so removed with the set-aside copy and never kept. With <see cref="LeftOutNamesKeptAtAnyDepth"/> they are <see cref="CourseArchiver.ExcludedFromArchives"/>.</summary>
+    public static IReadOnlyList<string> LeftOutNamesMadeAgain { get; } = [".merged_output", ".quartz-cache", ".cache", "__pycache__", ".DS_Store"];
+
+    /// <summary>The mac's <c>zipTimeRoundingSeconds</c>: a zip stores a time to the even second, so a file the listing holds has a recorded time within this of its own.</summary>
+    public const double ZipTimeRoundingSeconds = 2;
+
+    /// <summary>One file a zip holds, as its central directory lists it (the mac's <c>ArchiveEntry</c>): its uncompressed size and the time the zip recorded, UTC.</summary>
+    public sealed record ArchiveEntry(long Size, DateTime? RecordedUtc);
+
+    /// <summary>
+    /// What a zip holds, read from its central directory alone (the mac's
+    /// <c>ArchiveListing</c>; nothing in it is unpacked).
+    /// </summary>
+    public sealed class ArchiveListing
+    {
+        public ArchiveEntry? FileAt(string inside) => null;
+
+        public bool HoldsAnything(string inside) => false;
+
+        public static ArchiveListing? Read(string zipPath) => null;
+    }
+
     // ---- One restore
 
     /// <summary>
@@ -177,7 +207,7 @@ public static class RestoreSwap
     /// ARRIVAL: one move of the whole unpacked folder into place.
     /// </summary>
     public static Restored Restore(string zipPath, string courseCode, string coursesDirectory, Hooks hooks,
-        string? archivedFirst = null, bool fromArchived = false)
+        string? archivedFirst = null, bool fromArchived = false, DateTime? archiveBegan = null)
     {
         string courses = Path.GetFullPath(coursesDirectory);
         // Held before anything is written, so a restore that loses writes nothing (sequence step 6, the mac's

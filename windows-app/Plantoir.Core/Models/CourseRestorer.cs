@@ -138,10 +138,10 @@ public static class CourseRestorer
     /// Restore Course and the Archived whole course all come through here.
     /// </summary>
     internal static RestoreSwap.Restored RestoreWholeCourseFrom(string zipPath, string courseCode, string coursesDirectory, RestoreSwap.Hooks hooks,
-        string? archivedFirst = null, bool fromArchived = false)
+        string? archivedFirst = null, bool fromArchived = false, DateTime? archiveBegan = null)
     {
         bool archived = archivedFirst is not null;
-        try { return RestoreSwap.Restore(zipPath, courseCode, coursesDirectory, hooks, archivedFirst, fromArchived); }
+        try { return RestoreSwap.Restore(zipPath, courseCode, coursesDirectory, hooks, archivedFirst, fromArchived, archiveBegan); }
         catch (RestoreSwap.Failure failure)
         {
             // Read from the course after the way back: a mix never has its settings (sequence step 17).

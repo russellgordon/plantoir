@@ -21,13 +21,13 @@ public class RestoreWholeCourseContractTests : IDisposable
     private static readonly HashSet<string> FaultsLaid = new(StringComparer.Ordinal)
     {
         "failForward", "failBack", "intruder", "noCourse", "backupSettingsUnreadable",
-        "readOnlyCourseFolder", "lockedAtTop", "readOnlyAtTop", "lockedInside", "heldByAnotherRestore",
+        "readOnlyCourseFolder", "lockedAtTop", "readOnlyAtTop", "lockedInside", "heldByAnotherRestore", "deeperLeftOut",
     };
 
     /// <summary>The case keys this replay checks; any other stops the case at "a key this replay does not check".</summary>
     private static readonly HashSet<string> KeysChecked = new(StringComparer.Ordinal)
     {
-        "name", "fault", "expectMoves", "settingsInTheCourse", "course", "kept", "staging", "says", "trail", "lockedName",
+        "name", "fault", "expectMoves", "settingsInTheCourse", "course", "kept", "staging", "says", "trail", "lockedName", "keptIn",
     };
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"plantoir-restore-whole-{Guid.NewGuid():N}");
@@ -149,6 +149,26 @@ public class RestoreWholeCourseContractTests : IDisposable
         Assert.Equal(names["stoppedPartWay"]!.GetValue<string>().Replace("<CODE>", Code), RestoreSwap.StoppedRestoreName(Code));
         Assert.Equal(names["newcomers"]!.GetValue<string>().Replace("<CODE>", Code), RestoreSwap.NewcomersKeptName(Code));
         Assert.Equal(KeptWhatWasReplacedName, RestoreSwap.KeptBeforeRestoringAgainName(Code));
+        Assert.Equal(names["notInTheArchive"]!.GetValue<string>().Replace("<CODE>", Code), RestoreSwap.NotInTheArchiveName(Code));
+    }
+
+    /// <summary>
+    /// <c>keptFolders.leftOutNamesKeptAtAnyDepth</c> and
+    /// <c>leftOutNamesMadeAgain</c> are the engine's, and together they are
+    /// exactly the names an archive leaves out (<see cref="CourseArchiver.ExcludedFromArchives"/>,
+    /// the mac's replay 439 and 466), so a name added to one side alone goes red.
+    /// </summary>
+    [Fact]
+    public void TheNamesLeftOutAreTheContractsAndTheArchivesNames()
+    {
+        var kept = Whole["keptFolders"]!;
+        var keptAtAnyDepth = kept["leftOutNamesKeptAtAnyDepth"]!.AsArray().Select(name => name!.GetValue<string>()).ToList();
+        var madeAgain = kept["leftOutNamesMadeAgain"]!.AsArray().Select(name => name!.GetValue<string>()).ToList();
+        Assert.Equal(keptAtAnyDepth, RestoreSwap.LeftOutNamesKeptAtAnyDepth);
+        Assert.Equal(madeAgain, RestoreSwap.LeftOutNamesMadeAgain);
+        var both = keptAtAnyDepth.Concat(madeAgain).ToHashSet(StringComparer.Ordinal);
+        Assert.True(both.SetEquals(CourseArchiver.ExcludedFromArchives) && both.Count == CourseArchiver.ExcludedFromArchives.Count,
+            "ExcludedFromArchives: " + string.Join(", ", CourseArchiver.ExcludedFromArchives));
     }
 
     [Fact]
@@ -727,6 +747,310 @@ public class RestoreWholeCourseContractTests : IDisposable
         return all;
     }
 
+    /// <summary>Every file kept under courses\_backups\ICS3U\ in folders whose name starts with <paramref name="prefix"/>, by its path inside the course (the mac's keptIn).</summary>
+    private static SortedDictionary<string, string> KeptIn(string courses, string prefix)
+    {
+        var all = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        string shelf = CourseArchiver.BackupsDirectory(courses, Code);
+        if (!Directory.Exists(shelf)) return all;
+        foreach (string folder in Directory.EnumerateDirectories(shelf))
+        {
+            if (!Path.GetFileName(folder).StartsWith(prefix, StringComparison.Ordinal)) continue;
+            foreach (string file in Directory.EnumerateFiles(folder, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
+                all[Path.GetRelativePath(folder, file).Replace('\\', '/')] = File.ReadAllText(file);
+        }
+        return all;
+    }
+
+    // ---- What the archive holds (keptFolders.notInTheArchive, the mac's round four)
+
+    private static JsonArray NotInTheArchiveCases => Whole["keptFolders"]!["notInTheArchiveCases"]!.AsArray();
+
+    public static IEnumerable<object[]> NotInTheArchiveCaseNames()
+    {
+        foreach (var row in NotInTheArchiveCases)
+            yield return new object[] { row!["name"]!.GetValue<string>() };
+    }
+
+    [Fact]
+    public void TheContractHoldsTheNotInTheArchiveCases() =>
+        // 11 when 873-3b2 was written; a count that falls is a contract change to read.
+        Assert.True(NotInTheArchiveCases.Count >= 11, "notInTheArchiveCases has shrunk");
+
+    /// <summary>
+    /// Every <c>keptFolders.notInTheArchiveCases</c> row as
+    /// <c>notInTheArchiveCasesShape</c> says (the mac's
+    /// <c>runNotInTheArchiveCase</c>): faultFixture's course, the act, the
+    /// course archived as CourseArchiver archives it with archiveBegan taken
+    /// just before, the act that comes after, the restore with that archive,
+    /// and exactly the paths the row names found in the notInTheArchive folder.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(NotInTheArchiveCaseNames))]
+    public void EveryNotInTheArchiveCase(string name)
+    {
+        JsonObject row = NotInTheArchiveCases.First(node => node!["name"]!.GetValue<string>() == name)!.AsObject();
+        foreach (var pair in row)
+            if (pair.Key is not ("name" or "act" or "kept"))
+                throw new InvalidOperationException("a key this replay does not check: " + pair.Key);
+        string act = row["act"]!.GetValue<string>();
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        string course = Path.Combine(fixture.Courses, Code);
+        var everyFile = new SortedDictionary<string, string>(fixture.CourseFiles(), StringComparer.Ordinal);
+        everyFile.Remove(".git/HEAD");
+        string outside = Path.Combine(fixture.Place, "Downloads");
+        string Inside(string inside) => Path.Combine(course, inside.Replace('/', Path.DirectorySeparatorChar));
+        // A file made outside the course, made and changed an hour before the archive began.
+        string OldDated(string text, DateTime began)
+        {
+            string source = Path.Combine(outside, Guid.NewGuid().ToString("N"));
+            Fixture.Write(source, text);
+            File.SetCreationTimeUtc(source, began.AddHours(-1));
+            File.SetLastWriteTimeUtc(source, began.AddHours(-1));
+            return source;
+        }
+        // Moved in by a rename, on the same volume, onto whatever is there (the mac's rename(2)).
+        void MoveIn(string source, string inside)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Inside(inside))!);
+            if (Directory.Exists(source)) Directory.Move(source, Inside(inside));
+            else File.Move(source, Inside(inside), overwrite: true);
+        }
+
+        // Acts BEFORE the archive.
+        switch (act)
+        {
+            case "deeperLeftOutName":
+                Fixture.Write(Inside("section1/Sample App/.git/HEAD"), "ref: refs/heads/sample\n");
+                break;
+            case "deeperMadeAgainName":
+                Fixture.Write(Inside("section1/.DS_Store"), "finder\n");
+                break;
+            case "addOnLeftOutOnPurpose":
+                Fixture.Write(Inside(".obsidian/plugins/tikzjax/main.js"), "add-on\n");
+                Fixture.Write(Inside(".obsidian/plugins/tikzjax/" + ObsidianFigureAddOns.MarkerName), "marker\n");
+                break;
+            case "hiddenEditedAfterTheArchive":
+                Fixture.Write(Inside(".internal/timetable/section1.json"), "{\"days\": 4}\n");
+                // Hidden on Windows is an attribute, not only a leading dot: the folder carries it too.
+                File.SetAttributes(Inside(".internal"), File.GetAttributes(Inside(".internal")) | FileAttributes.Hidden);
+                break;
+        }
+        string archive = fixture.ArchiveTheCourse();
+        DateTime began = fixture.ArchiveBegan;
+        // Acts AFTER the archive.
+        switch (act)
+        {
+            case "nothing" or "deeperLeftOutName" or "deeperMadeAgainName" or "addOnLeftOutOnPurpose":
+                break;
+            case "editInPlaceAfterTheArchive":
+                File.WriteAllText(Inside("Concepts/Unit 1/Concept 1.md"), "LIVE concept, edited after the archive\n");
+                break;
+            case "movedInWithOldDates":
+                MoveIn(OldDated("moved in\n", began), "Concepts/Dropped.md");
+                break;
+            case "folderMovedInWithOldDates":
+                string unit9 = Path.Combine(outside, "Unit 9");
+                Directory.CreateDirectory(unit9);
+                for (int index = 1; index <= 2; index++)
+                    File.Move(OldDated($"lesson {index}\n", began), Path.Combine(unit9, $"Lesson {index}.md"));
+                MoveIn(unit9, "section1/Unit 9");
+                break;
+            case "movedToTheTopWithOldDates":
+                MoveIn(OldDated("a handout\n", began), "Handout.md");
+                break;
+            case "replacedBySameSizeWithOldDates":
+                MoveIn(OldDated("XXXX front page\n", began), "index.md");
+                break;
+            case "hiddenEditedAfterTheArchive":
+                File.WriteAllText(Inside(".internal/timetable/section1.json"), "{\"days\": 5}\n");
+                break;
+            case "archiveUnreadable":
+                File.WriteAllBytes(archive, System.Text.Encoding.UTF8.GetBytes("not a zip"));
+                break;
+            default:
+                throw new InvalidOperationException("an act this replay does not lay: " + act);
+        }
+        var before = fixture.CourseFiles();
+
+        CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, RestoreSwap.Hooks.Real,
+            archivedFirst: archive, archiveBegan: began);
+
+        var found = KeptIn(fixture.Courses, RestoreSwap.NotInTheArchiveName(Code) + " ");
+        if (row["kept"] is JsonValue everything && everything.GetValue<string>() == "everyFile")
+        {
+            AssertSameFiles(everyFile, found, name);
+            return;
+        }
+        var expected = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var path in row["kept"]!.AsArray())
+            expected[path!.GetValue<string>()] = before[path.GetValue<string>()];
+        AssertSameFiles(expected, found, name);
+        Assert.True(StagingIsEmpty(fixture.Courses), name + ": something was left in courses\\.internal\\restoring");
+    }
+
+    /// <summary>
+    /// Must-fail's size row: a file of the same path and the same times as
+    /// the archive holds it but another size is not held, so it is kept (no
+    /// contract row changes only the size).
+    /// </summary>
+    [Fact]
+    public void AFileOfTheSamePathAndTimesButAnotherSizeIsKept()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        string index = Path.Combine(fixture.Courses, Code, "index.md");
+        string archive = fixture.ArchiveTheCourse();
+        DateTime made = File.GetCreationTimeUtc(index);
+        DateTime changed = File.GetLastWriteTimeUtc(index);
+        File.WriteAllText(index, "LIVE front page, longer now\n");
+        File.SetCreationTimeUtc(index, made);
+        File.SetLastWriteTimeUtc(index, changed);
+
+        var restored = CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, RestoreSwap.Hooks.Real,
+            archivedFirst: archive, archiveBegan: fixture.ArchiveBegan);
+
+        var expected = new SortedDictionary<string, string>(StringComparer.Ordinal) { ["index.md"] = "LIVE front page, longer now\n" };
+        AssertSameFiles(expected, KeptIn(fixture.Courses, RestoreSwap.NotInTheArchiveName(Code) + " "), "the longer index.md");
+        Assert.NotNull(restored.KeptWhatTheArchiveMayNotHoldAt);
+        Assert.StartsWith(Path.Combine("courses", "_backups", Code, RestoreSwap.NotInTheArchiveName(Code)) + " ", restored.KeptWhatTheArchiveMayNotHoldAt!, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The listing of a Windows-made archive (CourseArchiver.ZipFolder) names
+    /// each file of the course by its path inside it, in composed form, with
+    /// its size, a recorded time within two seconds of its last write time,
+    /// and every folder those paths pass through; nothing is unpacked.
+    /// </summary>
+    [Fact]
+    public void TheListingOfAWindowsMadeArchiveNamesEachFileWithItsSize()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        string course = Path.Combine(fixture.Courses, Code);
+        string decomposed = "Concepts/Café.md";
+        Fixture.Write(Path.Combine(course, decomposed.Replace('/', Path.DirectorySeparatorChar)), "accented\n");
+        string archive = fixture.ArchiveTheCourse();
+
+        var listing = RestoreSwap.ArchiveListing.Read(archive);
+
+        Assert.NotNull(listing);
+        var files = fixture.CourseFiles();
+        files.Remove(".git/HEAD"); // left out of every archive
+        foreach (var pair in files)
+        {
+            var entry = listing!.FileAt(pair.Key);
+            Assert.True(entry is not null, "the listing does not name " + pair.Key);
+            string full = Path.Combine(course, pair.Key.Replace('/', Path.DirectorySeparatorChar));
+            Assert.Equal(new FileInfo(full).Length, entry!.Size);
+            Assert.NotNull(entry.RecordedUtc);
+            double apart = Math.Abs((entry.RecordedUtc!.Value - File.GetLastWriteTimeUtc(full)).TotalSeconds);
+            Assert.True(apart <= RestoreSwap.ZipTimeRoundingSeconds, $"{pair.Key}: recorded {apart} s from its last write time");
+        }
+        Assert.NotNull(listing!.FileAt("Concepts/Café.md"));
+        Assert.Null(listing.FileAt(".git/HEAD"));
+        Assert.True(listing.HoldsAnything("Concepts/Unit 1"));
+        Assert.True(listing.HoldsAnything("section1"));
+        Assert.False(listing.HoldsAnything("section2"));
+    }
+
+    [Fact]
+    public void AnArchiveCutShortReadsAsNoListing()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        string archive = fixture.ArchiveTheCourse();
+        byte[] whole = File.ReadAllBytes(archive);
+        File.WriteAllBytes(archive, whole[..(whole.Length / 2)]);
+
+        Assert.Null(RestoreSwap.ArchiveListing.Read(archive));
+        Assert.Null(RestoreSwap.ArchiveListing.Read(Path.Combine(fixture.Place, "no such archive.zip")));
+    }
+
+    /// <summary>
+    /// The unpacking record of a restore archived first carries archiveBegan,
+    /// the moment rounded DOWN to the millisecond, and, for a course with
+    /// Plantoir's add-on folder, leftOutOnPurpose (paths inside the course);
+    /// a restore with no archive carries neither.
+    /// </summary>
+    [Fact]
+    public void TheRecordOfAnArchivedRestoreSaysWhenTheArchiveBeganAndWhatItLeftOut()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        string plugin = Path.Combine(fixture.Courses, Code, ".obsidian", "plugins", "tikzjax");
+        Fixture.Write(Path.Combine(plugin, "main.js"), "add-on\n");
+        Fixture.Write(Path.Combine(plugin, ObsidianFigureAddOns.MarkerName), "marker\n");
+        string archive = fixture.ArchiveTheCourse();
+        // 0.9999 ms past a millisecond: rounded down, never up.
+        DateTime began = new DateTime(2026, 12, 7, 10, 15, 0, 123, DateTimeKind.Utc).AddTicks(9_999);
+        JsonObject? unpacking = null;
+        var hooks = RestoreSwap.Hooks.Real with
+        {
+            Reached = step =>
+            {
+                if (step != "unpack") return;
+                string record = Directory.GetFiles(Path.Combine(fixture.Courses, ".internal", RestoreSwap.RestoringName),
+                    RestoreRecord.FileName, SearchOption.AllDirectories).Single();
+                unpacking = JsonNode.Parse(File.ReadAllText(record))!.AsObject();
+            },
+        };
+
+        CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, hooks, archivedFirst: archive, archiveBegan: began);
+
+        Assert.NotNull(unpacking);
+        Assert.Equal("2026-12-07T10:15:00.123Z", unpacking!["archiveBegan"]?.GetValue<string>());
+        Assert.Equal(new[] { ".obsidian/plugins/tikzjax" },
+            unpacking["leftOutOnPurpose"]!.AsArray().Select(node => node!.GetValue<string>()).ToArray());
+
+        var second = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        JsonObject? plain = null;
+        CourseRestorer.RestoreWholeCourseFrom(second.Zip, Code, second.Courses, RestoreSwap.Hooks.Real with
+        {
+            Reached = step =>
+            {
+                if (step != "unpack") return;
+                plain = JsonNode.Parse(File.ReadAllText(Directory.GetFiles(Path.Combine(second.Courses, ".internal", RestoreSwap.RestoringName),
+                    RestoreRecord.FileName, SearchOption.AllDirectories).Single()))!.AsObject();
+            },
+        });
+        Assert.NotNull(plain);
+        Assert.False(plain!.ContainsKey("archiveBegan"), "a restore with no archive says when an archive began");
+        Assert.False(plain.ContainsKey("leftOutOnPurpose"), "a restore with no archive names what an archive left out");
+    }
+
+    /// <summary>
+    /// Must-fail's refused-folder row: with the backups folder refusing a new
+    /// folder (a deny entry of AddSubdirectory for this account, removed in
+    /// teardown), what the archive does not hold cannot be kept: the restore
+    /// still counts as done, and the set-aside copy, whole, and the done
+    /// record stay in the staging folder; nothing is removed.
+    /// </summary>
+    [Fact]
+    public void WhenTheNotInTheArchiveFolderIsRefusedNothingOfTheCopyIsRemoved()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        string archive = fixture.ArchiveTheCourse();
+        File.WriteAllText(Path.Combine(fixture.Courses, Code, "index.md"), "LIVE front page, edited after the archive\n");
+        var before = fixture.CourseFiles();
+        string shelf = CourseArchiver.BackupsDirectory(fixture.Courses, Code);
+        RestoreSwap.Restored restored;
+        try
+        {
+            Denies.Lay(shelf, FileSystemRights.CreateDirectories, InheritanceFlags.None, PropagationFlags.None);
+            restored = CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, RestoreSwap.Hooks.Real,
+                archivedFirst: archive, archiveBegan: fixture.ArchiveBegan);
+        }
+        finally { Denies.RemoveEvery(_root); }
+
+        Assert.True(restored.LeftTidyingForLater, "the restore says it tidied");
+        Assert.Null(restored.KeptWhatTheArchiveMayNotHoldAt);
+        Assert.Empty(KeptIn(fixture.Courses, RestoreSwap.NotInTheArchiveName(Code) + " "));
+        string staging = Directory.GetDirectories(Path.Combine(fixture.Courses, ".internal", RestoreSwap.RestoringName)).Single();
+        Assert.Equal(RestoreRecord.Done, RestoreRecord.Read(Path.Combine(staging, RestoreRecord.FileName))?.Phase);
+        var aside = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        string asideFolder = Path.Combine(staging, RestoreSwap.AsideName);
+        foreach (string file in Directory.EnumerateFiles(asideFolder, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
+            aside[Path.GetRelativePath(asideFolder, file).Replace('\\', '/')] = File.ReadAllText(file);
+        AssertSameFiles(MovedAside(before), aside, "the set-aside copy, whole, in the staging folder");
+    }
+
     // ---- The replay
 
     private void RunFaultCase(string name)
@@ -757,6 +1081,17 @@ public class RestoreWholeCourseContractTests : IDisposable
         // Every trail event this table names is held under ActivityTrailEvents until 873-7, so none is checked yet.
 
         var fixture = new Fixture(_root, noCourse, unreadable);
+        // deeperLeftOut: each path written into the live course before the archive (the mac's replay).
+        var deeper = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        if (fault?["deeperLeftOut"] is JsonArray deeperPaths)
+        {
+            foreach (var node in deeperPaths)
+            {
+                string inside = node!.GetValue<string>();
+                deeper[inside] = "left out by backups: " + inside + "\n";
+                Fixture.Write(Path.Combine(fixture.Courses, Code, inside.Replace('/', Path.DirectorySeparatorChar)), deeper[inside]);
+            }
+        }
         var before = fixture.CourseFiles();
         // As the door runs it (the mac's replay): the course archived first when its folder is there. With no
         // archive over a folder that is there the engine keeps the old copy whole (keptFolders), and row 1's
@@ -771,6 +1106,17 @@ public class RestoreWholeCourseContractTests : IDisposable
         {
             LayTheLocks(fault, Path.Combine(fixture.Courses, Code));
             ReplayAndCheck(faultCase, fixture, before, says, failForward, failBack, intruder, archivedFirst);
+            switch (faultCase["keptIn"]?.GetValue<string>())
+            {
+                case null:
+                    break;
+                case "notInTheArchive":
+                    // Exactly the deeper paths, by their content, under the folder(s) named notInTheArchive and a space.
+                    AssertSameFiles(deeper, KeptIn(fixture.Courses, RestoreSwap.NotInTheArchiveName(Code) + " "), "keptIn notInTheArchive");
+                    break;
+                case var other:
+                    throw new InvalidOperationException("a key this replay does not check: keptIn " + other);
+            }
             if (anotherRestore is not null)
                 Assert.False(Directory.Exists(Path.Combine(fixture.Courses, ".internal", RestoreSwap.RestoringName)),
                     "a refused restore staged something");
@@ -848,7 +1194,11 @@ public class RestoreWholeCourseContractTests : IDisposable
             });
 
         string? said = null;
-        try { CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, hooks, archivedFirst: archivedFirst); }
+        try
+        {
+            CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, hooks, archivedFirst: archivedFirst,
+                archiveBegan: archivedFirst is null ? null : fixture.ArchiveBegan);
+        }
         catch (CourseRestorer.RestoreException refused) { said = refused.Message; }
 
         if (faultCase["expectMoves"] is JsonArray expectMoves)
@@ -1078,11 +1428,15 @@ public class RestoreWholeCourseContractTests : IDisposable
     {
         public string Courses { get; }
         public string Zip { get; }
+
+        /// <summary>The fixture's own folder, outside courses\ (the mac's rootURL): somewhere to make a file before it is moved in.</summary>
+        public string Place { get; }
         private readonly string _source;
 
         public Fixture(string root, bool noCourse, bool backupSettingsUnreadable)
         {
             string place = Path.Combine(root, Guid.NewGuid().ToString("N"));
+            Place = place;
             Courses = Path.Combine(place, "Teaching", "courses");
             Directory.CreateDirectory(Courses);
             _source = Path.Combine(place, "then", Code);
@@ -1108,6 +1462,9 @@ public class RestoreWholeCourseContractTests : IDisposable
         /// (the mac's <c>archiveTheCourse</c>): every file of the course dated <see cref="SecondsBeforeTheStart"/>
         /// before the archive's start (made and changed), so the archive holds each as clearly older.
         /// </summary>
+        /// <summary>The moment the last <see cref="ArchiveTheCourse"/> began, to the second (the mac's <c>began</c>), UTC.</summary>
+        public DateTime ArchiveBegan { get; private set; }
+
         public string ArchiveTheCourse()
         {
             string course = Path.Combine(Courses, Code);
@@ -1116,6 +1473,7 @@ public class RestoreWholeCourseContractTests : IDisposable
             string archive = Path.Combine(shelf, "ICS3U_2026-11-14_031500.zip");
             DateTime now = DateTime.UtcNow;
             DateTime began = new(now.Year, now.Month, now.Day, now.Hour, now.Minute, now.Second, DateTimeKind.Utc);
+            ArchiveBegan = began;
             DateTime older = began.AddSeconds(-SecondsBeforeTheStart);
             foreach (string file in Directory.EnumerateFiles(course, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
             {
@@ -1146,7 +1504,7 @@ public class RestoreWholeCourseContractTests : IDisposable
             Write(Path.Combine(folder, "section1", "All Classes", "Unit 1, Day 1.md"), tag + " class\n");
         }
 
-        private static void Write(string path, string text)
+        public static void Write(string path, string text)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, text);

@@ -483,7 +483,6 @@ internal static class NamedGapLedger
     // The mac's #909 (2026-11-26): a whole-course restore staged, with a record and a settle at the next reading.
     private const string Reason873 = "a whole-course restore with a record in courses/.internal/restoring and a settle at the next reading (the mac's #909, backups.restoreWholeCourse) is #873's piece of v2.0.0; Windows' whole-course restore is staged since 873-1a (unpacked into courses/.internal/restoring, settings out first and in last, a failed move put back), but it writes none of these events yet (873-7) and settles nothing (873-4), so none of them is written here; the staged restore will also call UndoRestoreSetAside.SetAsideSteps with courses/<CODE> inside the list's lock it holds across its swap, once it has replaced files, and again at the settle of a done record (the mac's #899 restore piece, 873-8; the list's side landed in W8c-3a); and its one-section restore keeps the folders backups leave out in its aside copy (#911), never beside the backups, so 'section restore kept files' (the mac's #909, backups.restoreOneSection.leftOutFolders, 873-3c) cannot happen here either";
     // #873 re-cut (2026-12-07): one reason per piece that owns the rest of restoreWholeCourse.
-    private const string Reason873KeptFolders = "keeping what the set-aside copy holds that the archive's own listing does not, and the names backups leave out below the top, is 873-3b2's piece of #873: until it lands Windows' staged restore keeps the set-aside copy whole only when no archive was made of a course folder that is there (keepsWhatWasReplaced, since 873-3b1), and otherwise removes it once every move is made with nothing of it kept; no Windows test reads keptFolders.notInTheArchiveCases yet (873-3b2 runs them all)";
     private const string Reason873Settle = "the settle at the next reading is 873-4's piece of #873, and another computer's records 873-5's: until they land Windows writes its record (since 873-3) but settles none, so it says none of these sentences";
     private const string Reason873Refusals = "the refusals asked at their three times and the space check are 873-6's piece of #873: until it lands Windows asks the refusals it has before the archive only, checks no space and says none of these sentences";
     private const string Reason873Said = "a disk that fills while the backup is unpacked is 873-7's piece of #873 (diskFullCases): until it lands Windows says it as the archive's unreadable sentence";
@@ -733,8 +732,6 @@ internal static class NamedGapLedger
              "section restore kept files"),
 
         // #873 re-cut (2026-12-07): the whole-course restore's fault cases and sentences, held by the piece that owns each.
-        Owed(RestoreWholeCourseFaultCases, 873, V200, Reason873KeptFolders,
-             "names backups leave out, deeper than the top: kept, not removed with the copy set aside (keptFolders)"),
         Owed(RestoreWholeCourseFaultCases, 873, V200, Reason873Refusals,
              "refused immediately before the swap"),
         Owed(RestoreWholeCourseFaultCases, 912, V200, Reason912SmallBackupRestore,
