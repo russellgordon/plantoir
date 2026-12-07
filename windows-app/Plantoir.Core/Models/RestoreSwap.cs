@@ -838,9 +838,6 @@ public static class RestoreSwap
 
     // ---- What a way back keeps (keptFolders)
 
-    /// <summary>A zip stores times to the even second, rounded up (<c>keptFolders.writtenIntoTheBackupsItems</c>).</summary>
-    internal const double ZipTimeRoundingSeconds = 2;
-
     /// <summary>
     /// <see cref="RestoreRecord.WrittenAfter"/> for a swap whose record is
     /// written at <c>swapping</c> now (the mac's <c>writtenAfterMoment(swapping:zipURL:)</c>):
