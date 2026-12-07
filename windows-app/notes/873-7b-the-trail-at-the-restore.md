@@ -1,6 +1,6 @@
 # 873-7b: every whole-course restore said to the teacher leaves its line on the activity trail, and so does a one-section restore that kept folders (#873, the mac's #909), 2026-12-07
 
-Branch `issue/873-7b-the-trail-at-the-restore`, stacked on `issue/873-7a-a-reason-names-no-path` at 80de77655. Tests first: 6065d0f1d. Code: 08ba8eb9c, 26c9498fd (the fault replay checks its `trail` key).
+Branch `issue/873-7b-the-trail-at-the-restore`, stacked on `issue/873-7a-a-reason-names-no-path` at 80de77655. Tests first: 6065d0f1d. Code: 08ba8eb9c, 26c9498fd and 4543c17d8 (the fault replay checks its `trail` key).
 
 ## For PROGRESS
 
@@ -45,7 +45,7 @@ Built (tests built and ran). `RestoreTrailTests` 8 failed of 10: every restore t
 
 ## Runs (VM A)
 
-On 08ba8eb9c: app x64 build 0 errors; `StartOfYearTests` 20/20, `MenuSectionRestoreTests` 17/17, `SectionSwapTests` 13/13, `SectionRestoreTests` 33/33, `RestoreRefusalContractTests` 18/18. On 26c9498fd: see the hand-back line (RUNS-26c).
+On 08ba8eb9c: app x64 build 0 errors; `StartOfYearTests` 20/20, `MenuSectionRestoreTests` 17/17, `SectionSwapTests` 13/13, `SectionRestoreTests` 33/33, `RestoreRefusalContractTests` 18/18. On 4543c17d8 (26c9498fd did not compile: the replay helper lacked `trail` and `name`; fixed before any push): `RestoreTrailTests` 10/10, `RestoreWholeCourseContractTests` 109/109, `ActivityTrailWiringTests` 4/4, `ContractTests` 30/30, `NamedGapLedgerTests` 8/8, `UndoWriterScanTests` 5/5, `UndoOpKindsContractTests` 78/78. 345 of 345 across the twelve classes.
 
 ## Must-fail lines
 
