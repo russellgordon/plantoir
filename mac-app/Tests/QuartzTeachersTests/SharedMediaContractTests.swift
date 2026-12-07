@@ -434,7 +434,79 @@ final class SharedMediaContractTests: XCTestCase {
         }
     }
 
+    // MARK: - A backup named as today (785b-5a-2)
+
+    /// Every sentence that names a backup by its file names a small backup
+    /// exactly as its whole twin, which is how every such sentence reads
+    /// today (THE MODEL, lines 1 and 4). Called with the whole name, each
+    /// builder gives byte for byte the same sentence.
+    @MainActor
+    func testEverySentenceNamesASmallBackupAsItsWholeTwin() {
+        let small: String = "ICS3U_backup_2026-12-06_101500_menu-section2_shared-media.zip"
+        let whole: String = "ICS3U_backup_2026-12-06_101500_menu-section2.zip"
+        let sentencesForSmall: [(builder: String, sentence: String)] = SharedMediaContractTests.everySentenceNaming(small)
+        let sentencesForWhole: [(builder: String, sentence: String)] = SharedMediaContractTests.everySentenceNaming(whole)
+        XCTAssertEqual(sentencesForSmall.count, sentencesForWhole.count)
+        var index: Int = 0
+        for built in sentencesForSmall {
+            XCTAssertTrue(built.sentence.contains(whole), "\(built.builder): \(built.sentence)")
+            XCTAssertFalse(built.sentence.contains("shared-media"), "\(built.builder): \(built.sentence)")
+            XCTAssertEqual(built.sentence, sentencesForWhole[index].sentence, built.builder)
+            index += 1
+        }
+    }
+
+    /// `shownNameCases`: each name, put in a sentence, is shown as the case
+    /// says, and never with the ending. Compared through a builder, so the
+    /// case is the sentence a teacher reads.
+    @MainActor
+    func testEveryShownNameCaseIsWhatTheContractSays() throws {
+        let shared: [String: Any] = try SharedMediaContractTests.sharedMedia()
+        let cases: [[String: Any]] = try XCTUnwrap(shared["shownNameCases"] as? [[String: Any]], "No shownNameCases")
+        XCTAssertGreaterThanOrEqual(cases.count, 4)
+        XCTAssertNotNil(shared["shownNameWhy"] as? String, "No shownNameWhy")
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let shownAs: String = try XCTUnwrap(testCase["shownAs"] as? String)
+            let sentence: String = CopyPageWording.theBackupTaken(course: "ICS3U", named: name)
+            XCTAssertEqual(sentence, CopyPageWording.theBackupTaken(course: "ICS3U", named: shownAs), name)
+            XCTAssertTrue(sentence.contains(shownAs), "\(name): \(sentence)")
+            XCTAssertFalse(sentence.contains(SharedMediaStore.smallBackupEnding), "\(name): \(sentence)")
+        }
+    }
+
     // MARK: - Functions
+
+    /// Every sentence a teacher (or an assistant speaking for one) reads
+    /// that names a backup by its file, filled with `fileName`, each with
+    /// the builder's name for a failing line (785b-5a-2).
+    @MainActor
+    static func everySentenceNaming(_ fileName: String) -> [(builder: String, sentence: String)] {
+        var sentences: [(builder: String, sentence: String)] = []
+        sentences.append((builder: "StartOfYearWording.undoAvailable",
+                          sentence: StartOfYearWording.undoAvailable(backup: fileName)))
+        sentences.append((builder: "StartOfYearWording.writeFailed",
+                          sentence: StartOfYearWording.writeFailed(backup: fileName)))
+        sentences.append((builder: "StartOfYearWording.restoreOffer",
+                          sentence: StartOfYearWording.restoreOffer(course: "ICS3U", backup: fileName)))
+        sentences.append((builder: "StartOfYearWording.undoLeftSome",
+                          sentence: StartOfYearWording.undoLeftSome(pages: "2 pages", backup: fileName)))
+        sentences.append((builder: "StartOfYearWording.backupHoldsIt",
+                          sentence: StartOfYearWording.backupHoldsIt(backup: fileName)))
+        sentences.append((builder: "CopyPageWording.theBackupTaken",
+                          sentence: CopyPageWording.theBackupTaken(course: "ICS3U", named: fileName)))
+        sentences.append((builder: "AssistWording.thePlaceForTheCopyIsStillTaken",
+                          sentence: AssistWording.thePlaceForTheCopyIsStillTaken(page: "Day 2", backupNamed: fileName)))
+        sentences.append((builder: "AssistWording.theCopyCouldNotBeMadeHidden",
+                          sentence: AssistWording.theCopyCouldNotBeMadeHidden(
+                            page: "Day 2", as: "Day 3", backupNamed: fileName
+                          )))
+        sentences.append((builder: "AssistWording.backedUpCourse",
+                          sentence: AssistWording.backedUpCourse(course: "ICS3U", to: fileName)))
+        sentences.append((builder: "AssistSectionRestore.Problem.unreadableBackup",
+                          sentence: AssistSectionRestore.Problem.unreadableBackup(fileName).errorDescription ?? ""))
+        return sentences
+    }
 
     /// The two wording keys that fill `{CODE}` and `{WHEN}` for a name that
     /// does not read, rather than being a case's sentence (785b-4, LOW 2).
