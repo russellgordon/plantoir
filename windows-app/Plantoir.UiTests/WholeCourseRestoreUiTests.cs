@@ -187,4 +187,78 @@ public class WholeCourseRestoreUiTests
         var dialog = app.OpenDialog();
         Assert.True(dialog is null, "a restore that kept nothing showed " + dialog?.Name + ": " + string.Join(" | ", dialog is null ? [] : DrivenApp.TextsUnder(dialog)));
     }
+
+    // 873-9d1 (Russell's ruling 4; the mac's SidebarView.swift CourseRowLabel 2555 to 2612): while a whole-course
+    // restore's archive is made the course's row shows the small spinner named "Saving a copy", and the course's
+    // Back Up Now and Remove Course are greyed; another course's are not. The Debug build's
+    // --whole-course-restore-holds-its-archive-for-tests holds the archive, once written, until the release file exists.
+
+    private const string OtherCode = "WCS3U";
+    private const string HoldArgument = "--whole-course-restore-holds-its-archive-for-tests";
+
+    /// <summary>Whether the menu bar's Course menu offers this item enabled, for the course selected now; the menu is closed after.</summary>
+    private static bool CourseMenuItemEnabled(DrivenApp app, string itemAutomationId)
+    {
+        var top = app.Window.FindFirstDescendant(cf => cf.ByName("Course").And(cf.ByControlType(ControlType.MenuItem)))
+                  ?? throw new Xunit.Sdk.XunitException("the menu bar has no Course menu");
+        if (top.Patterns.ExpandCollapse.IsSupported) top.Patterns.ExpandCollapse.Pattern.Expand();
+        else app.ClickMiddleOf(top);
+        var item = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(itemAutomationId)), Patience).Result
+                   ?? throw new Xunit.Sdk.XunitException($"the Course menu never offered {itemAutomationId}");
+        bool enabled = item.IsEnabled;
+        FlaUI.Core.Input.Keyboard.Type(VirtualKeyShort.ESCAPE);
+        Assert.True(Retry.WhileFalse(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(itemAutomationId)) is null, Patience).Result,
+                    "Escape did not close the Course menu");
+        return enabled;
+    }
+
+    [UiFact]
+    public void WhileTheArchiveIsMadeTheRowSaysSavingACopyAndTheCoursesCopyActsAreGreyed()
+    {
+        string releaseFolder = Path.Combine(Path.GetTempPath(), "plantoir-ui-archive-held-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(releaseFolder);
+        string release = Path.Combine(releaseFolder, "release");
+        string name = "";
+        try
+        {
+            using var app = new DrivenApp(courses =>
+            {
+                EndToEnd.WriteCourse(courses, Code, "Whole Course Restore", new[] { "Concepts" });
+                EndToEnd.WriteCourse(courses, OtherCode, "Another Course", new[] { "Concepts" });
+                var course = Workspace.DiscoverCourses(Path.GetDirectoryName(courses)!).First(found => found.Code == Code);
+                name = Path.GetFileName(CourseArchiver.BackUpCourse(course, courses));
+            }, extraArguments: new[] { HoldArgument, release });
+
+            RestoreTheWholeCourse(app, name);
+
+            // The row's spinner, named by the one constant.
+            var spinner = Retry.WhileNull(() => app.FindOrNull("sidebar-" + Code + "-work", TimeSpan.Zero), TimeSpan.FromSeconds(60)).Result;
+            Assert.True(spinner is not null, "the course's row shows no spinner while its archive is made");
+            Assert.True(Retry.WhileFalse(() => spinner!.Name == CourseActivity.SavingACopySidebarRow, Patience).Result,
+                        $"the row's spinner is named \"{spinner!.Name}\", not \"{CourseActivity.SavingACopySidebarRow}\"");
+
+            // The course's Back Up Now and Remove Course are greyed; another course's Back Up Now is not.
+            app.SelectCourse(Code);
+            Assert.False(CourseMenuItemEnabled(app, "courseBackUpNow"), "Back Up Now is enabled while a copy of the course is made");
+            Assert.False(CourseMenuItemEnabled(app, "courseRemoveCourse"), "Remove Course is enabled while a copy of the course is made");
+            app.SelectCourse(OtherCode);
+            Assert.True(CourseMenuItemEnabled(app, "courseBackUpNow"), "another course's Back Up Now is greyed");
+
+            // Released: the restore finishes, the spinner goes, and the course's acts come back.
+            File.WriteAllText(release, "");
+            Assert.True(Retry.WhileFalse(() => app.FindOrNull("sidebar-" + Code + "-work", TimeSpan.Zero) is not { IsOffscreen: false } shown
+                                               || string.IsNullOrEmpty(shown.Name), TimeSpan.FromSeconds(60)).Result,
+                        "the row's spinner did not go once the archive was made");
+            Assert.True(Retry.WhileFalse(() => ArchivedCount(app) == 1, TimeSpan.FromSeconds(60)).Result, "the course was not archived");
+            if (app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton")) is { } ok) ok.AsButton().Invoke();
+            app.SelectCourse(Code);
+            Assert.True(CourseMenuItemEnabled(app, "courseBackUpNow"), "Back Up Now stayed greyed after the restore");
+            Assert.True(CourseMenuItemEnabled(app, "courseRemoveCourse"), "Remove Course stayed greyed after the restore");
+        }
+        finally
+        {
+            if (!File.Exists(release)) File.WriteAllText(release, "");
+            try { Directory.Delete(releaseFolder, recursive: true); } catch { }
+        }
+    }
 }

@@ -458,16 +458,17 @@ public sealed partial class SidebarPane : UserControl
     }
 
     /// <summary>
-    /// A Rename folder's claim began or ended (#899 W8b-19b3): every course
-    /// row's spinner is set from <c>CourseActivity.WorkUnderWay</c>, without
-    /// rebuilding the tree. Called on the window's own thread.
+    /// A Rename folder's claim began or ended (#899 W8b-19b3), or a copy of a
+    /// course began or ended (<see cref="CopyMarkChanged"/>, 873-9d1): every
+    /// course row's spinner is set from <c>CourseActivity.WorkUnderWay</c>,
+    /// without rebuilding the tree. Called on the window's own thread.
     /// </summary>
     public void RefreshWorkUnderWay()
     {
         if (_coursesGroup is null) return;
         string folder = Workspace.WorkspacePath ?? "";
         foreach (var row in _coursesGroup.Children)
-            row.WorkUnderWay = CourseActivity.WorkUnderWay(folder, row.Title);
+            row.WorkUnderWay = CourseActivity.WorkUnderWay(folder, row.Title, IsZipping(folder, row.Title));
     }
 
     // ---- Building the tree ----------------------------------------------
@@ -943,7 +944,8 @@ public sealed partial class SidebarPane : UserControl
             // Menus are remade every pass so their closures always hold the
             // freshly loaded Course, never a stale pre-reload instance.
             row.Menu = CourseMenu(course);
-            row.WorkUnderWay = CourseActivity.WorkUnderWay(Workspace.WorkspacePath ?? "", course.Code);
+            string folderHere = Workspace.WorkspacePath ?? "";
+            row.WorkUnderWay = CourseActivity.WorkUnderWay(folderHere, course.Code, IsZipping(folderHere, course.Code));
             ReconcileSections(row, course);
             desired.Add(row);
         }
@@ -2089,7 +2091,7 @@ public sealed partial class SidebarPane : UserControl
             // (and stays in place) before the backup's contents move in; the
             // trail line once it has happened, never for a refused one (step
             // 0 of v2.0.0). The one restore Get Ready's Restore Course runs too.
-            var restored = CourseRestorer.RestoreWholeCourse(item, Workspace.Courses.FirstOrDefault(c => c.Code == item.CourseCode),
+            var restored = await CourseRestorer.RestoreWholeCourse(item, Workspace.Courses.FirstOrDefault(c => c.Code == item.CourseCode),
                 Workspace.CoursesDirectory());
             Workspace.Reload();
             Workspace.Selection = new SidebarSelection.CourseItem(item.CourseCode);

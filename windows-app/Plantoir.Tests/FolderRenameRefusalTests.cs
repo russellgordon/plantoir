@@ -229,7 +229,7 @@ public sealed class FolderRenameRefusalTests : IDisposable
         var missing = new BackupItem("ICS3U", DateTime.Now, Path.Combine(_root, "no such backup.zip"));
 
         var refused = Assert.Throws<CourseRestorer.RestoreException>(
-            () => CourseRestorer.RestoreWholeCourse(missing, null, Workspace.CoursesDirectory(Folder)));
+            () => CourseRestorer.RestoreWholeCourse(missing, null, Workspace.CoursesDirectory(Folder)).GetAwaiter().GetResult());
 
         Assert.Equal(Sentence("ICS3U"), refused.Message);
         Assert.Equal(before, Tree());

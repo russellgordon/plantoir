@@ -261,7 +261,7 @@ public sealed class RestoreRefusalContractTests : IDisposable
     {
         var item = new BackupItem(Code, DateTime.Now, Zip);
         var current = new Course(Code, CourseFolder, CourseConfiguration.Load(Path.Combine(CourseFolder, "course_config.json")));
-        CourseRestorer.RestoreWholeCourse(item, current, Courses);
+        CourseRestorer.RestoreWholeCourse(item, current, Courses).GetAwaiter().GetResult();
     }
 
     private List<string> Archives()

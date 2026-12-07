@@ -204,6 +204,9 @@ public partial class App : Application
         // #899 W8b-20b2: every Rename folder holds once its swap has begun, before the door's swap, until this file exists.
         string swapRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--rename-folder-holds-its-swap-for-tests");
         if (swapRelease.Length > 0) Plantoir.Core.Models.SpecialFolderRenamer.HoldsItsSwapForTestsUntil = swapRelease;
+        // 873-9d1: every whole-course restore's archive holds, once written, until this file exists.
+        string archiveRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--whole-course-restore-holds-its-archive-for-tests");
+        if (archiveRelease.Length > 0) Plantoir.Core.Models.CourseRestorer.HoldTheArchiveForTestsUntil(archiveRelease);
 #endif
         bool feedForTests = testFeed.Length > 0 && testKey.Length > 0;
         if (feedForTests) LogDiagnostic($"update feed for tests: {testFeed}");

@@ -273,7 +273,7 @@ public class RestoreWholeCourseContractTests : IDisposable
 
         // The trail line the restore writes goes to the test's own folder.
         ActivityTrail.SetCustomLogPathForTesting(Path.Combine(fixture.Place, "activity.txt"));
-        try { CourseRestorer.RestoreWholeCourse(new BackupItem(Code, DateTime.Now, fixture.Zip), current, fixture.Courses); }
+        try { CourseRestorer.RestoreWholeCourse(new BackupItem(Code, DateTime.Now, fixture.Zip), current, fixture.Courses).GetAwaiter().GetResult(); }
         finally { ActivityTrail.SetCustomLogPathForTesting(null); }
 
         bool archived = Workspace.FindArchivedItems(workingFolder).Count > archivedBefore;

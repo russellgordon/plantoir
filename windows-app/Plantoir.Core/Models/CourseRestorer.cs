@@ -243,6 +243,33 @@ public static class CourseRestorer
     /// <summary>A test's look inside <see cref="RestoreWholeCourse"/> once it holds the course; null in the app.</summary>
     internal static Action? WhileRestoringTheWholeCourse;
 
+    /// <summary>
+    /// A test's hold inside <see cref="RestoreWholeCourse"/>'s archive (873-9d1): awaited where the archive is made,
+    /// once it is written, so a test can look at everything while the archive is still under way; null in the app
+    /// unless a Debug build's UI-test argument set it (<see cref="HoldTheArchiveForTestsUntil"/>).
+    /// </summary>
+    internal static Func<Task>? WhileArchiving;
+
+    /// <summary>
+    /// A UI test's (873-9d1): every whole-course restore's archive holds, once written, until this release file
+    /// exists. Set only by the app's own test argument in <c>App.xaml.cs</c>'s Debug block, compiled out of a Release
+    /// build. Waits on the file's creation, never a sleep or a poll.
+    /// </summary>
+    public static void HoldTheArchiveForTestsUntil(string releaseFile)
+    {
+        WhileArchiving = () =>
+        {
+            var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var watcher = new FileSystemWatcher(Path.GetDirectoryName(Path.GetFullPath(releaseFile))!, Path.GetFileName(releaseFile));
+            watcher.Created += (_, _) => released.TrySetResult();
+            watcher.Renamed += (_, _) => released.TrySetResult();
+            // Watching first, then looking once: a file made in between is seen by one or the other.
+            watcher.EnableRaisingEvents = true;
+            if (File.Exists(releaseFile)) released.TrySetResult();
+            return released.Task.ContinueWith(_ => watcher.Dispose(), TaskScheduler.Default);
+        };
+    }
+
     /// <summary>A test's look inside <see cref="RestoreWholeCourse"/> just after the archive is made, before the second ask; null in the app.</summary>
     internal static Action? JustAfterTheArchive;
 
@@ -260,7 +287,7 @@ public static class CourseRestorer
     /// is now archived first and left in place, then <see cref="RestoreBackup"/>,
     /// then the trail line, once it has happened. Throws as they do.
     /// </summary>
-    public static RestoreSwap.Restored RestoreWholeCourse(BackupItem item, Course? current, string coursesDirectory)
+    public static async Task<RestoreSwap.Restored> RestoreWholeCourse(BackupItem item, Course? current, string coursesDirectory)
     {
         // The course held for the whole run, given back however it ends
         // (#899 W8b-19a1, the mac's restoreBackup: take first, then work): a
@@ -294,7 +321,11 @@ public static class CourseRestorer
             // The moment the archive begins, taken just before it: a file of the course written after it may not
             // be in the archive, so the restore keeps it rather than removing it with the copy it sets aside.
             archiveBegan = DateTime.UtcNow;
-            try { archivedFirst = CourseArchiver.ArchiveCourseWithoutRemoving(current, coursesDirectory); }
+            try
+            {
+                archivedFirst = CourseArchiver.ArchiveCourseWithoutRemoving(current, coursesDirectory);
+                if (WhileArchiving is { } whileArchiving) await whileArchiving();
+            }
             catch
             {
                 WholeCourseRestoreTrail.NoteDidNotGoAhead(WholeCourseRestoreTrail.DidNotGoAhead.OtherProblem, item.CourseCode, backupFileName);

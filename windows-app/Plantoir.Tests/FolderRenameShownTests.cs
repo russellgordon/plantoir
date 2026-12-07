@@ -43,15 +43,63 @@ public sealed class FolderRenameShownTests : IDisposable
     [Fact]
     public void TheRowsWorkLabelIsTheContractsWhileAClaimHoldsAndNullAfter()
     {
-        Assert.Null(CourseActivity.WorkUnderWay(_folder, "ICS3U"));
+        Assert.Null(CourseActivity.WorkUnderWay(_folder, "ICS3U", zippingHere: false));
 
         var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
         Assert.NotNull(claim);
-        Assert.Equal(Wording("renameFolderUnderWaySidebarRow"), CourseActivity.WorkUnderWay(_folder, "ICS3U"));
-        Assert.Null(CourseActivity.WorkUnderWay(_folder, "MPM2D"));
+        Assert.Equal(Wording("renameFolderUnderWaySidebarRow"), CourseActivity.WorkUnderWay(_folder, "ICS3U", zippingHere: false));
+        Assert.Null(CourseActivity.WorkUnderWay(_folder, "MPM2D", zippingHere: false));
 
         claim!.Dispose();
-        Assert.Null(CourseActivity.WorkUnderWay(_folder, "ICS3U"));
+        Assert.Null(CourseActivity.WorkUnderWay(_folder, "ICS3U", zippingHere: false));
+    }
+
+    /// <summary>
+    /// 873-9d1 (the mac's <c>SidebarView.workUnderWay</c> 2604 to 2606): a copy
+    /// of the course being saved is named before a rename, by the one constant.
+    /// </summary>
+    [Fact]
+    public void TheRowNamesACopyBeforeARename()
+    {
+        Assert.Equal(CourseActivity.SavingACopySidebarRow, CourseActivity.WorkUnderWay(_folder, "ICS3U", zippingHere: true));
+
+        using var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
+        Assert.NotNull(claim);
+        Assert.Equal(CourseActivity.SavingACopySidebarRow, CourseActivity.WorkUnderWay(_folder, "ICS3U", zippingHere: true));
+        Assert.Equal(Wording("renameFolderUnderWaySidebarRow"), CourseActivity.WorkUnderWay(_folder, "ICS3U", zippingHere: false));
+    }
+
+    /// <summary>873-9d1: another program's copy lease is a copy too, as the mac shows it for every copy.</summary>
+    [Fact]
+    public void AnotherProgramsCopyLeaseIsNamedACopy()
+    {
+        using var other = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c pause")
+        { CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true })!;
+        try
+        {
+            string activity = Path.Combine(Workspace.CoursesDirectory(_folder), ".internal", "activity");
+            Directory.CreateDirectory(activity);
+            File.WriteAllText(Path.Combine(activity, $"ICS3U.{Plantoir.Core.Assist.WorkLease.Copying}.{other.Id}.lease"),
+                $"{other.Id}\n{other.ProcessName}\n2026-10-01T10:29:00.0000000Z\n");
+
+            Assert.Equal(CourseActivity.SavingACopySidebarRow, CourseActivity.WorkUnderWay(_folder, "ICS3U", zippingHere: false));
+            Assert.Null(CourseActivity.WorkUnderWay(_folder, "MPM2D", zippingHere: false));
+        }
+        finally
+        {
+            try { other.Kill(); other.WaitForExit(); } catch { }
+        }
+    }
+
+    /// <summary>873-9d1: the row reads the copy mark this app sets, and every window is told when it changes.</summary>
+    [Fact]
+    public void TheRowReadsTheCopyMarkAndEveryWindowIsToldWhenItChanges()
+    {
+        string pane = WindowsSource("Plantoir", "Views", "SidebarPane.xaml.cs");
+        Assert.Contains("CourseActivity.WorkUnderWay(folder, row.Title, IsZipping(folder, row.Title))", pane);
+        string window = WindowsSource("Plantoir", "MainWindow.xaml.cs");
+        Assert.Contains("SidebarPane.CopyMarkChanged += RowWorkChanged;", window);
+        Assert.Contains("SidebarPane.CopyMarkChanged -= RowWorkChanged;", window);
     }
 
     [Fact]
