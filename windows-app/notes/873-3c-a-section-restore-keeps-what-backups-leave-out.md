@@ -28,7 +28,7 @@ Tests-first commits 727f74e92 and 76cd6ba63 (the second gives the section a page
 
 ## Runs (VM B, once each)
 
-RUNS_PLACEHOLDER
+On 297267c82 (the code): app build (x64 Debug) succeeded; `NamedGapLedgerTests` 8/8, `UndoWriterScanTests` 5/5, `UndoOpKindsContractTests` 78/78, `DialogTitleScanTests` 7/7, `QuestionDialogScanTests` 16/16 (`OneSectionRestoreContractTests` answered "PrlJob_GetResult: Invalid argument" that time); five older tests still pinned the old rule and failed (see "The replays", changed in 248aa7645). On ee908420b: `OneSectionRestoreContractTests` 20/20, `SectionRestoreTests` 31/31 (its filter also matches `MenuSectionRestoreTests`), `MenuSectionRestoreTests` 15/15, `SectionSwapTests` 12/12. 192 of 192.
 
 ## Must-fail lines
 
