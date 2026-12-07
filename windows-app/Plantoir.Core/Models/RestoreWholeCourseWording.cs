@@ -15,6 +15,18 @@ public static class RestoreWholeCourseWording
     public static string LeftAsItWas(string course, string reason) =>
         $"{course} was left as it was, because the restore could not finish: {reason}";
 
+    /// <summary><c>leftAsItWasLocked</c>: <paramref name="name"/> is the course's top-level item a move was refused for by a lock.</summary>
+    public static string LeftAsItWasLocked(string course, string name) => throw new NotImplementedException("873-2");
+
+    /// <summary><c>leftAsItWasFolderLocked</c>: the course folder itself refuses changes.</summary>
+    public static string LeftAsItWasFolderLocked(string course) => throw new NotImplementedException("873-2");
+
+    /// <summary><c>leftAsItWasInUse</c>: <paramref name="name"/> is the course's top-level item another program holds open.</summary>
+    public static string LeftAsItWasInUse(string course, string name) => throw new NotImplementedException("873-2");
+
+    /// <summary><c>unlockIt</c>: <c>placeholders.unlockInTheFileManager.windows</c>.</summary>
+    public static string UnlockIt => throw new NotImplementedException("873-2");
+
     /// <summary><c>newcomersKept</c>: <paramref name="keptAt"/> is a path inside the working folder.</summary>
     public static string NewcomersKept(string course, string keptAt) =>
         $"Files made in {course} while the restore was unfinished are in the folder \"{keptAt}\" inside your working folder.";

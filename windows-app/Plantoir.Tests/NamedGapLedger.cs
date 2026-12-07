@@ -483,7 +483,6 @@ internal static class NamedGapLedger
     // The mac's #909 (2026-11-26): a whole-course restore staged, with a record and a settle at the next reading.
     private const string Reason873 = "a whole-course restore with a record in courses/.internal/restoring and a settle at the next reading (the mac's #909, backups.restoreWholeCourse) is #873's piece of v2.0.0; Windows' whole-course restore is staged since 873-1a (unpacked into courses/.internal/restoring, settings out first and in last, a failed move put back), but it writes none of these events yet (873-7) and settles nothing (873-4), so none of them is written here; the staged restore will also call UndoRestoreSetAside.SetAsideSteps with courses/<CODE> inside the list's lock it holds across its swap, once it has replaced files, and again at the settle of a done record (the mac's #899 restore piece, 873-8; the list's side landed in W8c-3a); and its one-section restore keeps the folders backups leave out in its aside copy (#911), never beside the backups, so 'section restore kept files' (the mac's #909, backups.restoreOneSection.leftOutFolders, 873-3c) cannot happen here either";
     // #873 re-cut (2026-12-07): one reason per piece that owns the rest of restoreWholeCourse.
-    private const string Reason873Locks = "a move refused for a lock, a permission or a program holding a file is 873-2's piece of #873: until it lands Windows' staged restore says such a refusal as leftAsItWas with the file system's reason, names no locked item or folder, and this replay lays no lock";
     private const string Reason873Record = "the record restore.json and the hold against another restore of the course are 873-3's piece of #873: until it lands Windows' staged restore writes no record and refuses no second restore by a hold of its own";
     private const string Reason873KeptFolders = "keeping what the archive may not hold (names backups leave out, deeper than the top) is 873-3b's piece of #873: until it lands Windows' staged restore removes the set-aside copy whole once every move is made";
     private const string Reason873Settle = "the settle at the next reading is 873-4's piece of #873, and another computer's records 873-5's: until they land Windows writes no record, so it has nothing to settle and says none of these sentences";
@@ -735,11 +734,6 @@ internal static class NamedGapLedger
              "section restore kept files"),
 
         // #873 re-cut (2026-12-07): the whole-course restore's fault cases and sentences, held by the piece that owns each.
-        Owed(RestoreWholeCourseFaultCases, 873, V200, Reason873Locks,
-             "the course folder itself is read-only: nothing changes, and the folder is named, not the item that moved first (the implementation review's M-b)",
-             "a file at the top locked in the Finder: nothing changes, and it is named",
-             "a read-only folder at the top: nothing changes, and it is named",
-             "a page locked deep inside is no obstacle, and the old copy is still removed"),
         Owed(RestoreWholeCourseFaultCases, 873, V200, Reason873Record,
              "another restore of the course on this computer holds it: refused when it begins, nothing written (the fix review's m-1)"),
         Owed(RestoreWholeCourseFaultCases, 873, V200, Reason873KeptFolders,
@@ -748,8 +742,6 @@ internal static class NamedGapLedger
              "refused immediately before the swap"),
         Owed(RestoreWholeCourseFaultCases, 912, V200, Reason912SmallBackupRestore,
              "a small backup whose Media was not put back is refused before anything moves"),
-        Owed(RestoreWholeCourseWording, 873, V200, Reason873Locks,
-             "leftAsItWasLocked", "unlockIt", "leftAsItWasFolderLocked", "leftAsItWasInUse"),
         Owed(RestoreWholeCourseWording, 873, V200, Reason873Record, "anotherRestoreUnderWay"),
         Owed(RestoreWholeCourseWording, 873, V200, Reason873Settle,
              "didNotFinishTitle", "didNotFinish", "didNotFinishFromArchived", "setAsideFilesKept", "unfinishedOnAnotherComputer"),

@@ -1,3 +1,5 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
 
@@ -19,12 +21,13 @@ public class RestoreWholeCourseContractTests : IDisposable
     private static readonly HashSet<string> FaultsLaid = new(StringComparer.Ordinal)
     {
         "failForward", "failBack", "intruder", "noCourse", "backupSettingsUnreadable",
+        "readOnlyCourseFolder", "lockedAtTop", "readOnlyAtTop", "lockedInside",
     };
 
     /// <summary>The case keys this replay checks; any other stops the case at "a key this replay does not check".</summary>
     private static readonly HashSet<string> KeysChecked = new(StringComparer.Ordinal)
     {
-        "name", "fault", "expectMoves", "settingsInTheCourse", "course", "kept", "staging", "says", "trail",
+        "name", "fault", "expectMoves", "settingsInTheCourse", "course", "kept", "staging", "says", "trail", "lockedName",
     };
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"plantoir-restore-whole-{Guid.NewGuid():N}");
@@ -33,6 +36,7 @@ public class RestoreWholeCourseContractTests : IDisposable
 
     public void Dispose()
     {
+        Denies.RemoveEvery(_root);
         try { CourseRestorer.DeleteTree(_root); } catch { }
     }
 
@@ -105,6 +109,34 @@ public class RestoreWholeCourseContractTests : IDisposable
         Assert.Equal(expected, said);
     }
 
+    /// <summary>The keys 873-2 says, each filled from its template (and unlockIt from the Windows placeholder) and from the app.</summary>
+    public static IEnumerable<object[]> LockKeys() =>
+        new[] { "leftAsItWasLocked", "leftAsItWasFolderLocked", "leftAsItWasInUse", "unlockIt" }
+            .Select(key => new object[] { key });
+
+    /// <summary><c>placeholders.unlockInTheFileManager.windows</c>, read by key.</summary>
+    private static string UnlockInTheFileManager =>
+        Whole["placeholders"]!["unlockInTheFileManager"]!["windows"]!.GetValue<string>();
+
+    private static string Filled(string key, string name) =>
+        Wording[key]!.GetValue<string>().Replace("{CODE}", Code).Replace("{NAME}", name)
+            .Replace("{unlockInTheFileManager}", UnlockInTheFileManager);
+
+    [Theory]
+    [MemberData(nameof(LockKeys))]
+    public void EachSentenceOfALockIsTheContracts(string key)
+    {
+        string said = key switch
+        {
+            "leftAsItWasLocked" => RestoreWholeCourseWording.LeftAsItWasLocked(Code, "index.md"),
+            "leftAsItWasFolderLocked" => RestoreWholeCourseWording.LeftAsItWasFolderLocked(Code),
+            "leftAsItWasInUse" => RestoreWholeCourseWording.LeftAsItWasInUse(Code, "index.md"),
+            "unlockIt" => RestoreWholeCourseWording.UnlockIt,
+            _ => throw new InvalidOperationException(key),
+        };
+        Assert.Equal(Filled(key, "index.md"), said);
+    }
+
     [Fact]
     public void TheKeptFoldersAreNamedAsTheContractNamesThem()
     {
@@ -116,7 +148,7 @@ public class RestoreWholeCourseContractTests : IDisposable
     [Fact]
     public void EveryOtherWordingKeyIsHeldByName()
     {
-        var said = SaidKeys().Select(row => (string)row[0]).ToHashSet(StringComparer.Ordinal);
+        var said = SaidKeys().Concat(LockKeys()).Select(row => (string)row[0]).ToHashSet(StringComparer.Ordinal);
         var keys = new List<string>();
         foreach (var pair in Wording)
         {
@@ -179,6 +211,68 @@ public class RestoreWholeCourseContractTests : IDisposable
             if (full.StartsWith(Path.Combine(courses, Code) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
             Assert.StartsWith(restoring, full, StringComparison.OrdinalIgnoreCase);
         }
+    }
+
+    /// <summary>A top-level FILE another program holds open (FileShare.None): the course as it was, and the file named as in use.</summary>
+    [Fact]
+    public void ATopLevelFileHeldOpenIsNamedAsInUse()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        var before = fixture.CourseFiles();
+        string? said;
+        using (File.Open(Path.Combine(fixture.Courses, Code, "index.md"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            said = RestoreSaid(fixture);
+        AssertSameFiles(before, fixture.CourseFiles(), "the course as it was");
+        Assert.Equal(Filled("leftAsItWasInUse", "index.md"), said);
+    }
+
+    /// <summary>
+    /// A top-level FOLDER with a file inside held open: Windows refuses the
+    /// folder's rename with access denied (measured 2026-11-14 and again in
+    /// 873-2), and no deny entry says lock, so the folder is named as in use,
+    /// never as locked.
+    /// </summary>
+    [Fact]
+    public void ATopLevelFolderWithAFileHeldOpenInsideIsNamedAsInUse()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        var before = fixture.CourseFiles();
+        string? said;
+        using (File.Open(Path.Combine(fixture.Courses, Code, "Concepts", "Unit 1", "Concept 1.md"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            said = RestoreSaid(fixture);
+        AssertSameFiles(before, fixture.CourseFiles(), "the course as it was");
+        Assert.Equal(Filled("leftAsItWasInUse", "Concepts"), said);
+    }
+
+    /// <summary>
+    /// The read-only attribute alone on a top-level file: measured in 873-2,
+    /// a rename of such a file succeeds, so the restore goes ahead, the course
+    /// is the backup's and nothing is named.
+    /// </summary>
+    [Fact]
+    public void TheReadOnlyAttributeAloneAtTheTopIsNoObstacle()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        var before = fixture.CourseFiles();
+        string index = Path.Combine(fixture.Courses, Code, "index.md");
+        File.SetAttributes(index, File.GetAttributes(index) | FileAttributes.ReadOnly);
+
+        string? said = RestoreSaid(fixture);
+
+        Assert.True(said is null, "the restore said: " + said);
+        var expected = new SortedDictionary<string, string>(fixture.BackupFiles(), StringComparer.Ordinal);
+        expected[".git/HEAD"] = before[".git/HEAD"];
+        AssertSameFiles(expected, fixture.CourseFiles(), "the backup's course with .git where it was");
+        string restoring = Path.Combine(fixture.Courses, ".internal", RestoreSwap.RestoringName);
+        Assert.False(Directory.Exists(restoring) && Directory.EnumerateFileSystemEntries(restoring).Any(),
+            "something was left in courses\\.internal\\restoring");
+    }
+
+    private static string? RestoreSaid(Fixture fixture)
+    {
+        try { CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, RestoreSwap.Hooks.Real); }
+        catch (CourseRestorer.RestoreException refused) { return refused.Message; }
+        return null;
     }
 
     /// <summary>An Archived whole course whose settings do not read is refused before anything arrives.</summary>
@@ -346,7 +440,8 @@ public class RestoreWholeCourseContractTests : IDisposable
         string? intruder = fault?["intruder"]?.GetValue<string>();
 
         string says = faultCase["says"]?.GetValue<string>() ?? "";
-        if (says is not ("" or "leftAsItWas" or "archiveUnreadable" or "stoppedPartWay+notInTheSidebar" or "leftAsItWas+newcomersKept"))
+        if (says is not ("" or "leftAsItWas" or "archiveUnreadable" or "stoppedPartWay+notInTheSidebar" or "leftAsItWas+newcomersKept"
+                         or "leftAsItWasLocked" or "leftAsItWasFolderLocked"))
             throw new InvalidOperationException("a key this replay does not check: says " + says);
         string? trail = faultCase["trail"]?.GetValue<string>();
         if (trail is not null && NamedGapLedger.Holding(NamedGapLedger.ActivityTrailEvents, trail) is null)
@@ -355,6 +450,54 @@ public class RestoreWholeCourseContractTests : IDisposable
 
         var fixture = new Fixture(_root, noCourse, unreadable);
         var before = fixture.CourseFiles();
+        try
+        {
+            LayTheLocks(fault, Path.Combine(fixture.Courses, Code));
+            ReplayAndCheck(faultCase, fixture, before, says, failForward, failBack, intruder);
+        }
+        finally
+        {
+            // Every deny entry the replay laid goes, whatever happened.
+            Denies.RemoveEvery(_root);
+        }
+    }
+
+    /// <summary>
+    /// The contract's Mac words are chmod 0555 and the Finder's Locked; on
+    /// Windows a lock is a deny entry for this account, never the read-only
+    /// attribute (which a rename ignores, measured) and never ReferenceLock's
+    /// own shape (its Unlock, run before the first move, would take it off):
+    /// every folder entry here inherits to subfolders, so it is not that shape.
+    /// </summary>
+    private static void LayTheLocks(JsonObject? fault, string course)
+    {
+        if (fault is null) return;
+        if (fault["readOnlyCourseFolder"]?.GetValue<bool>() == true)
+        {
+            // No entry may be added to the course folder or removed from it.
+            Denies.Lay(course, FileSystemRights.WriteData | FileSystemRights.AppendData | FileSystemRights.DeleteSubdirectoriesAndFiles,
+                InheritanceFlags.ContainerInherit, PropagationFlags.None);
+            Denies.Lay(course, FileSystemRights.Delete,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.InheritOnly);
+        }
+        foreach (string key in new[] { "lockedAtTop", "readOnlyAtTop" })
+        {
+            if (fault[key]?.GetValue<string>() is not { } name) continue;
+            // The item refuses its own Delete; the course folder refuses deleting a child whose own Delete is refused, so its siblings still move.
+            Denies.Lay(Path.Combine(course, name.Replace('/', Path.DirectorySeparatorChar)), FileSystemRights.Delete, InheritanceFlags.None, PropagationFlags.None);
+            Denies.Lay(course, FileSystemRights.DeleteSubdirectoriesAndFiles, InheritanceFlags.ContainerInherit, PropagationFlags.None);
+        }
+        if (fault["lockedInside"]?.GetValue<string>() is { } inside)
+        {
+            string deep = Path.Combine(course, inside.Replace('/', Path.DirectorySeparatorChar));
+            Denies.Lay(deep, FileSystemRights.Delete, InheritanceFlags.None, PropagationFlags.None);
+            Denies.Lay(Path.GetDirectoryName(deep)!, FileSystemRights.DeleteSubdirectoriesAndFiles, InheritanceFlags.ContainerInherit, PropagationFlags.None);
+        }
+    }
+
+    private void ReplayAndCheck(JsonObject faultCase, Fixture fixture, SortedDictionary<string, string> before,
+        string says, int failForward, int failBack, string? intruder)
+    {
         var moves = new List<string>();
         int forward = 0;
         int back = 0;
@@ -467,6 +610,82 @@ public class RestoreWholeCourseContractTests : IDisposable
                 Assert.StartsWith(RestoreWholeCourseWording.LeftAsItWas(Code, ""), said, StringComparison.Ordinal);
                 Assert.Contains(NewcomersKeptUpToTheStamp(), said, StringComparison.Ordinal);
                 break;
+            case "leftAsItWasLocked":
+                // The filled leftAsItWasLocked for the course and lockedName, a space, unlockIt.
+                string lockedName = faultCase["lockedName"]!.GetValue<string>();
+                Assert.Equal(Filled("leftAsItWasLocked", lockedName) + " " + Filled("unlockIt", ""), said);
+                break;
+            case "leftAsItWasFolderLocked":
+                Assert.Equal(Filled("leftAsItWasFolderLocked", "") + " " + Filled("unlockIt", ""), said);
+                break;
+        }
+    }
+
+    /// <summary>The deny entries a test lays for this account, and their removal, pass or fail.</summary>
+    private static class Denies
+    {
+        private static SecurityIdentifier Me => WindowsIdentity.GetCurrent().User!;
+
+        public static void Lay(string path, FileSystemRights rights, InheritanceFlags inheritance, PropagationFlags propagation)
+        {
+            var rule = new FileSystemAccessRule(Me, rights, inheritance, propagation, AccessControlType.Deny);
+            if (Directory.Exists(path))
+            {
+                var info = new DirectoryInfo(path);
+                var security = info.GetAccessControl(AccessControlSections.Access);
+                security.AddAccessRule(rule);
+                info.SetAccessControl(security);
+            }
+            else
+            {
+                var info = new FileInfo(path);
+                var security = info.GetAccessControl(AccessControlSections.Access);
+                security.AddAccessRule(rule);
+                info.SetAccessControl(security);
+            }
+        }
+
+        /// <summary>Takes every explicit deny entry for this account off everything under <paramref name="root"/>, links not followed.</summary>
+        public static void RemoveEvery(string root)
+        {
+            if (!Directory.Exists(root)) return;
+            var pending = new Stack<string>();
+            pending.Push(root);
+            while (pending.Count > 0)
+            {
+                string folder = pending.Pop();
+                RemoveFrom(new DirectoryInfo(folder));
+                FileSystemInfo[] entries;
+                try { entries = new DirectoryInfo(folder).GetFileSystemInfos("*", ReferenceLock.Unfiltered); }
+                catch { continue; }
+                foreach (var entry in entries)
+                {
+                    if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+                    if (entry is DirectoryInfo) pending.Push(entry.FullName);
+                    else RemoveFrom(entry);
+                }
+            }
+        }
+
+        private static void RemoveFrom(FileSystemInfo entry)
+        {
+            try
+            {
+                FileSystemSecurity security = entry is DirectoryInfo folder
+                    ? folder.GetAccessControl(AccessControlSections.Access)
+                    : ((FileInfo)entry).GetAccessControl(AccessControlSections.Access);
+                bool changed = false;
+                foreach (FileSystemAccessRule rule in security.GetAccessRules(true, false, typeof(SecurityIdentifier)))
+                {
+                    if (rule.AccessControlType != AccessControlType.Deny || !rule.IdentityReference.Equals(Me)) continue;
+                    security.RemoveAccessRuleSpecific(rule);
+                    changed = true;
+                }
+                if (!changed) return;
+                if (entry is DirectoryInfo directory) directory.SetAccessControl((DirectorySecurity)security);
+                else ((FileInfo)entry).SetAccessControl((FileSecurity)security);
+            }
+            catch { /* gone already */ }
         }
     }
 
