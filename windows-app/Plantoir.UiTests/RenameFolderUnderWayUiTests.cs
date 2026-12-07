@@ -216,7 +216,7 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
         var spinner = app.Find("renameSpinner", "the Rename sheet's spinner");
         Assert.True(Retry.WhileFalse(() => SpinnerIsNamed(spinner, spinnerWord), Patience).Result,
                     $"the sheet's spinner is named \"{NameOf(spinner)}\", not \"{spinnerWord}\"");
-        Assert.True(Retry.WhileTrue(() => EnabledOrFalse(app.Find("renameField", "the new name")), Patience).Result is false,
+        Assert.True(Retry.WhileFalse(() => !EnabledOrFalse(app.Find("renameField", "the new name")), Patience).Result,
                     "the name field stayed enabled while the rename runs");
         Assert.False(EnabledOrFalse(app.OpenDialog()!.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!),
                      "Rename stayed enabled while the rename runs");
