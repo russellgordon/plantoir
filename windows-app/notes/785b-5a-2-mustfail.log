@@ -24,3 +24,9 @@ Executed 16 tests, with 18 failures (0 unexpected) in 0.183 (0.187) seconds
 ## M4: assistantBackedUpLine given the shown name (restored) - RED, 1 failing lines
 StartOfYearTests.swift:420: error: -[QuartzTeachersTests.StartOfYearTests testTheAssistantIsToldASmallBackupsNameAsItsWholeTwin] : XCTAssertTrue failed - 2026-12-06 23:10:13 · opened the working folder /var/folders/23/hdyncr1d1j74cglsgvqbd0t40000gn/T/assist-tools-0ACBBB7A-5919-4184-96DE-B69691679D8C
 Test Suite 'Selected tests' failed at 2026-12-06 23:10:13.458.
+
+# Fix 1 (review 1), one build, three mutations, each restored byte for byte
+F1 ReferenceImportWording.zipHoldsNoCourse without nameAsShown -> SharedMediaContractTests.swift:498,499,500 testEveryImportRefusalNamesASmallBackupAsItsWholeTwin "zipHoldsNoCourse" RED
+F2 ImportCoursesForReferenceSheet Text(chosenURL.lastPathComponent) -> SharedMediaContractTests.swift:556 "ImportCoursesForReferenceSheet.swift:366 shows the chosen file's real name" RED
+F3 UnitWordRenamer for: .teacherPressedBackUp // was .beforeAnAction -> BackupTests.swift:457 "UnitWordRenamer.swift does not say its copy is saved before an action" RED (plus BackupTests.swift:416)
+Result: 35 tests, 6 failures; git diff empty after restore.

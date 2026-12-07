@@ -66,3 +66,42 @@ Self-check:
 5. HIG "Writing" read live; named under "HIG". Yes.
 6. House style over the new lines: no GCD, map, filter, reduce or `$0`; no new type authored. Yes.
 7. No Windows file changed; no edge case built. Yes.
+
+## Fix 1 (review 1 of 4, 5a-1 and 5a-2)
+
+Commits: tests first e53be0d26 (compiled; red on base b4b96a81e: 21 failures, every one in the new tests), fix 9a6f27a33.
+
+- **M1 fixed.** The six refusal builders in `ReferenceImportWording` (`zipCouldNotBeOpened`, `zipIsNotSafeToOpen`, `zipHoldsSeveralCourses`, `zipIsFarLargerThanACourse`, `zipNeedsMoreRoom`, `zipHoldsNoCourse`) apply `BackupItem.nameAsShown` inside the builder, so `ReferenceZipSource.openNow`'s `zipName` and `sentence(for:zip:unpackedBytes:)` need no change; `ImportCoursesForReferenceSheet` 366 shows `Text(BackupItem.nameAsShown(chosenURL.lastPathComponent))`. Placed in the builders rather than carried in `ReferenceImportRequest` because `nameAsShown` leaves every name that is not a small backup's unchanged, so a zip chosen in the Open panel keeps its name exactly as today (tested with `Last year's ICS3U.zip`), and one place is the rule. The trail (`zipTrailLine(zip: chosenURL…)`, `ReferenceImporter`'s `from:` lines 157 to 919 and `ReferenceReplacer`'s `source`, all trail only) keeps the real name. Templates unchanged (`ReferenceCreationTests` pins them with `{zip}`, green).
+- Tests: `SharedMediaContractTests.testEveryImportRefusalNamesASmallBackupAsItsWholeTwin` (each builder, small, whole and elsewhere names), `testAnImportFromASmallBackupIsRefusedByItsWholeTwinsName` (drives `ReferenceZipSource.openNow` on a small-named file that is not a zip, and on one from elsewhere), `testTheImportSheetShowsTheChosenZipByItsShownName` (code-line scan of the sheet: every `Text` reading `chosenURL` goes through `nameAsShown`; exactly one found).
+- **L1 fixed.** `BackupTests.testEveryActionsCopyIsPlantoirsOwn` reads code only (`codeWithoutComments`, everything from `//` dropped) and looks for `.beforeAnAction`; `StartOfYearSheet.swift` is dropped from its list (it forwards the occasion; pinned by `StartOfYearTests`' `OccasionsAsked` behaviour test). Green on the base, as the code was right; its must-fail is below.
+- **L2 fixed.** `CourseArchiver.pruneBackups` comment: "before an action it took for them (getting a course ready for a new year, renaming the unit word, replacing a reference course, Copy a Page; 785b-4)", no longer "before adding a section". Comment only, no test.
+- **L3.** One line added to piece 8's row in `vm-tools/briefs/2026-12-06-785b-ORDER.md` (vm-tools eb5c76d, pushed).
+
+### Every other site checked (by how the value flows, not by the word "backup")
+
+Origins of a backup's file name: `BackupItem.fileURL` (the list), the URL `CourseArchiver.backUpCourse` returns, and the Import chooser. Every reader:
+- Sentences already through `nameAsShown` (5a-2): the eleven builders and `AssistToolRunner` 3288; the assistant's 4368, 4469, 6127, 7082 reach builders or the trail.
+- Import for Reference: the six builders and the sheet's reading view, now through it. `SidebarView` 221 (backup row) and 268 (archive row: archives are never small) are the only entry points besides the chooser at the sheet's line 50.
+- Trail or identifiers only: `WorkspaceModel` 2865 to 3225 (`backupFileName` to restore and store), 3069, 3097, 3752 to 3777 (`trailLine(for deletion:)`); `CourseRestorer` 218 to 729 (paths); `AssistSectionRestore` 172; `UnitWordRenameSheet` 293, 313, 326; `CopyPageSheet` 558 (feeds `theBackupTaken`, which applies it); `ReferenceImporter` 157 to 919 and `ReferenceReplacer` 623, 646 (trail).
+- Views scanned for `lastPathComponent`, `fileName`, `chosenURL`, `zipName` in a `Text`, alert or label: `SectionScheduleSheet` 197, 310 (a timetable file), `AgentGuidanceSheet` 55, 58 (agent files), `WorkspacePickerView` 66 (the working folder), `FolderActions` 107 (pages), `CoverageTabView` 92: none can hold a backup. No accessibility label shows a file name (`importBackupForReference-\(item.id)` is an identifier, not read aloud).
+- **Two sites that show the SYSTEM's own error text, which can name the real file** (not fixed; each belongs to a later piece's door, and the text is the system's, not a Plantoir sentence): `WorkspaceModel` 3731 (`"… could not be deleted: \(deletion.failed[0].reason)"`, the reason is `removeItem`'s `localizedDescription`, which quotes the file name; piece 8's delete door) and `CourseRestorer` 1460 (`archiveUnreadable(reason)` from `ditto`'s stderr, which starts with the zip's path; a restore of a small backup, pieces 6a to 6c). Also `WorkspaceModel` 2493 and 2970/3253 show `error.localizedDescription` of a backup or restore that failed, which can carry a path the same way. For the director.
+- No scan test for the general rule: a name reaches a sentence through variables of any name (`zipName`, `chosenURL`, `backupName`, `reason`), so a line scan either needs an allow-list of every non-backup `Text(… lastPathComponent)` (brittle) or misses the flow, as the review showed of 5a-2's own grep. The rule is held where the name meets a sentence: inside every builder, plus the one scan of the import sheet's `Text`.
+
+### The question: Import for Reference on a small backup
+
+Imports WITHOUT its pictures: `ReferenceZipSource.openNow` (`Models/ReferenceZipSource.swift` 231 to 311) unpacks the zip as it is and asks the store nothing, so the course comes in with Media's pictures missing, no refusal. No small copy exists until 5b writes one, and ORDER piece 6d (batch gate C) puts Media back from the store or refuses; nothing a teacher can reach before then.
+
+### Fix-1 must-fail (log: `785b-5a-2-mustfail.log`)
+
+All three in one build (each fails a different test), restored byte for byte from copies, `git diff` empty after.
+- F1: `zipHoldsNoCourse` stops calling `nameAsShown`: `SharedMediaContractTests.swift:498/499/500 … testEveryImportRefusalNamesASmallBackupAsItsWholeTwin … zipHoldsNoCourse`. RED.
+- F2: the sheet's `Text(chosenURL.lastPathComponent)` restored: `SharedMediaContractTests.swift:556 … ImportCoursesForReferenceSheet.swift:366 shows the chosen file's real name`. RED.
+- F3 (L1): `UnitWordRenamer` passes `.teacherPressedBackUp // was .beforeAnAction` (the word left in a comment): `BackupTests.swift:457 … UnitWordRenamer.swift does not say its copy is saved before an action` (the old scan passed this), and `BackupTests.swift:416 testOnlyThePressedBackUpIsTheTeachersOwnCopy`. RED.
+
+### Fix-1 runs
+
+Red: `.dd/run-fix1-red.log` (SharedMediaContractTests + BackupTests: 35 tests, 21 failures, all new). Green: `.dd/run-fix1-green.log`, 26 classes (5a-2's 17 plus CourseArchiverTests and the import sheet and wording classes: ObsidianAddOnsTests, OlderLayoutImportTests, QuartzCheckoutImportTests, ReferenceCreationTests, ReferenceImportTests, SheetTitleScanTests, UndoWriterScanTests, WorkLeaseLivenessTests): 588 tests, 0 failures.
+
+### Parked (fix 1)
+
+- A zip from elsewhere whose own name ends `_shared-media.zip` would be shown without that ending. Reached only by naming a zip that way by hand. Build nothing?
