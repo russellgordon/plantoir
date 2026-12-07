@@ -163,8 +163,9 @@ enum ReferenceReplacer {
         /// it, or cannot tell (`ReferenceReplacer.obsidianHoldsIt`).
         var obsidianHoldsIt: @MainActor (_ coursePath: String) -> Bool
 
-        /// Makes the backup, and returns it.
-        var backUp: @MainActor (_ course: Course, _ coursesDirectoryURL: URL) async throws -> URL
+        /// Makes the backup, and returns it. Receives why the copy is made:
+        /// Plantoir's own, before replacing the course (785b-4).
+        var backUp: @MainActor (_ course: Course, _ coursesDirectoryURL: URL, _ occasion: BackupOccasion) async throws -> URL
 
         /// Checks the backup against the course on disk.
         var checkTheBackUp: @MainActor (_ backupURL: URL, _ courseURL: URL) async -> BackupCheck
@@ -193,9 +194,9 @@ enum ReferenceReplacer {
                     registryData: obsidianOpening.registryData()
                 )
             }
-            backUp = { course, coursesDirectoryURL in
+            backUp = { course, coursesDirectoryURL, occasion in
                 return try await CourseArchiver.backUpCourse(
-                    course, coursesDirectoryURL: coursesDirectoryURL, madeBy: .teacher
+                    course, coursesDirectoryURL: coursesDirectoryURL, for: occasion
                 )
             }
             checkTheBackUp = { backupURL, courseURL in
@@ -504,7 +505,7 @@ enum ReferenceReplacer {
         // 2. The backup.
         let backupURL: URL
         do {
-            backupURL = try await world.backUp(old, coursesDirectoryURL)
+            backupURL = try await world.backUp(old, coursesDirectoryURL, .beforeAnAction)
         } catch {
             // The code `zip` stopped with, never its own words: they name
             // the file it could not read, and a page's file name is its title.

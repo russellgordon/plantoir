@@ -41,7 +41,7 @@ enum CourseArchiver {
     static func backUpCourse(
         _ course: Course,
         coursesDirectoryURL: URL,
-        madeBy maker: BackupMaker = .teacher
+        for occasion: BackupOccasion
     ) async throws -> URL {
         let workingFolderPath: String = coursesDirectoryURL.deletingLastPathComponent().path
         CourseActivity.beginCopy(folderPath: workingFolderPath, courseCode: course.code, displayCode: course.displayCode)
@@ -52,7 +52,7 @@ enum CourseArchiver {
             courseDirectoryPath: course.directoryURL.path,
             code: course.code,
             coursesDirectoryPath: coursesDirectoryURL.path,
-            nameSuffix: maker.nameSuffix
+            for: occasion
         )
         pruneBackups(forCourseCode: course.code, coursesDirectoryURL: coursesDirectoryURL)
         return backupURL
@@ -326,21 +326,22 @@ enum CourseArchiver {
     /// `Course` is `@Observable` and not `Sendable`, so the folder and the
     /// code are what cross rather than the course itself.
     ///
-    /// `nameSuffix` is `BackupMaker.nameSuffix`, read by the caller: empty
-    /// for a teacher's backup, which is never pruned — see `pruneBackups`.
+    /// `occasion` says why the copy is made (785b-4), and its maker's
+    /// `nameSuffix` ends the name: empty for a teacher's backup and for one
+    /// saved before an action, which are never pruned — see `pruneBackups`.
     @concurrent
     static func backingUp(
         courseDirectoryPath: String,
         code: String,
         coursesDirectoryPath: String,
-        nameSuffix: String = ""
+        for occasion: BackupOccasion
     ) async throws -> URL {
         let backupsPath: String = URL(fileURLWithPath: coursesDirectoryPath)
             .appendingPathComponent("_backups").appendingPathComponent(code).path
         return try await zipping(
             folderPath: courseDirectoryPath,
             archiveName: unusedBackupName(
-                code: code, stamp: ArchiveStamp.text(for: Date()), suffix: nameSuffix, inFolder: backupsPath
+                code: code, stamp: ArchiveStamp.text(for: Date()), suffix: occasion.maker.nameSuffix, inFolder: backupsPath
             ),
             courseCode: code,
             coursesDirectoryPath: coursesDirectoryPath

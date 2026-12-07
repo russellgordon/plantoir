@@ -663,13 +663,39 @@ final class StartOfYearTests: XCTestCase {
         XCTAssertEqual(FakePreview.shared.events, [])
     }
 
+    /// The copy saved before getting the course ready is Plantoir's own,
+    /// never the teacher's pressed Back Up (785b-4).
+    func testTheCopyBeforeGettingReadyIsSavedBeforeAnAction() async throws {
+        let made = try StartOfYearTests.aSmallYear()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        let asked: OccasionsAsked = OccasionsAsked()
+        let model: StartOfYearSheetModel = StartOfYearSheetModel(
+            course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .getReady,
+            backUp: { _, _, occasion in
+                asked.occasions.append(occasion)
+                throw CocoaError(.fileWriteNoPermission)
+            }
+        )
+        model.load()
+        await model.goAhead()
+        XCTAssertEqual(asked.occasions, [.beforeAnAction])
+    }
+
+    /// What a replaced copy closure was asked for.
+    final class OccasionsAsked {
+
+        // MARK: - Stored properties
+
+        var occasions: [BackupOccasion] = []
+    }
+
     func testAFailedBackupChangesNothing() async throws {
         let made = try StartOfYearTests.aSmallYear()
         defer { try? FileManager.default.removeItem(at: made.root) }
         let before: String = try String(contentsOf: made.day2, encoding: .utf8)
         let model: StartOfYearSheetModel = StartOfYearSheetModel(
             course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .getReady,
-            backUp: { _, _ in throw CocoaError(.fileWriteNoPermission) }
+            backUp: { _, _, _ in throw CocoaError(.fileWriteNoPermission) }
         )
         model.load()
         await model.goAhead()

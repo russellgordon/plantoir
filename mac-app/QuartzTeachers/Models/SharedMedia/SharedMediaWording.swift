@@ -45,10 +45,15 @@ nonisolated enum SharedMediaWording {
         "The restore could not make the folder \"{PATH}\", so nothing was changed."
     static let listUnreadable: String =
         "The backup of {CODE} made {WHEN} could not be read, so nothing was changed."
-    static let badUndoStepID: String =
+    static let couldNotKeepForUndo: String =
         "This change could not be kept for Undo."
     static let mediaNotPutBack: String =
         "The pictures in the backup of {CODE} made {WHEN} were not put back, so nothing was changed."
+
+    /// What fills `{CODE}` and `{WHEN}` for a name that does not read as a
+    /// backup, so no sentence shows a file name (785b-4, LOW 2).
+    static let codeNotRead: String = "this course"
+    static let whenNotRead: String = "at a time that could not be read"
 
     // MARK: - Functions
 
@@ -68,8 +73,9 @@ nonisolated enum SharedMediaWording {
     /// What the Backups list shows for a backup's file name: `BackupItem`'s
     /// own reading of it, a small backup's ending taken off first (it is
     /// the only difference, THE MODEL line 1). A name that does not read as
-    /// a backup is reached only by a programmer's mistake; it is shown with
-    /// its ending and extension taken off, so no sentence shows either.
+    /// a backup is reached only by a programmer's mistake; it is shown as
+    /// `codeNotRead` and `whenNotRead` (the code before `_backup_` when
+    /// there is one), so no sentence shows a file name (785b-4, LOW 2).
     static func shownInBackups(_ fileName: String) -> (code: String, when: String) {
         var wholeName: String = fileName
         let smallEnding: String = SharedMediaStore.smallBackupEnding + ".zip"
@@ -77,16 +83,15 @@ nonisolated enum SharedMediaWording {
             wholeName = String(wholeName.dropLast(smallEnding.count)) + ".zip"
         }
         let marker: String = "_backup_"
-        let stem: String = (wholeName as NSString).deletingPathExtension
         guard let markerRange = wholeName.range(of: marker) else {
-            return (code: stem, when: stem)
+            return (code: codeNotRead, when: whenNotRead)
         }
         let code: String = String(wholeName[..<markerRange.lowerBound])
         let listed: BackupItem? = BackupItem.from(
             fileURL: URL(fileURLWithPath: "/").appendingPathComponent(wholeName), courseCode: code
         )
         guard let listed else {
-            return (code: code, when: stem)
+            return (code: code, when: whenNotRead)
         }
         return (code: listed.courseCode, when: listed.whenDescription)
     }

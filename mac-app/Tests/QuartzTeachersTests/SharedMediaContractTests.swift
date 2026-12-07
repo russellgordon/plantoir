@@ -454,8 +454,8 @@ final class SharedMediaContractTests: XCTestCase {
             return "couldNotMakeAFolder"
         case .listUnreadable:
             return "listUnreadable"
-        case .badUndoStepID:
-            return "badUndoStepID"
+        case .couldNotKeepForUndo:
+            return "couldNotKeepForUndo"
         case .mediaNotPutBack:
             return "mediaNotPutBack"
         }
@@ -489,7 +489,7 @@ final class SharedMediaContractTests: XCTestCase {
             (.restoreFolderUnreadable, [:]),
             (.couldNotMakeAFolder("Media/Unit 1"), ["{PATH}": "Media/Unit 1"]),
             (.listUnreadable(name), shown),
-            (.badUndoStepID("step-1"), [:]),
+            (.couldNotKeepForUndo("step-1"), [:]),
             (.mediaNotPutBack(name), shown)
         ]
     }

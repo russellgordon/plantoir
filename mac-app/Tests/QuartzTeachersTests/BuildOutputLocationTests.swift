@@ -383,7 +383,7 @@ final class BuildOutputLocationTests: XCTestCase {
             configuration: CourseConfiguration(values: values, lastSavedData: configurationData)
         )
         let coursesURL: URL = workingFolder.appendingPathComponent("courses")
-        let backupURL: URL = try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesURL)
+        let backupURL: URL = try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesURL, for: .teacherPressedBackUp)
         let backup: BackupItem = try XCTUnwrap(BackupItem.from(fileURL: backupURL, courseCode: "ICS3U"))
 
         try CourseRestorer.restoreSection(1, from: backup, coursesDirectoryURL: coursesURL)

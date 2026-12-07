@@ -41,7 +41,7 @@ final class SharedMediaStoreTests: XCTestCase {
         let course: URL = try SharedMediaTestFiles.makeAwkwardCourse(in: courses)
 
         let wholeURL: URL = try await CourseArchiver.backingUp(
-            courseDirectoryPath: course.path, code: "ICS3U", coursesDirectoryPath: courses.path
+            courseDirectoryPath: course.path, code: "ICS3U", coursesDirectoryPath: courses.path, for: .teacherPressedBackUp
         )
         let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
         let name: String = "ICS3U_backup_2026-11-13_183800_menu-section1_shared-media.zip"

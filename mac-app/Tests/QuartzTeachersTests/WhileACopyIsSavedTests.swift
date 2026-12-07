@@ -95,7 +95,7 @@ final class WhileACopyIsSavedTests: XCTestCase {
     func testARestoreRefusesAPreviewOrPublishThatBeganDuringItsZip() async throws {
         let (root, workspace, course) = try makeWorkspace()
         let coursesURL: URL = root.appendingPathComponent("courses")
-        try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesURL)
+        try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesURL, for: .teacherPressedBackUp)
         let item: BackupItem = try XCTUnwrap(WorkspaceModel.findBackupItems(in: coursesURL).first)
         let pageURL: URL = AssistFixture.pageURL(of: "Unit 1, Day 1", in: course)
         try "Changed since.".write(to: pageURL, atomically: true, encoding: .utf8)

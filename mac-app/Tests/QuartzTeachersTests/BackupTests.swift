@@ -306,7 +306,7 @@ final class BackupTests: XCTestCase {
         defer { fixture.tearDown() }
 
         let backupURL: URL = try await CourseArchiver.backUpCourse(
-            fixture.course, coursesDirectoryURL: fixture.coursesDirectoryURL
+            fixture.course, coursesDirectoryURL: fixture.coursesDirectoryURL, for: .teacherPressedBackUp
         )
 
         XCTAssertTrue(FileManager.default.fileExists(atPath: backupURL.path))
@@ -340,7 +340,7 @@ final class BackupTests: XCTestCase {
         let fileManager: FileManager = FileManager.default
 
         _ = try await CourseArchiver.backUpCourse(
-            fixture.course, coursesDirectoryURL: fixture.coursesDirectoryURL
+            fixture.course, coursesDirectoryURL: fixture.coursesDirectoryURL, for: .teacherPressedBackUp
         )
 
         // The LLM makes a mess: a ruined page and a stray new file.
@@ -380,7 +380,7 @@ final class BackupTests: XCTestCase {
         let fileManager: FileManager = FileManager.default
 
         _ = try await CourseArchiver.backUpCourse(
-            fixture.course, coursesDirectoryURL: fixture.coursesDirectoryURL
+            fixture.course, coursesDirectoryURL: fixture.coursesDirectoryURL, for: .teacherPressedBackUp
         )
         let identityBefore: Any? =
             try fileManager.attributesOfItem(atPath: fixture.courseURL.path)[.systemFileNumber]
@@ -454,6 +454,42 @@ final class BackupTests: XCTestCase {
         }
     }
 
+    /// A copy saved before an action is named, listed and described exactly
+    /// as the teacher's own Back Up, and never pruned, however many (ANSWERS,
+    /// 2026-12-06: nothing a teacher sees tells them apart).
+    @MainActor
+    func testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp() async throws {
+        let fixture: BackupFixture = try BackupFixture()
+        defer { fixture.tearDown() }
+        let namePattern: String = "^ICS3U_backup_\\d{4}-\\d{2}-\\d{2}_\\d{6}(-\\d+)?\\.zip$"
+
+        let pressed: URL = try await CourseArchiver.backUpCourse(
+            fixture.course, coursesDirectoryURL: fixture.coursesDirectoryURL, for: .teacherPressedBackUp
+        )
+        let pressedItem: BackupItem = try XCTUnwrap(BackupItem.from(fileURL: pressed, courseCode: "ICS3U"))
+        var copies: [URL] = []
+        for _ in 1...6 {
+            let copy: URL = try await CourseArchiver.backUpCourse(
+                fixture.course, coursesDirectoryURL: fixture.coursesDirectoryURL, for: .beforeAnAction
+            )
+            copies.append(copy)
+        }
+        for copy in copies {
+            let name: String = copy.lastPathComponent
+            XCTAssertNotNil(name.range(of: namePattern, options: .regularExpression), "“\(name)” is not a teacher's name form")
+            let item: BackupItem = try XCTUnwrap(BackupItem.from(fileURL: copy, courseCode: "ICS3U"), name)
+            XCTAssertEqual(item.maker, pressedItem.maker)
+            XCTAssertEqual(item.maker, .teacher)
+            XCTAssertEqual(item.maker.description(noun: .class), "made by you")
+            XCTAssertEqual(item.maker.description(noun: .class), pressedItem.maker.description(noun: .class))
+        }
+        for kept in [pressed] + copies {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: kept.path), "\(kept.lastPathComponent) was pruned")
+        }
+        let listed: [BackupItem] = WorkspaceModel.findBackupItems(in: fixture.coursesDirectoryURL)
+        XCTAssertEqual(listed.count, 7, "every copy is listed")
+    }
+
     /// Every Swift file of the app, by file name.
     private static func productSources() throws -> [String: String] {
         let productURL: URL = URL(fileURLWithPath: #filePath)
@@ -479,7 +515,7 @@ final class BackupTests: XCTestCase {
         defer { fixture.tearDown() }
 
         _ = try await CourseArchiver.backUpCourse(
-            fixture.course, coursesDirectoryURL: fixture.coursesDirectoryURL
+            fixture.course, coursesDirectoryURL: fixture.coursesDirectoryURL, for: .teacherPressedBackUp
         )
         try FileManager.default.removeItem(at: fixture.courseURL)
 

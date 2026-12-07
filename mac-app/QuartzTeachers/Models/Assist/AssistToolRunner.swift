@@ -169,9 +169,9 @@ final class AssistToolRunner {
     /// How a course is copied. `CourseArchiver.backUpCourse` in the app; a
     /// test replaces it with one it can hold part-way, to see what the
     /// window is shown while a copy is being saved.
-    @ObservationIgnored var backUpACourse: @MainActor (Course, URL, BackupMaker) async throws -> URL = {
-        course, coursesDirectoryURL, maker in
-        return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, madeBy: maker)
+    @ObservationIgnored var backUpACourse: @MainActor (Course, URL, BackupOccasion) async throws -> URL = {
+        course, coursesDirectoryURL, occasion in
+        return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
     }
 
     /// Whether a change is followed by bringing the section's preview up to
@@ -2004,14 +2004,14 @@ final class AssistToolRunner {
         // a change from the Section menu" about the menu's, never "before an
         // assistant chat" about a copy a teacher who declined the assistant
         // made by choosing a menu item (#457's plan review, blocker 2).
-        var maker: BackupMaker = .assistant(sectionNumber: sectionNumber)
+        var occasion: BackupOccasion = .assistant(sectionNumber: sectionNumber)
         var event: ActivityTrail.Event = .assistantBackedUpACourse
         if surface == .menu {
-            maker = .menu(sectionNumber: sectionNumber, inMenu: menuMakingTheChange)
+            occasion = .menu(sectionNumber: sectionNumber, inMenu: menuMakingTheChange)
             event = .sectionMenuBackedUpACourse
         }
         do {
-            let backupURL: URL = try await backUpACourse(course, coursesDirectoryURL, maker)
+            let backupURL: URL = try await backUpACourse(course, coursesDirectoryURL, occasion)
             let bytes: Int64 = AssistToolRunner.sizeOnDisk(of: backupURL)
             var line: String = ActivityTrail.assistantBackedUpLine(
                 fileName: backupURL.lastPathComponent,
