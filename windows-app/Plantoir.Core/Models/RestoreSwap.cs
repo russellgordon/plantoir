@@ -69,6 +69,12 @@ public static class RestoreSwap
 
         /// <summary>A test's seam at the moment just before the first move, after the reference lock is taken off and the built sites thrown away (the mac's <c>context.justBeforeTheSwap</c>); null in the app.</summary>
         public Action? JustBeforeTheSwap { get; init; }
+
+        /// <summary>A test's look at the unpack, after each entry of the backup is written (its count); null in the app.</summary>
+        public Action<int>? UnpackedAnEntry { get; init; }
+
+        /// <summary>A test's look at the moment after <c>done</c>, before the old copy is kept or removed (the mac's <c>keep the old copy</c> step); null in the app.</summary>
+        public Action? AfterDoneBeforeTheKeep { get; init; }
     }
 
     /// <summary>
@@ -457,7 +463,7 @@ public static class RestoreSwap
         {
             WriteRecord(record, staging, hooks); // unpacking, before the unpack
             hooks.Reached?.Invoke("unpack");
-            string payload = UnpackBesideTheCourses(zipPath, courseCode, Path.Combine(staging, UnpackName), unpackedAnEntry: null);
+            string payload = UnpackBesideTheCourses(zipPath, courseCode, Path.Combine(staging, UnpackName), hooks.UnpackedAnEntry);
             ReadTheSettings(payload);
             // Here #912 will put a small backup's Media back, before anything of the course moves.
             // The archive made first is on the disk before the first move (sequence step 12). A flush that
@@ -626,6 +632,7 @@ public static class RestoreSwap
         string? notInTheArchiveAt = null;
         if (ItemExists(aside))
         {
+            hooks.AfterDoneBeforeTheKeep?.Invoke();
             string stamp = DateTime.Now.ToString(ArchivedItem.StampFormat, System.Globalization.CultureInfo.InvariantCulture);
             if (record.KeepsWhatWasReplaced == true)
             {

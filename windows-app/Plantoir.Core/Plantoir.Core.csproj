@@ -10,6 +10,7 @@
     <InternalsVisibleTo Include="Plantoir.Tests" />
     <!-- #899 W2a: the measurement harness, in no solution. -->
     <InternalsVisibleTo Include="Plantoir.UndoHarness" />
+    <InternalsVisibleTo Include="Plantoir.RestoreHarness" />
   </ItemGroup>
 
   <ItemGroup>
