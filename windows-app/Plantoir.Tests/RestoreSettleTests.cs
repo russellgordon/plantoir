@@ -209,7 +209,12 @@ public sealed class RestoreSettleTests : IDisposable
                 Assert.Equal("notInTheArchive", kept);
                 Assert.StartsWith(Path.Combine("courses", "_backups", Code, RestoreSwap.NotInTheArchiveName(Code)) + " ", settled[0].KeptAt!, StringComparison.Ordinal);
                 Assert.Equal(Filled(expectedKey, settled[0].KeptAt), says);
-                Assert.True(File.Exists(Path.Combine(fixture.WorkingFolder, settled[0].KeptAt!, "Concepts", "Arrived after the archive.md")), name);
+                // Only what the archive does not hold: every other file of the copy is in the archive the record names.
+                string notInTheArchive = Path.Combine(fixture.WorkingFolder, settled[0].KeptAt!);
+                var keptFiles = new List<string>();
+                foreach (string file in Directory.GetFiles(notInTheArchive, "*", SearchOption.AllDirectories))
+                    keptFiles.Add(Path.GetRelativePath(notInTheArchive, file));
+                Assert.Equal([Path.Combine("Concepts", "Arrived after the archive.md")], keptFiles);
                 break;
             default:
                 Assert.Fail($"{name}: says {expectedKey} is not this piece's");

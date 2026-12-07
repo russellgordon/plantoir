@@ -87,7 +87,11 @@ public sealed class KeptCopiesTests : IDisposable
         var backup = BackupItem.From(CourseArchiver.BackUpCourse(course, CoursesDir), "ICS3U")!;
         MakeBuildWithACopy("ICS3U");
 
-        CourseRestorer.RestoreBackup(backup, CoursesDir);
+        // Archived first, as the door does (RestoreWholeCourse): with no archive the old copy is kept whole since 873-3b1.
+        DateTime began = DateTime.UtcNow;
+        string archive = CourseArchiver.ArchiveCourseWithoutRemoving(course, CoursesDir);
+        CourseRestorer.RestoreWholeCourseFrom(backup.FilePath, backup.CourseCode, CoursesDir, RestoreSwap.Hooks.Real,
+            archivedFirst: archive, archiveBegan: began);
 
         Assert.False(File.Exists(Built("ICS3U")));
         Assert.Equal(new byte[] { 0x50, 0x4B, 7, 8 }, File.ReadAllBytes(Copy("ICS3U")));

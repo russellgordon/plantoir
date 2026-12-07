@@ -203,7 +203,8 @@ public static class RestoreSettle
     /// <summary>
     /// Every staging folder under <c>courses\.internal\restoring\</c>, judged
     /// by <see cref="RestoreSettleRule.Decide"/> and acted on (the mac's
-    /// <c>settle</c> and <c>settleOne</c>, without the claim: 873-5).
+    /// <c>settle</c> and <c>settleOne</c>, without the claim: 873-5; Undo's
+    /// set-aside at a finished <c>done</c> record is 873-8's).
     /// </summary>
     internal static List<Settled> Settle(string courses, DateTime nowUtc)
     {
@@ -259,6 +260,10 @@ public static class RestoreSettle
                 return stopped;
             case RestoreSettleRule.Saying.SetAsideFilesKept:
                 return settled.KeptAt is { } kept ? RestoreWholeCourseWording.SetAsideFilesKept(kept) : null;
+            case RestoreSettleRule.Saying.KeptWhatWasInTheFolder:
+                return settled.KeptAt is { } whole ? RestoreWholeCourseWording.KeptWhatWasInTheFolder(course, whole) : null;
+            case RestoreSettleRule.Saying.KeptWhatTheArchiveMayNotHold:
+                return settled.KeptAt is { } some ? RestoreWholeCourseWording.KeptWhatTheArchiveMayNotHold(course, some) : null;
             default:
                 return null;
         }
@@ -295,6 +300,9 @@ public static class RestoreSettle
             case RestoreSettleRule.Action.PutBack when record is not null:
                 return PutBack(staging, record, courses, nowUtc, stamp);
 
+            case RestoreSettleRule.Action.Finish when record is not null:
+                return Finish(staging, record, courses);
+
             case RestoreSettleRule.Action.Keep when record is not null && facts.WrittenHere:
             {
                 // This computer's own (stopped, or an original at neither end):
@@ -316,9 +324,30 @@ public static class RestoreSettle
             }
 
             default:
-                // Leave; a finish is 873-4c's; another computer's keep is 873-5's.
+                // Leave; another computer's keep is 873-5's.
                 return null;
         }
+    }
+
+    /// <summary>
+    /// A <c>done</c> record: the restore had happened, so it is FINISHED
+    /// through the engine's one finish (<see cref="RestoreSwap.FinishAfterTheCommit"/>),
+    /// with the record read from disk and the archive it names, never put
+    /// back (873-4c, the mac's <c>settleOne</c> <c>.finish</c>). A crash between
+    /// <c>done</c> and the keep finishes the keep here (the mac's fix review
+    /// I-a). A finish that is not tidied removed nothing: the copy and its
+    /// <c>done</c> record wait for the next reading. What was kept is said
+    /// once, here (the round-three review's INCOMPLETE 2).
+    /// </summary>
+    private static Settled Finish(string staging, RestoreRecord record, string courses)
+    {
+        var finished = RestoreSwap.FinishAfterTheCommit(staging, record, courses, RestoreSwap.Hooks.Real);
+        string? keptAt = finished.KeptWhatWasReplacedAt ?? finished.KeptWhatTheArchiveMayNotHoldAt;
+        RestoreSettleRule.Saying? says = null;
+        if (finished.KeptWhatWasReplacedAt is not null) says = RestoreSettleRule.Saying.KeptWhatWasInTheFolder;
+        else if (finished.KeptWhatTheArchiveMayNotHoldAt is not null) says = RestoreSettleRule.Saying.KeptWhatTheArchiveMayNotHold;
+        string course = Path.Combine(courses, record.Course);
+        return new Settled(record.Course, record.From, RestoreSettleRule.Action.Finish, says, keptAt, keptAt is not null, null, SettingsAreBack(course));
     }
 
     /// <summary>The way back over the record's moves (the engine's own WayBack); a way back that cannot finish keeps everything.</summary>

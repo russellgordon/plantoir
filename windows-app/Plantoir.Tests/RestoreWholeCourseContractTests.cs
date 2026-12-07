@@ -242,8 +242,8 @@ public class RestoreWholeCourseContractTests : IDisposable
     {
         var said = SaidKeys().Concat(LockKeys()).Select(row => (string)row[0]).ToHashSet(StringComparer.Ordinal);
         said.Add("anotherRestoreUnderWay");
-        // Said by the settle at the next reading since 873-4b (RestoreSettleTests.TheSentencesAreTheContracts).
-        said.UnionWith(["didNotFinish", "didNotFinishFromArchived", "setAsideFilesKept"]);
+        // Said by the settle at the next reading since 873-4b and 873-4c (RestoreSettleTests.TheSentencesAreTheContracts).
+        said.UnionWith(["didNotFinish", "didNotFinishFromArchived", "setAsideFilesKept", "keptWhatWasInTheFolder", "keptWhatTheArchiveMayNotHold"]);
         var keys = new List<string>();
         foreach (var pair in Wording)
         {

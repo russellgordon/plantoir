@@ -53,11 +53,11 @@ public static class RestoreWholeCourseWording
 
     /// <summary><c>keptWhatWasInTheFolder</c>: <paramref name="keptAt"/> is a path inside the working folder.</summary>
     public static string KeptWhatWasInTheFolder(string course, string keptAt) =>
-        throw new NotImplementedException("873-4c");
+        $"What was in the {course} folder before the restore is kept in the folder \"{keptAt}\" inside your working folder. Plantoir never deletes it: delete it yourself once you no longer need it.";
 
     /// <summary><c>keptWhatTheArchiveMayNotHold</c>: <paramref name="keptAt"/> is a path inside the working folder.</summary>
     public static string KeptWhatTheArchiveMayNotHold(string course, string keptAt) =>
-        throw new NotImplementedException("873-4c");
+        $"Some files that were in {course} may not be in the copy that moved to Archived, because they were added or changed while that copy was being made or are of a kind backups leave out. They are kept in the folder \"{keptAt}\" inside your working folder.";
 
     public static string NewcomersKept(string course, string keptAt) =>
         $"Files made in {course} while the restore was unfinished are in the folder \"{keptAt}\" inside your working folder.";

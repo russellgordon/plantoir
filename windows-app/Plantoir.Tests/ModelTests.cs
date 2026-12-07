@@ -448,7 +448,11 @@ public class CourseBackupTests
             File.WriteAllText(Path.Combine(course.DirectoryPath, "Rogue.md"), "should vanish");
             DateTime folderCreated = Directory.GetCreationTimeUtc(course.DirectoryPath);
 
-            CourseRestorer.RestoreBackup(backup, coursesDir);
+            // Archived first, as the door does (RestoreWholeCourse): with no archive the old copy is kept whole since 873-3b1.
+            DateTime began = DateTime.UtcNow;
+            string archive = CourseArchiver.ArchiveCourseWithoutRemoving(course, coursesDir);
+            CourseRestorer.RestoreWholeCourseFrom(backup.FilePath, backup.CourseCode, coursesDir, RestoreSwap.Hooks.Real,
+                archivedFirst: archive, archiveBegan: began);
 
             Assert.Equal("original goals", File.ReadAllText(Path.Combine(course.DirectoryPath, "Learning Goals.md")));
             Assert.False(File.Exists(Path.Combine(course.DirectoryPath, "Rogue.md")));
@@ -536,7 +540,11 @@ public class CourseBackupTests
             }
             catch { /* the readonly file still exercises the robust delete */ }
 
-            CourseRestorer.RestoreBackup(backup, coursesDir);
+            // Archived first, as the door does (RestoreWholeCourse): with no archive the old copy is kept whole since 873-3b1.
+            DateTime began = DateTime.UtcNow;
+            string archive = CourseArchiver.ArchiveCourseWithoutRemoving(course, coursesDir);
+            CourseRestorer.RestoreWholeCourseFrom(backup.FilePath, backup.CourseCode, coursesDir, RestoreSwap.Hooks.Real,
+                archivedFirst: archive, archiveBegan: began);
 
             Assert.Equal("original goals", File.ReadAllText(Path.Combine(course.DirectoryPath, "Learning Goals.md")));
             Assert.False(Directory.Exists(Path.Combine(course.DirectoryPath, ".merged_output")));
