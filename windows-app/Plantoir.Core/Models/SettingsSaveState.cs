@@ -48,7 +48,8 @@ public static class SettingsSaveState
 
     /// <summary>Decide the buttons for this copy of a course's settings.</summary>
     /// <param name="cloudflareAccountId">The Account ID kept on THIS PC.</param>
-    public static State Decide(CourseConfiguration configuration, string cloudflareAccountId)
+    /// <param name="renamingAFolder">A Rename folder of this course is under way, in any window.</param>
+    public static State Decide(CourseConfiguration configuration, string cloudflareAccountId, bool renamingAFolder = false)
     {
         bool dirty = configuration.HasUnsavedChanges;
         if (!dirty) return new State(false, false, null, null);

@@ -33,6 +33,9 @@ public static class AssistSectionRestore
         $"The copy saved for this conversation ({name}) could not be read.";
 
     /// <summary>The ellipsis is the promise that a question comes next.</summary>
+    /// <summary>Whether Restore Section N… waits for a Rename folder of the course (the mac's <c>waitsForARename</c>).</summary>
+    public static bool WaitsForARename(string courseCode, string? coursesDirectory) => false;
+
     public static string ButtonTitle(int sectionNumber) => $"Restore Section {sectionNumber}…";
     public static string BannerTitle(int sectionNumber) => $"This conversation has changed Section {sectionNumber}.";
     public static string BannerDetail() => "A copy from before it started is saved.";
