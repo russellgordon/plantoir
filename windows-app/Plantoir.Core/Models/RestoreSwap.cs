@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Serialization;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
 
@@ -75,7 +76,8 @@ public static class RestoreSwap
     /// moves made; whether the set-aside copy could not be removed or kept,
     /// so the staging folder stays with its <c>done</c> record for the next
     /// reading; and where what it replaced was kept, as paths inside the
-    /// working folder. <see cref="KeptWhatTheArchiveMayNotHoldAt"/> is 873-3b2's.
+    /// working folder: <see cref="KeptWhatWasReplacedAt"/> when no archive was
+    /// made, <see cref="KeptWhatTheArchiveMayNotHoldAt"/> when one was (873-3b2).
     /// </summary>
     public sealed record Restored(int MovesMade, bool LeftTidyingForLater, string? KeptWhatWasReplacedAt, string? KeptWhatTheArchiveMayNotHoldAt);
 
@@ -188,16 +190,214 @@ public static class RestoreSwap
 
     /// <summary>
     /// What a zip holds, read from its central directory alone (the mac's
-    /// <c>ArchiveListing</c>; nothing in it is unpacked).
+    /// <c>ArchiveListing</c>; <see cref="ZipFile.OpenRead"/> and
+    /// <see cref="ZipArchive.Entries"/>, nothing unpacked): every file by its
+    /// path inside the course, the zip's first path part (the course folder)
+    /// taken off, with its uncompressed size and recorded time, and every
+    /// folder those paths pass through. Paths are compared in Unicode's
+    /// composed form, since a zip keeps a name as the disk gave it.
     /// </summary>
     public sealed class ArchiveListing
     {
-        public ArchiveEntry? FileAt(string inside) => null;
+        private readonly Dictionary<string, ArchiveEntry> _files = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _folders = new(StringComparer.Ordinal);
 
-        public bool HoldsAnything(string inside) => false;
+        /// <summary>The entry for a path inside the course (<c>/</c> between parts), or null.</summary>
+        public ArchiveEntry? FileAt(string inside) =>
+            _files.TryGetValue(inside.Normalize(NormalizationForm.FormC), out var entry) ? entry : null;
 
-        public static ArchiveListing? Read(string zipPath) => null;
+        /// <summary>Whether anything at all is listed at this path: a file, or a folder with something in it.</summary>
+        public bool HoldsAnything(string inside)
+        {
+            string key = inside.Normalize(NormalizationForm.FormC);
+            return _files.ContainsKey(key) || _folders.Contains(key);
+        }
+
+        /// <summary>
+        /// The listing of the zip at <paramref name="zipPath"/>, or null when it
+        /// cannot be read (missing, cut short, not a zip): then nothing is
+        /// known to be in it. A zip records local time to the even second;
+        /// <see cref="ZipArchiveEntry.LastWriteTime"/> reads it with this
+        /// computer's offset, kept here in UTC.
+        /// </summary>
+        public static ArchiveListing? Read(string zipPath)
+        {
+            try
+            {
+                var listing = new ArchiveListing();
+                using var archive = ZipFile.OpenRead(zipPath);
+                foreach (var entry in archive.Entries)
+                {
+                    string name = entry.FullName.Replace('\\', '/');
+                    int first = name.IndexOf('/');
+                    if (first < 0) continue; // nothing inside the course folder
+                    string inside = name[(first + 1)..].Normalize(NormalizationForm.FormC);
+                    bool isAFolder = inside.EndsWith('/');
+                    inside = inside.TrimEnd('/');
+                    if (inside.Length == 0) continue;
+                    if (isAFolder) listing._folders.Add(inside);
+                    else listing._files[inside] = new ArchiveEntry(entry.Length, entry.LastWriteTime.UtcDateTime);
+                    for (int slash = inside.LastIndexOf('/'); slash > 0; slash = inside.LastIndexOf('/', slash - 1))
+                        listing._folders.Add(inside[..slash]);
+                }
+                return listing;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
     }
+
+    /// <summary>
+    /// Whether the archive made first holds this file of the set-aside copy
+    /// as it is now (the mac's <c>heldByTheArchive</c>): its listing carries
+    /// the path with the same size, the time the zip recorded is within
+    /// <see cref="ZipTimeRoundingSeconds"/> of the file's last write time, and
+    /// neither the file's creation nor its last write time is at or after
+    /// <paramref name="archiveBegan"/>. Decided by what the archive HOLDS,
+    /// never by a clock alone: a file moved, copied or dragged in after the
+    /// zip read the folder keeps its old times but is not in the listing.
+    /// Times compared in UTC.
+    /// </summary>
+    internal static bool HeldByTheArchive(string inside, FileInfo file, ArchiveListing? listing, DateTime? archiveBegan)
+    {
+        if (listing?.FileAt(inside) is not { } entry) return false;
+        if (file.Length != entry.Size) return false;
+        DateTime changed = file.LastWriteTimeUtc;
+        if (entry.RecordedUtc is not { } recorded || Math.Abs((recorded - changed).TotalSeconds) > ZipTimeRoundingSeconds) return false;
+        if (archiveBegan is { } began)
+        {
+            DateTime made = file.CreationTimeUtc;
+            if (made >= began || changed >= began) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Whether a name is one a backup leaves out that a restore keeps wherever below the course's top it finds it (the mac's <c>isLeftOutAndKeptAtAnyDepth</c>; Russell's ruling of 2026-11-25 on #909 and #911).</summary>
+    internal static bool IsLeftOutAndKeptAtAnyDepth(string name) => LeftOutNamesKeptAtAnyDepth.Contains(name);
+
+    /// <summary>What a walk of the set-aside copy sees of each entry (<see cref="FileSystemInfo"/> attributes); a test may skip more.</summary>
+    private static readonly EnumerationOptions EveryEntry = new()
+    {
+        AttributesToSkip = 0, IgnoreInaccessible = false, RecurseSubdirectories = false, ReturnSpecialDirectories = false,
+    };
+
+    /// <summary>
+    /// What of the set-aside copy <paramref name="aside"/> the archive may not
+    /// hold, as paths inside the course with <c>/</c> (the mac's
+    /// <c>keepWhatTheArchiveMayNotHold</c>'s walk). A link or junction is
+    /// never followed (<see cref="UndoLinks.Look(string)"/>, the one
+    /// "is this a link?"): one the listing does not hold is picked as the
+    /// link, its target never touched. A name in
+    /// <see cref="LeftOutNamesKeptAtAnyDepth"/> is picked whole and not looked
+    /// inside; a name in <see cref="LeftOutNamesMadeAgain"/>, or a path at or
+    /// inside a <paramref name="leftOutOnPurpose"/> folder
+    /// (<see cref="UndoOp.PartInside"/>), is passed over: it goes with
+    /// the copy. Every other file, hidden ones included, is picked unless
+    /// <see cref="HeldByTheArchive"/>. With no listing every file is picked.
+    /// </summary>
+    internal static List<string> WhatTheArchiveMayNotHold(string aside, ArchiveListing? listing, DateTime? archiveBegan, IReadOnlyList<string> leftOutOnPurpose)
+    {
+        var picked = new List<string>();
+        var pending = new Stack<(string Folder, string Inside)>();
+        pending.Push((aside, ""));
+        while (pending.Count > 0)
+        {
+            var (folder, folderInside) = pending.Pop();
+            FileSystemInfo[] entries;
+            // A folder that cannot be listed is passed over, as the mac's walk passes it over (parked: 873-3b2's notes).
+            try { entries = new DirectoryInfo(folder).GetFileSystemInfos("*", EveryEntry); }
+            catch (Exception) { continue; }
+            Array.Sort(entries, (one, other) => string.CompareOrdinal(one.Name, other.Name));
+            foreach (var entry in entries)
+            {
+                string inside = folderInside.Length == 0 ? entry.Name : folderInside + "/" + entry.Name;
+                if (IsLeftOutAndKeptAtAnyDepth(entry.Name))
+                {
+                    picked.Add(inside);
+                    continue;
+                }
+                if (LeftOutNamesMadeAgain.Contains(entry.Name) || IsInsideAny(inside, leftOutOnPurpose)) continue;
+                if (UndoLinks.Look(entry.FullName) == UndoLinks.What.Link)
+                {
+                    // An archive never holds a link (CourseArchiver skips a linked folder): kept as the link unless listed.
+                    if (listing?.HoldsAnything(inside) != true) picked.Add(inside);
+                    continue;
+                }
+                if (entry is DirectoryInfo)
+                {
+                    pending.Push((entry.FullName, inside));
+                    continue;
+                }
+                if (!HeldByTheArchive(inside, (FileInfo)entry, listing, archiveBegan)) picked.Add(inside);
+            }
+        }
+        return picked;
+    }
+
+    /// <summary>Whether a path inside the course is one of <paramref name="folders"/> or inside one, by the one comparison (<see cref="UndoOp.PartInside"/>).</summary>
+    private static bool IsInsideAny(string inside, IReadOnlyList<string> folders)
+    {
+        foreach (string folder in folders)
+            if (UndoOp.PartInside(folder, inside) is not null) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Moves each of <paramref name="picked"/> (paths inside the set-aside
+    /// copy <paramref name="aside"/>, which are paths inside the course) by a
+    /// rename on the courses' volume to the same path inside a new folder
+    /// <c>courses\_backups\&lt;CODE&gt;\&lt;CODE&gt; not in the archive &lt;stamp&gt;</c>
+    /// (then <c> (2)</c> and on), never over anything (the mac's
+    /// <c>keepInANotInTheArchiveFolderSayingWhich</c>; 3c names what moved).
+    /// Returns where, inside the working folder, or null when nothing was
+    /// picked or nothing reached it; whether everything moved, so the copy
+    /// may be removed; and which moved, in their order. Nothing picked: no
+    /// folder made.
+    /// </summary>
+    internal static (string? KeptAt, bool EverythingMoved, List<string> Moved) KeepInANotInTheArchiveFolderSayingWhich(
+        IReadOnlyList<string> picked, string aside, string courseCode, string courses, string stamp)
+    {
+        var moved = new List<string>();
+        if (picked.Count == 0) return (null, true, moved);
+        string? folder = UnusedPlaceInTheBackupsFolder(courseCode, NotInTheArchiveName(courseCode), courses, stamp);
+        if (folder is null) return (null, false, moved);
+        try { Directory.CreateDirectory(folder); }
+        catch (Exception) { return (null, false, moved); }
+        bool everythingMoved = true;
+        foreach (string inside in picked)
+        {
+            string destination = Absolute(inside, folder);
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                CourseRestorer.MoveEntry(Absolute(inside, aside), destination);
+                moved.Add(inside);
+            }
+            catch (Exception)
+            {
+                everythingMoved = false;
+            }
+        }
+        // A folder nothing reached is never named: the files are still in the copy, which is kept.
+        if (moved.Count == 0) return (null, false, moved);
+        return (InsideTheWorkingFolder(folder, courses), everythingMoved, moved);
+    }
+
+    /// <summary><see cref="KeepInANotInTheArchiveFolderSayingWhich"/> without which moved (the mac's <c>keepInANotInTheArchiveFolder</c>).</summary>
+    internal static (string? KeptAt, bool EverythingMoved) KeepInANotInTheArchiveFolder(
+        IReadOnlyList<string> picked, string aside, string courseCode, string courses, string stamp)
+    {
+        var kept = KeepInANotInTheArchiveFolderSayingWhich(picked, aside, courseCode, courses, stamp);
+        return (kept.KeptAt, kept.EverythingMoved);
+    }
+
+    /// <summary>The archive a record names, in the course's backups folder where <see cref="CourseArchiver"/> writes it (the mac's <c>archiveNamed</c>), or null.</summary>
+    internal static string? ArchiveNamed(RestoreRecord record, string courses) =>
+        record.Archive is { Length: > 0 } name
+            ? Path.Combine(CourseArchiver.BackupsDirectory(courses, record.Course), Path.GetFileName(name))
+            : null;
 
     // ---- One restore
 
@@ -226,6 +426,14 @@ public static class RestoreSwap
             Computer = ThisComputer.Id,
             Owner = Assist.WorkLease.LeaseBody(withStart: true),
         };
+        if (archivedFirst is not null)
+        {
+            // Sequence 7: when the archive began, rounded DOWN, and what it left out on purpose, by the
+            // archive's own rule (CourseArchiver.PlantoirAddOnsIn), so this restore and a settle judge alike.
+            if (archiveBegan is { } began) record.ArchiveBegan = RestoreRecord.MomentTextRoundedDown(began);
+            var leftOut = CourseArchiver.PlantoirAddOnsIn(Path.Combine(courses, courseCode));
+            if (leftOut.Count > 0) record.LeftOutOnPurpose = leftOut;
+        }
         Directory.CreateDirectory(staging); // the staging folder, made under the hold
         try
         {
@@ -265,7 +473,7 @@ public static class RestoreSwap
             RemoveStaging(staging);
             throw;
         }
-        return SwapWithItsWayBack(moves, courses, courseCode, staging, hooks, record);
+        return SwapWithItsWayBack(moves, courses, courseCode, staging, hooks, record, archivedFirst);
     }
 
     /// <summary>
@@ -296,7 +504,8 @@ public static class RestoreSwap
     /// back says <c>leftAsItWas</c>, with where newcomers were kept; one that
     /// does not keeps the set-aside copy and says <c>stoppedPartWay</c>.
     /// </summary>
-    internal static Restored SwapWithItsWayBack(IReadOnlyList<Move> moves, string courses, string courseCode, string staging, Hooks hooks, RestoreRecord record)
+    internal static Restored SwapWithItsWayBack(IReadOnlyList<Move> moves, string courses, string courseCode, string staging, Hooks hooks, RestoreRecord record,
+        string? archivedFirst = null)
     {
         string course = Path.Combine(courses, courseCode);
         try
@@ -333,7 +542,7 @@ public static class RestoreSwap
             var keptAside = KeepTheSetAside(staging, courseCode, courses, stamp);
             throw new Failure.StoppedPartWay(keptAside.Path, keptAside.HoldsSomethingToOpen);
         }
-        var finished = FinishAfterTheCommit(staging, record, courses, hooks);
+        var finished = FinishAfterTheCommit(staging, record, courses, hooks, archivedFirst);
         return new Restored(moves.Count, LeftTidyingForLater: !finished.Tidied, finished.KeptWhatWasReplacedAt, finished.KeptWhatTheArchiveMayNotHoldAt);
     }
 
@@ -366,6 +575,11 @@ public static class RestoreSwap
     /// again if kept for reference; then, when the record keeps what was
     /// replaced, the set-aside copy moved whole to
     /// <c>courses\_backups\&lt;CODE&gt;\&lt;CODE&gt; as it was before restoring again &lt;stamp&gt;</c>;
+    /// otherwise every file of it the archive made first does not hold, and
+    /// every name backups leave out below the top, moved to
+    /// <c>&lt;CODE&gt; not in the archive &lt;stamp&gt;</c> at its path inside the
+    /// course (<see cref="WhatTheArchiveMayNotHold"/>, the listing of
+    /// <paramref name="liveArchive"/> or of the archive the record names);
     /// then the copy removed and the staging folder.
     ///
     /// <para><b>Nothing is removed that is not known to be somewhere else.</b>
@@ -373,7 +587,7 @@ public static class RestoreSwap
     /// copy and its <c>done</c> record stay in the staging folder for the next
     /// reading (the mac's fix review I-a).</para>
     /// </summary>
-    internal static Finished FinishAfterTheCommit(string staging, RestoreRecord record, string courses, Hooks hooks)
+    internal static Finished FinishAfterTheCommit(string staging, RestoreRecord record, string courses, Hooks hooks, string? liveArchive = null)
     {
         string course = Path.Combine(courses, record.Course);
         // A restored course no longer holds what a stopped rename of its word for a unit was part way through (#158).
@@ -381,22 +595,36 @@ public static class RestoreSwap
         CourseRestorer.LockAgainIfKeptForReference(course);
         string aside = Path.Combine(staging, AsideName);
         string? keptAt = null;
+        string? notInTheArchiveAt = null;
         if (ItemExists(aside))
         {
+            string stamp = DateTime.Now.ToString(ArchivedItem.StampFormat, System.Globalization.CultureInfo.InvariantCulture);
             if (record.KeepsWhatWasReplaced == true)
             {
-                string stamp = DateTime.Now.ToString(ArchivedItem.StampFormat, System.Globalization.CultureInfo.InvariantCulture);
                 string? kept = MoveToTheBackupsFolder(aside, record.Course, KeptBeforeRestoringAgainName(record.Course), courses, stamp);
                 // A keep that fails removes nothing: the copy and the done record stay for the next reading.
                 if (kept is null) return new Finished(Tidied: false, KeptWhatWasReplacedAt: null, KeptWhatTheArchiveMayNotHoldAt: null);
                 keptAt = InsideTheWorkingFolder(kept, courses);
             }
-            // Otherwise 873-3b2 keeps here what the archive's own listing does not hold, before the copy is removed.
+            else
+            {
+                // What the archive HOLDS, read from its own listing: the live restore's archive, or the one the
+                // record names for a settle (873-4c). No archive, or one that does not read: every file is kept.
+                string? archive = liveArchive ?? ArchiveNamed(record, courses);
+                ArchiveListing? listing = archive is null ? null : ArchiveListing.Read(archive);
+                DateTime? began = record.ArchiveBegan is { } text ? RestoreRecord.ParsedMoment(text) : null;
+                var picked = WhatTheArchiveMayNotHold(aside, listing, began, record.LeftOutOnPurpose ?? []);
+                var gathered = KeepInANotInTheArchiveFolder(picked, aside, record.Course, courses, stamp);
+                notInTheArchiveAt = gathered.KeptAt;
+                // Nothing of the copy is removed while anything picked is still in it.
+                if (!gathered.EverythingMoved)
+                    return new Finished(Tidied: false, KeptWhatWasReplacedAt: null, KeptWhatTheArchiveMayNotHoldAt: notInTheArchiveAt);
+            }
         }
         if (ItemExists(aside) && !RemoveUnlocking(aside))
-            return new Finished(Tidied: false, KeptWhatWasReplacedAt: keptAt, KeptWhatTheArchiveMayNotHoldAt: null);
+            return new Finished(Tidied: false, KeptWhatWasReplacedAt: keptAt, KeptWhatTheArchiveMayNotHoldAt: notInTheArchiveAt);
         RemoveStaging(staging);
-        return new Finished(Tidied: !ItemExists(staging), KeptWhatWasReplacedAt: keptAt, KeptWhatTheArchiveMayNotHoldAt: null);
+        return new Finished(Tidied: !ItemExists(staging), KeptWhatWasReplacedAt: keptAt, KeptWhatTheArchiveMayNotHoldAt: notInTheArchiveAt);
     }
 
     // ---- Holding the course

@@ -122,10 +122,17 @@ public static class CourseRestorer
         if (CourseActivity.FolderRenameRefusal(workingFolder, item.CourseCode) is { } renaming)
             throw new RestoreException(renaming);
         string? archivedFirst = null;
+        DateTime? archiveBegan = null;
         if (current is not null)
+        {
+            // The moment the archive begins, taken just before it: a file of the course written after it may not
+            // be in the archive, so the restore keeps it rather than removing it with the copy it sets aside.
+            archiveBegan = DateTime.UtcNow;
             archivedFirst = CourseArchiver.ArchiveCourseWithoutRemoving(current, coursesDirectory);
-        // RestoreBackup's one call, told whether the course was archived first, so a stop says where it is.
-        var restored = RestoreWholeCourseFrom(item.FilePath, item.CourseCode, coursesDirectory, RestoreSwap.Hooks.Real, archivedFirst: archivedFirst);
+        }
+        // RestoreBackup's one call, told whether the course was archived first and when, so a stop says where it is.
+        var restored = RestoreWholeCourseFrom(item.FilePath, item.CourseCode, coursesDirectory, RestoreSwap.Hooks.Real,
+            archivedFirst: archivedFirst, archiveBegan: archiveBegan);
         ActivityTrail.Note(ActivityTrail.Event.CourseRestoredFromABackup,
             RestoredTrailLine(item, archivedFirst, coursesDirectory));
         return restored;

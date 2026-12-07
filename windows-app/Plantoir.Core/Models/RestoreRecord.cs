@@ -40,9 +40,9 @@ public sealed class RestoreRecord
     [JsonPropertyName("journalStep")] public string? JournalStep { get; set; }
     /// <summary>True when no archive was made of a course folder that is there, decided under the hold when the moves are planned (873-3b1); never written false. Absent reads as false.</summary>
     [JsonPropertyName("keepsWhatWasReplaced")] public bool? KeepsWhatWasReplaced { get; set; }
-    /// <summary>873-3b's; read, never written here.</summary>
+    /// <summary>What the archive made first left out on purpose, paths inside the course (<see cref="CourseArchiver.PlantoirAddOnsIn"/>), written in the unpacking record; absent when none or no archive (873-3b2).</summary>
     [JsonPropertyName("leftOutOnPurpose")] public List<string>? LeftOutOnPurpose { get; set; }
-    /// <summary>873-3b's; read, never written here.</summary>
+    /// <summary>When the archive made first began, <see cref="MomentTextRoundedDown"/>, written in the unpacking record; absent with no archive (873-3b2).</summary>
     [JsonPropertyName("archiveBegan")] public string? ArchiveBegan { get; set; }
     /// <summary>873-4's; read, never written here.</summary>
     [JsonPropertyName("writtenAfter")] public string? WrittenAfter { get; set; }
@@ -57,6 +57,23 @@ public sealed class RestoreRecord
     /// <summary>A moment as a record writes it (the mac's <c>momentText</c>): ISO 8601, fractional seconds, UTC.</summary>
     public static string MomentText(DateTime moment) =>
         moment.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// A moment to the millisecond, rounded DOWN (the mac's
+    /// <c>momentTextRoundedDown</c>), so a file written in that millisecond is
+    /// judged written after it: the side that keeps.
+    /// </summary>
+    public static string MomentTextRoundedDown(DateTime moment)
+    {
+        DateTime utc = moment.ToUniversalTime();
+        return MomentText(new DateTime(utc.Ticks - utc.Ticks % TimeSpan.TicksPerMillisecond, DateTimeKind.Utc));
+    }
+
+    /// <summary>A moment a record wrote (either app's ISO 8601), in UTC, or null when it does not read (the mac's <c>parsedMoment</c>).</summary>
+    public static DateTime? ParsedMoment(string text) =>
+        DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var moment)
+            ? moment.UtcDateTime
+            : null;
 
     /// <summary>The record as JSON, keys as the contract names them.</summary>
     public string ToJson() => JsonSerializer.Serialize(this, Options);

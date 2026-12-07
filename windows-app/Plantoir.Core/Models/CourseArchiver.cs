@@ -345,7 +345,9 @@ public static class CourseArchiver
     public static void ZipFolder(string folderPath, string archivePath)
     {
         string rootName = Path.GetFileName(folderPath.TrimEnd(Path.DirectorySeparatorChar));
-        var leftOut = PlantoirAddOnsIn(folderPath);
+        var leftOut = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string inside in PlantoirAddOnsIn(folderPath))
+            leftOut.Add(Path.Combine(folderPath, inside.Replace('/', Path.DirectorySeparatorChar)));
         try
         {
             using var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create);
@@ -358,15 +360,23 @@ public static class CourseArchiver
         }
     }
 
-    /// <summary>The full paths of the folders under <c>.obsidian\plugins</c> that carry Plantoir's marker; none when either folder is a link.</summary>
-    private static HashSet<string> PlantoirAddOnsIn(string folderPath)
+    /// <summary>
+    /// What an archive of <paramref name="folderPath"/> leaves out on purpose
+    /// (the mac's <c>WholeCourseRestore.leftOutOnPurpose</c>): the folders
+    /// under <c>.obsidian\plugins</c> that carry Plantoir's marker, as paths
+    /// inside the folder with <c>/</c>; none when either folder is a link.
+    /// The ONE rule: <see cref="ZipFolder"/> leaves them out, and a restore
+    /// archived first records them as <c>leftOutOnPurpose</c> (873-3b2).
+    /// </summary>
+    internal static List<string> PlantoirAddOnsIn(string folderPath)
     {
-        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var paths = new List<string>();
         string settings = Path.Combine(folderPath, ObsidianAddOns.SettingsFolderName);
         string plugins = Path.Combine(settings, "plugins");
         if (ObsidianFigureAddOns.KindOf(settings) != ObsidianFigureAddOns.EntryKind.Directory) return paths;
         if (ObsidianFigureAddOns.KindOf(plugins) != ObsidianFigureAddOns.EntryKind.Directory) return paths;
-        foreach (string name in ObsidianFigureAddOns.PlantoirAddOnFolders(plugins)) paths.Add(Path.Combine(plugins, name));
+        foreach (string name in ObsidianFigureAddOns.PlantoirAddOnFolders(plugins))
+            paths.Add(ObsidianAddOns.SettingsFolderName + "/plugins/" + name);
         return paths;
     }
 
