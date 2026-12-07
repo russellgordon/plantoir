@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Conditions;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
 using FlaUI.Core.Tools;
@@ -91,8 +92,19 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         catch (System.Runtime.InteropServices.COMException) { return ""; }
     }
 
+    /// <summary>
+    /// One look inside <paramref name="window"/>; a look the tree refuses
+    /// (E_UNEXPECTED while a window rebuilds its content, as window 2 does when
+    /// the rename ends) is "not yet", as <c>DrivenApp.FirstOrNullOnce</c> treats it.
+    /// </summary>
+    private static AutomationElement? FirstIn(AutomationElement window, Func<ConditionFactory, ConditionBase> condition)
+    {
+        try { return window.FindFirstDescendant(condition); }
+        catch (System.Runtime.InteropServices.COMException) { return null; }
+    }
+
     private static AutomationElement In(AutomationElement window, string automationId, string describedAs) =>
-        Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByAutomationId(automationId)), Patience).Result
+        Retry.WhileNull(() => FirstIn(window, cf => cf.ByAutomationId(automationId)), Patience).Result
         ?? throw new InvalidOperationException($"Never found {describedAs} (automation id '{automationId}').");
 
     /// <summary>
@@ -123,11 +135,15 @@ public sealed class RenameFolderBusyUiTests : IDisposable
     private void PressRestoreFromBackup(AutomationElement window, string backupName)
     {
         var group = In(window, "backupsGroup", "the Backups group");
-        if (group.Patterns.ExpandCollapse.IsSupported
-            && group.Patterns.ExpandCollapse.Pattern.ExpandCollapseState.Value != ExpandCollapseState.Expanded)
-            group.Patterns.ExpandCollapse.Pattern.Expand();
+        try
+        {
+            if (group.Patterns.ExpandCollapse.IsSupported
+                && group.Patterns.ExpandCollapse.Pattern.ExpandCollapseState.Value != ExpandCollapseState.Expanded)
+                group.Patterns.ExpandCollapse.Pattern.Expand();
+        }
+        catch (System.Runtime.InteropServices.COMException) { }   // the row's click below says whether it is reachable
         ClickIn(window, "backup-" + backupName, "the backup's sidebar row");
-        var restore = Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByName("Restore…").And(cf.ByControlType(ControlType.Button))),
+        var restore = Retry.WhileNull(() => FirstIn(window, cf => cf.ByName("Restore…").And(cf.ByControlType(ControlType.Button))),
                                       Patience).Result;
         Assert.True(restore is not null, "the backup's pane shows no Restore… button");
         restore!.AsButton().Invoke();
@@ -191,17 +207,20 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         Assert.True(Retry.WhileFalse(() => app.FindOrNull("renameFolderDialog", TimeSpan.Zero) is null,
                                      TimeSpan.FromSeconds(60)).Result, "window 1's Rename sheet never closed");
 
-        // Restore from Backup… asks its question, which the test cancels; the backup's pane is still showing.
-        Retry.WhileNull(() => second!.FindFirstDescendant(cf => cf.ByName("Restore…").And(cf.ByControlType(ControlType.Button))),
-                        Patience).Result!.AsButton().Invoke();
+        // Restore from Backup… asks its question, which the test cancels. The
+        // rename's end rebuilds window 2's content, so window 2 is found again
+        // and its backup row selected again.
+        var secondAfter = Retry.WhileNull(() => SecondWindow(app), Patience).Result;
+        Assert.True(secondAfter is not null, "window 2 was not found again after the rename");
+        PressRestoreFromBackup(secondAfter!, backupName);
         var question = Retry.WhileNull(() =>
         {
-            var dialog = DialogIn(second!);
-            return dialog?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton")) is not null ? dialog : null;
+            var dialog = DialogIn(secondAfter!);
+            return dialog is not null && FirstIn(dialog, cf => cf.ByAutomationId("PrimaryButton")) is not null ? dialog : null;
         }, Patience).Result;
         Assert.True(question is not null, "Restore from Backup… did not ask its question after the rename");
-        question!.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.AsButton().Invoke();
-        Assert.True(Retry.WhileFalse(() => DialogIn(second!) is null, Patience).Result, "Cancel left the question up");
+        In(question!, "CloseButton", "the question's Cancel").AsButton().Invoke();
+        Assert.True(Retry.WhileFalse(() => DialogIn(secondAfter!) is null, Patience).Result, "Cancel left the question up");
 
         // Save goes ahead: the claim is the course's, in every window. Window 2
         // shows the backup now, so Save is pressed in window 1's settings.
