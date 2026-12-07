@@ -11509,7 +11509,12 @@ feature can fail in.
 
 The second way a reference course is made, and the one a teacher reaches for
 first: **File ▸ Import Courses for Reference…**, point at the folder last
-year's classes were kept in, tick what you want, press Import. It is route 1
+year's classes were kept in, tick what you want, press Import. A row names the
+course's code, name, sections and pages (`wording.courseSectionsAndPages`) and
+never its size, from any source, and the copy shows a bar under "Copying …"
+with no byte count: Russell, 2026-12-07, "Remove it too." (785b-7; the
+contract's `courseSummary` and `copiedSoFar` are said on Windows only until
+its piece `2026-12-07-windows-no-backup-shows-a-size`). It is route 1
 with a different SOURCE, and it ends in route 1's code —
 `ReferenceCopier.makeIntoAReferenceCourse` — so the neutralisation, the marker,
 the year and the lock happen in exactly one place. A second copy of that
@@ -12819,7 +12824,8 @@ Replace It… first asks whether the course can be replaced at all (it must be
 a reference course, not previewing or being copied, and not open in
 Obsidian), and says why not where the door says its other problems. Then the
 warning, a facts sheet since #834: title `wording.title`, the sentence
-`wording.message`, and rows for the sections, pages and size, the day the
+`wording.message`, and rows for the sections and pages (no size since
+785b-7: Russell, 2026-12-07, "Remove it too."), the day the
 folder was made (absent when it cannot be read), the name the backup will
 have in Backups (the folder's), and that restoring that backup undoes it
 (plan review M9). No button is the default, so Return does nothing, and

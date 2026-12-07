@@ -22,8 +22,6 @@ keywords:
 - go back
 - delete backup
 - all backups
-- disk space
-- storage
 description: A backup is a copy of a whole course saved at one moment. You can make one, see the ones Plantoir made, restore one, and delete the ones you no longer need.
 ---
 A backup is a copy of a whole course, saved at one moment. You can make one whenever you like, and Plantoir makes some by itself. Restoring a backup puts the course back as it was at that moment. Some backups can put back one section alone.

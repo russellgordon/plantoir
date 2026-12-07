@@ -156,7 +156,7 @@ final class ReferenceReplacerTests: XCTestCase {
         XCTAssertEqual(ReferenceReplaceWording.message, wording["message"] as? String)
         XCTAssertEqual(ReferenceReplaceWording.beingReplacedLabel, wording["beingReplacedLabel"] as? String)
         XCTAssertEqual(
-            ReferenceReplaceWording.beingReplacedValue(sections: "{sections}", pages: "{pages}", size: "{size}"),
+            ReferenceReplaceWording.beingReplacedValue(sections: "{sections}", pages: "{pages}"),
             wording["beingReplacedValue"] as? String
         )
         XCTAssertEqual(ReferenceReplaceWording.keptOnLabel, wording["keptOnLabel"] as? String)
@@ -215,7 +215,12 @@ final class ReferenceReplacerTests: XCTestCase {
             ReferenceReplaceWording.beingReplacedLabel, ReferenceReplaceWording.keptOnLabel,
             ReferenceReplaceWording.backedUpLabel, ReferenceReplaceWording.toUndoLabel,
         ])
-        XCTAssertTrue(warning.question.rows[0].value.hasPrefix("1 section, 2 pages, "), warning.question.rows[0].value)
+        XCTAssertEqual(
+            warning.question.rows[0].value,
+            ReferenceReplaceWording.beingReplacedValue(
+                sections: ReferenceReplaceWording.sections(1), pages: ReferenceReplaceWording.pages(2)
+            )
+        )
         XCTAssertEqual(warning.question.rows[2].value, ReferenceReplaceWording.backedUpValue(folder: "ICS3U-2025"))
         XCTAssertEqual(warning.question.rows[3].value, ReferenceReplaceWording.toUndoValue)
         XCTAssertEqual(warning.question.action, ReferenceReplaceWording.confirmButton)
@@ -229,7 +234,7 @@ final class ReferenceReplacerTests: XCTestCase {
     /// With no day to say, the "Kept on" row is absent, never blank (#834).
     func testWithNoDateTheKeptOnRowIsAbsent() {
         let rows: [FactsQuestionRow] = ReferenceReplaceWording.rows(
-            sections: "1 section", pages: "2 pages", size: "4 KB", date: nil, folder: "ICS3U-2025"
+            sections: "1 section", pages: "2 pages", date: nil, folder: "ICS3U-2025"
         )
         var labels: [String] = []
         for row in rows {

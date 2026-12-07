@@ -8,6 +8,8 @@ Mac: no backup shows a size anywhere: no Size column, no summary above All Backu
 
 ## For documentation 12
 
+Added 2026-12-07, the reference doors: Windows removes the course size from Import for Reference's rows (says `importing.wording.courseSectionsAndPages`, held open in `NamedGapLedger` under #785 until then) and the `copiedSoFar` line from its copy, then removes `courseSummary` and `copiedSoFar` from the contract (said on Windows only since this piece, marked in `importing.wording.rule`). Windows does not ask Replace's question yet, so `replacing.wording.beingReplacedValue` ("{sections}, {pages}") reaches it with #826. Line added to `vm-tools/briefs/2026-12-07-windows-no-backup-shows-a-size.md` (vm-tools da5f424).
+
 Owed by Windows (twin piece `2026-12-07-windows-no-backup-shows-a-size.md`): Windows shows no backup size either. It removes `backups.sizeCases` from `contracts/course-management.json`, the two `assist-wording.json` keys `backupSizeCouldNotBeRead` and `backupSizeCouldNotBeReadShort`, and the Mac's two kept constants (`AssistWording.backupSizeCouldNotBeRead`, `backupSizeCouldNotBeReadShort`, and their two lines in `AssistContract.swift`), then regenerates `assist-wording.json` on the Mac. Windows tests that read a key kept for it (unchanged by this piece): `BackupsContractTests.CourseManagement_Backups_SizeCases` (`sizeCases`) and `BackupsContractTests.TheSizeWordingIsTheContracts` (the two wording keys). No Windows test reads a key removed here (`sizeIsLogical`, `sizeIsLogicalWhy`, `keptFoldersCounted`, `keptFoldersCountedWhy`, `restoreWholeCourse.wording.keptFoldersTake`): only a comment in `windows-app/Plantoir.Core/Models/BackupSizes.cs` names `backups.sizeIsLogical`. `documentation/12-windows-app.md` 7098 still describes Windows' size display; the twin rewrites it.
 
 ## Base
@@ -21,7 +23,9 @@ Read live on 2026-12-07 (the pages' JSON at developer.apple.com):
 - "Lists and tables", macOS: "When it provides value, let people click a column heading to sort a table view based on that column." Decided: Course and Made stay sortable, Made By stays unsortable, nothing new is sortable; the Size column, whose value is gone, goes with its sort. Content: "Keep item text succinct so row content is comfortable to read." Decided: the three columns keep no set widths and share the room.
 - "Sidebars": "If you need to include two levels of hierarchy in a sidebar, use succinct, descriptive labels to title each group. To help keep labels short, omit unnecessary words." Decided: the Backups group's title is "Backups" alone, written as Archived's header is (`Text("Backups").accessibilityIdentifier("backupsGroup")`).
 
-No new control, sentence, column or alert; no invisible control.
+- Reference doors (Russell's ruling 4): the import sheet's rows and the Replace question's "Being replaced" row lose only the size. "Lists and tables", read live 2026-12-07: "Keep item text succinct so row content is comfortable to read." Decided: the row keeps code, name, sections and pages and drops the size; the copy keeps its bar and its "Copying …" line and drops the byte count; no row, column or control added.
+
+No new control, sentence, column or alert; no invisible control. The one new contract key, `courseSectionsAndPages`, is the old row's own pattern without `{size}`, so the Mac's sentence stays in the contract.
 
 ## Places removed
 
@@ -41,6 +45,10 @@ All in the code commit aa5f51ffe unless named.
 - Tests: `BackupSpaceTests` six measuring tests removed, the confirmation and trail tests keep holds and names only; `BackupRowSortTests` becomes `testTheTableOpensNewestFirstAndSortsByCourseAndMade` (with Made ascending); `AccessibilityTreeTests.testTheBackupsTotalKeepsTheSidebarsMargin` removed; `CourseManagementContractTests` loses the `sizeIsLogical` assert and `testTheSizeCasesAreCountedAsTheContractSays`; `RestoreWholeCourseContractTests` loses the `keptFoldersTake` assert and checks a kept folder locally (a folder, never a link); `DoorCourseHoldTests` drops `sizes: [:]`; `ContainerIdentifiersUITests.testTheBackupsHeaderKeepsItsTotalsIdentifier` and its class-comment sentence removed (UI class: not run here, the gate runs it).
 - Doc 09: section renamed "Backups: deleting several (#242)"; the space paragraphs are one paragraph "No backup shows a size (785b-7)" plus an "All Backups" paragraph without sizes; `sizeCases` line; kept folders counted nowhere; `backupsTotal` closing sentence.
 
+## Reference doors (ruling 4), second round
+
+All in one code commit after tests-first ec9320000. Four places removed: (1) `ImportCoursesForReferenceSheet` row summary's size (now `courseSectionsAndPages`); (2) the sheet's copy line `copiedSoFar` ("489 MB of 489 MB") under the bar; (3) `ReferenceReplaceWording.beingReplacedValue`/`rows` lose `size:` (the Replace question's "Being replaced" row, also reached by the assistant through the same `ReferenceReplacer.offer`); (4) Help: `import-for-reference.md` step 3 and `replace-reference-course.md`'s Being replaced line. Measuring code removed: `ReferenceImportWording.courseSummary`, `copiedSoFar`, and the size line in `ReferenceReplacer.offer`. Stays (a rule or a record, not shown as the course's size): `ReferenceImportWording.size` for `zipNeedsMoreRoom` (free space) and Copy a Page (another door); the progress bar's bytes (the bar's value, no number shown); `ReferenceReplacer.counting`'s bytes for the "replaced" trail line (a record of the write, not on screen). No tooltip or accessibility label carried a size (the row and the line were plain `Text`s). Contract: `courseSectionsAndPages` added; `beingReplacedValue` is "{sections}, {pages}" and `replacing.wording.rule` no longer explains `{size}` (no Windows file reads either); `courseSummary` and `copiedSoFar` KEPT, Windows only (Windows `ReferenceImportTests.EverySentenceIsTheContracts` compares them), marked in `importing.wording.rule`; `NamedGapLedger` gains one entry for `courseSectionsAndPages` (#785) so that Windows test stays green. Leftovers: `backups.teacherBackupsPrunedWhy` reworded (no test on either platform pinned the old words; doc 09 13891 and 14348 quote it as history and are left); `backups.md` front matter loses "disk space" and "storage" (nothing on the page is about them). Tests: `NoBackupShowsASizeTests` gains `testTheReferenceDoorsNameNoCourseSize`, `testTheContractCarriesNoReferenceCourseSize` and a `teacherBackupsPrunedWhy` assert; the Help test gains the keywords and the two reference pages. Doc 09: the import and Replace paragraphs say no size. Must-fail M6 to M9.
+
 ## Checked, no size
 
 The Archived section and pane; the restore questions (`RestoreWholeCourseWording.confirm*`, `OneSectionRestore`); the assistant and MCP server (backup names only; no tool result carries a size); Import for Reference's and Replace's lists show the COURSE's size (parked by the brief, left as it is).
@@ -59,6 +67,8 @@ Free-space checks (`WholeCourseRestore.spaceShortfall`, `sizeText`, `zipNeedsMor
 - After the code: the nine classes, 152 tests, 0 failures, `** TEST SUCCEEDED **` (NoBackupShowsASize 4, BackupSpace 9, BackupRowSort 1, CourseManagementContract 18, RestoreWholeCourseContract 8, AccessibilityTree 10, DoorCourseHold 23, AssistContract 12, SharedRulesContract 67). The UI target compiled in the same build.
 - `/usr/bin/python3 -I -B help/build_help.py --check`: 0 failures, 3 warnings (all on other pages: start-of-year sentence length, `rollOverToANewYear`, `rollOverButton`). Every `help/tests/test_*.py`: OK (8 files).
 
+- Reference doors round: tests-first ec9320000 seen red on the code before it (`testTheReferenceDoorsNameNoCourseSize` 191: "ImportCoursesForReferenceSheet.swift:480 holds courseSummary(", …; `testTheContractCarriesNoReferenceCourseSize` 208, 210, 215; `teacherBackupsPrunedWhy` 160; Help test 2 red). After the code: CourseManagementContract 18, FactsQuestion 3, NoBackupShowsASize 6, QuestionKeys 22, ReferenceCreation 14, ReferenceImport 33, ReferenceReplacer 22, SharedRulesContract 67: 185 tests, 0 failures. `build_help.py --check` 0 failures (the same 3 warnings, other pages); every help test OK. `origin/dev` merge: already up to date. `NamedGapLedger.cs` not compiled here (one `Owed` line and one reason, the shape of its neighbours): the Windows proof builds it.
+
 ## Self-check
 
 1. Tests-first commit compiles on the base and was seen red: yes, lines above.
@@ -72,7 +82,7 @@ Free-space checks (`WholeCourseRestore.spaceShortfall`, `sizeText`, `zipNeedsMor
 
 ## Parked
 
-- (The brief's own) Import for Reference and Replace show the course's size, also from a backup: untouched.
+- (The brief's own) Import for Reference and Replace show the course's size: settled by ruling 4 ('Remove it too.') and done in the second round.
 
 ## For the director
 

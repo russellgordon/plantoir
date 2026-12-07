@@ -37,3 +37,31 @@ For the clerk: each row in place, built, run, the failing line named, then the f
 - Exact text (once in the file): `        "confirmNoCourseFolder": "There is no {CODE} folder now, so nothing is replaced.",`
 - Change: add the line `        "keptFoldersTake": "Folders that restores kept beside them take a further {SIZE}.",` directly below it.
 - Red: `NoBackupShowsASizeTests.testTheContractCarriesNoBackupSizeSentence` ("restoreWholeCourse.wording.keptFoldersTake is still there").
+
+## M6: an import row shows the course's size again
+
+- File: `mac-app/QuartzTeachers/Views/Wizard/ImportCoursesForReferenceSheet.swift`
+- Exact text (once in the file): `                            pages: course.pageCount`
+- Change: replace it with `                            pages: course.pageCount + Int(ReferenceImportWording.size(course.byteCount).count) * 0`
+- Red: `NoBackupShowsASizeTests.testTheReferenceDoorsNameNoCourseSize` ("ImportCoursesForReferenceSheet.swift:… holds ReferenceImportWording.size(").
+
+## M7: the Replace question's row carries a size again
+
+- File: `contracts/shared-rules.json`
+- Exact text (once in the file): `"beingReplacedValue": "{sections}, {pages}",`
+- Change: replace it with `"beingReplacedValue": "{sections}, {pages}, {size}",`
+- Red: `NoBackupShowsASizeTests.testTheContractCarriesNoReferenceCourseSize` ("replacing.wording.beingReplacedValue still carries a size"); `ReferenceReplacerTests` (the wording pin) red too.
+
+## M8: the reference pages in Help say "size" again
+
+- File: `help/pages/import-for-reference.md`
+- Exact text (once in the file): `and how many sections and pages it has.`
+- Change: replace it with `how many sections and pages it has, and its size.`
+- Red: `python3 help/tests/test_backups_page_names_no_size.py` from the repository root, `test_the_reference_doors_pages_name_no_size`. No build needed.
+
+## M9: the pruning reason says the space is shown again
+
+- File: `contracts/course-management.json`
+- Exact text (once in the file): `the Backups list lets the teacher delete several at once`
+- Change: replace it with `the space is shown and the Backups list lets the teacher delete several at once`
+- Red: `NoBackupShowsASizeTests.testTheContractCarriesNoBackupSizeSentence` ("backups.teacherBackupsPrunedWhy still says the space is shown").

@@ -402,7 +402,6 @@ enum ReferenceReplacer {
         )
         let sections: String = ReferenceReplaceWording.sections(old.sectionNumbers.count)
         let pages: String = ReferenceReplaceWording.pages(counted.pages)
-        let size: String = ReferenceImportWording.size(counted.bytes)
 
         var date: String?
         let created: Date? = try? old.directoryURL.resourceValues(forKeys: [.creationDateKey]).creationDate
@@ -416,7 +415,7 @@ enum ReferenceReplacer {
         let question: FactsQuestion = FactsQuestion(
             title: title,
             message: ReferenceReplaceWording.message,
-            rows: ReferenceReplaceWording.rows(sections: sections, pages: pages, size: size, date: date, folder: folderName),
+            rows: ReferenceReplaceWording.rows(sections: sections, pages: pages, date: date, folder: folderName),
             action: ReferenceReplaceWording.confirmButton,
             cancel: ReferenceReplaceWording.cancelButton
         )
