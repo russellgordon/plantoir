@@ -75,7 +75,7 @@ public sealed class RestoreSettleTests : IDisposable
                 Fixture.Write(Path.Combine(fixture.Course, ".obsidian", "workspace.json"), "{\"made\": \"by Obsidian\"}");
                 break;
             case 5:
-                staging = fixture.Swapping(movesMade: fixture.OutMoves);
+                staging = fixture.Swapping(movesMade: Fixture.EveryMoveOut);
                 File.Delete(Path.Combine(staging, RestoreSwap.AsideName, "index.md"));
                 break;
             default:
@@ -243,7 +243,8 @@ public sealed class RestoreSettleTests : IDisposable
         public string WorkingFolder { get; }
         public string Courses { get; }
         public string Course { get; }
-        public int OutMoves { get; private set; }
+        /// <summary>Every move out made, none in.</summary>
+        public const int EveryMoveOut = -1;
 
         public Fixture(string root, bool keptForReference = false)
         {
@@ -260,8 +261,8 @@ public sealed class RestoreSettleTests : IDisposable
             string payload = Path.Combine(staging, RestoreSwap.UnpackName, Code);
             WriteCourse(payload, "BACKUP", keptForReference: false);
             var moves = RestoreSwap.PlanCourseSwap(Course, payload, Path.Combine(staging, RestoreSwap.AsideName), Courses, RestoreSwap.KeptInPlace);
-            OutMoves = moves.Count(move => move.Out);
-            var made = moves.Take(Math.Min(movesMade, moves.Count)).ToList();
+            int count = movesMade == EveryMoveOut ? moves.Count(move => move.Out) : Math.Min(movesMade, moves.Count);
+            var made = moves.Take(count).ToList();
             RestoreSwap.Swap(made, Courses, RestoreSwap.Hooks.Real);
             WriteRecord(staging, RestoreRecord.Swapping, moves, owner, from);
             return staging;
