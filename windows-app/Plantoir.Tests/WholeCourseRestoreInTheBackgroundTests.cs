@@ -259,6 +259,47 @@ public sealed class WholeCourseRestoreInTheBackgroundTests : IDisposable
         Assert.Contains("restoreItem.IsEnabled = Chosen() is [var one] && !RestoreWaits(one.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode);", Sidebar());
     }
 
+    /// <summary>
+    /// 873-9d1f (review 3d's MEDIUM 1): the window is free while the archive is made, so the teacher may open
+    /// another dialog meanwhile. Every alert the whole-course door shows (a failure, or a refusal at any of the
+    /// three asks, all caught in the one <c>catch</c>; and what was kept) waits for that dialog to close and is
+    /// shown once, never dropped, as the one-section restore's does.
+    /// </summary>
+    [Fact]
+    public void EveryAlertTheDoorShowsWaitsForTheSlot()
+    {
+        string body = DoorBody();
+        Assert.Contains("await ShowError(BackupProblemTitle.Restoring(item.CourseCode), error.Message, waitForTheSlot: true);", body);
+        var alerts = System.Text.RegularExpressions.Regex.Matches(body, @"ShowError\((?<arguments>[^;]*)\);");
+        Assert.Equal(2, alerts.Count);
+        foreach (System.Text.RegularExpressions.Match alert in alerts)
+            Assert.EndsWith("waitForTheSlot: true", alert.Groups["arguments"].Value);
+    }
+
+    /// <summary>
+    /// 873-9d1f (review 3d's LOW 1): the Debug-only test hold keeps one watcher per held archive, so two archives
+    /// held at once are each released by the release file, even after a garbage collection while both wait.
+    /// </summary>
+    [Fact]
+    public async Task TwoArchivesHeldAtOnceAreEachReleased()
+    {
+        Directory.CreateDirectory(_root);
+        string releaseFile = Path.Combine(_root, "release-the-archives");
+        CourseRestorer.HoldTheArchiveForTestsUntil(releaseFile);
+        try
+        {
+            Task first = CourseRestorer.WhileArchiving!();
+            Task second = CourseRestorer.WhileArchiving!();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            await File.WriteAllTextAsync(releaseFile, "go");
+            Task both = Task.WhenAll(first, second);
+            Assert.Same(both, await Task.WhenAny(both, Task.Delay(Deadline)));
+        }
+        finally { CourseRestorer.WhileArchiving = null; }
+    }
+
     // MARK: - Functions: helpers
 
     private static void ClearHooks()
