@@ -57,8 +57,8 @@ final class SharedMediaStoreTests: XCTestCase {
         let smallOut: URL = topURL.appendingPathComponent("small-out")
         XCTAssertTrue(SharedMediaTestFiles.unpack(wholeURL, into: wholeOut))
         XCTAssertTrue(SharedMediaTestFiles.unpack(written.zipURL, into: smallOut))
-        let list: SharedMediaList = try XCTUnwrap(try SharedMediaStore.list(inUnpackedBackupAt: smallOut))
-        XCTAssertNil(try SharedMediaStore.list(inUnpackedBackupAt: wholeOut), "a whole zip carries no list")
+        let list: SharedMediaList = try XCTUnwrap(try SharedMediaStore.list(inUnpackedBackupAt: smallOut, backupFileName: "small"))
+        XCTAssertNil(try SharedMediaStore.list(inUnpackedBackupAt: wholeOut, backupFileName: "whole"), "a whole zip carries no list")
         let payload: URL = smallOut.appendingPathComponent("ICS3U")
         let restore: SharedMediaRestore = store.beginRestore(of: list, currentCourseFolderURL: course)
         XCTAssertEqual(restore.missing, [])
@@ -662,7 +662,7 @@ final class SharedMediaStoreTests: XCTestCase {
         )) { (error: Error) in
             XCTAssertEqual(error as? SharedMediaStore.Problem, .mediaNotPutBack(written.list.backupName))
         }
-        let list: SharedMediaList = try XCTUnwrap(try SharedMediaStore.list(inUnpackedBackupAt: staging))
+        let list: SharedMediaList = try XCTUnwrap(try SharedMediaStore.list(inUnpackedBackupAt: staging, backupFileName: written.list.backupName))
         let restore: SharedMediaRestore = store.beginRestore(of: list, currentCourseFolderURL: nil)
         _ = try restore.fill(intoCourseAt: staging.appendingPathComponent("ICS3U"), backupFileName: list.backupName)
         restore.end()
@@ -805,7 +805,9 @@ final class SharedMediaStoreTests: XCTestCase {
         try SharedMediaTestFiles.write(
             Data("not a list".utf8), to: staging.appendingPathComponent(SharedMediaList.nameInsideTheZip)
         )
-        XCTAssertThrowsError(try SharedMediaStore.list(inUnpackedBackupAt: staging)) { (error: Error) in
+        XCTAssertThrowsError(try SharedMediaStore.list(
+            inUnpackedBackupAt: staging, backupFileName: "ICS3U_backup_2026-11-13_183800_shared-media.zip"
+        )) { (error: Error) in
             let sentence: String = error.localizedDescription
             XCTAssertFalse(sentence.contains(SharedMediaList.nameInsideTheZip), sentence)
             XCTAssertTrue(sentence.contains("ICS3U"), sentence)

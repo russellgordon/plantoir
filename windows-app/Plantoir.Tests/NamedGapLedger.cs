@@ -600,7 +600,8 @@ internal static class NamedGapLedger
         // (backups.restoreOneSection, backups.sharedMedia, file-formats.json →
         // sharedMediaStore) have no reader here yet, so they are unrun, not red.
         Owed(ActivityTrailEvents, 912, V200, Reason912,
-             "backup kept its Media files once", "shared backup Media swept", "backup Media not found"),
+             "backup kept its Media files once", "shared backup Media swept", "backup Media not found",
+             "backup could not be saved"),
 
         // ---- the fourth hold (2026-11-14): what the mac's fourteen pieces
         // brought at cadd8eb11. #891's two wizard tests were made to read the

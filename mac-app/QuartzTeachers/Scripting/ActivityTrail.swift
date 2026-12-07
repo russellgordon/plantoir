@@ -1134,6 +1134,13 @@ nonisolated enum ActivityTrail {
         /// "my disk filled up" is answered by.
         case backupKeptItsMediaOnce = "backup kept its Media files once"
 
+        /// A backup that keeps its Media files once could not be saved, for a
+        /// reason only a program or the system can name (785b-3 review 1,
+        /// THE MODEL line 4): the course, the backup's FILE NAME and that
+        /// program's or the system's own words, which the teacher's sentence
+        /// never carries. Never a Media file's name is put there by Plantoir.
+        case backupCouldNotBeSaved = "backup could not be saved"
+
         /// The shared Media store was swept (#785): how many files no
         /// backup needs were removed and their size, how many lists that
         /// kept nothing were removed; or that EVERYTHING was kept, and why

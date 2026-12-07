@@ -9,6 +9,13 @@ extension ActivityTrail {
 
     // MARK: - Functions
 
+    /// "ICS3U · could not save ICS3U_backup_…_shared-media.zip: zip I/O
+    /// error: Permission denied". The program's or the system's own words,
+    /// which the teacher's sentence never carries (785b-3 review 1).
+    nonisolated static func backupCouldNotBeSavedLine(course: String, backupFileName: String, detail: String) -> String {
+        return "\(course) · could not save \(backupFileName): \(detail)"
+    }
+
     /// "ICS3U · saved ICS3U_backup_…_shared-media.zip, keeping its Media
     /// files once: 118 already kept, 2 added (4.1 MB)".
     nonisolated static func backupKeptItsMediaOnceLine(

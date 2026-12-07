@@ -9,16 +9,18 @@ nonisolated enum SharedMediaWording {
 
     // MARK: - Stored properties
 
-    static let namePlaceholder: String = "{NAME}"
+    /// `{CODE}` and `{WHEN}` are what the Backups list shows for a backup,
+    /// its Course and Made columns (`BackupItem.courseCode` and
+    /// `whenDescription`), never its file name (THE MODEL, lines 1 and 4).
+    static let codePlaceholder: String = "{CODE}"
+    static let whenPlaceholder: String = "{WHEN}"
     static let pathPlaceholder: String = "{PATH}"
     static let countPlaceholder: String = "{COUNT}"
-    static let reasonPlaceholder: String = "{REASON}"
-    static let idPlaceholder: String = "{ID}"
 
     static let notASmallBackupName: String =
-        "No backup was saved, because \"{NAME}\" is not a name a backup can have."
+        "No backup was saved."
     static let nameAlreadyTaken: String =
-        "A backup called \"{NAME}\" is already there, so nothing was written over it."
+        "A backup of {CODE} made {WHEN} is already there, so nothing was written over it."
     static let mediaUnreadable: String =
         "\"{PATH}\" could not be read, so no backup was saved."
     static let mediaNameCannotBeKept: String =
@@ -32,23 +34,21 @@ nonisolated enum SharedMediaWording {
     static let tooManyEntries: String =
         "The course's Media folder holds more than {COUNT} files and folders, so no backup was saved."
     static let couldNotSave: String =
-        "The backup could not be saved: {REASON}"
+        "The backup could not be saved. Try again."
     static let backupFolderUnreadable: String =
         "A folder the backup needs could not be opened, so no backup was saved. Try again."
     static let backupDidNotReadBack: String =
-        "The backup did not read back correctly, so no backup was saved. Try again."
+        "The backup was not complete when it was checked, so no backup was saved. Try again."
     static let restoreFolderUnreadable: String =
         "A folder the restore needs could not be opened, so nothing was changed."
     static let couldNotMakeAFolder: String =
         "The restore could not make the folder \"{PATH}\", so nothing was changed."
-    static let notASmallBackup: String =
-        "\"{NAME}\" could not be read as a backup, so nothing was changed."
     static let listUnreadable: String =
-        "\"{NAME}\" could not be read, so nothing was changed."
+        "The backup of {CODE} made {WHEN} could not be read, so nothing was changed."
     static let badUndoStepID: String =
-        "\"{ID}\" does not name a step that can be undone."
+        "This change could not be kept for Undo."
     static let mediaNotPutBack: String =
-        "The pictures in \"{NAME}\" were not put back, so nothing was changed."
+        "The pictures in the backup of {CODE} made {WHEN} were not put back, so nothing was changed."
 
     // MARK: - Functions
 
@@ -57,23 +57,46 @@ nonisolated enum SharedMediaWording {
         return template.replacingOccurrences(of: placeholder, with: value)
     }
 
-    static func withName(_ template: String, _ name: String) -> String {
-        return filled(template, namePlaceholder, with: name)
+    /// A template naming a backup, filled with what the Backups list shows
+    /// for `fileName`.
+    static func withBackup(_ template: String, _ fileName: String) -> String {
+        let shown: (code: String, when: String) = shownInBackups(fileName)
+        let withCode: String = filled(template, codePlaceholder, with: shown.code)
+        return filled(withCode, whenPlaceholder, with: shown.when)
+    }
+
+    /// What the Backups list shows for a backup's file name: `BackupItem`'s
+    /// own reading of it, a small backup's ending taken off first (it is
+    /// the only difference, THE MODEL line 1). A name that does not read as
+    /// a backup is reached only by a programmer's mistake; it is shown with
+    /// its ending and extension taken off, so no sentence shows either.
+    static func shownInBackups(_ fileName: String) -> (code: String, when: String) {
+        var wholeName: String = fileName
+        let smallEnding: String = SharedMediaStore.smallBackupEnding + ".zip"
+        if wholeName.hasSuffix(smallEnding) {
+            wholeName = String(wholeName.dropLast(smallEnding.count)) + ".zip"
+        }
+        let marker: String = "_backup_"
+        let stem: String = (wholeName as NSString).deletingPathExtension
+        guard let markerRange = wholeName.range(of: marker) else {
+            return (code: stem, when: stem)
+        }
+        let code: String = String(wholeName[..<markerRange.lowerBound])
+        let listed: BackupItem? = BackupItem.from(
+            fileURL: URL(fileURLWithPath: "/").appendingPathComponent(wholeName), courseCode: code
+        )
+        guard let listed else {
+            return (code: code, when: stem)
+        }
+        return (code: listed.courseCode, when: listed.whenDescription)
     }
 
     static func withPath(_ template: String, _ path: String) -> String {
         return filled(template, pathPlaceholder, with: path)
     }
 
+    /// The count as this Mac writes numbers ("200,000"; review 1, L4).
     static func withCount(_ template: String, _ count: Int) -> String {
-        return filled(template, countPlaceholder, with: String(count))
-    }
-
-    static func withReason(_ template: String, _ reason: String) -> String {
-        return filled(template, reasonPlaceholder, with: reason)
-    }
-
-    static func withID(_ template: String, _ id: String) -> String {
-        return filled(template, idPlaceholder, with: id)
+        return filled(template, countPlaceholder, with: count.formatted())
     }
 }

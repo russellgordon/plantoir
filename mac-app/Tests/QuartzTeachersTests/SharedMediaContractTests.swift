@@ -333,9 +333,10 @@ final class SharedMediaContractTests: XCTestCase {
         }
     }
 
-    /// `couldNotSave` carries only the system's or a program's own message:
-    /// a reason Plantoir writes is a case with its own contract sentence, so
-    /// no throw in the store's source hands it words in quotes (785b-3, M4).
+    /// A reason Plantoir can name is a case with its own contract sentence,
+    /// so no throw in the store's source hands `couldNotSave` words in
+    /// quotes; `couldNotSave` carries only the system's or a program's own
+    /// message, for the trail (785b-3, M4; review 1, MEDIUM 2).
     func testNoReasonIsWrittenInSwift() throws {
         let sourceURL: URL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -405,8 +406,6 @@ final class SharedMediaContractTests: XCTestCase {
             return "restoreFolderUnreadable"
         case .couldNotMakeAFolder:
             return "couldNotMakeAFolder"
-        case .notASmallBackup:
-            return "notASmallBackup"
         case .listUnreadable:
             return "listUnreadable"
         case .badUndoStepID:
@@ -443,7 +442,6 @@ final class SharedMediaContractTests: XCTestCase {
             (.backupDidNotReadBack, [:]),
             (.restoreFolderUnreadable, [:]),
             (.couldNotMakeAFolder("Media/Unit 1"), ["{PATH}": "Media/Unit 1"]),
-            (.notASmallBackup(name), shown),
             (.listUnreadable(name), shown),
             (.badUndoStepID("step-1"), [:]),
             (.mediaNotPutBack(name), shown)
