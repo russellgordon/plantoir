@@ -916,6 +916,32 @@ public class RestoreWholeCourseContractTests : IDisposable
     }
 
     /// <summary>
+    /// Must-fail's archiveBegan row: a file whose path, size and last write
+    /// time are as the listing holds them, but made AT the moment the archive
+    /// began (a copy of the same size over it keeps its last write time and
+    /// is made anew), is not held, so it is kept. No contract row turns on
+    /// archiveBegan alone: an edit in place after the archive is also
+    /// recorded a minute away from its last write time in this replay.
+    /// </summary>
+    [Fact]
+    public void AFileMadeAsTheArchiveBeganIsKeptThoughTheListingMatchesIt()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        string index = Path.Combine(fixture.Courses, Code, "index.md");
+        string archive = fixture.ArchiveTheCourse();
+        DateTime changed = File.GetLastWriteTimeUtc(index);
+        File.WriteAllText(index, "XXXX front page\n"); // the same size as LIVE front page
+        File.SetLastWriteTimeUtc(index, changed);
+        File.SetCreationTimeUtc(index, fixture.ArchiveBegan);
+
+        CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, RestoreSwap.Hooks.Real,
+            archivedFirst: archive, archiveBegan: fixture.ArchiveBegan);
+
+        var expected = new SortedDictionary<string, string>(StringComparer.Ordinal) { ["index.md"] = "XXXX front page\n" };
+        AssertSameFiles(expected, KeptIn(fixture.Courses, RestoreSwap.NotInTheArchiveName(Code) + " "), "the index.md made as the archive began");
+    }
+
+    /// <summary>
     /// The listing of a Windows-made archive (CourseArchiver.ZipFolder) names
     /// each file of the course by its path inside it, in composed form, with
     /// its size, a recorded time within two seconds of its last write time,
