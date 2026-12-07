@@ -414,6 +414,22 @@ public sealed partial class CourseSettingsView : UserControl
         body.Children.Add(field);
         body.Children.Add(explanation);
         body.Children.Add(problem);
+        // While the rename runs (#899 W8b-19b3, the mac's ring between Cancel
+        // and Rename, named renamingSpinnerLabel): a real indeterminate
+        // ProgressRing, shown only then. A ContentDialog's button row takes no
+        // other control, so it sits at the foot of the sheet's content, on
+        // the right, just above Rename: the nearest place the sheet allows.
+        var spinner = new ProgressRing
+        {
+            IsActive = false,
+            Visibility = Visibility.Collapsed,
+            Width = 20,
+            Height = 20,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        AutomationProperties.SetAutomationId(spinner, "renameSpinner");
+        AutomationProperties.SetName(spinner, CourseActivity.RenamingSpinnerLabel);
+        body.Children.Add(spinner);
 
         var dialog = new ContentDialog
         {
@@ -455,11 +471,25 @@ public sealed partial class CourseSettingsView : UserControl
         // every run; without that alert, none. A second press while the
         // rename runs starts nothing.
         bool renaming = false;
+        // The spinner turns and the name field and Rename are disabled from
+        // the press until the rename answers, however it answers; where the
+        // sheet stays open, the field and Rename come back, Rename as the
+        // name's check decides (not Recheck, which would clear a failure
+        // the sheet has just shown on its problem line).
+        void ShowRenaming(bool running)
+        {
+            spinner.IsActive = running;
+            spinner.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+            field.IsEnabled = !running;
+            DialogButtons.EnablePrimary(dialog,
+                !running && SpecialFolderRenamer.Problem(field.Text, oldName, NamesInScope(scope), Finishing()) is null);
+        }
         dialog.PrimaryButtonClick += async (_, args) =>
         {
             args.Cancel = true;
             if (renaming) return;
             renaming = true;
+            ShowRenaming(true);
             try
             {
                 string newName = field.Text.Trim();
@@ -482,7 +512,11 @@ public sealed partial class CourseSettingsView : UserControl
                 }
                 dialog.Hide();
             }
-            finally { renaming = false; }
+            finally
+            {
+                renaming = false;
+                ShowRenaming(false);
+            }
         };
 
         try { await dialog.ShowAsync(); }

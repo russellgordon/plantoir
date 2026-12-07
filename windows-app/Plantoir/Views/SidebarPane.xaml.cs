@@ -89,6 +89,32 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     /// </summary>
     public string TitleHelpText => TitleTooltip ?? "";
 
+    private string? _workUnderWay;
+    /// <summary>
+    /// What is under way on a course's row (#899 W8b-19b3, the mac's
+    /// <c>SidebarView.workUnderWay</c>): the spinner after the code shows
+    /// while it is set, and it is the spinner's accessible name and tooltip.
+    /// Null when nothing is under way. Set from <c>CourseActivity.WorkUnderWay</c>.
+    /// </summary>
+    public string? WorkUnderWay
+    {
+        get => _workUnderWay;
+        set
+        {
+            if (_workUnderWay == value) return;
+            _workUnderWay = value;
+            Raise(nameof(WorkUnderWay));
+            Raise(nameof(WorkUnderWayName));
+            Raise(nameof(WorkUnderWayIsShown));
+            Raise(nameof(WorkUnderWayVisibility));
+        }
+    }
+    public string WorkUnderWayName => _workUnderWay ?? "";
+    public bool WorkUnderWayIsShown => _workUnderWay is not null;
+    public Visibility WorkUnderWayVisibility => _workUnderWay is null ? Visibility.Collapsed : Visibility.Visible;
+    /// <summary>The spinner's own id, so a test can find it and read its name.</summary>
+    public string WorkUnderWayId => AutomationId.Length > 0 ? AutomationId + "-work" : "";
+
     public bool IsExpanded { get; set; }   // mutable: user toggles are recorded (row 99)
     public string AutomationId { get; init; } = "";
     /// <summary>The row's text's own id, so a test can read the text and its tooltip (#1024).</summary>
@@ -419,6 +445,19 @@ public sealed partial class SidebarPane : UserControl
             }
         }
         Walk(_roots);
+    }
+
+    /// <summary>
+    /// A Rename folder's claim began or ended (#899 W8b-19b3): every course
+    /// row's spinner is set from <c>CourseActivity.WorkUnderWay</c>, without
+    /// rebuilding the tree. Called on the window's own thread.
+    /// </summary>
+    public void RefreshWorkUnderWay()
+    {
+        if (_coursesGroup is null) return;
+        string folder = Workspace.WorkspacePath ?? "";
+        foreach (var row in _coursesGroup.Children)
+            row.WorkUnderWay = CourseActivity.WorkUnderWay(folder, row.Title);
     }
 
     // ---- Building the tree ----------------------------------------------
@@ -892,6 +931,7 @@ public sealed partial class SidebarPane : UserControl
             // Menus are remade every pass so their closures always hold the
             // freshly loaded Course, never a stale pre-reload instance.
             row.Menu = CourseMenu(course);
+            row.WorkUnderWay = CourseActivity.WorkUnderWay(Workspace.WorkspacePath ?? "", course.Code);
             ReconcileSections(row, course);
             desired.Add(row);
         }

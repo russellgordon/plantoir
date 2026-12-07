@@ -54,11 +54,8 @@ public sealed class FolderRenameGreysTests : IDisposable
 
     // 1. The reason: the rename first, by key.
 
-    [Fact]
-    public void TheMenuReasonIsTheContractsOwnByKey()
-    {
-        Assert.Equal(Wording("renameFolderUnderWayMenuReason"), SpecialNames.RenameFolderUnderWayMenuReason);
-    }
+    // The menu reason is pinned beside the rename's other sentences
+    // (SpecialFolderRenamerTests.TheRenameSentencesAreTheContractsOwnByKey, #899 W8b-19b3).
 
     [Fact]
     public void BusyReasonSaysTheRenameFirstWhileAClaimHolds()

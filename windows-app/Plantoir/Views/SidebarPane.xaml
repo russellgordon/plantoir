@@ -45,6 +45,7 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <FontIcon Glyph="{x:Bind Glyph}" FontSize="14" />
                                 <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis"
@@ -79,6 +80,20 @@
                                           ToolTipService.ToolTip="{x:Bind WarningTooltip, Mode=OneWay}"
                                           AutomationProperties.Name="{x:Bind WarningTooltip, Mode=OneWay}"
                                           AutomationProperties.AutomationId="{x:Bind WarningId, Mode=OneWay}" />
+                                <!-- Work under way on a course (#899 W8b-19b3, the mac's
+                                     SidebarView: a small spinner after the code, its
+                                     label and help the work's words): a real
+                                     indeterminate ProgressRing, shown only while the
+                                     work runs. A course row carries no clock or warning,
+                                     so it sits straight after the code. 20 x 20 is the
+                                     smallest a ProgressRing draws (Microsoft Learn,
+                                     "Progress controls"). -->
+                                <ProgressRing Grid.Column="4" Margin="8,0,0,0" Width="20" Height="20"
+                                              IsActive="{x:Bind WorkUnderWayIsShown, Mode=OneWay}"
+                                              Visibility="{x:Bind WorkUnderWayVisibility, Mode=OneWay}"
+                                              ToolTipService.ToolTip="{x:Bind WorkUnderWay, Mode=OneWay}"
+                                              AutomationProperties.Name="{x:Bind WorkUnderWayName, Mode=OneWay}"
+                                              AutomationProperties.AutomationId="{x:Bind WorkUnderWayId}" />
                             </Grid>
                         </TreeViewItem>
                     </DataTemplate>
