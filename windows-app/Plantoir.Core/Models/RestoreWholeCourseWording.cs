@@ -51,6 +51,9 @@ public static class RestoreWholeCourseWording
     public static string SetAsideFilesKept(string keptAt) =>
         $"A restore that did not finish had set some files aside. Nothing was deleted: they are in the folder \"{keptAt}\" inside your working folder.";
 
+    /// <summary><c>unfinishedOnAnotherComputer</c>: another computer's restore of the course, not finished as far as this one can tell.</summary>
+    public static string UnfinishedOnAnotherComputer(string course) => throw new NotImplementedException("873-5");
+
     /// <summary><c>keptWhatWasInTheFolder</c>: <paramref name="keptAt"/> is a path inside the working folder.</summary>
     public static string KeptWhatWasInTheFolder(string course, string keptAt) =>
         $"What was in the {course} folder before the restore is kept in the folder \"{keptAt}\" inside your working folder. Plantoir never deletes it: delete it yourself once you no longer need it.";

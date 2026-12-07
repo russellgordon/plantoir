@@ -1,5 +1,6 @@
 using System.Security.AccessControl;
 using System.Text.Json.Nodes;
+using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 
 namespace Plantoir.Tests;
@@ -16,6 +17,11 @@ public sealed class RestoreSettleTests : IDisposable
     // MARK: - Stored properties
 
     private const string Code = "ICS3U";
+
+    private const string AnotherComputer = "ANOTHER-COMPUTER";
+
+    /// <summary>The settler the pass runs as when a test asks: not this test process.</summary>
+    private const int AnotherSettler = 2147483100;
 
     /// <summary>A lease body naming a process id that is not running.</summary>
     private const string GoneOwner = "2147483000\nPlantoir\n2026-12-01T10:00:00.0000000Z\n2026-12-01T09:59:00.000Z\n";
@@ -44,19 +50,15 @@ public sealed class RestoreSettleTests : IDisposable
     }
 
     // ---- settleCases, by row (1-based, as the contract lists them)
-    //
-    // Owned here: 1, 2, 4, 5, 7 (873-4b); 3, 9, 10, 12 (a done record,
-    // 873-4c: ADoneRecordIsFinished); 11, 13 (what was written into the
-    // backup's items, 873-4d: WhatWasWrittenIntoTheBackupsItemsIsKept). Held
-    // by name until their piece: 6, 8 (a live
-    // settler's claim and another computer's record: 873-5).
 
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
     [InlineData(4)]
     [InlineData(5)]
+    [InlineData(6)]
     [InlineData(7)]
+    [InlineData(8)]
     public void EverySettleCaseThisPieceOwns(int row)
     {
         var settleCase = SettleCases[row - 1]!.AsObject();
@@ -80,13 +82,32 @@ public sealed class RestoreSettleTests : IDisposable
                 staging = fixture.Swapping(movesMade: Fixture.EveryMoveOut);
                 File.Delete(Path.Combine(staging, RestoreSwap.AsideName, "index.md"));
                 break;
+            case 6:
+                // Claimed by this test process, which is alive, as another settler.
+                staging = fixture.Swapping(movesMade: 2);
+                Fixture.ClaimAs(staging, Environment.ProcessId, WorkLease.LeaseBody(withStart: true));
+                break;
+            case 8:
+                staging = fixture.Swapping(movesMade: 2, computer: AnotherComputer, writtenAt: DateTime.UtcNow.AddDays(-3));
+                break;
             default:
                 staging = fixture.Unrecorded(TimeSpan.FromDays(2));
                 break;
         }
         var unchanged = fixture.CourseNow();
+        var stagingBefore = Fixture.FilesIn(staging);
 
-        var settled = RestoreSettle.Settle(fixture.Courses);
+        var settled = RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, new RestoreSettle.Seams { ProcessId = AnotherSettler });
+
+        if (settleCase["staging"]!.GetValue<string>() == "left")
+        {
+            Assert.True(settled.Count == 0, name);
+            Assert.Null(settleCase["says"]?.GetValue<string>());
+            Assert.Equal("unchanged", settleCase["course"]!.GetValue<string>());
+            Assert.Equal(unchanged, fixture.CourseNow());
+            Assert.Equal(stagingBefore, Fixture.FilesIn(staging));
+            return;
+        }
 
         Assert.True(settled.Count == 1, name);
         string expectedCourse = settleCase["course"]!.GetValue<string>();
@@ -428,6 +449,160 @@ public sealed class RestoreSettleTests : IDisposable
         Assert.Empty(Directory.GetDirectories(shelf));
     }
 
+    // ---- The claim, and another computer's records (873-5)
+
+    /// <summary>
+    /// Another computer's <c>swapping</c> record fifteen days old (past
+    /// <c>recoveryWaits.anotherComputersSeconds</c>) is kept as ONE folder,
+    /// <c>&lt;CODE&gt; restore from another computer &lt;stamp&gt;</c>, holding
+    /// exactly what its staging folder held, its record as <c>restore.json</c>;
+    /// nothing in the course is moved (the mac's <c>RestoreRecoveryTests</c> 169).
+    /// </summary>
+    [Fact]
+    public void AnotherComputersRecordPastTheWaitIsKeptWholeAndNothingMoves()
+    {
+        var fixture = new Fixture(_root);
+        string staging = fixture.Swapping(movesMade: 2, computer: AnotherComputer, writtenAt: DateTime.UtcNow.AddDays(-15));
+        var course = fixture.CourseNow();
+        var held = Fixture.FilesIn(staging);
+        Assert.Contains(RestoreRecord.FileName, held.Keys);
+
+        var settled = RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, new RestoreSettle.Seams { ProcessId = AnotherSettler });
+
+        Assert.Single(settled);
+        Assert.Equal(RestoreSettleRule.Action.Keep, settled[0].Action);
+        Assert.Equal(course, fixture.CourseNow());
+        Assert.False(Directory.Exists(staging));
+        string kept = Path.Combine(fixture.WorkingFolder, settled[0].KeptAt!);
+        Assert.StartsWith(Code + " restore from another computer ", Path.GetFileName(kept));
+        Assert.Equal(CourseArchiver.BackupsDirectory(fixture.Courses, Code), Path.GetDirectoryName(kept));
+        Assert.Equal(held, Fixture.FilesIn(kept));
+    }
+
+    /// <summary>
+    /// A claim whose settler is gone (<c>restore.settling.&lt;pid&gt;.json</c>
+    /// and a <c>settler.&lt;pid&gt;</c> naming a process that is not running) is
+    /// taken, and the restore it holds is settled: put back, said, removed.
+    /// </summary>
+    [Fact]
+    public void ADeadSettlersClaimIsTakenAndTheRestoreSettled()
+    {
+        var fixture = new Fixture(_root);
+        var asItWas = fixture.CourseNow();
+        string staging = fixture.Swapping(movesMade: 2);
+        Fixture.ClaimAs(staging, 2147483000, GoneOwner);
+
+        var settled = RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, new RestoreSettle.Seams { ProcessId = AnotherSettler });
+
+        Assert.Single(settled);
+        Assert.Equal(Filled("didNotFinish", null), RestoreSettle.Sentence(settled[0]));
+        Assert.Equal(asItWas, fixture.CourseNow());
+        Assert.False(Directory.Exists(staging));
+    }
+
+    /// <summary>
+    /// Two passes over the same folder, started together on two threads by a
+    /// barrier, as one process: exactly one takes the claim and acts. The
+    /// first to hold a claim waits there, on an event, until the other pass
+    /// has returned, so the other always meets a held claim (never a sleep).
+    /// </summary>
+    [Fact]
+    public void TwoPassesTogetherOnlyOneActs()
+    {
+        var fixture = new Fixture(_root);
+        var asItWas = fixture.CourseNow();
+        string staging = fixture.Swapping(movesMade: 2);
+        using var start = new Barrier(2);
+        var returned = new[] { new ManualResetEventSlim(false), new ManualResetEventSlim(false) };
+        int claims = 0;
+        var results = new List<RestoreSettle.Settled>[2];
+        var threads = new Thread[2];
+        for (int index = 0; index < 2; index++)
+        {
+            int me = index;
+            var seams = new RestoreSettle.Seams
+            {
+                JustAfterTheClaim = _ =>
+                {
+                    if (Interlocked.Increment(ref claims) == 1)
+                        returned[1 - me].Wait(TimeSpan.FromSeconds(60));
+                },
+            };
+            threads[me] = new Thread(() =>
+            {
+                start.SignalAndWait();
+                try { results[me] = RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, seams); }
+                finally { returned[me].Set(); }
+            });
+            threads[me].Start();
+        }
+        foreach (var thread in threads) thread.Join();
+        foreach (var done in returned) done.Dispose();
+
+        Assert.Equal(1, claims);
+        Assert.Equal(1, results[0].Count + results[1].Count);
+        Assert.Equal(asItWas, fixture.CourseNow());
+        Assert.False(Directory.Exists(staging));
+    }
+
+    /// <summary>
+    /// The settler's file is on disk when the record is renamed to claim it
+    /// (<c>recoveryWhy</c>: written BEFORE the rename), so a claim is never
+    /// seen without the body that says whether its settler is alive.
+    /// </summary>
+    [Fact]
+    public void TheSettlersFileIsWrittenBeforeTheClaimRename()
+    {
+        var fixture = new Fixture(_root);
+        string staging = fixture.Swapping(movesMade: 2);
+        bool? settlerWasThere = null;
+        var seams = new RestoreSettle.Seams
+        {
+            ProcessId = AnotherSettler,
+            JustBeforeTheClaimRename = folder =>
+                settlerWasThere = File.Exists(Path.Combine(folder, "settler." + AnotherSettler)),
+        };
+
+        RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, seams);
+
+        Assert.True(settlerWasThere);
+    }
+
+    /// <summary>
+    /// Another computer's record younger than the wait, its course with no
+    /// settings here: <c>unfinishedOnAnotherComputer</c> is said once, and not
+    /// again in the same window; nothing moves (the mac's
+    /// <c>RestoreRecoveryTests</c> 240).
+    /// </summary>
+    [Fact]
+    public void AnotherComputersUnfinishedRestoreIsSaidOnceAndNothingMoves()
+    {
+        var fixture = new Fixture(_root);
+        string staging = fixture.Swapping(movesMade: 2, computer: AnotherComputer, writtenAt: DateTime.UtcNow.AddDays(-3));
+        Assert.False(File.Exists(Path.Combine(fixture.Course, "course_config.json")));
+        var course = fixture.CourseNow();
+        var held = Fixture.FilesIn(staging);
+        var told = new HashSet<string>(StringComparer.Ordinal);
+
+        var first = RestoreSettle.UnfinishedOnAnotherComputer(fixture.Courses, told, DateTime.UtcNow);
+        var again = RestoreSettle.UnfinishedOnAnotherComputer(fixture.Courses, told, DateTime.UtcNow);
+
+        Assert.Equal([Filled("unfinishedOnAnotherComputer", null)], first);
+        Assert.Empty(again);
+        Assert.Equal(course, fixture.CourseNow());
+        Assert.Equal(held, Fixture.FilesIn(staging));
+    }
+
+    /// <summary>Nothing is said while the course has its settings here: it is in the sidebar (the mac's 266).</summary>
+    [Fact]
+    public void AnotherComputersRecordIsNotSaidWhileTheCourseHasItsSettings()
+    {
+        var fixture = new Fixture(_root);
+        fixture.Swapping(movesMade: 0, computer: AnotherComputer, writtenAt: DateTime.UtcNow.AddDays(-3));
+
+        Assert.Empty(RestoreSettle.UnfinishedOnAnotherComputer(fixture.Courses, new HashSet<string>(StringComparer.Ordinal), DateTime.UtcNow));
+    }
+
     // ---- The sentences this piece takes out of the ledger
 
     [Theory]
@@ -436,6 +611,7 @@ public sealed class RestoreSettleTests : IDisposable
     [InlineData("setAsideFilesKept")]
     [InlineData("keptWhatWasInTheFolder")]
     [InlineData("keptWhatTheArchiveMayNotHold")]
+    [InlineData("unfinishedOnAnotherComputer")]
     public void TheSentencesAreTheContracts(string key)
     {
         string kept = Path.Combine("courses", "_backups", "Files a restore set aside 2026-12-07_101500");
@@ -445,6 +621,7 @@ public sealed class RestoreSettleTests : IDisposable
             "didNotFinishFromArchived" => RestoreWholeCourseWording.DidNotFinishFromArchived(Code),
             "keptWhatWasInTheFolder" => RestoreWholeCourseWording.KeptWhatWasInTheFolder(Code, kept),
             "keptWhatTheArchiveMayNotHold" => RestoreWholeCourseWording.KeptWhatTheArchiveMayNotHold(Code, kept),
+            "unfinishedOnAnotherComputer" => RestoreWholeCourseWording.UnfinishedOnAnotherComputer(Code),
             _ => RestoreWholeCourseWording.SetAsideFilesKept(kept),
         };
         Assert.Equal(Filled(key, kept), said);
@@ -472,7 +649,7 @@ public sealed class RestoreSettleTests : IDisposable
         }
 
         /// <summary>A swapping record with the first <paramref name="movesMade"/> moves made.</summary>
-        public string Swapping(int movesMade, string? owner = null, string from = "backups")
+        public string Swapping(int movesMade, string? owner = null, string from = "backups", string? computer = null, DateTime? writtenAt = null)
         {
             string staging = NewStaging();
             string payload = Path.Combine(staging, RestoreSwap.UnpackName, Code);
@@ -481,8 +658,19 @@ public sealed class RestoreSettleTests : IDisposable
             int count = movesMade == EveryMoveOut ? moves.Count(move => move.Out) : Math.Min(movesMade, moves.Count);
             var made = moves.Take(count).ToList();
             RestoreSwap.Swap(made, Courses, RestoreSwap.Hooks.Real);
-            WriteRecord(staging, RestoreRecord.Swapping, moves, owner, from);
+            WriteRecord(staging, RestoreRecord.Swapping, moves, owner, from, record =>
+            {
+                if (computer is not null) record.Computer = computer;
+                if (writtenAt is { } moment) record.WrittenAt = RestoreRecord.MomentText(moment);
+            });
             return staging;
+        }
+
+        /// <summary>A claim as a settler takes it: <c>settler.&lt;pid&gt;</c> holding its body, the record renamed <c>restore.settling.&lt;pid&gt;.json</c>.</summary>
+        public static void ClaimAs(string staging, int pid, string body)
+        {
+            File.WriteAllText(Path.Combine(staging, "settler." + pid), body);
+            File.Move(Path.Combine(staging, RestoreRecord.FileName), Path.Combine(staging, "restore.settling." + pid + ".json"));
         }
 
         /// <summary>

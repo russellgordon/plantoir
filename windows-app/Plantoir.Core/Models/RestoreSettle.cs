@@ -198,7 +198,19 @@ public static class RestoreSettle
         };
     }
 
+    /// <summary>What a test may set on a pass: the process it settles as, and two points to watch the claim at.</summary>
+    internal sealed class Seams
+    {
+        public int ProcessId { get; init; } = Environment.ProcessId;
+        public Action<string>? JustBeforeTheClaimRename { get; init; }
+        public Action<string>? JustAfterTheClaim { get; init; }
+    }
+
     public static List<Settled> Settle(string courses) => Settle(courses, DateTime.UtcNow);
+
+    internal static List<Settled> Settle(string courses, DateTime nowUtc, Seams seams) => throw new NotImplementedException("873-5");
+
+    public static List<string> UnfinishedOnAnotherComputer(string courses, ISet<string> alreadyTold, DateTime nowUtc) => throw new NotImplementedException("873-5");
 
     /// <summary>
     /// Every staging folder under <c>courses\.internal\restoring\</c>, judged
