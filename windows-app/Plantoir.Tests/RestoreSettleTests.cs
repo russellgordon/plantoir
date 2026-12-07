@@ -856,6 +856,114 @@ public sealed class RestoreSettleTests : IDisposable
         AssertSaysNoPhaseSizeOrRecord(line);
     }
 
+    // ---- 873-8a: the settle sets aside Undo's steps, and the settle of one course
+
+    private const string AStepsPage = "courses/ICS3U/index.md";
+
+    /// <summary>A step in flight on <see cref="AStepsPage"/> by a process that is gone, as a begin line alone (no door, so no recovery runs first).</summary>
+    private static long BeginAStepInTheCourse(UndoScribe scribe)
+    {
+        long seq = scribe.Fold().NextSeq;
+        scribe.Append(scribe.BeginLine(seq, scribe.OpsFor(AStepsPage, System.Text.Encoding.UTF8.GetBytes("before\n"),
+            System.Text.Encoding.UTF8.GetBytes("after\n")), "A", pid: UndoScribe.AProcessThatIsGone));
+        return seq;
+    }
+
+    private static Plantoir.Core.Undo.UndoListForARestore TheListOf(UndoScribe scribe) =>
+        new(scribe.Journal, Plantoir.Core.Undo.UndoMode.Live, null, TimeSpan.FromMilliseconds(200));
+
+    [Fact]
+    public void ADoneRecordsSettleSetsAsideTheCoursesStepThenFinishes()
+    {
+        using var scribe = new UndoScribe();
+        var fixture = new Fixture(_root, workingFolder: scribe.FullPath("A", ""));
+        string staging = fixture.Done(archivedFirst: false, keepsWhatWasReplaced: true);
+        long seq = BeginAStepInTheCourse(scribe);
+
+        var settled = RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, new RestoreSettle.Seams { TheList = () => TheListOf(scribe) });
+
+        Assert.Equal(RestoreSettleRule.Action.Finish, Assert.Single(settled).Action);
+        Assert.False(Directory.Exists(staging));
+        var step = scribe.Fold().Steps[seq];
+        Assert.Equal(Plantoir.Core.Undo.UndoStepState.Interrupted, step.State);
+        Assert.False(step.IsOnTheList);
+    }
+
+    [Fact]
+    public void ASwappingRecordPutBackSetsNothingAside()
+    {
+        using var scribe = new UndoScribe();
+        var fixture = new Fixture(_root, workingFolder: scribe.FullPath("A", ""));
+        fixture.Swapping(movesMade: 2);
+        long seq = BeginAStepInTheCourse(scribe);
+        int before = scribe.LinesOnDisk;
+
+        var settled = RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, new RestoreSettle.Seams { TheList = () => TheListOf(scribe) });
+
+        Assert.Equal(RestoreSettleRule.Action.PutBack, Assert.Single(settled).Action);
+        Assert.Equal(before, scribe.LinesOnDisk);
+        Assert.Equal(Plantoir.Core.Undo.UndoStepState.Begun, scribe.Fold().Steps[seq].State);
+    }
+
+    [Fact]
+    public void TheSettleOfOneCourseLeavesAnotherCoursesFolderAsItWas()
+    {
+        var fixture = new Fixture(_root);
+        string ics3u = fixture.Swapping(movesMade: 2);
+        var courseBefore = fixture.CourseNow();
+        var ics3uBefore = Fixture.FilesIn(ics3u);
+        string mpm2d = fixture.Unpacking();
+        string record = Path.Combine(mpm2d, RestoreRecord.FileName);
+        RestoreRecord another = RestoreRecord.Read(record)!;
+        another.Course = "MPM2D";
+        RestoreRecord.Write(another, mpm2d);
+
+        var settled = RestoreSettle.Settle(fixture.Courses, "mpm2d");
+
+        Assert.Equal("MPM2D", Assert.Single(settled).Course);
+        Assert.False(Directory.Exists(mpm2d));
+        Assert.True(File.Exists(Path.Combine(ics3u, RestoreRecord.FileName)));
+        Assert.Equal(ics3uBefore, Fixture.FilesIn(ics3u));
+        Assert.Equal(courseBefore, fixture.CourseNow());
+    }
+
+    [Fact]
+    public void TheSettleOfOneCourseLeavesAFolderWithNoRecord()
+    {
+        var fixture = new Fixture(_root);
+        string staging = fixture.Unrecorded(TimeSpan.FromDays(2));
+        var before = Fixture.FilesIn(staging);
+
+        var settled = RestoreSettle.Settle(fixture.Courses, Code);
+
+        Assert.Empty(settled);
+        Assert.Equal(before, Fixture.FilesIn(staging));
+    }
+
+    /// <summary>Review 2b LOW 2: a blocked put-back writes its <c>stopped</c> record into the claim, never as a new <c>restore.json</c> beside it.</summary>
+    [Fact]
+    public void ABlockedPutBackWritesItsStoppedRecordIntoTheClaim()
+    {
+        var fixture = new Fixture(_root);
+        string staging = fixture.Swapping(movesMade: Fixture.EveryMoveOut);
+        File.Delete(Path.Combine(staging, RestoreSwap.AsideName, "index.md"));
+        bool looked = false;
+
+        RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, new RestoreSettle.Seams
+        {
+            ProcessId = AnotherSettler,
+            JustBeforeTheBlockedKeep = folder =>
+            {
+                looked = true;
+                Assert.False(File.Exists(Path.Combine(folder, RestoreRecord.FileName)), "a restore.json stood beside the claim");
+                RestoreRecord? claimed = RestoreRecord.Read(Path.Combine(folder, "restore.settling." + AnotherSettler + ".json"));
+                Assert.Equal(RestoreRecord.Stopped, claimed?.Phase);
+            },
+        });
+
+        Assert.True(looked, "the seam was never reached");
+    }
+
     private List<string> TrailLines(string containing)
     {
         var found = new List<string>();
@@ -913,9 +1021,9 @@ public sealed class RestoreSettleTests : IDisposable
         /// <summary>Every move out made, none in.</summary>
         public const int EveryMoveOut = -1;
 
-        public Fixture(string root, bool keptForReference = false)
+        public Fixture(string root, bool keptForReference = false, string? workingFolder = null)
         {
-            WorkingFolder = Path.Combine(root, Guid.NewGuid().ToString("N"), "Teaching");
+            WorkingFolder = workingFolder ?? Path.Combine(root, Guid.NewGuid().ToString("N"), "Teaching");
             Courses = Path.Combine(WorkingFolder, "courses");
             Course = Path.Combine(Courses, Code);
             WriteCourse(Course, "LIVE", keptForReference);

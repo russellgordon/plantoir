@@ -230,9 +230,23 @@ public static class RestoreSettle
         public int ProcessId { get; init; } = Environment.ProcessId;
         public Action<string>? JustBeforeTheClaimRename { get; init; }
         public Action<string>? JustAfterTheClaim { get; init; }
+
+        /// <summary>A test's look at a claimed folder after a blocked put-back's <c>stopped</c> record is written, before what it set aside is kept.</summary>
+        public Action<string>? JustBeforeTheBlockedKeep { get; init; }
+
+        /// <summary>The Undo list a settled <c>done</c> record's set-aside holds: this process's in the app, a test's own in a test.</summary>
+        public Func<Plantoir.Core.Undo.UndoListForARestore>? TheList { get; init; }
     }
 
     public static List<Settled> Settle(string courses) => Settle(courses, DateTime.UtcNow, new Seams());
+
+    /// <summary>
+    /// The settle of ONE course (<c>undoSeam</c>: U5's recovery calls it
+    /// before its own): only folders whose record names
+    /// <paramref name="onlyCourse"/>, compared ignoring case; a folder with no
+    /// record, or another course's, is left as found.
+    /// </summary>
+    public static List<Settled> Settle(string courses, string onlyCourse) => Settle(courses, DateTime.UtcNow, new Seams(), onlyCourse);
 
     internal static List<Settled> Settle(string courses, DateTime nowUtc) => Settle(courses, nowUtc, new Seams());
 
@@ -336,7 +350,7 @@ public static class RestoreSettle
     /// <c>settle</c> and <c>settleOne</c>, without the claim: 873-5; Undo's
     /// set-aside at a finished <c>done</c> record is 873-8's).
     /// </summary>
-    internal static List<Settled> Settle(string courses, DateTime nowUtc, Seams seams)
+    internal static List<Settled> Settle(string courses, DateTime nowUtc, Seams seams, string? onlyCourse = null)
     {
         courses = Path.GetFullPath(courses);
         string restoring = Path.Combine(courses, ".internal", RestoreSwap.RestoringName);

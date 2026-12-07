@@ -300,7 +300,7 @@ public static class CourseRestorer
     /// Restore Course and the Archived whole course all come through here.
     /// </summary>
     internal static RestoreSwap.Restored RestoreWholeCourseFrom(string zipPath, string courseCode, string coursesDirectory, RestoreSwap.Hooks hooks,
-        string? archivedFirst = null, bool fromArchived = false, DateTime? archiveBegan = null)
+        string? archivedFirst = null, bool fromArchived = false, DateTime? archiveBegan = null, Func<UndoListForARestore>? theList = null)
     {
         bool archived = archivedFirst is not null;
         string backupFileName = Path.GetFileName(zipPath);

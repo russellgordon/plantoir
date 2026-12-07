@@ -1123,12 +1123,6 @@ internal static class UndoSwap
     }
 
     /// <summary>
-    /// <c>SetFileInformationByHandle(FileRenameInfoEx)</c> with
-    /// <c>FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS</c>
-    /// on a handle opened with DELETE access (the planner's P7: without DELETE
-    /// it is refused 5, an implementer's trap).
-    /// </summary>
-    /// <summary>
     /// One rename that only one caller can win (873-5f, review 2c's HIGH 1), 0
     /// when it went in: the source opened with NO sharing (<c>DELETE</c>, and
     /// backup semantics for a folder), then renamed through that handle with
@@ -1176,6 +1170,12 @@ internal static class UndoSwap
         }
     }
 
+    /// <summary>
+    /// <c>SetFileInformationByHandle(FileRenameInfoEx)</c> with
+    /// <c>FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS</c>
+    /// on a handle opened with DELETE access (the planner's P7: without DELETE
+    /// it is refused 5, an implementer's trap).
+    /// </summary>
     private static int PosixRename(string from, string onto)
     {
         using SafeFileHandle source = CreateFileW(UndoLock.LongPath(from), Delete | Synchronize, ShareAll, IntPtr.Zero, OpenExisting, 0, IntPtr.Zero);
