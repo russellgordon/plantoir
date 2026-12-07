@@ -75,6 +75,12 @@ public static class RestoreWholeCourseWording
     public static string KeptWhatTheArchiveMayNotHold(string course, string keptAt) =>
         $"Some files that were in {course} may not be in the copy that moved to Archived, because they were added or changed while that copy was being made or are of a kind backups leave out. They are kept in the folder \"{keptAt}\" inside your working folder.";
 
+    /// <summary>Tests first (873-9a): not written yet.</summary>
+    public static string RestoredTitle(string course) => "";
+
+    /// <summary>Tests first (873-9a): not written yet.</summary>
+    public static string? WhatWasKept(RestoreSwap.Restored restored, string course) => null;
+
     public static string NewcomersKept(string course, string keptAt) =>
         $"Files made in {course} while the restore was unfinished are in the folder \"{keptAt}\" inside your working folder.";
 

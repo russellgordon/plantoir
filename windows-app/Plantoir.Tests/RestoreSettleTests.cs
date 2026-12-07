@@ -1079,6 +1079,25 @@ public sealed class RestoreSettleTests : IDisposable
         Assert.Equal(Filled(key, kept), said);
     }
 
+    /// <summary>
+    /// Review 2b LOW 1 (873-9a): at the next reading a stopped restore from
+    /// Archived says stoppedPartWay WITHOUT stoppedPartWayArchived (the
+    /// contract's joins: "stoppedPartWay as above without
+    /// stoppedPartWayArchived"); nothing is archived by a restore from Archived.
+    /// </summary>
+    [Fact]
+    public void AStoppedRestoreFromArchivedSaysNoInArchivedSentenceAtTheNextReading()
+    {
+        string kept = Path.Combine("courses", "_backups", "Files a restore set aside 2026-12-07_101500");
+        var settled = new RestoreSettle.Settled(Code, "archived", RestoreSettleRule.Action.Keep,
+            RestoreSettleRule.Saying.StoppedPartWay, kept, HoldsSomethingToOpen: true, NewcomersKeptAt: null, SettingsAreBack: true);
+
+        string? said = RestoreSettle.Sentence(settled);
+
+        Assert.Equal(Filled("stoppedPartWay", kept), said);
+        Assert.DoesNotContain(OneSectionRestoreWording.StoppedPartWayArchived, said!);
+    }
+
     // ---- Helpers
 
     private static string Filled(string key, string? kept) =>

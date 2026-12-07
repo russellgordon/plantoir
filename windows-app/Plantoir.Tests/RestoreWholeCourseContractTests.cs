@@ -178,6 +178,38 @@ public class RestoreWholeCourseContractTests : IDisposable
         Assert.Equal(expected, said);
     }
 
+    // ---- The alert a restore that worked shows when it kept files (873-9a, the mac's restoredTitle and sentenceForWhatWasKept)
+
+    [Fact]
+    public void RestoredTitleIsTheContracts() =>
+        Assert.Equal(Wording["restoredTitle"]!.GetValue<string>().Replace("{CODE}", Code), RestoreWholeCourseWording.RestoredTitle(Code));
+
+    private const string KeptWhole = "courses\\_backups\\ICS3U\\ICS3U before restoring again 2026-12-07_101500";
+    private const string KeptSome = "courses\\_backups\\ICS3U\\ICS3U not in the archive 2026-12-07_101500";
+
+    private static string Kept(string key, string keptAt) =>
+        Wording[key]!.GetValue<string>().Replace("{CODE}", Code).Replace("{KEPT}", keptAt);
+
+    [Fact]
+    public void ARestoreThatKeptNothingSaysNothing() =>
+        Assert.Null(RestoreWholeCourseWording.WhatWasKept(new RestoreSwap.Restored(3, false, null, null), Code));
+
+    [Fact]
+    public void WhatWasInTheFolderAloneIsItsOneSentence() =>
+        Assert.Equal(Kept("keptWhatWasInTheFolder", KeptWhole),
+            RestoreWholeCourseWording.WhatWasKept(new RestoreSwap.Restored(3, false, KeptWhole, null), Code));
+
+    [Fact]
+    public void WhatTheArchiveMayNotHoldAloneIsItsOneSentence() =>
+        Assert.Equal(Kept("keptWhatTheArchiveMayNotHold", KeptSome),
+            RestoreWholeCourseWording.WhatWasKept(new RestoreSwap.Restored(3, false, null, KeptSome), Code));
+
+    /// <summary>Both, in the contract's order, each after a blank line (<c>joins</c>; the mac joins with "\n\n").</summary>
+    [Fact]
+    public void BothAreSaidInTheContractsOrderWithOneBlankLineBetween() =>
+        Assert.Equal(Kept("keptWhatWasInTheFolder", KeptWhole) + "\n\n" + Kept("keptWhatTheArchiveMayNotHold", KeptSome),
+            RestoreWholeCourseWording.WhatWasKept(new RestoreSwap.Restored(3, false, KeptWhole, KeptSome), Code));
+
     /// <summary>The keys 873-2 says, each filled from its template (and unlockIt from the Windows placeholder) and from the app.</summary>
     public static IEnumerable<object[]> LockKeys() =>
         new[] { "leftAsItWasLocked", "leftAsItWasFolderLocked", "leftAsItWasInUse", "unlockIt" }
@@ -376,6 +408,8 @@ public class RestoreWholeCourseContractTests : IDisposable
         said.Add("ranOutOfSpace");
         // Said by the settle at the next reading since 873-4b, 873-4c and 873-5 (RestoreSettleTests.TheSentencesAreTheContracts).
         said.UnionWith(["didNotFinish", "didNotFinishFromArchived", "setAsideFilesKept", "keptWhatWasInTheFolder", "keptWhatTheArchiveMayNotHold", "unfinishedOnAnotherComputer"]);
+        // The title of the alert a restore that worked shows when it kept files (873-9a, RestoredTitleIsTheContracts).
+        said.Add("restoredTitle");
         var keys = new List<string>();
         foreach (var pair in Wording)
         {

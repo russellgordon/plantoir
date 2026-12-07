@@ -125,4 +125,25 @@ public sealed partial class UndoRestoreSetAsideSectionTests
         Assert.True(!Directory.Exists(RestoringFolder) || Directory.GetFileSystemEntries(RestoringFolder).Length == 0,
             "the staging folder was left");
     }
+
+    /// <summary>
+    /// Review 3b LOW 1 (873-9a): a restore refused for a busy Undo list moved
+    /// nothing, so its trail line says "it could not finish" (as 7c notes a
+    /// failure before anything moved), never that a file could not be moved.
+    /// </summary>
+    [Fact]
+    public void AWholeCourseRestoreRefusedForABusyListWritesItCouldNotFinish()
+    {
+        BackupItem backup = BackUpHoldingTheNewPages();
+
+        AnotherProcessesList().WithLock(_ =>
+        {
+            Assert.Throws<CourseRestorer.RestoreException>(() => RestoreTheWholeCourse(backup));
+        });
+
+        var lines = File.Exists(_trailPath) ? File.ReadAllLines(_trailPath) : [];
+        Assert.DoesNotContain(lines, line => line.Contains("a file could not be moved", StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.Contains("course restore left as it was", StringComparison.Ordinal)
+                                       && line.EndsWith(": it could not finish", StringComparison.Ordinal));
+    }
 }
