@@ -84,6 +84,19 @@ public static class RestoreSwap
 
         /// <summary>A test's look at the moment after <c>done</c>, before the old copy is kept or removed (the mac's <c>keep the old copy</c> step); null in the app.</summary>
         public Action? AfterDoneBeforeTheKeep { get; init; }
+
+        /// <summary>
+        /// Runs the swap (handed in, answering whether the restore has
+        /// replaced files of the course: every move made, or stopped part way
+        /// with some not put back), the mac's <c>holdingTheListAcrossTheSwap</c>.
+        /// Every whole-course door sets it to
+        /// <see cref="Plantoir.Core.Undo.UndoRestoreSetAside.SwapHoldingTheList"/>
+        /// (873-8a), which holds the Undo list's lock across it and throws
+        /// <see cref="Plantoir.Core.Undo.UndoRestoreSetAside.TheListIsBusy"/>
+        /// before the swap starts when the lock cannot be had. By default the
+        /// swap just runs.
+        /// </summary>
+        public Action<Func<bool>> HoldingTheListAcrossTheSwap { get; init; } = swap => swap();
     }
 
     /// <summary>
@@ -576,25 +589,60 @@ public static class RestoreSwap
         string? archivedFirst = null)
     {
         string course = Path.Combine(courses, courseCode);
+        // The swap and, when it stops, its way back run together inside the hook, so the steps in flight are
+        // set aside only once it is known the course's files were replaced (873-8a, the mac's M1); JustBeforeTheSwap
+        // is inside too, so a restore refused for a busy list has done nothing at all (the mac's review 2, L3).
+        SwapStopped? stoppedBy = null;
+        WayBackResult? back = null;
+        Refused? refused = null;
+        Exception? otherError = null;
         try
         {
-            JustBeforeTheSwap(course, courses, courseCode, hooks);
-            Swap(moves, courses, hooks);
-            // Every move was made: the restore has happened. A record that cannot say so stays swapping.
-            record.Phase = RestoreRecord.Done;
-            try { WriteRecord(record, staging, hooks); } catch (Exception) { }
-        }
-        catch (SwapStopped stopped)
-        {
-            WayBackResult back;
-            Refused? refused = null;
-            try
+            hooks.HoldingTheListAcrossTheSwap(() =>
             {
-                back = WayBack(moves, courses, course, Path.Combine(staging, NewcomersName), hooks);
-                // Read before the reference lock is put back, so Plantoir's own lock is never taken for the teacher's (review 1, LOW 3).
-                if (back.EveryFileIsBack) refused = WhatRefused(stopped, course, courses);
-            }
-            finally { CourseRestorer.LockAgainIfKeptForReference(course); }
+                try
+                {
+                    JustBeforeTheSwap(course, courses, courseCode, hooks);
+                    Swap(moves, courses, hooks);
+                    // Every move was made: the restore has happened. A record that cannot say so stays swapping.
+                    record.Phase = RestoreRecord.Done;
+                    try { WriteRecord(record, staging, hooks); } catch (Exception) { }
+                    return true;
+                }
+                catch (SwapStopped stopped)
+                {
+                    stoppedBy = stopped;
+                    try
+                    {
+                        back = WayBack(moves, courses, course, Path.Combine(staging, NewcomersName), hooks);
+                        // Read before the reference lock is put back, so Plantoir's own lock is never taken for the teacher's (review 1, LOW 3).
+                        if (back.EveryFileIsBack) refused = WhatRefused(stopped, course, courses);
+                    }
+                    catch (Exception error)
+                    {
+                        // The course as it stands is unknown, so nothing is set aside for it.
+                        otherError = error;
+                        return false;
+                    }
+                    finally { CourseRestorer.LockAgainIfKeptForReference(course); }
+                    return !back!.EveryFileIsBack;
+                }
+                catch (Exception error)
+                {
+                    otherError = error;
+                    return false;
+                }
+            });
+        }
+        catch (Plantoir.Core.Undo.UndoRestoreSetAside.TheListIsBusy)
+        {
+            // The list is held by another change: nothing moved, and the existing "left as it was" sentence is true.
+            RemoveStaging(staging);
+            throw new Failure.LeftAsItWas(CourseRestorer.ListBusyReason);
+        }
+        if (otherError is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(otherError).Throw();
+        if (stoppedBy is not null && back is not null)
+        {
             string stamp = DateTime.Now.ToString(ArchivedItem.StampFormat, System.Globalization.CultureInfo.InvariantCulture);
             // What was written into the backup's items while they were in the course goes with the newcomers,
             // never with the staging folder (keptFolders.writtenIntoTheBackupsItems).
@@ -610,7 +658,7 @@ public static class RestoreSwap
                     if (kept is null) RemoveStaging(staging);
                 }
                 // Decided once, after a way back that put every file back (the mac's lockedItemName and folderRefusesChanges).
-                throw new Failure.LeftAsItWas(ReasonWithoutStagingPaths(stopped.InnerException!), kept, refused);
+                throw new Failure.LeftAsItWas(ReasonWithoutStagingPaths(stoppedBy.InnerException!), kept, refused);
             }
             // Said before the set-aside copy is kept; a failure to write it changes nothing that is kept.
             record.Phase = RestoreRecord.Stopped;

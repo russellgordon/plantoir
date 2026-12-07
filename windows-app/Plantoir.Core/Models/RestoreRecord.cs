@@ -85,14 +85,18 @@ public sealed class RestoreRecord
     /// write-through), so a power cut leaves the old record or the new one,
     /// never half of one. <paramref name="flushed"/> is a test's look at each flush.
     /// </summary>
-    public static void Write(RestoreRecord record, string staging, Action<string>? flushed = null)
+    public static void Write(RestoreRecord record, string staging, Action<string>? flushed = null) =>
+        WriteTo(record, Path.Combine(staging, FileName), flushed);
+
+    /// <summary>The same, onto <paramref name="path"/>: a settler's claim (<c>restore.settling.&lt;pid&gt;.json</c>) as well as <see cref="FileName"/> (review 2b, LOW 2).</summary>
+    public static void WriteTo(RestoreRecord record, string path, Action<string>? flushed = null)
     {
-        string temporary = Path.Combine(staging, TemporaryName);
+        string temporary = Path.Combine(Path.GetDirectoryName(path)!, TemporaryName);
         File.WriteAllBytes(temporary, System.Text.Encoding.UTF8.GetBytes(record.ToJson()));
         Flush(temporary, flushed);
         // MOVEFILE_WRITE_THROUGH (or the POSIX-semantics rename): the rename is on the disk when it returns.
         // Windows has no handle on a folder to flush, so this is the folder's flush (the mac flushes the folder after).
-        int error = UndoSwap.Rename(temporary, Path.Combine(staging, FileName), replace: true);
+        int error = UndoSwap.Rename(temporary, path, replace: true);
         if (error != 0) throw new IOException(new System.ComponentModel.Win32Exception(error).Message);
     }
 

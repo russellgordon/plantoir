@@ -180,7 +180,7 @@ public static class RestoreSettle
 
     /// <summary>
     /// The facts of one staging folder, read from the disk (the mac's
-    /// <c>facts(of:)</c>). A live settler's claim is 873-5's: false here.
+    /// <c>facts(of:)</c>). A live settler's claim is judged by the overload below: false here.
     /// </summary>
     public static RestoreSettleRule.Facts FactsOf(string staging, RestoreRecord? record, string courses, DateTime nowUtc) =>
         FactsOf(staging, record, courses, nowUtc, claimedByALiveSettler: false);
@@ -264,7 +264,7 @@ public static class RestoreSettle
     /// <remarks>
     /// Read as the settle reads a folder: its record through <c>RecordFile</c>
     /// (a settler's claim included), the facts through 4a's <c>FactsOf</c>
-    /// with 873-5's <c>ClaimedByALiveSettler</c>. A folder with no record, or one claimed
+    /// with <c>ClaimedByALiveSettler</c>. A folder with no record, or one claimed
     /// whole (its name starts with a dot), holds no restore of a course and is not counted.
     /// </remarks>
     public static Unsettled? UnsettledRecord(string courses, string courseCode, string? ownStaging)
@@ -347,8 +347,10 @@ public static class RestoreSettle
     /// <summary>
     /// Every staging folder under <c>courses\.internal\restoring\</c>, judged
     /// by <see cref="RestoreSettleRule.Decide"/> and acted on (the mac's
-    /// <c>settle</c> and <c>settleOne</c>, without the claim: 873-5; Undo's
-    /// set-aside at a finished <c>done</c> record is 873-8's).
+    /// <c>settle</c> and <c>settleOne</c>), each under a claim it alone holds;
+    /// a finished <c>done</c> record first sets aside Undo's steps in its
+    /// course. With <paramref name="onlyCourse"/>, only folders whose record
+    /// names that course.
     /// </summary>
     internal static List<Settled> Settle(string courses, DateTime nowUtc, Seams seams, string? onlyCourse = null)
     {
@@ -366,6 +368,8 @@ public static class RestoreSettle
             if (FolderNameBackFromADeadClaim(listed, seams.ProcessId) is { } original) staging = original;
             else if (Path.GetFileName(listed).StartsWith('.')) continue;
             if (!Directory.Exists(staging)) continue;
+            // The settle of one course (undoSeam): a folder whose record names another course, or no record, is left.
+            if (onlyCourse is not null && !RecordNamesTheCourse(staging, onlyCourse)) continue;
             try
             {
                 if (SettleOne(staging, courses, nowUtc, seams) is { } outcome)
@@ -386,6 +390,11 @@ public static class RestoreSettle
         catch { }
         return settled;
     }
+
+    /// <summary>Whether the folder's record, a settler's claim included, names <paramref name="course"/>, compared ignoring case (the mac's <c>onlyCourse</c>).</summary>
+    private static bool RecordNamesTheCourse(string staging, string course) =>
+        RecordFile(staging) is { } file && RestoreRecord.Read(file.Path) is { } record &&
+        string.Equals(record.Course, course, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The sentence one settle says, by its key, or null for none (the mac's sentences in <c>WorkspaceModel</c>).</summary>
     public static string? Sentence(Settled settled)
@@ -472,7 +481,7 @@ public static class RestoreSettle
             // What was found is the record as read under the claim, before acting changes its phase.
             string? foundPhrase = ActivityTrail.FoundPhrase(record?.Phase, record is not null);
             string? backup = record is null || record.Backup.Length == 0 ? null : record.Backup;
-            var settled = Act(claim, record, facts, courses, nowUtc) is { } acted
+            var settled = Act(claim, record, facts, courses, nowUtc, seams) is { } acted
                 ? acted with { Backup = backup, Found = foundPhrase }
                 : null;
             if (Directory.Exists(claim.Folder))
@@ -497,7 +506,7 @@ public static class RestoreSettle
         }
     }
 
-    private static Settled? Act(Claim claim, RestoreRecord? record, RestoreSettleRule.Facts facts, string courses, DateTime nowUtc)
+    private static Settled? Act(Claim claim, RestoreRecord? record, RestoreSettleRule.Facts facts, string courses, DateTime nowUtc, Seams seams)
     {
         string staging = claim.Folder;
         var (action, says) = RestoreSettleRule.Decide(facts);
@@ -509,10 +518,10 @@ public static class RestoreSettle
                 return new Settled(record?.Course, record?.From, action, null, null, false, null, true);
 
             case RestoreSettleRule.Action.PutBack when record is not null:
-                return PutBack(staging, record, courses, nowUtc, stamp);
+                return PutBack(claim, record, courses, nowUtc, stamp, seams);
 
             case RestoreSettleRule.Action.Finish when record is not null:
-                return Finish(staging, record, courses);
+                return Finish(staging, record, courses, seams);
 
             case RestoreSettleRule.Action.Keep when record is not null && facts.WrittenHere:
             {
@@ -747,8 +756,13 @@ public static class RestoreSettle
     /// <c>done</c> record wait for the next reading. What was kept is said
     /// once, here (the round-three review's INCOMPLETE 2).
     /// </summary>
-    private static Settled Finish(string staging, RestoreRecord record, string courses)
+    private static Settled Finish(string staging, RestoreRecord record, string courses, Seams seams)
     {
+        // The restore died after its commit and before its set-aside: the steps in flight in the course are set
+        // aside now, inside the list's lock, before the finish (873-8a, the mac's review 2, L2). Only here: a
+        // put-back, a remove or a keep sets nothing aside.
+        Plantoir.Core.Undo.UndoRestoreSetAside.SetAsideAfterASettledRestore(record.Course, courses,
+            seams.TheList ?? Plantoir.Core.Undo.UndoListForARestore.OfThisProcess);
         var finished = RestoreSwap.FinishAfterTheCommit(staging, record, courses, RestoreSwap.Hooks.Real);
         string? keptAt = finished.KeptWhatWasReplacedAt ?? finished.KeptWhatTheArchiveMayNotHoldAt;
         RestoreSettleRule.Saying? says = null;
@@ -759,8 +773,9 @@ public static class RestoreSettle
     }
 
     /// <summary>The way back over the record's moves (the engine's own WayBack); a way back that cannot finish keeps everything.</summary>
-    private static Settled PutBack(string staging, RestoreRecord record, string courses, DateTime nowUtc, string stamp)
+    private static Settled PutBack(Claim claim, RestoreRecord record, string courses, DateTime nowUtc, string stamp, Seams seams)
     {
+        string staging = claim.Folder;
         string course = Path.Combine(courses, record.Course);
         var back = RestoreSwap.WayBack(record.Moves, courses, course,
             Path.Combine(staging, RestoreSwap.NewcomersName), RestoreSwap.Hooks.Real);
@@ -783,7 +798,13 @@ public static class RestoreSettle
         // Blocked: nothing is deleted while it may hold an original.
         record.Phase = RestoreRecord.Stopped;
         record.WrittenAt = RestoreRecord.MomentText(nowUtc);
-        try { RestoreRecord.Write(record, staging); } catch { }
+        // Written INTO the claim, as the mac does: a new restore.json beside it would let a second settler take
+        // the folder while this one keeps what it set aside (review 2b, LOW 2).
+        if (claim.Record is not null)
+        {
+            try { RestoreRecord.WriteTo(record, claim.Record); } catch { }
+        }
+        seams.JustBeforeTheBlockedKeep?.Invoke(staging);
         var kept = RestoreSwap.KeepTheSetAside(staging, record.Course, courses, stamp, mayRemoveWhatIsLeft: everyWrittenFileIsOut);
         return new Settled(record.Course, record.From, RestoreSettleRule.Action.Keep,
             RestoreSettleRule.Saying.StoppedPartWay, kept.Path, kept.HoldsSomethingToOpen, null, SettingsAreBack(course));

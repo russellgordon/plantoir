@@ -304,6 +304,16 @@ public static class CourseRestorer
     {
         bool archived = archivedFirst is not null;
         string backupFileName = Path.GetFileName(zipPath);
+        // Every whole-course door comes through here (from Backups, from Archived, Get Ready's Restore Course), so
+        // each sets aside the Undo steps left in flight in the course once its files are replaced, in the list's
+        // lock held across the swap and its way back (873-8a, the mac's WholeCourseRestore 382).
+        string workingFolderRoot = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)))!;
+        Func<UndoListForARestore> list = theList ?? UndoListForARestore.OfThisProcess;
+        hooks = hooks with
+        {
+            HoldingTheListAcrossTheSwap = swap =>
+                UndoRestoreSetAside.SwapHoldingTheList(["courses/" + courseCode], workingFolderRoot, courseCode, list, swap),
+        };
         RestoreSwap.Restored restored;
         try { restored = RestoreSwap.Restore(zipPath, courseCode, coursesDirectory, hooks, archivedFirst, fromArchived, archiveBegan); }
         catch (RestoreSwap.Failure failure)
