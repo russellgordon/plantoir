@@ -133,6 +133,9 @@ public static class CourseActivity
     /// </summary>
     public static string? BusyReason(string folderPath, string courseCode)
     {
+        // A Rename folder of the course is said FIRST, as the mac's
+        // structuralHoldReason does (#899 W8b-19b1).
+        if (CourseIsRenamingAFolder(folderPath, courseCode)) return SpecialNames.RenameFolderUnderWayMenuReason;
         bool previewing = IsPreviewing(folderPath, courseCode);
         bool publishing = IsPublishing(folderPath, courseCode);
         if (previewing && publishing) return "Available once preview and deploy complete";
@@ -255,6 +258,29 @@ public static class CourseActivity
     private static readonly List<FolderRenameClaim> _folderRenames = new();
 
     /// <summary>
+    /// Raised, outside the gate, when a Rename folder's claim begins, begins
+    /// its swap, or ends (#899 W8b-19b1): each window re-applies what a
+    /// rename greys on its own thread. Never raised for a refused claim, a
+    /// refused swap, or a second end. Static: a subscriber lets go on close.
+    /// </summary>
+    public static event Action? FolderRenameChanged;
+
+    /// <summary>
+    /// The structural hold a sidebar row's menus read (<c>subjectMenus.situationKeys.structuralHold</c>),
+    /// as the mac's <c>SidebarView</c> sets it: a course or section row's is
+    /// <see cref="BusyReason"/>; a backup or archived row's is a Rename folder
+    /// of the row's course (the mac's <c>restoreOfABackupWaits</c>, less the
+    /// copy, which <c>copying</c> carries, and <c>restoreFromArchivedWaits</c>).
+    /// </summary>
+    public static bool StructuralHoldOn(SubjectMenuRules.Row row, string folderPath, string courseCode) =>
+        row switch
+        {
+            SubjectMenuRules.Row.Course or SubjectMenuRules.Row.Section => BusyReason(folderPath, courseCode) is not null,
+            SubjectMenuRules.Row.Backup or SubjectMenuRules.Row.Archived => CourseIsRenamingAFolder(folderPath, courseCode),
+            _ => false,
+        };
+
+    /// <summary>
     /// The sentence an act on a course is refused with at the click while a
     /// Rename folder of it is under way: <c>undo.wording.renameFolderUnderWay</c>,
     /// <c>{course}</c> filled. The mac's <c>folderRenameIsUnderWay(course:)</c>.
@@ -270,13 +296,15 @@ public static class CourseActivity
     /// </summary>
     public static FolderRenameClaim? BeginFolderRename(string folderPath, string courseCode)
     {
+        FolderRenameClaim claim;
         lock (_gate)
         {
             if (CourseIsRenamingAFolderLocked(folderPath, courseCode)) return null;
-            var claim = new FolderRenameClaim(folderPath, courseCode);
+            claim = new FolderRenameClaim(folderPath, courseCode);
             _folderRenames.Add(claim);
-            return claim;
         }
+        FolderRenameChanged?.Invoke();
+        return claim;
     }
 
     /// <summary>
@@ -286,12 +314,15 @@ public static class CourseActivity
     /// </summary>
     public static bool FolderRenameSwapBegins(FolderRenameClaim claim)
     {
+        bool began;
         lock (_gate)
         {
             if (!_folderRenames.Contains(claim)) return false;
+            began = !claim.IsSwapping;
             claim.IsSwapping = true;
-            return true;
         }
+        if (began) FolderRenameChanged?.Invoke();
+        return true;
     }
 
     /// <summary>
@@ -305,19 +336,24 @@ public static class CourseActivity
         // The restore check and the swap mark in one turn of the gate, as the
         // mac's are in one main-actor turn (19a1's review, LOW 1): a restore
         // that takes its claim in between can no longer go ahead beside it.
+        bool began;
         lock (_gate)
         {
             if (_restores.Any(r => r.CourseCode == claim.CourseCode && WorkingFolder.IsTheSame(r.FolderPath, claim.FolderPath))) return false;
             if (!_folderRenames.Contains(claim)) return false;
+            began = !claim.IsSwapping;
             claim.IsSwapping = true;
-            return true;
         }
+        if (began) FolderRenameChanged?.Invoke();
+        return true;
     }
 
     /// <summary>Records that a rename has ended, however it ended. Safe to call twice. The mac's <c>endFolderRename</c>.</summary>
     public static void EndFolderRename(FolderRenameClaim claim)
     {
-        lock (_gate) _folderRenames.Remove(claim);
+        bool ended;
+        lock (_gate) ended = _folderRenames.Remove(claim);
+        if (ended) FolderRenameChanged?.Invoke();
     }
 
     /// <summary>

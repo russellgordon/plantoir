@@ -1,0 +1,181 @@
+using Plantoir.Core.Models;
+using Row = Plantoir.Core.Models.SubjectMenuRules.Row;
+using Item = Plantoir.Core.Models.SubjectMenuRules.Item;
+
+namespace Plantoir.Tests;
+
+/// <summary>
+/// #899 W8b-19b1 (the mac's <c>CourseActivity.structuralHoldReason</c>,
+/// <c>restoreOfABackupWaits</c>, <c>restoreFromArchivedWaits</c> and
+/// <c>SidebarView</c>'s situation): while a Rename folder's claim holds a
+/// course, every menu item the mac greys for it is greyed before the click,
+/// through the existing <c>structuralHold</c> fact; the reason, said first,
+/// is <c>undo.wording.renameFolderUnderWayMenuReason</c>; and one change
+/// notice is raised when a claim begins, begins its swap, or ends.
+/// </summary>
+[Collection(SharedActivityState.Name)]
+public sealed class FolderRenameGreysTests : IDisposable
+{
+    // MARK: - Stored properties
+
+    private readonly string _folder = RunOwnedTempFolders.Create("plantoir-folder-rename-greys-");
+    private int _changes;
+
+    // MARK: - Initializer
+
+    public FolderRenameGreysTests()
+    {
+        CourseActivity.Reset();
+        CourseActivity.FolderRenameChanged += Counted;
+    }
+
+    // MARK: - Functions
+
+    public void Dispose()
+    {
+        CourseActivity.FolderRenameChanged -= Counted;
+        CourseActivity.Reset();
+        try { Directory.Delete(_folder, recursive: true); } catch { }
+    }
+
+    private void Counted() => _changes += 1;
+
+    private static string Wording(string key) =>
+        ContractLoader.LoadJson("shared-rules.json")["undo"]!["wording"]![key]!.ToString();
+
+    /// <summary>What the menus enable on <paramref name="row"/> of ICS3U, with the facts <c>SituationFor</c> reads for the hold.</summary>
+    private IReadOnlySet<Item> EnabledOn(Row row) =>
+        SubjectMenuRules.Enabled(new SubjectMenuRules.Situation
+        {
+            HasFolder = true,
+            Row = row,
+            StructuralHold = CourseActivity.StructuralHoldOn(row, _folder, "ICS3U"),
+        });
+
+    // 1. The reason: the rename first, by key.
+
+    [Fact]
+    public void TheMenuReasonIsTheContractsOwnByKey()
+    {
+        Assert.Equal(Wording("renameFolderUnderWayMenuReason"), SpecialNames.RenameFolderUnderWayMenuReason);
+    }
+
+    [Fact]
+    public void BusyReasonSaysTheRenameFirstWhileAClaimHolds()
+    {
+        using var publish = CourseActivity.BeginPublish(_folder, "ICS3U", 1);
+        var lease = PreviewLeases.Take(_folder, "ICS3U", 2);
+        try
+        {
+            var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
+            Assert.NotNull(claim);
+            Assert.Equal(Wording("renameFolderUnderWayMenuReason"), CourseActivity.BusyReason(_folder, "ICS3U"));
+            Assert.Null(CourseActivity.BusyReason(_folder, "MPM2D"));
+
+            claim!.Dispose();
+            Assert.Equal("Available once preview and deploy complete", CourseActivity.BusyReason(_folder, "ICS3U"));
+        }
+        finally
+        {
+            PreviewLeases.Release(lease);
+        }
+    }
+
+    [Fact]
+    public void BusyReasonIsTheRenameAloneWhenNothingElseHolds()
+    {
+        var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
+        Assert.Equal(Wording("renameFolderUnderWayMenuReason"), CourseActivity.BusyReason(_folder, "ICS3U"));
+        claim!.Dispose();
+        Assert.Null(CourseActivity.BusyReason(_folder, "ICS3U"));
+    }
+
+    // 2. The items the mac greys, and only those.
+
+    [Fact]
+    public void RenameAndAddSectionAreGreyedOnTheCourseAndSectionRowsWhileAClaimHolds()
+    {
+        var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
+        foreach (Row row in new[] { Row.Course, Row.Section })
+        {
+            var enabled = EnabledOn(row);
+            Assert.DoesNotContain(Item.Rename, enabled);
+            Assert.DoesNotContain(Item.AddSection, enabled);
+            // Back Up Now and Copy a Page only read the course: not held.
+            Assert.Contains(Item.BackUpNow, enabled);
+            Assert.Contains(Item.CopyAPage, enabled);
+        }
+
+        claim!.Dispose();
+        foreach (Row row in new[] { Row.Course, Row.Section })
+        {
+            Assert.Contains(Item.Rename, EnabledOn(row));
+            Assert.Contains(Item.AddSection, EnabledOn(row));
+        }
+    }
+
+    [Fact]
+    public void RestoreFromBackupIsGreyedOnTheCoursesBackupRowWhileAClaimHolds()
+    {
+        Assert.Contains(Item.RestoreFromBackup, EnabledOn(Row.Backup));
+        var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
+        Assert.DoesNotContain(Item.RestoreFromBackup, EnabledOn(Row.Backup));
+        Assert.Contains(Item.DeleteBackup, EnabledOn(Row.Backup));
+        claim!.Dispose();
+        Assert.Contains(Item.RestoreFromBackup, EnabledOn(Row.Backup));
+    }
+
+    [Fact]
+    public void RestoreFromArchiveIsGreyedOnTheCoursesArchivedRowWhileAClaimHolds()
+    {
+        Assert.Contains(Item.RestoreFromArchive, EnabledOn(Row.Archived));
+        var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
+        Assert.DoesNotContain(Item.RestoreFromArchive, EnabledOn(Row.Archived));
+        Assert.Contains(Item.DeleteArchive, EnabledOn(Row.Archived));
+        claim!.Dispose();
+        Assert.Contains(Item.RestoreFromArchive, EnabledOn(Row.Archived));
+    }
+
+    [Fact]
+    public void ARenameOfAnotherCourseGreysNothingHere()
+    {
+        var claim = CourseActivity.BeginFolderRename(_folder, "MPM2D");
+        Assert.Contains(Item.Rename, EnabledOn(Row.Course));
+        Assert.Contains(Item.RestoreFromBackup, EnabledOn(Row.Backup));
+        Assert.Contains(Item.RestoreFromArchive, EnabledOn(Row.Archived));
+        claim!.Dispose();
+    }
+
+    // 3. The change notice: once on begin, swap and end; never for a refusal.
+
+    [Fact]
+    public void TheChangeNoticeIsRaisedOnceOnBeginOnceOnSwapAndOnceOnEnd()
+    {
+        var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
+        Assert.Equal(1, _changes);
+
+        Assert.Null(CourseActivity.BeginFolderRename(_folder, "ICS3U"));
+        Assert.Equal(1, _changes);
+
+        Assert.True(CourseActivity.RenameSwapBegins(claim!));
+        Assert.Equal(2, _changes);
+        Assert.True(CourseActivity.FolderRenameSwapBegins(claim!));
+        Assert.Equal(2, _changes);
+
+        claim!.Dispose();
+        Assert.Equal(3, _changes);
+        claim.Dispose();
+        Assert.Equal(3, _changes);
+        Assert.False(CourseActivity.FolderRenameSwapBegins(claim));
+        Assert.Equal(3, _changes);
+    }
+
+    [Fact]
+    public void TheChangeNoticeIsRaisedWhenAClaimEndsBeforeItsSwap()
+    {
+        var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
+        claim!.Dispose();
+        Assert.Equal(2, _changes);
+        Assert.False(CourseActivity.CourseIsRenamingAFolder(_folder, "ICS3U"));
+    }
+}
