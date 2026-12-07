@@ -762,6 +762,15 @@ final class SharedMediaStoreTests: XCTestCase {
         )
     }
 
+    /// A backslash followed by a combining mark is one Character, which a
+    /// String search misses: the list's own rule, judged by bytes, is the
+    /// one the walk calls (785b-2, M3).
+    func testABackslashBeforeACombiningMarkIsRefusedByTheListsOwnRule() throws {
+        try assertRefusedBeforeTheStoreIsTouched(
+            badFilePath: "Media/\\\u{0301}x.png", refusedPath: "Media/\\\u{0301}x.png"
+        )
+    }
+
     /// The restore's search of a course's current Media reads names; it
     /// never lists them, so it keeps a name the list cannot carry.
     func testTheRestoresSearchOfTheCourseStillReadsEveryName() throws {
