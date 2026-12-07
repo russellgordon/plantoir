@@ -78,6 +78,7 @@ final class SharedMediaContractTests: XCTestCase {
                 XCTAssertEqual(listed.keptDescription(noun: noun), twin.keptDescription(noun: noun), name)
             }
             XCTAssertEqual(listed.symbolName, twin.symbolName, name)
+            XCTAssertEqual(listed.isSmall, small, "\(name): small, read by code only")
         }
     }
 
