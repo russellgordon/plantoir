@@ -76,6 +76,72 @@ public class RestoreWholeCourseContractTests : IDisposable
         RunFaultCase(name);
     }
 
+    // ---- The settle rule (873-4a): recoveryCases and recoveryWaits
+
+    /// <summary>The <c>facts</c> keys the rule reads; any other key fails its row, never skipped.</summary>
+    private static readonly HashSet<string> FactKeys = new(StringComparer.Ordinal)
+    {
+        "hasRecord", "phase", "ownerIsAlive", "claimedByALiveSettler", "writtenHere", "ageSeconds",
+        "holdsOnlyAnUnpack", "anOriginalIsAtNeitherEnd",
+    };
+
+    public static IEnumerable<object[]> RecoveryCaseNames()
+    {
+        foreach (var recoveryCase in Whole["recoveryCases"]!.AsArray())
+            yield return new object[] { recoveryCase!["name"]!.GetValue<string>() };
+    }
+
+    [Fact]
+    public void TheContractHoldsTheRecoveryCases() =>
+        // 13 when 873-4a was written; a count that falls is a contract change to read.
+        Assert.True(Whole["recoveryCases"]!.AsArray().Count >= 13);
+
+    [Theory]
+    [MemberData(nameof(RecoveryCaseNames))]
+    public void EveryRecoveryCase(string name)
+    {
+        var recoveryCase = Whole["recoveryCases"]!.AsArray()
+            .Single(row => row!["name"]!.GetValue<string>() == name)!.AsObject();
+        var facts = recoveryCase["facts"]!.AsObject();
+        foreach (var (key, _) in facts)
+            Assert.True(FactKeys.Contains(key), $"{name}: a fact key this replay does not know: {key}");
+        foreach (var key in FactKeys)
+            Assert.True(facts.ContainsKey(key), $"{name}: the fact {key} is missing");
+
+        var phaseNode = facts["phase"];
+        var phase = phaseNode?.GetValue<string>();
+        if (phase is not null)
+            Assert.Contains(phase, new[] { RestoreRecord.Unpacking, RestoreRecord.Swapping, RestoreRecord.Done, RestoreRecord.Stopped });
+
+        var decided = RestoreSettleRule.Decide(new RestoreSettleRule.Facts
+        {
+            HasRecord = facts["hasRecord"]!.GetValue<bool>(),
+            Phase = phase,
+            OwnerIsAlive = facts["ownerIsAlive"]!.GetValue<bool>(),
+            ClaimedByALiveSettler = facts["claimedByALiveSettler"]!.GetValue<bool>(),
+            WrittenHere = facts["writtenHere"]!.GetValue<bool>(),
+            AgeSeconds = facts["ageSeconds"]!.GetValue<double>(),
+            HoldsOnlyAnUnpack = facts["holdsOnlyAnUnpack"]!.GetValue<bool>(),
+            AnOriginalIsAtNeitherEnd = facts["anOriginalIsAtNeitherEnd"]!.GetValue<bool>(),
+        });
+
+        Assert.Equal(recoveryCase["action"]!.GetValue<string>(), ContractKey(decided.Action.ToString()));
+        Assert.Equal(recoveryCase["says"]?.GetValue<string>(),
+            decided.Says is { } says ? ContractKey(says.ToString()) : null);
+    }
+
+    [Fact]
+    public void TheWaitsAreTheContracts()
+    {
+        var waits = Whole["recoveryWaits"]!.AsObject();
+        Assert.Equal(waits["unrecordedSeconds"]!.GetValue<double>(), RestoreSettleRule.UnrecordedWaitSeconds);
+        Assert.Equal(waits["anotherComputersSeconds"]!.GetValue<double>(), RestoreSettleRule.AnotherComputersWaitSeconds);
+    }
+
+    /// <summary>A C# member name as the contract spells its key: <c>PutBack</c> is <c>putBack</c>.</summary>
+    private static string ContractKey(string memberName) =>
+        char.ToLowerInvariant(memberName[0]) + memberName[1..];
+
     // ---- The wording and the names
 
     [Fact]
