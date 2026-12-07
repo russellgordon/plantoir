@@ -130,7 +130,14 @@ enum StartOfYearPreparation {
             courseCode: course.code, sectionNumber: sectionNumber, inWorkingFolder: workspaceURL
         )
 
-        // 0. Not while this app is deploying the course: the sheet may have
+        // 0. Not while a Rename folder holds the course (#1065), asked
+        // before the deploy; nothing is re-planned, backed up or written.
+        if CourseActivity.courseIsRenamingAFolder(folderPath: folderPath, courseCode: course.code) {
+            noteNotDone("folderRenameUnderWay", course: course, section: sectionNumber)
+            return .refused(CourseActivity.folderRenameIsUnderWay(course: course.displayCode))
+        }
+
+        // Not while this app is deploying the course: the sheet may have
         // been opened before the deploy began (the review's L3).
         if CourseActivity.coursePublishIsRunning(folderPath: folderPath, courseCode: course.code) {
             noteNotDone("deployUnderWay", course: course, section: sectionNumber)

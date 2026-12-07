@@ -1780,6 +1780,12 @@ struct SectionDetailView: View {
     }
 
     func presentLinksChecklist(_ model: LinksChecklistSheetModel) {
+        // Not offered, and nothing noted, while a Rename folder holds the
+        // course (#1065); the menu item still opens it once the rename ends.
+        if let workspaceURL = workspace.workspaceURL,
+           CourseActivity.courseIsRenamingAFolder(folderPath: workspaceURL.path, courseCode: course.code) {
+            return
+        }
         if let buildId = model.offer.buildId {
             linksChecklistBuildsHandled.insert(buildId)
         }
@@ -1797,6 +1803,9 @@ struct SectionDetailView: View {
     /// nothing is publishing the course.
     func linksChecklistWaiting(occasion: LinksChecklistGate.Occasion) -> LinksChecklistSheetModel? {
         guard !course.isKeptForReference, let workspaceURL = workspace.workspaceURL else {
+            return nil
+        }
+        if CourseActivity.courseIsRenamingAFolder(folderPath: workspaceURL.path, courseCode: course.code) {
             return nil
         }
         if CourseActivity.coursePublishIsRunning(folderPath: workspaceURL.path, courseCode: course.code) {

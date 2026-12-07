@@ -1584,7 +1584,8 @@ nonisolated enum ActivityTrail {
         case linksChecklistSetAside = "left pages hidden that links lead to"
         /// Getting a section ready was asked for and NOTHING was written
         /// (#96). Carries where from and the reason: changedSinceShown,
-        /// backupFailed, writeFailed, noFirstClass, missingPlanCode, or
+        /// deployUnderWay, folderRenameUnderWay, backupFailed, writeFailed,
+        /// noFirstClass, missingPlanCode, or
         /// nothingToDo — the last only from an outside assistant, since the
         /// app's button is not offered when there is nothing to do. "I
         /// pressed the button and nothing happened" leaves no changed file,
