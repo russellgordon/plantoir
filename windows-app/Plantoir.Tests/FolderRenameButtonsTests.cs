@@ -193,7 +193,8 @@ public sealed class FolderRenameButtonsTests : IDisposable
     public void AllBackupsRestoreIsDisabledWhileTheChosenBackupsCourseIsRenamingAFolder()
     {
         string sidebar = ViewSource("Views", "SidebarPane.xaml.cs");
-        Assert.Contains("restoreItem.IsEnabled = Chosen() is [var one] && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode);", sidebar);
+        // And while a copy of the course is made or a question asked (RestoreWaits, 873-9b; 873-9d1 scope 3).
+        Assert.Contains("restoreItem.IsEnabled = Chosen() is [var one] && !RestoreWaits(one.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode);", sidebar);
         Assert.DoesNotContain("restoreItem.IsEnabled = count == 1;", sidebar);
     }
 
