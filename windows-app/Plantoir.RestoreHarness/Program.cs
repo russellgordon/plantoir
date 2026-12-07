@@ -64,6 +64,12 @@ var hooks = new CourseRestorer.SectionSwapHooks
     },
 };
 
+if (route != "assistant" && route != "menu")
+{
+    Console.Out.WriteLine("FAILED unknown route: " + route);
+    return;
+}
+
 var item = BackupItem.From(backupPath, courseCode) ?? throw new InvalidOperationException("not a backup: " + backupPath);
 try
 {
