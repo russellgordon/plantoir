@@ -107,6 +107,7 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
             Raise(nameof(WorkUnderWayName));
             Raise(nameof(WorkUnderWayIsShown));
             Raise(nameof(WorkUnderWayVisibility));
+            Raise(nameof(RowHelpText));
         }
     }
     public string WorkUnderWayName => _workUnderWay ?? "";
@@ -234,6 +235,7 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     {
         Raise(nameof(WarningVisibility));
         Raise(nameof(WarningTooltip));
+        Raise(nameof(RowHelpText));
         Raise(nameof(WarningId));
     }
 
@@ -267,6 +269,14 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
         PublishStopped is not null ? StoppedPublishWarning : "",
         HasProblems ? Plantoir.Core.Models.SectionProblemsWording.MarkerHelp : "",
     }.Where(sentence => sentence.Length > 0));
+
+    /// <summary>
+    /// The ROW's help text, what Narrator says on the row (a tooltip or name
+    /// on a child is not read): a section's warning (#734), and on a course
+    /// the work under way, its spinner's words (#899 W8b-19b review 1, LOW 5).
+    /// Empty when there is neither.
+    /// </summary>
+    public string RowHelpText => string.Join(" ", new[] { WarningTooltip, WorkUnderWayName }.Where(words => words.Length > 0));
 
     /// <summary>
     /// The warning's automation id, unique across the window: the course is

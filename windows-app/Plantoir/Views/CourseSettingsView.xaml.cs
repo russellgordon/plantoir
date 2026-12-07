@@ -44,12 +44,21 @@ public sealed partial class CourseSettingsView : UserControl
         Loaded += (_, _) => ListenForTheAccount(true);
         Unloaded += (_, _) =>
         {
-            if (!IsLoaded) ListenForTheAccount(false);
+            if (!IsLoaded) LetGo();
             else App.LogDiagnostic("Course Settings: a late Unloaded while still loaded was ignored (still listening for the Account ID)");
         };
     }
 
     private bool _listeningForTheAccount;
+
+    /// <summary>
+    /// Lets go of the static notices this view listens to (the Account ID's
+    /// and a Rename folder's). Called from Unloaded and from
+    /// <c>MainWindow.Closed</c>, which does not rely on WinUI raising Unloaded
+    /// when a window closes (#899 W8b-19b review 1, MEDIUM 1). Safe twice: a
+    /// second call finds nothing to let go of.
+    /// </summary>
+    internal void LetGo() => ListenForTheAccount(false);
 
     private void ListenForTheAccount(bool listen)
     {
@@ -471,6 +480,10 @@ public sealed partial class CourseSettingsView : UserControl
         // every run; without that alert, none. A second press while the
         // rename runs starts nothing.
         bool renaming = false;
+        // Whether the sheet is still up once the rename answers: a refusal
+        // leaves it open, and the field, disabled while it held the keyboard
+        // focus, takes the focus back (#899 W8b-19b review 1, LOW 4).
+        bool sheetStaysUp = true;
         // The spinner turns and the name field and Rename are disabled from
         // the press until the rename answers, however it answers; where the
         // sheet stays open, the field and Rename come back, Rename as the
@@ -510,12 +523,14 @@ public sealed partial class CourseSettingsView : UserControl
                     // it, in place of the sheet's problem line (#899 W8c-1b).
                     renameOffer = couldNotFinish.Offer;
                 }
+                sheetStaysUp = false;
                 dialog.Hide();
             }
             finally
             {
                 renaming = false;
                 ShowRenaming(false);
+                if (sheetStaysUp) field.Focus(FocusState.Programmatic);
             }
         };
 

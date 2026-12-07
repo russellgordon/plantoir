@@ -278,7 +278,7 @@ public sealed partial class MainWindow : Window
             if (IsClosed) return;
             DispatcherQueue.TryEnqueue(() =>
             {
-                if (!IsClosed && Workspace.Selection is SidebarSelection.BackupEntry or SidebarSelection.ArchivedEntry) ShowDetailForSelection();
+                if (!IsClosed && RestorePaneIsStale()) ShowDetailForSelection();
             });
         }
         CourseActivity.FolderRenameChanged += RestorePaneChanged;
@@ -303,6 +303,10 @@ public sealed partial class MainWindow : Window
             // own task — and the quit question was asked before Closed.
             try { (DetailHost.Content as SectionDetailView)?.LetGoAsTheWindowCloses(); }
             catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: the section view could not let go: {ex.Message}"); }
+            // Course Settings the same way (#899 W8b-19b review 1, MEDIUM 1):
+            // its static notices would otherwise root this closed window.
+            try { (DetailHost.Content as CourseSettingsView)?.LetGo(); }
+            catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: Course Settings could not let go: {ex.Message}"); }
             // Then whatever this window still holds (#928 review 2, L10): a
             // row a replaced view left behind, whose Unloaded never ran, would
             // otherwise outlive its window and refuse every other window's
@@ -1420,7 +1424,7 @@ public sealed partial class MainWindow : Window
                 // restoreFromArchivedWaits); no reason shown, as on the mac.
                 // Its Restore… carries the keyboard focus across a greying as
                 // the backup pane's does (#899 W8b-19b3, 19b2b's parked LOW).
-                bool archivedEnabled = !Sidebar.RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode);
+                bool archivedEnabled = ArchivedRestoreEnabled(item);
                 ShowRestorePane("archived:" + item.Id, archivedEnabled, made => EmptyState(item.Title,
                     $"{item.Subtitle}. It is not part of your courses until you restore it.",
                     "Restore…", () => Sidebar.ConfirmRestore(item),
@@ -1454,13 +1458,6 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// A centred title, a sentence, and up to two buttons — the second only
-    /// ever beside a first: the accented one is the thing this pane is for,
-    /// the plain one beside it the other thing a teacher might have come here
-    /// to do (the mac's own archived and
-    /// backup panes, `Restore…` prominent and `Delete …` plain).
-    /// </summary>
-    /// <summary>
     /// The backup or archived pane's Restore… button as last drawn, and the
     /// keyboard focus it held when it was greyed (#911, review 3's LOW; the
     /// archived pane since #899 W8b-19b3). The entry id carries its kind
@@ -1491,7 +1488,7 @@ public sealed partial class MainWindow : Window
     {
         // And while a Rename folder of the course runs (#899 W8b-19b2b, the
         // mac's MainWindowView 214, restoreOfABackupWaits); no reason shown, as on the mac.
-        bool enabled = !Sidebar.RestoreWaits(backup.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Backup, backup.CourseCode);
+        bool enabled = BackupRestoreEnabled(backup);
         ShowRestorePane("backup:" + backup.Id, enabled, made => EmptyState(backup.Title,
             $"{backup.SubtitleFor(Workspace.ClassNounOf(backup.CourseCode))}. Restoring puts {backup.CourseCode} back to exactly this " +
             "moment — the current version is archived first, and the backup is kept.",
@@ -1499,6 +1496,46 @@ public sealed partial class MainWindow : Window
             "Delete Backup…", () => Sidebar.ConfirmDeleteBackup(backup),
             actionEnabled: enabled,
             actionMade: made));
+    }
+
+    /// <summary>Whether a backup's pane draws its Restore… enabled: no question or zip, and no Rename folder of its course.</summary>
+    private bool BackupRestoreEnabled(BackupItem backup)
+    {
+        bool enabled = !Sidebar.RestoreWaits(backup.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Backup, backup.CourseCode);
+        return enabled;
+    }
+
+    /// <summary>Whether an archive's pane draws its Restore… enabled: no Rename folder of its course.</summary>
+    private bool ArchivedRestoreEnabled(ArchivedItem item)
+    {
+        bool archivedEnabled = !Sidebar.RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode);
+        return archivedEnabled;
+    }
+
+    /// <summary>
+    /// Whether the backup or archived pane on show would now draw its
+    /// Restore… otherwise than it did. Only then does a Rename folder's change
+    /// notice draw it again, so a rename of another course leaves the pane,
+    /// and the keyboard focus on its Delete…, alone (#899 W8b-19b review 1,
+    /// LOW 3). False when no such pane is shown.
+    /// </summary>
+    private bool RestorePaneIsStale()
+    {
+        bool enabled;
+        switch (Workspace.Selection)
+        {
+            case SidebarSelection.BackupEntry(var backupId)
+                when Workspace.BackupItems.FirstOrDefault(b => b.Id == backupId) is { } backup:
+                enabled = BackupRestoreEnabled(backup);
+                break;
+            case SidebarSelection.ArchivedEntry(var id)
+                when Workspace.ArchivedItems.FirstOrDefault(a => a.Id == id) is { } item:
+                enabled = ArchivedRestoreEnabled(item);
+                break;
+            default:
+                return false;
+        }
+        return _restorePaneButton?.IsEnabled != enabled;
     }
 
     /// <summary>
@@ -1540,6 +1577,13 @@ public sealed partial class MainWindow : Window
         return false;
     }
 
+    /// <summary>
+    /// A centred title, a sentence, and up to two buttons — the second only
+    /// ever beside a first: the accented one is the thing this pane is for,
+    /// the plain one beside it the other thing a teacher might have come here
+    /// to do (the mac's own archived and
+    /// backup panes, `Restore…` prominent and `Delete …` plain).
+    /// </summary>
     private static UIElement EmptyState(string title, string description, string? actionLabel, Action? action,
                                         string? secondLabel = null, Action? secondAction = null,
                                         bool actionEnabled = true, Action<Button>? actionMade = null)

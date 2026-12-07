@@ -32,7 +32,6 @@ public static class AssistSectionRestore
     public static string UnreadableBackup(string name) =>
         $"The copy saved for this conversation ({name}) could not be read.";
 
-    /// <summary>The ellipsis is the promise that a question comes next.</summary>
     /// <summary>Whether Restore Section N… waits for a Rename folder of the course (the mac's <c>waitsForARename</c>).</summary>
     /// <remarks>Disables the button before the click (#899 W8b-19b2); <see cref="Restore"/>'s refusal stays as the backstop.</remarks>
     public static bool WaitsForARename(string courseCode, string? coursesDirectory) =>
@@ -43,6 +42,7 @@ public static class AssistSectionRestore
     private static string WorkingFolderOf(string coursesDirectory) =>
         Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)))!;
 
+    /// <summary>The ellipsis is the promise that a question comes next.</summary>
     public static string ButtonTitle(int sectionNumber) => $"Restore Section {sectionNumber}…";
     public static string BannerTitle(int sectionNumber) => $"This conversation has changed Section {sectionNumber}.";
     public static string BannerDetail() => "A copy from before it started is saved.";

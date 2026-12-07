@@ -28,7 +28,7 @@
                                       ContextFlyout="{x:Bind Menu, Mode=OneWay}"
                                       AutomationProperties.AutomationId="{x:Bind AutomationId}"
                                       AutomationProperties.Name="{x:Bind SpokenName}"
-                                      AutomationProperties.HelpText="{x:Bind WarningTooltip, Mode=OneWay}">
+                                      AutomationProperties.HelpText="{x:Bind RowHelpText, Mode=OneWay}">
                             <!-- A Grid, not a horizontal StackPanel (#1024): a StackPanel
                                  gives its text all the width it asks for, so a long code
                                  ran past the column's edge, clipped with no ellipsis and
