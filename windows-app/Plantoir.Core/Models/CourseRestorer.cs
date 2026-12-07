@@ -161,6 +161,20 @@ public static class CourseRestorer
         _ => Assist.AssistWording.CourseIsBeingBuiltElsewhere(courseCode),
     };
 
+    // ---- The space check (spaceCases, 873-6b)
+
+    /// <summary>The free space a test says the volume has, for this test's flow alone; null in the app.</summary>
+    internal static readonly AsyncLocal<long?> FreeSpaceForTests = new();
+
+    /// <summary>
+    /// The bytes still needed for the archive and the unpacked backup, or null
+    /// when there is room (exactly enough is room): <c>spaceCases</c>, the
+    /// mac's <c>WholeCourseRestore.shortfall</c>. An arrival archives nothing,
+    /// so it passes no <paramref name="courseBytes"/>.
+    /// </summary>
+    public static long? Shortfall(long? courseBytes, long unpackedBytes, long free) =>
+        throw new NotImplementedException("873-6b");
+
     /// <summary>A test's look inside <see cref="RestoreWholeCourse"/> once it holds the course; null in the app.</summary>
     internal static Action? WhileRestoringTheWholeCourse;
 

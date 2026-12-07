@@ -380,6 +380,13 @@ public static class CourseArchiver
         return paths;
     }
 
+    /// <summary>
+    /// The bytes of every file an archive of the course would hold (the mac's
+    /// <c>sizeOfWhatAnArchiveHolds</c>, <c>courseBytes</c> in <c>spaceCases</c>).
+    /// </summary>
+    public static long SizeOfWhatAnArchiveHolds(string courseFolder) =>
+        throw new NotImplementedException("873-6b");
+
     private static void AddFolder(ZipArchive archive, string folderPath, string entryPrefix, IReadOnlySet<string> leftOut)
     {
         foreach (string file in Directory.EnumerateFiles(folderPath))

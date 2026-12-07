@@ -57,6 +57,7 @@ public sealed class RestoreRefusalContractTests : IDisposable
 
     public void Dispose()
     {
+        CourseRestorer.FreeSpaceForTests.Value = null;
         CourseRestorer.WhileRestoringTheWholeCourse = null;
         CourseRestorer.JustAfterTheArchive = null;
         CourseActivity.Reset();
@@ -124,6 +125,55 @@ public sealed class RestoreRefusalContractTests : IDisposable
         Assert.Equal(before, CourseFiles());
         Assert.Empty(Archives());
         Assert.False(File.Exists(OwnLease), "the restore's own lease is still there after it was refused");
+    }
+
+    /// <summary>
+    /// 873-6b: a restore whose disk is short of room for the archive and the
+    /// unpacked backup (the free space told through the test's seam) is
+    /// refused with <c>notEnoughSpace</c> and the shortfall, before the
+    /// archive: nothing archived, nothing staged, the course as it was.
+    /// </summary>
+    [Fact]
+    public void ARestoreWithNoRoomIsRefusedWithNotEnoughSpaceAndNothingIsArchivedOrStaged()
+    {
+        var before = CourseFiles();
+        long courseBytes = 0;
+        foreach (string file in Directory.EnumerateFiles(CourseFolder, "*", SearchOption.AllDirectories))
+            courseBytes += new FileInfo(file).Length;
+        long unpackedBytes = 0;
+        using (var archive = ZipFile.OpenRead(Zip))
+            foreach (var entry in archive.Entries)
+                unpackedBytes += entry.Length;
+        CourseRestorer.FreeSpaceForTests.Value = 10;
+
+        var refused = Assert.Throws<CourseRestorer.RestoreException>(Restore);
+
+        Assert.Equal(RestoreWholeCourseWording.NotEnoughSpace(Code, courseBytes + unpackedBytes - 10), refused.Message);
+        Assert.Equal(before, CourseFiles());
+        Assert.Empty(Archives());
+        string shelf = CourseArchiver.BackupsDirectory(Courses, Code);
+        Assert.True(!Directory.Exists(shelf) || Directory.GetFileSystemEntries(shelf).Length == 0, "something was written beside the backups");
+        string restoring = Path.Combine(Courses, ".internal", RestoreSwap.RestoringName);
+        Assert.True(!Directory.Exists(restoring) || Directory.GetFileSystemEntries(restoring).Length == 0, "something was staged");
+    }
+
+    /// <summary>873-6b: with exactly the room needed the restore goes ahead (exactly enough is room).</summary>
+    [Fact]
+    public void ARestoreWithExactlyTheRoomGoesAhead()
+    {
+        long courseBytes = 0;
+        foreach (string file in Directory.EnumerateFiles(CourseFolder, "*", SearchOption.AllDirectories))
+            courseBytes += new FileInfo(file).Length;
+        long unpackedBytes = 0;
+        using (var archive = ZipFile.OpenRead(Zip))
+            foreach (var entry in archive.Entries)
+                unpackedBytes += entry.Length;
+        CourseRestorer.FreeSpaceForTests.Value = courseBytes + unpackedBytes;
+
+        Restore();
+
+        Assert.Single(Archives());
+        Assert.Contains("BACKUP", File.ReadAllText(Path.Combine(CourseFolder, "index.md")));
     }
 
     [Fact]

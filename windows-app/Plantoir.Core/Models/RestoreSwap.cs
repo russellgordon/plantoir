@@ -217,6 +217,9 @@ public static class RestoreSwap
         private readonly Dictionary<string, ArchiveEntry> _files = new(StringComparer.Ordinal);
         private readonly HashSet<string> _folders = new(StringComparer.Ordinal);
 
+        /// <summary>The zip's uncompressed total, every file it lists (<c>unpackedBytes</c> in <c>spaceCases</c>).</summary>
+        public long UncompressedBytes => throw new NotImplementedException("873-6b");
+
         /// <summary>The entry for a path inside the course (<c>/</c> between parts), or null.</summary>
         public ArchiveEntry? FileAt(string inside) =>
             _files.TryGetValue(inside.Normalize(NormalizationForm.FormC), out var entry) ? entry : null;

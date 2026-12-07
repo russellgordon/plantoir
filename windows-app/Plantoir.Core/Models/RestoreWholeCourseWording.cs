@@ -19,6 +19,10 @@ public static class RestoreWholeCourseWording
     public static string AnotherRestoreUnderWay(string course) =>
         $"{course} is being restored somewhere else right now, in another copy of Plantoir or on another computer that uses this folder. Wait for that to finish, then restore.";
 
+    /// <summary><c>notEnoughSpace</c>: the course's disk has no room for the archive and the unpacked backup; <paramref name="shortfall"/> is the bytes still needed.</summary>
+    public static string NotEnoughSpace(string course, long shortfall) =>
+        throw new NotImplementedException("873-6b");
+
     /// <summary><c>anEarlierRestoreDidNotFinish</c>: this computer wrote a record of the course that nothing is restoring.</summary>
     public static string AnEarlierRestoreDidNotFinish(string course) =>
         $"An earlier restore of {course} did not finish, and the files it set aside could not be tidied away yet. Quit Plantoir and open it again, then restore.";

@@ -546,6 +546,53 @@ public sealed class RestoreSettleTests : IDisposable
     }
 
     /// <summary>
+    /// Two settlers racing for one record (873-5's proof, must-fail row 2):
+    /// both have read the record and stand at the claim together, then each
+    /// takes it; exactly one does, and the other takes nothing and moves
+    /// nothing. A claim taken by copying the record instead of one rename that
+    /// never replaces would let both through. Held together by a barrier at the
+    /// claim, never by a timed wait.
+    /// </summary>
+    [Fact]
+    public void TwoSettlersRacingForOneRecordOnlyOneTakesTheClaim()
+    {
+        var fixture = new Fixture(_root);
+        var asItWas = fixture.CourseNow();
+        string staging = fixture.Swapping(movesMade: 2);
+        using var atTheClaim = new Barrier(2);
+        int claims = 0;
+        var results = new List<RestoreSettle.Settled>?[2];
+        var failures = new Exception?[2];
+        var threads = new Thread[2];
+        // Two settlers, each its own process id, so each claims under its own name.
+        int[] processIds = { Environment.ProcessId, 2147483001 };
+        for (int index = 0; index < 2; index++)
+        {
+            int me = index;
+            var seams = new RestoreSettle.Seams
+            {
+                ProcessId = processIds[me],
+                JustBeforeTheClaimRename = _ => atTheClaim.SignalAndWait(TimeSpan.FromSeconds(60)),
+                JustAfterTheClaim = _ => Interlocked.Increment(ref claims),
+            };
+            threads[me] = new Thread(() =>
+            {
+                try { results[me] = RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, seams); }
+                catch (Exception error) { failures[me] = error; }
+            });
+            threads[me].Start();
+        }
+        foreach (var thread in threads) thread.Join();
+
+        Assert.Equal(1, claims);
+        Assert.Null(failures[0]);
+        Assert.Null(failures[1]);
+        Assert.Equal(1, results[0]!.Count + results[1]!.Count);
+        Assert.Equal(asItWas, fixture.CourseNow());
+        Assert.False(Directory.Exists(staging));
+    }
+
+    /// <summary>
     /// The settler's file is on disk when the record is renamed to claim it
     /// (<c>recoveryWhy</c>: written BEFORE the rename), so a claim is never
     /// seen without the body that says whether its settler is alive.

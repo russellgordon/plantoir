@@ -197,6 +197,90 @@ public class RestoreWholeCourseContractTests : IDisposable
     public void AnEarlierRestoreDidNotFinishIsTheContracts() =>
         Assert.Equal(Filled("anEarlierRestoreDidNotFinish", ""), RestoreWholeCourseWording.AnEarlierRestoreDidNotFinish(Code));
 
+    // ---- The space check (spaceCases, 873-6b)
+
+    /// <summary>The <c>spaceCases</c> keys the arithmetic reads; any other key fails its row (lesson 5).</summary>
+    private static readonly HashSet<string> SpaceKeys = new(StringComparer.Ordinal)
+    {
+        "name", "courseBytes", "unpackedBytes", "free", "shortfall",
+    };
+
+    private static JsonArray SpaceCases => Whole["spaceCases"]!.AsArray();
+
+    public static IEnumerable<object[]> SpaceCaseNames()
+    {
+        foreach (var row in SpaceCases)
+            yield return new object[] { row!["name"]!.GetValue<string>() };
+    }
+
+    [Fact]
+    public void TheContractHoldsTheSpaceCases() =>
+        // 4 when 873-6b was written; a count that falls is a contract change to read.
+        Assert.True(SpaceCases.Count >= 4, "spaceCases has shrunk");
+
+    /// <summary>Every <c>spaceCases</c> row by name through the one arithmetic (the mac's <c>shortfall</c>).</summary>
+    [Theory]
+    [MemberData(nameof(SpaceCaseNames))]
+    public void EverySpaceCase(string name)
+    {
+        JsonObject row = SpaceCases.First(node => node!["name"]!.GetValue<string>() == name)!.AsObject();
+        foreach (var pair in row)
+            Assert.True(SpaceKeys.Contains(pair.Key), $"{name}: a key this replay does not check: {pair.Key}");
+        long? courseBytes = row["courseBytes"]?.GetValue<long>();
+        long unpackedBytes = row["unpackedBytes"]!.GetValue<long>();
+        long free = row["free"]!.GetValue<long>();
+        long? expected = row["shortfall"]?.GetValue<long>();
+        Assert.Equal(expected, CourseRestorer.Shortfall(courseBytes, unpackedBytes, free));
+    }
+
+    /// <summary><c>notEnoughSpace</c>, filled from its template and from the app; <c>{SIZE}</c> written as Explorer writes a size.</summary>
+    [Fact]
+    public void NotEnoughSpaceIsTheContracts()
+    {
+        string expected = Wording["notEnoughSpace"]!.GetValue<string>()
+            .Replace("{CODE}", Code).Replace("{SIZE}", ReferenceImport.Size(50_000_000));
+        Assert.Equal(expected, RestoreWholeCourseWording.NotEnoughSpace(Code, 50_000_000));
+    }
+
+    /// <summary>
+    /// <c>courseBytes</c>: the fault fixture's course with a <c>.git</c> at the
+    /// top, a <c>node_modules</c> and a <c>.DS_Store</c> below it, a
+    /// <c>.merged_output</c>, and a link to a folder outside, counts only the
+    /// files an archive would hold.
+    /// </summary>
+    [Fact]
+    public void WhatAnArchiveWouldHoldCountsOnlyItsOwnFiles()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        string course = Path.Combine(fixture.Courses, Code);
+        long expected = 0;
+        foreach (var pair in fixture.CourseFiles())
+            if (!pair.Key.StartsWith(".git/", StringComparison.Ordinal))
+                expected += new FileInfo(Path.Combine(course, pair.Key.Replace('/', Path.DirectorySeparatorChar))).Length;
+        Fixture.Write(Path.Combine(course, "Concepts", "node_modules", "left", "out.js"), new string('n', 5000));
+        Fixture.Write(Path.Combine(course, "Concepts", "Unit 1", ".DS_Store"), new string('d', 700));
+        Fixture.Write(Path.Combine(course, ".merged_output", "index.html"), new string('m', 9000));
+        string outside = Path.Combine(fixture.Place, "outside");
+        Fixture.Write(Path.Combine(outside, "big.bin"), new string('o', 20000));
+        ReferenceFixtures.Junction(Path.Combine(course, "section1", "linked"), outside);
+
+        Assert.Equal(expected, CourseArchiver.SizeOfWhatAnArchiveHolds(course));
+    }
+
+    /// <summary><c>unpackedBytes</c>: the fixture's backup's total is the sum of its entries' uncompressed lengths, read by 3b2's listing.</summary>
+    [Fact]
+    public void TheUnpackedTotalIsTheSumOfTheEntriesLengths()
+    {
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        long expected = 0;
+        using (var archive = System.IO.Compression.ZipFile.OpenRead(fixture.Zip))
+            foreach (var entry in archive.Entries)
+                expected += entry.Length;
+        Assert.True(expected > 0);
+
+        Assert.Equal(expected, RestoreSwap.ArchiveListing.Read(fixture.Zip)!.UncompressedBytes);
+    }
+
     /// <summary><c>anotherRestoreUnderWay</c>, filled from its template and from the app (873-3).</summary>
     [Fact]
     public void AnotherRestoreUnderWayIsTheContracts() =>
@@ -252,6 +336,7 @@ public class RestoreWholeCourseContractTests : IDisposable
         var said = SaidKeys().Concat(LockKeys()).Select(row => (string)row[0]).ToHashSet(StringComparer.Ordinal);
         said.Add("anotherRestoreUnderWay");
         said.Add("anEarlierRestoreDidNotFinish");
+        said.Add("notEnoughSpace");
         // Said by the settle at the next reading since 873-4b, 873-4c and 873-5 (RestoreSettleTests.TheSentencesAreTheContracts).
         said.UnionWith(["didNotFinish", "didNotFinishFromArchived", "setAsideFilesKept", "keptWhatWasInTheFolder", "keptWhatTheArchiveMayNotHold", "unfinishedOnAnotherComputer"]);
         var keys = new List<string>();
