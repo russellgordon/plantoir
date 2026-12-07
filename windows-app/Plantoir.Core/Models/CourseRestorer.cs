@@ -261,14 +261,25 @@ public static class CourseRestorer
         {
             var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var watcher = new FileSystemWatcher(Path.GetDirectoryName(Path.GetFullPath(releaseFile))!, Path.GetFileName(releaseFile));
+            // Held in a static field while it waits: .NET's watcher on Windows reaches itself only weakly from its
+            // pending read, and nothing else holds this awaited chain, so a garbage collection during the hold took
+            // the watcher and the release was never seen (the held UI test's spinner never went, measured in VM A).
+            HeldReleaseWatcher = watcher;
             watcher.Created += (_, _) => released.TrySetResult();
             watcher.Renamed += (_, _) => released.TrySetResult();
             // Watching first, then looking once: a file made in between is seen by one or the other.
             watcher.EnableRaisingEvents = true;
             if (File.Exists(releaseFile)) released.TrySetResult();
-            return released.Task.ContinueWith(_ => watcher.Dispose(), TaskScheduler.Default);
+            return released.Task.ContinueWith(_ =>
+            {
+                HeldReleaseWatcher = null;
+                watcher.Dispose();
+            }, TaskScheduler.Default);
         };
     }
+
+    /// <summary>The held archive's release watcher, kept alive while it waits (<see cref="HoldTheArchiveForTestsUntil"/>).</summary>
+    private static FileSystemWatcher? HeldReleaseWatcher;
 
     /// <summary>A test's look inside <see cref="RestoreWholeCourse"/> just after the archive is made, before the second ask; null in the app.</summary>
     internal static Action? JustAfterTheArchive;
