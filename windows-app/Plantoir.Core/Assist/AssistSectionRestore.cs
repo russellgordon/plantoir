@@ -107,7 +107,7 @@ public static class AssistSectionRestore
         RestoreSayingWhatWasKept(backupPath, courseCode, sectionNumber, coursesDirectory, theList, hooks).PagesNotPutBack;
 
     /// <summary>
-    /// <see cref="Restore(string?, string, int, string?, CourseRestorer.SectionSwapHooks?)"/>,
+    /// <see cref="Restore(string?, string, int, string?, Func{Plantoir.Core.Undo.UndoListForARestore}, CourseRestorer.SectionSwapHooks?)"/>,
     /// saying also where it kept the folders backups leave out that were
     /// inside the section (<c>leftOutFolders</c>, 873-3c): the window says
     /// <see cref="OneSectionRestoreWording.LeftOutKept"/> as a line of its own

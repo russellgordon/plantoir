@@ -647,7 +647,7 @@ public static class RestoreSwap
         {
             // The list is held by another change: nothing moved, and the existing "left as it was" sentence is true.
             RemoveStaging(staging);
-            throw new Failure.LeftAsItWas(CourseRestorer.ListBusyReason);
+            throw new Failure.LeftAsItWas(CourseRestorer.ListBusyReason, beforeAnythingMoved: true);
         }
         if (otherError is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(otherError).Throw();
         if (stoppedBy is not null && back is not null)

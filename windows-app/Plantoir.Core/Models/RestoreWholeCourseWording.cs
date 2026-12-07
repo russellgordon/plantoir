@@ -50,7 +50,6 @@ public static class RestoreWholeCourseWording
     public static string UnlockIt =>
         "In File Explorer, right-click it, choose Properties, and untick Read-only, or give yourself Modify on the Security tab.";
 
-    /// <summary><c>newcomersKept</c>: <paramref name="keptAt"/> is a path inside the working folder.</summary>
     /// <summary><c>didNotFinish</c>: a restore from a backup put back as it was at the next reading.</summary>
     public static string DidNotFinish(string course) =>
         $"The restore of {course} from a backup did not finish, so {course} was left as it was. The backup is still in Backups, and you can restore it again.";
@@ -75,12 +74,27 @@ public static class RestoreWholeCourseWording
     public static string KeptWhatTheArchiveMayNotHold(string course, string keptAt) =>
         $"Some files that were in {course} may not be in the copy that moved to Archived, because they were added or changed while that copy was being made or are of a kind backups leave out. They are kept in the folder \"{keptAt}\" inside your working folder.";
 
-    /// <summary>Tests first (873-9a): not written yet.</summary>
-    public static string RestoredTitle(string course) => "";
+    /// <summary><c>restoredTitle</c>: the title of the alert a restore that worked shows when it kept files (873-9a).</summary>
+    public static string RestoredTitle(string course) => $"{course} is restored";
 
-    /// <summary>Tests first (873-9a): not written yet.</summary>
-    public static string? WhatWasKept(RestoreSwap.Restored restored, string course) => null;
+    /// <summary>
+    /// What a restore that worked tells the teacher about what it kept, or
+    /// null when it kept nothing (the mac's
+    /// <c>WholeCourseRestore.sentenceForWhatWasKept</c>, without
+    /// <c>picturesNotPutBack</c>, which #912 owns): <see cref="KeptWhatWasInTheFolder"/>,
+    /// then <see cref="KeptWhatTheArchiveMayNotHold"/>, each after a blank line (<c>joins</c>).
+    /// </summary>
+    public static string? WhatWasKept(RestoreSwap.Restored restored, string course)
+    {
+        var sentences = new List<string>();
+        if (restored.KeptWhatWasReplacedAt is { } whole)
+            sentences.Add(KeptWhatWasInTheFolder(course, whole));
+        if (restored.KeptWhatTheArchiveMayNotHoldAt is { } some)
+            sentences.Add(KeptWhatTheArchiveMayNotHold(course, some));
+        return sentences.Count == 0 ? null : string.Join("\n\n", sentences);
+    }
 
+    /// <summary><c>newcomersKept</c>: <paramref name="keptAt"/> is a path inside the working folder.</summary>
     public static string NewcomersKept(string course, string keptAt) =>
         $"Files made in {course} while the restore was unfinished are in the folder \"{keptAt}\" inside your working folder.";
 

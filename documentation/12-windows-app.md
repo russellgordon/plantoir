@@ -7109,8 +7109,8 @@ differs, and why:
 Trail: `backups deleted` (`BackupDeleter.TrailLine`). The UI test
 `AllBackupsUiTests` compiles and has never run (the desktop was locked).
 
-**A whole-course restore is staged on the mac since #909, and Windows owes
-it (#873).** The mac no longer empties a course and refills it: it unpacks the
+**A whole-course restore is staged on the mac since #909, and on Windows
+since #873.** The mac no longer empties a course and refills it: it unpacks the
 backup beside the course, records every move before the first, sets the
 course's items aside (settings first) and moves the backup's in (settings
 last), puts everything back on any failure, and settles a restore a crash

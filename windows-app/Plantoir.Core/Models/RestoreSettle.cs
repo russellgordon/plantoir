@@ -419,8 +419,7 @@ public static class RestoreSettle
                     : RestoreWholeCourseWording.StoppedPartWayNothingToOpen(course);
                 if (!settled.SettingsAreBack)
                     stopped += " " + RestoreWholeCourseWording.NotInTheSidebar(course) + " " + RestoreWholeCourseWording.RestoreAgainToPutItRight(course);
-                if (settled.From == "archived")
-                    stopped += " " + OneSectionRestoreWording.StoppedPartWayArchived;
+                // Never stoppedPartWayArchived at the next reading (joins: "stoppedPartWay as above without stoppedPartWayArchived").
                 return stopped;
             case RestoreSettleRule.Saying.SetAsideFilesKept:
                 return settled.KeptAt is { } kept ? RestoreWholeCourseWording.SetAsideFilesKept(kept) : null;

@@ -481,7 +481,7 @@ internal static class NamedGapLedger
     private const string Reason829 = "a lease whose start is in WHOLE seconds, compared on whole seconds (the one deploy.sh writes since the mac's #829), is #956's piece of v2.0.0 (Windows' issue for the mac's #829, now closed); until it lands nothing on Windows writes such a lease (deploy.ps1 takes none yet, and this app's own leases carry the start to the microsecond), so no hold here is read as gone this way";
     // The same hold, brought up to dev 39d83a0a7 (2026-11-18): stack 14's #901 piece 901a and #952.
     // #873 re-cut (2026-12-07): one reason per piece that owns the rest of restoreWholeCourse.
-    private const string Reason873Shown = "what a teacher sees after a whole-course restore (its titles, the confirmation's last sentence, and what the kept folders take) is 873-9's piece of #873: until it lands Windows says none of these sentences (what was kept is said by the settle at the next reading since 873-4c, and 873-9 shows it)";
+    private const string Reason873Shown = "the whole-course restore's last held sentences, each by the piece that owns it: didNotFinishTitle, the title of the alert at the next reading, is 873-9c's, waiting on Russell's Question 1; confirmArchived, confirmKeptWithItsBackups and confirmNoCourseFolder, the confirmation's last paragraph, are 873-9b's; keptFoldersTake is never shown on Windows (Russell's ruling 5: no backup shows a size), and the key leaves the contract with the mac's 785b-7, which takes this hold away when dev holding it is merged into the stack";
     private const string Reason912SmallBackupRestore = "a small backup, whose Media must be put back before anything moves (backups.sharedMedia), is #912's piece of v2.0.0: until it lands Windows makes no small backup and its restore reads no marker, so this replay lays none";
     private const string Reason901 = "a built site that leaves off the course's files no published page uses, with its trail line and the build that stops at the follow limit (the mac's #901 piece 901a, shared code in build_site.py and site_files.py), is #901's piece of v2.0.0 to check and finish on Windows; until it lands this app records no 'site leaves off files' line and explains no follow-limit stop (the raw output is shown, the contract's honest fallback)";
     private const string Reason921NetlifyStep = "the Netlify token's TTL step now says that the next deploy names a saved token that no longer works and that Settings shows whether it still works (the mac's #696, corrected by #952); Windows' Settings shows neither until #921 lands, so its older words for that step are the true ones here";
@@ -724,7 +724,7 @@ internal static class NamedGapLedger
         Owed(RestoreWholeCourseFaultCases, 912, V200, Reason912SmallBackupRestore,
              "a small backup whose Media was not put back is refused before anything moves"),
         Owed(RestoreWholeCourseWording, 873, V200, Reason873Shown,
-             "didNotFinishTitle", "restoredTitle", "confirmArchived", "confirmKeptWithItsBackups", "confirmNoCourseFolder", "keptFoldersTake"),
+             "didNotFinishTitle", "confirmArchived", "confirmKeptWithItsBackups", "confirmNoCourseFolder", "keptFoldersTake"),
 
         // ---- activityTrail.mustRecord. #514's two events ("preview started
         // at the page last viewed", "preview start page chosen in Settings")

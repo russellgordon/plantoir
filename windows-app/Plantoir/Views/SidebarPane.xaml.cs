@@ -2069,22 +2069,30 @@ public sealed partial class SidebarPane : UserControl
 
     private async Task RestoreWholeCourse(BackupItem item)
     {
+        string? kept;
         try
         {
             // Even a restore has an undo: the current version is archived
             // (and stays in place) before the backup's contents move in; the
             // trail line once it has happened, never for a refused one (step
             // 0 of v2.0.0). The one restore Get Ready's Restore Course runs too.
-            CourseRestorer.RestoreWholeCourse(item, Workspace.Courses.FirstOrDefault(c => c.Code == item.CourseCode),
+            var restored = CourseRestorer.RestoreWholeCourse(item, Workspace.Courses.FirstOrDefault(c => c.Code == item.CourseCode),
                 Workspace.CoursesDirectory());
             Workspace.Reload();
             Workspace.Selection = new SidebarSelection.CourseItem(item.CourseCode);
             _window.ApplyState();
+            kept = RestoreWholeCourseWording.WhatWasKept(restored, item.CourseCode);
         }
         catch (Exception error)
         {
             await ShowError(BackupProblemTitle.Restoring(item.CourseCode), error.Message);
+            return;
         }
+        // What it kept is said once, where it is (873-9a, the mac's restoreBackup 2967 to 2973: the backup alert
+        // titled restoredTitle, one OK). It names a folder Plantoir never deletes, so it waits for a dialog still
+        // holding the slot (Get Ready's offer) rather than being dropped. A restore that kept nothing says nothing.
+        if (kept is not null)
+            await ShowError(RestoreWholeCourseWording.RestoredTitle(item.CourseCode), kept, waitForTheSlot: true);
     }
 
     /// <summary>

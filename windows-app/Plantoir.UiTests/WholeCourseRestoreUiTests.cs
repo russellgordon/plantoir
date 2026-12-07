@@ -108,19 +108,19 @@ public class WholeCourseRestoreUiTests
 
         RestoreTheWholeCourse(app, backupName());
 
+        // The course selected opens its settings (DrivenApp.SelectCourse's marker); the course as it was is archived.
         bool Selected()
         {
             try
             {
                 return ArchivedCount(app) == 1
-                       && app.Window.FindFirstDescendant(cf => cf.ByAutomationId("sidebar-" + Code)) is { } row
-                       && row.Patterns.SelectionItem.PatternOrDefault is { } selection
-                       && selection.IsSelected.ValueOrDefault;
+                       && app.Window.FindFirstDescendant(cf => cf.ByAutomationId("openFoldersHelpButton")) is not null;
             }
             catch { return false; }
         }
         Assert.True(Retry.WhileFalse(Selected, TimeSpan.FromSeconds(60)).Result,
-            "the restore did not archive the course and select it; the dialog on screen: " + (app.OpenDialog()?.Name ?? "none"));
+            $"the restore did not archive the course ({ArchivedCount(app)} archived) and select it; the dialog on screen: "
+            + (app.OpenDialog()?.Name ?? "none"));
         var dialog = app.OpenDialog();
         Assert.True(dialog is null, "a restore that kept nothing showed " + dialog?.Name + ": " + string.Join(" | ", dialog is null ? [] : DrivenApp.TextsUnder(dialog)));
     }
