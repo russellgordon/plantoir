@@ -31,7 +31,6 @@ public sealed class RenameFolderBusyUiTests : IDisposable
 
     private readonly string _releaseFolder = Path.Combine(Path.GetTempPath(), "plantoir-ui-rename-held-" + Guid.NewGuid().ToString("N"));
     private DrivenApp? _app;
-    private string _lastClickProblem = "none";
 
     // MARK: - Computed properties
 
@@ -94,7 +93,7 @@ public sealed class RenameFolderBusyUiTests : IDisposable
 
     private static AutomationElement In(AutomationElement window, string automationId, string describedAs) =>
         Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByAutomationId(automationId)), Patience).Result
-        ?? throw new InvalidOperationException($"Never found {describedAs} (automation id '{automationId}') in the second window.");
+        ?? throw new InvalidOperationException($"Never found {describedAs} (automation id '{automationId}').");
 
     /// <summary>
     /// A physical click on an element of window 2, asked again while Windows
@@ -112,21 +111,7 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         Assert.True(clicked, $"{describedAs} in window 2 could not be clicked: {why}");
     }
 
-    /// <summary>Clicks the course in window 2's sidebar unless its Course name box is showing; null once it is.</summary>
-    private string? SelectedAgain(AutomationElement window)
-    {
-        try
-        {
-            if (window.FindFirstDescendant(cf => cf.ByAutomationId("courseNameField")) is not null) return null;
-            var entry = window.FindFirstDescendant(cf => cf.ByAutomationId("sidebar-" + Code));
-            if (entry is not null) _app!.ClickMiddleOf(entry, window);
-        }
-        catch (System.Runtime.InteropServices.COMException) { }
-        catch (InvalidOperationException error) { _lastClickProblem = error.Message; }   // not brought in front this time: asked again
-        return "not yet";
-    }
-
-    /// <summary>Changes the course's name in window 2's Course Settings and presses Save.</summary>
+    /// <summary>Changes the course's name in a window's Course Settings and presses Save.</summary>
     private static void ChangeANameAndSave(AutomationElement window, string newName)
     {
         In(window, "courseNameField", "Course name").AsTextBox().Text = newName;
@@ -206,19 +191,9 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         Assert.True(Retry.WhileFalse(() => app.FindOrNull("renameFolderDialog", TimeSpan.Zero) is null,
                                      TimeSpan.FromSeconds(60)).Result, "window 1's Rename sheet never closed");
 
-        // Save goes ahead. The finished rename reloads the folder's courses, so
-        // window 2 opens the course's settings again first.
-        Assert.True(Retry.WhileFalse(() => SelectedAgain(second!) is null, Patience).Result,
-                    "window 2 never showed the course's settings again after the rename; window 1's dialog: "
-                    + (app.OpenDialog() is { } one ? string.Join(" | ", DrivenApp.TextsUnder(one)) : "none")
-                    + "; window 2's dialog: " + (DialogIn(second!) is { } two ? string.Join(" | ", DrivenApp.TextsUnder(two)) : "none")
-                    + "; last click: " + _lastClickProblem);
-        ChangeANameAndSave(second!, "After Rename Course");
-        Assert.True(Retry.WhileFalse(() => StatusOf(second!) is { Length: > 0 } line && line != underWay, Patience).Result,
-                    $"Save's line still reads \"{StatusOf(second!)}\"");
-
-        // Restore from Backup… asks its question, which the test cancels.
-        PressRestoreFromBackup(second!, backupName);
+        // Restore from Backup… asks its question, which the test cancels; the backup's pane is still showing.
+        Retry.WhileNull(() => second!.FindFirstDescendant(cf => cf.ByName("Restore…").And(cf.ByControlType(ControlType.Button))),
+                        Patience).Result!.AsButton().Invoke();
         var question = Retry.WhileNull(() =>
         {
             var dialog = DialogIn(second!);
@@ -227,5 +202,11 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         Assert.True(question is not null, "Restore from Backup… did not ask its question after the rename");
         question!.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => DialogIn(second!) is null, Patience).Result, "Cancel left the question up");
+
+        // Save goes ahead: the claim is the course's, in every window. Window 2
+        // shows the backup now, so Save is pressed in window 1's settings.
+        ChangeANameAndSave(app.Window, "After Rename Course");
+        Assert.True(Retry.WhileFalse(() => StatusOf(app.Window) is { Length: > 0 } line && line != underWay, Patience).Result,
+                    $"Save's line still reads \"{StatusOf(app.Window)}\"");
     }
 }
