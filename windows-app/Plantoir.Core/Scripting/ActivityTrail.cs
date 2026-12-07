@@ -929,6 +929,14 @@ public static class ActivityTrail
         /// </summary>
         CourseRestoreKeptFiles,
         /// <summary>
+        /// The next reading settled a restore that had not finished (#873, the
+        /// mac's #909): the course and the backup's file name, what was found
+        /// in plain words, what was done and where anything was kept; or that
+        /// another computer's restore was left as it is, once per opening.
+        /// Written by the settle in Core. <see cref="UnfinishedRestoreSettledLine"/>.
+        /// </summary>
+        UnfinishedRestoreSettled,
+        /// <summary>
         /// A one-section restore that worked kept folders backups leave out
         /// (#873, the mac's #909): how many, and where, never which.
         /// <see cref="SectionRestoreKeptFilesLine"/>.
@@ -1105,6 +1113,7 @@ public static class ActivityTrail
         Event.CourseRestoreLeftAsItWas => "course restore left as it was",
         Event.CourseRestoreStoppedPartWay => "course restore stopped part way",
         Event.CourseRestoreKeptFiles => "course restore kept files",
+        Event.UnfinishedRestoreSettled => "unfinished restore settled",
         Event.SectionRestoreKeptFiles => "section restore kept files",
         Event.DeployedFolderOpenedInTheWebBrowser => "deployed folder opened in the web browser",
         Event.DeployedFolderNoLongerShown => "deployed folder no longer shown",
@@ -1355,10 +1364,104 @@ public static class ActivityTrail
         Note(Event.SectionRestoreKeptFiles, SectionRestoreKeptFilesLine(keptAt, folders), course, section);
     }
 
-    /// <summary>The words for <c>course restore stopped part way</c> at the restore: the mac's <c>courseRestoreStoppedPartWayLine</c> (not at the next reading: 873-7c) word for word.</summary>
-    public static string CourseRestoreStoppedPartWayLine(string keptAt) =>
-        "a whole-course restore stopped part way and could not move every file back; the course may hold some files " +
-        "from the backup and some as they were; the files set aside are kept in " + keptAt;
+    /// <summary>
+    /// The words for <c>course restore stopped part way</c>: the mac's
+    /// <c>courseRestoreStoppedPartWayLine</c> word for word, at the restore,
+    /// or at the next reading when a put-back could not move every file back.
+    /// </summary>
+    public static string CourseRestoreStoppedPartWayLine(string keptAt, bool atTheNextReading = false)
+    {
+        string line = "a whole-course restore stopped part way and could not move every file back";
+        if (atTheNextReading) line += " when the restore that did not finish was put back at the next reading";
+        return line + "; the course may hold some files from the backup and some as they were; the files set aside are kept in " + keptAt;
+    }
+
+    /// <summary>
+    /// What a settle found, in plain words (873-7c): never the record's phase
+    /// word (Russell, 2026-12-07, ruling 3). One for each phase a record can
+    /// be in, and one for a folder with no record.
+    /// </summary>
+    public const string FoundBeforeAnythingMoved = "before anything of the course had moved";
+    public const string FoundPartWayThroughMoving = "part way through moving the course's files";
+    public const string FoundAfterEveryFileMoved = "after every file had moved";
+    public const string FoundAfterItStopped = "after it had stopped part way";
+    public const string FoundNoRecord = "a folder a restore had set aside, with no record of it";
+
+    /// <summary>The plain phrase for a record's phase, or for no record; null for a phase this build does not know.</summary>
+    public static string? FoundPhrase(string? phase, bool hasRecord)
+    {
+        if (!hasRecord) return FoundNoRecord;
+        return phase switch
+        {
+            RestoreRecord.Unpacking => FoundBeforeAnythingMoved,
+            RestoreRecord.Swapping => FoundPartWayThroughMoving,
+            RestoreRecord.Done => FoundAfterEveryFileMoved,
+            RestoreRecord.Stopped => FoundAfterItStopped,
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// The words for <c>unfinished restore settled</c>: the mac's
+    /// <c>unfinishedRestoreSettledLine</c>, with what was found in plain words
+    /// instead of the phase in brackets. Where anything was kept is a path
+    /// inside the working folder; never a size, never a page.
+    /// </summary>
+    public static string UnfinishedRestoreSettledLine(RestoreSettle.Settled outcome)
+    {
+        string line = "found ";
+        if (outcome.Found == FoundNoRecord)
+        {
+            line += FoundNoRecord;
+        }
+        else
+        {
+            line += "a restore of " + (outcome.Course ?? "");
+            if (!string.IsNullOrEmpty(outcome.Backup)) line += " from " + outcome.Backup;
+            line += " that did not finish";
+            if (!string.IsNullOrEmpty(outcome.Found)) line += " " + outcome.Found;
+        }
+        switch (outcome.Action)
+        {
+            case RestoreSettleRule.Action.PutBack:
+                line += ": put back as it was";
+                break;
+            case RestoreSettleRule.Action.Finish:
+                line += ": it had happened, and what was left of it was tidied away";
+                if (outcome.KeptAt is { } finishedKeptAt) line += "; what it had set aside is kept in " + finishedKeptAt;
+                break;
+            case RestoreSettleRule.Action.Remove:
+                line += ": it had moved nothing, and was removed";
+                break;
+            case RestoreSettleRule.Action.Keep:
+                line += ": kept";
+                if (outcome.KeptAt is { } keptAt) line += " in " + keptAt;
+                break;
+            case RestoreSettleRule.Action.Leave:
+                line += ": left as it is, because another computer started it; nothing here was moved";
+                break;
+        }
+        if (outcome.NewcomersKeptAt is { } newcomers) line += "; files made in the course meanwhile are kept in " + newcomers;
+        return line;
+    }
+
+    /// <summary>
+    /// Writes what one settle did (the mac's <c>settleUnfinishedRestores</c>
+    /// loop): <c>unfinished restore settled</c>; <c>course restore stopped
+    /// part way</c> at the next reading when it says so; <c>course restore
+    /// kept files</c> when it finished a restore and kept files.
+    /// </summary>
+    public static void NoteSettled(RestoreSettle.Settled outcome)
+    {
+        Note(Event.UnfinishedRestoreSettled, UnfinishedRestoreSettledLine(outcome));
+        if (outcome.Says == RestoreSettleRule.Saying.StoppedPartWay && outcome.KeptAt is { } stoppedKeptAt)
+            Note(Event.CourseRestoreStoppedPartWay, CourseRestoreStoppedPartWayLine(stoppedKeptAt, atTheNextReading: true), outcome.Course ?? "", 0);
+        if (outcome.Action == RestoreSettleRule.Action.Finish && outcome.KeptAt is { } keptAt)
+        {
+            var why = outcome.Says == RestoreSettleRule.Saying.KeptWhatWasInTheFolder ? KeptBecause.NoArchive : KeptBecause.NotInTheArchive;
+            Note(Event.CourseRestoreKeptFiles, CourseRestoreKeptFilesLine(keptAt, why), outcome.Course ?? "", 0);
+        }
+    }
 
     /// <summary>
     /// The words for <c>course restore left as it was</c>: the mac's

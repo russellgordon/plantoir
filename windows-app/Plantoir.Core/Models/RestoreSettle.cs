@@ -1,4 +1,5 @@
 using Plantoir.Core.Assist;
+using Plantoir.Core.Scripting;
 using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
@@ -166,7 +167,14 @@ public static class RestoreSettle
         string? KeptAt,
         bool HoldsSomethingToOpen,
         string? NewcomersKeptAt,
-        bool SettingsAreBack);
+        bool SettingsAreBack)
+    {
+        /// <summary>The backup's file name the record names; null for no record (873-7c).</summary>
+        public string? Backup { get; init; }
+
+        /// <summary>What was found, in plain words (<see cref="ActivityTrail.FoundPhrase"/>), never the phase word (873-7c).</summary>
+        public string? Found { get; init; }
+    }
 
     // MARK: - Functions
 
@@ -311,6 +319,12 @@ public static class RestoreSettle
             if (FactsOf(staging, record, courses, nowUtc).AgeSeconds >= RestoreSettleRule.AnotherComputersWaitSeconds) continue;
             if (SettingsAreBack(Path.Combine(courses, record.Course))) continue;
             if (!alreadyTold.Add(name)) continue;
+            ActivityTrail.Note(ActivityTrail.Event.UnfinishedRestoreSettled, ActivityTrail.UnfinishedRestoreSettledLine(
+                new Settled(record.Course, record.From, RestoreSettleRule.Action.Leave, null, null, false, null, false)
+                {
+                    Backup = record.Backup.Length == 0 ? null : record.Backup,
+                    Found = ActivityTrail.FoundPhrase(record.Phase, hasRecord: true),
+                }));
             said.Add(RestoreWholeCourseWording.UnfinishedOnAnotherComputer(record.Course));
         }
         return said;
@@ -340,7 +354,12 @@ public static class RestoreSettle
             if (!Directory.Exists(staging)) continue;
             try
             {
-                if (SettleOne(staging, courses, nowUtc, seams) is { } outcome) settled.Add(outcome);
+                if (SettleOne(staging, courses, nowUtc, seams) is { } outcome)
+                {
+                    settled.Add(outcome);
+                    // The one place a settle's trail lines are written, as it is settled.
+                    ActivityTrail.NoteSettled(outcome);
+                }
             }
             catch { /* left as found: the next reading tries again */ }
         }
@@ -436,7 +455,12 @@ public static class RestoreSettle
             // A folder with no record keeps the facts read before: renaming it
             // can change its last write time, and its age is what was judged.
             var facts = record is null ? before : FactsOf(claim.Folder, record, courses, nowUtc);
-            var settled = Act(claim, record, facts, courses, nowUtc);
+            // What was found is the record as read under the claim, before acting changes its phase.
+            string? foundPhrase = ActivityTrail.FoundPhrase(record?.Phase, record is not null);
+            string? backup = record is null || record.Backup.Length == 0 ? null : record.Backup;
+            var settled = Act(claim, record, facts, courses, nowUtc) is { } acted
+                ? acted with { Backup = backup, Found = foundPhrase }
+                : null;
             if (Directory.Exists(claim.Folder))
             {
                 if (HoldsOnlyTheClaim(claim))
