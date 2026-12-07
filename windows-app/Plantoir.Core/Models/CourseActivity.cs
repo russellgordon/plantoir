@@ -392,6 +392,12 @@ public static class CourseActivity
         lock (_gate) return !(_folderRenames.Contains(claim) && claim.IsSwapping);
     }
 
+    /// <summary>Whether any rename's swap has begun and not ended (tests-first stub).</summary>
+    public static bool AnyFolderRenameSwapIsUnderWay() => false;
+
+    /// <summary>Completes as the last swap ends (tests-first stub).</summary>
+    public static Task WhenEveryFolderRenameSwapEnds() => Task.CompletedTask;
+
     /// <summary>Records that a rename has ended, however it ended. Safe to call twice. The mac's <c>endFolderRename</c>.</summary>
     public static void EndFolderRename(FolderRenameClaim claim)
     {

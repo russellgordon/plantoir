@@ -105,6 +105,18 @@ public sealed class FolderRenameRun
         return true;
     }
 
+    /// <summary>
+    /// THE close's decision (#899 W8b-20b1; the mac's
+    /// <c>AppDelegate.quitWaitsAfterHaltingWhatOnlyPlans</c>). Tests-first stub.
+    /// </summary>
+    public static bool CloseWaitsAfterHaltingWhatOnlyPlans(QuitGoingAhead quit, bool sessionIsEnding) => false;
+
+    /// <summary>Forgets every run (tests only, beside <see cref="CourseActivity.Reset"/>).</summary>
+    internal static void ForgetEveryRunForTests()
+    {
+        lock (_registryGate) _runsUnderWay.Clear();
+    }
+
     /// <summary>The walk's late answer after a halt: its exception observed, its result unread.</summary>
     private static void DropTheLateResult(Task<RenameOutcome> work) =>
         work.ContinueWith(static ended => _ = ended.Exception, CancellationToken.None,
