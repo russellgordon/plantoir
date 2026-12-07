@@ -13921,8 +13921,8 @@ piece 785b moves the automatic backups onto it. The code is
 built only from those templates (`SharedMediaWording`) and pinned by
 `SharedMediaContractTests` (785b-3, F3). A backup is named in them as the
 Backups list shows it, course and when it was made (`BackupItem`'s own
-reading of the name, the small backup's ending taken off), never by a file
-name; and no sentence carries a program's or the system's own error text:
+reading of the name, which reads a small backup as its whole twin), never
+by a file name; and no sentence carries a program's or the system's own error text:
 `writeSmallBackup` throws any such failure as `couldNotSave`, whose sentence
 says only that no backup was saved and to try again, and writes the raw
 words to the trail as `backup could not be saved` (785b-3 review 1, THE
@@ -13938,7 +13938,13 @@ MODEL line 4).
   (path, SHA-256, size, date and permissions of every file; every folder, so
   empty ones come back). The `_shared-media` piece is also the guard for older
   versions: every released parser refuses a fourth `_` piece, so an older
-  Plantoir never lists a small backup it could not restore.
+  Plantoir never lists a small backup it could not restore. This version's
+  Backups list reads a small backup as its whole twin (`BackupItem.from`
+  takes the store's ending off before reading the name, so it lists, sorts
+  and prunes with the whole backups of its maker; `isSmall`, from the name by
+  `SharedMediaStore.isSmallBackupName`, is read only by code), pinned by
+  `SharedMediaContractTests` against each `nameCases` entry's `listedAs`
+  (785b-5a-1, THE MODEL line 1).
 - **What both zips leave out comes from one place.** `CourseArchiver.
   archiveRules(forFolderAt:)` builds the `zip -x` patterns AND the names the
   Media walk leaves out from `excludedFromArchives`; the whole zip's `archive`
