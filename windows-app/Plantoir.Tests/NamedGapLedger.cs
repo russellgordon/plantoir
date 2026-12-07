@@ -134,6 +134,9 @@ internal static class NamedGapLedger
     /// <summary><c>course-management.json</c> → <c>backups.restoreWholeCourse.wording</c>, by key; <c>joins</c> is no sentence and is not listed (<c>RestoreWholeCourseContractTests.EveryOtherWordingKeyIsHeldByName</c>).</summary>
     internal const string RestoreWholeCourseWording = "course-management.json → backups.restoreWholeCourse.wording";
 
+    /// <summary><c>course-management.json</c> → <c>backups.restoreWholeCourse.reasonCases</c>, by case <c>name</c> (<c>RestoreWholeCourseContractTests.EveryReasonCase</c>).</summary>
+    internal const string RestoreWholeCourseReasonCases = "course-management.json → backups.restoreWholeCourse.reasonCases";
+
     /// <summary><c>course-management.json</c> → <c>zipNames.cases</c>, by case <c>name</c> (the file name).</summary>
     internal const string ZipNameCases = "course-management.json → zipNames.cases";
 
@@ -718,7 +721,14 @@ internal static class NamedGapLedger
 
         // #873 re-cut (2026-12-07): the whole-course restore's fault cases and sentences, held by the piece that owns each.
         Owed(RestoreWholeCourseFaultCases, 912, V200, Reason912SmallBackupRestore,
-             "a small backup whose Media was not put back is refused before anything moves"),
+             "a small backup none of whose pictures can be found is refused before anything moves"),
+        // The #873 integration tree (2026-12-07): dev's 785b-6b brought a reasonCases row for
+        // the unpacker's own words and 785b-6b's two sentences for pictures not put back;
+        // Windows unpacks no small backup and puts no picture back until #912.
+        Owed(RestoreWholeCourseReasonCases, 912, V200, Reason912SmallBackupRestore,
+             "the unpacker's own words, which name the backup's file, are not shown"),
+        Owed(RestoreWholeCourseWording, 912, V200, Reason912SmallBackupRestore,
+             "picturesNotPutBack", "onePictureNotPutBack"),
         Owed(RestoreWholeCourseWording, 873, V200, Reason873Shown,
              "didNotFinishTitle", "keptFoldersTake"),
 

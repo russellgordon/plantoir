@@ -533,6 +533,21 @@ public class RestoreWholeCourseContractTests : IDisposable
     [MemberData(nameof(ReasonCaseNames))]
     public void EveryReasonCase(string name)
     {
+        if (NamedGapLedger.Holding(NamedGapLedger.RestoreWholeCourseReasonCases, name) is { } held)
+        {
+            NamedGapLedger.HeldCaseStillStopsAtItsGap(held, () => RunReasonCase(name), "an error Windows does not meet");
+            return;
+        }
+        RunReasonCase(name);
+    }
+
+    [Fact]
+    public void EveryHeldReasonCaseIsStillInTheContract() =>
+        NamedGapLedger.StillNamed(NamedGapLedger.RestoreWholeCourseReasonCases,
+            ReasonCases.Select(node => node!["name"]!.GetValue<string>()));
+
+    private static void RunReasonCase(string name)
+    {
         JsonObject row = ReasonCases.First(node => node!["name"]!.GetValue<string>() == name)!.AsObject();
         JsonObject asWindowsMeetsIt = row["windows"]?.AsObject() ?? row;
         JsonObject error = asWindowsMeetsIt["error"]!.AsObject();
