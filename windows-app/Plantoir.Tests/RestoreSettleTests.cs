@@ -2,6 +2,7 @@ using System.Security.AccessControl;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
 
 namespace Plantoir.Tests;
 
@@ -12,6 +13,7 @@ namespace Plantoir.Tests;
 /// that is gone, then the pass runs. No process is killed here. Every test
 /// works on scratch folders it makes.
 /// </summary>
+[Collection(SharedActivityState.Name)]
 public sealed class RestoreSettleTests : IDisposable
 {
     // MARK: - Stored properties
@@ -33,18 +35,26 @@ public sealed class RestoreSettleTests : IDisposable
     private static JsonObject Whole =>
         ContractLoader.LoadJson("course-management.json")["backups"]!["restoreWholeCourse"]!.AsObject();
 
+    private string TrailPath => Path.Combine(_root, "activity.txt");
+
     private static JsonArray SettleCases => Whole["settleCases"]!.AsArray();
 
     private static JsonObject Wording => Whole["wording"]!.AsObject();
 
     // MARK: - Initializer
 
-    public RestoreSettleTests() => Directory.CreateDirectory(_root);
+    public RestoreSettleTests()
+    {
+        Directory.CreateDirectory(_root);
+        // Every settle writes its trail line (873-7c): to this test's own file.
+        ActivityTrail.SetCustomLogPathForTesting(TrailPath);
+    }
 
     // MARK: - Functions
 
     public void Dispose()
     {
+        ActivityTrail.SetCustomLogPathForTesting(null);
         try { ReferenceLock.Unlock(_root); } catch { }
         try { CourseRestorer.DeleteTree(_root); } catch { }
     }
@@ -719,6 +729,151 @@ public sealed class RestoreSettleTests : IDisposable
         fixture.Swapping(movesMade: 0, computer: AnotherComputer, writtenAt: DateTime.UtcNow.AddDays(-3));
 
         Assert.Empty(RestoreSettle.UnfinishedOnAnotherComputer(fixture.Courses, new HashSet<string>(StringComparer.Ordinal), DateTime.UtcNow));
+    }
+
+    // ---- The trail at the reading (873-7c): one unfinished restore settled line per folder settled
+
+    private const string SettledLine = "found a restore of ICS3U from ICS3U backup.zip that did not finish ";
+    private const string NoRecordLine = "found a folder a restore had set aside, with no record of it";
+    private const string KeptFilesLine = "a whole-course restore kept files";
+    private const string StoppedLine = "a whole-course restore stopped part way";
+
+    [Fact]
+    public void ASwappingRecordPutBackWritesOneSettledLineInPlainWords()
+    {
+        var fixture = new Fixture(_root);
+        fixture.Swapping(movesMade: 2);
+
+        RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, new RestoreSettle.Seams { ProcessId = AnotherSettler });
+
+        string line = Assert.Single(TrailLines("found "));
+        Assert.Contains(SettledLine + "part way through moving the course's files: put back as it was", line);
+        AssertSaysNoPhaseSizeOrRecord(line);
+        Assert.Empty(TrailLines(StoppedLine));
+        Assert.Empty(TrailLines(KeptFilesLine));
+    }
+
+    [Fact]
+    public void AnUnpackingRecordRemovedWritesOneSettledLine()
+    {
+        var fixture = new Fixture(_root);
+        fixture.Unpacking();
+
+        RestoreSettle.Settle(fixture.Courses);
+
+        string line = Assert.Single(TrailLines("found "));
+        Assert.Contains(SettledLine + "before anything of the course had moved: it had moved nothing, and was removed", line);
+        AssertSaysNoPhaseSizeOrRecord(line);
+    }
+
+    [Fact]
+    public void ADoneRecordFinishedThatKeptAPageWritesTheSettledLineAndOneKeptFilesLine()
+    {
+        var fixture = new Fixture(_root);
+        string staging = fixture.Done(archivedFirst: true, keepsWhatWasReplaced: null);
+        Fixture.Write(Path.Combine(staging, RestoreSwap.AsideName, "Concepts", "Arrived after the archive.md"), "arrived after the archive\n");
+
+        var settled = RestoreSettle.Settle(fixture.Courses);
+
+        string keptAt = Assert.Single(settled).KeptAt!;
+        string line = Assert.Single(TrailLines("found "));
+        Assert.Contains(SettledLine + "after every file had moved: it had happened, and what was left of it was tidied away; " +
+                        "what it had set aside is kept in " + keptAt, line);
+        AssertSaysNoPhaseSizeOrRecord(line);
+        string kept = Assert.Single(TrailLines(KeptFilesLine));
+        Assert.Contains(ActivityTrail.CourseRestoreKeptFilesLine(keptAt, ActivityTrail.KeptBecause.NotInTheArchive), kept);
+        AssertSaysNoPhaseSizeOrRecord(kept);
+    }
+
+    [Fact]
+    public void AStoppedRecordKeptWritesTheSettledLineWithWhere()
+    {
+        var fixture = new Fixture(_root);
+        string staging = fixture.Swapping(movesMade: 2);
+        string recordPath = Path.Combine(staging, RestoreRecord.FileName);
+        var record = RestoreRecord.Read(recordPath)!;
+        record.Phase = RestoreRecord.Stopped;
+        RestoreRecord.Write(record, staging);
+
+        var settled = RestoreSettle.Settle(fixture.Courses);
+
+        string keptAt = Assert.Single(settled).KeptAt!;
+        string line = Assert.Single(TrailLines("found "));
+        Assert.Contains(SettledLine + "after it had stopped part way: kept in " + keptAt, line);
+        AssertSaysNoPhaseSizeOrRecord(line);
+        Assert.Empty(TrailLines(StoppedLine));
+    }
+
+    [Fact]
+    public void APutBackThatCouldNotPutEveryFileBackWritesStoppedPartWayAtTheNextReading()
+    {
+        var fixture = new Fixture(_root);
+        string staging = fixture.Swapping(movesMade: Fixture.EveryMoveOut);
+        File.Delete(Path.Combine(staging, RestoreSwap.AsideName, "index.md"));
+
+        var settled = RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, new RestoreSettle.Seams { ProcessId = AnotherSettler });
+
+        string keptAt = Assert.Single(settled).KeptAt!;
+        string line = Assert.Single(TrailLines("found "));
+        Assert.Contains(SettledLine + "part way through moving the course's files: kept in " + keptAt, line);
+        string stopped = Assert.Single(TrailLines(StoppedLine));
+        Assert.Contains(" when the restore that did not finish was put back at the next reading;", stopped);
+        Assert.Contains("the files set aside are kept in " + keptAt, stopped);
+        AssertSaysNoPhaseSizeOrRecord(stopped);
+    }
+
+    [Fact]
+    public void AFolderWithNoRecordWritesWithNoRecordOfIt()
+    {
+        var fixture = new Fixture(_root);
+        fixture.Unrecorded(TimeSpan.FromDays(2));
+
+        var settled = RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, new RestoreSettle.Seams { ProcessId = AnotherSettler });
+
+        string keptAt = Assert.Single(settled).KeptAt!;
+        string line = Assert.Single(TrailLines("found "));
+        Assert.Contains(NoRecordLine + ": kept in " + keptAt, line);
+        Assert.DoesNotContain("a restore of", line);
+        AssertSaysNoPhaseSizeOrRecord(line);
+    }
+
+    [Fact]
+    public void AnotherComputersRestoreWritesItsLineOnceAWindow()
+    {
+        var fixture = new Fixture(_root);
+        fixture.Swapping(movesMade: 2, computer: AnotherComputer, writtenAt: DateTime.UtcNow.AddDays(-3));
+        var told = new HashSet<string>(StringComparer.Ordinal);
+
+        RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, new RestoreSettle.Seams { ProcessId = AnotherSettler });
+        RestoreSettle.UnfinishedOnAnotherComputer(fixture.Courses, told, DateTime.UtcNow);
+        string line = Assert.Single(TrailLines("found "));
+        RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, new RestoreSettle.Seams { ProcessId = AnotherSettler });
+        RestoreSettle.UnfinishedOnAnotherComputer(fixture.Courses, told, DateTime.UtcNow);
+
+        Assert.Single(TrailLines("found "));
+        Assert.Contains(SettledLine + "part way through moving the course's files: left as it is, because another computer started it; " +
+                        "nothing here was moved", line);
+        AssertSaysNoPhaseSizeOrRecord(line);
+    }
+
+    private List<string> TrailLines(string containing)
+    {
+        var found = new List<string>();
+        if (!File.Exists(TrailPath)) return found;
+        foreach (string line in File.ReadAllLines(TrailPath))
+            if (line.Contains(containing, StringComparison.Ordinal)) found.Add(line);
+        return found;
+    }
+
+    /// <summary>Russell's rulings of 2026-12-07: no phase word, no size, no path but where files are kept, no record file.</summary>
+    private void AssertSaysNoPhaseSizeOrRecord(string line)
+    {
+        foreach (string phase in new[] { RestoreRecord.Unpacking, RestoreRecord.Swapping, RestoreRecord.Done, RestoreRecord.Stopped })
+            Assert.DoesNotContain("(" + phase + ")", line);
+        Assert.DoesNotContain(RestoreRecord.FileName, line);
+        Assert.DoesNotContain(".internal", line);
+        Assert.DoesNotContain(_root, line);
+        Assert.DoesNotMatch(@"\d\s*(KB|MB|GB|kB|bytes)", line);
     }
 
     // ---- The sentences this piece takes out of the ledger

@@ -15,6 +15,7 @@ namespace Plantoir.Tests;
 /// open of the working folder (the same discovery calls
 /// <c>WorkspaceViewModel.Reload</c> makes) deletes none of it.
 /// </summary>
+[Collection(SharedActivityState.Name)]
 public sealed class RestoreKillTests : IDisposable
 {
     private readonly SectionSwapFixture _fixture = new();
