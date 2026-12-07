@@ -332,6 +332,15 @@ enum WholeCourseRestore {
         let courseURL: URL = coursesDirectoryURL.appendingPathComponent(courseCode)
         let backupFileName: String = zipURL.lastPathComponent
         let workingFolderURL: URL = coursesDirectoryURL.deletingLastPathComponent()
+        // A small backup's pictures: the store's shared lock is taken when
+        // they are searched for and let go here, in one place, whether the
+        // restore returns or throws, so no sweep runs through the swap and
+        // its commit (785b-6a).
+        var mediaRestore: SharedMediaRestore? = nil
+        var picturesNotPutBack: [String] = []
+        defer {
+            mediaRestore?.end()
+        }
         var context: RestoreSwap.Context = RestoreSwap.Context(
             computer: SharedMediaStore.thisComputer,
             owner: ProcessLiveness.leaseBody(),
@@ -348,10 +357,23 @@ enum WholeCourseRestore {
                     throw CourseRestorer.Problem.archiveUnreadable("its course settings could not be read")
                 }
             },
-            putMediaBack: { (_: URL, _: URL?) throws in
-                // 785b puts a small backup's Media back here. Until then a
-                // small backup is refused by the guard below, with nothing
-                // moved, and never restored as if it were whole (#908).
+            putMediaBack: { (unpacked: URL, payload: URL, liveCourse: URL?) throws in
+                // A whole zip carries no list and passes straight on. A small
+                // backup none of whose pictures can be found is not filled:
+                // its marker stays, and the guard below refuses it with
+                // nothing moved. Otherwise it goes ahead with every picture
+                // found, and the rest reach the caller (#1002).
+                guard let list = try SharedMediaStore.list(inUnpackedBackupAt: unpacked, backupFileName: backupFileName) else {
+                    return
+                }
+                let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: coursesDirectoryURL)
+                let restore: SharedMediaRestore = store.beginRestore(of: list, currentCourseFolderURL: liveCourse)
+                mediaRestore = restore
+                if !restore.canBeRestored {
+                    return
+                }
+                let filled: SharedMediaRestore.Filled = try restore.fill(intoCourseAt: payload, backupFileName: backupFileName)
+                picturesNotPutBack = filled.missing
             },
             refuseUnlessMediaWasPutBack: { (unpacked: URL) throws in
                 try SharedMediaStore.refuseUnlessItsMediaWasPutBack(unpackedAt: unpacked, backupFileName: backupFileName)
@@ -386,7 +408,7 @@ enum WholeCourseRestore {
             )
         }
         do {
-            let restored: RestoreSwap.Restored = try RestoreSwap.restore(
+            var restored: RestoreSwap.Restored = try RestoreSwap.restore(
                 fromZipAt: zipURL,
                 courseCode: courseCode,
                 backupFileName: backupFileName,
@@ -395,6 +417,7 @@ enum WholeCourseRestore {
                 context: context,
                 hooks: hooks
             )
+            restored.picturesNotPutBack = picturesNotPutBack
             noteWhatWasKept(restored, courseCode: courseCode)
             return restored
         } catch let failure as RestoreSwap.Failure {

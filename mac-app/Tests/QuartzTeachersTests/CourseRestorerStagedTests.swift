@@ -1,3 +1,4 @@
+import CryptoKit
 import XCTest
 @testable import QuartzTeachers
 
@@ -89,7 +90,7 @@ final class CourseRestorerStagedTests: XCTestCase {
 
     @MainActor
     func testASmallBackupIsRefusedUntilItsMediaIsPutBack() throws {
-        let fixture: WholeCourseFixture = try WholeCourseFixture(smallBackupMarker: true)
+        let fixture: WholeCourseFixture = try WholeCourseFixture(smallBackupNoPicturesFound: true)
         defer { fixture.tearDown() }
         let live: [String: Data] = try WholeCourseFixture.snapshot(of: fixture.courseURL)
 
@@ -378,7 +379,7 @@ final class CourseRestorerStagedTests: XCTestCase {
         let context: RestoreSwap.Context = RestoreSwap.Context(
             computer: "here", owner: "me", now: { () -> String in return "" }, stamp: { () -> String in return "2026-11-14_080000" },
             keptInPlace: [], archiveURL: nil,
-            checkPayload: { (_: URL) throws in }, putMediaBack: { (_: URL, _: URL?) throws in },
+            checkPayload: { (_: URL) throws in }, putMediaBack: { (_: URL, _: URL, _: URL?) throws in },
             refuseUnlessMediaWasPutBack: { (_: URL) throws in }, beforeTheSwap: { (_: URL) throws in },
             justBeforeTheSwap: { () in }, afterCommit: { () in }, keepingWhatWasReplaced: nil
         )
@@ -497,7 +498,7 @@ final class CourseRestorerStagedTests: XCTestCase {
         let context: RestoreSwap.Context = RestoreSwap.Context(
             computer: "here", owner: "me", now: { () -> String in return "" }, stamp: { () -> String in return "2026-11-26_080000" },
             keptInPlace: [], archiveURL: nil,
-            checkPayload: { (_: URL) throws in }, putMediaBack: { (_: URL, _: URL?) throws in },
+            checkPayload: { (_: URL) throws in }, putMediaBack: { (_: URL, _: URL, _: URL?) throws in },
             refuseUnlessMediaWasPutBack: { (_: URL) throws in }, beforeTheSwap: { (_: URL) throws in },
             justBeforeTheSwap: { () in }, afterCommit: { () in }, keepingWhatWasReplaced: nil
         )
@@ -556,11 +557,198 @@ final class CourseRestorerStagedTests: XCTestCase {
         ))
     }
 
+    // MARK: - A small backup restores with its pictures (785b-6a)
+
+    /// The course's pages and both pictures come back byte for byte, and
+    /// nothing of the mechanism is left in the course. On the base the
+    /// restore was refused with `mediaNotPutBack`.
+    @MainActor
+    func testASmallBackupRestoresWithItsPictures() throws {
+        let small: SmallBackupFixture = try SmallBackupFixture()
+        defer { small.fixture.tearDown() }
+        try WholeCourseFixture.write("CHANGED front page\n", to: small.fixture.courseURL.appendingPathComponent("index.md"))
+        try FileManager.default.removeItem(at: small.fixture.courseURL.appendingPathComponent("Media"))
+
+        let restored: RestoreSwap.Restored = try CourseRestorer.restoreBackup(
+            try small.item(), coursesDirectoryURL: small.fixture.coursesDirectoryURL
+        )
+
+        XCTAssertEqual(try WholeCourseFixture.snapshot(of: small.fixture.courseURL), small.courseAsBackedUp)
+        XCTAssertEqual(try Data(contentsOf: small.fixture.courseURL.appendingPathComponent("Media/diagram.png")), SmallBackupFixture.diagram)
+        XCTAssertEqual(try Data(contentsOf: small.fixture.courseURL.appendingPathComponent("Media/unit 2/graph.png")), SmallBackupFixture.graph)
+        XCTAssertFalse(SmallBackupFixture.holdsAMarker(small.fixture.courseURL), "no .plantoir-backup.json in the course")
+        XCTAssertEqual(small.fixture.leftInRestoring(), 0)
+        XCTAssertEqual(restored.picturesNotPutBack, [])
+    }
+
+    /// A guard (green on the base): none found is refused by the existing
+    /// guard, naming the backup by its Course and Made columns.
+    @MainActor
+    func testASmallBackupWithNoPicturesFoundIsRefusedWithNothingChanged() throws {
+        let small: SmallBackupFixture = try SmallBackupFixture()
+        defer { small.fixture.tearDown() }
+        let filesURL: URL = small.store.filesURL
+        for name in try FileManager.default.contentsOfDirectory(atPath: filesURL.path) {
+            try FileManager.default.removeItem(at: filesURL.appendingPathComponent(name))
+        }
+        try FileManager.default.removeItem(at: small.fixture.courseURL.appendingPathComponent("Media"))
+        let live: [String: Data] = try WholeCourseFixture.snapshot(of: small.fixture.courseURL)
+
+        XCTAssertThrowsError(try CourseRestorer.restoreBackup(try small.item(), coursesDirectoryURL: small.fixture.coursesDirectoryURL)) { error in
+            XCTAssertEqual(
+                error.localizedDescription,
+                SharedMediaStore.Problem.mediaNotPutBack(small.zipURL.lastPathComponent).localizedDescription
+            )
+            XCTAssertFalse(error.localizedDescription.contains("_backup_"), "named by its Course and Made columns")
+        }
+        XCTAssertEqual(try WholeCourseFixture.snapshot(of: small.fixture.courseURL), live)
+        XCTAssertEqual(small.fixture.leftInRestoring(), 0)
+    }
+
+    /// Some missing: the restore goes ahead with what was found; the
+    /// trail carries the count only.
+    @MainActor
+    func testSomePicturesMissingGoAheadAndAreHandedBack() throws {
+        let small: SmallBackupFixture = try SmallBackupFixture()
+        defer { small.fixture.tearDown() }
+        try FileManager.default.removeItem(at: small.store.fileURL(forChecksum: SmallBackupFixture.checksum(SmallBackupFixture.graph)))
+        try FileManager.default.removeItem(at: small.fixture.courseURL.appendingPathComponent("Media/unit 2/graph.png"))
+
+        let restored: RestoreSwap.Restored = try CourseRestorer.restoreBackup(
+            try small.item(), coursesDirectoryURL: small.fixture.coursesDirectoryURL
+        )
+
+        XCTAssertEqual(try Data(contentsOf: small.fixture.courseURL.appendingPathComponent("Media/diagram.png")), SmallBackupFixture.diagram)
+        XCTAssertEqual(restored.picturesNotPutBack, ["Media/unit 2/graph.png"])
+        let trail: String = small.fixture.trailText()
+        XCTAssertTrue(trail.contains("1 of 2 Media files could not be found"), trail)
+        XCTAssertFalse(trail.contains("graph"), "no picture's name on the trail")
+        XCTAssertFalse(trail.contains("diagram"), "no picture's name on the trail")
+    }
+
+    /// The store's shared lock is held through the swap, so no sweep can
+    /// take a picture away under the restore, and let go when it returns.
+    @MainActor
+    func testTheStoreIsHeldUntilTheRestoreEnds() throws {
+        let small: SmallBackupFixture = try SmallBackupFixture()
+        defer { small.fixture.tearDown() }
+        let lockURL: URL = small.store.lockURL
+        var heldBeforeTheSwap: Bool = false
+        try CourseRestorer.restoreBackup(
+            try small.item(), coursesDirectoryURL: small.fixture.coursesDirectoryURL,
+            beforeTheSwap: { (_: URL) throws in
+                if let sweep = SharedMediaLock.exclusiveIfFree(at: lockURL) {
+                    sweep.release()
+                } else {
+                    heldBeforeTheSwap = true
+                }
+            }
+        )
+        XCTAssertTrue(heldBeforeTheSwap, "a sweep could have run during the restore")
+        let afterwards: SharedMediaLock? = SharedMediaLock.exclusiveIfFree(at: lockURL)
+        XCTAssertNotNil(afterwards, "the store is let go when the restore returns")
+        afterwards?.release()
+    }
+
+    /// A guard (green on the base): a whole zip never makes the store.
+    @MainActor
+    func testAWholeZipNeverTouchesTheStore() async throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let whole: URL = try await CourseArchiver.backingUp(
+            courseDirectoryPath: fixture.courseURL.path, code: "ICS3U",
+            coursesDirectoryPath: fixture.coursesDirectoryURL.path, for: .teacherPressedBackUp
+        )
+        let live: [String: Data] = try WholeCourseFixture.snapshot(of: fixture.courseURL)
+        try WholeCourseFixture.write("CHANGED front page\n", to: fixture.courseURL.appendingPathComponent("index.md"))
+
+        try CourseRestorer.restoreBackup(
+            try XCTUnwrap(BackupItem.from(fileURL: whole, courseCode: "ICS3U")), coursesDirectoryURL: fixture.coursesDirectoryURL
+        )
+
+        XCTAssertEqual(try WholeCourseFixture.snapshot(of: fixture.courseURL), live)
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: fixture.coursesDirectoryURL)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: store.storeURL.path), "_backups/.shared-media was made")
+    }
+
     // MARK: - Helpers
 
     @MainActor
     private func item(_ fixture: WholeCourseFixture) throws -> BackupItem {
         return try XCTUnwrap(BackupItem.from(fileURL: fixture.zipURL, courseCode: "ICS3U"))
+    }
+}
+
+/// A working folder whose course holds two pictures, and a REAL small
+/// backup of it (`SharedMediaStore.writeSmallBackup`) in
+/// `courses/_backups/ICS3U/` (785b-6a).
+@MainActor
+struct SmallBackupFixture {
+
+    // MARK: - Stored properties
+
+    static let diagram: Data = SmallBackupFixture.knownBytes(seed: 7, count: 4096)
+    static let graph: Data = SmallBackupFixture.knownBytes(seed: 11, count: 3072)
+    static let zipName: String = "ICS3U_backup_2026-12-06_101500_menu-section1_shared-media.zip"
+
+    let fixture: WholeCourseFixture
+    let store: SharedMediaStore
+    let zipURL: URL
+
+    /// The course as it was when backed up, by path, with its bytes.
+    let courseAsBackedUp: [String: Data]
+
+    // MARK: - Initializer
+
+    init() throws {
+        fixture = try WholeCourseFixture()
+        let diagramURL: URL = fixture.courseURL.appendingPathComponent("Media/diagram.png")
+        let graphURL: URL = fixture.courseURL.appendingPathComponent("Media/unit 2/graph.png")
+        try FileManager.default.createDirectory(at: graphURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try SmallBackupFixture.diagram.write(to: diagramURL)
+        try SmallBackupFixture.graph.write(to: graphURL)
+        store = SharedMediaStore(coursesDirectoryURL: fixture.coursesDirectoryURL)
+        let written: SharedMediaStore.Written = try store.writeSmallBackup(
+            courseFolderURL: fixture.courseURL, courseCode: "ICS3U", zipName: SmallBackupFixture.zipName,
+            rules: CourseArchiver.archiveRules(forFolderAt: fixture.courseURL)
+        )
+        zipURL = written.zipURL
+        courseAsBackedUp = try WholeCourseFixture.snapshot(of: fixture.courseURL)
+    }
+
+    // MARK: - Functions
+
+    func item() throws -> BackupItem {
+        return try XCTUnwrap(BackupItem.from(fileURL: zipURL, courseCode: "ICS3U"))
+    }
+
+    static func knownBytes(seed: UInt8, count: Int) -> Data {
+        var bytes: [UInt8] = []
+        for index in 0..<count {
+            bytes.append(UInt8(truncatingIfNeeded: index &* Int(seed) &+ Int(seed)))
+        }
+        return Data(bytes)
+    }
+
+    static func checksum(_ data: Data) -> String {
+        var text: String = ""
+        for byte in SHA256.hash(data: data) {
+            text += String(format: "%02x", byte)
+        }
+        return text
+    }
+
+    /// Whether a small backup's marker is anywhere inside `folder`.
+    static func holdsAMarker(_ folder: URL) -> Bool {
+        guard let walker = FileManager.default.enumerator(atPath: folder.path) else {
+            return false
+        }
+        for case let path as String in walker {
+            if (path as NSString).lastPathComponent == SharedMediaList.nameInsideTheZip {
+                return true
+            }
+        }
+        return false
     }
 }
 

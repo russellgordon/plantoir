@@ -180,10 +180,14 @@ nonisolated enum RestoreSwap {
         /// refuse, with nothing moved.
         let checkPayload: (URL) throws -> Void
 
-        /// Puts a small backup's Media back into the unpacked folder (785b's
-        /// slot), handed the unpacked root and the live course when there is
-        /// one. Today: nothing to put back.
-        let putMediaBack: (URL, URL?) throws -> Void
+        /// Puts a small backup's Media back into the unpacked course before
+        /// the record is first written `swapping` (785b-6a), handed the
+        /// unpacked root (which holds the backup's list, when it carries
+        /// one), the payload `unpack` returned (the course folder in staging,
+        /// which is filled) and the live course when there is one (searched
+        /// for pictures the store no longer holds). A settle never unpacks,
+        /// so its closure does nothing.
+        let putMediaBack: (_ unpacked: URL, _ payload: URL, _ liveCourse: URL?) throws -> Void
 
         /// The guard every restore door calls before anything moves
         /// (`SharedMediaStore.refuseUnlessItsMediaWasPutBack`), handed the
@@ -289,6 +293,13 @@ nonisolated enum RestoreSwap {
         /// Where the files of the set-aside copy that the archive may not
         /// hold were kept, as a path inside the working folder.
         var keptWhatTheArchiveMayNotHoldAt: String? = nil
+
+        /// A small backup's pictures that could not be put back, as paths
+        /// inside the course (`Media/...`, as `SharedMediaRestore.Filled`
+        /// gives them); empty for a whole zip. The restore went ahead with
+        /// every picture found (#1002); the caller tells the teacher which.
+        /// Never written to the trail, which carries the count only.
+        var picturesNotPutBack: [String] = []
     }
 
     /// What the steps after the commit came to.
@@ -1090,7 +1101,7 @@ nonisolated enum RestoreSwap {
             try fileManager.createDirectory(at: unpacked, withIntermediateDirectories: true)
             payload = try unpack(zipURL, named: courseCode, into: unpacked)
             try context.checkPayload(payload)
-            try context.putMediaBack(unpacked, itemExists(at: courseURL) ? courseURL : nil)
+            try context.putMediaBack(unpacked, payload, itemExists(at: courseURL) ? courseURL : nil)
             try context.refuseUnlessMediaWasPutBack(unpacked)
             if let archiveURL = context.archiveURL {
                 flush(archiveURL)
