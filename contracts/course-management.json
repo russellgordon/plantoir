@@ -1348,8 +1348,8 @@
           "why": "0.02 s against 0.25 s for 526 MB, measured by the plan; a picture edited by a tool that keeps its date would be restored as the old one."
         },
         {
-          "option": "restoring the pages and reporting the missing pictures afterwards",
-          "why": "By then the course's own copies have been replaced (#785 plan review, amendment 4); the restore finds them first and asks before the swap."
+          "option": "restoring the pages first and looking for the pictures afterwards",
+          "why": "By then the course's own copies have been replaced (#785 plan review, amendment 4), so a picture found only there is lost. The restore looks for every picture first, in the store and then in the course's current Media; it then goes ahead and names those not found, with nothing asked (#1002; ANSWERS 2, 2026-12-06), and refuses with nothing changed only when none is found."
         }
       ]
     },

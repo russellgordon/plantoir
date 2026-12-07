@@ -14089,18 +14089,71 @@ MODEL line 4).
   copies each file in under a temporary name with the list's exact name
   bytes, checks it again, gives it its listed date and permissions, and names
   any that fail; nothing is skipped silently.
-- **For 785b: every door that unpacks a backup must call the marker guard**
-  before it swaps anything in, or route through `beginRestore` and `fill`
-  first. On the mac today those doors are `CourseRestorer.unpack`, reached
-  from `restoreBackup` (Restore from Backup…, `WorkspaceModel`),
-  `restoreSection` (the assistant window's Restore Section N…,
-  `AssistSectionRestore`), #897 C's `restoreSectionFromTheMenu`, and
-  `extract` (a course or section restored into an empty place, and Restore
-  from Archive); `ReferenceZipSource`'s `ditto` unpack (importing a backup
-  zip as a reference course); and `ReferenceReplacer`'s check that a backup
-  holds every file (`zipinfo` listing, plan review amendment 2), which must
-  ask `pathsNotHeld(by:)` for Media. Windows' `CourseRestorer` and its import
-  are the same doors there. A test should walk every caller of `unpack`.
+- **785b, as built (#785, 2026-12-06 and 2026-12-07).** Every piece was
+  judged against THE MODEL (Russell, 2026-12-06: "Model how this works on
+  what you know about how Time Machine works"): every backup in the list is a
+  whole course at a point in time, small or whole alike; any backup restores
+  on its own, whichever others were deleted; no backup shows a size (Russell,
+  2026-12-07, which replaced the model's line about sizes); no word of the
+  mechanism reaches a teacher, on screen, in Help or in release notes; and
+  nothing new to decide (the one setting, a cap on the space backups take, is
+  #1063, after 785b). What each piece made true, in build order:
+  - 785b-1 (`issue/785b-1-a-first-sight-is-never-in-the-future`): a first
+    sight recorded in this computer's future was counted from now, in
+    `moment` and `honouredFrom` alike, by one function (F1).
+  - 785b-2 (`issue/785b-2-the-walk-refuses-before-the-store-is-touched`):
+    every refusal the Media walk makes was thrown before the store or the
+    backups folder was touched (F2, F5).
+  - 785b-3 (`issue/785b-3-the-stores-sentences-come-from-the-contract`):
+    every sentence the store can show became a contract sentence by key
+    (`backups.sharedMedia.wording`), with no program's words in it (F3).
+  - 785b-4 (`issue/785b-4-every-copy-names-why-it-was-made`): every caller of
+    the backup door named why its copy was made (`BackupOccasion`).
+  - 785b-5a-1 (`issue/785b-5a-1-a-small-backup-is-listed-as-its-whole-twin`)
+    and 785b-5a-2 (`issue/785b-5a-2-a-sentence-names-a-backup-as-today`): the
+    Backups list read a small backup as its whole twin, and every sentence
+    named it without the small ending.
+  - 785b-6a (`issue/785b-6a-a-small-backup-restores-with-its-pictures`): a
+    whole-course restore put a small backup's Media back before the swap.
+  - 785b-6b (`issue/785b-6b-a-restore-names-the-pictures-it-could-not-put-back`):
+    the restored alert named the pictures not put back, and no program's
+    words reached the alert or the refusal.
+  - 785b-6c (`issue/785b-6c-a-section-restore-reads-a-small-backup-as-whole`):
+    every section restore read a small backup as its whole twin, Media
+    untouched.
+  - 785b-6d (`issue/785b-6d-the-reference-doors-read-a-small-backup-as-whole`):
+    Import for Reference, the replace's check and the interrupted-replace
+    settle read a small backup as a whole course.
+  - 785b-5b0 (`issue/785b-5b0-a-locked-picture-is-kept-and-put-back`): every
+    copy the store makes was unlocked, so a reference course's pictures could
+    be kept.
+  - 785b-5b (`issue/785b-5b-plantoirs-own-copies-keep-pictures-once`): every
+    copy but a pressed Back Up became small, through the one door, off the
+    main actor; a refused small backup is handled as a failed copy.
+  - 785b-7 (`issue/785b-7-no-backup-shows-a-size`): no backup, and no course
+    in the reference doors, shows a size (below, "No backup shows a size").
+  - 785b-8 (`issue/785b-8-pictures-leave-only-by-the-sweep-after-every-delete`):
+    the sweep started after every delete and prune and when a folder opens,
+    the one way a picture leaves the disk (`sweepRunsWhen`).
+  - 785b-9 (`issue/785b-9-help-and-documentation-say-what-a-teacher-needs`):
+    Help named no mechanism and no size, and said to make a backup with Back
+    Up Now to take a course elsewhere (Russell, 2026-12-07); this account.
+
+  Every door that unpacks a backup was made to read a small one (6a to 6d)
+  BEFORE 5b made Plantoir's own copies small: `CourseRestorer.unpack` and
+  `extract`, `OneSectionRestore.readFacts`, `RestoreSwap.unpack` through
+  `WholeCourseRestore`, `ReferenceZipSource.openNow`, and
+  `ReferenceReplacer`'s check and settle. Not built, each cut as outside an
+  ordinary course (Russell, 2026-12-06: "Let's avoid unlikely edge case dev
+  work"): the free-space checks before a restore or an import count only the
+  zip, not a small backup's pictures; Import for Reference with some pictures
+  missing goes ahead and says nothing on screen; no kill test for a small
+  restore (Media is in the payload before `swapping`); a long list of
+  pictures not put back is shown as it is; the failed-delete sentence keeps
+  `removeItem`'s words; no sweep on a timer; nothing for two computers beyond
+  the sweep rule; Help says nothing about two computers, the fourteen days, a
+  sync service or an older Plantoir. Undo's seam (U5) is not built: see
+  "Undo's seam" below.
 - **The sweep** (`SharedMediaSweepRule.decide`, pure, with the contract's 38
   cases): anything unreadable stops it; needed is every checksum named by a
   small backup that is there (or its pre-macOS 14 `.icloud` placeholder,
@@ -14574,8 +14627,8 @@ into the kill harness). The order is `contracts/course-management.json` →
    nothing. Then `courses/.internal/restoring/<id>/` and its record (`restore.json`,
    `file-formats.json` → `restoreRecord`), written to a temporary file,
    `F_FULLFSYNC`, renamed, the folder flushed. The unpack (`ditto`) into
-   `backup/`; the settings checked; 785b's Media slot (nothing today); the
-   Media guard, which refuses a small backup before anything moves; the
+   `backup/`; the settings checked; the Media slot (785b-6a fills it from a
+   small backup's list); the Media guard, which refuses a small backup before anything moves; the
    archive flushed (17 to 36 ms, measured by the plan); the refusals a third
    time, handed this restore's own staging folder so the record it has just
    written is not counted as "another restore under way" (the
@@ -14818,11 +14871,10 @@ was reproduced first; each fix has a test proven red on 7769cb7a7.
   moved) is refused with `anEarlierRestoreDidNotFinish`, never "being
   restored somewhere else" (M-d). What the settles say is added after a
   problem the alert already shows, not dropped (M-e). M-f and M-g are under
-  Known limits above. M-h: the Media guard covers every door today because
-  nothing writes a small backup yet (`writeSmallBackup` has no caller
-  outside tests); the four doors that must call it before 785b turns the
-  writer on are the two section routes, `ReferenceZipSource` and
-  `ReferenceReplacer`. M-i: the whole-course alert's own text in
+  Known limits above. M-h: when this was written nothing wrote a small
+  backup yet, so the Media guard covered every door; 785b-6c and 785b-6d then
+  made the two section routes, `ReferenceZipSource` and `ReferenceReplacer`
+  read a small backup before 785b-5b turned the writer on. M-i: the whole-course alert's own text in
   `SidebarView` is still the mac's alone, and follows with the alert's
   contract.
 

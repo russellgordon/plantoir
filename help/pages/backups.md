@@ -47,6 +47,8 @@ Plantoir saves a copy of a course by itself before certain changes:
 Plantoir also saves a copy before an assistant changes a course.
 {{/assistant}}
 
+To take a course to another computer or working folder, make a backup with {{menu:courseBackUpNow}}.
+
 ## See your backups
 
 The {{control:sidebarBackupsGroup}} group appears in the sidebar once there is a backup. Its first row is {{control:sidebarAllBackupsRow}}, and each backup has a row of its own below. Hold the pointer over a backup's row to read when it was made and why.
