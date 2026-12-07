@@ -129,7 +129,7 @@ public static class SubjectMenuRules
         public Row Row { get; init; } = Row.None;
         /// <summary>The selected course, or the selected section's course, is kept for reference.</summary>
         public bool KeptForReference { get; init; }
-        /// <summary>Rename and Add Section must wait: previewing, deploying, or an assistant holds the course (#458/#468).</summary>
+        /// <summary>Rename and Add Section must wait: a Rename folder, previewing, deploying, or an assistant holds the course (#458/#468); on a backup or archived row, a Rename folder of its course holds the restore (#899 W8b-19b1).</summary>
         public bool StructuralHold { get; init; }
         /// <summary>The course is previewing or deploying.</summary>
         public bool Busy { get; init; }
@@ -192,7 +192,9 @@ public static class SubjectMenuRules
             enabled.Add(Item.ImportCoursesForReference);
             enabled.Add(Item.ReloadCourses);
         }
-        if (situation.Row == Row.Archived) enabled.Add(Item.RestoreFromArchive);
+        // On a backup or archived row, StructuralHold is the row's course
+        // under a Rename folder (#899 W8b-19b1, the mac's #909): the restore waits.
+        if (situation.Row == Row.Archived && !situation.StructuralHold) enabled.Add(Item.RestoreFromArchive);
 
         // Course: with a section selected these act on its course.
         if (isCourseOrSection)
@@ -209,7 +211,7 @@ public static class SubjectMenuRules
         }
         if (situation.SettingsMaySave) enabled.Add(Item.SaveCourseSettings);
         if (situation.SettingsMayRevert) enabled.Add(Item.RevertCourseSettings);
-        if (situation.Row == Row.Backup && !situation.Copying) enabled.Add(Item.RestoreFromBackup);
+        if (situation.Row == Row.Backup && !situation.Copying && !situation.StructuralHold) enabled.Add(Item.RestoreFromBackup);
         // The Revise and folder group acts on the course ROW only: with a
         // section selected the Section menu's copy is the live one, so the two
         // Open in Obsidian items are never enabled at once.

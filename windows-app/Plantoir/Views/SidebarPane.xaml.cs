@@ -1161,7 +1161,8 @@ public sealed partial class SidebarPane : UserControl
         var restoreItem = MenuItem("Restore…", RestoreGlyph, Selecting(row, () => ConfirmRestoreBackup(item)));
         menu.Items.Add(restoreItem);
         // Read as the menu opens (row 104's lesson): greyed while a Restore… question is being asked or the course is being zipped.
-        menu.Opening += (_, _) => restoreItem.IsEnabled = !RestoreWaits(item.CourseCode);
+        // And while a Rename folder of the course is under way (#899 W8b-19b1, the mac's restoreOfABackupWaits).
+        menu.Opening += (_, _) => restoreItem.IsEnabled = !RestoreWaits(item.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, item.CourseCode);
         menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(item.FilePath))));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MenuItem("Delete Backup…", Glyphs.Remove, Selecting(row, () => ConfirmDeleteBackup(item))));
@@ -1509,7 +1510,11 @@ public sealed partial class SidebarPane : UserControl
     {
         var row = new SidebarSelection.ArchivedEntry(item.Id);
         var menu = new MenuFlyout();
-        menu.Items.Add(MenuItem("Restore…", RestoreGlyph, Selecting(row, () => ConfirmRestore(item))));
+        var restoreItem = MenuItem("Restore…", RestoreGlyph, Selecting(row, () => ConfirmRestore(item)));
+        menu.Items.Add(restoreItem);
+        // Read as the menu opens: greyed while a Rename folder of the course
+        // is under way (#899 W8b-19b1, the mac's restoreFromArchivedWaits).
+        menu.Opening += (_, _) => restoreItem.IsEnabled = !RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode);
         menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(item.FilePath))));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MenuItem("Delete Archive…", Glyphs.Remove, Selecting(row, () => ConfirmDeleteArchive(item))));
@@ -1801,6 +1806,10 @@ public sealed partial class SidebarPane : UserControl
     /// (<c>subjectMenus.situationKeys.copying</c>). Every Restore… a teacher
     /// can press reads this.
     /// </summary>
+    /// <summary>A backup or archived row's hold for its course: the menu bar's own fact (<see cref="CourseActivity.StructuralHoldOn"/>).</summary>
+    private bool RenameHolds(SubjectMenuRules.Row row, string courseCode) =>
+        Workspace.WorkspacePath is { } folder && CourseActivity.StructuralHoldOn(row, folder, courseCode);
+
     internal bool RestoreWaits(string courseCode)
     {
         if (IsAskingWhichRestore) return true;

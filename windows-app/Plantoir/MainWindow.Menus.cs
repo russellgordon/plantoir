@@ -490,6 +490,8 @@ public sealed partial class MainWindow
         if (row is Row.Course or Row.Section && course is null) row = Row.None;   // a selection that names nothing here
         var backup = row == Row.Backup && selection is SidebarSelection.BackupEntry(var backupId)
             ? Workspace.BackupItems.FirstOrDefault(b => b.Id == backupId) : null;
+        var archived = row == Row.Archived && selection is SidebarSelection.ArchivedEntry(var archivedId)
+            ? Workspace.ArchivedItems.FirstOrDefault(a => a.Id == archivedId) : null;
         string? code = course?.Code ?? backup?.CourseCode;
         int? sectionNumber = (selection as SidebarSelection.SectionItem)?.Number;
         bool isTheSelection = Equals(selection, Workspace.Selection);
@@ -509,7 +511,10 @@ public sealed partial class MainWindow
             SheetIsUp = DialogGate.IsOpen(Content?.XamlRoot) || Sidebar.IsAskingWhichRestore,
             Row = row,
             KeptForReference = course is not null && ReferenceCourse.IsKeptForReference(course),
-            StructuralHold = folder is not null && course is not null && CourseActivity.BusyReason(folder, course.Code) is not null,
+            // A course or section row's hold, or a backup or archived row's
+            // course under a Rename folder (#899 W8b-19b1): one function.
+            StructuralHold = folder is not null && (code ?? archived?.CourseCode) is { } heldCode
+                             && CourseActivity.StructuralHoldOn(row, folder, heldCode),
             Busy = folder is not null && course is not null && CourseActivity.IsPreviewingOrPublishing(folder, course.Code),
             Copying = copying,
             Deploying = folder is not null && course is not null && CourseActivity.IsPublishing(folder, course.Code),

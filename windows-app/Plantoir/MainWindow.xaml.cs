@@ -268,6 +268,9 @@ public sealed partial class MainWindow : Window
         }
         SectionMenuActivity.Changed += ActivityChanged;
         AssistActivity.Changed += ActivityChanged;
+        // #899 W8b-19b1: a Rename folder's claim beginning, swapping or ending
+        // greys or ungreys what it holds, in every window.
+        CourseActivity.FolderRenameChanged += ActivityChanged;
 
         Closed += (_, _) =>
         {
@@ -290,6 +293,7 @@ public sealed partial class MainWindow : Window
             catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: a preview lease could not be let go: {ex.Message}"); }
             SectionMenuActivity.Changed -= ActivityChanged;
             AssistActivity.Changed -= ActivityChanged;
+            CourseActivity.FolderRenameChanged -= ActivityChanged;
             DropVerbs();   // this window's menu server stops; its undo list goes with it (#489)
             ToolchainReadiness.Changed -= ReadinessChanged;
             Views.SectionDetailView.SectionOutcomeDismissed -= OutcomeDismissed;

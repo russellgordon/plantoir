@@ -133,6 +133,9 @@ public static class CourseActivity
     /// </summary>
     public static string? BusyReason(string folderPath, string courseCode)
     {
+        // A Rename folder of the course is said FIRST, as the mac's
+        // structuralHoldReason does (#899 W8b-19b1).
+        if (CourseIsRenamingAFolder(folderPath, courseCode)) return SpecialNames.RenameFolderUnderWayMenuReason;
         bool previewing = IsPreviewing(folderPath, courseCode);
         bool publishing = IsPublishing(folderPath, courseCode);
         if (previewing && publishing) return "Available once preview and deploy complete";
@@ -273,6 +276,7 @@ public static class CourseActivity
         row switch
         {
             SubjectMenuRules.Row.Course or SubjectMenuRules.Row.Section => BusyReason(folderPath, courseCode) is not null,
+            SubjectMenuRules.Row.Backup or SubjectMenuRules.Row.Archived => CourseIsRenamingAFolder(folderPath, courseCode),
             _ => false,
         };
 
@@ -292,13 +296,15 @@ public static class CourseActivity
     /// </summary>
     public static FolderRenameClaim? BeginFolderRename(string folderPath, string courseCode)
     {
+        FolderRenameClaim claim;
         lock (_gate)
         {
             if (CourseIsRenamingAFolderLocked(folderPath, courseCode)) return null;
-            var claim = new FolderRenameClaim(folderPath, courseCode);
+            claim = new FolderRenameClaim(folderPath, courseCode);
             _folderRenames.Add(claim);
-            return claim;
         }
+        FolderRenameChanged?.Invoke();
+        return claim;
     }
 
     /// <summary>
@@ -308,12 +314,15 @@ public static class CourseActivity
     /// </summary>
     public static bool FolderRenameSwapBegins(FolderRenameClaim claim)
     {
+        bool began;
         lock (_gate)
         {
             if (!_folderRenames.Contains(claim)) return false;
+            began = !claim.IsSwapping;
             claim.IsSwapping = true;
-            return true;
         }
+        if (began) FolderRenameChanged?.Invoke();
+        return true;
     }
 
     /// <summary>
@@ -327,19 +336,24 @@ public static class CourseActivity
         // The restore check and the swap mark in one turn of the gate, as the
         // mac's are in one main-actor turn (19a1's review, LOW 1): a restore
         // that takes its claim in between can no longer go ahead beside it.
+        bool began;
         lock (_gate)
         {
             if (_restores.Any(r => r.CourseCode == claim.CourseCode && WorkingFolder.IsTheSame(r.FolderPath, claim.FolderPath))) return false;
             if (!_folderRenames.Contains(claim)) return false;
+            began = !claim.IsSwapping;
             claim.IsSwapping = true;
-            return true;
         }
+        if (began) FolderRenameChanged?.Invoke();
+        return true;
     }
 
     /// <summary>Records that a rename has ended, however it ended. Safe to call twice. The mac's <c>endFolderRename</c>.</summary>
     public static void EndFolderRename(FolderRenameClaim claim)
     {
-        lock (_gate) _folderRenames.Remove(claim);
+        bool ended;
+        lock (_gate) ended = _folderRenames.Remove(claim);
+        if (ended) FolderRenameChanged?.Invoke();
     }
 
     /// <summary>
