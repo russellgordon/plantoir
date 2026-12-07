@@ -34,12 +34,19 @@ nonisolated enum SharedMediaSweeping {
     /// in the product reads it.
     nonisolated(unsafe) static var lastRanOnTheMainThread: Bool?
 
+    /// Called at the moment a sweep is started, before it runs, so a test
+    /// can see that a door starts its sweep only after its removals: the
+    /// task itself waits for the caller's actor, which would hide a start
+    /// moved before the removal loop. Nothing in the product sets it.
+    nonisolated(unsafe) static var whenStarting: ((URL) -> Void)?
+
     // MARK: - Functions
 
     /// Starts one sweep of the store in `coursesDirectoryURL`, off the main
     /// actor, and returns at once.
     @discardableResult
     static func start(coursesDirectoryURL: URL) -> Task<SharedMediaStore.SweepResult, Never> {
+        whenStarting?(coursesDirectoryURL)
         let sweep: Task<SharedMediaStore.SweepResult, Never> = Task {
             return await sweepOffTheMainActor(coursesDirectoryURL: coursesDirectoryURL)
         }
