@@ -65,7 +65,7 @@ public sealed class RestoreTrailTests : IDisposable
         string line = Assert.Single(Lines(LeftAsItWas));
         Assert.Contains("ICS3U backup.zip", line);
         Assert.Contains("refused: another restore of the course has not finished, asked before the archive", line);
-        Assert.Empty(Lines("restored from"));
+        Assert.Empty(Lines("the course as it was is in Archived"));
         AssertNoSizeAndNoPath(line);
     }
 
@@ -189,7 +189,7 @@ public sealed class RestoreTrailTests : IDisposable
 
         string line = Assert.Single(Lines(KeptFiles));
         Assert.Contains("because the archive made first does not hold them as they are", line);
-        Assert.Single(Lines("restored from"));
+        Assert.Single(Lines("the course as it was is in Archived"));
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using Plantoir.Core.Scripting;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.Json.Nodes;
@@ -13,6 +14,7 @@ namespace Plantoir.Tests;
 /// owns is held by name in <see cref="NamedGapLedger.RestoreWholeCourseFaultCases"/>
 /// and must still stop at the fault or key this replay does not know yet.
 /// </summary>
+[Collection(SharedActivityState.Name)]
 public class RestoreWholeCourseContractTests : IDisposable
 {
     private const string Code = "ICS3U";
@@ -1441,9 +1443,8 @@ public class RestoreWholeCourseContractTests : IDisposable
                          or "leftAsItWasLocked" or "leftAsItWasFolderLocked" or "anotherRestoreUnderWay" or "the refusal"))
             throw new InvalidOperationException("a key this replay does not check: says " + says);
         string? trail = faultCase["trail"]?.GetValue<string>();
-        if (trail is not null && NamedGapLedger.Holding(NamedGapLedger.ActivityTrailEvents, trail) is null)
+        if (trail is not (null or "course restore left as it was" or "course restore stopped part way"))
             throw new InvalidOperationException("a key this replay does not check: trail " + trail);
-        // Every trail event this table names is held under ActivityTrailEvents until 873-7, so none is checked yet.
 
         var fixture = new Fixture(_root, noCourse, unreadable);
         // deeperLeftOut: each path written into the live course before the archive (the mac's replay).
@@ -1567,17 +1568,30 @@ public class RestoreWholeCourseContractTests : IDisposable
                 BeforeTheSwap = staging =>
                 {
                     seamSawItsOwnRecord = File.Exists(Path.Combine(staging, RestoreRecord.FileName));
-                    throw new CourseRestorer.RestoreException(TheReplaysRefusal);
+                    // As RefuseIfAnyApplies throws it: its line is written where it was asked, never by the engine (873-7b).
+                    var refusal = new CourseRestorer.RestoreException(TheReplaysRefusal);
+                    refusal.Data[WholeCourseRestoreTrail.Kind] = WholeCourseRestoreTrail.Refusal;
+                    throw refusal;
                 },
             };
 
         string? said = null;
+        string trailPath = Path.Combine(_root, "trail " + Guid.NewGuid().ToString("N") + ".txt");
+        ActivityTrail.SetCustomLogPathForTesting(trailPath);
         try
         {
             CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, hooks, archivedFirst: archivedFirst,
                 archiveBegan: archivedFirst is null ? null : fixture.ArchiveBegan);
         }
         catch (CourseRestorer.RestoreException refused) { said = refused.Message; }
+        finally { ActivityTrail.SetCustomLogPathForTesting(null); }
+
+        // trail (873-7b): exactly one line of the event the case names, and never the other; none when it names none.
+        string[] trailLines = File.Exists(trailPath) ? File.ReadAllLines(trailPath) : [];
+        int leftLines = trailLines.Count(line => line.Contains("did not go ahead, and the course was left as it was", StringComparison.Ordinal));
+        int stoppedLines = trailLines.Count(line => line.Contains("a whole-course restore stopped part way", StringComparison.Ordinal));
+        Assert.True(leftLines == (trail == "course restore left as it was" ? 1 : 0), $"{name}: {leftLines} 'left as it was' lines");
+        Assert.True(stoppedLines == (trail == "course restore stopped part way" ? 1 : 0), $"{name}: {stoppedLines} 'stopped part way' lines");
 
         if (faultCase["expectMoves"] is JsonArray expectMoves)
             Assert.Equal(expectMoves.Select(move => move!.GetValue<string>()).ToList(), moves);
