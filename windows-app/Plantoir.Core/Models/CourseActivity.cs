@@ -255,6 +255,28 @@ public static class CourseActivity
     private static readonly List<FolderRenameClaim> _folderRenames = new();
 
     /// <summary>
+    /// Raised, outside the gate, when a Rename folder's claim begins, begins
+    /// its swap, or ends (#899 W8b-19b1): each window re-applies what a
+    /// rename greys on its own thread. Never raised for a refused claim, a
+    /// refused swap, or a second end. Static: a subscriber lets go on close.
+    /// </summary>
+    public static event Action? FolderRenameChanged;
+
+    /// <summary>
+    /// The structural hold a sidebar row's menus read (<c>subjectMenus.situationKeys.structuralHold</c>),
+    /// as the mac's <c>SidebarView</c> sets it: a course or section row's is
+    /// <see cref="BusyReason"/>; a backup or archived row's is a Rename folder
+    /// of the row's course (the mac's <c>restoreOfABackupWaits</c>, less the
+    /// copy, which <c>copying</c> carries, and <c>restoreFromArchivedWaits</c>).
+    /// </summary>
+    public static bool StructuralHoldOn(SubjectMenuRules.Row row, string folderPath, string courseCode) =>
+        row switch
+        {
+            SubjectMenuRules.Row.Course or SubjectMenuRules.Row.Section => BusyReason(folderPath, courseCode) is not null,
+            _ => false,
+        };
+
+    /// <summary>
     /// The sentence an act on a course is refused with at the click while a
     /// Rename folder of it is under way: <c>undo.wording.renameFolderUnderWay</c>,
     /// <c>{course}</c> filled. The mac's <c>folderRenameIsUnderWay(course:)</c>.

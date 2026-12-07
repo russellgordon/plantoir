@@ -231,6 +231,15 @@ public static class SpecialNames
     public const string RenameFolderUnderWay =
         "A folder in {course} is being renamed right now. Try again once the rename has finished.";
 
+    /// <summary>
+    /// <c>undo.wording.renameFolderUnderWayMenuReason</c>: the reason under an
+    /// item greyed while a Rename folder of its course is under way (the mac's
+    /// <c>CourseActivity.availableOnceTheFolderIsRenamed</c>). Pinned by key
+    /// (<c>FolderRenameGreysTests.TheMenuReasonIsTheContractsOwnByKey</c>;
+    /// #899 W8b-19b1).
+    /// </summary>
+    public const string RenameFolderUnderWayMenuReason = "Available once the folder rename has finished";
+
     /// <summary><c>undo.wording.renameFolderStoppedPartWay</c>: part way, no folder at the new name. Carries {old} and {said}.</summary>
     public const string RenameFolderStoppedPartWay =
         "“{old}” was not renamed, and Plantoir could not put everything back as it was: {said}";
