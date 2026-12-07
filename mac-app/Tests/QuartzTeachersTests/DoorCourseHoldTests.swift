@@ -511,7 +511,6 @@ final class DoorCourseHoldTests: XCTestCase {
         ]
         let message: String = WorkspaceModel.deleteConfirmation(
             for: chosen,
-            sizes: [:],
             heldPaths: WorkspaceModel.heldBackupPaths(),
             active: AssistActivity.active,
             heldByOtherSessions: WorkspaceModel.backupPathsHeldByOtherSessions(inWorkingFolder: made.root)

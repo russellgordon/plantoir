@@ -1,12 +1,8 @@
 import Foundation
 
 /// One row of All Backups' table, carrying what its columns sort by (#457,
-/// the HIG sweep: clicking Course, Made or Size sorts the table).
-///
-/// A row rather than `BackupItem` itself because Size is not the item's: it
-/// is measured off the main thread and kept on the window's model
-/// (`WorkspaceModel.backupSizes`), so a key path on the item could not reach
-/// it. "Made By" does not sort: two values, and the column reads as a label.
+/// the HIG sweep: clicking Course or Made sorts the table). "Made By" does
+/// not sort: two values, and the column reads as a label.
 nonisolated struct BackupRow: Identifiable {
 
     // MARK: - Stored properties
@@ -19,10 +15,6 @@ nonisolated struct BackupRow: Identifiable {
     let id: String
     let courseCode: String
     let backedUpAt: Date
-
-    /// The backup's size in bytes, or -1 while it has not been measured (or
-    /// could not be), so unmeasured rows sort together below the smallest.
-    let bytesForSorting: Int64
 
     // MARK: - Computed properties
 
@@ -39,7 +31,6 @@ nonisolated struct BackupRow: Identifiable {
     @MainActor
     static func rows(
         of items: [BackupItem],
-        sizes: [String: Int64],
         sortedBy sortOrder: [KeyPathComparator<BackupRow>]
     ) -> [BackupRow] {
         var rows: [BackupRow] = []
@@ -48,8 +39,7 @@ nonisolated struct BackupRow: Identifiable {
                 item: item,
                 id: item.id,
                 courseCode: item.courseCode,
-                backedUpAt: item.backedUpAt,
-                bytesForSorting: sizes[item.id] ?? -1
+                backedUpAt: item.backedUpAt
             ))
         }
         if sortOrder.isEmpty {

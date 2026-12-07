@@ -544,7 +544,6 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         XCTAssertEqual(RestoreWholeCourseWording.confirmArchived, try filled("confirmArchived"))
         XCTAssertEqual(RestoreWholeCourseWording.confirmKeptWithItsBackups(course: "ICS3U"), try filled("confirmKeptWithItsBackups"))
         XCTAssertEqual(RestoreWholeCourseWording.confirmNoCourseFolder(course: "ICS3U"), try filled("confirmNoCourseFolder"))
-        XCTAssertEqual(RestoreWholeCourseWording.keptFoldersTake(size: "3.4 MB"), try filled("keptFoldersTake", size: "3.4 MB"))
         // 785b-6b: the pictures a restore could not put back, each by its
         // path inside Media, quoted and joined as a short list is.
         let picturesTemplate: String = try XCTUnwrap(wording["picturesNotPutBack"] as? String, "picturesNotPutBack")
@@ -759,8 +758,14 @@ struct WholeCourseFixture {
     func somethingWasKept() -> Bool {
         let shelf: URL = coursesDirectoryURL.appendingPathComponent("_backups/ICS3U")
         let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: shelf.path)) ?? []
-        for name in names where BackupSizes.isFolder(shelf.appendingPathComponent(name)) {
-            return true
+        for name in names {
+            let values: URLResourceValues? = try? shelf.appendingPathComponent(name)
+                .resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            let isFolder: Bool = values?.isDirectory == true
+            let isLink: Bool = values?.isSymbolicLink == true
+            if isFolder && !isLink {
+                return true
+            }
         }
         return false
     }

@@ -32,22 +32,13 @@ final class NoBackupShowsASizeTests: XCTestCase {
     /// what they take.
     func testTheDeleteQuestionNamesNoSize() throws {
         let root: URL = try makeWorkingFolder()
-        let first: URL = try makeBackup(named: "ICS3U_backup_2026-09-01_120000.zip", course: "ICS3U", in: root)
+        _ = try makeBackup(named: "ICS3U_backup_2026-09-01_120000.zip", course: "ICS3U", in: root)
         _ = try makeBackup(named: "ICS3U_backup_2026-09-02_120000.zip", course: "ICS3U", in: root)
         let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
         model.chooseWorkspace(at: root)
-        var sizes: [String: Int64] = [:]
-        for item in model.backupItems {
-            if item.fileURL.lastPathComponent == first.lastPathComponent {
-                sizes[item.id] = 1_000_000
-            } else {
-                sizes[item.id] = 9_000_000
-            }
-        }
 
         let message: String = WorkspaceModel.deleteConfirmation(
             for: model.backupItems,
-            sizes: sizes,
             heldPaths: [],
             active: nil
         )
@@ -70,12 +61,11 @@ final class NoBackupShowsASizeTests: XCTestCase {
 
         let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
         model.chooseWorkspace(at: root)
-        var zipID: String = ""
+        var listed: Bool = false
         for item in model.backupItems where item.fileURL.lastPathComponent == zip.lastPathComponent {
-            zipID = item.id
+            listed = true
         }
-        XCTAssertFalse(zipID.isEmpty, "The backup is not in the list")
-        model.backupSizes = [zipID: 1_500_000]
+        XCTAssertTrue(listed, "The backup is not in the list")
         model.deleteBackups(model.backupItems)
 
         let trail: String = ActivityTrail.store.activityText(includingPrompts: true)

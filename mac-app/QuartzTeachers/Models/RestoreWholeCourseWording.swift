@@ -118,13 +118,6 @@ nonisolated enum RestoreWholeCourseWording {
              + "\"\(keptAt)\" inside your working folder."
     }
 
-    /// Under All Backups' total, when restores have kept folders beside the
-    /// backups (#909 round four): the sidebar's size counts them too, so
-    /// the two numbers are told apart.
-    static func keptFoldersTake(size: String) -> String {
-        return "Folders that restores kept beside them take a further \(size), counted in the size beside Backups."
-    }
-
     /// The confirmation's last word on what happens to the course as it is,
     /// when it is a course the sidebar lists, so it is archived first: the
     /// paragraph the confirmation has always had, byte for byte.

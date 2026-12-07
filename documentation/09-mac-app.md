@@ -13882,7 +13882,7 @@ the position is a signal only half the time, and nothing here relies on the
 teacher noticing it: the guard in the pruner is what keeps such a zip safe,
 not their attention.
 
-## Backups: what they take, and deleting several (#242)
+## Backups: deleting several (#242)
 
 **Decided by Russell, 2026-09-21 (option C): keep every backup a teacher makes,
 and make the space they take VISIBLE.** A backup is the one place where
@@ -13893,7 +13893,9 @@ Each backup carries the whole course, Media included: **467 MB and 9.7 s** per
 backup of a real course with 487 MB of Media. The assistant's own backups keep
 their cap of five (`CourseArchiver.mostBackupsKept`, untouched); a teacher's are
 never pruned. The rules are `contracts/course-management.json` → `backups`,
-with `pruneCases`, `sizeCases` and `deleteCases`.
+with `pruneCases` and `deleteCases`; `sizeCases` is still there, read by
+Windows only, and goes with Windows' piece
+`2026-12-07-windows-no-backup-shows-a-size`.
 
 **Small backups: each Media file kept once (#785).** Russell's ruling,
 2026-11-13: every backup Plantoir makes on its own (the assistant's, the
@@ -14267,67 +14269,37 @@ MODEL line 4).
     Nothing is published. A caller handles it as a backup that fails is
     handled today by that action (ANSWERS 1, 2026-12-06).
 
-**Where the space is shown.** The sidebar's Backups header carries the total
-once every backup has been measured; each backup's tooltip, its own pane and
-its delete confirmation carry its size; and a new first row, **All Backups**
+**All Backups.** A first row in the Backups group, **All Backups**
 (`SidebarSelection.allBackups`, remembered with the window like every other
-selection), opens `AllBackupsView`: "These backups take 105.6 MB.", one line
-per course ("ICS4U — 11 backups, 105.6 MB"), a sentence when the working folder
-is kept in sync by a cloud service, and a table of every backup — course, when,
-who made it, size — with ordinary macOS multiple selection (⌘-click, ⇧-click)
-and ONE button whose label carries the count ("Delete 3 Backups…"). It goes
-through a confirmation with the single delete's honesty: for good, nothing
-kept, the courses untouched, and what they take together. **A backup the open
-assistant conversation holds** (below) is named in that confirmation as KEPT,
-and "Together they take" counts only what will actually go
-(`WorkspaceModel.deleteConfirmation`); a selection of held backups ONLY has
-nothing to delete, so the button is disabled rather than offering a
-confirmation that deletes nothing. The sidebar's and the pane's single "Delete
-Backup…" on a held backup offers no confirmation at all: it refuses at once
-with the same sentence the multi-delete uses (`requestDeleteBackup`).
+selection), opens `AllBackupsView`: a table of every backup — Course, Made,
+Made By — with ordinary macOS multiple selection (⌘-click, ⇧-click) and ONE
+button whose label carries the count ("Delete 3 Backups…"). It goes through a
+confirmation with the single delete's honesty: for good, nothing kept, the
+courses untouched. **A backup the open assistant conversation holds** (below)
+is named in that confirmation as KEPT (`WorkspaceModel.deleteConfirmation`); a
+selection of held backups ONLY has nothing to delete, so the button is
+disabled rather than offering a confirmation that deletes nothing. The
+sidebar's and the pane's single "Delete Backup…" on a held backup offers no
+confirmation at all: it refuses at once with the same sentence the
+multi-delete uses (`requestDeleteBackup`).
 
-**Measured, on this Mac.** Russell's real working folder, read-only
-(`~/Desktop/Class Websites - 2026-27/courses/_backups`, `stat` only, nothing
-opened), 2026-09-25: 2 course folders, 23 zips, **11 of them backups totalling
-105,612,629 bytes** (the other 12 are archives and setup-wizard zips, which the
-Backups list does not show and so its total does not count — a number a
-teacher cannot act on from that list would only mislead). Summing is cheap —
-the plan measured 23 real zips in **12.2 ms** cold and 500 sparse 467 MB zips in
-**3.4 ms** — and is still done off the main thread, because a working folder on
-a slow or network volume is not this Mac's SSD.
-
-**Off the main thread, and the traps in that.** `BackupSizes.measure` is
-`@concurrent`: this target builds with `SWIFT_APPROACHABLE_CONCURRENCY`, under
-which a plain `nonisolated async` function runs on its caller's actor — correct
-numbers, on the main thread, every other assertion passing. So it records where
-it ran through a SYNCHRONOUS helper (`noteTheThread`, the
-`CoursePageCopier.lastPassRanOnTheMainThread` seam — `Thread.isMainThread` does
-not compile inside an async function), and `BackupSpaceTests` reads it.
-`WorkspaceModel.reloadCourses` lists backups synchronously as before, then
-starts a numbered measurement; one that finishes after a newer one was started
-is thrown away (`finishMeasuringBackupSizes`), so a slow first measurement
-landing after a delete cannot put back sizes for zips that are gone. While a
-measurement is still running no total is shown — "Working out how much space
-these backups take…" — because a number that is quietly too small is worse
-than none (`BackupSpace.isComplete`). Once it has FINISHED, a backup it could
-not size (deleted in Finder between listing and measuring, or unreadable) is
-not "still being worked out": it shows the short `backupSizeCouldNotBeReadShort`
-in the Size column and the full `backupSizeCouldNotBeRead` in its tooltip, its
-pane and a line under the total, and the total — which IS then shown — leaves it
-out. Without that, one unreadable zip would leave "Working out…" up for ever.
-No GCD hop and no sleep anywhere.
-
-**The LOGICAL size, never the size on this disk.** Russell's working folder is
-in iCloud Drive (Desktop & Documents sync is on), and an evicted file takes
-almost nothing on this disk while costing its whole size in iCloud storage —
-and costing it here again the moment it is restored. The plan measured the
-sparse shape of an evicted file: logical 244.84 GB, on disk "Zero KB". So
-`fileSize`, never `totalFileAllocatedSize`, which would tell that teacher their
-backups take nothing; `sizeCases` carries a sparse case and the test checks the
-file really is sparse before trusting it. **Not measured**: a real evicted file
-(that would mean evicting Russell's), and whether a deleted zip keeps costing
-iCloud storage while it sits in iCloud's Recently Deleted — so nothing here
-promises the space comes back at once.
+**No backup shows a size (785b-7).** Russell, 2026-12-07: "Don't show backup
+sizes at all. Remember the Time Machine model: don't expose complexity that
+doesn't help the user. That info is not useful to the user." #242 first made
+the space VISIBLE: a total beside Backups in the sidebar, a Size column and a
+summary above All Backups' table (a total, a line per course, the folders
+restores kept, a cloud-sync sentence), a size in each backup's tooltip, pane
+and delete question, and the size in the "backups deleted" trail line, all
+fed by a measurement off the main thread after every reload (`BackupSizes`,
+`BackupSpace`, `WorkspaceModel.backupSizes`). All of it was removed, the
+measurement with it, and nothing measures the backups now. What stays is what
+a rule needs and no one reads as a backup's size: the free-space checks before
+a restore or an import, and the shared Media store's own accounting and trail
+lines. `backups.sizeCases` and the two `assist-wording.json` keys
+`backupSizeCouldNotBeRead` and `backupSizeCouldNotBeReadShort` stay in the
+contract for Windows only, until Windows' piece
+`2026-12-07-windows-no-backup-shows-a-size` removes them. #1063 (the cap)
+builds its own count against the store when it is built.
 
 **Deleting several.** `WorkspaceModel.deleteBackups` removes each permanently,
 as the single delete always did (the single delete is now its one-item case),
@@ -15051,10 +15023,11 @@ file that puts 66f645649's behaviour back (`909/round4/mustfail/`).
   Now a skip is made only for a real folder (`RestoreSwap.skipIfAFolder`); a
   walk never enters a link, so a link needs none. The same fix in
   `removeUnlocking`, `WholeCourseRestore.sizeOfWhatAnArchiveHolds` and
-  `BackupSizes.logicalSize(ofFolder:)`.
-- **Kept folders are counted** in the size beside Backups
-  (`BackupSpace.bytesTaken`, `BackupSizes.keptFolders`), never listed or
-  pruned; All Backups says what they add (`keptFoldersTake`).
+  `BackupSizes.logicalSize(ofFolder:)` (removed in 785b-7 with every backup
+  size).
+- **Kept folders** are named once in the restore's alert and counted nowhere,
+  never listed or pruned (they were counted in a size beside Backups until
+  785b-7 removed every backup size).
 - The known limits are `backups.restoreWholeCourse.knownLimits`.
 
 Measured on the final engine (`909/round4/harness/`, `RestoreSwap.swift` and
@@ -19961,7 +19934,9 @@ a `List` section's header is merged into ONE static text ("Backups, 4 KB").
 With an identifier on the header too, that text read "backupsGroup-backupsGroup"
 and `backupsTotal` was dead; the header's own identifier (`backupsGroup`, read by
 nothing) was dropped in the review round, and the text carries `backupsTotal`. No unit test: in process the tree does not
-reach hosted SwiftUI.
+reach hosted SwiftUI. The identifier went with the total in 785b-7, when no
+backup shows a size; the header is `Text("Backups")` with `backupsGroup`, as
+Archived's is.
 
 **Two more, found after the sweep (#366, v1.4.1):** the start-of-year sheet
 (`startOfYearSheet` — its Go, Undo and "Undo This" buttons all read back as the

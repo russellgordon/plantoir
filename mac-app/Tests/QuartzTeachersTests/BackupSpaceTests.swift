@@ -1,15 +1,15 @@
 import XCTest
 @testable import QuartzTeachers
 
-/// What the backups take, and deleting several at once (issue #242).
+/// Deleting several backups at once (issue #242). No backup shows a size
+/// since 785b-7 (`NoBackupShowsASizeTests`).
 ///
-/// The cases with inputs and outputs — what is pruned, what is counted, what
-/// a delete removes and what it keeps — are contract data, run by
+/// The cases with inputs and outputs — what is pruned, what a delete removes
+/// and what it keeps — are contract data, run by
 /// `CourseManagementContractTests`. This file pins what only the mac can
-/// show: that the measuring leaves the main thread, that an overtaken
-/// measurement cannot win, that a delete which fails part way still deletes
-/// the rest, that another window on the same folder follows, and what the
-/// trail and the teacher are told.
+/// show: that a delete which fails part way still deletes the rest, that
+/// another window on the same folder follows, and what the trail and the
+/// teacher are told.
 @MainActor
 final class BackupSpaceTests: XCTestCase {
 
@@ -37,130 +37,11 @@ final class BackupSpaceTests: XCTestCase {
         try await super.tearDown()
     }
 
-    // MARK: - Measuring
-
-    /// `@concurrent` is load-bearing and nothing fails to compile without it,
-    /// so the measurement records where it ran and this reads it.
-    func testTheMeasurementRunsOffTheMainThread() async throws {
-        let root: URL = try makeWorkingFolder()
-        let zip: URL = try makeBackup(named: "ICS3U_backup_2026-09-01_120000.zip", course: "ICS3U", bytes: 1234, in: root)
-
-        BackupSizes.lastPassRanOnTheMainThread = nil
-        let sizes: [String: Int64] = await BackupSizes.measure([zip])
-
-        XCTAssertEqual(sizes[zip.path], 1234)
-        XCTAssertEqual(
-            BackupSizes.lastPassRanOnTheMainThread, false,
-            "the sizes were measured on the main thread — is `@concurrent` still on BackupSizes.measure?"
-        )
-    }
-
-    /// A measurement that finishes after a newer one was started is thrown
-    /// away. Otherwise a slow first measurement landing after a delete would
-    /// put back sizes for zips that are gone, and a total that never shrinks.
-    func testAMeasurementOvertakenByANewerOneIsIgnored() throws {
-        let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
-        let older: (number: Int, fileURLs: [URL]) = model.beginMeasuringBackupSizes()
-        let newer: (number: Int, fileURLs: [URL]) = model.beginMeasuringBackupSizes()
-
-        model.finishMeasuringBackupSizes(newer.number, sizes: ["/new.zip": 2])
-        model.finishMeasuringBackupSizes(older.number, sizes: ["/gone.zip": 1])
-
-        XCTAssertEqual(model.backupSizes, ["/new.zip": 2])
-    }
-
-    /// A reload measures on its own, without anybody asking.
-    func testOpeningAFolderMeasuresItsBackups() async throws {
-        let root: URL = try makeWorkingFolder()
-        _ = try makeBackup(named: "ICS3U_backup_2026-09-01_120000.zip", course: "ICS3U", bytes: 4096, in: root)
-        let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
-        XCTAssertEqual(model.backupSizeMeasurementsStarted, 0)
-        model.chooseWorkspace(at: root)
-        let item: BackupItem = try XCTUnwrap(model.backupItems.first)
-        // The reload started a measurement of its OWN — without it the header
-        // total never appears until something else happens to measure.
-        XCTAssertGreaterThanOrEqual(
-            model.backupSizeMeasurementsStarted, 1,
-            "opening a folder did not start measuring its backups — is it still in reloadCourses?"
-        )
-
-        // Waiting on the measurement the reload started, by starting one more
-        // and awaiting it: the later measurement is the one that counts.
-        await model.measureBackupSizes()
-
-        XCTAssertEqual(model.backupSizes[item.id], 4096)
-        XCTAssertTrue(model.backupSpace.isComplete)
-        XCTAssertEqual(model.sizeDescription(of: item), BackupSizes.description(ofBytes: 4096))
-    }
-
-    /// The folders a restore KEPT beside the backups (#909 round four) are
-    /// the teacher's own files using their disk, so the size the sidebar
-    /// shows counts them; they are never listed as backups, and the
-    /// backups' own total stays what it was. MUST FAIL on 66f645649, where
-    /// a kept folder was in no size at all.
-    func testFoldersARestoreKeptAreCountedInTheSidebarsSize() async throws {
-        let root: URL = try makeWorkingFolder()
-        let zip: URL = try makeBackup(named: "ICS3U_backup_2026-09-01_120000.zip", course: "ICS3U", bytes: 1000, in: root)
-        let shelf: URL = zip.deletingLastPathComponent()
-        let kept: URL = shelf.appendingPathComponent("ICS3U not in the archive 2026-11-14_031500/section1/App/.git")
-        try FileManager.default.createDirectory(at: kept, withIntermediateDirectories: true)
-        try Data(repeating: 7, count: 250).write(to: kept.appendingPathComponent("pack"))
-        let setAside: URL = root.appendingPathComponent("courses/_backups/Files a restore set aside 2026-11-14_031500/as-it-was")
-        try FileManager.default.createDirectory(at: setAside, withIntermediateDirectories: true)
-        try Data(repeating: 7, count: 50).write(to: setAside.appendingPathComponent("page.md"))
-        let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
-        model.chooseWorkspace(at: root)
-
-        await model.measureBackupSizes()
-
-        XCTAssertEqual(model.backupItems.count, 1, "a kept folder is never listed as a backup")
-        XCTAssertEqual(model.backupSpace.totalBytes, 1000, "the backups' own total")
-        XCTAssertEqual(model.backupSpace.keptFolderBytes, 300)
-        XCTAssertEqual(model.backupSpace.bytesTaken, 1300, "what the sidebar shows beside Backups")
-    }
-
-    /// A backup not measured yet makes the total INCOMPLETE rather than
-    /// quietly smaller, so nothing shows a number that is wrong.
-    func testATotalMissingABackupIsNotComplete() throws {
-        let root: URL = try makeWorkingFolder()
-        _ = try makeBackup(named: "ICS3U_backup_2026-09-01_120000.zip", course: "ICS3U", bytes: 10, in: root)
-        _ = try makeBackup(named: "ICS3U_backup_2026-09-02_120000.zip", course: "ICS3U", bytes: 20, in: root)
-        let items: [BackupItem] = WorkspaceModel.findBackupItems(in: root.appendingPathComponent("courses"))
-        XCTAssertEqual(items.count, 2)
-
-        let space: BackupSpace = BackupSpace.of(items, sizes: [items[0].id: 10])
-        XCTAssertFalse(space.isComplete)
-        XCTAssertEqual(space.totalCount, 2)
-    }
-
-    /// A backup a finished measurement could not size — gone from Finder
-    /// between listing and measuring — is said to be unreadable and left out
-    /// of the total, rather than leaving "Working out…" up for ever.
-    func testABackupThatCannotBeSizedIsSaidSoAndLeftOutOfTheTotal() async throws {
-        let root: URL = try makeWorkingFolder()
-        _ = try makeBackup(named: "ICS3U_backup_2026-09-01_120000.zip", course: "ICS3U", bytes: 300, in: root)
-        let vanishing: URL = try makeBackup(
-            named: "ICS3U_backup_2026-09-02_120000.zip", course: "ICS3U", bytes: 700, in: root
-        )
-        let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
-        model.chooseWorkspace(at: root)
-        let gone: BackupItem = try items(named: [vanishing], in: model)[0]
-        try FileManager.default.removeItem(at: vanishing)
-
-        await model.measureBackupSizes()
-
-        let space: BackupSpace = model.backupSpace
-        XCTAssertTrue(space.isComplete, "the measurement has finished, so nothing is still being worked out")
-        XCTAssertEqual(space.unsizedCount, 1)
-        XCTAssertEqual(space.totalBytes, 300)
-        XCTAssertEqual(model.sizeDescription(of: gone), AssistWording.backupSizeCouldNotBeRead)
-        // The Size column gets the SHORT form; the sentence is its tooltip.
-        XCTAssertEqual(model.shortSizeDescription(of: gone), AssistWording.backupSizeCouldNotBeReadShort)
-    }
+    // MARK: - Confirming
 
     /// The confirmation says, BEFORE anything is deleted, that the open
-    /// conversation's backup will be kept — and counts only what will go.
-    func testTheConfirmationNamesTheKeptBackupAndCountsOnlyWhatGoes() throws {
+    /// conversation's backup will be kept.
+    func testTheConfirmationNamesTheKeptBackup() throws {
         let root: URL = try makeWorkingFolder()
         _ = try makeBackup(named: "ICS3U_backup_2026-09-01_120000.zip", course: "ICS3U", bytes: 1, in: root)
         let held: URL = try makeBackup(
@@ -168,10 +49,6 @@ final class BackupSpaceTests: XCTestCase {
         )
         let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
         model.chooseWorkspace(at: root)
-        var sizes: [String: Int64] = [:]
-        for item in model.backupItems {
-            sizes[item.id] = item.fileURL.lastPathComponent == held.lastPathComponent ? 9_000_000 : 1_000_000
-        }
         AssistActivity.begin(folderPath: root.path, courseCode: "ICS3U", sectionNumber: 2)
         AssistActivity.holdBackups(folderPath: root.path, courseCode: "ICS3U", sectionNumber: 2) {
             return [held]
@@ -179,13 +56,10 @@ final class BackupSpaceTests: XCTestCase {
 
         let message: String = WorkspaceModel.deleteConfirmation(
             for: model.backupItems,
-            sizes: sizes,
             heldPaths: WorkspaceModel.heldBackupPaths(),
             active: AssistActivity.active
         )
 
-        XCTAssertTrue(message.contains("It takes \(BackupSizes.description(ofBytes: 1_000_000))."), message)
-        XCTAssertFalse(message.contains(BackupSizes.description(ofBytes: 10_000_000)), message)
         XCTAssertTrue(message.contains("One of these is kept: the assistant for ICS3U Section 2 is open"), message)
     }
 
@@ -374,11 +248,10 @@ final class BackupSpaceTests: XCTestCase {
 
         let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
         model.chooseWorkspace(at: root)
-        model.backupSizes = [try items(named: [zip], in: model)[0].id: 1_500_000]
         model.deleteBackups(model.backupItems)
 
         let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
-        XCTAssertTrue(trail.contains("deleted 1 backup of ICS3U, 1.5 MB: ICS3U_backup_2026-09-01_120000.zip"), trail)
+        XCTAssertTrue(trail.contains("deleted 1 backup of ICS3U: ICS3U_backup_2026-09-01_120000.zip"), trail)
     }
 
     /// Remembered with the window, like every other selection.

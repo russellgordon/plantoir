@@ -58,12 +58,9 @@ Select {{control:sidebarAllBackupsRow}} to see every backup in a table:
 - {{control:allBackupsColumnCourse}}: the course the backup is of.
 - {{control:allBackupsColumnMade}}: when it was made.
 - {{control:allBackupsColumnMadeBy}}: {{control:allBackupsMadeByYou}}, or the Section or Classes menu, whichever made it, with the number of the section.
-- {{control:allBackupsColumnSize}}: how much room it takes.
 
 {{picture:backups-1}}
-alt: All Backups, a table of every backup with the course, when it was made, who made it and its size.
-
-Above the table, Plantoir says how much room the backups take, with a line for each course. A working folder may be kept in sync with a service such as iCloud Drive. Plantoir then notes that the backups take that much of the service's storage too.
+alt: All Backups, a table of every backup with the course, when it was made and who made it.
 
 {{assistant}}
 A backup made before an assistant changed a course reads as made by the assistant, with the number of the section.
@@ -130,7 +127,7 @@ A backup made before an assistant changed one section offers that section in the
 
 1. Select the backup's row. In {{control:sidebarAllBackupsRow}} you can select several: hold Command or Shift as you click.
 2. Choose {{menu:courseDeleteBackup}}, right-click the row and choose {{control:sidebarRowDeleteBackupMenuItem}}, or press the Delete key. In {{control:sidebarAllBackupsRow}}, the {{control:allBackupsDeleteBackupButton}} button does the same.
-3. Read the question. It gives the backup's size and says the course itself is not touched. Press {{control:sidebarDeleteQuestionDeleteButton}}.
+3. Read the question. It says the course itself is not touched. Press {{control:sidebarDeleteQuestionDeleteButton}}.
 
 A deleted backup is gone for good. This is unlike removing a course, which only moves it to {{control:sidebarArchived}}.
 

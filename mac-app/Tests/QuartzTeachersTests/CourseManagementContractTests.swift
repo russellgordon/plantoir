@@ -696,7 +696,6 @@ final class CourseManagementContractTests: XCTestCase {
         let mediaWhy: String = backups["mediaIsAlwaysIncludedWhy"] as? String ?? ""
         XCTAssertFalse(mediaWhy.contains("until") || mediaWhy.contains("Until"), "a final description (785b-5b): \(mediaWhy)")
         XCTAssertFalse(mediaWhy.contains("785b moves"), mediaWhy)
-        XCTAssertEqual(backups["sizeIsLogical"] as? Bool, true)
         XCTAssertEqual(backups["neverDeletedWhileAConversationCanRestoreFromIt"] as? Bool, true)
         XCTAssertFalse(
             CourseArchiver.excludedFromArchives.contains("Media"),
@@ -728,58 +727,6 @@ final class CourseManagementContractTests: XCTestCase {
                 let stillThere: Bool = FileManager.default.fileExists(atPath: folder.appendingPathComponent(fileName).path)
                 XCTAssertEqual(stillThere, !expectDeleted.contains(fileName), "\(name): \(fileName)")
             }
-        }
-    }
-
-    /// What the Backups header and All Backups count: backups only, per course
-    /// and in total, by their LOGICAL size.
-    func testTheSizeCasesAreCountedAsTheContractSays() async throws {
-        let backups: [String: Any] = try CourseManagementContractTests.section("backups")
-        for testCase in try XCTUnwrap(backups["sizeCases"] as? [[String: Any]]) {
-            let name: String = try XCTUnwrap(testCase["name"] as? String)
-            let coursesURL: URL = try CourseManagementContractTests.scratchCoursesFolder()
-            defer { try? FileManager.default.removeItem(at: coursesURL.deletingLastPathComponent()) }
-
-            for file in try XCTUnwrap(testCase["files"] as? [[String: Any]]) {
-                let course: String = try XCTUnwrap(file["course"] as? String)
-                let fileName: String = try XCTUnwrap(file["name"] as? String)
-                let bytes: Int = try XCTUnwrap(file["bytes"] as? Int)
-                let folder: URL = coursesURL.appendingPathComponent("_backups/\(course)", isDirectory: true)
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                let url: URL = folder.appendingPathComponent(fileName)
-                // Sparse: the logical size is set, and no data is written.
-                FileManager.default.createFile(atPath: url.path, contents: nil)
-                let handle: FileHandle = try FileHandle(forWritingTo: url)
-                try handle.truncate(atOffset: UInt64(bytes))
-                try handle.close()
-                if file["sparse"] as? Bool == true {
-                    let onDisk: Int = try XCTUnwrap(
-                        url.resourceValues(forKeys: [.totalFileAllocatedSizeKey]).totalFileAllocatedSize
-                    )
-                    XCTAssertLessThan(onDisk, bytes / 100, "\(name): the file is not sparse, so the case proves nothing")
-                }
-            }
-
-            let items: [BackupItem] = WorkspaceModel.findBackupItems(in: coursesURL)
-            var fileURLs: [URL] = []
-            for item in items {
-                fileURLs.append(item.fileURL)
-            }
-            let sizes: [String: Int64] = await BackupSizes.measure(fileURLs)
-            let space: BackupSpace = BackupSpace.of(items, sizes: sizes)
-
-            XCTAssertTrue(space.isComplete, name)
-            XCTAssertEqual(space.totalCount, testCase["expectTotalCount"] as? Int, name)
-            XCTAssertEqual(space.totalBytes, Int64(try XCTUnwrap(testCase["expectTotalBytes"] as? Int)), name)
-            var expected: [BackupSpace.CourseShare] = []
-            for share in try XCTUnwrap(testCase["expectCourses"] as? [[String: Any]]) {
-                expected.append(BackupSpace.CourseShare(
-                    courseCode: try XCTUnwrap(share["courseCode"] as? String),
-                    count: try XCTUnwrap(share["count"] as? Int),
-                    bytes: Int64(try XCTUnwrap(share["bytes"] as? Int))
-                ))
-            }
-            XCTAssertEqual(space.courses, expected, name)
         }
     }
 
