@@ -578,6 +578,45 @@ final class OneSectionRestoreTests: XCTestCase {
         )
     }
 
+    // MARK: - A small backup, section by section (785b-6c)
+
+    /// Restore from Backup…'s Restore Section 1 from a small backup leaves
+    /// the course exactly as the same restore from its whole twin does: the
+    /// section's pages and its key on a shared page are the backup's, and
+    /// the course's Media is left as it is now (a section restore never
+    /// touches Media, small backup or whole).
+    @MainActor
+    func testTheMenuRestoresASectionFromASmallBackupAsFromItsWholeTwin() async throws {
+        let twins: SmallSectionBackupFixture = try await SmallSectionBackupFixture()
+        defer { twins.sections.tearDown() }
+
+        let fromTheWholeBackup: [String: Data] = try twins.restoredByTheMenu(from: twins.wholeItem)
+        let fromTheSmallBackup: [String: Data] = try twins.restoredByTheMenu(from: twins.smallItem)
+
+        SmallSectionBackupFixture.assertSameFiles(fromTheSmallBackup, fromTheWholeBackup)
+        twins.assertTheSectionIsTheBackupsAndMediaIsLive(fromTheSmallBackup, door: "the small backup")
+        twins.assertTheSectionIsTheBackupsAndMediaIsLive(fromTheWholeBackup, door: "the whole backup")
+    }
+
+    /// The offer reads the same sections and the same naming from a small
+    /// backup as from its whole twin: the small backup's marker at the
+    /// zip's root is neither a section nor the settings.
+    @MainActor
+    func testTheOfferReadsTheSameSectionsFromASmallBackup() async throws {
+        let twins: SmallSectionBackupFixture = try await SmallSectionBackupFixture()
+        defer { twins.sections.tearDown() }
+
+        let fromTheSmallBackup: OneSectionRestore.BackupFacts = OneSectionRestore.readFacts(
+            ofBackupAt: twins.smallItem.fileURL
+        )
+        let fromTheWholeBackup: OneSectionRestore.BackupFacts = OneSectionRestore.readFacts(
+            ofBackupAt: twins.wholeItem.fileURL
+        )
+        XCTAssertEqual(fromTheSmallBackup, fromTheWholeBackup)
+        XCTAssertEqual(fromTheSmallBackup.sectionsInside, [1, 2])
+        XCTAssertNotNil(fromTheSmallBackup.naming, "the small backup's settings are read")
+    }
+
     // MARK: - What backups leave out (#909, Russell's ruling of 2026-11-25)
 
     /// Restore from Backup…'s "Restore Section N": a `.git`, `build`, `out`,
@@ -1024,5 +1063,143 @@ final class OneSectionFixture {
     func tearDown() {
         ActivityTrail.store = previousTrail
         try? FileManager.default.removeItem(at: coursesDirectoryURL.deletingLastPathComponent())
+    }
+}
+
+/// A course whose Section 1 holds a class page, with a shared page carrying
+/// a per-section key and `Media/diagram.png`; a small backup of it
+/// (`SharedMediaStore.writeSmallBackup`) and its whole twin
+/// (`CourseArchiver.backingUp`, as Back Up Now makes it); then the live
+/// course changed: the class page edited, Section 1's key changed and the
+/// picture replaced by other bytes (785b-6c).
+@MainActor
+final class SmallSectionBackupFixture {
+
+    // MARK: - Stored properties
+
+    static let smallZipName: String = "ICS3U_backup_2026-12-06_101500_menu-section1_shared-media.zip"
+    static let classPagePath: String = "section1/All Classes/Unit 1, Day 1.md"
+    static let backedUpClassPage: String = "---\ntitle: Unit 1, Day 1\npublish: true\n---\nAs it was backed up."
+    static let backedUpDiagram: Data = Data("BACKUP diagram bytes\n".utf8)
+    static let liveDiagram: Data = Data("LIVE diagram, replaced since the backup\n".utf8)
+
+    let sections: OneSectionFixture
+    let smallItem: BackupItem
+    let wholeItem: BackupItem
+
+    /// A copy of the course as changed since both backups, put back before
+    /// each restore so each starts from the same course.
+    let changedCourseCopyURL: URL
+
+    // MARK: - Initializer
+
+    init() async throws {
+        let fileManager: FileManager = FileManager.default
+        sections = try OneSectionFixture()
+        try sections.write(
+            SmallSectionBackupFixture.backedUpClassPage,
+            to: sections.outside(SmallSectionBackupFixture.classPagePath)
+        )
+        let diagramURL: URL = sections.outside("Media/diagram.png")
+        try fileManager.createDirectory(at: diagramURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try SmallSectionBackupFixture.backedUpDiagram.write(to: diagramURL)
+
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: sections.coursesDirectoryURL)
+        let written: SharedMediaStore.Written = try store.writeSmallBackup(
+            courseFolderURL: sections.courseURL, courseCode: "ICS3U",
+            zipName: SmallSectionBackupFixture.smallZipName,
+            rules: CourseArchiver.archiveRules(forFolderAt: sections.courseURL)
+        )
+        smallItem = try XCTUnwrap(BackupItem.from(fileURL: written.zipURL, courseCode: "ICS3U"))
+        let wholeURL: URL = try await CourseArchiver.backingUp(
+            courseDirectoryPath: sections.courseURL.path, code: "ICS3U",
+            coursesDirectoryPath: sections.coursesDirectoryURL.path, for: .teacherPressedBackUp
+        )
+        wholeItem = try XCTUnwrap(BackupItem.from(fileURL: wholeURL, courseCode: "ICS3U"))
+
+        // The course changed since both backups.
+        try sections.write("Changed tonight.", to: sections.outside(SmallSectionBackupFixture.classPagePath))
+        let outlineNow: String = """
+        ---
+        title: Course Outline
+        publishForSection1: false
+        publishForSection2: false
+        ---
+        The outline every section shares.
+        """
+        try outlineNow.write(to: sections.outlineURL, atomically: true, encoding: .utf8)
+        try SmallSectionBackupFixture.liveDiagram.write(to: diagramURL)
+
+        changedCourseCopyURL = sections.coursesDirectoryURL.deletingLastPathComponent()
+            .appendingPathComponent("changed-course-copy")
+        try fileManager.copyItem(at: sections.courseURL, to: changedCourseCopyURL)
+    }
+
+    // MARK: - Functions
+
+    /// Puts the changed course back, restores Section 1 from `item` through
+    /// the Section menu's restore, and returns the course's files.
+    func restoredByTheMenu(from item: BackupItem) throws -> [String: Data] {
+        try putTheChangedCourseBack()
+        _ = try CourseRestorer.restoreSectionFromTheMenu(
+            1, from: item, coursesDirectoryURL: sections.coursesDirectoryURL
+        )
+        return try OneSectionFixture.snapshot(of: sections.courseURL)
+    }
+
+    /// The same through the assistant window's Restore Section 1….
+    func restoredByTheWindow(from item: BackupItem) throws -> [String: Data] {
+        try putTheChangedCourseBack()
+        _ = try AssistSectionRestore.restoreSayingWhatWasKept(
+            backupURL: item.fileURL, courseCode: "ICS3U", sectionNumber: 1,
+            coursesDirectoryURL: sections.coursesDirectoryURL
+        )
+        return try OneSectionFixture.snapshot(of: sections.courseURL)
+    }
+
+    func putTheChangedCourseBack() throws {
+        let fileManager: FileManager = FileManager.default
+        if fileManager.fileExists(atPath: sections.courseURL.path) {
+            try fileManager.removeItem(at: sections.courseURL)
+        }
+        try fileManager.copyItem(at: changedCourseCopyURL, to: sections.courseURL)
+    }
+
+    /// The class page and Section 1's key are the backup's; the picture is
+    /// the live one.
+    func assertTheSectionIsTheBackupsAndMediaIsLive(
+        _ files: [String: Data], door: String,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        XCTAssertEqual(
+            files[SmallSectionBackupFixture.classPagePath], Data(SmallSectionBackupFixture.backedUpClassPage.utf8),
+            "from \(door): the class page is the backup's", file: file, line: line
+        )
+        let outline: String = String(decoding: files["Course Outline.md"] ?? Data(), as: UTF8.self)
+        XCTAssertTrue(
+            outline.contains("publishForSection1: true"),
+            "from \(door): Section 1's key is the backup's; got \(outline)", file: file, line: line
+        )
+        XCTAssertEqual(
+            files["Media/diagram.png"], SmallSectionBackupFixture.liveDiagram,
+            "from \(door): Media/diagram.png is the live picture", file: file, line: line
+        )
+    }
+
+    /// Equal file for file, each difference named.
+    static func assertSameFiles(
+        _ fromTheSmallBackup: [String: Data], _ fromTheWholeBackup: [String: Data],
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        var allPaths: Set<String> = Set(fromTheSmallBackup.keys)
+        for path in fromTheWholeBackup.keys {
+            allPaths.insert(path)
+        }
+        for path in allPaths.sorted() {
+            XCTAssertEqual(
+                fromTheSmallBackup[path], fromTheWholeBackup[path],
+                "\(path) differs between the small backup's restore and its whole twin's", file: file, line: line
+            )
+        }
     }
 }

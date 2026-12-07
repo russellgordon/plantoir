@@ -1455,9 +1455,10 @@ enum CourseRestorer {
         try unzip.run()
         unzip.waitUntilExit()
         if unzip.terminationStatus != 0 {
-            let data: Data = errors.fileHandleForReading.readDataToEndOfFile()
-            let reason: String = String(data: data, encoding: .utf8) ?? "unknown error"
-            throw Problem.archiveUnreadable(reason.trimmingCharacters(in: .whitespacesAndNewlines))
+            // The unpacker's own words can begin with the zip's path under
+            // `courses/_backups/`, so a teacher is told Plantoir's own
+            // reason, the one a whole-course restore gives (785b-6b, 6c).
+            throw Problem.archiveUnreadable(RestoreSwap.reasonWhenTheUnpackerFails)
         }
 
         var payload: URL = staging.appendingPathComponent(expectedName)

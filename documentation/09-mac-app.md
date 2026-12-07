@@ -13973,6 +13973,16 @@ MODEL line 4).
   `ditto` cannot open is refused with the fixed reason
   `RestoreSwap.reasonWhenTheUnpackerFails` while `ditto`'s own words, which
   begin with the backup's real path, go only to the trail (785b-6b).
+- **A section restore reads a small backup as its whole twin and never
+  touches Media (785b-6c).** Restore Section N from Backups, the assistant
+  window's Restore Section N… and the offer that reads which sections a
+  backup holds (`OneSectionRestore.readFacts`) treat a small backup exactly
+  as its whole twin: the marker at the zip's root is neither a section nor
+  the settings, and no section door calls `SharedMediaStore`, so the
+  course's own Media stays as it is; and `CourseRestorer.unpack` refuses a
+  backup `ditto` cannot open with the same `reasonWhenTheUnpackerFails`, so
+  no door shows the unpacker's own words (no section door writes a trail
+  line when it does not go ahead, so those words are not kept).
 - **What both zips leave out comes from one place.** `CourseArchiver.
   archiveRules(forFolderAt:)` builds the `zip -x` patterns AND the names the
   Media walk leaves out from `excludedFromArchives`; the whole zip's `archive`
