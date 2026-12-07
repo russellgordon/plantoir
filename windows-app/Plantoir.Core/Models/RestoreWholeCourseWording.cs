@@ -16,16 +16,23 @@ public static class RestoreWholeCourseWording
         $"{course} was left as it was, because the restore could not finish: {reason}";
 
     /// <summary><c>leftAsItWasLocked</c>: <paramref name="name"/> is the course's top-level item a move was refused for by a lock.</summary>
-    public static string LeftAsItWasLocked(string course, string name) => throw new NotImplementedException("873-2");
+    public static string LeftAsItWasLocked(string course, string name) =>
+        $"{course} was left as it was, because \"{name}\" in it is locked or cannot be changed. Unlock it, then restore again.";
 
     /// <summary><c>leftAsItWasFolderLocked</c>: the course folder itself refuses changes.</summary>
-    public static string LeftAsItWasFolderLocked(string course) => throw new NotImplementedException("873-2");
+    public static string LeftAsItWasFolderLocked(string course) =>
+        $"{course} was left as it was, because its folder, \"{course}\", is locked or cannot be changed. Unlock the folder, then restore again.";
 
     /// <summary><c>leftAsItWasInUse</c>: <paramref name="name"/> is the course's top-level item another program holds open.</summary>
-    public static string LeftAsItWasInUse(string course, string name) => throw new NotImplementedException("873-2");
+    public static string LeftAsItWasInUse(string course, string name) =>
+        $"{course} was left as it was, because \"{name}\" in it is open in another program. Close it there, then restore again.";
 
-    /// <summary><c>unlockIt</c>: <c>placeholders.unlockInTheFileManager.windows</c>.</summary>
-    public static string UnlockIt => throw new NotImplementedException("873-2");
+    /// <summary>
+    /// <c>unlockIt</c>: <c>placeholders.unlockInTheFileManager.windows</c>, the
+    /// contract's draft for File Explorer (the implementation review's I6).
+    /// </summary>
+    public static string UnlockIt =>
+        "In File Explorer, right-click it, choose Properties, and untick Read-only, or give yourself Modify on the Security tab.";
 
     /// <summary><c>newcomersKept</c>: <paramref name="keptAt"/> is a path inside the working folder.</summary>
     public static string NewcomersKept(string course, string keptAt) =>
@@ -63,6 +70,13 @@ public static class RestoreWholeCourseWording
             return new CourseRestorer.RestoreException(CourseRestorer.ArchiveUnreadable(unreadable.Reason));
         if (failure is RestoreSwap.Failure.LeftAsItWas leftAsItWas)
         {
+            // What refused, decided once by RestoreSwap.WhatRefused: the folder first, then the item, then a program holding it open.
+            if (leftAsItWas.CourseFolderRefuses)
+                return new CourseRestorer.RestoreException(LeftAsItWasFolderLocked(courseCode) + " " + UnlockIt);
+            if (leftAsItWas.LockedItem is { } locked)
+                return new CourseRestorer.RestoreException(LeftAsItWasLocked(courseCode, locked) + " " + UnlockIt);
+            if (leftAsItWas.InUseItem is { } inUse)
+                return new CourseRestorer.RestoreException(LeftAsItWasInUse(courseCode, inUse));
             string said = LeftAsItWas(courseCode, leftAsItWas.Reason);
             if (leftAsItWas.NewcomersKeptAt is { } newcomersKeptAt)
                 said += " " + NewcomersKept(courseCode, newcomersKeptAt);

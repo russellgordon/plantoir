@@ -1,4 +1,6 @@
 using System.IO.Compression;
+using System.Security.AccessControl;
+using System.Security.Principal;
 
 namespace Plantoir.Core.Models;
 
@@ -57,9 +59,22 @@ public static class RestoreSwap
     public abstract class Failure(string message) : Exception(message)
     {
         /// <summary>Nothing of the course changed; the reason names no staging folder.</summary>
-        public sealed class LeftAsItWas(string reason, string? newcomersKeptAt = null) : Failure(reason)
+        public sealed class LeftAsItWas(string reason, string? newcomersKeptAt = null, Refused? refused = null) : Failure(reason)
         {
             public string Reason { get; } = reason;
+
+            /// <summary>The course's top-level item the failed move was refused for, by a lock or a program holding it open (<see cref="WhatRefused"/>); null otherwise.</summary>
+            public string? RefusedItem { get; } = refused?.Item;
+
+            /// <summary>The course folder itself refuses changes: it is named, not the item that moved first.</summary>
+            public bool CourseFolderRefuses { get; } = refused?.CourseFolder == true;
+
+            /// <summary>The refused item is held open by another program, not locked (Windows only).</summary>
+            public bool InUse { get; } = refused?.InUse == true;
+
+            public string? LockedItem => InUse ? null : RefusedItem;
+
+            public string? InUseItem => InUse ? RefusedItem : null;
 
             /// <summary>Where newcomers found where an original went back were kept, a path inside the working folder; null when there were none.</summary>
             public string? NewcomersKeptAt { get; } = newcomersKeptAt;
@@ -86,6 +101,9 @@ public static class RestoreSwap
         public int Made { get; } = made;
         public Move Failed { get; } = failed;
     }
+
+    /// <summary>What refused a forward move (<see cref="WhatRefused"/>): the course's top-level item, whether the course folder itself refuses changes, and whether a program holds the item open.</summary>
+    public sealed record Refused(string Item, bool CourseFolder, bool InUse);
 
     /// <summary>What the way back came to (the mac's <c>WayBack</c>): whether every file is back, and the newcomers kept, as paths inside the course.</summary>
     public sealed record WayBackResult(bool EveryFileIsBack, IReadOnlyList<string> Newcomers);
@@ -166,7 +184,8 @@ public static class RestoreSwap
             {
                 string? kept = KeepNewcomers(staging, courseCode, courses, stamp);
                 if (kept is null) RemoveStaging(staging);
-                throw new Failure.LeftAsItWas(ReasonWithoutStagingPaths(stopped.InnerException!), kept);
+                // Decided once, after a way back that put every file back (the mac's lockedItemName and folderRefusesChanges).
+                throw new Failure.LeftAsItWas(ReasonWithoutStagingPaths(stopped.InnerException!), kept, WhatRefused(stopped, course, courses));
             }
             var keptAside = KeepTheSetAside(staging, courseCode, courses, stamp);
             throw new Failure.StoppedPartWay(keptAside.Path, keptAside.HoldsSomethingToOpen);
@@ -439,10 +458,135 @@ public static class RestoreSwap
     {
         foreach (string inner in new[] { Path.Combine(staging, UnpackName), Path.Combine(staging, AsideName) })
         {
-            try { if (Directory.Exists(inner)) CourseRestorer.DeleteTree(inner); }
+            try
+            {
+                if (!Directory.Exists(inner)) continue;
+                ClearWhatStopsTheRemoval(inner);
+                CourseRestorer.DeleteTree(inner);
+            }
             catch { return; /* litter, never loss */ }
         }
         RemoveTheStagingFoldersWhenEmpty(staging);
+    }
+
+    // ---- What refused, and what would stop the old copy going
+
+    private const FileSystemRights AddAnEntry = FileSystemRights.WriteData | FileSystemRights.AppendData;
+
+    /// <summary>
+    /// What refused a forward move, decided once after a way back that put
+    /// every file back (the mac's <c>lockedItemName</c> with
+    /// <c>folderRefusesChanges</c>); null when the move failed for anything
+    /// else. Measured on NTFS (873-2's notes): a lock is a deny entry, and a
+    /// rename it refuses fails with access denied (5); a file another program
+    /// holds open fails with a sharing violation (32; a lock violation is 33),
+    /// and a FOLDER holding an open file with access denied too. So access
+    /// denied is a lock only when this account's rights say so: the course
+    /// folder denies adding an entry (the folder is named), or the item
+    /// denies its own Delete, which a rename needs (the item is named);
+    /// otherwise a program holds it open. Only a move out of the course
+    /// names an item: a move in has no item of the course at its course end.
+    /// </summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    internal static Refused? WhatRefused(SwapStopped stopped, string course, string courses)
+    {
+        int code = Win32Code(stopped.InnerException);
+        if (code is not (5 or 32 or 33) || !stopped.Failed.Out) return null;
+        string rest = Path.GetRelativePath(course, Absolute(stopped.Failed.From, courses));
+        string item = rest.Split(Path.DirectorySeparatorChar)[0];
+        if (item.Length == 0 || item == ".." || Path.IsPathRooted(rest)) return null;
+        if (code != 5) return new Refused(item, CourseFolder: false, InUse: true);
+        if (DeniedToThisAccount(course, isDirectory: true, AddAnEntry)) return new Refused(item, CourseFolder: true, InUse: false);
+        string path = Path.Combine(course, item);
+        if (DeniedToThisAccount(path, Directory.Exists(path), FileSystemRights.Delete)) return new Refused(item, CourseFolder: false, InUse: false);
+        return new Refused(item, CourseFolder: false, InUse: true);
+    }
+
+    /// <summary>The Win32 error a move threw: access denied comes as an UnauthorizedAccessException from File.Move and as an IOException from Directory.Move, both with HRESULT 0x80070005.</summary>
+    private static int Win32Code(Exception? error) =>
+        error is not null && (error.HResult & 0xFFFF0000) == 0x80070000 ? error.HResult & 0xFFFF : -1;
+
+    /// <summary>Whether a deny entry that applies to <paramref name="path"/> itself, explicit or inherited, refuses any of <paramref name="rights"/> to this account or a group it is in.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static bool DeniedToThisAccount(string path, bool isDirectory, FileSystemRights rights)
+    {
+        try
+        {
+            FileSystemSecurity security = isDirectory
+                ? new DirectoryInfo(path).GetAccessControl(AccessControlSections.Access)
+                : new FileInfo(path).GetAccessControl(AccessControlSections.Access);
+            var identity = WindowsIdentity.GetCurrent();
+            var mine = new HashSet<IdentityReference> { ReferenceLock.Account() };
+            if (identity.Groups is { } groups)
+                foreach (var group in groups) mine.Add(group);
+            foreach (FileSystemAccessRule rule in security.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+            {
+                if (rule.AccessControlType != AccessControlType.Deny) continue;
+                if (rule.PropagationFlags.HasFlag(PropagationFlags.InheritOnly)) continue;
+                if ((rule.FileSystemRights & rights) == 0) continue;
+                if (mine.Contains(rule.IdentityReference)) return true;
+            }
+            return false;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>
+    /// Clears what would stop the old copy going (sequence step 21, the mac's
+    /// <c>removeUnlocking</c> and <c>clearLockAndMakeWritable</c>): on
+    /// <paramref name="root"/> and everything under it, the read-only
+    /// attribute and this account's explicit deny entries that refuse a
+    /// delete (Delete; on a folder, deleting what is in it). A link or
+    /// junction is neither followed nor changed; its target stays as it is.
+    /// </summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    internal static void ClearWhatStopsTheRemoval(string root)
+    {
+        var me = ReferenceLock.Account();
+        var pending = new Stack<string>();
+        pending.Push(root);
+        while (pending.Count > 0)
+        {
+            var folder = new DirectoryInfo(pending.Pop());
+            if (folder.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+            ClearOne(folder, me);
+            FileSystemInfo[] entries;
+            try { entries = folder.GetFileSystemInfos("*", ReferenceLock.Unfiltered); }
+            catch { continue; }
+            foreach (var entry in entries)
+            {
+                if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+                if (entry is DirectoryInfo) pending.Push(entry.FullName);
+                else ClearOne(entry, me);
+            }
+        }
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void ClearOne(FileSystemInfo entry, SecurityIdentifier me)
+    {
+        try
+        {
+            if (entry.Attributes.HasFlag(FileAttributes.ReadOnly)) entry.Attributes &= ~FileAttributes.ReadOnly;
+            FileSystemSecurity security = entry is DirectoryInfo folder
+                ? folder.GetAccessControl(AccessControlSections.Access)
+                : ((FileInfo)entry).GetAccessControl(AccessControlSections.Access);
+            const FileSystemRights refuseADelete = FileSystemRights.Delete | FileSystemRights.DeleteSubdirectoriesAndFiles;
+            bool changed = false;
+            foreach (FileSystemAccessRule rule in security.GetAccessRules(true, false, typeof(SecurityIdentifier)))
+            {
+                if (rule.AccessControlType != AccessControlType.Deny || !rule.IdentityReference.Equals(me)) continue;
+                if ((rule.FileSystemRights & refuseADelete) == 0) continue;
+                // Only the bits that refuse a delete go; whatever else the entry denies stays.
+                security.RemoveAccessRule(new FileSystemAccessRule(me, rule.FileSystemRights & refuseADelete,
+                    rule.InheritanceFlags, rule.PropagationFlags, AccessControlType.Deny));
+                changed = true;
+            }
+            if (!changed) return;
+            if (entry is DirectoryInfo directory) directory.SetAccessControl((DirectorySecurity)security);
+            else ((FileInfo)entry).SetAccessControl((FileSecurity)security);
+        }
+        catch { /* the removal after says what is wrong, as litter, never loss */ }
     }
 
     /// <summary>
