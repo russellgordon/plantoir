@@ -148,7 +148,9 @@ public sealed class RestoreKillTests : IDisposable
     /// was or exactly the backup's; the next reading's settle (as
     /// <c>WorkspaceViewModel.Reload</c> calls it) then leaves it as it was
     /// (before <c>done</c>) or the backup's (after), nothing lost, and the
-    /// staging folder gone. Run on the PC only (kill rows).
+    /// staging folder gone (killed at <c>record:unpacking</c>, before any
+    /// record: left empty by the next reading and gone at a reading a day
+    /// later, contract <c>recoveryCases</c> rows 1 and 2). Run on the PC only (kill rows).
     /// </summary>
     [Theory]
     [InlineData("unpack:2")]
@@ -200,6 +202,18 @@ public sealed class RestoreKillTests : IDisposable
             $"killed at {point}: after the settle the course is not {(afterDone ? "the backup's" : "as it was")}: {string.Join(", ", settled.Keys)}");
         var lost = WholeCourseOriginalsLostAfterTheSettle(originals);
         Assert.True(lost.Count == 0, $"killed at {point}: lost after the settle: {string.Join(", ", lost)}");
+        if (point == "record:unpacking")
+        {
+            // Killed after the staging folder is made and before the unpacking record is written (the
+            // harness stops at record:<phase> before that record, as the mac's step("record unpacking")
+            // comes before its write): an empty folder with no record. The next reading leaves it
+            // (contract recoveryCases row 1: no record, younger than a day, only an unpack: left), and a
+            // reading more than a day later removes it (row 2), as the mac does (873-5g).
+            var left = Directory.Exists(_fixture.RestoringDir) ? Directory.GetDirectories(_fixture.RestoringDir) : Array.Empty<string>();
+            Assert.True(left.Length == 1 && !Directory.EnumerateFileSystemEntries(left[0]).Any(),
+                $"killed at {point}: the next reading did not leave one empty folder: {string.Join(", ", left)}");
+            RestoreSettle.Settle(Workspace.CoursesDirectory(_fixture.Folder), DateTime.UtcNow.AddDays(2));
+        }
         Assert.True(!Directory.Exists(_fixture.RestoringDir) || !Directory.EnumerateFileSystemEntries(_fixture.RestoringDir).Any(),
             $"killed at {point}: the staging folder is still there after the settle");
         Assert.Equal(zipBefore, SectionSwapFixture.Hash(backup.FilePath));

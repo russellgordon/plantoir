@@ -394,6 +394,39 @@ public sealed class RestoreSettleTests : IDisposable
         Assert.True(File.Exists(Path.Combine(staging, RestoreSwap.AsideName, "section2", "page.md")));
     }
 
+    /// <summary>
+    /// 873-5g: a whole-course restore killed before its <c>unpacking</c> record
+    /// is written leaves an empty folder with no record. The next reading
+    /// leaves it as it is (contract <c>recoveryCases</c> row 1: no record,
+    /// younger than a day, only an unpack: left, since a section restore,
+    /// which writes no record, may be unpacking into it); a reading more than
+    /// a day later removes it, and <c>restoring</c> and <c>.internal</c> with
+    /// it (row 2: no record, two days old, only an unpack: removed). The mac
+    /// judges it the same way (<c>RestoreSettle.swift</c>'s decide, after the
+    /// staging folder is made before <c>step("record unpacking")</c>).
+    /// </summary>
+    [Fact]
+    public void AnEmptyFolderARestoreMadeBeforeItsFirstRecordIsLeftThenRemovedADayLater()
+    {
+        var fixture = new Fixture(_root);
+        string staging = fixture.MadeBeforeItsFirstRecord(TimeSpan.FromMinutes(1));
+        var before = fixture.CourseNow();
+
+        var settled = RestoreSettle.Settle(fixture.Courses);
+
+        Assert.Empty(settled);
+        Assert.True(Directory.Exists(staging), "the next reading removed a folder younger than a day");
+        Assert.Empty(Directory.EnumerateFileSystemEntries(staging));
+        Assert.Equal(before, fixture.CourseNow());
+
+        var later = RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow.AddDays(2));
+
+        Assert.Single(later);
+        Assert.Equal(RestoreSettleRule.Action.Remove, later[0].Action);
+        Assert.False(Directory.Exists(Path.Combine(fixture.Courses, ".internal")), "a reading two days later left the staging folder");
+        Assert.Equal(before, fixture.CourseNow());
+    }
+
     [Fact]
     public void AReferenceCoursePutBackIsLockedAgain()
     {
@@ -978,22 +1011,28 @@ public sealed class RestoreSettleTests : IDisposable
         var fixture = new Fixture(_root);
         string staging = fixture.Swapping(movesMade: Fixture.EveryMoveOut);
         bool looked = false;
+        bool aRecordStoodBesideTheClaim = false;
+        string? claimedPhase = null;
         // Held open with no sharing, so the way back cannot move it in: a put-back that is blocked.
-        using var held = new FileStream(Path.Combine(staging, RestoreSwap.AsideName, "index.md"), FileMode.Open, FileAccess.Read, FileShare.None);
-
-        RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, new RestoreSettle.Seams
+        using (var held = new FileStream(Path.Combine(staging, RestoreSwap.AsideName, "index.md"), FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            ProcessId = AnotherSettler,
-            JustBeforeTheBlockedKeep = folder =>
+            // What the seam sees is noted and judged after the pass: an assertion thrown inside the
+            // settle is caught by its per-folder catch and would never turn this test red (873-5g).
+            RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, new RestoreSettle.Seams
             {
-                looked = true;
-                Assert.False(File.Exists(Path.Combine(folder, RestoreRecord.FileName)), "a restore.json stood beside the claim");
-                RestoreRecord? claimed = RestoreRecord.Read(Path.Combine(folder, "restore.settling." + AnotherSettler + ".json"));
-                Assert.Equal(RestoreRecord.Stopped, claimed?.Phase);
-            },
-        });
+                ProcessId = AnotherSettler,
+                JustBeforeTheBlockedKeep = folder =>
+                {
+                    looked = true;
+                    aRecordStoodBesideTheClaim = File.Exists(Path.Combine(folder, RestoreRecord.FileName));
+                    claimedPhase = RestoreRecord.Read(Path.Combine(folder, "restore.settling." + AnotherSettler + ".json"))?.Phase;
+                },
+            });
+        }
 
         Assert.True(looked, "the seam was never reached");
+        Assert.False(aRecordStoodBesideTheClaim, "a restore.json stood beside the claim, for a second settler to take");
+        Assert.Equal(RestoreRecord.Stopped, claimedPhase);
     }
 
     private List<string> TrailLines(string containing)
@@ -1193,6 +1232,18 @@ public sealed class RestoreSettleTests : IDisposable
             string staging = NewStaging();
             WriteCourse(Path.Combine(staging, RestoreSwap.UnpackName, Code), "BACKUP", keptForReference: false);
             WriteRecord(staging, RestoreRecord.Unpacking, [], null, "backups");
+            return staging;
+        }
+
+        /// <summary>
+        /// The folder a whole-course restore leaves when it is killed after
+        /// making its staging folder and before its <c>unpacking</c> record is
+        /// written (the kill point <c>record:unpacking</c>): empty, no record.
+        /// </summary>
+        public string MadeBeforeItsFirstRecord(TimeSpan age)
+        {
+            string staging = NewStaging();
+            Directory.SetLastWriteTimeUtc(staging, DateTime.UtcNow - age);
             return staging;
         }
 
