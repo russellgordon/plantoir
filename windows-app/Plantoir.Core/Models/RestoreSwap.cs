@@ -116,9 +116,12 @@ public static class RestoreSwap
     public abstract class Failure(string message) : Exception(message)
     {
         /// <summary>Nothing of the course changed; the reason names no staging folder.</summary>
-        public sealed class LeftAsItWas(string reason, string? newcomersKeptAt = null, Refused? refused = null) : Failure(reason)
+        public sealed class LeftAsItWas(string reason, string? newcomersKeptAt = null, Refused? refused = null, bool beforeAnythingMoved = false) : Failure(reason)
         {
             public string Reason { get; } = reason;
+
+            /// <summary>It failed before the swap (the staging folder, a record, the aside folder, the listing): no file moved (review 3a LOW 1).</summary>
+            public bool BeforeAnythingMoved { get; } = beforeAnythingMoved;
 
             /// <summary>The course's top-level item the failed move was refused for, by a lock or a program holding it open (<see cref="WhatRefused"/>); null otherwise.</summary>
             public string? RefusedItem { get; } = refused?.Item;
@@ -530,7 +533,7 @@ public static class RestoreSwap
             // Before the swap (making the staging folder, either record, the aside folder, listing the course):
             // nothing has moved, so the course is as it was, said by the contract's sentence, never raw (sequence).
             RemoveStaging(staging);
-            throw new Failure.LeftAsItWas(ReasonWithoutStagingPaths(error));
+            throw new Failure.LeftAsItWas(ReasonWithoutStagingPaths(error), beforeAnythingMoved: true);
         }
         catch
         {

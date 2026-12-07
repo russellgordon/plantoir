@@ -110,6 +110,10 @@ public static class WholeCourseRestoreTrail
             case RestoreSwap.Failure.LeftAsItWas left when left.RefusedItem is { } item:
                 NoteDidNotGoAhead(DidNotGoAhead.LockedAtTheTop, courseCode, backupFileName, detail: item);
                 return;
+            // Nothing moved: the mac throws such an error raw and notes otherProblem (review 3a LOW 1).
+            case RestoreSwap.Failure.LeftAsItWas { BeforeAnythingMoved: true }:
+                NoteDidNotGoAhead(DidNotGoAhead.OtherProblem, courseCode, backupFileName);
+                return;
             case RestoreSwap.Failure.LeftAsItWas left:
                 NoteDidNotGoAhead(DidNotGoAhead.AMoveFailed, courseCode, backupFileName, newcomersKeptAt: left.NewcomersKeptAt);
                 return;
