@@ -2737,7 +2737,7 @@ cases and `helpForASection` have no Windows reader yet (#868 owes them).
 At about 01:50 EST the mac merged #897's piece C (Restore from Backup… can put
 back ONE section, staged so a failure part way moves everything back) and
 #785's first piece (small automatic backups keep each Media file once in
-`courses/_backups/.shared-media/`; nothing on the mac calls it yet) into `dev`
+`courses/_backups/.shared-media/`; nothing on the mac called it then, and since 785b-5b the mac's door writes every automatic copy small) into `dev`
 (eae674222..86ae77e53). The diff touches no file under `scripts/` and no
 launcher, so nothing Windows runs today changed. Its contract changes are
 four new `activityTrail.mustRecord` events, the widened `section restored`
@@ -18263,7 +18263,7 @@ One held row (item 7).
 
 ### What W8 owes from U4b2-7, a rename that is only planning holds nothing (#899, 2026-11-26)
 
-What Windows must do (W8). Today `windows-app/` has no quit wait for a folder rename at all (a grep of `windows-app` for a close or exit path naming the rename finds none), so this is the rule to build when it gets one:
+What Windows must do (W8). (No longer true since W8b-20b1, which built the quit wait for a folder rename; the section "While a folder is renamed, what else the app does" below says how.) The rule it follows:
 
 - A Rename folder has two phases. **Planning** reads the course and writes nothing. **Swap** begins at the moment the rename is marked as begun (the same moment Cancel greys), and from then on it moves folders and rewrites pages and settings as one step.
 - When the app is closing and the close is going ahead (after any question about work under way has been answered "quit"), every rename that is still planning is halted the same way its dialog's Cancel halts it: its cancellation is signalled, its claim on the course ends, and nothing it planned is ever written. The close does not wait for it.

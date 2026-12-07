@@ -345,7 +345,7 @@ final class RestoreWholeCourseContractTests: XCTestCase {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let facts: [String: Any] = try XCTUnwrap(testCase["facts"] as? [String: Any], name)
             var given: WholeCourseRestore.RefusalFacts = WholeCourseRestore.RefusalFacts()
-            // Missing is false: the Mac's only until Windows' W8 (#909).
+            // Missing is false: the clause now holds on both platforms (Windows since W8b-19a1).
             given.folderRenameUnderWay = facts["folderRenameUnderWay"] as? Bool ?? false
             if given.folderRenameUnderWay {
                 renameCases += 1
