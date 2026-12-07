@@ -61,6 +61,17 @@ Rows of other pieces that now point nowhere: `899-w8b-19a1-mustfail.json` row 5 
 3. `RenameFolderUnderWayUiTests` reached the three-run cap before a green run (run 3 failed on a test-side wait, fixed unrun in a5d7ea7d7). It needs one run in a VM before merge.
 4. Parked edge (not built): a reference course's row is in its own group and gets no spinner; can a Rename folder run on a course kept for reference? A teacher would reach it only through Course Settings of a reference course, which may not offer Rename folder.
 
+## Tidy (2026-12-06, after the director's read)
+
+- **`RenameFolderUnderWayUiTests` at 8ba710082 (a5d7ea7d7's wait), VM A:** 1 passed of 1, twice running (28 s, 20 s). No change needed: the test already waits only on element states and asserts the process alive after the released rename and at the end. `RenameFolderBusyUiTests` once after: 1 passed of 1. (The VM's x64 app had to be built first, `774-app-build.ps1`; the first suite call said "The app did not build".)
+- **Must-fail rows**, proven together in VM A at 61dbad1d8 (`runs/d06-19b3-tidy.proof.txt`, classes 107 of 107):
+  - 19a4a row 1 (the hold's wait removed) STAYED GREEN before: the test's probe fires before the wait, and nothing read whether the rename went on without the release file. `RenameFolderHeldForTestsTests.AHeldRenameReadsNothingAndKeepsItsClaimUntilTheReleaseFileExists` now records, in the swap question (on the rename's own thread, after the hold and the plan), whether the release file existed, and asserts it did. Row unchanged: RED.
+  - 19a4c row 3 was NOT-FOUND because its `old` held an em dash, which the guest's Windows PowerShell 5.1 `Get-Content -Raw` reads as ANSI. Now two ASCII `edits` that comment out the same block: RED (3 of 25). Also non-ASCII, not in this tidy's scope: `899-w8c-2a-mustfail.json` row 2.
+  - 19a1 row 5: its `test` now names `SpecialFolderRenamerTests.TheRenameSentencesAreTheContractsOwnByKey`, where the pin lives since 19b3. RED.
+  - 19b2b row 2: `old` is now `actionEnabled: archivedEnabled,` (to `actionEnabled: true,`). RED.
+- **The 20770 clause** (`referenceCourses` replace `sequence` rule): its first half named a condition Windows has met (its Rename folder runs off the main thread under the claim since 19a1, `CourseSettingsView` `RenameHoldingTheCourse(… Task.Run(…))`). Now: "read on the Mac only, because Windows replaces no reference course until #826; Windows' Rename folder already holds the course off the main thread, since W8b-19a1". True on both: the Mac's `ReferenceReplacerTests` reads `folderRename`; Windows has no replacer (`NamedGapLedger` `Reason826`). No Mac test reads that rule's prose. At 582a35f4b in VM A, `ContractTests`, `NamedGapLedgerTests`, `ReferenceCourseTests`, `ReferenceRefusalTests`, `ReferenceImportTests`: 94 passed of 94 (`runs/d06-19b3-tidy-contract.proof.txt`).
+- Director's ruling on point 1: the platform's own ProgressRing peer stays ("Busy Renaming"); no custom peer. Point 3 (reference-course row) stays unbuilt.
+
 ## Self-check
 
 1. One invariant; out of scope untouched (no menu or button rule, no copy spinner, no Cancel, no close, no contract key, row or sentence). The 19a4a class edit only brings its assertions up to 19b2 and 19b2b.
