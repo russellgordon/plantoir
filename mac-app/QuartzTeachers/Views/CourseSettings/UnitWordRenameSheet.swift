@@ -192,11 +192,16 @@ struct UnitWordRenameSheet: View {
         }.value
     }
 
-    /// Why the rename cannot start now, or nil. `courseIsBusy` — this
+    /// Why the rename cannot start now, or nil. First a Rename folder of the
+    /// course under way, in any window (#1065: asked before the busy question,
+    /// named by the course's display code); then `courseIsBusy` — this
     /// process's previews, deploys and copies — and deliberately NOT a Claude or
     /// Codex session holding the course elsewhere (#458 ruling 2: Windows does not
     /// hold its unit-word rename, so the mac does not either).
     static func busyProblem(courseCode: String, displayCode: String, workingFolderPath: String) -> String? {
+        if CourseActivity.courseIsRenamingAFolder(folderPath: workingFolderPath, courseCode: courseCode) {
+            return CourseActivity.folderRenameIsUnderWay(course: displayCode)
+        }
         if CourseActivity.courseIsBusy(folderPath: workingFolderPath, courseCode: courseCode) {
             return UnitWordRenameWording.problemBusy(courseCode: courseCode)
         }

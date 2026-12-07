@@ -395,8 +395,12 @@ struct CopyPageSheet: View {
     // MARK: - Functions
 
     /// Why the course a page would be copied INTO cannot take it right now,
-    /// or nil: while it deploys.
+    /// or nil: while a Rename folder holds it (#1065, asked first, as
+    /// `CourseActivity.structuralHoldReason` asks it), then while it deploys.
     static func whyTheDestinationWaits(workspacePath: String, destination: Course) -> String? {
+        if CourseActivity.courseIsRenamingAFolder(folderPath: workspacePath, courseCode: destination.code) {
+            return CourseActivity.folderRenameIsUnderWay(course: destination.displayCode)
+        }
         if CourseActivity.coursePublishIsRunning(folderPath: workspacePath, courseCode: destination.code) {
             return CopyPageWording.thatCourseIsDeployingRightNow(course: destination.displayCode)
         }

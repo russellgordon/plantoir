@@ -1,0 +1,21 @@
+M1: testCopyAPageIntoACourseBeingRenamedIsRefusedWithTheRenameSentence RED; restored byte for byte
+    -[QuartzTeachersTests.FolderRenameRefusesCopyAndUnitWordTests testCopyAPageIntoACourseBeingRenamedIsRefusedWithTheRenameSentence] : XCTAssertEqual failed: ("nil") is not equal to ("Optional("A folder in ICS3U is being renamed right now. Try again once the rename has finished.")") - a rename alone
+    -[QuartzTeachersTests.FolderRenameRefusesCopyAndUnitWordTests testCopyAPageIntoACourseBeingRenamedIsRefusedWithTheRenameSentence] : XCTAssertEqual failed: ("Optional("Available once ICS3U’s deploy has finished")") is not equal to ("Optional("A folder in ICS3U is being renamed right now. Try again on
+    Executed 4 tests, with 2 failures (0 unexpected) in 0.125 (0.127) seconds
+M2: testCopyAPageIntoACourseBeingRenamedIsRefusedWithTheRenameSentence RED; restored byte for byte
+    -[QuartzTeachersTests.FolderRenameRefusesCopyAndUnitWordTests testCopyAPageIntoACourseBeingRenamedIsRefusedWithTheRenameSentence] : XCTAssertEqual failed: ("Optional("Available once ICS3U’s deploy has finished")") is not equal to ("Optional("A folder in ICS3U is being renamed right now. Try again on
+    Executed 4 tests, with 1 failure (0 unexpected) in 0.129 (0.131) seconds
+M3: testCopyAPageAsksTheDestinationAgainBeforeItBacksUpOrCopies RED; restored byte for byte
+    -[QuartzTeachersTests.FolderRenameRefusesCopyAndUnitWordTests testCopyAPageAsksTheDestinationAgainBeforeItBacksUpOrCopies] : XCTAssertTrue failed - 
+    -[QuartzTeachersTests.FolderRenameRefusesCopyAndUnitWordTests testCopyAPageAsksTheDestinationAgainBeforeItBacksUpOrCopies] : XCTAssertFalse failed - 
+    Executed 4 tests, with 2 failures (0 unexpected) in 0.137 (0.138) seconds
+M4: testCopyAPageAsksTheDestinationAgainBeforeItBacksUpOrCopies RED; restored byte for byte
+    -[QuartzTeachersTests.FolderRenameRefusesCopyAndUnitWordTests testCopyAPageAsksTheDestinationAgainBeforeItBacksUpOrCopies] : XCTUnwrap failed: expected non-nil value of type "Range<Index>" - 
+    Executed 4 tests, with 1 failure (0 unexpected) in 0.142 (0.144) seconds
+M5: testRenameUnitWordOnACourseBeingRenamedIsRefusedWithTheRenameSentence RED; restored byte for byte
+    -[QuartzTeachersTests.FolderRenameRefusesCopyAndUnitWordTests testRenameUnitWordOnACourseBeingRenamedIsRefusedWithTheRenameSentence] : XCTAssertEqual failed: ("nil") is not equal to ("Optional("A folder in ICS3U is being renamed right now. Try again once the rename has finished.")") - a rename alone
+    -[QuartzTeachersTests.FolderRenameRefusesCopyAndUnitWordTests testRenameUnitWordOnACourseBeingRenamedIsRefusedWithTheRenameSentence] : XCTAssertEqual failed: ("Optional("ICS3U is previewing or deploying right now. Stop that first, then rename.")") is not equal to ("Optional("A folder in ICS3U is bei
+    Executed 4 tests, with 2 failures (0 unexpected) in 0.138 (0.139) seconds
+M6: testRenameUnitWordOnACourseBeingRenamedIsRefusedWithTheRenameSentence RED; restored byte for byte
+    -[QuartzTeachersTests.FolderRenameRefusesCopyAndUnitWordTests testRenameUnitWordOnACourseBeingRenamedIsRefusedWithTheRenameSentence] : XCTAssertEqual failed: ("Optional("ICS3U is previewing or deploying right now. Stop that first, then rename.")") is not equal to ("Optional("A folder in ICS3U is bei
+    Executed 4 tests, with 1 failure (0 unexpected) in 0.133 (0.135) seconds
