@@ -1,6 +1,6 @@
 # 873-6a: a whole-course restore is refused, in one order, before the archive, after it, and immediately before the swap (#873, the mac's #909), 2026-12-07
 
-Branch `issue/873-6a-the-refusals-three-times`, stacked on `issue/873-5-a-settle-moves-only-its-own` at 16a4ab3e2. Tests first: 35a1d8e7c. Code: CODE_COMMIT.
+Branch `issue/873-6a-the-refusals-three-times`, stacked on `issue/873-5-a-settle-moves-only-its-own` at 16a4ab3e2. Tests first: 35a1d8e7c. Code: 4cf0cc125.
 
 ## For PROGRESS
 
@@ -20,11 +20,15 @@ A record of the course this computer wrote whose writer is gone (or this process
 
 ## Red lines (tests first)
 
-35a1d8e7c, VM B: app build succeeded, tests build succeeded (the first tests-first commit 59d332a6f did not compile, `new CourseConfiguration()`; amended before any push). RED_LINES
+35a1d8e7c, VM B: app build succeeded, tests build succeeded (the first tests-first commit 59d332a6f did not compile, `new CourseConfiguration()`; amended before any push).
 
-## Runs (VM B, once each, on CODE_COMMIT)
+- `RestoreRefusalContractTests` 10 failed of 16: `EveryRefusalCase` rows 4, 5 and 6; `EveryRefusalIsSaidByItsOwnSentence`; all six door facts.
+- `RestoreWholeCourseContractTests` 2 failed of 90: `EveryFaultCase` "refused immediately before the swap"; `AnEarlierRestoreDidNotFinishIsTheContracts`.
+- Row 8 ("several at once") was green before the code: busy already came first. Must-fail row 1 turns it red.
 
-RUNS
+## Runs (VM B, once each, on 4cf0cc125)
+
+App x64 build, unit tests and UI tests built. `RestoreRefusalContractTests` 16 of 16, `RestoreWholeCourseContractTests` 90 of 90, `FolderRenameRefusalTests` 25 of 25, `FolderRenameClaimTests` 13 of 13, `RestoreSettleTests` 34 of 34, `StartOfYearTests` 19 of 19, `NamedGapLedgerTests` 8 of 8, `UndoWriterScanTests` 5 of 5, `UndoOpKindsContractTests` 78 of 78, `DialogTitleScanTests` 7 of 7, `QuestionDialogScanTests` 16 of 16. 311 of 311.
 
 ## Contract cases now run
 
@@ -42,7 +46,7 @@ RUNS
 
 ## For the clerk
 
-`win-proof.sh vmb 873-6a CODE_COMMIT RestoreRefusalContractTests,RestoreWholeCourseContractTests,FolderRenameRefusalTests,FolderRenameClaimTests,RestoreSettleTests,StartOfYearTests,NamedGapLedgerTests,UndoWriterScanTests,UndoOpKindsContractTests,DialogTitleScanTests,QuestionDialogScanTests --red 35a1d8e7c --red-classes RestoreRefusalContractTests,RestoreWholeCourseContractTests --mustfail guest/873-6a-mustfail.json`
+`win-proof.sh vmb 873-6a 4cf0cc125 RestoreRefusalContractTests,RestoreWholeCourseContractTests,FolderRenameRefusalTests,FolderRenameClaimTests,RestoreSettleTests,StartOfYearTests,NamedGapLedgerTests,UndoWriterScanTests,UndoOpKindsContractTests,DialogTitleScanTests,QuestionDialogScanTests --red 35a1d8e7c --red-classes RestoreRefusalContractTests,RestoreWholeCourseContractTests --mustfail guest/873-6a-mustfail.json`
 
 ## Parked questions
 
