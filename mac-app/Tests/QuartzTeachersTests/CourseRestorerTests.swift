@@ -111,6 +111,47 @@ final class CourseRestorerTests: XCTestCase {
         }
     }
 
+    // MARK: - An unreadable backup (785b-6c)
+
+    /// A backup that cannot be unpacked is refused, by the Section menu's
+    /// restore and by the assistant window's, with Plantoir's own reason:
+    /// the unpacker's words begin with the zip's path under
+    /// `courses/_backups/`, so they never reach a teacher.
+    @MainActor
+    func testAnUnreadableBackupIsNotNamedByTheUnpackersWords() throws {
+        let fixture: OneSectionFixture = try OneSectionFixture()
+        defer { fixture.tearDown() }
+        let zipURL: URL = fixture.coursesDirectoryURL
+            .appendingPathComponent("_backups/ICS3U/ICS3U_backup_2026-12-06_101500_menu-section1_shared-media.zip")
+        try fixture.write("not a zip", to: zipURL)
+        let item: BackupItem = try XCTUnwrap(BackupItem.from(fileURL: zipURL, courseCode: "ICS3U"))
+
+        XCTAssertThrowsError(
+            try CourseRestorer.restoreSectionFromTheMenu(1, from: item, coursesDirectoryURL: fixture.coursesDirectoryURL)
+        ) { (error: Error) in
+            checkNoUnpackersWords(in: error.localizedDescription, door: "the Section menu's restore")
+        }
+        XCTAssertThrowsError(
+            try AssistSectionRestore.restoreSayingWhatWasKept(
+                backupURL: zipURL, courseCode: "ICS3U", sectionNumber: 1,
+                coursesDirectoryURL: fixture.coursesDirectoryURL
+            )
+        ) { (error: Error) in
+            checkNoUnpackersWords(in: AssistSession.restoreProblemText(for: error), door: "the assistant window")
+        }
+    }
+
+    private func checkNoUnpackersWords(in text: String, door: String, line: UInt = #line) {
+        XCTAssertTrue(
+            text.contains(RestoreSwap.reasonWhenTheUnpackerFails),
+            "\(door) gives Plantoir's own reason; got: \(text)", line: line
+        )
+        let forbidden: [String] = ["/", "_backups", "_shared-media", "ditto"]
+        for word in forbidden {
+            XCTAssertFalse(text.contains(word), "\(door): no \(word) in: \(text)", line: line)
+        }
+    }
+
     // MARK: - A value that lives on the lines BELOW a per-section key (#182)
 
     /// Every line of a page that belongs to NO per-section key — the lines a
