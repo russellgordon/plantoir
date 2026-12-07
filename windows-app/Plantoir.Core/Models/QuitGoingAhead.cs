@@ -27,6 +27,12 @@ public sealed class QuitGoingAhead
     public bool HasGoneAhead { get; private set; }
 
     /// <summary>
+    /// Raised when <see cref="HasGoneAhead"/> changes (#899 W8b-20b2): every
+    /// open Rename folder sheet redraws its Rename from it.
+    /// </summary>
+    public event Action? HasGoneAheadChanged;
+
+    /// <summary>
     /// The window whose pass last handed the quit on to its next close, until
     /// that window's next pass begins (#928 review 2, L11).
     /// </summary>

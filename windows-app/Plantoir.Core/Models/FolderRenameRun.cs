@@ -44,6 +44,15 @@ public sealed class FolderRenameRun
 
     // MARK: - Functions
 
+    /// <summary>
+    /// Whether a Rename folder sheet's Rename may be pressed (#899 W8b-20b2;
+    /// the mac's <c>canStart</c>): nothing is running from it, and no quit is
+    /// going ahead (THE flag, <see cref="QuitGoingAhead.HasGoneAhead"/>). The
+    /// sheet's Rename is disabled, in its standard disabled state, whenever
+    /// this is false, and the press starts nothing then too.
+    /// </summary>
+    public static bool RenameCanStart(bool renaming, QuitGoingAhead quit) => !renaming;
+
     /// <summary>Every run under way, in any window (a copy).</summary>
     public static IReadOnlyList<FolderRenameRun> RunsUnderWay()
     {
