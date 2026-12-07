@@ -83,8 +83,10 @@ enum CourseArchiver {
         // ONLY the assistant's own backups are pruned.
         //
         // A teacher's backup is a decision — they pressed Back Up because they
-        // were about to do something they were unsure of, or the app saved one
-        // on their behalf before adding a section. Deleting that on a schedule
+        // were about to do something they were unsure of, or Plantoir saved one
+        // on their behalf before an action it took for them (getting a course
+        // ready for a new year, renaming the unit word, replacing a reference
+        // course, Copy a Page; 785b-4). Deleting that on a schedule
         // they never agreed to is the app overruling them about their own
         // work. The assistant's are different in kind: it makes one per
         // conversation whether or not anybody asked, so it is the assistant's
