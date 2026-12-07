@@ -919,3 +919,137 @@ final class ReferenceCreationTests: XCTestCase {
         XCTAssertEqual(process.terminationStatus, 0, "\(executable) \(arguments)")
     }
 }
+
+// MARK: - Import for Reference from a small backup (785b-6d)
+
+/// A working folder whose course ICS3U-2025, kept for reference, holds pages
+/// and `Media/diagram.png`, and a backup of it in
+/// `courses/_backups/ICS3U-2025/`: small (`SharedMediaStore.writeSmallBackup`)
+/// or whole (`CourseArchiver.backingUp`, as Back Up Now makes it).
+@MainActor
+struct SmallReferenceBackupFixture {
+
+    // MARK: - Stored properties
+
+    static let smallZipName: String = "ICS3U-2025_backup_2026-12-06_101500_shared-media.zip"
+    static let diagram: Data = Data("BACKUP diagram bytes\n".utf8)
+
+    // MARK: - Functions
+
+    /// The course's pages (as `ReferenceReplacerTests` writes them) and its
+    /// picture.
+    static func writeCourse(at courseURL: URL, says: String) throws {
+        try ReferenceReplacerTests.writeCourse(at: courseURL, reference: true, says: says)
+        let mediaURL: URL = courseURL.appendingPathComponent("Media")
+        try FileManager.default.createDirectory(at: mediaURL, withIntermediateDirectories: true)
+        try SmallReferenceBackupFixture.diagram.write(to: mediaURL.appendingPathComponent("diagram.png"))
+    }
+
+    /// A small backup of the course at `courseURL`, under `courseCode`, in
+    /// the working folder whose `courses` folder is `coursesDirectoryURL`.
+    static func writeSmallBackup(
+        ofCourseAt courseURL: URL,
+        courseCode: String,
+        zipName: String = SmallReferenceBackupFixture.smallZipName,
+        coursesDirectoryURL: URL
+    ) throws -> URL {
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: coursesDirectoryURL)
+        let written: SharedMediaStore.Written = try store.writeSmallBackup(
+            courseFolderURL: courseURL, courseCode: courseCode, zipName: zipName,
+            rules: CourseArchiver.archiveRules(forFolderAt: courseURL)
+        )
+        return written.zipURL
+    }
+
+    /// Removes every file the store keeps: none of the backup's pictures can
+    /// be found.
+    static func emptyTheStore(of coursesDirectoryURL: URL) throws {
+        let filesURL: URL = SharedMediaStore(coursesDirectoryURL: coursesDirectoryURL).filesURL
+        ReferenceLock.clearLock(at: filesURL)
+        for name in try FileManager.default.contentsOfDirectory(atPath: filesURL.path) {
+            try FileManager.default.removeItem(at: filesURL.appendingPathComponent(name))
+        }
+    }
+}
+
+extension ReferenceCreationTests {
+
+    // MARK: - Functions
+
+    /// The reference course and the folder a zip is opened into.
+    func prepareAReferenceCourse() throws -> (courseURL: URL, openParent: URL) {
+        try prepareWorkingFolder()
+        let courseURL: URL = coursesDirectoryURL.appendingPathComponent("ICS3U-2025")
+        try SmallReferenceBackupFixture.writeCourse(at: courseURL, says: "old")
+        let openParent: URL = rootURL.appendingPathComponent("opened")
+        try FileManager.default.createDirectory(at: openParent, withIntermediateDirectories: true)
+        return (courseURL, openParent)
+    }
+
+    func testImportingASmallBackupBringsItsPictures() throws {
+        let prepared: (courseURL: URL, openParent: URL) = try prepareAReferenceCourse()
+        let zipURL: URL = try SmallReferenceBackupFixture.writeSmallBackup(
+            ofCourseAt: prepared.courseURL, courseCode: "ICS3U-2025", coursesDirectoryURL: coursesDirectoryURL
+        )
+
+        let outcome: ReferenceZipSource.Outcome = ReferenceZipSource.openNow(
+            zipURL, into: prepared.openParent, copyingInto: coursesDirectoryURL
+        )
+
+        guard case .opened(let courseFolderURL, let openedIntoURL) = outcome else {
+            return XCTFail("Not opened: \(outcome)")
+        }
+        let picture: Data? = try? Data(contentsOf: courseFolderURL.appendingPathComponent("Media/diagram.png"))
+        XCTAssertEqual(picture, SmallReferenceBackupFixture.diagram, "The picture did not come in with the course.")
+        let fileManager: FileManager = FileManager.default
+        XCTAssertFalse(
+            fileManager.fileExists(atPath: openedIntoURL.appendingPathComponent(SharedMediaList.nameInsideTheZip).path),
+            "The list is left beside the course."
+        )
+        XCTAssertFalse(
+            fileManager.fileExists(atPath: courseFolderURL.appendingPathComponent(SharedMediaList.nameInsideTheZip).path),
+            "The list is inside the course."
+        )
+    }
+
+    func testImportingASmallBackupWithNoPicturesFoundIsRefused() throws {
+        let prepared: (courseURL: URL, openParent: URL) = try prepareAReferenceCourse()
+        let zipURL: URL = try SmallReferenceBackupFixture.writeSmallBackup(
+            ofCourseAt: prepared.courseURL, courseCode: "ICS3U-2025", coursesDirectoryURL: coursesDirectoryURL
+        )
+        try SmallReferenceBackupFixture.emptyTheStore(of: coursesDirectoryURL)
+
+        let outcome: ReferenceZipSource.Outcome = ReferenceZipSource.openNow(
+            zipURL, into: prepared.openParent, copyingInto: coursesDirectoryURL
+        )
+
+        let expected: String = SharedMediaStore.Problem
+            .mediaNotPutBack(SmallReferenceBackupFixture.smallZipName).localizedDescription
+        XCTAssertEqual(outcome, .refused(expected))
+        XCTAssertFalse(expected.contains("_backup_"), expected)
+        XCTAssertFalse(expected.contains("shared"), expected)
+        let left: [String] = try FileManager.default.contentsOfDirectory(atPath: prepared.openParent.path)
+        XCTAssertEqual(left, [], "The opened folder was not removed.")
+    }
+
+    /// A guard, green on the base: a whole zip is read exactly as today.
+    func testImportingAWholeZipIsAsToday() async throws {
+        let prepared: (courseURL: URL, openParent: URL) = try prepareAReferenceCourse()
+        let wholeURL: URL = try await CourseArchiver.backingUp(
+            courseDirectoryPath: prepared.courseURL.path, code: "ICS3U-2025",
+            coursesDirectoryPath: coursesDirectoryURL.path, for: .teacherPressedBackUp
+        )
+
+        let outcome: ReferenceZipSource.Outcome = ReferenceZipSource.openNow(
+            wholeURL, into: prepared.openParent, copyingInto: coursesDirectoryURL
+        )
+
+        guard case .opened(let courseFolderURL, _) = outcome else {
+            return XCTFail("Not opened: \(outcome)")
+        }
+        let picture: Data? = try? Data(contentsOf: courseFolderURL.appendingPathComponent("Media/diagram.png"))
+        XCTAssertEqual(picture, SmallReferenceBackupFixture.diagram)
+        let storeURL: URL = SharedMediaStore(coursesDirectoryURL: coursesDirectoryURL).storeURL
+        XCTAssertFalse(FileManager.default.fileExists(atPath: storeURL.path), "The store was made for a whole zip.")
+    }
+}
