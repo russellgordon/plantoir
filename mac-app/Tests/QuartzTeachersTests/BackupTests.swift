@@ -397,6 +397,82 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(restored, "original")
     }
 
+    // MARK: - Why each copy is made (785b-4)
+
+    /// Only the teacher pressing Back Up names `teacherPressedBackUp`: it is
+    /// the one copy that stays whole (#785, Russell's ruling of 2026-11-13),
+    /// so no other caller may say it. And no call of the backup door chooses
+    /// a maker or a name ending itself: both come from the occasion.
+    func testOnlyThePressedBackUpIsTheTeachersOwnCopy() throws {
+        var filesNamingIt: [String] = []
+        for (fileName, source) in try BackupTests.productSources() {
+            if fileName == "BackupItem.swift" {
+                continue
+            }
+            if source.contains("teacherPressedBackUp") {
+                filesNamingIt.append(fileName)
+            }
+        }
+        XCTAssertEqual(filesNamingIt, ["WorkspaceModel.swift"], "only the pressed Back Up is the teacher's own copy")
+
+        for (fileName, source) in try BackupTests.productSources() {
+            let lines: [String] = source.components(separatedBy: "\n")
+            var functionNow: String = ""
+            for index in 0..<lines.count {
+                let line: String = lines[index]
+                if line.contains("func ") {
+                    functionNow = line
+                }
+                if fileName == "WorkspaceModel.swift" && line.contains("teacherPressedBackUp") {
+                    XCTAssertTrue(functionNow.contains("func backUp("), "WorkspaceModel.swift:\(index + 1) is not in backUp(_:)")
+                }
+                if line.contains("backUpCourse(") || line.contains("backingUp(") {
+                    var call: String = ""
+                    var lineInCall: Int = index
+                    while lineInCall < lines.count && lineInCall <= index + 4 {
+                        call += lines[lineInCall]
+                        lineInCall += 1
+                    }
+                    XCTAssertFalse(call.contains("madeBy:"), "\(fileName):\(index + 1) names a maker at the backup door")
+                    XCTAssertFalse(call.contains("nameSuffix:"), "\(fileName):\(index + 1) names a name ending at the backup door")
+                }
+            }
+        }
+    }
+
+    /// Every copy Plantoir saves before an action says so at the door, so
+    /// it is never taken for the teacher's own (#785).
+    func testEveryActionsCopyIsPlantoirsOwn() throws {
+        let callers: [String] = [
+            "StartOfYearPreparation.swift", "StartOfYearSheet.swift", "UnitWordRenamer.swift",
+            "UnitWordRenameSheet.swift", "ReferenceReplacer.swift", "CoursePageCopier.swift"
+        ]
+        let sources: [String: String] = try BackupTests.productSources()
+        for caller in callers {
+            let source: String = try XCTUnwrap(sources[caller], "\(caller) is not among the product sources")
+            XCTAssertTrue(source.contains("beforeAnAction"), "\(caller) does not say its copy is saved before an action")
+        }
+    }
+
+    /// Every Swift file of the app, by file name.
+    private static func productSources() throws -> [String: String] {
+        let productURL: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("QuartzTeachers")
+        var sources: [String: String] = [:]
+        guard let walker = FileManager.default.enumerator(at: productURL, includingPropertiesForKeys: nil) else {
+            XCTFail("\(productURL.path) could not be read")
+            return sources
+        }
+        for case let fileURL as URL in walker {
+            if fileURL.pathExtension == "swift" {
+                sources[fileURL.lastPathComponent] = try String(contentsOf: fileURL, encoding: .utf8)
+            }
+        }
+        XCTAssertGreaterThan(sources.count, 100, "the scan found the app's sources")
+        return sources
+    }
+
     @MainActor
     func testRestoringIntoAMissingCourseRecreatesIt() async throws {
         let fixture: BackupFixture = try BackupFixture()

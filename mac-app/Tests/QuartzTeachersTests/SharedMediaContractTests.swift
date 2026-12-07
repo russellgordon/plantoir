@@ -265,7 +265,7 @@ final class SharedMediaContractTests: XCTestCase {
     func testEveryStoreSentenceIsTheContractsWording() throws {
         let wording: [String: String] = try SharedMediaContractTests.storeWording()
         var keysSampled: Set<String> = []
-        for sample in SharedMediaContractTests.everyProblemSample() {
+        for sample in try SharedMediaContractTests.everyProblemSample() {
             let key: String = SharedMediaContractTests.contractKey(for: sample.problem)
             keysSampled.insert(key)
             let template: String = try XCTUnwrap(wording[key], "No backups.sharedMedia.wording.\(key)")
@@ -275,7 +275,11 @@ final class SharedMediaContractTests: XCTestCase {
             }
             XCTAssertEqual(sample.problem.errorDescription, expected, key)
         }
-        XCTAssertEqual(keysSampled, Set(wording.keys), "Every key has a case, and every case a key")
+        var caseKeys: Set<String> = Set(wording.keys)
+        for fillerKey in SharedMediaContractTests.notReadKeys {
+            caseKeys.remove(fillerKey)
+        }
+        XCTAssertEqual(keysSampled, caseKeys, "Every key has a case, and every case a key")
     }
 
     /// No template names the machinery (CLAUDE.md rule 1; THE MODEL, line
@@ -300,7 +304,7 @@ final class SharedMediaContractTests: XCTestCase {
     func testEveryPlaceholderIsFilled() throws {
         let wording: [String: String] = try SharedMediaContractTests.storeWording()
         XCTAssertFalse(wording.isEmpty)
-        for sample in SharedMediaContractTests.everyProblemSample() {
+        for sample in try SharedMediaContractTests.everyProblemSample() {
             let sentence: String = try XCTUnwrap(sample.problem.errorDescription)
             XCTAssertFalse(sentence.contains("{"), sentence)
             XCTAssertFalse(sentence.contains("}"), sentence)
@@ -321,7 +325,7 @@ final class SharedMediaContractTests: XCTestCase {
             "_shared-media", ".zip", SharedMediaList.nameInsideTheZip, ".writing-", "/usr/bin",
             SharedMediaStore.storeFolderName, SharedMediaContractTests.rawProgramMessage
         ]
-        for sample in SharedMediaContractTests.everyProblemSample() {
+        for sample in try SharedMediaContractTests.everyProblemSample() {
             let sentence: String = try XCTUnwrap(sample.problem.errorDescription)
             let wordsInSentence: [String] = SharedMediaContractTests.lowercaseWords(in: sentence)
             for barred in barredWords {
@@ -349,7 +353,49 @@ final class SharedMediaContractTests: XCTestCase {
         }
     }
 
+    // MARK: - Why each copy is made (785b-4)
+
+    /// The setup wizard's own zip stays whole (ANSWERS, 2026-12-06, reading
+    /// 3), and it is the only copy made before adding a class.
+    func testNoCopyBeforeAddingAClassIsSmall() throws {
+        let shared: [String: Any] = try SharedMediaContractTests.sharedMedia()
+        let smallWhenMadeBy: [String] = try XCTUnwrap(shared["smallWhenMadeBy"] as? [String], "No smallWhenMadeBy")
+        XCTAssertFalse(smallWhenMadeBy.isEmpty)
+        for maker in smallWhenMadeBy {
+            XCTAssertFalse(maker.contains("adding a class"), "smallWhenMadeBy holds \"\(maker)\"")
+        }
+    }
+
+    /// A name that does not read as a backup is reached only by a
+    /// programmer's mistake; its sentence still never shows the file's name
+    /// (785b-1 to 3 review 2, LOW 2).
+    @MainActor
+    func testAnUnreadableNamesSentenceShowsNoFileName() throws {
+        let wording: [String: String] = try SharedMediaContractTests.storeWording()
+        let codeNotRead: String = try XCTUnwrap(wording["codeNotRead"], "No backups.sharedMedia.wording.codeNotRead")
+        let whenNotRead: String = try XCTUnwrap(wording["whenNotRead"], "No backups.sharedMedia.wording.whenNotRead")
+        let template: String = try XCTUnwrap(wording["listUnreadable"])
+        let cases: [(name: String, code: String)] = [
+            (name: "ICS3U_backup_not-a-time_shared-media.zip", code: "ICS3U"),
+            (name: "notes.zip", code: codeNotRead)
+        ]
+        for unreadable in cases {
+            let sentence: String = SharedMediaWording.withBackup(SharedMediaWording.listUnreadable, unreadable.name)
+            let stem: String = (unreadable.name as NSString).deletingPathExtension
+            XCTAssertFalse(sentence.contains(stem), sentence)
+            XCTAssertFalse(sentence.contains("_backup_"), sentence)
+            let expected: String = template
+                .replacingOccurrences(of: "{CODE}", with: unreadable.code)
+                .replacingOccurrences(of: "{WHEN}", with: whenNotRead)
+            XCTAssertEqual(sentence, expected)
+        }
+    }
+
     // MARK: - Functions
+
+    /// The two wording keys that fill `{CODE}` and `{WHEN}` for a name that
+    /// does not read, rather than being a case's sentence (785b-4, LOW 2).
+    static let notReadKeys: [String] = ["codeNotRead", "whenNotRead"]
 
     /// `backups.sharedMedia.wording`, every key a sentence.
     static func storeWording() throws -> [String: String] {
@@ -421,12 +467,12 @@ final class SharedMediaContractTests: XCTestCase {
     /// Course and Made columns (`BackupItem`), never the file name (THE
     /// MODEL, lines 1 and 4; review 1, MEDIUM 1).
     @MainActor
-    static func everyProblemSample() -> [(problem: SharedMediaStore.Problem, values: [String: String])] {
+    static func everyProblemSample() throws -> [(problem: SharedMediaStore.Problem, values: [String: String])] {
         let name: String = "ICS3U_backup_2026-12-06_101500_shared-media.zip"
         let listed: BackupItem? = BackupItem.from(
             fileURL: URL(fileURLWithPath: "/x/ICS3U_backup_2026-12-06_101500.zip"), courseCode: "ICS3U"
         )
-        let when: String = listed?.whenDescription ?? "the Backups list's Made column"
+        let when: String = try XCTUnwrap(listed?.whenDescription, "the sample's name no longer reads as a backup")
         let shown: [String: String] = ["{CODE}": "ICS3U", "{WHEN}": when]
         let path: String = "Media/Unit 1/diagram.png"
         return [
