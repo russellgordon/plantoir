@@ -379,7 +379,7 @@ final class CourseRestorerStagedTests: XCTestCase {
         let context: RestoreSwap.Context = RestoreSwap.Context(
             computer: "here", owner: "me", now: { () -> String in return "" }, stamp: { () -> String in return "2026-11-14_080000" },
             keptInPlace: [], archiveURL: nil,
-            checkPayload: { (_: URL) throws in }, putMediaBack: { (_: URL, _: URL?) throws in },
+            checkPayload: { (_: URL) throws in }, putMediaBack: { (_: URL, _: URL, _: URL?) throws in },
             refuseUnlessMediaWasPutBack: { (_: URL) throws in }, beforeTheSwap: { (_: URL) throws in },
             justBeforeTheSwap: { () in }, afterCommit: { () in }, keepingWhatWasReplaced: nil
         )
@@ -498,7 +498,7 @@ final class CourseRestorerStagedTests: XCTestCase {
         let context: RestoreSwap.Context = RestoreSwap.Context(
             computer: "here", owner: "me", now: { () -> String in return "" }, stamp: { () -> String in return "2026-11-26_080000" },
             keptInPlace: [], archiveURL: nil,
-            checkPayload: { (_: URL) throws in }, putMediaBack: { (_: URL, _: URL?) throws in },
+            checkPayload: { (_: URL) throws in }, putMediaBack: { (_: URL, _: URL, _: URL?) throws in },
             refuseUnlessMediaWasPutBack: { (_: URL) throws in }, beforeTheSwap: { (_: URL) throws in },
             justBeforeTheSwap: { () in }, afterCommit: { () in }, keepingWhatWasReplaced: nil
         )
@@ -578,7 +578,7 @@ final class CourseRestorerStagedTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: small.fixture.courseURL.appendingPathComponent("Media/unit 2/graph.png")), SmallBackupFixture.graph)
         XCTAssertFalse(SmallBackupFixture.holdsAMarker(small.fixture.courseURL), "no .plantoir-backup.json in the course")
         XCTAssertEqual(small.fixture.leftInRestoring(), 0)
-        _ = restored
+        XCTAssertEqual(restored.picturesNotPutBack, [])
     }
 
     /// A guard (green on the base): none found is refused by the existing
@@ -619,7 +619,7 @@ final class CourseRestorerStagedTests: XCTestCase {
         )
 
         XCTAssertEqual(try Data(contentsOf: small.fixture.courseURL.appendingPathComponent("Media/diagram.png")), SmallBackupFixture.diagram)
-        _ = restored
+        XCTAssertEqual(restored.picturesNotPutBack, ["Media/unit 2/graph.png"])
         let trail: String = small.fixture.trailText()
         XCTAssertTrue(trail.contains("1 of 2 Media files could not be found"), trail)
         XCTAssertFalse(trail.contains("graph"), "no picture's name on the trail")

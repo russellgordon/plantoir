@@ -13911,8 +13911,8 @@ form, "made by you" and is never pruned. Nothing in Backups tells a small
 copy from a whole one (ANSWERS, 2026-12-06). The setup wizard's own
 `<time>.zip`, the only copy made before adding a class, is not in the
 Backups list and stays whole. Piece 785a (2026-11-13) built
-the store and nothing calls it yet, so every backup on disk is still whole;
-piece 785b moves the automatic backups onto it. The code is
+the store; piece 785b moves the automatic backups onto it and has every
+restore door put a small backup's Media back. The code is
 `Models/SharedMedia/` (`SharedMediaStore`, `SharedMediaList`,
 `SharedMediaSweepRule`); the format is `contracts/file-formats.json` →
 `sharedMediaStore`, the rules and cases `course-management.json` →
@@ -13949,6 +13949,23 @@ MODEL line 4).
   applied inside each builder, and pinned against `shownNameCases`); the
   trail keeps the real name, because support needs the file on disk
   (785b-5a-2, THE MODEL lines 1 and 4).
+- **A whole-course restore puts a small backup's Media back (785b-6a).**
+  `WholeCourseRestore.restore(fromZipAt:…)`, the one door every whole-course
+  restore goes through, fills `RestoreSwap.Context.putMediaBack`: it reads
+  the list the unpacked backup carries (none: a whole zip, and the store is
+  never touched), takes the store's shared lock with `beginRestore` and holds
+  it, in a `defer`, until the restore returns or throws, so no sweep runs
+  through the swap and its commit; then `fill` puts the Media into the
+  payload in staging BEFORE the record is first written `swapping`. When the
+  list names pictures and none can be found, nothing is filled, the marker
+  stays, and the existing guard (`refuseUnlessItsMediaWasPutBack`) refuses
+  with `mediaNotPutBack` and nothing changed: there is no second refusal
+  path. When some are missing the restore goes ahead with every picture
+  found (#1002; ANSWERS 2, 2026-12-06), and their paths inside Media reach
+  the caller as `RestoreSwap.Restored.picturesNotPutBack`, never the trail,
+  which carries the count only. Because the pictures are in the payload
+  before the record lists a single move, a settle after a kill (which never
+  unpacks) finishes or puts back a small restore exactly as a whole one.
 - **What both zips leave out comes from one place.** `CourseArchiver.
   archiveRules(forFolderAt:)` builds the `zip -x` patterns AND the names the
   Media walk leaves out from `excludedFromArchives`; the whole zip's `archive`
@@ -14072,9 +14089,9 @@ MODEL line 4).
   an hour of sync lag, A deleted the picture and B's restore could not find
   it; after it, A keeps it and B's restore finds it. **No wait closes this race
   against a sync delay of any length:** if nothing of B's reaches A before A's
-  wait ends, the picture is deleted, and B's restore then names it as missing,
-  in words, before anything changes, and refuses when it was the only one
-  (measured in the harness).
+  wait ends, the picture is deleted, and B's restore goes ahead without it and
+  names it as not put back, by path, afterwards, and refuses with nothing
+  changed when none of the backup's pictures can be found (785b-6a).
 - **Undo's seam (#899).** Before a step deletes or moves a small backup,
   Undo calls `keepForUndo(stepID:checksums:writtenAt:)` with the backup's
   `list(ofBackupNamed:zipURL:).checksums`; when the step leaves the Undo list

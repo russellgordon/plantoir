@@ -32,12 +32,12 @@ import Foundation
 /// `sharedMediaStore`. The rules are `contracts/course-management.json` →
 /// `backups.sharedMedia`.
 ///
-/// **What this piece (785a) is, and is not.** It is the store: writing a
-/// small backup, putting a small backup's Media back, sweeping, and the
-/// seam Undo (#899) keeps pictures through. Nothing in the app calls it yet,
-/// so every backup is still a whole zip; 785b moves the automatic backups
-/// onto it and teaches `BackupItem`, `CourseRestorer` and the sizes to read
-/// what it writes.
+/// **What it is.** The store: writing a small backup, putting a small
+/// backup's Media back, sweeping, and the seam Undo (#899) keeps pictures
+/// through. The whole-course restore door
+/// (`WholeCourseRestore.restore(fromZipAt:…)`) puts a small backup's Media
+/// back through `beginRestore` and `SharedMediaRestore.fill`, in staging
+/// before the swap, under the store's lock until the restore ends (785b-6a).
 nonisolated struct SharedMediaStore: Sendable {
 
     // MARK: - Types
@@ -811,10 +811,13 @@ nonisolated struct SharedMediaStore: Sendable {
     /// Starts putting a small backup's Media back: takes the shared lock
     /// (so no sweep runs until `end()`), and finds each listed file, in the
     /// store first, then in the course's CURRENT Media folder, checking
-    /// every one against its checksum. A file found in neither is MISSING,
-    /// and the caller can ask the teacher before anything changes (#785 plan
-    /// review, amendment 4): a restore that finishes and then says pictures
-    /// are missing has already replaced the course's own copies.
+    /// every one against its checksum. A file found in neither is MISSING.
+    /// When NONE can be found (`canBeRestored` false) the caller fills
+    /// nothing and the restore is refused with nothing changed; when only
+    /// some are missing the restore goes ahead with every file found and
+    /// the caller names the rest afterwards (#1002; ANSWERS 2, 2026-12-06).
+    /// The course's current Media is searched because the restore is about
+    /// to replace it (#785 plan review, amendment 4).
     ///
     /// `currentCourseFolderURL` is the course as it is now, read BEFORE the
     /// restore swaps it out; nil when the course is not there.
