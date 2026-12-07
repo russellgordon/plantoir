@@ -258,6 +258,25 @@ public class WorkLeaseContractTests
         finally { try { Directory.Delete(folder, true); } catch { } }
     }
 
+    // 873-9d3f (review 3e LOW 3): the count is kept on the resolved path, as SidebarPane.ZipKey and the mac's
+    // WorkLeaseRegistry.Wanted (#189) are, so two spellings of one folder share one count and one file.
+    [Fact]
+    public void TwoSpellingsOfOneFolderShareOneCount()
+    {
+        string folder = NewLeaseFolder();
+        try
+        {
+            string otherSpelling = Path.Combine(folder, "courses", "..").Replace('\\', '/');
+            var first = WorkLease.Take(folder, "ics3u", WorkLease.Building);
+            var second = WorkLease.Take(otherSpelling, "ics3u", WorkLease.Building);
+            first.Dispose();
+            Assert.True(File.Exists(BuildLeaseFile(folder)), "letting go under one spelling removed the file held under the other");
+            second.Dispose();
+            Assert.False(File.Exists(BuildLeaseFile(folder)), "the file is still there after both spellings let go");
+        }
+        finally { try { Directory.Delete(folder, true); } catch { } }
+    }
+
     [Fact]
     public void AnotherProgramsBuildTakenBetweenTheTwoTakesIsDeclinedByTheFirstClaimsMoment()
     {

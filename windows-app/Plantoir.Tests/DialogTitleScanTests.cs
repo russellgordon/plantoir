@@ -47,7 +47,7 @@ public class DialogTitleScanTests
         ["Views/LinksChecklistDialog.cs"] = 1,
         ["Views/NewCourseDialog.cs"] = 1,
         ["Views/ObsidianWorld.cs"] = 4,   // the add-ons offer and the reopen question (#581); the closing question and its alert (#1003)
-        ["Views/SectionDetailView.xaml.cs"] = 17,   // +1 with #899 W7b2-9: ShowAlertAsync, which renders the kept-file alert and its keptGone; +2 with #736: Fix with…'s refusal and its "didn’t open"; #928: "Cannot Preview Yet" for a start that cannot go ahead is one dialog, ShowPreviewRefusal, for the press's two refusals, the run that never started and the automated start (17 became 15); +1 with #899 W8b-19a2: Deploy's "Cannot Deploy Yet" while a Rename folder holds the course (the preview paths use ShowPreviewRefusal)
+        ["Views/SectionDetailView.xaml.cs"] = 18,   // +1 with #899 W7b2-9: ShowAlertAsync, which renders the kept-file alert and its keptGone; +2 with #736: Fix with…'s refusal and its "didn’t open"; #928: "Cannot Preview Yet" for a start that cannot go ahead is one dialog, ShowPreviewRefusal, for the press's two refusals, the run that never started and the automated start (17 became 15); +1 with #899 W8b-19a2: Deploy's "Cannot Deploy Yet" while a Rename folder holds the course (the preview paths use ShowPreviewRefusal); +1 with #873-9d3: Deploy's "Cannot Deploy Yet" while a copy of the course is saved (one OK button, the same shape as the rename's)
         ["Views/SectionScheduleDialog.cs"] = 1,
         ["Views/SectionVerbDialog.cs"] = 1,
         ["Views/SidebarPane.Reference.cs"] = 6,

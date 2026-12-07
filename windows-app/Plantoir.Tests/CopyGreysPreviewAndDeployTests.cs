@@ -90,6 +90,37 @@ public sealed class CopyGreysPreviewAndDeployTests
         Assert.Contains("RefreshChrome()", handler);
     }
 
+    // 873-9d3f (review 3e MEDIUM 1): the window's menu reads the buttons, so it is set again AFTER RefreshChrome,
+    // as OnDeployedFolderShowsChanged does; otherwise Section > Preview and Deploy... (and Ctrl+Shift+P, Ctrl+Shift+D,
+    // which WinUI does not invoke on a disabled item) stay greyed when the copy or the rename ends.
+    [Theory]
+    [InlineData("private void OnCopyMarkChanged(")]
+    [InlineData("private void OnFolderRenameChanged(")]
+    public void TheMenuIsSetAgainAfterTheButtonsAreRedrawn(string handler)
+    {
+        string body = MethodBody(ViewText, handler);
+        int redraw = body.IndexOf("RefreshChrome();", StringComparison.Ordinal);
+        int menu = body.IndexOf("_window.ApplyMenuEnablement();", StringComparison.Ordinal);
+        Assert.True(redraw >= 0, $"{handler} no longer redraws the buttons");
+        Assert.True(menu >= 0, $"{handler} does not set the window's menu again");
+        Assert.True(menu > redraw, $"{handler} sets the menu before the buttons it reads are redrawn");
+    }
+
+    // 873-9d3f (review 3e LOW 2): since 9d2 a holder never let go keeps its lease file until Plantoir quits, so the
+    // start lets go of the two it may still hold before it takes them again.
+    [Fact]
+    public void TheStartLetsGoOfTheLeasesItHeldBeforeTakingThemAgain()
+    {
+        string body = MethodBody(ViewText, "private bool TookTheStart(");
+        int letGoBuild = body.IndexOf("_buildWork?.Dispose();", StringComparison.Ordinal);
+        int letGoPreview = body.IndexOf("_previewWork?.Dispose();", StringComparison.Ordinal);
+        int takeBuild = body.IndexOf("_buildWork = WorkLease.Take(", StringComparison.Ordinal);
+        int takePreview = body.IndexOf("_previewWork = WorkLease.Take(", StringComparison.Ordinal);
+        Assert.True(takeBuild >= 0 && takePreview >= 0, "TookTheStart no longer takes the two work leases");
+        Assert.True(letGoBuild >= 0 && letGoBuild < takeBuild, "TookTheStart takes the build lease without letting go of the one it held");
+        Assert.True(letGoPreview >= 0 && letGoPreview < takePreview, "TookTheStart takes the preview lease without letting go of the one it held");
+    }
+
     // 3. Every way in.
 
     [Fact]
