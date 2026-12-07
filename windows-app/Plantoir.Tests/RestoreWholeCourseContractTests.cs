@@ -269,6 +269,40 @@ public class RestoreWholeCourseContractTests : IDisposable
         Assert.Equal(expected, CourseArchiver.SizeOfWhatAnArchiveHolds(course));
     }
 
+    /// <summary>
+    /// A folder of the course that cannot be read while the count runs (873-5f,
+    /// review 2c's LOW 1) is left out of the count, as the mac's walker skips
+    /// it, and the count goes on: no raw error leaves the restore. Made
+    /// unlistable for this account with a deny entry, removed afterwards.
+    /// </summary>
+    [Fact]
+    public void AFolderThatCannotBeReadIsLeftOutOfTheCount()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var fixture = new Fixture(_root, noCourse: false, backupSettingsUnreadable: false);
+        string course = Path.Combine(fixture.Courses, Code);
+        long expected = CourseArchiver.SizeOfWhatAnArchiveHolds(course);
+        string unreadable = Path.Combine(course, "Concepts", "Unreadable");
+        Fixture.Write(Path.Combine(unreadable, "hidden.md"), new string('h', 3000));
+        var me = System.Security.Principal.WindowsIdentity.GetCurrent().User!;
+        var deny = new System.Security.AccessControl.FileSystemAccessRule(me,
+            System.Security.AccessControl.FileSystemRights.ListDirectory,
+            System.Security.AccessControl.AccessControlType.Deny);
+        var info = new DirectoryInfo(unreadable);
+        var acl = System.IO.FileSystemAclExtensions.GetAccessControl(info);
+        acl.AddAccessRule(deny);
+        System.IO.FileSystemAclExtensions.SetAccessControl(info, acl);
+        try
+        {
+            Assert.Equal(expected, CourseArchiver.SizeOfWhatAnArchiveHolds(course));
+        }
+        finally
+        {
+            acl.RemoveAccessRule(deny);
+            System.IO.FileSystemAclExtensions.SetAccessControl(info, acl);
+        }
+    }
+
     /// <summary><c>unpackedBytes</c>: the fixture's backup's total is the sum of its entries' uncompressed lengths, read by 3b2's listing.</summary>
     [Fact]
     public void TheUnpackedTotalIsTheSumOfTheEntriesLengths()

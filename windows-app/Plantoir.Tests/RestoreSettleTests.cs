@@ -593,6 +593,77 @@ public sealed class RestoreSettleTests : IDisposable
     }
 
     /// <summary>
+    /// Two settlers racing for one folder with no record (873-5f, review 2c's
+    /// HIGH 1): both stand at the folder's claim together, then each renames
+    /// it; exactly one takes it and keeps the folder whole, and the other takes
+    /// nothing. Held together by a barrier at the claim, never by a timed wait.
+    /// </summary>
+    [Fact]
+    public void TwoSettlersRacingForOneRecordlessFolderOnlyOneTakesTheClaim()
+    {
+        var fixture = new Fixture(_root);
+        var asItWas = fixture.CourseNow();
+        string staging = fixture.Unrecorded(TimeSpan.FromDays(2));
+        using var atTheClaim = new Barrier(2);
+        int claims = 0;
+        var results = new List<RestoreSettle.Settled>?[2];
+        var failures = new Exception?[2];
+        var threads = new Thread[2];
+        int[] processIds = { Environment.ProcessId, 2147483001 };
+        for (int index = 0; index < 2; index++)
+        {
+            int me = index;
+            var seams = new RestoreSettle.Seams
+            {
+                ProcessId = processIds[me],
+                JustBeforeTheClaimRename = _ => atTheClaim.SignalAndWait(TimeSpan.FromSeconds(60)),
+                JustAfterTheClaim = _ => Interlocked.Increment(ref claims),
+            };
+            threads[me] = new Thread(() =>
+            {
+                try { results[me] = RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, seams); }
+                catch (Exception error) { failures[me] = error; }
+            });
+            threads[me].Start();
+        }
+        foreach (var thread in threads) thread.Join();
+
+        Assert.Equal(1, claims);
+        Assert.Null(failures[0]);
+        Assert.Null(failures[1]);
+        Assert.Equal(1, results[0]!.Count + results[1]!.Count);
+        Assert.Equal(asItWas, fixture.CourseNow());
+        Assert.False(Directory.Exists(staging));
+    }
+
+    /// <summary>
+    /// A put-back settled while another settler's file is still in the folder
+    /// (a loser that has not removed it yet, or a settler that died before its
+    /// rename) is finished (873-5f, review 2c's HIGH 2): every <c>settler.*</c>
+    /// file is the claim's, so the staging folder goes whole, as the mac
+    /// removes it, and a second reading finds nothing and moves nothing.
+    /// </summary>
+    [Fact]
+    public void APutBackSettledWithAnotherSettlersFileInTheFolderIsFinished()
+    {
+        var fixture = new Fixture(_root);
+        var asItWas = fixture.CourseNow();
+        string staging = fixture.Swapping(movesMade: 2);
+        File.WriteAllText(Path.Combine(staging, "settler.2147483000"), GoneOwner);
+
+        var first = RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, new RestoreSettle.Seams { ProcessId = AnotherSettler });
+
+        Assert.Equal(RestoreSettleRule.Action.PutBack, first.Single().Action);
+        Assert.Equal(asItWas, fixture.CourseNow());
+        Assert.False(Directory.Exists(staging));
+
+        var second = RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, new RestoreSettle.Seams { ProcessId = AnotherSettler });
+
+        Assert.Empty(second);
+        Assert.Equal(asItWas, fixture.CourseNow());
+    }
+
+    /// <summary>
     /// The settler's file is on disk when the record is renamed to claim it
     /// (<c>recoveryWhy</c>: written BEFORE the rename), so a claim is never
     /// seen without the body that says whether its settler is alive.
