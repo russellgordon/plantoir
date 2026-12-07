@@ -98,6 +98,31 @@ public static class SpecialFolderRenamer
         PlanIsHeldForTests?.Invoke();
         if (!File.Exists(release)) released.Wait();
     }
+
+    /// <summary>
+    /// A UI test's (#899 W8b-20b2): when set, every <c>Rename</c> holds once
+    /// its swap has begun (<c>swapBegins</c> answered true) and before the
+    /// door's swap, until this release file exists. Set only by the app's own
+    /// test argument, in <c>App.xaml.cs</c>'s Debug block; a Debug build only.
+    /// </summary>
+    public static string? HoldsItsSwapForTestsUntil { get; set; }
+
+    /// <summary>Raised as a held swap begins to wait (a test's probe); a Debug build only.</summary>
+    public static event Action? SwapIsHeldForTests;
+
+    /// <summary>The swap's hold: waits on the release file's creation, never a sleep or a poll.</summary>
+    private static void HoldTheSwapForTests()
+    {
+        string? release = HoldsItsSwapForTestsUntil;
+        if (release is null) return;
+        using var released = new System.Threading.ManualResetEventSlim(false);
+        using var watcher = new FileSystemWatcher(Path.GetDirectoryName(Path.GetFullPath(release))!, Path.GetFileName(release));
+        watcher.Created += (_, _) => released.Set();
+        watcher.Renamed += (_, _) => released.Set();
+        watcher.EnableRaisingEvents = true;
+        SwapIsHeldForTests?.Invoke();
+        if (!File.Exists(release)) released.Wait();
+    }
 #endif
 
     /// <summary>Names Plantoir keeps for itself.</summary>
@@ -551,6 +576,9 @@ public static class SpecialFolderRenamer
             {
                 swapAsked = true;
                 if (!swapBegins()) throw new RenameException(NothingWasChanged(oldName, new OperationCanceledException().Message));
+#if DEBUG
+                HoldTheSwapForTests();
+#endif
             }
 
             if (moves.Count > 0) record.RenameIsStarting(moves, sectionNumbers);

@@ -53,6 +53,7 @@ public sealed class RenameFolderHeldForTestsTests : IDisposable
         // However the test ends, nothing stays held.
         if (!File.Exists(ReleaseFile)) File.WriteAllText(ReleaseFile, "");
         SpecialFolderRenamer.HoldsItsPlanForTestsUntil = null;
+        SpecialFolderRenamer.HoldsItsSwapForTestsUntil = null;
 #endif
         CourseActivity.Reset();
         try { Directory.Delete(_root, recursive: true); } catch { }
@@ -134,6 +135,40 @@ public sealed class RenameFolderHeldForTestsTests : IDisposable
             SpecialFolderRenamer.PlanIsHeldForTests -= Held;
         }
     }
+
+    // (c) The swap's hold (#899 W8b-20b2): after the swap is marked, before the door's swap.
+
+    [Fact]
+    public async Task AHeldSwapHasBegunWritesNothingAndFinishesWholeOnceTheReleaseFileExists()
+    {
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Held() => held.TrySetResult();
+        SpecialFolderRenamer.HoldsItsSwapForTestsUntil = ReleaseFile;
+        SpecialFolderRenamer.SwapIsHeldForTests += Held;
+        try
+        {
+            Task<RenameOutcome> rename = Task.Run(() => SpecialFolderRenamer.RenameHoldingTheCourse(Folder, "ICS3U", claim =>
+                Task.FromResult(RenameAsTheSheetDoes(claim))));
+
+            // The probe: the swap is marked (Cancel would grey) and nothing has moved yet.
+            await held.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            Assert.False(rename.IsCompleted, "the swap ran on");
+            Assert.True(CourseActivity.AnyFolderRenameSwapIsUnderWay(), "the swap was held before it was marked");
+            Assert.True(Directory.Exists(Path.Combine(CourseFolder, "section1", "Tasks")), "the held swap moved the folder");
+            Assert.False(Directory.Exists(Path.Combine(CourseFolder, "section1", "Assessments")));
+
+            File.WriteAllText(ReleaseFile, "");
+            await rename.WaitAsync(TimeSpan.FromSeconds(60));
+
+            Assert.True(Directory.Exists(Path.Combine(CourseFolder, "section1", "Assessments")), "the swap finished once let go");
+            Assert.False(Directory.Exists(Path.Combine(CourseFolder, "section1", "Tasks")));
+            Assert.False(CourseActivity.AnyFolderRenameSwapIsUnderWay());
+        }
+        finally
+        {
+            SpecialFolderRenamer.SwapIsHeldForTests -= Held;
+        }
+    }
 #endif
 
     // (b) A Debug build only.
@@ -148,5 +183,24 @@ public sealed class RenameFolderHeldForTestsTests : IDisposable
         OnlyInsideDebug(renamer, "HoldsItsPlanForTestsUntil", "SpecialFolderRenamer.cs");
         OnlyInsideDebug(renamer, "HoldThePlanForTests", "SpecialFolderRenamer.cs");
         OnlyInsideDebug(renamer, "PlanIsHeldForTests", "SpecialFolderRenamer.cs");
+    }
+
+    [Fact]
+    public void TheSwapsArgumentAndHookExistOnlyInADebugBuildAndHoldAfterTheMarkBeforeTheMake()
+    {
+        string argument = "--rename-folder-holds-its-swap" + "-for-tests";
+        OnlyInsideDebug(Source("Plantoir", "App.xaml.cs"), argument, "App.xaml.cs");
+        string renamer = Source("Plantoir.Core", "Models", "SpecialFolderRenamer.cs");
+        OnlyInsideDebug(renamer, "HoldsItsSwapForTestsUntil", "SpecialFolderRenamer.cs");
+        OnlyInsideDebug(renamer, "HoldTheSwapForTests", "SpecialFolderRenamer.cs");
+        OnlyInsideDebug(renamer, "SwapIsHeldForTests", "SpecialFolderRenamer.cs");
+
+        // In Rename: the swap question answered true, then the hold, then the door's swap.
+        int asked = renamer.IndexOf("if (!swapBegins())", StringComparison.Ordinal);
+        Assert.True(asked >= 0, "the swap question is not in Rename");
+        int hold = renamer.IndexOf("HoldTheSwapForTests();", asked, StringComparison.Ordinal);
+        int make = renamer.IndexOf("step.Make()", asked, StringComparison.Ordinal);
+        Assert.True(hold > asked, "the swap's hold is not after the swap question");
+        Assert.True(make > hold, "the swap's hold is not before the door's swap");
     }
 }

@@ -25,6 +25,9 @@ public sealed class FolderRenameCloseTests : IDisposable
     /// <summary>Lets a held plan or swap go; set in Dispose too, so a failed test leaves no thread waiting.</summary>
     private readonly ManualResetEventSlim _letGo = new(false);
 
+    /// <summary>A pass of the app's own record that set THE flag (20b2's tests); taken back in Dispose however the test ends.</summary>
+    private QuitGoingAhead.Pass? _sharedPass;
+
     private const string Settings =
         "{\"course_code\":\"ICS3U\",\"num_sections\":2,\"section_numbers\":[1,2],\"per_section_folders\":[\"All Classes\",\"Tasks\"],"
         + "\"shared_folders\":[\"Concepts\"],\"hidden\":[],\"expandable\":[\"Concepts\",\"Tasks\"]}";
@@ -55,6 +58,7 @@ public sealed class FolderRenameCloseTests : IDisposable
     {
         SpecialFolderRenamer.PlanReadAPage = null;
         _letGo.Set();
+        TakeTheSharedQuitBack();
         CourseActivity.Reset();
         FolderRenameRun.ForgetEveryRunForTests();
         try { Directory.Delete(_root, recursive: true); } catch { }
@@ -116,6 +120,22 @@ public sealed class FolderRenameCloseTests : IDisposable
         pass.Dispose();
         Assert.True(quit.HasGoneAhead);
         return quit;
+    }
+
+    /// <summary>The app's own record (what <c>RenameSwapBegins</c> reads): the quit goes ahead, the pass still open.</summary>
+    private void LetTheSharedQuitGoAhead()
+    {
+        _sharedPass = QuitGoingAhead.Shared.BeginPass(whenTakenBack: () => { });
+        _sharedPass.GoAhead();
+        Assert.True(QuitGoingAhead.Shared.HasGoneAhead);
+    }
+
+    /// <summary>The pass ends taken back (a window opened while the close waited, #928): the flag clears.</summary>
+    private void TakeTheSharedQuitBack()
+    {
+        _sharedPass?.TakeBack();
+        _sharedPass?.Dispose();
+        _sharedPass = null;
     }
 
     private static List<string> TreeOf(string folder)
@@ -313,5 +333,107 @@ public sealed class FolderRenameCloseTests : IDisposable
 
         string view = Source("Plantoir", "Views", "CourseSettingsView.xaml.cs");
         Assert.Contains("_renameRun?.HaltIfStillPlanning()", MemberBody(view, "internal void HaltTheRenameStillPlanningAsTheWindowCloses()"));
+    }
+
+    // 20b2: once the close goes ahead, no Rename folder starts and none begins its swap.
+
+    [Fact]
+    public async Task WithTheQuitGoneAheadASwapIsRefusedMarksNothingAndTheRenameWritesNothing()
+    {
+        var before = TreeOf(Folder);
+        LetTheSharedQuitGoAhead();
+
+        // The swap's one moment, asked directly: refused, nothing marked.
+        var claim = CourseActivity.BeginFolderRename(Folder, "ICS3U");
+        Assert.NotNull(claim);
+        Assert.False(CourseActivity.RenameSwapBegins(claim!), "a swap began after the close went ahead");
+        Assert.False(CourseActivity.AnyFolderRenameSwapIsUnderWay(), "the refused swap was marked");
+        Assert.True(CourseActivity.FolderRenameCanBeHalted(claim), "the refused swap was marked");
+        claim!.Dispose();
+
+        // A whole rename that reaches its swap: refused there, nothing written.
+        var run = new FolderRenameRun();
+        await Assert.ThrowsAsync<SpecialFolderRenamer.RenameException>(() =>
+            run.Start(Folder, "ICS3U", (held, cancellation) => RenameOnItsOwnThread(held, cancellation)).WaitAsync(Patience));
+        Assert.Equal(before, TreeOf(Folder));
+        Assert.False(File.Exists(SpecialFolderRenamer.RenameRecordPath(CourseFolder)), "a refused rename left a rename record");
+        Assert.False(CourseActivity.CourseIsRenamingAFolder(Folder, "ICS3U"), "the refused rename kept the course");
+    }
+
+    [Fact]
+    public async Task WithTheQuitTakenBackANewRenamesSwapBeginsAndFinishes()
+    {
+        LetTheSharedQuitGoAhead();
+        TakeTheSharedQuitBack();
+        Assert.False(QuitGoingAhead.Shared.HasGoneAhead);
+
+        var run = new FolderRenameRun();
+        RenameOutcome? outcome = await run.Start(Folder, "ICS3U", (claim, cancellation) => RenameOnItsOwnThread(claim, cancellation)).WaitAsync(Patience);
+
+        Assert.NotNull(outcome);
+        Assert.True(Directory.Exists(Path.Combine(CourseFolder, "section1", "Assessments")), "the rename after the quit was taken back did not swap");
+        Assert.False(Directory.Exists(Path.Combine(CourseFolder, "section1", "Tasks")));
+    }
+
+    [Fact]
+    public void TheSheetsRenameMayBePressedOnlyWhileNothingRunsAndNoQuitIsGoingAhead()
+    {
+        var quit = new QuitGoingAhead(new PreviewAgainPresses());
+        Assert.True(FolderRenameRun.RenameCanStart(renaming: false, quit));
+        Assert.False(FolderRenameRun.RenameCanStart(renaming: true, quit));
+
+        var pass = quit.BeginPass(whenTakenBack: () => { });
+        pass.GoAhead();
+        Assert.False(FolderRenameRun.RenameCanStart(renaming: false, quit), "Rename may be pressed while the quit goes ahead");
+
+        pass.Dispose();   // taken back
+        Assert.True(FolderRenameRun.RenameCanStart(renaming: false, quit), "Rename stayed disabled after the quit was taken back");
+    }
+
+    [Fact]
+    public void TheQuitRaisesItsNoticeWhenTheFlagChangesAndOnlyThen()
+    {
+        var quit = new QuitGoingAhead(new PreviewAgainPresses());
+        var seen = new List<bool>();
+        quit.HasGoneAheadChanged += () => seen.Add(quit.HasGoneAhead);
+
+        var pass = quit.BeginPass(whenTakenBack: () => { });
+        pass.GoAhead();
+        pass.GoAhead();   // already set: no change, no notice
+        pass.Dispose();   // taken back
+
+        using (var through = quit.BeginPass(whenTakenBack: () => { })) { through.GoAhead(); through.TheCloseGoesThrough(); }
+
+        Assert.Equal(new List<bool> { true, false, true }, seen);
+    }
+
+    [Fact]
+    public void RenameSwapBeginsReadsTheFlagInsideItsOneLockEntry()
+    {
+        string body = MemberBody(Source("Plantoir.Core", "Models", "CourseActivity.cs"), "public static bool RenameSwapBegins(");
+        int lockAt = body.IndexOf("lock (_gate)", StringComparison.Ordinal);
+        Assert.True(lockAt >= 0, "RenameSwapBegins takes no lock");
+        Assert.Equal(lockAt, body.LastIndexOf("lock (_gate)", StringComparison.Ordinal));
+        int flagAt = body.IndexOf("QuitGoingAhead.Shared.HasGoneAhead", StringComparison.Ordinal);
+        int markAt = body.IndexOf("MarkSwappingLocked(", StringComparison.Ordinal);
+        Assert.True(flagAt > lockAt, "RenameSwapBegins does not read THE flag inside its lock entry");
+        Assert.True(markAt > flagAt, "the swap is marked before THE flag is read");
+        int closesAt = body.IndexOf("\n        }", lockAt, StringComparison.Ordinal);
+        Assert.True(closesAt > markAt, "THE flag and the mark are not in the same lock entry");
+    }
+
+    [Fact]
+    public void TheSheetsRenameFollowsTheQuitsNoticeAndThePressStartsNothingWhileItGoesAhead()
+    {
+        string sheet = MemberBody(Source("Plantoir", "Views", "CourseSettingsView.xaml.cs"), "private async Task OpenRenameFolderDialog(");
+        Assert.Contains("QuitGoingAhead.Shared.HasGoneAheadChanged += ", sheet);
+        Assert.Contains("finally { StopFollowingTheQuit(); }", sheet);
+        Assert.Contains("FolderRenameRun.RenameCanStart(renaming, QuitGoingAhead.Shared)", sheet);
+
+        int press = sheet.IndexOf("dialog.PrimaryButtonClick += ", StringComparison.Ordinal);
+        Assert.True(press >= 0);
+        int refused = sheet.IndexOf("FolderRenameRun.RenameCanStart(", press, StringComparison.Ordinal);
+        int starts = sheet.IndexOf("new FolderRenameRun()", press, StringComparison.Ordinal);
+        Assert.True(refused > press && refused < starts, "the press starts a rename without asking whether Rename may be pressed");
     }
 }

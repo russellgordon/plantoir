@@ -81,7 +81,26 @@ public sealed partial class CourseSettingsView : UserControl
     /// when a window closes (#899 W8b-19b review 1, MEDIUM 1). Safe twice: a
     /// second call finds nothing to let go of.
     /// </summary>
-    internal void LetGo() => ListenForTheAccount(false);
+    internal void LetGo()
+    {
+        ListenForTheAccount(false);
+        StopFollowingTheQuit();
+    }
+
+    /// <summary>While the Rename folder sheet is up: its handler for THE flag's notice (#899 W8b-20b2).</summary>
+    private Action? _followTheQuit;
+
+    /// <summary>
+    /// Lets go of THE flag's notice, from the sheet's closing and from
+    /// LetGo, so a window closed with the sheet up does not rely on
+    /// ShowAsync returning (20b review 1, LOW 1). Safe twice.
+    /// </summary>
+    private void StopFollowingTheQuit()
+    {
+        if (_followTheQuit is null) return;
+        QuitGoingAhead.Shared.HasGoneAheadChanged -= _followTheQuit;
+        _followTheQuit = null;
+    }
 
     private void ListenForTheAccount(bool listen)
     {
@@ -484,12 +503,22 @@ public sealed partial class CourseSettingsView : UserControl
 
         bool Finishing() => interruptedTarget is not null
             && interruptedTarget.Equals(field.Text.Trim(), StringComparison.OrdinalIgnoreCase);
+        // Whether a rename started from this sheet is running (see the press below).
+        bool renaming = false;
+        // Rename (#899 W8b-20b2, the mac's canStart): enabled only while the
+        // name may be used, nothing runs from this sheet, and no quit is going
+        // ahead; otherwise in its standard disabled state, visible, with no
+        // new sentence.
+        void ShowRename() =>
+            DialogButtons.EnablePrimary(dialog,
+                FolderRenameRun.RenameCanStart(renaming, QuitGoingAhead.Shared)
+                && SpecialFolderRenamer.Problem(field.Text, oldName, NamesInScope(scope), Finishing()) is null);
         void Recheck()
         {
             string? why = SpecialFolderRenamer.Problem(field.Text, oldName, NamesInScope(scope), Finishing());
             problem.Text = why ?? "";
             problem.Visibility = why is null ? Visibility.Collapsed : Visibility.Visible;
-            DialogButtons.EnablePrimary(dialog, why is null);
+            ShowRename();
         }
         field.TextChanged += (_, _) => Recheck();
         Recheck();
@@ -507,8 +536,8 @@ public sealed partial class CourseSettingsView : UserControl
         // completed." and the app crashed. Measured in VM A: with window 2's
         // Restore from Backup… alert answered during a held rename, the crash
         // every run; without that alert, none. A second press while the
-        // rename runs starts nothing.
-        bool renaming = false;
+        // rename runs starts nothing, and so does a press once the close has
+        // gone ahead (#899 W8b-20b2).
         // Whether the sheet is still up once the rename answers: a refusal
         // leaves it open, and the field, disabled while it held the keyboard
         // focus, takes the focus back (#899 W8b-19b review 1, LOW 4).
@@ -544,13 +573,12 @@ public sealed partial class CourseSettingsView : UserControl
             spinner.IsActive = running;
             spinner.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
             field.IsEnabled = !running;
-            DialogButtons.EnablePrimary(dialog,
-                !running && SpecialFolderRenamer.Problem(field.Text, oldName, NamesInScope(scope), Finishing()) is null);
+            ShowRename();
         }
         dialog.PrimaryButtonClick += async (_, args) =>
         {
             args.Cancel = true;
-            if (renaming) return;
+            if (!FolderRenameRun.RenameCanStart(renaming, QuitGoingAhead.Shared)) return;
             renaming = true;
             var thisRun = new FolderRenameRun();
             run = thisRun;
@@ -594,9 +622,14 @@ public sealed partial class CourseSettingsView : UserControl
             }
         };
 
+        // THE flag's notice (#899 W8b-20b2): the close going ahead, or taken
+        // back, redraws Rename; never a poll.
         _showTheSheetsCancel = ShowCancel;
+        _followTheQuit = () => DispatcherQueue?.TryEnqueue(ShowRename);
+        QuitGoingAhead.Shared.HasGoneAheadChanged += _followTheQuit;
         try { await dialog.ShowAsync(); }
         catch (Exception ex) { App.LogDiagnostic($"rename dialog: {ex.Message}"); }
+        finally { StopFollowingTheQuit(); }
         _showTheSheetsCancel = null;
 
         if (renameOffer is { } offer)
