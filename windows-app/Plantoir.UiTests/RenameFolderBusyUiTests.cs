@@ -31,6 +31,7 @@ public sealed class RenameFolderBusyUiTests : IDisposable
 
     private readonly string _releaseFolder = Path.Combine(Path.GetTempPath(), "plantoir-ui-rename-held-" + Guid.NewGuid().ToString("N"));
     private DrivenApp? _app;
+    private string _lastClickProblem = "none";
 
     // MARK: - Computed properties
 
@@ -121,7 +122,7 @@ public sealed class RenameFolderBusyUiTests : IDisposable
             if (entry is not null) _app!.ClickMiddleOf(entry, window);
         }
         catch (System.Runtime.InteropServices.COMException) { }
-        catch (InvalidOperationException) { }   // not brought in front this time: asked again
+        catch (InvalidOperationException error) { _lastClickProblem = error.Message; }   // not brought in front this time: asked again
         return "not yet";
     }
 
@@ -208,7 +209,10 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         // Save goes ahead. The finished rename reloads the folder's courses, so
         // window 2 opens the course's settings again first.
         Assert.True(Retry.WhileFalse(() => SelectedAgain(second!) is null, Patience).Result,
-                    "window 2 never showed the course's settings again after the rename");
+                    "window 2 never showed the course's settings again after the rename; window 1's dialog: "
+                    + (app.OpenDialog() is { } one ? string.Join(" | ", DrivenApp.TextsUnder(one)) : "none")
+                    + "; window 2's dialog: " + (DialogIn(second!) is { } two ? string.Join(" | ", DrivenApp.TextsUnder(two)) : "none")
+                    + "; last click: " + _lastClickProblem);
         ChangeANameAndSave(second!, "After Rename Course");
         Assert.True(Retry.WhileFalse(() => StatusOf(second!) is { Length: > 0 } line && line != underWay, Patience).Result,
                     $"Save's line still reads \"{StatusOf(second!)}\"");
