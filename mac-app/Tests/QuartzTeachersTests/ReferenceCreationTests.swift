@@ -1010,6 +1010,12 @@ extension ReferenceCreationTests {
             fileManager.fileExists(atPath: courseFolderURL.appendingPathComponent(SharedMediaList.nameInsideTheZip).path),
             "The list is inside the course."
         )
+        // The import lets go of the store's lock once the pictures are in
+        // (785b-6 review 1, L4): a sweep could take it now.
+        let lockURL: URL = SharedMediaStore(coursesDirectoryURL: coursesDirectoryURL).lockURL
+        let sweep: SharedMediaLock? = SharedMediaLock.exclusiveIfFree(at: lockURL)
+        XCTAssertNotNil(sweep, "The import still holds the store.")
+        sweep?.release()
     }
 
     func testImportingASmallBackupWithNoPicturesFoundIsRefused() throws {

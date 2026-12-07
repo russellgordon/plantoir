@@ -26,6 +26,9 @@ final class SharedMediaStoreTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
+        // A test that locks a course unlocks everything under its folder
+        // first, so nothing undeletable is left on this Mac (785b-5b0).
+        ReferenceLock.clearLock(at: topURL)
         try? FileManager.default.removeItem(at: topURL)
     }
 
@@ -1030,6 +1033,187 @@ final class SharedMediaStoreTests: XCTestCase {
             }
         }
         return found
+    }
+}
+
+extension SharedMediaStoreTests {
+
+    // MARK: - A locked picture (785b-5b0)
+
+    /// A course kept for reference, locked as `ReferenceLock` locks one,
+    /// holding a page and two pictures.
+    func makeLockedCourse(in courses: URL) throws -> URL {
+        let course: URL = courses.appendingPathComponent("ICS3U")
+        try SharedMediaTestFiles.write(Data("{}".utf8), to: course.appendingPathComponent("course_config.json"))
+        try SharedMediaTestFiles.write(Data("a page\n".utf8), to: course.appendingPathComponent("section1/index.md"))
+        try SharedMediaTestFiles.write(
+            SharedMediaTestFiles.randomData(900), to: course.appendingPathComponent("Media/diagram.png")
+        )
+        try SharedMediaTestFiles.write(
+            SharedMediaTestFiles.randomData(700), to: course.appendingPathComponent("Media/unit 2/graph.png")
+        )
+        ReferenceLock.lock(courseDirectory: course)
+        XCTAssertTrue(
+            ReferenceLock.isLocked(course.appendingPathComponent("Media/diagram.png")), "the picture is locked"
+        )
+        return course
+    }
+
+    /// Every name under `url` that begins `.incoming-`, by its path from it.
+    static func unfinishedCopies(under url: URL) -> [String] {
+        var found: [String] = []
+        let paths: [String] = (try? FileManager.default.subpathsOfDirectory(atPath: url.path)) ?? []
+        for path in paths {
+            let name: String = (path as NSString).lastPathComponent
+            if name.hasPrefix(".incoming-") {
+                found.append(path)
+            }
+        }
+        return found
+    }
+
+    /// The BSD flags of the file at `url` (0 when it carries none), read
+    /// with `lstat` so nothing is cached.
+    static func flags(at url: URL) -> UInt32 {
+        var status: stat = stat()
+        if lstat(url.path, &status) != 0 {
+            return UInt32.max
+        }
+        return status.st_flags
+    }
+
+    /// A small backup of a locked course is written, is listed in the
+    /// course's backups, restores with its pictures, and leaves no
+    /// unfinished copy. What comes back is unlocked, as the whole zip's
+    /// restore of the same course leaves it (measured beside it).
+    func testASmallBackupOfALockedCourseIsKeptAndPutBack() async throws {
+        let courses: URL = topURL.appendingPathComponent("courses")
+        let course: URL = try makeLockedCourse(in: courses)
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
+        let name: String = "ICS3U_backup_2026-12-07_101500_shared-media.zip"
+
+        let written: SharedMediaStore.Written = try store.writeSmallBackup(
+            courseFolderURL: course, courseCode: "ICS3U", zipName: name,
+            rules: CourseArchiver.archiveRules(forFolderAt: course)
+        )
+
+        let listed: [String] = (try? FileManager.default.contentsOfDirectory(
+            atPath: courses.appendingPathComponent("_backups/ICS3U").path
+        )) ?? []
+        XCTAssertEqual(listed, [name], "the backup is in the course's backups")
+        XCTAssertEqual(store.pathsNotHeld(by: written.list), [], "the store holds every picture")
+        XCTAssertEqual(SharedMediaStoreTests.unfinishedCopies(under: store.storeURL), [], "no unfinished copy is left")
+        for file in written.list.media {
+            XCTAssertEqual(
+                SharedMediaStoreTests.flags(at: store.fileURL(forChecksum: file.sha256)), 0,
+                "the store's copy of \(file.path) carries no lock"
+            )
+        }
+
+        let smallOut: URL = topURL.appendingPathComponent("small-out")
+        XCTAssertTrue(SharedMediaTestFiles.unpack(written.zipURL, into: smallOut))
+        let list: SharedMediaList = try XCTUnwrap(try SharedMediaStore.list(inUnpackedBackupAt: smallOut, backupFileName: name))
+        let payload: URL = smallOut.appendingPathComponent("ICS3U")
+        let restore: SharedMediaRestore = store.beginRestore(of: list, currentCourseFolderURL: nil)
+        let filled: SharedMediaRestore.Filled = try restore.fill(intoCourseAt: payload, backupFileName: name)
+        restore.end()
+        XCTAssertEqual(filled.missing, [])
+        XCTAssertEqual(SharedMediaStoreTests.unfinishedCopies(under: payload), [])
+
+        let wholeURL: URL = try await CourseArchiver.backingUp(
+            courseDirectoryPath: course.path, code: "ICS3U", coursesDirectoryPath: courses.path, for: .teacherPressedBackUp
+        )
+        let wholeOut: URL = topURL.appendingPathComponent("whole-out")
+        XCTAssertTrue(SharedMediaTestFiles.unpack(wholeURL, into: wholeOut))
+        for path in ["Media/diagram.png", "Media/unit 2/graph.png"] {
+            let small: URL = payload.appendingPathComponent(path)
+            let whole: URL = wholeOut.appendingPathComponent("ICS3U").appendingPathComponent(path)
+            XCTAssertEqual(try Data(contentsOf: small), try Data(contentsOf: course.appendingPathComponent(path)), path)
+            XCTAssertEqual(SharedMediaStoreTests.flags(at: whole), 0, "the whole zip puts \(path) back unlocked")
+            XCTAssertEqual(
+                SharedMediaStoreTests.flags(at: small), SharedMediaStoreTests.flags(at: whole),
+                "\(path) comes back locked or not as the whole zip leaves it"
+            )
+        }
+    }
+
+    /// A restore that takes its pictures from the live course, which is
+    /// locked: each is put back, unlocked, and no unfinished copy is left in
+    /// what is being restored.
+    func testARestoreFillsFromALockedLiveCourse() throws {
+        let courses: URL = topURL.appendingPathComponent("courses")
+        let course: URL = try makeLockedCourse(in: courses)
+        ReferenceLock.clearLock(at: course)
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
+        let name: String = "ICS3U_backup_2026-12-07_101500_shared-media.zip"
+        let written: SharedMediaStore.Written = try store.writeSmallBackup(
+            courseFolderURL: course, courseCode: "ICS3U", zipName: name,
+            rules: CourseArchiver.archiveRules(forFolderAt: course)
+        )
+        for file in written.list.media {
+            try FileManager.default.removeItem(at: store.fileURL(forChecksum: file.sha256))
+        }
+        ReferenceLock.lock(courseDirectory: course)
+        XCTAssertTrue(ReferenceLock.isLocked(course.appendingPathComponent("Media/unit 2/graph.png")))
+
+        let out: URL = topURL.appendingPathComponent("out")
+        XCTAssertTrue(SharedMediaTestFiles.unpack(written.zipURL, into: out))
+        let list: SharedMediaList = try XCTUnwrap(try SharedMediaStore.list(inUnpackedBackupAt: out, backupFileName: name))
+        let payload: URL = out.appendingPathComponent("ICS3U")
+        let restore: SharedMediaRestore = store.beginRestore(of: list, currentCourseFolderURL: course)
+        XCTAssertEqual(restore.missing, [], "the live course holds every picture")
+        let filled: SharedMediaRestore.Filled = try restore.fill(intoCourseAt: payload, backupFileName: name)
+        restore.end()
+
+        XCTAssertEqual(filled.missing, [], "every picture was put back")
+        XCTAssertEqual(filled.filesTakenFromTheCourse, 2)
+        XCTAssertEqual(SharedMediaStoreTests.unfinishedCopies(under: payload), [], "no unfinished copy is left")
+        for path in ["Media/diagram.png", "Media/unit 2/graph.png"] {
+            let restored: URL = payload.appendingPathComponent(path)
+            XCTAssertEqual(try? Data(contentsOf: restored), try Data(contentsOf: course.appendingPathComponent(path)), path)
+            XCTAssertEqual(SharedMediaStoreTests.flags(at: restored), 0, "\(path) comes back unlocked")
+        }
+    }
+
+    /// A backup of a locked course that stops after a picture is copied into
+    /// the store: a tidying store leaves no unfinished copy, and what a crash
+    /// leaves can be removed.
+    func testTheStoresTemporaryFilesAreRemovableAfterAFailure() throws {
+        for tidies in [true, false] {
+            let courses: URL = topURL.appendingPathComponent("tidies-\(tidies)/courses")
+            let course: URL = try makeLockedCourse(in: courses)
+            let failing: SharedMediaStore = SharedMediaStore(
+                coursesDirectoryURL: courses,
+                hooks: SharedMediaStore.Hooks(
+                    reached: { (_: SharedMediaStore.WritePoint) throws in },
+                    copiedIntoTheStore: { (temporary: URL) in
+                        try? Data("damaged".utf8).write(to: temporary)
+                    },
+                    tidiesUpAfterAFailure: tidies
+                )
+            )
+            XCTAssertThrowsError(try failing.writeSmallBackup(
+                courseFolderURL: course, courseCode: "ICS3U",
+                zipName: "ICS3U_backup_2026-12-07_101500_shared-media.zip",
+                rules: CourseArchiver.archiveRules(forFolderAt: course)
+            )) { (error: Error) in
+                guard case .storeCopyDidNotMatch = error as? SharedMediaStore.Problem else {
+                    XCTFail("tidies \(tidies): expected storeCopyDidNotMatch, got \(error)")
+                    return
+                }
+            }
+            let left: [String] = SharedMediaStoreTests.unfinishedCopies(under: failing.storeURL)
+            if tidies {
+                XCTAssertEqual(left, [], "a tidying store leaves no unfinished copy")
+            } else {
+                XCTAssertEqual(left.count, 1, "a crash leaves its one unfinished copy")
+            }
+            for path in left {
+                let url: URL = failing.storeURL.appendingPathComponent(path)
+                XCTAssertEqual(SharedMediaStoreTests.flags(at: url), 0, "\(path) carries no lock")
+                XCTAssertNoThrow(try FileManager.default.removeItem(at: url), "\(path) can be removed")
+            }
+        }
     }
 }
 

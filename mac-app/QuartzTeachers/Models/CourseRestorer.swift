@@ -1442,6 +1442,14 @@ enum CourseRestorer {
         try fileManager.moveItem(at: payload, to: destinationParent.appendingPathComponent(expectedName))
     }
 
+    /// What a teacher is told when the unpacker fails, given its own words.
+    /// The unpacker's own words can begin with the zip's path under
+    /// `courses/_backups/`, so a teacher is told Plantoir's own reason, the
+    /// one a whole-course restore gives (785b-6b, 6c).
+    static func problemWhenTheUnpackerFails(said: String, courseCode: String) -> Problem {
+        return Problem.archiveUnreadable(RestoreSwap.reasonWhenTheUnpackerFails)
+    }
+
     /// Unzips into the given staging folder and returns the payload — the
     /// folder the archive's name promised, or the single folder it holds.
     private static func unpack(_ archiveURL: URL, named expectedName: String, into staging: URL) throws -> URL {
@@ -1455,10 +1463,7 @@ enum CourseRestorer {
         try unzip.run()
         unzip.waitUntilExit()
         if unzip.terminationStatus != 0 {
-            // The unpacker's own words can begin with the zip's path under
-            // `courses/_backups/`, so a teacher is told Plantoir's own
-            // reason, the one a whole-course restore gives (785b-6b, 6c).
-            throw Problem.archiveUnreadable(RestoreSwap.reasonWhenTheUnpackerFails)
+            throw problemWhenTheUnpackerFails(said: "", courseCode: expectedName)
         }
 
         var payload: URL = staging.appendingPathComponent(expectedName)

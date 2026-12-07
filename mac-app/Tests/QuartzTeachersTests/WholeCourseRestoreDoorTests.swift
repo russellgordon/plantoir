@@ -232,8 +232,8 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
         let said: String = try XCTUnwrap(workspace.backupProblem, "the restored alert is shown")
         XCTAssertEqual(workspace.backupProblemTitle, RestoreWholeCourseWording.restoredTitle(course: "ICS3U"))
         let wording: [String: Any] = try XCTUnwrap(RestoreWholeCourseContractTests.block()["wording"] as? [String: Any])
-        let template: String = try XCTUnwrap(wording["picturesNotPutBack"] as? String, "the contract's sentence")
-        let expected: String = template.replacingOccurrences(of: "{PICTURES}", with: "\"unit 2/graph.png\"")
+        let template: String = try XCTUnwrap(wording["onePictureNotPutBack"] as? String, "the contract's sentence")
+        let expected: String = template.replacingOccurrences(of: "{PICTURE}", with: "\"unit 2/graph.png\"")
         XCTAssertTrue(said.contains(expected), said)
         let mechanism: [String] = ["shared", "store", "checksum", "list", "sweep", "_backup_", ".zip"]
         for word in mechanism {

@@ -1060,12 +1060,14 @@ extension ReferenceReplacerTests {
     /// picture's file from the store once the backup is written.
     func replaceWithASmallBackup(withoutThePicture: Bool) async throws -> String? {
         try prepareWorkingFolder()
-        // The picture is added after the course was locked, so it is not
-        // locked itself: writing a small backup of a LOCKED picture is
-        // 5b's to settle (see this piece's notes, "Left for the next piece").
+        // The course is locked holding its picture, as a reference course is
+        // (785b-5b0: a locked picture is kept and put back).
+        ReferenceLock.clearLock(at: oldURL)
         let mediaURL: URL = oldURL.appendingPathComponent("Media")
         try FileManager.default.createDirectory(at: mediaURL, withIntermediateDirectories: true)
         try SmallReferenceBackupFixture.diagram.write(to: mediaURL.appendingPathComponent("diagram.png"))
+        ReferenceLock.lock(courseDirectory: oldURL)
+        XCTAssertTrue(ReferenceLock.isLocked(mediaURL.appendingPathComponent("diagram.png")), "The picture is locked.")
         try stageTheNewCourse()
 
         var world: ReferenceReplacer.World = ReferenceReplacerTests.quietWorld()
