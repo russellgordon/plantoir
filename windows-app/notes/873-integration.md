@@ -1,0 +1,46 @@
+# #873 integration tree (2026-12-07)
+
+Branch `day07/integration-873`, made from `origin/issue/873-9d3f-the-menu-comes-back-when-the-copy-ends` (0e9722787, the top of the stack, based on 45c54a98e) with `origin/dev` (953673769) merged in with `--no-ff`. Nothing under `mac-app/` changed beyond what the merge brought.
+
+## What conflicted and how it was settled
+
+Two files, both under `contracts/`; every other file (PROGRESS.md, documentation, `NamedGapLedger.cs`, the Undo tests) merged on its own.
+
+- `contracts/README.md`, the census rows for #909 and #785. The stack rewrote the #909 row's last words to "**On Windows since #873**"; `dev` (785b) rewrote the #785 row (`shownNameCases`, `sweepRunsWhen`, `sweepCases` 38, `wording` 17 keys, the fourth trail event). Kept the stack's #909 row and `dev`'s #785 row.
+- `contracts/course-management.json` → `backups.restoreWholeCourse.reasonCases` and `reasonWhy`. The stack (873-7a) gave rows 1 to 3 `windows` forms and added a Windows sentence to `reasonWhy`; `dev` (785b-6b) added a fourth row ("the unpacker's own words, which name the backup's file, are not shown", error key `unpacker`, reason "it is damaged or incomplete") and a sentence about it to `reasonWhy`. Kept all four rows (row 3 with its `windows` form, row 4 as `dev` wrote it, no Windows form) and joined the two `reasonWhy` texts: the stack's whole text, then `dev`'s unpacker and disk-full sentences.
+
+## Held by name (Windows cannot run these until #912, small backups)
+
+All under `Reason912SmallBackupRestore` in `windows-app/Plantoir.Tests/NamedGapLedger.cs`; no made-up Windows answer.
+
+- `restoreWholeCourse.faultCases` 15: `dev` renamed it ("a small backup none of whose pictures can be found is refused before anything moves", fault key `smallBackupNoPicturesFound`, was `smallBackupMarker`). The existing #912 hold now names the new name, or `EveryHeldFaultCaseIsStillInTheContract` would fail.
+- `restoreWholeCourse.reasonCases` row 4, "the unpacker's own words, which name the backup's file, are not shown": a new ledger area `RestoreWholeCourseReasonCases`; `RestoreWholeCourseContractTests.EveryReasonCase` runs a held row through `HeldCaseStillStopsAtItsGap` (it must still stop at "an error Windows does not meet"), and the new fact `EveryHeldReasonCaseIsStillInTheContract` keeps the hold honest.
+- `restoreWholeCourse.wording.picturesNotPutBack` and `onePictureNotPutBack` (785b-6b's sentences for pictures not put back).
+
+Nothing else `dev` added reaches a Windows reader: `backups.sharedMedia` (`shownNameCases`, `sweepRunsWhen`, the new `sweepCases`, its 17 `wording` keys) has no reader on Windows (unrun, as before), and the trail event "backup could not be saved" was already held under #912 by `dev` itself.
+
+## Runs
+
+Once, VM A, at f06ce9219 (the merge plus the holds), after `refetch-runtime.ps1`: one build, then each class on its own (`vm-tools/guest/873-int-classes.ps1`, `--filter FullyQualifiedName~Plantoir.Tests.<Class>.`). Everything green, 615 of 615; nothing the merge broke beyond the holds above, and no product fault found.
+
+| Class | Passed |
+|---|---|
+| RestoreWholeCourseContractTests | 128 of 128 |
+| RestoreSettleTests | 52 of 52 |
+| RestoreRefusalContractTests | 18 of 18 |
+| RestoreRecordTests | 13 of 13 |
+| RestoreTrailTests | 11 of 11 |
+| RestoreKillTests | 33 of 33 (in the VM; the PC kill rows are the clerk's) |
+| WorkLeaseContractTests | 10 of 10 |
+| ContractTests | 30 of 30 |
+| NamedGapLedgerTests | 8 of 8 |
+| UndoWriterScanTests | 5 of 5 |
+| UndoOpKindsContractTests | 78 of 78 |
+| UndoStackContractTests | 125 of 125 |
+| DialogTitleScanTests | 7 of 7 |
+| QuestionDialogScanTests | 16 of 16 |
+| CourseBackupTests | 15 of 15 |
+| KeptCopiesTests | 8 of 8 |
+| "ModelTests": no class has that name; it is the file `ModelTests.cs`, whose other eleven classes were run (PreviewLease, ArchivedItem, SectionAdder, ArchiveRoundTrip, WindowMemoryCodec, CourseActivity, BuildFreshness, FolderContainer, CourseRenamer, UnitDayAndSectionIndex, ProblemReportEnvironment) | 58 of 58 |
+
+Not run here: the PC whole suite, the Mac gate (the merge changes `contracts/`; no Mac build was made on this tree), the UI classes.
