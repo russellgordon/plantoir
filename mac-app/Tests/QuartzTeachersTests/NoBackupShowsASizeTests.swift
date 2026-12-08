@@ -160,6 +160,85 @@ final class NoBackupShowsASizeTests: XCTestCase {
         XCTAssertFalse(prunedWhy.contains("space is shown"), "backups.teacherBackupsPrunedWhy still says the space is shown")
     }
 
+    // MARK: - No trail line names a size or how pictures are kept (785b-7, LOW 1)
+
+    /// The activity trail is something a teacher can open, and a problem
+    /// report carries it, so it follows the same rulings as the screens: no
+    /// backup's size, no reference course's size, and no word of how
+    /// pictures are kept (Russell, 2026-12-07). Each line keeps the course,
+    /// the backup's file name, counts, and the seconds a copy took. The
+    /// file name is taken out before the words are checked, because a
+    /// file name such as `…_shared-media.zip` is the file's own name, not a
+    /// sentence.
+    func testNoTrailLineNamesASizeOrHowPicturesAreKept() throws {
+        let smallBackupName: String = "ICS3U_backup_2026-09-01_120000_shared-media.zip"
+        let assistantBackupName: String = "ICS3U_backup_2026-09-01_120000_assistant-section1.zip"
+        let menuBackupName: String = "ICS3U_backup_2026-09-01_120000_menu-section1.zip"
+        let replacedBackupName: String = "ICS3U-2025_backup_2026-09-01_120000_replaced.zip"
+        let bigCount: Int64 = 4_100_000
+
+        var lines: [String] = []
+        lines.append(
+            ActivityTrail.assistantBackedUpLine(fileName: assistantBackupName, bytes: bigCount, seconds: 1.2)
+        )
+        lines.append(
+            ActivityTrail.sectionMenuBackedUpLine(
+                fileName: menuBackupName, bytes: bigCount, seconds: 1.2, inMenu: .section, noun: .class
+            )
+        )
+        lines.append(
+            ActivityTrail.backupKeptItsMediaOnceLine(
+                course: "ICS3U", backupFileName: smallBackupName, alreadyKept: 118, added: 2, bytesAdded: bigCount
+            )
+        )
+        let swept: SharedMediaStore.SweepResult = SharedMediaStore.SweepResult(
+            keptEverything: nil, filesDeleted: 3, bytesFreed: bigCount, listsRemoved: 2,
+            filesFoundUnneededForTheFirstTime: 0, leftoversRemoved: 1
+        )
+        lines.append(ActivityTrail.sharedMediaSweptLine(swept))
+        let keptReasons: [SharedMediaSweepRule.KeptEverything] = [
+            .aBackupCouldNotBeRead(smallBackupName),
+            .aListCouldNotBeRead(smallBackupName),
+            .theStoreIsBusy,
+        ]
+        for reason in keptReasons {
+            let keptAll: SharedMediaStore.SweepResult = SharedMediaStore.SweepResult(
+                keptEverything: reason, filesDeleted: 0, bytesFreed: 0, listsRemoved: 0,
+                filesFoundUnneededForTheFirstTime: 0
+            )
+            lines.append(ActivityTrail.sharedMediaSweptLine(keptAll))
+        }
+        lines.append(
+            ActivityTrail.backupMediaNotFoundLine(
+                course: "ICS3U", backupFileName: smallBackupName, missing: 2, listed: 120
+            )
+        )
+        let replaced: ReferenceReplacer.Replaced = ReferenceReplacer.Replaced(
+            folderName: "ICS3U-2025", displayCode: "ICS3U", group: "2025–26", backupFileName: replacedBackupName
+        )
+        lines.append(
+            ReferenceReplacer.trailLine(
+                for: replaced, source: "a test course", sections: 2, files: 943, pages: 120,
+                bytes: 489_000_000, oldCopyIsGone: true
+            )
+        )
+
+        let fileNames: [String] = [smallBackupName, assistantBackupName, menuBackupName, replacedBackupName]
+        let forbiddenWords: [String] = ["MB", "KB", "bytes", "shared", "store", "once", "list", "sweep"]
+        var findings: [String] = []
+        for line in lines {
+            var words: String = line
+            for fileName in fileNames {
+                words = words.replacingOccurrences(of: fileName, with: "")
+            }
+            for word in forbiddenWords where words.localizedCaseInsensitiveContains(word) {
+                findings.append("\"\(word)\" in: \(line)")
+            }
+        }
+        XCTAssertEqual(lines.count, 8, "A line function was not called")
+        XCTAssertEqual(findings, [], findings.joined(separator: "\n"))
+    }
+
     // MARK: - No reference door shows a course's size (785b-7)
 
     /// Import for Reference and Replace a Reference Course name no size of
