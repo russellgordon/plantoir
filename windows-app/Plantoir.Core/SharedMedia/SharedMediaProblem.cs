@@ -60,7 +60,47 @@ public sealed class SharedMediaProblem : Exception
     // ---- Computed properties -------------------------------------------------------
 
     /// <summary>The sentence a teacher reads: a contract template, filled.</summary>
-    public override string Message => throw new NotImplementedException();
+    public override string Message
+    {
+        get
+        {
+            switch (Case)
+            {
+                case SharedMediaProblemCase.NotASmallBackupName:
+                    return SharedMediaWording.NotASmallBackupName;
+                case SharedMediaProblemCase.NameAlreadyTaken:
+                    return SharedMediaWording.WithBackup(SharedMediaWording.NameAlreadyTaken, Named!);
+                case SharedMediaProblemCase.MediaUnreadable:
+                    return SharedMediaWording.WithPath(SharedMediaWording.MediaUnreadable, Named!);
+                case SharedMediaProblemCase.MediaNameCannotBeKept:
+                    return SharedMediaWording.WithPath(SharedMediaWording.MediaNameCannotBeKept, Named!);
+                case SharedMediaProblemCase.MediaChangedWhileBeingSaved:
+                    return SharedMediaWording.WithPath(SharedMediaWording.MediaChangedWhileBeingSaved, Named!);
+                case SharedMediaProblemCase.StoreCopyDidNotMatch:
+                    return SharedMediaWording.WithPath(SharedMediaWording.CopyDidNotMatch, Named!);
+                case SharedMediaProblemCase.MediaHasTooManyEntries:
+                    return SharedMediaWording.WithCount(SharedMediaWording.TooManyEntries, Count);
+                case SharedMediaProblemCase.CouldNotSave:
+                    return SharedMediaWording.CouldNotSave;
+                case SharedMediaProblemCase.BackupFolderUnreadable:
+                    return SharedMediaWording.BackupFolderUnreadable;
+                case SharedMediaProblemCase.BackupDidNotReadBack:
+                    return SharedMediaWording.BackupDidNotReadBack;
+                case SharedMediaProblemCase.RestoreFolderUnreadable:
+                    return SharedMediaWording.RestoreFolderUnreadable;
+                case SharedMediaProblemCase.CouldNotMakeAFolder:
+                    return SharedMediaWording.WithPath(SharedMediaWording.CouldNotMakeAFolder, Named!);
+                case SharedMediaProblemCase.ListUnreadable:
+                    return SharedMediaWording.WithBackup(SharedMediaWording.ListUnreadable, Named!);
+                case SharedMediaProblemCase.CouldNotKeepForUndo:
+                    return SharedMediaWording.CouldNotKeepForUndo;
+                case SharedMediaProblemCase.MediaNotPutBack:
+                    return SharedMediaWording.WithBackup(SharedMediaWording.MediaNotPutBack, Named!);
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(Case), Case, null);
+            }
+        }
+    }
 
     // ---- Initializer ---------------------------------------------------------------
 
