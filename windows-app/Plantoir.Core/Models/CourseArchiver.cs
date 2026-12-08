@@ -172,8 +172,17 @@ public static class CourseArchiver
     /// decided here for both callers, <see cref="SafetyCopyBlockedException"/>
     /// naming that file. Every other failure leaves as it always has.
     /// </summary>
-    public static string SafetyCopyBeforeRestoring(Course course, string coursesDirectory) =>
-        ArchiveCourseWithoutRemoving(course, coursesDirectory);
+    public static string SafetyCopyBeforeRestoring(Course course, string coursesDirectory)
+    {
+        try
+        {
+            return ArchiveCourseWithoutRemoving(course, coursesDirectory);
+        }
+        catch (FileHeldOpenException held)
+        {
+            throw new SafetyCopyBlockedException(course.Code, Path.GetFileName(held.FilePath));
+        }
+    }
 
     /// <summary>
     /// Archive a whole course, then remove its folder — with the delete that
@@ -435,8 +444,17 @@ public static class CourseArchiver
         foreach (string file in Directory.EnumerateFiles(folderPath))
         {
             if (ExcludedFromArchives.Contains(Path.GetFileName(file))) continue;   // .DS_Store
-            archive.CreateEntryFromFile(file, entryPrefix + "/" + Path.GetFileName(file),
-                                        CompressionLevel.Optimal);
+            try
+            {
+                archive.CreateEntryFromFile(file, entryPrefix + "/" + Path.GetFileName(file),
+                                            CompressionLevel.Optimal);
+            }
+            catch (IOException error) when (HeldFiles.IsSharingViolation(error))
+            {
+                // The file the zip was reading when another program's hold refused it (#873 R5w): known here,
+                // never parsed from the system's message. The same words and code as before for every caller.
+                throw new FileHeldOpenException(file, error);
+            }
         }
         foreach (string sub in Directory.EnumerateDirectories(folderPath))
         {
@@ -465,4 +483,25 @@ public sealed class SafetyCopyBlockedException(string courseCode, string fileNam
 
     /// <summary>The held file's own name, never its path.</summary>
     public string FileName { get; } = fileName;
+}
+
+/// <summary>
+/// The zip could not read <see cref="FilePath"/> because another program holds
+/// it open (#873 R5w). The system's own message and code are kept, so a caller
+/// that says <c>Message</c> says exactly what it said before.
+/// </summary>
+public sealed class FileHeldOpenException : IOException
+{
+    // MARK: - Stored properties
+
+    /// <summary>The full path of the held file, as the zip was reading it.</summary>
+    public string FilePath { get; }
+
+    // MARK: - Initializer
+
+    public FileHeldOpenException(string filePath, IOException error) : base(error.Message, error)
+    {
+        FilePath = filePath;
+        HResult = error.HResult;
+    }
 }

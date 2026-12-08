@@ -60,6 +60,12 @@ public static class MenuSectionRestore
             return new Result(OneSectionRestoreWording.DoneTitle(sectionNumber, item.CourseCode),
                 OneSectionRestoreWording.Done(sectionNumber, item.WhenDescription, outcome), true, archive);
         }
+        catch (SafetyCopyBlockedException blocked)
+        {
+            // A file of the course held open by another program refused the safety copy (#873 R5w, ruling 9): the
+            // same alert as the whole course's, titled with the course code; nothing archived, nothing moved.
+            return new Result(RestoreWholeCourseWording.NotRestoredTitle(item.CourseCode), blocked.Message, false, null, blocked.FileName);
+        }
         catch (Exception error)
         {
             return new Result(refusedTitle, error.Message, false, archive);

@@ -2086,6 +2086,14 @@ public sealed partial class SidebarPane : UserControl
             if (result.Finished) Workspace.Selection = new SidebarSelection.SectionItem(item.CourseCode, section);
             _window.ApplyState();
         }
+        // A file of the course held open by another program refused the safety copy (#873 R5w, ruling 9): the
+        // whole course's alert; Try Again runs Restore Section N again with the same backup, with no question.
+        if (result.HeldFile is not null)
+        {
+            if (await AskToTryAgainAfterAHeldFile(result.Title, result.Message))
+                await RestoreOneSection(section, item, facts);
+            return;
+        }
         // The finished, refused or stopped-part-way sentence: the last is the
         // only place the teacher is told where the set-aside files are, so it
         // waits for a dialog opened meanwhile rather than being dropped.
@@ -2131,6 +2139,14 @@ public sealed partial class SidebarPane : UserControl
             Workspace.Selection = new SidebarSelection.CourseItem(item.CourseCode);
             _window.ApplyState();
             kept = RestoreWholeCourseWording.WhatWasKept(restored, item.CourseCode);
+        }
+        catch (SafetyCopyBlockedException blocked)
+        {
+            // A file of the course held open by another program refused the safety copy (#873 R5w, Russell's ruling
+            // 5): nothing moved; Try Again runs this same restore from the same backup at once, with no question.
+            if (await AskToTryAgainAfterAHeldFile(RestoreWholeCourseWording.NotRestoredTitle(item.CourseCode), blocked.Message))
+                await RestoreWholeCourse(item);
+            return;
         }
         catch (Exception error)
         {
@@ -2571,6 +2587,27 @@ public sealed partial class SidebarPane : UserControl
     }
 
     /// <summary>A sentence with OK. <paramref name="waitForTheSlot"/>: shown once no other dialog holds the slot (<see cref="ShowWhenTheSlotIsFree"/>), never dropped.</summary>
+    /// <summary>
+    /// The alert of a restore whose safety copy a file open in another program
+    /// refused (#873 R5w, Russell's rulings 5 and 9), one for the whole course
+    /// and Restore Section N: <c>notRestoredTitle</c>, the sentence naming the
+    /// file, Try Again (the default, Enter) and Cancel (Escape). Waits for the
+    /// window's one slot rather than being dropped. True when Try Again was chosen.
+    /// </summary>
+    private async Task<bool> AskToTryAgainAfterAHeldFile(string title, string message)
+    {
+        var dialog = new ContentDialog
+        {
+            Title = title,
+            Content = message,
+            PrimaryButtonText = RestoreWholeCourseWording.TryAgainButton,
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        // folder-check: not needed — the restore Try Again runs asks its own questions of the folder.
+        return await ShowWhenTheSlotIsFree(dialog) == ContentDialogResult.Primary;
+    }
+
     private async Task ShowError(string title, string message, bool waitForTheSlot = false, List<string>? setAsideFolders = null)
     {
         var dialog = new ContentDialog
