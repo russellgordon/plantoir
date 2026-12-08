@@ -1,0 +1,26 @@
+ROW 1 the rename branch removed from the function | file mac-app/QuartzTeachers/Views/SidebarView.swift | class FolderRenameGreysRowMenuTests | exit 65 | restored byte for byte: True
+    /Users/russellgordon/plantoir/wt-1067-M2/mac-app/Tests/QuartzTeachersTests/FolderRenameGreysRowMenuTests.swift:20: error: -[QuartzTeachersTests.FolderRenameGreysRowMenuTests testARenameGreysTheGroupWithTheRenameLine] : XCTAssertEqual failed: ("nil") is not equal to ("Optional("Available once the fol
+    Test Case '-[QuartzTeachersTests.FolderRenameGreysRowMenuTests testARenameGreysTheGroupWithTheRenameLine]' failed (0.588 seconds).
+    /Users/russellgordon/plantoir/wt-1067-M2/mac-app/Tests/QuartzTeachersTests/FolderRenameGreysRowMenuTests.swift:27: error: -[QuartzTeachersTests.FolderRenameGreysRowMenuTests testTheRenameIsAskedBeforeTheDeploy] : XCTAssertEqual failed: ("Optional("Available once deploy completed")") is not equal to 
+    Test Case '-[QuartzTeachersTests.FolderRenameGreysRowMenuTests testTheRenameIsAskedBeforeTheDeploy]' failed (0.001 seconds).
+    	 Executed 6 tests, with 2 failures (0 unexpected) in 0.595 (0.597) seconds
+    	 Executed 6 tests, with 2 failures (0 unexpected) in 0.595 (0.597) seconds
+    	 Executed 6 tests, with 2 failures (0 unexpected) in 0.595 (0.597) seconds
+ROW 2 the deploy asked before the rename | file mac-app/QuartzTeachers/Views/SidebarView.swift | class FolderRenameGreysRowMenuTests | exit 65 | restored byte for byte: True
+    /Users/russellgordon/plantoir/wt-1067-M2/mac-app/Tests/QuartzTeachersTests/FolderRenameGreysRowMenuTests.swift:27: error: -[QuartzTeachersTests.FolderRenameGreysRowMenuTests testTheRenameIsAskedBeforeTheDeploy] : XCTAssertEqual failed: ("Optional("Available once deploy completed")") is not equal to 
+    Test Case '-[QuartzTeachersTests.FolderRenameGreysRowMenuTests testTheRenameIsAskedBeforeTheDeploy]' failed (0.482 seconds).
+    	 Executed 6 tests, with 1 failure (0 unexpected) in 0.489 (0.490) seconds
+    	 Executed 6 tests, with 1 failure (0 unexpected) in 0.489 (0.490) seconds
+    	 Executed 6 tests, with 1 failure (0 unexpected) in 0.489 (0.491) seconds
+ROW 3 the Undo item left on .disabled(deploying) | file mac-app/QuartzTeachers/Views/SidebarView.swift | class FolderRenameGreysRowMenuTests | exit 65 | restored byte for byte: True
+    /Users/russellgordon/plantoir/wt-1067-M2/mac-app/Tests/QuartzTeachersTests/FolderRenameGreysRowMenuTests.swift:74: error: -[QuartzTeachersTests.FolderRenameGreysRowMenuTests testTheSectionMenuGreysTheThreeByTheOneReason] : XCTAssertEqual failed: (".disabled(isBeingDeployed(course))") is not equal to
+    Test Case '-[QuartzTeachersTests.FolderRenameGreysRowMenuTests testTheSectionMenuGreysTheThreeByTheOneReason]' failed (0.102 seconds).
+    	 Executed 6 tests, with 1 failure (0 unexpected) in 0.108 (0.109) seconds
+    	 Executed 6 tests, with 1 failure (0 unexpected) in 0.108 (0.109) seconds
+    	 Executed 6 tests, with 1 failure (0 unexpected) in 0.108 (0.109) seconds
+ROW 4 the Links item left on .disabled(deploying) | file mac-app/QuartzTeachers/Views/SidebarView.swift | class FolderRenameGreysRowMenuTests | exit 65 | restored byte for byte: True
+    /Users/russellgordon/plantoir/wt-1067-M2/mac-app/Tests/QuartzTeachersTests/FolderRenameGreysRowMenuTests.swift:74: error: -[QuartzTeachersTests.FolderRenameGreysRowMenuTests testTheSectionMenuGreysTheThreeByTheOneReason] : XCTAssertEqual failed: (".disabled(isBeingDeployed(course))") is not equal to
+    Test Case '-[QuartzTeachersTests.FolderRenameGreysRowMenuTests testTheSectionMenuGreysTheThreeByTheOneReason]' failed (0.107 seconds).
+    	 Executed 6 tests, with 1 failure (0 unexpected) in 0.112 (0.113) seconds
+    	 Executed 6 tests, with 1 failure (0 unexpected) in 0.112 (0.114) seconds
+    	 Executed 6 tests, with 1 failure (0 unexpected) in 0.112 (0.114) seconds
