@@ -44,6 +44,7 @@ For the clerk: each row in place, built, run, the failing line named, then the f
 - Exact text (once in the file): `                            pages: course.pageCount`
 - Change: replace it with `                            pages: course.pageCount + Int(ReferenceImportWording.size(course.byteCount).count) * 0`
 - Red: `NoBackupShowsASizeTests.testTheReferenceDoorsNameNoCourseSize` ("ImportCoursesForReferenceSheet.swift:… holds ReferenceImportWording.size(").
+- What it proves (review 1, LOW 4, added 2026-12-08, not re-run): M6 proves the token scan only, not that a size shown on the row goes red; the row's guard is `ReferenceImportTests`, which compares the row's words (`courseSectionsAndPages`) with the contract.
 
 ## M7: the Replace question's row carries a size again
 

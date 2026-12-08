@@ -1048,7 +1048,7 @@ nonisolated enum ActivityTrail {
         /// after the warning (#572): its folder, the code it shows and its
         /// group, where the new one came from (made from the ready-made
         /// pages, a copy of a live course, or an import, by folder or zip
-        /// name), what the old one held (sections, files, pages, size) and
+        /// name), what the old one held (sections, files, pages; no size, 785b-7) and
         /// the backup's FILE NAME, which is how it comes back. Never a page.
         case referenceCourseReplaced = "reference course replaced"
 
@@ -1128,10 +1128,10 @@ nonisolated enum ActivityTrail {
 
         /// A backup Plantoir made on its own was saved small, its Media
         /// files kept once in the working folder's shared store (#785).
-        /// Carries the course, the backup's FILE NAME, how many Media files
-        /// were already kept, how many were added and their size. Never a
-        /// Media file's name. It dates when the store grew, which is what
-        /// "my disk filled up" is answered by.
+        /// Carries the course, the backup's FILE NAME, how many pictures
+        /// were already saved and how many were added: no size and no word
+        /// of how they are kept, since a teacher can open the trail (785b-7).
+        /// Never a Media file's name. It dates when the store grew.
         case backupKeptItsMediaOnce = "backup kept its Media files once"
 
         /// A backup that keeps its Media files once could not be saved, for a
@@ -1141,11 +1141,10 @@ nonisolated enum ActivityTrail {
         /// never carries. Never a Media file's name is put there by Plantoir.
         case backupCouldNotBeSaved = "backup could not be saved"
 
-        /// The shared Media store was swept (#785): how many files no
-        /// backup needs were removed and their size, how many lists that
-        /// kept nothing were removed; or that EVERYTHING was kept, and why
-        /// (a backup or a list could not be read, a backup or restore was
-        /// using the store). Never a Media file's name. It is the only line
+        /// The shared Media store was swept (#785): how many pictures no
+        /// backup needs were removed; or that none were, and why (a backup
+        /// or a file could not be read). No size and no word of how pictures
+        /// are kept (785b-7). Never a Media file's name. It is the only line
         /// that answers "the pictures of an old backup are gone".
         case sharedMediaSwept = "shared backup Media swept"
 
@@ -1536,8 +1535,8 @@ nonisolated enum ActivityTrail {
         case howITeachPageStarted = "How I Teach page started"
         /// The assistant saved a copy of a course (#351) — its first write in
         /// a conversation, or the `back_up_course` tool: the course, the
-        /// section the copy is named for, the backup's FILE NAME, its size
-        /// and how long it took; or that it could not, and why. Answers "the
+        /// section the copy is named for, the backup's FILE NAME and how
+        /// long it took (no size, 785b-7); or that it could not, and why. Answers "the
         /// window hung after I approved" and "where did this zip come from".
         /// The once-per-conversation reuse writes nothing: one line per real
         /// zip.
@@ -1665,8 +1664,8 @@ nonisolated enum ActivityTrail {
         /// is written by the conversation, which the menu does not have.
         case ranFromAMenu = "ran from a menu"
         /// The copy of a course the Section menu saves before each change it
-        /// makes (#457's ruling): the backup's FILE NAME, its size and how
-        /// long it took, or that it could not and why. The menu's own line,
+        /// makes (#457's ruling): the backup's FILE NAME and how long it
+        /// took (no size, 785b-7), or that it could not and why. The menu's own line,
         /// not the assistant's: a teacher who declined the assistant never
         /// had a chat for it to be "before".
         case sectionMenuBackedUpACourse = "section menu backed up a course"
@@ -2030,13 +2029,13 @@ nonisolated enum ActivityTrail {
 
     /// The words for `assistantBackedUpACourse`: the copy's file name — a
     /// course code, a moment and who made it, never anything written on a
-    /// page — its size in megabytes and the seconds it took, one decimal
-    /// each, so a reader can tell 0.4 s from two minutes without a threshold
-    /// anybody had to guess.
-    static func assistantBackedUpLine(fileName: String, bytes: Int64, seconds: Double) -> String {
-        let megabytes: String = String(format: "%.1f", Double(bytes) / 1_000_000)
+    /// page — and the seconds it took, one decimal, so a reader can tell
+    /// 0.4 s from two minutes without a threshold anybody had to guess. No
+    /// size: no backup shows one, and a teacher can open the trail (#785,
+    /// 785b-7; Russell, 2026-12-07).
+    static func assistantBackedUpLine(fileName: String, seconds: Double) -> String {
         let took: String = String(format: "%.1f", seconds)
-        return "assistant backed up the course as \(fileName) (\(megabytes) MB, \(took) s)"
+        return "assistant backed up the course as \(fileName) (\(took) s)"
     }
 
     /// The words for an assistant backup that could not be made.
@@ -2050,12 +2049,11 @@ nonisolated enum ActivityTrail {
     /// course's menu bar gives it (Meetings in a club). The event keeps its
     /// name from before the split.
     static func sectionMenuBackedUpLine(
-        fileName: String, bytes: Int64, seconds: Double, inMenu: SubjectMenuLayout.Menu, noun: ClassNoun
+        fileName: String, seconds: Double, inMenu: SubjectMenuLayout.Menu, noun: ClassNoun
     ) -> String {
-        let megabytes: String = String(format: "%.1f", Double(bytes) / 1_000_000)
         let took: String = String(format: "%.1f", seconds)
         let menu: String = SubjectMenuLayout.title(of: inMenu, noun: noun)
-        return "the \(menu) menu backed up the course as \(fileName) (\(megabytes) MB, \(took) s)"
+        return "the \(menu) menu backed up the course as \(fileName) (\(took) s)"
     }
 
     /// The words for a menu backup that could not be made.

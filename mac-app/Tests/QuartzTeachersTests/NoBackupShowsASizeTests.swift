@@ -32,8 +32,11 @@ final class NoBackupShowsASizeTests: XCTestCase {
     /// what they take.
     func testTheDeleteQuestionNamesNoSize() throws {
         let root: URL = try makeWorkingFolder()
-        _ = try makeBackup(named: "ICS3U_backup_2026-09-01_120000.zip", course: "ICS3U", in: root)
-        _ = try makeBackup(named: "ICS3U_backup_2026-09-02_120000.zip", course: "ICS3U", in: root)
+        // Each zip is 5 MB on disk, so a size, if one were shown, would read
+        // "5 MB" for one and "10 MB" for both (785b-7 review 1, LOW 5: with
+        // 1-byte zips those two asserts could not fail).
+        _ = try makeBackup(named: "ICS3U_backup_2026-09-01_120000.zip", course: "ICS3U", in: root, bytes: 5_000_000)
+        _ = try makeBackup(named: "ICS3U_backup_2026-09-02_120000.zip", course: "ICS3U", in: root, bytes: 5_000_000)
         let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
         model.chooseWorkspace(at: root)
 
@@ -44,7 +47,7 @@ final class NoBackupShowsASizeTests: XCTestCase {
         )
 
         let together: String = ByteCountFormatter.string(fromByteCount: 10_000_000, countStyle: .file)
-        let one: String = ByteCountFormatter.string(fromByteCount: 1_000_000, countStyle: .file)
+        let one: String = ByteCountFormatter.string(fromByteCount: 5_000_000, countStyle: .file)
         XCTAssertFalse(message.contains("take"), message)
         XCTAssertFalse(message.contains(together), message)
         XCTAssertFalse(message.contains(one), message)
@@ -179,16 +182,16 @@ final class NoBackupShowsASizeTests: XCTestCase {
 
         var lines: [String] = []
         lines.append(
-            ActivityTrail.assistantBackedUpLine(fileName: assistantBackupName, bytes: bigCount, seconds: 1.2)
+            ActivityTrail.assistantBackedUpLine(fileName: assistantBackupName, seconds: 1.2)
         )
         lines.append(
             ActivityTrail.sectionMenuBackedUpLine(
-                fileName: menuBackupName, bytes: bigCount, seconds: 1.2, inMenu: .section, noun: .class
+                fileName: menuBackupName, seconds: 1.2, inMenu: .section, noun: .class
             )
         )
         lines.append(
             ActivityTrail.backupKeptItsMediaOnceLine(
-                course: "ICS3U", backupFileName: smallBackupName, alreadyKept: 118, added: 2, bytesAdded: bigCount
+                course: "ICS3U", backupFileName: smallBackupName, alreadyKept: 118, added: 2
             )
         )
         let swept: SharedMediaStore.SweepResult = SharedMediaStore.SweepResult(
@@ -219,7 +222,7 @@ final class NoBackupShowsASizeTests: XCTestCase {
         lines.append(
             ReferenceReplacer.trailLine(
                 for: replaced, source: "a test course", sections: 2, files: 943, pages: 120,
-                bytes: 489_000_000, oldCopyIsGone: true
+                oldCopyIsGone: true
             )
         )
 
@@ -235,7 +238,7 @@ final class NoBackupShowsASizeTests: XCTestCase {
                 findings.append("\"\(word)\" in: \(line)")
             }
         }
-        XCTAssertEqual(lines.count, 8, "A line function was not called")
+        XCTAssertEqual(lines.count, 9, "A line function was not called")
         XCTAssertEqual(findings, [], findings.joined(separator: "\n"))
     }
 
@@ -312,11 +315,13 @@ final class NoBackupShowsASizeTests: XCTestCase {
         return root
     }
 
-    private func makeBackup(named name: String, course: String, in root: URL) throws -> URL {
+    /// A stand-in backup of `bytes` bytes (one byte unless a test needs
+    /// a size that would show).
+    private func makeBackup(named name: String, course: String, in root: URL, bytes: Int = 1) throws -> URL {
         let folder: URL = root.appendingPathComponent("courses/_backups/\(course)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url: URL = folder.appendingPathComponent(name)
-        FileManager.default.createFile(atPath: url.path, contents: Data([0]))
+        FileManager.default.createFile(atPath: url.path, contents: Data(count: bytes))
         return url
     }
 }

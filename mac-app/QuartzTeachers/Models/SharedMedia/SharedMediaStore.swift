@@ -580,7 +580,7 @@ nonisolated struct SharedMediaStore: Sendable {
                 .backupKeptItsMediaOnce,
                 ActivityTrail.backupKeptItsMediaOnceLine(
                     course: courseCode, backupFileName: zipName,
-                    alreadyKept: alreadyKept, added: added, bytesAdded: bytesAdded
+                    alreadyKept: alreadyKept, added: added
                 )
             )
             return Written(

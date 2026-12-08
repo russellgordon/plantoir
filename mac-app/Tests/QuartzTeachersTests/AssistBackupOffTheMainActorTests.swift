@@ -247,7 +247,7 @@ final class AssistBackupOffTheMainActorTests: XCTestCase {
 
     // MARK: - The trail
 
-    func testOneTrailLinePerRealCopyWithItsNameSizeAndTime() async throws {
+    func testOneTrailLinePerRealCopyWithItsNameAndTime() async throws {
         let made: AssistFixture.Made = try makeRunner()
         _ = await publish("Unit 1, Day 1", on: made.runner)
         let backupName: String = try XCTUnwrap(made.runner.conversationBackupURL?.lastPathComponent)
@@ -256,7 +256,7 @@ final class AssistBackupOffTheMainActorTests: XCTestCase {
         XCTAssertEqual(lines.count, 1, trail())
         let line: String = try XCTUnwrap(lines.first)
         XCTAssertTrue(line.contains("ICS3U/1 · assistant backed up the course as \(backupName) ("), line)
-        XCTAssertNotNil(line.range(of: #"\(\d+\.\d MB, \d+\.\d s\)$"#, options: .regularExpression), line)
+        XCTAssertNotNil(line.range(of: #"\(\d+\.\d s\)$"#, options: .regularExpression), line)
 
         // Reusing the conversation's copy makes no zip, so it writes nothing.
         _ = await publish("Unit 1, Day 2", on: made.runner)
@@ -268,9 +268,9 @@ final class AssistBackupOffTheMainActorTests: XCTestCase {
         XCTAssertEqual(
             ActivityTrail.assistantBackedUpLine(
                 fileName: "EXC2O_backup_2026-09-26_101500_assistant-section1.zip",
-                bytes: 3_240_000, seconds: 0.44
+                seconds: 0.44
             ),
-            "assistant backed up the course as EXC2O_backup_2026-09-26_101500_assistant-section1.zip (3.2 MB, 0.4 s)"
+            "assistant backed up the course as EXC2O_backup_2026-09-26_101500_assistant-section1.zip (0.4 s)"
         )
     }
 

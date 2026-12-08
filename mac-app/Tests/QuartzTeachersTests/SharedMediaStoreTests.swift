@@ -881,7 +881,7 @@ final class SharedMediaStoreTests: XCTestCase {
         store.sweep()
 
         let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
-        XCTAssertTrue(trail.contains("keeping its Media files once"), trail)
+        XCTAssertTrue(trail.contains("pictures already saved"), trail)
         XCTAssertTrue(trail.contains("could not be found"), trail)
         XCTAssertTrue(trail.contains("removed"), trail)
         for file in written.list.media {
