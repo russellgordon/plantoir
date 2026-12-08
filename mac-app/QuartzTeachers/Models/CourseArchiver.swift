@@ -448,17 +448,34 @@ enum CourseArchiver {
     /// that is not a `SharedMediaStore.Problem` (`zip`'s, the system's).
     /// A failure that names a picture or a count is not.
     nonisolated static func isAPlainBackUpFailure(_ error: Error) -> Bool {
+        guard let problem = error as? SharedMediaStore.Problem else {
+            return true
+        }
+        if case .couldNotSave = problem {
+            return true
+        }
         return false
     }
 
-    /// The title and message of the alert a failed Back Up Now shows.
+    /// The title and message of the alert a failed Back Up Now shows: the
+    /// approved pair for the plain failure (#785 MP3, Russell's ruling 9
+    /// of 2026-12-07), and otherwise "Could not back up {CODE}" over the
+    /// failure's own sentence, which names a picture or a count.
     @MainActor
     static func alertForAFailedBackUpNow(
         courseCode: String,
         displayCode: String,
         error: Error
     ) -> (title: String, message: String) {
+        // Said first, whatever the failure: it writes the trail line for an
+        // error that is not the store's, as before.
         let sentence: String = sentenceForAFailedBackUp(courseCode: courseCode, error: error)
+        if isAPlainBackUpFailure(error) {
+            return (
+                title: SharedMediaWording.backupCouldNotBeSavedTitle,
+                message: SharedMediaWording.backupCouldNotBeSaved
+            )
+        }
         return (title: BackupProblemTitle.backingUp(displayCode), message: sentence)
     }
 
