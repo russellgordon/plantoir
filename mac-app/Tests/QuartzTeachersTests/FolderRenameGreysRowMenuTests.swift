@@ -43,21 +43,13 @@ final class FolderRenameGreysRowMenuTests: XCTestCase {
     /// three items is greyed by the one reason; the deploy's line is shown
     /// only through the function.
     func testTheSectionMenuGreysTheThreeByTheOneReason() throws {
-        let views: URL = TextFieldStyleScanTests.viewsURL()
-        let source: String = try String(contentsOf: views.appendingPathComponent("SidebarView.swift"), encoding: .utf8)
-        guard let start = source.range(of: "func startOfYearItems(course: Course, sectionNumber: Int) -> some View {") else {
-            return XCTFail("startOfYearItems is no longer written this way")
-        }
-        let rest: Substring = source[start.upperBound...]
-        guard let end = rest.range(of: "\n    }\n") else {
-            return XCTFail("the end of startOfYearItems was not found")
-        }
-        let body: String = String(rest[..<end.lowerBound])
-
+        let body: String = try FolderRenameGreysRowMenuTests.startOfYearItemsBody()
         XCTAssertTrue(body.contains("SidebarView.whyTheStartOfYearGroupWaits("), body)
         XCTAssertTrue(body.contains("renaming: workspace.isRenamingAFolder(course.code)"), body)
         XCTAssertTrue(body.contains("deploying: isBeingDeployed(course)"), body)
-        XCTAssertTrue(body.contains("if let reason {\n            Text(reason)\n        }"), body)
+        XCTAssertTrue(
+            FolderRenameGreysRowMenuTests.withSpacesCollapsed(body).contains("if let reason { Text(reason) }"), body
+        )
 
         let identifiers: [String] = [
             "\"startOfYear-\\(course.code)-section\\(sectionNumber)\"",
@@ -78,11 +70,44 @@ final class FolderRenameGreysRowMenuTests: XCTestCase {
         }
     }
 
-    /// The deploy's line is no longer shown directly in the sidebar: only
-    /// the function answers it, so the rename line can take its place.
+    /// The deploy's line is no longer shown directly in the section menu's
+    /// group: only the function answers it, so the rename line can take its
+    /// place.
     func testTheDeployLineIsNotShownBesideTheReason() throws {
+        let body: String = try FolderRenameGreysRowMenuTests.startOfYearItemsBody()
+        XCTAssertFalse(body.contains("CourseActivity.availableOnceDeployCompleted"), body)
+    }
+
+    // MARK: - Functions: helpers
+
+    /// The body of `startOfYearItems`, found by matching its braces, so a
+    /// reindent of the sidebar does not break the scan.
+    static func startOfYearItemsBody() throws -> String {
         let views: URL = TextFieldStyleScanTests.viewsURL()
         let source: String = try String(contentsOf: views.appendingPathComponent("SidebarView.swift"), encoding: .utf8)
-        XCTAssertFalse(source.contains("Text(CourseActivity.availableOnceDeployCompleted)"))
+        let body: String = SheetConventionScanTests.functionBody(named: "startOfYearItems", in: source)
+        if body.isEmpty {
+            XCTFail("startOfYearItems was not found in SidebarView.swift")
+        }
+        return body
+    }
+
+    /// The text with every run of spaces, tabs and line breaks made one
+    /// space, so a comparison does not depend on indentation.
+    static func withSpacesCollapsed(_ text: String) -> String {
+        var collapsed: String = ""
+        var lastWasSpace: Bool = false
+        for character in text {
+            if character.isWhitespace {
+                if !lastWasSpace {
+                    collapsed.append(" ")
+                }
+                lastWasSpace = true
+            } else {
+                collapsed.append(character)
+                lastWasSpace = false
+            }
+        }
+        return collapsed
     }
 }

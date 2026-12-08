@@ -1,6 +1,14 @@
 import XCTest
 @testable import QuartzTeachers
 
+/// A box `withObservationTracking`'s `@Sendable` change handler can write to.
+private final class RenameNoticeBox: @unchecked Sendable {
+
+    // MARK: - Stored properties
+
+    var happened: Bool = false
+}
+
 /// The menu bar greys Get Ready for the Start of the Year…, its Undo,
 /// Publish Pages That Links Lead To… and Copy a Page… while a Rename Folder
 /// holds the selected course (#1067, Russell 2026-12-07: "Yes, grey them
@@ -36,6 +44,35 @@ final class FolderRenameGreysMenuBarTests: XCTestCase {
 
         CourseActivity.endFolderRename(claim)
         XCTAssertFalse(workspace.isRenamingAFolder("ICS3U"), "live again the moment the rename ends")
+    }
+
+    /// The menu bar redraws when the rename begins and when it ends: reading
+    /// the fact the sidebar hands it registers a dependency on the claim, so
+    /// a change is announced at once. Judged with `withObservationTracking`,
+    /// the mechanism SwiftUI itself uses, with no wait and no poll: the
+    /// change handler runs synchronously as the claim changes.
+    func testReadingTheFactRedrawsWhenTheClaimBeginsAndEnds() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+
+        let noticedTheStart: RenameNoticeBox = RenameNoticeBox()
+        withObservationTracking {
+            _ = workspace.isRenamingAFolder("ICS3U")
+        } onChange: {
+            noticedTheStart.happened = true
+        }
+        let claim: CourseActivity.FolderRenameRecord = try XCTUnwrap(RestoreDuringAFolderRenameTests.claim(workspace))
+        XCTAssertTrue(noticedTheStart.happened, "the menu bar is told when the rename begins")
+
+        let noticedTheEnd: RenameNoticeBox = RenameNoticeBox()
+        withObservationTracking {
+            _ = workspace.isRenamingAFolder("ICS3U")
+        } onChange: {
+            noticedTheEnd.happened = true
+        }
+        CourseActivity.endFolderRename(claim)
+        XCTAssertTrue(noticedTheEnd.happened, "the menu bar is told the moment the rename ends")
     }
 
     /// The sidebar sets the fact from that question, for the selected
