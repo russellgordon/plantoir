@@ -114,7 +114,7 @@ public sealed class UnfinishedRestoreAlert
     public static List<List<string>> RevealGroups(IReadOnlyList<string> folders)
     {
         var groups = new List<List<string>>();
-        if (folders.Count > 1 && ShareOneParent(folders) && false)
+        if (folders.Count > 1 && ShareOneParent(folders))
         {
             groups.Add(new List<string>(folders));
             return groups;
