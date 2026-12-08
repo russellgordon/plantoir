@@ -2550,8 +2550,11 @@ class WorkspaceModel {
         do {
             try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: .teacherPressedBackUp)
         } catch {
-            backupProblemTitle = BackupProblemTitle.backingUp(course.displayCode)
-            backupProblem = CourseArchiver.sentenceForAFailedBackUp(courseCode: course.code, error: error)
+            let alert: (title: String, message: String) = CourseArchiver.alertForAFailedBackUpNow(
+                courseCode: course.code, displayCode: course.displayCode, error: error
+            )
+            backupProblemTitle = alert.title
+            backupProblem = alert.message
             return
         }
         isShowingBackups = true

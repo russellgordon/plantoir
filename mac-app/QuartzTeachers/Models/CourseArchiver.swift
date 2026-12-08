@@ -443,6 +443,25 @@ enum CourseArchiver {
         return SharedMediaWording.couldNotSave
     }
 
+    /// Whether a failed Back Up Now is the plain failure, with no more
+    /// specific sentence to say: the store's `couldNotSave`, or any error
+    /// that is not a `SharedMediaStore.Problem` (`zip`'s, the system's).
+    /// A failure that names a picture or a count is not.
+    nonisolated static func isAPlainBackUpFailure(_ error: Error) -> Bool {
+        return false
+    }
+
+    /// The title and message of the alert a failed Back Up Now shows.
+    @MainActor
+    static func alertForAFailedBackUpNow(
+        courseCode: String,
+        displayCode: String,
+        error: Error
+    ) -> (title: String, message: String) {
+        let sentence: String = sentenceForAFailedBackUp(courseCode: courseCode, error: error)
+        return (title: BackupProblemTitle.backingUp(displayCode), message: sentence)
+    }
+
     /// A backup's name no other backup of the course already has.
     ///
     /// Stamped to the second, so two copies saved within one second — the
