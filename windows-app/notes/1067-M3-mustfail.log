@@ -1,0 +1,6 @@
+CopyPageSheet.swift sha256 before: 94e1a178bf51cf5344b205c91dff776bb043dc5c48bc3300c5dedb2151a8e28a
+row 1 whyTheSourceWaits always nil: built=True exit=65 red=['testCopyAPageOutOfACourseBeingRenamedIsRefusedWithTheRenameSentence']
+row 2 refusal does not call whyTheSourceWaits: built=True exit=65 red=['testCopyAPageAsksTheSourceFirst']
+row 3 source asked after picker.pages.isEmpty: built=True exit=65 red=['testCopyAPageAsksTheSourceFirst']
+row 4 copy() second ask removed: built=True exit=65 red=['testCopyAPageAsksTheDestinationAgainBeforeItBacksUpOrCopies']
+sha256 after restore: 94e1a178bf51cf5344b205c91dff776bb043dc5c48bc3300c5dedb2151a8e28a identical=True
