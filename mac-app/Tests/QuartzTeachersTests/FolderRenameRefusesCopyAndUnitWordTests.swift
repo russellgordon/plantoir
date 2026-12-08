@@ -101,6 +101,55 @@ final class FolderRenameRefusesCopyAndUnitWordTests: XCTestCase {
         XCTAssertLessThan(askAgain.lowerBound, copying.lowerBound, "asked again before the copy")
     }
 
+    /// RED on the tests-first commit of #1067 M3, where the source is never
+    /// asked: a rename that holds the course a page comes FROM refuses the
+    /// copy with the rename sentence, naming the source.
+    func testCopyAPageOutOfACourseBeingRenamedIsRefusedWithTheRenameSentence() throws {
+        let folderPath: String = try XCTUnwrap(scratchFolderURL).path
+        let source: Course = try destinationCourse()
+        let renameSentence: String = CourseActivity.folderRenameIsUnderWay(course: source.displayCode)
+
+        let otherClaim: CourseActivity.FolderRenameRecord = try XCTUnwrap(
+            CourseActivity.beginFolderRename(folderPath: folderPath, courseCode: "MPM2D")
+        )
+        XCTAssertNil(
+            CopyPageSheet.whyTheSourceWaits(workspacePath: folderPath, source: source),
+            "a rename of another course"
+        )
+        CourseActivity.endFolderRename(otherClaim)
+
+        let claim: CourseActivity.FolderRenameRecord = try XCTUnwrap(
+            CourseActivity.beginFolderRename(folderPath: folderPath, courseCode: "ICS3U")
+        )
+        XCTAssertEqual(
+            CopyPageSheet.whyTheSourceWaits(workspacePath: folderPath, source: source),
+            renameSentence,
+            "a rename of the source"
+        )
+
+        CourseActivity.endFolderRename(claim)
+        XCTAssertNil(
+            CopyPageSheet.whyTheSourceWaits(workspacePath: folderPath, source: source),
+            "after the rename ends"
+        )
+    }
+
+    /// RED on the base of #1067 M3: the sheet's refusal asks the source
+    /// first, before "no pages to copy", and still asks the destination.
+    func testCopyAPageAsksTheSourceFirst() throws {
+        let source: String = try viewSource("CopyPage/CopyPageSheet.swift")
+        let refusalBody: String = try XCTUnwrap(
+            FolderRenameRefusesCopyAndUnitWordTests.text(in: source, from: "var refusal: String? {", to: "var canCopy: Bool {"),
+            "the sheet no longer has its refusal"
+        )
+        let askSource: Range<String.Index> = try XCTUnwrap(
+            refusalBody.range(of: "CopyPageSheet.whyTheSourceWaits("), refusalBody
+        )
+        let noPages: Range<String.Index> = try XCTUnwrap(refusalBody.range(of: "picker.pages.isEmpty"), refusalBody)
+        XCTAssertLessThan(askSource.lowerBound, noPages.lowerBound, "the source is asked first")
+        XCTAssertTrue(refusalBody.contains("CopyPageSheet.whyTheDestinationWaits("), refusalBody)
+    }
+
     // MARK: - Functions: Rename Unit Word
 
     /// RED on the tests-first commit, where only `courseIsBusy` is asked.

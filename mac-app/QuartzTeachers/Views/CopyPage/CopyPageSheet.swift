@@ -407,6 +407,14 @@ struct CopyPageSheet: View {
         return nil
     }
 
+    /// Why the course a page would be copied OUT OF cannot give it right now,
+    /// or nil: while a Rename folder holds it (#1067), because its folders
+    /// are being moved. No deploy question: a deploy only reads the course,
+    /// and so does Copy a Page.
+    static func whyTheSourceWaits(workspacePath: String, source: Course) -> String? {
+        return nil
+    }
+
     /// What a skip reads as. The sentence is chosen here rather than carried
     /// on the skip, so the rule and the wording stay in separate places.
     static func sentence(for skip: CopySkip, couldNotBeRemoved: [String] = []) -> String {
