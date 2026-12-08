@@ -314,7 +314,7 @@ public static class MarketingShotCapturer
         var source = window.Workspace.Courses.FirstOrDefault(c => ReferenceCourse.IsKeptForReference(c)
                                                                   && ReferenceCourse.ShownCode(c).StartsWith("ICS3U", StringComparison.OrdinalIgnoreCase));
         if (source is null) return "refused: no reference copy of ICS3U in the folder";
-        var dialog = CopyAPageDialog.StagedForCapture(source, window.Workspace.Courses, request.Folder,
+        var dialog = CopyAPageDialog.StagedForCapture(source, window.Workspace.Courses, request.Folder, window,
                                                       "The Unplugged Algorithm", "ICS4U");
         if (dialog is null) return "refused: the reference ICS3U has no page called The Unplugged Algorithm, or ICS4U is not offered";
         ShowOver(window, dialog);

@@ -28556,7 +28556,7 @@
   },
   "subjectMenus": {
     "note": "GitHub #457 (Russell, 2026-10-07/08). Every action a teacher can take on a course or a section is in the menu bar, in two subject menus — Course and Section, between View and Window (since #990, 2026-11-20, three: Course, Section and Classes, and `layout` says which of Section and Classes each section item is in) — as well as in the sidebar's context menus and the windows' own buttons, which stay as second routes and call the SAME code. This section is the rule for which items can be USED; it is written in neutral item names so either platform can run it, and the mac runs it in SubjectMenuRulesTests. The mac's titles, order and key equivalents are pinned separately, by a golden of the real menu bar (mac-app/Tests/Goldens/menu-bar.txt), because a menu's shape is platform mechanics and WinUI's menu bar is a different animal (documentation/09-mac-app.md → 'Mac conventions').",
-    "rule": "PRESENCE FOLLOWS THE MAC, ENABLEMENT FOLLOWS THE SELECTION. An item that cannot be used is GREYED, never hidden: a menu whose items come and go with the selection cannot be learned, and half of each menu greyed when the other kind of row is selected is the accepted cost of a stable menu bar. Since #990 that includes the Revise With items for an outside assistant that is not installed, and for the local assistant on a Mac that cannot run it: they are DIMMED, not left out, as every other item is (app-rules.json → outsideAgents.hiddenWhenNotInstalledWhy). The context menus keep HIDING what does not apply: they are about one row (HIG, Context menus: 'Hide unavailable menu items, don't dim them'). No grey line of explanation sits in the Course or Section menu since #990 (Russell's ruling Q14): a menu holds commands. A SHEET OR ALERT greys everything (situation.sheetIsUp), Open Working Folder… and Open Recent included, and the action asks the window again when it runs: a menu key equivalent fires while a sheet is attached, measured — a real Shift-Command-D sent with a sheet up ran Deploy. With a SECTION selected the Course items act on its course, except the Revise, Open in Obsidian, Show in Finder and New Terminal group, which is live in the menu of the ROW's kind only, so the two Open in Obsidian items are never enabled at once and their key (Shift-Command-O on the mac) sits on whichever is live. It cannot sit on both: measured on macOS 26, a key equivalent on a DISABLED item earlier in the menu bar swallows the key — AppKit reports it handled and runs nothing — so the same key on both would do nothing on a section row. Preview and Deploy are enabled exactly when the section window's own buttons are, read off the same predicate. OPEN IN BROWSER (#850, Russell 2026-11-13: one Open in Browser for both) is live on a SECTION row when a preview is showing (it opens the preview) or, with none showing, when the section's deployed folder can be opened (deployedFolderReady; it opens the folder, deployedFolderInBrowser.offeredCases); stopShowingDeployedFolder is live while that folder is being shown (deployedFolderShown), whatever else is happening. THE ASSISTANT'S FUNCTIONS (#457 batch B) - publishPages, hidePages, publishClassForADate, addClass (#897: it replaced addNextClass), reDateClasses, makeRoomForClasses, classDates and undoLastChange - are live on a live SECTION row when the course is neither deploying nor being copied and none of them is running on it (verbIsRunning); undoLastChange only when lastChangeIsHere. ADD CLASS (#897, Russell 2026-11-13 night: only Add Class... remains, and Add Next Class leaves the menus) is live exactly where addNextClass was, because its sheet's first way IS Add Next Class; which of its ways can be chosen is decided when the sheet opens, by addClassSheet below, from facts that are not part of this situation. Each writes to the section, so none is live on a course kept for reference, where the tool's own gate refuses anyway. rebuildPreview writes only the built site and is live wherever the section's preview is running and the Preview button is enabled, a reference course included (shared-rules.json -> referenceCourses.refusal.toolsStillAllowed). Every one of them runs the TOOL's own code through the assistant's runner with a call built in code, never through a model, so a teacher who declined the assistant can use them all. Section > Preview carries an Option ALTERNATE (#504, previewStartPage): the item is titled by where the press will open the site, and the alternate does the opposite; the alternate is the same item for this rule (no new item), enabled exactly when Preview is, and absent while Preview reads Stop Preview. On Windows the alternate is a second visible item (a WinUI menu has no modifier alternates), and it is still the same item for this rule.",
+    "rule": "PRESENCE FOLLOWS THE MAC, ENABLEMENT FOLLOWS THE SELECTION. An item that cannot be used is GREYED, never hidden: a menu whose items come and go with the selection cannot be learned, and half of each menu greyed when the other kind of row is selected is the accepted cost of a stable menu bar. Since #990 that includes the Revise With items for an outside assistant that is not installed, and for the local assistant on a Mac that cannot run it: they are DIMMED, not left out, as every other item is (app-rules.json → outsideAgents.hiddenWhenNotInstalledWhy). The context menus keep HIDING what does not apply: they are about one row (HIG, Context menus: 'Hide unavailable menu items, don't dim them'). No grey line of explanation sits in the Course or Section menu since #990 (Russell's ruling Q14): a menu holds commands. A SHEET OR ALERT greys everything (situation.sheetIsUp), Open Working Folder… and Open Recent included, and the action asks the window again when it runs: a menu key equivalent fires while a sheet is attached, measured — a real Shift-Command-D sent with a sheet up ran Deploy. With a SECTION selected the Course items act on its course, except the Revise, Open in Obsidian, Show in Finder and New Terminal group, which is live in the menu of the ROW's kind only, so the two Open in Obsidian items are never enabled at once and their key (Shift-Command-O on the mac) sits on whichever is live. It cannot sit on both: measured on macOS 26, a key equivalent on a DISABLED item earlier in the menu bar swallows the key — AppKit reports it handled and runs nothing — so the same key on both would do nothing on a section row. Preview and Deploy are enabled exactly when the section window's own buttons are, read off the same predicate. OPEN IN BROWSER (#850, Russell 2026-11-13: one Open in Browser for both) is live on a SECTION row when a preview is showing (it opens the preview) or, with none showing, when the section's deployed folder can be opened (deployedFolderReady; it opens the folder, deployedFolderInBrowser.offeredCases); stopShowingDeployedFolder is live while that folder is being shown (deployedFolderShown), whatever else is happening. THE ASSISTANT'S FUNCTIONS (#457 batch B) - publishPages, hidePages, publishClassForADate, addClass (#897: it replaced addNextClass), reDateClasses, makeRoomForClasses, classDates and undoLastChange - are live on a live SECTION row when the course is neither deploying nor being copied and none of them is running on it (verbIsRunning); undoLastChange only when lastChangeIsHere. ADD CLASS (#897, Russell 2026-11-13 night: only Add Class... remains, and Add Next Class leaves the menus) is live exactly where addNextClass was, because its sheet's first way IS Add Next Class; which of its ways can be chosen is decided when the sheet opens, by addClassSheet below, from facts that are not part of this situation. Each writes to the section, so none is live on a course kept for reference, where the tool's own gate refuses anyway. rebuildPreview writes only the built site and is live wherever the section's preview is running and the Preview button is enabled, a reference course included (shared-rules.json -> referenceCourses.refusal.toolsStillAllowed). Every one of them runs the TOOL's own code through the assistant's runner with a call built in code, never through a model, so a teacher who declined the assistant can use them all. Section > Preview carries an Option ALTERNATE (#504, previewStartPage): the item is titled by where the press will open the site, and the alternate does the opposite; the alternate is the same item for this rule (no new item), enabled exactly when Preview is, and absent while Preview reads Stop Preview. On Windows the alternate is a second visible item (a WinUI menu has no modifier alternates), and it is still the same item for this rule. A RENAME FOLDER (#1067, Russell 2026-12-07: grey them too) greys Get Ready for the Start of the Year…, Undo Getting Ready, Publish Pages That Links Lead To… and Copy a Page… while it holds the selected course, or the selected section's course (folderRenameUnderWay), and each is live again the moment the rename ends; structuralHold cannot carry it, because a preview and an open outside assistant set it too, and those leave the four live. The refusal at the click stays as the backstop.",
     "situationDefaults": {
       "hasFolder": false,
       "folderGettingReady": false,
@@ -28567,6 +28567,7 @@
       "busy": false,
       "copying": false,
       "deploying": false,
+      "folderRenameUnderWay": false,
       "hasSchedule": false,
       "hasStartOfYearUndo": false,
       "hasLinksOffer": false,
@@ -28595,6 +28596,7 @@
       "busy": "The course is previewing or deploying.",
       "copying": "A copy of the course is being zipped — a backup, or the archive before a restore or removal (#351).",
       "deploying": "A deploy of the course is running.",
+      "folderRenameUnderWay": "A Rename Folder holds the selected course, or the selected section's course (#1067): Get Ready for the Start of the Year…, its Undo, Publish Pages That Links Lead To… and Copy a Page… wait for it.",
       "hasSchedule": "The selected section has a deploy scheduled.",
       "hasStartOfYearUndo": "The selected section holds a start-of-the-year undo (#96).",
       "hasLinksOffer": "The selected section's last build left a links checklist (#379).",
@@ -29440,6 +29442,70 @@
           "sectionReviseWithLocalAssistant",
           "sectionShowInFinder",
           "stopShowingDeployedFolder"
+        ]
+      },
+      {
+        "why": "#1067: a live course row while a Rename Folder holds the course. The Mac sets structuralHold too, so Add Section and Rename wait as they already did; Copy a Page… waits for the rename (folderRenameUnderWay), and is live again the moment it ends. Back Up Now, Keep a Copy and the folder actions only read the course.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "course",
+          "structuralHold": true,
+          "folderRenameUnderWay": true
+        },
+        "enabled": [
+          "backUpNow",
+          "courseNewTerminalAtFolder",
+          "courseOpenInObsidian",
+          "courseReviseWithClaude",
+          "courseReviseWithCodex",
+          "courseReviseWithCopilot",
+          "courseShowInFinder",
+          "importCoursesForReference",
+          "keepACopyForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses",
+          "removeCourse"
+        ]
+      },
+      {
+        "why": "#1067: a live section row while a Rename Folder holds its course, with a start-of-the-year undo held and a links checklist waiting: Get Ready for the Start of the Year…, Undo Getting Ready, Publish Pages That Links Lead To… and Copy a Page… wait for the rename (folderRenameUnderWay), and are live again the moment it ends; Add Section and Rename wait as they already did (structuralHold).",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "section",
+          "structuralHold": true,
+          "folderRenameUnderWay": true,
+          "hasStartOfYearUndo": true,
+          "hasLinksOffer": true
+        },
+        "enabled": [
+          "addClass",
+          "backUpNow",
+          "classDates",
+          "hidePages",
+          "importCoursesForReference",
+          "keepACopyForReference",
+          "makeRoomForClasses",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "publishClassForADate",
+          "publishPages",
+          "reDateClasses",
+          "reloadCourses",
+          "removeSection",
+          "rollOverToANewYear",
+          "scheduleDeploy",
+          "sectionNewTerminalAtFolder",
+          "sectionOpenInObsidian",
+          "sectionReviseWithClaude",
+          "sectionReviseWithCodex",
+          "sectionReviseWithCopilot",
+          "sectionReviseWithLocalAssistant",
+          "sectionShowInFinder"
         ]
       }
     ],
@@ -54534,7 +54600,7 @@
     ],
     "deployedCasesHow": "Each case is one move (an Undo or a Redo) of one section, asked of rule.deployed. moves: every page the move changes, by its op path inside the working folder, with whether students can see it in the course before and after the move (the build's own hide rule, worked out by the caller). changesMoreThanVisibility: the move also changes what some page says. record: every file in the section's published-pages folder, by name, with the places it lists (null: the file could not be read). destinations: the destination types the section deploys to NOW (netlify, cloudflare, folder), its primary and any additional. siteMarkers: those of them that have a site marker (file-formats.json -> firstDeployMarkers; absent: none). answer: offerToDeploy, noOffer or cannotTell. recordListed (#1004-b): false when the section's published-pages folder is there and could not be listed, its record then []; absent: the folder was listed. A folder that is not there is record [] with recordListed absent, and is never 'could not be listed'.",
     "wording": {
-      "note": "Sentences the Mac says on the undo line's failure paths that were in Swift alone (the U3 sweep, finding 5; fixed in #899 U4a). Placeholders: {place} is the page a kept file stands beside, already quoted (“Unit 1, Day 2.md”); {kept} its hidden name; {code} and {number} the course and section; {legacy}, {place}, {current} and {aside} website records as a teacher would find them; {said} the refusal's own sentence; {old} a folder's name before a rename and {new} after it, {places} the folders a rename stopped part way left at the new name, each quoted and inside the course (U4b, W8), or, in renameFolderMayBeRenamedInPart (U4b2-6), the places it could not read or cannot tell are this rename's, said when no folder is known to be at the new name, never 'was not renamed'; {course} the course a Rename folder is under way in (renameFolderUnderWay: the refusal at the click of the sheet, Save, Replace It…, archive and removal, every restore (#909), both assistants, and Copy a Page into the course, Rename Unit Word, the Links checklist offer, Get Ready's Go and Get Ready's Undo (#899 ruling of 2026-12-06; #1065 on the Mac, W8b-19a4b and 19a4c on Windows); renameFolderUnderWayMenuReason: the reason under every item it greys; renameFolderUnderWaySidebarRow: the course's row in the sidebar; U4b2-6; renameFolderUnderWaySpinner: what VoiceOver says for the Rename sheet's spinner while the rename runs, U4b2-9). Windows owes the same sentences where it builds the same failure (W4c for the kept files, W7 for the rollover's records, W8 for Rename folder); its tests read keptBesideIt (UndoActionStepTests) and classDatesKeptLead and classDatesKeptBesideIt (UndoClassDatesStepTests) by name, SpecialFolderRenamerTests pins the rename's sentences (renameFolderNothingWasChanged, renameFolderStoppedPartWay, renameFolderRenamedOnlyInPart, renameFolderMayBeRenamedInPart and the four renameFolderUnderWay sentences) by key in one place; FolderRenameClaimTests, FolderRenameRefusalTests and AssistantRefusesDuringARenameTests read renameFolderUnderWay, FolderRenameGreysTests and FolderRenameButtonsTests renameFolderUnderWayMenuReason, and FolderRenameShownTests renameFolderUnderWaySidebarRow and renameFolderUnderWaySpinner, where Windows says them (W8b-19a1 to 19b3); no Windows code or test reads classDatesRememberedTitle or the four rollover sentences yet.",
+      "note": "Sentences the Mac says on the undo line's failure paths that were in Swift alone (the U3 sweep, finding 5; fixed in #899 U4a). Placeholders: {place} is the page a kept file stands beside, already quoted (“Unit 1, Day 2.md”); {kept} its hidden name; {code} and {number} the course and section; {legacy}, {place}, {current} and {aside} website records as a teacher would find them; {said} the refusal's own sentence; {old} a folder's name before a rename and {new} after it, {places} the folders a rename stopped part way left at the new name, each quoted and inside the course (U4b, W8), or, in renameFolderMayBeRenamedInPart (U4b2-6), the places it could not read or cannot tell are this rename's, said when no folder is known to be at the new name, never 'was not renamed'; {course} the course a Rename folder is under way in (renameFolderUnderWay: the refusal at the click of the sheet, Save, Replace It…, archive and removal, every restore (#909), both assistants, and Copy a Page into the course, Rename Unit Word, the Links checklist offer, Get Ready's Go and Get Ready's Undo (#899 ruling of 2026-12-06; #1065 on the Mac, W8b-19a4b and 19a4c on Windows); renameFolderUnderWayMenuReason: the reason under every item it greys, Get Ready for the Start of the Year…, its Undo, the Links checklist offer (Publish Pages That Links Lead To…) and Copy a Page… among them (#1067); renameFolderUnderWaySidebarRow: the course's row in the sidebar; U4b2-6; renameFolderUnderWaySpinner: what VoiceOver says for the Rename sheet's spinner while the rename runs, U4b2-9). Windows owes the same sentences where it builds the same failure (W4c for the kept files, W7 for the rollover's records, W8 for Rename folder); its tests read keptBesideIt (UndoActionStepTests) and classDatesKeptLead and classDatesKeptBesideIt (UndoClassDatesStepTests) by name, SpecialFolderRenamerTests pins the rename's sentences (renameFolderNothingWasChanged, renameFolderStoppedPartWay, renameFolderRenamedOnlyInPart, renameFolderMayBeRenamedInPart and the four renameFolderUnderWay sentences) by key in one place; FolderRenameClaimTests, FolderRenameRefusalTests and AssistantRefusesDuringARenameTests read renameFolderUnderWay, FolderRenameGreysTests and FolderRenameButtonsTests renameFolderUnderWayMenuReason, and FolderRenameShownTests renameFolderUnderWaySidebarRow and renameFolderUnderWaySpinner, where Windows says them (W8b-19a1 to 19b3); no Windows code or test reads classDatesRememberedTitle or the four rollover sentences yet.",
       "keptBesideIt": "What {place} held before is kept beside it as the hidden file “{kept}”.",
       "classDatesRememberedTitle": "The class dates for {code} Section {number} are remembered.",
       "classDatesKeptLead": "Another program may have changed their file as they were saved.",

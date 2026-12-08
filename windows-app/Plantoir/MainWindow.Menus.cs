@@ -525,6 +525,11 @@ public sealed partial class MainWindow
             Busy = folder is not null && course is not null && CourseActivity.IsPreviewingOrPublishing(folder, course.Code),
             Copying = copying,
             Deploying = folder is not null && course is not null && CourseActivity.IsPublishing(folder, course.Code),
+            // #1067: a Rename folder of the course or section row's course
+            // greys Get Ready, its Undo, the links checklist and Copy a Page;
+            // FolderRenameChanged re-applies the menus when it begins or ends.
+            FolderRenameUnderWay = folder is not null && course is not null
+                                   && CourseActivity.FolderRenameUnderWayOn(row, folder, course.Code),
             HasSchedule = course is not null && sectionNumber is int scheduled && Sidebar.ScheduledDeployShownFor(course.Code, scheduled) is not null,
             HasStartOfYearUndo = folder is not null && course is not null && sectionNumber is int undoIn
                                  && StartOfYearSessionUndo.For(folder, course.Code, undoIn) is not null,

@@ -31,6 +31,7 @@ final class SubjectMenuRulesTests: XCTestCase {
         situation.busy = try XCTUnwrap(merged["busy"] as? Bool)
         situation.copying = try XCTUnwrap(merged["copying"] as? Bool)
         situation.deploying = try XCTUnwrap(merged["deploying"] as? Bool)
+        situation.folderRenameUnderWay = try XCTUnwrap(merged["folderRenameUnderWay"] as? Bool)
         situation.hasSchedule = try XCTUnwrap(merged["hasSchedule"] as? Bool)
         situation.hasStartOfYearUndo = try XCTUnwrap(merged["hasStartOfYearUndo"] as? Bool)
         situation.hasLinksOffer = try XCTUnwrap(merged["hasLinksOffer"] as? Bool)

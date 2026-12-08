@@ -1720,7 +1720,7 @@ public sealed partial class SidebarPane : UserControl
     private async Task OpenCopyAPage(Course course)
     {
         if (Workspace.WorkspacePath is not { } folder) return;
-        await CopyAPageDialog.ShowAsync(course, Workspace.Courses, folder, ShowDialogSafelyAsync);
+        await CopyAPageDialog.ShowAsync(course, Workspace.Courses, folder, _window, ShowDialogSafelyAsync);
         // The dialog acted on the folder it was handed; only redraw this one if it still shows it.
         if (TheFolderMovedUnderThisConfirmation(folder)) return;
         Workspace.Reload();

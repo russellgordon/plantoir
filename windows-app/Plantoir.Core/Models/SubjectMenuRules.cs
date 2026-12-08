@@ -137,6 +137,8 @@ public static class SubjectMenuRules
         public bool Copying { get; init; }
         /// <summary>A deploy of the course is running.</summary>
         public bool Deploying { get; init; }
+        /// <summary>A Rename folder holds the selected course, or the selected section's course (#1067): Get Ready, its Undo, Publish Pages That Links Lead To and Copy a Page wait for it.</summary>
+        public bool FolderRenameUnderWay { get; init; }
         /// <summary>The selected section has a deploy scheduled.</summary>
         public bool HasSchedule { get; init; }
         /// <summary>The selected section holds a start-of-the-year undo (#96).</summary>
@@ -199,7 +201,9 @@ public static class SubjectMenuRules
         // Course: with a section selected these act on its course.
         if (isCourseOrSection)
         {
-            enabled.Add(Item.CopyAPage);
+            // A Rename folder of the course holds Copy a Page (#1067); a
+            // preview or an open assistant (StructuralHold) does not.
+            if (!situation.FolderRenameUnderWay) enabled.Add(Item.CopyAPage);
             if (isLive && !situation.StructuralHold)
             {
                 enabled.Add(Item.AddSection);
@@ -243,7 +247,9 @@ public static class SubjectMenuRules
             // on #457's implementation review).
             if (isLive && !situation.HasSchedule) enabled.Add(Item.ScheduleDeploy);
             if (isLive && situation.HasSchedule) enabled.Add(Item.CancelScheduledDeploy);
-            if (isLive && !situation.Deploying)
+            // Get Ready, its Undo and the links checklist wait for a deploy
+            // and for a Rename folder of the course (#1067).
+            if (isLive && !situation.Deploying && !situation.FolderRenameUnderWay)
             {
                 enabled.Add(Item.GetReadyForTheStartOfTheYear);
                 if (situation.HasStartOfYearUndo) enabled.Add(Item.UndoGettingReady);

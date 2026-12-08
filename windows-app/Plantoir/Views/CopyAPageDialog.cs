@@ -53,6 +53,9 @@ public sealed class CopyAPageDialog
     private readonly List<Course> _destinations;
     private readonly List<string> _offered;
     private readonly string _workspacePath;
+    // The window that shows the dialog: its closing lets go of the rename
+    // notice too (a window closed with the dialog up raises no dialog Closed).
+    private readonly Window _owner;
     private readonly CoursePageCopy.Session _session;
     private readonly ContentDialog _dialog;
     private Stage _stage = Stage.Ask;
@@ -76,9 +79,10 @@ public sealed class CopyAPageDialog
 
     private static string Say(string key, params (string, string)[] fills) => CopyPageWording.Say(key, fills);
 
-    private CopyAPageDialog(Course source, IEnumerable<Course> courses, string workspacePath)
+    private CopyAPageDialog(Course source, IEnumerable<Course> courses, string workspacePath, Window owner)
     {
         _source = source;
+        _owner = owner;
         _workspacePath = workspacePath;
         _destinations = CoursePageCopy.Destinations(source, courses);
         _offered = CoursePageCopy.Offered(source);
@@ -99,6 +103,15 @@ public sealed class CopyAPageDialog
         _dialog.Opened += (_, _) => TagButtons();
         _dialog.LayoutUpdated += TagWhileUntagged;
         _dialog.Closed += (_, _) => _dialog.LayoutUpdated -= TagWhileUntagged;
+        // #1067 W2: the first stage follows a Rename folder's claim as it
+        // begins and ends, in any window: the event is raised on the thread
+        // that changed the claim, so the note is redrawn on the dialog's own.
+        // Let go on close (the event is static): the dialog's own, and the
+        // window's, which is the one a window closed with the dialog up and
+        // the marketing capture's dialog (never closed by itself) reach.
+        CourseActivity.FolderRenameChanged += FolderRenameChanged;
+        _dialog.Closed += (_, _) => LetGo();
+        _owner.Closed += OwnerClosed;
         _dialog.PrimaryButtonClick += async (_, args) =>
         {
             var deferral = args.GetDeferral();
@@ -144,6 +157,17 @@ public sealed class CopyAPageDialog
         _folder.SelectionChanged += (_, _) => RefreshAsk();
         if (_destinations.Count > 0) _destination.SelectedIndex = 0;
         ShowAsk();
+    }
+
+    private void FolderRenameChanged() => _dialog.DispatcherQueue.TryEnqueue(RefreshAsk);
+
+    private void OwnerClosed(object sender, WindowEventArgs args) => LetGo();
+
+    /// <summary>Lets go of the rename notice and of the window's close; safe to call twice.</summary>
+    private void LetGo()
+    {
+        CourseActivity.FolderRenameChanged -= FolderRenameChanged;
+        _owner.Closed -= OwnerClosed;
     }
 
     /// <summary>A page as the picker lists it: grouped by folder, folder first.</summary>
@@ -192,13 +216,9 @@ public sealed class CopyAPageDialog
     private void RefreshAsk()
     {
         if (_stage != Stage.Ask) return;
-        string course = ReferenceCourse.ShownCode(_source);
-        string? problem =
-            _offered.Count == 0 ? Say("thisCourseHasNoPagesToCopy", ("course", course))
-            : _destinations.Count == 0 ? Say("thereIsNoCourseToCopyInto")
-            : Destination is { } d && CoursePageCopy.FoldersOffered(d).Count == 0
-                ? Say("thatCourseHasNowhereToPutIt", ("course", ReferenceCourse.ShownCode(d)))
-                : null;
+        // A Rename folder of the source (first) or of the destination (last)
+        // greys Copy with its sentence (#1067 W2, the mac's CopyPageSheet.refusal).
+        string? problem = CoursePageCopy.WhyCopyWaits(_workspacePath, _source, _offered.Count, _destinations.Count, Destination);
         _askNote.Text = problem ?? "";
         _askNote.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
         DialogButtons.EnablePrimary(_dialog, problem is null && _chosenPage is not null && _folder.SelectedItem is string);
@@ -302,8 +322,10 @@ public sealed class CopyAPageDialog
         {
             case Stage.Ask:
                 if (Destination is not { } destination || _chosenPage is null || _folder.SelectedItem is not string folder) return;
-                // A Rename folder of the destination refuses the copy at the
-                // press, before anything is planned (#899 W8b-19a4b).
+                // A Rename folder of the source (#1067 W2) or of the
+                // destination (#899 W8b-19a4b) refuses the copy at the press,
+                // before anything is planned; the source is asked first.
+                if (CourseActivity.FolderRenameRefusal(_workspacePath, _source.Code) is { } sourceRenaming) { ShowRefusal(sourceRenaming); return; }
                 if (CourseActivity.FolderRenameRefusal(_workspacePath, destination.Code) is { } renaming) { ShowRefusal(renaming); return; }
                 _unticked.Clear();
                 _request = new CoursePageCopy.Request(_source, destination, _chosenPage, folder, _alsoLinked.IsChecked == true);
@@ -329,7 +351,9 @@ public sealed class CopyAPageDialog
         var destination = request.Destination;
         // Asked again immediately before the write, and before the deploy: a
         // Rename folder may have begun in another window while the checklist
-        // was up. Refused, nothing is written and no backup is taken.
+        // was up. Refused, nothing is written and no backup is taken. The
+        // source first (#1067 W2), then the destination.
+        if (CourseActivity.FolderRenameRefusal(_workspacePath, _source.Code) is { } sourceRenaming) { ShowRefusal(sourceRenaming); return; }
         if (CourseActivity.FolderRenameRefusal(_workspacePath, destination.Code) is { } renaming) { ShowRefusal(renaming); return; }
         string course = ReferenceCourse.ShownCode(destination);
         DialogButtons.EnablePrimary(_dialog, false);
@@ -455,11 +479,14 @@ public sealed class CopyAPageDialog
     /// Shows the dialog for one source course. Its refusals answer before
     /// anything is touched and record nothing; a copy writes one trail line.
     /// </summary>
-    public static async Task ShowAsync(Course source, IEnumerable<Course> courses, string workspacePath,
+    public static async Task ShowAsync(Course source, IEnumerable<Course> courses, string workspacePath, Window owner,
                                        Func<ContentDialog, Task<ContentDialogResult?>> show)
     {
-        var ui = new CopyAPageDialog(source, courses, workspacePath);
-        await show(ui._dialog);
+        var ui = new CopyAPageDialog(source, courses, workspacePath, owner);
+        // Let go of the rename notice however the show ends, even if the
+        // dialog never opened (Closed is then never raised).
+        try { await show(ui._dialog); }
+        finally { ui.LetGo(); }
     }
 
     /// <summary>
@@ -472,15 +499,15 @@ public sealed class CopyAPageDialog
     /// destination), so the scene refuses rather than photographing the wrong
     /// sheet. The dialog is shown by the caller and never closes itself.
     /// </summary>
-    public static ContentDialog? StagedForCapture(Course source, IEnumerable<Course> courses, string workspacePath,
+    public static ContentDialog? StagedForCapture(Course source, IEnumerable<Course> courses, string workspacePath, Window owner,
                                                   string pageTitle, string destinationCode)
     {
-        var ui = new CopyAPageDialog(source, courses, workspacePath);
+        var ui = new CopyAPageDialog(source, courses, workspacePath, owner);
         string? page = ui._offered.FirstOrDefault(p =>
             Path.GetFileNameWithoutExtension(p).Equals(pageTitle, StringComparison.OrdinalIgnoreCase));
         int destination = ui._destinations.FindIndex(c =>
             ReferenceCourse.ShownCode(c).Equals(destinationCode, StringComparison.OrdinalIgnoreCase));
-        if (page is null || destination < 0) return null;
+        if (page is null || destination < 0) { ui.LetGo(); return null; }
         ui._destination.SelectedIndex = destination;
         ui._chosenPage = page;
         ui._picker.Text = Shown(page);

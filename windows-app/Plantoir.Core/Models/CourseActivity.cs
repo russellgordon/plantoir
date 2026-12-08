@@ -283,6 +283,16 @@ public static class CourseActivity
         };
 
     /// <summary>
+    /// The menus' <c>subjectMenus.situationKeys.folderRenameUnderWay</c> for a
+    /// sidebar row (#1067), as the mac's <c>SidebarView</c> sets it: a course or
+    /// section row reads a Rename folder of its course; a backup or archived
+    /// row never does (its course's rename is its <see cref="StructuralHoldOn"/>).
+    /// </summary>
+    public static bool FolderRenameUnderWayOn(SubjectMenuRules.Row row, string folderPath, string courseCode) =>
+        row is SubjectMenuRules.Row.Course or SubjectMenuRules.Row.Section
+        && CourseIsRenamingAFolder(folderPath, courseCode);
+
+    /// <summary>
     /// The sentence an act on a course is refused with at the click while a
     /// Rename folder of it is under way: <c>undo.wording.renameFolderUnderWay</c>,
     /// <c>{course}</c> filled. The mac's <c>folderRenameIsUnderWay(course:)</c>.

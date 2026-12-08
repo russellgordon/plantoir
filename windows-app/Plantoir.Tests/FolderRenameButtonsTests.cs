@@ -275,8 +275,25 @@ public sealed class FolderRenameButtonsTests : IDisposable
             if (File.ReadAllText(file).Contains("CourseActivity.FolderRenameChanged +=", StringComparison.Ordinal))
                 subscribers.Add(Path.GetFileName(file));
         }
-        Assert.Equal(new[] { "AssistWindow.xaml.cs", "CourseSettingsView.xaml.cs", "MainWindow.xaml.cs", "SectionDetailView.xaml.cs" },
+        Assert.Equal(new[] { "AssistWindow.xaml.cs", "CopyAPageDialog.cs", "CourseSettingsView.xaml.cs", "MainWindow.xaml.cs", "SectionDetailView.xaml.cs" },
                      subscribers.ToArray());
+
+        // #1067 W2: Copy a Page's first stage follows the notice (W2 review,
+        // LOW 3). Its one let-go is called by the dialog's own close, by the
+        // end of ShowAsync, and by the closing of the window that shows it,
+        // which a window closed with the dialog up and the marketing capture's
+        // dialog (never closed by itself) both reach.
+        string copy = ViewSource("Views", "CopyAPageDialog.cs");
+        Assert.Equal(1, Count(copy, "CourseActivity.FolderRenameChanged -="));
+        Assert.Contains("_owner.Closed += OwnerClosed;", copy);
+        Assert.Contains("private void OwnerClosed(object sender, WindowEventArgs args) => LetGo();", copy);
+        Assert.Contains("_dialog.Closed += (_, _) => LetGo();", copy);
+        Assert.Contains("finally { ui.LetGo(); }", copy);
+        int letGo = copy.IndexOf("private void LetGo()", StringComparison.Ordinal);
+        Assert.True(letGo >= 0, "Copy a Page has no LetGo");
+        string letGoBody = copy[letGo..copy.IndexOf("\n    }", letGo, StringComparison.Ordinal)];
+        Assert.Contains("CourseActivity.FolderRenameChanged -= FolderRenameChanged;", letGoBody);
+        Assert.Contains("_owner.Closed -= OwnerClosed;", letGoBody);
 
         string closed = ClosedBody(ViewSource("MainWindow.xaml.cs"));
         Assert.Contains("CourseActivity.FolderRenameChanged -= ActivityChanged;", closed);

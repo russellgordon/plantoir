@@ -164,6 +164,12 @@ nonisolated enum SubjectMenuRules {
         var copying: Bool = false
         /// A deploy of the course is running from this app.
         var deploying: Bool = false
+        /// A Rename Folder holds the selected course, or the selected
+        /// section's course (#1067): Get Ready for the Start of the Year…,
+        /// its Undo, Publish Pages That Links Lead To… and Copy a Page… wait
+        /// for it. Narrower than `structuralHold`, which a preview and an
+        /// open outside assistant also set and which leaves these four live.
+        var folderRenameUnderWay: Bool = false
         /// The selected section has a deploy scheduled.
         var hasSchedule: Bool = false
         /// The selected section holds a start-of-the-year undo (#96).
@@ -297,7 +303,11 @@ nonisolated enum SubjectMenuRules {
 
         // Course: with a section selected these act on its course.
         if isCourseOrSection {
-            enabled.insert(.copyAPage)
+            // Copy a Page… waits while a Rename Folder holds the course
+            // (#1067); the sheet's own refusal stays as the backstop.
+            if !situation.folderRenameUnderWay {
+                enabled.insert(.copyAPage)
+            }
             if isLive && !situation.structuralHold {
                 enabled.insert(.addSection)
                 enabled.insert(.rename)
@@ -388,7 +398,10 @@ nonisolated enum SubjectMenuRules {
             if isLive && situation.hasSchedule {
                 enabled.insert(.cancelScheduledDeploy)
             }
-            if isLive && !situation.deploying {
+            // The start-of-the-year group waits for a deploy and for a
+            // Rename Folder of the course (#1067); each item's refusal at
+            // the click stays as the backstop.
+            if isLive && !situation.deploying && !situation.folderRenameUnderWay {
                 enabled.insert(.getReadyForTheStartOfTheYear)
                 if situation.hasStartOfYearUndo {
                     enabled.insert(.undoGettingReady)
