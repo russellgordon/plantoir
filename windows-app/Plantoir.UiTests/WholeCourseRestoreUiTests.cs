@@ -411,9 +411,17 @@ public class WholeCourseRestoreUiTests
             string staging = Path.Combine(courses, ".internal", RestoreSwap.RestoringName, Guid.NewGuid().ToString("D").ToUpperInvariant());
             string unpacked = Path.Combine(staging, RestoreSwap.UnpackName);
             EndToEnd.WriteCourse(unpacked, Code, "Whole Course Restore", new[] { "Concepts" });
-            var moves = RestoreSwap.PlanCourseSwap(course, Path.Combine(unpacked, Code), Path.Combine(staging, RestoreSwap.AsideName),
-                                                   courses, RestoreSwap.KeptInPlace);
-            RestoreSwap.Swap(moves.Take(2).ToList(), courses, RestoreSwap.Hooks.Real);
+            // The swap's plan as the engine makes it (RestoreSwap.PlanCourseSwap, internal to Core): the
+            // settings file out first and in last, paths relative to courses with "/". One move made:
+            // the course's settings file set aside, so the course is out of the list until the settle.
+            string stagingName = Path.GetRelativePath(courses, staging).Replace('\\', '/');
+            var moves = new List<RestoreSwap.Move>
+            {
+                new(Code + "/course_config.json", stagingName + "/" + RestoreSwap.AsideName + "/course_config.json", Out: true),
+                new(stagingName + "/" + RestoreSwap.UnpackName + "/" + Code + "/course_config.json", Code + "/course_config.json", Out: false),
+            };
+            Directory.CreateDirectory(Path.Combine(staging, RestoreSwap.AsideName));
+            File.Move(Path.Combine(course, "course_config.json"), Path.Combine(staging, RestoreSwap.AsideName, "course_config.json"));
             RestoreRecord.Write(new RestoreRecord
             {
                 Course = Code,
