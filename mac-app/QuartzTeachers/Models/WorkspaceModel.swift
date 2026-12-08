@@ -2236,7 +2236,8 @@ class WorkspaceModel {
         // What the settles say is ADDED to a problem already showing rather
         // than dropped (the review's M-e): the settle has already acted.
         if !AssistMCPServer.isServing {
-            var said: [String] = WholeCourseRestore.settleUnfinishedRestores(in: coursesDirectoryURL)
+            let settledHere: [String] = WholeCourseRestore.settleUnfinishedRestores(in: coursesDirectoryURL)
+            var said: [String] = settledHere
             let elsewhere: (said: [String], told: [String]) = WholeCourseRestore.unfinishedOnAnotherComputer(
                 in: coursesDirectoryURL, alreadyTold: restoresElsewhereAlreadyTold
             )
@@ -2245,6 +2246,13 @@ class WorkspaceModel {
             }
             for staging in elsewhere.told {
                 restoresElsewhereAlreadyTold.insert(staging)
+            }
+            // The likely cause (#873 R1m, Russell's ruling 1), said once,
+            // after the last sentence, and only when this computer's own
+            // settles said something: never for another computer's restore
+            // alone (ruling 10).
+            if !settledHere.isEmpty {
+                said.append(RestoreWholeCourseWording.didNotFinishCause)
             }
             if !said.isEmpty {
                 var shown: String = said.joined(separator: "\n\n")
