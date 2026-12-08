@@ -3029,6 +3029,10 @@ class WorkspaceModel {
         } catch {
             backupProblemTitle = BackupProblemTitle.restoring(item.courseCode)
             backupProblem = error.localizedDescription
+            if WorkspaceModel.saysTheBackupWillNotUnpack(error) {
+                backupProblemTitle = RestoreWholeCourseWording.backupCouldNotBeOpenedTitle
+                backupProblem = RestoreWholeCourseWording.backupCouldNotBeOpened
+            }
             reloadCourses()
             return
         }
@@ -3312,12 +3316,30 @@ class WorkspaceModel {
         } catch {
             backupProblemTitle = BackupProblemTitle.restoring(item.courseCode)
             backupProblem = error.localizedDescription
+            if WorkspaceModel.saysTheBackupWillNotUnpack(error) {
+                backupProblemTitle = RestoreWholeCourseWording.backupCouldNotBeOpenedTitle
+                backupProblem = RestoreWholeCourseWording.backupCouldNotBeOpened
+            }
             reloadCourses()
             return
         }
         selection = nil
         reloadCourses()
         selection = SidebarSelection.section(item.courseCode, sectionNumber)
+    }
+
+    /// Whether a restore was refused because the backup file itself would
+    /// not unpack (#785 MP2): Restore and Restore Section N then say
+    /// Russell's title and message of ruling 9 (2026-12-07) in the backup
+    /// alert. Told by the problem's case, never by its words.
+    static func saysTheBackupWillNotUnpack(_ error: Error) -> Bool {
+        guard let problem = error as? CourseRestorer.Problem else {
+            return false
+        }
+        if case .backupWillNotUnpack = problem {
+            return true
+        }
+        return false
     }
 
     /// Why this section may not be put back on its own from this backup,

@@ -556,7 +556,7 @@ enum WholeCourseRestore {
             switch problem {
             case .refused:
                 return
-            case .archiveUnreadable:
+            case .archiveUnreadable, .backupWillNotUnpack:
                 noteDidNotGoAhead(.unreadable, courseCode: courseCode, backupFileName: backupFileName)
                 return
             default:
@@ -605,7 +605,7 @@ enum WholeCourseRestore {
         case .unreadable(let reason):
             return .archiveUnreadable(reason)
         case .unpackerFailed:
-            return .archiveUnreadable(RestoreSwap.reasonWhenTheUnpackerFails)
+            return .backupWillNotUnpack
         case .noSpace:
             return .courseRanOutOfSpace(courseCode)
         case .leftAsItWas(let reason, let lockedItem, let courseFolderIsLocked, let newcomersKeptAt):
