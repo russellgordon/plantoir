@@ -533,6 +533,8 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         XCTAssertEqual(RestoreWholeCourseWording.notInTheSidebar(course: "ICS3U"), try filled("notInTheSidebar"))
         XCTAssertEqual(RestoreWholeCourseWording.didNotFinishTitle, try filled("didNotFinishTitle"))
         XCTAssertEqual(RestoreWholeCourseWording.didNotFinish(course: "ICS3U"), try filled("didNotFinish"))
+        // #873 R1m, Russell's ruling 1: the likely cause, letter for letter.
+        XCTAssertEqual(RestoreWholeCourseWording.didNotFinishCause, try filled("didNotFinishCause"))
         XCTAssertEqual(RestoreWholeCourseWording.newcomersKept(course: "ICS3U", keptAt: keptAt), try filled("newcomersKept"))
         XCTAssertEqual(RestoreWholeCourseWording.setAsideFilesKept(keptAt: keptAt), try filled("setAsideFilesKept"))
         XCTAssertEqual(RestoreWholeCourseWording.anotherRestoreUnderWay(course: "ICS3U"), try filled("anotherRestoreUnderWay"))

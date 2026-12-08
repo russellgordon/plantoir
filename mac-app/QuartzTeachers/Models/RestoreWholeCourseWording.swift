@@ -150,6 +150,11 @@ nonisolated enum RestoreWholeCourseWording {
              + "The backup is still in Backups, and you can restore it again."
     }
 
+    /// The likely cause (#873 R1m, Russell's ruling 1 of 2026-12-07), said
+    /// once at the end of an alert that holds at least one sentence from
+    /// this computer's settles (`WorkspaceModel.reloadCourses`).
+    static let didNotFinishCause: String = ""
+
     /// `didNotFinish` for a restore from Archived (the implementation
     /// review's M-a): its zip is still in Archived, not in Backups.
     static func didNotFinishFromArchived(course: String) -> String {

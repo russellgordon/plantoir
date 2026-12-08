@@ -156,7 +156,106 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
 
         workspace.reloadCourses()
 
-        XCTAssertEqual(workspace.backupProblem, "SHOWING ALREADY\n\n" + RestoreWholeCourseWording.didNotFinish(course: "ICS3U"))
+        XCTAssertEqual(
+            workspace.backupProblem,
+            "SHOWING ALREADY\n\n" + RestoreWholeCourseWording.didNotFinish(course: "ICS3U")
+                + "\n\n" + RestoreWholeCourseWording.didNotFinishCause
+        )
+    }
+
+    // MARK: - Functions: the likely cause, said once at the end (#873 R1m)
+
+    /// Russell's ruling 1 (2026-12-07): one unfinished restore of this
+    /// computer, settled at the next reading, ends the alert with the
+    /// likely cause, once, after a blank line.
+    func testOneSettledRestoreEndsWithTheLikelyCauseOnce() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try StagedRestore.make(fixture, phase: .swapping, movesMade: 2)
+
+        workspace.reloadCourses()
+
+        let shown: String = try XCTUnwrap(workspace.backupProblem, "the alert is shown")
+        XCTAssertEqual(workspace.backupProblemTitle, RestoreWholeCourseWording.didNotFinishTitle)
+        XCTAssertEqual(
+            shown,
+            RestoreWholeCourseWording.didNotFinish(course: "ICS3U") + "\n\n" + RestoreWholeCourseWording.didNotFinishCause
+        )
+        XCTAssertEqual(WholeCourseRestoreDoorTests.timesSaid(RestoreWholeCourseWording.didNotFinishCause, in: shown), 1)
+    }
+
+    /// Two folders settled in one reading: the cause is said once, at the
+    /// very end, never once per folder.
+    func testTwoSettledFoldersSayTheLikelyCauseOnceAtTheEnd() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try StagedRestore.make(fixture, phase: .swapping, movesMade: 2)
+        // A second folder with no record, two days old, holding files set
+        // aside: settled as setAsideFilesKept (RestoreSettle.decide).
+        let staging: URL = RestoreSwap.restoringFolder(fixture.coursesDirectoryURL).appendingPathComponent(UUID().uuidString)
+        try WholeCourseFixture.write("{}", to: staging.appendingPathComponent("backup/ICS3U/course_config.json"))
+        try WholeCourseFixture.write("tonight's marking\n", to: staging.appendingPathComponent("as-it-was/section2/page.md"))
+        let twoDaysAgo: Date = Date().addingTimeInterval(-2 * 86_400)
+        try FileManager.default.setAttributes([.modificationDate: twoDaysAgo], ofItemAtPath: staging.path)
+
+        workspace.reloadCourses()
+
+        let shown: String = try XCTUnwrap(workspace.backupProblem, "the alert is shown")
+        XCTAssertTrue(shown.contains(RestoreWholeCourseWording.didNotFinish(course: "ICS3U")), shown)
+        XCTAssertTrue(shown.contains("A restore that did not finish had set some files aside."), shown)
+        XCTAssertTrue(shown.hasSuffix("\n\n" + RestoreWholeCourseWording.didNotFinishCause), shown)
+        XCTAssertEqual(WholeCourseRestoreDoorTests.timesSaid(RestoreWholeCourseWording.didNotFinishCause, in: shown), 1)
+    }
+
+    /// The same in the M-e shape: added after a problem already showing,
+    /// under that problem's title, the cause once, after the settle's
+    /// sentences.
+    func testTheLikelyCauseEndsWhatIsAddedToAProblemAlreadyShowing() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try StagedRestore.make(fixture, phase: .swapping, movesMade: 2)
+        workspace.backupProblemTitle = "TITLE ALREADY"
+        workspace.backupProblem = "SHOWING ALREADY"
+
+        workspace.reloadCourses()
+
+        let shown: String = try XCTUnwrap(workspace.backupProblem, "the alert is shown")
+        XCTAssertEqual(workspace.backupProblemTitle, "TITLE ALREADY")
+        XCTAssertTrue(shown.hasPrefix("SHOWING ALREADY\n\n" + RestoreWholeCourseWording.didNotFinish(course: "ICS3U")), shown)
+        XCTAssertTrue(shown.hasSuffix(RestoreWholeCourseWording.didNotFinish(course: "ICS3U") + "\n\n"
+                                      + RestoreWholeCourseWording.didNotFinishCause), shown)
+        XCTAssertEqual(WholeCourseRestoreDoorTests.timesSaid(RestoreWholeCourseWording.didNotFinishCause, in: shown), 1)
+    }
+
+    /// Nothing settled: no alert at all, so nothing says the cause.
+    func testNothingSettledShowsNoAlert() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+
+        workspace.reloadCourses()
+
+        XCTAssertNil(workspace.backupProblem, workspace.backupProblem ?? "")
+    }
+
+    /// Ruling 10 (2026-12-07 evening): an alert whose only sentence is
+    /// about another computer's restore never says this computer's cause.
+    func testAnotherComputersRestoreAloneNeverSaysTheLikelyCause() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try StagedRestore.make(
+            fixture, phase: .swapping, movesMade: 2, computer: "ANOTHER-COMPUTER",
+            writtenAt: Date().addingTimeInterval(-86_400)
+        )
+
+        workspace.reloadCourses()
+
+        let shown: String = try XCTUnwrap(workspace.backupProblem, "the other computer's sentence is shown")
+        XCTAssertFalse(shown.contains(RestoreWholeCourseWording.didNotFinishCause), shown)
     }
 
     /// I1 and the fix review's I-b, the way out: restoring again over a
@@ -316,5 +415,16 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
             return course
         }
         return nil
+    }
+
+    /// How many times `sentence` appears in `text`.
+    static func timesSaid(_ sentence: String, in text: String) -> Int {
+        var count: Int = 0
+        var searchRange: Range<String.Index> = text.startIndex..<text.endIndex
+        while let found = text.range(of: sentence, range: searchRange) {
+            count += 1
+            searchRange = found.upperBound..<text.endIndex
+        }
+        return count
     }
 }
