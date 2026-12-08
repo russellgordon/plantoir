@@ -46,7 +46,11 @@ The single delete question; the restore questions; the Archived rows; `Reference
 
 ## Runs
 
-See the end of this file (filled after the runs).
+VM B (Windows 11 B), `winvm.sh suite unit`, own classes only:
+- Tests first, 491750379: UI test project built (0 errors); BackupsContractTests, AllBackupsOrderTests, NoBackupShowsASizeTests: 4 of 13 failed, exactly the four new tests (red).
+- Code, 3e626d0ec: UI test project built (0 errors); BackupsContractTests, BackupDeleterTests, BackupSizesTests (no longer exists: 0 tests), AllBackupsOrderTests, NoBackupShowsASizeTests, DoorCourseHoldTests, NamedGapLedgerTests, UndoWriterScanTests, AssistTests, DialogTitleScanTests, UndoOpKindsContractTests, SubjectMenuLayoutContractTests, ReferenceImportTests, SectionMenuServerTests: 166 of 167 passed; the one failure was `ReferenceImportTests.EverySentenceIsTheContracts`'s floor (24 compared against a floor of 25, because two sentences left the contract and one came out of the ledger). Floor lowered to 24 in 201282a91; ReferenceImportTests then 21 of 21.
+
+Mac, `xlock.sh`, own derived data (`.dd`), at 3e626d0ec: `AssistContractTests` and `NoBackupShowsASizeTests`, 21 tests, 0 failures.
 
 ## Must-fail rows
 
