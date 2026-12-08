@@ -142,6 +142,23 @@ public sealed class FolderRenameGreysTests : IDisposable
     }
 
     [Fact]
+    public void APreviewAndADeployWithoutARenameSetNoRenameFact()
+    {
+        using var publish = CourseActivity.BeginPublish(_folder, "ICS3U", 1);
+        var lease = PreviewLeases.Take(_folder, "ICS3U", 2);
+        try
+        {
+            Assert.True(CourseActivity.StructuralHoldOn(Row.Course, _folder, "ICS3U"));
+            Assert.False(CourseActivity.FolderRenameUnderWayOn(Row.Course, _folder, "ICS3U"));
+            Assert.False(CourseActivity.FolderRenameUnderWayOn(Row.Section, _folder, "ICS3U"));
+        }
+        finally
+        {
+            PreviewLeases.Release(lease);
+        }
+    }
+
+    [Fact]
     public void GetReadyItsUndoLinksAndCopyAPageAreGreyedWhileAClaimHoldsAndLiveWhenItEnds()
     {
         var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
