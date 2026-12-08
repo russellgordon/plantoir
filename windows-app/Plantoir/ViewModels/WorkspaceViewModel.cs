@@ -458,6 +458,15 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
     /// File → Reload Courses: reload, and try the copy of the tools again if
     /// it failed — the banner's failure sentence names this menu item.
     /// </summary>
+    /// <summary>
+    /// The unfinished-restore alert's Check Again (#873 R10w, the mac's
+    /// <c>closeBackupProblem()</c>): forgets for this one look which other
+    /// computers' restores this window told, then runs
+    /// <paramref name="reloadCoursesFromTheMenu"/>, File → Reload Courses' act.
+    /// </summary>
+    public void CheckAgain(Action reloadCoursesFromTheMenu) =>
+        UnfinishedRestoreAlert.CheckAgain(_restoresElsewhereAlreadyTold, reloadCoursesFromTheMenu);
+
     public void ReloadTryingAgain()
     {
         _tryAFailedCopyAgain = true;

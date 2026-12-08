@@ -82,7 +82,7 @@ public static class RestoreWholeCourseWording
 
     /// <summary><c>checkAgainButton</c>: the button beside OK on the alert that says another computer's restore has not finished yet; it reads the folder again as File → Reload Courses does (#873 R10w, ruling 10).</summary>
     public static string CheckAgainButton =>
-        "";
+        "Check Again";
 
     /// <summary><c>setAsideFilesKeptCourseUnknown</c>: the same when no course could be told from the folder ("a course" in place of the code; Russell's answer to ruling 2's question 1).</summary>
     public static string SetAsideFilesKeptCourseUnknown =>
@@ -104,9 +104,9 @@ public static class RestoreWholeCourseWording
     public static string DidNotFinishCause =>
         "This happens when Plantoir is closed, or the computer shuts down or restarts, before a restore finishes.";
 
-    /// <summary><c>unfinishedOnAnotherComputer</c>: another computer's restore of the course, not finished as far as this one can tell.</summary>
+    /// <summary><c>unfinishedOnAnotherComputer</c>: another computer's restore of the course, not finished yet (Russell's words, ruling 10 of 2026-12-07; no cause sentence).</summary>
     public static string UnfinishedOnAnotherComputer(string course) =>
-        $"A restore of {course} was started on another computer that uses this folder and, as far as this computer can tell, has not finished. Until it does, {course} does not show in the sidebar here, and this computer moves none of its files. Opening Plantoir on the computer that started it lets it finish.";
+        $"{course} is being restored on another computer that shares this folder, and the restore has not finished yet. {course} will appear here when it has. If {course} does not appear, open Plantoir on the other computer and leave it open until the restore finishes.";
 
     /// <summary><c>keptWhatWasInTheFolder</c>: <paramref name="keptAt"/> is a path inside the working folder.</summary>
     public static string KeptWhatWasInTheFolder(string course, string keptAt) =>

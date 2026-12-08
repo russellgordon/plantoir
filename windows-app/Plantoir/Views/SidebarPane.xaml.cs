@@ -2543,18 +2543,20 @@ public sealed partial class SidebarPane : UserControl
         }
         if (_messageOnScreen is { Content: string showing } message)
         {
-            var (added, addedFolders) = Workspace.UnfinishedRestores.TakeWithFolders();
+            var (added, addedFolders, addedCheckAgain) = Workspace.UnfinishedRestores.TakeForTheAlert();
             if (added.Length > 0) message.Content = showing + "\n\n" + added;
             // Folders the alert on screen already offers stay with it; these join them (the mac's R3m).
             if (addedFolders.Count > 0) OfferSetAsideFolders(message, addedFolders);
+            // Another computer's sentence added: Check Again joins the alert on screen (#873 R10w, the mac's offersCheckAgain).
+            if (addedCheckAgain) OfferCheckAgain(message);
             return;
         }
         _unfinishedRestoresWaiting = true;
         await TheSlotIsFree();
         _unfinishedRestoresWaiting = false;
-        var (text, setAsideFolders) = Workspace.UnfinishedRestores.TakeWithFolders();
+        var (text, setAsideFolders, offersCheckAgain) = Workspace.UnfinishedRestores.TakeForTheAlert();
         if (text.Length == 0) return;
-        await ShowError(UnfinishedRestoreAlert.Title, text, waitForTheSlot: true, setAsideFolders: setAsideFolders);
+        await ShowError(UnfinishedRestoreAlert.Title, text, waitForTheSlot: true, setAsideFolders: setAsideFolders, offersCheckAgain: offersCheckAgain);
     }
 
     /// <summary>The set-aside folders each alert on screen offers to show, until it closes (#873 R3w).</summary>
@@ -2577,6 +2579,31 @@ public sealed partial class SidebarPane : UserControl
         dialog.DefaultButton = ContentDialogButton.Close;
         dialog.PrimaryButtonClick += (sender, args) => RevealSetAsideFolders(shown);
         dialog.Closed += (sender, args) => _setAsideFoldersOffered.Remove(dialog);
+    }
+
+    /// <summary>The alerts on screen that offer Check Again, until each closes (#873 R10w).</summary>
+    private readonly HashSet<ContentDialog> _checkAgainOffered = new();
+
+    /// <summary>
+    /// #873 R10w (the mac's R10m, ruling 10 and Russell's answers of the night
+    /// of 2026-12-07): an alert that says another computer's restore has not
+    /// finished has Check Again beside OK. OK stays the close button, so it is
+    /// the default and what Enter and Escape press (R3w's pattern); Check Again
+    /// is the secondary button, so it sits beside Show in File Explorer when
+    /// both are offered. Its act runs on the alert's Closed event, once the
+    /// alert has gone: File → Reload Courses' act after the window forgets, for
+    /// that one look, which other computers' restores it told.
+    /// </summary>
+    private void OfferCheckAgain(ContentDialog dialog)
+    {
+        if (!_checkAgainOffered.Add(dialog)) return;
+        dialog.SecondaryButtonText = RestoreWholeCourseWording.CheckAgainButton;
+        dialog.DefaultButton = ContentDialogButton.Close;
+        dialog.Closed += (sender, args) =>
+        {
+            _checkAgainOffered.Remove(dialog);
+            if (args.Result == ContentDialogResult.Secondary) _window.CheckAgain();
+        };
     }
 
     /// <summary>Reveals each set-aside folder selected in its parent, through the one reveal helper (ruling 8: reveals, never opens).</summary>
@@ -2608,7 +2635,7 @@ public sealed partial class SidebarPane : UserControl
         return await ShowWhenTheSlotIsFree(dialog) == ContentDialogResult.Primary;
     }
 
-    private async Task ShowError(string title, string message, bool waitForTheSlot = false, List<string>? setAsideFolders = null)
+    private async Task ShowError(string title, string message, bool waitForTheSlot = false, List<string>? setAsideFolders = null, bool offersCheckAgain = false)
     {
         var dialog = new ContentDialog
         {
@@ -2621,6 +2648,8 @@ public sealed partial class SidebarPane : UserControl
         dialog.Closed += (sender, args) => { if (_messageOnScreen == dialog) _messageOnScreen = null; };
         // The set-aside alert's Show in File Explorer (#873 R3w); every other message has OK alone.
         if (setAsideFolders is { Count: > 0 }) OfferSetAsideFolders(dialog, setAsideFolders);
+        // Another computer's unfinished restore: Check Again beside OK (#873 R10w).
+        if (offersCheckAgain) OfferCheckAgain(dialog);
         // folder-check: not needed — an error report acts on nothing.
         if (waitForTheSlot) await ShowWhenTheSlotIsFree(dialog);
         else await ShowDialogSafelyAsync(dialog);

@@ -21,6 +21,9 @@ public sealed class UnfinishedRestoreAlert
     /// <summary>The folders the set-aside sentences kept name, full paths, kept with them until shown (#873 R3w).</summary>
     private readonly List<string> _setAsideFolders = new();
 
+    /// <summary>Set by a reading that said another computer's restore has not finished; cleared when the alert takes what is kept (#873 R10w).</summary>
+    private bool _offersCheckAgain;
+
     /// <summary>Raised by a reading that said something; the window shows the alert.</summary>
     public event EventHandler? SomethingToSay;
 
@@ -68,6 +71,7 @@ public sealed class UnfinishedRestoreAlert
         _settledHere.AddRange(settledHere);
         _elsewhere.AddRange(elsewhere);
         _setAsideFolders.AddRange(setAsideFolders);
+        if (elsewhere.Count > 0) _offersCheckAgain = true;
         SomethingToSay?.Invoke(this, EventArgs.Empty);
     }
 
@@ -76,13 +80,14 @@ public sealed class UnfinishedRestoreAlert
     /// finished: the alert then offers Check Again beside OK (#873 R10w, the
     /// mac's <c>WorkspaceModel.offersCheckAgain</c>).
     /// </summary>
-    public bool OffersCheckAgain => false;
+    public bool OffersCheckAgain => _offersCheckAgain;
 
     /// <summary>The text, the set-aside folders and whether Check Again is offered, taken together: all are cleared (#873 R10w).</summary>
     public (string Text, List<string> SetAsideFolders, bool OffersCheckAgain) TakeForTheAlert()
     {
+        bool offersCheckAgain = _offersCheckAgain;
         var (text, folders) = TakeWithFolders();
-        return (text, folders, false);
+        return (text, folders, offersCheckAgain);
     }
 
     /// <summary>
@@ -95,6 +100,8 @@ public sealed class UnfinishedRestoreAlert
     /// </summary>
     public static void CheckAgain(ISet<string> alreadyTold, Action reloadCoursesFromTheMenu)
     {
+        alreadyTold.Clear();
+        reloadCoursesFromTheMenu();
     }
 
     /// <summary>The text the alert shows, taken: what is kept is cleared.</summary>
@@ -108,6 +115,7 @@ public sealed class UnfinishedRestoreAlert
         _settledHere.Clear();
         _elsewhere.Clear();
         _setAsideFolders.Clear();
+        _offersCheckAgain = false;
         return (text, folders);
     }
 }

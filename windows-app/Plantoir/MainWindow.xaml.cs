@@ -1344,6 +1344,17 @@ public sealed partial class MainWindow : Window
         _ = SectionProblems.ReloadAllAsync(folder, Workspace.Courses.ToList());
     }
 
+    /// <summary>
+    /// The unfinished-restore alert's Check Again (#873 R10w, ruling 10): runs
+    /// after the alert has closed, so what the look says is a new alert (the
+    /// same words and buttons while the restore is still unfinished), and a
+    /// finished restore's course appears in the sidebar.
+    /// </summary>
+    internal void CheckAgain()
+    {
+        Workspace.CheckAgain(ReloadCoursesFromTheMenu);
+    }
+
     // ---- State switching -------------------------------------------------
 
     public void ApplyState()

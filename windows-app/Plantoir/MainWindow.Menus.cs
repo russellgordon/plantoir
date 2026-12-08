@@ -402,6 +402,13 @@ public sealed partial class MainWindow
     /// </summary>
     internal void RunFromTheSidebar(Item item, string? keyName = null) => Invoke(item, null, keyName);
 
+    /// <summary>File → Reload Courses' act, one method for the menu item and the unfinished-restore alert's Check Again (#873 R10w).</summary>
+    internal void ReloadCoursesFromTheMenu()
+    {
+        Workspace.ReloadTryingAgain();
+        ApplyState();
+    }
+
     /// <summary>The window's own items here; every one that acts on a row goes to the sidebar, which calls the context menus' own code.</summary>
     private void Run(Item item)
     {
@@ -409,7 +416,7 @@ public sealed partial class MainWindow
         switch (item)
         {
             case Item.OpenWorkingFolder: OpenWorkingFolder_Click(this, new RoutedEventArgs()); return;
-            case Item.ReloadCourses: Workspace.ReloadTryingAgain(); ApplyState(); return;
+            case Item.ReloadCourses: ReloadCoursesFromTheMenu(); return;
             case Item.SaveCourseSettings: (DetailHost.Content as CourseSettingsView)?.SaveFromTheMenu(); return;
             case Item.RevertCourseSettings: (DetailHost.Content as CourseSettingsView)?.RevertFromTheMenu(); return;
             case Item.Preview: detail?.PressPreview(opposite: false); return;
