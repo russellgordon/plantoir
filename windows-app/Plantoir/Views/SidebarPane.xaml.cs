@@ -2492,6 +2492,16 @@ public sealed partial class SidebarPane : UserControl
     /// <summary>True while the alert of unfinished restores waits for the slot; it takes everything kept when its turn comes.</summary>
     private bool _unfinishedRestoresWaiting;
 
+    /// <summary>True while the pane waits for its Loaded event to say what a reading kept.</summary>
+    private bool _unfinishedRestoresWaitForLoaded;
+
+    private void SayUnfinishedRestoresOnceLoaded(object sender, RoutedEventArgs args)
+    {
+        Loaded -= SayUnfinishedRestoresOnceLoaded;
+        _unfinishedRestoresWaitForLoaded = false;
+        _ = TellUnfinishedRestores();
+    }
+
     /// <summary>
     /// The alert at a reading whose settles said something (#873-9c, the mac's
     /// <c>WorkspaceModel.reloadCourses</c> and <c>SidebarView</c>'s backup
@@ -2504,6 +2514,17 @@ public sealed partial class SidebarPane : UserControl
     private async Task TellUnfinishedRestores()
     {
         if (_unfinishedRestoresWaiting) return;
+        // A reading made as the window opens, before it can show anything:
+        // said once the pane is loaded, on its own Loaded event.
+        if (EffectiveXamlRoot is null)
+        {
+            if (!_unfinishedRestoresWaitForLoaded)
+            {
+                _unfinishedRestoresWaitForLoaded = true;
+                Loaded += SayUnfinishedRestoresOnceLoaded;
+            }
+            return;
+        }
         if (_messageOnScreen is { Content: string showing } message)
         {
             string added = Workspace.UnfinishedRestores.Take();
