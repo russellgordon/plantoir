@@ -228,6 +228,10 @@ public class RestoreWholeCourseContractTests : IDisposable
             RestoreWholeCourseWording.SetAsideFilesKeptBeforeARestore(Code));
 
     [Fact]
+    public void DidNotFinishTitleIsTheContracts() =>
+        Assert.Equal(Wording["didNotFinishTitle"]!.GetValue<string>(), UnfinishedRestoreAlert.Title);
+
+    [Fact]
     public void DidNotFinishCauseIsTheContracts() =>
         Assert.Equal(Wording["didNotFinishCause"]!.GetValue<string>(), RestoreWholeCourseWording.DidNotFinishCause);
 
@@ -504,6 +508,8 @@ public class RestoreWholeCourseContractTests : IDisposable
         said.Add("restoredTitle");
         // The likely cause, once at the end of the next reading's alert (#873 R1w, DidNotFinishCauseIsTheContracts).
         said.Add("didNotFinishCause");
+        // The title of the alert at the next reading (#873-9c, DidNotFinishTitleIsTheContracts).
+        said.Add("didNotFinishTitle");
         // The whole-course question's last paragraph (873-9b, TheQuestionsLastParagraphIsPickedByWhatHappensToTheCourse).
         said.UnionWith(["confirmArchived", "confirmKeptWithItsBackups", "confirmNoCourseFolder"]);
         var keys = new List<string>();

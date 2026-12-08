@@ -1229,6 +1229,88 @@ public sealed class RestoreSettleTests : IDisposable
     public void NothingSettledSaysNothing() =>
         Assert.Equal("", RestoreSettle.AlertText([], []));
 
+    // ---- The alert at the next reading (#873-9c, the mac's WorkspaceModel.reloadCourses and WholeCourseRestoreDoorTests)
+
+    /// <summary>What one settled swapping record says: <c>didNotFinish</c>, a blank line, <c>didNotFinishCause</c>.</summary>
+    private static string OneDidNotFinishAlertText =>
+        Filled("didNotFinish", null) + "\n\n" + Wording["didNotFinishCause"]!.GetValue<string>();
+
+    /// <summary>One reading as <c>WorkspaceViewModel.Reload</c> makes it: the settle's sentences, then another computer's.</summary>
+    private static void ReadAsReloadDoes(UnfinishedRestoreAlert alert, string courses, ISet<string> alreadyTold)
+    {
+        var settledHere = RestoreSettle.Sentences(RestoreSettle.Settle(courses));
+        var elsewhere = RestoreSettle.UnfinishedOnAnotherComputer(courses, alreadyTold, DateTime.UtcNow);
+        alert.Keep(settledHere, elsewhere);
+    }
+
+    [Fact]
+    public void AReadingThatSettledOneFolderRaisesTheAlertOnceWithItsText()
+    {
+        var fixture = new Fixture(_root);
+        fixture.Swapping(movesMade: 2);
+        var alert = new UnfinishedRestoreAlert();
+        var heard = new List<string>();
+        alert.SomethingToSay += (sender, args) => heard.Add(alert.Text);
+
+        ReadAsReloadDoes(alert, fixture.Courses, new HashSet<string>(StringComparer.Ordinal));
+
+        Assert.Equal([OneDidNotFinishAlertText], heard);
+    }
+
+    [Fact]
+    public void ASecondReadingBeforeTheAlertIsShownKeepsWhatTheFirstSaid()
+    {
+        var fixture = new Fixture(_root);
+        fixture.Swapping(movesMade: 2);
+        var alert = new UnfinishedRestoreAlert();
+        var told = new HashSet<string>(StringComparer.Ordinal);
+        ReadAsReloadDoes(alert, fixture.Courses, told);
+
+        ReadAsReloadDoes(alert, fixture.Courses, told);
+
+        Assert.Equal(OneDidNotFinishAlertText, alert.Take());
+    }
+
+    [Fact]
+    public void AfterTheAlertIsShownAReadingThatSettlesNothingRaisesNothing()
+    {
+        var fixture = new Fixture(_root);
+        fixture.Swapping(movesMade: 2);
+        var alert = new UnfinishedRestoreAlert();
+        var told = new HashSet<string>(StringComparer.Ordinal);
+        ReadAsReloadDoes(alert, fixture.Courses, told);
+        alert.Take();
+        int raised = 0;
+        alert.SomethingToSay += (sender, args) => raised += 1;
+
+        ReadAsReloadDoes(alert, fixture.Courses, told);
+
+        Assert.Equal(0, raised);
+        Assert.Equal("", alert.Text);
+    }
+
+    [Fact]
+    public void TheAlertsTextIsTakenOnceAndThenNothingIsLeftToShow()
+    {
+        var fixture = new Fixture(_root);
+        fixture.Swapping(movesMade: 2);
+        var alert = new UnfinishedRestoreAlert();
+        ReadAsReloadDoes(alert, fixture.Courses, new HashSet<string>(StringComparer.Ordinal));
+
+        Assert.Equal(OneDidNotFinishAlertText, alert.Take());
+        Assert.Equal("", alert.Take());
+        Assert.Empty(alert.Said);
+    }
+
+    /// <summary>The window titles the alert with the Core copy (the contract's key), never words typed in the view, and waits for the dialog slot.</summary>
+    [Fact]
+    public void TheWindowTitlesTheAlertWithTheCoreCopyAndWaitsForTheSlot()
+    {
+        string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
+        Assert.Contains("ShowError(UnfinishedRestoreAlert.Title, ", source);
+        Assert.DoesNotContain("\"" + Wording["didNotFinishTitle"]!.GetValue<string>() + "\"", source);
+    }
+
     // ---- Helpers
 
     private static string Filled(string key, string? kept) =>

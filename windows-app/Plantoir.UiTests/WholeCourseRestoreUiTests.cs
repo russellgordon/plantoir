@@ -393,4 +393,53 @@ public class WholeCourseRestoreUiTests
             try { Directory.Delete(releaseFolder, recursive: true); } catch { }
         }
     }
+
+    /// <summary>
+    /// 873-9c, the mac's <c>WorkspaceModel.swift</c> (the settles at the reading, said in the backup alert's slot) and
+    /// <c>WholeCourseRestoreDoorTests</c>: this computer's record of a restore in phase swapping whose owner is gone
+    /// is settled when Plantoir opens the folder, and the window shows, once, the alert titled <c>didNotFinishTitle</c>
+    /// with <c>didNotFinish</c>, a blank line and <c>didNotFinishCause</c>; OK closes it, and File ▸ Reload Courses
+    /// reads the folder again and shows nothing more.
+    /// </summary>
+    [UiFact]
+    public void ARestoreThatDidNotFinishIsSaidOnceWhenPlantoirOpensTheFolder()
+    {
+        using var app = new DrivenApp(courses =>
+        {
+            EndToEnd.WriteCourse(courses, Code, "Whole Course Restore", new[] { "Concepts" });
+            string course = Path.Combine(courses, Code);
+            string staging = Path.Combine(courses, ".internal", RestoreSwap.RestoringName, Guid.NewGuid().ToString("D").ToUpperInvariant());
+            string unpacked = Path.Combine(staging, RestoreSwap.UnpackName);
+            EndToEnd.WriteCourse(unpacked, Code, "Whole Course Restore", new[] { "Concepts" });
+            var moves = RestoreSwap.PlanCourseSwap(course, Path.Combine(unpacked, Code), Path.Combine(staging, RestoreSwap.AsideName),
+                                                   courses, RestoreSwap.KeptInPlace);
+            RestoreSwap.Swap(moves.Take(2).ToList(), courses, RestoreSwap.Hooks.Real);
+            RestoreRecord.Write(new RestoreRecord
+            {
+                Course = Code,
+                Backup = Code + " backup.zip",
+                From = "backups",
+                Phase = RestoreRecord.Swapping,
+                Moves = moves,
+                Computer = ThisComputer.Id,
+                // A lease naming a process that is not running: the restore's owner is gone.
+                Owner = "2147483000\nPlantoir\n2026-12-01T10:00:00.0000000Z\n2026-12-01T09:59:00.000Z\n",
+                WrittenAt = RestoreRecord.MomentText(DateTime.UtcNow),
+            }, staging);
+        });
+
+        string title = Wording["didNotFinishTitle"]!.GetValue<string>();
+        var alert = Retry.WhileNull(() => app.OpenDialog() is { } shown && shown.Name == title ? shown : null, Patience).Result;
+        Assert.True(alert is not null, "no alert titled \"" + title + "\" when Plantoir opened the folder");
+        Assert.Equal(Template("didNotFinish") + "\n\n" + Wording["didNotFinishCause"]!.GetValue<string>(), MessageOf(alert!));
+        var ok = alert!.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"));
+        Assert.True(ok is not null && ok.Name == "OK", "the alert has no OK");
+        ok!.AsButton().Invoke();
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "OK did not close the alert");
+
+        // Read again in the same window: the reading settles nothing, so nothing is said.
+        EndToEnd.PressMenuBarItem(app, "File", "fileReloadCourses");
+        app.SelectCourse(Code);
+        Assert.Null(app.OpenDialog());
+    }
 }

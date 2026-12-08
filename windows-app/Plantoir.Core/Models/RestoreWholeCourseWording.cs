@@ -74,6 +74,10 @@ public static class RestoreWholeCourseWording
     public static string SetAsideFilesKeptBeforeARestore(string course) =>
         $"{course} is as it was before the restore. Some files the restore had moved out of the way were kept as well, in a folder named \"{course} before a restore\" in {course}'s backups. You do not need them unless something is missing from {course}. Delete that folder whenever you like.";
 
+    /// <summary><c>didNotFinishTitle</c>: the title of the alert at the next reading when a restore did not finish (#873-9c).</summary>
+    public static string DidNotFinishTitle =>
+        "";
+
     /// <summary><c>didNotFinishCause</c>: the likely cause, said once at the end of the next reading's alert (#873 R1w).</summary>
     public static string DidNotFinishCause =>
         "This happens when Plantoir is closed, or the computer shuts down or restarts, before a restore finishes.";
