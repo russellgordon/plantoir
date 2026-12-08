@@ -77,11 +77,15 @@ RUN git clone --depth 1 --branch v4.5.0 https://github.com/jackyzha0/quartz.git 
 # foreground-child (^7.0.0, locked 7.0.6), to exactly 7.1.2 by an override
 # (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f, fixed in
 # 7.1.1). Both are in range of what asks for them, so nothing else in the tree
-# moves; `npm ls` fails the image build if either resolves another version.
+# moves. Each package has its own `npm ls`, which fails the image build if
+# that package resolves another version: one `npm ls` naming both exits 0
+# when EITHER matches (npm's ls fails only when no argument matches), so it
+# would let one of them drift unnoticed (#1066 review).
 RUN cd /opt/quartz \
  && npm pkg set dependencies.ws=8.23.1 overrides.cross-spawn=7.1.2 \
  && npm install --no-audit \
- && npm ls ws@8.23.1 cross-spawn@7.1.2 \
+ && npm ls ws@8.23.1 \
+ && npm ls cross-spawn@7.1.2 \
  && npm cache clean --force
 
 # KaTeX 0.16.21 is what Quartz's lockfile installs and renders every formula

@@ -862,9 +862,12 @@ def deploy_to_cloudflare(public_dir: Path, project_name: str, token: str, accoun
         # The Cancel reaches wrangler and this program together; usually this
         # program hears it first, as a KeyboardInterrupt. When wrangler is
         # seen leaving first, the same Cancel must not read as a failed
-        # publish with a traceback (GitHub #259). wrangler itself exits 0 on
-        # SIGINT - 4.80.0 and 4.156.0 alike (measured for #699) - so only
-        # this program's own interrupt covers that shape; this covers the rest.
+        # publish with a traceback (GitHub #259). 4.80.0 and 4.156.0 exited
+        # 0 on SIGINT (measured for #699), a shape only this program's own
+        # interrupt covers; since 4.159.0 (#1066 pins 4.171.1) wrangler's
+        # changelog says signal exits give the shell's status, 130 on SIGINT,
+        # which this covers (read in the changelog, not measured). The app
+        # never decides a Cancel by this status: its own flags decide.
         sys.exit(130)
     if completed.returncode != 0:
         raise RuntimeError(f"Cloudflare's deploy tool exited with code {completed.returncode}")
