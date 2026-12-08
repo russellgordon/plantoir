@@ -31,7 +31,11 @@ Plus 9c's row 1, rewritten (M2). R3w's row 1 still applies (its line is kept as 
 
 ## Runs
 
-See below (VM B, `vm-tools/guest/873-R-b-classes.ps1`).
+VM B, `vm-tools/guest/873-R-b-classes.ps1`, once per commit.
+
+- Tests first 6b08b31ca: unit and UI test projects built; the app build stopped on the Visual C++ runtime (#965), before compiling, at both commits until `refetch-runtime.ps1` was run in the VM. RED as expected: `RestoreSettleTests.TwoSetAsideFoldersOfOneCourseAreShownTogetherInOneWindow` (80 of 81); `RestoreWholeCourseContractTests` 135 of 135, `NamedGapLedgerTests` 8 of 8, `MenuSectionRestoreClickTests` 11 of 11 (the known red row now green).
+- Head 76868b9aa, after the refetch: app Debug and Release build 0, UI test build 0. `RestoreWholeCourseContractTests` 135 of 135, `RestoreSettleTests` 81 of 81, `NamedGapLedgerTests` 8 of 8, `MenuSectionRestoreClickTests` 11 of 11.
+- UI rows (`WholeCourseRestoreUiTests`, including the new together row and the L2 change) not run by the writer: VM-only, for the clerk.
 
 ## Parked (one line each, not built)
 
