@@ -440,6 +440,16 @@ public static class RestoreSettle
         return sentences;
     }
 
+    /// <summary>
+    /// The next reading's alert text (#873 R1w, the mac's R1m in
+    /// <c>WorkspaceModel</c>; <c>joins</c>): every sentence after a blank
+    /// line, this computer's settles first, then another computer's, then
+    /// <c>didNotFinishCause</c> once, only when this computer's settles said
+    /// something (never for another computer's restore alone, ruling 10).
+    /// Empty when nothing was said.
+    /// </summary>
+    public static string AlertText(IReadOnlyList<string> settledHere, IReadOnlyList<string> elsewhere) => "";
+
     // MARK: - Functions: one staging folder
 
     /// <summary>

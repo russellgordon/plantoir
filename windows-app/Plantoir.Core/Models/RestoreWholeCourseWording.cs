@@ -62,6 +62,9 @@ public static class RestoreWholeCourseWording
     public static string SetAsideFilesKept(string keptAt) =>
         $"A restore that did not finish had set some files aside. Nothing was deleted: they are in the folder \"{keptAt}\" inside your working folder.";
 
+    /// <summary><c>didNotFinishCause</c>: the likely cause, said once at the end of the next reading's alert (#873 R1w).</summary>
+    public static string DidNotFinishCause => "";
+
     /// <summary><c>unfinishedOnAnotherComputer</c>: another computer's restore of the course, not finished as far as this one can tell.</summary>
     public static string UnfinishedOnAnotherComputer(string course) =>
         $"A restore of {course} was started on another computer that uses this folder and, as far as this computer can tell, has not finished. Until it does, {course} does not show in the sidebar here, and this computer moves none of its files. Opening Plantoir on the computer that started it lets it finish.";

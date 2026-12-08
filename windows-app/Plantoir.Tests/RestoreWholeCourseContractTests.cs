@@ -213,6 +213,10 @@ public class RestoreWholeCourseContractTests : IDisposable
     // ---- The whole-course question's last paragraph (873-9b, the mac's wholeCourseRestoreConfirmation(for:))
 
     [Fact]
+    public void DidNotFinishCauseIsTheContracts() =>
+        Assert.Equal(Wording["didNotFinishCause"]!.GetValue<string>(), RestoreWholeCourseWording.DidNotFinishCause);
+
+    [Fact]
     public void ConfirmArchivedIsTheContracts() =>
         Assert.Equal(Wording["confirmArchived"]!.GetValue<string>(), RestoreWholeCourseWording.ConfirmArchived);
 
@@ -481,6 +485,8 @@ public class RestoreWholeCourseContractTests : IDisposable
         said.UnionWith(["didNotFinish", "didNotFinishFromArchived", "setAsideFilesKept", "keptWhatWasInTheFolder", "keptWhatTheArchiveMayNotHold", "unfinishedOnAnotherComputer"]);
         // The title of the alert a restore that worked shows when it kept files (873-9a, RestoredTitleIsTheContracts).
         said.Add("restoredTitle");
+        // The likely cause, once at the end of the next reading's alert (#873 R1w, DidNotFinishCauseIsTheContracts).
+        said.Add("didNotFinishCause");
         // The whole-course question's last paragraph (873-9b, TheQuestionsLastParagraphIsPickedByWhatHappensToTheCourse).
         said.UnionWith(["confirmArchived", "confirmKeptWithItsBackups", "confirmNoCourseFolder"]);
         var keys = new List<string>();

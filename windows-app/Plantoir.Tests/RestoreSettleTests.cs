@@ -1098,6 +1098,57 @@ public sealed class RestoreSettleTests : IDisposable
         Assert.DoesNotContain(OneSectionRestoreWording.StoppedPartWayArchived, said!);
     }
 
+    // ---- The likely cause, once, at the end (#873 R1w, Russell's rulings 1 and 10; the mac's R1m)
+
+    private static string Cause => Wording["didNotFinishCause"]!.GetValue<string>();
+
+    [Fact]
+    public void OneSettledRestoreEndsWithABlankLineAndTheLikelyCauseOnce()
+    {
+        string settled = RestoreWholeCourseWording.DidNotFinish(Code);
+
+        string text = RestoreSettle.AlertText([settled], []);
+
+        Assert.Equal(settled + "\n\n" + Cause, text);
+    }
+
+    [Fact]
+    public void TwoSettledFoldersSayTheLikelyCauseOnceAtTheEnd()
+    {
+        string first = RestoreWholeCourseWording.DidNotFinish(Code);
+        string second = RestoreWholeCourseWording.DidNotFinishFromArchived("MPM2D");
+
+        string text = RestoreSettle.AlertText([first, second], []);
+
+        Assert.Equal(first + "\n\n" + second + "\n\n" + Cause, text);
+    }
+
+    [Fact]
+    public void AnotherComputersRestoreAloneSaysNoLikelyCause()
+    {
+        string elsewhere = RestoreWholeCourseWording.UnfinishedOnAnotherComputer(Code);
+
+        string text = RestoreSettle.AlertText([], [elsewhere]);
+
+        Assert.Equal(elsewhere, text);
+        Assert.DoesNotContain(Cause, text);
+    }
+
+    [Fact]
+    public void BothKindsSayTheLikelyCauseOnceAfterAnotherComputersSentence()
+    {
+        string settled = RestoreWholeCourseWording.DidNotFinish(Code);
+        string elsewhere = RestoreWholeCourseWording.UnfinishedOnAnotherComputer("MPM2D");
+
+        string text = RestoreSettle.AlertText([settled], [elsewhere]);
+
+        Assert.Equal(settled + "\n\n" + elsewhere + "\n\n" + Cause, text);
+    }
+
+    [Fact]
+    public void NothingSettledSaysNothing() =>
+        Assert.Equal("", RestoreSettle.AlertText([], []));
+
     // ---- Helpers
 
     private static string Filled(string key, string? kept) =>
