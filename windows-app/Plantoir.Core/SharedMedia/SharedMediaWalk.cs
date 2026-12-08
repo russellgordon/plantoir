@@ -1,19 +1,160 @@
+using Plantoir.Core.Models;
+
 namespace Plantoir.Core.SharedMedia;
 
-/// <summary>One file found in Media (#912 W4, stub for the tests-first commit).</summary>
+/// <summary>One file found in Media: the mac's <c>SharedMediaStore.WalkedFile</c>.</summary>
+/// <param name="Path">From the course folder: <c>Media/…</c>, <c>/</c> between parts, the listing's own name.</param>
+/// <param name="SourcePath">Where it is on this disk, to be read.</param>
+/// <param name="Size">Its length in bytes.</param>
+/// <param name="Modified">When it was last changed.</param>
 public sealed record SharedMediaWalkedFile(string Path, string SourcePath, long Size, DateTimeOffset Modified);
 
-/// <summary>Everything in a course's Media folder (#912 W4, stub).</summary>
+/// <summary>Everything in a course's Media folder: the mac's <c>SharedMediaStore.WalkedMedia</c>.</summary>
+/// <param name="Files">Every file the whole zip would hold under <c>Media/</c>.</param>
+/// <param name="Folders">Every folder walked, <c>Media</c> itself first, an empty one included.</param>
 public sealed record SharedMediaWalked(IReadOnlyList<SharedMediaWalkedFile> Files, IReadOnlyList<SharedMediaList.MediaFolder> Folders);
 
-/// <summary>The small backup's walk of Media (#912 W4, stub for the tests-first commit).</summary>
+/// <summary>
+/// The small backup's walk of a course's top-level <c>Media</c> folder (#912 W4):
+/// the mac's <c>SharedMediaStore.walkMedia</c> and <c>walk</c>, reading exactly what
+/// Windows' OWN whole zip (<see cref="CourseArchiver.ZipFolder"/>) puts under
+/// <c>&lt;course&gt;/Media/</c>, so a small and a whole backup made on Windows hold
+/// the same course:
+/// <list type="bullet">
+/// <item>the names the zip leaves out, and directory reparse points, are left out at
+/// every depth by the SAME predicate the zip calls
+/// (<see cref="CourseArchiver.IsLeftOutOfArchives"/>); the mac's <c>zip -r</c> link
+/// rules do not apply here (#912 ORDER, "For the director" item 2);</item>
+/// <item>files and folders are listed as the zip lists them
+/// (<see cref="Directory.EnumerateFiles(string)"/>, then
+/// <see cref="Directory.EnumerateDirectories(string)"/>), hidden ones included;</item>
+/// <item><see cref="CourseArchiver.PlantoirAddOnsIn"/> is not called: it concerns
+/// <c>.obsidian\plugins</c> only, never <c>Media</c>.</item>
+/// </list>
+/// Every refusal is thrown BEFORE anything is written anywhere, since the walk
+/// writes nothing: a folder that cannot be listed (<c>MediaUnreadable</c>, its path
+/// inside the course), more than <see cref="MostMediaEntries"/> entries
+/// (<c>MediaHasTooManyEntries</c>), and, when asked, a path the list's own rule
+/// refuses (<c>MediaNameCannotBeKept</c>). No refusal names a file outside Media.
+/// </summary>
 public static class SharedMediaWalk
 {
-    public const int MostMediaEntries = 0;
+    // ---- Stored properties ---------------------------------------------------------
 
+    /// <summary>The most files and folders a walk takes: the mac's <c>mostMediaEntries</c>.</summary>
+    public const int MostMediaEntries = 200_000;
+
+    // ---- Functions -----------------------------------------------------------------
+
+    /// <summary>
+    /// Everything in the course's folder listed as exactly <c>Media</c> (ordinal: a
+    /// folder listed as <c>media</c> is not it, and a small backup then leaves
+    /// nothing out); null when there is none, when it is a link the zip would skip,
+    /// or when the course folder cannot be listed. With
+    /// <paramref name="refusingNamesTheListCannotCarry"/>, a kept path
+    /// <see cref="SharedMediaList.IsSafeMediaPath"/> refuses throws
+    /// <c>MediaNameCannotBeKept</c>; a restore's search of the course passes false.
+    /// </summary>
     public static SharedMediaWalked? Media(string courseFolder, bool refusingNamesTheListCannotCarry) =>
-        throw new NotImplementedException();
+        Media(courseFolder, refusingNamesTheListCannotCarry, MostMediaEntries);
 
-    internal static SharedMediaWalked? Media(string courseFolder, bool refusingNamesTheListCannotCarry, int mostEntries) =>
-        throw new NotImplementedException();
+    /// <summary>The walk with its limit given: a test's seam; the product passes <see cref="MostMediaEntries"/>.</summary>
+    internal static SharedMediaWalked? Media(string courseFolder, bool refusingNamesTheListCannotCarry, int mostEntries)
+    {
+        string? mediaFolder = null;
+        try
+        {
+            foreach (string folder in Directory.EnumerateDirectories(courseFolder))
+            {
+                if (string.Equals(Path.GetFileName(folder), SharedMediaList.MediaFolderName, StringComparison.Ordinal))
+                {
+                    mediaFolder = folder;
+                }
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+        if (mediaFolder is null || CourseArchiver.IsLeftOutOfArchives(mediaFolder, isFolder: true))
+        {
+            return null;
+        }
+        List<SharedMediaWalkedFile> files = [];
+        List<SharedMediaList.MediaFolder> folders = [new SharedMediaList.MediaFolder(SharedMediaList.MediaFolderName)];
+        Walk(mediaFolder, SharedMediaList.MediaFolderName, refusingNamesTheListCannotCarry, mostEntries, files, folders);
+        return new SharedMediaWalked(files, folders);
+    }
+
+    private static void Walk(string folder, string relativePath, bool refusingNamesTheListCannotCarry, int mostEntries,
+                             List<SharedMediaWalkedFile> files, List<SharedMediaList.MediaFolder> folders)
+    {
+        List<string> fileEntries = [];
+        List<string> folderEntries = [];
+        try
+        {
+            foreach (string file in Directory.EnumerateFiles(folder))
+            {
+                fileEntries.Add(file);
+            }
+            foreach (string sub in Directory.EnumerateDirectories(folder))
+            {
+                folderEntries.Add(sub);
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            throw SharedMediaProblem.MediaUnreadable(relativePath);
+        }
+        foreach (string file in fileEntries)
+        {
+            if (CourseArchiver.IsLeftOutOfArchives(file, isFolder: false))
+            {
+                continue;
+            }
+            CountOneMore(files, folders, mostEntries);
+            string childPath = relativePath + "/" + Path.GetFileName(file);
+            RefuseANameTheListCannotCarry(childPath, refusingNamesTheListCannotCarry);
+            FileInfo facts;
+            try
+            {
+                facts = new FileInfo(file);
+                files.Add(new SharedMediaWalkedFile(childPath, file, facts.Length,
+                    new DateTimeOffset(facts.LastWriteTimeUtc, TimeSpan.Zero)));
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                throw SharedMediaProblem.MediaUnreadable(childPath);
+            }
+        }
+        foreach (string sub in folderEntries)
+        {
+            if (CourseArchiver.IsLeftOutOfArchives(sub, isFolder: true))
+            {
+                continue;
+            }
+            CountOneMore(files, folders, mostEntries);
+            string childPath = relativePath + "/" + Path.GetFileName(sub);
+            RefuseANameTheListCannotCarry(childPath, refusingNamesTheListCannotCarry);
+            folders.Add(new SharedMediaList.MediaFolder(childPath));
+            Walk(sub, childPath, refusingNamesTheListCannotCarry, mostEntries, files, folders);
+        }
+    }
+
+    /// <summary>Refuses the next entry when the walk already holds the most it takes, as the mac checks before each.</summary>
+    private static void CountOneMore(List<SharedMediaWalkedFile> files, List<SharedMediaList.MediaFolder> folders, int mostEntries)
+    {
+        if (files.Count + folders.Count >= mostEntries)
+        {
+            throw SharedMediaProblem.MediaHasTooManyEntries(mostEntries);
+        }
+    }
+
+    private static void RefuseANameTheListCannotCarry(string childPath, bool refusing)
+    {
+        if (refusing && !SharedMediaList.IsSafeMediaPath(childPath))
+        {
+            throw SharedMediaProblem.MediaNameCannotBeKept(childPath);
+        }
+    }
 }

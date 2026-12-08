@@ -439,11 +439,27 @@ public static class CourseArchiver
         return total;
     }
 
+    /// <summary>
+    /// What a whole zip leaves out of a folder it walks, at every depth: a file or
+    /// folder named in <see cref="ExcludedFromArchives"/>, and a folder that is a
+    /// directory reparse point (a junction or a folder link, never entered). The ONE
+    /// rule <see cref="AddFolder"/> and the small backup's walk of Media
+    /// (<c>SharedMediaWalk</c>, #912 W4) both call, so a small and a whole backup made
+    /// on Windows hold the same course. A file link is not left out: the zip reads it
+    /// through, as <c>CreateEntryFromFile</c> does.
+    /// </summary>
+    internal static bool IsLeftOutOfArchives(string path, bool isFolder)
+    {
+        if (ExcludedFromArchives.Contains(Path.GetFileName(path))) return true;
+        if (isFolder && (new DirectoryInfo(path).Attributes & FileAttributes.ReparsePoint) != 0) return true;
+        return false;
+    }
+
     private static void AddFolder(ZipArchive archive, string folderPath, string entryPrefix, IReadOnlySet<string> leftOut)
     {
         foreach (string file in Directory.EnumerateFiles(folderPath))
         {
-            if (ExcludedFromArchives.Contains(Path.GetFileName(file))) continue;   // .DS_Store
+            if (IsLeftOutOfArchives(file, isFolder: false)) continue;   // .DS_Store
             try
             {
                 archive.CreateEntryFromFile(file, entryPrefix + "/" + Path.GetFileName(file),
@@ -459,8 +475,7 @@ public static class CourseArchiver
         foreach (string sub in Directory.EnumerateDirectories(folderPath))
         {
             string name = Path.GetFileName(sub);
-            if (ExcludedFromArchives.Contains(name)) continue;
-            if ((new DirectoryInfo(sub).Attributes & FileAttributes.ReparsePoint) != 0) continue;
+            if (IsLeftOutOfArchives(sub, isFolder: true)) continue;
             if (leftOut.Contains(sub)) continue;   // Plantoir's own add-on (#581)
             AddFolder(archive, sub, entryPrefix + "/" + name, leftOut);
         }
