@@ -199,10 +199,20 @@ final class NoBackupShowsASizeTests: XCTestCase {
             filesFoundUnneededForTheFirstTime: 0, leftoversRemoved: 1
         )
         lines.append(ActivityTrail.sharedMediaSweptLine(swept))
+        // The reasons in the shapes the store really gives them
+        // (`SharedMediaStore.gatherSweepInputs`): a list by its place in
+        // the store, a part of the store by its folder, or the system's
+        // own words, which can name the store's folder (review 2, MEDIUM 1).
         let keptReasons: [SharedMediaSweepRule.KeptEverything] = [
             .aBackupCouldNotBeRead(smallBackupName),
-            .aListCouldNotBeRead(smallBackupName),
+            .aListCouldNotBeRead("lists/backup-" + smallBackupName + ".json"),
+            .aListCouldNotBeRead("lists/undo-LATER-1.json"),
             .theStoreIsBusy,
+            .theStoreCouldNotBeRead("lists"),
+            .theStoreCouldNotBeRead("files/ab"),
+            .theStoreCouldNotBeRead("_backups/ICS3U"),
+            .theStoreCouldNotBeRead("pending"),
+            .theStoreCouldNotBeRead("The folder “.shared-media” couldn’t be opened."),
         ]
         for reason in keptReasons {
             let keptAll: SharedMediaStore.SweepResult = SharedMediaStore.SweepResult(
@@ -211,6 +221,11 @@ final class NoBackupShowsASizeTests: XCTestCase {
             )
             lines.append(ActivityTrail.sharedMediaSweptLine(keptAll))
         }
+        let restoreRefused: String = ActivityTrail.courseRestoreLeftAsItWasLine(
+            backup: smallBackupName, why: WholeCourseRestore.DidNotGoAhead.mediaNotPutBack.rawValue,
+            detail: nil, asked: nil, newcomersKeptAt: nil
+        )
+        lines.append(restoreRefused)
         lines.append(
             ActivityTrail.backupMediaNotFoundLine(
                 course: "ICS3U", backupFileName: smallBackupName, missing: 2, listed: 120
@@ -227,7 +242,10 @@ final class NoBackupShowsASizeTests: XCTestCase {
         )
 
         let fileNames: [String] = [smallBackupName, assistantBackupName, menuBackupName, replacedBackupName]
-        let forbiddenWords: [String] = ["MB", "KB", "bytes", "shared", "store", "once", "list", "sweep"]
+        let forbiddenWords: [String] = [
+            "MB", "KB", "bytes", "shared", "store", "once", "list", "sweep", "small backup",
+            "files/", "_backups", "pending", ".json",
+        ]
         var findings: [String] = []
         for line in lines {
             var words: String = line
@@ -238,7 +256,36 @@ final class NoBackupShowsASizeTests: XCTestCase {
                 findings.append("\"\(word)\" in: \(line)")
             }
         }
-        XCTAssertEqual(lines.count, 9, "A line function was not called")
+        XCTAssertEqual(lines.count, 16, "A line function was not called")
+    }
+
+    /// A sweep that kept everything because something it keeps for backups
+    /// could not be read says only that, naming no folder or file inside
+    /// what Plantoir keeps (review 2, MEDIUM 1).
+    func testASweepThatCouldNotReadSaysOnlyThatSomethingKeptForBackupsCouldNotBeRead() {
+        let expected: String = "removed no pictures: something Plantoir keeps for backups could not be read"
+        let reasons: [SharedMediaSweepRule.KeptEverything] = [
+            .aListCouldNotBeRead("lists/undo-LATER-1.json"),
+            .theStoreCouldNotBeRead("lists"),
+            .theStoreCouldNotBeRead("The folder “.shared-media” couldn’t be opened."),
+        ]
+        for reason in reasons {
+            let keptAll: SharedMediaStore.SweepResult = SharedMediaStore.SweepResult(
+                keptEverything: reason, filesDeleted: 0, bytesFreed: 0, listsRemoved: 0,
+                filesFoundUnneededForTheFirstTime: 0
+            )
+            XCTAssertEqual(ActivityTrail.sharedMediaSweptLine(keptAll), expected)
+        }
+    }
+
+    /// A sweep writes its line only when pictures or leftovers went: one
+    /// that removed only what it keeps for backups would read "removed 0
+    /// pictures no backup needs", which tells a reader nothing (review 2,
+    /// LOW 1).
+    func testASweepWritesItsLineOnlyWhenPicturesOrLeftoversWent() {
+        XCTAssertFalse(ActivityTrail.sweptLineIsWritten(filesDeleted: 0, leftoversRemoved: 0))
+        XCTAssertTrue(ActivityTrail.sweptLineIsWritten(filesDeleted: 1, leftoversRemoved: 0))
+        XCTAssertTrue(ActivityTrail.sweptLineIsWritten(filesDeleted: 0, leftoversRemoved: 1))
         XCTAssertEqual(findings, [], findings.joined(separator: "\n"))
     }
 
