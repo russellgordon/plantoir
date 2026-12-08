@@ -563,6 +563,8 @@ class WorkspaceModel {
     var backupProblem: String? {
         didSet {
             setAsideFoldersShown = []
+            offersCheckAgain = false
+            checksAgainWhenTheAlertCloses = false
         }
     }
 
@@ -572,8 +574,18 @@ class WorkspaceModel {
     /// `backupProblem` at the next reading, cleared with it.
     var setAsideFoldersShown: [URL] = []
 
-    /// Tests first (#873 R10m): not yet set.
+    /// Whether the backup alert offers Check Again beside OK (#873 R10m,
+    /// Russell's ruling 10 of 2026-12-07): only while it holds the sentence
+    /// about another computer's unfinished restore. Set with
+    /// `backupProblem` at the reading that says it, cleared with it. The
+    /// view reads this.
     var offersCheckAgain: Bool = false
+
+    /// Check Again was pressed: the alert's closing looks again. Set by the
+    /// button's action, which runs before the closing, and read by the
+    /// closing (`closeBackupProblem`), so what the look says is written
+    /// after the closing has cleared the alert, never cleared by it.
+    @ObservationIgnored private var checksAgainWhenTheAlertCloses: Bool = false
 
     /// That alert's title, naming the act that failed — "Could not back up
     /// ICS3U", "Could not delete the backup" — set beside every
@@ -2192,13 +2204,27 @@ class WorkspaceModel {
         return ToolchainReadiness.shared.reasonToWait(workspaceURL)
     }
 
-    /// Tests first (#873 R10m): does nothing yet.
+    /// Check Again's action (#873 R10m): marks the alert so that its
+    /// closing, which the window runs after this action, looks again. It
+    /// does not close the alert itself.
     func checkAgainWhenTheAlertCloses() {
+        checksAgainWhenTheAlertCloses = true
     }
 
-    /// Tests first (#873 R10m): closes only.
+    /// The backup alert's closing (its binding's set(false), after any
+    /// button's action). After Check Again it reads the working folder
+    /// again exactly as File ▸ Reload Courses does, having forgotten for
+    /// that one look which other computers' restores it has told of, so a
+    /// restore still unfinished is said again in the same alert (Russell's
+    /// answer of the night of 2026-12-07) and one that has finished shows
+    /// its course.
     func closeBackupProblem() {
+        let checksAgain: Bool = checksAgainWhenTheAlertCloses
         backupProblem = nil
+        if checksAgain {
+            restoresElsewhereAlreadyTold = []
+            reloadCoursesFromTheMenu()
+        }
     }
 
     /// File ▸ Reload Courses: the one routine reload that retries a
@@ -2301,9 +2327,14 @@ class WorkspaceModel {
                 for folder in settlement.setAsideFolders {
                     folders.append(folder)
                 }
+                // Check Again is offered while the alert holds another
+                // computer's sentence (#873 R10m), this reading's or the
+                // alert's it adds to.
+                let offersCheckAgainNow: Bool = offersCheckAgain || !elsewhere.said.isEmpty
                 backupProblemTitle = title
                 backupProblem = shown
                 setAsideFoldersShown = folders
+                offersCheckAgain = offersCheckAgainNow
             }
         }
 

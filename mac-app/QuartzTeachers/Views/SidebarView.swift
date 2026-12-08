@@ -525,15 +525,28 @@ struct SidebarView: View {
             // trailing side, since the alert is informational; either closes
             // it. The folders are read here, when the alert is drawn, never
             // from the model after the closing has cleared them.
+            //
+            // When it tells of another computer's unfinished restore, Check
+            // Again sits beside OK in the same way (#873 R10m, Russell's
+            // ruling 10 of 2026-12-07). Its action only marks the alert; the
+            // closing that follows (backupProblemBinding's set(false)) looks
+            // again, so what the look says is not cleared by the closing.
             let setAsideFolders: [URL] = workspace.setAsideFoldersShown
-            if workspace.showsSetAsideFolderButton {
+            if workspace.showsSetAsideFolderButton || workspace.offersCheckAgain {
                 Button("OK") {
                     workspace.backupProblem = nil
                 }
                 .keyboardShortcut(.defaultAction)
-                Button(RestoreWholeCourseWording.showSetAsideFolderButton) {
-                    workspace.backupProblem = nil
-                    FolderActions.showSetAsideFolders(setAsideFolders)
+                if workspace.showsSetAsideFolderButton {
+                    Button(RestoreWholeCourseWording.showSetAsideFolderButton) {
+                        workspace.backupProblem = nil
+                        FolderActions.showSetAsideFolders(setAsideFolders)
+                    }
+                }
+                if workspace.offersCheckAgain {
+                    Button(RestoreWholeCourseWording.checkAgainButton) {
+                        workspace.checkAgainWhenTheAlertCloses()
+                    }
                 }
             } else {
                 Button("OK") {
@@ -985,7 +998,7 @@ struct SidebarView: View {
             get: { workspace.backupProblem != nil },
             set: { isPresented in
                 if !isPresented {
-                    workspace.backupProblem = nil
+                    workspace.closeBackupProblem()
                 }
             }
         )

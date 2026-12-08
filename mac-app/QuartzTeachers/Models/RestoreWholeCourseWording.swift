@@ -215,9 +215,11 @@ nonisolated enum RestoreWholeCourseWording {
     static let showSetAsideFolderButton: String = "Show in Finder"
 
     /// The second button of the alert that says another computer's restore
-    /// has not finished (#873 R10m, ruling 10). Tests first: not yet the
-    /// contract's words.
-    static let checkAgainButton: String = ""
+    /// has not finished, beside OK (#873 R10m, Russell's ruling 10 of
+    /// 2026-12-07): it looks once more, as File ▸ Reload Courses does, and
+    /// shows the course if the restore has finished. The words the app
+    /// already says for a button that looks again.
+    static let checkAgainButton: String = "Check Again"
 
     static let setAsideFilesKeptCourseUnknown: String =
         "A course is as it was before the restore. Some files the restore had moved out of the way were "
@@ -247,12 +249,13 @@ nonisolated enum RestoreWholeCourseWording {
 
     /// Said once per opening when another computer's restore of a course
     /// has not settled and the course has no settings here, so it is
-    /// missing from the sidebar (the implementation review's I2). Which
-    /// computer, and whether it is still at work, is not known here.
+    /// missing from the sidebar (the implementation review's I2), and again
+    /// at each Check Again that finds it still unfinished. Russell's words
+    /// (#873 R10m, ruling 10 of 2026-12-07), letter for letter.
     static func unfinishedOnAnotherComputer(course: String) -> String {
-        return "A restore of \(course) was started on another computer that uses this folder and, as far as this "
-             + "computer can tell, has not finished. Until it does, \(course) does not show in the sidebar here, "
-             + "and this computer moves none of its files. Opening Plantoir on the computer that started it lets it finish."
+        return "\(course) is being restored on another computer that shares this folder, and the restore has not "
+             + "finished yet. \(course) will appear here when it has. If \(course) does not appear, open Plantoir on "
+             + "the other computer and leave it open until the restore finishes."
     }
 
     /// After a restore some of whose pictures could not be found (785b-6b,
