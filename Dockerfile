@@ -69,7 +69,20 @@ WORKDIR /opt
 RUN git clone --depth 1 --branch v4.5.0 https://github.com/jackyzha0/quartz.git quartz
 
 # Pre-install dependencies inside the image so npm install does not run over slow 9P mounts
-RUN cd /opt/quartz && npm install --no-audit && npm cache clean --force
+#
+# Two packages are moved past the versions v4.5.0's lockfile names (#1066),
+# because npm audit found high and critical advisories in those versions:
+# ws, Quartz's own dependency (^8.18.1, locked 8.18.1), to exactly 8.23.1
+# (GHSA-37g9-w4hg-h9qr, fixed in 8.23.0), and cross-spawn, under
+# foreground-child (^7.0.0, locked 7.0.6), to exactly 7.1.2 by an override
+# (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f, fixed in
+# 7.1.1). Both are in range of what asks for them, so nothing else in the tree
+# moves; `npm ls` fails the image build if either resolves another version.
+RUN cd /opt/quartz \
+ && npm pkg set dependencies.ws=8.23.1 overrides.cross-spawn=7.1.2 \
+ && npm install --no-audit \
+ && npm ls ws@8.23.1 cross-spawn@7.1.2 \
+ && npm cache clean --force
 
 # KaTeX 0.16.21 is what Quartz's lockfile installs and renders every formula
 # with; since #494 every site also carries ITS stylesheet, copy-tex and woff2
@@ -264,8 +277,10 @@ RUN test "$(python3 /tmp/geogebra_engine.py version)" = "$GEOGEBRA_VERSION" \
 # project through the API first, and docker exec hands wrangler six named
 # variables only (documentation/07). Its own layer, late, so the next bump
 # re-runs this (~222 MB) and nothing above it; contracts/toolchain.json ->
-# pins -> wrangler carries why.
-RUN npm install -g wrangler@4.156.0 && npm cache clean --force
+# pins -> wrangler carries why. Moved to 4.171.1 (#1066, published
+# 2026-12-07): 4.156.0's miniflare pins ws 8.21.0 exactly, which has a high
+# advisory (GHSA-37g9-w4hg-h9qr, fixed in 8.23.0); 4.171.1's pins ws 8.23.1.
+RUN npm install -g wrangler@4.171.1 && npm cache clean --force
 
 # Copy patched Quartz components into place
 COPY patches/Explorer.tsx /opt/quartz/quartz/components/Explorer.tsx

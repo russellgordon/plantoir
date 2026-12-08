@@ -87,7 +87,7 @@ $PythonVersion   = "3.14.10"
 # (windowsPython -> opensslAtLeast): a Python bump that went back to a 3.0
 # OpenSSL would otherwise be noticed by nobody.
 $PythonOpensslAtLeast = "3.5.9"
-$WranglerVersion = "4.156.0"
+$WranglerVersion = "4.171.1"
 $QuartzTag       = "v4.5.0"
 $EmojiFontTag    = "v2.047"
 
@@ -710,6 +710,11 @@ try {
 
     Write-Host "Installing Quartz dependencies (a few minutes)..." -ForegroundColor Cyan
     Push-Location $quartzDir
+    # #1066, the Dockerfile's own move: ws to exactly 8.23.1 and cross-spawn
+    # to exactly 7.1.2 (an override), past the versions v4.5.0's lockfile
+    # names, which carry high and critical npm advisories.
+    & "$nodeDir\npm.cmd" pkg set dependencies.ws=8.23.1 overrides.cross-spawn=7.1.2
+    if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm pkg set for Quartz failed" }
     & "$nodeDir\npm.cmd" install --no-audit --no-fund --silent
     if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm install for Quartz failed" }
     Pop-Location

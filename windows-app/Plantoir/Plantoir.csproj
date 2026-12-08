@@ -228,7 +228,7 @@
       <_PlantoirRuntimeManifest>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\..\Vendor\runtime\manifest.json'))</_PlantoirRuntimeManifest>
       <_PlantoirRuntimeNode>22.23.4</_PlantoirRuntimeNode>
       <_PlantoirRuntimeNodePattern>&quot;node&quot;\s*:\s*&quot;$(_PlantoirRuntimeNode.Replace('.', '\.'))&quot;</_PlantoirRuntimeNodePattern>
-      <_PlantoirRuntimeWrangler>4.156.0</_PlantoirRuntimeWrangler>
+      <_PlantoirRuntimeWrangler>4.171.1</_PlantoirRuntimeWrangler>
       <_PlantoirRuntimeWranglerPattern>&quot;wrangler&quot;\s*:\s*&quot;$(_PlantoirRuntimeWrangler.Replace('.', '\.'))&quot;</_PlantoirRuntimeWranglerPattern>
       <_PlantoirRuntimePython>3.14.10</_PlantoirRuntimePython>
       <_PlantoirRuntimePythonPattern>&quot;python&quot;\s*:\s*&quot;$(_PlantoirRuntimePython.Replace('.', '\.'))&quot;</_PlantoirRuntimePythonPattern>
