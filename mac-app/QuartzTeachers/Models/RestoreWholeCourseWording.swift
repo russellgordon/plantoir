@@ -178,6 +178,9 @@ nonisolated enum RestoreWholeCourseWording {
 
     /// The same when no course could be told from the folder: "a course"
     /// in place of the code (Russell's answer to ruling 2's question 1).
+    /// The set-aside alert's second button (#873 R3m). Stub: tests first.
+    static let showSetAsideFolderButton: String = ""
+
     static let setAsideFilesKeptCourseUnknown: String =
         "A course is as it was before the restore. Some files the restore had moved out of the way were "
         + "kept as well, in a folder named \"Files a restore set aside\" in a course's backups. "

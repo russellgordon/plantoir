@@ -559,6 +559,9 @@ class WorkspaceModel {
     /// Why a backup action could not go ahead, shown as an alert.
     var backupProblem: String?
 
+    /// Stub: tests first (#873 R3m).
+    var setAsideFoldersShown: [URL] = []
+
     /// That alert's title, naming the act that failed — "Could not back up
     /// ICS3U", "Could not delete the backup" — set beside every
     /// `backupProblem` (#457, the HIG sweep: it said "Could not do that",
@@ -713,6 +716,13 @@ class WorkspaceModel {
     private let isUnderUITest: Bool
 
     // MARK: - Computed properties
+
+    /// Whether the backup alert shows Show in Finder beside OK (#873 R3m,
+    /// rulings 3 and 8): only when it tells of files a restore set aside,
+    /// and so carries the folders that sentence names. The view reads this.
+    var showsSetAsideFolderButton: Bool {
+        return !setAsideFoldersShown.isEmpty
+    }
 
     var coursesDirectoryURL: URL? {
         if let workspaceURL {

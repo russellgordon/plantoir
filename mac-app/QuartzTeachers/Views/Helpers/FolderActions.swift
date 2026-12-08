@@ -25,6 +25,10 @@ enum FolderActions {
         NSWorkspace.shared.activateFileViewerSelecting([folderURL])
     }
 
+    /// Stub: tests first (#873 R3m).
+    static func showSetAsideFolders(_ folderURLs: [URL]) {
+    }
+
     /// Shows these files in their folder, selected: the kept-file alerts'
     /// Show in Finder (#899 U3c, Russell's ruling of 2026-11-20, night).
     /// Measured that night on this Mac with Finder not showing hidden
@@ -118,6 +122,9 @@ enum FolderActions {
 
     /// With the recorder set, what the gone-file alert would name.
     static var goneRecorder: (([String]) -> Void)?
+
+    /// Stub: tests first (#873 R3m).
+    static var revealRecorder: (([URL]) -> Void)?
     #endif
 
     /// Opens a new Terminal window whose working directory is the folder

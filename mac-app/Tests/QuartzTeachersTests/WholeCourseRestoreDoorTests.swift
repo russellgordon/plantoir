@@ -305,6 +305,16 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
         return staging
     }
 
+    /// Each folder's path with links resolved, so a temporary folder reached
+    /// through /var and through /private/var compare equal.
+    static func paths(_ folders: [URL]) -> [String] {
+        var result: [String] = []
+        for folder in folders {
+            result.append(folder.resolvingSymlinksInPath().standardizedFileURL.path)
+        }
+        return result
+    }
+
     /// The one item in a folder whose name starts so, or nil.
     static func onlyItem(in folder: URL, startingWith prefix: String) throws -> URL? {
         var found: [URL] = []
@@ -418,6 +428,103 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
         try FileManager.default.removeItem(at: fixture.courseURL)
         workspace.reloadCourses()
         XCTAssertEqual(workspace.wholeCourseRestoreConfirmation(for: item), RestoreWholeCourseWording.confirmNoCourseFolder(course: "ICS3U"))
+    }
+
+    // MARK: - Functions: Show in Finder on the set-aside alert (#873 R3m, rulings 3 and 8)
+
+    /// The alert that says files were set aside carries the folder it
+    /// names beside its sentence: the folder that is on disk under
+    /// `courses/_backups/ICS3U/`, so Show in Finder is shown and reveals it.
+    func testSetAsideAlertCarriesTheFolderItNames() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try WholeCourseRestoreDoorTests.unrecordedFolder(in: fixture, unpackOf: "ICS3U")
+
+        workspace.reloadCourses()
+
+        let shown: String = try XCTUnwrap(workspace.backupProblem, "the alert is shown")
+        XCTAssertTrue(shown.contains(RestoreWholeCourseWording.setAsideFilesKept(course: "ICS3U")), shown)
+        let shelf: URL = fixture.coursesDirectoryURL.appendingPathComponent("_backups/ICS3U")
+        let kept: URL = try XCTUnwrap(WholeCourseRestoreDoorTests.onlyItem(in: shelf, startingWith: "Files a restore set aside "))
+        XCTAssertEqual(WholeCourseRestoreDoorTests.paths(workspace.setAsideFoldersShown), WholeCourseRestoreDoorTests.paths([kept]))
+        XCTAssertTrue(workspace.showsSetAsideFolderButton, "Show in Finder is beside OK")
+    }
+
+    /// Russell's answer to R3m's question 2: two restores cut short that
+    /// both set files aside, in one opening: both folders are carried, to
+    /// be shown selected together.
+    func testTwoSetAsideFoldersAreBothCarried() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try WholeCourseRestoreDoorTests.unrecordedFolder(in: fixture, unpackOf: "ICS3U")
+        _ = try WholeCourseRestoreDoorTests.unrecordedFolder(in: fixture, unpackOf: "ICS3U")
+
+        workspace.reloadCourses()
+
+        let shelf: URL = fixture.coursesDirectoryURL.appendingPathComponent("_backups/ICS3U")
+        var kept: [URL] = []
+        for name in try FileManager.default.contentsOfDirectory(atPath: shelf.path) where name.hasPrefix("Files a restore set aside") {
+            kept.append(shelf.appendingPathComponent(name))
+        }
+        XCTAssertEqual(kept.count, 2)
+        XCTAssertEqual(
+            Set(WholeCourseRestoreDoorTests.paths(workspace.setAsideFoldersShown)), Set(WholeCourseRestoreDoorTests.paths(kept))
+        )
+    }
+
+    /// The guard: an alert that says only didNotFinish carries no folder,
+    /// so it has OK alone, as before.
+    func testDidNotFinishAloneCarriesNoFolder() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try StagedRestore.make(fixture, phase: .swapping, movesMade: 2)
+
+        workspace.reloadCourses()
+
+        XCTAssertNotNil(workspace.backupProblem, "the alert is shown")
+        XCTAssertEqual(workspace.setAsideFoldersShown, [])
+        XCTAssertFalse(workspace.showsSetAsideFolderButton, "OK alone")
+    }
+
+    /// Closing the alert clears the folder with it, so no later alert
+    /// shows a Show in Finder button for files it does not mention.
+    func testClosingTheAlertClearsTheFolder() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try WholeCourseRestoreDoorTests.unrecordedFolder(in: fixture, unpackOf: "ICS3U")
+        workspace.reloadCourses()
+        XCTAssertFalse(workspace.setAsideFoldersShown.isEmpty, "carried first")
+
+        workspace.backupProblem = nil
+
+        XCTAssertEqual(workspace.setAsideFoldersShown, [])
+        XCTAssertFalse(workspace.showsSetAsideFolderButton)
+    }
+
+    /// The press: Show in Finder reveals exactly the folders the alert
+    /// carried, each selected in its parent (`FolderActions.showInFinder`),
+    /// never opened.
+    func testShowInFinderRevealsTheSetAsideFolders() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try WholeCourseRestoreDoorTests.unrecordedFolder(in: fixture, unpackOf: "ICS3U")
+        workspace.reloadCourses()
+        let carried: [URL] = workspace.setAsideFoldersShown
+        XCTAssertFalse(carried.isEmpty, "carried first")
+        var revealed: [[URL]] = []
+        FolderActions.revealRecorder = { (folders: [URL]) in
+            revealed.append(folders)
+        }
+        defer { FolderActions.revealRecorder = nil }
+
+        FolderActions.showSetAsideFolders(carried)
+
+        XCTAssertEqual(revealed, [carried])
     }
 
     // MARK: - Functions: what the teacher is told (785b-6b)

@@ -609,6 +609,29 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         )
     }
 
+    // MARK: - Functions: the set-aside alert's button (#873 R3m, rulings 3 and 8)
+
+    /// The button's title is the contract's, letter for letter, and is the
+    /// working-folder path bar's reveal action's words on each platform:
+    /// the same words and the same act as every Show in Finder in the app.
+    @MainActor
+    func testShowSetAsideFolderButtonIsTheRevealActionsWords() throws {
+        let block: [String: Any] = try RestoreWholeCourseContractTests.block()
+        let wording: [String: Any] = try XCTUnwrap(block["wording"] as? [String: Any])
+        XCTAssertEqual(wording["showSetAsideFolderButton"] as? String, RestoreWholeCourseWording.showSetAsideFolderButton)
+        XCTAssertEqual(RestoreWholeCourseWording.showSetAsideFolderButton, "Show in Finder")
+        let pathBar: [String: Any] = try SharedRulesContractTests.section("workingFolderPathBar")
+        let actions: [[String: Any]] = try XCTUnwrap(pathBar["actions"] as? [[String: Any]])
+        var reveal: [String: Any]? = nil
+        for action in actions where action["action"] as? String == "reveal" {
+            reveal = action
+        }
+        let revealAction: [String: Any] = try XCTUnwrap(reveal, "workingFolderPathBar has a reveal action")
+        XCTAssertEqual(wording["showSetAsideFolderButton"] as? String, revealAction["macLabel"] as? String)
+        XCTAssertEqual(wording["showSetAsideFolderButtonOnWindows"] as? String, revealAction["windowsLabel"] as? String)
+        XCTAssertNotNil(wording["showSetAsideFolderButtonOnWindows"] as? String, "Windows has its own words")
+    }
+
     // MARK: - Functions: the contract
 
     static func block() throws -> [String: Any] {
