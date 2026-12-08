@@ -1,0 +1,29 @@
+ROW 1 Copy a Page's rule ignores the fact | file mac-app/QuartzTeachers/Models/SubjectMenuRules.swift | class SubjectMenuRulesTests | exit 65 | restored byte for byte: True
+    /Users/russellgordon/plantoir/wt-1067-M1/mac-app/Tests/QuartzTeachersTests/SubjectMenuRulesTests.swift:78: error: -[QuartzTeachersTests.SubjectMenuRulesTests testEveryCaseEnablesWhatTheContractSays] : XCTAssertEqual failed: ("["copyAPage"]") is not equal to ("[]") - enabled but the contract says greyed — #1067: a live course row while a Rename Folder holds the course. The Mac sets structuralHold t
+    /Users/russellgordon/plantoir/wt-1067-M1/mac-app/Tests/QuartzTeachersTests/SubjectMenuRulesTests.swift:78: error: -[QuartzTeachersTests.SubjectMenuRulesTests testEveryCaseEnablesWhatTheContractSays] : XCTAssertEqual failed: ("["copyAPage"]") is not equal to ("[]") - enabled but the contract says greyed — #1067: a live section row while a Rename Folder holds its course, with a start-of-the-year und
+    Test Case '-[QuartzTeachersTests.SubjectMenuRulesTests testEveryCaseEnablesWhatTheContractSays]' failed (0.124 seconds).
+    Executed 4 tests, with 2 failures (0 unexpected) in 0.140 (0.141) seconds
+    Executed 4 tests, with 2 failures (0 unexpected) in 0.140 (0.141) seconds
+    Executed 4 tests, with 2 failures (0 unexpected) in 0.140 (0.142) seconds
+ROW 2 the start-of-the-year group ignores the fact | file mac-app/QuartzTeachers/Models/SubjectMenuRules.swift | class SubjectMenuRulesTests | exit 65 | restored byte for byte: True
+    /Users/russellgordon/plantoir/wt-1067-M1/mac-app/Tests/QuartzTeachersTests/SubjectMenuRulesTests.swift:78: error: -[QuartzTeachersTests.SubjectMenuRulesTests testEveryCaseEnablesWhatTheContractSays] : XCTAssertEqual failed: ("["getReadyForTheStartOfTheYear", "publishPagesLinksLeadTo", "undoGettingReady"]") is not equal to ("[]") - enabled but the contract says greyed — #1067: a live section row wh
+    Test Case '-[QuartzTeachersTests.SubjectMenuRulesTests testEveryCaseEnablesWhatTheContractSays]' failed (0.128 seconds).
+    Executed 4 tests, with 1 failure (0 unexpected) in 0.143 (0.144) seconds
+    Executed 4 tests, with 1 failure (0 unexpected) in 0.143 (0.145) seconds
+    Executed 4 tests, with 1 failure (0 unexpected) in 0.143 (0.145) seconds
+ROW 3 the sidebar does not set the fact | file mac-app/QuartzTeachers/Views/SidebarView.swift | class FolderRenameGreysMenuBarTests | exit 65 | restored byte for byte: True
+    /Users/russellgordon/plantoir/wt-1067-M1/mac-app/Tests/QuartzTeachersTests/FolderRenameGreysMenuBarTests.swift:59: error: -[QuartzTeachersTests.FolderRenameGreysMenuBarTests testTheSidebarSetsTheFactFromTheRenameItself] : XCTAssertTrue failed - the menu bar's situation reads the rename's claim:
+    Test Case '-[QuartzTeachersTests.FolderRenameGreysMenuBarTests testTheSidebarSetsTheFactFromTheRenameItself]' failed (0.483 seconds).
+    Executed 2 tests, with 1 failure (0 unexpected) in 0.503 (0.503) seconds
+    Executed 2 tests, with 1 failure (0 unexpected) in 0.503 (0.503) seconds
+    Executed 2 tests, with 1 failure (0 unexpected) in 0.503 (0.504) seconds
+ROW 4 Copy a Page held by structuralHold instead of the rename | file mac-app/QuartzTeachers/Models/SubjectMenuRules.swift | class SubjectMenuRulesTests | exit 65 | restored byte for byte: True
+    /Users/russellgordon/plantoir/wt-1067-M1/mac-app/Tests/QuartzTeachersTests/SubjectMenuRulesTests.swift:79: error: -[QuartzTeachersTests.SubjectMenuRulesTests testEveryCaseEnablesWhatTheContractSays] : XCTAssertEqual failed: ("["copyAPage"]") is not equal to ("[]") - greyed but the contract says enabled — A live course row while one of its sections previews: Add Section and Rename wait (#458's stru
+    /Users/russellgordon/plantoir/wt-1067-M1/mac-app/Tests/QuartzTeachersTests/SubjectMenuRulesTests.swift:79: error: -[QuartzTeachersTests.SubjectMenuRulesTests testEveryCaseEnablesWhatTheContractSays] : XCTAssertEqual failed: ("["copyAPage"]") is not equal to ("[]") - greyed but the contract says enabled — A live course row with Claude open on it in another program (#458): Rename and Add Section wai
+    /Users/russellgordon/plantoir/wt-1067-M1/mac-app/Tests/QuartzTeachersTests/SubjectMenuRulesTests.swift:79: error: -[QuartzTeachersTests.SubjectMenuRulesTests testEveryCaseEnablesWhatTheContractSays] : XCTAssertEqual failed: ("["copyAPage"]") is not equal to ("[]") - greyed but the contract says enabled — A live section previewing, with a deploy scheduled, a start-of-the-year undo held and a links 
+    /Users/russellgordon/plantoir/wt-1067-M1/mac-app/Tests/QuartzTeachersTests/SubjectMenuRulesTests.swift:79: error: -[QuartzTeachersTests.SubjectMenuRulesTests testEveryCaseEnablesWhatTheContractSays] : XCTAssertEqual failed: ("["copyAPage"]") is not equal to ("[]") - greyed but the contract says enabled — A live section while its course deploys: the section window greys Preview and Deploy, and the 
+    /Users/russellgordon/plantoir/wt-1067-M1/mac-app/Tests/QuartzTeachersTests/SubjectMenuRulesTests.swift:79: error: -[QuartzTeachersTests.SubjectMenuRulesTests testEveryCaseEnablesWhatTheContractSays] : XCTAssertEqual failed: ("["copyAPage"]") is not equal to ("[]") - greyed but the contract says enabled — #850: a section whose deployed folder is being shown while its course deploys. The folder is h
+    Test Case '-[QuartzTeachersTests.SubjectMenuRulesTests testEveryCaseEnablesWhatTheContractSays]' failed (0.118 seconds).
+    Executed 4 tests, with 5 failures (0 unexpected) in 0.134 (0.135) seconds
+    Executed 4 tests, with 5 failures (0 unexpected) in 0.134 (0.135) seconds
+    Executed 4 tests, with 5 failures (0 unexpected) in 0.134 (0.135) seconds
