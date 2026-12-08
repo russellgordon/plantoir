@@ -244,4 +244,22 @@ public sealed class FolderRenameGreysTests : IDisposable
         Assert.Equal(2, _changes);
         Assert.False(CourseActivity.CourseIsRenamingAFolder(_folder, "ICS3U"));
     }
+
+    /// <summary>
+    /// #1067 W1 (review, LOW 2): the window sets the fact from the claim on
+    /// the course or section row's own course, and re-applies its menus when
+    /// a claim begins or ends. A guard: green at W2's head.
+    /// </summary>
+    [Fact]
+    public void TheWindowSetsTheRenameFactFromTheRowsCourseAndRedrawsOnTheNotice()
+    {
+        string menus = Squeezed(File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.Menus.cs")));
+        Assert.Contains("FolderRenameUnderWay = folder is not null && course is not null && CourseActivity.FolderRenameUnderWayOn(row, folder, course.Code),", menus);
+        string window = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.xaml.cs"));
+        Assert.Contains("CourseActivity.FolderRenameChanged += ActivityChanged;", window);
+    }
+
+    /// <summary>The text with every run of white space made one space.</summary>
+    private static string Squeezed(string text) =>
+        System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ");
 }
