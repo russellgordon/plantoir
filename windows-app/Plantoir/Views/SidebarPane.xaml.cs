@@ -436,6 +436,12 @@ public sealed partial class SidebarPane : UserControl
             if (args.PropertyName is nameof(WorkspaceViewModel.Selection))
                 RefreshMinusButton(_window.CurrentSituation());
         };
+        // A reading whose settles said something (873-9c): the alert, on this window's own thread.
+        window.Workspace.UnfinishedRestores.SomethingToSay += (sender, args) =>
+            DispatcherQueue.TryEnqueue(() => _ = TellUnfinishedRestores());
+        // A reading before the window listened: what it kept is said now.
+        if (window.Workspace.UnfinishedRestores.Text.Length > 0)
+            DispatcherQueue.TryEnqueue(() => _ = TellUnfinishedRestores());
     }
 
     /// <summary>
@@ -2450,6 +2456,14 @@ public sealed partial class SidebarPane : UserControl
     /// </summary>
     private async Task<ContentDialogResult?> ShowWhenTheSlotIsFree(ContentDialog dialog)
     {
+        await TheSlotIsFree();
+        // folder-check: not needed — a result sentence acts on nothing.
+        return await ShowDialogSafelyAsync(dialog);
+    }
+
+    /// <summary>Returns once no dialog holds the window's one slot, waited out on the holder's own <c>Closed</c> event, never on a clock.</summary>
+    private async Task TheSlotIsFree()
+    {
         while (EffectiveXamlRoot is { } root && PopupHoldingADialog(root) is { } holder)
         {
             var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -2459,8 +2473,6 @@ public sealed partial class SidebarPane : UserControl
             if (holder.IsOpen) await closed.Task;
             holder.Closed -= Closed;
         }
-        // folder-check: not needed — a result sentence acts on nothing.
-        return await ShowDialogSafelyAsync(dialog);
     }
 
     private static Microsoft.UI.Xaml.Controls.Primitives.Popup? PopupHoldingADialog(XamlRoot root)
@@ -2474,6 +2486,38 @@ public sealed partial class SidebarPane : UserControl
         return null;
     }
 
+    /// <summary>The one-OK message (<see cref="ShowError"/>) on screen now, if any: the mac's backup alert showing.</summary>
+    private ContentDialog? _messageOnScreen;
+
+    /// <summary>True while the alert of unfinished restores waits for the slot; it takes everything kept when its turn comes.</summary>
+    private bool _unfinishedRestoresWaiting;
+
+    /// <summary>
+    /// The alert at a reading whose settles said something (#873-9c, the mac's
+    /// <c>WorkspaceModel.reloadCourses</c> and <c>SidebarView</c>'s backup
+    /// alert): titled <c>didNotFinishTitle</c>, the kept text as its message,
+    /// OK; shown through the slot and never dropped. A one-OK message already
+    /// on screen gets the text at its end, under its own title, as the mac
+    /// adds it to the backup alert showing (Russell's answer, 2026-12-07).
+    /// What is kept is taken, so cleared, only as it goes on screen.
+    /// </summary>
+    private async Task TellUnfinishedRestores()
+    {
+        if (_unfinishedRestoresWaiting) return;
+        if (_messageOnScreen is { Content: string showing } message)
+        {
+            string added = Workspace.UnfinishedRestores.Take();
+            if (added.Length > 0) message.Content = showing + "\n\n" + added;
+            return;
+        }
+        _unfinishedRestoresWaiting = true;
+        await TheSlotIsFree();
+        _unfinishedRestoresWaiting = false;
+        string text = Workspace.UnfinishedRestores.Take();
+        if (text.Length == 0) return;
+        await ShowError(UnfinishedRestoreAlert.Title, text, waitForTheSlot: true);
+    }
+
     /// <summary>A sentence with OK. <paramref name="waitForTheSlot"/>: shown once no other dialog holds the slot (<see cref="ShowWhenTheSlotIsFree"/>), never dropped.</summary>
     private async Task ShowError(string title, string message, bool waitForTheSlot = false)
     {
@@ -2483,6 +2527,9 @@ public sealed partial class SidebarPane : UserControl
             Content = message,
             CloseButtonText = "OK",
         };
+        // The message on screen, which a reading's unfinished restores are added to (873-9c).
+        dialog.Opened += (sender, args) => _messageOnScreen = dialog;
+        dialog.Closed += (sender, args) => { if (_messageOnScreen == dialog) _messageOnScreen = null; };
         // folder-check: not needed — an error report acts on nothing.
         if (waitForTheSlot) await ShowWhenTheSlotIsFree(dialog);
         else await ShowDialogSafelyAsync(dialog);

@@ -65,17 +65,23 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
     public WorkspaceState? State { get; private set; }
 
     /// <summary>
-    /// What the last reading's settle of unfinished restores said, in order
-    /// (#873-4b); 873-9 shows it, as the mac does in the backup alert's slot.
+    /// What the readings' settles of unfinished restores said and the window
+    /// has not shown yet (#873-4b, #873-9c): kept until the alert shows it, a
+    /// later reading adding to it, never clearing it. Its
+    /// <see cref="UnfinishedRestoreAlert.SomethingToSay"/> is the raise the
+    /// window hears; the mac says it in the backup alert's slot.
     /// </summary>
-    public IReadOnlyList<string> UnfinishedRestoresSaid { get; private set; } = [];
+    public UnfinishedRestoreAlert UnfinishedRestores { get; } = new();
+
+    /// <summary>What <see cref="UnfinishedRestores"/> keeps, in order (#873-4b).</summary>
+    public IReadOnlyList<string> UnfinishedRestoresSaid => UnfinishedRestores.Said;
 
     /// <summary>
     /// What the alert at the next reading says (#873 R1w): <see cref="UnfinishedRestoresSaid"/>
     /// joined by <see cref="RestoreSettle.AlertText"/>, ending once with the likely
-    /// cause when this computer's settles said something; empty when nothing was said.
+    /// cause when this computer's settles said something; empty when nothing is kept.
     /// </summary>
-    public string UnfinishedRestoresAlertText { get; private set; } = "";
+    public string UnfinishedRestoresAlertText => UnfinishedRestores.Text;
 
     /// <summary>The staging folders whose <c>unfinishedOnAnotherComputer</c> this window has said (the mac's <c>restoresElsewhereAlreadyTold</c>).</summary>
     private readonly HashSet<string> _restoresElsewhereAlreadyTold = new(StringComparer.Ordinal);
@@ -402,16 +408,13 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
                     var settledHere = RestoreSettle.Sentences(RestoreSettle.Settle(coursesFolder));
                     // Another computer's unfinished restore, its course missing here: said once per window (873-5).
                     var elsewhere = RestoreSettle.UnfinishedOnAnotherComputer(coursesFolder, _restoresElsewhereAlreadyTold, DateTime.UtcNow);
-                    var said = new List<string>(settledHere);
-                    said.AddRange(elsewhere);
-                    UnfinishedRestoresSaid = said;
-                    // The likely cause once at the end, never for another computer's restore alone (R1w, ruling 10).
-                    UnfinishedRestoresAlertText = RestoreSettle.AlertText(settledHere, elsewhere);
+                    // Kept until the window's alert shows it, added to what an
+                    // earlier reading kept; a reading that said something
+                    // raises SomethingToSay, which the window hears (873-9c).
+                    UnfinishedRestores.Keep(settledHere, elsewhere);
                 }
                 catch (Exception error)
                 {
-                    UnfinishedRestoresSaid = [];
-                    UnfinishedRestoresAlertText = "";
                     App.LogDiagnostic("restore settle: " + error.Message);
                 }
                 App.LogDiagnostic("WorkspaceViewModel.Reload: DiscoverCourses starting");

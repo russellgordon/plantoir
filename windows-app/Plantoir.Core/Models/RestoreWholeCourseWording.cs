@@ -76,7 +76,7 @@ public static class RestoreWholeCourseWording
 
     /// <summary><c>didNotFinishTitle</c>: the title of the alert at the next reading when a restore did not finish (#873-9c).</summary>
     public static string DidNotFinishTitle =>
-        "";
+        "A restore did not finish";
 
     /// <summary><c>didNotFinishCause</c>: the likely cause, said once at the end of the next reading's alert (#873 R1w).</summary>
     public static string DidNotFinishCause =>
