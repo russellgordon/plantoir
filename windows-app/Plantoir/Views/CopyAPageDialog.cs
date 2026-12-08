@@ -99,6 +99,12 @@ public sealed class CopyAPageDialog
         _dialog.Opened += (_, _) => TagButtons();
         _dialog.LayoutUpdated += TagWhileUntagged;
         _dialog.Closed += (_, _) => _dialog.LayoutUpdated -= TagWhileUntagged;
+        // #1067 W2: the first stage follows a Rename folder's claim as it
+        // begins and ends, in any window: the event is raised on the thread
+        // that changed the claim, so the note is redrawn on the dialog's own.
+        // Let go on close (the event is static).
+        CourseActivity.FolderRenameChanged += FolderRenameChanged;
+        _dialog.Closed += (_, _) => CourseActivity.FolderRenameChanged -= FolderRenameChanged;
         _dialog.PrimaryButtonClick += async (_, args) =>
         {
             var deferral = args.GetDeferral();
@@ -146,6 +152,8 @@ public sealed class CopyAPageDialog
         ShowAsk();
     }
 
+    private void FolderRenameChanged() => _dialog.DispatcherQueue.TryEnqueue(RefreshAsk);
+
     /// <summary>A page as the picker lists it: grouped by folder, folder first.</summary>
     private static string Shown(string relative) => relative.Replace("/", " › ")[..^3];
 
@@ -192,13 +200,9 @@ public sealed class CopyAPageDialog
     private void RefreshAsk()
     {
         if (_stage != Stage.Ask) return;
-        string course = ReferenceCourse.ShownCode(_source);
-        string? problem =
-            _offered.Count == 0 ? Say("thisCourseHasNoPagesToCopy", ("course", course))
-            : _destinations.Count == 0 ? Say("thereIsNoCourseToCopyInto")
-            : Destination is { } d && CoursePageCopy.FoldersOffered(d).Count == 0
-                ? Say("thatCourseHasNowhereToPutIt", ("course", ReferenceCourse.ShownCode(d)))
-                : null;
+        // A Rename folder of the source (first) or of the destination (last)
+        // greys Copy with its sentence (#1067 W2, the mac's CopyPageSheet.refusal).
+        string? problem = CoursePageCopy.WhyCopyWaits(_workspacePath, _source, _offered.Count, _destinations.Count, Destination);
         _askNote.Text = problem ?? "";
         _askNote.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
         DialogButtons.EnablePrimary(_dialog, problem is null && _chosenPage is not null && _folder.SelectedItem is string);
@@ -302,8 +306,10 @@ public sealed class CopyAPageDialog
         {
             case Stage.Ask:
                 if (Destination is not { } destination || _chosenPage is null || _folder.SelectedItem is not string folder) return;
-                // A Rename folder of the destination refuses the copy at the
-                // press, before anything is planned (#899 W8b-19a4b).
+                // A Rename folder of the source (#1067 W2) or of the
+                // destination (#899 W8b-19a4b) refuses the copy at the press,
+                // before anything is planned; the source is asked first.
+                if (CourseActivity.FolderRenameRefusal(_workspacePath, _source.Code) is { } sourceRenaming) { ShowRefusal(sourceRenaming); return; }
                 if (CourseActivity.FolderRenameRefusal(_workspacePath, destination.Code) is { } renaming) { ShowRefusal(renaming); return; }
                 _unticked.Clear();
                 _request = new CoursePageCopy.Request(_source, destination, _chosenPage, folder, _alsoLinked.IsChecked == true);
@@ -329,7 +335,9 @@ public sealed class CopyAPageDialog
         var destination = request.Destination;
         // Asked again immediately before the write, and before the deploy: a
         // Rename folder may have begun in another window while the checklist
-        // was up. Refused, nothing is written and no backup is taken.
+        // was up. Refused, nothing is written and no backup is taken. The
+        // source first (#1067 W2), then the destination.
+        if (CourseActivity.FolderRenameRefusal(_workspacePath, _source.Code) is { } sourceRenaming) { ShowRefusal(sourceRenaming); return; }
         if (CourseActivity.FolderRenameRefusal(_workspacePath, destination.Code) is { } renaming) { ShowRefusal(renaming); return; }
         string course = ReferenceCourse.ShownCode(destination);
         DialogButtons.EnablePrimary(_dialog, false);
@@ -459,7 +467,10 @@ public sealed class CopyAPageDialog
                                        Func<ContentDialog, Task<ContentDialogResult?>> show)
     {
         var ui = new CopyAPageDialog(source, courses, workspacePath);
-        await show(ui._dialog);
+        // Let go of the rename notice however the show ends, even if the
+        // dialog never opened (Closed is then never raised).
+        try { await show(ui._dialog); }
+        finally { CourseActivity.FolderRenameChanged -= ui.FolderRenameChanged; }
     }
 
     /// <summary>
