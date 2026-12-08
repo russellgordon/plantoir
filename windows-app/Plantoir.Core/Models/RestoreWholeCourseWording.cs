@@ -58,9 +58,19 @@ public static class RestoreWholeCourseWording
     public static string DidNotFinishFromArchived(string course) =>
         $"The restore of {course} from Archived did not finish, so {course} was left as it was. Its archive is still in Archived, and you can restore it again.";
 
-    /// <summary><c>setAsideFilesKept</c>: a staging folder with no record, kept in the backups folder.</summary>
-    public static string SetAsideFilesKept(string keptAt) =>
-        $"A restore that did not finish had set some files aside. Nothing was deleted: they are in the folder \"{keptAt}\" inside your working folder.";
+    /// <summary>
+    /// <c>setAsideFilesKept</c>: files a cut-short restore had set aside, kept in
+    /// the folder "Files a restore set aside" in the course's backups (#873 R2w,
+    /// Russell's ruling 2 of 2026-12-07, letter for letter). No path is named.
+    /// </summary>
+    public static string SetAsideFilesKept(string course) =>
+        $"A restore that did not finish had set some files aside. Nothing was deleted: they are in the folder \"{course}\" inside your working folder.";
+
+    /// <summary><c>setAsideFilesKeptCourseUnknown</c>: the same when no course could be told from the folder ("a course" in place of the code; Russell's answer to ruling 2's question 1).</summary>
+    public static string SetAsideFilesKeptCourseUnknown => "";
+
+    /// <summary><c>setAsideFilesKeptBeforeARestore</c>: the same for this computer's own record, whose kept folder keeps its name "ABC before a restore" (Russell's answer to question 2).</summary>
+    public static string SetAsideFilesKeptBeforeARestore(string course) => "";
 
     /// <summary><c>didNotFinishCause</c>: the likely cause, said once at the end of the next reading's alert (#873 R1w).</summary>
     public static string DidNotFinishCause =>

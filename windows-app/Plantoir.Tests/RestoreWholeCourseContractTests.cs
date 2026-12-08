@@ -212,6 +212,21 @@ public class RestoreWholeCourseContractTests : IDisposable
 
     // ---- The whole-course question's last paragraph (873-9b, the mac's wholeCourseRestoreConfirmation(for:))
 
+    // ---- Files a cut-short restore set aside, in Russell's approved words (#873 R2w, ruling 2 and its two answers)
+
+    [Fact]
+    public void SetAsideFilesKeptIsTheContracts() =>
+        Assert.Equal(Wording["setAsideFilesKept"]!.GetValue<string>().Replace("{CODE}", Code), RestoreWholeCourseWording.SetAsideFilesKept(Code));
+
+    [Fact]
+    public void SetAsideFilesKeptCourseUnknownIsTheContracts() =>
+        Assert.Equal(Wording["setAsideFilesKeptCourseUnknown"]!.GetValue<string>(), RestoreWholeCourseWording.SetAsideFilesKeptCourseUnknown);
+
+    [Fact]
+    public void SetAsideFilesKeptBeforeARestoreIsTheContracts() =>
+        Assert.Equal(Wording["setAsideFilesKeptBeforeARestore"]!.GetValue<string>().Replace("{CODE}", Code),
+            RestoreWholeCourseWording.SetAsideFilesKeptBeforeARestore(Code));
+
     [Fact]
     public void DidNotFinishCauseIsTheContracts() =>
         Assert.Equal(Wording["didNotFinishCause"]!.GetValue<string>(), RestoreWholeCourseWording.DidNotFinishCause);
@@ -483,6 +498,8 @@ public class RestoreWholeCourseContractTests : IDisposable
         said.Add("ranOutOfSpace");
         // Said by the settle at the next reading since 873-4b, 873-4c and 873-5 (RestoreSettleTests.TheSentencesAreTheContracts).
         said.UnionWith(["didNotFinish", "didNotFinishFromArchived", "setAsideFilesKept", "keptWhatWasInTheFolder", "keptWhatTheArchiveMayNotHold", "unfinishedOnAnotherComputer"]);
+        // The two forms of setAsideFilesKept Russell's answers added (#873 R2w, SetAsideFilesKeptCourseUnknownIsTheContracts, SetAsideFilesKeptBeforeARestoreIsTheContracts).
+        said.UnionWith(["setAsideFilesKeptCourseUnknown", "setAsideFilesKeptBeforeARestore"]);
         // The title of the alert a restore that worked shows when it kept files (873-9a, RestoredTitleIsTheContracts).
         said.Add("restoredTitle");
         // The likely cause, once at the end of the next reading's alert (#873 R1w, DidNotFinishCauseIsTheContracts).

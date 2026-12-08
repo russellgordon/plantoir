@@ -147,7 +147,8 @@ public sealed class RestoreSettleTests : IDisposable
                 Assert.True(Directory.Exists(Path.Combine(fixture.WorkingFolder, settled[0].KeptAt!)), name);
                 break;
             case "setAsideFilesKept":
-                Assert.Equal(Filled("setAsideFilesKept", settled[0].KeptAt), says);
+                // This row's folder holds no unpack, so no course can be told: "a course" (#873 R2w, ruling 2's question 1).
+                Assert.Equal(Wording["setAsideFilesKeptCourseUnknown"]!.GetValue<string>(), says);
                 Assert.True(File.Exists(Path.Combine(fixture.WorkingFolder, settled[0].KeptAt!, RestoreSwap.AsideName, "section2", "page.md")), name);
                 break;
             default:
@@ -1074,9 +1075,88 @@ public sealed class RestoreSettleTests : IDisposable
             "keptWhatWasInTheFolder" => RestoreWholeCourseWording.KeptWhatWasInTheFolder(Code, kept),
             "keptWhatTheArchiveMayNotHold" => RestoreWholeCourseWording.KeptWhatTheArchiveMayNotHold(Code, kept),
             "unfinishedOnAnotherComputer" => RestoreWholeCourseWording.UnfinishedOnAnotherComputer(Code),
-            _ => RestoreWholeCourseWording.SetAsideFilesKept(kept),
+            _ => RestoreWholeCourseWording.SetAsideFilesKept(Code),
         };
         Assert.Equal(Filled(key, kept), said);
+    }
+
+    // ---- Files a cut-short restore set aside, in Russell's approved words (#873 R2w, ruling 2)
+
+    /// <summary>
+    /// A folder with no record, two days old, whose unpack names ICS3U: the
+    /// contract's sentence for ICS3U, no path, and the folder it names is
+    /// where the files are (the mac's testSetAsideFilesAreToldInTheApprovedWordsForTheCourse).
+    /// </summary>
+    [Fact]
+    public void SetAsideFilesAreToldInTheApprovedWordsForTheCourse()
+    {
+        var fixture = new Fixture(_root);
+        string staging = fixture.Unrecorded(TimeSpan.FromDays(2), unpackOf: Code);
+
+        var settled = RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, new RestoreSettle.Seams { ProcessId = AnotherSettler });
+
+        string? says = RestoreSettle.Sentence(Assert.Single(settled));
+        Assert.Equal(Filled("setAsideFilesKept", null), says);
+        Assert.DoesNotContain("\\", says);
+        Assert.DoesNotContain("_backups", says);
+        Assert.DoesNotContain(".internal", says);
+        Assert.DoesNotContain(Path.GetFileName(staging), says);
+        string shelf = Path.Combine(fixture.Courses, "_backups", Code);
+        string kept = Assert.Single(Directory.GetDirectories(shelf, "Files a restore set aside *"));
+        Assert.Equal("set aside\n", File.ReadAllText(Path.Combine(kept, RestoreSwap.AsideName, "section2", "page.md")));
+    }
+
+    /// <summary>Ruling 2, question 1: no course can be told from the folder, so "a course"; the files are in the backups folder itself.</summary>
+    [Fact]
+    public void SetAsideFilesOfNoKnownCourseSayACourse()
+    {
+        var fixture = new Fixture(_root);
+        fixture.Unrecorded(TimeSpan.FromDays(2));
+
+        var settled = RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, new RestoreSettle.Seams { ProcessId = AnotherSettler });
+
+        string? says = RestoreSettle.Sentence(Assert.Single(settled));
+        Assert.Equal(Wording["setAsideFilesKeptCourseUnknown"]!.GetValue<string>(), says);
+        Assert.DoesNotContain("\\", says);
+        Assert.DoesNotContain(Code, says);
+        string kept = Assert.Single(Directory.GetDirectories(Path.Combine(fixture.Courses, "_backups"), "Files a restore set aside *"));
+        Assert.True(File.Exists(Path.Combine(kept, RestoreSwap.AsideName, "section2", "page.md")));
+    }
+
+    /// <summary>
+    /// Ruling 2, question 2: this computer's own record with no phase this
+    /// build knows; its kept folder keeps the name "ICS3U before a restore",
+    /// and the message names that folder.
+    /// </summary>
+    [Fact]
+    public void SetAsideFilesOfThisComputersRecordNameItsOwnFolder()
+    {
+        var fixture = new Fixture(_root);
+        fixture.Swapping(movesMade: 2, phase: "");
+
+        var settled = RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, new RestoreSettle.Seams { ProcessId = AnotherSettler });
+
+        var one = Assert.Single(settled);
+        Assert.Equal(RestoreSettleRule.Saying.SetAsideFilesKept, one.Says);
+        Assert.Equal(Filled("setAsideFilesKeptBeforeARestore", null), RestoreSettle.Sentence(one));
+        string kept = Assert.Single(Directory.GetDirectories(Path.Combine(fixture.Courses, "_backups", Code), Code + " before a restore *"));
+        Assert.True(RestoreSwap.HoldsAnyFile(kept));
+    }
+
+    /// <summary>The guard (as the mac): a kept folder holding no file at all, only a hidden empty folder, says nothing about files set aside.</summary>
+    [Fact]
+    public void SetAsideFolderHoldingNoFileSaysNothing()
+    {
+        var fixture = new Fixture(_root);
+        string staging = fixture.MadeBeforeItsFirstRecord(TimeSpan.Zero);
+        Directory.CreateDirectory(Path.Combine(staging, RestoreSwap.AsideName, ".obsidian"));
+        Directory.SetLastWriteTimeUtc(staging, DateTime.UtcNow - TimeSpan.FromDays(2));
+
+        var settled = RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, new RestoreSettle.Seams { ProcessId = AnotherSettler });
+
+        var one = Assert.Single(settled);
+        Assert.Equal(RestoreSettleRule.Action.Keep, one.Action);
+        Assert.Null(RestoreSettle.Sentence(one));
     }
 
     /// <summary>
@@ -1171,7 +1251,8 @@ public sealed class RestoreSettleTests : IDisposable
         }
 
         /// <summary>A swapping record with the first <paramref name="movesMade"/> moves made.</summary>
-        public string Swapping(int movesMade, string? owner = null, string from = "backups", string? computer = null, DateTime? writtenAt = null)
+        public string Swapping(int movesMade, string? owner = null, string from = "backups", string? computer = null, DateTime? writtenAt = null,
+            string phase = RestoreRecord.Swapping)
         {
             string staging = NewStaging();
             string payload = Path.Combine(staging, RestoreSwap.UnpackName, Code);
@@ -1180,7 +1261,7 @@ public sealed class RestoreSettleTests : IDisposable
             int count = movesMade == EveryMoveOut ? moves.Count(move => move.Out) : Math.Min(movesMade, moves.Count);
             var made = moves.Take(count).ToList();
             RestoreSwap.Swap(made, Courses, RestoreSwap.Hooks.Real);
-            WriteRecord(staging, RestoreRecord.Swapping, moves, owner, from, record =>
+            WriteRecord(staging, phase, moves, owner, from, record =>
             {
                 if (computer is not null) record.Computer = computer;
                 if (writtenAt is { } moment) record.WrittenAt = RestoreRecord.MomentText(moment);
@@ -1318,10 +1399,12 @@ public sealed class RestoreSettleTests : IDisposable
         }
 
         /// <summary>A section restore's folder with no record, holding set-aside files, <paramref name="age"/> old.</summary>
-        public string Unrecorded(TimeSpan age)
+        public string Unrecorded(TimeSpan age, string? unpackOf = null)
         {
             string staging = NewStaging();
             Write(Path.Combine(staging, RestoreSwap.AsideName, "section2", "page.md"), "set aside\n");
+            if (unpackOf is not null)
+                Write(Path.Combine(staging, RestoreSwap.UnpackName, unpackOf, RestoreSwap.SettingsFileName), "{}");
             Directory.SetLastWriteTimeUtc(staging, DateTime.UtcNow - age);
             return staging;
         }
