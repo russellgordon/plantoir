@@ -1,0 +1,28 @@
+## Row 1 the door keeps BackupProblemTitle.backingUp for a plain failure
+RED; restored byte for byte: True
+BackUpNowCouldNotBeSavedTests.swift:92: error: -[QuartzTeachersTests.BackUpNowCouldNotBeSavedTests testAPlainFailureSaysTheApprovedTitleAndMessageAndChangesNothing] : XCTAssertEqual failed: ("Could not back up ICS3U") is not equal to ("The backup could not be saved.")
+BackUpNowCouldNotBeSavedTests.swift:99: error: -[QuartzTeachersTests.BackUpNowCouldNotBeSavedTests testAPlainFailureSaysTheApprovedTitleAndMessageAndChangesNothing] : XCTAssertEqual failed: ("Could not back up ICS3U") is not equal to ("The backup could not be saved.")
+BackUpNowCouldNotBeSavedTests.swift:125: error: -[QuartzTeachersTests.BackUpNowCouldNotBeSavedTests testTheDoorsWordsForAPlainFailureAreTheApprovedPair] : XCTAssertEqual failed: ("Could not back up ICS3U") is not equal to ("The backup could not be saved.")
+
+## Row 2 one word of the Swift message changed (moment -> minute)
+RED; restored byte for byte: True
+SharedMediaContractTests.swift:340: error: -[QuartzTeachersTests.SharedMediaContractTests testBackUpNowsPlainFailureIsTheContractsWording] : XCTAssertEqual failed: ("Optional("Your course has not been changed. This can happen when the working folder is busy syncing or cannot be reached. Try again in a moment. If it happens again, check that the working folder is available.")") is not equal to ("Op
+SharedMediaContractTests.swift:342: error: -[QuartzTeachersTests.SharedMediaContractTests testBackUpNowsPlainFailureIsTheContractsWording] : XCTAssertEqual failed: ("Your course has not been changed. This can happen when the working folder is busy syncing or cannot be reached. Try again in a minute. If it happens again, check that the working folder is available.") is not equal to ("Your course ha
+
+## Row 3 the rule returns true for every SharedMediaStore.Problem
+RED; restored byte for byte: True
+BackUpNowCouldNotBeSavedTests.swift:139: error: -[QuartzTeachersTests.BackUpNowCouldNotBeSavedTests testAFailureNamingAPictureOrACountKeepsItsOwnSentenceAndTitle] : XCTAssertEqual failed: ("The backup could not be saved.") is not equal to ("Could not back up ICS3U")
+BackUpNowCouldNotBeSavedTests.swift:140: error: -[QuartzTeachersTests.BackUpNowCouldNotBeSavedTests testAFailureNamingAPictureOrACountKeepsItsOwnSentenceAndTitle] : XCTAssertEqual failed: ("Your course has not been changed. This can happen when the working folder is busy syncing or cannot be reached. Try again in a moment. If it happens again, check that the working folder is available.") is not e
+BackUpNowCouldNotBeSavedTests.swift:146: error: -[QuartzTeachersTests.BackUpNowCouldNotBeSavedTests testAFailureNamingAPictureOrACountKeepsItsOwnSentenceAndTitle] : XCTAssertEqual failed: ("The backup could not be saved.") is not equal to ("Could not back up ICS3U")
+BackUpNowCouldNotBeSavedTests.swift:147: error: -[QuartzTeachersTests.BackUpNowCouldNotBeSavedTests testAFailureNamingAPictureOrACountKeepsItsOwnSentenceAndTitle] : XCTAssertEqual failed: ("Your course has not been changed. This can happen when the working folder is busy syncing or cannot be reached. Try again in a moment. If it happens again, check that the working folder is available.") is not e
+BackUpNowCouldNotBeSavedTests.swift:114: error: -[QuartzTeachersTests.BackUpNowCouldNotBeSavedTests testThePlainFailuresAreTheStoresCouldNotSaveAndAnyOtherError] : XCTAssertFalse failed
+BackUpNowCouldNotBeSavedTests.swift:115: error: -[QuartzTeachersTests.BackUpNowCouldNotBeSavedTests testThePlainFailuresAreTheStoresCouldNotSaveAndAnyOtherError] : XCTAssertFalse failed
+
+## Row 4 the rule returns false for a non-store error
+RED; restored byte for byte: True
+BackUpNowCouldNotBeSavedTests.swift:92: error: -[QuartzTeachersTests.BackUpNowCouldNotBeSavedTests testAPlainFailureSaysTheApprovedTitleAndMessageAndChangesNothing] : XCTAssertEqual failed: ("Could not back up ICS3U") is not equal to ("The backup could not be saved.")
+BackUpNowCouldNotBeSavedTests.swift:93: error: -[QuartzTeachersTests.BackUpNowCouldNotBeSavedTests testAPlainFailureSaysTheApprovedTitleAndMessageAndChangesNothing] : XCTAssertEqual failed: ("Optional("The backup could not be saved. Try again.")") is not equal to ("Optional("Your course has not been changed. This can happen when the working folder is busy syncing or cannot be reached. Try again in
+BackUpNowCouldNotBeSavedTests.swift:99: error: -[QuartzTeachersTests.BackUpNowCouldNotBeSavedTests testAPlainFailureSaysTheApprovedTitleAndMessageAndChangesNothing] : XCTAssertEqual failed: ("Could not back up ICS3U") is not equal to ("The backup could not be saved.")
+BackUpNowCouldNotBeSavedTests.swift:100: error: -[QuartzTeachersTests.BackUpNowCouldNotBeSavedTests testAPlainFailureSaysTheApprovedTitleAndMessageAndChangesNothing] : XCTAssertEqual failed: ("Optional("The backup could not be saved. Try again.")") is not equal to ("Optional("Your course has not been changed. This can happen when the working folder is busy syncing or cannot be reached. Try again i
+BackUpNowCouldNotBeSavedTests.swift:113: error: -[QuartzTeachersTests.BackUpNowCouldNotBeSavedTests testThePlainFailuresAreTheStoresCouldNotSaveAndAnyOtherError] : XCTAssertTrue failed
+
