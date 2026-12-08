@@ -1197,6 +1197,16 @@ struct SidebarView: View {
         linksChecklistFromTheMenu = model
     }
 
+    /// Why a section's start-of-year group (Get Ready for the Start of the
+    /// Year…, its Undo, Publish Pages That Links Lead To…) is greyed, or nil
+    /// when it is not (#1067). The line shown beneath the greyed group.
+    static func whyTheStartOfYearGroupWaits(renaming: Bool, deploying: Bool) -> String? {
+        if deploying {
+            return CourseActivity.availableOnceDeployCompleted
+        }
+        return nil
+    }
+
     /// "Get Ready for the Start of the Year…", and its undo while one is
     /// held (#96).
     @ViewBuilder
