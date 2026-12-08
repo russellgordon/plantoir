@@ -10,6 +10,10 @@ nonisolated enum RestoreWholeCourseWording {
 
     static let didNotFinishTitle: String = "A restore did not finish"
 
+    /// The default button beside Cancel under `notRestoredTitle`: restores
+    /// from the same backup at once (#873 R5m, Russell's ruling 5).
+    static let tryAgainButton: String = "Try Again"
+
     /// The way to unlock an item, which differs by platform: the contract
     /// writes `unlockIt` once with the `{unlockInTheFileManager}`
     /// placeholder, and each app puts in its own (`wording.placeholders`,
@@ -61,18 +65,29 @@ nonisolated enum RestoreWholeCourseWording {
              + "Close it there, then restore again."
     }
 
+    /// The title when the safety copy made before a restore was refused
+    /// because a file in the course is open in another program (#873 R5m,
+    /// Russell's rulings 5 and 9 of 2026-12-07, letter for letter). Said on
+    /// Windows: macOS lets a program read a file another program has open,
+    /// so the Mac's copy (`CourseArchiver.archive`, `/usr/bin/zip`) never
+    /// meets this cause and has no way to tell it from any other failure.
     static func notRestoredTitle(course: String) -> String {
-        return ""
+        return "\(course) was not restored"
     }
 
+    /// The message under `notRestoredTitle`; `name` is the open file's own
+    /// name, said twice.
     static func safetyCopyBlockedByAnOpenFile(course: String, name: String) -> String {
-        return ""
+        return "\"\(name)\" is open in another program, so Plantoir could not make a safety copy of \(course) "
+             + "before restoring. Nothing in \(course) has changed. Close \"\(name)\", then choose Try Again."
     }
 
-    static let tryAgainButton: String = ""
-
+    /// The assistant window's version: the same words, ending "then ask
+    /// again" in place of the button (Russell's answer of the night of
+    /// 2026-12-07).
     static func safetyCopyBlockedByAnOpenFileAssistant(course: String, name: String) -> String {
-        return ""
+        return "\"\(name)\" is open in another program, so Plantoir could not make a safety copy of \(course) "
+             + "before restoring. Nothing in \(course) has changed. Close \"\(name)\", then ask again."
     }
 
     static func notEnoughSpace(course: String, size: String) -> String {
