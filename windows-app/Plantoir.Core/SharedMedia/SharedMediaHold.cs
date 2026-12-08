@@ -39,4 +39,8 @@ public sealed record SharedMediaHold
 
     /// <summary>For a pending list: when its backup finished, or null while it is being written.</summary>
     public DateTimeOffset? FinishedAt { get; init; }
+
+    public byte[] Encode() => throw new NotImplementedException();
+
+    public static SharedMediaHold Decode(byte[] data) => throw new NotImplementedException();
 }
