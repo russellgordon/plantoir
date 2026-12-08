@@ -231,6 +231,14 @@ public class RestoreWholeCourseContractTests : IDisposable
     public void DidNotFinishTitleIsTheContracts() =>
         Assert.Equal(Wording["didNotFinishTitle"]!.GetValue<string>(), UnfinishedRestoreAlert.Title);
 
+    /// <summary>#873 R3w: the button's words, the contract's, which are the working-folder path bar's reveal on Windows.</summary>
+    [Fact]
+    public void ShowSetAsideFolderButtonOnWindowsIsTheContracts()
+    {
+        Assert.Equal(Wording["showSetAsideFolderButtonOnWindows"]!.GetValue<string>(), RestoreWholeCourseWording.ShowSetAsideFolderButtonOnWindows);
+        Assert.Equal("Show in File Explorer", RestoreWholeCourseWording.ShowSetAsideFolderButtonOnWindows);
+    }
+
     [Fact]
     public void DidNotFinishCauseIsTheContracts() =>
         Assert.Equal(Wording["didNotFinishCause"]!.GetValue<string>(), RestoreWholeCourseWording.DidNotFinishCause);
@@ -510,6 +518,8 @@ public class RestoreWholeCourseContractTests : IDisposable
         said.Add("didNotFinishCause");
         // The title of the alert at the next reading (#873-9c, DidNotFinishTitleIsTheContracts).
         said.Add("didNotFinishTitle");
+        // The set-aside alert's button (#873 R3w, ShowSetAsideFolderButtonOnWindowsIsTheContracts); showSetAsideFolderButton is the Mac's words for the same button.
+        said.UnionWith(["showSetAsideFolderButtonOnWindows", "showSetAsideFolderButton"]);
         // The whole-course question's last paragraph (873-9b, TheQuestionsLastParagraphIsPickedByWhatHappensToTheCourse).
         said.UnionWith(["confirmArchived", "confirmKeptWithItsBackups", "confirmNoCourseFolder"]);
         var keys = new List<string>();

@@ -198,6 +198,9 @@ public partial class App : Application
         if (Environment.GetCommandLineArgs().Contains("--start-of-year-stops-part-way-for-tests")
             || (args.Arguments ?? "").Contains("--start-of-year-stops-part-way-for-tests", StringComparison.Ordinal))
             Views.StartOfYearDialog.StopsPartWayForUiTests = true;
+        // #873 R3w: every Show in File Explorer and Open Folder is written to this file, never to File Explorer.
+        string fileExplorerRecords = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--file-explorer-records-to-for-tests");
+        if (fileExplorerRecords.Length > 0) Views.FolderActions.RecordsForTests = fileExplorerRecords;
         // #899 W8b-19a4a: every Rename folder holds after its claim, before its plan, until this file exists.
         string renameRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--rename-folder-holds-its-plan-for-tests");
         if (renameRelease.Length > 0) Plantoir.Core.Models.SpecialFolderRenamer.HoldsItsPlanForTestsUntil = renameRelease;

@@ -78,6 +78,10 @@ public static class RestoreWholeCourseWording
     public static string DidNotFinishTitle =>
         "A restore did not finish";
 
+    /// <summary><c>showSetAsideFolderButtonOnWindows</c>: the button beside OK on the alert that says files were set aside; it reveals their folder (#873 R3w, rulings 3 and 8).</summary>
+    public static string ShowSetAsideFolderButtonOnWindows =>
+        "";
+
     /// <summary><c>didNotFinishCause</c>: the likely cause, said once at the end of the next reading's alert (#873 R1w).</summary>
     public static string DidNotFinishCause =>
         "This happens when Plantoir is closed, or the computer shuts down or restarts, before a restore finishes.";

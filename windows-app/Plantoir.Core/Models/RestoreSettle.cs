@@ -451,6 +451,19 @@ public static class RestoreSettle
         }
     }
 
+    /// <summary>
+    /// The folder each set-aside sentence names, as a full path on disk, in
+    /// the order the sentences are said (#873 R3w, the mac's R3m
+    /// <c>setAsideFolder(for:coursesDirectoryURL:)</c>): only a settle whose
+    /// <see cref="Sentence"/> is <c>setAsideFilesKept</c> or a companion, so a
+    /// folder holding no file, which says nothing, names none.
+    /// </summary>
+    public static List<string> SetAsideFolders(IReadOnlyList<Settled> settled, string courses)
+    {
+        var folders = new List<string>();
+        return folders;
+    }
+
     public static List<string> Sentences(IReadOnlyList<Settled> settled)
     {
         var sentences = new List<string>();

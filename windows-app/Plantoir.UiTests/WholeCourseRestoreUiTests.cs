@@ -442,6 +442,8 @@ public class WholeCourseRestoreUiTests
         Assert.Equal(Template("didNotFinish") + "\n\n" + Wording["didNotFinishCause"]!.GetValue<string>(), MessageOf(alert!));
         var ok = alert!.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"));
         Assert.True(ok is not null && ok.Name == "OK", "the alert has no OK");
+        // The guard (#873 R3w): no set-aside sentence, so OK alone.
+        Assert.False(ShowInFileExplorerShown(alert), "Show in File Explorer is on an alert that names no set-aside folder");
         ok!.AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "OK did not close the alert");
 
@@ -449,5 +451,86 @@ public class WholeCourseRestoreUiTests
         EndToEnd.PressMenuBarItem(app, "File", "fileReloadCourses");
         app.SelectCourse(Code);
         Assert.Null(app.OpenDialog());
+    }
+
+    // ---- #873 R3w: Show in File Explorer on the set-aside alert
+
+    /// <summary>
+    /// A staging folder with no record, two days old, whose unpack names the
+    /// course: the settle files it under the course in the backups folder and
+    /// says setAsideFilesKept (as RestoreSettleTests.SetAsideFilesAreToldInTheApprovedWordsForTheCourse).
+    /// The DEBUG seam records each reveal or open to a file in place of File
+    /// Explorer, so no Explorer window opens.
+    /// </summary>
+    private static DrivenApp OpenWithSetAsideFiles(string records, out Func<string> keptFolder)
+    {
+        string coursesFolder = "";
+        var app = new DrivenApp(courses =>
+        {
+            coursesFolder = courses;
+            EndToEnd.WriteCourse(courses, Code, "Whole Course Restore", new[] { "Concepts" });
+            string staging = Path.Combine(courses, ".internal", RestoreSwap.RestoringName, Guid.NewGuid().ToString("D").ToUpperInvariant());
+            Directory.CreateDirectory(Path.Combine(staging, RestoreSwap.AsideName, "section2"));
+            File.WriteAllText(Path.Combine(staging, RestoreSwap.AsideName, "section2", "page.md"), "set aside\n");
+            Directory.CreateDirectory(Path.Combine(staging, RestoreSwap.UnpackName, Code));
+            File.WriteAllText(Path.Combine(staging, RestoreSwap.UnpackName, Code, RestoreSwap.SettingsFileName), "{}");
+            Directory.SetLastWriteTimeUtc(staging, DateTime.UtcNow - TimeSpan.FromDays(2));
+        }, extraArguments: new[] { "--file-explorer-records-to-for-tests", records });
+        keptFolder = () => Assert.Single(Directory.GetDirectories(Path.Combine(coursesFolder, "_backups", Code), "Files a restore set aside *"));
+        return app;
+    }
+
+    private static AutomationElement SetAsideAlert(DrivenApp app)
+    {
+        string title = Wording["didNotFinishTitle"]!.GetValue<string>();
+        var alert = Retry.WhileNull(() => app.OpenDialog() is { } shown && shown.Name == title ? shown : null, Patience).Result;
+        Assert.True(alert is not null, "no alert titled \"" + title + "\" when Plantoir opened the folder");
+        Assert.Contains(Template("setAsideFilesKept"), MessageOf(alert!));
+        return alert!;
+    }
+
+    private static bool ShowInFileExplorerShown(AutomationElement alert) =>
+        alert.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton")) is { } button && !button.IsOffscreen && button.Name.Length > 0;
+
+    private static string Recorded(string records) => File.Exists(records) ? File.ReadAllText(records) : "";
+
+    /// <summary>The alert has OK and Show in File Explorer, the contract's words; Enter closes it as OK does (OK the default) and reveals nothing.</summary>
+    [Fact]
+    public void TheSetAsideAlertHasOkTheDefaultAndShowInFileExplorer()
+    {
+        string records = Path.Combine(Path.GetTempPath(), "plantoir-r3w-" + Guid.NewGuid().ToString("N") + ".txt");
+        try
+        {
+            using var app = OpenWithSetAsideFiles(records, out _);
+            var alert = SetAsideAlert(app);
+            var ok = alert.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"));
+            Assert.True(ok is not null && ok.Name == "OK", "the alert has no OK");
+            Assert.True(ShowInFileExplorerShown(alert), "the set-aside alert has no Show in File Explorer");
+            Assert.Equal(Wording["showSetAsideFolderButtonOnWindows"]!.GetValue<string>(),
+                alert.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.Name);
+
+            CopyAPageEscapeUiTests.Front(app);
+            FlaUI.Core.Input.Keyboard.Type(VirtualKeyShort.RETURN);
+            Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "Enter did not close the alert");
+            Assert.Equal("", Recorded(records));
+        }
+        finally { if (File.Exists(records)) File.Delete(records); }
+    }
+
+    /// <summary>Show in File Explorer closes the alert and reveals the kept folder, its full path, selected in its parent.</summary>
+    [Fact]
+    public void ShowInFileExplorerRevealsTheSetAsideFolder()
+    {
+        string records = Path.Combine(Path.GetTempPath(), "plantoir-r3w-" + Guid.NewGuid().ToString("N") + ".txt");
+        try
+        {
+            using var app = OpenWithSetAsideFiles(records, out var keptFolder);
+            var alert = SetAsideAlert(app);
+            alert.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
+            Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "Show in File Explorer did not close the alert");
+            Assert.True(Retry.WhileFalse(() => Recorded(records).Length > 0, Patience).Result, "nothing was shown in File Explorer");
+            Assert.Equal("reveal\t" + keptFolder() + "\n", Recorded(records));
+        }
+        finally { if (File.Exists(records)) File.Delete(records); }
     }
 }

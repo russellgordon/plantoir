@@ -1238,9 +1238,72 @@ public sealed class RestoreSettleTests : IDisposable
     /// <summary>One reading as <c>WorkspaceViewModel.Reload</c> makes it: the settle's sentences, then another computer's.</summary>
     private static void ReadAsReloadDoes(UnfinishedRestoreAlert alert, string courses, ISet<string> alreadyTold)
     {
-        var settledHere = RestoreSettle.Sentences(RestoreSettle.Settle(courses));
+        var settled = RestoreSettle.Settle(courses);
+        var settledHere = RestoreSettle.Sentences(settled);
         var elsewhere = RestoreSettle.UnfinishedOnAnotherComputer(courses, alreadyTold, DateTime.UtcNow);
-        alert.Keep(settledHere, elsewhere);
+        alert.Keep(settledHere, elsewhere, RestoreSettle.SetAsideFolders(settled, courses));
+    }
+
+    /// <summary>
+    /// #873 R3w (the mac's R3m testSetAsideAlertCarriesTheFolderItNames): a
+    /// reading that says setAsideFilesKept keeps, beside its text, the full
+    /// path of the folder that sentence names, the folder on disk.
+    /// </summary>
+    [Fact]
+    public void ASetAsideReadingKeepsTheFolderItNamesBesideItsText()
+    {
+        var fixture = new Fixture(_root);
+        fixture.Unrecorded(TimeSpan.FromDays(2), unpackOf: Code);
+        var alert = new UnfinishedRestoreAlert();
+
+        ReadAsReloadDoes(alert, fixture.Courses, new HashSet<string>(StringComparer.Ordinal));
+
+        string kept = Assert.Single(Directory.GetDirectories(Path.Combine(fixture.Courses, "_backups", Code), "Files a restore set aside *"));
+        Assert.Contains(Filled("setAsideFilesKept", null), alert.Text);
+        Assert.Equal([kept], alert.SetAsideFolders);
+        var (_, folders) = alert.TakeWithFolders();
+        Assert.Equal([kept], folders);
+        Assert.Empty(alert.SetAsideFolders);
+    }
+
+    /// <summary>The guard: a reading that says only didNotFinish keeps no folder, so the alert has OK alone.</summary>
+    [Fact]
+    public void ADidNotFinishOnlyReadingKeepsNoFolder()
+    {
+        var fixture = new Fixture(_root);
+        fixture.Swapping(movesMade: 2);
+        var alert = new UnfinishedRestoreAlert();
+
+        ReadAsReloadDoes(alert, fixture.Courses, new HashSet<string>(StringComparer.Ordinal));
+
+        Assert.Equal(OneDidNotFinishAlertText, alert.Text);
+        Assert.Empty(alert.SetAsideFolders);
+    }
+
+    /// <summary>
+    /// #873 R3w, the press (source, as 9c's title row): Show in File Explorer
+    /// reveals every kept folder through the one reveal helper, never opens
+    /// one, and the alert's button is the contract's words with OK the default.
+    /// </summary>
+    [Fact]
+    public void ShowInFileExplorerRevealsTheSetAsideFoldersAndOkStaysTheDefault()
+    {
+        string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
+        int start = source.IndexOf("private static void RevealSetAsideFolders(", StringComparison.Ordinal);
+        Assert.True(start >= 0, "no RevealSetAsideFolders in SidebarPane");
+        int end = source.IndexOf("\n    }", start, StringComparison.Ordinal);
+        string reveal = source.Substring(start, end - start);
+        Assert.Contains("FolderActions.ShowInFileExplorer(folder)", reveal);
+        Assert.DoesNotContain("OpenFolder", reveal);
+        Assert.Contains("PrimaryButtonText = RestoreWholeCourseWording.ShowSetAsideFolderButtonOnWindows", source);
+        Assert.DoesNotContain("DefaultButton = ContentDialogButton.Primary", SetAsideAlertSource(source));
+    }
+
+    private static string SetAsideAlertSource(string source)
+    {
+        int start = source.IndexOf("private void OfferSetAsideFolders(", StringComparison.Ordinal);
+        Assert.True(start >= 0, "no OfferSetAsideFolders in SidebarPane");
+        return source.Substring(start, source.IndexOf("\n    }", start, StringComparison.Ordinal) - start);
     }
 
     [Fact]

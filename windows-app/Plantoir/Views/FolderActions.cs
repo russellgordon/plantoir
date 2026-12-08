@@ -15,15 +15,38 @@ namespace Plantoir.Views;
 /// </summary>
 public static class FolderActions
 {
+#if DEBUG
+    /// <summary>
+    /// #873 R3w: a UI test names a file (<c>--file-explorer-records-to-for-tests</c>)
+    /// and every reveal or open is written there, one line each ("reveal" or
+    /// "open", a tab, the full path), in place of File Explorer, so no test
+    /// opens a real Explorer window. Compiled out of a Release build.
+    /// </summary>
+    public static string RecordsForTests { get; set; } = "";
+
+    private static bool RecordedForTests(string act, string path)
+    {
+        if (RecordsForTests.Length == 0) return false;
+        File.AppendAllText(RecordsForTests, act + "\t" + path + "\n");
+        return true;
+    }
+#endif
+
     /// <summary>Reveal the folder selected inside its parent (the file manager's own idiom).</summary>
     public static void ShowInFileExplorer(string path)
     {
+#if DEBUG
+        if (RecordedForTests("reveal", path)) return;
+#endif
         try { Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = false }); }
         catch { }
     }
 
     public static void OpenFolder(string path)
     {
+#if DEBUG
+        if (RecordedForTests("open", path)) return;
+#endif
         try { Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = false }); }
         catch { }
     }
