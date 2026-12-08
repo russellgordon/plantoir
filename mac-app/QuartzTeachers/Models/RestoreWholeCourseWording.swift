@@ -178,8 +178,12 @@ nonisolated enum RestoreWholeCourseWording {
 
     /// The same when no course could be told from the folder: "a course"
     /// in place of the code (Russell's answer to ruling 2's question 1).
-    /// The set-aside alert's second button (#873 R3m). Stub: tests first.
-    static let showSetAsideFolderButton: String = ""
+    /// The second button of the alert that tells of files a restore set
+    /// aside, beside OK (#873 R3m, Russell's rulings 3 and 8 of
+    /// 2026-12-07): it shows the kept folder selected in its parent, so it
+    /// carries the words every Show in Finder in the app carries
+    /// (`shared-rules.json` → `workingFolderPathBar`'s reveal action).
+    static let showSetAsideFolderButton: String = "Show in Finder"
 
     static let setAsideFilesKeptCourseUnknown: String =
         "A course is as it was before the restore. Some files the restore had moved out of the way were "

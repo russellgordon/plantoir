@@ -644,6 +644,16 @@ enum WholeCourseRestore {
     /// before its own recovery looks at the course (the plan review, M8).
     @discardableResult
     static func settleUnfinishedRestores(in coursesDirectoryURL: URL, onlyCourse: String? = nil) -> [String] {
+        return settleUnfinishedRestoresTelling(in: coursesDirectoryURL, onlyCourse: onlyCourse).said
+    }
+
+    /// The same, with the kept folders whose set-aside sentence is among
+    /// what is said (#873 R3m): the folders the alert's Show in Finder
+    /// shows, carried out beside the sentences.
+    static func settleUnfinishedRestoresTelling(
+        in coursesDirectoryURL: URL,
+        onlyCourse: String? = nil
+    ) -> (said: [String], setAsideFolders: [URL]) {
         let context: RestoreSettle.Context = RestoreSettle.Context(
             computer: SharedMediaStore.thisComputer,
             owner: ProcessLiveness.leaseBody(),
@@ -667,6 +677,7 @@ enum WholeCourseRestore {
             coursesDirectoryURL: coursesDirectoryURL, onlyCourse: onlyCourse, context: context
         )
         var said: [String] = []
+        var setAsideFolders: [URL] = []
         for outcome in settled {
             ActivityTrail.note(.unfinishedRestoreSettled, ActivityTrail.unfinishedRestoreSettledLine(outcome))
             if outcome.says == .stoppedPartWay, let keptAt = outcome.keptAt {
@@ -694,11 +705,28 @@ enum WholeCourseRestore {
             if let sentence = sentence(for: outcome, coursesDirectoryURL: coursesDirectoryURL) {
                 said.append(sentence)
             }
+            if let folder = setAsideFolder(for: outcome, coursesDirectoryURL: coursesDirectoryURL) {
+                setAsideFolders.append(folder)
+            }
         }
         if !tellsTheTeacherOnceAfterPuttingRight {
-            return []
+            return (said: [], setAsideFolders: [])
         }
-        return said
+        return (said: said, setAsideFolders: setAsideFolders)
+    }
+
+    /// The kept folder a set-aside sentence names, or nil when the outcome
+    /// says none: the same test `sentence(for:)` makes before it says one.
+    /// `keptAt` is a path inside the working folder, the parent of
+    /// `courses`.
+    static func setAsideFolder(for outcome: RestoreSettle.Settled, coursesDirectoryURL: URL) -> URL? {
+        if outcome.says != .setAsideFilesKept {
+            return nil
+        }
+        guard let keptAt = outcome.keptAt, outcome.holdsSomethingToOpen else {
+            return nil
+        }
+        return coursesDirectoryURL.deletingLastPathComponent().appendingPathComponent(keptAt)
     }
 
     /// Another computer's restores this computer leaves alone while their

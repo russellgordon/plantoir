@@ -518,8 +518,27 @@ struct SidebarView: View {
             }
         }
         .alert(workspace.backupProblemTitle, isPresented: backupProblemBinding) {
-            Button("OK") {
-                workspace.backupProblem = nil
+            // When the alert tells of files a restore set aside, Show in
+            // Finder sits beside OK (#873 R3m, Russell's rulings 3 and 8 of
+            // 2026-12-07), as on the kept-file notice
+            // (SectionDetailView's .notice): OK is the default, on the
+            // trailing side, since the alert is informational; either closes
+            // it. The folders are read here, when the alert is drawn, never
+            // from the model after the closing has cleared them.
+            let setAsideFolders: [URL] = workspace.setAsideFoldersShown
+            if workspace.showsSetAsideFolderButton {
+                Button("OK") {
+                    workspace.backupProblem = nil
+                }
+                .keyboardShortcut(.defaultAction)
+                Button(RestoreWholeCourseWording.showSetAsideFolderButton) {
+                    workspace.backupProblem = nil
+                    FolderActions.showSetAsideFolders(setAsideFolders)
+                }
+            } else {
+                Button("OK") {
+                    workspace.backupProblem = nil
+                }
             }
         } message: {
             Text(workspace.backupProblem ?? "")

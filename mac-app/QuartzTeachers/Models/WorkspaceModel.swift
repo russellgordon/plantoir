@@ -556,10 +556,20 @@ class WorkspaceModel {
     /// reading of the folder.
     @ObservationIgnored private var restoresElsewhereAlreadyTold: Set<String> = []
 
-    /// Why a backup action could not go ahead, shown as an alert.
-    var backupProblem: String?
+    /// Why a backup action could not go ahead, shown as an alert. Any
+    /// change to it, closing the alert included, lets go of the set-aside
+    /// folders carried with it, so Show in Finder never outlives the
+    /// sentence that named them; the settle sets them again after it.
+    var backupProblem: String? {
+        didSet {
+            setAsideFoldersShown = []
+        }
+    }
 
-    /// Stub: tests first (#873 R3m).
+    /// The kept folders the backup alert's set-aside sentences name, shown
+    /// by its Show in Finder (#873 R3m, Russell's rulings 3 and 8 of
+    /// 2026-12-07); empty when the alert says no such sentence. Set with
+    /// `backupProblem` at the next reading, cleared with it.
     var setAsideFoldersShown: [URL] = []
 
     /// That alert's title, naming the act that failed — "Could not back up
@@ -2246,7 +2256,9 @@ class WorkspaceModel {
         // What the settles say is ADDED to a problem already showing rather
         // than dropped (the review's M-e): the settle has already acted.
         if !AssistMCPServer.isServing {
-            let settledHere: [String] = WholeCourseRestore.settleUnfinishedRestores(in: coursesDirectoryURL)
+            let settlement: (said: [String], setAsideFolders: [URL]) =
+                WholeCourseRestore.settleUnfinishedRestoresTelling(in: coursesDirectoryURL)
+            let settledHere: [String] = settlement.said
             var said: [String] = settledHere
             let elsewhere: (said: [String], told: [String]) = WholeCourseRestore.unfinishedOnAnotherComputer(
                 in: coursesDirectoryURL, alreadyTold: restoresElsewhereAlreadyTold
@@ -2271,8 +2283,15 @@ class WorkspaceModel {
                     shown = showing + "\n\n" + shown
                     title = backupProblemTitle
                 }
+                // Folders already carried by the alert this adds to stay
+                // with it: setting backupProblem lets them go.
+                var folders: [URL] = setAsideFoldersShown
+                for folder in settlement.setAsideFolders {
+                    folders.append(folder)
+                }
                 backupProblemTitle = title
                 backupProblem = shown
+                setAsideFoldersShown = folders
             }
         }
 
