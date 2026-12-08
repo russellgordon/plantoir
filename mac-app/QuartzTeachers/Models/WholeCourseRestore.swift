@@ -747,8 +747,19 @@ enum WholeCourseRestore {
                     + " " + RestoreWholeCourseWording.restoreAgainToPutItRight(course: course)
             }
         case .setAsideFilesKept:
-            if let keptAt = outcome.keptAt, outcome.holdsSomethingToOpen {
-                sentence = RestoreWholeCourseWording.setAsideFilesKept(course: keptAt)
+            // Named by the folder the files are in, never by a path (#873
+            // R2m, ruling 2): this computer's own record keeps them in
+            // "ABC before a restore"; a folder with no record in "Files a
+            // restore set aside", filed under the course found in it, or in
+            // the backups folder itself when none was.
+            if outcome.keptAt != nil && outcome.holdsSomethingToOpen {
+                if outcome.course != nil {
+                    sentence = RestoreWholeCourseWording.setAsideFilesKeptBeforeARestore(course: course)
+                } else if let filedUnder = outcome.keptUnderCourse {
+                    sentence = RestoreWholeCourseWording.setAsideFilesKept(course: filedUnder)
+                } else {
+                    sentence = RestoreWholeCourseWording.setAsideFilesKeptCourseUnknown
+                }
             }
         case .keptWhatWasInTheFolder:
             if let keptAt = outcome.keptAt {

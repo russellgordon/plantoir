@@ -167,15 +167,28 @@ nonisolated enum RestoreWholeCourseWording {
         return "Files made in \(course) while the restore was unfinished are in the folder \"\(keptAt)\" inside your working folder."
     }
 
+    /// Files a cut-short restore had set aside, kept in the folder "Files a
+    /// restore set aside" in the course's backups (#873 R2m, Russell's
+    /// ruling 2 of 2026-12-07, letter for letter). No path is named.
     static func setAsideFilesKept(course: String) -> String {
-        return "A restore that did not finish had set some files aside. Nothing was deleted: they are in the "
-             + "folder \"\(course)\" inside your working folder."
+        return "\(course) is as it was before the restore. Some files the restore had moved out of the way were "
+             + "kept as well, in a folder named \"Files a restore set aside\" in \(course)'s backups. "
+             + "You do not need them unless something is missing from \(course). Delete that folder whenever you like."
     }
 
-    static let setAsideFilesKeptCourseUnknown: String = setAsideFilesKept(course: "")
+    /// The same when no course could be told from the folder: "a course"
+    /// in place of the code (Russell's answer to ruling 2's question 1).
+    static let setAsideFilesKeptCourseUnknown: String =
+        "A course is as it was before the restore. Some files the restore had moved out of the way were "
+        + "kept as well, in a folder named \"Files a restore set aside\" in a course's backups. "
+        + "You do not need them unless something is missing from a course. Delete that folder whenever you like."
 
+    /// The same for this computer's own record, whose kept folder keeps its
+    /// name "ABC before a restore" (Russell's answer to question 2).
     static func setAsideFilesKeptBeforeARestore(course: String) -> String {
-        return setAsideFilesKept(course: course)
+        return "\(course) is as it was before the restore. Some files the restore had moved out of the way were "
+             + "kept as well, in a folder named \"\(course) before a restore\" in \(course)'s backups. "
+             + "You do not need them unless something is missing from \(course). Delete that folder whenever you like."
     }
 
     static func anotherRestoreUnderWay(course: String) -> String {
