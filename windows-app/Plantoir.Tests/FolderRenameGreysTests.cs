@@ -50,6 +50,19 @@ public sealed class FolderRenameGreysTests : IDisposable
             HasFolder = true,
             Row = row,
             StructuralHold = CourseActivity.StructuralHoldOn(row, _folder, "ICS3U"),
+            FolderRenameUnderWay = CourseActivity.FolderRenameUnderWayOn(row, _folder, "ICS3U"),
+        });
+
+    /// <summary>As <see cref="EnabledOn"/>, with a start-of-the-year undo held and a links checklist waiting, so all four of #1067's items can show.</summary>
+    private IReadOnlySet<Item> EnabledWithUndoAndLinksOn(Row row) =>
+        SubjectMenuRules.Enabled(new SubjectMenuRules.Situation
+        {
+            HasFolder = true,
+            Row = row,
+            StructuralHold = CourseActivity.StructuralHoldOn(row, _folder, "ICS3U"),
+            FolderRenameUnderWay = CourseActivity.FolderRenameUnderWayOn(row, _folder, "ICS3U"),
+            HasStartOfYearUndo = true,
+            HasLinksOffer = true,
         });
 
     // 1. The reason: the rename first, by key.
@@ -98,9 +111,8 @@ public sealed class FolderRenameGreysTests : IDisposable
             var enabled = EnabledOn(row);
             Assert.DoesNotContain(Item.Rename, enabled);
             Assert.DoesNotContain(Item.AddSection, enabled);
-            // Back Up Now and Copy a Page only read the course: not held.
+            // Back Up Now only reads the course: not held.
             Assert.Contains(Item.BackUpNow, enabled);
-            Assert.Contains(Item.CopyAPage, enabled);
         }
 
         claim!.Dispose();
@@ -109,6 +121,44 @@ public sealed class FolderRenameGreysTests : IDisposable
             Assert.Contains(Item.Rename, EnabledOn(row));
             Assert.Contains(Item.AddSection, EnabledOn(row));
         }
+    }
+
+    // #1067 (Russell, 2026-12-07: "Yes, grey them too."): the four wait for
+    // the rename through folderRenameUnderWay, and are live again when it ends.
+
+    [Fact]
+    public void TheRenameFactFollowsTheClaimOnTheCourseAndSectionRowsOnly()
+    {
+        var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
+        Assert.True(CourseActivity.FolderRenameUnderWayOn(Row.Course, _folder, "ICS3U"));
+        Assert.True(CourseActivity.FolderRenameUnderWayOn(Row.Section, _folder, "ICS3U"));
+        Assert.False(CourseActivity.FolderRenameUnderWayOn(Row.Backup, _folder, "ICS3U"));
+        Assert.False(CourseActivity.FolderRenameUnderWayOn(Row.Archived, _folder, "ICS3U"));
+        Assert.False(CourseActivity.FolderRenameUnderWayOn(Row.Course, _folder, "MPM2D"));
+
+        claim!.Dispose();
+        Assert.False(CourseActivity.FolderRenameUnderWayOn(Row.Course, _folder, "ICS3U"));
+        Assert.False(CourseActivity.FolderRenameUnderWayOn(Row.Section, _folder, "ICS3U"));
+    }
+
+    [Fact]
+    public void GetReadyItsUndoLinksAndCopyAPageAreGreyedWhileAClaimHoldsAndLiveWhenItEnds()
+    {
+        var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
+        Assert.DoesNotContain(Item.CopyAPage, EnabledWithUndoAndLinksOn(Row.Course));
+        var section = EnabledWithUndoAndLinksOn(Row.Section);
+        Assert.DoesNotContain(Item.CopyAPage, section);
+        Assert.DoesNotContain(Item.GetReadyForTheStartOfTheYear, section);
+        Assert.DoesNotContain(Item.UndoGettingReady, section);
+        Assert.DoesNotContain(Item.PublishPagesLinksLeadTo, section);
+
+        claim!.Dispose();
+        Assert.Contains(Item.CopyAPage, EnabledWithUndoAndLinksOn(Row.Course));
+        section = EnabledWithUndoAndLinksOn(Row.Section);
+        Assert.Contains(Item.CopyAPage, section);
+        Assert.Contains(Item.GetReadyForTheStartOfTheYear, section);
+        Assert.Contains(Item.UndoGettingReady, section);
+        Assert.Contains(Item.PublishPagesLinksLeadTo, section);
     }
 
     [Fact]
@@ -138,6 +188,8 @@ public sealed class FolderRenameGreysTests : IDisposable
     {
         var claim = CourseActivity.BeginFolderRename(_folder, "MPM2D");
         Assert.Contains(Item.Rename, EnabledOn(Row.Course));
+        Assert.Contains(Item.CopyAPage, EnabledWithUndoAndLinksOn(Row.Course));
+        Assert.Contains(Item.GetReadyForTheStartOfTheYear, EnabledWithUndoAndLinksOn(Row.Section));
         Assert.Contains(Item.RestoreFromBackup, EnabledOn(Row.Backup));
         Assert.Contains(Item.RestoreFromArchive, EnabledOn(Row.Archived));
         claim!.Dispose();

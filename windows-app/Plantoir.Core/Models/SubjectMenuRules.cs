@@ -137,6 +137,8 @@ public static class SubjectMenuRules
         public bool Copying { get; init; }
         /// <summary>A deploy of the course is running.</summary>
         public bool Deploying { get; init; }
+        /// <summary>A Rename folder holds the selected course, or the selected section's course (#1067): Get Ready, its Undo, Publish Pages That Links Lead To and Copy a Page wait for it.</summary>
+        public bool FolderRenameUnderWay { get; init; }
         /// <summary>The selected section has a deploy scheduled.</summary>
         public bool HasSchedule { get; init; }
         /// <summary>The selected section holds a start-of-the-year undo (#96).</summary>

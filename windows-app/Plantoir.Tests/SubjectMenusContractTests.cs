@@ -161,6 +161,7 @@ public class SubjectMenusContractTests
             Busy = Flag("busy"),
             Copying = Flag("copying"),
             Deploying = Flag("deploying"),
+            FolderRenameUnderWay = Flag("folderRenameUnderWay"),
             HasSchedule = Flag("hasSchedule"),
             HasStartOfYearUndo = Flag("hasStartOfYearUndo"),
             HasLinksOffer = Flag("hasLinksOffer"),
