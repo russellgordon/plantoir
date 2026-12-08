@@ -1,0 +1,10 @@
+ mac-app/QuartzTeachers/Models/RestoreWholeCourseWording.swift | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+Row 1: assistant copy, 'ask' changed to 'try' (line 90)
+/Users/russellgordon/plantoir/wt-873-R5m/mac-app/Tests/QuartzTeachersTests/RestoreWholeCourseContractTests.swift:535: error: -[QuartzTeachersTests.RestoreWholeCourseContractTests testEverySentenceIsTheContractsTemplate] : XCTAssertEqual failed: (""notes.md" is
+** TEST FAILED **
+-             + "before restoring. Nothing in \(course) has changed. Close \"\(name)\", then choose Try Again."
++             + "before restoring. Nothing in \(course) has changed. Close \"{NAME}\", then choose Try Again."
+Row 2: second {NAME} left unfilled (line 82)
+/Users/russellgordon/plantoir/wt-873-R5m/mac-app/Tests/QuartzTeachersTests/RestoreWholeCourseContractTests.swift:533: error: -[QuartzTeachersTests.RestoreWholeCourseContractTests testEverySentenceIsTheContractsTemplate] : XCTAssertEqual failed: (""notes.md" is
+** TEST FAILED **
