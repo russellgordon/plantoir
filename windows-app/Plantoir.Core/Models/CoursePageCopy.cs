@@ -69,6 +69,21 @@ public static class CoursePageCopy
             .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
+    /// <summary>
+    /// Why the first stage's Copy waits, or null when nothing stops it: the
+    /// sentence the dialog's note shows while Copy is greyed (the mac's
+    /// <c>CopyPageSheet.refusal</c>, in its order).
+    /// </summary>
+    public static string? WhyCopyWaits(string workspacePath, Course source, int pagesOffered, int destinationsOffered, Course? destination)
+    {
+        string course = ReferenceCourse.ShownCode(source);
+        if (pagesOffered == 0) return CopyPageWording.Say("thisCourseHasNoPagesToCopy", ("course", course));
+        if (destinationsOffered == 0) return CopyPageWording.Say("thereIsNoCourseToCopyInto");
+        if (destination is not null && FoldersOffered(destination).Count == 0)
+            return CopyPageWording.Say("thatCourseHasNowhereToPutIt", ("course", ReferenceCourse.ShownCode(destination)));
+        return null;
+    }
+
     /// <summary>The destination's shared folders that are listed AND on disk — the only places a page may land.</summary>
     public static List<string> FoldersOffered(Course destination) => FoldersOnDisk(destination);
 
