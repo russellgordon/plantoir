@@ -42,6 +42,62 @@ public static class FolderActions
         catch { }
     }
 
+    /// <summary>
+    /// Shows several items of ONE parent folder in one File Explorer window,
+    /// all selected (SHOpenFolderAndSelectItems; #873 review R-b, Russell's
+    /// ruling: two restores' set-aside folders shown together). The caller
+    /// passes only items that share a parent. If the shell refuses, each is
+    /// shown alone through <see cref="ShowInFileExplorer"/>, as before.
+    /// </summary>
+    public static void ShowTogetherInFileExplorer(IReadOnlyList<string> paths)
+    {
+#if DEBUG
+        if (RecordedForTests("reveal together", string.Join("\t", paths))) return;
+#endif
+        if (!SelectedTogether(paths))
+        {
+            foreach (string path in paths) ShowInFileExplorer(path);
+        }
+    }
+
+    private static bool SelectedTogether(IReadOnlyList<string> paths)
+    {
+        string? parent = paths.Count > 0 ? Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(paths[0])) : null;
+        if (parent is null) return false;
+        IntPtr parentItem = IntPtr.Zero;
+        var items = new List<IntPtr>();
+        try
+        {
+            if (SHParseDisplayName(parent, IntPtr.Zero, out parentItem, 0, out _) != 0) return false;
+            foreach (string path in paths)
+            {
+                if (SHParseDisplayName(path, IntPtr.Zero, out IntPtr item, 0, out _) != 0) return false;
+                items.Add(item);
+            }
+            var lastParts = new IntPtr[items.Count];
+            for (int i = 0; i < items.Count; i++) lastParts[i] = ILFindLastID(items[i]);
+            return SHOpenFolderAndSelectItems(parentItem, (uint)lastParts.Length, lastParts, 0) == 0;
+        }
+        catch { return false; }
+        finally
+        {
+            foreach (IntPtr item in items) ILFree(item);
+            if (parentItem != IntPtr.Zero) ILFree(parentItem);
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int SHParseDisplayName(string name, IntPtr bindingContext, out IntPtr item, uint attributesWanted, out uint attributes);
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll")]
+    private static extern int SHOpenFolderAndSelectItems(IntPtr folder, uint count, IntPtr[] items, uint flags);
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll")]
+    private static extern IntPtr ILFindLastID(IntPtr item);
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll")]
+    private static extern void ILFree(IntPtr item);
+
     public static void OpenFolder(string path)
     {
 #if DEBUG

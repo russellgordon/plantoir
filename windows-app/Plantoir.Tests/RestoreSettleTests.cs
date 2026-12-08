@@ -1280,6 +1280,77 @@ public sealed class RestoreSettleTests : IDisposable
         Assert.Empty(alert.SetAsideFolders);
     }
 
+    // ---- #873 review R-b: two set-aside folders shown together (Russell's ruling on R3w)
+
+    /// <summary>Two restores of one course set files aside: both folders are in its backups folder, so Show in File Explorer shows them together, both selected in one window.</summary>
+    [Fact]
+    public void TwoSetAsideFoldersOfOneCourseAreShownTogetherInOneWindow()
+    {
+        var fixture = new Fixture(_root);
+        fixture.Unrecorded(TimeSpan.FromDays(2), unpackOf: Code);
+        fixture.Unrecorded(TimeSpan.FromDays(2), unpackOf: Code);
+        var alert = new UnfinishedRestoreAlert();
+
+        ReadAsReloadDoes(alert, fixture.Courses, new HashSet<string>(StringComparer.Ordinal));
+
+        Assert.Equal(2, alert.SetAsideFolders.Count);
+        var group = Assert.Single(UnfinishedRestoreAlert.RevealGroups(alert.SetAsideFolders));
+        Assert.Equal(alert.SetAsideFolders, group);
+    }
+
+    /// <summary>Set-aside folders in different parent folders are each shown alone in their parent, as before the ruling.</summary>
+    [Fact]
+    public void SetAsideFoldersInDifferentParentsAreEachShownAlone()
+    {
+        string first = Path.Combine(_root, "_backups", "ABC", "Files a restore set aside 1");
+        string second = Path.Combine(_root, "_backups", "DEF", "Files a restore set aside 2");
+
+        var groups = UnfinishedRestoreAlert.RevealGroups([first, second]);
+
+        Assert.Equal(2, groups.Count);
+        Assert.Equal([first], groups[0]);
+        Assert.Equal([second], groups[1]);
+    }
+
+    /// <summary>One set-aside folder is shown alone, as before.</summary>
+    [Fact]
+    public void OneSetAsideFolderIsShownAlone()
+    {
+        string only = Path.Combine(_root, "_backups", "ABC", "Files a restore set aside 1");
+
+        var group = Assert.Single(UnfinishedRestoreAlert.RevealGroups([only]));
+
+        Assert.Equal([only], group);
+    }
+
+    /// <summary>The press (source): a group of more than one goes to File Explorer together, a group of one through the one reveal helper; never opens a folder.</summary>
+    [Fact]
+    public void ShowInFileExplorerShowsAGroupTogetherAndOneAlone()
+    {
+        string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
+        string reveal = Between(source, "private static void RevealSetAsideFolders(");
+        Assert.Contains("UnfinishedRestoreAlert.RevealGroups(folders)", reveal);
+        Assert.Contains("if (group.Count > 1) { FolderActions.ShowTogetherInFileExplorer(group); continue; }", reveal);
+        Assert.Contains("FolderActions.ShowInFileExplorer(folder)", reveal);
+        Assert.DoesNotContain("OpenFolder", reveal);
+    }
+
+    /// <summary>
+    /// #873 review R-b, L1 (source): <c>WorkspaceViewModel.Reload</c> composes
+    /// the reading as <see cref="ReadAsReloadDoes"/> does, so the unit rows
+    /// that drive that copy judge what Reload does: the settle, its sentences,
+    /// another computer's, and the three-argument Keep with the folders.
+    /// </summary>
+    [Fact]
+    public void ReloadComposesTheReadingAsTheUnitRowsDo()
+    {
+        string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "ViewModels", "WorkspaceViewModel.cs"));
+        Assert.Contains("var settled = RestoreSettle.Settle(coursesFolder);", source);
+        Assert.Contains("var settledHere = RestoreSettle.Sentences(settled);", source);
+        Assert.Contains("var elsewhere = RestoreSettle.UnfinishedOnAnotherComputer(coursesFolder, _restoresElsewhereAlreadyTold, DateTime.UtcNow);", source);
+        Assert.Contains("UnfinishedRestores.Keep(settledHere, elsewhere, RestoreSettle.SetAsideFolders(settled, coursesFolder));", source);
+    }
+
     // ---- #873 R10w: Check Again on another computer's unfinished restore (the mac's R10m, ruling 10)
 
     /// <summary>Another computer's young record, its course's settings set aside with it: the course is out of the list.</summary>
@@ -1477,6 +1548,30 @@ public sealed class RestoreSettleTests : IDisposable
         ReadAsReloadDoes(alert, fixture.Courses, told);
 
         Assert.Equal(OneDidNotFinishAlertText, alert.Take());
+    }
+
+    /// <summary>
+    /// #873 review R-b, M2: two readings that BOTH say something before the
+    /// alert shows. The second adds to what the first kept, never replaces it,
+    /// so the take holds both sentences and the folder the second names.
+    /// </summary>
+    [Fact]
+    public void ASecondReadingThatSaysSomethingNewAddsToWhatTheFirstKept()
+    {
+        var fixture = new Fixture(_root);
+        fixture.Swapping(movesMade: 2);
+        var alert = new UnfinishedRestoreAlert();
+        var told = new HashSet<string>(StringComparer.Ordinal);
+        ReadAsReloadDoes(alert, fixture.Courses, told);
+        Assert.Equal(OneDidNotFinishAlertText, alert.Text);
+        fixture.Unrecorded(TimeSpan.FromDays(2), unpackOf: Code);
+
+        ReadAsReloadDoes(alert, fixture.Courses, told);
+
+        var (taken, folders, _) = alert.TakeForTheAlert();
+        Assert.Contains(Filled("didNotFinish", null), taken);
+        Assert.Contains(Filled("setAsideFilesKept", null), taken);
+        Assert.Single(folders);
     }
 
     [Fact]

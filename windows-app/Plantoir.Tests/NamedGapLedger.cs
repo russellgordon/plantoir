@@ -732,7 +732,8 @@ internal static class NamedGapLedger
              "picturesNotPutBack", "onePictureNotPutBack"),
         Owed(RestoreWholeCourseWording, 873, V200, Reason873Shown,
              "keptFoldersTake"),
-        Owed(RestoreWholeCourseWording, 873, V200, Reason873R5wNoAssistantSafetyCopy,
+        // Re-owned from #873 to #1069 (#873 review R-b, M3): #873 closes in window D, this sentence is #1069's.
+        Owed(RestoreWholeCourseWording, 1069, V200, Reason873R5wNoAssistantSafetyCopy,
              "safetyCopyBlockedByAnOpenFileAssistant"),
 
         // ---- activityTrail.mustRecord. #514's two events ("preview started

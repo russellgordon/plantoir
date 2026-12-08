@@ -2606,11 +2606,20 @@ public sealed partial class SidebarPane : UserControl
         };
     }
 
-    /// <summary>Reveals each set-aside folder selected in its parent, through the one reveal helper (ruling 8: reveals, never opens).</summary>
+    /// <summary>
+    /// Reveals the set-aside folders selected in their parent, never opens one
+    /// (ruling 8): folders that share a parent together in one File Explorer
+    /// window, all selected (Russell's ruling, #873 review R-b); otherwise each
+    /// alone through the one reveal helper.
+    /// </summary>
     private static void RevealSetAsideFolders(List<string> folders)
     {
-        foreach (string folder in folders)
+        foreach (List<string> group in UnfinishedRestoreAlert.RevealGroups(folders))
+        {
+            if (group.Count > 1) { FolderActions.ShowTogetherInFileExplorer(group); continue; }
+            string folder = group[0];
             FolderActions.ShowInFileExplorer(folder);
+        }
     }
 
     /// <summary>A sentence with OK. <paramref name="waitForTheSlot"/>: shown once no other dialog holds the slot (<see cref="ShowWhenTheSlotIsFree"/>), never dropped.</summary>

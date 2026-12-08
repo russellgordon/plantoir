@@ -450,6 +450,13 @@ public class WholeCourseRestoreUiTests
         // Read again in the same window: the reading settles nothing, so nothing is said.
         EndToEnd.PressMenuBarItem(app, "File", "fileReloadCourses");
         app.SelectCourse(Code);
+        // An alert the reading raised is enqueued, so absence is read only after a later
+        // act has run (#873 review R-b, L2): Course > Rename's question is the dialog that
+        // opens, not the alert, and once it is closed no dialog is left.
+        EndToEnd.PressMenuBarItem(app, "Course", "courseRename");
+        var later = MenuBar.Dialog(app, "Course > Rename");
+        Assert.NotEqual(title, later.Name);
+        MenuBar.CloseDialog(app);
         Assert.Null(app.OpenDialog());
     }
 
@@ -462,21 +469,29 @@ public class WholeCourseRestoreUiTests
     /// The DEBUG seam records each reveal or open to a file in place of File
     /// Explorer, so no Explorer window opens.
     /// </summary>
-    private static DrivenApp OpenWithSetAsideFiles(string records, out Func<string> keptFolder)
+    private static DrivenApp OpenWithSetAsideFiles(string records, out Func<string> keptFolder) =>
+        OpenWithSetAsideFiles(records, 1, out keptFolder, out _);
+
+    /// <summary>As above, with <paramref name="restores"/> unfinished restores of the course, each setting files aside (#873 review R-b).</summary>
+    private static DrivenApp OpenWithSetAsideFiles(string records, int restores, out Func<string> keptFolder, out Func<string[]> keptFolders)
     {
         string coursesFolder = "";
         var app = new DrivenApp(courses =>
         {
             coursesFolder = courses;
             EndToEnd.WriteCourse(courses, Code, "Whole Course Restore", new[] { "Concepts" });
-            string staging = Path.Combine(courses, ".internal", RestoreSwap.RestoringName, Guid.NewGuid().ToString("D").ToUpperInvariant());
-            Directory.CreateDirectory(Path.Combine(staging, RestoreSwap.AsideName, "section2"));
-            File.WriteAllText(Path.Combine(staging, RestoreSwap.AsideName, "section2", "page.md"), "set aside\n");
-            Directory.CreateDirectory(Path.Combine(staging, RestoreSwap.UnpackName, Code));
-            File.WriteAllText(Path.Combine(staging, RestoreSwap.UnpackName, Code, RestoreSwap.SettingsFileName), "{}");
-            Directory.SetLastWriteTimeUtc(staging, DateTime.UtcNow - TimeSpan.FromDays(2));
+            for (int restore = 0; restore < restores; restore++)
+            {
+                string staging = Path.Combine(courses, ".internal", RestoreSwap.RestoringName, Guid.NewGuid().ToString("D").ToUpperInvariant());
+                Directory.CreateDirectory(Path.Combine(staging, RestoreSwap.AsideName, "section2"));
+                File.WriteAllText(Path.Combine(staging, RestoreSwap.AsideName, "section2", "page.md"), "set aside\n");
+                Directory.CreateDirectory(Path.Combine(staging, RestoreSwap.UnpackName, Code));
+                File.WriteAllText(Path.Combine(staging, RestoreSwap.UnpackName, Code, RestoreSwap.SettingsFileName), "{}");
+                Directory.SetLastWriteTimeUtc(staging, DateTime.UtcNow - TimeSpan.FromDays(2));
+            }
         }, extraArguments: new[] { "--file-explorer-records-to-for-tests", records });
         keptFolder = () => Assert.Single(Directory.GetDirectories(Path.Combine(coursesFolder, "_backups", Code), "Files a restore set aside *"));
+        keptFolders = () => Directory.GetDirectories(Path.Combine(coursesFolder, "_backups", Code), "Files a restore set aside *");
         return app;
     }
 
@@ -495,7 +510,7 @@ public class WholeCourseRestoreUiTests
     private static string Recorded(string records) => File.Exists(records) ? File.ReadAllText(records) : "";
 
     /// <summary>The alert has OK and Show in File Explorer, the contract's words; Enter closes it as OK does (OK the default) and reveals nothing.</summary>
-    [Fact]
+    [UiFact]
     public void TheSetAsideAlertHasOkTheDefaultAndShowInFileExplorer()
     {
         string records = Path.Combine(Path.GetTempPath(), "plantoir-r3w-" + Guid.NewGuid().ToString("N") + ".txt");
@@ -518,7 +533,7 @@ public class WholeCourseRestoreUiTests
     }
 
     /// <summary>Show in File Explorer closes the alert and reveals the kept folder, its full path, selected in its parent.</summary>
-    [Fact]
+    [UiFact]
     public void ShowInFileExplorerRevealsTheSetAsideFolder()
     {
         string records = Path.Combine(Path.GetTempPath(), "plantoir-r3w-" + Guid.NewGuid().ToString("N") + ".txt");
@@ -530,6 +545,37 @@ public class WholeCourseRestoreUiTests
             Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "Show in File Explorer did not close the alert");
             Assert.True(Retry.WhileFalse(() => Recorded(records).Length > 0, Patience).Result, "nothing was shown in File Explorer");
             Assert.Equal("reveal\t" + keptFolder() + "\n", Recorded(records));
+        }
+        finally { if (File.Exists(records)) File.Delete(records); }
+    }
+
+    /// <summary>
+    /// #873 review R-b (Russell's ruling on R3w): two restores set files aside
+    /// in one course's backups folder; Show in File Explorer shows both folders
+    /// together, selected in one window (one "reveal together" record naming
+    /// both), never one window each.
+    /// </summary>
+    [UiFact]
+    public void ShowInFileExplorerShowsTwoSetAsideFoldersTogetherInOneWindow()
+    {
+        string records = Path.Combine(Path.GetTempPath(), "plantoir-r-b-" + Guid.NewGuid().ToString("N") + ".txt");
+        try
+        {
+            using var app = OpenWithSetAsideFiles(records, 2, out _, out var keptFolders);
+            var alert = SetAsideAlert(app);
+            alert.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
+            Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "Show in File Explorer did not close the alert");
+            Assert.True(Retry.WhileFalse(() => Recorded(records).Length > 0, Patience).Result, "nothing was shown in File Explorer");
+            string[] lines = Recorded(records).TrimEnd('\n').Split('\n');
+            string line = Assert.Single(lines);
+            string[] parts = line.Split('\t');
+            Assert.Equal("reveal together", parts[0]);
+            var shown = new List<string>(parts[1..]);
+            shown.Sort(StringComparer.OrdinalIgnoreCase);
+            var kept = new List<string>(keptFolders());
+            kept.Sort(StringComparer.OrdinalIgnoreCase);
+            Assert.Equal(2, kept.Count);
+            Assert.Equal(kept, shown);
         }
         finally { if (File.Exists(records)) File.Delete(records); }
     }

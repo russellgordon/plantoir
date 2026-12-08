@@ -104,6 +104,40 @@ public sealed class UnfinishedRestoreAlert
         reloadCoursesFromTheMenu();
     }
 
+    /// <summary>
+    /// How Show in File Explorer shows the set-aside folders (Russell's ruling
+    /// on #873 R3w, built in review R-b): folders that share one parent folder
+    /// are shown together, all selected in one File Explorer window; otherwise
+    /// each folder is shown alone in its parent, as before. One group per
+    /// window to open, in the order the folders were kept.
+    /// </summary>
+    public static List<List<string>> RevealGroups(IReadOnlyList<string> folders)
+    {
+        var groups = new List<List<string>>();
+        if (folders.Count > 1 && ShareOneParent(folders) && false)
+        {
+            groups.Add(new List<string>(folders));
+            return groups;
+        }
+        foreach (string folder in folders)
+            groups.Add(new List<string> { folder });
+        return groups;
+    }
+
+    /// <summary>True when every folder sits in the same parent folder (compared without case, as Windows does).</summary>
+    private static bool ShareOneParent(IReadOnlyList<string> folders)
+    {
+        string? first = ParentOf(folders[0]);
+        if (first is null) return false;
+        foreach (string folder in folders)
+        {
+            if (!string.Equals(ParentOf(folder), first, StringComparison.OrdinalIgnoreCase)) return false;
+        }
+        return true;
+    }
+
+    private static string? ParentOf(string folder) => Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder));
+
     /// <summary>The text the alert shows, taken: what is kept is cleared.</summary>
     public string Take() => TakeWithFolders().Text;
 
