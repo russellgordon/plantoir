@@ -232,6 +232,14 @@ public class RestoreWholeCourseContractTests : IDisposable
         Assert.Equal(Wording["didNotFinishTitle"]!.GetValue<string>(), UnfinishedRestoreAlert.Title);
 
     /// <summary>#873 R3w: the button's words, the contract's, which are the working-folder path bar's reveal on Windows.</summary>
+    /// <summary>#873 R10w: Check Again's words, the contract's (the mac's testCheckAgainButtonIsTheContractsWords).</summary>
+    [Fact]
+    public void CheckAgainButtonIsTheContracts()
+    {
+        Assert.Equal(Wording["checkAgainButton"]!.GetValue<string>(), RestoreWholeCourseWording.CheckAgainButton);
+        Assert.Equal("Check Again", RestoreWholeCourseWording.CheckAgainButton);
+    }
+
     [Fact]
     public void ShowSetAsideFolderButtonOnWindowsIsTheContracts()
     {
@@ -522,6 +530,8 @@ public class RestoreWholeCourseContractTests : IDisposable
         said.UnionWith(["showSetAsideFolderButtonOnWindows", "showSetAsideFolderButton"]);
         // The held-file alert (#873 R5w, Russell's rulings 5 and 9; SafetyCopyHeldFileTests).
         said.UnionWith(["notRestoredTitle", "safetyCopyBlockedByAnOpenFile", "tryAgainButton"]);
+        // Check Again on another computer's unfinished restore (#873 R10w, ruling 10; CheckAgainButtonIsTheContracts).
+        said.Add("checkAgainButton");
         // The whole-course question's last paragraph (873-9b, TheQuestionsLastParagraphIsPickedByWhatHappensToTheCourse).
         said.UnionWith(["confirmArchived", "confirmKeptWithItsBackups", "confirmNoCourseFolder"]);
         var keys = new List<string>();

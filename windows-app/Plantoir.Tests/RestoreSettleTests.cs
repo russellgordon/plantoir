@@ -1280,6 +1280,151 @@ public sealed class RestoreSettleTests : IDisposable
         Assert.Empty(alert.SetAsideFolders);
     }
 
+    // ---- #873 R10w: Check Again on another computer's unfinished restore (the mac's R10m, ruling 10)
+
+    /// <summary>Another computer's young record, its course's settings set aside with it: the course is out of the list.</summary>
+    private static (Fixture Fixture, string Staging) AnotherComputersUnfinishedRestore(string root)
+    {
+        var fixture = new Fixture(root);
+        string staging = fixture.Swapping(movesMade: 2, computer: AnotherComputer, writtenAt: DateTime.UtcNow);
+        Assert.False(File.Exists(Path.Combine(fixture.Course, "course_config.json")));
+        return (fixture, staging);
+    }
+
+    /// <summary>The other computer finishes: its settings written back into the course, its record gone.</summary>
+    private static void TheOtherComputerFinishes(Fixture fixture, string staging)
+    {
+        File.Copy(Path.Combine(staging, RestoreSwap.UnpackName, Code, "course_config.json"), Path.Combine(fixture.Course, "course_config.json"));
+        Directory.Delete(staging, recursive: true);
+    }
+
+    /// <summary>A reading that says unfinishedOnAnotherComputer keeps the Check Again mark beside the text; taking it for the alert clears it (the mac's testAnotherComputersRestoreAlertOffersCheckAgain).</summary>
+    [Fact]
+    public void AnotherComputersReadingOffersCheckAgainBesideItsText()
+    {
+        var (fixture, _) = AnotherComputersUnfinishedRestore(_root);
+        var alert = new UnfinishedRestoreAlert();
+
+        ReadAsReloadDoes(alert, fixture.Courses, new HashSet<string>(StringComparer.Ordinal));
+
+        Assert.Equal(Filled("unfinishedOnAnotherComputer", null), alert.Text);
+        Assert.True(alert.OffersCheckAgain, "a reading that says another computer's restore has not finished offers no Check Again");
+        var (text, _, offered) = alert.TakeForTheAlert();
+        Assert.Equal(Filled("unfinishedOnAnotherComputer", null), text);
+        Assert.True(offered, "the alert taken offers no Check Again");
+        Assert.False(alert.OffersCheckAgain, "the Check Again mark was not cleared when the alert was taken");
+    }
+
+    /// <summary>The guard: a reading that says only didNotFinish offers no Check Again, so the alert has OK alone.</summary>
+    [Fact]
+    public void ADidNotFinishOnlyReadingOffersNoCheckAgain()
+    {
+        var fixture = new Fixture(_root);
+        fixture.Swapping(movesMade: 2);
+        var alert = new UnfinishedRestoreAlert();
+
+        ReadAsReloadDoes(alert, fixture.Courses, new HashSet<string>(StringComparer.Ordinal));
+
+        Assert.Equal(OneDidNotFinishAlertText, alert.Text);
+        Assert.False(alert.OffersCheckAgain);
+        Assert.False(alert.TakeForTheAlert().OffersCheckAgain);
+    }
+
+    /// <summary>
+    /// Check Again after the other computer finished: the reload's listing has
+    /// the course, and nothing is said (the mac's
+    /// testCheckAgainAfterTheOtherComputerFinishedShowsTheCourse).
+    /// </summary>
+    [Fact]
+    public void CheckAgainAfterTheOtherComputerFinishedListsTheCourseAndSaysNothing()
+    {
+        var (fixture, staging) = AnotherComputersUnfinishedRestore(_root);
+        var alert = new UnfinishedRestoreAlert();
+        var told = new HashSet<string>(StringComparer.Ordinal);
+        ReadAsReloadDoes(alert, fixture.Courses, told);
+        Assert.True(alert.TakeForTheAlert().OffersCheckAgain);
+        Assert.DoesNotContain(Workspace.DiscoverCourses(fixture.WorkingFolder), course => course.Code == Code);
+        TheOtherComputerFinishes(fixture, staging);
+        List<Course> listed = new();
+
+        UnfinishedRestoreAlert.CheckAgain(told, () =>
+        {
+            ReadAsReloadDoes(alert, fixture.Courses, told);
+            listed = Workspace.DiscoverCourses(fixture.WorkingFolder);
+        });
+
+        Assert.Contains(listed, course => course.Code == Code);
+        Assert.Equal("", alert.Text);
+        Assert.False(alert.OffersCheckAgain);
+    }
+
+    /// <summary>
+    /// Check Again while the other computer's restore is still unfinished: the
+    /// same sentence is kept again, with Check Again (Russell's answer: the
+    /// same alert again; the mac's testCheckAgainWhileStillUnfinishedShowsTheSameAlertAgain).
+    /// </summary>
+    [Fact]
+    public void CheckAgainWhileStillUnfinishedSaysTheSameAgainWithCheckAgain()
+    {
+        var (fixture, _) = AnotherComputersUnfinishedRestore(_root);
+        var alert = new UnfinishedRestoreAlert();
+        var told = new HashSet<string>(StringComparer.Ordinal);
+        ReadAsReloadDoes(alert, fixture.Courses, told);
+        string first = alert.TakeForTheAlert().Text;
+
+        UnfinishedRestoreAlert.CheckAgain(told, () => ReadAsReloadDoes(alert, fixture.Courses, told));
+
+        Assert.Equal(first, alert.Text);
+        Assert.True(alert.OffersCheckAgain, "the alert said again offers no Check Again");
+        Assert.DoesNotContain(Workspace.DiscoverCourses(fixture.WorkingFolder), course => course.Code == Code);
+    }
+
+    /// <summary>The press: Check Again runs the reload once, after the told set is forgotten.</summary>
+    [Fact]
+    public void CheckAgainRunsTheReloadOnceAfterForgettingWhatWasTold()
+    {
+        var told = new HashSet<string>(StringComparer.Ordinal) { "one", "two" };
+        var toldAtTheReload = new List<int>();
+
+        UnfinishedRestoreAlert.CheckAgain(told, () => toldAtTheReload.Add(told.Count));
+
+        Assert.Equal([0], toldAtTheReload);
+    }
+
+    /// <summary>
+    /// #873 R10w (source, as R3w's row): File → Reload Courses and Check Again
+    /// run ONE act, MainWindow.ReloadCoursesFromTheMenu (ReloadTryingAgain,
+    /// then ApplyState); Check Again's button is the contract's words, its
+    /// act runs once the alert has closed, and OK stays the default.
+    /// </summary>
+    [Fact]
+    public void CheckAgainIsReloadCoursesActAndOkStaysTheDefault()
+    {
+        string views = Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir");
+        string menus = File.ReadAllText(Path.Combine(views, "MainWindow.Menus.cs"));
+        Assert.Contains("case Item.ReloadCourses: ReloadCoursesFromTheMenu(); return;", menus);
+        string act = Between(menus, "internal void ReloadCoursesFromTheMenu()");
+        Assert.Contains("Workspace.ReloadTryingAgain();", act);
+        Assert.Contains("ApplyState();", act);
+        string sidebar = File.ReadAllText(Path.Combine(views, "Views", "SidebarPane.xaml.cs"));
+        string offer = Between(sidebar, "private void OfferCheckAgain(");
+        Assert.Contains("SecondaryButtonText = RestoreWholeCourseWording.CheckAgainButton", offer);
+        Assert.Contains("DefaultButton = ContentDialogButton.Close", offer);
+        Assert.Contains("args.Result == ContentDialogResult.Secondary", offer);
+        Assert.Contains("_window.CheckAgain()", offer);
+        string checkAgain = Between(File.ReadAllText(Path.Combine(views, "MainWindow.xaml.cs")), "internal void CheckAgain()");
+        Assert.Contains("ReloadCoursesFromTheMenu", checkAgain);
+    }
+
+    /// <summary>A member's body in source: from its signature to the first line that closes a member.</summary>
+    private static string Between(string source, string signature)
+    {
+        int start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, "no " + signature);
+        int end = source.IndexOf("\n    }", start, StringComparison.Ordinal);
+        return source.Substring(start, (end < 0 ? source.Length : end) - start);
+    }
+
     /// <summary>
     /// #873 R3w, the press (source, as 9c's title row): Show in File Explorer
     /// reveals every kept folder through the one reveal helper, never opens

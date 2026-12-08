@@ -80,6 +80,10 @@ public static class RestoreWholeCourseWording
     /// <summary><c>tryAgainButton</c>: the alert's default button; it restores from the same backup at once.</summary>
     public const string TryAgainButton = "Try Again";
 
+    /// <summary><c>checkAgainButton</c>: the button beside OK on the alert that says another computer's restore has not finished yet; it reads the folder again as File → Reload Courses does (#873 R10w, ruling 10).</summary>
+    public static string CheckAgainButton =>
+        "";
+
     /// <summary><c>setAsideFilesKeptCourseUnknown</c>: the same when no course could be told from the folder ("a course" in place of the code; Russell's answer to ruling 2's question 1).</summary>
     public static string SetAsideFilesKeptCourseUnknown =>
         "A course is as it was before the restore. Some files the restore had moved out of the way were kept as well, in a folder named \"Files a restore set aside\" in a course's backups. You do not need them unless something is missing from a course. Delete that folder whenever you like.";

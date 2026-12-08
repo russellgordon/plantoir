@@ -71,6 +71,32 @@ public sealed class UnfinishedRestoreAlert
         SomethingToSay?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// True while what is kept says another computer's restore has not
+    /// finished: the alert then offers Check Again beside OK (#873 R10w, the
+    /// mac's <c>WorkspaceModel.offersCheckAgain</c>).
+    /// </summary>
+    public bool OffersCheckAgain => false;
+
+    /// <summary>The text, the set-aside folders and whether Check Again is offered, taken together: all are cleared (#873 R10w).</summary>
+    public (string Text, List<string> SetAsideFolders, bool OffersCheckAgain) TakeForTheAlert()
+    {
+        var (text, folders) = TakeWithFolders();
+        return (text, folders, false);
+    }
+
+    /// <summary>
+    /// Check Again (#873 R10w, the mac's <c>closeBackupProblem()</c> after
+    /// <c>checkAgainWhenTheAlertCloses()</c>; Russell's answer of the night of
+    /// 2026-12-07): forgets, for this one look, which other computers'
+    /// restores the window has told, then runs File → Reload Courses' act,
+    /// once. So a restore still unfinished is said again in the same alert,
+    /// and a finished one shows its course and says nothing.
+    /// </summary>
+    public static void CheckAgain(ISet<string> alreadyTold, Action reloadCoursesFromTheMenu)
+    {
+    }
+
     /// <summary>The text the alert shows, taken: what is kept is cleared.</summary>
     public string Take() => TakeWithFolders().Text;
 

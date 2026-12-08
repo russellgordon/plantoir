@@ -534,6 +534,116 @@ public class WholeCourseRestoreUiTests
         finally { if (File.Exists(records)) File.Delete(records); }
     }
 
+    // ---- #873 R10w: Check Again on another computer's unfinished restore (the mac's R10m, ruling 10)
+
+    /// <summary>
+    /// Another computer's young record for the course, its settings set aside
+    /// with it, so the course is not in the sidebar when Plantoir opens the
+    /// folder. <paramref name="finish"/> is what the other computer does when
+    /// its restore finishes: the settings written back and the record removed.
+    /// </summary>
+    private static DrivenApp OpenWithAnotherComputersRestore(out Action finish)
+    {
+        string coursesFolder = "";
+        string stagingFolder = "";
+        var app = new DrivenApp(courses =>
+        {
+            coursesFolder = courses;
+            EndToEnd.WriteCourse(courses, Code, "Whole Course Restore", new[] { "Concepts" });
+            string course = Path.Combine(courses, Code);
+            string staging = Path.Combine(courses, ".internal", RestoreSwap.RestoringName, Guid.NewGuid().ToString("D").ToUpperInvariant());
+            stagingFolder = staging;
+            string unpacked = Path.Combine(staging, RestoreSwap.UnpackName);
+            EndToEnd.WriteCourse(unpacked, Code, "Whole Course Restore", new[] { "Concepts" });
+            string stagingName = Path.GetRelativePath(courses, staging).Replace('\\', '/');
+            var moves = new List<RestoreSwap.Move>
+            {
+                new(Code + "/course_config.json", stagingName + "/" + RestoreSwap.AsideName + "/course_config.json", Out: true),
+                new(stagingName + "/" + RestoreSwap.UnpackName + "/" + Code + "/course_config.json", Code + "/course_config.json", Out: false),
+            };
+            Directory.CreateDirectory(Path.Combine(staging, RestoreSwap.AsideName));
+            File.Move(Path.Combine(course, "course_config.json"), Path.Combine(staging, RestoreSwap.AsideName, "course_config.json"));
+            RestoreRecord.Write(new RestoreRecord
+            {
+                Course = Code,
+                Backup = Code + " backup.zip",
+                From = "backups",
+                Phase = RestoreRecord.Swapping,
+                Moves = moves,
+                Computer = "ANOTHER-COMPUTER",
+                Owner = "4242\nPlantoir\n2026-12-01T10:00:00.0000000Z\n2026-12-01T09:59:00.000Z\n",
+                WrittenAt = RestoreRecord.MomentText(DateTime.UtcNow),
+            }, staging);
+        });
+        finish = () =>
+        {
+            File.Copy(Path.Combine(stagingFolder, RestoreSwap.AsideName, "course_config.json"), Path.Combine(coursesFolder, Code, "course_config.json"));
+            Directory.Delete(stagingFolder, recursive: true);
+        };
+        return app;
+    }
+
+    private static AutomationElement AnotherComputersAlert(DrivenApp app)
+    {
+        string title = Wording["didNotFinishTitle"]!.GetValue<string>();
+        var alert = Retry.WhileNull(() => app.OpenDialog() is { } shown && shown.Name == title ? shown : null, Patience).Result;
+        Assert.True(alert is not null, "no alert titled \"" + title + "\" when Plantoir opened the folder");
+        Assert.Equal(Template("unfinishedOnAnotherComputer"), MessageOf(alert!));
+        return alert!;
+    }
+
+    private static AutomationElement? CheckAgainButton(AutomationElement alert) =>
+        alert.FindFirstDescendant(cf => cf.ByAutomationId("SecondaryButton")) is { } button && !button.IsOffscreen && button.Name.Length > 0 ? button : null;
+
+    /// <summary>The alert says Russell's sentence with OK and Check Again, the contract's words; Enter closes it as OK does (OK the default) and the course stays out of the sidebar.</summary>
+    [UiFact]
+    public void AnotherComputersAlertHasOkTheDefaultAndCheckAgain()
+    {
+        using var app = OpenWithAnotherComputersRestore(out _);
+        var alert = AnotherComputersAlert(app);
+        var ok = alert.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"));
+        Assert.True(ok is not null && ok.Name == "OK", "the alert has no OK");
+        var checkAgain = CheckAgainButton(alert);
+        Assert.True(checkAgain is not null, "the alert has no Check Again");
+        Assert.Equal(Wording["checkAgainButton"]!.GetValue<string>(), checkAgain!.Name);
+        Assert.False(ShowInFileExplorerShown(alert), "Show in File Explorer is on an alert that names no set-aside folder");
+
+        CopyAPageEscapeUiTests.Front(app);
+        FlaUI.Core.Input.Keyboard.Type(VirtualKeyShort.RETURN);
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "Enter did not close the alert");
+        Assert.Null(app.FindOrNull("sidebar-" + Code, TimeSpan.FromSeconds(1)));
+    }
+
+    /// <summary>Check Again after the other computer finished: the alert closes and the course is in the sidebar, nothing said.</summary>
+    [UiFact]
+    public void CheckAgainAfterTheOtherComputerFinishedShowsTheCourse()
+    {
+        using var app = OpenWithAnotherComputersRestore(out var finish);
+        var alert = AnotherComputersAlert(app);
+        finish();
+
+        CheckAgainButton(alert)!.AsButton().Invoke();
+
+        Assert.True(app.FindOrNull("sidebar-" + Code, Patience) is not null, "Check Again did not put the course in the sidebar");
+        Assert.Null(app.OpenDialog());
+    }
+
+    /// <summary>Check Again while the restore is still unfinished: the same alert again, the same words and buttons (Russell's answer).</summary>
+    [UiFact]
+    public void CheckAgainWhileStillUnfinishedShowsTheSameAlertAgain()
+    {
+        using var app = OpenWithAnotherComputersRestore(out _);
+        var alert = AnotherComputersAlert(app);
+
+        CheckAgainButton(alert)!.AsButton().Invoke();
+        // The first alert closes; the one the look raises is another dialog element.
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is not { } shown || !shown.Equals(alert), Patience).Result, "Check Again did not close the alert");
+
+        var again = AnotherComputersAlert(app);
+        Assert.True(CheckAgainButton(again) is not null, "the alert said again has no Check Again");
+        Assert.Null(app.FindOrNull("sidebar-" + Code, TimeSpan.FromSeconds(1)));
+    }
+
     // #873 R5w (Russell's rulings 5 and 9): the safety copy refused because "notes.md" is held open by another
     // program (this test's own process, FileShare.None, released in a finally): the alert titled notRestoredTitle
     // says safetyCopyBlockedByAnOpenFile, with Try Again (the default) and Cancel; Cancel changes nothing; Try Again
