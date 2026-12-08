@@ -164,6 +164,12 @@ nonisolated enum SubjectMenuRules {
         var copying: Bool = false
         /// A deploy of the course is running from this app.
         var deploying: Bool = false
+        /// A Rename Folder holds the selected course, or the selected
+        /// section's course (#1067): Get Ready for the Start of the Year…,
+        /// its Undo, Publish Pages That Links Lead To… and Copy a Page… wait
+        /// for it. Narrower than `structuralHold`, which a preview and an
+        /// open outside assistant also set and which leaves these four live.
+        var folderRenameUnderWay: Bool = false
         /// The selected section has a deploy scheduled.
         var hasSchedule: Bool = false
         /// The selected section holds a start-of-the-year undo (#96).
