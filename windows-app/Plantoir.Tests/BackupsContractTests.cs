@@ -137,6 +137,22 @@ public class BackupsContractTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// 785b-7 (Russell, 2026-12-07: "Don't show backup sizes at all."): the
+    /// <c>backups deleted</c> line names the backups it deleted and no size,
+    /// even when a size is at hand.
+    /// </summary>
+    [Fact]
+    public void TheTrailLineNamesNoSize()
+    {
+        var deleted = BackupItem.From(@"C:\x\_backups\ICS3U\ICS3U_backup_2026-09-01_120000.zip", "ICS3U")!;
+        var kept = BackupItem.From(@"C:\x\_backups\ICS3U\ICS3U_backup_2026-09-02_120000_assistant-section2.zip", "ICS3U")!;
+        var outcome = new BackupDeleter.Outcome(new[] { deleted }, new[] { kept }, Array.Empty<BackupDeleter.Failure>());
+        string line = BackupDeleter.TrailLine(outcome, new Dictionary<string, long?> { [deleted.FilePath] = 11_300_000 });
+        string beforeKept = line.Split("; kept")[0];
+        Assert.Equal("deleted 1 backup of ICS3U: ICS3U_backup_2026-09-01_120000.zip", beforeKept);
+    }
+
     [Fact]
     public void TheSizeWordingIsTheContracts()
     {

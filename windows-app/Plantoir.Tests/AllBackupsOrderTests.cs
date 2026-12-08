@@ -17,6 +17,11 @@ public class AllBackupsOrderTests
     private static string[] Order(Column column, bool ascending) =>
         AllBackupsOrder.Sorted(Rows, column, ascending).Select(r => $"{r.Item.CourseCode}/{r.Item.BackedUpAt.Day}").ToArray();
 
+    /// <summary>785b-7: All Backups has no Size column, so it cannot be sorted by size.</summary>
+    [Fact]
+    public void ThereIsNoSizeColumn() =>
+        Assert.Equal(new[] { "Course", "Made" }, Enum.GetNames<Column>());
+
     [Fact]
     public void ItOpensNewestFirst()
     {
