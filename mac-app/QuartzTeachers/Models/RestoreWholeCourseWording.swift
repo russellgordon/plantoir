@@ -14,6 +14,34 @@ nonisolated enum RestoreWholeCourseWording {
     /// from the same backup at once (#873 R5m, Russell's ruling 5).
     static let tryAgainButton: String = "Try Again"
 
+    /// The second button of the alert that tells of files a restore set
+    /// aside, beside OK (#873 R3m, Russell's rulings 3 and 8 of
+    /// 2026-12-07): it shows the kept folder selected in its parent, so it
+    /// carries the words every Show in Finder in the app carries
+    /// (`shared-rules.json` → `workingFolderPathBar`'s reveal action).
+    static let showSetAsideFolderButton: String = "Show in Finder"
+
+    /// The second button of the alert that says another computer's restore
+    /// has not finished, beside OK (#873 R10m, Russell's ruling 10 of
+    /// 2026-12-07): it looks once more, as File ▸ Reload Courses does, and
+    /// shows the course if the restore has finished. The words the app
+    /// already says for a button that looks again.
+    static let checkAgainButton: String = "Check Again"
+
+    /// The likely cause (#873 R1m, Russell's ruling 1 of 2026-12-07), said
+    /// once at the end of an alert that holds at least one sentence from
+    /// this computer's settles (`WorkspaceModel.reloadCourses`).
+    static let didNotFinishCause: String =
+        "This happens when Plantoir is closed, or the computer shuts down or restarts, before a restore finishes."
+
+    /// `setAsideFilesKept` when no course could be told from the folder:
+    /// "a course" in place of the code (#873 R2m, Russell's answer to
+    /// ruling 2's question 1).
+    static let setAsideFilesKeptCourseUnknown: String =
+        "A course is as it was before the restore. Some files the restore had moved out of the way were "
+        + "kept as well, in a folder named \"Files a restore set aside\" in a course's backups. "
+        + "You do not need them unless something is missing from a course. Delete that folder whenever you like."
+
     /// The way to unlock an item, which differs by platform: the contract
     /// writes `unlockIt` once with the `{unlockInTheFileManager}`
     /// placeholder, and each app puts in its own (`wording.placeholders`,
@@ -179,12 +207,6 @@ nonisolated enum RestoreWholeCourseWording {
              + "The backup is still in Backups, and you can restore it again."
     }
 
-    /// The likely cause (#873 R1m, Russell's ruling 1 of 2026-12-07), said
-    /// once at the end of an alert that holds at least one sentence from
-    /// this computer's settles (`WorkspaceModel.reloadCourses`).
-    static let didNotFinishCause: String =
-        "This happens when Plantoir is closed, or the computer shuts down or restarts, before a restore finishes."
-
     /// `didNotFinish` for a restore from Archived (the implementation
     /// review's M-a): its zip is still in Archived, not in Backups.
     static func didNotFinishFromArchived(course: String) -> String {
@@ -204,27 +226,6 @@ nonisolated enum RestoreWholeCourseWording {
              + "kept as well, in a folder named \"Files a restore set aside\" in \(course)'s backups. "
              + "You do not need them unless something is missing from \(course). Delete that folder whenever you like."
     }
-
-    /// The same when no course could be told from the folder: "a course"
-    /// in place of the code (Russell's answer to ruling 2's question 1).
-    /// The second button of the alert that tells of files a restore set
-    /// aside, beside OK (#873 R3m, Russell's rulings 3 and 8 of
-    /// 2026-12-07): it shows the kept folder selected in its parent, so it
-    /// carries the words every Show in Finder in the app carries
-    /// (`shared-rules.json` → `workingFolderPathBar`'s reveal action).
-    static let showSetAsideFolderButton: String = "Show in Finder"
-
-    /// The second button of the alert that says another computer's restore
-    /// has not finished, beside OK (#873 R10m, Russell's ruling 10 of
-    /// 2026-12-07): it looks once more, as File ▸ Reload Courses does, and
-    /// shows the course if the restore has finished. The words the app
-    /// already says for a button that looks again.
-    static let checkAgainButton: String = "Check Again"
-
-    static let setAsideFilesKeptCourseUnknown: String =
-        "A course is as it was before the restore. Some files the restore had moved out of the way were "
-        + "kept as well, in a folder named \"Files a restore set aside\" in a course's backups. "
-        + "You do not need them unless something is missing from a course. Delete that folder whenever you like."
 
     /// The same for this computer's own record, whose kept folder keeps its
     /// name "ABC before a restore" (Russell's answer to question 2).
