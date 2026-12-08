@@ -129,8 +129,10 @@ final class BackUpNowCouldNotBeSavedTests: XCTestCase {
     // MARK: - The guard
 
     /// A failure that names a picture or a count keeps its own sentence and
-    /// "Could not back up ICS3U", through the function the door calls (a
-    /// whole-zip Back Up Now cannot reach a store refusal in a fixture).
+    /// "Could not back up ICS3U", through the function the door calls. Back
+    /// Up Now's whole zip never uses the picture store, so no teacher (and
+    /// no fixture) reaches a store refusal through the door; the rule is
+    /// tested on its own.
     func testAFailureNamingAPictureOrACountKeepsItsOwnSentenceAndTitle() {
         let picture: SharedMediaStore.Problem = SharedMediaStore.Problem.mediaUnreadable("Media/a.png")
         let pictureAlert: (title: String, message: String) = CourseArchiver.alertForAFailedBackUpNow(

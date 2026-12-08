@@ -3030,11 +3030,12 @@ class WorkspaceModel {
                 backupProblem = kept
             }
         } catch {
-            backupProblemTitle = BackupProblemTitle.restoring(item.courseCode)
-            backupProblem = error.localizedDescription
             if WorkspaceModel.saysTheBackupWillNotUnpack(error) {
                 backupProblemTitle = RestoreWholeCourseWording.backupCouldNotBeOpenedTitle
                 backupProblem = RestoreWholeCourseWording.backupCouldNotBeOpened
+            } else {
+                backupProblemTitle = BackupProblemTitle.restoring(item.courseCode)
+                backupProblem = error.localizedDescription
             }
             reloadCourses()
             return
@@ -3317,11 +3318,12 @@ class WorkspaceModel {
                 section: sectionNumber, when: item.whenDescription, outcome: outcome
             )
         } catch {
-            backupProblemTitle = BackupProblemTitle.restoring(item.courseCode)
-            backupProblem = error.localizedDescription
             if WorkspaceModel.saysTheBackupWillNotUnpack(error) {
                 backupProblemTitle = RestoreWholeCourseWording.backupCouldNotBeOpenedTitle
                 backupProblem = RestoreWholeCourseWording.backupCouldNotBeOpened
+            } else {
+                backupProblemTitle = BackupProblemTitle.restoring(item.courseCode)
+                backupProblem = error.localizedDescription
             }
             reloadCourses()
             return

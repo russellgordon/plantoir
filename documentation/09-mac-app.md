@@ -13924,8 +13924,11 @@ and, last (785b-5b), moved the automatic backups onto it: the door
 (`CourseArchiver.backingUp`) writes every copy but the pressed Back Up small,
 off the main actor, and a copy the store refuses publishes nothing and is
 handled by each action as a failed copy is (ANSWERS 2026-12-06, reading 1).
-A failed pressed Back Up shows `couldNotSave` and puts `zip`'s own words on
-the trail (`CourseArchiver.sentenceForAFailedBackUp`). The code is
+A failed pressed Back Up (Course ▸ Back Up Now, a whole zip that never uses
+the store) shows "The backup could not be saved." over the approved
+message (`SharedMediaWording.backupCouldNotBeSavedTitle` and
+`backupCouldNotBeSaved`, #785 MP3) and puts `zip`'s own words on the trail
+(`CourseArchiver.alertForAFailedBackUpNow`). The code is
 `Models/SharedMedia/` (`SharedMediaStore`, `SharedMediaList`,
 `SharedMediaSweepRule`); the format is `contracts/file-formats.json` →
 `sharedMediaStore`, the rules and cases `course-management.json` →
@@ -13994,8 +13997,12 @@ MODEL line 4).
   as its whole twin: the marker at the zip's root is neither a section nor
   the settings, and no section door calls `SharedMediaStore`, so the
   course's own Media stays as it is; and `CourseRestorer.unpack` refuses a
-  backup `ditto` cannot open with the same `reasonWhenTheUnpackerFails`, so
-  no door shows the unpacker's own words. No section door writes a trail
+  backup `ditto` cannot open as `CourseRestorer.Problem.backupWillNotUnpack`,
+  so no door shows the unpacker's own words: Restore and Restore Section N
+  from Backups say "This backup could not be opened." over Russell's
+  approved message (`RestoreWholeCourseWording.backupCouldNotBeOpenedTitle`
+  and `backupCouldNotBeOpened`, #785 MP2), and the assistant window says
+  the case's description, `reasonWhenTheUnpackerFails`. No section door writes a trail
   line when it does not go ahead; the words go to the app's log instead
   (`AppLog.restore`, private), and a full disk is said as the whole-course
   restore says it, `ranOutOfSpace`, never "damaged or incomplete"

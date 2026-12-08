@@ -227,6 +227,7 @@ final class OneSectionRestoreOrderTests: XCTestCase {
                        "ICS3U is previewing or deploying right now. Stop that first, then restore.")
         XCTAssertEqual(try String(contentsOf: page, encoding: .utf8), "Changed since.")
     }
+
     /// A backup that will not unpack, from Restore Section 1: the alert says
     /// Russell's title and message (#785 MP2, ruling 9 of 2026-12-07), and
     /// nothing in the course has changed. The window read the backup's list
