@@ -1200,7 +1200,12 @@ struct SidebarView: View {
     /// Why a section's start-of-year group (Get Ready for the Start of the
     /// Year…, its Undo, Publish Pages That Links Lead To…) is greyed, or nil
     /// when it is not (#1067). The line shown beneath the greyed group.
+    /// The rename is asked first, as the course row's own hold reason asks
+    /// it (`CourseActivity.structuralHoldReason`).
     static func whyTheStartOfYearGroupWaits(renaming: Bool, deploying: Bool) -> String? {
+        if renaming {
+            return CourseActivity.availableOnceTheFolderIsRenamed
+        }
         if deploying {
             return CourseActivity.availableOnceDeployCompleted
         }
@@ -1211,13 +1216,19 @@ struct SidebarView: View {
     /// held (#96).
     @ViewBuilder
     func startOfYearItems(course: Course, sectionNumber: Int) -> some View {
-        let deploying: Bool = isBeingDeployed(course)
+        // Read where the row renders, as the deploy always was: the
+        // registries are observable, so the menu redraws the moment a
+        // rename or a deploy begins or ends (#1067).
+        let reason: String? = SidebarView.whyTheStartOfYearGroupWaits(
+            renaming: workspace.isRenamingAFolder(course.code),
+            deploying: isBeingDeployed(course)
+        )
         let row: SidebarSelection = SidebarSelection.section(course.code, sectionNumber)
         Button(StartOfYearWording.menuItem, systemImage: "moon.zzz") {
             select(row)
             startOfYearRequest = StartOfYearRequest(course: course, sectionNumber: sectionNumber, mode: .getReady)
         }
-        .disabled(deploying)
+        .disabled(reason != nil)
         .accessibilityIdentifier("startOfYear-\(course.code)-section\(sectionNumber)")
         if let folder = workspace.workspaceURL,
            StartOfYearUndoRegistry.shared.entry(
@@ -1227,7 +1238,7 @@ struct SidebarView: View {
                 select(row)
                 startOfYearRequest = StartOfYearRequest(course: course, sectionNumber: sectionNumber, mode: .undo)
             }
-            .disabled(deploying)
+            .disabled(reason != nil)
             .accessibilityIdentifier("startOfYearUndo-\(course.code)-section\(sectionNumber)")
         }
         // The links checklist, on demand (#379): whenever the last build left
@@ -1237,11 +1248,11 @@ struct SidebarView: View {
                 select(row)
                 openTheLinksChecklist(course: course, sectionNumber: sectionNumber)
             }
-            .disabled(deploying)
+            .disabled(reason != nil)
             .accessibilityIdentifier("linksChecklist-\(course.code)-section\(sectionNumber)")
         }
-        if deploying {
-            Text(CourseActivity.availableOnceDeployCompleted)
+        if let reason {
+            Text(reason)
         }
     }
 
