@@ -64,13 +64,15 @@ public static class RestoreWholeCourseWording
     /// Russell's ruling 2 of 2026-12-07, letter for letter). No path is named.
     /// </summary>
     public static string SetAsideFilesKept(string course) =>
-        $"A restore that did not finish had set some files aside. Nothing was deleted: they are in the folder \"{course}\" inside your working folder.";
+        $"{course} is as it was before the restore. Some files the restore had moved out of the way were kept as well, in a folder named \"Files a restore set aside\" in {course}'s backups. You do not need them unless something is missing from {course}. Delete that folder whenever you like.";
 
     /// <summary><c>setAsideFilesKeptCourseUnknown</c>: the same when no course could be told from the folder ("a course" in place of the code; Russell's answer to ruling 2's question 1).</summary>
-    public static string SetAsideFilesKeptCourseUnknown => "";
+    public static string SetAsideFilesKeptCourseUnknown =>
+        "A course is as it was before the restore. Some files the restore had moved out of the way were kept as well, in a folder named \"Files a restore set aside\" in a course's backups. You do not need them unless something is missing from a course. Delete that folder whenever you like.";
 
     /// <summary><c>setAsideFilesKeptBeforeARestore</c>: the same for this computer's own record, whose kept folder keeps its name "ABC before a restore" (Russell's answer to question 2).</summary>
-    public static string SetAsideFilesKeptBeforeARestore(string course) => "";
+    public static string SetAsideFilesKeptBeforeARestore(string course) =>
+        $"{course} is as it was before the restore. Some files the restore had moved out of the way were kept as well, in a folder named \"{course} before a restore\" in {course}'s backups. You do not need them unless something is missing from {course}. Delete that folder whenever you like.";
 
     /// <summary><c>didNotFinishCause</c>: the likely cause, said once at the end of the next reading's alert (#873 R1w).</summary>
     public static string DidNotFinishCause =>

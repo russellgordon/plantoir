@@ -174,6 +174,14 @@ public static class RestoreSettle
 
         /// <summary>What was found, in plain words (<see cref="ActivityTrail.FoundPhrase"/>), never the phase word (873-7c).</summary>
         public string? Found { get; init; }
+
+        /// <summary>
+        /// The course a folder with no record was found to be unpacking, the one
+        /// whose backups its kept folder is filed under; null when none could be
+        /// told, or when a record names the course (the mac's <c>keptUnderCourse</c>,
+        /// #873 R2w). Read by the sentence only.
+        /// </summary>
+        public string? KeptUnderCourse { get; init; }
     }
 
     // MARK: - Functions
@@ -422,7 +430,18 @@ public static class RestoreSettle
                 // Never stoppedPartWayArchived at the next reading (joins: "stoppedPartWay as above without stoppedPartWayArchived").
                 return stopped;
             case RestoreSettleRule.Saying.SetAsideFilesKept:
-                return settled.KeptAt is { } kept ? RestoreWholeCourseWording.SetAsideFilesKept(kept) : null;
+                // Named by the folder the files are in, never by a path (#873 R2w,
+                // ruling 2; the mac's WholeCourseRestore.sentence(for:)), and only
+                // when the kept folder holds a file: a folder with no record in
+                // "Files a restore set aside", filed under the course found in it,
+                // or in the backups folder itself when none was; this computer's
+                // own record in "ABC before a restore".
+                if (settled.KeptAt is null || !settled.HoldsSomethingToOpen) return null;
+                if (settled.KeptUnderCourse is { } filedUnder)
+                    return RestoreWholeCourseWording.SetAsideFilesKept(filedUnder);
+                if (settled.Course is { } recorded)
+                    return RestoreWholeCourseWording.SetAsideFilesKeptBeforeARestore(recorded);
+                return RestoreWholeCourseWording.SetAsideFilesKeptCourseUnknown;
             case RestoreSettleRule.Saying.KeptWhatWasInTheFolder:
                 return settled.KeptAt is { } whole ? RestoreWholeCourseWording.KeptWhatWasInTheFolder(course, whole) : null;
             case RestoreSettleRule.Saying.KeptWhatTheArchiveMayNotHold:
@@ -563,7 +582,10 @@ public static class RestoreSettle
                 string? kept = RestoreSwap.MoveToTheBackupsFolder(staging, courseCode, "Files a restore set aside", courses, stamp);
                 if (kept is null) return null;
                 return new Settled(courseCode.Length > 0 ? courseCode : null, null, action, says,
-                    RestoreSwap.InsideTheWorkingFolder(kept, courses), RestoreSwap.HoldsAnyFile(kept), null, true);
+                    RestoreSwap.InsideTheWorkingFolder(kept, courses), RestoreSwap.HoldsAnyFile(kept), null, true)
+                {
+                    KeptUnderCourse = courseCode.Length > 0 ? courseCode : null,
+                };
             }
 
             case RestoreSettleRule.Action.Keep when record is not null:
