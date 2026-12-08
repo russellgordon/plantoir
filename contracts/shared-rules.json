@@ -19596,7 +19596,6 @@
         "thatIsTheFolderYouHaveOpen": "That is the folder you already have open. To keep one of these courses for reference, use Keep a Copy for Reference… on the course itself.",
         "insideTheFolderYouHaveOpen": "{folder} is inside the folder you already have open. Choose a folder somewhere else.",
         "holdsTheFolderYouHaveOpen": "{folder} holds the folder you already have open. Choose a folder somewhere else.",
-        "courseSummary": "{sections} · {pages} · {size}",
         "courseSectionsAndPages": "{sections} · {pages}",
         "schoolYearLabel": "School year",
         "settingsCouldNotBeRead": "Its settings could not be read, so it can’t be brought across.",
@@ -19605,7 +19604,6 @@
         "importButton": "Import",
         "tickSomething": "Tick the courses you want to keep for reference.",
         "copying": "Copying {course}…",
-        "copiedSoFar": "{copied} of {total}",
         "doneTitle": "Imported",
         "whereTheyAre": "They are in the sidebar under Reference Courses, filed by school year.",
         "imported": "{course} — {year}, {sections}",
@@ -19654,8 +19652,8 @@
         "zipNeedsMoreRoom": "There is not enough free space on this Mac to bring in {zip}, which unpacks to {size}. Make some room and try again.",
         "chooserMessage": "Choose the folder you kept last year's classes in, or a backup or archive of a course.",
         "importForReferenceMenuItem": "Import for Reference…",
-        "rule": "{course} is the code a TEACHER reads - ICS4U, never the folder name; {folder} is the folder they chose, by its own name, because 'that folder' means nothing once the chooser has closed. The calm note about the pages being locked (referenceCourses.wording.pagesAreLocked) is shown in this sheet too, where the teacher is deciding rather than after the fact. No row and no progress line names the size of a course being copied, from a folder, a backup or an archive (Russell, 2026-12-07: 'Remove it too.'): a row says courseSectionsAndPages. courseSummary and copiedSoFar are said on Windows only, and go with Windows' piece `2026-12-07-windows-no-backup-shows-a-size`.",
-        "machineryCheck": "No sentence here names a symlink, a build output, a script, a container or a flag. Nothing says 'cannot' where 'is not' will do. Where a size is said (on Windows only: courseSummary and copiedSoFar, wording.rule), it is the size that will be COPIED, with last year's built website already taken out of it; the mac says no course size (785b-7)."
+        "rule": "{course} is the code a TEACHER reads - ICS4U, never the folder name; {folder} is the folder they chose, by its own name, because 'that folder' means nothing once the chooser has closed. The calm note about the pages being locked (referenceCourses.wording.pagesAreLocked) is shown in this sheet too, where the teacher is deciding rather than after the fact. No row and no progress line names the size of a course being copied, from a folder, a backup or an archive (Russell, 2026-12-07: 'Remove it too.'): a row says courseSectionsAndPages, on both apps.",
+        "machineryCheck": "No sentence here names a symlink, a build output, a script, a container or a flag. Nothing says 'cannot' where 'is not' will do. No sentence names a course's size, on either app (785b-7)."
       },
       "zips": {
         "appliesOn": ["mac", "windows"],

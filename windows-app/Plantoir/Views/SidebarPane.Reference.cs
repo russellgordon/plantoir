@@ -401,15 +401,14 @@ public sealed partial class SidebarPane
         if (failure is not null) await ShowError("No copy was made", failure);
     }
 
-    /// <summary>A dialog with a bar measured in BYTES, closed by its owner.</summary>
+    /// <summary>A dialog with a bar measured in BYTES, closed by its owner. No line names a size (785b-7).</summary>
     private static (ContentDialog Dialog, Action<long, long> Report) WorkingDialog(string title, string? stopText = null, Action? stop = null)
     {
         var bar = new ProgressBar { Minimum = 0, Maximum = 1, Value = 0, MinWidth = 320 };
-        var line = new TextBlock { TextWrapping = TextWrapping.Wrap };
         var dialog = new ContentDialog
         {
             Title = title,
-            Content = new StackPanel { Spacing = 8, Children = { bar, line } },
+            Content = new StackPanel { Spacing = 8, Children = { bar } },
         };
         if (stopText is not null && stop is not null)
         {
@@ -420,7 +419,6 @@ public sealed partial class SidebarPane
         {
             bar.Maximum = Math.Max(1, total);
             bar.Value = copied;
-            line.Text = ReferenceImport.CopiedSoFar(copied, total);
         });
     }
 
@@ -485,7 +483,7 @@ public sealed partial class SidebarPane
                 IsEnabled = course.Problem is null,
             };
             var year = YearPicker(course.SuggestedSchoolYear);
-            var summary = new TextBlock { Text = ReferenceImport.CourseSummary(course.SectionNumbers.Count, course.PageCount, course.ByteCount), Opacity = 0.75 };
+            var summary = new TextBlock { Text = ReferenceImport.CourseSectionsAndPages(course.SectionNumbers.Count, course.PageCount), Opacity = 0.75 };
             var trouble = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
             tick.Checked += (_, _) => Validate();
             tick.Unchecked += (_, _) => Validate();

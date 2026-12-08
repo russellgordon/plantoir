@@ -1,6 +1,6 @@
 {
   "backups": {
-    "note": "What happens to backups over time, and how the space they take is counted (issue #242). DECIDED by Russell, 2026-09-21 (option C): keep every backup a teacher makes, with a way to delete several at once. No backup shows a size, on screen or on the trail (Russell, 2026-12-07, 'Don't show backup sizes at all'); keeping the space backups take in check is #1063's cap, not a figure the teacher reads. The assistant's own backups keep their cap. AUTHORED; edit as text. pruneCases run the pruning that follows a new backup, sizeCases is read by Windows only, and goes with Windows' piece `2026-12-07-windows-no-backup-shows-a-size`, deleteCases the delete. Formatting a byte count is each platform's own ('105.6 MB' on the mac, the way Finder writes it), so the cases carry bytes only.",
+    "note": "What happens to backups over time (issue #242). DECIDED by Russell, 2026-09-21 (option C): keep every backup a teacher makes, with a way to delete several at once. No backup shows a size, on screen or on the trail (Russell, 2026-12-07, 'Don't show backup sizes at all'); keeping the space backups take in check is #1063's cap, not a figure the teacher reads. The assistant's own backups keep their cap. AUTHORED; edit as text. pruneCases run the pruning that follows a new backup, deleteCases the delete.",
     "assistantKept": 5,
     "assistantKeptWhy": "The assistant saves one backup per conversation whether or not anybody asked, so it clears up after itself: the five most recent of ITS backups of a course are kept, counted per course, and a backup whose stamp cannot be true is neither counted nor deleted (zipNames.couldHaveBeenStamped).",
     "teacherBackupsPruned": "never",
@@ -104,79 +104,6 @@
           "ICS3U_backup_2026-09-10_120000_assistant-section2.zip"
         ],
         "why": "Six assistant backups beside an archive and the wizard's automatic zip: only the oldest assistant backup goes. The other two share the folder but are not backups at all."
-      }
-    ],
-    "sizeCases": [
-      {
-        "name": "backups are counted per course and in total; archives and the wizard's zips are not",
-        "files": [
-          {
-            "course": "ICS4U",
-            "name": "ICS4U_backup_2026-09-01_120000.zip",
-            "bytes": 11300000
-          },
-          {
-            "course": "ICS4U",
-            "name": "ICS4U_backup_2026-09-02_120000_assistant-section1.zip",
-            "bytes": 15900000
-          },
-          {
-            "course": "ICS4U",
-            "name": "ICS4U_backup_2026-08-20_083000.zip",
-            "bytes": 105000
-          },
-          {
-            "course": "ICS4U",
-            "name": "ICS4U_2026-08-19_140000.zip",
-            "bytes": 9000000
-          },
-          {
-            "course": "ICS4U",
-            "name": "2026-08-18_101500.zip",
-            "bytes": 800
-          },
-          {
-            "course": "CODING",
-            "name": "CODING_backup_2026-09-03_070000.zip",
-            "bytes": 2000000
-          }
-        ],
-        "expectCourses": [
-          {
-            "courseCode": "CODING",
-            "count": 1,
-            "bytes": 2000000
-          },
-          {
-            "courseCode": "ICS4U",
-            "count": 3,
-            "bytes": 27305000
-          }
-        ],
-        "expectTotalCount": 4,
-        "expectTotalBytes": 29305000,
-        "why": "The shape of Russell's real folder early in a term: teacher and assistant backups of two courses, beside an archive and a setup-wizard zip that are not in the Backups list and so are not in its total - a number the teacher cannot act on from that list would only mislead. Courses are listed in course-code order."
-      },
-      {
-        "name": "the logical size counts, not what the file takes on this disk",
-        "files": [
-          {
-            "course": "ICS4U",
-            "name": "ICS4U_backup_2026-09-05_120000.zip",
-            "bytes": 467000000,
-            "sparse": true
-          }
-        ],
-        "expectCourses": [
-          {
-            "courseCode": "ICS4U",
-            "count": 1,
-            "bytes": 467000000
-          }
-        ],
-        "expectTotalCount": 1,
-        "expectTotalBytes": 467000000,
-        "why": "A file whose contents are not on this disk - the shape of one a cloud service has evicted - still counts at its whole size, which is what it costs in the teacher's cloud storage and what it will take again when restored. A runner makes it sparse (the mac truncates an empty file to the size) so the case costs no disk; counted by what the disk holds it would be nearly nothing."
       }
     ],
     "deleteCases": [

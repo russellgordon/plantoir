@@ -639,8 +639,8 @@ public static class ActivityTrail
         PagesCopiedFromAnotherCourse,
         /// <summary>
         /// Several backups (or one) were deleted from All Backups (#283 / mac
-        /// #242): the course codes, how many, what they took together when every
-        /// size is known, each deleted file's NAME, and any kept because an open
+        /// #242): the course codes, how many (no size, 785b-7), each deleted
+        /// file's NAME, and any kept because an open
         /// assistant conversation can restore from it or that could not be
         /// deleted. A teacher's backups are never pruned, so a backup that has
         /// gone was deleted by somebody — and this line is the only answer to

@@ -55,8 +55,6 @@
     "backedUpCourse" : "Backed up {course} to {course}_backup_2026-09-08_190000.zip. It is in Plantoir's Backups list, and restoring from it puts the whole course back as it is right now.",
     "backingUpFirst" : "Saving a copy of {course} first, so this can be undone — a course with lots of pictures can take a minute.",
     "backupKeptForAClaudeSession" : "One of these is kept: a {assistant} session still open on {course} made it.",
-    "backupSizeCouldNotBeRead" : "Size could not be read, so it is not in the total",
-    "backupSizeCouldNotBeReadShort" : "Unknown",
     "backupsKeptForAClaudeSession" : "2 of these are kept: a {assistant} session still open on {course} made them.",
     "builtWithNoWindowOpen" : "Rebuilt the site for {course} Section {section}. Open that section in Plantoir and press Preview to look it over — no window is showing it at the moment.",
     "cancelled" : "Cancel",

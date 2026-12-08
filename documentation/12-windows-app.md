@@ -2883,19 +2883,15 @@ reaches a teacher.
   `mediaNotPutBack`, nothing brought in; some missing: goes ahead, trail count
   only). The replace's check and the settle count a listed picture as in the
   backup only when the store holds it, checked against its checksum.
-- **785b-7** (`backups.sizeCases`; `importing.wording.courseSectionsAndPages`,
-  `courseSummary`, `copiedSoFar`; `replacing.wording.beingReplacedValue`;
-  `assist-wording.json` → `backupSizeCouldNotBeRead`,
-  `backupSizeCouldNotBeReadShort`): Windows shows no backup size either, and
-  no course size in Import for Reference's rows or its copy; Windows' piece
-  `2026-12-07-windows-no-backup-shows-a-size` (785b-7W, its notes not yet
-  written) removes `backups.sizeCases`, the two wording keys and the Mac's two
-  kept constants, then `courseSummary` and `copiedSoFar` (said on Windows
-  only, marked in `importing.wording.rule`; `courseSectionsAndPages` is held
-  open in `NamedGapLedger` under #785 until then). `replacing.wording.
-  beingReplacedValue` ("{sections}, {pages}") reaches Windows with #826. The
-  paragraph on Windows' backup sizes below ("The total is on the group's
-  tooltip") is the twin's to rewrite.
+- **785b-7** (`importing.wording.courseSectionsAndPages`;
+  `replacing.wording.beingReplacedValue`): built on Windows by its piece
+  `2026-12-07-windows-no-backup-shows-a-size` (notes
+  `windows-app/notes/785b-7-windows-no-backup-shows-a-size.md`): no backup
+  size anywhere, Import for Reference's rows say `courseSectionsAndPages`, and
+  the contract's `backups.sizeCases`, the two `backupSizeCouldNotBeRead` keys,
+  `courseSummary` and `copiedSoFar` are gone ("Backups: no size shown, and
+  deleting several" below). `replacing.wording.beingReplacedValue`
+  ("{sections}, {pages}") reaches Windows with #826.
 - **785b-8** (`backups.sharedMedia.sweepRunsWhen`): owed item 2: never delete
   under `.shared-media/` except through the sweep. Start the sweep once after
   a delete (one backup or several: one sweep for the whole delete, after every
@@ -7192,27 +7188,35 @@ case's `moment` apart field by field against `GregorianCalendar` (#161 part 2);
 re-formatting with our own writer would stay green while both halves were
 wrong.
 
-### Backups: what they take, and deleting several (#283)
+### Backups: no size shown, and deleting several (#283; sizes removed by 785b-7)
 
-The mac's design (09 → "Backups: what they take") in WinUI terms. What
-differs, and why:
+The mac's design (09 → "Backups: what they take") in WinUI terms. **No backup
+shows a size on Windows either** (Russell, 2026-12-07: "Don't show backup
+sizes at all. Remember the Time Machine model: don't expose complexity that
+doesn't help the user."). Windows' twin of 785b-7
+(`2026-12-07-windows-no-backup-shows-a-size`, notes
+`windows-app/notes/785b-7-windows-no-backup-shows-a-size.md`) removed the
+Backups group's total tooltip, each backup row's size tooltip, All Backups'
+summary sentence, course lines and cloud-storage sentence, its Size column and
+Size sort (`AllBackupsOrder.Column.Size`), the size in the delete-several
+question, the size in the `backups deleted` trail line, the MB in the two
+"backed up the course as" trail lines, the size in a reference import's trail
+line, and the measurement behind all of them (`BackupSizes`,
+`MeasurementGeneration`, the sparse-file contract case). Import for
+Reference's rows say `courseSectionsAndPages` and its copy shows the bar with
+no byte line. The contract no longer carries `backups.sizeCases`,
+`assist-wording.json`'s `backupSizeCouldNotBeRead` and
+`backupSizeCouldNotBeReadShort`, or `importing.wording.courseSummary` and
+`copiedSoFar`; the kept-folder keys (`backups.keptFoldersCounted`,
+`wording.keptFoldersTake`) were already gone. What differs from the mac, and why:
 
 - **All Backups is a dialog**, opened from the Backups group's context menu,
   not a sidebar row with its own pane. A `ListView` with
   `SelectionMode="Extended"` (Ctrl- and Shift-click) and columns course /
-  when / who / size; the dialog's one primary button carries the count
-  ("Delete 2 Backups…") and is disabled at zero. The confirmation is a second
-  dialog, because WinUI shows one `ContentDialog` at a time.
-- **The total is on the group's tooltip**, and each backup's size on its own
-  row's tooltip (`SidebarRow.Tooltip` became a notifying property for this).
-- **Sizes are `FileInfo.Length`** — the end of file, never the allocation —
-  measured off the UI thread and applied only if no newer measurement began
-  (`MeasurementGeneration`). The contract's sparse case is made with
-  `FSCTL_SET_SPARSE` then `SetLength(467 MB)`; counted by allocation
-  (`GetCompressedFileSizeW`) it read 0 bytes, which is the must-fail. It needs
-  NTFS and FAILS, naming why, anywhere else rather than skipping.
-- **An unreadable size is left out of the total**, shown as
-  `backupSizeCouldNotBeReadShort`, and counted in a sentence beside the total.
+  when / who, sorted by Course or Made; the dialog's one primary button
+  carries the count ("Delete 2 Backups…") and is disabled at zero. The
+  confirmation is a second dialog, because WinUI shows one `ContentDialog`
+  at a time.
 - **What is held** (`HeldBackups`): each open assistant window holds the zip
   its conversation made, from the moment it exists until the window closes.
   An outside assistant (`plantoir-mcp`) leaves no record of which zip it made,
@@ -7223,8 +7227,10 @@ differs, and why:
 - **After a delete**, every other window on the same folder re-reads its
   Backups list only (`WorkspaceViewModel.ReloadBackupsOnly`), not its courses.
 
-Trail: `backups deleted` (`BackupDeleter.TrailLine`). The UI test
-`AllBackupsUiTests` compiles and has never run (the desktop was locked).
+Trail: `backups deleted` (`BackupDeleter.TrailLine`), course codes, count and
+file names, no size. `NoBackupShowsASizeTests` scans the Views and
+`BackupDeleter.cs` for the removed names and checks the contract carries no
+backup size.
 
 **A whole-course restore is staged on the mac since #909, and on Windows
 since #873.** The mac no longer empties a course and refills it: it unpacks the

@@ -11513,8 +11513,8 @@ year's classes were kept in, tick what you want, press Import. A row names the
 course's code, name, sections and pages (`wording.courseSectionsAndPages`) and
 never its size, from any source, and the copy shows a bar under "Copying …"
 with no byte count: Russell, 2026-12-07, "Remove it too." (785b-7; the
-contract's `courseSummary` and `copiedSoFar` are said on Windows only until
-its piece `2026-12-07-windows-no-backup-shows-a-size`). It is route 1
+contract's `courseSummary` and `copiedSoFar` were removed with Windows'
+piece `2026-12-07-windows-no-backup-shows-a-size`). It is route 1
 with a different SOURCE, and it ends in route 1's code —
 `ReferenceCopier.makeIntoAReferenceCourse` — so the neutralisation, the marker,
 the year and the lock happen in exactly one place. A second copy of that
@@ -13899,9 +13899,8 @@ Each backup carries the whole course, Media included: **467 MB and 9.7 s** per
 backup of a real course with 487 MB of Media. The assistant's own backups keep
 their cap of five (`CourseArchiver.mostBackupsKept`, untouched); a teacher's are
 never pruned. The rules are `contracts/course-management.json` → `backups`,
-with `pruneCases` and `deleteCases`; `sizeCases` is still there, read by
-Windows only, and goes with Windows' piece
-`2026-12-07-windows-no-backup-shows-a-size`.
+with `pruneCases` and `deleteCases`; `sizeCases` was removed with Windows'
+piece `2026-12-07-windows-no-backup-shows-a-size`.
 
 **Small backups: each Media file kept once (#785).** Russell's ruling,
 2026-11-13: every backup Plantoir makes on its own (the assistant's, the
@@ -14362,9 +14361,9 @@ measurement with it, and nothing measures the backups now. What stays is what
 a rule needs and no one reads as a backup's size: the free-space checks before
 a restore or an import, and the shared Media store's own accounting and trail
 lines. `backups.sizeCases` and the two `assist-wording.json` keys
-`backupSizeCouldNotBeRead` and `backupSizeCouldNotBeReadShort` stay in the
-contract for Windows only, until Windows' piece
-`2026-12-07-windows-no-backup-shows-a-size` removes them. #1063 (the cap)
+`backupSizeCouldNotBeRead` and `backupSizeCouldNotBeReadShort` were removed
+with Windows' piece `2026-12-07-windows-no-backup-shows-a-size`, with the
+Mac's two constants that fed them. #1063 (the cap)
 builds its own count against the store when it is built.
 
 **Deleting several.** `WorkspaceModel.deleteBackups` removes each permanently,

@@ -1466,12 +1466,6 @@ nonisolated enum AssistWording {
              + "from it puts the whole course back as it is right now."
     }
 
-    /// Said on Windows only; removed with 2026-12-07-windows-no-backup-shows-a-size.
-    static let backupSizeCouldNotBeRead: String = "Size could not be read, so it is not in the total"
-
-    /// Said on Windows only; removed with 2026-12-07-windows-no-backup-shows-a-size.
-    static let backupSizeCouldNotBeReadShort: String = "Unknown"
-
     // MARK: - Listing what is here
 
     /// A working folder with nothing in it yet.

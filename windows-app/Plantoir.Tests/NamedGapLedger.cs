@@ -459,7 +459,6 @@ internal static class NamedGapLedger
     private const string Reason811 = "a section's Coverage tab is #811's piece of v2.0.0, not built here yet";
     private const string Reason820 = "Open in Browser on a unit plan is #820's piece of v2.0.0, not built here yet";
     private const string Reason823 = "making a course straight onto the reference shelf and importing a backup or archive zip are #823's piece of v2.0.0; until it lands Windows cannot import a zip, so its own import sentence is the true one";
-    private const string Reason785 = "the reference import sheet's rows show no course size on the mac since 785b-7 (Russell, 2026-12-07: 'Remove it too.'); Windows drops its size with its piece 2026-12-07-windows-no-backup-shows-a-size";
     private const string Reason824 = "sharing a course's unit plans (with #848's look before a share) is #824's piece of v2.0.0, not built here yet";
     private const string Reason826 = "replacing a reference course is #826's piece of v2.0.0, not built here yet";
     private const string Reason827 = "the groups a teacher makes on the reference shelf are #827's piece of v2.0.0, not built here yet";
@@ -571,7 +570,6 @@ internal static class NamedGapLedger
         Owed(ImportWording, 823, V200, Reason823,
              "explanation", "zipCouldNotBeOpened", "zipIsNotSafeToOpen", "zipHoldsNoCourse", "zipHoldsSeveralCourses",
              "zipIsFarLargerThanACourse", "zipNeedsMoreRoom", "chooserMessage", "importForReferenceMenuItem"),
-        Owed(ImportWording, 785, V200, Reason785, "courseSectionsAndPages"),
 
         // ---- step 0: specialNames.platformWording.machine.usedIn (#811)
         Owed(MachineWordUsedIn, 811, V200, Reason811,

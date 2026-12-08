@@ -327,7 +327,7 @@ public sealed class DoorCourseHoldTests : IDisposable
         var a = BackupItem.From(sessions, "ICS3U")!;
         var b = BackupItem.From(windows, "MPM2D")!;
         var outcome = new BackupDeleter.Outcome(Array.Empty<BackupItem>(), new[] { a, b }, Array.Empty<BackupDeleter.Failure>());
-        string line = BackupDeleter.TrailLine(outcome, new Dictionary<string, long?>(), bySessions);
+        string line = BackupDeleter.TrailLine(outcome, bySessions);
         Assert.Contains("; kept because an open assistant conversation can restore from it: " + Path.GetFileName(windows), line);
         Assert.Contains("; kept " + Path.GetFileName(sessions) + ", which a Claude or Codex session still open made", line);
     }

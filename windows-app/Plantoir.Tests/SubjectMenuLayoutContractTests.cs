@@ -145,7 +145,7 @@ public class SubjectMenuLayoutContractTests
             // A club's line names the Meetings menu (#990, 2026-11-20 evening).
             var noun = ClassPageSchemes.NounReading(c["noun"]?.ToString());
             if (c["file"]?.ToString() is { } file)
-                Assert.StartsWith(c["startsWith"]!.ToString(), AssistWorkspace.MenuBackedUpLine(menu, noun, file, 1.0, 2.0));
+                Assert.StartsWith(c["startsWith"]!.ToString(), AssistWorkspace.MenuBackedUpLine(menu, noun, file, 2.0));
             else
                 Assert.Equal(c["line"]!.ToString(), AssistWorkspace.MenuCouldNotBackUpLine(menu, noun, c["reason"]!.ToString()));
         }

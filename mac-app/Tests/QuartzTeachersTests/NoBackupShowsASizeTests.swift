@@ -323,7 +323,8 @@ final class NoBackupShowsASizeTests: XCTestCase {
     }
 
     /// The contract's Replace question carries no size, and the import
-    /// sheet's two size sentences are marked as said on Windows only.
+    /// sheet's two size sentences are gone (Windows' twin of 785b-7 removed
+    /// them once Windows stopped saying them).
     func testTheContractCarriesNoReferenceCourseSize() throws {
         let sharedRulesURL: URL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
@@ -342,11 +343,8 @@ final class NoBackupShowsASizeTests: XCTestCase {
 
         let importing: [String: Any] = try XCTUnwrap(referenceCourses["importing"] as? [String: Any])
         let importingWording: [String: Any] = try XCTUnwrap(importing["wording"] as? [String: Any])
-        let importingRule: String = try XCTUnwrap(importingWording["rule"] as? String)
-        XCTAssertTrue(
-            importingRule.contains("courseSummary and copiedSoFar are said on Windows only"),
-            "importing.wording.rule does not mark the two size sentences as Windows only"
-        )
+        XCTAssertNil(importingWording["courseSummary"], "importing.wording still carries courseSummary")
+        XCTAssertNil(importingWording["copiedSoFar"], "importing.wording still carries copiedSoFar")
     }
 
     // MARK: - Helpers
