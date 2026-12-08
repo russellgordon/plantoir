@@ -52,7 +52,7 @@ public class DialogTitleScanTests
         ["Views/SectionVerbDialog.cs"] = 1,
         ["Views/SidebarPane.Reference.cs"] = 6,
         ["Views/SettingPutBackAlert.cs"] = 1,   // #899 W8c-1b: the one Put It Back alert of Set School Year, Save and a one-file Rename folder
-        ["Views/SidebarPane.xaml.cs"] = 17,
+        ["Views/SidebarPane.xaml.cs"] = 18,   // +1 with #873 R5w: AskToTryAgainAfterAHeldFile, "a file open elsewhere" with Try Again and Cancel, its title a plain string, its message the content (no explanation under the title)
         ["Views/SpecialFoldersHelpDialog.cs"] = 1,
         ["Views/StartOfYearDialog.cs"] = 2,
         ["Views/TaskProgressView.xaml.cs"] = 3,   // +1 with #1009: "Stop the deploy?"

@@ -155,7 +155,7 @@ public sealed class UndoWriterScanTests
         ["Plantoir/Services/ExternalLinks.cs"] = (1, "notAStep: the UI tests' record of links opened, in the app's state folder"),
         ["Plantoir/Services/MarketingShotCapturer.cs"] = (3, "notAStep: the plantoir.app captures' log and staged folder, a developer's command"),
         ["Plantoir/Services/PreviewStopper.cs"] = (2, "notAStep: stops a preview through preview.ps1, which writes no course file when it stops"),
-        ["Plantoir/Views/FolderActions.cs"] = (6, "notAStep: Obsidian's own settings: its vault registry outside every course, and a vault's .obsidian defaults and saved layout when it is opened in Obsidian; no course page"),
+        ["Plantoir/Views/FolderActions.cs"] = (7, "notAStep: Obsidian's own settings: its vault registry outside every course, and a vault's .obsidian defaults and saved layout when it is opened in Obsidian; no course page; and, in a Debug build only, the UI tests' record of File Explorer reveals and opens (#873 R3w), in a file the test names"),
         ["Plantoir/Views/SectionDetailView.xaml.cs"] = (2, W8 + " (starts preview.ps1, as PreviewCommand)"),
         ["Plantoir/Views/SidebarPane.Reference.cs"] = (2, "notAStep: the app's own record of reference notes shown, in its state folder"),
         ["PtyDriver/Program.cs"] = (3, "notAStep: the console host's own logs, outside every course"),
