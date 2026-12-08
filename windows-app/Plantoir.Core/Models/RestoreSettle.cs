@@ -448,7 +448,14 @@ public static class RestoreSettle
     /// something (never for another computer's restore alone, ruling 10).
     /// Empty when nothing was said.
     /// </summary>
-    public static string AlertText(IReadOnlyList<string> settledHere, IReadOnlyList<string> elsewhere) => "";
+    public static string AlertText(IReadOnlyList<string> settledHere, IReadOnlyList<string> elsewhere)
+    {
+        var said = new List<string>(settledHere);
+        said.AddRange(elsewhere);
+        if (settledHere.Count > 0)
+            said.Add(RestoreWholeCourseWording.DidNotFinishCause);
+        return string.Join("\n\n", said);
+    }
 
     // MARK: - Functions: one staging folder
 

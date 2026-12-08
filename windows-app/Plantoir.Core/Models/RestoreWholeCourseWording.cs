@@ -63,7 +63,8 @@ public static class RestoreWholeCourseWording
         $"A restore that did not finish had set some files aside. Nothing was deleted: they are in the folder \"{keptAt}\" inside your working folder.";
 
     /// <summary><c>didNotFinishCause</c>: the likely cause, said once at the end of the next reading's alert (#873 R1w).</summary>
-    public static string DidNotFinishCause => "";
+    public static string DidNotFinishCause =>
+        "This happens when Plantoir is closed, or the computer shuts down or restarts, before a restore finishes.";
 
     /// <summary><c>unfinishedOnAnotherComputer</c>: another computer's restore of the course, not finished as far as this one can tell.</summary>
     public static string UnfinishedOnAnotherComputer(string course) =>

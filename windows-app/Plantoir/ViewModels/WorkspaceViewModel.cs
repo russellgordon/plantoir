@@ -70,6 +70,13 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
     /// </summary>
     public IReadOnlyList<string> UnfinishedRestoresSaid { get; private set; } = [];
 
+    /// <summary>
+    /// What the alert at the next reading says (#873 R1w): <see cref="UnfinishedRestoresSaid"/>
+    /// joined by <see cref="RestoreSettle.AlertText"/>, ending once with the likely
+    /// cause when this computer's settles said something; empty when nothing was said.
+    /// </summary>
+    public string UnfinishedRestoresAlertText { get; private set; } = "";
+
     /// <summary>The staging folders whose <c>unfinishedOnAnotherComputer</c> this window has said (the mac's <c>restoresElsewhereAlreadyTold</c>).</summary>
     private readonly HashSet<string> _restoresElsewhereAlreadyTold = new(StringComparer.Ordinal);
     public string? WorkspaceProblem { get; private set; }
@@ -392,14 +399,19 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
                 try
                 {
                     string coursesFolder = Workspace.CoursesDirectory(_state.FolderPath);
-                    var said = RestoreSettle.Sentences(RestoreSettle.Settle(coursesFolder));
+                    var settledHere = RestoreSettle.Sentences(RestoreSettle.Settle(coursesFolder));
                     // Another computer's unfinished restore, its course missing here: said once per window (873-5).
-                    said.AddRange(RestoreSettle.UnfinishedOnAnotherComputer(coursesFolder, _restoresElsewhereAlreadyTold, DateTime.UtcNow));
+                    var elsewhere = RestoreSettle.UnfinishedOnAnotherComputer(coursesFolder, _restoresElsewhereAlreadyTold, DateTime.UtcNow);
+                    var said = new List<string>(settledHere);
+                    said.AddRange(elsewhere);
                     UnfinishedRestoresSaid = said;
+                    // The likely cause once at the end, never for another computer's restore alone (R1w, ruling 10).
+                    UnfinishedRestoresAlertText = RestoreSettle.AlertText(settledHere, elsewhere);
                 }
                 catch (Exception error)
                 {
                     UnfinishedRestoresSaid = [];
+                    UnfinishedRestoresAlertText = "";
                     App.LogDiagnostic("restore settle: " + error.Message);
                 }
                 App.LogDiagnostic("WorkspaceViewModel.Reload: DiscoverCourses starting");
