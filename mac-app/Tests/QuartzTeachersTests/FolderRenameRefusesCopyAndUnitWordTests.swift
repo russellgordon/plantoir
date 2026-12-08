@@ -43,7 +43,7 @@ final class FolderRenameRefusesCopyAndUnitWordTests: XCTestCase {
     /// whether it deploys.
     func testCopyAPageIntoACourseBeingRenamedIsRefusedWithTheRenameSentence() throws {
         let folderPath: String = try XCTUnwrap(scratchFolderURL).path
-        let destination: Course = try destinationCourse()
+        let destination: Course = try taughtCourseICS3U()
         let renameSentence: String = CourseActivity.folderRenameIsUnderWay(course: destination.displayCode)
         let deploySentence: String = CopyPageWording.thatCourseIsDeployingRightNow(course: destination.displayCode)
 
@@ -106,7 +106,7 @@ final class FolderRenameRefusesCopyAndUnitWordTests: XCTestCase {
     /// copy with the rename sentence, naming the source.
     func testCopyAPageOutOfACourseBeingRenamedIsRefusedWithTheRenameSentence() throws {
         let folderPath: String = try XCTUnwrap(scratchFolderURL).path
-        let source: Course = try destinationCourse()
+        let source: Course = try taughtCourseICS3U()
         let renameSentence: String = CourseActivity.folderRenameIsUnderWay(course: source.displayCode)
 
         let otherClaim: CourseActivity.FolderRenameRecord = try XCTUnwrap(
@@ -211,9 +211,9 @@ final class FolderRenameRefusesCopyAndUnitWordTests: XCTestCase {
 
     // MARK: - Functions: helpers
 
-    /// A taught course ICS3U in the scratch folder, as the sheet's
-    /// destination list holds it.
-    func destinationCourse() throws -> Course {
+    /// A taught course ICS3U in the scratch folder, as the sheet's source
+    /// and destination lists hold it.
+    func taughtCourseICS3U() throws -> Course {
         let folderURL: URL = try XCTUnwrap(scratchFolderURL)
         let configuration: CourseConfiguration = CourseConfiguration(
             values: ["course_code": "ICS3U", "section_numbers": [1]],
