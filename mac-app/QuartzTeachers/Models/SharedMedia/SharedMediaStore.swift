@@ -1085,7 +1085,7 @@ nonisolated struct SharedMediaStore: Sendable {
             filesFoundUnneededForTheFirstTime: firstTime
         )
         result.leftoversRemoved = leftoversRemoved
-        if deleted > 0 || removed > 0 || leftoversRemoved > 0 {
+        if ActivityTrail.sweptLineIsWritten(filesDeleted: deleted, leftoversRemoved: leftoversRemoved) {
             ActivityTrail.note(.sharedMediaSwept, ActivityTrail.sharedMediaSweptLine(result))
         }
         return result

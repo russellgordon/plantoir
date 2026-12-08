@@ -45,16 +45,28 @@ extension ActivityTrail {
         return line
     }
 
+    /// Whether a sweep writes its line: only when pictures or leftovers
+    /// went. A sweep that removed only what it keeps for backups would read
+    /// "removed 0 pictures no backup needs", which tells a reader nothing
+    /// (785b-7 review 2, LOW 1).
+    nonisolated static func sweptLineIsWritten(filesDeleted: Int, leftoversRemoved: Int) -> Bool {
+        return filesDeleted > 0 || leftoversRemoved > 0
+    }
+
+    /// Why a sweep kept everything. A backup is named by its FILE name; a
+    /// part of what Plantoir keeps for backups is never named, by folder,
+    /// file or the system's own words, since a teacher can open the trail
+    /// (785b-7 review 2, MEDIUM 1).
     nonisolated static func sharedMediaKeptWords(_ why: SharedMediaSweepRule.KeptEverything) -> String {
         switch why {
         case .aBackupCouldNotBeRead(let name):
             return "\(name) could not be read"
-        case .aListCouldNotBeRead(let name):
-            return "\(name) could not be read"
+        case .aListCouldNotBeRead:
+            return "something Plantoir keeps for backups could not be read"
         case .theStoreIsBusy:
             return "a backup was being saved or put back"
-        case .theStoreCouldNotBeRead(let what):
-            return "\(what) could not be read"
+        case .theStoreCouldNotBeRead:
+            return "something Plantoir keeps for backups could not be read"
         }
     }
 
