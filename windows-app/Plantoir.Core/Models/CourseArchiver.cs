@@ -165,6 +165,17 @@ public static class CourseArchiver
         Archive(course.DirectoryPath, course.Code, coursesDirectory, course.Code);
 
     /// <summary>
+    /// The safety copy a restore makes of the whole course before it begins
+    /// (the whole-course restore and Restore Section N, #873 R5w, Russell's
+    /// rulings 5 and 9): <see cref="ArchiveCourseWithoutRemoving"/>, and when
+    /// a file of the course is held open by another program, the one cause
+    /// decided here for both callers, <see cref="SafetyCopyBlockedException"/>
+    /// naming that file. Every other failure leaves as it always has.
+    /// </summary>
+    public static string SafetyCopyBeforeRestoring(Course course, string coursesDirectory) =>
+        ArchiveCourseWithoutRemoving(course, coursesDirectory);
+
+    /// <summary>
     /// Archive a whole course, then remove its folder — with the delete that
     /// survives readonly files and links (<see cref="CourseRestorer.DeleteTree"/>),
     /// because a build leaves both inside .merged_output.
@@ -436,4 +447,22 @@ public static class CourseArchiver
             AddFolder(archive, sub, entryPrefix + "/" + name, leftOut);
         }
     }
+}
+
+/// <summary>
+/// A restore's safety copy was refused because another program holds a file of
+/// the course open (#873 R5w): <see cref="FileName"/> is the file's own name,
+/// and the message is <c>safetyCopyBlockedByAnOpenFile</c>. Nothing of the
+/// course has moved and no archive is left.
+/// </summary>
+public sealed class SafetyCopyBlockedException(string courseCode, string fileName)
+    : Exception(RestoreWholeCourseWording.SafetyCopyBlockedByAnOpenFile(courseCode, fileName))
+{
+    // MARK: - Stored properties
+
+    /// <summary>The course whose safety copy was refused.</summary>
+    public string CourseCode { get; } = courseCode;
+
+    /// <summary>The held file's own name, never its path.</summary>
+    public string FileName { get; } = fileName;
 }

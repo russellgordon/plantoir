@@ -520,6 +520,8 @@ public class RestoreWholeCourseContractTests : IDisposable
         said.Add("didNotFinishTitle");
         // The set-aside alert's button (#873 R3w, ShowSetAsideFolderButtonOnWindowsIsTheContracts); showSetAsideFolderButton is the Mac's words for the same button.
         said.UnionWith(["showSetAsideFolderButtonOnWindows", "showSetAsideFolderButton"]);
+        // The held-file alert (#873 R5w, Russell's rulings 5 and 9; SafetyCopyHeldFileTests).
+        said.UnionWith(["notRestoredTitle", "safetyCopyBlockedByAnOpenFile", "tryAgainButton"]);
         // The whole-course question's last paragraph (873-9b, TheQuestionsLastParagraphIsPickedByWhatHappensToTheCourse).
         said.UnionWith(["confirmArchived", "confirmKeptWithItsBackups", "confirmNoCourseFolder"]);
         var keys = new List<string>();

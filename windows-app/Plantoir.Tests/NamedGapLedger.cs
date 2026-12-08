@@ -484,6 +484,7 @@ internal static class NamedGapLedger
     private const string Reason829 = "a lease whose start is in WHOLE seconds, compared on whole seconds (the one deploy.sh writes since the mac's #829), is #956's piece of v2.0.0 (Windows' issue for the mac's #829, now closed); until it lands nothing on Windows writes such a lease (deploy.ps1 takes none yet, and this app's own leases carry the start to the microsecond), so no hold here is read as gone this way";
     // The same hold, brought up to dev 39d83a0a7 (2026-11-18): stack 14's #901 piece 901a and #952.
     // #873 re-cut (2026-12-07): one reason per piece that owns the rest of restoreWholeCourse.
+    private const string Reason873R5wNoAssistantSafetyCopy = "the assistant window's form of the held-file sentence: no assistant tool on Windows makes a safety copy of a whole course before a restore (873-R5w searched Assist and the assistant window; Get Ready's Restore Course is the app's own restore and shows the app's alert), so there is nowhere on Windows that says it yet";
     private const string Reason873Shown = "the whole-course restore's last held sentence: keptFoldersTake is never shown on Windows (Russell's ruling 5: no backup shows a size), and the key leaves the contract with the mac's 785b-7, which takes this hold away when dev holding it is merged into the stack";
     private const string Reason912SmallBackupRestore = "a small backup, whose Media must be put back before anything moves (backups.sharedMedia), is #912's piece of v2.0.0: until it lands Windows makes no small backup and its restore reads no marker, so this replay lays none";
     private const string Reason901 = "a built site that leaves off the course's files no published page uses, with its trail line and the build that stops at the follow limit (the mac's #901 piece 901a, shared code in build_site.py and site_files.py), is #901's piece of v2.0.0 to check and finish on Windows; until it lands this app records no 'site leaves off files' line and explains no follow-limit stop (the raw output is shown, the contract's honest fallback)";
@@ -731,6 +732,8 @@ internal static class NamedGapLedger
              "picturesNotPutBack", "onePictureNotPutBack"),
         Owed(RestoreWholeCourseWording, 873, V200, Reason873Shown,
              "keptFoldersTake"),
+        Owed(RestoreWholeCourseWording, 873, V200, Reason873R5wNoAssistantSafetyCopy,
+             "safetyCopyBlockedByAnOpenFileAssistant"),
 
         // ---- activityTrail.mustRecord. #514's two events ("preview started
         // at the page last viewed", "preview start page chosen in Settings")

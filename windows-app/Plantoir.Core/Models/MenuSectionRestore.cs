@@ -21,7 +21,8 @@ public static class MenuSectionRestore
 {
     /// <summary>What the result dialog says, and whether an archive was made (the sidebar then has a new Archived row to show).</summary>
     /// <param name="Finished">True only when the section was put back.</param>
-    public sealed record Result(string Title, string Message, bool Finished, string? ArchivePath);
+    /// <param name="HeldFile">The own name of the file another program held open, when that refused the safety copy (#873 R5w, ruling 9): the view then offers Try Again; null otherwise.</param>
+    public sealed record Result(string Title, string Message, bool Finished, string? ArchivePath, string? HeldFile = null);
 
     /// <param name="busyRefusal">
     /// The sentence that refuses the restore because the course or this
@@ -42,7 +43,7 @@ public static class MenuSectionRestore
         string? archive = null;
         try
         {
-            archive = CourseArchiver.ArchiveCourseWithoutRemoving(course!, coursesDirectory);
+            archive = CourseArchiver.SafetyCopyBeforeRestoring(course!, coursesDirectory);
             if (busyRefusal() is { } busyAfter) return new Result(refusedTitle, busyAfter, false, archive);
 
             var outcome = CourseRestorer.RestoreSectionFromTheMenu(sectionNumber, item, coursesDirectory);

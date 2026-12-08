@@ -66,6 +66,20 @@ public static class RestoreWholeCourseWording
     public static string SetAsideFilesKept(string course) =>
         $"{course} is as it was before the restore. Some files the restore had moved out of the way were kept as well, in a folder named \"Files a restore set aside\" in {course}'s backups. You do not need them unless something is missing from {course}. Delete that folder whenever you like.";
 
+    /// <summary><c>notRestoredTitle</c>: the title of the alert whose safety copy a file open in another program refused (#873 R5w, Russell's ruling 5; ruling 9 for Restore Section N, titled with the course code too).</summary>
+    public static string NotRestoredTitle(string course) =>
+        $"{course} was not restored";
+
+    /// <summary>
+    /// <c>safetyCopyBlockedByAnOpenFile</c>: <paramref name="name"/> is the held
+    /// file's own name, never its path (#873 R5w, Russell's ruling 5, letter for letter).
+    /// </summary>
+    public static string SafetyCopyBlockedByAnOpenFile(string course, string name) =>
+        $"\"{name}\" is open in another program, so Plantoir could not make a safety copy of {course} before restoring. Nothing in {course} has changed. Close \"{name}\", then choose Try Again.";
+
+    /// <summary><c>tryAgainButton</c>: the alert's default button; it restores from the same backup at once.</summary>
+    public const string TryAgainButton = "Try Again";
+
     /// <summary><c>setAsideFilesKeptCourseUnknown</c>: the same when no course could be told from the folder ("a course" in place of the code; Russell's answer to ruling 2's question 1).</summary>
     public static string SetAsideFilesKeptCourseUnknown =>
         "A course is as it was before the restore. Some files the restore had moved out of the way were kept as well, in a folder named \"Files a restore set aside\" in a course's backups. You do not need them unless something is missing from a course. Delete that folder whenever you like.";

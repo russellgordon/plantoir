@@ -533,4 +533,174 @@ public class WholeCourseRestoreUiTests
         }
         finally { if (File.Exists(records)) File.Delete(records); }
     }
+
+    // #873 R5w (Russell's rulings 5 and 9): the safety copy refused because "notes.md" is held open by another
+    // program (this test's own process, FileShare.None, released in a finally): the alert titled notRestoredTitle
+    // says safetyCopyBlockedByAnOpenFile, with Try Again (the default) and Cancel; Cancel changes nothing; Try Again
+    // restores from the same backup at once, with no question first. The same for Restore Section 1.
+
+    private const string HeldName = "notes.md";
+
+    /// <summary>The course with a notes.md, backed up by <paramref name="maker"/> (a teacher's own backup when null).</summary>
+    private static DrivenApp LaunchWithNotes(BackupMaker? maker, out Func<string> backupName, out Func<string> notesPath)
+    {
+        string name = "";
+        string notes = "";
+        backupName = () => name;
+        notesPath = () => notes;
+        return new DrivenApp(courses =>
+        {
+            EndToEnd.WriteCourse(courses, Code, "Whole Course Restore", new[] { "Concepts" });
+            notes = Path.Combine(courses, Code, HeldName);
+            File.WriteAllText(notes, "Notes kept open in another program.\n");
+            var course = Workspace.DiscoverCourses(Path.GetDirectoryName(courses)!).First(found => found.Code == Code);
+            name = Path.GetFileName(maker is null ? CourseArchiver.BackUpCourse(course, courses) : CourseArchiver.BackUpCourse(course, courses, maker));
+        });
+    }
+
+    private static FileStream Hold(string path) => new(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+    /// <summary>The held-file alert, waited for by its title; its message and buttons are checked here.</summary>
+    private static AutomationElement HeldFileAlert(DrivenApp app)
+    {
+        string title = Template("notRestoredTitle");
+        var alert = Retry.WhileNull(() => app.OpenDialog() is { } shown && shown.Name == title ? shown : null,
+                                    TimeSpan.FromSeconds(60)).Result;
+        Assert.True(alert is not null, "no alert titled " + title + "; the dialog on screen: "
+            + (app.OpenDialog() is { } open ? open.Name + ": " + string.Join(" | ", DrivenApp.TextsUnder(open)) : "none"));
+        Assert.Contains(Template("safetyCopyBlockedByAnOpenFile").Replace("{NAME}", HeldName), DrivenApp.TextsUnder(alert!));
+        var tryAgain = alert!.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"));
+        var cancel = alert.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"));
+        var secondary = alert.FindFirstDescendant(cf => cf.ByAutomationId("SecondaryButton"));
+        Assert.Equal(Wording["tryAgainButton"]!.GetValue<string>(), tryAgain?.Name);
+        Assert.Equal("Cancel", cancel?.Name);
+        Assert.True(secondary is null || secondary.IsOffscreen, "the alert shows a third button");
+        return alert;
+    }
+
+    /// <summary>Try Again is the default: Enter chooses it, and it has the keyboard focus when the alert opens.</summary>
+    private static void AssertTryAgainIsTheDefault(DrivenApp app)
+    {
+        bool focused = Retry.WhileFalse(() =>
+        {
+            try { return app.Window.Automation.FocusedElement()?.AutomationId == "PrimaryButton"; }
+            catch { return false; }
+        }, Patience).Result;
+        Assert.True(focused, "Try Again is not the alert's default (it does not have the focus)");
+    }
+
+    /// <summary>The backup's pane, its Restore…, and Restore Section 1's question answered with its default.</summary>
+    private static void RestoreSectionOne(DrivenApp app, string backupName)
+    {
+        var group = app.Find("backupsGroup", "the Backups group");
+        if (group.Patterns.ExpandCollapse.IsSupported
+            && group.Patterns.ExpandCollapse.Pattern.ExpandCollapseState.Value != ExpandCollapseState.Expanded)
+            group.Patterns.ExpandCollapse.Pattern.Expand();
+        var row = app.FindOrNull("backup-" + backupName, Patience);
+        Assert.True(row is not null, "the sidebar does not list the backup");
+        app.ClickMiddleOf(row!);
+        var restore = Retry.WhileNull(() => PaneRestore(app), Patience).Result;
+        Assert.True(restore is not null, "the backup's pane shows no Restore… button");
+        restore!.AsButton().Invoke();
+        var question = Retry.WhileNull(() =>
+        {
+            var dialog = app.OpenDialog();
+            var primary = dialog?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"));
+            return primary?.Name == OneSectionRestoreWording.RestoreSectionButton(1) ? dialog : null;
+        }, Patience).Result;
+        Assert.True(question is not null, "Restore… did not ask the one-section question");
+        question!.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
+    }
+
+    /// <summary>A question asking to restore is on screen (the whole course's "Restore" or Restore Section 1's).</summary>
+    private static bool AQuestionIsAsked(DrivenApp app)
+    {
+        try
+        {
+            string? primary = app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))?.Name;
+            return primary == "Restore" || primary == OneSectionRestoreWording.RestoreSectionButton(1);
+        }
+        catch { return false; }
+    }
+
+    [UiFact]
+    public void AFileOpenElsewhereStopsTheWholeCourseRestoreWithTryAgainAndCancelChangesNothing()
+    {
+        using var app = LaunchWithNotes(null, out var backupName, out var notesPath);
+        string before;
+        using (var held = Hold(notesPath()))
+        {
+            before = string.Join("\n", Directory.GetFiles(Path.Combine(app.WorkspacePath, "courses", Code), "*", SearchOption.AllDirectories).Order());
+            RestoreTheWholeCourse(app, backupName());
+            var alert = HeldFileAlert(app);
+            AssertTryAgainIsTheDefault(app);
+            alert.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.AsButton().Invoke();
+            Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "Cancel did not close the alert");
+        }
+        Assert.Equal(0, ArchivedCount(app));
+        Assert.Equal(before, string.Join("\n", Directory.GetFiles(Path.Combine(app.WorkspacePath, "courses", Code), "*", SearchOption.AllDirectories).Order()));
+    }
+
+    [UiFact]
+    public void TryAgainAfterTheFileIsClosedRestoresTheWholeCourseWithNoQuestion()
+    {
+        using var app = LaunchWithNotes(null, out var backupName, out var notesPath);
+        var held = Hold(notesPath());
+        try
+        {
+            RestoreTheWholeCourse(app, backupName());
+            var alert = HeldFileAlert(app);
+            held.Dispose();
+            alert.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
+            bool asked = false;
+            bool restored = Retry.WhileFalse(() =>
+            {
+                if (AQuestionIsAsked(app)) asked = true;
+                return ArchivedCount(app) == 1 && !AQuestionIsAsked(app);
+            }, TimeSpan.FromSeconds(60)).Result;
+            Assert.False(asked, "Try Again asked the restore's question again");
+            Assert.True(restored, "Try Again did not restore the course (" + ArchivedCount(app) + " archived)");
+        }
+        finally { held.Dispose(); }
+    }
+
+    [UiFact]
+    public void AFileOpenElsewhereStopsRestoreSectionWithTheSameAlertAndCancelChangesNothing()
+    {
+        using var app = LaunchWithNotes(new BackupMaker.Menu(1, SubjectMenuLayout.Menu.Section), out var backupName, out var notesPath);
+        using (var held = Hold(notesPath()))
+        {
+            RestoreSectionOne(app, backupName());
+            var alert = HeldFileAlert(app);
+            AssertTryAgainIsTheDefault(app);
+            alert.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.AsButton().Invoke();
+            Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "Cancel did not close the alert");
+        }
+        Assert.Equal(0, ArchivedCount(app));
+    }
+
+    [UiFact]
+    public void TryAgainAfterTheFileIsClosedPutsTheSectionBackWithNoQuestion()
+    {
+        using var app = LaunchWithNotes(new BackupMaker.Menu(1, SubjectMenuLayout.Menu.Section), out var backupName, out var notesPath);
+        var held = Hold(notesPath());
+        try
+        {
+            RestoreSectionOne(app, backupName());
+            var alert = HeldFileAlert(app);
+            held.Dispose();
+            alert.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
+            string done = OneSectionRestoreWording.DoneTitle(1, Code);
+            bool asked = false;
+            var back = Retry.WhileNull(() =>
+            {
+                if (AQuestionIsAsked(app)) asked = true;
+                return app.OpenDialog() is { } shown && shown.Name == done ? shown : null;
+            }, TimeSpan.FromSeconds(60)).Result;
+            Assert.False(asked, "Try Again asked Restore Section 1's question again");
+            Assert.True(back is not null, "no alert titled " + done + "; the dialog on screen: " + (app.OpenDialog()?.Name ?? "none"));
+            back!.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))?.AsButton().Invoke();
+        }
+        finally { held.Dispose(); }
+    }
 }

@@ -350,7 +350,7 @@ public static class CourseRestorer
             {
                 archivedFirst = await Task.Run(async () =>
                 {
-                    string made = CourseArchiver.ArchiveCourseWithoutRemoving(current!, coursesDirectory);
+                    string made = CourseArchiver.SafetyCopyBeforeRestoring(current!, coursesDirectory);
 #if DEBUG
                     if (WhileArchiving is { } whileArchiving) await whileArchiving();
 #endif
