@@ -461,6 +461,14 @@ public static class RestoreSettle
     public static List<string> SetAsideFolders(IReadOnlyList<Settled> settled, string courses)
     {
         var folders = new List<string>();
+        // KeptAt is a path inside the working folder (or, for one kind of keep, already whole).
+        string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(courses))!;
+        foreach (var one in settled)
+        {
+            if (one.Says != RestoreSettleRule.Saying.SetAsideFilesKept) continue;
+            if (one.KeptAt is not { } kept || Sentence(one) is null) continue;
+            folders.Add(Path.GetFullPath(kept, workingFolder));
+        }
         return folders;
     }
 

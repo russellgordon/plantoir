@@ -405,13 +405,15 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
                 try
                 {
                     string coursesFolder = Workspace.CoursesDirectory(_state.FolderPath);
-                    var settledHere = RestoreSettle.Sentences(RestoreSettle.Settle(coursesFolder));
+                    var settled = RestoreSettle.Settle(coursesFolder);
+                    var settledHere = RestoreSettle.Sentences(settled);
                     // Another computer's unfinished restore, its course missing here: said once per window (873-5).
                     var elsewhere = RestoreSettle.UnfinishedOnAnotherComputer(coursesFolder, _restoresElsewhereAlreadyTold, DateTime.UtcNow);
                     // Kept until the window's alert shows it, added to what an
                     // earlier reading kept; a reading that said something
                     // raises SomethingToSay, which the window hears (873-9c).
-                    UnfinishedRestores.Keep(settledHere, elsewhere);
+                    // The set-aside folders ride with their sentences, for the alert's Show in File Explorer (#873 R3w).
+                    UnfinishedRestores.Keep(settledHere, elsewhere, RestoreSettle.SetAsideFolders(settled, coursesFolder));
                 }
                 catch (Exception error)
                 {

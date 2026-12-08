@@ -80,7 +80,7 @@ public static class RestoreWholeCourseWording
 
     /// <summary><c>showSetAsideFolderButtonOnWindows</c>: the button beside OK on the alert that says files were set aside; it reveals their folder (#873 R3w, rulings 3 and 8).</summary>
     public static string ShowSetAsideFolderButtonOnWindows =>
-        "";
+        "Show in File Explorer";
 
     /// <summary><c>didNotFinishCause</c>: the likely cause, said once at the end of the next reading's alert (#873 R1w).</summary>
     public static string DidNotFinishCause =>

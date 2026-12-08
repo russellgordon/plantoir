@@ -67,6 +67,7 @@ public sealed class UnfinishedRestoreAlert
         if (settledHere.Count == 0 && elsewhere.Count == 0) return;
         _settledHere.AddRange(settledHere);
         _elsewhere.AddRange(elsewhere);
+        _setAsideFolders.AddRange(setAsideFolders);
         SomethingToSay?.Invoke(this, EventArgs.Empty);
     }
 

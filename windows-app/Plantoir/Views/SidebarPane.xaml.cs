@@ -2527,20 +2527,51 @@ public sealed partial class SidebarPane : UserControl
         }
         if (_messageOnScreen is { Content: string showing } message)
         {
-            string added = Workspace.UnfinishedRestores.Take();
+            var (added, addedFolders) = Workspace.UnfinishedRestores.TakeWithFolders();
             if (added.Length > 0) message.Content = showing + "\n\n" + added;
+            // Folders the alert on screen already offers stay with it; these join them (the mac's R3m).
+            if (addedFolders.Count > 0) OfferSetAsideFolders(message, addedFolders);
             return;
         }
         _unfinishedRestoresWaiting = true;
         await TheSlotIsFree();
         _unfinishedRestoresWaiting = false;
-        string text = Workspace.UnfinishedRestores.Take();
+        var (text, setAsideFolders) = Workspace.UnfinishedRestores.TakeWithFolders();
         if (text.Length == 0) return;
-        await ShowError(UnfinishedRestoreAlert.Title, text, waitForTheSlot: true);
+        await ShowError(UnfinishedRestoreAlert.Title, text, waitForTheSlot: true, setAsideFolders: setAsideFolders);
+    }
+
+    /// <summary>The set-aside folders each alert on screen offers to show, until it closes (#873 R3w).</summary>
+    private readonly Dictionary<ContentDialog, List<string>> _setAsideFoldersOffered = new();
+
+    /// <summary>
+    /// #873 R3w (the mac's R3m, rulings 3 and 8 and Russell's answers of the
+    /// night of 2026-12-07): an alert that says files were set aside has Show
+    /// in File Explorer beside OK. OK stays the close button, so it is the
+    /// default and what Escape presses (as the All Backups dialog keeps Done
+    /// the default beside a second button); Show in File Explorer closes the
+    /// alert and reveals every folder named, never opens one.
+    /// </summary>
+    private void OfferSetAsideFolders(ContentDialog dialog, List<string> folders)
+    {
+        if (_setAsideFoldersOffered.TryGetValue(dialog, out var offered)) { offered.AddRange(folders); return; }
+        var shown = new List<string>(folders);
+        _setAsideFoldersOffered[dialog] = shown;
+        dialog.PrimaryButtonText = RestoreWholeCourseWording.ShowSetAsideFolderButtonOnWindows;
+        dialog.DefaultButton = ContentDialogButton.Close;
+        dialog.PrimaryButtonClick += (sender, args) => RevealSetAsideFolders(shown);
+        dialog.Closed += (sender, args) => _setAsideFoldersOffered.Remove(dialog);
+    }
+
+    /// <summary>Reveals each set-aside folder selected in its parent, through the one reveal helper (ruling 8: reveals, never opens).</summary>
+    private static void RevealSetAsideFolders(List<string> folders)
+    {
+        foreach (string folder in folders)
+            FolderActions.ShowInFileExplorer(folder);
     }
 
     /// <summary>A sentence with OK. <paramref name="waitForTheSlot"/>: shown once no other dialog holds the slot (<see cref="ShowWhenTheSlotIsFree"/>), never dropped.</summary>
-    private async Task ShowError(string title, string message, bool waitForTheSlot = false)
+    private async Task ShowError(string title, string message, bool waitForTheSlot = false, List<string>? setAsideFolders = null)
     {
         var dialog = new ContentDialog
         {
@@ -2551,6 +2582,8 @@ public sealed partial class SidebarPane : UserControl
         // The message on screen, which a reading's unfinished restores are added to (873-9c).
         dialog.Opened += (sender, args) => _messageOnScreen = dialog;
         dialog.Closed += (sender, args) => { if (_messageOnScreen == dialog) _messageOnScreen = null; };
+        // The set-aside alert's Show in File Explorer (#873 R3w); every other message has OK alone.
+        if (setAsideFolders is { Count: > 0 }) OfferSetAsideFolders(dialog, setAsideFolders);
         // folder-check: not needed — an error report acts on nothing.
         if (waitForTheSlot) await ShowWhenTheSlotIsFree(dialog);
         else await ShowDialogSafelyAsync(dialog);
