@@ -611,19 +611,29 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
     /// (e) The order the window runs: Check Again's action first, then the
     /// alert's closing (the binding's set(false), `closeBackupProblem`).
     /// What the look says is written after the closing has cleared the
-    /// alert, so the closing never clears it.
+    /// alert, so the closing never clears it. A cut-short restore that
+    /// appears only after the alert was first shown is found by the look and
+    /// said too, so the closing cannot be keeping the old text alone.
     func testWhatCheckAgainsLookSaysOutlivesTheClosing() throws {
         let fixture: WholeCourseFixture = try WholeCourseFixture()
         defer { fixture.tearDown() }
         let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
         _ = try WholeCourseRestoreDoorTests.unfinishedElsewhere(fixture)
         workspace.reloadCourses()
+        let firstSaid: String = workspace.backupProblem ?? ""
+        XCTAssertFalse(firstSaid.contains(RestoreWholeCourseWording.setAsideFilesKeptCourseUnknown), "not yet there")
 
+        // Found only by the look Check Again makes.
+        _ = try WholeCourseRestoreDoorTests.unrecordedFolder(in: fixture, unpackOf: nil)
         workspace.checkAgainWhenTheAlertCloses()
         XCTAssertNotNil(workspace.backupProblem, "the action alone does not close the alert")
         workspace.closeBackupProblem()
 
-        XCTAssertEqual(workspace.backupProblem, RestoreWholeCourseWording.unfinishedOnAnotherComputer(course: "ICS3U"))
+        let lookSaid: String = workspace.backupProblem ?? ""
+        XCTAssertTrue(
+            lookSaid.contains(RestoreWholeCourseWording.unfinishedOnAnotherComputer(course: "ICS3U")), lookSaid
+        )
+        XCTAssertTrue(lookSaid.contains(RestoreWholeCourseWording.setAsideFilesKeptCourseUnknown), lookSaid)
     }
 
     // MARK: - Functions: what the teacher is told (785b-6b)
