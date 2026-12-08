@@ -77,3 +77,17 @@ Written (section "Backups: no size shown, and deleting several (#283; sizes remo
 4. Must-fail rows ASCII, each `old` once (above).
 5. Mac `AssistContractTests` and `NoBackupShowsASizeTests`: see Runs.
 6. No timed wait, no interim sentence.
+
+## Review fixes (2026-12-08, review `2026-12-08-785b-7-windows-review.md`)
+
+Tests first daad1d0aa (built in VM B: test project built; the app build stopped on #965's runtime check, refetched with `refetch-runtime.ps1`); fixes be107a5c8 and after.
+- M1: `NoBackupShowsASizeTests` gains `NoTrailLineNamesASize` (exact `MenuBackedUpLine` ending "(2.0 s)", and a scan of every `ActivityTrail.Note(`, `TrailLine(` and `MenuBackedUpLine(` statement in `AssistWorkspace.cs` and `ReferenceImport.cs` for ` MB`, `KB`, `Size(`, `bytes`, `together`) and `TheImportSaysNoSize` (no `courseSummary`/`copiedSoFar` key and no `{size}`/`{copied}` in `ReferenceImport.Wording`); the screen scan gains `CourseSummary`, `CopiedSoFar`, `ReferenceImport.Size(`.
+- L1: a backup row is made again when its tooltip changes, as the Archived rows are (`SidebarPane.xaml.cs`).
+- L2: `ActivityTrail.cs`' `AssistantBackedUpACourse` and `SectionMenuBackedUpACourse` comments, and `AssistantBackup`'s, say no size.
+- L3: `ReferenceImport.cs` discards the byte count (`var (made, _)`) with a comment saying why.
+- L4: `contracts/README.md` backups row re-derived: `pruneCases`, `deleteCases`, 5 + 3; the 2026-09-25 paragraph notes sizeCases' removal.
+- L5 (file name) and L6 (the import's seconds) left, as directed.
+
+Must-fail rows added to `vm-tools/guest/785-no-size-w-mustfail.json` (ASCII, each `old` counted once): R5 Section menu line gains "1.0 MB" and R6 the assistant's line gains "(1.0 MB)" and R7 the import trail gains `Size(1000)`: `NoTrailLineNamesASize` red; R8 the import row gains `ReferenceImport.Size(1000)`: `NoScreenNamesABackupsSize` red; R9 `ReferenceImport.Wording` gains `"courseSizeOnWindows" = "{size}"`: `TheImportSaysNoSize` red.
+
+Runs, VM B (`vm-tools/guest/785b7fix-classes.ps1`), at 8088753f3: app (Debug and Release), UI test project and tests built, 0 errors; NoBackupShowsASizeTests 4/4, SubjectMenuLayoutContractTests 7/7, DialogTitleScanTests 7/7, UndoWriterScanTests 5/5, NamedGapLedgerTests 8/8, ReferenceImportTests 21/21 (52 of 52). The new guards are green on this branch because the sizes are already gone; their red is the must-fail rows R5 to R9, for the clerk.
