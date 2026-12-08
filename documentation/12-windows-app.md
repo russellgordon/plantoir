@@ -7280,8 +7280,8 @@ zip directory reader (`System.IO.Compression.ZipArchive` lists entries
 without unpacking them; its `LastWriteTime` is the recorded local time);
 the record's `leftOutOnPurpose`; the engine, not the door, decides
 `keepsWhatWasReplaced`; a settle that keeps files says `keptWhatWasInTheFolder` or
-`keptWhatTheArchiveMayNotHold`; and the size beside Backups counts kept
-folders (`backups.keptFoldersCounted`, `wording.keptFoldersTake`).
+`keptWhatTheArchiveMayNotHold`; and no backup shows a size
+any more (`backups.keptFoldersCounted` and `wording.keptFoldersTake` are gone from the contract).
 `documentation/09-mac-app.md` → "Round four" says what was measured and
 rejected.
 
