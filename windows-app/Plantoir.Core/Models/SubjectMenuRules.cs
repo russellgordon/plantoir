@@ -201,7 +201,9 @@ public static class SubjectMenuRules
         // Course: with a section selected these act on its course.
         if (isCourseOrSection)
         {
-            enabled.Add(Item.CopyAPage);
+            // A Rename folder of the course holds Copy a Page (#1067); a
+            // preview or an open assistant (StructuralHold) does not.
+            if (!situation.FolderRenameUnderWay) enabled.Add(Item.CopyAPage);
             if (isLive && !situation.StructuralHold)
             {
                 enabled.Add(Item.AddSection);
@@ -245,7 +247,9 @@ public static class SubjectMenuRules
             // on #457's implementation review).
             if (isLive && !situation.HasSchedule) enabled.Add(Item.ScheduleDeploy);
             if (isLive && situation.HasSchedule) enabled.Add(Item.CancelScheduledDeploy);
-            if (isLive && !situation.Deploying)
+            // Get Ready, its Undo and the links checklist wait for a deploy
+            // and for a Rename folder of the course (#1067).
+            if (isLive && !situation.Deploying && !situation.FolderRenameUnderWay)
             {
                 enabled.Add(Item.GetReadyForTheStartOfTheYear);
                 if (situation.HasStartOfYearUndo) enabled.Add(Item.UndoGettingReady);
