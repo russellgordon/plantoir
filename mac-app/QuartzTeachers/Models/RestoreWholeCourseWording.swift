@@ -61,6 +61,20 @@ nonisolated enum RestoreWholeCourseWording {
              + "Close it there, then restore again."
     }
 
+    static func notRestoredTitle(course: String) -> String {
+        return ""
+    }
+
+    static func safetyCopyBlockedByAnOpenFile(course: String, name: String) -> String {
+        return ""
+    }
+
+    static let tryAgainButton: String = ""
+
+    static func safetyCopyBlockedByAnOpenFileAssistant(course: String, name: String) -> String {
+        return ""
+    }
+
     static func notEnoughSpace(course: String, size: String) -> String {
         return "\(course) was left as it was, because the disk it is on does not have room for the restore. "
              + "About \(size) more free space is needed."

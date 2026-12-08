@@ -526,6 +526,13 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         XCTAssertEqual(RestoreWholeCourseWording.anEarlierRestoreDidNotFinish(course: "ICS3U"), try filled("anEarlierRestoreDidNotFinish"))
         XCTAssertEqual(RestoreWholeCourseWording.unfinishedOnAnotherComputer(course: "ICS3U"), try filled("unfinishedOnAnotherComputer"))
         XCTAssertEqual(RestoreWholeCourseWording.leftAsItWasInUse(course: "ICS3U", name: "index.md"), try filled("leftAsItWasInUse", name: "index.md"))
+        // #873 R5m, Russell's ruling 5 of 2026-12-07 and his answer to the
+        // brief's question 1: the safety copy refused because a file is open
+        // in another program, letter for letter.
+        XCTAssertEqual(RestoreWholeCourseWording.notRestoredTitle(course: "ICS3U"), try filled("notRestoredTitle"))
+        XCTAssertEqual(RestoreWholeCourseWording.safetyCopyBlockedByAnOpenFile(course: "ICS3U", name: "notes.md"), try filled("safetyCopyBlockedByAnOpenFile", name: "notes.md"))
+        XCTAssertEqual(RestoreWholeCourseWording.tryAgainButton, try filled("tryAgainButton"))
+        XCTAssertEqual(RestoreWholeCourseWording.safetyCopyBlockedByAnOpenFileAssistant(course: "ICS3U", name: "notes.md"), try filled("safetyCopyBlockedByAnOpenFileAssistant", name: "notes.md"))
         XCTAssertEqual(RestoreWholeCourseWording.notEnoughSpace(course: "ICS3U", size: "1.2 GB"), try filled("notEnoughSpace", size: "1.2 GB"))
         XCTAssertEqual(RestoreWholeCourseWording.ranOutOfSpace(course: "ICS3U"), try filled("ranOutOfSpace"))
         XCTAssertEqual(RestoreWholeCourseWording.stoppedPartWay(course: "ICS3U", keptAt: keptAt), try filled("stoppedPartWay"))
