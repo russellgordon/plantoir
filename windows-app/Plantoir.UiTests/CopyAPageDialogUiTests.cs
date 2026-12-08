@@ -35,10 +35,14 @@ public class CopyAPageDialogUiTests
             string dir = Path.Combine(coursesDir, code);
             Directory.CreateDirectory(Path.Combine(dir, "Concepts"));
             Directory.CreateDirectory(Path.Combine(dir, "section1"));
+            // The destination's second shared folder is the one the #1067 W2
+            // row renames, so "Concepts" is still there to copy into after.
+            var shared = code == Destination ? new JsonArray("Concepts", "Extras") : new JsonArray("Concepts");
+            if (code == Destination) Directory.CreateDirectory(Path.Combine(dir, "Extras"));
             var config = new JsonObject
             {
                 ["course_code"] = code, ["course_name"] = code,
-                ["shared_folders"] = new JsonArray("Concepts"), ["per_section_folders"] = new JsonArray("All Classes"),
+                ["shared_folders"] = shared, ["per_section_folders"] = new JsonArray("All Classes"),
                 ["shared_files"] = new JsonArray(), ["per_section_files"] = new JsonArray(),
                 ["num_sections"] = 1, ["section_numbers"] = new JsonArray(1),
             };
@@ -195,9 +199,10 @@ public class CopyAPageDialogUiTests
             Assert.True(Retry.WhileFalse(() => EnabledOrFalse(Copy()), patience).Result, "Copy is offered once a page is chosen");
             Assert.Null(FirstIn(second, cf => cf.ByName(sentence)));
 
-            // Window 1: Rename… on the destination's shared folder; the rename is now held.
+            // Window 1: Rename… on the destination's second shared folder (not the
+            // one the dialog copies into); the rename is now held.
             app.SelectCourse(Destination);
-            app.Find("rename:Concepts", "Rename Concepts…").AsButton().Invoke();
+            app.Find("rename:Extras", "Rename Extras…").AsButton().Invoke();
             app.Find("renameFolderDialog", "the Rename folder sheet");
             app.Find("renameField", "the new name").AsTextBox().Text = "Ideas";
             var renameButton = Retry.WhileNull(() =>
