@@ -252,11 +252,14 @@ final class NoBackupShowsASizeTests: XCTestCase {
             for fileName in fileNames {
                 words = words.replacingOccurrences(of: fileName, with: "")
             }
+            // "restore" holds "store" but names no way pictures are kept.
+            words = words.replacingOccurrences(of: "restore", with: "")
             for word in forbiddenWords where words.localizedCaseInsensitiveContains(word) {
                 findings.append("\"\(word)\" in: \(line)")
             }
         }
         XCTAssertEqual(lines.count, 16, "A line function was not called")
+        XCTAssertEqual(findings, [], findings.joined(separator: "\n"))
     }
 
     /// A sweep that kept everything because something it keeps for backups
@@ -286,7 +289,6 @@ final class NoBackupShowsASizeTests: XCTestCase {
         XCTAssertFalse(ActivityTrail.sweptLineIsWritten(filesDeleted: 0, leftoversRemoved: 0))
         XCTAssertTrue(ActivityTrail.sweptLineIsWritten(filesDeleted: 1, leftoversRemoved: 0))
         XCTAssertTrue(ActivityTrail.sweptLineIsWritten(filesDeleted: 0, leftoversRemoved: 1))
-        XCTAssertEqual(findings, [], findings.joined(separator: "\n"))
     }
 
     // MARK: - No reference door shows a course's size (785b-7)

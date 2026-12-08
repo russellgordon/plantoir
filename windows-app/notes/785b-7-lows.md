@@ -56,3 +56,20 @@ Mac, `xlock.sh`, `-derivedDataPath .dd`, at a634a2fd5: AssistBackupOffTheMainAct
 4. Every Windows test that reads a changed line is green by reading or held by name: yes, by reading; no new hold.
 5. T1 to T3 red: yes.
 6. No edge case built: yes.
+
+## Review 2 fixes (fixer, 2026-12-08)
+
+Findings: `vm-tools/briefs/2026-12-08-785b-7-9-review-2.md`. Tests first 2ed9b0b3e (did not compile: it names `ActivityTrail.sweptLineIsWritten`, which the fix adds; the new and widened asserts were not run red separately), fix 4e94194f5.
+
+- MEDIUM 1: `sharedMediaKeptWords` names no folder or file inside what Plantoir keeps. `.aListCouldNotBeRead` and `.theStoreCouldNotBeRead` (whatever their name: `lists/…json`, `lists`, `files/<ab>`, `_backups/<code>`, `pending`, or the system's words, which can name `.shared-media`) both write "removed no pictures: something Plantoir keeps for backups could not be read". `.aBackupCouldNotBeRead` keeps the backup's FILE name. `testNoTrailLineNamesASizeOrHowPicturesAreKept` now feeds the real shapes and also forbids "small backup", "files/", "_backups", "pending", ".json"; a new test pins the exact sentence. Contract `carries` of `shared backup Media swept` says the same. **Awaiting Russell:** naming no part means a problem report no longer says which part could not be read (the parked question below); built to "say only that something could not be read".
+  - Side effect: the kept line is written once per working folder per LINE per run (`kept()` keys on the line text), so two different unreadable parts now write one line, not two. Bounded and true; no test counted them apart.
+- MEDIUM 2: `WholeCourseRestore.DidNotGoAhead.mediaNotPutBack` is now "the backup's pictures could not be put back" (it is used when the list names pictures and none can be found); `course restore left as it was` `carries` in `shared-rules.json` says the same; the new test scans that line.
+- LOW 1: the sweep writes its line only when pictures or leftovers went (`ActivityTrail.sweptLineIsWritten(filesDeleted:leftoversRemoved:)`, tested); the event's `why` says so.
+- LOW 2: `backup Media not found` `carries`: "could be found neither among the pictures Plantoir keeps for backups nor in the course's current Media".
+- LOW 3: no action (noted in the review).
+
+Windows: no file changed. No Windows test or ledger row reads a changed value (Windows does not write `mediaNotPutBack`'s phrase; the three shared-Media events stay held by `Reason912`; no Windows test reads a `carries` or a `why`).
+
+Parked: a sweep that could not read a part of what Plantoir keeps: should the trail name which part (useful in a problem report) or only say that something could not be read? (Built to the second, as directed.)
+
+Runs (review 2 fixes, Mac, `xlock.sh`, own derived data): the eleven classes once: 253 tests, 1 failure, in the new scan itself ("store" inside "restore" in the refused restore's line); the scan now drops "restore" before checking. `NoBackupShowsASizeTests` then alone: 9 tests, 0 failures. Per class in that run: 18, 9 (the one red), 33, 22, 11, 32, 9, 67, 10, 30 (xcodebuild order). The tests-first commit also misplaced one assert (fixed in the same commit as the "restore" change).
