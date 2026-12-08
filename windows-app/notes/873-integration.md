@@ -50,3 +50,15 @@ Sweep fixes (2026-12-07, after window D's sweep, head d1aa4d254):
 - Finding 8: `CourseRestorer`'s test seams (`FreeSpaceForTests`, `WhileRestoringTheWholeCourse`, `WhileArchiving`, `HoldTheArchiveForTestsUntil`, `JustAfterTheArchive`) and their four call sites are behind `#if DEBUG`; `HoldTheArchiveForTestsUntil` stays `public` because its caller is the app's own Debug block (the app is not an InternalsVisibleTo friend); no script builds the tests in Release. `RestoreSettle.Seams` left as it was (passed in, internal).
 - VM A, d1aa4d254: WholeCourseRestoreInTheBackgroundTests 11/11, NamedGapLedgerTests 8/8, ContractTests (filter `~ContractTests`) 1654/1655 (the one is #1034's `EveryQuestionTheMacDeployLauncherAsksIsGuardedAtTheTopLevel`), RestoreWholeCourseContractTests 128/128, DialogTitleScanTests 7/7, UI WholeCourseRestoreUiTests 6/6.
 - Left for Russell: findings 6 (link-skipping walks) and 7 (sentences in code, `notEnoughSpace` size), and the `{REASON}` edge case of an entry landing outside its folder.
+
+## day08 R merge
+
+`day08/integration-873-R` = `origin/day07/integration-873` (9715977fc) with `origin/issue/873-R10m-another-computer-check-again` (7f91791b1) merged, merge commit f542b29db, no conflicts. Built in VM A: app build exit 0, test build exit 0. Classes `RestoreWholeCourseContractTests`, `RestoreSettleTests`, `NamedGapLedgerTests`: 183 passed of 188, 5 red (all in the expected list):
+
+1. `RestoreSettleTests.EverySettleCaseThisPieceOwns(row: 7)`, RestoreSettleTests.cs:150. Expected "ICS3U is as it was before the restore. So...", actual "A restore that did not finish had set som..." (setAsideFilesKept, R2w).
+2. `RestoreSettleTests.TheSentencesAreTheContracts(key: "setAsideFilesKept")`, RestoreSettleTests.cs:1079. Same texts (R2w).
+3. `RestoreSettleTests.TheSentencesAreTheContracts(key: "unfinishedOnAnotherComputer")`, RestoreSettleTests.cs:1079. Expected "ICS3U is being restored on another comput...", actual "A restore of ICS3U was started on another..." (R10w).
+4. `RestoreSettleTests.AnotherComputersUnfinishedRestoreIsSaidOnceAndNothingMoves`, RestoreSettleTests.cs:782. Same reworded sentence (R10w).
+5. `RestoreWholeCourseContractTests.EveryOtherWordingKeyIsHeldByName`, RestoreWholeCourseContractTests.cs:492 (new keys not yet held, R1w/R2w/R3w/R5w).
+
+Not red, though the order listed it as expected: every `NamedGapLedgerTests` test passed. No red outside the expected list.
