@@ -572,6 +572,9 @@ class WorkspaceModel {
     /// `backupProblem` at the next reading, cleared with it.
     var setAsideFoldersShown: [URL] = []
 
+    /// Tests first (#873 R10m): not yet set.
+    var offersCheckAgain: Bool = false
+
     /// That alert's title, naming the act that failed — "Could not back up
     /// ICS3U", "Could not delete the backup" — set beside every
     /// `backupProblem` (#457, the HIG sweep: it said "Could not do that",
@@ -2187,6 +2190,15 @@ class WorkspaceModel {
             return nil
         }
         return ToolchainReadiness.shared.reasonToWait(workspaceURL)
+    }
+
+    /// Tests first (#873 R10m): does nothing yet.
+    func checkAgainWhenTheAlertCloses() {
+    }
+
+    /// Tests first (#873 R10m): closes only.
+    func closeBackupProblem() {
+        backupProblem = nil
     }
 
     /// File ▸ Reload Courses: the one routine reload that retries a

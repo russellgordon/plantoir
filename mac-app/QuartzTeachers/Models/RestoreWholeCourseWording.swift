@@ -214,6 +214,11 @@ nonisolated enum RestoreWholeCourseWording {
     /// (`shared-rules.json` → `workingFolderPathBar`'s reveal action).
     static let showSetAsideFolderButton: String = "Show in Finder"
 
+    /// The second button of the alert that says another computer's restore
+    /// has not finished (#873 R10m, ruling 10). Tests first: not yet the
+    /// contract's words.
+    static let checkAgainButton: String = ""
+
     static let setAsideFilesKeptCourseUnknown: String =
         "A course is as it was before the restore. Some files the restore had moved out of the way were "
         + "kept as well, in a folder named \"Files a restore set aside\" in a course's backups. "

@@ -639,6 +639,37 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         XCTAssertNotNil(wording["showSetAsideFolderButtonOnWindows"] as? String, "Windows has its own words")
     }
 
+    // MARK: - Functions: another computer's restore, and Check Again (#873 R10m, ruling 10)
+
+    /// Russell's sentence of 2026-12-07 (ruling 10), letter for letter, is
+    /// the contract's and the Swift copy's; it says no likely cause.
+    @MainActor
+    func testUnfinishedOnAnotherComputerIsRussellsSentence() throws {
+        let block: [String: Any] = try RestoreWholeCourseContractTests.block()
+        let wording: [String: Any] = try XCTUnwrap(block["wording"] as? [String: Any])
+        let template: String = try XCTUnwrap(wording["unfinishedOnAnotherComputer"] as? String)
+        XCTAssertEqual(
+            template,
+            "{CODE} is being restored on another computer that shares this folder, and the restore has not finished yet. "
+                + "{CODE} will appear here when it has. If {CODE} does not appear, open Plantoir on the other computer "
+                + "and leave it open until the restore finishes."
+        )
+        XCTAssertEqual(
+            RestoreWholeCourseWording.unfinishedOnAnotherComputer(course: "ICS3U"),
+            template.replacingOccurrences(of: "{CODE}", with: "ICS3U")
+        )
+    }
+
+    /// The alert's second button there: the contract's words, the same
+    /// "Check Again" the app already says for a button that looks again.
+    @MainActor
+    func testCheckAgainButtonIsTheContractsWords() throws {
+        let block: [String: Any] = try RestoreWholeCourseContractTests.block()
+        let wording: [String: Any] = try XCTUnwrap(block["wording"] as? [String: Any])
+        XCTAssertEqual(wording["checkAgainButton"] as? String, RestoreWholeCourseWording.checkAgainButton)
+        XCTAssertEqual(RestoreWholeCourseWording.checkAgainButton, "Check Again")
+    }
+
     // MARK: - Functions: the contract
 
     static func block() throws -> [String: Any] {

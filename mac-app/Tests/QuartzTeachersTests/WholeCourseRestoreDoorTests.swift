@@ -527,6 +527,105 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
         XCTAssertEqual(revealed, [carried])
     }
 
+    // MARK: - Functions: Check Again on another computer's restore (#873 R10m, ruling 10)
+
+    /// (a) The alert that says another computer's restore has not finished
+    /// offers Check Again beside OK, and the mark goes with the alert.
+    func testAnotherComputersRestoreAlertOffersCheckAgain() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try WholeCourseRestoreDoorTests.unfinishedElsewhere(fixture)
+
+        workspace.reloadCourses()
+
+        XCTAssertEqual(workspace.backupProblem, RestoreWholeCourseWording.unfinishedOnAnotherComputer(course: "ICS3U"))
+        XCTAssertTrue(workspace.offersCheckAgain, "Check Again is beside OK")
+        workspace.backupProblem = nil
+        XCTAssertFalse(workspace.offersCheckAgain, "cleared with the alert")
+    }
+
+    /// (b) The guard: an alert that says only this computer's didNotFinish
+    /// does not offer Check Again; its buttons are as before.
+    func testDidNotFinishAloneDoesNotOfferCheckAgain() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try StagedRestore.make(fixture, phase: .swapping, movesMade: 2)
+
+        workspace.reloadCourses()
+
+        XCTAssertNotNil(workspace.backupProblem, "the alert is shown")
+        XCTAssertFalse(workspace.offersCheckAgain, "OK alone")
+    }
+
+    /// (c) Check Again after the other computer has finished (its record
+    /// gone, the course's settings back): the look is File ▸ Reload
+    /// Courses, so ICS3U is in the sidebar, and nothing more is said.
+    func testCheckAgainAfterTheOtherComputerFinishedShowsTheCourse() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let settings: Data = try Data(contentsOf: fixture.courseURL.appendingPathComponent("course_config.json"))
+        let staged: StagedRestore = try WholeCourseRestoreDoorTests.unfinishedElsewhere(fixture)
+        workspace.reloadCourses()
+        XCTAssertNil(WholeCourseRestoreDoorTests.course("ICS3U", in: workspace), "missing while unfinished")
+
+        // The other computer finishes: its settings are in the course
+        // folder and its record is gone.
+        try settings.write(to: fixture.courseURL.appendingPathComponent("course_config.json"))
+        try FileManager.default.removeItem(at: staged.stagingURL)
+        workspace.checkAgainWhenTheAlertCloses()
+        workspace.closeBackupProblem()
+
+        XCTAssertNotNil(WholeCourseRestoreDoorTests.course("ICS3U", in: workspace), "ICS3U appears")
+        XCTAssertNil(workspace.backupProblem, workspace.backupProblem ?? "")
+    }
+
+    /// (d) Russell's answer to question 1: Check Again while the other
+    /// computer's restore is still unfinished shows the same alert again,
+    /// with Check Again, and ICS3U stays out of the sidebar.
+    func testCheckAgainWhileStillUnfinishedShowsTheSameAlertAgain() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try WholeCourseRestoreDoorTests.unfinishedElsewhere(fixture)
+        workspace.reloadCourses()
+        let first: String? = workspace.backupProblem
+        let firstTitle: String = workspace.backupProblemTitle
+
+        workspace.checkAgainWhenTheAlertCloses()
+        workspace.closeBackupProblem()
+
+        XCTAssertEqual(workspace.backupProblem, first)
+        XCTAssertEqual(workspace.backupProblemTitle, firstTitle)
+        XCTAssertTrue(workspace.offersCheckAgain)
+        XCTAssertNil(WholeCourseRestoreDoorTests.course("ICS3U", in: workspace))
+        // OK, by contrast, closes it, and the next reading of this opening
+        // does not say it again.
+        workspace.closeBackupProblem()
+        workspace.reloadCourses()
+        XCTAssertNil(workspace.backupProblem, "OK does not look again")
+    }
+
+    /// (e) The order the window runs: Check Again's action first, then the
+    /// alert's closing (the binding's set(false), `closeBackupProblem`).
+    /// What the look says is written after the closing has cleared the
+    /// alert, so the closing never clears it.
+    func testWhatCheckAgainsLookSaysOutlivesTheClosing() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try WholeCourseRestoreDoorTests.unfinishedElsewhere(fixture)
+        workspace.reloadCourses()
+
+        workspace.checkAgainWhenTheAlertCloses()
+        XCTAssertNotNil(workspace.backupProblem, "the action alone does not close the alert")
+        workspace.closeBackupProblem()
+
+        XCTAssertEqual(workspace.backupProblem, RestoreWholeCourseWording.unfinishedOnAnotherComputer(course: "ICS3U"))
+    }
+
     // MARK: - Functions: what the teacher is told (785b-6b)
 
     /// Some of a small backup's pictures could not be found: the restore
@@ -630,6 +729,16 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
             return course
         }
         return nil
+    }
+
+    /// Another computer's restore of ICS3U, a day old and cut short with
+    /// the course's settings moved out, as in
+    /// `testAnotherComputersUnfinishedRestoreIsSaidOncePerOpening`.
+    static func unfinishedElsewhere(_ fixture: WholeCourseFixture) throws -> StagedRestore {
+        return try StagedRestore.make(
+            fixture, phase: .swapping, movesMade: 2, computer: "ANOTHER-COMPUTER",
+            writtenAt: Date().addingTimeInterval(-86_400)
+        )
     }
 
     /// How many times `sentence` appears in `text`.
