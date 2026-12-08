@@ -204,9 +204,117 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
 
         let shown: String = try XCTUnwrap(workspace.backupProblem, "the alert is shown")
         XCTAssertTrue(shown.contains(RestoreWholeCourseWording.didNotFinish(course: "ICS3U")), shown)
-        XCTAssertTrue(shown.contains("A restore that did not finish had set some files aside."), shown)
+        XCTAssertTrue(shown.contains(RestoreWholeCourseWording.setAsideFilesKept(course: "ICS3U")), shown)
         XCTAssertTrue(shown.hasSuffix("\n\n" + RestoreWholeCourseWording.didNotFinishCause), shown)
         XCTAssertEqual(WholeCourseRestoreDoorTests.timesSaid(RestoreWholeCourseWording.didNotFinishCause, in: shown), 1)
+    }
+
+    // MARK: - Functions: files a restore set aside (#873 R2m, ruling 2)
+
+    /// A folder with no record, two days old, whose unpack names ICS3U:
+    /// the teacher reads the approved four sentences for ICS3U, no path,
+    /// and the folder they name is where the files are.
+    func testSetAsideFilesAreToldInTheApprovedWordsForTheCourse() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let staging: URL = try WholeCourseRestoreDoorTests.unrecordedFolder(in: fixture, unpackOf: "ICS3U")
+
+        workspace.reloadCourses()
+
+        let shown: String = try XCTUnwrap(workspace.backupProblem, "the alert is shown")
+        XCTAssertTrue(shown.contains(RestoreWholeCourseWording.setAsideFilesKept(course: "ICS3U")), shown)
+        XCTAssertFalse(shown.contains("/"), shown)
+        XCTAssertFalse(shown.contains("_backups"), shown)
+        XCTAssertFalse(shown.contains(".internal"), shown)
+        XCTAssertFalse(shown.contains(staging.lastPathComponent), shown)
+        let shelf: URL = fixture.coursesDirectoryURL.appendingPathComponent("_backups/ICS3U")
+        let kept: URL = try XCTUnwrap(WholeCourseRestoreDoorTests.onlyItem(in: shelf, startingWith: "Files a restore set aside "))
+        XCTAssertEqual(
+            try Data(contentsOf: kept.appendingPathComponent("as-it-was/section2/page.md")), Data("tonight's marking\n".utf8)
+        )
+    }
+
+    /// Ruling 2, question 1: no course can be told from the folder. The
+    /// message says "a course" in place of ABC; the files are in the
+    /// backups folder itself.
+    func testSetAsideFilesOfNoKnownCourseSayACourse() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try WholeCourseRestoreDoorTests.unrecordedFolder(in: fixture, unpackOf: nil)
+
+        workspace.reloadCourses()
+
+        let shown: String = try XCTUnwrap(workspace.backupProblem, "the alert is shown")
+        XCTAssertTrue(shown.contains(RestoreWholeCourseWording.setAsideFilesKeptCourseUnknown), shown)
+        XCTAssertFalse(shown.contains("/"), shown)
+        XCTAssertFalse(shown.contains("ICS3U"), shown)
+        let shelf: URL = fixture.coursesDirectoryURL.appendingPathComponent("_backups")
+        let kept: URL = try XCTUnwrap(WholeCourseRestoreDoorTests.onlyItem(in: shelf, startingWith: "Files a restore set aside "))
+        XCTAssertTrue(RestoreSwap.itemExists(at: kept.appendingPathComponent("as-it-was/section2/page.md")))
+    }
+
+    /// Ruling 2, question 2: a kept folder of this computer's own record
+    /// keeps its name "ABC before a restore" and the date, and the
+    /// message names that folder. (On the Mac a record that does not read
+    /// is left alone, so this is asked of the sentence directly.)
+    func testSetAsideFilesOfThisComputersRecordNameItsOwnFolder() throws {
+        let outcome: RestoreSettle.Settled = RestoreSettle.Settled(
+            course: "ICS3U", backup: "ICS3U.zip", from: RestoreSwap.Source.backups, found: "swapping", action: .keep,
+            says: .setAsideFilesKept, keptAt: "courses/_backups/ICS3U/ICS3U before a restore 2026-12-07_031500",
+            holdsSomethingToOpen: true, newcomersKeptAt: nil
+        )
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+
+        let said: String? = WholeCourseRestore.sentence(for: outcome, coursesDirectoryURL: fixture.coursesDirectoryURL)
+
+        XCTAssertEqual(said, RestoreWholeCourseWording.setAsideFilesKeptBeforeARestore(course: "ICS3U"))
+    }
+
+    /// The guard: a kept folder holding no file at all, only hidden empty
+    /// folders, says nothing about files set aside.
+    func testSetAsideFolderHoldingNoFileSaysNothing() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let staging: URL = RestoreSwap.restoringFolder(fixture.coursesDirectoryURL).appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(
+            at: staging.appendingPathComponent("as-it-was/.obsidian"), withIntermediateDirectories: true
+        )
+        let twoDaysAgo: Date = Date().addingTimeInterval(-2 * 86_400)
+        try FileManager.default.setAttributes([.modificationDate: twoDaysAgo], ofItemAtPath: staging.path)
+
+        workspace.reloadCourses()
+
+        let shown: String = workspace.backupProblem ?? ""
+        XCTAssertFalse(shown.contains("Files a restore set aside"), shown)
+    }
+
+    /// A staging folder with no record, two days old, holding a section's
+    /// set-aside page, and (when a code is given) an unpack of that course.
+    static func unrecordedFolder(in fixture: WholeCourseFixture, unpackOf course: String?) throws -> URL {
+        let staging: URL = RestoreSwap.restoringFolder(fixture.coursesDirectoryURL).appendingPathComponent(UUID().uuidString)
+        if let course {
+            try WholeCourseFixture.write("{}", to: staging.appendingPathComponent("backup/\(course)/course_config.json"))
+        }
+        try WholeCourseFixture.write("tonight's marking\n", to: staging.appendingPathComponent("as-it-was/section2/page.md"))
+        let twoDaysAgo: Date = Date().addingTimeInterval(-2 * 86_400)
+        try FileManager.default.setAttributes([.modificationDate: twoDaysAgo], ofItemAtPath: staging.path)
+        return staging
+    }
+
+    /// The one item in a folder whose name starts so, or nil.
+    static func onlyItem(in folder: URL, startingWith prefix: String) throws -> URL? {
+        var found: [URL] = []
+        for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) where name.hasPrefix(prefix) {
+            found.append(folder.appendingPathComponent(name))
+        }
+        if found.count != 1 {
+            return nil
+        }
+        return found[0]
     }
 
     /// The same in the M-e shape: added after a problem already showing,

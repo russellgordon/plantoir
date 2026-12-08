@@ -148,7 +148,7 @@ final class RestoreRecoveryTests: XCTestCase {
         let said: [String] = WholeCourseRestore.settleUnfinishedRestores(in: fixture.coursesDirectoryURL)
 
         XCTAssertEqual(said.count, 1)
-        XCTAssertTrue(said[0].hasPrefix("A restore that did not finish had set some files aside."), said[0])
+        XCTAssertTrue(said[0].hasPrefix(RestoreWholeCourseWording.setAsideFilesKept(course: "ICS3U")), said[0])
         XCTAssertEqual(try fixture.everythingKept()["as-it-was/section2/page.md"], Data("tonight's marking\n".utf8),
                        "the only copy of a section's latest edits is kept, never removed by age alone")
         XCTAssertEqual(fixture.leftInRestoring(), 0)

@@ -536,7 +536,17 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         // #873 R1m, Russell's ruling 1: the likely cause, letter for letter.
         XCTAssertEqual(RestoreWholeCourseWording.didNotFinishCause, try filled("didNotFinishCause"))
         XCTAssertEqual(RestoreWholeCourseWording.newcomersKept(course: "ICS3U", keptAt: keptAt), try filled("newcomersKept"))
-        XCTAssertEqual(RestoreWholeCourseWording.setAsideFilesKept(keptAt: keptAt), try filled("setAsideFilesKept"))
+        // #873 R2m, Russell's ruling 2 and his answers to its two questions:
+        // the approved words, the course's code for ABC, no path.
+        XCTAssertEqual(RestoreWholeCourseWording.setAsideFilesKept(course: "ICS3U"), try filled("setAsideFilesKept"))
+        XCTAssertEqual(RestoreWholeCourseWording.setAsideFilesKeptCourseUnknown, try filled("setAsideFilesKeptCourseUnknown"))
+        XCTAssertEqual(
+            RestoreWholeCourseWording.setAsideFilesKeptBeforeARestore(course: "ICS3U"), try filled("setAsideFilesKeptBeforeARestore")
+        )
+        for key in ["setAsideFilesKept", "setAsideFilesKeptCourseUnknown", "setAsideFilesKeptBeforeARestore"] {
+            let template: String = try XCTUnwrap(wording[key] as? String, key)
+            XCTAssertFalse(template.contains("{KEPT}"), "\(key) names no path")
+        }
         XCTAssertEqual(RestoreWholeCourseWording.anotherRestoreUnderWay(course: "ICS3U"), try filled("anotherRestoreUnderWay"))
         XCTAssertEqual(RestoreWholeCourseWording.restoredTitle(course: "ICS3U"), try filled("restoredTitle"))
         XCTAssertEqual(RestoreWholeCourseWording.keptWhatWasInTheFolder(course: "ICS3U", keptAt: keptAt), try filled("keptWhatWasInTheFolder"))

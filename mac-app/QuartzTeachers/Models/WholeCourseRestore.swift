@@ -748,7 +748,7 @@ enum WholeCourseRestore {
             }
         case .setAsideFilesKept:
             if let keptAt = outcome.keptAt, outcome.holdsSomethingToOpen {
-                sentence = RestoreWholeCourseWording.setAsideFilesKept(keptAt: keptAt)
+                sentence = RestoreWholeCourseWording.setAsideFilesKept(course: keptAt)
             }
         case .keptWhatWasInTheFolder:
             if let keptAt = outcome.keptAt {

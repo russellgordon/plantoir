@@ -167,9 +167,15 @@ nonisolated enum RestoreWholeCourseWording {
         return "Files made in \(course) while the restore was unfinished are in the folder \"\(keptAt)\" inside your working folder."
     }
 
-    static func setAsideFilesKept(keptAt: String) -> String {
+    static func setAsideFilesKept(course: String) -> String {
         return "A restore that did not finish had set some files aside. Nothing was deleted: they are in the "
-             + "folder \"\(keptAt)\" inside your working folder."
+             + "folder \"\(course)\" inside your working folder."
+    }
+
+    static let setAsideFilesKeptCourseUnknown: String = setAsideFilesKept(course: "")
+
+    static func setAsideFilesKeptBeforeARestore(course: String) -> String {
+        return setAsideFilesKept(course: course)
     }
 
     static func anotherRestoreUnderWay(course: String) -> String {
