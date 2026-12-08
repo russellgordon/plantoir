@@ -53,6 +53,9 @@ public sealed class CopyAPageDialog
     private readonly List<Course> _destinations;
     private readonly List<string> _offered;
     private readonly string _workspacePath;
+    // The window that shows the dialog: its closing lets go of the rename
+    // notice too (a window closed with the dialog up raises no dialog Closed).
+    private readonly Window _owner;
     private readonly CoursePageCopy.Session _session;
     private readonly ContentDialog _dialog;
     private Stage _stage = Stage.Ask;
@@ -76,9 +79,10 @@ public sealed class CopyAPageDialog
 
     private static string Say(string key, params (string, string)[] fills) => CopyPageWording.Say(key, fills);
 
-    private CopyAPageDialog(Course source, IEnumerable<Course> courses, string workspacePath)
+    private CopyAPageDialog(Course source, IEnumerable<Course> courses, string workspacePath, Window owner)
     {
         _source = source;
+        _owner = owner;
         _workspacePath = workspacePath;
         _destinations = CoursePageCopy.Destinations(source, courses);
         _offered = CoursePageCopy.Offered(source);
@@ -102,9 +106,12 @@ public sealed class CopyAPageDialog
         // #1067 W2: the first stage follows a Rename folder's claim as it
         // begins and ends, in any window: the event is raised on the thread
         // that changed the claim, so the note is redrawn on the dialog's own.
-        // Let go on close (the event is static).
+        // Let go on close (the event is static): the dialog's own, and the
+        // window's, which is the one a window closed with the dialog up and
+        // the marketing capture's dialog (never closed by itself) reach.
         CourseActivity.FolderRenameChanged += FolderRenameChanged;
-        _dialog.Closed += (_, _) => CourseActivity.FolderRenameChanged -= FolderRenameChanged;
+        _dialog.Closed += (_, _) => LetGo();
+        _owner.Closed += OwnerClosed;
         _dialog.PrimaryButtonClick += async (_, args) =>
         {
             var deferral = args.GetDeferral();
@@ -153,6 +160,15 @@ public sealed class CopyAPageDialog
     }
 
     private void FolderRenameChanged() => _dialog.DispatcherQueue.TryEnqueue(RefreshAsk);
+
+    private void OwnerClosed(object sender, WindowEventArgs args) => LetGo();
+
+    /// <summary>Lets go of the rename notice and of the window's close; safe to call twice.</summary>
+    private void LetGo()
+    {
+        CourseActivity.FolderRenameChanged -= FolderRenameChanged;
+        _owner.Closed -= OwnerClosed;
+    }
 
     /// <summary>A page as the picker lists it: grouped by folder, folder first.</summary>
     private static string Shown(string relative) => relative.Replace("/", " › ")[..^3];
@@ -463,14 +479,14 @@ public sealed class CopyAPageDialog
     /// Shows the dialog for one source course. Its refusals answer before
     /// anything is touched and record nothing; a copy writes one trail line.
     /// </summary>
-    public static async Task ShowAsync(Course source, IEnumerable<Course> courses, string workspacePath,
+    public static async Task ShowAsync(Course source, IEnumerable<Course> courses, string workspacePath, Window owner,
                                        Func<ContentDialog, Task<ContentDialogResult?>> show)
     {
-        var ui = new CopyAPageDialog(source, courses, workspacePath);
+        var ui = new CopyAPageDialog(source, courses, workspacePath, owner);
         // Let go of the rename notice however the show ends, even if the
         // dialog never opened (Closed is then never raised).
         try { await show(ui._dialog); }
-        finally { CourseActivity.FolderRenameChanged -= ui.FolderRenameChanged; }
+        finally { ui.LetGo(); }
     }
 
     /// <summary>
@@ -483,15 +499,15 @@ public sealed class CopyAPageDialog
     /// destination), so the scene refuses rather than photographing the wrong
     /// sheet. The dialog is shown by the caller and never closes itself.
     /// </summary>
-    public static ContentDialog? StagedForCapture(Course source, IEnumerable<Course> courses, string workspacePath,
+    public static ContentDialog? StagedForCapture(Course source, IEnumerable<Course> courses, string workspacePath, Window owner,
                                                   string pageTitle, string destinationCode)
     {
-        var ui = new CopyAPageDialog(source, courses, workspacePath);
+        var ui = new CopyAPageDialog(source, courses, workspacePath, owner);
         string? page = ui._offered.FirstOrDefault(p =>
             Path.GetFileNameWithoutExtension(p).Equals(pageTitle, StringComparison.OrdinalIgnoreCase));
         int destination = ui._destinations.FindIndex(c =>
             ReferenceCourse.ShownCode(c).Equals(destinationCode, StringComparison.OrdinalIgnoreCase));
-        if (page is null || destination < 0) return null;
+        if (page is null || destination < 0) { ui.LetGo(); return null; }
         ui._destination.SelectedIndex = destination;
         ui._chosenPage = page;
         ui._picker.Text = Shown(page);
