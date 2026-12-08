@@ -118,6 +118,16 @@ struct CopyPageSheet: View {
 
     /// Why Copy is not available right now, or nil.
     var refusal: String? {
+        // The source's rename is asked FIRST (#1067): a course whose folders
+        // are being moved may read as having no pages, and the rename is
+        // asked first everywhere (`CourseActivity.structuralHoldReason`).
+        if let workspaceURL = workspace.workspaceURL {
+            if let sourceRefusal = CopyPageSheet.whyTheSourceWaits(
+                workspacePath: workspaceURL.path, source: source
+            ) {
+                return sourceRefusal
+            }
+        }
         if picker.pages.isEmpty {
             return CopyPageWording.thisCourseHasNoPagesToCopy(
                 course: sourceFacts?.displayName ?? source.displayCode
@@ -412,6 +422,9 @@ struct CopyPageSheet: View {
     /// are being moved. No deploy question: a deploy only reads the course,
     /// and so does Copy a Page.
     static func whyTheSourceWaits(workspacePath: String, source: Course) -> String? {
+        if CourseActivity.courseIsRenamingAFolder(folderPath: workspacePath, courseCode: source.code) {
+            return CourseActivity.folderRenameIsUnderWay(course: source.displayCode)
+        }
         return nil
     }
 
