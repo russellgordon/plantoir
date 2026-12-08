@@ -12,8 +12,8 @@ namespace Plantoir.UiTests;
 /// a Rename folder held by the Debug build's
 /// <c>--rename-folder-holds-its-plan-for-tests</c> holds the course, a second
 /// window on the folder greys Course ▸ Copy a Page from This Course… and
-/// Section ▸ Get Ready for the Start of the Year…, Undo Getting Ready and
-/// Publish Pages That Links Lead To… (each one that was live before), and each
+/// Classes ▸ Get Ready for the Start of the Year… and Section ▸ Undo Getting
+/// Ready and Publish Pages That Links Lead To… (each one that was live before), and each
 /// is as it was once the rename ends, with no reselect. Every wait is on an
 /// element's state; the release file is created however the test ends.
 /// </summary>
@@ -25,7 +25,8 @@ public sealed class RenameFolderGreysTheMenuBarUiTests : IDisposable
     private const string Code = "RFG3U";
     private const string HoldArgument = "--rename-folder-holds-its-plan-for-tests";
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
-    private static readonly string[] SectionItems = { "sectionGetReady", "sectionUndoGettingReady", "sectionPublishPagesLinksLeadTo" };
+    private static readonly string[] SectionItems = { "sectionUndoGettingReady", "sectionPublishPagesLinksLeadTo" };
+    private static readonly string[] ClassesItems = { "classesGetReady" };
 
     private readonly string _releaseFolder = Path.Combine(Path.GetTempPath(), "plantoir-ui-rename-menubar-" + Guid.NewGuid().ToString("N"));
     private DrivenApp? _app;
@@ -128,6 +129,7 @@ public sealed class RenameFolderGreysTheMenuBarUiTests : IDisposable
         // Before.
         Select(second!, "sidebar-" + Code + "-section1");
         var sectionBefore = Read(second!, "Section", SectionItems);
+        foreach (var pair in Read(second!, "Classes", ClassesItems)) sectionBefore[pair.Key] = pair.Value;
         Select(second!, "sidebar-" + Code);
         var courseBefore = Read(second!, "Course", new[] { "courseCopyAPage" });
         Assert.True(courseBefore["courseCopyAPage"], "Copy a Page is greyed before any rename");
@@ -151,8 +153,9 @@ public sealed class RenameFolderGreysTheMenuBarUiTests : IDisposable
         var courseDuring = Read(second!, "Course", new[] { "courseCopyAPage" });
         Select(second!, "sidebar-" + Code + "-section1");
         var sectionDuring = Read(second!, "Section", SectionItems);
+        foreach (var pair in Read(second!, "Classes", ClassesItems)) sectionDuring[pair.Key] = pair.Value;
         Assert.False(courseDuring["courseCopyAPage"], "Copy a Page stayed live while the rename runs");
-        foreach (string id in SectionItems)
+        foreach (string id in sectionDuring.Keys)
             Assert.False(sectionDuring[id], $"{id} stayed live while the rename runs (before: {Shown(sectionBefore)})");
 
         // The rename ends; the section is still selected: no reselect.
@@ -165,6 +168,7 @@ public sealed class RenameFolderGreysTheMenuBarUiTests : IDisposable
         bool sectionBack = Retry.WhileFalse(() =>
         {
             sectionAfter = Read(secondAfter!, "Section", SectionItems);
+            foreach (var pair in Read(secondAfter!, "Classes", ClassesItems)) sectionAfter[pair.Key] = pair.Value;
             return Shown(sectionAfter) == Shown(sectionBefore);
         }, Patience).Result;
         Assert.True(sectionBack, $"Section menu after: {Shown(sectionAfter)}; before: {Shown(sectionBefore)}");
@@ -172,7 +176,7 @@ public sealed class RenameFolderGreysTheMenuBarUiTests : IDisposable
         Assert.True(Retry.WhileFalse(() => Read(secondAfter!, "Course", new[] { "courseCopyAPage" })["courseCopyAPage"], Patience).Result,
                     "Copy a Page never came back after the rename");
         // What was seen, for the notes (a failing line prints it).
-        Assert.True(sectionBefore["sectionGetReady"],
+        Assert.True(sectionBefore["classesGetReady"],
                     $"SEEN (not a fault of the rename): Get Ready was greyed before the rename; Section before: {Shown(sectionBefore)}; during: {Shown(sectionDuring)}");
     }
 }
