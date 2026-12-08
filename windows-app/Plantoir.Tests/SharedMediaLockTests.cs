@@ -67,6 +67,7 @@ public sealed class SharedMediaLockTests : IDisposable
     [Fact]
     public void ASharedHolderWaitsForTheSweep()
     {
+        Directory.CreateDirectory(Path.GetDirectoryName(LockPath)!);   // a sweep never makes the store's folder
         SharedMediaLock sweep = SharedMediaLock.ExclusiveIfFree(LockPath)!;
         Assert.NotNull(sweep);
         using var queued = new ManualResetEventSlim(false);

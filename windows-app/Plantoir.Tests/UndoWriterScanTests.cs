@@ -143,6 +143,8 @@ public sealed class UndoWriterScanTests
         ["Plantoir.Core/Scripting/ProblemReportBuilder.cs"] = (5, "notAStep: a problem report and its zip, built outside every course"),
         ["Plantoir.Core/Scripting/ScriptRunner.cs"] = (1, W8 + " (runs every launcher for the window through powershell.exe, seen since W4's review, LOW 3: preview.ps1's preflight rewrites course_config.json and setup.ps1 makes a course; a deploy it runs is not counted, rulings 17 and 18)"),
         ["Plantoir.Core/Scripting/ProblemReportStore.cs"] = (3, "notAStep: problem reports' records, outside every course"),
+        ["Plantoir.Core/SharedMedia/SharedMediaFiles.cs"] = (6, "notAStep: a small backup's copy of a Media file kept once in the hidden store under courses/_backups, never a teacher's page (the mac's SharedMediaStore writes outside Undo, #912 W4)"),
+        ["Plantoir.Core/SharedMedia/SharedMediaLock.cs"] = (3, "notAStep: the hidden store's own lock file under courses/_backups (#912 W4)"),
         ["Plantoir.Core/Undo/FolderIdentityFile.cs"] = (6, "door: a working folder's courses/.internal/folder-id, made the first time a step is recorded there"),
         ["Plantoir.Core/Undo/UndoJournal.cs"] = (3, "door: the list itself, outside every working folder"),
         ["Plantoir.Core/Undo/UndoJournalWriter.cs"] = (6, "door: the list's segments and content"),
