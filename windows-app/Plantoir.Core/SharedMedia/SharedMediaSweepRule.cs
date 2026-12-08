@@ -120,15 +120,264 @@ public static class SharedMediaSweepRule
 
     // ---- Stored properties ---------------------------------------------------------
 
-    public static readonly TimeSpan PendingHonouredFor = TimeSpan.Zero;
-    public static readonly TimeSpan UndoHonouredFor = TimeSpan.Zero;
-    public static readonly TimeSpan UnneededFor = TimeSpan.Zero;
-    public static readonly TimeSpan UnneededForWhenShared = TimeSpan.Zero;
-    public static readonly TimeSpan FutureAllowed = TimeSpan.Zero;
-    public static readonly TimeSpan LeftoverAge = TimeSpan.Zero;
+    /// <summary>How long a pending list, a finished backup's pending list, and a backup's list whose zip is not here, are honoured: a day (<c>honoured.pendingListHours</c>, <c>listWithoutItsZipHours</c>).</summary>
+    public static readonly TimeSpan PendingHonouredFor = TimeSpan.FromHours(24);
+
+    /// <summary>How long a step on the Undo list keeps its pictures: 61 days (<c>honoured.undoListDays</c>).</summary>
+    public static readonly TimeSpan UndoHonouredFor = TimeSpan.FromDays(61);
+
+    /// <summary>How long a file must have been found unneeded before it is deleted, when only this computer writes to the store (<c>honoured.unneededBeforeDeletedHours</c>).</summary>
+    public static readonly TimeSpan UnneededFor = TimeSpan.FromHours(24);
+
+    /// <summary>The same once another computer has written to the store: fourteen days (<c>honoured.unneededBeforeDeletedWhenSharedDays</c>).</summary>
+    public static readonly TimeSpan UnneededForWhenShared = TimeSpan.FromDays(14);
+
+    /// <summary>How far ahead of this computer's clock a written moment may be before it is counted from first sight (<c>honoured.futureAllowedHours</c>).</summary>
+    public static readonly TimeSpan FutureAllowed = TimeSpan.FromHours(24);
+
+    /// <summary>How old a crash's leftover must be, by its own date, before it goes (<c>honoured.leftoverHours</c>).</summary>
+    public static readonly TimeSpan LeftoverAge = TimeSpan.FromHours(24);
 
     // ---- Functions -----------------------------------------------------------------
 
-    /// <summary>Not yet written: the tests-first commit's stub, so the tests compile and fail.</summary>
-    public static Decision Decide(Inputs inputs) => throw new NotImplementedException();
+    /// <summary>Decides the sweep. Pure: reads nothing but <paramref name="inputs"/>.</summary>
+    public static Decision Decide(Inputs inputs)
+    {
+        foreach (var backup in inputs.Backups)
+        {
+            if (backup.Checksums is null)
+            {
+                return KeepingEverything(new KeptEverything(KeptEverythingReason.ABackupCouldNotBeRead, backup.Name), inputs);
+            }
+        }
+        if (inputs.UnreadableListFiles.Count > 0)
+        {
+            return KeepingEverything(new KeptEverything(KeptEverythingReason.AListCouldNotBeRead, inputs.UnreadableListFiles[0]), inputs);
+        }
+
+        bool shared = inputs.SharedWithAnotherComputer || inputs.AnotherComputersSweepRecordIsThere;
+        var firstSeen = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
+        var needed = new HashSet<string>(StringComparer.Ordinal);
+        var listFilesToRemove = new List<string>();
+
+        foreach (var backup in inputs.Backups)
+        {
+            if (backup.Checksums is not null)
+            {
+                needed.UnionWith(backup.Checksums);
+            }
+            if (backup.Host is not null && backup.Host != inputs.ThisComputer)
+            {
+                shared = true;
+            }
+        }
+        foreach (var list in inputs.ListsWithoutTheirZips)
+        {
+            if (list.Host is not null && list.Host != inputs.ThisComputer)
+            {
+                shared = true;
+            }
+            DateTimeOffset written = HonouredFrom(list.WrittenAt, list.Host, list.FileName, inputs, firstSeen);
+            if (IsYounger(PendingHonouredFor, written, inputs.Now))
+            {
+                needed.UnionWith(list.Checksums);
+            }
+            else
+            {
+                listFilesToRemove.Add(list.FileName);
+            }
+        }
+        foreach (var seen in inputs.Holds)
+        {
+            if (seen.Hold.Host != inputs.ThisComputer)
+            {
+                shared = true;
+            }
+            if (HoldIsHonoured(seen, inputs, firstSeen))
+            {
+                needed.UnionWith(seen.Hold.Checksums);
+            }
+            else
+            {
+                listFilesToRemove.Add(seen.FileName);
+            }
+        }
+
+        TimeSpan wait = shared ? UnneededForWhenShared : UnneededFor;
+        var entriesToDelete = new List<string>();
+        var unneededSince = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
+        foreach (var entry in inputs.StoreEntries)
+        {
+            if (entry.Checksum is not null && needed.Contains(entry.Checksum))
+            {
+                continue;
+            }
+            if (entry.Checksum is null && !entry.IsUnfinishedCopy)
+            {
+                continue;
+            }
+            if (!inputs.UnneededSince.TryGetValue(entry.RelativePath, out DateTimeOffset firstFound))
+            {
+                unneededSince[entry.RelativePath] = inputs.Now;
+                continue;
+            }
+            // A moment in this computer's future is a clock that was wrong
+            // when it was written: start again from now, which only ever
+            // keeps a file longer.
+            if (firstFound > inputs.Now)
+            {
+                unneededSince[entry.RelativePath] = inputs.Now;
+                continue;
+            }
+            if (inputs.Now - firstFound >= wait)
+            {
+                entriesToDelete.Add(entry.RelativePath);
+            }
+            else
+            {
+                unneededSince[entry.RelativePath] = firstFound;
+            }
+        }
+
+        var leftoversToRemove = new List<string>();
+        foreach (var leftover in inputs.Leftovers)
+        {
+            if (inputs.Now - leftover.Modified > LeftoverAge)
+            {
+                leftoversToRemove.Add(leftover.Path);
+            }
+        }
+
+        entriesToDelete.Sort(StringComparer.Ordinal);
+        listFilesToRemove.Sort(StringComparer.Ordinal);
+        leftoversToRemove.Sort(StringComparer.Ordinal);
+        return new Decision
+        {
+            KeptEverything = null,
+            EntriesToDelete = entriesToDelete,
+            ListFilesToRemove = listFilesToRemove,
+            UnneededSince = unneededSince,
+            SharedWithAnotherComputer = shared,
+            ListsFirstSeen = firstSeen,
+            LeftoversToRemove = leftoversToRemove,
+        };
+    }
+
+    /// <summary>
+    /// The moment a list's age is counted from: its own written moment, or,
+    /// when that is more than a day ahead of this computer's clock, the moment
+    /// this computer first saw it (recorded in <paramref name="firstSeen"/>), a
+    /// first sight in this computer's future counting as now (<see cref="FirstSight"/>).
+    /// </summary>
+    internal static DateTimeOffset Moment(DateTimeOffset written, string fileName, Inputs inputs, Dictionary<string, DateTimeOffset> firstSeen)
+    {
+        if (written - inputs.Now <= FutureAllowed)
+        {
+            return written;
+        }
+        DateTimeOffset seen = FirstSight(fileName, inputs);
+        firstSeen[fileName] = seen;
+        return seen;
+    }
+
+    /// <summary>
+    /// When this computer first saw a list, as its sweep record says, or now
+    /// for a list not seen before. A recorded first sight in this computer's
+    /// future is a clock that was wrong when it was written: it is replaced
+    /// by now (the mac's 785b-1, #785 F1). The one place a first sight is
+    /// read for a moment.
+    /// </summary>
+    private static DateTimeOffset FirstSight(string fileName, Inputs inputs)
+    {
+        if (!inputs.ListsFirstSeen.TryGetValue(fileName, out DateTimeOffset recorded))
+        {
+            return inputs.Now;
+        }
+        if (recorded > inputs.Now)
+        {
+            return inputs.Now;
+        }
+        return recorded;
+    }
+
+    /// <summary>
+    /// A pending list being written is honoured for a day from its moment
+    /// (<see cref="HonouredFrom"/>), and after that while the process that
+    /// wrote it still runs on this computer. A FINISHED backup's pending list
+    /// is honoured for a day after it finished, whatever runs. An Undo list is
+    /// honoured for 61 days, whoever wrote it.
+    /// </summary>
+    internal static bool HoldIsHonoured(HoldSeen seen, Inputs inputs, Dictionary<string, DateTimeOffset> firstSeen)
+    {
+        switch (seen.Hold.Kind)
+        {
+            case SharedMediaHoldKind.Undo:
+            {
+                DateTimeOffset written = Moment(seen.Hold.WrittenAt, seen.FileName, inputs, firstSeen);
+                return IsYounger(UndoHonouredFor, written, inputs.Now);
+            }
+            default:
+            {
+                if (seen.Hold.FinishedAt is DateTimeOffset finished)
+                {
+                    DateTimeOffset finishedMoment = HonouredFrom(finished, seen.Hold.Host, seen.FileName, inputs, firstSeen);
+                    return IsYounger(PendingHonouredFor, finishedMoment, inputs.Now);
+                }
+                DateTimeOffset written = HonouredFrom(seen.Hold.WrittenAt, seen.Hold.Host, seen.FileName, inputs, firstSeen);
+                if (IsYounger(PendingHonouredFor, written, inputs.Now))
+                {
+                    return true;
+                }
+                return seen.Hold.Host == inputs.ThisComputer && seen.WriterIsRunningHere;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The moment a pending list, or a backup's list whose zip is not here, is
+    /// honoured from. For a list ANOTHER computer wrote (or one that does not
+    /// say), the LATER of its own moment and when this computer first saw it,
+    /// recorded in <paramref name="firstSeen"/>; a list this computer wrote
+    /// keeps its own moment (<see cref="Moment"/>). A moment more than a day
+    /// ahead counts from first sight.
+    /// </summary>
+    internal static DateTimeOffset HonouredFrom(DateTimeOffset written, string? host, string fileName, Inputs inputs, Dictionary<string, DateTimeOffset> firstSeen)
+    {
+        if (host == inputs.ThisComputer)
+        {
+            return Moment(written, fileName, inputs, firstSeen);
+        }
+        DateTimeOffset seen = FirstSight(fileName, inputs);
+        firstSeen[fileName] = seen;
+        if (written - inputs.Now > FutureAllowed)
+        {
+            return seen;
+        }
+        if (written > seen)
+        {
+            return written;
+        }
+        return seen;
+    }
+
+    /// <summary>True when less than <paramref name="limit"/> has passed since <paramref name="writtenAt"/>, and for a moment in the future.</summary>
+    internal static bool IsYounger(TimeSpan limit, DateTimeOffset writtenAt, DateTimeOffset now)
+    {
+        return now - writtenAt < limit;
+    }
+
+    /// <summary>Nothing deleted, nothing removed, and this computer's record left as it was, so a sweep that could not see everything changes nothing.</summary>
+    internal static Decision KeepingEverything(KeptEverything why, Inputs inputs)
+    {
+        return new Decision
+        {
+            KeptEverything = why,
+            EntriesToDelete = [],
+            ListFilesToRemove = [],
+            UnneededSince = inputs.UnneededSince,
+            SharedWithAnotherComputer = inputs.SharedWithAnotherComputer,
+            ListsFirstSeen = inputs.ListsFirstSeen,
+            LeftoversToRemove = [],
+        };
+    }
 }
