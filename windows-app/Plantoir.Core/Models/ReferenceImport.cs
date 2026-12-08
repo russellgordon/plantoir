@@ -309,7 +309,8 @@ public static class ReferenceImport
             try
             {
                 var clock = System.Diagnostics.Stopwatch.StartNew();
-                var (made, bytes) = ImportOne(request, folderName, staging, destination, index + 1, requests.Count, progress, stop);
+                // The byte count ImportOne returns is not written: no line names a size (785b-7).
+                var (made, _) = ImportOne(request, folderName, staging, destination, index + 1, requests.Count, progress, stop);
                 ActivityTrail.Note(ActivityTrail.Event.CourseImportedForReference,
                     TrailLine(made, sourceFolderName, request.Course.AddOns)
                     + $" ({clock.Elapsed.TotalSeconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} s)");
@@ -369,8 +370,8 @@ public static class ReferenceImport
 
     /// <summary>
     /// <c>imported ICS4U for reference from ICS 2025 as ICS4U-2025 — 2025–26, 2 sections</c>;
-    /// the caller adds the size and the time it took, so real-world copy speeds
-    /// come back in problem reports (NTFS has no clone: this is a real copy).
+    /// the caller adds the time it took, never a size (785b-7), so real-world
+    /// copy times come back in problem reports (NTFS has no clone: this is a real copy).
     /// </summary>
     public static string TrailLine(ReferenceCopier.Made made, string sourceFolderName, ObsidianAddOns.Found addOns) =>
         $"imported {made.ShownCode} for reference from {sourceFolderName} as {made.FolderName} — " +

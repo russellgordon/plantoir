@@ -541,12 +541,15 @@ public sealed partial class SidebarPane : UserControl
         var desired = new List<SidebarRow>();
         foreach (var item in Workspace.BackupItems)
         {
-            if (!byId.TryGetValue(item.Id, out var row))
+            // A row is made again when its tooltip changes, as the Archived rows
+            // are: the class noun it names follows the course (Classes or Meetings).
+            string subtitle = item.SubtitleFor(Workspace.ClassNounOf(item.CourseCode));
+            if (!byId.TryGetValue(item.Id, out var row) || row.Tooltip != subtitle)
                 row = new SidebarRow
                 {
                     Title = item.Title,
                     Glyph = RestoreGlyph,
-                    Tooltip = item.SubtitleFor(Workspace.ClassNounOf(item.CourseCode)),
+                    Tooltip = subtitle,
                     Selection = new SidebarSelection.BackupEntry(item.Id),
                     AutomationId = $"backup-{Path.GetFileName(item.FilePath)}",
                 };

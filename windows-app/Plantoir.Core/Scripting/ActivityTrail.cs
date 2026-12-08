@@ -164,8 +164,8 @@ public static class ActivityTrail
         /// </summary>
         HowITeachPageStarted,
         /// <summary>
-        /// The assistant zipped a course: the backup's file name, its size in
-        /// MB and how long it took in seconds, one decimal each — or that it
+        /// The assistant zipped a course: the backup's file name and how long
+        /// it took in seconds, one decimal, never its size (785b-7) — or that it
         /// could not, and why (#360, mac #351). One line per REAL zip; the
         /// conversation's copy reused by a later write writes nothing.
         /// </summary>
@@ -706,8 +706,8 @@ public static class ActivityTrail
         RanFromAMenu,
         /// <summary>
         /// The copy the Section menu saves before EVERY change it makes (#489):
-        /// the backup's FILE NAME (<c>_menu-section&lt;N&gt;</c>), its size and
-        /// seconds; or that it could not, and why. Answers "where did this zip
+        /// the backup's FILE NAME (<c>_menu-section&lt;N&gt;</c>) and seconds, never
+        /// its size (785b-7); or that it could not, and why. Answers "where did this zip
         /// come from" and "why did Publish take ten seconds".
         /// </summary>
         SectionMenuBackedUpACourse,

@@ -3506,8 +3506,8 @@ public sealed partial class AssistWorkspace
     /// <summary>
     /// The one door every assistant zip goes through — the conversation's first
     /// copy, back_up_course, and getting a section ready — so each REAL zip
-    /// leaves one <c>assistant backed up a course</c> line with its file name,
-    /// size and time (#360, mac #351): "the window hung after I approved" and
+    /// leaves one <c>assistant backed up a course</c> line with its file name
+    /// and time, never its size (785b-7) (#360, mac #351): "the window hung after I approved" and
     /// "where did this zip come from" were unanswerable before it. A failed
     /// copy is never remembered, and says why.
     /// </summary>
