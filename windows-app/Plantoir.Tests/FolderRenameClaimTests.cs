@@ -285,7 +285,7 @@ public sealed class FolderRenameClaimTests : IDisposable
         CourseRestorer.WhileRestoringTheWholeCourse = () => heldDuring = CourseActivity.CourseIsBeingRestored(Folder, "ICS3U");
         var missing = new BackupItem("ICS3U", DateTime.Now, Path.Combine(_root, "no such backup.zip"));
 
-        Assert.ThrowsAny<Exception>(() => CourseRestorer.RestoreWholeCourse(missing, null, coursesDirectory));
+        Assert.ThrowsAny<Exception>(() => CourseRestorer.RestoreWholeCourse(missing, null, coursesDirectory).GetAwaiter().GetResult());
 
         Assert.True(heldDuring, "held while it ran");
         Assert.False(CourseActivity.CourseIsBeingRestored(Folder, "ICS3U"), "given back when it threw");

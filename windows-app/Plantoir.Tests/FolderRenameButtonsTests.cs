@@ -117,20 +117,20 @@ public sealed class FolderRenameButtonsTests : IDisposable
     [Fact]
     public void PreviewAndDeploySayTheRenameAfterNotReadyAndBeforeTheBuildElsewhere()
     {
-        var preview = SectionButtons.Preview(running: false, busy: false, building: true, notReady: null, renamingAFolder: true, courseCode: "ICS3U");
+        var preview = SectionButtons.Preview(running: false, busy: false, building: true, notReady: null, renamingAFolder: true, copying: false, courseCode: "ICS3U");
         Assert.False(preview.Enabled);
         Assert.Equal(MenuReason, preview.Tip);
         Assert.Equal(MenuReason, preview.HelpText);
 
-        var deploy = SectionButtons.Deploy(deployUnderWay: false, building: true, notReady: null, renamingAFolder: true, courseCode: "ICS3U");
+        var deploy = SectionButtons.Deploy(deployUnderWay: false, building: true, notReady: null, renamingAFolder: true, copying: false, courseCode: "ICS3U");
         Assert.False(deploy.Enabled);
         Assert.Equal(MenuReason, deploy.Tip);
         Assert.Equal(MenuReason, deploy.HelpText);
 
-        var notReady = SectionButtons.Deploy(deployUnderWay: false, building: false, notReady: "not ready", renamingAFolder: true, courseCode: "ICS3U");
+        var notReady = SectionButtons.Deploy(deployUnderWay: false, building: false, notReady: "not ready", renamingAFolder: true, copying: false, courseCode: "ICS3U");
         Assert.Equal("not ready", notReady.Tip);
 
-        var free = SectionButtons.Deploy(deployUnderWay: false, building: false, notReady: null, renamingAFolder: false, courseCode: "ICS3U");
+        var free = SectionButtons.Deploy(deployUnderWay: false, building: false, notReady: null, renamingAFolder: false, copying: false, courseCode: "ICS3U");
         Assert.True(free.Enabled);
         Assert.Equal(SectionButtons.DeployOrdinaryHelp, free.Tip);
         Assert.Equal("", free.HelpText);
@@ -139,12 +139,12 @@ public sealed class FolderRenameButtonsTests : IDisposable
     [Fact]
     public void PreviewStaysEnabledWhileAPreviewRunsDuringARename()
     {
-        var running = SectionButtons.Preview(running: true, busy: true, building: false, notReady: null, renamingAFolder: true, courseCode: "ICS3U");
+        var running = SectionButtons.Preview(running: true, busy: true, building: false, notReady: null, renamingAFolder: true, copying: false, courseCode: "ICS3U");
         Assert.True(running.Enabled);
         Assert.Equal(SectionButtons.StopPreviewHelp, running.Tip);
         Assert.Equal("", running.HelpText);
 
-        var idle = SectionButtons.Preview(running: false, busy: false, building: false, notReady: null, renamingAFolder: true, courseCode: "ICS3U");
+        var idle = SectionButtons.Preview(running: false, busy: false, building: false, notReady: null, renamingAFolder: true, copying: false, courseCode: "ICS3U");
         Assert.False(idle.Enabled);
     }
 
@@ -193,7 +193,8 @@ public sealed class FolderRenameButtonsTests : IDisposable
     public void AllBackupsRestoreIsDisabledWhileTheChosenBackupsCourseIsRenamingAFolder()
     {
         string sidebar = ViewSource("Views", "SidebarPane.xaml.cs");
-        Assert.Contains("restoreItem.IsEnabled = Chosen() is [var one] && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode);", sidebar);
+        // And while a copy of the course is made or a question asked (RestoreWaits, 873-9b; 873-9d1 scope 3).
+        Assert.Contains("restoreItem.IsEnabled = Chosen() is [var one] && !RestoreWaits(one.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode);", sidebar);
         Assert.DoesNotContain("restoreItem.IsEnabled = count == 1;", sidebar);
     }
 

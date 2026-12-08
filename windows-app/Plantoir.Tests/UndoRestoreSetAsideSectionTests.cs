@@ -20,7 +20,7 @@ namespace Plantoir.Tests;
 /// taken out (vm-tools/guest/899-w8c-3b1-mustfail.json).
 /// </summary>
 [Collection(SharedActivityState.Name)]
-public sealed class UndoRestoreSetAsideSectionTests : IDisposable
+public sealed partial class UndoRestoreSetAsideSectionTests : IDisposable
 {
     private const string Code = UndoScribe.ThisCourse;
     private const string DayOne = "courses/TST1O/section1/All Classes/Unit 1, Day 1.md";

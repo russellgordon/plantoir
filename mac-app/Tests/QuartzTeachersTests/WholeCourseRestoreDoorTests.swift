@@ -156,7 +156,224 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
 
         workspace.reloadCourses()
 
-        XCTAssertEqual(workspace.backupProblem, "SHOWING ALREADY\n\n" + RestoreWholeCourseWording.didNotFinish(course: "ICS3U"))
+        XCTAssertEqual(
+            workspace.backupProblem,
+            "SHOWING ALREADY\n\n" + RestoreWholeCourseWording.didNotFinish(course: "ICS3U")
+                + "\n\n" + RestoreWholeCourseWording.didNotFinishCause
+        )
+    }
+
+    // MARK: - Functions: the likely cause, said once at the end (#873 R1m)
+
+    /// Russell's ruling 1 (2026-12-07): one unfinished restore of this
+    /// computer, settled at the next reading, ends the alert with the
+    /// likely cause, once, after a blank line.
+    func testOneSettledRestoreEndsWithTheLikelyCauseOnce() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try StagedRestore.make(fixture, phase: .swapping, movesMade: 2)
+
+        workspace.reloadCourses()
+
+        let shown: String = try XCTUnwrap(workspace.backupProblem, "the alert is shown")
+        XCTAssertEqual(workspace.backupProblemTitle, RestoreWholeCourseWording.didNotFinishTitle)
+        XCTAssertEqual(
+            shown,
+            RestoreWholeCourseWording.didNotFinish(course: "ICS3U") + "\n\n" + RestoreWholeCourseWording.didNotFinishCause
+        )
+        XCTAssertEqual(WholeCourseRestoreDoorTests.timesSaid(RestoreWholeCourseWording.didNotFinishCause, in: shown), 1)
+    }
+
+    /// Two folders settled in one reading: the cause is said once, at the
+    /// very end, never once per folder.
+    func testTwoSettledFoldersSayTheLikelyCauseOnceAtTheEnd() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try StagedRestore.make(fixture, phase: .swapping, movesMade: 2)
+        // A second folder with no record, two days old, holding files set
+        // aside: settled as setAsideFilesKept (RestoreSettle.decide).
+        let staging: URL = RestoreSwap.restoringFolder(fixture.coursesDirectoryURL).appendingPathComponent(UUID().uuidString)
+        try WholeCourseFixture.write("{}", to: staging.appendingPathComponent("backup/ICS3U/course_config.json"))
+        try WholeCourseFixture.write("tonight's marking\n", to: staging.appendingPathComponent("as-it-was/section2/page.md"))
+        let twoDaysAgo: Date = Date().addingTimeInterval(-2 * 86_400)
+        try FileManager.default.setAttributes([.modificationDate: twoDaysAgo], ofItemAtPath: staging.path)
+
+        workspace.reloadCourses()
+
+        let shown: String = try XCTUnwrap(workspace.backupProblem, "the alert is shown")
+        XCTAssertTrue(shown.contains(RestoreWholeCourseWording.didNotFinish(course: "ICS3U")), shown)
+        XCTAssertTrue(shown.contains(RestoreWholeCourseWording.setAsideFilesKept(course: "ICS3U")), shown)
+        XCTAssertTrue(shown.hasSuffix("\n\n" + RestoreWholeCourseWording.didNotFinishCause), shown)
+        XCTAssertEqual(WholeCourseRestoreDoorTests.timesSaid(RestoreWholeCourseWording.didNotFinishCause, in: shown), 1)
+    }
+
+    // MARK: - Functions: files a restore set aside (#873 R2m, ruling 2)
+
+    /// A folder with no record, two days old, whose unpack names ICS3U:
+    /// the teacher reads the approved four sentences for ICS3U, no path,
+    /// and the folder they name is where the files are.
+    func testSetAsideFilesAreToldInTheApprovedWordsForTheCourse() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let staging: URL = try WholeCourseRestoreDoorTests.unrecordedFolder(in: fixture, unpackOf: "ICS3U")
+
+        workspace.reloadCourses()
+
+        let shown: String = try XCTUnwrap(workspace.backupProblem, "the alert is shown")
+        XCTAssertTrue(shown.contains(RestoreWholeCourseWording.setAsideFilesKept(course: "ICS3U")), shown)
+        XCTAssertFalse(shown.contains("/"), shown)
+        XCTAssertFalse(shown.contains("_backups"), shown)
+        XCTAssertFalse(shown.contains(".internal"), shown)
+        XCTAssertFalse(shown.contains(staging.lastPathComponent), shown)
+        let shelf: URL = fixture.coursesDirectoryURL.appendingPathComponent("_backups/ICS3U")
+        let kept: URL = try XCTUnwrap(WholeCourseRestoreDoorTests.onlyItem(in: shelf, startingWith: "Files a restore set aside "))
+        XCTAssertEqual(
+            try Data(contentsOf: kept.appendingPathComponent("as-it-was/section2/page.md")), Data("tonight's marking\n".utf8)
+        )
+    }
+
+    /// Ruling 2, question 1: no course can be told from the folder. The
+    /// message says "a course" in place of ABC; the files are in the
+    /// backups folder itself.
+    func testSetAsideFilesOfNoKnownCourseSayACourse() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try WholeCourseRestoreDoorTests.unrecordedFolder(in: fixture, unpackOf: nil)
+
+        workspace.reloadCourses()
+
+        let shown: String = try XCTUnwrap(workspace.backupProblem, "the alert is shown")
+        XCTAssertTrue(shown.contains(RestoreWholeCourseWording.setAsideFilesKeptCourseUnknown), shown)
+        XCTAssertFalse(shown.contains("/"), shown)
+        XCTAssertFalse(shown.contains("ICS3U"), shown)
+        let shelf: URL = fixture.coursesDirectoryURL.appendingPathComponent("_backups")
+        let kept: URL = try XCTUnwrap(WholeCourseRestoreDoorTests.onlyItem(in: shelf, startingWith: "Files a restore set aside "))
+        XCTAssertTrue(RestoreSwap.itemExists(at: kept.appendingPathComponent("as-it-was/section2/page.md")))
+    }
+
+    /// Ruling 2, question 2: a kept folder of this computer's own record
+    /// keeps its name "ABC before a restore" and the date, and the
+    /// message names that folder. (On the Mac a record that does not read
+    /// is left alone, so this is asked of the sentence directly.)
+    func testSetAsideFilesOfThisComputersRecordNameItsOwnFolder() throws {
+        let outcome: RestoreSettle.Settled = RestoreSettle.Settled(
+            course: "ICS3U", backup: "ICS3U.zip", from: RestoreSwap.Source.backups, found: "swapping", action: .keep,
+            says: .setAsideFilesKept, keptAt: "courses/_backups/ICS3U/ICS3U before a restore 2026-12-07_031500",
+            holdsSomethingToOpen: true, newcomersKeptAt: nil
+        )
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+
+        let said: String? = WholeCourseRestore.sentence(for: outcome, coursesDirectoryURL: fixture.coursesDirectoryURL)
+
+        XCTAssertEqual(said, RestoreWholeCourseWording.setAsideFilesKeptBeforeARestore(course: "ICS3U"))
+    }
+
+    /// The guard: a kept folder holding no file at all, only hidden empty
+    /// folders, says nothing about files set aside.
+    func testSetAsideFolderHoldingNoFileSaysNothing() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let staging: URL = RestoreSwap.restoringFolder(fixture.coursesDirectoryURL).appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(
+            at: staging.appendingPathComponent("as-it-was/.obsidian"), withIntermediateDirectories: true
+        )
+        let twoDaysAgo: Date = Date().addingTimeInterval(-2 * 86_400)
+        try FileManager.default.setAttributes([.modificationDate: twoDaysAgo], ofItemAtPath: staging.path)
+
+        workspace.reloadCourses()
+
+        let shown: String = workspace.backupProblem ?? ""
+        XCTAssertFalse(shown.contains("Files a restore set aside"), shown)
+    }
+
+    /// A staging folder with no record, two days old, holding a section's
+    /// set-aside page, and (when a code is given) an unpack of that course.
+    static func unrecordedFolder(in fixture: WholeCourseFixture, unpackOf course: String?) throws -> URL {
+        let staging: URL = RestoreSwap.restoringFolder(fixture.coursesDirectoryURL).appendingPathComponent(UUID().uuidString)
+        if let course {
+            try WholeCourseFixture.write("{}", to: staging.appendingPathComponent("backup/\(course)/course_config.json"))
+        }
+        try WholeCourseFixture.write("tonight's marking\n", to: staging.appendingPathComponent("as-it-was/section2/page.md"))
+        let twoDaysAgo: Date = Date().addingTimeInterval(-2 * 86_400)
+        try FileManager.default.setAttributes([.modificationDate: twoDaysAgo], ofItemAtPath: staging.path)
+        return staging
+    }
+
+    /// Each folder's path with links resolved, so a temporary folder reached
+    /// through /var and through /private/var compare equal.
+    static func paths(_ folders: [URL]) -> [String] {
+        var result: [String] = []
+        for folder in folders {
+            result.append(folder.resolvingSymlinksInPath().standardizedFileURL.path)
+        }
+        return result
+    }
+
+    /// The one item in a folder whose name starts so, or nil.
+    static func onlyItem(in folder: URL, startingWith prefix: String) throws -> URL? {
+        var found: [URL] = []
+        for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) where name.hasPrefix(prefix) {
+            found.append(folder.appendingPathComponent(name))
+        }
+        if found.count != 1 {
+            return nil
+        }
+        return found[0]
+    }
+
+    /// The same in the M-e shape: added after a problem already showing,
+    /// under that problem's title, the cause once, after the settle's
+    /// sentences.
+    func testTheLikelyCauseEndsWhatIsAddedToAProblemAlreadyShowing() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try StagedRestore.make(fixture, phase: .swapping, movesMade: 2)
+        workspace.backupProblemTitle = "TITLE ALREADY"
+        workspace.backupProblem = "SHOWING ALREADY"
+
+        workspace.reloadCourses()
+
+        let shown: String = try XCTUnwrap(workspace.backupProblem, "the alert is shown")
+        XCTAssertEqual(workspace.backupProblemTitle, "TITLE ALREADY")
+        XCTAssertTrue(shown.hasPrefix("SHOWING ALREADY\n\n" + RestoreWholeCourseWording.didNotFinish(course: "ICS3U")), shown)
+        XCTAssertTrue(shown.hasSuffix(RestoreWholeCourseWording.didNotFinish(course: "ICS3U") + "\n\n"
+                                      + RestoreWholeCourseWording.didNotFinishCause), shown)
+        XCTAssertEqual(WholeCourseRestoreDoorTests.timesSaid(RestoreWholeCourseWording.didNotFinishCause, in: shown), 1)
+    }
+
+    /// Nothing settled: no alert at all, so nothing says the cause.
+    func testNothingSettledShowsNoAlert() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+
+        workspace.reloadCourses()
+
+        XCTAssertNil(workspace.backupProblem, workspace.backupProblem ?? "")
+    }
+
+    /// Ruling 10 (2026-12-07 evening): an alert whose only sentence is
+    /// about another computer's restore never says this computer's cause.
+    func testAnotherComputersRestoreAloneNeverSaysTheLikelyCause() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try StagedRestore.make(
+            fixture, phase: .swapping, movesMade: 2, computer: "ANOTHER-COMPUTER",
+            writtenAt: Date().addingTimeInterval(-86_400)
+        )
+
+        workspace.reloadCourses()
+
+        let shown: String = try XCTUnwrap(workspace.backupProblem, "the other computer's sentence is shown")
+        XCTAssertFalse(shown.contains(RestoreWholeCourseWording.didNotFinishCause), shown)
     }
 
     /// I1 and the fix review's I-b, the way out: restoring again over a
@@ -211,6 +428,212 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
         try FileManager.default.removeItem(at: fixture.courseURL)
         workspace.reloadCourses()
         XCTAssertEqual(workspace.wholeCourseRestoreConfirmation(for: item), RestoreWholeCourseWording.confirmNoCourseFolder(course: "ICS3U"))
+    }
+
+    // MARK: - Functions: Show in Finder on the set-aside alert (#873 R3m, rulings 3 and 8)
+
+    /// The alert that says files were set aside carries the folder it
+    /// names beside its sentence: the folder that is on disk under
+    /// `courses/_backups/ICS3U/`, so Show in Finder is shown and reveals it.
+    func testSetAsideAlertCarriesTheFolderItNames() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try WholeCourseRestoreDoorTests.unrecordedFolder(in: fixture, unpackOf: "ICS3U")
+
+        workspace.reloadCourses()
+
+        let shown: String = try XCTUnwrap(workspace.backupProblem, "the alert is shown")
+        XCTAssertTrue(shown.contains(RestoreWholeCourseWording.setAsideFilesKept(course: "ICS3U")), shown)
+        let shelf: URL = fixture.coursesDirectoryURL.appendingPathComponent("_backups/ICS3U")
+        let kept: URL = try XCTUnwrap(WholeCourseRestoreDoorTests.onlyItem(in: shelf, startingWith: "Files a restore set aside "))
+        XCTAssertEqual(WholeCourseRestoreDoorTests.paths(workspace.setAsideFoldersShown), WholeCourseRestoreDoorTests.paths([kept]))
+        XCTAssertTrue(workspace.showsSetAsideFolderButton, "Show in Finder is beside OK")
+    }
+
+    /// Russell's answer to R3m's question 2: two restores cut short that
+    /// both set files aside, in one opening: both folders are carried, to
+    /// be shown selected together.
+    func testTwoSetAsideFoldersAreBothCarried() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try WholeCourseRestoreDoorTests.unrecordedFolder(in: fixture, unpackOf: "ICS3U")
+        _ = try WholeCourseRestoreDoorTests.unrecordedFolder(in: fixture, unpackOf: "ICS3U")
+
+        workspace.reloadCourses()
+
+        let shelf: URL = fixture.coursesDirectoryURL.appendingPathComponent("_backups/ICS3U")
+        var kept: [URL] = []
+        for name in try FileManager.default.contentsOfDirectory(atPath: shelf.path) where name.hasPrefix("Files a restore set aside") {
+            kept.append(shelf.appendingPathComponent(name))
+        }
+        XCTAssertEqual(kept.count, 2)
+        XCTAssertEqual(
+            Set(WholeCourseRestoreDoorTests.paths(workspace.setAsideFoldersShown)), Set(WholeCourseRestoreDoorTests.paths(kept))
+        )
+    }
+
+    /// The guard: an alert that says only didNotFinish carries no folder,
+    /// so it has OK alone, as before.
+    func testDidNotFinishAloneCarriesNoFolder() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try StagedRestore.make(fixture, phase: .swapping, movesMade: 2)
+
+        workspace.reloadCourses()
+
+        XCTAssertNotNil(workspace.backupProblem, "the alert is shown")
+        XCTAssertEqual(workspace.setAsideFoldersShown, [])
+        XCTAssertFalse(workspace.showsSetAsideFolderButton, "OK alone")
+    }
+
+    /// Closing the alert clears the folder with it, so no later alert
+    /// shows a Show in Finder button for files it does not mention.
+    func testClosingTheAlertClearsTheFolder() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try WholeCourseRestoreDoorTests.unrecordedFolder(in: fixture, unpackOf: "ICS3U")
+        workspace.reloadCourses()
+        XCTAssertFalse(workspace.setAsideFoldersShown.isEmpty, "carried first")
+
+        workspace.backupProblem = nil
+
+        XCTAssertEqual(workspace.setAsideFoldersShown, [])
+        XCTAssertFalse(workspace.showsSetAsideFolderButton)
+    }
+
+    /// The press: Show in Finder reveals exactly the folders the alert
+    /// carried, each selected in its parent (`FolderActions.showInFinder`),
+    /// never opened.
+    func testShowInFinderRevealsTheSetAsideFolders() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try WholeCourseRestoreDoorTests.unrecordedFolder(in: fixture, unpackOf: "ICS3U")
+        workspace.reloadCourses()
+        let carried: [URL] = workspace.setAsideFoldersShown
+        XCTAssertFalse(carried.isEmpty, "carried first")
+        var revealed: [[URL]] = []
+        FolderActions.revealRecorder = { (folders: [URL]) in
+            revealed.append(folders)
+        }
+        defer { FolderActions.revealRecorder = nil }
+
+        FolderActions.showSetAsideFolders(carried)
+
+        XCTAssertEqual(revealed, [carried])
+    }
+
+    // MARK: - Functions: Check Again on another computer's restore (#873 R10m, ruling 10)
+
+    /// (a) The alert that says another computer's restore has not finished
+    /// offers Check Again beside OK, and the mark goes with the alert.
+    func testAnotherComputersRestoreAlertOffersCheckAgain() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try WholeCourseRestoreDoorTests.unfinishedElsewhere(fixture)
+
+        workspace.reloadCourses()
+
+        XCTAssertEqual(workspace.backupProblem, RestoreWholeCourseWording.unfinishedOnAnotherComputer(course: "ICS3U"))
+        XCTAssertTrue(workspace.offersCheckAgain, "Check Again is beside OK")
+        workspace.backupProblem = nil
+        XCTAssertFalse(workspace.offersCheckAgain, "cleared with the alert")
+    }
+
+    /// (b) The guard: an alert that says only this computer's didNotFinish
+    /// does not offer Check Again; its buttons are as before.
+    func testDidNotFinishAloneDoesNotOfferCheckAgain() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try StagedRestore.make(fixture, phase: .swapping, movesMade: 2)
+
+        workspace.reloadCourses()
+
+        XCTAssertNotNil(workspace.backupProblem, "the alert is shown")
+        XCTAssertFalse(workspace.offersCheckAgain, "OK alone")
+    }
+
+    /// (c) Check Again after the other computer has finished (its record
+    /// gone, the course's settings back): the look is File ▸ Reload
+    /// Courses, so ICS3U is in the sidebar, and nothing more is said.
+    func testCheckAgainAfterTheOtherComputerFinishedShowsTheCourse() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let settings: Data = try Data(contentsOf: fixture.courseURL.appendingPathComponent("course_config.json"))
+        let staged: StagedRestore = try WholeCourseRestoreDoorTests.unfinishedElsewhere(fixture)
+        workspace.reloadCourses()
+        XCTAssertNil(WholeCourseRestoreDoorTests.course("ICS3U", in: workspace), "missing while unfinished")
+
+        // The other computer finishes: its settings are in the course
+        // folder and its record is gone.
+        try settings.write(to: fixture.courseURL.appendingPathComponent("course_config.json"))
+        try FileManager.default.removeItem(at: staged.stagingURL)
+        workspace.checkAgainWhenTheAlertCloses()
+        workspace.closeBackupProblem()
+
+        XCTAssertNotNil(WholeCourseRestoreDoorTests.course("ICS3U", in: workspace), "ICS3U appears")
+        XCTAssertNil(workspace.backupProblem, workspace.backupProblem ?? "")
+    }
+
+    /// (d) Russell's answer to question 1: Check Again while the other
+    /// computer's restore is still unfinished shows the same alert again,
+    /// with Check Again, and ICS3U stays out of the sidebar.
+    func testCheckAgainWhileStillUnfinishedShowsTheSameAlertAgain() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try WholeCourseRestoreDoorTests.unfinishedElsewhere(fixture)
+        workspace.reloadCourses()
+        let first: String? = workspace.backupProblem
+        let firstTitle: String = workspace.backupProblemTitle
+
+        workspace.checkAgainWhenTheAlertCloses()
+        workspace.closeBackupProblem()
+
+        XCTAssertEqual(workspace.backupProblem, first)
+        XCTAssertEqual(workspace.backupProblemTitle, firstTitle)
+        XCTAssertTrue(workspace.offersCheckAgain)
+        XCTAssertNil(WholeCourseRestoreDoorTests.course("ICS3U", in: workspace))
+        // OK, by contrast, closes it, and the next reading of this opening
+        // does not say it again.
+        workspace.closeBackupProblem()
+        workspace.reloadCourses()
+        XCTAssertNil(workspace.backupProblem, "OK does not look again")
+    }
+
+    /// (e) The order the window runs: Check Again's action first, then the
+    /// alert's closing (the binding's set(false), `closeBackupProblem`).
+    /// What the look says is written after the closing has cleared the
+    /// alert, so the closing never clears it. A cut-short restore that
+    /// appears only after the alert was first shown is found by the look and
+    /// said too, so the closing cannot be keeping the old text alone.
+    func testWhatCheckAgainsLookSaysOutlivesTheClosing() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        _ = try WholeCourseRestoreDoorTests.unfinishedElsewhere(fixture)
+        workspace.reloadCourses()
+        let firstSaid: String = workspace.backupProblem ?? ""
+        XCTAssertFalse(firstSaid.contains(RestoreWholeCourseWording.setAsideFilesKeptCourseUnknown), "not yet there")
+
+        // Found only by the look Check Again makes.
+        _ = try WholeCourseRestoreDoorTests.unrecordedFolder(in: fixture, unpackOf: nil)
+        workspace.checkAgainWhenTheAlertCloses()
+        XCTAssertNotNil(workspace.backupProblem, "the action alone does not close the alert")
+        workspace.closeBackupProblem()
+
+        let lookSaid: String = workspace.backupProblem ?? ""
+        XCTAssertTrue(
+            lookSaid.contains(RestoreWholeCourseWording.unfinishedOnAnotherComputer(course: "ICS3U")), lookSaid
+        )
+        XCTAssertTrue(lookSaid.contains(RestoreWholeCourseWording.setAsideFilesKeptCourseUnknown), lookSaid)
     }
 
     // MARK: - Functions: what the teacher is told (785b-6b)
@@ -316,5 +739,26 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
             return course
         }
         return nil
+    }
+
+    /// Another computer's restore of ICS3U, a day old and cut short with
+    /// the course's settings moved out, as in
+    /// `testAnotherComputersUnfinishedRestoreIsSaidOncePerOpening`.
+    static func unfinishedElsewhere(_ fixture: WholeCourseFixture) throws -> StagedRestore {
+        return try StagedRestore.make(
+            fixture, phase: .swapping, movesMade: 2, computer: "ANOTHER-COMPUTER",
+            writtenAt: Date().addingTimeInterval(-86_400)
+        )
+    }
+
+    /// How many times `sentence` appears in `text`.
+    static func timesSaid(_ sentence: String, in text: String) -> Int {
+        var count: Int = 0
+        var searchRange: Range<String.Index> = text.startIndex..<text.endIndex
+        while let found = text.range(of: sentence, range: searchRange) {
+            count += 1
+            searchRange = found.upperBound..<text.endIndex
+        }
+        return count
     }
 }

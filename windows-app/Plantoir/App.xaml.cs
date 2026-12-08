@@ -198,12 +198,18 @@ public partial class App : Application
         if (Environment.GetCommandLineArgs().Contains("--start-of-year-stops-part-way-for-tests")
             || (args.Arguments ?? "").Contains("--start-of-year-stops-part-way-for-tests", StringComparison.Ordinal))
             Views.StartOfYearDialog.StopsPartWayForUiTests = true;
+        // #873 R3w: every Show in File Explorer and Open Folder is written to this file, never to File Explorer.
+        string fileExplorerRecords = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--file-explorer-records-to-for-tests");
+        if (fileExplorerRecords.Length > 0) Views.FolderActions.RecordsForTests = fileExplorerRecords;
         // #899 W8b-19a4a: every Rename folder holds after its claim, before its plan, until this file exists.
         string renameRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--rename-folder-holds-its-plan-for-tests");
         if (renameRelease.Length > 0) Plantoir.Core.Models.SpecialFolderRenamer.HoldsItsPlanForTestsUntil = renameRelease;
         // #899 W8b-20b2: every Rename folder holds once its swap has begun, before the door's swap, until this file exists.
         string swapRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--rename-folder-holds-its-swap-for-tests");
         if (swapRelease.Length > 0) Plantoir.Core.Models.SpecialFolderRenamer.HoldsItsSwapForTestsUntil = swapRelease;
+        // 873-9d1: every whole-course restore's archive holds, once written, until this file exists.
+        string archiveRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--whole-course-restore-holds-its-archive-for-tests");
+        if (archiveRelease.Length > 0) Plantoir.Core.Models.CourseRestorer.HoldTheArchiveForTestsUntil(archiveRelease);
 #endif
         bool feedForTests = testFeed.Length > 0 && testKey.Length > 0;
         if (feedForTests) LogDiagnostic($"update feed for tests: {testFeed}");

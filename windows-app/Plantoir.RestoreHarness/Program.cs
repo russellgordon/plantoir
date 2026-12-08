@@ -12,7 +12,9 @@ using Plantoir.Core.Scripting;
 //              | back:<j> (after the j-th move of the way back, which [hold] starts)
 //   [route]: assistant (the default, CourseRestorer.RestoreSection) | menu
 //            (CourseRestorer.RestoreSectionFromTheMenu, Restore from Backup…'s
-//            "Restore Section N", #911 step 3)
+//            "Restore Section N", #911 step 3) | course (the whole course,
+//            CourseRestorer.RestoreWholeCourseFrom, 873-4e: its points at the end
+//            of this file; <section> is unused)
 //   [hold]: a file, by its path inside the course folder, this process opens
 //           without delete sharing before the restore, so the swap's move of
 //           the folder holding it fails for real and the way back begins.
@@ -64,6 +66,18 @@ var hooks = new CourseRestorer.SectionSwapHooks
     },
 };
 
+if (route == "course")
+{
+    RunTheWholeCourseRoute();
+    held?.Dispose();
+    return;
+}
+if (route != "assistant" && route != "menu")
+{
+    Console.Out.WriteLine("FAILED unknown route: " + route);
+    return;
+}
+
 var item = BackupItem.From(backupPath, courseCode) ?? throw new InvalidOperationException("not a backup: " + backupPath);
 try
 {
@@ -76,3 +90,48 @@ catch (Exception error)
     Console.Out.WriteLine("FAILED " + error.Message);
 }
 held?.Dispose();
+
+// 873-4e: the whole-course route, CourseRestorer.RestoreWholeCourseFrom with real moves. Its points:
+// unpack:<n>, record:<phase> (before that record is written), move:<k> (after the k-th move of the swap),
+// keep (after done, before the old copy is kept), back:<j> (after the j-th move of the way back, which
+// [hold] starts). <stop at> = list runs to the end and writes "PASSED <point>" for every point instead.
+void RunTheWholeCourseRoute()
+{
+    int movesIn = 0, movesBack = 0;
+    void Pass(string point)
+    {
+        if (stopAt == "list")
+        {
+            Console.Out.WriteLine("PASSED " + point);
+            Console.Out.Flush();
+        }
+        else if (stopAt == point) Stop(point);
+    }
+    var wholeCourseHooks = new RestoreSwap.Hooks(
+        (source, destination) =>
+        {
+            CourseRestorer.MoveEntry(source, destination);
+            movesIn++;
+            Pass("move:" + movesIn);
+        },
+        (source, destination) =>
+        {
+            CourseRestorer.MoveEntry(source, destination);
+            movesBack++;
+            Pass("back:" + movesBack);
+        })
+    {
+        Reached = step => Pass(step.Replace(' ', ':')),
+        UnpackedAnEntry = count => Pass("unpack:" + count),
+        AfterDoneBeforeTheKeep = () => Pass("keep"),
+    };
+    try
+    {
+        CourseRestorer.RestoreWholeCourseFrom(backupPath, courseCode, coursesDirectory, wholeCourseHooks);
+        Console.Out.WriteLine("FINISHED");
+    }
+    catch (Exception error)
+    {
+        Console.Out.WriteLine("FAILED " + error.Message);
+    }
+}

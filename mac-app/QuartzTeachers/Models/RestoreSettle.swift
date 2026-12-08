@@ -211,6 +211,12 @@ nonisolated enum RestoreSettle {
 
         /// Where newcomers met by the way back were kept, when any were.
         let newcomersKeptAt: String?
+
+        /// The course a folder with no record was found to be unpacking, the
+        /// one whose backups its kept folder is filed under; nil when none
+        /// could be told, or when the record names the course. Kept apart
+        /// from `course`, which the trail line reads (#873 R2m).
+        var keptUnderCourse: String? = nil
     }
 
     // MARK: - Functions
@@ -674,7 +680,8 @@ nonisolated enum RestoreSettle {
                 course: record?.course, backup: record?.backup, from: source(of: record), found: foundName, action: .keep,
                 says: decided.says,
                 keptAt: RestoreSwap.insideTheWorkingFolder(kept, coursesDirectoryURL: coursesDirectoryURL),
-                holdsSomethingToOpen: RestoreSwap.holdsAnyFile(kept), newcomersKeptAt: nil
+                holdsSomethingToOpen: RestoreSwap.holdsAnyFile(kept), newcomersKeptAt: nil,
+                keptUnderCourse: record == nil ? courseCode : nil
             )
         }
     }

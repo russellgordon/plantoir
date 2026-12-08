@@ -20,9 +20,12 @@ namespace Plantoir.Core.Models;
 /// its console goes with the window, so the sentence says it COULD be left
 /// unfinished and promises neither outcome, as the mac's does.</para>
 ///
-/// <para>A copy of a course being zipped (#351) is counted too, but this app
-/// zips on the window's own thread today, so a quit cannot land mid-zip and
-/// the count is always zero here.</para>
+/// <para>A copy of a course being zipped (#351) is counted too. Back Up Now,
+/// the one-section restore and the whole-course restore's archive all zip off
+/// the window's thread, so a quit can land mid-zip: the window passes the
+/// count of copies it is saving (<c>SidebarPane.CopiesBeingSaved</c>, the
+/// mac's <c>CourseActivity.activeCopies</c>), since Core does not hold that
+/// mark (873-9d1f).</para>
 /// </remarks>
 public static class QuitConfirmation
 {

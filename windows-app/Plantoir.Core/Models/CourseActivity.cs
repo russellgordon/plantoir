@@ -72,7 +72,9 @@ public static class CourseActivity
             // Each section once however many starts hold a claim on it
             // (previewBuildRecord.rule, #928): a window's start beside the
             // assistant's rebuild is one preview being built — and one folder
-            // however it is spelled, through SectionKey (#769).
+            // however it is spelled, through SectionKey (#769). Copies being
+            // saved are the window's mark, not Core's: the quit question adds
+            // them (SidebarPane.CopiesBeingSaved, 873-9d1f).
             return new QuitConfirmation.UnderWay(_publishes.Count, PreviewLeases.Active.Count(), _previewBuilds.Select(b => SectionKey.For(b.FolderPath, b.CourseCode, b.SectionNumber)).Distinct().Count(), 0,
                                                  DeployedFolderShows.Shared.Count);
     }
@@ -481,11 +483,28 @@ public static class CourseActivity
     /// What a course's sidebar row says is under way, as its spinner's
     /// accessible name and tooltip, or null when nothing is (#899 W8b-19b3,
     /// the mac's <c>SidebarView.workUnderWay</c>): a Rename folder of the
-    /// course, <c>undo.wording.renameFolderUnderWaySidebarRow</c>. The mac's
-    /// "Saving a copy" for a copy is not built on Windows (a separate gap).
+    /// the mac's <c>SidebarView.workUnderWay</c>, 2604 to 2606): a copy of the
+    /// course being saved first (<see cref="SavingACopySidebarRow"/>; 873-9d1),
+    /// then a Rename folder of the course,
+    /// <c>undo.wording.renameFolderUnderWaySidebarRow</c>. A copy is this
+    /// app's own zip of the course (<paramref name="zippingHere"/>: Back Up
+    /// Now, a one-section restore's archive, a whole-course restore's archive)
+    /// or another program's <c>copy</c> lease, as the mac shows it for every copy.
     /// </summary>
-    public static string? WorkUnderWay(string folderPath, string courseCode) =>
-        CourseIsRenamingAFolder(folderPath, courseCode) ? SpecialNames.RenameFolderUnderWaySidebarRow : null;
+    public static string? WorkUnderWay(string folderPath, string courseCode, bool zippingHere)
+    {
+        if (zippingHere || Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Copying)) return SavingACopySidebarRow;
+        return CourseIsRenamingAFolder(folderPath, courseCode) ? SpecialNames.RenameFolderUnderWaySidebarRow : null;
+    }
+
+    /// <summary>
+    /// The accessible name and tooltip of a course row's spinner while a copy
+    /// of the course is being saved: the mac's literal "Saving a copy"
+    /// (<c>mac-app/QuartzTeachers/Views/SidebarView.swift</c> 2606, the first
+    /// answer of <c>workUnderWay</c>). Not in the contract yet: the director
+    /// carries it there with the next mac piece that touches <c>SidebarView</c>.
+    /// </summary>
+    public const string SavingACopySidebarRow = "Saving a copy";
 
     /// <summary>
     /// The accessible name of the Rename sheet's spinner while the rename runs:

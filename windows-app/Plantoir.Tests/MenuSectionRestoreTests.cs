@@ -189,7 +189,8 @@ public sealed class MenuSectionRestoreTests : IDisposable
         Assert.False(PageFrontmatter.IsDraft(page, 1), "and only from Section 2");
         Assert.Equal(hiddenBefore, SectionSwapFixture.Hash(InCourse("Notes/Hidden already.md")));
         Assert.Equal(templateBefore, SectionSwapFixture.Hash(InCourse("templates/Class.md")));
-        Assert.Equal(new OneSectionRestore.Outcome(0, 0, 1, false), outcome);
+        Assert.Equal(new OneSectionRestore.Outcome(0, 0, 1, false), outcome with { LeftOutFoldersKept = null });
+        Assert.Empty(outcome.LeftOutFoldersKept ?? []);
     }
 
     [Fact]
@@ -276,6 +277,9 @@ public sealed class MenuSectionRestoreTests : IDisposable
         }
 
         Assert.StartsWith(OneSectionRestoreWording.LeftAsItWas(2, ""), message);
+        // 873-7b rides with 7a: the reason names no path (Russell's ruling 3, 2026-12-07).
+        Assert.DoesNotContain(_fixture.Folder, message);
+        Assert.DoesNotContain(":\\", message);
         Assert.Equal(courseBefore, SectionSwapFixture.Snapshot(_fixture.CourseDir));
         Assert.False(Directory.Exists(Path.Combine(_fixture.CoursesDir, ".internal")), "nothing left in .internal\\restoring");
         Assert.DoesNotContain("put the section back from", _fixture.Trail());
@@ -327,7 +331,7 @@ public sealed class MenuSectionRestoreTests : IDisposable
     // ---- what backups leave out stays; the website marker stays -----------
 
     [Fact]
-    public void AGitFolderAndNodeModulesInTheSectionStayWhereTheyAre()
+    public void AGitFolderAndNodeModulesInTheSectionAreKeptBesideTheBackups()
     {
         _fixture.Write("a.md", "a, as backed up");
         var backup = _fixture.BackUp();
@@ -341,10 +345,42 @@ public sealed class MenuSectionRestoreTests : IDisposable
 
         CourseRestorer.RestoreSectionFromTheMenu(2, backup, _fixture.CoursesDir);
 
-        Assert.Equal(gitBefore, SectionSwapFixture.Snapshot(Path.Combine(_fixture.Section2, ".git")));
-        Assert.Equal(modulesBefore, SectionSwapFixture.Snapshot(Path.Combine(_fixture.Section2, "node_modules")));
+        string kept = Path.Combine(_fixture.NotInTheArchiveFolder(), "section2");
+        Assert.Equal(gitBefore, SectionSwapFixture.Snapshot(Path.Combine(kept, ".git")));
+        Assert.Equal(modulesBefore, SectionSwapFixture.Snapshot(Path.Combine(kept, "node_modules")));
         Assert.Equal("a, as backed up", File.ReadAllText(Path.Combine(_fixture.Section2, "a.md")));
-        File.SetAttributes(pack, FileAttributes.Normal);
+        File.SetAttributes(Path.Combine(kept, ".git", "objects", "pack", "pack-1.idx"), FileAttributes.Normal);
+    }
+
+    /// <summary>#873-7b: a section restore from the menu that kept a .git writes section restore kept files, a count, after section restored.</summary>
+    [Fact]
+    public void ASectionRestoreThatKeptAGitFolderWritesSectionRestoreKeptFilesAfterSectionRestored()
+    {
+        _fixture.Write("a.md", "a, as backed up");
+        var backup = _fixture.BackUp();
+        _fixture.Write(Path.Combine(".git", "HEAD"), "ref: refs/heads/main");
+
+        MenuSectionRestore.Run(2, backup, _fixture.Course(), OneSectionRestore.ReadFacts(backup.FilePath), _fixture.CoursesDir, () => null);
+
+        var lines = _fixture.Trail().Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
+        int restored = lines.FindIndex(line => line.Contains("put the section back from", StringComparison.Ordinal));
+        int kept = lines.FindIndex(line => line.Contains("a one-section restore kept 1 folder backups leave out", StringComparison.Ordinal));
+        Assert.True(restored >= 0 && kept > restored, "no section restore kept files line after section restored");
+        Assert.DoesNotContain(".git", lines[kept]);
+        Assert.DoesNotContain(_fixture.Folder, lines[kept]);
+    }
+
+    /// <summary>#873-7b: a section restore that kept nothing writes no section restore kept files.</summary>
+    [Fact]
+    public void ASectionRestoreThatKeptNothingWritesNoKeptFilesLine()
+    {
+        _fixture.Write("a.md", "a, as backed up");
+        var backup = _fixture.BackUp();
+
+        MenuSectionRestore.Run(2, backup, _fixture.Course(), OneSectionRestore.ReadFacts(backup.FilePath), _fixture.CoursesDir, () => null);
+
+        Assert.Contains("put the section back from", _fixture.Trail());
+        Assert.DoesNotContain("a one-section restore kept", _fixture.Trail());
     }
 
     [Fact]
@@ -489,5 +525,50 @@ public sealed class MenuSectionRestoreTests : IDisposable
         }
         mix = holdsAnOriginal && holdsABackupFile;
         return true;
+    }
+
+    /// <summary>
+    /// 873-8b (review 2a, LOW 2), the menu's route: a left-out <c>.git</c> whose
+    /// file the test holds open, so the keep beside the backups moves
+    /// <c>node_modules</c> and not it, then a throw inside the list's lock (the
+    /// per-section keys step, the hold let go first): the set-aside copy stays
+    /// in staging with the <c>.git</c> that did not move.
+    /// </summary>
+    [Fact]
+    public void AThrowInsideTheLockAfterAPartLeftOutKeepOnTheMenusRouteKeepsTheCopyWithTheGitThatDidNotMove()
+    {
+        using var fixture = new SectionSwapFixture();
+        fixture.Write("a.md", "as backed up");
+        var backup = fixture.BackUp();
+        fixture.Write("a.md", "changed since");
+        fixture.Write(Path.Combine(".git", "HEAD"), "ref: main");
+        fixture.Write(Path.Combine("node_modules", "x", "index.js"), "module");
+        FileStream? held = null;
+        var hooks = new CourseRestorer.SectionSwapHooks
+        {
+            Move = CourseRestorer.MoveEntry,
+            Reached = point =>
+            {
+                if (point == CourseRestorer.SwapPoint.SetAside)
+                {
+                    string head = Path.Combine(fixture.AsideFoldersInStaging().Single(), "section2", ".git", "HEAD");
+                    held = new FileStream(head, FileMode.Open, FileAccess.Read, FileShare.Read);
+                }
+                if (point == CourseRestorer.SwapPoint.PerSectionKeysPutBack)
+                {
+                    held?.Dispose();
+                    throw new IOException("the per-section keys could not be written");
+                }
+            },
+        };
+        try
+        {
+            Assert.Throws<IOException>(() => CourseRestorer.RestoreSectionFromTheMenu(2, backup, fixture.CoursesDir, hooks));
+        }
+        finally { held?.Dispose(); }
+
+        string aside = fixture.AsideFoldersInStaging().Single();
+        Assert.Equal("ref: main", File.ReadAllText(Path.Combine(aside, "section2", ".git", "HEAD")));
+        Assert.False(Directory.Exists(Path.Combine(aside, "section2", "node_modules")), "node_modules did not move");
     }
 }

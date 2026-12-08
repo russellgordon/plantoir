@@ -10,6 +10,38 @@ nonisolated enum RestoreWholeCourseWording {
 
     static let didNotFinishTitle: String = "A restore did not finish"
 
+    /// The default button beside Cancel under `notRestoredTitle`: restores
+    /// from the same backup at once (#873 R5m, Russell's ruling 5).
+    static let tryAgainButton: String = "Try Again"
+
+    /// The second button of the alert that tells of files a restore set
+    /// aside, beside OK (#873 R3m, Russell's rulings 3 and 8 of
+    /// 2026-12-07): it shows the kept folder selected in its parent, so it
+    /// carries the words every Show in Finder in the app carries
+    /// (`shared-rules.json` → `workingFolderPathBar`'s reveal action).
+    static let showSetAsideFolderButton: String = "Show in Finder"
+
+    /// The second button of the alert that says another computer's restore
+    /// has not finished, beside OK (#873 R10m, Russell's ruling 10 of
+    /// 2026-12-07): it looks once more, as File ▸ Reload Courses does, and
+    /// shows the course if the restore has finished. The words the app
+    /// already says for a button that looks again.
+    static let checkAgainButton: String = "Check Again"
+
+    /// The likely cause (#873 R1m, Russell's ruling 1 of 2026-12-07), said
+    /// once at the end of an alert that holds at least one sentence from
+    /// this computer's settles (`WorkspaceModel.reloadCourses`).
+    static let didNotFinishCause: String =
+        "This happens when Plantoir is closed, or the computer shuts down or restarts, before a restore finishes."
+
+    /// `setAsideFilesKept` when no course could be told from the folder:
+    /// "a course" in place of the code (#873 R2m, Russell's answer to
+    /// ruling 2's question 1).
+    static let setAsideFilesKeptCourseUnknown: String =
+        "A course is as it was before the restore. Some files the restore had moved out of the way were "
+        + "kept as well, in a folder named \"Files a restore set aside\" in a course's backups. "
+        + "You do not need them unless something is missing from a course. Delete that folder whenever you like."
+
     /// The way to unlock an item, which differs by platform: the contract
     /// writes `unlockIt` once with the `{unlockInTheFileManager}`
     /// placeholder, and each app puts in its own (`wording.placeholders`,
@@ -59,6 +91,31 @@ nonisolated enum RestoreWholeCourseWording {
     static func leftAsItWasInUse(course: String, name: String) -> String {
         return "\(course) was left as it was, because \"\(name)\" in it is open in another program. "
              + "Close it there, then restore again."
+    }
+
+    /// The title when the safety copy made before a restore was refused
+    /// because a file in the course is open in another program (#873 R5m,
+    /// Russell's rulings 5 and 9 of 2026-12-07, letter for letter). Said on
+    /// Windows: macOS lets a program read a file another program has open,
+    /// so the Mac's copy (`CourseArchiver.archive`, `/usr/bin/zip`) never
+    /// meets this cause and has no way to tell it from any other failure.
+    static func notRestoredTitle(course: String) -> String {
+        return "\(course) was not restored"
+    }
+
+    /// The message under `notRestoredTitle`; `name` is the open file's own
+    /// name, said twice.
+    static func safetyCopyBlockedByAnOpenFile(course: String, name: String) -> String {
+        return "\"\(name)\" is open in another program, so Plantoir could not make a safety copy of \(course) "
+             + "before restoring. Nothing in \(course) has changed. Close \"\(name)\", then choose Try Again."
+    }
+
+    /// The assistant window's version: the same words, ending "then ask
+    /// again" in place of the button (Russell's answer of the night of
+    /// 2026-12-07).
+    static func safetyCopyBlockedByAnOpenFileAssistant(course: String, name: String) -> String {
+        return "\"\(name)\" is open in another program, so Plantoir could not make a safety copy of \(course) "
+             + "before restoring. Nothing in \(course) has changed. Close \"\(name)\", then ask again."
     }
 
     static func notEnoughSpace(course: String, size: String) -> String {
@@ -154,9 +211,21 @@ nonisolated enum RestoreWholeCourseWording {
         return "Files made in \(course) while the restore was unfinished are in the folder \"\(keptAt)\" inside your working folder."
     }
 
-    static func setAsideFilesKept(keptAt: String) -> String {
-        return "A restore that did not finish had set some files aside. Nothing was deleted: they are in the "
-             + "folder \"\(keptAt)\" inside your working folder."
+    /// Files a cut-short restore had set aside, kept in the folder "Files a
+    /// restore set aside" in the course's backups (#873 R2m, Russell's
+    /// ruling 2 of 2026-12-07, letter for letter). No path is named.
+    static func setAsideFilesKept(course: String) -> String {
+        return "\(course) is as it was before the restore. Some files the restore had moved out of the way were "
+             + "kept as well, in a folder named \"Files a restore set aside\" in \(course)'s backups. "
+             + "You do not need them unless something is missing from \(course). Delete that folder whenever you like."
+    }
+
+    /// The same for this computer's own record, whose kept folder keeps its
+    /// name "ABC before a restore" (Russell's answer to question 2).
+    static func setAsideFilesKeptBeforeARestore(course: String) -> String {
+        return "\(course) is as it was before the restore. Some files the restore had moved out of the way were "
+             + "kept as well, in a folder named \"\(course) before a restore\" in \(course)'s backups. "
+             + "You do not need them unless something is missing from \(course). Delete that folder whenever you like."
     }
 
     static func anotherRestoreUnderWay(course: String) -> String {
@@ -174,12 +243,13 @@ nonisolated enum RestoreWholeCourseWording {
 
     /// Said once per opening when another computer's restore of a course
     /// has not settled and the course has no settings here, so it is
-    /// missing from the sidebar (the implementation review's I2). Which
-    /// computer, and whether it is still at work, is not known here.
+    /// missing from the sidebar (the implementation review's I2), and again
+    /// at each Check Again that finds it still unfinished. Russell's words
+    /// (#873 R10m, ruling 10 of 2026-12-07), letter for letter.
     static func unfinishedOnAnotherComputer(course: String) -> String {
-        return "A restore of \(course) was started on another computer that uses this folder and, as far as this "
-             + "computer can tell, has not finished. Until it does, \(course) does not show in the sidebar here, "
-             + "and this computer moves none of its files. Opening Plantoir on the computer that started it lets it finish."
+        return "\(course) is being restored on another computer that shares this folder, and the restore has not "
+             + "finished yet. \(course) will appear here when it has. If \(course) does not appear, open Plantoir on "
+             + "the other computer and leave it open until the restore finishes."
     }
 
     /// After a restore some of whose pictures could not be found (785b-6b,

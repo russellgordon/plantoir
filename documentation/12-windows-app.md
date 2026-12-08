@@ -7226,8 +7226,8 @@ differs, and why:
 Trail: `backups deleted` (`BackupDeleter.TrailLine`). The UI test
 `AllBackupsUiTests` compiles and has never run (the desktop was locked).
 
-**A whole-course restore is staged on the mac since #909, and Windows owes
-it (#873).** The mac no longer empties a course and refills it: it unpacks the
+**A whole-course restore is staged on the mac since #909, and on Windows
+since #873.** The mac no longer empties a course and refills it: it unpacks the
 backup beside the course, records every move before the first, sets the
 course's items aside (settings first) and moves the backup's in (settings
 last), puts everything back on any failure, and settles a restore a crash
@@ -7296,8 +7296,7 @@ kept folder's own name: at the end of the menu route's finished line
 (`doneJoin`), and in the assistant window as a line of its own after the
 success sentence, which is not changed. Both routes then write
 `section restore kept files` (course, section, how many, the kept
-folder's path; held for #873 in `NamedGapLedger.cs`). Until #873 Windows
-keeps such a folder in its aside copy, as #911 built it, and says nothing.
+folder's path), on Windows since #873 (873-3c and 873-7b).
 
 **A whole course put back leaves `course restored from a backup`** — since
 step 0 of v2.0.0 (2026-11-13), the gap the mac's #572 closed on its side:
@@ -18464,10 +18463,10 @@ Removed by #1055 (2026-11-27), pieces M2, M7 and W4: Rename Folder of a linked f
 
 ### What #909 owes Windows (W8 and #873, 2026-11-26)
 
-- **One-section restore keeps the folders backups leave out.** Windows' one-section restore (`StagedRestore.cs` section route, and the menu's #911 route): after the swap succeeds, walk the set-aside `section<N>\` (not the outside files), take every item named in `restoreWholeCourse.keptFolders.leftOutNamesKeptAtAnyDepth` at any depth, without descending into it or following a link or junction, and move it to `courses\_backups\<CODE>\<CODE> not in the archive <stamp>\section<N>\…` at its path inside the course; on any failure leave the staged copy for the next reading. Replay `restoreOneSection.leftOutFoldersCases` by both routes. This replaces "Until then Windows keeps it in the aside copy as built" once #909 merges (#873).
+- **One-section restore keeps the folders backups leave out: built (#873).** Windows' one-section restore, on both routes, moves every item named in `restoreWholeCourse.keptFolders.leftOutNamesKeptAtAnyDepth` out of the set-aside section into `courses\_backups\<CODE>\<CODE> not in the archive <stamp>\section<N>\…` after the swap succeeds, tells the teacher once, and writes `section restore kept files` with a count and where, never which (873-7b).
 - **A restore and a Rename folder never work on a course at once.** When Windows' W8 runs a Rename folder off the UI thread: every restore (whole course from Backups, a section from Archived, the window's section restore, the menu's) refuses first while a rename of the course is under way in any window, planning or swapping, with `undo.wording.renameFolderUnderWay`, and the restore commands are disabled meanwhile; a rename's passage to its swap refuses while a whole-course restore of the course holds it. Replay `refusalCases`' `folderRenameUnderWay` row then.
-- **The whole-course set-aside stays owed after `Reason873` goes.** The staged whole-course restore calls W8c-3b1's one function, `UndoRestoreSetAside.SwapHoldingTheList`, with `courses/<CODE>`, and `UndoRestoreSetAside.SetAsideSteps` only once it replaced files; a `done` record's settle sets aside again (the Mac's fix round two L2, `windows-app/notes/899-restore-settles-a-stopped-step.md`). #873-8 builds it.
-- **Four trail events held for #873.** `NamedGapLedger.cs` holds "course restore left as it was", "course restore stopped part way", "unfinished restore settled" and "course restore kept files" under `Reason873` (Windows' restore will write them and does not yet); no Windows restore behaviour changed. `section restore kept files` (with the one-section sentences `leftOutKeptOne` and `leftOutKeptMany`) is held the same way.
+- **The whole-course restore sets aside since 873-8a.** Every whole-course door (from Backups, from Archived, Get Ready's Restore Course) goes through `CourseRestorer.RestoreWholeCourseFrom`, which sets `RestoreSwap.Hooks.HoldingTheListAcrossTheSwap` to W8c-3b1's one function, `UndoRestoreSetAside.SwapHoldingTheList`, with `courses/<CODE>`: the moment just before the swap, the swap and its way back run as one call inside the Undo list's lock, and `SetAsideSteps` runs in that lock only once files were replaced (every move made, or stopped part way with some not put back); a list still busy after the finish wait refuses the restore before anything moves (`leftAsItWas`, `CourseRestorer.ListBusyReason`, the staging gone). The settle that finishes a `done` record calls `UndoRestoreSetAside.SetAsideAfterASettledRestore` before `FinishAfterTheCommit` (the Mac's fix round two L2, `windows-app/notes/899-restore-settles-a-stopped-step.md`); a put-back, a remove or a keep sets nothing aside. `RestoreSettle.Settle(courses, onlyCourse)` settles one course only (`undoSeam`), leaving a folder with no record or another course's as found.
+- **The five trail events: written since #873.** `course restore left as it was`, `course restore stopped part way` and `course restore kept files` at the restore (873-7b), `section restore kept files` after a one-section restore that kept folders (873-7b), and `unfinished restore settled` at the next reading, one line per folder settled, written in `RestoreSettle.Settle`'s loop, saying what was found in plain words rather than the phase's name, and once per opening for another computer's restore (873-7c). `Reason873` is gone from `NamedGapLedger.cs`.
 
 ### What #1004 owes Windows (2026-11-26)
 

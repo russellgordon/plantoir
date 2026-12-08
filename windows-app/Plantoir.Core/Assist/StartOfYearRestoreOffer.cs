@@ -94,8 +94,20 @@ public sealed class StartOfYearRestoreOffer
         // A Rename folder of the course first, as the whole-course restore's
         // first refusal is (#899 W8b-19a2): held back the same way.
         _heldBackByARename = CourseActivity.FolderRenameRefusal(_workingFolder, Stop.CourseCode);
-        if (_heldBackByARename is not null) return RestoreCoursePress.HeldBackByARename;
-        if (_aDeployOfTheCourseRuns()) return RestoreCoursePress.HeldBackByADeploy;
+        string backupFileName = Path.GetFileName(Stop.Backup.FilePath);
+        // Held back before the archive: the trail says which, as the mac's StartOfYearSheet does (873-7b; 2b review LOW 5).
+        if (_heldBackByARename is not null)
+        {
+            WholeCourseRestoreTrail.NoteDidNotGoAhead(WholeCourseRestoreTrail.DidNotGoAhead.FolderRename, Stop.CourseCode, backupFileName,
+                asked: WholeCourseRestoreTrail.AskedWhen.BeforeTheArchive);
+            return RestoreCoursePress.HeldBackByARename;
+        }
+        if (_aDeployOfTheCourseRuns())
+        {
+            WholeCourseRestoreTrail.NoteDidNotGoAhead(WholeCourseRestoreTrail.DidNotGoAhead.Busy, Stop.CourseCode, backupFileName,
+                asked: WholeCourseRestoreTrail.AskedWhen.BeforeTheArchive);
+            return RestoreCoursePress.HeldBackByADeploy;
+        }
         _answered = true;
         _restoreChosen = true;
         return RestoreCoursePress.Closes;

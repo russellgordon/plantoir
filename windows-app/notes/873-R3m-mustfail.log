@@ -1,0 +1,32 @@
+ROW 1 folder not carried out of the settle
+  sabotage in mac-app/QuartzTeachers/Models/WholeCourseRestore.swift
+  mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:450: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testSetAsideAlertCarriesTheFolderItNames] : XCTAssertEqual failed: ("[]") is not equal to ("["/var/folders/23/hdyncr1d1j74cglsgvqbd0t40000gn/T/restore-909-FCF6F5B8-834D-4ABA-813B-34E562147AE8/courses/_backups/ICS3U/Files a restore set aside 2026-12-07_213109"]")
+  mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:451: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testSetAsideAlertCarriesTheFolderItNames] : XCTAssertTrue failed - Show in Finder is beside OK
+  	 Executed 1 test, with 2 failures (0 unexpected) in 0.533 (0.534) seconds
+  	 Executed 1 test, with 2 failures (0 unexpected) in 0.533 (0.534) seconds
+  result: RED; restored byte for byte: True
+
+ROW 2 action opens instead of reveals
+  sabotage in mac-app/QuartzTeachers/Views/Helpers/FolderActions.swift
+  mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:527: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testShowInFinderRevealsTheSetAsideFolders] : XCTAssertEqual failed: ("[]") is not equal to ("[[file:///var/folders/23/hdyncr1d1j74cglsgvqbd0t40000gn/T/restore-909-746D4A27-AFEB-41E1-9CF3-78888A4AE542/courses/_backups/ICS3U/Files%20a%20restore%20set%20aside%202026-12-07_213138/]]")
+  	 Executed 1 test, with 1 failure (0 unexpected) in 0.176 (0.176) seconds
+  	 Executed 1 test, with 1 failure (0 unexpected) in 0.176 (0.177) seconds
+  	 Executed 1 test, with 1 failure (0 unexpected) in 0.176 (0.177) seconds
+  result: RED; restored byte for byte: True
+
+ROW 3 folder not cleared with backupProblem
+  sabotage in mac-app/QuartzTeachers/Models/WorkspaceModel.swift
+  mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:504: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testClosingTheAlertClearsTheFolder] : XCTAssertEqual failed: ("[file:///var/folders/23/hdyncr1d1j74cglsgvqbd0t40000gn/T/restore-909-34713821-BD98-4023-8468-8E17FD393495/courses/_backups/ICS3U/Files%20a%20restore%20set%20aside%202026-12-07_213205/]") is not equal to ("[]")
+  mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:505: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testClosingTheAlertClearsTheFolder] : XCTAssertFalse failed
+  	 Executed 1 test, with 2 failures (0 unexpected) in 0.494 (0.495) seconds
+  	 Executed 1 test, with 2 failures (0 unexpected) in 0.494 (0.495) seconds
+  result: RED; restored byte for byte: True
+
+ROW 4 button shown for a didNotFinish-only alert
+  sabotage in mac-app/QuartzTeachers/Models/WholeCourseRestore.swift
+  mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:488: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testDidNotFinishAloneCarriesNoFolder] : XCTAssertEqual failed: ("[file:///var/folders/23/hdyncr1d1j74cglsgvqbd0t40000gn/T/restore-909-3F3D2B88-545F-4304-9B57-90EF6247CFBC/courses/]") is not equal to ("[]")
+  mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:489: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testDidNotFinishAloneCarriesNoFolder] : XCTAssertFalse failed - OK alone
+  	 Executed 1 test, with 2 failures (0 unexpected) in 0.135 (0.135) seconds
+  	 Executed 1 test, with 2 failures (0 unexpected) in 0.135 (0.135) seconds
+  result: RED; restored byte for byte: True
+

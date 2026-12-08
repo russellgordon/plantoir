@@ -36,7 +36,7 @@ public static class CourseRestorer
             if (Directory.Exists(sectionDir))
                 throw new RestoreException(
                     $"Section {section} of {item.CourseCode} already exists. Remove it first if you want the archived copy back.");
-            Extract(item.FilePath, "section" + section, course.DirectoryPath);
+            Extract(item.FilePath, "section" + section, course.DirectoryPath, coursesDirectory);
             PutSectionBack(course, section);
             // The restored section's notes can be OLDER than a built site left
             // standing outside the working folder, which would read as "already
@@ -49,19 +49,66 @@ public static class CourseRestorer
             if (Directory.Exists(courseDir))
                 throw new RestoreException(
                     $"{item.CourseCode} is already in Courses & Clubs. Remove it first if you want the archived copy back.");
-            Extract(item.FilePath, item.CourseCode, coursesDirectory);
+            // An arrival through the one staged engine (#873): unpacked beside
+            // the courses and its settings read before it moves into place.
+            // The same lease and the same refusal as a restore from Backups
+            // (873-6a), asked before the unpack and immediately before the
+            // swap; no archive is made on this route, so there is no second ask.
+            string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)))!;
+            using var lease = Assist.WorkLease.Take(workingFolder, item.CourseCode, Assist.WorkLease.Building);
+            RefuseIfAnyApplies(workingFolder, item.CourseCode, ownStaging: null, lease.Claim);
+            var hooks = RestoreSwap.Hooks.Real with
+            {
+                BeforeTheSwap = staging => RefuseIfAnyApplies(workingFolder, item.CourseCode, staging, lease.Claim),
+            };
+            RestoreWholeCourseFrom(item.FilePath, item.CourseCode, coursesDirectory, hooks, fromArchived: true);
             CourseArchiver.DiscardBuilds(coursesDirectory, item.CourseCode);
-            LockAgainIfKeptForReference(courseDir);
         }
         // A restored thing is no longer archived (failure to delete is not fatal).
         try { File.Delete(item.FilePath); } catch { }
     }
 
-    /// <summary>The whole-course restore's refusals Windows decides today, in <c>backups.restoreWholeCourse.refusalWhy</c>'s order (the rest of <c>refusalCases</c> is #873-6's).</summary>
-    public enum WholeCourseRefusal { FolderRenameUnderWay, Busy, ClaudeIsRevisingTheCourseRestore }
+    /// <summary>What a whole-course restore does with the course as it is now (the mac's <c>wholeCourseRestoreConfirmation(for:)</c>).</summary>
+    public enum WhatHappensToTheCourse
+    {
+        /// <summary>A course the sidebar lists: archived first, then replaced.</summary>
+        ArchivedFirst,
+        /// <summary>Its folder is there but is not a listed course: kept in a folder of its own with its backups.</summary>
+        KeptWithItsBackups,
+        /// <summary>No folder of the course: nothing is replaced.</summary>
+        NothingReplaced,
+    }
 
-    /// <summary>The facts of <c>refusalCases</c> Windows reads: a Rename folder under way, a preview or deploy here, an assistant's hold.</summary>
-    public sealed record WholeCourseRefusalFacts(bool FolderRenameUnderWay, bool BusyHere, bool RevisingAssistant);
+    /// <summary>
+    /// What a whole-course restore of <paramref name="courseCode"/> does with the
+    /// course as it is now, from <paramref name="current"/> (the course as the
+    /// sidebar lists it, or null) and whether its folder is there. Both the
+    /// question and <see cref="RestoreWholeCourse"/> read it, so the question
+    /// cannot say "archived" when the restore will not archive.
+    /// </summary>
+    public static WhatHappensToTheCourse WhatHappensToTheCourseNow(Course? current, string coursesDirectory, string courseCode)
+    {
+        if (current is not null) return WhatHappensToTheCourse.ArchivedFirst;
+        if (RestoreSwap.ItemExists(Path.Combine(coursesDirectory, courseCode))) return WhatHappensToTheCourse.KeptWithItsBackups;
+        return WhatHappensToTheCourse.NothingReplaced;
+    }
+
+    /// <summary>The whole-course restore's refusals, in <c>backups.restoreWholeCourse.refusalWhy</c>'s order (the mac's <c>WholeCourseRestore.Refusal</c>).</summary>
+    public enum WholeCourseRefusal
+    {
+        FolderRenameUnderWay, Busy, ClaudeIsRevisingTheCourseRestore,
+        AnotherRestoreUnderWay, AnEarlierRestoreDidNotFinish, CourseIsBeingBuiltElsewhere,
+    }
+
+    /// <summary>
+    /// The facts of <c>refusalCases</c> (the mac's <c>RefusalFacts</c>): a
+    /// Rename folder under way, a preview or deploy here, an assistant's
+    /// hold; a record of the course another restore has not settled; one
+    /// this computer wrote that nothing is restoring; another program's
+    /// build or publish lease taken before this restore's.
+    /// </summary>
+    public sealed record WholeCourseRefusalFacts(bool FolderRenameUnderWay, bool BusyHere, bool RevisingAssistant,
+        bool UnsettledRestore = false, bool EarlierRestoreLeftOver = false, bool BuildingElsewhere = false);
 
     /// <summary>The first refusal of a whole-course restore, or null (the mac's <c>WholeCourseRestore.refusal</c>).</summary>
     public static WholeCourseRefusal? FirstWholeCourseRefusal(WholeCourseRefusalFacts facts)
@@ -72,14 +119,55 @@ public static class CourseRestorer
         if (facts.FolderRenameUnderWay) return WholeCourseRefusal.FolderRenameUnderWay;
         if (facts.BusyHere) return WholeCourseRefusal.Busy;
         if (facts.RevisingAssistant) return WholeCourseRefusal.ClaudeIsRevisingTheCourseRestore;
+        if (facts.UnsettledRestore) return WholeCourseRefusal.AnotherRestoreUnderWay;
+        if (facts.EarlierRestoreLeftOver) return WholeCourseRefusal.AnEarlierRestoreDidNotFinish;
+        if (facts.BuildingElsewhere) return WholeCourseRefusal.CourseIsBeingBuiltElsewhere;
         return null;
     }
 
-    /// <summary>The facts as they stand now, for the course in the working folder.</summary>
-    public static WholeCourseRefusalFacts WholeCourseRefusalFactsNow(string workingFolder, string courseCode) => new(
-        FolderRenameUnderWay: CourseActivity.FolderRenameRefusal(workingFolder, courseCode) is not null,
-        BusyHere: CourseActivity.IsPreviewingOrPublishing(workingFolder, courseCode),
-        RevisingAssistant: CourseActivity.AssistHoldRefusal(workingFolder, courseCode, CourseActivity.StructuralWork.Restore) is not null);
+    /// <summary>
+    /// The facts as they stand now, for the course in the working folder (the
+    /// mac's <c>wholeCourseRestoreRefusal</c>). The records of the course are
+    /// read through the settle's own reading (<see cref="RestoreSettle.UnsettledRecord"/>:
+    /// 4a's facts, 5's claim), every record but <paramref name="ownStaging"/>'s,
+    /// which the restore has written by its third ask (the implementation
+    /// review's W1). Another program's lease is counted against this
+    /// restore's own build lease, <paramref name="claim"/>: only one taken
+    /// before it declines (<c>workLeases.declining</c>, take then check); with
+    /// no claim (the click's ask) every blocking lease counts.
+    /// </summary>
+    public static WholeCourseRefusalFacts WholeCourseRefusalFactsNow(string workingFolder, string courseCode,
+        string? ownStaging = null, Assist.WorkLease.Claim? claim = null)
+    {
+        var unsettled = RestoreSettle.UnsettledRecord(Workspace.CoursesDirectory(workingFolder), courseCode, ownStaging);
+        return new(
+            FolderRenameUnderWay: CourseActivity.FolderRenameRefusal(workingFolder, courseCode) is not null,
+            BusyHere: CourseActivity.IsPreviewingOrPublishing(workingFolder, courseCode),
+            RevisingAssistant: CourseActivity.AssistHoldRefusal(workingFolder, courseCode, CourseActivity.StructuralWork.Restore) is not null,
+            UnsettledRestore: unsettled == RestoreSettle.Unsettled.UnderWay,
+            EarlierRestoreLeftOver: unsettled == RestoreSettle.Unsettled.LeftOver,
+            BuildingElsewhere: Assist.WorkLease.InTheWay(Assist.WorkLease.Asker.ABuild, workingFolder, courseCode, claim) is not null);
+    }
+
+    /// <summary>
+    /// The one refusal a whole-course restore asks, at each of its three
+    /// times: the first that applies, thrown as a <see cref="RestoreException"/>
+    /// in its own sentence so the door's alert says it.
+    /// </summary>
+    internal static void RefuseIfAnyApplies(string workingFolder, string courseCode, string? ownStaging, Assist.WorkLease.Claim? claim,
+        WholeCourseRestoreTrail.AskedWhen? asked = null, string? backupFileName = null)
+    {
+        if (FirstWholeCourseRefusal(WholeCourseRefusalFactsNow(workingFolder, courseCode, ownStaging, claim)) is { } refusal)
+        {
+            // Noted where it is decided, which knows when it was asked (873-7b, the mac's restoreBackup); the
+            // engine's catch never notes it again.
+            if (asked is { } when && backupFileName is not null)
+                WholeCourseRestoreTrail.NoteDidNotGoAhead(WholeCourseRestoreTrail.Refused(refusal), courseCode, backupFileName, asked: when);
+            var refused = new RestoreException(RefusalSentence(refusal, workingFolder, courseCode));
+            refused.Data[WholeCourseRestoreTrail.Kind] = WholeCourseRestoreTrail.Refusal;
+            throw refused;
+        }
+    }
 
     /// <summary>A refusal's name in <c>refusalCases</c>, or null for none.</summary>
     public static string? ContractNameOf(WholeCourseRefusal? refusal) => refusal switch
@@ -87,11 +175,121 @@ public static class CourseRestorer
         WholeCourseRefusal.FolderRenameUnderWay => "folderRenameUnderWay",
         WholeCourseRefusal.Busy => "busy",
         WholeCourseRefusal.ClaudeIsRevisingTheCourseRestore => "claudeIsRevisingTheCourseRestore",
+        WholeCourseRefusal.AnotherRestoreUnderWay => "anotherRestoreUnderWay",
+        WholeCourseRefusal.AnEarlierRestoreDidNotFinish => "anEarlierRestoreDidNotFinish",
+        WholeCourseRefusal.CourseIsBeingBuiltElsewhere => "courseIsBeingBuiltElsewhere",
         _ => null,
     };
 
+    /// <summary>A refusal's own sentence, by its key (the mac's <c>WholeCourseRestore.sentence</c>).</summary>
+    public static string RefusalSentence(WholeCourseRefusal refusal, string workingFolder, string courseCode) => refusal switch
+    {
+        // undo.wording.renameFolderUnderWay: one sentence for every act a Rename folder refuses.
+        WholeCourseRefusal.FolderRenameUnderWay => CourseActivity.FolderRenameIsUnderWay(courseCode),
+        WholeCourseRefusal.Busy => BusyMessage,
+        WholeCourseRefusal.ClaudeIsRevisingTheCourseRestore =>
+            CourseActivity.AssistHoldRefusal(workingFolder, courseCode, CourseActivity.StructuralWork.Restore)
+            ?? Assist.AssistWording.ClaudeIsRevisingTheCourseRestore(courseCode),
+        WholeCourseRefusal.AnotherRestoreUnderWay => RestoreWholeCourseWording.AnotherRestoreUnderWay(courseCode),
+        WholeCourseRefusal.AnEarlierRestoreDidNotFinish => RestoreWholeCourseWording.AnEarlierRestoreDidNotFinish(courseCode),
+        _ => Assist.AssistWording.CourseIsBeingBuiltElsewhere(courseCode),
+    };
+
+    // ---- The space check (spaceCases, 873-6b)
+
+#if DEBUG // test seams: none of them is in a Release build (sweep finding 8)
+    /// <summary>The free space a test says the volume has, for this test's flow alone; null in the app.</summary>
+    internal static readonly AsyncLocal<long?> FreeSpaceForTests = new();
+#endif
+
+    /// <summary>
+    /// The bytes still needed for the archive and the unpacked backup, or null
+    /// when there is room (exactly enough is room): <c>spaceCases</c>, the
+    /// mac's <c>WholeCourseRestore.shortfall</c>. An arrival archives nothing,
+    /// so it passes no <paramref name="courseBytes"/>.
+    /// </summary>
+    public static long? Shortfall(long? courseBytes, long unpackedBytes, long free)
+    {
+        long needed = (courseBytes ?? 0) + unpackedBytes;
+        if (free >= needed) return null;
+        return needed - free;
+    }
+
+    /// <summary>
+    /// The shortfall for this restore (the mac's <c>spaceShortfall</c>), or
+    /// null when there is room or a number cannot be read: then the unpack's
+    /// own full-disk error is the fallback (<c>spaceWhy</c>).
+    /// <paramref name="courseFolder"/> is null for an arrival, which archives nothing.
+    /// </summary>
+    internal static long? SpaceShortfall(string? courseFolder, string zipPath, string coursesDirectory)
+    {
+        if (RestoreSwap.ArchiveListing.Read(zipPath) is not { } listing) return null;
+        long? courseBytes = null;
+        if (courseFolder is not null) courseBytes = CourseArchiver.SizeOfWhatAnArchiveHolds(courseFolder);
+        if (FreeSpace(coursesDirectory) is not { } free) return null;
+        return Shortfall(courseBytes, listing.UncompressedBytes, free);
+    }
+
+    /// <summary>
+    /// The free space this account may use on the volume that holds
+    /// <c>courses\</c> (<see cref="DriveInfo.AvailableFreeSpace"/>, quotas
+    /// included), or null when it cannot be read.
+    /// </summary>
+    private static long? FreeSpace(string coursesDirectory)
+    {
+#if DEBUG
+        if (FreeSpaceForTests.Value is { } told) return told;
+#endif
+        try { return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(coursesDirectory))!).AvailableFreeSpace; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
+    }
+
+#if DEBUG // test seams: none of them is in a Release build (sweep finding 8)
     /// <summary>A test's look inside <see cref="RestoreWholeCourse"/> once it holds the course; null in the app.</summary>
     internal static Action? WhileRestoringTheWholeCourse;
+
+    /// <summary>
+    /// A test's hold inside <see cref="RestoreWholeCourse"/>'s archive (873-9d1): awaited where the archive is made,
+    /// once it is written, so a test can look at everything while the archive is still under way; null in the app
+    /// unless a Debug build's UI-test argument set it (<see cref="HoldTheArchiveForTestsUntil"/>).
+    /// </summary>
+    internal static Func<Task>? WhileArchiving;
+
+    /// <summary>
+    /// A UI test's (873-9d1): every whole-course restore's archive holds, once written, until this release file
+    /// exists. Set only by the app's own test argument in <c>App.xaml.cs</c>'s Debug block, compiled out of a Release
+    /// build. Waits on the file's creation, never a sleep or a poll.
+    /// </summary>
+    public static void HoldTheArchiveForTestsUntil(string releaseFile)
+    {
+        WhileArchiving = () =>
+        {
+            var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var watcher = new FileSystemWatcher(Path.GetDirectoryName(Path.GetFullPath(releaseFile))!, Path.GetFileName(releaseFile));
+            // Held in a static field while it waits: .NET's watcher on Windows reaches itself only weakly from its
+            // pending read, and nothing else holds this awaited chain, so a garbage collection during the hold took
+            // the watcher and the release was never seen (the held UI test's spinner never went, measured in VM A).
+            // One per held archive (873-9d1f, review 3d's LOW 1), so two archives held at once each keep their own.
+            lock (HeldReleaseWatchers) HeldReleaseWatchers.Add(watcher);
+            watcher.Created += (_, _) => released.TrySetResult();
+            watcher.Renamed += (_, _) => released.TrySetResult();
+            // Watching first, then looking once: a file made in between is seen by one or the other.
+            watcher.EnableRaisingEvents = true;
+            if (File.Exists(releaseFile)) released.TrySetResult();
+            return released.Task.ContinueWith(_ =>
+            {
+                lock (HeldReleaseWatchers) HeldReleaseWatchers.Remove(watcher);
+                watcher.Dispose();
+            }, TaskScheduler.Default);
+        };
+    }
+
+    /// <summary>Each held archive's release watcher, kept alive while it waits (<see cref="HoldTheArchiveForTestsUntil"/>); each removes its own.</summary>
+    private static readonly HashSet<FileSystemWatcher> HeldReleaseWatchers = new();
+
+    /// <summary>A test's look inside <see cref="RestoreWholeCourse"/> just after the archive is made, before the second ask; null in the app.</summary>
+    internal static Action? JustAfterTheArchive;
+#endif
 
     /// <summary>The whole-course restore's busy refusal: its title, while a preview or deploy of the course uses its folders.</summary>
     public static string BusyTitle(string courseCode) => $"{courseCode} is busy right now";
@@ -107,25 +305,127 @@ public static class CourseRestorer
     /// is now archived first and left in place, then <see cref="RestoreBackup"/>,
     /// then the trail line, once it has happened. Throws as they do.
     /// </summary>
-    public static void RestoreWholeCourse(BackupItem item, Course? current, string coursesDirectory)
+    public static async Task<RestoreSwap.Restored> RestoreWholeCourse(BackupItem item, Course? current, string coursesDirectory)
     {
         // The course held for the whole run, given back however it ends
         // (#899 W8b-19a1, the mac's restoreBackup: take first, then work): a
         // Rename folder of it may not begin its swap meanwhile.
         string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)))!;
         using var holding = CourseActivity.BeginRestore(workingFolder, item.CourseCode);
+        // A course-wide build lease, taken before anything is asked (sequence 1, the mac's restoreBackup 2856 to
+        // 2858: take, then check), so this restore and another program's build cannot both go ahead; let go however
+        // the restore ends (sequence 22).
+        using var lease = Assist.WorkLease.Take(workingFolder, item.CourseCode, Assist.WorkLease.Building);
+#if DEBUG
         WhileRestoringTheWholeCourse?.Invoke();
-        // Taken first, then asked (#899 W8b-19a2): a Rename folder of the
-        // course under way in any window refuses the run before anything is
-        // written, and one that begins after this cannot begin its swap.
-        if (CourseActivity.FolderRenameRefusal(workingFolder, item.CourseCode) is { } renaming)
-            throw new RestoreException(renaming);
+#endif
+        // Asked the first time, before the archive (sequence 2): a refused restore leaves nothing archived. A
+        // Rename folder under way first; one that begins after this cannot begin its swap.
+        string backupFileName = Path.GetFileName(item.FilePath);
+        RefuseIfAnyApplies(workingFolder, item.CourseCode, ownStaging: null, lease.Claim, WholeCourseRestoreTrail.AskedWhen.BeforeTheArchive, backupFileName);
+        // Room on the course's own disk for the archive and the unpacked backup, asked before the archive (sequence
+        // 3), which is written to the same disk and would eat the room the unpack needs; an arrival archives nothing.
+        string liveCourse = Path.Combine(coursesDirectory, item.CourseCode);
+        string? archivedCourse = current is not null && Directory.Exists(liveCourse) ? liveCourse : null;
+        if (SpaceShortfall(archivedCourse, item.FilePath, coursesDirectory) is { } shortfall)
+        {
+            // The line names no size (Russell, 2026-12-07, ruling 5), unlike the mac's "about … more needed".
+            WholeCourseRestoreTrail.NoteDidNotGoAhead(WholeCourseRestoreTrail.DidNotGoAhead.NotEnoughSpace, item.CourseCode, backupFileName);
+            throw new RestoreException(RestoreWholeCourseWording.NotEnoughSpace(item.CourseCode, shortfall));
+        }
         string? archivedFirst = null;
-        if (current is not null)
-            archivedFirst = CourseArchiver.ArchiveCourseWithoutRemoving(current, coursesDirectory);
-        RestoreBackup(item, coursesDirectory);
+        DateTime? archiveBegan = null;
+        // Archived first exactly when the question said so (873-9b): one function decides both, and it says
+        // ArchivedFirst only for a course the sidebar lists (current is then not null).
+        if (WhatHappensToTheCourseNow(current, coursesDirectory, item.CourseCode) == WhatHappensToTheCourse.ArchivedFirst)
+        {
+            // The moment the archive begins, taken just before it: a file of the course written after it may not
+            // be in the archive, so the restore keeps it rather than removing it with the copy it sets aside.
+            archiveBegan = DateTime.UtcNow;
+            // The archive, and only it, off the caller's thread (873-9d1, Russell's ruling 4; the mac's restoreBackup
+            // 2905, its one await): the asks before and after, the unpack and the swap continue on the caller's
+            // context (no ConfigureAwait(false)), the window's thread, as the mac's stay on the main actor. The lease
+            // and the hold on the course above are held across the await.
+            try
+            {
+                archivedFirst = await Task.Run(async () =>
+                {
+                    string made = CourseArchiver.SafetyCopyBeforeRestoring(current!, coursesDirectory);
+#if DEBUG
+                    if (WhileArchiving is { } whileArchiving) await whileArchiving();
+#endif
+                    return made;
+                });
+            }
+            catch
+            {
+                WholeCourseRestoreTrail.NoteDidNotGoAhead(WholeCourseRestoreTrail.DidNotGoAhead.OtherProblem, item.CourseCode, backupFileName);
+                throw;
+            }
+        }
+#if DEBUG
+        JustAfterTheArchive?.Invoke();
+#endif
+        // The second time, after the archive (sequence 5): it can take a minute, and the archive stays when refused.
+        RefuseIfAnyApplies(workingFolder, item.CourseCode, ownStaging: null, lease.Claim, WholeCourseRestoreTrail.AskedWhen.AfterTheArchive, backupFileName);
+        // The third, immediately before the swapping record (sequence 13), with this restore's own staging folder,
+        // whose record is written by then and is not counted; refused there, the staging goes and nothing moved.
+        var hooks = RestoreSwap.Hooks.Real with
+        {
+            BeforeTheSwap = staging => RefuseIfAnyApplies(workingFolder, item.CourseCode, staging, lease.Claim,
+                WholeCourseRestoreTrail.AskedWhen.BeforeTheSwap, backupFileName),
+        };
+        // RestoreBackup's one call, told whether the course was archived first and when, so a stop says where it is.
+        var restored = RestoreWholeCourseFrom(item.FilePath, item.CourseCode, coursesDirectory, hooks,
+            archivedFirst: archivedFirst, archiveBegan: archiveBegan);
         ActivityTrail.Note(ActivityTrail.Event.CourseRestoredFromABackup,
             RestoredTrailLine(item, archivedFirst, coursesDirectory));
+        return restored;
+    }
+
+    /// <summary>
+    /// A whole course from a zip through the staged engine (#873,
+    /// <see cref="RestoreSwap.Restore"/>), its failure said as the contract
+    /// says it. Restore from Backup…, Restore Whole Course, Get Ready's
+    /// Restore Course and the Archived whole course all come through here.
+    /// </summary>
+    internal static RestoreSwap.Restored RestoreWholeCourseFrom(string zipPath, string courseCode, string coursesDirectory, RestoreSwap.Hooks hooks,
+        string? archivedFirst = null, bool fromArchived = false, DateTime? archiveBegan = null, Func<UndoListForARestore>? theList = null)
+    {
+        bool archived = archivedFirst is not null;
+        string backupFileName = Path.GetFileName(zipPath);
+        // Every whole-course door comes through here (from Backups, from Archived, Get Ready's Restore Course), so
+        // each sets aside the Undo steps left in flight in the course once its files are replaced, in the list's
+        // lock held across the swap and its way back (873-8a, the mac's WholeCourseRestore 382).
+        string workingFolderRoot = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)))!;
+        Func<UndoListForARestore> list = theList ?? UndoListForARestore.OfThisProcess;
+        hooks = hooks with
+        {
+            HoldingTheListAcrossTheSwap = swap =>
+                UndoRestoreSetAside.SwapHoldingTheList(["courses/" + courseCode], workingFolderRoot, courseCode, list, swap),
+        };
+        RestoreSwap.Restored restored;
+        try { restored = RestoreSwap.Restore(zipPath, courseCode, coursesDirectory, hooks, archivedFirst, fromArchived, archiveBegan); }
+        catch (RestoreSwap.Failure failure)
+        {
+            // The one place the engine's failure is said, so its line goes here, once (873-7b).
+            WholeCourseRestoreTrail.NoteTheEngineFailure(failure, courseCode, backupFileName);
+            // Read from the course after the way back: a mix never has its settings (sequence step 17).
+            bool settingsAreBack = File.Exists(Path.Combine(coursesDirectory, courseCode, RestoreSwap.SettingsFileName));
+            throw RestoreWholeCourseWording.Problem(failure, courseCode, settingsAreBack, archived);
+        }
+        catch (Exception error)
+        {
+            // A refusal was noted where it was asked; the unpack's unreadable archive is the backup that could not be read.
+            object? kind = error.Data[WholeCourseRestoreTrail.Kind];
+            if (kind is not WholeCourseRestoreTrail.Refusal)
+                WholeCourseRestoreTrail.NoteDidNotGoAhead(kind is WholeCourseRestoreTrail.Unreadable
+                    ? WholeCourseRestoreTrail.DidNotGoAhead.Unreadable : WholeCourseRestoreTrail.DidNotGoAhead.OtherProblem,
+                    courseCode, backupFileName);
+            throw;
+        }
+        WholeCourseRestoreTrail.NoteWhatWasKept(restored, courseCode);
+        return restored;
     }
 
     /// <summary>
@@ -137,62 +437,13 @@ public static class CourseRestorer
     /// than the folder itself: the folder is Obsidian's vault, and Obsidian's
     /// file watcher is anchored to it — swap the folder and Obsidian shows
     /// stale files until the vault is reopened; swap the contents and it
-    /// refreshes on its own. Unpacked and verified BEFORE anything is
-    /// touched, so an unreadable zip can never leave an emptied folder.
+    /// refreshes on its own. Staged (#873, <see cref="RestoreSwap"/>):
+    /// unpacked and its settings read BEFORE anything is touched, the
+    /// course's items set aside and the backup's renamed in, and a failed
+    /// move put back, so a restore never leaves an emptied folder.
     /// </summary>
-    public static void RestoreBackup(BackupItem item, string coursesDirectory)
-    {
-        string destination = Path.Combine(coursesDirectory, item.CourseCode);
-        if (!Directory.Exists(destination))
-        {
-            Extract(item.FilePath, item.CourseCode, coursesDirectory);
-            // The built sites go and the kept copies of geogebra.org sketches
-            // stay (#805, the mac's discardBuiltSites): a copy is named by its
-            // fence, so it is right for the pages that come back.
-            CourseArchiver.DiscardBuiltSites(coursesDirectory, item.CourseCode);
-            LockAgainIfKeptForReference(destination);
-            return;
-        }
-
-        string staging = Path.Combine(Path.GetTempPath(), "restore-" + Guid.NewGuid());
-        Directory.CreateDirectory(staging);
-        try
-        {
-            string payload = Unpack(item.FilePath, item.CourseCode, staging);
-
-            // A reference course is locked (#241): unlock what is about to be
-            // written over, and lock again below — asked of the settings AFTER
-            // the restore, so a backup made before the course was kept for
-            // reference restores a course that is not one.
-            ReferenceLock.Unlock(destination);
-
-            // Out with the current contents (hidden files included — the
-            // backup carries its own .obsidian), in with the backup's.
-            foreach (string child in Directory.EnumerateFileSystemEntries(destination))
-                DeleteTree(child);
-            foreach (string child in Directory.EnumerateFileSystemEntries(payload))
-            {
-                string target = Path.Combine(destination, Path.GetFileName(child));
-                if (Directory.Exists(child)) Directory.Move(child, target);
-                else File.Move(child, target);
-            }
-        }
-        finally
-        {
-            // Whatever happened to the contents, the built site no longer
-            // matches them: a backup's pages are by definition older than the
-            // ones just replaced, so a build left standing would read as newer
-            // and publish what the course used to say. The kept copies of
-            // geogebra.org sketches stay (#805): each is named by the fence
-            // that asked for it, which no restore can make older.
-            CourseArchiver.DiscardBuiltSites(coursesDirectory, item.CourseCode);
-            // A restored course no longer holds what a stopped rename of its
-            // word for a unit was part way through (#158, as the mac does).
-            UnitWordRenamer.ClearRenameRecord(destination);
-            LockAgainIfKeptForReference(destination);
-            try { Directory.Delete(staging, recursive: true); } catch { }
-        }
-    }
+    public static void RestoreBackup(BackupItem item, string coursesDirectory) =>
+        RestoreWholeCourseFrom(item.FilePath, item.CourseCode, coursesDirectory, RestoreSwap.Hooks.Real);
 
 
     /// <summary>
@@ -237,6 +488,17 @@ public static class CourseRestorer
     /// refuses before anything moves, with <c>wording.leftAsItWas</c>.
     /// </summary>
     internal static int RestoreSection(int sectionNumber, BackupItem item, string coursesDirectory,
+                                       Func<UndoListForARestore> theList, SectionSwapHooks? hooks = null) =>
+        RestoreSectionSayingWhatWasKept(sectionNumber, item, coursesDirectory, theList, hooks).PagesNotPutBack;
+
+    /// <summary>What the assistant window's section restore did, for its success sentence and the line after it (the mac's <c>SectionPutBack</c>).</summary>
+    /// <param name="PagesNotPutBack">Shared pages that kept their current setting (#308).</param>
+    /// <param name="LeftOutFoldersKeptAt">Where, inside the working folder, the folders backups leave out that were inside the section were kept; null when none was.</param>
+    /// <param name="LeftOutFoldersKept">Each kept folder's path inside the section, parts joined by <c>/</c>.</param>
+    public sealed record SectionPutBack(int PagesNotPutBack, string? LeftOutFoldersKeptAt, IReadOnlyList<string> LeftOutFoldersKept);
+
+    /// <summary><see cref="RestoreSection(int, BackupItem, string, Func{UndoListForARestore}, SectionSwapHooks?)"/>, saying what it kept of what backups leave out (<c>leftOutFolders</c>).</summary>
+    internal static SectionPutBack RestoreSectionSayingWhatWasKept(int sectionNumber, BackupItem item, string coursesDirectory,
                                        Func<UndoListForARestore> theList, SectionSwapHooks? hooks = null)
     {
         hooks ??= SectionSwapHooks.Real;
@@ -257,9 +519,10 @@ public static class CourseRestorer
 
             int notPutBack = 0;
             SectionSwapHooks theHooks = hooks;
+            LeftOutFoldersKept leftOutKept;
             try
             {
-                SwapSectionHoldingTheList(sectionNumber, courseDir, payload, Array.Empty<OneSectionRestore.OutsideFile>(), staging.Aside, hooks,
+                leftOutKept = SwapSectionHoldingTheList(sectionNumber, courseDir, payload, Array.Empty<OneSectionRestore.OutsideFile>(), staging, hooks,
                     keepingWhatWasReplaced: null, theList,
                     thenInsideTheLock: () =>
                     {
@@ -278,7 +541,7 @@ public static class CourseRestorer
             // level (builds\<id>\<CODE>\.geogebra-cache), so a section's discard
             // never reaches them (#805; KeptCopiesTests).
             CourseArchiver.DiscardBuilds(coursesDirectory, item.CourseCode, sectionNumber);
-            return notPutBack;
+            return new SectionPutBack(notPutBack, leftOutKept.KeptAt, leftOutKept.InsideTheSection);
         }
         finally
         {
@@ -351,9 +614,10 @@ public static class CourseRestorer
 
             (int NotPutBack, int NotSaved, int MadeSinceHidden) keys = (0, 0, 0);
             SectionSwapHooks theHooks = hooks;
+            LeftOutFoldersKept leftOutKept;
             try
             {
-                SwapSectionHoldingTheList(sectionNumber, courseDir, payload, OneSectionRestore.FilesOutsideTheSection, staging.Aside, hooks,
+                leftOutKept = SwapSectionHoldingTheList(sectionNumber, courseDir, payload, OneSectionRestore.FilesOutsideTheSection, staging, hooks,
                     keepingWhatWasReplaced, theList,
                     thenInsideTheLock: () =>
                     {
@@ -371,7 +635,8 @@ public static class CourseRestorer
             }
 
             DiscardBuiltSiteKeepingItsWebsiteMarker(sectionNumber, item.CourseCode, coursesDirectory);
-            return new OneSectionRestore.Outcome(keys.NotPutBack, keys.NotSaved, keys.MadeSinceHidden, websiteRecordDiffers);
+            return new OneSectionRestore.Outcome(keys.NotPutBack, keys.NotSaved, keys.MadeSinceHidden, websiteRecordDiffers,
+                leftOutKept.KeptAt, leftOutKept.InsideTheSection);
         }
         finally
         {
@@ -541,15 +806,26 @@ public static class CourseRestorer
     }
 
     /// <summary>
-    /// Renames one entry: a folder (or a junction or folder link, which moves
-    /// AS a link) with <c>Directory.Move</c>, anything else with
-    /// <c>File.Move</c>. Never a copy: both refuse another volume, which the
-    /// staging folder beside the courses makes impossible.
+    /// Renames one entry, never by copying: a folder (or a junction or folder
+    /// link, which moves AS a link) with <c>Directory.Move</c>, which refuses
+    /// another volume; anything else with <see cref="UndoSwap.Rename"/>
+    /// (<c>MoveFileEx</c> with no <c>MOVEFILE_COPY_ALLOWED</c>), never
+    /// <c>File.Move</c>, which copies and deletes when the two ends are on
+    /// different volumes (a course or <c>courses\.internal</c> that is a link
+    /// or mount onto another; review 1 of #873, LOW 2). A move that cannot be
+    /// done in place is refused, and throws an <see cref="IOException"/>
+    /// whose HRESULT carries the Win32 error (5, 32, 33, 183 and the rest),
+    /// as <c>File.Move</c>'s did, so <see cref="RestoreSwap.WhatRefused"/> reads it.
     /// </summary>
     public static void MoveEntry(string source, string destination)
     {
-        if ((File.GetAttributes(source) & FileAttributes.Directory) != 0) Directory.Move(source, destination);
-        else File.Move(source, destination);
+        if ((File.GetAttributes(source) & FileAttributes.Directory) != 0)
+        {
+            Directory.Move(source, destination);
+            return;
+        }
+        int error = UndoSwap.Rename(source, destination, replace: false);
+        if (error != 0) throw new IOException(new System.ComponentModel.Win32Exception(error).Message, unchecked((int)(0x80070000u | (uint)error)));
     }
 
     /// <summary>Thrown by <see cref="SwapSectionInPlace"/> when a move failed AND a move back failed too.</summary>
@@ -585,45 +861,14 @@ public static class CourseRestorer
         /// with <c>ZipFile.ExtractToDirectory</c>'s own guard: an entry whose
         /// path would land outside the folder refuses the whole backup.
         /// </summary>
-        public string Unpack(BackupItem item, SectionSwapHooks hooks)
-        {
-            Directory.CreateDirectory(_unpacked);
-            string root = Path.GetFullPath(_unpacked) + Path.DirectorySeparatorChar;
-            try
-            {
-                using var archive = ZipFile.OpenRead(item.FilePath);
-                int count = 0;
-                foreach (var entry in archive.Entries)
-                {
-                    string target = Path.GetFullPath(Path.Combine(root, entry.FullName));
-                    if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-                        throw new IOException("an entry would land outside the folder it is unpacked into");
-                    if (entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\'))
-                    {
-                        Directory.CreateDirectory(target);
-                    }
-                    else
-                    {
-                        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                        entry.ExtractToFile(target, overwrite: false);
-                    }
-                    count++;
-                    hooks.UnpackedAnEntry(count);
-                }
-            }
-            catch (Exception error)
-            {
-                throw new RestoreException($"The archive could not be opened: {error.Message}");
-            }
-            return PayloadIn(_unpacked, item.CourseCode);
-        }
+        public string Unpack(BackupItem item, SectionSwapHooks hooks) =>
+            RestoreSwap.UnpackBesideTheCourses(item.FilePath, item.CourseCode, _unpacked, hooks.UnpackedAnEntry);
 
         /// <summary>
         /// The unpacked backup always goes. The aside folder goes unless it
-        /// must stay: kept by a way back that did not finish, or holding
-        /// something backups leave out that went aside inside a folder of the
-        /// section (a deeper <c>.git</c>: invariant 2 of the brief, "an only
-        /// copy is never deleted"; the question is parked in the notes). Then
+        /// must stay: kept by a way back that did not finish, or still
+        /// holding something backups leave out that could not be kept beside
+        /// the backups (<c>leftOutFolders</c>, 873-3c). Then
         /// <c>restoring</c> and <c>.internal</c>, each only when empty
         /// (<c>Directory.Delete</c> non-recursive refuses a folder that is not,
         /// so a lease written into <c>.internal\activity</c> meanwhile is safe:
@@ -632,57 +877,12 @@ public static class CourseRestorer
         public void Finish()
         {
             try { if (Directory.Exists(_unpacked)) DeleteTree(_unpacked); } catch { /* litter, never loss */ }
-            bool keep = KeepAside || HoldsSomethingBackupsLeaveOut(Aside);
-            if (!keep)
+            if (!KeepAside)
             {
                 try { if (Directory.Exists(Aside)) DeleteTree(Aside); } catch { return; }
             }
-            string? folder = _root;
-            for (int level = 0; level < 3 && folder is not null; level++)
-            {
-                try { Directory.Delete(folder, recursive: false); }
-                catch { return; }
-                folder = Path.GetDirectoryName(folder);
-            }
+            RestoreSwap.RemoveTheStagingFoldersWhenEmpty(_root);
         }
-    }
-
-    /// <summary>
-    /// The names in <see cref="CourseArchiver.ExcludedFromArchives"/> that are
-    /// a teacher's WORK when they turn up deeper inside a section folder: a
-    /// project's history (<c>.git</c>), its installed packages
-    /// (<c>node_modules</c>) and what its own tools made (<c>dist</c>,
-    /// <c>build</c>, <c>out</c>), which a backup leaves out and so cannot put
-    /// back. The rest of the list is litter the system or a tool makes again
-    /// on its own (<c>.DS_Store</c>, <c>__pycache__</c>, <c>.cache</c>,
-    /// <c>.quartz-cache</c>, <c>.merged_output</c>), which never keeps a
-    /// replaced section aside: a course made on a Mac has a <c>.DS_Store</c>
-    /// at every depth, and keeping one section's full copy per restore for it
-    /// is growth nobody would miss losing (the review of steps 1 and 2, LOW 3).
-    /// </summary>
-    internal static readonly IReadOnlySet<string> LeftOutWork =
-        new HashSet<string>(StringComparer.Ordinal) { ".git", "node_modules", "dist", "build", "out" };
-
-    /// <summary>Whether anything at any depth of <paramref name="folder"/> is work a backup leaves out (<see cref="LeftOutWork"/>), so the folder must be kept.</summary>
-    private static bool HoldsSomethingBackupsLeaveOut(string folder)
-    {
-        if (!Directory.Exists(folder)) return false;
-        var pending = new Stack<string>();
-        pending.Push(folder);
-        while (pending.Count > 0)
-        {
-            string current = pending.Pop();
-            IEnumerable<FileSystemInfo> entries;
-            try { entries = new DirectoryInfo(current).EnumerateFileSystemInfos("*", ReferenceLock.Unfiltered).ToList(); }
-            catch { return true; }                                   // cannot tell: keep it
-            foreach (var entry in entries)
-            {
-                if (LeftOutWork.Contains(entry.Name)) return true;
-                if ((entry.Attributes & FileAttributes.Directory) != 0 && (entry.Attributes & FileAttributes.ReparsePoint) == 0)
-                    pending.Push(entry.FullName);
-            }
-        }
-        return false;
     }
 
     /// <summary>
@@ -700,16 +900,15 @@ public static class CourseRestorer
     /// must be kept, because it then holds the only copy of what the section
     /// had.</para>
     ///
-    /// <para><b>One difference from the mac, on purpose:</b> a child of the
-    /// section folder named as backups leave out
-    /// (<see cref="CourseArchiver.ExcludedFromArchives"/>, <c>.git</c> and
-    /// <c>node_modules</c> among them) is in neither the backup nor the
-    /// archive made first, so it is LEFT WHERE IT IS: never moved aside, never
-    /// deleted (Russell's ruling on #909, "a restore never deletes a course's
-    /// <c>.git</c>"). The mac's swap on <c>dev</c> moves it aside and deletes
-    /// it with the aside folder (documentation 09, "Two edges").</para>
+    /// <para>Every child of the section moves aside, the names backups
+    /// leave out included; after the swap has worked, and before the set-aside
+    /// copy goes, those named in <see cref="RestoreSwap.LeftOutNamesKeptAtAnyDepth"/>,
+    /// at any depth, are kept beside the backups under <c>notInTheArchive</c>'s
+    /// name (<c>leftOutFolders</c>, Russell's ruling of 2026-11-25 on #909 and
+    /// #911; the mac's 888 to 905). The course's top and the other sections
+    /// are never in the swap.</para>
     /// </summary>
-    private static void SwapSectionInPlace(int sectionNumber, string courseDir, string payload,
+    private static LeftOutFoldersKept SwapSectionInPlace(int sectionNumber, string courseDir, string payload,
         IReadOnlyList<OneSectionRestore.OutsideFile> outsideFiles, string aside, SectionSwapHooks hooks,
         Action<string>? keepingWhatWasReplaced = null)
     {
@@ -728,7 +927,6 @@ public static class CourseRestorer
             // Out: the section's own entries, hidden ones included.
             foreach (var child in new DirectoryInfo(liveSection).EnumerateFileSystemInfos("*", ReferenceLock.Unfiltered).ToList())
             {
-                if (CourseArchiver.ExcludedFromArchives.Contains(child.Name)) continue;
                 string destination = Path.Combine(asideSection, child.Name);
                 hooks.Move(child.FullName, destination);
                 done.Add((child.FullName, destination));
@@ -775,9 +973,46 @@ public static class CourseRestorer
                 catch { everyFileIsBack = false; }
             }
             if (!everyFileIsBack) throw new WayBackDidNotFinish();
-            throw new RestoreException(OneSectionRestoreWording.LeftAsItWas(sectionNumber, error.Message));
+            throw new RestoreException(OneSectionRestoreWording.LeftAsItWas(sectionNumber, RestoreSwap.ReasonWithoutStagingPaths(error)));
         }
+        LeftOutFoldersKept kept = KeepWhatBackupsLeaveOut(folderName, asideSection, aside, courseDir);
         keepingWhatWasReplaced?.Invoke(aside);
+        return kept;
+    }
+
+    /// <summary>
+    /// What a one-section restore kept of what backups leave out (the mac's
+    /// <c>LeftOutFoldersKept</c>): where, inside the working folder (null when
+    /// none was kept); whether everything picked moved, so the set-aside copy
+    /// may go; and each kept item's path inside the section, parts joined by <c>/</c>.
+    /// </summary>
+    internal sealed record LeftOutFoldersKept(string? KeptAt, bool EverythingMoved, IReadOnlyList<string> InsideTheSection)
+    {
+        public static LeftOutFoldersKept Nothing { get; } = new(null, true, []);
+    }
+
+    /// <summary>
+    /// After the swap has worked, before the set-aside copy goes: every item
+    /// of the set-aside <c>section&lt;N&gt;\</c> named in
+    /// <see cref="RestoreSwap.LeftOutNamesKeptAtAnyDepth"/>, at any depth, is
+    /// moved to <c>courses\_backups\&lt;CODE&gt;\&lt;CODE&gt; not in the archive &lt;stamp&gt;\</c>
+    /// at its path inside the course, through 3b2's one walk and one mover
+    /// (the mac's <c>swapSectionInPlace</c> 888 to 905).
+    /// </summary>
+    private static LeftOutFoldersKept KeepWhatBackupsLeaveOut(string folderName, string asideSection, string aside, string courseDir)
+    {
+        string trimmed = courseDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string courseCode = Path.GetFileName(trimmed);
+        string courses = Path.GetDirectoryName(trimmed)!;
+        string stamp = DateTime.Now.ToString(ArchivedItem.StampFormat, System.Globalization.CultureInfo.InvariantCulture);
+        var kept = RestoreSwap.KeepInANotInTheArchiveFolderSayingWhich(
+            RestoreSwap.LeftOutItemsKeptAtAnyDepth(asideSection, folderName), aside, courseCode, courses, stamp);
+        // Each moved path is inside the set-aside copy ("section2/Unit 1/My App/.git"); the teacher is told its path inside the section.
+        string sectionPrefix = folderName + "/";
+        var insideTheSection = new List<string>();
+        foreach (string path in kept.Moved)
+            insideTheSection.Add(path.StartsWith(sectionPrefix, StringComparison.Ordinal) ? path.Substring(sectionPrefix.Length) : path);
+        return new LeftOutFoldersKept(kept.KeptAt, kept.EverythingMoved, insideTheSection);
     }
 
     /// <summary>The reason a restore refused because the Undo list stayed busy (the mac's <c>RestoreSwap.listBusyReason</c>), in <c>wording.leftAsItWas</c>'s reason slot.</summary>
@@ -807,13 +1042,17 @@ public static class CourseRestorer
     /// (<see cref="UndoRestoreSetAside.SwapHoldingTheList"/>, the mac's
     /// <c>swapSectionInPlace</c> with its <c>thenInsideTheLock</c>): once files
     /// are replaced, every step in flight naming one is set aside in the same
-    /// lock. A list still busy after the finish wait refuses before anything
+    /// lock. The left-out keep's result marks the staging copy kept the moment
+    /// the swap returns, before anything else inside the lock, so a throw after
+    /// a part keep never deletes a left-out folder that did not move (873-8b,
+    /// review 2a LOW 2): anything left out that could not be kept stays in
+    /// staging, and nothing is said. A list still busy after the finish wait refuses before anything
     /// moves, with <c>wording.leftAsItWas</c> and <see cref="ListBusyReason"/>.
     /// The swap's own error (<c>wording.leftAsItWas</c>,
     /// <see cref="WayBackDidNotFinish"/>) is thrown once the lock is let go.
     /// </summary>
-    private static void SwapSectionHoldingTheList(int sectionNumber, string courseDir, string payload,
-        IReadOnlyList<OneSectionRestore.OutsideFile> outsideFiles, string aside, SectionSwapHooks hooks,
+    private static LeftOutFoldersKept SwapSectionHoldingTheList(int sectionNumber, string courseDir, string payload,
+        IReadOnlyList<OneSectionRestore.OutsideFile> outsideFiles, RestoreStaging staging, SectionSwapHooks hooks,
         Action<string>? keepingWhatWasReplaced, Func<UndoListForARestore> theList, Action thenInsideTheLock)
     {
         string trimmed = courseDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
@@ -821,6 +1060,7 @@ public static class CourseRestorer
         string workingFolderRoot = Path.GetDirectoryName(Path.GetDirectoryName(trimmed)!)!;
         List<string> replaced = ReplacedByASectionRestore(sectionNumber, courseCode, outsideFiles);
         Exception? swapError = null;
+        LeftOutFoldersKept kept = LeftOutFoldersKept.Nothing;
         try
         {
             UndoRestoreSetAside.SwapHoldingTheList(replaced, workingFolderRoot, courseCode, theList, () =>
@@ -828,7 +1068,8 @@ public static class CourseRestorer
                 bool moved = false;
                 try
                 {
-                    SwapSectionInPlace(sectionNumber, courseDir, payload, outsideFiles, aside, hooks, keepingWhatWasReplaced);
+                    kept = SwapSectionInPlace(sectionNumber, courseDir, payload, outsideFiles, staging.Aside, hooks, keepingWhatWasReplaced);
+                    staging.KeepAside = !kept.EverythingMoved;
                     moved = true;
                     thenInsideTheLock();
                     return true;
@@ -851,6 +1092,7 @@ public static class CourseRestorer
             throw new RestoreException(OneSectionRestoreWording.LeftAsItWas(sectionNumber, ListBusyReason));
         }
         if (swapError is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(swapError).Throw();
+        return kept;
     }
 
     /// <summary>Where a stopped restore kept what it set aside, and whether a teacher would find anything there.</summary>
@@ -943,7 +1185,7 @@ public static class CourseRestorer
     /// A zip carries no lock, so a restored reference course arrives thawed;
     /// the MARKER, which travels in the settings, is what puts it back.
     /// </summary>
-    private static void LockAgainIfKeptForReference(string courseDir)
+    internal static void LockAgainIfKeptForReference(string courseDir)
     {
         if (ReadsAsKeptForReference(courseDir) is not null) ReferenceLock.Lock(courseDir);
     }
@@ -1202,44 +1444,33 @@ public static class CourseRestorer
     }
 
     /// <summary>
-    /// Extract expecting the named folder at the archive root; when it is
-    /// absent but the archive holds exactly one folder, use that one (so
-    /// archives made by another version still restore).
+    /// An archived SECTION back into its course: unpacked beside the courses
+    /// (<see cref="RestoreSwap.UnpackBesideTheCourses"/>, the one unpack, on
+    /// the course's own volume so the move in is a rename), expecting the
+    /// named folder at the archive root; when it is absent but the archive
+    /// holds exactly one folder, that one (so archives made by another
+    /// version still restore). A whole course goes through the staged
+    /// engine instead (#873).
     /// </summary>
-    private static void Extract(string archivePath, string expectedName, string destinationParent)
+    private static void Extract(string archivePath, string expectedName, string destinationParent, string coursesDirectory)
     {
-        string staging = Path.Combine(Path.GetTempPath(), "restore-" + Guid.NewGuid());
-        Directory.CreateDirectory(staging);
+        string staging = Path.Combine(Path.GetFullPath(coursesDirectory), ".internal", RestoreSwap.RestoringName,
+            Guid.NewGuid().ToString("D").ToUpperInvariant());
         try
         {
-            string payload = Unpack(archivePath, expectedName, staging);
+            string payload = RestoreSwap.UnpackBesideTheCourses(
+                archivePath, expectedName, Path.Combine(staging, RestoreSwap.UnpackName), unpackedAnEntry: null);
             Directory.CreateDirectory(destinationParent);
             Directory.Move(payload, Path.Combine(destinationParent, expectedName));
         }
         finally
         {
-            try { Directory.Delete(staging, recursive: true); } catch { }
+            RestoreSwap.RemoveStaging(staging);
         }
-    }
-
-    /// <summary>
-    /// Unzips into the staging folder and returns the payload — the folder
-    /// the archive's name promised, or the single folder it holds (so an
-    /// archive made by another version still restores).
-    /// </summary>
-    private static string Unpack(string archivePath, string expectedName, string staging)
-    {
-        try { ZipFile.ExtractToDirectory(archivePath, staging); }
-        catch (Exception error)
-        {
-            throw new RestoreException($"The archive could not be opened: {error.Message}");
-        }
-
-        return PayloadIn(staging, expectedName);
     }
 
     /// <summary>The folder the archive's name promised inside <paramref name="staging"/>, or the single folder it holds.</summary>
-    private static string PayloadIn(string staging, string expectedName)
+    internal static string PayloadIn(string staging, string expectedName)
     {
         string payload = Path.Combine(staging, expectedName);
         if (!Directory.Exists(payload))

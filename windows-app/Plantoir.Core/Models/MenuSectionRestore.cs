@@ -21,7 +21,8 @@ public static class MenuSectionRestore
 {
     /// <summary>What the result dialog says, and whether an archive was made (the sidebar then has a new Archived row to show).</summary>
     /// <param name="Finished">True only when the section was put back.</param>
-    public sealed record Result(string Title, string Message, bool Finished, string? ArchivePath);
+    /// <param name="HeldFile">The own name of the file another program held open, when that refused the safety copy (#873 R5w, ruling 9): the view then offers Try Again; null otherwise.</param>
+    public sealed record Result(string Title, string Message, bool Finished, string? ArchivePath, string? HeldFile = null);
 
     /// <param name="busyRefusal">
     /// The sentence that refuses the restore because the course or this
@@ -42,7 +43,7 @@ public static class MenuSectionRestore
         string? archive = null;
         try
         {
-            archive = CourseArchiver.ArchiveCourseWithoutRemoving(course!, coursesDirectory);
+            archive = CourseArchiver.SafetyCopyBeforeRestoring(course!, coursesDirectory);
             if (busyRefusal() is { } busyAfter) return new Result(refusedTitle, busyAfter, false, archive);
 
             var outcome = CourseRestorer.RestoreSectionFromTheMenu(sectionNumber, item, coursesDirectory);
@@ -50,12 +51,20 @@ public static class MenuSectionRestore
                 ActivityTrail.RestoredOneSectionFromTheMenuLine(Path.GetFileName(item.FilePath), Path.GetFileName(archive),
                     outcome.PagesMadeSinceHidden, outcome.PagesNotSaved),
                 item.CourseCode, sectionNumber);
+            ActivityTrail.NoteSectionRestoreKeptFiles(outcome.LeftOutFoldersKeptAt, outcome.LeftOutFoldersKept?.Count ?? 0,
+                item.CourseCode, sectionNumber);
             if (outcome.PagesNotPutBack > 0)
                 ActivityTrail.Note(ActivityTrail.Event.PageSettingsLeftAsTheyWere,
                     ActivityTrail.PageSettingsLeftAsTheyWereLine("putting the section back from a backup", outcome.PagesNotPutBack),
                     item.CourseCode, sectionNumber);
             return new Result(OneSectionRestoreWording.DoneTitle(sectionNumber, item.CourseCode),
                 OneSectionRestoreWording.Done(sectionNumber, item.WhenDescription, outcome), true, archive);
+        }
+        catch (SafetyCopyBlockedException blocked)
+        {
+            // A file of the course held open by another program refused the safety copy (#873 R5w, ruling 9): the
+            // same alert as the whole course's, titled with the course code; nothing archived, nothing moved.
+            return new Result(RestoreWholeCourseWording.NotRestoredTitle(item.CourseCode), blocked.Message, false, null, blocked.FileName);
         }
         catch (Exception error)
         {

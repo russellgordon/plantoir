@@ -255,10 +255,10 @@ public sealed partial class AssistWindow : Window
         catch (Exception ex) { App.LogDiagnostic($"restore dialog: {ex.Message}"); return; }
         if (choice != ContentDialogResult.Primary) return;
 
-        int notPutBack;
+        CourseRestorer.SectionPutBack put;
         try
         {
-            notPutBack = AssistSectionRestore.Restore(_conversationBackupPath, _course.Code, _section,
+            put = AssistSectionRestore.RestoreSayingWhatWasKept(_conversationBackupPath, _course.Code, _section,
                                          Workspace.CoursesDirectory(_folder));
         }
         catch (AssistSectionRestore.StoppedPartWay stopped)
@@ -276,7 +276,12 @@ public sealed partial class AssistWindow : Window
         ActivityTrail.Note(ActivityTrail.Event.SectionRestored,
             "put the section back to how it was when this conversation started, from " +
             Path.GetFileName(_conversationBackupPath!), _course.Code, _section);
-        Say("Assistant", AssistSectionRestore.DoneMessage(_course.Code, _section, notPutBack));
+        // 873-7b: what backups leave out, kept, on the trail after section restored (no unit test reaches this window).
+        ActivityTrail.NoteSectionRestoreKeptFiles(put.LeftOutFoldersKeptAt, put.LeftOutFoldersKept.Count, _course.Code, _section);
+        Say("Assistant", AssistSectionRestore.DoneMessage(_course.Code, _section, put.PagesNotPutBack));
+        // What backups leave out, kept beside the backups: a line of its own after the frozen success sentence (#909, 873-3c).
+        if (OneSectionRestoreWording.LeftOutKept(put.LeftOutFoldersKept, put.LeftOutFoldersKeptAt) is { } kept)
+            Say("Assistant", kept);
     }
 
     private void OnceLoaded(object sender, RoutedEventArgs e)

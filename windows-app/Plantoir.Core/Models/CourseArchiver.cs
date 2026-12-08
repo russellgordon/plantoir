@@ -165,6 +165,26 @@ public static class CourseArchiver
         Archive(course.DirectoryPath, course.Code, coursesDirectory, course.Code);
 
     /// <summary>
+    /// The safety copy a restore makes of the whole course before it begins
+    /// (the whole-course restore and Restore Section N, #873 R5w, Russell's
+    /// rulings 5 and 9): <see cref="ArchiveCourseWithoutRemoving"/>, and when
+    /// a file of the course is held open by another program, the one cause
+    /// decided here for both callers, <see cref="SafetyCopyBlockedException"/>
+    /// naming that file. Every other failure leaves as it always has.
+    /// </summary>
+    public static string SafetyCopyBeforeRestoring(Course course, string coursesDirectory)
+    {
+        try
+        {
+            return ArchiveCourseWithoutRemoving(course, coursesDirectory);
+        }
+        catch (FileHeldOpenException held)
+        {
+            throw new SafetyCopyBlockedException(course.Code, Path.GetFileName(held.FilePath));
+        }
+    }
+
+    /// <summary>
     /// Archive a whole course, then remove its folder — with the delete that
     /// survives readonly files and links (<see cref="CourseRestorer.DeleteTree"/>),
     /// because a build leaves both inside .merged_output.
@@ -345,7 +365,9 @@ public static class CourseArchiver
     public static void ZipFolder(string folderPath, string archivePath)
     {
         string rootName = Path.GetFileName(folderPath.TrimEnd(Path.DirectorySeparatorChar));
-        var leftOut = PlantoirAddOnsIn(folderPath);
+        var leftOut = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string inside in PlantoirAddOnsIn(folderPath))
+            leftOut.Add(Path.Combine(folderPath, inside.Replace('/', Path.DirectorySeparatorChar)));
         try
         {
             using var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create);
@@ -358,16 +380,63 @@ public static class CourseArchiver
         }
     }
 
-    /// <summary>The full paths of the folders under <c>.obsidian\plugins</c> that carry Plantoir's marker; none when either folder is a link.</summary>
-    private static HashSet<string> PlantoirAddOnsIn(string folderPath)
+    /// <summary>
+    /// What an archive of <paramref name="folderPath"/> leaves out on purpose
+    /// (the mac's <c>WholeCourseRestore.leftOutOnPurpose</c>): the folders
+    /// under <c>.obsidian\plugins</c> that carry Plantoir's marker, as paths
+    /// inside the folder with <c>/</c>; none when either folder is a link.
+    /// The ONE rule: <see cref="ZipFolder"/> leaves them out, and a restore
+    /// archived first records them as <c>leftOutOnPurpose</c> (873-3b2).
+    /// </summary>
+    internal static List<string> PlantoirAddOnsIn(string folderPath)
     {
-        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var paths = new List<string>();
         string settings = Path.Combine(folderPath, ObsidianAddOns.SettingsFolderName);
         string plugins = Path.Combine(settings, "plugins");
         if (ObsidianFigureAddOns.KindOf(settings) != ObsidianFigureAddOns.EntryKind.Directory) return paths;
         if (ObsidianFigureAddOns.KindOf(plugins) != ObsidianFigureAddOns.EntryKind.Directory) return paths;
-        foreach (string name in ObsidianFigureAddOns.PlantoirAddOnFolders(plugins)) paths.Add(Path.Combine(plugins, name));
+        foreach (string name in ObsidianFigureAddOns.PlantoirAddOnFolders(plugins))
+            paths.Add(ObsidianAddOns.SettingsFolderName + "/plugins/" + name);
         return paths;
+    }
+
+    /// <summary>
+    /// The bytes of every file an archive of the course would hold (the mac's
+    /// <c>sizeOfWhatAnArchiveHolds</c>, <c>courseBytes</c> in <c>spaceCases</c>).
+    /// Regular files only; a link is never followed (<c>UndoLinks.Look</c>);
+    /// the names archives leave out are skipped at any depth, as
+    /// <see cref="AddFolder"/> skips them.
+    /// </summary>
+    /// <remarks>
+    /// An entry that vanishes or cannot be read while the count runs (a
+    /// temporary file Obsidian removes, a folder this account may not list) is
+    /// left out of the count, as the mac's walker skips it, so no raw error
+    /// leaves the restore (873-5f, review 2c's LOW 1).
+    /// </remarks>
+    public static long SizeOfWhatAnArchiveHolds(string courseFolder)
+    {
+        long total = 0;
+        IEnumerable<string> entries;
+        try { entries = Directory.GetFileSystemEntries(courseFolder); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return 0; }
+        foreach (string entry in entries)
+        {
+            if (ExcludedFromArchives.Contains(Path.GetFileName(entry))) continue;
+            try
+            {
+                switch (Plantoir.Core.Undo.UndoLinks.Look(entry))
+                {
+                    case Plantoir.Core.Undo.UndoLinks.What.File:
+                        total += new FileInfo(entry).Length;
+                        break;
+                    case Plantoir.Core.Undo.UndoLinks.What.Folder:
+                        total += SizeOfWhatAnArchiveHolds(entry);
+                        break;
+                }
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
+        return total;
     }
 
     private static void AddFolder(ZipArchive archive, string folderPath, string entryPrefix, IReadOnlySet<string> leftOut)
@@ -375,8 +444,17 @@ public static class CourseArchiver
         foreach (string file in Directory.EnumerateFiles(folderPath))
         {
             if (ExcludedFromArchives.Contains(Path.GetFileName(file))) continue;   // .DS_Store
-            archive.CreateEntryFromFile(file, entryPrefix + "/" + Path.GetFileName(file),
-                                        CompressionLevel.Optimal);
+            try
+            {
+                archive.CreateEntryFromFile(file, entryPrefix + "/" + Path.GetFileName(file),
+                                            CompressionLevel.Optimal);
+            }
+            catch (IOException error) when (HeldFiles.IsSharingViolation(error))
+            {
+                // The file the zip was reading when another program's hold refused it (#873 R5w): known here,
+                // never parsed from the system's message. The same words and code as before for every caller.
+                throw new FileHeldOpenException(file, error);
+            }
         }
         foreach (string sub in Directory.EnumerateDirectories(folderPath))
         {
@@ -386,5 +464,44 @@ public static class CourseArchiver
             if (leftOut.Contains(sub)) continue;   // Plantoir's own add-on (#581)
             AddFolder(archive, sub, entryPrefix + "/" + name, leftOut);
         }
+    }
+}
+
+/// <summary>
+/// A restore's safety copy was refused because another program holds a file of
+/// the course open (#873 R5w): <see cref="FileName"/> is the file's own name,
+/// and the message is <c>safetyCopyBlockedByAnOpenFile</c>. Nothing of the
+/// course has moved and no archive is left.
+/// </summary>
+public sealed class SafetyCopyBlockedException(string courseCode, string fileName)
+    : Exception(RestoreWholeCourseWording.SafetyCopyBlockedByAnOpenFile(courseCode, fileName))
+{
+    // MARK: - Stored properties
+
+    /// <summary>The course whose safety copy was refused.</summary>
+    public string CourseCode { get; } = courseCode;
+
+    /// <summary>The held file's own name, never its path.</summary>
+    public string FileName { get; } = fileName;
+}
+
+/// <summary>
+/// The zip could not read <see cref="FilePath"/> because another program holds
+/// it open (#873 R5w). The system's own message and code are kept, so a caller
+/// that says <c>Message</c> says exactly what it said before.
+/// </summary>
+public sealed class FileHeldOpenException : IOException
+{
+    // MARK: - Stored properties
+
+    /// <summary>The full path of the held file, as the zip was reading it.</summary>
+    public string FilePath { get; }
+
+    // MARK: - Initializer
+
+    public FileHeldOpenException(string filePath, IOException error) : base(error.Message, error)
+    {
+        FilePath = filePath;
+        HResult = error.HResult;
     }
 }

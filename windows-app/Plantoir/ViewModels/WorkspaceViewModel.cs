@@ -63,6 +63,28 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
     public string? WorkspacePath => _state.FolderPath;
 
     public WorkspaceState? State { get; private set; }
+
+    /// <summary>
+    /// What the readings' settles of unfinished restores said and the window
+    /// has not shown yet (#873-4b, #873-9c): kept until the alert shows it, a
+    /// later reading adding to it, never clearing it. Its
+    /// <see cref="UnfinishedRestoreAlert.SomethingToSay"/> is the raise the
+    /// window hears; the mac says it in the backup alert's slot.
+    /// </summary>
+    public UnfinishedRestoreAlert UnfinishedRestores { get; } = new();
+
+    /// <summary>What <see cref="UnfinishedRestores"/> keeps, in order (#873-4b).</summary>
+    public IReadOnlyList<string> UnfinishedRestoresSaid => UnfinishedRestores.Said;
+
+    /// <summary>
+    /// What the alert at the next reading says (#873 R1w): <see cref="UnfinishedRestoresSaid"/>
+    /// joined by <see cref="RestoreSettle.AlertText"/>, ending once with the likely
+    /// cause when this computer's settles said something; empty when nothing is kept.
+    /// </summary>
+    public string UnfinishedRestoresAlertText => UnfinishedRestores.Text;
+
+    /// <summary>The staging folders whose <c>unfinishedOnAnotherComputer</c> this window has said (the mac's <c>restoresElsewhereAlreadyTold</c>).</summary>
+    private readonly HashSet<string> _restoresElsewhereAlreadyTold = new(StringComparer.Ordinal);
     public string? WorkspaceProblem { get; private set; }
     public List<Course> Courses { get; private set; } = new();
     public List<ArchivedItem> ArchivedItems { get; private set; } = new();
@@ -376,6 +398,27 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
                 WorkspaceProblem = "There are no courses in this folder yet. Click New Course to create your first one.";
             else
             {
+                // What this computer's unfinished restore left is settled
+                // BEFORE the listing, so a course put back as it was is in the
+                // list (#873-4b, the mac's WorkspaceModel; recoveryWhy). Never
+                // by plantoir-mcp.exe, which runs no Reload.
+                try
+                {
+                    string coursesFolder = Workspace.CoursesDirectory(_state.FolderPath);
+                    var settled = RestoreSettle.Settle(coursesFolder);
+                    var settledHere = RestoreSettle.Sentences(settled);
+                    // Another computer's unfinished restore, its course missing here: said once per window (873-5).
+                    var elsewhere = RestoreSettle.UnfinishedOnAnotherComputer(coursesFolder, _restoresElsewhereAlreadyTold, DateTime.UtcNow);
+                    // Kept until the window's alert shows it, added to what an
+                    // earlier reading kept; a reading that said something
+                    // raises SomethingToSay, which the window hears (873-9c).
+                    // The set-aside folders ride with their sentences, for the alert's Show in File Explorer (#873 R3w).
+                    UnfinishedRestores.Keep(settledHere, elsewhere, RestoreSettle.SetAsideFolders(settled, coursesFolder));
+                }
+                catch (Exception error)
+                {
+                    App.LogDiagnostic("restore settle: " + error.Message);
+                }
                 App.LogDiagnostic("WorkspaceViewModel.Reload: DiscoverCourses starting");
                 Courses = Workspace.DiscoverCourses(_state.FolderPath);
                 App.LogDiagnostic($"WorkspaceViewModel.Reload: DiscoverCourses found {Courses.Count} courses");
@@ -415,6 +458,15 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
     /// File → Reload Courses: reload, and try the copy of the tools again if
     /// it failed — the banner's failure sentence names this menu item.
     /// </summary>
+    /// <summary>
+    /// The unfinished-restore alert's Check Again (#873 R10w, the mac's
+    /// <c>closeBackupProblem()</c>): forgets for this one look which other
+    /// computers' restores this window told, then runs
+    /// <paramref name="reloadCoursesFromTheMenu"/>, File → Reload Courses' act.
+    /// </summary>
+    public void CheckAgain(Action reloadCoursesFromTheMenu) =>
+        UnfinishedRestoreAlert.CheckAgain(_restoresElsewhereAlreadyTold, reloadCoursesFromTheMenu);
+
     public void ReloadTryingAgain()
     {
         _tryAFailedCopyAgain = true;

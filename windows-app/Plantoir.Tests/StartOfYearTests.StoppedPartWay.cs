@@ -239,8 +239,7 @@ public partial class StartOfYearTests
                     Calls.Add("restore");
                     Restored.Add(item);
                     var workspace = new AssistWorkspace(folder, new FakeLauncher(), undo: new UndoHistory());
-                    CourseRestorer.RestoreWholeCourse(item, workspace.Course(item.CourseCode), Plantoir.Core.Models.Workspace.CoursesDirectory(folder));
-                    return Task.CompletedTask;
+                    return CourseRestorer.RestoreWholeCourse(item, workspace.Course(item.CourseCode), Plantoir.Core.Models.Workspace.CoursesDirectory(folder));
                 },
                 SectionsOfTheCourseNow: () => sectionsAfter ?? new AssistWorkspace(folder, new FakeLauncher(), undo: new UndoHistory()).Course(Code).Configuration.SectionNumbers,
                 IsPreviewing: section => Previewing.Contains(section),
@@ -341,6 +340,19 @@ public partial class StartOfYearTests
         Assert.Equal(RestoreCoursePress.Closes, offer.RestoreCourseIsPressed());
         offer.RestoreCourseAsync(recorder.Answers).GetAwaiter().GetResult();
         Assert.Equal(new[] { "stop 1", "restore", "start 1" }, recorder.Calls);
+    }
+
+    /// <summary>#873-7b (2b review LOW 5; the mac's StartOfYearSheet 222): a deploy holding Restore Course back writes one busy line, asked before the archive.</summary>
+    [Fact]
+    public void ADeployHoldingRestoreCourseBackWritesOneBusyLineAskedBeforeTheArchive()
+    {
+        var stop = StopPartWay();
+        var offer = new StartOfYearRestoreOffer(stop, () => true, Path.GetTempPath());
+        string trail = TrailWhile(() => Assert.Equal(RestoreCoursePress.HeldBackByADeploy, offer.RestoreCourseIsPressed()));
+        var lines = trail.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        string line = Assert.Single(lines, candidate => candidate.Contains("did not go ahead", StringComparison.Ordinal));
+        Assert.Contains("a whole-course restore from " + Path.GetFileName(stop.Backup.FilePath), line);
+        Assert.EndsWith("refused: the course is previewing or deploying here, asked before the archive", line.TrimEnd());
     }
 
     [Fact]

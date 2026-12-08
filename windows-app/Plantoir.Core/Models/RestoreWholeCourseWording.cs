@@ -1,0 +1,224 @@
+namespace Plantoir.Core.Models;
+
+/// <summary>
+/// What a whole-course restore says when it stops (#873, the mac's
+/// <c>RestoreWholeCourseWording</c>): <c>course-management.json</c> →
+/// <c>backups.restoreWholeCourse.wording</c>, by key. A test holds every
+/// sentence here to the contract's template; a key not here yet is held by
+/// name in the ledger.
+/// </summary>
+public static class RestoreWholeCourseWording
+{
+    // MARK: - Functions
+
+    /// <summary><c>leftAsItWas</c>: nothing of the course changed, and why.</summary>
+    public static string LeftAsItWas(string course, string reason) =>
+        $"{course} was left as it was, because the restore could not finish: {reason}";
+
+    /// <summary><c>anotherRestoreUnderWay</c>: another restore of the course holds it.</summary>
+    public static string AnotherRestoreUnderWay(string course) =>
+        $"{course} is being restored somewhere else right now, in another copy of Plantoir or on another computer that uses this folder. Wait for that to finish, then restore.";
+
+    /// <summary><c>notEnoughSpace</c>: the course's disk has no room for the archive and the unpacked backup; <paramref name="shortfall"/> is the bytes still needed.</summary>
+    public static string NotEnoughSpace(string course, long shortfall) =>
+        $"{course} was left as it was, because the disk it is on does not have room for the restore. About {ReferenceImport.Size(shortfall)} more free space is needed.";
+
+    /// <summary><c>ranOutOfSpace</c>: the disk filled while the backup was unpacked; nothing of the course changed.</summary>
+    public static string RanOutOfSpace(string course) =>
+        $"{course} was left as it was, because the disk it is on ran out of room while the backup was being opened.";
+
+    /// <summary><c>anEarlierRestoreDidNotFinish</c>: this computer wrote a record of the course that nothing is restoring.</summary>
+    public static string AnEarlierRestoreDidNotFinish(string course) =>
+        $"An earlier restore of {course} did not finish, and the files it set aside could not be tidied away yet. Quit Plantoir and open it again, then restore.";
+
+    /// <summary><c>leftAsItWasLocked</c>: <paramref name="name"/> is the course's top-level item a move was refused for by a lock.</summary>
+    public static string LeftAsItWasLocked(string course, string name) =>
+        $"{course} was left as it was, because \"{name}\" in it is locked or cannot be changed. Unlock it, then restore again.";
+
+    /// <summary><c>leftAsItWasFolderLocked</c>: the course folder itself refuses changes.</summary>
+    public static string LeftAsItWasFolderLocked(string course) =>
+        $"{course} was left as it was, because its folder, \"{course}\", is locked or cannot be changed. Unlock the folder, then restore again.";
+
+    /// <summary><c>leftAsItWasInUse</c>: <paramref name="name"/> is the course's top-level item another program holds open.</summary>
+    public static string LeftAsItWasInUse(string course, string name) =>
+        $"{course} was left as it was, because \"{name}\" in it is open in another program. Close it there, then restore again.";
+
+    /// <summary>
+    /// <c>unlockIt</c>: <c>placeholders.unlockInTheFileManager.windows</c>, the
+    /// contract's draft for File Explorer (the implementation review's I6).
+    /// </summary>
+    public static string UnlockIt =>
+        "In File Explorer, right-click it, choose Properties, and untick Read-only, or give yourself Modify on the Security tab.";
+
+    /// <summary><c>didNotFinish</c>: a restore from a backup put back as it was at the next reading.</summary>
+    public static string DidNotFinish(string course) =>
+        $"The restore of {course} from a backup did not finish, so {course} was left as it was. The backup is still in Backups, and you can restore it again.";
+
+    /// <summary><c>didNotFinishFromArchived</c>: the same, for a restore from Archived.</summary>
+    public static string DidNotFinishFromArchived(string course) =>
+        $"The restore of {course} from Archived did not finish, so {course} was left as it was. Its archive is still in Archived, and you can restore it again.";
+
+    /// <summary>
+    /// <c>setAsideFilesKept</c>: files a cut-short restore had set aside, kept in
+    /// the folder "Files a restore set aside" in the course's backups (#873 R2w,
+    /// Russell's ruling 2 of 2026-12-07, letter for letter). No path is named.
+    /// </summary>
+    public static string SetAsideFilesKept(string course) =>
+        $"{course} is as it was before the restore. Some files the restore had moved out of the way were kept as well, in a folder named \"Files a restore set aside\" in {course}'s backups. You do not need them unless something is missing from {course}. Delete that folder whenever you like.";
+
+    /// <summary><c>notRestoredTitle</c>: the title of the alert whose safety copy a file open in another program refused (#873 R5w, Russell's ruling 5; ruling 9 for Restore Section N, titled with the course code too).</summary>
+    public static string NotRestoredTitle(string course) =>
+        $"{course} was not restored";
+
+    /// <summary>
+    /// <c>safetyCopyBlockedByAnOpenFile</c>: <paramref name="name"/> is the held
+    /// file's own name, never its path (#873 R5w, Russell's ruling 5, letter for letter).
+    /// </summary>
+    public static string SafetyCopyBlockedByAnOpenFile(string course, string name) =>
+        $"\"{name}\" is open in another program, so Plantoir could not make a safety copy of {course} before restoring. Nothing in {course} has changed. Close \"{name}\", then choose Try Again.";
+
+    /// <summary><c>tryAgainButton</c>: the alert's default button; it restores from the same backup at once.</summary>
+    public const string TryAgainButton = "Try Again";
+
+    /// <summary><c>checkAgainButton</c>: the button beside OK on the alert that says another computer's restore has not finished yet; it reads the folder again as File → Reload Courses does (#873 R10w, ruling 10).</summary>
+    public static string CheckAgainButton =>
+        "Check Again";
+
+    /// <summary><c>setAsideFilesKeptCourseUnknown</c>: the same when no course could be told from the folder ("a course" in place of the code; Russell's answer to ruling 2's question 1).</summary>
+    public static string SetAsideFilesKeptCourseUnknown =>
+        "A course is as it was before the restore. Some files the restore had moved out of the way were kept as well, in a folder named \"Files a restore set aside\" in a course's backups. You do not need them unless something is missing from a course. Delete that folder whenever you like.";
+
+    /// <summary><c>setAsideFilesKeptBeforeARestore</c>: the same for this computer's own record, whose kept folder keeps its name "ABC before a restore" (Russell's answer to question 2).</summary>
+    public static string SetAsideFilesKeptBeforeARestore(string course) =>
+        $"{course} is as it was before the restore. Some files the restore had moved out of the way were kept as well, in a folder named \"{course} before a restore\" in {course}'s backups. You do not need them unless something is missing from {course}. Delete that folder whenever you like.";
+
+    /// <summary><c>didNotFinishTitle</c>: the title of the alert at the next reading when a restore did not finish (#873-9c).</summary>
+    public static string DidNotFinishTitle =>
+        "A restore did not finish";
+
+    /// <summary><c>showSetAsideFolderButtonOnWindows</c>: the button beside OK on the alert that says files were set aside; it reveals their folder (#873 R3w, rulings 3 and 8).</summary>
+    public static string ShowSetAsideFolderButtonOnWindows =>
+        "Show in File Explorer";
+
+    /// <summary><c>didNotFinishCause</c>: the likely cause, said once at the end of the next reading's alert (#873 R1w).</summary>
+    public static string DidNotFinishCause =>
+        "This happens when Plantoir is closed, or the computer shuts down or restarts, before a restore finishes.";
+
+    /// <summary><c>unfinishedOnAnotherComputer</c>: another computer's restore of the course, not finished yet (Russell's words, ruling 10 of 2026-12-07; no cause sentence).</summary>
+    public static string UnfinishedOnAnotherComputer(string course) =>
+        $"{course} is being restored on another computer that shares this folder, and the restore has not finished yet. {course} will appear here when it has. If {course} does not appear, open Plantoir on the other computer and leave it open until the restore finishes.";
+
+    /// <summary><c>keptWhatWasInTheFolder</c>: <paramref name="keptAt"/> is a path inside the working folder.</summary>
+    public static string KeptWhatWasInTheFolder(string course, string keptAt) =>
+        $"What was in the {course} folder before the restore is kept in the folder \"{keptAt}\" inside your working folder. Plantoir never deletes it: delete it yourself once you no longer need it.";
+
+    /// <summary><c>keptWhatTheArchiveMayNotHold</c>: <paramref name="keptAt"/> is a path inside the working folder.</summary>
+    public static string KeptWhatTheArchiveMayNotHold(string course, string keptAt) =>
+        $"Some files that were in {course} may not be in the copy that moved to Archived, because they were added or changed while that copy was being made or are of a kind backups leave out. They are kept in the folder \"{keptAt}\" inside your working folder.";
+
+    /// <summary><c>restoredTitle</c>: the title of the alert a restore that worked shows when it kept files (873-9a).</summary>
+    public static string RestoredTitle(string course) => $"{course} is restored";
+
+    /// <summary>
+    /// What a restore that worked tells the teacher about what it kept, or
+    /// null when it kept nothing (the mac's
+    /// <c>WholeCourseRestore.sentenceForWhatWasKept</c>, without
+    /// <c>picturesNotPutBack</c>, which #912 owns): <see cref="KeptWhatWasInTheFolder"/>,
+    /// then <see cref="KeptWhatTheArchiveMayNotHold"/>, each after a blank line (<c>joins</c>).
+    /// </summary>
+    public static string? WhatWasKept(RestoreSwap.Restored restored, string course)
+    {
+        var sentences = new List<string>();
+        if (restored.KeptWhatWasReplacedAt is { } whole)
+            sentences.Add(KeptWhatWasInTheFolder(course, whole));
+        if (restored.KeptWhatTheArchiveMayNotHoldAt is { } some)
+            sentences.Add(KeptWhatTheArchiveMayNotHold(course, some));
+        return sentences.Count == 0 ? null : string.Join("\n\n", sentences);
+    }
+
+    /// <summary><c>confirmArchived</c>: the whole-course question's last paragraph before "This backup is kept." when the course is archived first.</summary>
+    public static string ConfirmArchived =>
+        "Nothing is lost, though: the version you have right now moves to Archived, at the bottom of the sidebar, where you can get it back.";
+
+    /// <summary><c>confirmKeptWithItsBackups</c>: the course's folder is there but is not a listed course.</summary>
+    public static string ConfirmKeptWithItsBackups(string course) =>
+        $"Nothing is lost, though: what is in the {course} folder now is kept in a folder of its own with its backups, and you are told where once the restore is done.";
+
+    /// <summary><c>confirmNoCourseFolder</c>: there is no folder of the course.</summary>
+    public static string ConfirmNoCourseFolder(string course) =>
+        $"There is no {course} folder now, so nothing is replaced.";
+
+    /// <summary>The paragraph the whole-course question says for <paramref name="whatHappens"/> (the mac's <c>wholeCourseRestoreConfirmation(for:)</c>).</summary>
+    public static string Confirmation(CourseRestorer.WhatHappensToTheCourse whatHappens, string course) => whatHappens switch
+    {
+        CourseRestorer.WhatHappensToTheCourse.ArchivedFirst => ConfirmArchived,
+        CourseRestorer.WhatHappensToTheCourse.KeptWithItsBackups => ConfirmKeptWithItsBackups(course),
+        _ => ConfirmNoCourseFolder(course),
+    };
+
+    /// <summary><c>newcomersKept</c>: <paramref name="keptAt"/> is a path inside the working folder.</summary>
+    public static string NewcomersKept(string course, string keptAt) =>
+        $"Files made in {course} while the restore was unfinished are in the folder \"{keptAt}\" inside your working folder.";
+
+    /// <summary><c>stoppedPartWay</c>: <paramref name="keptAt"/> is a path inside the working folder.</summary>
+    public static string StoppedPartWay(string course, string keptAt) =>
+        $"The restore of {course} stopped part way, so {course} may now hold some files from the backup and some as they were. " +
+        $"Nothing was deleted: the files that were set aside are in the folder \"{keptAt}\" inside your working folder.";
+
+    /// <summary><c>stoppedPartWayNothingToOpen</c>: nothing at all was kept.</summary>
+    public static string StoppedPartWayNothingToOpen(string course) =>
+        $"The restore of {course} stopped part way, so {course} may now hold some files from the backup and some as they were. " +
+        "Nothing was deleted, and none of your pages are left set aside.";
+
+    /// <summary><c>notInTheSidebar</c>: the course has no <c>course_config.json</c> after the way back.</summary>
+    public static string NotInTheSidebar(string course) =>
+        $"Until its settings are back, {course} does not show in the sidebar.";
+
+    /// <summary><c>restoreAgainToPutItRight</c>: follows <see cref="NotInTheSidebar"/>.</summary>
+    public static string RestoreAgainToPutItRight(string course) =>
+        $"To put it right, restore a backup of {course} again: what is in its folder now is kept first, not deleted.";
+
+    /// <summary>
+    /// The sentence the door throws for what the engine reports (the mac's
+    /// <c>WholeCourseRestore.problem</c> and <c>CourseRestorer.Problem</c>),
+    /// as the alert titled <c>BackupProblemTitle.Restoring</c> says it,
+    /// joined as <c>wording.joins</c> says. <paramref name="settingsAreBack"/>
+    /// is read from the course after the way back; <paramref name="archived"/>
+    /// is whether the door archived the course first.
+    /// </summary>
+    public static CourseRestorer.RestoreException Problem(RestoreSwap.Failure failure, string courseCode, bool settingsAreBack, bool archived)
+    {
+        if (failure is RestoreSwap.Failure.AnotherRestoreUnderWay)
+            return new CourseRestorer.RestoreException(AnotherRestoreUnderWay(courseCode));
+        if (failure is RestoreSwap.Failure.NoSpace)
+            return new CourseRestorer.RestoreException(RanOutOfSpace(courseCode));
+        if (failure is RestoreSwap.Failure.Unreadable unreadable)
+            return new CourseRestorer.RestoreException(CourseRestorer.ArchiveUnreadable(unreadable.Reason));
+        if (failure is RestoreSwap.Failure.LeftAsItWas leftAsItWas)
+        {
+            // What refused, decided once by RestoreSwap.WhatRefused: the folder first, then the item, then a program holding it open.
+            if (leftAsItWas.CourseFolderRefuses)
+                return new CourseRestorer.RestoreException(LeftAsItWasFolderLocked(courseCode) + " " + UnlockIt);
+            if (leftAsItWas.LockedItem is { } locked)
+                return new CourseRestorer.RestoreException(LeftAsItWasLocked(courseCode, locked) + " " + UnlockIt);
+            if (leftAsItWas.InUseItem is { } inUse)
+                return new CourseRestorer.RestoreException(LeftAsItWasInUse(courseCode, inUse));
+            string said = LeftAsItWas(courseCode, leftAsItWas.Reason);
+            if (leftAsItWas.NewcomersKeptAt is { } newcomersKeptAt)
+                said += " " + NewcomersKept(courseCode, newcomersKeptAt);
+            return new CourseRestorer.RestoreException(said);
+        }
+        if (failure is RestoreSwap.Failure.StoppedPartWay stopped)
+        {
+            string said = stopped.HoldsSomethingToOpen
+                ? StoppedPartWay(courseCode, stopped.KeptAt)
+                : StoppedPartWayNothingToOpen(courseCode);
+            if (!settingsAreBack)
+                said += " " + NotInTheSidebar(courseCode) + " " + RestoreAgainToPutItRight(courseCode);
+            if (archived)
+                said += " " + OneSectionRestoreWording.StoppedPartWayArchived;
+            return new CourseRestorer.RestoreException(said);
+        }
+        return new CourseRestorer.RestoreException(failure.Message);
+    }
+}

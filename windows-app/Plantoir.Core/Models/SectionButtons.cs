@@ -33,13 +33,16 @@ public static class SectionButtons
     /// <summary>
     /// The Preview button. Stopping a preview already under way is always
     /// allowed (the mac's <c>previewButtonIsEnabled</c>); otherwise it waits
-    /// for the greyed reason, a build elsewhere, and this section's own work.
+    /// for the greyed reason, a build elsewhere, this section's own work, and a
+    /// copy of the course this app is saving (<paramref name="copying"/>, 873-9d3,
+    /// the mac's <c>isBeingCopied</c>), which adds no reason: the tip stays
+    /// (Russell's ruling 7, the mac's <c>.help</c> 867).
     /// </summary>
-    public static Look Preview(bool running, bool busy, bool building, string? notReady, bool renamingAFolder, string courseCode)
+    public static Look Preview(bool running, bool busy, bool building, string? notReady, bool renamingAFolder, bool copying, string courseCode)
     {
         if (running) return new Look(true, StopPreviewHelp, "");
         string? greyed = GreyedReason(notReady, renamingAFolder);
-        return new Look(!busy && !building && greyed is null,
+        return new Look(!busy && !building && !copying && greyed is null,
             greyed ?? (building ? BuildingElsewhere(courseCode) : PreviewOrdinaryHelp),
             greyed ?? "");
     }
@@ -47,12 +50,14 @@ public static class SectionButtons
     /// <summary>
     /// The Deploy button: not while a deploy of the section is under way, a
     /// build elsewhere runs, or the greyed reason holds (a rename counts as a
-    /// copy being zipped, the mac's <c>deployButtonIsEnabled</c>).
+    /// copy being zipped, the mac's <c>deployButtonIsEnabled</c>), or while this
+    /// app saves a copy of the course (<paramref name="copying"/>, 873-9d3, the
+    /// mac's <c>deployIsAvailable</c> 588), which adds no reason (ruling 7).
     /// </summary>
-    public static Look Deploy(bool deployUnderWay, bool building, string? notReady, bool renamingAFolder, string courseCode)
+    public static Look Deploy(bool deployUnderWay, bool building, string? notReady, bool renamingAFolder, bool copying, string courseCode)
     {
         string? greyed = GreyedReason(notReady, renamingAFolder);
-        return new Look(!deployUnderWay && !building && greyed is null,
+        return new Look(!deployUnderWay && !building && !copying && greyed is null,
             greyed ?? (building ? BuildingElsewhere(courseCode) : DeployOrdinaryHelp),
             greyed ?? "");
     }

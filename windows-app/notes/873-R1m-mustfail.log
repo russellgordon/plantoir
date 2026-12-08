@@ -1,0 +1,16 @@
+Row 1 (cause appended per sentence inside the loop), test QuartzTeachersTests/WholeCourseRestoreDoorTests/testTwoSettledFoldersSayTheLikelyCauseOnceAtTheEnd: RED; restored byte for byte: yes
+    /Users/russellgordon/plantoir/wt-873-R1m/mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:209: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testTwoSettledFoldersSayTheLikelyCauseOnceAtTheEnd] : XCTAssertEqual failed: ("3") is not equal to ("1")
+    ** TEST FAILED **
+Row 2 (cause dropped from the M-e branch), test QuartzTeachersTests/WholeCourseRestoreDoorTests/testTheLikelyCauseEndsWhatIsAddedToAProblemAlreadyShowing: RED; restored byte for byte: yes
+    /Users/russellgordon/plantoir/wt-873-R1m/mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:228: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testTheLikelyCauseEndsWhatIsAddedToAProblemAlreadyShowing] : XCTAssertTrue failed - SHOWING ALREADY
+    /Users/russellgordon/plantoir/wt-873-R1m/mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:230: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testTheLikelyCauseEndsWhatIsAddedToAProblemAlreadyShowing] : XCTAssertEqual failed: ("0") is not equal to ("1")
+    ** TEST FAILED **
+Row 3 (Swift copy changed by one word), test QuartzTeachersTests/RestoreWholeCourseContractTests/testEverySentenceIsTheContractsTemplate: RED; restored byte for byte: yes
+    /Users/russellgordon/plantoir/wt-873-R1m/mac-app/Tests/QuartzTeachersTests/RestoreWholeCourseContractTests.swift:537: error: -[QuartzTeachersTests.RestoreWholeCourseContractTests testEverySentenceIsTheContractsTemplate] : XCTAssertEqual failed: ("This happens when Plantoir is closed, or the Mac shuts down or restarts, before a restore finishes.") is not equal to ("This happens when Plantoir is clo
+    ** TEST FAILED **
+Row 4 (cause appended with a space instead of a blank line), test QuartzTeachersTests/WholeCourseRestoreDoorTests/testOneSettledRestoreEndsWithTheLikelyCauseOnce: RED; restored byte for byte: yes
+    /Users/russellgordon/plantoir/wt-873-R1m/mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:181: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testOneSettledRestoreEndsWithTheLikelyCauseOnce] : XCTAssertEqual failed: ("The restore of ICS3U from a backup did not finish, so ICS3U was left as it was. The backup is still in Backups, and you can restore it again. This happen
+    ** TEST FAILED **
+Row 5 (cause appended for the other-computer-only alert), test QuartzTeachersTests/WholeCourseRestoreDoorTests/testAnotherComputersRestoreAloneNeverSaysTheLikelyCause: RED; restored byte for byte: yes
+    /Users/russellgordon/plantoir/wt-873-R1m/mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:258: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testAnotherComputersRestoreAloneNeverSaysTheLikelyCause] : XCTAssertFalse failed - A restore of ICS3U was started on another computer that uses this folder and, as far as this computer can tell, has not finished. Until it does, I
+    ** TEST FAILED **

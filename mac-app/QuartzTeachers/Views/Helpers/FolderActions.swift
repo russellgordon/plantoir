@@ -25,6 +25,26 @@ enum FolderActions {
         NSWorkspace.shared.activateFileViewerSelecting([folderURL])
     }
 
+    /// Shows these folders inside their parents, selected together: the
+    /// same act as `showInFinder(_:)` for one folder.
+    static func showInFinder(_ folderURLs: [URL]) {
+        #if DEBUG
+        if let revealRecorder = FolderActions.revealRecorder {
+            revealRecorder(folderURLs)
+            return
+        }
+        #endif
+        NSWorkspace.shared.activateFileViewerSelecting(folderURLs)
+    }
+
+    /// Show in Finder on the alert that tells of files a restore set aside
+    /// (#873 R3m, Russell's rulings 3 and 8 of 2026-12-07): reveals the
+    /// kept folders the alert names, selected in their parent, never opens
+    /// them. Two or more are selected together (his answer of that night).
+    static func showSetAsideFolders(_ folderURLs: [URL]) {
+        FolderActions.showInFinder(folderURLs)
+    }
+
     /// Shows these files in their folder, selected: the kept-file alerts'
     /// Show in Finder (#899 U3c, Russell's ruling of 2026-11-20, night).
     /// Measured that night on this Mac with Finder not showing hidden
@@ -118,6 +138,10 @@ enum FolderActions {
 
     /// With the recorder set, what the gone-file alert would name.
     static var goneRecorder: (([String]) -> Void)?
+
+    /// With this set, what `showInFinder(_:)` for folders was asked to
+    /// reveal is recorded rather than brought up in Finder (#873 R3m).
+    static var revealRecorder: (([URL]) -> Void)?
     #endif
 
     /// Opens a new Terminal window whose working directory is the folder

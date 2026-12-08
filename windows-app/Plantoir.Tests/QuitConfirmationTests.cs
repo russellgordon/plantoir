@@ -107,6 +107,28 @@ public class QuitConfirmationTests
         finally { CourseActivity.Reset(); }
     }
 
+    /// <summary>
+    /// 873-9d1f (review 3d's MEDIUM 2; the mac's <c>QuitConfirmation.workUnderWay</c>, which counts
+    /// <c>CourseActivity.activeCopies</c>): a copy of a course this app is saving off the window's thread (Back Up
+    /// Now, the one-section restore, the whole-course restore's archive) makes quitting ask, by the one
+    /// <c>_zipping</c> mark every window reads, in the words that already name a copy.
+    /// </summary>
+    [Fact]
+    public void QuittingAsksWhileThisAppSavesACopyOfACourse()
+    {
+        string root = Path.Combine(ContractLoader.RepositoryRoot, "windows-app");
+        string window = File.ReadAllText(Path.Combine(root, "Plantoir", "MainWindow.xaml.cs"));
+        Assert.Contains("var underWay = CourseActivity.UnderWay() with { CopiesBeingSaved = SidebarPane.CopiesBeingSaved() };", window);
+        string menus = File.ReadAllText(Path.Combine(root, "Plantoir", "Views", "SidebarPane.Menus.cs"));
+        Assert.Matches(@"internal static int CopiesBeingSaved\(\)\s*\{\s*lock \(_zipping\) return _zipping\.Count;\s*\}", menus);
+        string rule = File.ReadAllText(Path.Combine(root, "Plantoir.Core", "Models", "QuitConfirmation.cs"));
+        Assert.DoesNotContain("the count is always zero here", rule);
+
+        var oneCopy = new QuitConfirmation.UnderWay(0, 0, 0, 1);
+        Assert.True(QuitConfirmation.ShouldAsk(oneCopy, QuitConfirmation.Reason.TheTeacherAskedToQuit));
+        Assert.False(QuitConfirmation.ShouldAsk(oneCopy, QuitConfirmation.Reason.TheSystemIsEnding));
+    }
+
     // ---- The release, hardened (dead while a native runtime is present) ------
 
     [Fact]

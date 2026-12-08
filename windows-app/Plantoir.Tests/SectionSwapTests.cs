@@ -47,6 +47,34 @@ public sealed class SectionSwapTests : IDisposable
         return backup;
     }
 
+    // ---- 873-7a: a disk that fills while unpacking, through a section route ----
+
+    /// <summary>
+    /// The assistant window's section route meets a full disk in the one
+    /// unpack and still says the archive's unreadable sentence (its words do
+    /// not change in 873-7a; only the whole-course engine says ranOutOfSpace).
+    /// </summary>
+    [Fact]
+    public void ADiskThatFillsWhileUnpackingASectionIsSaidAsTheArchivesUnreadableSentence()
+    {
+        var backup = BackupThenChange();
+        var courseBefore = SectionSwapFixture.Snapshot(_fixture.CourseDir);
+        var hooks = new CourseRestorer.SectionSwapHooks
+        {
+            Move = CourseRestorer.SectionSwapHooks.Real.Move,
+            Reached = CourseRestorer.SectionSwapHooks.Real.Reached,
+            UnpackedAnEntry = _ => throw new IOException(
+                @"C:\Users\t\Teaching\courses\.internal\restoring\1\backup\ICS3U\a.md: There is not enough space on the disk.",
+                unchecked((int)0x80070070)),
+        };
+
+        var error = Assert.Throws<AssistSectionRestore.Problem>(() =>
+            AssistSectionRestore.Restore(backup.FilePath, "ICS3U", 2, _fixture.CoursesDir, hooks));
+
+        Assert.Equal(CourseRestorer.ArchiveUnreadable(new System.ComponentModel.Win32Exception(112).Message), error.Message);
+        Assert.Equal(courseBefore, SectionSwapFixture.Snapshot(_fixture.CourseDir));
+    }
+
     // ---- a move that fails part way: refused, the section as it was --------
 
     [Fact]
@@ -224,10 +252,10 @@ public sealed class SectionSwapTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(Path.GetDirectoryName(aside)!, "backup")), "the unpacked backup still goes");
     }
 
-    // ---- what backups leave out is never moved aside or deleted -------------
+    // ---- what backups leave out is kept beside the backups (873-3c) --------
 
     [Fact]
-    public void AGitFolderAndNodeModulesInTheSectionStayWhereTheyAre()
+    public void AGitFolderAndNodeModulesInTheSectionAreKeptBesideTheBackups()
     {
         _fixture.Write("a.md", "a, as backed up");
         var backup = _fixture.BackUp();
@@ -240,15 +268,17 @@ public sealed class SectionSwapTests : IDisposable
 
         CourseRestorer.RestoreSection(2, backup, _fixture.CoursesDir);
 
-        Assert.Equal(gitBefore, SectionSwapFixture.Snapshot(Path.Combine(_fixture.Section2, ".git")));
-        Assert.Equal(modulesBefore, SectionSwapFixture.Snapshot(Path.Combine(_fixture.Section2, "node_modules")));
+        string kept = Path.Combine(_fixture.NotInTheArchiveFolder(), "section2");
+        Assert.Equal(gitBefore, SectionSwapFixture.Snapshot(Path.Combine(kept, ".git")));
+        Assert.Equal(modulesBefore, SectionSwapFixture.Snapshot(Path.Combine(kept, "node_modules")));
+        Assert.False(Directory.Exists(Path.Combine(_fixture.Section2, ".git")), "the backup has no .git");
         Assert.Equal("a, as backed up", File.ReadAllText(Path.Combine(_fixture.Section2, "a.md")));
-        Assert.False(Directory.Exists(Path.Combine(_fixture.CoursesDir, ".internal")), "nothing went aside to keep");
-        File.SetAttributes(Path.Combine(_fixture.Section2, ".git", "objects", "pack", "pack-1.idx"), FileAttributes.Normal);
+        Assert.False(Directory.Exists(Path.Combine(_fixture.CoursesDir, ".internal")), "everything kept, so the staging folders are tidied away");
+        File.SetAttributes(Path.Combine(kept, ".git", "objects", "pack", "pack-1.idx"), FileAttributes.Normal);
     }
 
     [Fact]
-    public void ADeeperGitFolderThatWentAsideWithItsFolderIsKeptNotDeleted()
+    public void ADeeperGitFolderThatWentAsideWithItsFolderIsKeptBesideTheBackups()
     {
         _fixture.Write(Path.Combine("project", "main.md"), "as backed up");
         var backup = _fixture.BackUp();
@@ -256,12 +286,12 @@ public sealed class SectionSwapTests : IDisposable
 
         CourseRestorer.RestoreSection(2, backup, _fixture.CoursesDir);
 
-        string aside = Assert.Single(_fixture.AsideFoldersInStaging());
-        Assert.Equal("ref: refs/heads/main", File.ReadAllText(Path.Combine(aside, "section2", "project", ".git", "HEAD")));
+        Assert.Equal("ref: refs/heads/main", File.ReadAllText(Path.Combine(_fixture.NotInTheArchiveFolder(), "section2", "project", ".git", "HEAD")));
+        Assert.Empty(_fixture.AsideFoldersInStaging());
     }
 
     [Fact]
-    public void ADeeperFolderOfWorkABackupLeavesOutKeepsTheAsideCopy()
+    public void ADeeperFolderOfWorkABackupLeavesOutIsKeptBesideTheBackups()
     {
         _fixture.Write(Path.Combine("project", "main.md"), "as backed up");
         var backup = _fixture.BackUp();
@@ -269,8 +299,8 @@ public sealed class SectionSwapTests : IDisposable
 
         CourseRestorer.RestoreSection(2, backup, _fixture.CoursesDir);
 
-        string aside = Assert.Single(_fixture.AsideFoldersInStaging());
-        Assert.Equal("module", File.ReadAllText(Path.Combine(aside, "section2", "project", "node_modules", "x", "index.js")));
+        Assert.Equal("module", File.ReadAllText(Path.Combine(_fixture.NotInTheArchiveFolder(), "section2", "project", "node_modules", "x", "index.js")));
+        Assert.Empty(_fixture.AsideFoldersInStaging());
     }
 
     /// <summary>A course made on a Mac has a <c>.DS_Store</c> at every depth; it, and a tool's cache, never keep a replaced section aside (the review of steps 1 and 2, LOW 3).</summary>
@@ -290,15 +320,19 @@ public sealed class SectionSwapTests : IDisposable
         Assert.Equal("as backed up", File.ReadAllText(Path.Combine(_fixture.Section2, "project", "main.md")));
     }
 
-    /// <summary>Every name of work is on the backups' left-out list, and the litter is the rest of it, named here so a name added to the list is decided, not defaulted.</summary>
+    /// <summary>The backups' left-out list splits into the contract's two (<c>keptFolders.leftOutNamesKeptAtAnyDepth</c> and <c>leftOutNamesMadeAgain</c>, through <see cref="RestoreSwap"/>), so a name added to the list is decided, not defaulted.</summary>
     [Fact]
-    public void TheLeftOutListSplitsIntoWorkAndLitter()
+    public void TheLeftOutListSplitsIntoTheContractsKeptAndMadeAgainNames()
     {
-        var litter = new[] { ".merged_output", ".quartz-cache", ".cache", "__pycache__", ".DS_Store" };
-        foreach (string name in CourseRestorer.LeftOutWork) Assert.Contains(name, CourseArchiver.ExcludedFromArchives);
-        foreach (string name in litter) Assert.DoesNotContain(name, CourseRestorer.LeftOutWork);
+        var keptFolders = ContractLoader.LoadJson("course-management.json")["backups"]!["restoreWholeCourse"]!["keptFolders"]!;
+        var kept = new List<string>();
+        foreach (var name in keptFolders["leftOutNamesKeptAtAnyDepth"]!.AsArray()) kept.Add(name!.GetValue<string>());
+        var madeAgain = new List<string>();
+        foreach (var name in keptFolders["leftOutNamesMadeAgain"]!.AsArray()) madeAgain.Add(name!.GetValue<string>());
+        Assert.Equal(kept, RestoreSwap.LeftOutNamesKeptAtAnyDepth);
+        Assert.Equal(madeAgain, RestoreSwap.LeftOutNamesMadeAgain);
         Assert.Equal(CourseArchiver.ExcludedFromArchives.OrderBy(name => name, StringComparer.Ordinal),
-                     CourseRestorer.LeftOutWork.Concat(litter).OrderBy(name => name, StringComparer.Ordinal));
+                     kept.Concat(madeAgain).OrderBy(name => name, StringComparer.Ordinal));
     }
 
     // ---- the double-failure sweep (the mac's 12 of 91) ---------------------

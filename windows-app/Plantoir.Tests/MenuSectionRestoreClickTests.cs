@@ -248,8 +248,8 @@ public sealed class MenuSectionRestoreClickTests : IDisposable
         var method = Regex.Match(source, @"private async Task RestoreOneSection\(int section, BackupItem item, OneSectionRestore\.BackupFacts facts\)\s*\{(?<body>.*?)\r?\n    \}\r?\n", RegexOptions.Singleline);
         Assert.True(method.Success, "RestoreOneSection is not where the scan looks");
         string body = method.Groups["body"].Value;
-        Assert.Matches(@"if \(folder is null \|\| RestoreWaits\(item\.CourseCode\)\) return;\s*string zipKey = ZipKey\(folder, item\.CourseCode\);\s*lock \(_zipping\) _zipping\.Add\(zipKey\);\s*_window\.ApplyMenuEnablement\(\);\s*RestoreAvailabilityChanged\?\.Invoke\(this, EventArgs\.Empty\);", body);
-        Assert.Matches(@"try \{ result = await Task\.Run\(\(\) => MenuSectionRestore\.Run\([^;]*\); \}\s*finally\s*\{\s*lock \(_zipping\) _zipping\.Remove\(zipKey\);\s*_window\.ApplyMenuEnablement\(\);\s*RestoreAvailabilityChanged\?\.Invoke\(this, EventArgs\.Empty\);\s*\}", body);
+        // The mark is taken inside the try, so the finally takes it away whatever the first redraw does (873-9b, lane H's LOW 4).
+        Assert.Matches(@"if \(folder is null \|\| RestoreWaits\(item\.CourseCode\)\) return;\s*string zipKey = ZipKey\(folder, item\.CourseCode\);\s*MenuSectionRestore\.Result result;(\s*//[^\n]*\n)*\s*try\s*\{\s*lock \(_zipping\) _zipping\.Add\(zipKey\);\s*CopyMarkChanged\?\.Invoke\(\);\s*_window\.ApplyMenuEnablement\(\);\s*RestoreAvailabilityChanged\?\.Invoke\(this, EventArgs\.Empty\);\s*result = await Task\.Run\(\(\) => MenuSectionRestore\.Run\([^;]*\);\s*\}\s*finally\s*\{\s*lock \(_zipping\) _zipping\.Remove\(zipKey\);\s*CopyMarkChanged\?\.Invoke\(\);\s*_window\.ApplyMenuEnablement\(\);\s*RestoreAvailabilityChanged\?\.Invoke\(this, EventArgs\.Empty\);\s*\}", body);
         Assert.Equal(1, Regex.Matches(body, @"MenuSectionRestore\.Run\(").Count);
         Assert.Contains("await ShowError(result.Title, result.Message, waitForTheSlot: true);", body);
         Assert.Equal(1, Regex.Matches(body, @"ShowError\(").Count);
@@ -259,7 +259,8 @@ public sealed class MenuSectionRestoreClickTests : IDisposable
         // The wait is on the holding popup's own Closed event, then the slot is read again.
         var wait = Regex.Match(source, @"private async Task<ContentDialogResult\?> ShowWhenTheSlotIsFree\(ContentDialog dialog\)\s*\{(?<body>.*?)\r?\n    \}\r?\n", RegexOptions.Singleline);
         Assert.True(wait.Success, "ShowWhenTheSlotIsFree is not where the scan looks");
-        string waiting = wait.Groups["body"].Value;
+        // 9c moved the loop into TheSlotIsFree, which ShowWhenTheSlotIsFree awaits: read both bodies (#873 R-b).
+        string waiting = wait.Groups["body"].Value + Regex.Match(source, @"private async Task TheSlotIsFree\(\)\s*\{(?<body>.*?)\r?\n    \}\r?\n", RegexOptions.Singleline).Groups["body"].Value;
         Assert.Matches(@"while \(EffectiveXamlRoot is \{ \} root && PopupHoldingADialog\(root\) is \{ \} holder\)", waiting);
         Assert.Contains("holder.Closed += Closed;", waiting);
         Assert.Contains("if (holder.IsOpen) await closed.Task;", waiting);

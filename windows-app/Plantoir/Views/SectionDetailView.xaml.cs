@@ -381,6 +381,10 @@ public sealed partial class SectionDetailView : UserControl
         // ungreys Preview and Deploy. Static, so let go on Unloaded.
         CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
         CourseActivity.FolderRenameChanged += OnFolderRenameChanged;
+        // 873-9d3: this app's copy of the course (9d1's mark) beginning or
+        // ending greys or ungreys Preview and Deploy. Static, so let go on Unloaded.
+        SidebarPane.CopyMarkChanged -= OnCopyMarkChanged;
+        SidebarPane.CopyMarkChanged += OnCopyMarkChanged;
         ReadTheOfferAgain();   // #889 offeredWhen: the section shows
         ShowTheProblems();
         ReadTheProblems();
@@ -420,6 +424,7 @@ public sealed partial class SectionDetailView : UserControl
         SectionProblems.Changed -= OnProblemsChanged;
         DeployedFolderShows.Shared.Changed -= OnDeployedFolderShowsChanged;
         CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
+        SidebarPane.CopyMarkChanged -= OnCopyMarkChanged;
         // A preview being built still stops when its section is left
         // (#706 kept it so: its port, its web view and the quit record are the
         // window's). The DEPLOY goes on — it is the run's, claims and all.
@@ -556,9 +561,42 @@ public sealed partial class SectionDetailView : UserControl
         });
     }
 
-    /// <summary>Raised on any thread: re-applied on this view's own (#899 W8b-19b2).</summary>
-    private void OnFolderRenameChanged() =>
-        DispatcherQueue?.TryEnqueue(() => { if (!_isTornDown) RefreshChrome(); });
+    /// <summary>
+    /// Raised on any thread: re-applied on this view's own (#899 W8b-19b2). The window's menu reads the buttons, so
+    /// it is set again after them (873-9d3f), as <see cref="OnDeployedFolderShowsChanged"/> does.
+    /// </summary>
+    private void OnFolderRenameChanged()
+    {
+        DispatcherQueue?.TryEnqueue(() =>
+        {
+            if (_isTornDown) return;
+            RefreshChrome();
+            _window.ApplyMenuEnablement();
+        });
+    }
+
+    /// <summary>
+    /// Raised on the thread that changed the copy mark (873-9d3): re-applied on this view's own. The window's own
+    /// menu refresh for the mark runs before this redraw, so the menu is set again after the buttons it reads
+    /// (873-9d3f): Section > Preview and Deploy..., and their keys, come back the moment the copy ends.
+    /// </summary>
+    private void OnCopyMarkChanged()
+    {
+        DispatcherQueue?.TryEnqueue(() =>
+        {
+            if (_isTornDown) return;
+            RefreshChrome();
+            _window.ApplyMenuEnablement();
+        });
+    }
+
+    /// <summary>
+    /// Whether this app is saving a copy of this section's course (873-9d3): 9d1's one mark, set by Back Up Now,
+    /// the one-section restore and the whole-course restore's archive. The mac's <c>WorkspaceModel.isBeingCopied</c>
+    /// (2446 to 2451), which reads this program's own mark only; another program's copy lease keeps its own refusal.
+    /// </summary>
+    private bool CourseIsBeingCopied =>
+        _window.Workspace.WorkspacePath is { } copyingIn && SidebarPane.IsZipping(copyingIn, _course.Code);
 
     /// <summary>Alt went down or up in this view's window (#514): only the button's title can change.</summary>
     internal void RefreshPreviewTitle()
@@ -597,7 +635,10 @@ public sealed partial class SectionDetailView : UserControl
         // both, said after the folder's readiness (the mac's greyedReason).
         bool renaming = _window.Workspace.WorkspacePath is { } renamingIn
                         && CourseActivity.CourseIsRenamingAFolder(renamingIn, _course.Code);
-        var deploy = SectionButtons.Deploy(DeployIsUnderWay, building, notReady, renaming, _course.Code);
+        // 873-9d3: a copy of the course being saved greys both, with no reason
+        // added (Russell's ruling 7); a running preview stays live as Stop Preview.
+        bool copying = CourseIsBeingCopied;
+        var deploy = SectionButtons.Deploy(DeployIsUnderWay, building, notReady, renaming, copying, _course.Code);
         DeployButton.IsEnabled = deploy.Enabled;
         ToolTipService.SetToolTip(DeployButton, deploy.Tip);
 
@@ -609,7 +650,7 @@ public sealed partial class SectionDetailView : UserControl
         AutomationProperties.SetName(PreviewButton, PreviewLabel.Text);
         PreviewIcon.Glyph = running ? Glyphs.Stop : Glyphs.Play;
         // Stopping a preview already under way is always allowed.
-        var preview = SectionButtons.Preview(running, IsBusy, building, notReady, renaming, _course.Code);
+        var preview = SectionButtons.Preview(running, IsBusy, building, notReady, renaming, copying, _course.Code);
         ToolTipService.SetToolTip(PreviewButton, preview.Tip);
         PreviewButton.IsEnabled = preview.Enabled;
         // The reason, where a screen reader reads it too (a tooltip is not).
@@ -1639,6 +1680,14 @@ public sealed partial class SectionDetailView : UserControl
             // It used to release that start's lease and overwrite its build
             // record, which nothing then ended, so quitting asked for ever.
             if (SaidAStartIsAlreadyUnderWay()) return;
+            // Never while this app saves a copy of the course (873-9d3, the mac's
+            // AssistToolRunner 2794): the sentence handed back, no dialog, before
+            // anything is stopped or started.
+            if (CourseIsBeingCopied)
+            {
+                decided.TrySetResult(AssistWording.CourseIsBeingCopied(_course.Code));
+                return;
+            }
             // Never while a Rename folder of the course is under way, in any
             // window (#899 W8b-19a2): before anything is stopped or started.
             if (_window.Workspace.WorkspacePath is { } renamingIn
@@ -1740,6 +1789,9 @@ public sealed partial class SectionDetailView : UserControl
             // Preview Yet" as the start's other refusals are. Answered as soon
             // as it is refused, then shown (as RunTheAutomatedStart does, #928
             // review 2 M3): the runner and the assistant never wait on the OK.
+            // A copy of the course being saved comes first (873-9d3, the mac's
+            // AssistSiteWork 155): the sentence handed back, no dialog.
+            if (CourseIsBeingCopied) return AssistWording.CourseIsBeingCopied(_course.Code);
             if (_window.Workspace.WorkspacePath is { } renamingIn
                 && CourseActivity.FolderRenameRefusal(renamingIn, _course.Code) is { } renaming)
             {
@@ -1799,7 +1851,15 @@ public sealed partial class SectionDetailView : UserControl
     /// <see cref="AskAboutClassesDatedLaterForTheAssistantAsync"/>, before it
     /// stopped the preview — so it is not asked twice here (the plan review's M4).
     /// </remarks>
-    public Task<string?> StartDeployForAutomationAsync() => DeployAsync(alreadyAsked: true);
+    public Task<string?> StartDeployForAutomationAsync()
+    {
+        // 873-9d3: the assistant's deploy while this app saves a copy of the
+        // course hands the sentence back with no dialog (the mac's
+        // AssistSiteWork 271); DeployWillBeRefused kept the preview and the
+        // question about later classes from being touched first.
+        if (CourseIsBeingCopied) return Task.FromResult<string?>(AssistWording.CourseIsBeingCopied(_course.Code));
+        return DeployAsync(alreadyAsked: true);
+    }
 
     /// <summary>
     /// Refuse to start a build while the assistant is running one.
@@ -1934,6 +1994,10 @@ public sealed partial class SectionDetailView : UserControl
         try
         {
             if (_previewRunner.IsRunning) { StopPreview(); return; }
+            // 873-9d3: a press that got past the greyed button while this app
+            // saves a copy of the course returns, saying nothing (the mac's
+            // previewButtonPressed 2462 to 2464).
+            if (CourseIsBeingCopied) return;
             // #928 (the mac's #812): a second press while this window's own
             // start waits for a stop or builds does nothing. It used to reach
             // PreviewLeases.Take and be refused by the window's own lease with
@@ -2080,6 +2144,10 @@ public sealed partial class SectionDetailView : UserControl
         // first, then the preview's (#289, takeThenCheck), so a Preview
         // and an outside build that race cannot both back off.
         // Dropped as soon as the server answers — see ReleaseBuildClaim.
+        // A holder never let go keeps its file until Plantoir quits (873-9d2),
+        // so whatever this view still holds is let go of first (873-9d3f).
+        _buildWork?.Dispose();
+        _previewWork?.Dispose();
         _buildWork = WorkLease.Take(workspacePath, _course.Code, WorkLease.Building);
         _previewWork = WorkLease.Take(workspacePath, _course.Code, WorkLease.Previewing);
         declinedBy = DeclinedAfterTaking(workspacePath, _buildWork.Claim, asked);
@@ -2649,6 +2717,9 @@ public sealed partial class SectionDetailView : UserControl
         // up in any of them, or the publish record (#728, the mac's M2: the
         // question must not be asked before a refusal).
         if (DeployIsUnderWay) return true;
+        // 873-9d3: a copy of the course being saved (the mac's deployWillBeRefused,
+        // SectionDetailVerbs 569).
+        if (CourseIsBeingCopied) return true;
         if (ReferenceCourse.KeptOnDisk(_course.DirectoryPath) is not null) return true;
         if (ToolchainReadiness.Refusal(_window.Workspace.WorkspacePath) is not null) return true;
         if (_window.Workspace.WorkspacePath is not { } folder) return true;
@@ -2883,6 +2954,20 @@ public sealed partial class SectionDetailView : UserControl
             // the first's stop-preview-then-deploy sequence), running, the
             // question below up (M4), or the publish record (#728).
             if (DeployIsUnderWay) return outcomeMessage;
+            // 873-9d3: this app saving a copy of the course, before anything is
+            // stopped, built or asked (the mac's deployAndWait 2977 to 2980, its
+            // "Cannot Deploy Yet" alert 1125).
+            if (CourseIsBeingCopied)
+            {
+                string copying = AssistWording.CourseIsBeingCopied(_course.Code);
+                await ShowDialogSafelyAsync(new ContentDialog
+                {
+                    Title = "Cannot Deploy Yet",
+                    Content = copying,
+                    CloseButtonText = "OK",
+                });
+                return copying;
+            }
             // A Rename folder of the course under way, in any window (#899
             // W8b-19a2): refused before anything is stopped, built or asked.
             if (_window.Workspace.WorkspacePath is { } renamingIn

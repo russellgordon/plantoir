@@ -1123,6 +1123,54 @@ internal static class UndoSwap
     }
 
     /// <summary>
+    /// One rename that only one caller can win (873-5f, review 2c's HIGH 1), 0
+    /// when it went in: the source opened with NO sharing (<c>DELETE</c>, and
+    /// backup semantics for a folder), then renamed through that handle with
+    /// <c>FileRenameInfo</c>, never replacing. A bare <c>MoveFileEx</c> opens
+    /// its source with delete sharing, so two callers that both open it before
+    /// either renames both succeed, the second renaming the first one's
+    /// result. Here a second opener is refused while the first holds the
+    /// handle (32) and finds no source after it (2), so it loses. A sharing
+    /// refusal is tried again a few times, as <see cref="RenameWithRetries"/>
+    /// does, because another reader of the file for a moment is not a winner:
+    /// once the winner has renamed, the next try finds no source and loses.
+    /// For the settle's claims only; every other caller keeps <see cref="Rename"/>.
+    /// </summary>
+    internal static int RenameIfNoOneElseHasIt(string from, string onto, bool isFolder)
+    {
+        int error = 0;
+        for (int attempt = 0; attempt < RenameTries; attempt++)
+        {
+            error = ExclusiveRename(from, onto, isFolder);
+            if (error != 32) return error;
+            Thread.Sleep(RenameRetryPause);
+        }
+        return error;
+    }
+
+    private static int ExclusiveRename(string from, string onto, bool isFolder)
+    {
+        uint flags = isFolder ? BackupSemantics : 0;
+        using SafeFileHandle source = CreateFileW(UndoLock.LongPath(from), Delete | Synchronize, ShareNone, IntPtr.Zero, OpenExisting, flags, IntPtr.Zero);
+        if (source.IsInvalid) return Marshal.GetLastWin32Error();
+        byte[] name = Encoding.Unicode.GetBytes(UndoLock.LongPath(onto));
+        // FILE_RENAME_INFO on x64: ReplaceIfExists (1) and padding, RootDirectory (8), FileNameLength (4), FileName.
+        int size = 20 + name.Length + 2;
+        IntPtr buffer = Marshal.AllocHGlobal(size);
+        try
+        {
+            Marshal.Copy(new byte[size], 0, buffer, size);
+            Marshal.WriteInt32(buffer, 16, name.Length);
+            Marshal.Copy(name, 0, buffer + 20, name.Length);
+            return SetFileInformationByHandle(source, FileRenameInfo, buffer, (uint)size) ? 0 : Marshal.GetLastWin32Error();
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
+    }
+
+    /// <summary>
     /// <c>SetFileInformationByHandle(FileRenameInfoEx)</c> with
     /// <c>FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS</c>
     /// on a handle opened with DELETE access (the planner's P7: without DELETE
@@ -1422,6 +1470,9 @@ internal static class UndoSwap
     private const uint ShareAll = 0x7;
     private const uint OpenExisting = 3;
     private const int FileRenameInfoEx = 22;
+    private const int FileRenameInfo = 3;
+    private const uint ShareNone = 0;
+    private const uint BackupSemantics = 0x02000000;
     private const uint RenameReplaceIfExists = 0x1;
     private const uint RenamePosixSemantics = 0x2;
     private const uint MovefileReplaceExisting = 0x1;

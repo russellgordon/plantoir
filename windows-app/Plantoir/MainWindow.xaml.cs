@@ -289,6 +289,12 @@ public sealed partial class MainWindow : Window
             DispatcherQueue.TryEnqueue(() => { if (!IsClosed) Sidebar.RefreshWorkUnderWay(); });
         }
         CourseActivity.FolderRenameChanged += RowWorkChanged;
+        // 873-9d1: a copy of a course begun or ended in any window of this process (Back Up Now, a restore's
+        // archive) greys or ungreys what reads the copy mark, redraws a stale Restore… pane, and sets the rows'
+        // "Saving a copy" spinners, in every window, as a Rename folder's claim does.
+        SidebarPane.CopyMarkChanged += ActivityChanged;
+        SidebarPane.CopyMarkChanged += RestorePaneChanged;
+        SidebarPane.CopyMarkChanged += RowWorkChanged;
 
         Closed += (_, _) =>
         {
@@ -320,6 +326,9 @@ public sealed partial class MainWindow : Window
             CourseActivity.FolderRenameChanged -= ActivityChanged;
             CourseActivity.FolderRenameChanged -= RestorePaneChanged;
             CourseActivity.FolderRenameChanged -= RowWorkChanged;
+            SidebarPane.CopyMarkChanged -= ActivityChanged;
+            SidebarPane.CopyMarkChanged -= RestorePaneChanged;
+            SidebarPane.CopyMarkChanged -= RowWorkChanged;
             DropVerbs();   // this window's menu server stops; its undo list goes with it (#489)
             ToolchainReadiness.Changed -= ReadinessChanged;
             Views.SectionDetailView.SectionOutcomeDismissed -= OutcomeDismissed;
@@ -608,7 +617,8 @@ public sealed partial class MainWindow : Window
 
             if (!_quitConfirmed)
             {
-                var underWay = CourseActivity.UnderWay();
+                // A copy being saved off the window's thread counts too (873-9d1f; the mac's activeCopies).
+                var underWay = CourseActivity.UnderWay() with { CopiesBeingSaved = SidebarPane.CopiesBeingSaved() };
                 var reason = Services.SessionEnding.IsEnding
                     ? QuitConfirmation.Reason.TheSystemIsEnding
                     : QuitConfirmation.Reason.TheTeacherAskedToQuit;
@@ -1334,6 +1344,17 @@ public sealed partial class MainWindow : Window
         _ = SectionProblems.ReloadAllAsync(folder, Workspace.Courses.ToList());
     }
 
+    /// <summary>
+    /// The unfinished-restore alert's Check Again (#873 R10w, ruling 10): runs
+    /// after the alert has closed, so what the look says is a new alert (the
+    /// same words and buttons while the restore is still unfinished), and a
+    /// finished restore's course appears in the sidebar.
+    /// </summary>
+    internal void CheckAgain()
+    {
+        Workspace.CheckAgain(ReloadCoursesFromTheMenu);
+    }
+
     // ---- State switching -------------------------------------------------
 
     public void ApplyState()
@@ -1584,11 +1605,14 @@ public sealed partial class MainWindow : Window
         DetailHost.Content = drawn(made => _restorePaneButton = made);
         if (enabled && _restoreFocus != FocusState.Unfocused && _restorePaneButton is { } restore)
         {
+            // Remembered until this button has loaded and is given it (873-9b): a pane drawn again, greyed, before it
+            // loads (a one-section restore's zip, marked as its question goes) keeps the focus for the next one.
             FocusState give = _restoreFocus;
-            ForgetRestoreFocus();
             void GiveFocus(object sender, RoutedEventArgs args)
             {
                 restore.Loaded -= GiveFocus;
+                if (!ReferenceEquals(_restorePaneButton, restore) || !restore.IsEnabled) return;
+                ForgetRestoreFocus();
                 restore.Focus(give);
             }
             restore.Loaded += GiveFocus;

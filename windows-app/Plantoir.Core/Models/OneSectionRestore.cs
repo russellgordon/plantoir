@@ -51,7 +51,10 @@ public static class OneSectionRestore
     /// <param name="PagesNotSaved">Shared pages whose new text could not be saved, so they are as they were.</param>
     /// <param name="PagesMadeSinceHidden">Shared pages made after the backup that were visible to this section and are now hidden from it.</param>
     /// <param name="WebsiteRecordDiffers">The backup's record of this section's website differs from the live one, which is left as it is.</param>
-    public sealed record Outcome(int PagesNotPutBack, int PagesNotSaved, int PagesMadeSinceHidden, bool WebsiteRecordDiffers);
+    /// <param name="LeftOutFoldersKeptAt">Where, inside the working folder, the folders backups leave out that were inside the section were kept (<c>leftOutFolders</c>); null when none was.</param>
+    /// <param name="LeftOutFoldersKept">Each kept folder's path inside the section, parts joined by <c>/</c>.</param>
+    public sealed record Outcome(int PagesNotPutBack, int PagesNotSaved, int PagesMadeSinceHidden, bool WebsiteRecordDiffers,
+                                 string? LeftOutFoldersKeptAt = null, IReadOnlyList<string>? LeftOutFoldersKept = null);
 
     /// <summary>
     /// The folders at the TOP of a course that Quartz never publishes

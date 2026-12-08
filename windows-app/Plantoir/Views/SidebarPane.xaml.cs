@@ -436,6 +436,12 @@ public sealed partial class SidebarPane : UserControl
             if (args.PropertyName is nameof(WorkspaceViewModel.Selection))
                 RefreshMinusButton(_window.CurrentSituation());
         };
+        // A reading whose settles said something (873-9c): the alert, on this window's own thread.
+        window.Workspace.UnfinishedRestores.SomethingToSay += (sender, args) =>
+            DispatcherQueue.TryEnqueue(() => _ = TellUnfinishedRestores());
+        // A reading before the window listened: what it kept is said now.
+        if (window.Workspace.UnfinishedRestores.Text.Length > 0)
+            DispatcherQueue.TryEnqueue(() => _ = TellUnfinishedRestores());
     }
 
     /// <summary>
@@ -458,16 +464,17 @@ public sealed partial class SidebarPane : UserControl
     }
 
     /// <summary>
-    /// A Rename folder's claim began or ended (#899 W8b-19b3): every course
-    /// row's spinner is set from <c>CourseActivity.WorkUnderWay</c>, without
-    /// rebuilding the tree. Called on the window's own thread.
+    /// A Rename folder's claim began or ended (#899 W8b-19b3), or a copy of a
+    /// course began or ended (<see cref="CopyMarkChanged"/>, 873-9d1): every
+    /// course row's spinner is set from <c>CourseActivity.WorkUnderWay</c>,
+    /// without rebuilding the tree. Called on the window's own thread.
     /// </summary>
     public void RefreshWorkUnderWay()
     {
         if (_coursesGroup is null) return;
         string folder = Workspace.WorkspacePath ?? "";
         foreach (var row in _coursesGroup.Children)
-            row.WorkUnderWay = CourseActivity.WorkUnderWay(folder, row.Title);
+            row.WorkUnderWay = CourseActivity.WorkUnderWay(folder, row.Title, IsZipping(folder, row.Title));
     }
 
     // ---- Building the tree ----------------------------------------------
@@ -799,9 +806,11 @@ public sealed partial class SidebarPane : UserControl
                 target.IsSelected = true;
             }
             int count = list.SelectedItems.Count;
-            // One backup, and not while a Rename folder of its course runs
-            // (#899 W8b-19b2b, the mac's AllBackupsView 229). Read as the menu opens.
-            restoreItem.IsEnabled = Chosen() is [var one] && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode);
+            // One backup, not while a question is asked or a copy of its course
+            // is made (RestoreWaits, 873-9b), and not while a Rename folder of
+            // its course runs (#899 W8b-19b2b, the mac's AllBackupsView 229).
+            // Read as the menu opens.
+            restoreItem.IsEnabled = Chosen() is [var one] && !RestoreWaits(one.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode);
             showItem.IsEnabled = count > 0;
             deleteItem.IsEnabled = count > 0;
         };
@@ -941,7 +950,8 @@ public sealed partial class SidebarPane : UserControl
             // Menus are remade every pass so their closures always hold the
             // freshly loaded Course, never a stale pre-reload instance.
             row.Menu = CourseMenu(course);
-            row.WorkUnderWay = CourseActivity.WorkUnderWay(Workspace.WorkspacePath ?? "", course.Code);
+            string folderHere = Workspace.WorkspacePath ?? "";
+            row.WorkUnderWay = CourseActivity.WorkUnderWay(folderHere, course.Code, IsZipping(folderHere, course.Code));
             ReconcileSections(row, course);
             desired.Add(row);
         }
@@ -1793,13 +1803,18 @@ public sealed partial class SidebarPane : UserControl
             // Marked while it zips, so Back Up Now and Remove Course grey in
             // the menu bar meanwhile (subjectMenus.situationKeys.copying, #488).
             string zipKey = ZipKey(Workspace.WorkspacePath!, course.Code);
-            lock (_zipping) _zipping.Add(zipKey);
-            _window.ApplyMenuEnablement();
             string zipPath;
-            try { zipPath = await Task.Run(() => CourseArchiver.BackUpCourse(course, courses)); }
+            try
+            {
+                lock (_zipping) _zipping.Add(zipKey);
+                CopyMarkChanged?.Invoke();
+                _window.ApplyMenuEnablement();
+                zipPath = await Task.Run(() => CourseArchiver.BackUpCourse(course, courses));
+            }
             finally
             {
                 lock (_zipping) _zipping.Remove(zipKey);
+                CopyMarkChanged?.Invoke();
                 _window.ApplyMenuEnablement();
             }
             when = BackupItem.From(zipPath, course.Code)?.WhenDescription ?? "just now";
@@ -1923,19 +1938,33 @@ public sealed partial class SidebarPane : UserControl
         // assistant's hold, in its own words (#468).
         if (Workspace.WorkspacePath is { } folder)
         {
-            switch (CourseRestorer.FirstWholeCourseRefusal(CourseRestorer.WholeCourseRefusalFactsNow(folder, item.CourseCode)))
+            var refusalAtTheClick = CourseRestorer.FirstWholeCourseRefusal(CourseRestorer.WholeCourseRefusalFactsNow(folder, item.CourseCode));
+            (string Title, string Message)? saidAtTheClick = refusalAtTheClick switch
             {
-                case CourseRestorer.WholeCourseRefusal.FolderRenameUnderWay
-                    when CourseActivity.FolderRenameRefusal(folder, item.CourseCode) is { } renaming:
-                    await ShowError(CourseRestorer.BusyTitle(item.CourseCode), renaming);
-                    return nothing;
-                case CourseRestorer.WholeCourseRefusal.Busy:
-                    await ShowError(CourseRestorer.BusyTitle(item.CourseCode), CourseRestorer.BusyMessage);
-                    return nothing;
-                case CourseRestorer.WholeCourseRefusal.ClaudeIsRevisingTheCourseRestore
-                    when CourseActivity.AssistHoldRefusal(folder, item.CourseCode, CourseActivity.StructuralWork.Restore) is { } held:
-                    await ShowError(AssistWording.CourseIsAlreadyBeingRevised(item.CourseCode), held);
-                    return nothing;
+                CourseRestorer.WholeCourseRefusal.FolderRenameUnderWay
+                    when CourseActivity.FolderRenameRefusal(folder, item.CourseCode) is { } renaming =>
+                    (CourseRestorer.BusyTitle(item.CourseCode), renaming),
+                CourseRestorer.WholeCourseRefusal.Busy =>
+                    (CourseRestorer.BusyTitle(item.CourseCode), CourseRestorer.BusyMessage),
+                CourseRestorer.WholeCourseRefusal.ClaudeIsRevisingTheCourseRestore
+                    when CourseActivity.AssistHoldRefusal(folder, item.CourseCode, CourseActivity.StructuralWork.Restore) is { } held =>
+                    (AssistWording.CourseIsAlreadyBeingRevised(item.CourseCode), held),
+                // An unsettled or left-over restore, or another program's build (873-6a): in the alert a restore's
+                // failure is said in, by its own sentence, before anything is asked.
+                CourseRestorer.WholeCourseRefusal.AnotherRestoreUnderWay
+                    or CourseRestorer.WholeCourseRefusal.AnEarlierRestoreDidNotFinish
+                    or CourseRestorer.WholeCourseRefusal.CourseIsBeingBuiltElsewhere =>
+                    (BackupProblemTitle.Restoring(item.CourseCode),
+                        CourseRestorer.RefusalSentence(refusalAtTheClick!.Value, folder, item.CourseCode)),
+                _ => null,
+            };
+            if (saidAtTheClick is { } said)
+            {
+                // The trail's line for a refusal the teacher is shown at the click, asked before the archive (873-7b).
+                WholeCourseRestoreTrail.NoteDidNotGoAhead(WholeCourseRestoreTrail.Refused(refusalAtTheClick!.Value), item.CourseCode,
+                    Path.GetFileName(item.FilePath), asked: WholeCourseRestoreTrail.AskedWhen.BeforeTheArchive);
+                await ShowError(said.Title, said.Message);
+                return nothing;
             }
         }
 
@@ -1972,13 +2001,17 @@ public sealed partial class SidebarPane : UserControl
             return (chosen, section, facts);
         }
 
+        // The mac's whole-course question (SidebarView.swift 423 to 466; 873-9b): its title, and its four paragraphs,
+        // the last said by what the restore does with the course as it is, decided by the restore's own test.
+        var whatHappens = CourseRestorer.WhatHappensToTheCourseNow(course, Workspace.CoursesDirectory(), item.CourseCode);
         var dialog = new ContentDialog
         {
-            Title = $"Restore {item.CourseCode}?",
-            Content = $"{item.CourseCode} goes back to the way it was at this moment:\n\n" +
+            Title = OneSectionRestoreWording.Title(item.CourseCode),
+            Content = $"{item.CourseCode} goes back to how it was when this backup was made:\n\n" +
                       $"{item.WhenDescription}\n\n" +
-                      "Anything added since then won't be in it — so the current version is " +
-                      "archived first, without being removed. This backup is kept.",
+                      "Anything added since then isn\u2019t in the backup.\n\n" +
+                      $"{RestoreWholeCourseWording.Confirmation(whatHappens, item.CourseCode)}\n\n" +
+                      "This backup is kept.",
             PrimaryButtonText = "Restore",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
@@ -2030,14 +2063,20 @@ public sealed partial class SidebarPane : UserControl
         // the top of restoreOneSection on isBeingCopied for the same reason.
         if (folder is null || RestoreWaits(item.CourseCode)) return;
         string zipKey = ZipKey(folder, item.CourseCode);
-        lock (_zipping) _zipping.Add(zipKey);
-        _window.ApplyMenuEnablement();
-        RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
         MenuSectionRestore.Result result;
-        try { result = await Task.Run(() => MenuSectionRestore.Run(section, item, course, facts, coursesDirectory, BusyRefusal)); }
+        // The mark is taken inside the try, so the finally takes it away whatever the redraw does (873-9b).
+        try
+        {
+            lock (_zipping) _zipping.Add(zipKey);
+            CopyMarkChanged?.Invoke();
+            _window.ApplyMenuEnablement();
+            RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
+            result = await Task.Run(() => MenuSectionRestore.Run(section, item, course, facts, coursesDirectory, BusyRefusal));
+        }
         finally
         {
             lock (_zipping) _zipping.Remove(zipKey);
+            CopyMarkChanged?.Invoke();
             _window.ApplyMenuEnablement();
             RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -2047,6 +2086,14 @@ public sealed partial class SidebarPane : UserControl
             if (result.Finished) Workspace.Selection = new SidebarSelection.SectionItem(item.CourseCode, section);
             _window.ApplyState();
         }
+        // A file of the course held open by another program refused the safety copy (#873 R5w, ruling 9): the
+        // whole course's alert; Try Again runs Restore Section N again with the same backup, with no question.
+        if (result.HeldFile is not null)
+        {
+            if (await AskToTryAgainAfterAHeldFile(result.Title, result.Message))
+                await RestoreOneSection(section, item, facts);
+            return;
+        }
         // The finished, refused or stopped-part-way sentence: the last is the
         // only place the teacher is told where the set-aside files are, so it
         // waits for a dialog opened meanwhile rather than being dropped.
@@ -2055,22 +2102,65 @@ public sealed partial class SidebarPane : UserControl
 
     private async Task RestoreWholeCourse(BackupItem item)
     {
+        // A press that got through while a copy of the course is being made returns, saying nothing (873-9d1, the
+        // mac's restoreBackup 2859: if isBeingCopied(item.courseCode) { return }); every Restore… is greyed then.
+        string? folder = Workspace.WorkspacePath;
+        if (folder is null || RestoreWaits(item.CourseCode)) return;
+        string zipKey = ZipKey(folder, item.CourseCode);
+        string? kept;
         try
         {
             // Even a restore has an undo: the current version is archived
             // (and stays in place) before the backup's contents move in; the
             // trail line once it has happened, never for a refused one (step
             // 0 of v2.0.0). The one restore Get Ready's Restore Course runs too.
-            CourseRestorer.RestoreWholeCourse(item, Workspace.Courses.FirstOrDefault(c => c.Code == item.CourseCode),
-                Workspace.CoursesDirectory());
+            RestoreSwap.Restored restored;
+            // The archive is made off this thread (CourseRestorer.RestoreWholeCourse), so the course is marked as
+            // being copied meanwhile by the one mark Back Up Now and the one-section restore set: its Restore…,
+            // Back Up Now and Remove grey, its row says "Saving a copy", in every window; taken inside the try, so
+            // the finally takes it away however the restore ends.
+            try
+            {
+                lock (_zipping) _zipping.Add(zipKey);
+                CopyMarkChanged?.Invoke();
+                _window.ApplyMenuEnablement();
+                RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
+                restored = await CourseRestorer.RestoreWholeCourse(item, Workspace.Courses.FirstOrDefault(c => c.Code == item.CourseCode),
+                    Workspace.CoursesDirectory());
+            }
+            finally
+            {
+                lock (_zipping) _zipping.Remove(zipKey);
+                CopyMarkChanged?.Invoke();
+                _window.ApplyMenuEnablement();
+                RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
+            }
             Workspace.Reload();
             Workspace.Selection = new SidebarSelection.CourseItem(item.CourseCode);
             _window.ApplyState();
+            kept = RestoreWholeCourseWording.WhatWasKept(restored, item.CourseCode);
+        }
+        catch (SafetyCopyBlockedException blocked)
+        {
+            // A file of the course held open by another program refused the safety copy (#873 R5w, Russell's ruling
+            // 5): nothing moved; Try Again runs this same restore from the same backup at once, with no question.
+            if (await AskToTryAgainAfterAHeldFile(RestoreWholeCourseWording.NotRestoredTitle(item.CourseCode), blocked.Message))
+                await RestoreWholeCourse(item);
+            return;
         }
         catch (Exception error)
         {
-            await ShowError(BackupProblemTitle.Restoring(item.CourseCode), error.Message);
+            // A failure, or a refusal at any of the three asks (before the archive, after it, just before the swap):
+            // the window is free while the archive is made, so a dialog the teacher opened meanwhile may hold the
+            // slot; the sentence waits for it and is shown once, never dropped (873-9d1f, as the one-section restore's).
+            await ShowError(BackupProblemTitle.Restoring(item.CourseCode), error.Message, waitForTheSlot: true);
+            return;
         }
+        // What it kept is said once, where it is (873-9a, the mac's restoreBackup 2967 to 2973: the backup alert
+        // titled restoredTitle, one OK). It names a folder Plantoir never deletes, so it waits for a dialog still
+        // holding the slot (Get Ready's offer) rather than being dropped. A restore that kept nothing says nothing.
+        if (kept is not null)
+            await ShowError(RestoreWholeCourseWording.RestoredTitle(item.CourseCode), kept, waitForTheSlot: true);
     }
 
     /// <summary>
@@ -2382,17 +2472,23 @@ public sealed partial class SidebarPane : UserControl
     /// </summary>
     private async Task<ContentDialogResult?> ShowWhenTheSlotIsFree(ContentDialog dialog)
     {
+        await TheSlotIsFree();
+        // folder-check: not needed — a result sentence acts on nothing.
+        return await ShowDialogSafelyAsync(dialog);
+    }
+
+    /// <summary>Returns once no dialog holds the window's one slot, waited out on the holder's own <c>Closed</c> event, never on a clock.</summary>
+    private async Task TheSlotIsFree()
+    {
         while (EffectiveXamlRoot is { } root && PopupHoldingADialog(root) is { } holder)
         {
-            var closed = new TaskCompletionSource();
+            var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             void Closed(object? sender, object args) => closed.TrySetResult();
             holder.Closed += Closed;
             // Closed between the read and the subscription: nothing to wait for.
             if (holder.IsOpen) await closed.Task;
             holder.Closed -= Closed;
         }
-        // folder-check: not needed — a result sentence acts on nothing.
-        return await ShowDialogSafelyAsync(dialog);
     }
 
     private static Microsoft.UI.Xaml.Controls.Primitives.Popup? PopupHoldingADialog(XamlRoot root)
@@ -2406,8 +2502,149 @@ public sealed partial class SidebarPane : UserControl
         return null;
     }
 
+    /// <summary>The one-OK message (<see cref="ShowError"/>) on screen now, if any: the mac's backup alert showing.</summary>
+    private ContentDialog? _messageOnScreen;
+
+    /// <summary>True while the alert of unfinished restores waits for the slot; it takes everything kept when its turn comes.</summary>
+    private bool _unfinishedRestoresWaiting;
+
+    /// <summary>True while the pane waits for its Loaded event to say what a reading kept.</summary>
+    private bool _unfinishedRestoresWaitForLoaded;
+
+    private void SayUnfinishedRestoresOnceLoaded(object sender, RoutedEventArgs args)
+    {
+        Loaded -= SayUnfinishedRestoresOnceLoaded;
+        _unfinishedRestoresWaitForLoaded = false;
+        _ = TellUnfinishedRestores();
+    }
+
+    /// <summary>
+    /// The alert at a reading whose settles said something (#873-9c, the mac's
+    /// <c>WorkspaceModel.reloadCourses</c> and <c>SidebarView</c>'s backup
+    /// alert): titled <c>didNotFinishTitle</c>, the kept text as its message,
+    /// OK; shown through the slot and never dropped. A one-OK message already
+    /// on screen gets the text at its end, under its own title, as the mac
+    /// adds it to the backup alert showing (Russell's answer, 2026-12-07).
+    /// What is kept is taken, so cleared, only as it goes on screen.
+    /// </summary>
+    private async Task TellUnfinishedRestores()
+    {
+        if (_unfinishedRestoresWaiting) return;
+        // A reading made as the window opens, before it can show anything:
+        // said once the pane is loaded, on its own Loaded event.
+        if (EffectiveXamlRoot is null)
+        {
+            if (!_unfinishedRestoresWaitForLoaded)
+            {
+                _unfinishedRestoresWaitForLoaded = true;
+                Loaded += SayUnfinishedRestoresOnceLoaded;
+            }
+            return;
+        }
+        if (_messageOnScreen is { Content: string showing } message)
+        {
+            var (added, addedFolders, addedCheckAgain) = Workspace.UnfinishedRestores.TakeForTheAlert();
+            if (added.Length > 0) message.Content = showing + "\n\n" + added;
+            // Folders the alert on screen already offers stay with it; these join them (the mac's R3m).
+            if (addedFolders.Count > 0) OfferSetAsideFolders(message, addedFolders);
+            // Another computer's sentence added: Check Again joins the alert on screen (#873 R10w, the mac's offersCheckAgain).
+            if (addedCheckAgain) OfferCheckAgain(message);
+            return;
+        }
+        _unfinishedRestoresWaiting = true;
+        await TheSlotIsFree();
+        _unfinishedRestoresWaiting = false;
+        var (text, setAsideFolders, offersCheckAgain) = Workspace.UnfinishedRestores.TakeForTheAlert();
+        if (text.Length == 0) return;
+        await ShowError(UnfinishedRestoreAlert.Title, text, waitForTheSlot: true, setAsideFolders: setAsideFolders, offersCheckAgain: offersCheckAgain);
+    }
+
+    /// <summary>The set-aside folders each alert on screen offers to show, until it closes (#873 R3w).</summary>
+    private readonly Dictionary<ContentDialog, List<string>> _setAsideFoldersOffered = new();
+
+    /// <summary>
+    /// #873 R3w (the mac's R3m, rulings 3 and 8 and Russell's answers of the
+    /// night of 2026-12-07): an alert that says files were set aside has Show
+    /// in File Explorer beside OK. OK stays the close button, so it is the
+    /// default and what Escape presses (as the All Backups dialog keeps Done
+    /// the default beside a second button); Show in File Explorer closes the
+    /// alert and reveals every folder named, never opens one.
+    /// </summary>
+    private void OfferSetAsideFolders(ContentDialog dialog, List<string> folders)
+    {
+        if (_setAsideFoldersOffered.TryGetValue(dialog, out var offered)) { offered.AddRange(folders); return; }
+        var shown = new List<string>(folders);
+        _setAsideFoldersOffered[dialog] = shown;
+        dialog.PrimaryButtonText = RestoreWholeCourseWording.ShowSetAsideFolderButtonOnWindows;
+        dialog.DefaultButton = ContentDialogButton.Close;
+        dialog.PrimaryButtonClick += (sender, args) => RevealSetAsideFolders(shown);
+        dialog.Closed += (sender, args) => _setAsideFoldersOffered.Remove(dialog);
+    }
+
+    /// <summary>The alerts on screen that offer Check Again, until each closes (#873 R10w).</summary>
+    private readonly HashSet<ContentDialog> _checkAgainOffered = new();
+
+    /// <summary>
+    /// #873 R10w (the mac's R10m, ruling 10 and Russell's answers of the night
+    /// of 2026-12-07): an alert that says another computer's restore has not
+    /// finished has Check Again beside OK. OK stays the close button, so it is
+    /// the default and what Enter and Escape press (R3w's pattern); Check Again
+    /// is the secondary button, so it sits beside Show in File Explorer when
+    /// both are offered. Its act runs on the alert's Closed event, once the
+    /// alert has gone: File → Reload Courses' act after the window forgets, for
+    /// that one look, which other computers' restores it told.
+    /// </summary>
+    private void OfferCheckAgain(ContentDialog dialog)
+    {
+        if (!_checkAgainOffered.Add(dialog)) return;
+        dialog.SecondaryButtonText = RestoreWholeCourseWording.CheckAgainButton;
+        dialog.DefaultButton = ContentDialogButton.Close;
+        dialog.Closed += (sender, args) =>
+        {
+            _checkAgainOffered.Remove(dialog);
+            if (args.Result == ContentDialogResult.Secondary) _window.CheckAgain();
+        };
+    }
+
+    /// <summary>
+    /// Reveals the set-aside folders selected in their parent, never opens one
+    /// (ruling 8): folders that share a parent together in one File Explorer
+    /// window, all selected (Russell's ruling, #873 review R-b); otherwise each
+    /// alone through the one reveal helper.
+    /// </summary>
+    private static void RevealSetAsideFolders(List<string> folders)
+    {
+        foreach (List<string> group in UnfinishedRestoreAlert.RevealGroups(folders))
+        {
+            if (group.Count > 1) { FolderActions.ShowTogetherInFileExplorer(group); continue; }
+            string folder = group[0];
+            FolderActions.ShowInFileExplorer(folder);
+        }
+    }
+
     /// <summary>A sentence with OK. <paramref name="waitForTheSlot"/>: shown once no other dialog holds the slot (<see cref="ShowWhenTheSlotIsFree"/>), never dropped.</summary>
-    private async Task ShowError(string title, string message, bool waitForTheSlot = false)
+    /// <summary>
+    /// The alert of a restore whose safety copy a file open in another program
+    /// refused (#873 R5w, Russell's rulings 5 and 9), one for the whole course
+    /// and Restore Section N: <c>notRestoredTitle</c>, the sentence naming the
+    /// file, Try Again (the default, Enter) and Cancel (Escape). Waits for the
+    /// window's one slot rather than being dropped. True when Try Again was chosen.
+    /// </summary>
+    private async Task<bool> AskToTryAgainAfterAHeldFile(string title, string message)
+    {
+        var dialog = new ContentDialog
+        {
+            Title = title,
+            Content = message,
+            PrimaryButtonText = RestoreWholeCourseWording.TryAgainButton,
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        // folder-check: not needed — the restore Try Again runs asks its own questions of the folder.
+        return await ShowWhenTheSlotIsFree(dialog) == ContentDialogResult.Primary;
+    }
+
+    private async Task ShowError(string title, string message, bool waitForTheSlot = false, List<string>? setAsideFolders = null, bool offersCheckAgain = false)
     {
         var dialog = new ContentDialog
         {
@@ -2415,6 +2652,13 @@ public sealed partial class SidebarPane : UserControl
             Content = message,
             CloseButtonText = "OK",
         };
+        // The message on screen, which a reading's unfinished restores are added to (873-9c).
+        dialog.Opened += (sender, args) => _messageOnScreen = dialog;
+        dialog.Closed += (sender, args) => { if (_messageOnScreen == dialog) _messageOnScreen = null; };
+        // The set-aside alert's Show in File Explorer (#873 R3w); every other message has OK alone.
+        if (setAsideFolders is { Count: > 0 }) OfferSetAsideFolders(dialog, setAsideFolders);
+        // Another computer's unfinished restore: Check Again beside OK (#873 R10w).
+        if (offersCheckAgain) OfferCheckAgain(dialog);
         // folder-check: not needed — an error report acts on nothing.
         if (waitForTheSlot) await ShowWhenTheSlotIsFree(dialog);
         else await ShowDialogSafelyAsync(dialog);

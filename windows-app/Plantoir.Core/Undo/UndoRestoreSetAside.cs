@@ -30,7 +30,8 @@ namespace Plantoir.Core.Undo;
 ///
 /// <para>The restore calls <see cref="SetAsideSteps"/> inside the list's lock
 /// held across its swap, once it has replaced files (W8c-3b for the
-/// one-section restore; #873 for the staged whole-course restore).</para>
+/// one-section restore; 873-8a for the staged whole-course restore, and
+/// <see cref="SetAsideAfterASettledRestore"/> for the settle that finishes one).</para>
 /// </summary>
 internal static class UndoRestoreSetAside
 {
@@ -102,6 +103,45 @@ internal static class UndoRestoreSetAside
             if (replacedFiles)
                 list?.Trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndoSetAsideByARestore, course, null,
                                                      UndoTrail.ListNotReachedByARestoreWords));
+        }
+        return setAside;
+    }
+
+    /// <summary>
+    /// The settle that finishes a whole-course restore found <c>done</c> at a
+    /// later reading (873-8a, the mac's <c>setAsideAfterASettledRestore</c>):
+    /// the restore died after its commit and before its set-aside, so the
+    /// steps in flight in <c>courses/&lt;CODE&gt;</c> are set aside now, inside
+    /// the list's lock with the finish wait, before recovery can judge them.
+    /// Idempotent: a step already set aside has no file newly inside. A
+    /// settle that puts the course back never calls it. A working folder with
+    /// no identifier has had no step made in it; a list that cannot be had
+    /// is said on the trail and never stops the settle.
+    /// </summary>
+    /// <param name="course">The course code the record names.</param>
+    /// <param name="courses">The working folder's <c>courses</c> folder.</param>
+    /// <returns>The numbers of the steps it set aside.</returns>
+    internal static IReadOnlyList<long> SetAsideAfterASettledRestore(string course, string courses, Func<UndoListForARestore> theList)
+    {
+        string root = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(courses)))!;
+        FolderIdentityFile.Answer identity =
+            new FolderIdentityFile(Path.Combine(root, "courses", ".internal", "folder-id"), TimeProvider.System).Read();
+        if (identity.Outcome != FolderIdentityFile.Outcome.Identifier || identity.Identifier is not { } id) return [];
+        var workingFolder = new UndoWorkingFolder(id, root);
+        UndoListForARestore? list = null;
+        IReadOnlyList<long> setAside = [];
+        try
+        {
+            list = theList();
+            list.Journal.WithLock(writer =>
+            {
+                setAside = SetAsideSteps(["courses/" + course], workingFolder, writer, list.Trail);
+            }, inShadow: list.Mode == UndoMode.Shadow, wait: list.FinishWait);
+        }
+        catch (Exception)
+        {
+            list?.Trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndoSetAsideByARestore, course, null,
+                                                 UndoTrail.ListNotReachedByARestoreWords));
         }
         return setAside;
     }

@@ -14548,7 +14548,7 @@ routes were deliberately NOT moved onto it (the #909 plan review, M5), so
 they still write no record, and a crash part way through one leaves its
 folder in `courses/.internal/restoring/`, which the next reading now keeps
 in `courses/_backups/` rather than leave hidden. Windows' section restore
-still deletes first (#873).
+is staged since #911 and its whole-course restore since #873.
 
 Two edges. A section removed and later added again under the same number is
 offered an old backup of the section that had that number. And anything in

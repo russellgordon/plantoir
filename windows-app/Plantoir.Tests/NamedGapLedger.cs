@@ -128,6 +128,15 @@ internal static class NamedGapLedger
     /// <summary><c>course-management.json</c> → <c>backups.pruneCases</c>, by case <c>name</c>.</summary>
     internal const string BackupPruneCases = "course-management.json → backups.pruneCases";
 
+    /// <summary><c>course-management.json</c> → <c>backups.restoreWholeCourse.faultCases</c>, by case <c>name</c> (<c>RestoreWholeCourseContractTests.EveryFaultCase</c>).</summary>
+    internal const string RestoreWholeCourseFaultCases = "course-management.json → backups.restoreWholeCourse.faultCases";
+
+    /// <summary><c>course-management.json</c> → <c>backups.restoreWholeCourse.wording</c>, by key; <c>joins</c> is no sentence and is not listed (<c>RestoreWholeCourseContractTests.EveryOtherWordingKeyIsHeldByName</c>).</summary>
+    internal const string RestoreWholeCourseWording = "course-management.json → backups.restoreWholeCourse.wording";
+
+    /// <summary><c>course-management.json</c> → <c>backups.restoreWholeCourse.reasonCases</c>, by case <c>name</c> (<c>RestoreWholeCourseContractTests.EveryReasonCase</c>).</summary>
+    internal const string RestoreWholeCourseReasonCases = "course-management.json → backups.restoreWholeCourse.reasonCases";
+
     /// <summary><c>course-management.json</c> → <c>zipNames.cases</c>, by case <c>name</c> (the file name).</summary>
     internal const string ZipNameCases = "course-management.json → zipNames.cases";
 
@@ -475,8 +484,9 @@ internal static class NamedGapLedger
     // The same hold, after the mac's stack 13 (956defd43, #800, #829, #897 piece B, #904).
     private const string Reason829 = "a lease whose start is in WHOLE seconds, compared on whole seconds (the one deploy.sh writes since the mac's #829), is #956's piece of v2.0.0 (Windows' issue for the mac's #829, now closed); until it lands nothing on Windows writes such a lease (deploy.ps1 takes none yet, and this app's own leases carry the start to the microsecond), so no hold here is read as gone this way";
     // The same hold, brought up to dev 39d83a0a7 (2026-11-18): stack 14's #901 piece 901a and #952.
-    // The mac's #909 (2026-11-26): a whole-course restore staged, with a record and a settle at the next reading.
-    private const string Reason873 = "a whole-course restore that is staged, with a record in courses/.internal/restoring and a settle at the next reading (the mac's #909, backups.restoreWholeCourse), is #873's piece of v2.0.0; Windows' restore (#873) will write these events and does not yet: until it lands Windows' whole-course restore empties the course first, stages nothing, keeps no files aside and settles nothing, so none of these four can happen here; the staged restore will also call UndoRestoreSetAside.SetAsideSteps with courses/<CODE> inside the list's lock it holds across its swap, once it has replaced files, and again at the settle of a done record (the mac's #899 restore piece; the list's side landed in W8c-3a); and its one-section restore keeps the folders backups leave out in its aside copy (#911), never beside the backups, so 'section restore kept files' (the mac's #909, backups.restoreOneSection.leftOutFolders) cannot happen here either";
+    // #873 re-cut (2026-12-07): one reason per piece that owns the rest of restoreWholeCourse.
+    private const string Reason873R5wNoAssistantSafetyCopy = "the assistant window's form of the held-file sentence: no assistant tool on Windows makes a safety copy of a whole course before a restore (873-R5w searched Assist and the assistant window; Get Ready's Restore Course is the app's own restore and shows the app's alert), so there is nowhere on Windows that says it yet";
+    private const string Reason912SmallBackupRestore = "a small backup, whose Media must be put back before anything moves (backups.sharedMedia), is #912's piece of v2.0.0: until it lands Windows makes no small backup and its restore reads no marker, so this replay lays none";
     private const string Reason901 = "a built site that leaves off the course's files no published page uses, with its trail line and the build that stops at the follow limit (the mac's #901 piece 901a, shared code in build_site.py and site_files.py), is #901's piece of v2.0.0 to check and finish on Windows; until it lands this app records no 'site leaves off files' line and explains no follow-limit stop (the raw output is shown, the contract's honest fallback)";
     private const string Reason921NetlifyStep = "the Netlify token's TTL step now says that the next deploy names a saved token that no longer works and that Settings shows whether it still works (the mac's #696, corrected by #952); Windows' Settings shows neither until #921 lands, so its older words for that step are the true ones here";
     private const string Reason899Measured = "Windows refuses these editJSON cases until its key order and number reading are measured to match the mac's Foundation (#899 W6 review 2): the mac sorts keys beyond ASCII by Unicode collation, takes canonically equivalent keys (an accent written two ways, the Kelvin sign and K) and a key or text with a byte-order mark in front for one, and reads a number with an exponent and more than 17 digits, or more than 38 without, as a decimal number or not at all; Windows answers cannot tell, or refuses to write, rather than guess";
@@ -710,12 +720,20 @@ internal static class NamedGapLedger
              "#901 piece 901a, shared-rules.json -> siteFiles.followed.limitsRule",
              "The same stop in a preview (siteFiles.words.followLimitStoppedPreview), lifted the same way."),
         Owed(CredentialRequestsSaidDifferently, 921, V200, Reason921NetlifyStep, "netlifyToken"),
-        // The mac's #909 (2026-11-26): the whole-course restore is staged.
-        Owed(ActivityTrailEvents, 873, V200, Reason873,
-             "course restore left as it was", "course restore stopped part way",
-             "unfinished restore settled", "course restore kept files",
-             // The mac's #909 (2026-11-26): a one-section restore keeps the left-out folders beside the backups.
-             "section restore kept files"),
+
+        // #873 re-cut (2026-12-07): the whole-course restore's fault cases and sentences, held by the piece that owns each.
+        Owed(RestoreWholeCourseFaultCases, 912, V200, Reason912SmallBackupRestore,
+             "a small backup none of whose pictures can be found is refused before anything moves"),
+        // The #873 integration tree (2026-12-07): dev's 785b-6b brought a reasonCases row for
+        // the unpacker's own words and 785b-6b's two sentences for pictures not put back;
+        // Windows unpacks no small backup and puts no picture back until #912.
+        Owed(RestoreWholeCourseReasonCases, 912, V200, Reason912SmallBackupRestore,
+             "the unpacker's own words, which name the backup's file, are not shown"),
+        Owed(RestoreWholeCourseWording, 912, V200, Reason912SmallBackupRestore,
+             "picturesNotPutBack", "onePictureNotPutBack"),
+        // Re-owned from #873 to #1069 (#873 review R-b, M3): #873 closes in window D, this sentence is #1069's.
+        Owed(RestoreWholeCourseWording, 1069, V200, Reason873R5wNoAssistantSafetyCopy,
+             "safetyCopyBlockedByAnOpenFileAssistant"),
 
         // ---- activityTrail.mustRecord. #514's two events ("preview started
         // at the page last viewed", "preview start page chosen in Settings")
