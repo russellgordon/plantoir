@@ -526,6 +526,13 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         XCTAssertEqual(RestoreWholeCourseWording.anEarlierRestoreDidNotFinish(course: "ICS3U"), try filled("anEarlierRestoreDidNotFinish"))
         XCTAssertEqual(RestoreWholeCourseWording.unfinishedOnAnotherComputer(course: "ICS3U"), try filled("unfinishedOnAnotherComputer"))
         XCTAssertEqual(RestoreWholeCourseWording.leftAsItWasInUse(course: "ICS3U", name: "index.md"), try filled("leftAsItWasInUse", name: "index.md"))
+        // #873 R5m, Russell's ruling 5 of 2026-12-07 and his answer to the
+        // brief's question 1: the safety copy refused because a file is open
+        // in another program, letter for letter.
+        XCTAssertEqual(RestoreWholeCourseWording.notRestoredTitle(course: "ICS3U"), try filled("notRestoredTitle"))
+        XCTAssertEqual(RestoreWholeCourseWording.safetyCopyBlockedByAnOpenFile(course: "ICS3U", name: "notes.md"), try filled("safetyCopyBlockedByAnOpenFile", name: "notes.md"))
+        XCTAssertEqual(RestoreWholeCourseWording.tryAgainButton, try filled("tryAgainButton"))
+        XCTAssertEqual(RestoreWholeCourseWording.safetyCopyBlockedByAnOpenFileAssistant(course: "ICS3U", name: "notes.md"), try filled("safetyCopyBlockedByAnOpenFileAssistant", name: "notes.md"))
         XCTAssertEqual(RestoreWholeCourseWording.notEnoughSpace(course: "ICS3U", size: "1.2 GB"), try filled("notEnoughSpace", size: "1.2 GB"))
         XCTAssertEqual(RestoreWholeCourseWording.ranOutOfSpace(course: "ICS3U"), try filled("ranOutOfSpace"))
         XCTAssertEqual(RestoreWholeCourseWording.stoppedPartWay(course: "ICS3U", keptAt: keptAt), try filled("stoppedPartWay"))
@@ -533,8 +540,20 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         XCTAssertEqual(RestoreWholeCourseWording.notInTheSidebar(course: "ICS3U"), try filled("notInTheSidebar"))
         XCTAssertEqual(RestoreWholeCourseWording.didNotFinishTitle, try filled("didNotFinishTitle"))
         XCTAssertEqual(RestoreWholeCourseWording.didNotFinish(course: "ICS3U"), try filled("didNotFinish"))
+        // #873 R1m, Russell's ruling 1: the likely cause, letter for letter.
+        XCTAssertEqual(RestoreWholeCourseWording.didNotFinishCause, try filled("didNotFinishCause"))
         XCTAssertEqual(RestoreWholeCourseWording.newcomersKept(course: "ICS3U", keptAt: keptAt), try filled("newcomersKept"))
-        XCTAssertEqual(RestoreWholeCourseWording.setAsideFilesKept(keptAt: keptAt), try filled("setAsideFilesKept"))
+        // #873 R2m, Russell's ruling 2 and his answers to its two questions:
+        // the approved words, the course's code for ABC, no path.
+        XCTAssertEqual(RestoreWholeCourseWording.setAsideFilesKept(course: "ICS3U"), try filled("setAsideFilesKept"))
+        XCTAssertEqual(RestoreWholeCourseWording.setAsideFilesKeptCourseUnknown, try filled("setAsideFilesKeptCourseUnknown"))
+        XCTAssertEqual(
+            RestoreWholeCourseWording.setAsideFilesKeptBeforeARestore(course: "ICS3U"), try filled("setAsideFilesKeptBeforeARestore")
+        )
+        for key in ["setAsideFilesKept", "setAsideFilesKeptCourseUnknown", "setAsideFilesKeptBeforeARestore"] {
+            let template: String = try XCTUnwrap(wording[key] as? String, key)
+            XCTAssertFalse(template.contains("{KEPT}"), "\(key) names no path")
+        }
         XCTAssertEqual(RestoreWholeCourseWording.anotherRestoreUnderWay(course: "ICS3U"), try filled("anotherRestoreUnderWay"))
         XCTAssertEqual(RestoreWholeCourseWording.restoredTitle(course: "ICS3U"), try filled("restoredTitle"))
         XCTAssertEqual(RestoreWholeCourseWording.keptWhatWasInTheFolder(course: "ICS3U", keptAt: keptAt), try filled("keptWhatWasInTheFolder"))
@@ -595,6 +614,60 @@ final class RestoreWholeCourseContractTests: XCTestCase {
             CourseRestorer.Problem.notEnoughSpace("ICS3U", 1_200_000_000).localizedDescription,
             try filled("notEnoughSpace", size: WholeCourseRestore.sizeText(1_200_000_000))
         )
+    }
+
+    // MARK: - Functions: the set-aside alert's button (#873 R3m, rulings 3 and 8)
+
+    /// The button's title is the contract's, letter for letter, and is the
+    /// working-folder path bar's reveal action's words on each platform:
+    /// the same words and the same act as every Show in Finder in the app.
+    @MainActor
+    func testShowSetAsideFolderButtonIsTheRevealActionsWords() throws {
+        let block: [String: Any] = try RestoreWholeCourseContractTests.block()
+        let wording: [String: Any] = try XCTUnwrap(block["wording"] as? [String: Any])
+        XCTAssertEqual(wording["showSetAsideFolderButton"] as? String, RestoreWholeCourseWording.showSetAsideFolderButton)
+        XCTAssertEqual(RestoreWholeCourseWording.showSetAsideFolderButton, "Show in Finder")
+        let pathBar: [String: Any] = try SharedRulesContractTests.section("workingFolderPathBar")
+        let actions: [[String: Any]] = try XCTUnwrap(pathBar["actions"] as? [[String: Any]])
+        var reveal: [String: Any]? = nil
+        for action in actions where action["action"] as? String == "reveal" {
+            reveal = action
+        }
+        let revealAction: [String: Any] = try XCTUnwrap(reveal, "workingFolderPathBar has a reveal action")
+        XCTAssertEqual(wording["showSetAsideFolderButton"] as? String, revealAction["macLabel"] as? String)
+        XCTAssertEqual(wording["showSetAsideFolderButtonOnWindows"] as? String, revealAction["windowsLabel"] as? String)
+        XCTAssertNotNil(wording["showSetAsideFolderButtonOnWindows"] as? String, "Windows has its own words")
+    }
+
+    // MARK: - Functions: another computer's restore, and Check Again (#873 R10m, ruling 10)
+
+    /// Russell's sentence of 2026-12-07 (ruling 10), letter for letter, is
+    /// the contract's and the Swift copy's; it says no likely cause.
+    @MainActor
+    func testUnfinishedOnAnotherComputerIsRussellsSentence() throws {
+        let block: [String: Any] = try RestoreWholeCourseContractTests.block()
+        let wording: [String: Any] = try XCTUnwrap(block["wording"] as? [String: Any])
+        let template: String = try XCTUnwrap(wording["unfinishedOnAnotherComputer"] as? String)
+        XCTAssertEqual(
+            template,
+            "{CODE} is being restored on another computer that shares this folder, and the restore has not finished yet. "
+                + "{CODE} will appear here when it has. If {CODE} does not appear, open Plantoir on the other computer "
+                + "and leave it open until the restore finishes."
+        )
+        XCTAssertEqual(
+            RestoreWholeCourseWording.unfinishedOnAnotherComputer(course: "ICS3U"),
+            template.replacingOccurrences(of: "{CODE}", with: "ICS3U")
+        )
+    }
+
+    /// The alert's second button there: the contract's words, the same
+    /// "Check Again" the app already says for a button that looks again.
+    @MainActor
+    func testCheckAgainButtonIsTheContractsWords() throws {
+        let block: [String: Any] = try RestoreWholeCourseContractTests.block()
+        let wording: [String: Any] = try XCTUnwrap(block["wording"] as? [String: Any])
+        XCTAssertEqual(wording["checkAgainButton"] as? String, RestoreWholeCourseWording.checkAgainButton)
+        XCTAssertEqual(RestoreWholeCourseWording.checkAgainButton, "Check Again")
     }
 
     // MARK: - Functions: the contract

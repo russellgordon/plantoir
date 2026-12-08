@@ -1,0 +1,16 @@
+#873 R2m must-fail log (Mac, 2026-12-07 21:24)
+
+== row 1
+	 Executed 8 tests, with 2 failures (0 unexpected) in 1.739 (1.741) seconds
+/Users/russellgordon/plantoir/wt-873-R2m/mac-app/Tests/QuartzTeachersTests/RestoreWholeCourseContractTests.swift:541: error: -[QuartzTeachersTests.RestoreWholeCourseContractTests testEverySentenceIsTheContractsTemplate] : XCTAssertEqual failed: ("ICS3U is as it was before the restore. Some files the restore had moved out of the way were kept as well, in a folder named "Files a restore set aside" in ICS3U's backups. You do not need them unless something is missing from ICS3U. Delete that folder whenever you like.") is not equal to ("ICS3U is as it was before the restore. Some files the restore had moved out of the way were kept as well, in a folder named "Files a restore set aside" in ICS3U's backups. You do not need them unless something is missing from ICS3U. Delete that folder whenever you like. courses/_backups/ICS3U/ICS3U before a restore 2026-11-14_031500")
+/Users/russellgordon/plantoir/wt-873-R2m/mac-app/Tests/QuartzTeachersTests/RestoreWholeCourseContractTests.swift:548: error: -[QuartzTeachersTests.RestoreWholeCourseContractTests testEverySentenceIsTheContractsTemplate] : XCTAssertFalse failed - setAsideFilesKept names no path
+
+== row 2
+	 Executed 20 tests, with 2 failures (0 unexpected) in 3.625 (3.631) seconds
+/Users/russellgordon/plantoir/wt-873-R2m/mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:207: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testTwoSettledFoldersSayTheLikelyCauseOnceAtTheEnd] : XCTAssertTrue failed - A course is as it was before the restore. Some files the restore had moved out of the way were kept as well, in a folder named "Files a restore set aside" in a course's backups. You do not need them unless something is missing from a course. Delete that folder whenever you like.
+/Users/russellgordon/plantoir/wt-873-R2m/mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:226: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testSetAsideFilesAreToldInTheApprovedWordsForTheCourse] : XCTAssertTrue failed - A course is as it was before the restore. Some files the restore had moved out of the way were kept as well, in a folder named "Files a restore set aside" in a course's backups. You do not need them unless something is missing from a course. Delete that folder whenever you like.
+
+== row 3
+	 Executed 20 tests, with 1 failure (0 unexpected) in 3.261 (3.267) seconds
+	 Executed 20 tests, with 1 failure (0 unexpected) in 3.261 (3.268) seconds
+/Users/russellgordon/plantoir/wt-873-R2m/mac-app/Tests/QuartzTeachersTests/WholeCourseRestoreDoorTests.swift:292: error: -[QuartzTeachersTests.WholeCourseRestoreDoorTests testSetAsideFolderHoldingNoFileSaysNothing] : XCTAssertFalse failed - A course is as it was before the restore. Some files the restore had moved out of the way were kept as well, in a folder named "Files a restore set aside" in a course's backups. You do not need them unless something is missing from a course. Delete that folder whenever you like.

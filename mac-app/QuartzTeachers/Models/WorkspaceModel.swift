@@ -556,8 +556,36 @@ class WorkspaceModel {
     /// reading of the folder.
     @ObservationIgnored private var restoresElsewhereAlreadyTold: Set<String> = []
 
-    /// Why a backup action could not go ahead, shown as an alert.
-    var backupProblem: String?
+    /// Why a backup action could not go ahead, shown as an alert. Any
+    /// change to it, closing the alert included, lets go of the set-aside
+    /// folders carried with it, so Show in Finder never outlives the
+    /// sentence that named them; the settle sets them again after it.
+    var backupProblem: String? {
+        didSet {
+            setAsideFoldersShown = []
+            offersCheckAgain = false
+            checksAgainWhenTheAlertCloses = false
+        }
+    }
+
+    /// The kept folders the backup alert's set-aside sentences name, shown
+    /// by its Show in Finder (#873 R3m, Russell's rulings 3 and 8 of
+    /// 2026-12-07); empty when the alert says no such sentence. Set with
+    /// `backupProblem` at the next reading, cleared with it.
+    var setAsideFoldersShown: [URL] = []
+
+    /// Whether the backup alert offers Check Again beside OK (#873 R10m,
+    /// Russell's ruling 10 of 2026-12-07): only while it holds the sentence
+    /// about another computer's unfinished restore. Set with
+    /// `backupProblem` at the reading that says it, cleared with it. The
+    /// view reads this.
+    var offersCheckAgain: Bool = false
+
+    /// Check Again was pressed: the alert's closing looks again. Set by the
+    /// button's action, which runs before the closing, and read by the
+    /// closing (`closeBackupProblem`), so what the look says is written
+    /// after the closing has cleared the alert, never cleared by it.
+    @ObservationIgnored private var checksAgainWhenTheAlertCloses: Bool = false
 
     /// That alert's title, naming the act that failed — "Could not back up
     /// ICS3U", "Could not delete the backup" — set beside every
@@ -713,6 +741,13 @@ class WorkspaceModel {
     private let isUnderUITest: Bool
 
     // MARK: - Computed properties
+
+    /// Whether the backup alert shows Show in Finder beside OK (#873 R3m,
+    /// rulings 3 and 8): only when it tells of files a restore set aside,
+    /// and so carries the folders that sentence names. The view reads this.
+    var showsSetAsideFolderButton: Bool {
+        return !setAsideFoldersShown.isEmpty
+    }
 
     var coursesDirectoryURL: URL? {
         if let workspaceURL {
@@ -2169,6 +2204,29 @@ class WorkspaceModel {
         return ToolchainReadiness.shared.reasonToWait(workspaceURL)
     }
 
+    /// Check Again's action (#873 R10m): marks the alert so that its
+    /// closing, which the window runs after this action, looks again. It
+    /// does not close the alert itself.
+    func checkAgainWhenTheAlertCloses() {
+        checksAgainWhenTheAlertCloses = true
+    }
+
+    /// The backup alert's closing (its binding's set(false), after any
+    /// button's action). After Check Again it reads the working folder
+    /// again exactly as File ▸ Reload Courses does, having forgotten for
+    /// that one look which other computers' restores it has told of, so a
+    /// restore still unfinished is said again in the same alert (Russell's
+    /// answer of the night of 2026-12-07) and one that has finished shows
+    /// its course.
+    func closeBackupProblem() {
+        let checksAgain: Bool = checksAgainWhenTheAlertCloses
+        backupProblem = nil
+        if checksAgain {
+            restoresElsewhereAlreadyTold = []
+            reloadCoursesFromTheMenu()
+        }
+    }
+
     /// File ▸ Reload Courses: the one routine reload that retries a
     /// toolchain copy that failed (#476), because the teacher asked.
     func reloadCoursesFromTheMenu() {
@@ -2236,7 +2294,10 @@ class WorkspaceModel {
         // What the settles say is ADDED to a problem already showing rather
         // than dropped (the review's M-e): the settle has already acted.
         if !AssistMCPServer.isServing {
-            var said: [String] = WholeCourseRestore.settleUnfinishedRestores(in: coursesDirectoryURL)
+            let settlement: (said: [String], setAsideFolders: [URL]) =
+                WholeCourseRestore.settleUnfinishedRestoresTelling(in: coursesDirectoryURL)
+            let settledHere: [String] = settlement.said
+            var said: [String] = settledHere
             let elsewhere: (said: [String], told: [String]) = WholeCourseRestore.unfinishedOnAnotherComputer(
                 in: coursesDirectoryURL, alreadyTold: restoresElsewhereAlreadyTold
             )
@@ -2246,6 +2307,13 @@ class WorkspaceModel {
             for staging in elsewhere.told {
                 restoresElsewhereAlreadyTold.insert(staging)
             }
+            // The likely cause (#873 R1m, Russell's ruling 1), said once,
+            // after the last sentence, and only when this computer's own
+            // settles said something: never for another computer's restore
+            // alone (ruling 10).
+            if !settledHere.isEmpty {
+                said.append(RestoreWholeCourseWording.didNotFinishCause)
+            }
             if !said.isEmpty {
                 var shown: String = said.joined(separator: "\n\n")
                 var title: String = RestoreWholeCourseWording.didNotFinishTitle
@@ -2253,8 +2321,20 @@ class WorkspaceModel {
                     shown = showing + "\n\n" + shown
                     title = backupProblemTitle
                 }
+                // Folders already carried by the alert this adds to stay
+                // with it: setting backupProblem lets them go.
+                var folders: [URL] = setAsideFoldersShown
+                for folder in settlement.setAsideFolders {
+                    folders.append(folder)
+                }
+                // Check Again is offered while the alert holds another
+                // computer's sentence (#873 R10m), this reading's or the
+                // alert's it adds to.
+                let offersCheckAgainNow: Bool = offersCheckAgain || !elsewhere.said.isEmpty
                 backupProblemTitle = title
                 backupProblem = shown
+                setAsideFoldersShown = folders
+                offersCheckAgain = offersCheckAgainNow
             }
         }
 
