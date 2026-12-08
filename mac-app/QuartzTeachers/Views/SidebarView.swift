@@ -2150,6 +2150,11 @@ struct SidebarView: View {
             situation.busy = busyReason(for: course) != nil
             situation.copying = workspace.isBeingCopied(course.code)
             situation.deploying = isBeingDeployed(course)
+            // Get Ready, its Undo, the Links checklist item and Copy a Page
+            // wait for a Rename Folder of the course (#1067). Read off the
+            // rename's own claim, which `CourseActivity.store` publishes, so
+            // the menu bar follows it the moment the rename begins or ends.
+            situation.folderRenameUnderWay = workspace.isRenamingAFolder(course.code)
             var blocked: Set<SubjectMenuRules.ReviseTarget> = []
             if reviseReason(.claude, course: course, sectionNumber: nil) != nil {
                 blocked.insert(.claude)

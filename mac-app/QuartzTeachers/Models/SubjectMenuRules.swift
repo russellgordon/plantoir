@@ -303,7 +303,11 @@ nonisolated enum SubjectMenuRules {
 
         // Course: with a section selected these act on its course.
         if isCourseOrSection {
-            enabled.insert(.copyAPage)
+            // Copy a Page… waits while a Rename Folder holds the course
+            // (#1067); the sheet's own refusal stays as the backstop.
+            if !situation.folderRenameUnderWay {
+                enabled.insert(.copyAPage)
+            }
             if isLive && !situation.structuralHold {
                 enabled.insert(.addSection)
                 enabled.insert(.rename)
@@ -394,7 +398,10 @@ nonisolated enum SubjectMenuRules {
             if isLive && situation.hasSchedule {
                 enabled.insert(.cancelScheduledDeploy)
             }
-            if isLive && !situation.deploying {
+            // The start-of-the-year group waits for a deploy and for a
+            // Rename Folder of the course (#1067); each item's refusal at
+            // the click stays as the backstop.
+            if isLive && !situation.deploying && !situation.folderRenameUnderWay {
                 enabled.insert(.getReadyForTheStartOfTheYear)
                 if situation.hasStartOfYearUndo {
                     enabled.insert(.undoGettingReady)
