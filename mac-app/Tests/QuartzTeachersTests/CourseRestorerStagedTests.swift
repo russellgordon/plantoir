@@ -806,6 +806,20 @@ extension CourseRestorerStagedTests {
         XCTAssertEqual(said, RestoreWholeCourseWording.ranOutOfSpace(course: "ICS3U"))
     }
 
+    /// A guard (#785 MP2): a full disk on the unpacker is the disk running
+    /// out of room, never the case that says the backup could not be opened.
+    @MainActor
+    func testAFullDiskOnTheUnpackerIsStillTheDiskRunningOutOfRoom() {
+        let problem: CourseRestorer.Problem = CourseRestorer.problemWhenTheUnpackerFails(
+            said: "ditto: /tmp/x/ICS3U/section1/a.png: No space left on device\n", courseCode: "ICS3U"
+        )
+
+        guard case .courseRanOutOfSpace(let courseCode) = problem else {
+            return XCTFail("a full disk gave \(problem)")
+        }
+        XCTAssertEqual(courseCode, "ICS3U")
+    }
+
     /// A guard, green on the base: any other failure is the unpacker's
     /// reason in Plantoir's words, never its own.
     @MainActor

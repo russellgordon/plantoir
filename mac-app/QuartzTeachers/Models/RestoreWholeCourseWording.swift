@@ -56,6 +56,18 @@ nonisolated enum RestoreWholeCourseWording {
     /// The contract's `unlockIt`, as written there.
     static let unlockItTemplate: String = "{unlockInTheFileManager}"
 
+    /// The title of the backup alert when a restore is refused because the
+    /// backup file will not unpack, from Restore and from Restore Section N
+    /// (#785 MP2, Russell's ruling 9 of 2026-12-07, approved as written).
+    static let backupCouldNotBeOpenedTitle: String = "This backup could not be opened."
+
+    /// The message under `backupCouldNotBeOpenedTitle` (#785 MP2, Russell's
+    /// ruling 9 of 2026-12-07, approved as written).
+    static let backupCouldNotBeOpened: String =
+        "Your course has not been changed. The backup file is damaged or incomplete, which can happen when "
+        + "a sync service such as iCloud Drive or OneDrive has not finished downloading it. "
+        + "Wait a few minutes and try again, or choose another backup."
+
     // MARK: - Computed properties
 
     /// `unlockIt` with this platform's words put in.

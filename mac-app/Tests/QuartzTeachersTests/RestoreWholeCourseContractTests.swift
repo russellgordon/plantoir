@@ -669,6 +669,29 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         XCTAssertEqual(RestoreWholeCourseWording.checkAgainButton, "Check Again")
     }
 
+    // MARK: - Functions: a backup that will not unpack (#785 MP2, ruling 9)
+
+    /// Russell's title and message of 2026-12-07 (ruling 9, approved as
+    /// written), letter for letter, are the contract's and the Swift copy's,
+    /// and the block's joins say where they are said.
+    @MainActor
+    func testBackupCouldNotBeOpenedIsRussellsWords() throws {
+        let block: [String: Any] = try RestoreWholeCourseContractTests.block()
+        let wording: [String: Any] = try XCTUnwrap(block["wording"] as? [String: Any])
+        XCTAssertEqual(wording["backupCouldNotBeOpenedTitle"] as? String, RestoreWholeCourseWording.backupCouldNotBeOpenedTitle)
+        XCTAssertEqual(wording["backupCouldNotBeOpened"] as? String, RestoreWholeCourseWording.backupCouldNotBeOpened)
+        XCTAssertEqual(RestoreWholeCourseWording.backupCouldNotBeOpenedTitle, "This backup could not be opened.")
+        XCTAssertEqual(
+            RestoreWholeCourseWording.backupCouldNotBeOpened,
+            "Your course has not been changed. The backup file is damaged or incomplete, which can happen when a sync "
+                + "service such as iCloud Drive or OneDrive has not finished downloading it. Wait a few minutes and try "
+                + "again, or choose another backup."
+        )
+        let joins: String = try XCTUnwrap(wording["joins"] as? String)
+        XCTAssertTrue(joins.contains("backupCouldNotBeOpenedTitle"), "the joins say where the title is said")
+        XCTAssertTrue(joins.contains("backupCouldNotBeOpened "), "the joins say where the message is said")
+    }
+
     // MARK: - Functions: the contract
 
     static func block() throws -> [String: Any] {

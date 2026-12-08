@@ -682,9 +682,10 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: small.fixture.courseURL.appendingPathComponent("Media/unit 2/graph.png")), SmallBackupFixture.graph)
     }
 
-    /// A file named like a small backup that is not a zip: the alert gives
-    /// the contract's reason, never the unpacker's own words (which begin
-    /// with the backup's real path); those go to the trail.
+    /// A file named like a small backup that is not a zip: the alert says
+    /// Russell's title and message (#785 MP2, ruling 9 of 2026-12-07), never
+    /// the unpacker's own words (which begin with the backup's real path);
+    /// those go to the trail. Nothing in the course has changed.
     func testAnUnreadableBackupIsNotNamedByTheUnpackersWords() async throws {
         let fixture: WholeCourseFixture = try WholeCourseFixture()
         defer { fixture.tearDown() }
@@ -693,19 +694,14 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
         try Data("this is not a zip file\n".utf8).write(to: notAZip)
         let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
         let item: BackupItem = try XCTUnwrap(BackupItem.from(fileURL: notAZip, courseCode: "ICS3U"))
+        let before: [String: Data] = try WholeCourseFixture.snapshot(of: fixture.courseURL)
 
         await workspace.restoreBackup(item)
 
+        XCTAssertEqual(workspace.backupProblemTitle, RestoreWholeCourseWording.backupCouldNotBeOpenedTitle)
         let said: String = try XCTUnwrap(workspace.backupProblem, "the restore is refused in words")
-        var contractReason: String? = nil
-        let block: [String: Any] = try RestoreWholeCourseContractTests.block()
-        for row in try XCTUnwrap(block["reasonCases"] as? [[String: Any]]) {
-            if let given = row["error"] as? [String: Any], given["unpacker"] != nil {
-                contractReason = row["reason"] as? String
-            }
-        }
-        let reason: String = try XCTUnwrap(contractReason, "the contract's reason for what the unpacker said")
-        XCTAssertTrue(said.contains(reason), said)
+        XCTAssertEqual(said, RestoreWholeCourseWording.backupCouldNotBeOpened)
+        XCTAssertEqual(try WholeCourseFixture.snapshot(of: fixture.courseURL), before, "the course is byte for byte as it was")
         let neverShown: [String] = ["/", "_backups", "_shared-media", "ditto", "PKZip"]
         for word in neverShown {
             XCTAssertFalse(said.contains(word), "no \(word) in: \(said)")

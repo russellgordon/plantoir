@@ -227,4 +227,24 @@ final class OneSectionRestoreOrderTests: XCTestCase {
                        "ICS3U is previewing or deploying right now. Stop that first, then restore.")
         XCTAssertEqual(try String(contentsOf: page, encoding: .utf8), "Changed since.")
     }
+    /// A backup that will not unpack, from Restore Section 1: the alert says
+    /// Russell's title and message (#785 MP2, ruling 9 of 2026-12-07), and
+    /// nothing in the course has changed. The window read the backup's list
+    /// when the alert opened; the file was damaged after that, as a sync
+    /// service replacing it with a part-downloaded copy leaves it.
+    func testABackupThatWillNotUnpackSaysItCouldNotBeOpened() async throws {
+        let (root, workspace, course, page) = try makeWorkspace()
+        let item: BackupItem = try await menuBackup(of: course, root: root)
+        try "Changed since.".write(to: page, atomically: true, encoding: .utf8)
+        XCTAssertEqual(workspace.oneSectionRestoreOffer(for: item), 1, "the alert offers Restore Section 1")
+        try Data("this is not a zip file\n".utf8).write(to: item.fileURL)
+        let before: [String: Data] = try WholeCourseFixture.snapshot(of: course.directoryURL)
+
+        await workspace.restoreOneSection(1, from: item)
+
+        XCTAssertEqual(workspace.backupProblemTitle, RestoreWholeCourseWording.backupCouldNotBeOpenedTitle)
+        XCTAssertEqual(workspace.backupProblem, RestoreWholeCourseWording.backupCouldNotBeOpened)
+        XCTAssertEqual(try WholeCourseFixture.snapshot(of: course.directoryURL), before, "the course is byte for byte as it was")
+        XCTAssertEqual(try String(contentsOf: page, encoding: .utf8), "Changed since.")
+    }
 }
