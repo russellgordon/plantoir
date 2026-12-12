@@ -6,7 +6,8 @@ namespace Plantoir.Tests;
 /// <summary>
 /// The store's file steps on Windows (#912 W4): the SHA-256 in the contract's
 /// form; a copy made under a NEW temporary <c>.incoming-&lt;uuid&gt;</c> name,
-/// re-hashed, flushed, then renamed refusing an existing name; a copy never
+/// re-hashed, flushed, then renamed over whatever is under its final name (the
+/// mac's keep; only W5's finished zip is renamed refusing an existing name); a copy never
 /// carrying the read-only attribute (785b-5b0's rule where NTFS has it). A
 /// translation of the mac's <c>SharedMediaStoreTests</c>
 /// (<c>testASmallBackupOfALockedCourseIsKeptAndPutBack</c>, the copy's half;
@@ -90,8 +91,10 @@ public sealed class SharedMediaFilesTests : IDisposable
     }
 
     [Fact]
-    public void AnExistingNameIsNeverOverwritten()
+    public void TheRefusingRenameNeverOverwritesAnExistingName()
     {
+        // The mac's moveRefusingAnExistingName (RENAME_EXCL), used only for a
+        // small backup's finished zip (W5); never for a kept file.
         string store = Path.Combine(_root, "store");
         Directory.CreateDirectory(store);
         string temporary = Path.Combine(store, SharedMediaFiles.IncomingPrefix + Guid.NewGuid().ToString("D"));
@@ -108,13 +111,26 @@ public sealed class SharedMediaFilesTests : IDisposable
         Assert.Equal("old", File.ReadAllText(final));
         File.Delete(temporary);
         Assert.False(File.Exists(temporary));
+    }
 
+    [Fact]
+    public void ADamagedKeptFileIsReplacedByTheCheckedCopy()
+    {
+        // The mac's keep renames its checked copy over whatever is under the final
+        // name (renameat replaces it), so a damaged kept file is mended.
         string source = Path.Combine(_root, "graph.png");
         File.WriteAllText(source, "picture");
         string checksum = SharedMediaFiles.Checksum(source)!;
-        Assert.Throws<SharedMediaProblem>(() => SharedMediaFiles.KeepCopy(source, store, "taken", checksum));
-        Assert.Equal("old", File.ReadAllText(final));
-        Assert.Equal(["taken"], NamesIn(store));
+        string store = Path.Combine(_root, "store");
+        Directory.CreateDirectory(store);
+        string final = Path.Combine(store, checksum);
+        File.WriteAllText(final, "damaged");
+
+        Assert.True(SharedMediaFiles.KeepCopy(source, store, checksum, checksum));
+
+        Assert.Equal("picture", File.ReadAllText(final));
+        Assert.Equal(checksum, SharedMediaFiles.Checksum(final));
+        Assert.Equal([checksum], NamesIn(store));
     }
 
     [Fact]
