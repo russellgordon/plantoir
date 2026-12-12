@@ -150,6 +150,54 @@ public sealed class FolderRenameGreysTests : IDisposable
         }
     }
 
+    // #1067 W4: the course menu's Copy a Page waits for a Rename folder of
+    // the course only (Russell, 2026-12-11: greyed, its own line under it).
+
+    [Fact]
+    public void CopyAPageWaitsWithTheRenameReasonWhileAClaimHolds()
+    {
+        var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
+        Assert.Equal(Wording("renameFolderUnderWayMenuReason"), CourseActivity.CopyAPageWaits(_folder, "ICS3U"));
+        Assert.Null(CourseActivity.CopyAPageWaits(_folder, "MPM2D"));
+        claim!.Dispose();
+        Assert.Null(CourseActivity.CopyAPageWaits(_folder, "ICS3U"));
+    }
+
+    [Fact]
+    public void CopyAPageIsFreeDuringAPreviewOrADeploy()
+    {
+        var lease = PreviewLeases.Take(_folder, "ICS3U", 1);
+        try
+        {
+            using (CourseActivity.BeginPublish(_folder, "ICS3U", 2))
+                Assert.Null(CourseActivity.CopyAPageWaits(_folder, "ICS3U"));
+        }
+        finally
+        {
+            PreviewLeases.Release(lease);
+        }
+    }
+
+    [Fact]
+    public void TheCourseMenuGreysCopyAPageWithItsOwnLineDirectlyUnderIt()
+    {
+        string sidebar = Squeezed(File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs")));
+        int menuStart = sidebar.IndexOf("private MenuFlyout CourseMenu(Course course)", StringComparison.Ordinal);
+        Assert.True(menuStart >= 0, "the course menu is gone");
+        int menuEnd = sidebar.IndexOf("return menu;", menuStart, StringComparison.Ordinal);
+        Assert.True(menuEnd > menuStart, "the course menu's end was not found");
+        string courseMenu = sidebar.Substring(menuStart, menuEnd - menuStart);
+
+        Assert.Contains("menu.Items.Add(copyPageItem); menu.Items.Add(copyPageNote);", courseMenu);
+
+        int opening = courseMenu.IndexOf("menu.Opening += (_, _) =>", StringComparison.Ordinal);
+        Assert.True(opening >= 0, "the course menu no longer reads its state when it opens");
+        string whenItOpens = courseMenu.Substring(opening);
+        Assert.Contains("CourseActivity.CopyAPageWaits(folder, course.Code)", whenItOpens);
+        Assert.Contains("copyPageItem.IsEnabled = copyWaits is null;", whenItOpens);
+        Assert.Contains("copyPageNote.Visibility = copyWaits is null ? Visibility.Collapsed : Visibility.Visible;", whenItOpens);
+    }
+
     // 2. The items the mac greys, and only those.
 
     [Fact]

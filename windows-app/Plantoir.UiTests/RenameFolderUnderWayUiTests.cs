@@ -143,10 +143,12 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
 
     /// <summary>
     /// Opens the course row's menu in window 2 and answers whether Rename is
-    /// enabled and whether a disabled item reads <paramref name="reason"/>;
-    /// the menu is closed again with Escape.
+    /// enabled, whether a disabled item reads <paramref name="reason"/>,
+    /// whether Copy a Page from This Course… is enabled, and how many disabled
+    /// items read the reason (#1067 W4: one under Add Section and one directly
+    /// under Copy a Page while a rename runs); the menu is closed again with Escape.
     /// </summary>
-    private (bool RenameEnabled, bool ReasonShown) CourseMenuIn(AutomationElement window, string reason)
+    private (bool RenameEnabled, bool ReasonShown, bool CopyEnabled, int ReasonLines) CourseMenuIn(AutomationElement window, string reason)
     {
         var row = In(window, "sidebar-" + Code, "the course's sidebar row");
         _app!.BringToFront(window);
@@ -157,11 +159,18 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
         Assert.True(rename is not null, "the course row's menu did not open in window 2");
         bool renameEnabled = EnabledOrFalse(rename!);
         bool reasonShown = FirstIn(desktop, cf => cf.ByName(reason).And(cf.ByControlType(ControlType.MenuItem))) is not null;
+        string copyName = Plantoir.Core.Models.CopyPageWording.Templates["menuItem"];
+        var copy = FirstIn(desktop, cf => cf.ByName(copyName).And(cf.ByControlType(ControlType.MenuItem)));
+        Assert.True(copy is not null, "the course row's menu has no Copy a Page item");
+        bool copyEnabled = EnabledOrFalse(copy!);
+        int reasonLines = 0;
+        foreach (var line in desktop.FindAllDescendants(cf => cf.ByName(reason).And(cf.ByControlType(ControlType.MenuItem))))
+            if (!EnabledOrFalse(line)) reasonLines++;
         Keyboard.Type(VirtualKeyShort.ESCAPE);
         Assert.True(Retry.WhileFalse(
             () => FirstIn(desktop, cf => cf.ByName("Rename").And(cf.ByControlType(ControlType.MenuItem))) is null, Patience).Result,
             "the course row's menu did not close on Escape");
-        return (renameEnabled, reasonShown);
+        return (renameEnabled, reasonShown, copyEnabled, reasonLines);
     }
 
     /// <summary>
@@ -224,6 +233,8 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
         var menuBefore = CourseMenuIn(second!, reason);
         Assert.True(menuBefore.RenameEnabled, "the course menu's Rename is disabled before any rename");
         Assert.False(menuBefore.ReasonShown, "the course menu shows the rename reason before any rename");
+        Assert.True(menuBefore.CopyEnabled, "the course menu's Copy a Page is disabled before any rename");
+        Assert.Equal(0, menuBefore.ReasonLines);
         var sectionMenuBefore = SectionMenuIn(second!, reason);
         Assert.True(sectionMenuBefore.GetReadyEnabled, "the section menu's Get Ready is disabled before any rename");
         Assert.False(sectionMenuBefore.ReasonShown, "the section menu shows the rename reason before any rename");
@@ -263,6 +274,9 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
         var menuDuring = CourseMenuIn(second!, reason);
         Assert.False(menuDuring.RenameEnabled, "the course menu's Rename is enabled while a rename runs");
         Assert.True(menuDuring.ReasonShown, "the course menu does not show the rename reason");
+        // #1067 W4: Copy a Page is disabled too, with its own reason line under it.
+        Assert.False(menuDuring.CopyEnabled, "the course menu's Copy a Page is enabled while a rename runs");
+        Assert.True(menuDuring.ReasonLines == 2, $"the course menu shows {menuDuring.ReasonLines} rename reason line(s), not one under Add Section and one under Copy a Page");
 
         // #1067 W3: the section menu's Get Ready is disabled, the reason beneath.
         var sectionMenuDuring = SectionMenuIn(second!, reason);
