@@ -229,37 +229,40 @@ public class RestoreWholeCourseContractTests : IDisposable
         Assert.Equal(Kept("keptWhatWasInTheFolder", KeptWhole) + "\n\n" + Kept("keptWhatTheArchiveMayNotHold", KeptSome),
             RestoreWholeCourseWording.WhatWasKept(new RestoreSwap.Restored(3, false, KeptWhole, KeptSome), Code));
 
-    // ---- The pictures a restore could not put back (#912 W8b, the mac's 785b-6b and 5b0)
+    // ---- The pictures a restore could not find (#912 night 3w, the mac's #785 pm-3): rows of one dialog, never a sentence
 
     private const string DiagramPath = "Media/diagram.png";
     private const string GraphPath = "Media/unit 2/graph.png";
 
-    /// <summary>The mac's <c>RestoreWholeCourseContractTests</c> 565 to 585: one picture in the singular, several joined as a short list is said, each inside Media and quoted.</summary>
+    /// <summary>The dialog's four words are Russell's, letter for letter from the contract (rounds 5 and 6 of 2026-12-12).</summary>
     [Fact]
-    public void ThePicturesNotPutBackAreTheContractsSentences()
+    public void TheMissingPicturesDialogsWordsAreTheContracts()
     {
-        string one = Wording["onePictureNotPutBack"]!.GetValue<string>();
-        string several = Wording["picturesNotPutBack"]!.GetValue<string>();
-        Assert.Equal(one.Replace("{PICTURE}", "\"unit 2/graph.png\""),
-            RestoreWholeCourseWording.PicturesNotPutBack([GraphPath]));
-        Assert.Equal(several.Replace("{PICTURES}", "\"diagram.png\", \"unit 2/graph.png\" and \"c.png\""),
-            RestoreWholeCourseWording.PicturesNotPutBack([DiagramPath, GraphPath, "Media/c.png"]));
-        foreach (string template in new[] { one, several })
-            foreach (string mechanism in new[] { "store", "shared", "checksum", "list", "sweep" })
-                Assert.DoesNotContain(mechanism, template, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(Wording["picturesMissingTitle"]!.GetValue<string>(), RestoreWholeCourseWording.PicturesMissingTitle);
+        Assert.Equal(Wording["picturesMissing"]!.GetValue<string>(), RestoreWholeCourseWording.PicturesMissing);
+        Assert.Equal(Wording["picturesMissingColumn"]!.GetValue<string>(), RestoreWholeCourseWording.PicturesMissingColumn);
+        Assert.Equal(Wording["copyListButton"]!.GetValue<string>(), RestoreWholeCourseWording.CopyListButton);
     }
 
-    /// <summary>The pictures' sentence comes last, after a blank line; alone, it is still said, so the restored alert is shown for it.</summary>
+    /// <summary>The two retired sentences that named a picture are gone from the contract and from the C# (pm-3 retired them).</summary>
     [Fact]
-    public void WhatWasKeptSaysThePicturesLast()
+    public void TheSentencesThatNamedAPictureAreRetired()
+    {
+        Assert.Null(Wording["picturesNotPutBack"]);
+        Assert.Null(Wording["onePictureNotPutBack"]);
+        Assert.Null(typeof(RestoreWholeCourseWording).GetMethod("PicturesNotPutBack"));
+        Assert.Null(typeof(RestoreWholeCourseWording).GetMethod("OnePictureNotPutBack"));
+    }
+
+    /// <summary>What was kept never names a picture: the kept sentences alone, in the contract's order, even when pictures are missing.</summary>
+    [Fact]
+    public void WhatWasKeptNamesNoPicture()
     {
         var both = new RestoreSwap.Restored(3, false, KeptWhole, KeptSome) { PicturesNotPutBack = [DiagramPath, GraphPath] };
-        Assert.Equal(Kept("keptWhatWasInTheFolder", KeptWhole) + "\n\n" + Kept("keptWhatTheArchiveMayNotHold", KeptSome) + "\n\n"
-                + RestoreWholeCourseWording.PicturesNotPutBack([DiagramPath, GraphPath]),
+        Assert.Equal(Kept("keptWhatWasInTheFolder", KeptWhole) + "\n\n" + Kept("keptWhatTheArchiveMayNotHold", KeptSome),
             RestoreWholeCourseWording.WhatWasKept(both, Code));
         var onePicture = new RestoreSwap.Restored(3, false, null, null) { PicturesNotPutBack = [GraphPath] };
-        Assert.Equal(Wording["onePictureNotPutBack"]!.GetValue<string>().Replace("{PICTURE}", "\"unit 2/graph.png\""),
-            RestoreWholeCourseWording.WhatWasKept(onePicture, Code));
+        Assert.Null(RestoreWholeCourseWording.WhatWasKept(onePicture, Code));
     }
 
     /// <summary>A guard, green on the base: every picture put back and nothing kept says nothing (the mac's <c>testAllPicturesPutBackSaysNothingAboutPictures</c>).</summary>
@@ -586,8 +589,8 @@ public class RestoreWholeCourseContractTests : IDisposable
         said.UnionWith(["setAsideFilesKeptCourseUnknown", "setAsideFilesKeptBeforeARestore"]);
         // The title of the alert a restore that worked shows when it kept files (873-9a, RestoredTitleIsTheContracts).
         said.Add("restoredTitle");
-        // The pictures a restore could not put back, last in that alert (#912 W8b, ThePicturesNotPutBackAreTheContractsSentences).
-        said.UnionWith(["picturesNotPutBack", "onePictureNotPutBack"]);
+        // The dialog of a restore that could not find some pictures (#912 night 3w, TheMissingPicturesDialogsWordsAreTheContracts).
+        said.UnionWith(["picturesMissingTitle", "picturesMissing", "picturesMissingColumn", "copyListButton"]);
         // A backup that will not unpack, at Restore… and Restore Section N (#912 W9, BackupCouldNotBeOpenedIsRussellsWords).
         said.UnionWith(["backupCouldNotBeOpenedTitle", "backupCouldNotBeOpened"]);
         // The likely cause, once at the end of the next reading's alert (#873 R1w, DidNotFinishCauseIsTheContracts).

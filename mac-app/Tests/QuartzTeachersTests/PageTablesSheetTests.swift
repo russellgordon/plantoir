@@ -891,6 +891,59 @@ final class PageTablesSheetTests: XCTestCase {
         }
     }
 
+    // MARK: - The missing pictures (#785 pm-3)
+
+    /// After a restore that could not find some pictures, the dialog in the
+    /// plan sheet's shape: it opens at no less than its smallest size, shows
+    /// every row of a three-row report with no scrolling inside the table,
+    /// OK is the default, and Copy List lies to the left of OK.
+    func testTheMissingPicturesDialogShowsEveryRowWithCopyListLeftOfOK() throws {
+        let report: PicturesMissingReport = PicturesMissingReport(
+            picturesInTheCourse: ["Media/a.png", "Media/unit 2/graph.png", "Media/unit 3/x/y.png"], keptFiles: nil
+        )
+        let host: SheetHost = SheetHost(PicturesMissingSheet(report: report, close: {}))
+        defer {
+            host.close()
+        }
+        let sheet: NSWindow = try XCTUnwrap(host.sheet, "no sheet was presented")
+        XCTAssertGreaterThanOrEqual(sheet.frame.height, sheet.minSize.height - 0.5, "it opened below its smallest size")
+        XCTAssertGreaterThanOrEqual(sheet.frame.width, SectionVerbSheet.width - 0.5)
+        let table: NSTableView = try XCTUnwrap(host.tables().first, "the pictures are not a table")
+        XCTAssertEqual(table.numberOfRows, 3)
+        XCTAssertEqual(PageTablesSheetTests.titles(of: table), [RestoreWholeCourseWording.picturesMissingColumn])
+        let scroll: NSScrollView = try XCTUnwrap(table.enclosingScrollView)
+        for row in 0..<3 {
+            XCTAssertTrue(scroll.contentView.documentVisibleRect.contains(table.rect(ofRow: row)), "row \(row) is not in view")
+        }
+        XCTAssertFalse(host.reachedAScreen, "the sheet reached a display")
+
+        // The buttons, in a window of their own (`TableHost`, as the
+        // picker's keys are read): a hosted sheet shows no `NSButton`.
+        let closes: KeyPresses = KeyPresses()
+        let dialog: PicturesMissingSheet = PicturesMissingSheet(report: report, close: { closes.defaults += 1 })
+        let window: TableHost = TableHost(dialog, size: PageTablesSheetTests.fittingSize(of: dialog))
+        defer {
+            window.close()
+        }
+        // SwiftUI draws these buttons itself: no `NSButton` and, off
+        // screen, no accessibility element either (both measured, empty).
+        // So the row's order is read from its source, and the default from
+        // Return reaching OK below.
+        let source: String = try String(
+            contentsOf: UserFacingLabelWordsTests.macAppRoot()
+                .appendingPathComponent("QuartzTeachers/Views/Backups/PicturesMissingSheet.swift"),
+            encoding: .utf8
+        )
+        let row: String = try XCTUnwrap(source.components(separatedBy: "    var buttons: some View {").last)
+        let copyAt: Range<String.Index> = try XCTUnwrap(row.range(of: "RestoreWholeCourseWording.copyListButton"), "no Copy List")
+        let spacerAt: Range<String.Index> = try XCTUnwrap(row.range(of: "Spacer()"), "no Spacer")
+        let okAt: Range<String.Index> = try XCTUnwrap(row.range(of: "AssistWording.menuDoneButton"), "no OK")
+        XCTAssertTrue(copyAt.lowerBound < spacerAt.lowerBound && spacerAt.lowerBound < okAt.lowerBound,
+                      "Copy List is not at the leading edge with OK at the trailing edge")
+        window.press(keyCode: 36, characters: "\r")
+        XCTAssertEqual(closes.defaults, 1, "Return did not reach OK")
+    }
+
     // MARK: - Helpers
 
     /// The size a sheet opens at: its content laid out at the sheet's width,
