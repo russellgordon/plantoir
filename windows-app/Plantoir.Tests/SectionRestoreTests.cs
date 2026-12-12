@@ -344,4 +344,93 @@ public sealed class SectionRestoreTests : IDisposable
         Assert.Equal("ref: main", File.ReadAllText(Path.Combine(aside, "section2", ".git", "HEAD")));
         Assert.False(Directory.Exists(Path.Combine(aside, "section2", "node_modules")), "node_modules did not move");
     }
+
+    // ---- a small backup, section by section (#912 W10, the mac's 785b-6c) ----
+
+    /// <summary>
+    /// #912 W10 (the mac's <c>testTheAssistantWindowRestoresASectionFromASmallBackup</c>): the assistant
+    /// window's section restore (<c>AssistSectionRestore</c> → <see cref="CourseRestorer.RestoreSectionSayingWhatWasKept"/>,
+    /// given the item directly, since <c>BackupItem.From</c> lists no small backup until W11) gives the same
+    /// outcome from a small backup as from its whole twin, and never touches the course's Media. A guard,
+    /// green on the base.
+    /// </summary>
+    [Fact]
+    public void TheAssistantWindowRestoresASectionFromASmallBackup()
+    {
+        using var sections = new SectionSwapFixture();
+        var twins = new SmallSectionBackupTwins(sections);
+
+        var fromTheWhole = twins.RestoredByTheWindow(twins.Whole);
+        var fromTheSmall = twins.RestoredByTheWindow(twins.Small);
+
+        Assert.Equal(fromTheWhole.Put.PagesNotPutBack, fromTheSmall.Put.PagesNotPutBack);
+        Assert.Equal(fromTheWhole.Put.LeftOutFoldersKeptAt, fromTheSmall.Put.LeftOutFoldersKeptAt);
+        Assert.Equal(fromTheWhole.Put.LeftOutFoldersKept, fromTheSmall.Put.LeftOutFoldersKept);
+        SmallSectionBackupTwins.AssertSameFiles(fromTheSmall.Course, fromTheWhole.Course);
+        twins.AssertTheSectionIsTheBackupsAndMediaIsLive(fromTheSmall.Course, "the small backup");
+        twins.AssertTheSectionIsTheBackupsAndMediaIsLive(fromTheWhole.Course, "the whole backup");
+    }
+
+    /// <summary>
+    /// #912 W10 (the mac's 785b-6c: no section door calls the store): a source read of every section
+    /// door. None of <c>CourseRestorer.cs</c>'s section functions, <c>OneSectionRestore.cs</c>,
+    /// <c>MenuSectionRestore.cs</c> or <c>AssistSectionRestore.cs</c> names the picture store. A guard,
+    /// green on the base.
+    /// </summary>
+    [Fact]
+    public void NoSectionDoorCallsTheStore()
+    {
+        string core = Path.Combine(RepositoryRoot(), "windows-app", "Plantoir.Core");
+        string restorer = File.ReadAllText(Path.Combine(core, "Models", "CourseRestorer.cs"));
+        var doors = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["OneSectionRestore.cs"] = File.ReadAllText(Path.Combine(core, "Models", "OneSectionRestore.cs")),
+            ["MenuSectionRestore.cs"] = File.ReadAllText(Path.Combine(core, "Models", "MenuSectionRestore.cs")),
+            ["AssistSectionRestore.cs"] = File.ReadAllText(Path.Combine(core, "Assist", "AssistSectionRestore.cs")),
+        };
+        string[] sectionFunctions =
+        [
+            "internal static SectionPutBack RestoreSectionSayingWhatWasKept(",
+            "internal static OneSectionRestore.Outcome RestoreSectionFromTheMenu(",
+            "private sealed class RestoreStaging",
+            "private static void Extract(",
+            "internal static string PayloadIn(",
+        ];
+        foreach (string start in sectionFunctions)
+        {
+            int at = restorer.IndexOf(start, StringComparison.Ordinal);
+            Assert.True(at >= 0, "CourseRestorer.cs no longer holds " + start);
+            doors["CourseRestorer.cs " + start] = BodyFrom(restorer, at);
+        }
+        Assert.True(restorer.Contains("SwapSectionHoldingTheList(", StringComparison.Ordinal));
+        doors["CourseRestorer.cs SwapSectionHoldingTheList"] = BodyFrom(restorer, restorer.IndexOf("SwapSectionHoldingTheList(int", StringComparison.Ordinal));
+
+        foreach (var (door, text) in doors)
+        {
+            Assert.False(text.Contains("SharedMediaStore", StringComparison.Ordinal), door + " names SharedMediaStore");
+            Assert.False(text.Contains("SharedMediaRestore", StringComparison.Ordinal), door + " names SharedMediaRestore");
+        }
+    }
+
+    /// <summary>The text from <paramref name="at"/> to the end of the first balanced brace block after it.</summary>
+    private static string BodyFrom(string text, int at)
+    {
+        Assert.True(at >= 0, "a section function was not found");
+        int open = text.IndexOf('{', at);
+        int depth = 0;
+        for (int index = open; index < text.Length; index++)
+        {
+            if (text[index] == '{') depth++;
+            else if (text[index] == '}' && --depth == 0) return text.Substring(at, index + 1 - at);
+        }
+        return text.Substring(at);
+    }
+
+    private static string RepositoryRoot()
+    {
+        string? folder = AppContext.BaseDirectory;
+        while (folder is not null && !Directory.Exists(Path.Combine(folder, "contracts"))) folder = Path.GetDirectoryName(folder);
+        Assert.NotNull(folder);
+        return folder!;
+    }
 }

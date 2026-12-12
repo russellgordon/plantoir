@@ -361,4 +361,33 @@ public sealed class OneSectionRestoreContractTests
         OneSectionRestore.Treatment.Discarded => "discarded",
         _ => "leftAsItIs",
     };
+
+    // ---- a small backup, section by section (#912 W10, the mac's 785b-6c) ----
+
+    /// <summary>
+    /// #912 W10 (the mac's <c>testTheOfferReadsTheSameSectionsFromASmallBackup</c>): the offer's facts of a
+    /// small backup are its whole twin's: the marker at the zip's root is neither a section nor the
+    /// settings. With a third section in the course, still the same. A guard, green on the base.
+    /// </summary>
+    [Theory]
+    [InlineData(false, new[] { 1, 2 })]
+    [InlineData(true, new[] { 1, 2, 3 })]
+    public void TheOfferReadsTheSameSectionsFromASmallBackup(bool thirdSection, int[] expected)
+    {
+        using var fixture = new SectionSwapFixture();
+        var twins = new SmallSectionBackupTwins(fixture, thirdSection);
+
+        var fromTheSmall = OneSectionRestore.ReadFacts(twins.Small.FilePath);
+        var fromTheWhole = OneSectionRestore.ReadFacts(twins.Whole.FilePath);
+
+        Assert.Equal(expected, fromTheWhole.SectionsInside.OrderBy(number => number));
+        Assert.Equal(expected, fromTheSmall.SectionsInside.OrderBy(number => number));
+        Assert.NotNull(fromTheSmall.Naming);
+        Assert.NotNull(fromTheWhole.Naming);
+        Assert.Equal(fromTheWhole.Naming!.Word, fromTheSmall.Naming!.Word);
+        Assert.Equal(fromTheWhole.Naming.Scheme, fromTheSmall.Naming.Scheme);
+        Assert.Equal(fromTheWhole.Naming.ClassFolder, fromTheSmall.Naming.ClassFolder);
+        Assert.Equal(fromTheWhole.Naming.SharedFolders, fromTheSmall.Naming.SharedFolders);
+        Assert.Equal(fromTheWhole.Naming.PerSectionFolders, fromTheSmall.Naming.PerSectionFolders);
+    }
 }

@@ -593,4 +593,29 @@ public sealed class MenuSectionRestoreTests : IDisposable
         Assert.Equal("ref: main", File.ReadAllText(Path.Combine(aside, "section2", ".git", "HEAD")));
         Assert.False(Directory.Exists(Path.Combine(aside, "section2", "node_modules")), "node_modules did not move");
     }
+
+    // ---- a small backup, section by section (#912 W10, the mac's 785b-6c) ----
+
+    /// <summary>
+    /// #912 W10 (the mac's <c>testTheMenuRestoresASectionFromASmallBackupAsFromItsWholeTwin</c>): Restore
+    /// from Backup…'s Restore Section 2 from a small backup says the same and leaves the course exactly as
+    /// the same restore from its whole twin does; the course's Media is left as it is now, and no marker
+    /// reaches the course. A guard, green on the base.
+    /// </summary>
+    [Fact]
+    public void TheMenuRestoresASectionFromASmallBackupAsFromItsWholeTwin()
+    {
+        var twins = new SmallSectionBackupTwins(_fixture);
+
+        var fromTheWhole = twins.RestoredByTheMenu(twins.Whole);
+        var fromTheSmall = twins.RestoredByTheMenu(twins.Small);
+
+        Assert.True(fromTheWhole.Result.Finished, "the whole twin's restore: " + fromTheWhole.Result.Message);
+        Assert.Equal(fromTheWhole.Result.Title, fromTheSmall.Result.Title);
+        Assert.Equal(fromTheWhole.Result.Message, fromTheSmall.Result.Message);
+        Assert.Equal(fromTheWhole.Result.Finished, fromTheSmall.Result.Finished);
+        SmallSectionBackupTwins.AssertSameFiles(fromTheSmall.Course, fromTheWhole.Course);
+        twins.AssertTheSectionIsTheBackupsAndMediaIsLive(fromTheSmall.Course, "the small backup");
+        twins.AssertTheSectionIsTheBackupsAndMediaIsLive(fromTheWhole.Course, "the whole backup");
+    }
 }
