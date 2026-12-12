@@ -24178,6 +24178,10 @@ Russell's rule (2026-11-27): "Plantoir can read OR write through a symbolic link
 - **The kept page.** A page recovery cannot put back is kept under a visible name (`UndoRecovery.keepPagesWhosePlaceIsTaken`); that is not link work and stays.
 - **Nothing else.** A journal `move` is readable with exactly one of `sha` and `listingSha` (`shapeIsKnown`, `UndoFormat.swift`), so a move carrying a link's own hash is unreadable, a barrier; a step in which one op takes another op's place is unreadable too (`wholeOpsStandAlone`), U4b's carried edit apart. The sections above marked "Removed by #1055" record the link work that was built and taken out.
 
+### U4c-2: a-step-with-no-course
+
+A change to a file of the working folder that belongs to no course (today `courses/.internal/reference-shelf.json`, the Reference Courses shelf's arrangement) is ONE step whose begin has no `course`, no `section` and no `holds` (`file-formats.json` → `undoJournal.stepKeys.holds`), planned by `JournaledStep(workingFolder:maker:)`: the working folder is the URL given, never worked out as a course folder's grandparent, and every file is planned through the same calls (`editJSON`, `write`, `setAside`, `remove`), named relative to it. Such a step is always made as ops (`UndoOpsDraft`, which already takes no course), never through the files draft, whose `course` stays required, so there is one path; a file planned outside the working folder refuses live and is written plainly in shadow, as for a course's step. When it cannot be recorded, its trail line names no course (`activityTrail.mustRecord`, "undo could not record a step": the line starts at "the undo list"). Proved by `UndoNoCourseStepTests` and the stackCases row "U4c-2: a step with no course over the Reference Courses shelf's file…" (held on Windows under `Reason899U4c`). Which lease an Undo of such a step takes once Undo is live is U7h's; the shelf's own changes are U4c-3.
+
 ## Settings ▸ Other Assistants: setting up Claude Code, Codex or GitHub Copilot (#855)
 
 A fifth Settings pane (`OtherAssistantsSettingsView`, `SettingsPane.otherAssistants`),
