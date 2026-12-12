@@ -225,7 +225,7 @@ public sealed partial class SharedMediaStore
             Checksums = list.Checksums,
         };
         WriteWhole(pending.Encode(), pendingPath);
-        // Here the mac calls forgetWhenFoundUnneeded(list.Checksums): W7b puts that call on this line.
+        ForgetWhenFoundUnneeded(list.Checksums);
         string listCopyPath = Path.Combine(StoreFolder, SharedMediaNames.BackupListOf(zipName).Replace('/', Path.DirectorySeparatorChar));
         bool zipIsPublished = false;
         bool listIsCopied = false;

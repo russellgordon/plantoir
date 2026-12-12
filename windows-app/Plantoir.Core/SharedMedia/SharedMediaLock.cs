@@ -17,6 +17,8 @@ namespace Plantoir.Core.SharedMedia;
 /// never by a timer; any number of them hold it at once.</item>
 /// <item><see cref="ExclusiveIfFree"/>: both flags, so a sweep is answered at once and
 /// has the lock only when nobody holds it.</item>
+/// <item><see cref="RecordTurn(string)"/> (#912 W7b): byte 1, exclusive and waiting, a
+/// backup's turn at this computer's sweep record; it never meets byte 0.</item>
 /// </list>
 /// The handle is opened by <c>CreateFileW</c> with <c>FILE_FLAG_OVERLAPPED</c> and
 /// never wrapped in a <see cref="FileStream"/> (<see cref="UndoLock"/>'s reasons); the
@@ -93,9 +95,25 @@ public sealed class SharedMediaLock : IDisposable
     public static SharedMediaLock? ExclusiveIfFree(string lockPath) =>
         Take(lockPath, LockfileExclusiveLock | LockfileFailImmediately, whenQueued: null);
 
-    public static SharedMediaLock RecordTurn(string lockPath) => throw new NotImplementedException();
+    /// <summary>
+    /// This computer's turn at its own sweep record, from a backup being written (#912
+    /// W7b): the mac's <c>exclusiveWaiting(onFolder:)</c>, which a folder cannot carry on
+    /// Windows (W4 measured <c>LockFileEx</c> on a folder refused with error 87). So it is
+    /// byte 1 of the same lock file, exclusive and WAITING: queued by the system behind
+    /// another turn and woken by the grant, never by a timer. Byte 0 is the store's lock
+    /// and is never touched, so a turn neither waits for nor holds up a backup's shared
+    /// hold or a sweep's exclusive one. Never makes a folder; where the lock file cannot be
+    /// opened it goes ahead without a turn, as <see cref="Shared(string, bool)"/> does.
+    /// Between two computers it is not relied on.
+    /// </summary>
+    public static SharedMediaLock RecordTurn(string lockPath) => RecordTurn(lockPath, whenQueued: null);
 
-    internal static SharedMediaLock RecordTurn(string lockPath, Action? whenQueued) => throw new NotImplementedException();
+    /// <summary><paramref name="whenQueued"/> is called once the request is queued behind another turn: a test's signal.</summary>
+    internal static SharedMediaLock RecordTurn(string lockPath, Action? whenQueued)
+    {
+        SharedMediaLock? held = Take(lockPath, LockfileExclusiveLock, whenQueued, RecordByte);
+        return held ?? new SharedMediaLock(null, IntPtr.Zero, null);
+    }
 
     /// <summary>Lets the lock go and closes the handle; safe to call twice, from any thread.</summary>
     public void Dispose()
@@ -126,13 +144,20 @@ public sealed class SharedMediaLock : IDisposable
     /// <summary>The flags of a shared hold that waits: neither exclusive nor failing at once.</summary>
     private const uint LockfileWaitingShared = 0;
 
+    /// <summary>The byte <see cref="RecordTurn(string)"/> locks: never byte 0, the store's own.</summary>
+    private const uint RecordByte = 1;
+
+    /// <summary>Where the OVERLAPPED's Offset sits: the byte a lock starts at.</summary>
+    private static readonly int OffsetOffset = 2 * IntPtr.Size;
+
     /// <summary>
-    /// Opens the lock file and asks for byte 0 with <paramref name="flags"/>; null when
+    /// Opens the lock file and asks for one byte, <paramref name="firstByte"/> (0, the
+    /// store's lock, unless it is a record turn), with <paramref name="flags"/>; null when
     /// the file cannot be opened, the request cannot be made, or a request that fails
     /// at once is refused. A request without <c>LOCKFILE_FAIL_IMMEDIATELY</c> waits on
     /// the grant's own event, without a limit.
     /// </summary>
-    private static SharedMediaLock? Take(string lockPath, uint flags, Action? whenQueued)
+    private static SharedMediaLock? Take(string lockPath, uint flags, Action? whenQueued, uint firstByte = 0)
     {
         SafeFileHandle handle = CreateFileW(UndoLock.LongPath(lockPath), GenericRead | GenericWrite, ShareAll,
                                             IntPtr.Zero, OpenAlways, FileAttributeNormal | FileFlagOverlapped,
@@ -149,6 +174,7 @@ public sealed class SharedMediaLock : IDisposable
         {
             Marshal.Copy(new byte[OverlappedSize], 0, overlapped, OverlappedSize);
             Marshal.WriteIntPtr(overlapped, EventOffset, signal.SafeWaitHandle.DangerousGetHandle());
+            Marshal.WriteInt32(overlapped, OffsetOffset, unchecked((int)firstByte));
             granted = LockFileEx(handle, flags, 0, 1, 0, overlapped);
             if (!granted && Marshal.GetLastWin32Error() == ErrorIoPending)
             {
