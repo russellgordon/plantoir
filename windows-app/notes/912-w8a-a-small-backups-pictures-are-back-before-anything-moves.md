@@ -29,7 +29,9 @@ The put-back (`RestoreSwap.cs` 539 to 545) comes before the `swapping` record (5
 
 ## Runs
 
-See the hand-back; VM B, `vm-tools/win-proof.sh`, label `912-w8a-classes`, summary in `vm-tools/runs/912-w8a-classes.proof.txt`.
+- First run, VM B, `vm-tools/win-proof.sh` label `912-w8a-classes` on 31c70ded2: the plain runtime refetch REFUSED (`FETCH-RUNTIME-EXIT 1`: #1066 raised wrangler, a base pin), so the app did not build (`BUILD-APP-EXIT 1`); the tests built. Tests-first f603effee built (`RED-CHECK 6 failed of 7`, test 7 the guard). Classes 408 of 409: `RestoreRecordTests.TheRecordsAreUnpackingThenSwappingThenDoneAfterTheLastMove` pins the steps exactly and now meets "media"; fixed in df16a5d00 (the test's list gains "media" after "unpack").
+- Second run, VM B, on df16a5d00 (`winvm.sh` lock, sync, `guest/912-w8a-full-fetch.ps1`, `guest/912-w8a-classes.ps1`, park, unlock): the FULL fetch (runtime deleted, `fetch-runtime.ps1` re-run) exit 0, `[OK] Native runtime ready`; app build exit 0. Classes: `WholeCourseRestoreSmallBackupTests`, `RestoreWholeCourseContractTests`, `RestoreKillTests`, `RestoreSettleTests`, `RestoreTrailTests`, `RestoreRecordTests`, `KeptCopiesTests`, `UndoRestoreSetAsideTests`, `WholeCourseRestoreInTheBackgroundTests`, `SharedMediaRestoreTests`, `SharedMediaRestoreContractTests`, `SharedMediaWriterTests`, `SharedMediaLockTests`, `SharedMediaSweepTests`, `SharedMediaWalkTests`, `UndoWriterScanTests`, `DialogTitleScanTests`, `NamedGapLedgerTests`, `ContractTests`: **409 of 409**, 0 skipped (the list-deny test ran). The parked VM B went back to its snapshot 02, so its runtime is the old one again: the next run on B needs the full fetch too.
+- `UndoWriterScanTests` asked for no new writer.
 
 ## Must-fail rows
 
@@ -63,4 +65,4 @@ None.
 
 ## Self-check
 
-1. Tests-first commit f603effee built in VM B before the push (the proof's red check builds it; the runtime fetch ran first). 2. `git grep -n "\.End()\|\.Dispose()" -- windows-app/Plantoir.Core/Models/RestoreSwap.cs`: one `mediaRestore?.End()` (599); the other two are the course hold's mutex. 3. `git diff --stat` on `contracts/` and `mac-app/`: empty. 4. Must-fail rows ASCII, each `old` once. 5. No string a teacher reads added (the trail phrase is the Mac's, the line the contract's); the trail carries a count and a file name; no interim sentence. 6. Edge cases only in "Set aside".
+1. Tests-first commit f603effee built in VM B before the push (the proof's red check built it, after the runtime fetch it runs, which refused; the full fetch ran in the second run). 2. `git grep -n "\.End()\|\.Dispose()" -- windows-app/Plantoir.Core/Models/RestoreSwap.cs`: one `mediaRestore?.End()` (599); the other two are the course hold's mutex. 3. `git diff --stat` on `contracts/` and `mac-app/`: empty. 4. Must-fail rows ASCII, each `old` once. 5. No string a teacher reads added (the trail phrase is the Mac's, the line the contract's); the trail carries a count and a file name; no interim sentence. 6. Edge cases only in "Set aside".
