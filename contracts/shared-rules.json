@@ -12750,7 +12750,7 @@
       ]
     },
     "keptDownloadsSurviveTheSweep": {
-      "rule": "#674. The app's sweep of a working folder's builds folder for courses it no longer has (BuildOutputLocation.discardBuildsForMissingCourses on the Mac; its twin in BuildOutputLocation.cs) keeps `folder`, the files the courses' pages had downloaded (keptDownloads.where), as it keeps working-folder.txt: it is not a course, and its copies serve every course. The sweeps that remove a WHOLE builds folder (a working folder that is gone, a second spelling's copy) take it with them, which is right: nothing of that working folder is left to use it.",
+      "rule": "#674. The app's sweep of a working folder's builds folder for courses it no longer has (BuildOutputLocation.discardBuildsForMissingCourses on the Mac; its twin in BuildOutputLocation.cs) keeps `folder`, the files the courses' pages had downloaded (keptDownloads.where), as it keeps working-folder.txt: it is not a course, and its copies serve every course. The sweeps that remove a WHOLE builds folder (a working folder that is gone, a second spelling's copy) take it with them, which is right: nothing of that working folder is left to use it. A preview's report file (#899 U4d-P2: a name starting `.preflight-changes-`, and the `.tmp-<pid>` copy the build writes it through) is kept while a run in the app still names it (`reportFilesInUse`), because the build may be writing it; any other report file is a leftover no run will read (a preview stopped while its build went on, a quit, a power loss), and the sweep removes it (#899 U4d-Q).",
       "folder": ".downloaded",
       "why": "Without the exception every simulation a working folder had downloaded would go the next time the app read the folder's courses, and the next build would need the internet again, or stop.",
       "cases": [
@@ -12778,6 +12778,41 @@
             ".downloaded"
           ],
           "coursesPresent": [],
+          "kept": [
+            ".downloaded"
+          ]
+        },
+        {
+          "name": "a report file a running preview names stays, a leftover one goes",
+          "entries": [
+            "SCH3U",
+            ".preflight-changes-a.json",
+            ".preflight-changes-a.json.tmp-12",
+            ".preflight-changes-b.json",
+            ".preflight-changes-b.json.tmp-34",
+            "working-folder.txt"
+          ],
+          "coursesPresent": [
+            "SCH3U"
+          ],
+          "reportFilesInUse": [
+            ".preflight-changes-a.json"
+          ],
+          "kept": [
+            ".preflight-changes-a.json",
+            ".preflight-changes-a.json.tmp-12",
+            "SCH3U",
+            "working-folder.txt"
+          ]
+        },
+        {
+          "name": "no preview running: every report file goes",
+          "entries": [
+            ".preflight-changes-c.json",
+            ".downloaded"
+          ],
+          "coursesPresent": [],
+          "reportFilesInUse": [],
           "kept": [
             ".downloaded"
           ]
@@ -37998,7 +38033,7 @@
       "name": ".plantoir",
       "text": "{\"addedBy\":\"Plantoir\",\"version\":\"{version}\"}",
       "partialSuffix": ".plantoir-partial",
-      "why": "The marker is how Plantoir tells its own add-on from the teacher's: it never writes over a folder without one, never re-lists one switched off, and leaves only folders WITH one out of backups. The same bytes every pass, so a second pass changes nothing. Obsidian reads only manifest.json, main.js and styles.css from the folder, Sync's add-on file list leaves the marker out, and build_site skips .obsidian, so nobody else ever sees it. A pass is whole or absent: on the mac (#899 U4d-9) each add-on's folder, with its manifest.json and the marker, lands in ONE step with the list (or, with no .obsidian, ONE folder of .obsidian holding the defaults, the list and the add-ons), so a pass that cannot finish writes nothing. Windows (held under #899 in its named-gap ledger) and the mac when it replaces Plantoir's own unfinished copy write a folder as <id>.plantoir-partial (every file but manifest.json, with the marker), rename it to <id>, and put manifest.json in last: Obsidian ignores a folder without a manifest, so a pass stopped at any point leaves nothing Obsidian loads half-written, and the next pass replaces it."
+      "why": "The marker is how Plantoir tells its own add-on from the teacher's: it never writes over a folder without one, never re-lists one switched off, and leaves only folders WITH one out of backups. The same bytes every pass, so a second pass changes nothing. Obsidian reads only manifest.json, main.js and styles.css from the folder, Sync's add-on file list leaves the marker out, and build_site skips .obsidian, so nobody else ever sees it. A pass is whole or absent: on the mac (#899 U4d-9) each add-on's folder, with its manifest.json and the marker, lands in ONE step with the list (or, with no .obsidian, ONE folder of .obsidian holding the defaults, the list and the add-ons), so a pass that cannot finish writes nothing. Plantoir's own unfinished copy (the marker, no readable manifest) is removed on the mac before that step, as a leftover <id>.plantoir-partial is, and the add-on then lands in the same ONE step (#899 U4d-Q). Windows (held under #899 in its named-gap ledger) writes a folder as <id>.plantoir-partial (every file but manifest.json, with the marker), renames it to <id>, and puts manifest.json in last: Obsidian ignores a folder without a manifest, so a pass stopped at any point leaves nothing Obsidian loads half-written, and the next pass replaces it."
     },
     "backups": {
       "rule": "A backup of a course leaves out every folder under .obsidian/plugins that carries the marker - about 12.9 MB per course - and keeps the teacher's own add-ons and the list. A restored course gets them back at the next pass on a computer whose answer is yes. Every writer that zips a whole course does this: the mac's CourseArchiver (backups and archives), Windows' CourseArchiver.ZipFolder (backups and archives, #581), and the setup wizard's own backup (setup_course.backup_existing_course_dir).",

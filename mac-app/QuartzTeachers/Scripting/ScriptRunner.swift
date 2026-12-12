@@ -336,6 +336,19 @@ class ScriptRunner {
         }
     }
 
+    /// The names of the report files the runs in flight have named for
+    /// their builds (#899 U4d-P2), so the sweep of a builds folder keeps
+    /// them and removes any other (#899 U4d-Q).
+    static func reportFileNamesInUse() -> [String] {
+        var names: [String] = []
+        for runner in runsInFlight {
+            if let reportFile = runner.preflightReportFile {
+                names.append(reportFile.lastPathComponent)
+            }
+        }
+        return names
+    }
+
     /// Adds a runner to the list, once.
     private static func rememberInFlight(_ runner: ScriptRunner) {
         for existing in runsInFlight where existing === runner {

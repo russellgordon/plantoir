@@ -369,6 +369,84 @@ final class UndoFigureAddOnsStepTests: XCTestCase {
         XCTAssertEqual(try doneSteps().count, 0)
     }
 
+    // MARK: - 3b: an older Plantoir's unfinished copy (ruled 2026-12-12, Q-F)
+
+    /// An unfinished `obsidian-tikzjax` (the marker, no manifest), as an
+    /// older Plantoir could leave it at the add-on's real place.
+    func makeUnfinishedCopy(withMarker: Bool) throws -> URL {
+        let folder: URL = pluginsURL.appendingPathComponent("obsidian-tikzjax")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("half a main.js".utf8).write(to: folder.appendingPathComponent("main.js"))
+        if withMarker {
+            try Data(ObsidianFigureAddOns.markerText(version: "0.0.1").utf8)
+                .write(to: folder.appendingPathComponent(ObsidianFigureAddOns.markerName))
+        }
+        return folder
+    }
+
+    /// 3b. The unfinished copy is cleared first, then the add-on lands as
+    /// the ONE `addFigureAddOns` step every other pass makes: the folder is
+    /// the carried add-on byte for byte, and nothing else in the course
+    /// changed outside the step's one tree.
+    func testAnUnfinishedCopyIsClearedThenTheAddOnIsOneStep() throws {
+        let made: (addOns: [ObsidianFigureAddOn], carried: URL) = try fakeAddOns()
+        try makeSettings(list: "[\n  \"obsidian-tikzjax\"\n]", plugins: true)
+        _ = try makeUnfinishedCopy(withMarker: true)
+        let before: (folders: [String], files: [String: Data]) = tree(at: courseURL)
+        var tikzjax: [ObsidianFigureAddOn] = []
+        for addOn in made.addOns where addOn.id == "obsidian-tikzjax" {
+            tikzjax.append(addOn)
+        }
+        let addOn: ObsidianFigureAddOn = try XCTUnwrap(tikzjax.first)
+
+        let results: [ObsidianFigureAddOns.Result] = install(tikzjax, carried: made.carried, defaults: nil)
+        XCTAssertEqual(results.count, 1)
+        XCTAssertEqual(results.first?.outcome, .added)
+
+        let steps: [UndoStepRecord] = try doneSteps()
+        XCTAssertEqual(steps.count, 1, "steps on the list")
+        let record: UndoStepRecord = try XCTUnwrap(steps.last)
+        XCTAssertEqual(record.step.action?.key, "addFigureAddOns")
+        XCTAssertEqual(paths(of: .createTree, in: record), ["courses/MPM2D/.obsidian/plugins/obsidian-tikzjax"])
+        XCTAssertEqual(filesChanged(in: record), [], "the list already named it")
+        XCTAssertEqual(record.step.ops.count, 1, "the step holds only the add-on's tree")
+
+        let landed: [String: Data] = try expectedFolder(of: addOn, carried: made.carried)
+        XCTAssertEqual(tree(at: pluginsURL.appendingPathComponent("obsidian-tikzjax")).files, landed)
+
+        // The course after: the course before, less the unfinished copy,
+        // plus the step's one tree. Nothing else was written.
+        let place: String = ".obsidian/plugins/obsidian-tikzjax/"
+        var expected: [String: Data] = [:]
+        for (path, data) in before.files where !path.hasPrefix(place) {
+            expected[path] = data
+        }
+        for (name, data) in landed {
+            expected[place + name] = data
+        }
+        XCTAssertEqual(tree(at: courseURL).files, expected)
+        XCTAssertEqual(tree(at: courseURL).folders, before.folders)
+    }
+
+    /// 3c. A folder at the same place WITHOUT the marker is the teacher's:
+    /// never removed, never written, and no step.
+    func testAFolderWithoutTheMarkerIsNeverRemoved() throws {
+        let made: (addOns: [ObsidianFigureAddOn], carried: URL) = try fakeAddOns()
+        try makeSettings(list: "[\n  \"obsidian-tikzjax\"\n]", plugins: true)
+        _ = try makeUnfinishedCopy(withMarker: false)
+        let before: (folders: [String], files: [String: Data]) = tree(at: courseURL)
+        var tikzjax: [ObsidianFigureAddOn] = []
+        for addOn in made.addOns where addOn.id == "obsidian-tikzjax" {
+            tikzjax.append(addOn)
+        }
+
+        let results: [ObsidianFigureAddOns.Result] = install(tikzjax, carried: made.carried, defaults: nil)
+        XCTAssertEqual(results.first?.outcome, .leftAloneUnreadable)
+        XCTAssertEqual(try doneSteps().count, 0)
+        XCTAssertEqual(tree(at: courseURL).files, before.files)
+        XCTAssertEqual(tree(at: courseURL).folders, before.folders)
+    }
+
     // MARK: - 4: nothing to add
 
     /// 4. Every add-on already there: no step, no byte changed.

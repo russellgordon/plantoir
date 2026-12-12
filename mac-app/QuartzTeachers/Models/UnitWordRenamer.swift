@@ -406,6 +406,15 @@ nonisolated enum UnitWordRenamer {
             + outcome.backupURL.lastPathComponent + ")"
     }
 
+    /// The `unitWordRenamed` line for a rename whose step the door left part
+    /// way (`UnitWordRenameProblem.changedTheCourse`). It names no count of
+    /// class pages: the door cannot say how far it got (ruled 2026-12-12,
+    /// round 8, "may have stopped part way").
+    static func stoppedLine(courseCode: String, from oldWord: String, to newWord: String, backupName: String, sentence: String) -> String {
+        return "started renaming the word for a unit in " + courseCode + " from " + oldWord
+            + " to " + newWord + " and may have stopped part way (backup " + backupName + ") — " + sentence
+    }
+
     // MARK: - The whole thing, on the main actor
 
     /// The facts the walk needs, copied out of the course on the main actor

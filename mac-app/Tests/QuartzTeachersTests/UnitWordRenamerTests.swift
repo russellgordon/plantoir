@@ -546,4 +546,18 @@ final class UnitWordRenamerTests: XCTestCase {
             atPath: UnitWordRenamer.renameMarkerURL(courseDirectory: course.directoryURL).path
         ))
     }
+    /// The activity record's line when the step was left part way (ruled
+    /// 2026-12-12, round 8): "may have stopped part way", never a count of
+    /// class pages, which the door cannot know.
+    func testTheStoppedLineSaysItMayHaveStoppedPartWay() {
+        let line: String = UnitWordRenamer.stoppedLine(
+            courseCode: "ICS3U", from: "Unit", to: "Module",
+            backupName: "ICS3U 2026-12-12 10.30.zip", sentence: "The disk is full."
+        )
+        XCTAssertEqual(
+            line,
+            "started renaming the word for a unit in ICS3U from Unit to Module and may have stopped part way"
+            + " (backup ICS3U 2026-12-12 10.30.zip) — The disk is full."
+        )
+    }
 }

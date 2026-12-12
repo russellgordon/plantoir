@@ -1,0 +1,62 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/UnitWordRenamer.swift",
+    "find": "\" and may have stopped part way (backup \"",
+    "replace": "\" and stopped after 0 class pages (backup \"",
+    "classes": [
+      "UnitWordRenamerTests"
+    ],
+    "mustFail": "testTheStoppedLineSaysItMayHaveStoppedPartWay"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/ObsidianFigureAddOns.swift",
+    "find": "                        try fileManager.removeItem(at: placeURL)\n",
+    "replace": "                        _ = placeURL\n",
+    "classes": [
+      "UndoFigureAddOnsStepTests"
+    ],
+    "mustFail": "testAnUnfinishedCopyIsClearedThenTheAddOnIsOneStep"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/ObsidianFigureAddOns.swift",
+    "find": "            return .keep(.leftAloneUnreadable)\n        }\n        if !hasMarker {",
+    "replace": "            return .add\n        }\n        if !hasMarker {",
+    "classes": [
+      "UndoFigureAddOnsStepTests"
+    ],
+    "mustFail": "testAFolderWithoutTheMarkerIsNeverRemoved"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/ObsidianFigureAddOns.swift",
+    "find": "                adding.append(addOn)\n            case .keep",
+    "replace": "                try? fileManager.copyItem(at: carriedURL.appendingPathComponent(addOn.id), to: placeURL)\n                results.append(Result(addOn: addOn, outcome: .added))\n            case .keep",
+    "classes": [
+      "UndoFigureAddOnsStepTests"
+    ],
+    "mustFail": "testAnUnfinishedCopyIsClearedThenTheAddOnIsOneStep"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/BuildOutputLocation.swift",
+    "find": "                if !named {\n                    try? fileManager.removeItem(at: entry)\n                }\n",
+    "replace": "",
+    "classes": [
+      "BuildOutputLocationTests"
+    ],
+    "mustFail": "testKeptDownloadsSurviveTheSweepForCoursesThatAreGone"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/BuildOutputLocation.swift",
+    "find": "for inUse in reportFilesInUse where name.hasPrefix(inUse) {",
+    "replace": "for inUse in reportFilesInUse where name == inUse + \"never\" {",
+    "classes": [
+      "BuildOutputLocationTests"
+    ],
+    "mustFail": "testKeptDownloadsSurviveTheSweepForCoursesThatAreGone"
+  }
+]
