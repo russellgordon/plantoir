@@ -2934,6 +2934,7 @@ public sealed partial class AssistWorkspace
     {
         var kept = new List<string>();
         var stillPinned = new List<string>();
+        var couldNotRead = new List<string>();
         string stamp = DateText.Invariant(DateTime.Now, "yyyy-MM-dd_HHmmss");
 
         // ONE undo entry for the whole release, not one per destination. A
@@ -2952,7 +2953,7 @@ public sealed partial class AssistWorkspace
             string keptPath = Path.GetFileName(marker) == LegacyMarkerFileName
                 ? Path.Combine(home, $".netlify_site.previous-{stamp}.json")
                 : Path.Combine(home, ReleasedMarkerName(sectionNumber, stamp));
-            Release(marker, keptPath, kept, stillPinned);
+            Release(marker, keptPath, kept, stillPinned, couldNotRead);
         }
 
         // The LEGACY marker, walked last in the list above, which `deploy.py` still reads and migrates back
@@ -2978,19 +2979,27 @@ public sealed partial class AssistWorkspace
         // folder carried here from a mac would have, and releasing a file that
         // is not there costs nothing.
         recording.Done();
-        return new SiteRelease(kept, stillPinned, new List<string>());
+        return new SiteRelease(kept, stillPinned, couldNotRead);
     }
 
     /// <summary>
     /// Move one marker aside, recording it for undo, and file it under kept or
-    /// still-pinned.
+    /// still-pinned, or under could-not-read.
     /// </summary>
-    private void Release(string marker, string keptPath, List<string> kept, List<string> stillPinned)
+    private void Release(string marker, string keptPath, List<string> kept, List<string> stillPinned,
+                         List<string> couldNotRead)
     {
+        // A record that exists and cannot be READ (a folder in its place, a
+        // file not yet synced, one shut to readers) is filed apart from one
+        // that could not be moved: whether it still ties the section to last
+        // year's website cannot be told, and the teacher is told exactly that
+        // (#899 night-2w, the mac's couldNotRead). A folder counts as there,
+        // as it does on the mac, whose fileExists says yes to one.
+        if (Directory.Exists(marker)) { couldNotRead.Add(NameForTeacher(marker)); return; }
         if (!File.Exists(marker)) return;   // nothing pinning this destination
         string contents;
         try { contents = File.ReadAllText(marker); }
-        catch { stillPinned.Add(NameForTeacher(marker)); return; }
+        catch { couldNotRead.Add(NameForTeacher(marker)); return; }
 
         try
         {
