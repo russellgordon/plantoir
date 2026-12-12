@@ -19,7 +19,7 @@ Tests-first commit ac60d3152 (stubs return ""): red by design `RestoreWholeCours
 
 ## Runs
 
-See the hand-back; VM A.
+VM A through `win-proof.sh` (classes only; `winvm.sh suite` with a filter runs nothing, as `run-tests.ps1` takes no `-Filter`). Own classes (`UnreadableBackupKindsTests`, `RestoreWholeCourseContractTests`, `ContractTests`, `OneSectionRestoreContractTests`, `WholeCourseRestoreSmallBackupTests`, `BackupDoorTests`, `SharedMediaRestoreTests`, `MenuSectionRestoreTests`, `SectionRestoreTests`) plus all 83 other source-scan classes: 1274 of 1275 at cbca143e2; the one red, `RestoreWholeCourseContractTests.AnArchivedCourseWhoseSettingsDoNotReadIsRefused` (`Assert.Throws` of the exact type met the new kind), now `ThrowsAny` and the old sentence letter for letter; that class with the two new-test classes 167 of 167 at the head. The first run at 8ac8e0590 built the app (exit 0); the later two had `FETCH-RUNTIME-EXIT 1` and `BUILD-APP-EXIT 1` with no error line, on unchanged product code (VM fetch, not the change); the clerk's proof rebuilds.
 
 ## Must-fail rows
 
