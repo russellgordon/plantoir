@@ -51225,6 +51225,10 @@
         "why": "Obsidian's first open is tolerated for a course's own folder only (undo.obsidianFirstOpen); any other folder is judged by its listing alone."
       }
     ],
+    "namesAreBytes": {
+      "rule": "Every op's path, and every name inside a tree listing, is the name as the action gave it, byte for byte. Undo writes, moves, puts back and makes again under exactly that name, and normalises a name only to compare it (opKinds.wholeOps).",
+      "why": "A picture's name is written into the page that embeds it, so the file must land with exactly those bytes or the embed stops finding it in the built site on a volume that compares names as bytes; measured on macOS 26.7.3, APFS, a path rebuilt through a URL, or a folder made by FileManager.createDirectory, re-spells é (c3 a9) as e and a combining accent (65 cc 81)."
+    },
     "numberSpellingRule": {
       "exponentCharactersAtMost": 4,
       "digitsWithAnExponentAtMost": 17,

@@ -262,6 +262,8 @@ nonisolated enum JournaledWrite {
         for change in draft.changes where change.before != change.after {
             targets.append(UndoSwapTarget(
                 url: draft.workingFolderURL.appendingPathComponent(change.relativePath),
+                // Landed with the recorded path's bytes (#899 U4d-0a).
+                place: UndoPlacePath.join(root: draft.workingFolderURL.path, relative: change.relativePath),
                 relativePath: change.relativePath,
                 expected: change.before,
                 replacement: change.after

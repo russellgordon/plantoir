@@ -259,7 +259,7 @@ final class UndoNameBytesForwardTests: XCTestCase {
 
     // MARK: - 4: a folder made
 
-    /// 4. `makeTree` of `Unité` holding `café.md` and `Images/été.png`:
+    /// 4. `makeTree` of `Unité` holding `café.md` and `Médias/été.png`:
     /// every name lands as given, and the listing read back from the disk
     /// is the one recorded. MUST FAIL before U4d-0a for the precomposed run.
     func testAMadeFolderLandsAsGivenAndListsAsRecorded() throws {
@@ -273,10 +273,11 @@ final class UndoNameBytesForwardTests: XCTestCase {
         let folder: String = "Unit" + spelling.e
         let page: String = "caf" + spelling.e + ".md"
         let picture: String = spelling.e + "t" + spelling.e + ".png"
+        let pictures: String = "M" + spelling.e + "dias"
         let step: JournaledStep = newStep()
         step.makeTree(
-            at: place(coursePath + "/" + folder), folders: ["Images"],
-            files: [page: Data("# Page\n".utf8), "Images/" + picture: Data([0x89, 0x50, 0x4e, 0x47])]
+            at: place(coursePath + "/" + folder), folders: [pictures],
+            files: [page: Data("# Page\n".utf8), pictures + "/" + picture: Data([0x89, 0x50, 0x4e, 0x47])]
         )
         if shadow {
             try step.makeWithoutARecord()
@@ -286,7 +287,8 @@ final class UndoNameBytesForwardTests: XCTestCase {
 
         assertLists(folder, inFolderAt: coursePath)
         assertLists(page, inFolderAt: coursePath + "/" + folder)
-        assertLists(picture, inFolderAt: coursePath + "/" + folder + "/Images")
+        assertLists(pictures, inFolderAt: coursePath + "/" + folder)
+        assertLists(picture, inFolderAt: coursePath + "/" + folder + "/" + pictures)
         if shadow {
             return
         }

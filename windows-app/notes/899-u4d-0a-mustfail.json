@@ -1,0 +1,42 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoPlacePath.swift",
+    "find": "        return root + \"/\" + relative\n",
+    "replace": "        return URL(fileURLWithPath: root).appendingPathComponent(relative).path\n",
+    "classes": [
+      "UndoNameBytesForwardTests"
+    ],
+    "mustFail": "testANewFileAndItsNewFolderLandAsGiven"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoOpKinds.swift",
+    "find": "            if !UndoPlacePath.makeFolders(UndoPlacePath.join(root: top, relative: folder), made: &foldersMade) {",
+    "replace": "            if (try? FileManager.default.createDirectory(at: url.appendingPathComponent(folder), withIntermediateDirectories: true)) == nil {",
+    "classes": [
+      "UndoNameBytesForwardTests"
+    ],
+    "mustFail": "testAMadeFolderLandsAsGivenAndListsAsRecorded"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoPlacePath.swift",
+    "find": "        let placePath: String = canonical(path)\n",
+    "replace": "        let placePath: String = canonical(URL(fileURLWithPath: path).standardizedFileURL.path)\n",
+    "classes": [
+      "UndoNameBytesForwardTests"
+    ],
+    "mustFail": "testANewFileAndItsNewFolderLandAsGiven"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+    "find": "if !UndoPlacePath.renameExclusively(from.path, onto: target.place) {",
+    "replace": "if !UndoPlacePath.renameExclusively(from.path, onto: target.url.path) {",
+    "classes": [
+      "UndoNameBytesForwardTests"
+    ],
+    "mustFail": "testAFolderMovedToANewNameLandsAsGiven"
+  }
+]

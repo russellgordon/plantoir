@@ -1194,24 +1194,29 @@ nonisolated enum UndoTreeReading: Equatable, Sendable {
     /// file's content as given. False, with whatever it made removed, when
     /// a file's content is missing or a write fails. A listing holding a
     /// link is never made: a link is moved, never written from a blob.
+    ///
+    /// Every folder and file inside is made by a C call on a String joined
+    /// from `url.path` and the listing's own names (`mkdir`, an exclusive
+    /// `open`), so each lands with exactly the bytes the listing gives it
+    /// and the folder lists back as recorded (#899 U4d-0a,
+    /// `undo.namesAreBytes`; `FileManager.createDirectory` and a URL built
+    /// from a String re-spell é).
     static func make(_ listing: UndoTreeListing, contents: [String: Data], at url: URL) -> Bool {
         if !listing.links.isEmpty {
             return false
         }
-        do {
-            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
-        } catch {
+        let top: String = url.path
+        if mkdir(top, 0o755) != 0 {
             return false
         }
         var made: Bool = true
+        var foldersMade: [String] = []
         var sortedFolders: [String] = listing.folders
         sortedFolders.sort { first, second in
             return first.utf8.lexicographicallyPrecedes(second.utf8)
         }
         for folder in sortedFolders {
-            if (try? FileManager.default.createDirectory(
-                at: url.appendingPathComponent(folder), withIntermediateDirectories: true
-            )) == nil {
+            if !UndoPlacePath.makeFolders(UndoPlacePath.join(root: top, relative: folder), made: &foldersMade) {
                 made = false
             }
         }
@@ -1220,12 +1225,12 @@ nonisolated enum UndoTreeReading: Equatable, Sendable {
                 made = false
                 break
             }
-            let fileURL: URL = url.appendingPathComponent(file.path)
+            let filePath: String = UndoPlacePath.join(root: top, relative: file.path)
             do {
-                try FileManager.default.createDirectory(
-                    at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true
-                )
-                try UndoFiles.writeDurably(data, to: fileURL)
+                if !UndoPlacePath.makeFolders(UndoPlacePath.parent(of: filePath), made: &foldersMade) {
+                    throw UndoJournalError.couldNotStoreContent(errno)
+                }
+                try UndoFiles.writeDurably(data, toPath: filePath)
             } catch {
                 made = false
             }

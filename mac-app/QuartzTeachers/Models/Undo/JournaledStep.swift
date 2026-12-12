@@ -482,10 +482,12 @@ nonisolated final class JournaledStep {
             guard let inside = UndoOp.partInside(JournaledStep.key(of: move.to), of: path) else {
                 continue
             }
-            guard let above = UndoFolderPlaces.relativePath(of: move.to.deletingLastPathComponent(), under: root) else {
+            // The String's own parts, never the URL's (#899 U4d-0a).
+            let toPath: String = move.to.path
+            guard let above = UndoPlacePath.relative(of: UndoPlacePath.parent(of: toPath), under: root) else {
                 return nil
             }
-            let named: String = above + "/" + move.to.lastPathComponent
+            let named: String = above + "/" + UndoPlacePath.lastPart(of: toPath)
             return inside.isEmpty ? named : named + "/" + inside
         }
         return UndoFolderPlaces.relativePath(of: url, under: root)
@@ -1240,13 +1242,12 @@ nonisolated enum UndoFolderPlaces {
     /// Both sides have their links resolved the same way, so a folder
     /// reached through `/var` or a linked folder is still the same folder
     /// (the core review of U1: a differently spelled root recorded nothing).
+    ///
+    /// Read from `url.path` once and worked on as a String
+    /// (`UndoPlacePath.relative`, #899 U4d-0a), so a name keeps the bytes
+    /// the caller gave it (`undo.namesAreBytes`).
     static func relativePath(of url: URL, under root: URL) -> String? {
-        let rootPath: String = canonicalPath(of: root) + "/"
-        let path: String = canonicalPath(of: url)
-        if !path.hasPrefix(rootPath) {
-            return nil
-        }
-        return String(path.dropFirst(rootPath.count))
+        return UndoPlacePath.relative(of: url.path, under: root)
     }
 
     /// A place inside `folder` spelled the one way, its links resolved only
@@ -1259,19 +1260,17 @@ nonisolated enum UndoFolderPlaces {
     /// `folder`'s; nil when `url` is not inside it.
     static func placeResolvingOnlyAbove(_ folder: URL, of url: URL) -> String? {
         let folderPath: String = canonicalPath(of: folder)
-        var place: URL = url.standardizedFileURL
+        var placeParts: [String] = UndoPlacePath.parts(of: url.path)
         var below: [String] = []
-        while place.path != "/" {
-            below.insert(place.lastPathComponent, at: 0)
-            let parent: URL = place.deletingLastPathComponent()
-            if canonicalPath(of: parent) == folderPath {
+        while !placeParts.isEmpty {
+            below.insert(placeParts.removeLast(), at: 0)
+            if UndoPlacePath.canonical(UndoPlacePath.path(fromParts: placeParts)) == folderPath {
                 var resolved: String = folderPath
                 for part in below {
-                    resolved = resolved.hasSuffix("/") ? resolved + part : resolved + "/" + part
+                    resolved = UndoPlacePath.join(root: resolved, relative: part)
                 }
                 return resolved
             }
-            place = parent
         }
         return nil
     }
@@ -1284,21 +1283,7 @@ nonisolated enum UndoFolderPlaces {
     /// through a linked folder, fell outside its own working folder and its
     /// `recompute` op was not recorded (measured in U1's third round).
     static func canonicalPath(of url: URL) -> String {
-        var existing: URL = url.standardizedFileURL
-        var below: [String] = []
-        while !FileManager.default.fileExists(atPath: existing.path) && existing.path != "/" {
-            below.insert(existing.lastPathComponent, at: 0)
-            existing = existing.deletingLastPathComponent()
-        }
-        var resolved: String = existing.path
-        if let real = realpath(existing.path, nil) {
-            resolved = String(cString: real)
-            free(real)
-        }
-        for part in below {
-            resolved = resolved.hasSuffix("/") ? resolved + part : resolved + "/" + part
-        }
-        return resolved
+        return UndoPlacePath.canonical(url.path)
     }
 }
 

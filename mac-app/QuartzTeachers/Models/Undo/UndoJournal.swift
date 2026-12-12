@@ -1088,6 +1088,20 @@ nonisolated enum UndoFiles {
             }
             return open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, mode)
         }
+        try writeDurably(data, into: descriptor, mode: mode)
+    }
+
+    /// `writeDurably` at a place given as a String path (#899 U4d-0a): the
+    /// new file has exactly the String's bytes as its name
+    /// (`undo.namesAreBytes`), where a URL built from it would re-spell é.
+    static func writeDurably(_ data: Data, toPath path: String, mode: mode_t = 0o644) throws {
+        let descriptor: Int32 = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, mode)
+        try writeDurably(data, into: descriptor, mode: mode)
+    }
+
+    /// Writes into a file just made by an exclusive create, then pushes it
+    /// to the disk; closes it.
+    private static func writeDurably(_ data: Data, into descriptor: Int32, mode: mode_t) throws {
         if descriptor < 0 {
             throw UndoJournalError.couldNotStoreContent(errno)
         }
