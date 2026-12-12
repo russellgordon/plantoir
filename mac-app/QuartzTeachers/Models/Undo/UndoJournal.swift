@@ -760,7 +760,8 @@ nonisolated final class UndoJournalWriter {
         return sha
     }
 
-    /// Stores a file's bytes as a blob (#899 U4c-1), read and written a
+    /// Stores a file's bytes as a blob (#899 U4c-1): an APFS clone of the
+    /// file where the disk allows (#899 U4c-5b), else read and written a
     /// megabyte at a time and hashed as they go, so a large file is never
     /// held whole in memory. Throws `UndoBlobFileChanged` when the bytes no
     /// longer hash to `blobFile.sha`, the name the step gives them, and
@@ -779,7 +780,14 @@ nonisolated final class UndoJournalWriter {
         let temporaryURL: URL = folder.appendingPathComponent(".tmp-" + UUID().uuidString)
         let copiedSha: String
         do {
-            copiedSha = try UndoFiles.copyDurably(from: blobFile.url, to: temporaryURL)
+            // A clone where the disk allows (#899 U4c-5b), so the file and
+            // the kept bytes share their blocks; a plain copy where it does
+            // not. Either way the bytes are hashed as kept and checked below.
+            if let clonedSha = try UndoFiles.cloneDurably(from: blobFile.url, to: temporaryURL) {
+                copiedSha = clonedSha
+            } else {
+                copiedSha = try UndoFiles.copyDurably(from: blobFile.url, to: temporaryURL)
+            }
         } catch {
             try? FileManager.default.removeItem(at: temporaryURL)
             // Removed since the step was planned (row 1's review, LOW 1): a
@@ -1173,6 +1181,108 @@ nonisolated enum UndoFiles {
             throw UndoJournalError.couldNotSync(errno)
         }
         return UndoHash.hex(hasher.finalize())
+    }
+
+    /// Makes a NEW file at `url` as an APFS clone of `source` (#899
+    /// U4c-5b): it shares the file's blocks until either changes, so a
+    /// copied course does not take its size twice on disk. The clone is
+    /// then given a plain copy's settings (the locked flag lifted, mode 644,
+    /// the file's extended attributes taken off, best effort) and pushed to
+    /// the disk: the SHA-256 of the bytes it holds, read back from it. Nil
+    /// when the disk refuses a clone (another volume, a file system without
+    /// clones, a file provider that refuses them) or its settings cannot be
+    /// made plain; nothing is left at `url` then, and the caller copies
+    /// instead (`copyDurably`). Throws `SourceIsGone` when there is no file
+    /// at `source`.
+    ///
+    /// `COPYFILE_CLONE_FORCE` clones or fails; it never falls back to a
+    /// copy of its own, which would carry the file's settings. Measured on
+    /// APFS: a clone carries the source's mode, its locked flag and its
+    /// extended attributes, and a locked clone refuses the rename into the
+    /// store (`EPERM`).
+    static func cloneDurably(from source: URL, to url: URL) throws -> String? {
+        var refusal: Int32 = 0
+        if let answered = UndoKillPoints.cloneIntoTheStoreRefused?(source) {
+            refusal = answered
+        } else {
+            let cloned: Int32 = source.withUnsafeFileSystemRepresentation { from in
+                return url.withUnsafeFileSystemRepresentation { to in
+                    guard let from, let to else {
+                        return EINVAL
+                    }
+                    if copyfile(from, to, nil, copyfile_flags_t(COPYFILE_CLONE_FORCE)) != 0 {
+                        return errno
+                    }
+                    return 0
+                }
+            }
+            refusal = cloned
+        }
+        if refusal == ENOENT {
+            throw SourceIsGone()
+        }
+        if refusal != 0 {
+            discardHalfMade(url)
+            return nil
+        }
+        let descriptor: Int32 = url.withUnsafeFileSystemRepresentation { path in
+            guard let path else {
+                return -1
+            }
+            return open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+        }
+        if descriptor < 0 {
+            discardHalfMade(url)
+            return nil
+        }
+        var madePlain: Bool = fchflags(descriptor, 0) == 0
+        if madePlain {
+            madePlain = fchmod(descriptor, 0o644) == 0
+        }
+        if madePlain {
+            takeOffExtendedAttributes(descriptor)
+            madePlain = fsync(descriptor) == 0
+        }
+        close(descriptor)
+        if !madePlain {
+            discardHalfMade(url)
+            return nil
+        }
+        guard let clonedSha = UndoHash.sha256(ofFileAt: url) else {
+            discardHalfMade(url)
+            return nil
+        }
+        return clonedSha
+    }
+
+    /// Takes every extended attribute off an open file. Best effort: an
+    /// attribute the system keeps for itself stays, and the bytes kept are
+    /// the same either way.
+    static func takeOffExtendedAttributes(_ descriptor: Int32) {
+        let length: Int = flistxattr(descriptor, nil, 0, 0)
+        if length <= 0 {
+            return
+        }
+        var names: [CChar] = [CChar](repeating: 0, count: length)
+        let filled: Int = flistxattr(descriptor, &names, length, 0)
+        if filled <= 0 {
+            return
+        }
+        // The names come one after another, each ended by a zero byte.
+        var name: [CChar] = []
+        for index in 0..<filled {
+            let byte: CChar = names[index]
+            name.append(byte)
+            if byte == 0 {
+                fremovexattr(descriptor, name, 0)
+                name = []
+            }
+        }
+    }
+
+    /// Removes a clone that could not be finished. Best effort.
+    static func discardHalfMade(_ url: URL) {
+        try? FileManager.default.removeItem(at: url)
     }
 
     /// Pushes a folder's entries to the disk. Best effort.

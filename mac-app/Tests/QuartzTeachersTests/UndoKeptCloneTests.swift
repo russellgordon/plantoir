@@ -198,7 +198,7 @@ final class UndoKeptCloneTests: XCTestCase {
         XCTAssertEqual(lstat(blobURL.path, &status), 0, "the locked file's content is not held")
         XCTAssertEqual(status.st_mode & 0o7777, 0o644)
         XCTAssertEqual(status.st_flags, 0)
-        XCTAssertEqual(listxattr(blobURL.path, nil, 0, 0), 0, "the kept file carries the file's attributes")
+        XCTAssertEqual(getxattr(blobURL.path, "ca.plantoir.test", nil, 0, 0, 0), -1, "the kept file carries the file's attributes")
         XCTAssertEqual(try Data(contentsOf: blobURL), files[lockedPath])
         XCTAssertNoThrow(try FileManager.default.removeItem(at: blobURL))
     }
