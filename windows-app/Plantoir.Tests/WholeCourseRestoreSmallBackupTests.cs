@@ -85,6 +85,23 @@ public sealed class WholeCourseRestoreSmallBackupTests : IDisposable
         Assert.True(NothingLeftInRestoring(), "something was left in courses\\.internal\\restoring");
     }
 
+    /// <summary>
+    /// #912 W10 (the review of W7b to W9, LOW 1): with the store emptied, a whole-course restore
+    /// still finds every picture in the course's own Media as it is now, so the engine passes the
+    /// course folder to the search, and the pictures come back byte for byte with none named.
+    /// </summary>
+    [Fact]
+    public void ASmallBackupFindsItsPicturesInTheCourseWhenTheStoreLacksThem()
+    {
+        EmptyTheStore();
+
+        RestoreSwap.Restored restored = CourseRestorer.RestoreWholeCourseFrom(_written.ZipPath, Code, Courses, RestoreSwap.Hooks.Real);
+
+        AssertSameFiles(_courseAsBackedUp, FilesIn(CourseFolder), "the course as backed up, every picture byte for byte");
+        Assert.Empty(restored.PicturesNotPutBack);
+        Assert.False(HoldsAMarker(CourseFolder), "a " + SharedMediaNames.Marker + " was left in the course");
+    }
+
     [Fact]
     public void ASmallBackupIsRefusedUntilItsMediaIsPutBack()
     {
