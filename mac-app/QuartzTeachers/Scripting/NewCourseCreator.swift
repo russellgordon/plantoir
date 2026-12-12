@@ -59,6 +59,11 @@ class NewCourseCreator {
 
     // MARK: - Stored properties
 
+    /// The maker of a reference course made in the wizard (#899 U4c-9): the
+    /// teacher chose New Course, so its step is `newCourse`, made by the
+    /// wizard (U7g's title: Undo New Course).
+    nonisolated static let referenceCourseMaker: UndoStepMaker = UndoStepMaker(madeBy: "wizard", action: "newCourse")
+
     let runner: ScriptRunner = ScriptRunner()
 
     /// True from start until setup.sh finishes.
@@ -251,7 +256,8 @@ class NewCourseCreator {
                         prepared,
                         setupSucceeded: succeeded,
                         wasStopped: wasCancelled,
-                        transcript: runner.transcript.displayText
+                        transcript: runner.transcript.displayText,
+                        madeBy: NewCourseCreator.referenceCourseMaker
                     )
                 }
                 madeReferenceFolderName = made.folderName

@@ -101,6 +101,9 @@ nonisolated enum ReferenceShelfStore {
 
         init(on folderURL: URL) {
             folder = ReferenceShelfStore.takeLock(on: folderURL)
+            if let hook = ReferenceShelfStore.lockTakenHook {
+                hook()
+            }
         }
 
         // MARK: - Functions
@@ -128,6 +131,11 @@ nonisolated enum ReferenceShelfStore {
     static let moveToGroupAction: String = "moveToReferenceGroup"
     static let removeGroupAction: String = "removeReferenceGroup"
     static let startAgainAction: String = "startReferenceGroupsAgain"
+
+    /// A test's look at the moment the shelf's lock has just been taken
+    /// (#899 U4c-9: another window's change written then must be what the
+    /// change is decided against). Nil in the app.
+    nonisolated(unsafe) static var lockTakenHook: (() -> Void)?
 
     /// The file's place in a step, under the working folder.
     static let stepPath: String = "courses/" + ReferenceShelf.relativePath
@@ -777,6 +785,19 @@ nonisolated enum ReferenceShelfStore {
             ReferenceShelfStore.announceChange(inCoursesDirectory: coursesDirectoryURL)
         }
         return nil
+    }
+
+    /// Lands a course: STUB of the tests-first commit (#899 U4c-9), the
+    /// old two writes.
+    static func landAsOneStep(
+        stagedAt stagingURL: URL,
+        folderName: String,
+        inMadeGroup id: String?,
+        coursesDirectoryURL: URL,
+        maker: UndoStepMaker
+    ) throws {
+        ReferenceShelfStore.recordArrival(of: folderName, inMadeGroup: id, coursesDirectoryURL: coursesDirectoryURL)
+        try FileManager.default.moveItem(at: stagingURL, to: coursesDirectoryURL.appendingPathComponent(folderName))
     }
 
     /// Forgets a course that has been REMOVED (Remove Course…), so its
