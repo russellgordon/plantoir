@@ -350,6 +350,42 @@ final class SharedMediaContractTests: XCTestCase {
         XCTAssertTrue(why.contains("backupCouldNotBeSavedTitle"), "the wordingWhy says whose the title is")
     }
 
+    /// "Could not be read" says what to do next (#912 pm-1; Russell's
+    /// ruling "The "could not be read" safety-copy message, final"): the
+    /// reason as before, a blank line, then the next step naming the same
+    /// path. The contract's words, letter for letter, in the Swift copy.
+    func testCouldNotBeReadGivesTheReasonThenTheNextStep() throws {
+        let wording: [String: String] = try SharedMediaContractTests.storeWording()
+        let expectedTemplate: String =
+            "\"{PATH}\" could not be read, so no backup was saved.\n\n"
+            + "Wait for the working folder to finish syncing, then try again. "
+            + "If it happens again, open \"{PATH}\" to check that the file is not damaged."
+        XCTAssertEqual(wording["mediaUnreadable"], expectedTemplate)
+        XCTAssertEqual(SharedMediaWording.mediaUnreadable, expectedTemplate)
+
+        let path: String = "Media/unit 2/graph.png"
+        let sentence: String = try XCTUnwrap(SharedMediaStore.Problem.mediaUnreadable(path).errorDescription)
+        XCTAssertEqual(sentence.components(separatedBy: "\"\(path)\"").count - 1, 2, "the path, quoted, twice")
+        XCTAssertEqual(sentence.components(separatedBy: "\n").count - 1, 2, "one blank line, no other break")
+        XCTAssertEqual(sentence.components(separatedBy: "\n\n").count - 1, 1, "exactly one blank line")
+        XCTAssertTrue(sentence.hasPrefix("\"\(path)\" could not be read, so no backup was saved.\n\nWait"))
+    }
+
+    /// Guard (#912 pm-1): the two-paragraph sentence still writes ONE trail
+    /// line when a safety copy is refused for it. `ActivityTrail.note` puts
+    /// every `what` through `safeTrailLine(..., keepingLineBreaks: false)`,
+    /// so this holds by construction, before and after the new paragraph.
+    func testARefusedSafetyCopyForAnUnreadablePictureWritesOneTrailLine() {
+        let problem: SharedMediaStore.Problem = SharedMediaStore.Problem.mediaUnreadable("Media/unit 2/graph.png")
+        let what: String = ActivityTrail.assistantCouldNotBackUpLine(reason: problem.localizedDescription)
+        let written: String = ProblemReportStore.safeTrailLine(
+            ActivityTrail.line(what, at: Date(timeIntervalSince1970: 1_786_000_000)), keepingLineBreaks: false
+        )
+        XCTAssertFalse(written.contains("\n"), written)
+        XCTAssertFalse(written.contains("\r"), written)
+        XCTAssertTrue(written.contains("could not be read"), written)
+    }
+
     /// No template names the machinery (CLAUDE.md rule 1; THE MODEL, line
     /// 4), word by word and case ignored, so "restore" is not "store".
     func testNoStoreSentenceNamesTheMachinery() throws {
