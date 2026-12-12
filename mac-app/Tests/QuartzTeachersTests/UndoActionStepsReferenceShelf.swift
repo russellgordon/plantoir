@@ -22,9 +22,14 @@ extension UndoActionStepsTests {
 
         let newRoot: URL = try shelfRoot()
         let made: WorkspaceModel = UndoReferenceShelfStepTests.loadedWorkspace(at: newRoot)
-        recorded.append(try await record("newReferenceGroup", root: newRoot) {
+        let newGroup: Recorded = try await record("newReferenceGroup", root: newRoot) {
             XCTAssertNil(made.makeReferenceGroup(named: "Department shares"))
-        })
+        }
+        guard case .made(let madeID) = try UndoActionStepsTests.shelfGroup(named: "Department shares", in: made).place else {
+            _ = try XCTUnwrap(nil as String?, "New Group made no group")
+            return recorded
+        }
+        recorded.append(try UndoActionStepsTests.withFixedGroupID(newGroup, madeID: madeID))
 
         let renameRoot: URL = try shelfRoot()
         let renamed: WorkspaceModel = UndoReferenceShelfStepTests.loadedWorkspace(at: renameRoot)
@@ -75,6 +80,40 @@ extension UndoActionStepsTests {
         TemporaryFolders.removeWhenThisTestEnds(trailFolder)
         ActivityTrail.store = ProblemReportStore(folderURL: trailFolder)
         return root
+    }
+
+    /// The New Group step with the id the group was made with (eight
+    /// random hexadecimal digits, `ReferenceShelf.newGroupID`) written as
+    /// one fixed id, so the document is the same on every run.
+    static func withFixedGroupID(_ step: Recorded, madeID: String) throws -> Recorded {
+        let fixedID: String = "g-00000ae1"
+        var files: [(path: String, before: Data?, after: Data?)] = []
+        for file in step.files {
+            var after: Data? = file.after
+            if let data = file.after {
+                after = Data(String(decoding: data, as: UTF8.self).replacingOccurrences(of: madeID, with: fixedID).utf8)
+            }
+            files.append((path: file.path, before: file.before, after: after))
+        }
+        var members: [(path: String, keyPath: [String], before: UndoJSON?, after: UndoJSON?)] = []
+        for member in step.members {
+            var after: UndoJSON? = member.after
+            if let value = member.after {
+                let data: Data = try JSONSerialization.data(withJSONObject: value.foundation(), options: [.fragmentsAllowed])
+                let text: String = String(decoding: data, as: UTF8.self).replacingOccurrences(of: madeID, with: fixedID)
+                let object: Any = try JSONSerialization.jsonObject(with: Data(text.utf8), options: [.fragmentsAllowed])
+                after = try XCTUnwrap(UndoJSON.from(foundation: object))
+            }
+            members.append((path: member.path, keyPath: member.keyPath, before: member.before, after: after))
+        }
+        var fixed: Recorded = Recorded(
+            name: step.name, action: step.action, madeBy: step.madeBy, files: files, recomputes: step.recomputes,
+            moves: step.moves, opKinds: step.opKinds, phase: step.phase
+        )
+        fixed.members = members
+        fixed.trees = step.trees
+        fixed.folderMoves = step.folderMoves
+        return fixed
     }
 
     static func shelfGroup(named name: String, in workspace: WorkspaceModel) throws -> ReferenceShelfGroup {
