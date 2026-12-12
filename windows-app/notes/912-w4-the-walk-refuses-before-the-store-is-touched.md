@@ -51,8 +51,8 @@ In VM B (Windows 11 on Apple silicon, NTFS), a directory opened by `CreateFileW`
 - R1 `CourseArchiver.cs` predicate no longer skips reparse points: `SharedMediaWalkTests.TheWalkHoldsWhatTheWholeZipHolds` (literal list) and `CourseArchiverWalkTests.TheWholeZipLeavesOutWhatItDidBefore`.
 - R2 the Media test `OrdinalIgnoreCase`: `SharedMediaWalkTests.AFolderSpelledOtherwiseIsNotMedia`.
 - R3 the entry check never reached: `SharedMediaWalkTests.TooManyEntriesIsRefusedBeforeAnythingIsWritten`.
-- R4 the copy takes the source's attributes: `SharedMediaFilesTests.ACopyNeverCarriesTheReadOnlyAttribute`.
-- R5 the rename overwrites: `SharedMediaFilesTests.AnExistingNameIsNeverOverwritten`.
+- R4 the copy made by `File.Copy` (carries read-only): `SharedMediaFilesTests.ACopyNeverCarriesTheReadOnlyAttribute` (rewritten in fix round 1).
+- R5 the kept copy's rename refuses an existing name: `SharedMediaFilesTests.ADamagedKeptFileIsReplacedByTheCheckedCopy` (rewritten in fix round 1; it first pinned the opposite of the Mac).
 - R6 `Shared` exclusive: `SharedMediaLockTests.TwoSharedHoldersShareIt` (fails at its 30-second guard).
 
 ## For documentation 12
@@ -75,3 +75,21 @@ In VM B (Windows 11 on Apple silicon, NTFS), a directory opened by `CreateFileW`
 - A file link in Media that leads nowhere: `CreateEntryFromFile` fails on it in the whole zip; should the small backup's walk refuse it, skip it, or let W5's hashing refuse it? (A teacher reaches it by deleting a picture a link in Media points at.)
 - A loop of junctions: never entered by either walk, since both skip every directory reparse point; nothing to ask unless links are ever followed.
 - W2's question about a Media name with an unpaired surrogate (NTFS allows one; `IsSafeMediaPath` does not refuse it) stays unanswered; nothing built for it here.
+
+## Fix round 1 (2026-12-11, after `vm-tools/briefs/2026-12-11-912-w1-w4-review.md`)
+
+- Tests first 6969f099d: test 8 split. `TheRefusingRenameNeverOverwritesAnExistingName` keeps the refusing rename's half (the Mac's `moveRefusingAnExistingName`, `RENAME_EXCL`, which W5 uses for the finished zip only). `ADamagedKeptFileIsReplacedByTheCheckedCopy` (new) pins the Mac's `keep`: its checked copy is renamed over a damaged file under the final name (`SharedMediaFiles.rename` is a plain `renameat`, `SharedMediaFiles.swift` 325; `keep` 622 to 675). Expected red on 6611d2b30 (its `KeepCopy` throws `NameAlreadyTaken`); the clerk proves it.
+- Product cf924923b. HIGH: `KeepCopy` now puts the copy in place with `MoveReplacingAnExistingName` (`File.Move(..., overwrite: true)`, `MoveFileEx` with `MOVEFILE_REPLACE_EXISTING`). `MoveRefusingAnExistingName` stays as its own step for W5's zip. `KeepCopy` no longer throws `NameAlreadyTaken`. LOW 2: the redundant `File.SetAttributes(temporary, FileAttributes.Normal)` is gone (the streamed `CopyBytes` into a new file is the real protection).
+- `KeepCopy` does not yet return early when the kept file is already there and checks out (the Mac's `keep` 630 to 634): that check sits with the caller W5 builds, as the W4 brief scoped `KeepCopy` to the copy half. Not changed here.
+- LOW 1: `contracts/file-formats.json` `sharedMediaStore.layout[".lock"]`: "Windows' exclusive open exclude each other" became "Windows' LockFileEx exclude each other". **`contracts/` changed: a Mac gate is owed** (already owed at the stack's merge window). `git grep "exclusive open" -- mac-app` finds nothing that reads the sentence.
+- Brief corrected in place: item 2, test 8 and R5 of `vm-tools/briefs/2026-12-08-912-W4-the-walk-refuses-before-the-store-is-touched.md`, each with a dated note.
+- LOWs 3 and 4 ride with W5: untouched.
+- Must-fail rows changed (not run; for the clerk), each `old` counted once (`grep -cF`: 1, 1):
+  - R4 now swaps `CopyBytes(sourcePath, temporary);` for `File.Copy(sourcePath, temporary);`, which carries read-only, so `FlushToDisk`'s read-write open is refused: `SharedMediaFilesTests.ACopyNeverCarriesTheReadOnlyAttribute` red.
+  - R5 now has `KeepCopy` use `MoveRefusingAnExistingName`: `SharedMediaFilesTests.ADamagedKeptFileIsReplacedByTheCheckedCopy` red.
+- For W5 (from the review): unlike POSIX `rename`, `MOVEFILE_REPLACE_EXISTING` fails while another process holds the old kept file open without delete sharing (a restore reading it).
+- Runs: NOT RUN. `win-proof.sh vmb 912-w4-fix1 cf924923b <14 classes>` (no red, no rows) took VM B's lock at 21:50 and served the args (`C:\vm-setup\912-w4-fix1-args.json` at 21:51), but the guest's `win-proof.ps1` never made its run folder or a `summary.txt`, and no run process or task was alive at 22:36. Stopped at the 60-minute hard stop by TERM to my own `win-proof.sh`: VM B parked (suspended) and its lock released by the script's own trap. The leftover args file in the guest is left as it is. The clerk's proof covers the classes; if VM B's start step fails again, look at `win-proof-start.ps1` there first.
+
+### Set aside
+
+- None new in this round. (The review's three stand as it lists them, for Russell.)
