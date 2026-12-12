@@ -112,6 +112,15 @@ final class UndoJournalContractTests: XCTestCase {
         XCTAssertEqual(result.failures, [])
     }
 
+    /// U4c-8a: a course opened in Obsidian once with nothing changed is
+    /// still as made; a setting chosen, a page deleted or a lesson written
+    /// is not. MUST FAIL before U4c-8a at the measured first open.
+    func testAsMadeCases() throws {
+        let result: (cases: Int, failures: [String]) = try UndoContractReplay.runAsMadeCases()
+        XCTAssertGreaterThanOrEqual(result.cases, 10)
+        XCTAssertEqual(result.failures, [])
+    }
+
     func testStackCases() async throws {
         let result: (cases: Int, failures: [String]) = try await UndoContractReplay.runStackCases(under: scratchURL)
         XCTAssertGreaterThanOrEqual(result.cases, 61)

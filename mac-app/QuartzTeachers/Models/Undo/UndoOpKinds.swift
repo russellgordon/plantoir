@@ -895,6 +895,76 @@ nonisolated struct UndoTreeListing: Equatable, Sendable {
     }
 }
 
+/// What Obsidian writes on its own when a course is opened in it for the
+/// first time (#899 U4c-8a, Russell's ruling of 2026-12-11: a course opened
+/// in Obsidian once with nothing changed stays undoable; a setting the
+/// teacher chose there does not). Measured, never guessed: the mirror of
+/// `contracts/shared-rules.json` → `undo.obsidianFirstOpen`, held equal to it
+/// by `UndoObsidianFirstOpenTests`.
+nonisolated enum UndoObsidianFirstOpen {
+
+    // MARK: - Stored properties
+
+    /// The window layout Obsidian rewrites at every open: any content.
+    static let layoutFile: String = ".obsidian/workspace.json"
+
+    /// For each settings file, the members a bare first open adds, each at
+    /// exactly this value. Every member the file was made with must still
+    /// be there at an equal value.
+    static let addsOnItsOwn: [String: [String: UndoJSON]] = [
+        ".obsidian/core-plugins.json": ["footnotes": .bool(false), "bases": .bool(true)],
+        ".obsidian/appearance.json": ["showRibbon": .bool(true)],
+    ]
+}
+
+/// The made side of a folder a take-out judges (#899 U4c-8a): the listing
+/// it was made with and, for a course's own folder, the made bytes of the
+/// settings files Obsidian may add to on its own (the step's own blobs).
+nonisolated struct UndoMadeTree: Equatable, Sendable {
+
+    // MARK: - Stored properties
+
+    let listing: UndoTreeListing
+
+    /// By path, the made bytes of each file of `UndoObsidianFirstOpen.addsOnItsOwn`
+    /// the listing holds.
+    let settings: [String: Data]
+
+    // MARK: - Functions
+
+    /// The made side of a listing, the settings files' bytes picked out of
+    /// every file's content.
+    static func picking(_ listing: UndoTreeListing, from contents: [String: Data]) -> UndoMadeTree {
+        var settings: [String: Data] = [:]
+        for (path, _) in UndoObsidianFirstOpen.addsOnItsOwn {
+            if let data = contents[path] {
+                settings[path] = data
+            }
+        }
+        return UndoMadeTree(listing: listing, settings: settings)
+    }
+}
+
+nonisolated extension UndoTreeListing {
+
+    // MARK: - Functions
+
+    /// Whether a folder counts as unchanged since it was made, for a
+    /// take-out (#899 U4c-8a). Any folder: its listing is the made one. A
+    /// course's own folder (`Rule.courseFolder`) also when the only
+    /// differences are what Obsidian writes on its own at a first open
+    /// (`UndoObsidianFirstOpen`): the layout file with any content, and each
+    /// settings file holding every member it was made with at an equal value
+    /// plus only the table's members at exactly the table's values. The
+    /// current settings files are read from `folderURL`; nothing else is.
+    static func isAsMade(made: UndoMadeTree, now: UndoTreeReading, folderURL: URL, rule: Rule) -> Bool {
+        guard case .tree(let listing, _) = now else {
+            return false
+        }
+        return listing.sha == made.listing.sha
+    }
+}
+
 /// What is at a folder's place now.
 nonisolated enum UndoTreeReading: Equatable, Sendable {
     case absent

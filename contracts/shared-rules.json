@@ -50931,6 +50931,192 @@
       }
     ],
     "listingCasesHow": "A folder's listing (file-formats.json -> undoJournal.opKinds.createTree): tree is the folder's content (folders, and files with their text); listing is the exact text both platforms must make from it, and listingSha its SHA-256. One line per item inside the folder, each ending in a line feed: `folder <path>` or `file <sha256 of its bytes> <path>`, path relative to the folder with forward slashes, spelled as the file system gives it; lines in the order of the paths' UTF-8 bytes; the folder itself is not listed, and an empty folder's listing is empty. A file named .DS_Store (the Finder's record of a window), at any depth, is never listed, and is removed with the folder when the folder is taken out. place, when a case gives it, is the tree op's path inside the working folder, which alone decides the rule (#899 U4c-5): a course's own folder, exactly two parts the first of which is courses, never lists .merged_output at its top (the site a build makes there), which goes with the folder when it is taken out; deeper down, and in any other tree, that name is listed. The case's tree is made on the disk at place and read there. recordedTree, when given, is the folder as it was made: its listing is the same listing, so the folder is unchanged since.",
+    "obsidianFirstOpen": {
+      "measured": "2026-12-12, by the brief writer: a scratch course holding support/obsidian_defaults/.obsidian as setup_course.py copies it plus two pages, opened once in an isolated Obsidian (own HOME and user data folder), left 25 to 40 seconds and quit, listed with SHA-256 before and after; two runs, the app package the installer carries and 1.15.1. Both runs rewrote .obsidian/workspace.json and added \"footnotes\": false and \"bases\": true to .obsidian/core-plugins.json, every existing member unchanged; the 1.15.1 run also added \"showRibbon\": true to .obsidian/appearance.json, cssTheme unchanged; .obsidian/app.json was rewritten with the same bytes; nothing else was written (no new file or folder, no page touched).",
+      "layoutFile": ".obsidian/workspace.json",
+      "addsOnItsOwn": {
+        ".obsidian/core-plugins.json": {
+          "footnotes": false,
+          "bases": true
+        },
+        ".obsidian/appearance.json": {
+          "showRibbon": true
+        }
+      },
+      "why": "Russell, 2026-12-11, on #899: \"A course opened in Obsidian once with nothing changed, where Obsidian saved its own window layout: Undo New Course stays available. A setting the teacher chose in Obsidian greys it.\" So a course's own folder (courses/<name>) counts as unchanged since it was made when its listing is the made listing except for layoutFile, with any content, and each file of addsOnItsOwn holding every member it was made with at an equal value plus only that file's members here, each at exactly its value here (compared as editJSON compares values). Its listing and blobs stay as made, so a Redo makes the course byte for byte; a take-out takes the folder whole, Obsidian's versions of these files with it. A later Obsidian that adds another member reads as changed since until this table gains it: the safe direction, nothing is lost."
+    },
+    "asMadeCasesHow": "#899 U4c-8a (undo.obsidianFirstOpen): whether a folder counts as unchanged since it was made, for a take-out. place is the tree op's path inside the working folder and alone decides the rule (as in listingCases); asMadeCasesTree is the folder as it was made for every case (folders, and files with their text), made on the disk at place and read there, its listing and file contents the made side; changed then writes each file it names with its text, or removes it when the text is null, making folders as needed; asMade is whether the folder now counts as unchanged since it was made. Every case is a course opened in Obsidian or changed there.",
+    "asMadeCasesTree": {
+      "folders": [
+        ".obsidian",
+        "section1"
+      ],
+      "files": {
+        "course_config.json": "{}\n",
+        ".obsidian/app.json": "{\"livePreview\": false}\n",
+        ".obsidian/appearance.json": "{\"cssTheme\": \"Minimal\"}\n",
+        ".obsidian/core-plugins.json": "{\"file-explorer\": true, \"properties\": false}\n",
+        ".obsidian/workspace.json": "{\"main\": {}}\n",
+        "section1/index.md": "# Home\n"
+      }
+    },
+    "asMadeCases": [
+      {
+        "name": "Obsidian's measured first open: the layout rewritten and the table's members added",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/workspace.json": "{\"main\": {\"id\": \"a1\"}, \"active\": \"a1\"}",
+          ".obsidian/core-plugins.json": "{\"file-explorer\": true, \"properties\": false, \"footnotes\": false, \"bases\": true}\n",
+          ".obsidian/appearance.json": "{\"cssTheme\": \"Minimal\", \"showRibbon\": true}\n"
+        },
+        "asMade": true,
+        "why": "Ruling (a): a course opened in Obsidian once with nothing changed stays undoable."
+      },
+      {
+        "name": "only the window layout rewritten",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/workspace.json": "{\"main\": {\"id\": \"b2\"}}"
+        },
+        "asMade": true,
+        "why": "The layout is Obsidian's own record of the window, any content."
+      },
+      {
+        "name": "a settings file rewritten with the same members in another order and spacing",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/core-plugins.json": "{\n  \"properties\": false,\n  \"file-explorer\": true\n}"
+        },
+        "asMade": true,
+        "why": "Members are compared by value, as editJSON compares them, never by bytes."
+      },
+      {
+        "name": "app.json rewritten with the same bytes",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/app.json": "{\"livePreview\": false}\n"
+        },
+        "asMade": true,
+        "why": "Measured: Obsidian rewrites app.json with byte-identical content; no change by content."
+      },
+      {
+        "name": "a theme chosen: cssTheme changed",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/appearance.json": "{\"cssTheme\": \"Things\", \"showRibbon\": true}\n"
+        },
+        "asMade": false,
+        "why": "A setting the teacher chose in Obsidian: changed since."
+      },
+      {
+        "name": "a table member at another value: footnotes switched on",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/core-plugins.json": "{\"file-explorer\": true, \"properties\": false, \"footnotes\": true, \"bases\": true}\n"
+        },
+        "asMade": false,
+        "why": "Only the table's value is Obsidian's own; another is the teacher's choice."
+      },
+      {
+        "name": "a table member at another value: bases switched off",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/core-plugins.json": "{\"file-explorer\": true, \"properties\": false, \"footnotes\": false, \"bases\": false}\n"
+        },
+        "asMade": false,
+        "why": "Only the table's value is Obsidian's own; another is the teacher's choice."
+      },
+      {
+        "name": "a member not in the table added",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/core-plugins.json": "{\"file-explorer\": true, \"properties\": false, \"slides\": true}\n"
+        },
+        "asMade": false,
+        "why": "Only the measured members are added on their own."
+      },
+      {
+        "name": "a member the file was made with changed",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/core-plugins.json": "{\"file-explorer\": true, \"properties\": true}\n"
+        },
+        "asMade": false,
+        "why": "Every member made must still be there at an equal value."
+      },
+      {
+        "name": "a member the file was made with removed",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/core-plugins.json": "{\"file-explorer\": true}\n"
+        },
+        "asMade": false,
+        "why": "Every member made must still be there."
+      },
+      {
+        "name": "an option changed in app.json",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/app.json": "{\"livePreview\": true}\n"
+        },
+        "asMade": false,
+        "why": "app.json is judged exactly: Obsidian adds nothing to it on its own."
+      },
+      {
+        "name": "a file added under .obsidian",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/snippets/x.css": "body {}\n"
+        },
+        "asMade": false,
+        "why": "A snippet or a community plugin is a setting the teacher chose."
+      },
+      {
+        "name": "the window layout removed",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/workspace.json": null
+        },
+        "asMade": false,
+        "why": "The layout file is a file of the made listing; only its content is Obsidian's."
+      },
+      {
+        "name": "a settings file that is not a JSON object",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/core-plugins.json": "not json\n"
+        },
+        "asMade": false,
+        "why": "A settings file that cannot be read as an object is never Obsidian's own."
+      },
+      {
+        "name": "a page deleted",
+        "place": "courses/ICS3U",
+        "changed": {
+          "section1/index.md": null
+        },
+        "asMade": false,
+        "why": "Ruling (b): a page deleted in Obsidian with nothing added: changed since."
+      },
+      {
+        "name": "a lesson written",
+        "place": "courses/ICS3U",
+        "changed": {
+          "section1/lesson.md": "A lesson.\n"
+        },
+        "asMade": false,
+        "why": "Ruling (c): lessons written since: changed since."
+      },
+      {
+        "name": "a folder that is not a course's own: the layout rewritten",
+        "place": "courses/ICS3U/Unit 1",
+        "changed": {
+          ".obsidian/workspace.json": "{\"main\": {\"id\": \"c3\"}}"
+        },
+        "asMade": false,
+        "why": "The tolerance is for a course's own folder, courses/<name>, only; any other tree is judged by its listing alone."
+      }
+    ],
     "numberSpellingRule": {
       "exponentCharactersAtMost": 4,
       "digitsWithAnExponentAtMost": 17,
