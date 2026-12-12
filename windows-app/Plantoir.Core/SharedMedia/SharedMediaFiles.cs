@@ -162,8 +162,8 @@ public static class SharedMediaFiles
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
-    /// <summary>The source's bytes into a NEW file, streamed; the new file carries none of the source's attributes.</summary>
-    private static void CopyBytes(string sourcePath, string destinationPath)
+    /// <summary>The source's bytes into a NEW file, streamed; the new file carries none of the source's attributes (a restore's copy too, W6).</summary>
+    internal static void CopyBytes(string sourcePath, string destinationPath)
     {
         using var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete,
                                           ReadSize, FileOptions.SequentialScan);
