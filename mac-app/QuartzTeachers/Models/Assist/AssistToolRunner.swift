@@ -5820,7 +5820,7 @@ final class AssistToolRunner {
             // Still pinned is NOT the same as never published, and telling a
             // teacher the wrong one of those is telling them the opposite of
             // the truth about the only fact this feature turns on.
-            if release.somethingIsStillPinned {
+            if release.somethingIsStillPinned || release.aRecordCouldNotBeRead {
                 planned.said = couldNotStartANewWebsite(release, fromTheMenu: fromTheMenu)
                 return planned
             }
@@ -5901,7 +5901,7 @@ final class AssistToolRunner {
         }
         // Some destinations released and others not: say so, rather than
         // letting the success sentence stand for the whole section.
-        if release.somethingIsStillPinned {
+        if release.somethingIsStillPinned || release.aRecordCouldNotBeRead {
             said += "\n\n" + couldNotStartANewWebsite(release, fromTheMenu: fromTheMenu)
         }
         switch schedule {
@@ -5967,8 +5967,9 @@ final class AssistToolRunner {
         return (AssistWording.rolloverKeptTheSameWebsite, "kept last year's website when rolling the section over")
     }
 
-    /// The sentence for a marker that could not be moved: the window's, or
-    /// the menu's without the first person (the plan review's amendment 13).
+    /// The sentence for a marker that could not be read or moved: the
+    /// window's, or the menu's without the first person (the plan review's
+    /// amendment 13).
     private func couldNotStartANewWebsite(_ release: DeployCommand.SiteRelease, fromTheMenu: Bool) -> String {
         return AssistToolRunner.whatTheUnreleasedRecordsSay(release, fromTheMenu: fromTheMenu)
     }
@@ -5979,11 +5980,23 @@ final class AssistToolRunner {
     /// record that was read and could not be moved says today's sentence.
     /// When there are both, both are said, the unread one first.
     static func whatTheUnreleasedRecordsSay(_ release: DeployCommand.SiteRelease, fromTheMenu: Bool) -> String {
-        let stillPinned: String = release.stillPinned.joined(separator: ", ")
-        if fromTheMenu {
-            return AssistWording.rolloverCouldNotStartANewWebsiteFromTheMenu(stillPinned: stillPinned)
+        var paragraphs: [String] = []
+        if release.aRecordCouldNotBeRead {
+            if fromTheMenu {
+                paragraphs.append(AssistWording.rolloverCouldNotTellFromTheMenu)
+            } else {
+                paragraphs.append(AssistWording.rolloverCouldNotTell)
+            }
         }
-        return AssistWording.rolloverCouldNotStartANewWebsite(stillPinned: stillPinned)
+        if release.somethingIsStillPinned {
+            let stillPinned: String = release.stillPinned.joined(separator: ", ")
+            if fromTheMenu {
+                paragraphs.append(AssistWording.rolloverCouldNotStartANewWebsiteFromTheMenu(stillPinned: stillPinned))
+            } else {
+                paragraphs.append(AssistWording.rolloverCouldNotStartANewWebsite(stillPinned: stillPinned))
+            }
+        }
+        return paragraphs.joined(separator: "\n\n")
     }
 
     /// Plans the publish that was set to happen on its own OFF, as one

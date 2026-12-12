@@ -275,7 +275,9 @@ enum DeployCommand {
                 continue
             }
             guard let contents = try? String(contentsOf: markerURL, encoding: .utf8) else {
-                stillPinned.append(nameForTeacher(markerURL))
+                // Not read, so whether it still ties the section to a
+                // website cannot be told (#899 night-2).
+                couldNotRead.append(nameForTeacher(markerURL))
                 continue
             }
             let keptURL: URL = markerURL.deletingLastPathComponent()
@@ -330,11 +332,13 @@ enum DeployCommand {
                     stillPinned.append(nameForTeacher(legacyURL))
                 }
             } else {
-                stillPinned.append(nameForTeacher(legacyURL))
+                couldNotRead.append(nameForTeacher(legacyURL))
             }
         }
 
-        return SiteRelease(keptFiles: keptFiles, savedFiles: savedFiles, stillPinned: stillPinned, couldNotRead: couldNotRead)
+        return SiteRelease(
+            keptFiles: keptFiles, savedFiles: savedFiles, stillPinned: stillPinned, couldNotRead: couldNotRead
+        )
     }
 
     /// What a rollover's release of the website planned into its step, and
@@ -443,8 +447,9 @@ enum DeployCommand {
             if destinationType == "netlify" {
                 guard (try? Data(contentsOf: markerURL)) != nil else {
                     // Its bytes cannot be read at all: what it names cannot
-                    // be told now, so it is still pinned (11-19 #4).
-                    stillPinned.append(nameForTeacher(markerURL))
+                    // be told now (11-19 #4), and the teacher is told
+                    // exactly that (#899 night-2).
+                    couldNotRead.append(nameForTeacher(markerURL))
                     continue
                 }
                 if netlifySite == nil {
@@ -456,7 +461,7 @@ enum DeployCommand {
                 }
             }
             guard let contents = try? String(contentsOf: markerURL, encoding: .utf8) else {
-                stillPinned.append(nameForTeacher(markerURL))
+                couldNotRead.append(nameForTeacher(markerURL))
                 continue
             }
             let keptURL: URL = keptNames.choose(for: markerURL, stamp: stampText)
@@ -485,7 +490,9 @@ enum DeployCommand {
         }
 
         return PlannedRelease(
-            release: SiteRelease(keptFiles: keptFiles, savedFiles: savedFiles, stillPinned: stillPinned, couldNotRead: couldNotRead),
+            release: SiteRelease(
+                keptFiles: keptFiles, savedFiles: savedFiles, stillPinned: stillPinned, couldNotRead: couldNotRead
+            ),
             broughtIn: broughtIn
         )
     }

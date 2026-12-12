@@ -8630,6 +8630,16 @@ amendment 1; the window and an outside assistant are unchanged, and
   folder a website (`rolloverDeploysToAFolderFromTheMenu`, amendment 12, also
   for "same" on a course that deploys only to a folder when an old host's
   marker made the question appear, the review's M2).
+- **A record that cannot be read is not one that could not be moved** (#899
+  night-2). `DeployCommand.SiteRelease` keeps them in two lists:
+  `couldNotRead` (the record exists and its bytes cannot be read, so whether
+  the section is still tied to last year's website cannot be told) and
+  `stillPinned` (read, and the move failed). The first says Russell's words of
+  2026-12-12 (`rolloverCouldNotTellFromTheMenu`, and the assistant's
+  `rolloverCouldNotTell`), with no file's name; the second still says
+  `rolloverCouldNotStartANewWebsite(FromTheMenu)`. With both, both are said,
+  "could not tell" first. Rejected: one sentence for both, which told a
+  teacher a record "could not be moved off" when nothing had been read.
 - **The days are written as the re-date's plan writes them**,
   "2026-09-08 (Tuesday)", so the dates line and the card after it read alike
   (the review's M3).

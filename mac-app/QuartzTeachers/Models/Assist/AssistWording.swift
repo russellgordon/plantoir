@@ -793,7 +793,10 @@ nonisolated enum AssistWording {
     /// and whether the section is still tied to last year's website cannot
     /// be told. No file name, by the same ruling as the menu's twin.
     static let rolloverCouldNotTell: String =
-        ""
+        "I could not read the file that records which website this section deploys to, so I "
+        + "could not tell whether the section is still tied to last year's website. Nothing about "
+        + "its website was changed.\n\nWait for the working folder to finish syncing, then ask me "
+        + "again to roll the section over and start a new website."
 
     /// Added when releasing a website turned off a deploy that was set to
     /// happen on its own.
@@ -2775,7 +2778,10 @@ nonisolated enum AssistWording {
     /// to a New Year… (Russell's ruling of 2026-12-12, round 2, "Without the
     /// file's name").
     static let rolloverCouldNotTellFromTheMenu: String =
-        ""
+        "Plantoir could not read the file that records which website this section deploys to, "
+        + "so it could not tell whether the section is still tied to last year's website. Nothing "
+        + "about its website was changed.\n\nWait for the working folder to finish syncing, then "
+        + "roll the section over again and choose Start a new website."
 
     /// `rolloverCouldNotStartANewWebsite` without the first person (the plan
     /// review's amendment 13).
