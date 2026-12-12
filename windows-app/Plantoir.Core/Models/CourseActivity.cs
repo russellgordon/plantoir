@@ -130,6 +130,32 @@ public static class CourseActivity
     public const string AvailableOnceDeployCompleted = "Available once deploy completed";
 
     /// <summary>
+    /// Why a section's start-of-the-year group (Get Ready for the Start of the
+    /// Year…, its Undo, Publish Pages That Links Lead To…) is greyed in the
+    /// section's right-click menu, or null when it is not (#1067 W3, the mac's
+    /// <c>SidebarView.whyTheStartOfYearGroupWaits</c>, M2): the line shown
+    /// beneath the greyed group. A Rename folder of the course is asked first,
+    /// then a deploy of the course from this app.
+    /// </summary>
+    public static string? StartOfYearGroupWaits(string folderPath, string courseCode)
+    {
+        if (CourseIsRenamingAFolder(folderPath, courseCode)) return SpecialNames.RenameFolderUnderWayMenuReason;
+        if (IsPublishing(folderPath, courseCode)) return AvailableOnceDeployCompleted;
+        return null;
+    }
+
+    /// <summary>
+    /// Why Copy a Page from This Course… is greyed in the course's right-click
+    /// menu, or null when it is not (#1067 W4, the Windows copy of M4): a
+    /// Rename folder of the course holds it, and the line shown directly under
+    /// it is the rename reason (Russell, 2026-12-11, ORDER question 1). Nothing
+    /// else greys it: a preview or a deploy does not, since copying only reads
+    /// the source course.
+    /// </summary>
+    public static string? CopyAPageWaits(string folderPath, string courseCode) =>
+        CourseIsRenamingAFolder(folderPath, courseCode) ? SpecialNames.RenameFolderUnderWayMenuReason : null;
+
+    /// <summary>
     /// The short line naming what stands in the way of structural work on
     /// this course, or null when it is free.
     /// </summary>

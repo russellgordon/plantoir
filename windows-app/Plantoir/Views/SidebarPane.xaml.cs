@@ -1089,7 +1089,14 @@ public sealed partial class SidebarPane : UserControl
         // course only; a copy of a frozen copy has no purpose.
         menu.Items.Add(MenuItem(ReferenceCourse.KeepACopyMenuItem, Glyphs.Star, Selecting(row, () => _ = KeepACopy(course))));
         // On EVERY course row, a reference course's included: it only reads (#247).
-        menu.Items.Add(MenuItem(CopyPageWording.Templates["menuItem"], Glyphs.Copy, Selecting(row, () => _ = OpenCopyAPage(course))));
+        // #1067 W4: greyed while a Rename folder holds the course, with its own
+        // disabled line directly under it (Russell, 2026-12-11), collapsed
+        // otherwise; the course row's busyNote pattern. The dialog's refusal
+        // at the press stays as the backstop.
+        var copyPageItem = MenuItem(CopyPageWording.Templates["menuItem"], Glyphs.Copy, Selecting(row, () => _ = OpenCopyAPage(course)));
+        var copyPageNote = new MenuFlyoutItem { IsEnabled = false, Visibility = Visibility.Collapsed };
+        menu.Items.Add(copyPageItem);
+        menu.Items.Add(copyPageNote);
 
         var reviseItems = ReviseItems(course, section: null, row);
         if (reviseItems.Count > 0)
@@ -1116,6 +1123,11 @@ public sealed partial class SidebarPane : UserControl
             string? busyText = reason == revising ? null : reason;
             busyNote.Text = busyText ?? "";
             busyNote.Visibility = busyText is null ? Visibility.Collapsed : Visibility.Visible;
+
+            string? copyWaits = folder is not null ? CourseActivity.CopyAPageWaits(folder, course.Code) : null;
+            copyPageItem.IsEnabled = copyWaits is null;
+            copyPageNote.Text = copyWaits ?? "";
+            copyPageNote.Visibility = copyWaits is null ? Visibility.Collapsed : Visibility.Visible;
 
             // Starting a conversation waits only for ANOTHER assistant. A
             // preview running is not in the way — it is the thing the teacher
@@ -1217,18 +1229,34 @@ public sealed partial class SidebarPane : UserControl
 
         // The links checklist on demand (#392, linksChecklist.offeredWhen.onDemand):
         // whenever an offer exists, so Not Now is not a one-way door.
+        // #1067 W3: the three below are greyed together, with one line beneath
+        // them saying why, while a Rename folder of the course runs or the
+        // course deploys (the mac's startOfYearItems, M2).
+        var startOfYearGroup = new List<MenuFlyoutItem>();
         if (Plantoir.Core.Assist.LinksChecklistShowing.Offer(course, number) is not null)
-            menu.Items.Add(MenuItem(Plantoir.Core.Assist.LinksChecklistWording.MenuItem, Glyphs.Star,
-                                     Selecting(row, () => _ = OpenLinksChecklist(course, number))));
+        {
+            var linksItem = MenuItem(Plantoir.Core.Assist.LinksChecklistWording.MenuItem, Glyphs.Star,
+                                     Selecting(row, () => _ = OpenLinksChecklist(course, number)));
+            menu.Items.Add(linksItem);
+            startOfYearGroup.Add(linksItem);
+        }
 
         // Get Ready for the Start of the Year (#355, mac #96), and its undo
         // BESIDE it — never in its place — while one is held for this section.
-        menu.Items.Add(MenuItem(Plantoir.Core.Assist.StartOfYearWording.MenuItem, "\uE787",
-                                 Selecting(row, () => _ = OpenStartOfYear(course, number))));
+        var getReadyItem = MenuItem(Plantoir.Core.Assist.StartOfYearWording.MenuItem, "\uE787",
+                                    Selecting(row, () => _ = OpenStartOfYear(course, number)));
+        menu.Items.Add(getReadyItem);
+        startOfYearGroup.Add(getReadyItem);
         if (Workspace.WorkspacePath is { } undoIn
             && Plantoir.Core.Assist.StartOfYearSessionUndo.For(undoIn, course.Code, number) is not null)
-            menu.Items.Add(MenuItem(Plantoir.Core.Assist.StartOfYearWording.UndoMenuItem, "\uE7A7",
-                                     Selecting(row, () => _ = UndoStartOfYear(course, number))));
+        {
+            var undoItem = MenuItem(Plantoir.Core.Assist.StartOfYearWording.UndoMenuItem, "\uE7A7",
+                                    Selecting(row, () => _ = UndoStartOfYear(course, number)));
+            menu.Items.Add(undoItem);
+            startOfYearGroup.Add(undoItem);
+        }
+        var startOfYearNote = new MenuFlyoutItem { IsEnabled = false, Visibility = Visibility.Collapsed };
+        menu.Items.Add(startOfYearNote);
 
         menu.Items.Add(new MenuFlyoutSeparator());
 
@@ -1262,7 +1290,14 @@ public sealed partial class SidebarPane : UserControl
 
         // Read when the menu OPENS, never captured at render — the staleness
         // lesson from row 104, which cost a live debugging session.
-        menu.Opening += (_, _) => ShowReviseHold(reviseItems, sectionReviseNote, course);
+        menu.Opening += (_, _) =>
+        {
+            ShowReviseHold(reviseItems, sectionReviseNote, course);
+            string? waits = Workspace.WorkspacePath is { } folder ? CourseActivity.StartOfYearGroupWaits(folder, course.Code) : null;
+            foreach (var item in startOfYearGroup) item.IsEnabled = waits is null;
+            startOfYearNote.Text = waits ?? "";
+            startOfYearNote.Visibility = waits is null ? Visibility.Collapsed : Visibility.Visible;
+        };
         return menu;
     }
 
