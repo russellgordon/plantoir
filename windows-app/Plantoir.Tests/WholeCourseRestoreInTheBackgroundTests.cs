@@ -263,13 +263,18 @@ public sealed class WholeCourseRestoreInTheBackgroundTests : IDisposable
     /// 873-9d1f (review 3d's MEDIUM 1): the window is free while the archive is made, so the teacher may open
     /// another dialog meanwhile. Every alert the whole-course door shows (a failure, or a refusal at any of the
     /// three asks, all caught in the one <c>catch</c>; and what was kept) waits for that dialog to close and is
-    /// shown once, never dropped, as the one-section restore's does.
+    /// shown once, never dropped, as the one-section restore's does. (#912 W15: the catch's line follows W9's
+    /// AlertForARefusedRestore; this test pinned the line W9 replaced and was red since W9.)
     /// </summary>
     [Fact]
     public void EveryAlertTheDoorShowsWaitsForTheSlot()
     {
         string body = DoorBody();
-        Assert.Contains("await ShowError(BackupProblemTitle.Restoring(item.CourseCode), error.Message, waitForTheSlot: true);", body);
+        // The catch's alert is #912 W9's: its title and message come from AlertForARefusedRestore (Russell's own
+        // words for a backup that will not unpack, BackupProblemTitle.Restoring over the error's sentence otherwise),
+        // and it still waits for the slot.
+        Assert.Contains("(string title, string message) = RestoreWholeCourseWording.AlertForARefusedRestore(item.CourseCode, error);", body);
+        Assert.Contains("await ShowError(title, message, waitForTheSlot: true);", body);
         var alerts = System.Text.RegularExpressions.Regex.Matches(body, @"ShowError\((?<arguments>[^;]*)\);");
         Assert.Equal(2, alerts.Count);
         foreach (System.Text.RegularExpressions.Match alert in alerts)
