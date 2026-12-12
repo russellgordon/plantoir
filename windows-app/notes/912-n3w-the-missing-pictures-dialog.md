@@ -4,7 +4,7 @@ The Windows twin of #785 pm-3 (`windows-app/notes/785-pm3-the-missing-pictures-d
 
 ## Base
 
-`origin/issue/785-pm3-the-missing-pictures-dialog` 43e97058e (pm-3, reviewed clean). Branch `issue/912-n3w-the-missing-pictures-dialog`. Tests first d5b104fba (seams: the four constants empty, `PicturesMissingReport` with no rows); product e8687015f.
+`origin/issue/785-pm3-the-missing-pictures-dialog` 43e97058e (pm-3, reviewed clean). Branch `issue/912-n3w-the-missing-pictures-dialog`. Tests first d5b104fba (seams: the four constants empty, `PicturesMissingReport` with no rows); product e8687015f; census f664f3a5c; UI fixture e0a3ce3dc, 1b5580445.
 
 ## Mac files copied
 
@@ -26,7 +26,7 @@ Read live 2026-12-12 (alerts.json, buttons.json); lines as pm-3's notes quote th
 
 ## Runs
 
-See the hand-back; classes: `RestoreWholeCourseContractTests`, `PicturesMissingReportTests`, `WholeCourseRestoreSmallBackupTests`, `SharedMediaRestoreTests`, `ContractTests`, `NamedGapLedgerTests` and every source-scan class. UI: `PicturesMissingDialogUiTests` (under `runs/SCREEN.lock`).
+VM A, after `912-w8a-full-fetch.ps1`. Tests first d5b104fba: 7 red of 617 (the three report tests, the three contract tests, `ARestoreWithAPictureMissingShowsItAsARow`); the guards green. Head (census fix f664f3a5c, UI fixture 1b5580445): my classes plus every source-scan class, 86 classes in two filtered runs, 617 + 712 passed, 0 failed (`DialogTitleScanTests.EveryDialogIsCounted` was red until the census row). UI, under `runs/SCREEN.lock`: `PicturesMissingDialogUiTests` 1 of 1 passed at 1b5580445; `WholeCourseRestoreUiTests.ARestoreThatKeptWhatWasInTheFolderSaysWhereInTheRestoredAlert` passed (the guard: all pictures found, the restored alert as before). The UI test's fixture at d5b104fba named a section backup and is not the red proof; the red for the dialog is must-fail R3.
 
 ## Must-fail rows
 
