@@ -1224,6 +1224,69 @@
       "recomputes" : [
 
       ]
+    },
+    {
+      "action" : "addSection",
+      "files" : [
+        {
+          "after" : "---\ntitle: Loops\ncreatedSection1: 2026-09-08T07:00:00.000-0400\npublishForSection1: false\ncreatedSection2: 2026-09-08T07:00:00.000-0400\npublishForSection2: false\n---\nBody.\n",
+          "before" : "---\ntitle: Loops\ncreatedSection1: 2026-09-08T07:00:00.000-0400\npublishForSection1: false\n---\nBody.\n",
+          "path" : "courses/ICS3U/Concepts/Loops.md"
+        },
+        {
+          "after" : "{\n  \"course_code\" : \"ICS3U\",\n  \"course_name\" : \"Introduction to Computer Science\",\n  \"num_sections\" : 2,\n  \"per_section_files\" : [\n\n  ],\n  \"per_section_folders\" : [\n    \"All Classes\"\n  ],\n  \"section_numbers\" : [1,2]\n}",
+          "before" : "{\n  \"course_code\" : \"ICS3U\",\n  \"course_name\" : \"Introduction to Computer Science\",\n  \"num_sections\" : 1,\n  \"per_section_files\" : [\n\n  ],\n  \"per_section_folders\" : [\n    \"All Classes\"\n  ],\n  \"section_numbers\" : [\n    1\n  ]\n}",
+          "path" : "courses/ICS3U/course_config.json"
+        }
+      ],
+      "madeBy" : "sheet",
+      "members" : [
+        {
+          "after" : 2,
+          "before" : 1,
+          "keyPath" : [
+            "num_sections"
+          ],
+          "path" : "courses/ICS3U/course_config.json"
+        },
+        {
+          "after" : [
+            1,
+            2
+          ],
+          "before" : [
+            1
+          ],
+          "keyPath" : [
+            "section_numbers"
+          ],
+          "path" : "courses/ICS3U/course_config.json"
+        }
+      ],
+      "name" : "addSection",
+      "ops" : [
+        "editLine",
+        "editLine",
+        "editJSON",
+        "editJSON",
+        "createTree"
+      ],
+      "recomputes" : [
+
+      ],
+      "trees" : [
+        {
+          "files" : {
+            "All Classes/index.md" : "---\ntitle: All Classes\ncreated: 2026-09-08T07:00:00.000-0400\npublish: true\n---\nThis is the **All Classes** folder. Add Markdown files to this folder to build out your site.",
+            "All Classes/Unit 1, Day 1.md" : "---\ntitle: Unit 1, Day 1\npublish: true\n---\n## Agenda\n",
+            "index.md" : "---\ntitle: Grade 11 Introduction to Computer Science, Section 2\ncreated: 2026-09-08T07:00:00.000-0400\npublish: true\n---\n# Most Recent Class\n"
+          },
+          "folders" : [
+            "All Classes"
+          ],
+          "path" : "courses/ICS3U/section2"
+        }
+      ]
     }
   ]
 }

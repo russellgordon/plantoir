@@ -746,8 +746,8 @@ final class PageVisibilityReadingTests: XCTestCase {
         try Data(before.utf8).write(to: pageURL)
         XCTAssertTrue(AssistPageVisibility.publishes(in: before, forSection: 1), "The site publishes section 1")
 
-        let outcome = SectionAdder.extendFrontmatter(
-            ofPageAt: pageURL, toInclude: 2, created: "2026-09-25T07:00:00.000-0400"
+        let outcome = SectionAdderTests.extendPage(
+            at: pageURL, toInclude: 2, created: "2026-09-25T07:00:00.000-0400"
         )
         let after: String = try String(contentsOf: pageURL, encoding: .utf8)
         XCTAssertEqual(outcome, .givenKeysAndKeptHiddenBecauseUnreadable)

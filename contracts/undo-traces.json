@@ -5326,6 +5326,124 @@
       ],
       "afterUndoingAll": {"courses/ICS4U/Concepts/Recursion.md": null, "courses/ICS4U/Concepts/Loops.md": null, "courses/ICS4U/Media/one.png": null},
       "final": {"courses/ICS4U/Concepts/Recursion.md": "c989b6de4dce9e666e042ff6d8ceaf4c51d8c04bab750199fc2bb2233692b8e1", "courses/ICS4U/Concepts/Loops.md": "dfa18b6a7cacb4d689e986450c5c8c0b6e9b418ff9ce008ae0703a598b35a3c6", "courses/ICS4U/Media/one.png": "a15820b16c7daa3702ab35a523a53fbf80d4edb0d96e9fd097803c231d85fd8e"}
+    },
+    {
+      "name": "action-235",
+      "step": "addSection",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "addSection", "expect": "applied", "seq": 1, "ops": ["editLine", "editLine", "editJSON", "editJSON", "createTree"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "handEdit", "kind": "deletePage", "path": "courses/ICS3U/Concepts/Loops.md", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "changedSince", "path": "courses/ICS3U/Concepts/Loops.md", "others": 0, "droppedTheRedo": true, "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/Concepts/Loops.md": null, "courses/ICS3U/course_config.json": "7b3812e88cc1b63fb03a4a42fbbd8aeefe503542f4ef2432b1b7fa248ed87b4d", "courses/ICS3U/section2": null},
+      "final": {"courses/ICS3U/Concepts/Loops.md": null, "courses/ICS3U/course_config.json": "7b3812e88cc1b63fb03a4a42fbbd8aeefe503542f4ef2432b1b7fa248ed87b4d", "courses/ICS3U/section2": null}
+    },
+    {
+      "name": "action-236",
+      "step": "addSection",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "addSection", "expect": "applied", "seq": 1, "ops": ["editLine", "editLine", "editJSON", "editJSON", "createTree"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/Concepts/Loops.md": "86548b15054f9fc4137cdf75a240c4b73f35590cdda57cb4f915ad6f2c69ffcd", "courses/ICS3U/course_config.json": "7b3812e88cc1b63fb03a4a42fbbd8aeefe503542f4ef2432b1b7fa248ed87b4d", "courses/ICS3U/section2": null},
+      "final": {"courses/ICS3U/Concepts/Loops.md": "f4b162e5771a664e8ae7570f955bc2e6e6645e417eb6ed44a7784f8457caa183", "courses/ICS3U/course_config.json": "f6ccd5ab7dd5d1c15c1530ca1d3b7dc419474ccb3de02f9f0fc6c8e59f7eb757", "courses/ICS3U/section2": "ceabe6c60a3712e21a9f605afc721fa64399feea23597a095a8328d15b75b8b4"}
+    },
+    {
+      "name": "action-237",
+      "step": "addSection",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "addSection", "expect": "applied", "seq": 1, "ops": ["editLine", "editLine", "editJSON", "editJSON", "createTree"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/Concepts/Loops.md": "86548b15054f9fc4137cdf75a240c4b73f35590cdda57cb4f915ad6f2c69ffcd", "courses/ICS3U/course_config.json": "7b3812e88cc1b63fb03a4a42fbbd8aeefe503542f4ef2432b1b7fa248ed87b4d", "courses/ICS3U/section2": null},
+      "final": {"courses/ICS3U/Concepts/Loops.md": "f4b162e5771a664e8ae7570f955bc2e6e6645e417eb6ed44a7784f8457caa183", "courses/ICS3U/course_config.json": "f6ccd5ab7dd5d1c15c1530ca1d3b7dc419474ccb3de02f9f0fc6c8e59f7eb757", "courses/ICS3U/section2": "ceabe6c60a3712e21a9f605afc721fa64399feea23597a095a8328d15b75b8b4"}
+    },
+    {
+      "name": "action-238",
+      "step": "addSection",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "addSection", "expect": "applied", "seq": 1, "ops": ["editLine", "editLine", "editJSON", "editJSON", "createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/Concepts/Loops.md": "86548b15054f9fc4137cdf75a240c4b73f35590cdda57cb4f915ad6f2c69ffcd", "courses/ICS3U/course_config.json": "7b3812e88cc1b63fb03a4a42fbbd8aeefe503542f4ef2432b1b7fa248ed87b4d", "courses/ICS3U/section2": null},
+      "final": {"courses/ICS3U/Concepts/Loops.md": "f4b162e5771a664e8ae7570f955bc2e6e6645e417eb6ed44a7784f8457caa183", "courses/ICS3U/course_config.json": "f6ccd5ab7dd5d1c15c1530ca1d3b7dc419474ccb3de02f9f0fc6c8e59f7eb757", "courses/ICS3U/section2": "ceabe6c60a3712e21a9f605afc721fa64399feea23597a095a8328d15b75b8b4"}
+    },
+    {
+      "name": "action-239",
+      "step": "addSection",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "addSection", "expect": "applied", "seq": 1, "ops": ["editLine", "editLine", "editJSON", "editJSON", "createTree"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/Concepts/Loops.md": "86548b15054f9fc4137cdf75a240c4b73f35590cdda57cb4f915ad6f2c69ffcd", "courses/ICS3U/course_config.json": "7b3812e88cc1b63fb03a4a42fbbd8aeefe503542f4ef2432b1b7fa248ed87b4d", "courses/ICS3U/section2": null},
+      "final": {"courses/ICS3U/Concepts/Loops.md": "f4b162e5771a664e8ae7570f955bc2e6e6645e417eb6ed44a7784f8457caa183", "courses/ICS3U/course_config.json": "f6ccd5ab7dd5d1c15c1530ca1d3b7dc419474ccb3de02f9f0fc6c8e59f7eb757", "courses/ICS3U/section2": "ceabe6c60a3712e21a9f605afc721fa64399feea23597a095a8328d15b75b8b4"}
+    },
+    {
+      "name": "action-240",
+      "step": "addSection",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "addSection", "expect": "applied", "seq": 1, "ops": ["editLine", "editLine", "editJSON", "editJSON", "createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/Concepts/Loops.md": "86548b15054f9fc4137cdf75a240c4b73f35590cdda57cb4f915ad6f2c69ffcd", "courses/ICS3U/course_config.json": "7b3812e88cc1b63fb03a4a42fbbd8aeefe503542f4ef2432b1b7fa248ed87b4d", "courses/ICS3U/section2": null},
+      "final": {"courses/ICS3U/Concepts/Loops.md": "f4b162e5771a664e8ae7570f955bc2e6e6645e417eb6ed44a7784f8457caa183", "courses/ICS3U/course_config.json": "f6ccd5ab7dd5d1c15c1530ca1d3b7dc419474ccb3de02f9f0fc6c8e59f7eb757", "courses/ICS3U/section2": "ceabe6c60a3712e21a9f605afc721fa64399feea23597a095a8328d15b75b8b4"}
     }
   ]
 }

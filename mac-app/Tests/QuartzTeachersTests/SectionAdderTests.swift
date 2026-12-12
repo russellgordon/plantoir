@@ -7,6 +7,33 @@ final class SectionAdderTests: XCTestCase {
 
     // MARK: - Functions
 
+    /// `SectionAdder.extendedFrontmatter` on the page at `url`, written
+    /// back when it changed: what adding a section does to one course-level
+    /// page, which since #899 U4d-2 the step writes.
+    @MainActor
+    @discardableResult
+    static func extendPage(at url: URL, toInclude sectionNumber: Int, created: String) -> SectionAdder.PageOutcome {
+        guard let read = try? Data(contentsOf: url), let text = SectionAdder.text(of: read),
+              let extended = SectionAdder.extendedFrontmatter(of: text, toInclude: sectionNumber, created: created) else {
+            return .untouched
+        }
+        try? Data(extended.text.utf8).write(to: url)
+        return extended.outcome
+    }
+
+    /// `SectionAdder.replicatedMarkdown` written to `destinationURL`: one
+    /// sibling page as the new section holds it.
+    @MainActor
+    static func replicate(
+        from sourceURL: URL, to destinationURL: URL, relativePath: String,
+        course: Course, sectionNumber: Int, created: String
+    ) throws {
+        let bytes: Data = try SectionAdder.replicatedMarkdown(
+            from: sourceURL, relativePath: relativePath, course: course, sectionNumber: sectionNumber, created: created
+        )
+        try bytes.write(to: destinationURL)
+    }
+
     /// A working folder holding one course with sections 1 and 3 — a gap on
     /// purpose, since a teacher's section numbers need not be contiguous.
     @MainActor
@@ -683,8 +710,8 @@ final class SectionAdderTests: XCTestCase {
         let pageURL: URL = folder.appendingPathComponent("Loops.md")
         try Data(before.utf8).write(to: pageURL)
 
-        SectionAdder.extendFrontmatter(
-            ofPageAt: pageURL, toInclude: 2, created: "2026-09-25T07:00:00.000-0400"
+        SectionAdderTests.extendPage(
+            at: pageURL, toInclude: 2, created: "2026-09-25T07:00:00.000-0400"
         )
 
         let written: Data = try Data(contentsOf: pageURL)
@@ -764,7 +791,7 @@ final class SectionAdderTests: XCTestCase {
         try Data(source.utf8).write(to: sourceURL)
         let destinationURL: URL = root.appendingPathComponent("copied-index.md")
 
-        try SectionAdder.replicateMarkdownFile(
+        try SectionAdderTests.replicate(
             from: sourceURL, to: destinationURL, relativePath: "index.md",
             course: course, sectionNumber: 2, created: "2026-09-25T07:00:00.000-0400"
         )
@@ -788,7 +815,7 @@ final class SectionAdderTests: XCTestCase {
         try Data(source.utf8).write(to: sourceURL)
         let destinationURL: URL = root.appendingPathComponent("copied-index.md")
 
-        try SectionAdder.replicateMarkdownFile(
+        try SectionAdderTests.replicate(
             from: sourceURL, to: destinationURL, relativePath: "index.md",
             course: course, sectionNumber: 2, created: "2026-09-25T07:00:00.000-0400"
         )
@@ -912,7 +939,7 @@ final class SectionAdderTests: XCTestCase {
         try Data(source.utf8).write(to: sourceURL)
         let destinationURL: URL = root.appendingPathComponent("copied-index.md")
 
-        try SectionAdder.replicateMarkdownFile(
+        try SectionAdderTests.replicate(
             from: sourceURL, to: destinationURL, relativePath: "index.md",
             course: course, sectionNumber: 2, created: "2026-09-25T07:00:00.000-0400"
         )

@@ -178,7 +178,6 @@ final class UndoWriterScanTests: XCTestCase {
         "Models/ScheduledPublishOutcome.swift": (5, "notAStep: a scheduled run's outcome record, a world record"),
         "Models/ScheduledPublishWatcher.swift": (1, "notAStep: a scheduled run's outcome record, a world record"),
         "Models/ScheduledRunFolderRefresh.swift": (4, "notAStep: a deploy set for later refreshing its folder's launchers (rulings 17 and 18), outside every course"),
-        "Models/SectionAdder.swift": (13, "waitsFor: U4"),
         "Models/SectionProblems.swift": (2, "notAStep: folder-problem acknowledgements (plan 7: not steps)"),
         "Models/SectionPublishState.swift": (2, "notAStep: the site markers, written by a deploy (rulings 17 and 18) and read by undo.rule.deployed"),
         "Models/SetUp/AssistantSetUp.swift": (3, "notAStep: setting up an outside assistant, outside every course (held question M8, as AssistantSetUpCentre)"),

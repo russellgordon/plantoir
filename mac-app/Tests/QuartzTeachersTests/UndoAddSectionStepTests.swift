@@ -174,6 +174,22 @@ final class UndoAddSectionStepTests: XCTestCase {
         return result
     }
 
+    /// The pages the step changes in place, each once: a page whose
+    /// front matter alone changes is recorded as `editLine` ops, one per
+    /// entry, and any other as one `writeFile` (the door's own rule,
+    /// `JournaledWrite.ops(for:)`).
+    func pagesChanged(in record: UndoStepRecord) -> [String] {
+        var result: [String] = []
+        for op in record.step.ops where op.knownKind == .editLine || op.knownKind == .writeFile {
+            let path: String = op.path ?? ""
+            if !result.contains(path) {
+                result.append(path)
+            }
+        }
+        result.sort()
+        return result
+    }
+
     /// The key paths of the `editJSON` ops, joined by dots.
     func editedKeys(in record: UndoStepRecord) -> [String] {
         var result: [String] = []
@@ -256,7 +272,8 @@ final class UndoAddSectionStepTests: XCTestCase {
     /// 1. Section 2 added beside section 1: ONE step, made by the sheet as
     /// `addSection`, holding the course: one `createTree` at the section's
     /// folder whose listing is exactly what today's code makes (written out
-    /// here), one `writeFile` for the course-level page given keys, and the
+    /// here), the course-level page given keys (its two new entries, as
+    /// `editLine` ops), and the
     /// settings' `section_numbers` as `editJSON`; the trail line after it.
     /// MUST FAIL with the settings written by `configuration.write(to:)`.
     func testAddSectionIsOneStep() throws {
@@ -270,7 +287,7 @@ final class UndoAddSectionStepTests: XCTestCase {
         XCTAssertEqual(record.step.course, "ICS3U")
         XCTAssertEqual(record.step.holds, "course")
         XCTAssertEqual(paths(of: .createTree, in: record), ["courses/ICS3U/section2"])
-        XCTAssertEqual(paths(of: .writeFile, in: record), ["courses/ICS3U/Concepts/Loops.md"])
+        XCTAssertEqual(pagesChanged(in: record), ["courses/ICS3U/Concepts/Loops.md"])
         XCTAssertTrue(
             editedKeys(in: record).contains("courses/ICS3U/course_config.json section_numbers"),
             "\(editedKeys(in: record))"
@@ -365,7 +382,10 @@ final class UndoAddSectionStepTests: XCTestCase {
     // MARK: - 4: a page changed after the plan
 
     /// 4. A course-level page changed by another program after the plan
-    /// read it and before the step: nothing changed anywhere (no section
+    /// read it and before the step, in a way the step's own change meets
+    /// (it gave the page a section 2 date of its own, as another window
+    /// adding the same section would, and edited the body): nothing
+    /// changed anywhere (no section
     /// folder, no keys, the settings as they were), no step applied, no
     /// trail line. MUST FAIL with the folder made before the step, with the
     /// page planned by `write(_:to:)` (which reads its before only when it
@@ -375,7 +395,7 @@ final class UndoAddSectionStepTests: XCTestCase {
         let course: Course = try buildCourse()
         let configBefore: Data = try Data(contentsOf: configURL)
         let theirs: String = "---\ntitle: Loops\ncreatedSection1: 2026-09-08T07:00:00.000-0400\n"
-            + "publishForSection1: true\n---\nTheir edit.\n"
+            + "publishForSection1: false\ncreatedSection2: 2026-09-30T07:00:00.000-0400\n---\nTheir edit.\n"
         let loops: URL = loopsURL
         SectionAdder.afterThePlanIsRead = {
             try? Data(theirs.utf8).write(to: loops)
@@ -426,7 +446,16 @@ final class UndoAddSectionStepTests: XCTestCase {
         undo()
         let undone: (folders: [String], files: [String: Data]) = tree(at: courseURL)
         XCTAssertEqual(undone.folders, before.folders, "Undo did not leave the course's folders as they were")
-        XCTAssertEqual(undone.files, before.files, "Undo did not leave the course's files as they were")
+        var undoneFiles: [String: Data] = undone.files
+        var beforeFiles: [String: Data] = before.files
+        let undoneSettings: Data? = undoneFiles.removeValue(forKey: "course_config.json")
+        let beforeSettings: Data? = beforeFiles.removeValue(forKey: "course_config.json")
+        XCTAssertEqual(undoneFiles, beforeFiles, "Undo did not leave the course's files as they were")
+        // The settings by value: Undo moves each member back by the door's
+        // member rule, which writes a value compactly (U4a).
+        let undoneValues: NSDictionary? = try JSONSerialization.jsonObject(with: undoneSettings ?? Data()) as? NSDictionary
+        let beforeValues: NSDictionary? = try JSONSerialization.jsonObject(with: beforeSettings ?? Data()) as? NSDictionary
+        XCTAssertEqual(undoneValues, beforeValues, "Undo did not leave the settings as they were")
         redo()
         let redone: (folders: [String], files: [String: Data]) = tree(at: courseURL)
         XCTAssertEqual(redone.folders, added.folders)
@@ -448,8 +477,7 @@ final class UndoAddSectionStepTests: XCTestCase {
 
         let record: UndoStepRecord = try theOneStep()
         XCTAssertEqual(
-            paths(of: .writeFile, in: record).sorted(),
-            ["courses/ICS3U/Concepts/Held.md", "courses/ICS3U/Concepts/Loops.md"]
+            pagesChanged(in: record), ["courses/ICS3U/Concepts/Held.md", "courses/ICS3U/Concepts/Loops.md"]
         )
         XCTAssertEqual(
             try String(contentsOf: courseURL.appendingPathComponent("Concepts/Plain.md"), encoding: .utf8),

@@ -233,7 +233,7 @@ final class CourseManagementContractTests: XCTestCase {
             let pageURL: URL = folder.appendingPathComponent("Loops.md")
             try Data(before.utf8).write(to: pageURL)
 
-            SectionAdder.extendFrontmatter(ofPageAt: pageURL, toInclude: newSection, created: created)
+            SectionAdderTests.extendPage(at: pageURL, toInclude: newSection, created: created)
 
             let written: Data = try Data(contentsOf: pageURL)
             XCTAssertEqual(

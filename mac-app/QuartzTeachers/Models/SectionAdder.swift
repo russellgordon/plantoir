@@ -51,10 +51,15 @@ enum SectionAdder {
 
     // MARK: - Functions
 
-    /// Adds one section: scaffolds its folder and adds its number to the
-    /// course's settings, keeping the numbers in order. Nothing is ever
-    /// written over — a folder already at the destination stops the add,
-    /// because whatever is in the way may be newer work.
+    /// Adds one section as ONE step on the Undo list (#899 U4d-2), planned
+    /// whole before anything is written: the section's folder one made
+    /// folder (`makeTree`) holding every folder and file, each course-level
+    /// page given the new section's keys a write planned from the text read
+    /// here, and the section's number in the course's settings, kept in
+    /// order, one `editJSON`. Nothing is ever written over — a folder
+    /// already at the destination stops the add before anything is
+    /// planned, because whatever is in the way may be newer work — and a
+    /// step the door refuses changes nothing at all.
     static func addSection(_ sectionNumber: Int, to course: Course, created: String = timestamp()) throws {
         // Adding a section re-runs the course setup, which rewrites the
         // course's folders. A course kept for reference does not gain one.
@@ -65,13 +70,15 @@ enum SectionAdder {
             throw Problem.sectionAlreadyListed(course.code, sectionNumber)
         }
 
-        let fileManager: FileManager = FileManager.default
         let sectionURL: URL = course.sectionDirectoryURL(forSection: sectionNumber)
-        if fileManager.fileExists(atPath: sectionURL.path) {
+        if FileManager.default.fileExists(atPath: sectionURL.path) {
             throw Problem.folderInTheWay(course.code, sectionNumber)
         }
 
-        try fileManager.createDirectory(at: sectionURL, withIntermediateDirectories: true)
+        // The new section's folder, every byte in memory: its sibling's
+        // tree where there is one, then the templates for what is missing.
+        var folders: [String] = []
+        var files: [String: Data] = [:]
 
         // A new section should behave like the sections beside it — the same
         // pages published, the same pages held back, the same display flags,
@@ -80,75 +87,18 @@ enum SectionAdder {
         if let siblingURL = lowestExistingSiblingSectionURL(in: course) {
             try replicateSiblingSection(
                 from: siblingURL,
-                to: sectionURL,
                 course: course,
                 sectionNumber: sectionNumber,
-                created: created
+                created: created,
+                folders: &folders,
+                files: &files
             )
         }
 
         // Ensure the landing page and any configured per-section folders and
         // files exist, falling back to templates if there was no sibling or
         // if the sibling was missing them.
-        let indexURL: URL = sectionURL.appendingPathComponent("index.md")
-        if !fileManager.fileExists(atPath: indexURL.path) {
-            let indexFrontmatter: String = scaffoldFrontmatter(
-                sibling: siblingFile(named: "index.md", in: course),
-                replacingTitleWith: sectionTitle(for: course, sectionNumber: sectionNumber),
-                created: created
-            )
-            let indexBody: String = """
-            ---
-            \(indexFrontmatter)
-            ---
-            """
-            try indexBody.write(to: indexURL, atomically: true, encoding: .utf8)
-        }
-
-        for folderName in course.configuration.perSectionFolders {
-            let folderURL: URL = sectionURL.appendingPathComponent(folderName)
-            try fileManager.createDirectory(at: folderURL, withIntermediateDirectories: true)
-            let folderIndexURL: URL = folderURL.appendingPathComponent("index.md")
-            if !fileManager.fileExists(atPath: folderIndexURL.path) {
-                let folderFrontmatter: String = scaffoldFrontmatter(
-                    sibling: siblingFile(named: "\(folderName)/index.md", in: course),
-                    replacingTitleWith: nil,
-                    fallbackTitle: folderName,
-                    created: created
-                )
-                let folderIndex: String = """
-                ---
-                \(folderFrontmatter)
-                ---
-                This is the **\(folderName)** folder. Add Markdown files to this folder to build out your site.
-                """
-                try folderIndex.write(to: folderIndexURL, atomically: true, encoding: .utf8)
-            }
-        }
-
-        for fileName in course.configuration.perSectionFiles {
-            let fileURL: URL = sectionURL.appendingPathComponent(fileName)
-            if !fileManager.fileExists(atPath: fileURL.path) {
-                let isUnpublished: Bool = SectionAdder.unpublishedFileNames.contains(fileName)
-                let fileFrontmatter: String = scaffoldFrontmatter(
-                    sibling: siblingFile(named: fileName, in: course),
-                    replacingTitleWith: nil,
-                    fallbackTitle: fileName.replacingOccurrences(of: ".md", with: ""),
-                    fallbackIsDraft: isUnpublished,
-                    created: created
-                )
-                let bodyText: String = isUnpublished
-                    ? "This is the per-section file **\(fileName)**. It is marked `publish: false`, so it stays out of the built site — a private place for your own notes."
-                    : "This is the per-section file **\(fileName)**."
-                let fileBody: String = """
-                ---
-                \(fileFrontmatter)
-                ---
-                \(bodyText)
-                """
-                try fileBody.write(to: fileURL, atomically: true, encoding: .utf8)
-            }
-        }
+        addTemplates(to: &folders, files: &files, course: course, sectionNumber: sectionNumber, created: created)
 
         // Course-level pages are shared by every section, but each section
         // decides for itself when a page appeared and whether it is
@@ -156,27 +106,49 @@ enum SectionAdder {
         // for. A page that has those keys for the existing sections needs a
         // pair for this one too, or the new section builds it with no date
         // and no publishing state at all.
-        let extended: (givenKeys: Int, keptHiddenUnreadable: Int) = extendCourseLevelPages(
-            in: course, toInclude: sectionNumber, created: created
+        let ownPages: (givenKeys: Int, keptHiddenUnreadable: Int) = extendNewSectionPages(
+            in: &files, course: course, toInclude: sectionNumber, created: created
         )
+        let courseLevel: CourseLevelPlan = planCourseLevelPages(in: course, toInclude: sectionNumber, created: created)
 
-        // Only once the folder is safely in place does the section join the
-        // course's settings — the same order restore uses, so a failure
-        // partway never leaves the settings pointing at nothing.
+        SectionAdder.afterThePlanIsRead?()
+
+        let step: JournaledStep = JournaledStep(
+            course: course, section: sectionNumber, maker: UndoStepMaker.sheet("addSection"), holds: "course"
+        )
+        step.makeTree(at: sectionURL, folders: folders, files: files)
+        for page in courseLevel.pages {
+            step.write(page.rewritten, to: page.url, plannedFrom: page.read)
+        }
+
+        // The section joins the course's settings in the same step as its
+        // folder, so the settings never point at a section that is not there.
+        let previousValues: [String: Any] = course.configuration.values
         var numbers: [Int] = course.sectionNumbers
         numbers.append(sectionNumber)
         numbers.sort()
         course.configuration.setSectionNumbers(numbers)
-        try course.configuration.write(to: course.configFileURL)
+        let planned: CourseConfiguration.PlannedWrite
+        do {
+            planned = try course.configuration.planWrite(to: course.configFileURL, into: step)
+            try step.make()
+        } catch {
+            // Nothing landed, so the course's own copy keeps the sections
+            // it had.
+            course.configuration.values = previousValues
+            throw error
+        }
+        course.configuration.finishWrite(planned)
 
         // Rule 5: this writes into pages the teacher never opened, so the
-        // trail says it happened and how many — never which.
+        // trail says it happened and how many — never which. Written after
+        // the step, only for a section that landed (#899 U4c-7's order).
         ActivityTrail.note(
             .sectionAdded,
             SectionAdder.trailLine(
                 sectionNumber: sectionNumber,
-                pagesGivenKeys: extended.givenKeys,
-                pagesKeptHiddenUnreadable: extended.keptHiddenUnreadable
+                pagesGivenKeys: ownPages.givenKeys + courseLevel.givenKeys,
+                pagesKeptHiddenUnreadable: ownPages.keptHiddenUnreadable + courseLevel.keptHiddenUnreadable
             ),
             course: course.code,
             section: sectionNumber
@@ -217,16 +189,19 @@ enum SectionAdder {
         return nil
     }
 
-    /// Recursively copies all directories and files from an existing sibling
-    /// section into the new section's folder, adapting markdown frontmatter
-    /// (title for index.md, refreshed created dates for top-level files) while
-    /// preserving all body text, lesson notes, and frontmatter flags.
+    /// Reads every directory and file of an existing sibling section into
+    /// the new section's tree (`folders`, and `files` by path inside the
+    /// section), adapting markdown frontmatter (title for index.md,
+    /// refreshed created dates for top-level files) while preserving all
+    /// body text, lesson notes, and frontmatter flags. Writes nothing: the
+    /// tree is made by the step (#899 U4d-2).
     static func replicateSiblingSection(
         from siblingURL: URL,
-        to destinationURL: URL,
         course: Course,
         sectionNumber: Int,
-        created: String
+        created: String,
+        folders: inout [String],
+        files: inout [String: Data]
     ) throws {
         let fileManager: FileManager = FileManager.default
         guard let enumerator = fileManager.enumerator(
@@ -253,50 +228,152 @@ enum SectionAdder {
                 continue
             }
 
-            let targetURL: URL = destinationURL.appendingPathComponent(relativePath)
             let resourceValues = try? itemURL.resourceValues(forKeys: [.isDirectoryKey])
             let isDirectory: Bool = resourceValues?.isDirectory ?? false
 
             if isDirectory {
-                try fileManager.createDirectory(at: targetURL, withIntermediateDirectories: true)
+                addFolder(relativePath, to: &folders)
             } else {
-                try fileManager.createDirectory(at: targetURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                addFolder(parentPath(of: relativePath), to: &folders)
                 if itemURL.pathExtension == "md" {
-                    try replicateMarkdownFile(
+                    files[relativePath] = try replicatedMarkdown(
                         from: itemURL,
-                        to: targetURL,
                         relativePath: relativePath,
                         course: course,
                         sectionNumber: sectionNumber,
                         created: created
                     )
                 } else {
-                    try fileManager.copyItem(at: itemURL, to: targetURL)
+                    files[relativePath] = try Data(contentsOf: itemURL)
                 }
             }
         }
     }
 
-    /// Replicates a single markdown file from a sibling section to the new section.
-    /// Title is recomputed for the landing page (`index.md`), `created:` is freshened
-    /// for top-level files (`index.md` and `perSectionFiles`), and all other metadata
-    /// and body content are preserved verbatim.
-    static func replicateMarkdownFile(
+    /// The landing page and every configured per-section folder and file,
+    /// added to the tree from their templates only where the tree has no
+    /// file at that path (where the sibling lacked them, or there was no
+    /// sibling).
+    static func addTemplates(
+        to folders: inout [String],
+        files: inout [String: Data],
+        course: Course,
+        sectionNumber: Int,
+        created: String
+    ) {
+        if files["index.md"] == nil {
+            let indexFrontmatter: String = scaffoldFrontmatter(
+                sibling: siblingFile(named: "index.md", in: course),
+                replacingTitleWith: sectionTitle(for: course, sectionNumber: sectionNumber),
+                created: created
+            )
+            let indexBody: String = """
+            ---
+            \(indexFrontmatter)
+            ---
+            """
+            files["index.md"] = Data(indexBody.utf8)
+        }
+
+        for folderName in course.configuration.perSectionFolders {
+            addFolder(folderName, to: &folders)
+            let folderIndexPath: String = folderName + "/index.md"
+            if files[folderIndexPath] == nil {
+                let folderFrontmatter: String = scaffoldFrontmatter(
+                    sibling: siblingFile(named: "\(folderName)/index.md", in: course),
+                    replacingTitleWith: nil,
+                    fallbackTitle: folderName,
+                    created: created
+                )
+                let folderIndex: String = """
+                ---
+                \(folderFrontmatter)
+                ---
+                This is the **\(folderName)** folder. Add Markdown files to this folder to build out your site.
+                """
+                files[folderIndexPath] = Data(folderIndex.utf8)
+            }
+        }
+
+        for fileName in course.configuration.perSectionFiles {
+            if files[fileName] == nil {
+                addFolder(parentPath(of: fileName), to: &folders)
+                let isUnpublished: Bool = SectionAdder.unpublishedFileNames.contains(fileName)
+                let fileFrontmatter: String = scaffoldFrontmatter(
+                    sibling: siblingFile(named: fileName, in: course),
+                    replacingTitleWith: nil,
+                    fallbackTitle: fileName.replacingOccurrences(of: ".md", with: ""),
+                    fallbackIsDraft: isUnpublished,
+                    created: created
+                )
+                let bodyText: String = isUnpublished
+                    ? "This is the per-section file **\(fileName)**. It is marked `publish: false`, so it stays out of the built site — a private place for your own notes."
+                    : "This is the per-section file **\(fileName)**."
+                let fileBody: String = """
+                ---
+                \(fileFrontmatter)
+                ---
+                \(bodyText)
+                """
+                files[fileName] = Data(fileBody.utf8)
+            }
+        }
+    }
+
+    /// Adds a folder, and every folder above it inside the tree, to the
+    /// tree's folders once each. An empty path is the tree itself.
+    static func addFolder(_ path: String, to folders: inout [String]) {
+        if path.isEmpty {
+            return
+        }
+        var walked: String = ""
+        for part in path.split(separator: "/") {
+            walked = walked.isEmpty ? String(part) : walked + "/" + String(part)
+            if !folders.contains(walked) {
+                folders.append(walked)
+            }
+        }
+    }
+
+    /// A page's bytes as text, read the way `String(contentsOf:encoding:)`
+    /// reads them (a leading byte-order mark dropped), or nil when they are
+    /// not UTF-8.
+    static func text(of data: Data) -> String? {
+        let byteOrderMark: Data = Data([0xEF, 0xBB, 0xBF])
+        if data.starts(with: byteOrderMark) {
+            return String(data: data.dropFirst(byteOrderMark.count), encoding: .utf8)
+        }
+        return String(data: data, encoding: .utf8)
+    }
+
+    /// The folder a path inside the tree sits in, or "" at its top.
+    static func parentPath(of path: String) -> String {
+        guard let slash = path.lastIndex(of: "/") else {
+            return ""
+        }
+        return String(path[path.startIndex..<slash])
+    }
+
+    /// A single markdown file from a sibling section, as the new section
+    /// holds it. Title is recomputed for the landing page (`index.md`),
+    /// `created:` is freshened for top-level files (`index.md` and
+    /// `perSectionFiles`), and all other metadata and body content are
+    /// preserved verbatim. A file that cannot be read as text keeps its
+    /// bytes as they are.
+    static func replicatedMarkdown(
         from sourceURL: URL,
-        to destinationURL: URL,
         relativePath: String,
         course: Course,
         sectionNumber: Int,
         created: String
-    ) throws {
-        guard let text = try? String(contentsOf: sourceURL, encoding: .utf8) else {
-            try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
-            return
+    ) throws -> Data {
+        let read: Data = try Data(contentsOf: sourceURL)
+        guard let text = SectionAdder.text(of: read) else {
+            return read
         }
 
         guard let block = PageFrontmatter.block(in: text) else {
-            try text.write(to: destinationURL, atomically: true, encoding: .utf8)
-            return
+            return Data(text.utf8)
         }
 
         let isRootIndex: Bool = relativePath == "index.md"
@@ -305,7 +382,7 @@ enum SectionAdder {
         // Edited in place, line by line, INSIDE the block: the fence the
         // teacher typed, anything before it and the whole body are never
         // rebuilt, so none of them can be rebuilt wrongly. See
-        // `extendFrontmatter` for what rebuilding them cost.
+        // `extendedFrontmatter` for what rebuilding them cost.
         //
         // A replaced key takes the lines below it that were part of its old
         // value (GitHub #199) — `PageFrontmatter.replacingKeyLine`, which also
@@ -334,7 +411,21 @@ enum SectionAdder {
             position -= 1
         }
         let rewritten: String = allLines.joined(separator: "\n")
-        try rewritten.write(to: destinationURL, atomically: true, encoding: .utf8)
+        return Data(rewritten.utf8)
+    }
+
+    /// The course-level pages Add Section changes, each with the bytes it
+    /// was planned from and the bytes it will hold, and the counts the
+    /// trail reports.
+    struct CourseLevelPlan {
+
+        // MARK: - Stored properties
+
+        var pages: [(url: URL, read: Data, rewritten: Data)] = []
+
+        var givenKeys: Int = 0
+
+        var keptHiddenUnreadable: Int = 0
     }
 
     /// Every markdown page at the course level — the shared folders and
@@ -348,12 +439,15 @@ enum SectionAdder {
     /// Pages with no per-section keys are left alone — a plain `created:`
     /// already applies to every section, including this one.
     ///
-    /// Returns how many pages were given keys, and how many of those were
-    /// kept hidden because their setting could not be read, for the trail.
-    @discardableResult
-    static func extendCourseLevelPages(
+    /// Writes nothing (#899 U4d-2): each page to change is returned with the
+    /// bytes read now, which the step is planned from, so a page another
+    /// program changes before the step is made refuses it. Counts how many
+    /// pages were given keys, and how many of those were kept hidden
+    /// because their setting could not be read, for the trail.
+    static func planCourseLevelPages(
         in course: Course, toInclude sectionNumber: Int, created: String
-    ) -> (givenKeys: Int, keptHiddenUnreadable: Int) {
+    ) -> CourseLevelPlan {
+        var plan: CourseLevelPlan = CourseLevelPlan()
         var sectionFolderNames: Set<String> = Set<String>()
         for number in course.sectionNumbers {
             sectionFolderNames.insert("section\(number)")
@@ -362,10 +456,8 @@ enum SectionAdder {
         guard let enumerator = fileManager.enumerator(
             at: course.directoryURL, includingPropertiesForKeys: nil
         ) else {
-            return (0, 0)
+            return plan
         }
-        var pagesGivenKeys: Int = 0
-        var pagesKeptHiddenUnreadable: Int = 0
         while let entry = enumerator.nextObject() as? URL {
             if sectionFolderNames.contains(entry.lastPathComponent) {
                 enumerator.skipDescendants()
@@ -374,33 +466,81 @@ enum SectionAdder {
             if entry.pathExtension != "md" {
                 continue
             }
-            switch extendFrontmatter(ofPageAt: entry, toInclude: sectionNumber, created: created) {
-            case .untouched:
-                break
-            case .givenKeys:
-                pagesGivenKeys += 1
-            case .givenKeysAndKeptHiddenBecauseUnreadable:
-                pagesGivenKeys += 1
-                pagesKeptHiddenUnreadable += 1
+            guard let read = try? Data(contentsOf: entry), let text = SectionAdder.text(of: read) else {
+                continue
+            }
+            let extended: (text: String, outcome: PageOutcome)? = extendedFrontmatter(
+                of: text, toInclude: sectionNumber, created: created
+            )
+            guard let extended else {
+                continue
+            }
+            plan.pages.append((url: entry, read: read, rewritten: Data(extended.text.utf8)))
+            plan.givenKeys += 1
+            if extended.outcome == .givenKeysAndKeptHiddenBecauseUnreadable {
+                plan.keptHiddenUnreadable += 1
             }
         }
-        return (pagesGivenKeys, pagesKeptHiddenUnreadable)
+        return plan
     }
 
-    /// One page's frontmatter, given a pair for the new section. Only the
-    /// frontmatter block is read: a `publish: false` shown inside a fenced code
-    /// block further down the page is documentation, not metadata.
-    ///
-    /// Says what it did, for the trail.
-    @discardableResult
-    static func extendFrontmatter(ofPageAt url: URL, toInclude sectionNumber: Int, created: String) -> PageOutcome {
-        guard let text = try? String(contentsOf: url, encoding: .utf8),
-              let block = PageFrontmatter.block(in: text) else {
-            return .untouched
+    /// The new section's own pages given the pair too, in the tree before
+    /// it is made: today's walk of the course's pages ran once the new
+    /// folder was on disk, and the new section's folder is not among the
+    /// folders it passed over, so a page copied from the sibling that
+    /// carries per-section keys was given the new section's pair as well.
+    /// Kept exactly, with its count on the trail.
+    static func extendNewSectionPages(
+        in files: inout [String: Data], course: Course, toInclude sectionNumber: Int, created: String
+    ) -> (givenKeys: Int, keptHiddenUnreadable: Int) {
+        var sectionFolderNames: Set<String> = Set<String>()
+        for number in course.sectionNumbers {
+            sectionFolderNames.insert("section\(number)")
+        }
+        var paths: [String] = []
+        for (path, _) in files {
+            paths.append(path)
+        }
+        var givenKeys: Int = 0
+        var keptHiddenUnreadable: Int = 0
+        for path in paths {
+            var passedOver: Bool = false
+            for part in path.split(separator: "/") where sectionFolderNames.contains(String(part)) {
+                passedOver = true
+            }
+            if passedOver || URL(fileURLWithPath: path).pathExtension != "md" {
+                continue
+            }
+            guard let data = files[path], let text = SectionAdder.text(of: data) else {
+                continue
+            }
+            guard let extended = extendedFrontmatter(of: text, toInclude: sectionNumber, created: created) else {
+                continue
+            }
+            files[path] = Data(extended.text.utf8)
+            givenKeys += 1
+            if extended.outcome == .givenKeysAndKeptHiddenBecauseUnreadable {
+                keptHiddenUnreadable += 1
+            }
+        }
+        return (givenKeys, keptHiddenUnreadable)
+    }
+
+    /// One page's text, given a pair for the new section, and what that
+    /// did, for the trail; nil when the page is left as it is (no
+    /// frontmatter, no per-section keys, or the new section's keys already
+    /// there). Only the frontmatter block is read: a `publish: false` shown
+    /// inside a fenced code block further down the page is documentation,
+    /// not metadata.
+    static func extendedFrontmatter(
+        of text: String, toInclude sectionNumber: Int, created: String
+    ) -> (text: String, outcome: PageOutcome)? {
+        guard let block = PageFrontmatter.block(in: text) else {
+            return nil
         }
         let lines: [String] = block.lines
         if alreadyHasKeys(for: sectionNumber, in: lines) {
-            return .untouched
+            return nil
         }
 
         var lowestSection: Int? = nil
@@ -413,7 +553,7 @@ enum SectionAdder {
             }
         }
         guard let source = lowestSection else {
-            return .untouched
+            return nil
         }
 
         var addition: [String] = ["createdSection\(sectionNumber): \(created)"]
@@ -435,7 +575,7 @@ enum SectionAdder {
             lastKeyIndex = index
         }
         if lastKeyIndex < 0 {
-            return .untouched
+            return nil
         }
 
         // Spliced in by LINE, at the position the shared finder reported —
@@ -476,15 +616,10 @@ enum SectionAdder {
             insertAt += 1
         }
         let rewritten: String = allLines.joined(separator: "\n")
-        do {
-            try rewritten.write(to: url, atomically: true, encoding: .utf8)
-        } catch {
-            return .untouched
-        }
         if reading.couldBeRead {
-            return .givenKeys
+            return (rewritten, .givenKeys)
         }
-        return .givenKeysAndKeptHiddenBecauseUnreadable
+        return (rewritten, .givenKeysAndKeptHiddenBecauseUnreadable)
     }
 
     /// Whether a per-section key's line has nothing after its colon — the one
