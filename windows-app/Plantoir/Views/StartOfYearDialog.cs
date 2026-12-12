@@ -95,6 +95,7 @@ public static class StartOfYearDialog
                 dialog.IsPrimaryButtonEnabled = false;
                 goIsRunning = true;
                 CancelIsEnabled(dialog, false);
+                ShowThatGoIsWorking(dialog);
                 try
                 {
                     (string? Said, StartOfYearStoppedPartWay? Stop) gone = await Task.Run(() => GoAndSayWhereItStopped(folder, course, section, workspace, proposal));
@@ -193,6 +194,35 @@ public static class StartOfYearDialog
     private static void CancelIsEnabled(ContentDialog dialog, bool enabled)
     {
         if (DialogButtons.TemplatePart(dialog, "CloseButton") is Control close) close.IsEnabled = enabled;
+    }
+
+    /// <summary>
+    /// While Go runs, a spinning wheel in place of the sheet's content (#912 W14's review,
+    /// MEDIUM): the mac's <c>.working</c> stage shows a <c>ProgressView()</c> there
+    /// (<c>StartOfYearSheet.swift</c> 503 to 505). The real indeterminate ProgressRing the
+    /// Rename folder sheet shows, centred in the space the content had, so the sheet keeps its
+    /// size. The mac's wheel has no label, so this one is given no name (parked as a question
+    /// for Russell). Go then closes the sheet, or <see cref="ShowTheOffer"/> replaces the wheel.
+    /// </summary>
+    private static void ShowThatGoIsWorking(ContentDialog dialog)
+    {
+        var wheel = new ProgressRing
+        {
+            IsActive = true,
+            Width = 32,
+            Height = 32,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        AutomationProperties.SetAutomationId(wheel, "startOfYearWorking");
+        var space = new Grid();
+        if (dialog.Content is FrameworkElement shown && shown.ActualWidth > 0 && shown.ActualHeight > 0)
+        {
+            space.Width = shown.ActualWidth;
+            space.Height = shown.ActualHeight;
+        }
+        space.Children.Add(wheel);
+        dialog.Content = space;
     }
 
     /// <summary><see cref="Go"/>, with its part-way stop returned beside what to say, so it can run inside <c>Task.Run</c>.</summary>
