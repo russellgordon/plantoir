@@ -30,7 +30,7 @@ final class NextClassTests: XCTestCase {
 
         // MARK: - Functions
 
-        func rebuildPreview(course: Course, sectionNumber: Int) async -> AssistSiteWorkResult {
+        func rebuildPreview(course: Course, sectionNumber: Int, maker: UndoStepMaker) async -> AssistSiteWorkResult {
             previewRebuilds += 1
             return AssistSiteWorkResult(succeeded: true, message: "Rebuilt the preview.")
         }

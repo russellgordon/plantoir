@@ -149,10 +149,12 @@ final class UndoPreviewFoundFoldersStepTests: XCTestCase {
         return UndoJournal(folderURL: listFolder)
     }
 
+    /// The steps that landed: closed applied. A step the door refused when
+    /// it was made stays on the list closed otherwise, and is not counted.
     func steps() throws -> [UndoStepRecord] {
         let fold: UndoFold = try journal().read()
         var records: [UndoStepRecord] = []
-        for (_, record) in fold.records {
+        for (_, record) in fold.records where record.phase == .done {
             records.append(record)
         }
         return records
@@ -333,7 +335,11 @@ final class UndoPreviewFoundFoldersStepTests: XCTestCase {
         let draftsAfter: Data = try bytes(at: "section1/Drafts/index.md")
 
         undo()
-        XCTAssertEqual(try bytes(at: "course_config.json"), settingsBefore)
+        // The settings by value: an `editJSON` is undone member by member,
+        // and a member that was absent is taken out again (U4d-4 review,
+        // LOW 2: members, not bytes). The pages byte for byte.
+        let valuesBefore: NSDictionary = try XCTUnwrap(try JSONSerialization.jsonObject(with: settingsBefore) as? NSDictionary)
+        XCTAssertEqual(try settingsValues() as NSDictionary, valuesBefore)
         XCTAssertEqual(try bytes(at: "Old Tests/index.md"), Data(UndoPreviewFoundFoldersStepTests.oldTestsPage.utf8))
         XCTAssertEqual(try bytes(at: "section1/Drafts/index.md"), Data(UndoPreviewFoundFoldersStepTests.draftsPage.utf8))
 

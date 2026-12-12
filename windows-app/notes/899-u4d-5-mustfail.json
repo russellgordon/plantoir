@@ -1,0 +1,52 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/PreviewSettingsStep.swift",
+    "find": "                  sha256Hex(read) == readSha else {",
+    "replace": "                  !readSha.isEmpty else {",
+    "classes": [
+      "UndoPreviewFoundFoldersStepTests"
+    ],
+    "mustFail": "testSettingsChangedAfterTheLineMakeNoStepAndWriteNothing"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/PreviewSettingsStep.swift",
+    "find": "step.write(Data(pageRead.page.text.utf8), to: pageRead.url, plannedFrom: pageRead.read)",
+    "replace": "step.write(Data(pageRead.page.text.utf8), to: pageRead.url)",
+    "classes": [
+      "UndoPreviewFoundFoldersStepTests"
+    ],
+    "mustFail": "testAPageSavedAfterTheComparisonIsNeverWrittenOver"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/PreviewSettingsStep.swift",
+    "find": "        withTheFlag.append(reportFlag)\n",
+    "replace": "",
+    "classes": [
+      "UndoPreviewFoundFoldersStepTests"
+    ],
+    "mustFail": "testTheAppsPreviewsCarryTheFlagAndADeploysBuildNever"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Scripting/ScriptRunner.swift",
+    "find": "        if hasHandedPreflightReport {\n            return\n        }\n",
+    "replace": "",
+    "classes": [
+      "UndoPreviewFoundFoldersStepTests"
+    ],
+    "mustFail": "testTheLineIsHiddenFromTheConsoleAndHandedOverOnce"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/PreviewSettingsStep.swift",
+    "find": "guard let read = try? Data(contentsOf: url), sha256Hex(read) == page.readSha else {",
+    "replace": "guard let read = try? Data(contentsOf: url) else {",
+    "classes": [
+      "UndoPreviewFoundFoldersStepTests"
+    ],
+    "mustFail": "testOnePageOfTwoChangedAfterTheLineMakesNoStepAndWritesNothing"
+  }
+]

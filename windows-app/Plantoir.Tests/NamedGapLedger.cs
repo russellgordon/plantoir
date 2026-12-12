@@ -741,10 +741,16 @@ internal static class NamedGapLedger
         // hold file moves, which this replay stops at by name ("moves"), so
         // they are held; positional, re-checked after each
         // make_undo_traces.py.
-        Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4d, "copyAPage", "addSection", "renameUnitWord"),
+        // U4d-5: a preview's found folders, one course step of the settings'
+        // editJSON ops and a folder note's page. Its traces (action-247 to
+        // action-252) hold members, at which this replay stops by name for
+        // an action not converted, so they are held; positional, re-checked
+        // after each make_undo_traces.py.
+        Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4d, "copyAPage", "addSection", "renameUnitWord", "previewFoundFolders"),
         Owed(UndoActionTraces, 899, V200, Reason899U4d,
              "action-235", "action-236", "action-237", "action-238", "action-239", "action-240",
-             "action-241", "action-242", "action-243", "action-244", "action-245", "action-246"),
+             "action-241", "action-242", "action-243", "action-244", "action-245", "action-246",
+             "action-247", "action-248", "action-249", "action-250", "action-251", "action-252"),
         // Every trace of a step this replay does not make yet: New Course and
         // Install Example Course (action-163 to action-174), the shelf's five
         // group changes (action-175 to action-204), the wizard's reference

@@ -1953,9 +1953,19 @@ class CourseConfiguration {
     func planRecordOnDisk(
         _ change: ([String: Any]) -> [String: Any], at url: URL, into step: JournaledStep
     ) throws -> PlannedWrite {
-        let options: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         let place: URL = CourseConfiguration.fileALinkLeadsTo(url)
         let read: Data = try Data(contentsOf: place)
+        return try planRecordOnDisk(change, at: url, read: read, into: step)
+    }
+
+    /// As above, planned from bytes the caller has already read and judged
+    /// (#899 U4d-5: a preview's found folders, compared with the build's
+    /// `readSha` on these very bytes), so the file is never read twice.
+    func planRecordOnDisk(
+        _ change: ([String: Any]) -> [String: Any], at url: URL, read: Data, into step: JournaledStep
+    ) throws -> PlannedWrite {
+        let options: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        let place: URL = CourseConfiguration.fileALinkLeadsTo(url)
         guard let onDisk = try JSONSerialization.jsonObject(with: read) as? [String: Any] else {
             throw CourseConfigurationError.notADictionary
         }

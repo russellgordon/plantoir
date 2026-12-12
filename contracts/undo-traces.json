@@ -5564,6 +5564,107 @@
       ],
       "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Module 1, Day 1.md": null, "courses/ICS3U/Concepts/Loops.md": "fa711d32a3fcc212943bb55dfbad668b6730e8b58322a671e629effb5853f2aa", "courses/ICS3U/course_config.json": "266ce11b1155293fea398f98a29cbdea892948f5911b9d2cb0456a62a6ce65fb", "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md": "822c8b70e4d26abf2ea9332cd8ac41c93970bfa493c7cb9adf9ef49164b81d13"},
       "final": {"courses/ICS3U/section1/All Classes/Module 1, Day 1.md": "63d6070592a2b3a354186932b9b7cfd566c4b3efddef8f0317b495fd908f9093", "courses/ICS3U/Concepts/Loops.md": "0f31b914861da895eb49932646e0caa46b1485413d348140d8bd7b6122bd9aac", "courses/ICS3U/course_config.json": "8b933a3db9738c36dadc27978d0e5d7650ca89aa774fc3098f8674e1d5260fb6", "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md": null}
+    },
+    {
+      "name": "action-247",
+      "step": "previewFoundFolders",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "previewFoundFolders", "expect": "applied", "seq": 1, "ops": ["editJSON", "editJSON", "writeFile"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "deletePage", "path": "courses/ICS3U/Old Tests/index.md", "head": 1, "redo": null},
+        {"call": "undo", "expect": "changedSince", "path": "courses/ICS3U/Old Tests/index.md", "others": 0, "clearedTheList": true, "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/course_config.json": "d7bfcaf442dafcf54d4cfcc5434b256090de7719c9fe3f09a422c27b1ea0754c", "courses/ICS3U/Old Tests/index.md": null},
+      "final": {"courses/ICS3U/course_config.json": "d7bfcaf442dafcf54d4cfcc5434b256090de7719c9fe3f09a422c27b1ea0754c", "courses/ICS3U/Old Tests/index.md": null}
+    },
+    {
+      "name": "action-248",
+      "step": "previewFoundFolders",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "previewFoundFolders", "expect": "applied", "seq": 1, "ops": ["editJSON", "editJSON", "writeFile"], "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "otherKey", "path": "courses/ICS3U/Old Tests/index.md", "head": 1, "redo": null},
+        {"call": "undo", "expect": "changedSince", "path": "courses/ICS3U/Old Tests/index.md", "others": 0, "clearedTheList": true, "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/course_config.json": "d7bfcaf442dafcf54d4cfcc5434b256090de7719c9fe3f09a422c27b1ea0754c", "courses/ICS3U/Old Tests/index.md": "1bc31e6a87007606d878bccae878c00320772e13a7ab8cba6acfe418b5c95da2"},
+      "final": {"courses/ICS3U/course_config.json": "d7bfcaf442dafcf54d4cfcc5434b256090de7719c9fe3f09a422c27b1ea0754c", "courses/ICS3U/Old Tests/index.md": "1bc31e6a87007606d878bccae878c00320772e13a7ab8cba6acfe418b5c95da2"}
+    },
+    {
+      "name": "action-249",
+      "step": "previewFoundFolders",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "previewFoundFolders", "expect": "applied", "seq": 1, "ops": ["editJSON", "editJSON", "writeFile"], "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/ICS3U/course_config.json", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "changedSince", "path": "courses/ICS3U/course_config.json", "others": 0, "clearedTheList": true, "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/course_config.json": "f4dd7f80d1dc670d302fbbb8353cc8383fbcbd112add564a949d25b054576958", "courses/ICS3U/Old Tests/index.md": "bcba97cfc6019f2a595bae620fa8ad9a9be9426dc296f657b17909b1718e33b0"},
+      "final": {"courses/ICS3U/course_config.json": "f4dd7f80d1dc670d302fbbb8353cc8383fbcbd112add564a949d25b054576958", "courses/ICS3U/Old Tests/index.md": "bcba97cfc6019f2a595bae620fa8ad9a9be9426dc296f657b17909b1718e33b0"}
+    },
+    {
+      "name": "action-250",
+      "step": "previewFoundFolders",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "previewFoundFolders", "expect": "applied", "seq": 1, "ops": ["editJSON", "editJSON", "writeFile"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "handEdit", "kind": "deletePage", "path": "courses/ICS3U/Old Tests/index.md", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "changedSince", "path": "courses/ICS3U/Old Tests/index.md", "others": 0, "droppedTheRedo": true, "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/course_config.json": "aab4d513b74c2a9c8ca6b2a96b7d8ca2f85ec4bce74b3482ae59973ef1ba4ea4", "courses/ICS3U/Old Tests/index.md": null},
+      "final": {"courses/ICS3U/course_config.json": "aab4d513b74c2a9c8ca6b2a96b7d8ca2f85ec4bce74b3482ae59973ef1ba4ea4", "courses/ICS3U/Old Tests/index.md": null}
+    },
+    {
+      "name": "action-251",
+      "step": "previewFoundFolders",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "previewFoundFolders", "expect": "applied", "seq": 1, "ops": ["editJSON", "editJSON", "writeFile"], "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/course_config.json": "aab4d513b74c2a9c8ca6b2a96b7d8ca2f85ec4bce74b3482ae59973ef1ba4ea4", "courses/ICS3U/Old Tests/index.md": "06070ea94c5031fd6e4588ae5a17459409ccf14b1103e4d1d72ef341c924a5ed"},
+      "final": {"courses/ICS3U/course_config.json": "d7bfcaf442dafcf54d4cfcc5434b256090de7719c9fe3f09a422c27b1ea0754c", "courses/ICS3U/Old Tests/index.md": "bcba97cfc6019f2a595bae620fa8ad9a9be9426dc296f657b17909b1718e33b0"}
+    },
+    {
+      "name": "action-252",
+      "step": "previewFoundFolders",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "previewFoundFolders", "expect": "applied", "seq": 1, "ops": ["editJSON", "editJSON", "writeFile"], "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "deletePage", "path": "courses/ICS3U/course_config.json", "head": 1, "redo": null},
+        {"call": "undo", "expect": "changedSince", "path": "courses/ICS3U/course_config.json", "others": 0, "clearedTheList": true, "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/course_config.json": null, "courses/ICS3U/Old Tests/index.md": "bcba97cfc6019f2a595bae620fa8ad9a9be9426dc296f657b17909b1718e33b0"},
+      "final": {"courses/ICS3U/course_config.json": null, "courses/ICS3U/Old Tests/index.md": "bcba97cfc6019f2a595bae620fa8ad9a9be9426dc296f657b17909b1718e33b0"}
     }
   ]
 }

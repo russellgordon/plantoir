@@ -552,7 +552,7 @@ final class AssistCurriculumMentionsTests: XCTestCase {
 
         // MARK: - Functions
 
-        func rebuildPreview(course: Course, sectionNumber: Int) async -> AssistSiteWorkResult {
+        func rebuildPreview(course: Course, sectionNumber: Int, maker: UndoStepMaker) async -> AssistSiteWorkResult {
             return AssistSiteWorkResult(succeeded: true, message: "Rebuilt the preview.")
         }
 

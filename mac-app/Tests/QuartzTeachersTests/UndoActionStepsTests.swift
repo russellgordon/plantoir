@@ -577,7 +577,7 @@ final class UndoActionStepsTests: XCTestCase {
     /// `undo-action-steps.json` (written from here, never by hand).
     func testEveryDailyActionIsOneStepThroughTheDoor() async throws {
         let recorded: [Recorded] = try await recordEveryAction()
-        XCTAssertEqual(recorded.count, 41)
+        XCTAssertEqual(recorded.count, 42)
         let expectedMakers: [String: String] = [
             "publishPages": "menu", "hidePages": "builtInAssistant:", "publishPagesAWholeUnit": "menu",
             "publishClassForADate": "builtInAssistant:", "addNextClass": "builtInAssistant:",
@@ -590,7 +590,7 @@ final class UndoActionStepsTests: XCTestCase {
             "notTodayOnTheFrontPage": "sheet", "answerTheLinksChecklist": "sheet", "keepClassesDatedLater": "sheet",
             "rollOverOntoANewWebsite": "menu", "rollOverKeepingTheWebsite": "builtInAssistant:",
             "saveCourseSettings": "sheet", "addFolder": "sheet", "copyAPage": "sheet", "addSection": "sheet", "setSchoolYear": "sheet",
-            "renameUnitWord": "sheet",
+            "renameUnitWord": "sheet", "previewFoundFolders": "sheet",
             "renameFolder": "sheet", "renameFolderPerSection": "sheet",
             "newCourse": "wizard", "installExampleCourse": "wizard",
             "newReferenceGroup": "menu", "renameReferenceGroup": "menu", "moveToReferenceGroup": "menu",

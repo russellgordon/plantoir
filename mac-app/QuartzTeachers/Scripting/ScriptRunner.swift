@@ -99,6 +99,10 @@ class ScriptRunner {
     /// per run, by the caller that passed `--report-preflight-changes`.
     var whenPreflightReports: (@MainActor (String) -> Void)?
 
+    /// Whether this run has handed its preflight line over already: once
+    /// per run, so a line seen again lands nothing twice.
+    private var hasHandedPreflightReport: Bool = false
+
     /// Set by the section window once its preview has finished building and
     /// answers — the moment it shows the site. A preview that ends BEFORE
     /// this is a failed build, whatever else is happening on the Mac.
@@ -890,6 +894,7 @@ class ScriptRunner {
         planShareLists = nil
         isAskingAboutPlanShareLists = false
         planPasswordSaved = nil
+        hasHandedPreflightReport = false
         pendingLine = ""
     }
 
@@ -900,6 +905,7 @@ class ScriptRunner {
             return
         }
         rememberHealthFindings(in: leftover)
+        handPreflightReport(in: [leftover])
         rememberPreviewAnnouncement(in: [leftover])
         rememberWhatIsWaitedFor(in: [leftover])
     }
@@ -978,6 +984,23 @@ class ScriptRunner {
         }
     }
 
+    /// Hands a build's `PLANTOIR_PREFLIGHT_CHANGES:` line, whole, to
+    /// `whenPreflightReports`, once per run (#899 U4d-5). The transcript
+    /// drops the line itself, being a machine line.
+    private func handPreflightReport(in lines: [String]) {
+        if hasHandedPreflightReport {
+            return
+        }
+        for line in lines {
+            let trimmed: String = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.hasPrefix(PreviewSettingsStep.markerPrefix + " ") {
+                hasHandedPreflightReport = true
+                whenPreflightReports?(trimmed)
+                return
+            }
+        }
+    }
+
     /// Reads every line that is now complete, keeping the unfinished one for
     /// the next chunk.
     private func collectCompleteLines(in text: String) {
@@ -996,6 +1019,7 @@ class ScriptRunner {
         // line, unless the chunk happened to end on one.
         pendingLine = carried
         rememberHealthFindings(in: completeLines.joined(separator: "\n"))
+        handPreflightReport(in: completeLines)
         rememberPreviewAnnouncement(in: completeLines)
         rememberWhatIsWaitedFor(in: completeLines)
         PlanShareLists.read(completeLines, into: &planShareLists)

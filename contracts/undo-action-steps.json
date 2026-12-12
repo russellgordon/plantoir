@@ -1335,6 +1335,59 @@
       "recomputes" : [
 
       ]
+    },
+    {
+      "action" : "previewFoundFolders",
+      "files" : [
+        {
+          "after" : "{\n  \"course_code\" : \"ICS3U\",\n  \"course_name\" : \"Introduction to Computer Science\",\n  \"expandable\" : [\"Concepts\",\"Quizzes\"],\n  \"num_sections\" : 1,\n  \"section_numbers\" : [\n    1\n  ],\n  \"shared_folders\" : [\"Concepts\",\"Quizzes\"]\n}",
+          "before" : "{\n  \"course_code\" : \"ICS3U\",\n  \"course_name\" : \"Introduction to Computer Science\",\n  \"expandable\" : [\n    \"Concepts\"\n  ],\n  \"num_sections\" : 1,\n  \"section_numbers\" : [\n    1\n  ],\n  \"shared_folders\" : [\n    \"Concepts\"\n  ]\n}",
+          "path" : "courses/ICS3U/course_config.json"
+        },
+        {
+          "after" : "---\ntitle: Old Tests\n---\nKept for me.\n\nThis folder is not on the website.\n",
+          "before" : "---\ntitle: Old Tests\n---\nKept for me.\n",
+          "path" : "courses/ICS3U/Old Tests/index.md"
+        }
+      ],
+      "madeBy" : "sheet",
+      "members" : [
+        {
+          "after" : [
+            "Concepts",
+            "Quizzes"
+          ],
+          "before" : [
+            "Concepts"
+          ],
+          "keyPath" : [
+            "expandable"
+          ],
+          "path" : "courses/ICS3U/course_config.json"
+        },
+        {
+          "after" : [
+            "Concepts",
+            "Quizzes"
+          ],
+          "before" : [
+            "Concepts"
+          ],
+          "keyPath" : [
+            "shared_folders"
+          ],
+          "path" : "courses/ICS3U/course_config.json"
+        }
+      ],
+      "name" : "previewFoundFolders",
+      "ops" : [
+        "editJSON",
+        "editJSON",
+        "writeFile"
+      ],
+      "recomputes" : [
+
+      ]
     }
   ]
 }

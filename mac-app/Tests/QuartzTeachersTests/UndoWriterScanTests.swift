@@ -142,7 +142,7 @@ final class UndoWriterScanTests: XCTestCase {
         "Models/Assist/AssistContract.swift": (2, "notAStep: writes the contract files for `--write-contracts`, a developer's command"),
         "Models/Assist/AssistModelStore.swift": (7, "notAStep: the assistant's model download and removal (class D, plan 7)"),
         "Models/Assist/AssistServerHost.swift": (5, "notAStep: the assistant's own launch files"),
-        "Models/Assist/AssistSiteWork.swift": (1, "waitsFor: U4 (starts preview.sh, whose preflight rewrites a course's course_config.json outside the door)"),
+        "Models/Assist/AssistSiteWork.swift": (1, "notAStep: starts preview.sh with --report-preflight-changes, so its preflight writes nothing in a course; the folders it reports land as one step through PreviewSettingsStep (#899 U4d-5)"),
         "Models/Assist/ClaudeCodeLauncher.swift": (4, "notAStep: an outside assistant's launch files, outside any course"),
         "Models/Assist/CodexLauncher.swift": (2, "notAStep: an outside assistant's launch files, outside any course"),
         "Models/Assist/CopilotLauncher.swift": (3, "notAStep: an outside assistant's launch files, outside any course"),
@@ -211,9 +211,9 @@ final class UndoWriterScanTests: XCTestCase {
         "Scripting/PreviewStopper.swift": (4, "notAStep: stops a preview through preview.sh, which writes no course file when it stops"),
         "Scripting/ProblemReport.swift": (7, "notAStep: problem reports and their records, outside every course"),
         "Scripting/ProblemReportBuilder.swift": (6, "notAStep: a problem report's working folder, outside every course"),
-        "Scripting/ScriptRunner.swift": (2, "waitsFor: U4 (runs the launchers through /bin/bash: setup.sh makes a course for New Course, preview.sh rewrites course_config.json in its preflight; deploy.sh is not counted, rulings 17 and 18)"),
+        "Scripting/ScriptRunner.swift": (2, "notAStep: runs the launchers through /bin/bash: setup.sh into New Course's staged folder, as NewCourseCreator's entry says; preview.sh started by the app passes --report-preflight-changes and writes nothing in a course, the folders it reports landing through PreviewSettingsStep (#899 U4d-5); a deploy's build is MultiDestinationDeployRunner's; deploy.sh is not counted, rulings 17 and 18"),
         "Views/Helpers/FolderActions.swift": (5, "waitsFor: U5"),
-        "Views/Section/SectionDetailView.swift": (1, "waitsFor: U4 (starts preview.sh, as AssistSiteWork)"),
+        "Views/Section/SectionDetailView.swift": (1, "notAStep: starts preview.sh with --report-preflight-changes, as AssistSiteWork (#899 U4d-5)"),
         "Views/SidebarView.swift": (4, "waitsFor: U5"),
     ]
 

@@ -91,7 +91,9 @@ protocol AssistSiteWork {
 
     // MARK: - Functions
 
-    func rebuildPreview(course: Course, sectionNumber: Int) async -> AssistSiteWorkResult
+    /// `maker`: who the step of the folders the build found is made by
+    /// (#899 U4d-5), the caller's `AssistToolRunner.undoMaker`.
+    func rebuildPreview(course: Course, sectionNumber: Int, maker: UndoStepMaker) async -> AssistSiteWorkResult
 
     func deploy(course: Course, sectionNumber: Int) async -> AssistSiteWorkResult
 }
@@ -144,7 +146,7 @@ final class AssistToolchainWork: AssistSiteWork {
     /// view, and a second server started behind its back would take a port it
     /// then could not have. So the assistant brings the built site up to date
     /// and tells the teacher where to look at it.
-    func rebuildPreview(course: Course, sectionNumber: Int) async -> AssistSiteWorkResult {
+    func rebuildPreview(course: Course, sectionNumber: Int, maker: UndoStepMaker) async -> AssistSiteWorkResult {
         guard let workspaceURL = workspace.workspaceURL else {
             return AssistSiteWorkResult(
                 succeeded: false, message: AssistToolRefusal.noWorkingFolder.message
@@ -198,6 +200,11 @@ final class AssistToolchainWork: AssistSiteWork {
         await ToolchainReadiness.shared.waitUntilReady(workspaceURL)
         runner = ScriptRunner()
         runner.milestones = TaskMilestones.preview
+        // The build reports the folders it found instead of writing them,
+        // and they land as one step of their own (#899 U4d-5).
+        runner.whenPreflightReports = { reported in
+            _ = PreviewSettingsStep.land(line: reported, in: course, by: maker)
+        }
         // `--non-interactive` (#378): nobody on this path can answer a
         // question, and one asked on a terminal nobody reads waits for ever
         // — inside the folder's workspace, where it held every later preview
@@ -206,9 +213,9 @@ final class AssistToolchainWork: AssistSiteWork {
             scriptNamed: "preview.sh",
             // Not a deploy (#729): the launchers' guards say "already being
             // built", never "already being deployed", for this one.
-            arguments: MultiDestinationDeployRunner.buildArguments(
+            arguments: PreviewSettingsStep.appPreviewArguments(MultiDestinationDeployRunner.buildArguments(
                 courseCode: course.code, sectionNumber: sectionNumber, unattended: true, forADeploy: false
-            ),
+            )),
             workingDirectory: workspaceURL
         )
         if let problem = runner.launchProblem {

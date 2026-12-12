@@ -2649,9 +2649,17 @@ struct SectionDetailView: View {
                     folderPath: folderPathForLeases, courseCode: courseCodeForLeases, section: sectionForLeases
                 )
             }
+            // The build reports the folders it found instead of writing
+            // them, and they land here as one step of their own (#899 U4d-5).
+            let courseForTheStep: Course = course
+            previewRunner.whenPreflightReports = { reported in
+                _ = PreviewSettingsStep.land(
+                    line: reported, in: courseForTheStep, by: UndoStepMaker.sheet("previewFoundFolders")
+                )
+            }
             previewRunner.run(
                 scriptNamed: "preview.sh",
-                arguments: [course.code, String(sectionNumber), "--port", String(lease.port)],
+                arguments: PreviewSettingsStep.appPreviewArguments([course.code, String(sectionNumber), "--port", String(lease.port)]),
                 workingDirectory: workspaceURL
             )
             // Said to the section's run, so a view that comes back later

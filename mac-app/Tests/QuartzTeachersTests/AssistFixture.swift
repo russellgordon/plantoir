@@ -488,7 +488,7 @@ final class StubSiteWork: AssistSiteWork {
     // "Deployed." lets a scenario assert the contract's wording and pass
     // against something the product never says — which is how the first run of
     // the scenario suite failed, correctly.
-    func rebuildPreview(course: Course, sectionNumber: Int) async -> AssistSiteWorkResult {
+    func rebuildPreview(course: Course, sectionNumber: Int, maker: UndoStepMaker) async -> AssistSiteWorkResult {
         previewRebuilds += 1
         if rebuildMeetsAQuestion {
             return AssistSiteWorkResult(
