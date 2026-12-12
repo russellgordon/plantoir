@@ -483,6 +483,9 @@ final class UndoActionStepsTests: XCTestCase {
         // U4a: Course Settings' Save, Add folder and Set School Year.
         recorded.append(contentsOf: try await recordTheCourseSettingsActions())
 
+        // U4c-3: the five changes to the Reference Courses shelf's groups.
+        recorded.append(contentsOf: try await recordTheReferenceShelfActions())
+
         return recorded
     }
 
@@ -511,7 +514,7 @@ final class UndoActionStepsTests: XCTestCase {
     /// `undo-action-steps.json` (written from here, never by hand).
     func testEveryDailyActionIsOneStepThroughTheDoor() async throws {
         let recorded: [Recorded] = try await recordEveryAction()
-        XCTAssertEqual(recorded.count, 27)
+        XCTAssertEqual(recorded.count, 32)
         let expectedMakers: [String: String] = [
             "publishPages": "menu", "hidePages": "builtInAssistant:", "publishPagesAWholeUnit": "menu",
             "publishClassForADate": "builtInAssistant:", "addNextClass": "builtInAssistant:",
@@ -525,6 +528,8 @@ final class UndoActionStepsTests: XCTestCase {
             "rollOverOntoANewWebsite": "menu", "rollOverKeepingTheWebsite": "builtInAssistant:",
             "saveCourseSettings": "sheet", "addFolder": "sheet", "setSchoolYear": "sheet",
             "renameFolder": "sheet", "renameFolderPerSection": "sheet",
+            "newReferenceGroup": "menu", "renameReferenceGroup": "menu", "moveToReferenceGroup": "menu",
+            "removeReferenceGroup": "menu", "startReferenceGroupsAgain": "menu",
         ]
         let expectedKeys: [String: String] = [
             "publishPagesAWholeUnit": "publishPages", "renameFolderPerSection": "renameFolder",
@@ -534,7 +539,10 @@ final class UndoActionStepsTests: XCTestCase {
             XCTAssertEqual(step.phase, .done, "\(step.name): the step was not closed applied")
             XCTAssertEqual(step.action, expectedKeys[step.name] ?? step.name, "\(step.name): action key")
             XCTAssertTrue(step.madeBy.hasPrefix(expectedMakers[step.name] ?? "?"), "\(step.name): made by \(step.madeBy)")
-            XCTAssertFalse(step.files.isEmpty && step.trees.isEmpty && step.folderMoves.isEmpty, "\(step.name): no file")
+            XCTAssertFalse(
+                step.files.isEmpty && step.trees.isEmpty && step.folderMoves.isEmpty && step.moves.isEmpty,
+                "\(step.name): no file"
+            )
             for file in step.files {
                 XCTAssertNotEqual(file.before, file.after, "\(step.name): \(file.path) did not change")
             }
@@ -1313,10 +1321,15 @@ final class UndoActionStepsTests: XCTestCase {
     }
 
     /// A path with the moment a rollover names its kept copies by
-    /// (`previous-yyyy-MM-dd_HHmmss`) set to one fixed moment, so the
-    /// document is the same on every run.
+    /// (`previous-yyyy-MM-dd_HHmmss`), or Start the Groups Again names the
+    /// arrangement it moves aside by (`unreadable-yyyy-MM-dd_HHmmss`, U4c-3),
+    /// set to one fixed moment, so the document is the same on every run.
     static func stampless(_ path: String) -> String {
-        guard let found = path.range(of: "previous-") else {
+        var marked: Range<String.Index>? = path.range(of: "previous-")
+        if marked == nil {
+            marked = path.range(of: "unreadable-")
+        }
+        guard let found = marked else {
             return path
         }
         let rest: Substring = path[found.upperBound...]
