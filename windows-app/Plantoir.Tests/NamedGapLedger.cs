@@ -679,7 +679,7 @@ internal static class NamedGapLedger
              "U3b, records as a group (the director's decision, 2026-11-20, on #899): a rollover onto new websites on two hosts, a deploy that reaches one host only, Undo: BOTH records are left apart, never one back and one not, so the section is never split across two websites; the rest is taken back",
              "U3b, records as a group: with no deploy between, both records go back with the rest and nothing is left apart",
              "U3b, records as a group: Redo after that Undo takes the rest forward and leaves both records where they are",
-             "U3b: a deploy set for later that cannot be set again at Undo (launchd refuses it, or the write is off the main thread) is left as it is and named as left apart, as a record is; the rest is taken back and the Undo is never refused for it",
+             "U3b: a deploy set for later that cannot be set again at Undo (launchd refuses it) is left as it is and named as left apart, as a record is; the rest is taken back and the Undo is never refused for it",
              "U3b, a leftover on its own (the review of U3b's fixes, LOW 3): a rollover that set a leftover aside, its kept copy deleted by hand, Undo: the record and the rest go back, the leftover is left as it is and named, and never keeps the record apart",
              "U3b, a leftover on its own: Redo after that Undo takes the record and the rest forward, and leaves the leftover and names it again",
              "U3b, a leftover is never one of the records: a deploy fills the record's place, Undo: the record stays apart, the leftover goes back with the rest",

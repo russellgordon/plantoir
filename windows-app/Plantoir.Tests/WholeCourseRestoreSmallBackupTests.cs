@@ -198,22 +198,25 @@ public sealed class WholeCourseRestoreSmallBackupTests : IDisposable
     }
 
     /// <summary>
-    /// #912 W8b (the mac's <c>testTheRestoredAlertNamesThePicturesNotPutBack</c>): a picture found
-    /// nowhere is named in the restored alert's words, in the singular, inside Media; the trail
+    /// #912 night 3w (the mac's <c>testTheMissingPicturesAreRowsOfTheDialogNeverASentence</c>): a picture found
+    /// nowhere is a row of the missing-pictures dialog, inside Media, and no sentence names it; the trail
     /// keeps the count and never the picture's name.
     /// </summary>
     [Fact]
-    public void ARestoreWithAPictureMissingSaysWhichOne()
+    public void ARestoreWithAPictureMissingShowsItAsARow()
     {
         File.Delete(StoreFileOf(Graph));
         File.Delete(Path.Combine(CourseFolder, "Media", "unit 2", "graph.png"));
 
         RestoreSwap.Restored restored = CourseRestorer.RestoreWholeCourseFrom(_written.ZipPath, Code, Courses, RestoreSwap.Hooks.Real);
 
-        string? said = RestoreWholeCourseWording.WhatWasKept(restored, Code);
-        Assert.NotNull(said);
-        Assert.Contains(RestoreWholeCourseWording.OnePictureNotPutBack("unit 2/graph.png"), said, StringComparison.Ordinal);
-        Assert.Contains("\"unit 2/graph.png\"", said, StringComparison.Ordinal);
+        PicturesMissingReport? report = PicturesMissingReport.After(restored, Code);
+        Assert.NotNull(report);
+        Assert.Equal(new List<string> { "unit 2/graph.png" }, new List<string>(report!.Pictures));
+        string? kept = RestoreWholeCourseWording.WhatWasKept(restored, Code);
+        Assert.DoesNotContain("graph", kept ?? "", StringComparison.Ordinal);
+        Assert.DoesNotContain("graph", report.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("graph", report.Title, StringComparison.Ordinal);
         string trail = File.ReadAllText(TrailPath);
         Assert.DoesNotContain("graph", trail, StringComparison.Ordinal);
         Assert.DoesNotContain("diagram", trail, StringComparison.Ordinal);

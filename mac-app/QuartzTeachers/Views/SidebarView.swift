@@ -550,6 +550,14 @@ struct SidebarView: View {
         } message: {
             Text(workspace.backupProblem ?? "")
         }
+        // A restore from Backups that could not find some pictures shows
+        // them in a dialog of their own, one row each (#785 pm-3), never in
+        // the backup alert's sentence. OK closes it.
+        .sheet(item: $workspace.picturesMissingAfterARestore) { (report: PicturesMissingReport) in
+            PicturesMissingSheet(report: report, close: {
+                workspace.picturesMissingAfterARestore = nil
+            })
+        }
         .alert("Could not restore", isPresented: restoreProblemBinding) {
             Button("OK") {
                 workspace.restoreProblem = nil

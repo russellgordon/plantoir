@@ -13984,11 +13984,21 @@ MODEL line 4).
   which carries the count only. Because the pictures are in the payload
   before the record lists a single move, a settle after a kill (which never
   unpacks) finishes or puts back a small restore exactly as a whole one.
-  The alert titled `restoredTitle` then names them, each by its path inside
-  Media, in `RestoreWholeCourseWording.picturesNotPutBack` (contract
-  `restoreWholeCourse.wording.picturesNotPutBack`, or `onePictureNotPutBack`
-  when exactly one is missing, 785b-5b0; added by
-  `sentenceForWhatWasKept` after the kept-folder sentences), and a backup
+  They are then shown in a dialog of their own, never in a sentence
+  (#785 pm-3, which retired 785b-6b's `picturesNotPutBack` and 785b-5b0's
+  `onePictureNotPutBack`; Russell's ruling 4: "Never show a list of files
+  in a dialog message"): `PicturesMissingSheet`, built from the Section
+  menu's plan sheet's parts (`SectionVerbSheet`'s frame, width, table
+  style, `flexibleTableHeight` and `ListTableMetrics`), with the title
+  `picturesMissingTitle`, the two paragraphs `picturesMissing`, the
+  kept-folder sentences of `sentenceForWhatWasKept` as their own paragraph
+  when files were kept (the backup alert is then not shown: one dialog),
+  a read-only one-column table headed `picturesMissingColumn` with a row
+  per picture by its folder inside Media and its name, Copy List
+  (`copyListButton`, bottom left, every row on the clipboard at once, one
+  per line, `PicturesMissingReport.listToCopy`) and OK, the default,
+  bottom right. `WorkspaceModel.picturesMissingAfterARestore` holds it and
+  `SidebarView` presents it with `.sheet(item:)`. A backup
   `ditto` cannot open is refused with the fixed reason
   `RestoreSwap.reasonWhenTheUnpackerFails` while `ditto`'s own words, which
   begin with the backup's real path, go only to the trail (785b-6b).
@@ -22718,7 +22728,7 @@ already past). A plist with no `PLANTOIR_SCHEDULED_FOR` (older jobs) is
 never set back either: its moment cannot be known to be ahead, and its
 calendar entry has no year, so it would fire on that day next year (the
 review of U3b, LOW 2). A schedule the SWAP cannot set (launchd refuses the
-job, or the write is off the main thread) is left apart the same way and
+job; the write itself is made the same way on any thread, #899 pm-4) is left apart the same way and
 named after what the check left apart, never a refusal of the whole Undo
 (`UndoSwap.swap`'s `leaveApart`, given only by an Undo or a Redo): a label
 that stayed loaded would otherwise block its step, and every step under
@@ -24376,6 +24386,10 @@ P1 and P2 together make one preview land everything its build reports, however m
 ### U4d-Q: two-ruled-riders
 
 Two of Russell's rulings of 2026-12-12 and a rider. (1) When the unit-word rename's step is left part way (`UnitWordRenameProblem.changedTheCourse`), the activity record says "started renaming the word for a unit in <code> from <old> to <new> and may have stopped part way (backup <name>) — <the door's sentence>" (round 8), from `UnitWordRenamer.stoppedLine`, never a count of class pages (it always said 0, since the door cannot know how far it got). `UnitWordRenameProblem.pagesRenamed` stays, read by its tests. (2) The figure add-ons pass clears an older Plantoir's unfinished copy before its one step (round 7, Q-F; see U4d-9). (3) The sweep of a working folder's builds for courses that are gone (`BuildOutputLocation.discardBuildsForMissingCourses`) keeps a preview's report file only while a run in the app names it (`ScriptRunner.reportFileNamesInUse()`, passed by `WorkspaceModel`), with the `.tmp-<pid>` copy the build writes it through, and removes any other: a preview stopped while its build went on inside the container, a quit or a power loss would otherwise leave it there for good (review LOW 1 of P1 and P2; `shared-rules.json` → `buildOutputLocation.keptDownloadsSurviveTheSweep`, two new cases).
+
+### pm-4: schedules-written-from-any-thread
+
+A deploy set for later is written, set back and taken off from any thread (#899 pm-4). `LaunchControlRunning`, `LaunchControl` and `UndoScheduledDeploys` are `nonisolated` and `Sendable`, and nothing in them asks which thread it is on: `LaunchControl` only runs `/bin/launchctl` through `Process`, and was the main actor's only because the app target defaults to it. So a step, an Undo or a Redo made off the main actor (Rename Folder makes its step in `Task.detached`) sets and removes a `scheduledDeploy:` target exactly as one made on it, launchd refusals included (`startsAtTheNextLogin` when the plist cannot be taken away, left apart otherwise). The old rule, a write off the main thread refused and read as left apart, is gone from the code, the contract (`undo.stackCases`) and this page. The tests that FAILED before: `UndoRolloverStepTests.testAStepMadeOffTheMainActorSetsTheDeployForLater`, `testAStepUndoneOffTheMainActorRemovesTheDeployForLater`, `testALaunchdRefusalOffTheMainActorAnswersAsOnIt`.
 
 ## Settings ▸ Other Assistants: setting up Claude Code, Codex or GitHub Copilot (#855)
 

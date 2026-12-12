@@ -2868,7 +2868,7 @@ teacher. The store's code is in `Plantoir.Core/SharedMedia/`.
   `backupCouldNotBeSaved` for a plain failure
   (`CourseArchiver.AlertForAFailedBackUpNow`), the program's words to the
   trail (W9, W13a, W13b).
-- **785b-5b0** (`backups.restoreWholeCourse.wording.onePictureNotPutBack`):
+- **785b-5b0** (a locked picture is kept and put back):
   NTFS has no `uchg`. The store's copy streams the bytes into a new file
   (not `File.Copy`, which carries the read-only attribute), so no copy it
   makes, either way, carries the source's attributes; a reference course's
@@ -2884,10 +2884,19 @@ teacher. The store's code is in `Plantoir.Core/SharedMedia/`.
   (`RefuseUnlessItsMediaWasPutBack`); some missing goes ahead. A picture
   whose copy fails or does not match is counted missing. `backup Media not
   found` gives a count, never a picture's name (W6, W8a).
-- **785b-6b** (`backups.restoreWholeCourse.wording.picturesNotPutBack`,
-  `reasonCases`): the restored alert ends with `onePictureNotPutBack` or
-  `picturesNotPutBack`, each path inside Media in double quotes, joined "a",
-  "b" and "c". Every unpack goes through `RestoreSwap.WhatAFailedUnpackSays`;
+- **785b-6b, then #785 pm-3** (`backups.restoreWholeCourse.wording.picturesMissingTitle`,
+  `reasonCases`): a restore that could not find some pictures shows ONE
+  dialog in place of the restored alert (`PicturesMissingDialog`, from
+  `PicturesMissingReport.After`, night 3w): `picturesMissingTitle`, the two
+  paragraphs of `picturesMissing`, the kept sentences of `WhatWasKept` as
+  their own paragraph when files were kept, a read-only list headed
+  `picturesMissingColumn` with one row per picture inside Media in the
+  restore's order, and `copyListButton` (the ContentDialog's secondary
+  button, the left of the row, cancelling its own close) putting every row
+  on the clipboard joined by `Environment.NewLine` (CR-LF, the Windows
+  clipboard's convention for text), beside OK, the default and Escape. No
+  sentence names a picture; the retired `onePictureNotPutBack` and
+  `picturesNotPutBack` are gone. Every unpack goes through `RestoreSwap.WhatAFailedUnpackSays`;
   the unpacker's words go only to the trail. Restore… and Restore Section N
   say `backupCouldNotBeOpenedTitle` over `backupCouldNotBeOpened` for a
   backup that will not unpack
