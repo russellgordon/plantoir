@@ -457,6 +457,12 @@ public sealed class ObsidianFigureAddOnsTests : IDisposable
         foreach (var c in cases) RunVaultCase(c!, n++);
     }
 
+    /// <summary>Every vault case held open by name is one the contract still has (#899 U4d-9).</summary>
+    [Fact]
+    public void EveryHeldVaultCaseIsStillInTheContract() =>
+        NamedGapLedger.StillNamed(NamedGapLedger.ObsidianVaultCases,
+            Contract["vaultCases"]!["cases"]!.AsArray().Select(c => c!["name"]!.ToString()));
+
     private void RunVaultCase(JsonNode c, int n)
     {
         // A case Windows' install does not meet yet is held by name and must

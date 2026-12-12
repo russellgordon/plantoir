@@ -143,7 +143,6 @@ nonisolated enum ObsidianFigureAddOns {
         }
     }
 
-    /// One add-on and what the pass did with it.
     /// A folder's contents read into memory: its folders and each file's
     /// bytes, by path inside it.
     struct FolderInMemory {
@@ -154,6 +153,7 @@ nonisolated enum ObsidianFigureAddOns {
         let files: [String: Data]
     }
 
+    /// One add-on and what the pass did with it.
     struct Result: Equatable, Sendable {
 
         // MARK: - Stored properties
