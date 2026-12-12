@@ -81,10 +81,37 @@ public sealed partial class SidebarPane
         var removal = MenuItem(text, Glyphs.Remove, Selecting(row, () => _window.RunFromTheSidebar(item)));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(removal);
-        menu.Opening += (_, _) =>
+        ReadsAgainWhileOpen(menu, () =>
         {
             try { removal.IsEnabled = SubjectMenuRules.Enabled(_window.SituationFor(row)).Contains(item); }
             catch (Exception ex) { App.LogDiagnostic($"{text} could not read its rule: {ex.Message}"); }
+        });
+    }
+
+    /// <summary>
+    /// A row menu's state, read when the menu OPENS (row 104's staleness
+    /// lesson) and read AGAIN while it is open, the moment a Rename folder's
+    /// claim begins, starts its swap or ends, or a deploy from this app begins
+    /// or ends (#1067 B, Russell 2026-12-12: "An open menu greys its items the
+    /// moment a rename or deploy starts"). Only the events: no poll, no timer.
+    /// Subscribed from Opened until Closed, so a menu built for a row and not
+    /// open holds nothing; each event reads through this pane's dispatcher,
+    /// and only while the menu is still open. The decisions are the same
+    /// functions <paramref name="readState"/> already calls.
+    /// </summary>
+    private void ReadsAgainWhileOpen(MenuFlyout menu, Action readState)
+    {
+        void Changed() => DispatcherQueue.TryEnqueue(() => { if (menu.IsOpen) readState(); });
+        menu.Opening += (_, _) => readState();
+        menu.Opened += (_, _) =>
+        {
+            CourseActivity.FolderRenameChanged += Changed;
+            CourseActivity.PublishChanged += Changed;
+        };
+        menu.Closed += (_, _) =>
+        {
+            CourseActivity.FolderRenameChanged -= Changed;
+            CourseActivity.PublishChanged -= Changed;
         };
     }
 
