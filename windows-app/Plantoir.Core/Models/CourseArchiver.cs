@@ -150,18 +150,28 @@ public static class CourseArchiver
     /// backup named "a backup" (the mac's <c>sentenceForAFailedBackUp</c>).
     /// Then the approved pair for the plain failure, and otherwise "Could not
     /// back up {CODE}" over the problem's own sentence, which names a picture
-    /// or a count.
+    /// or a count. A file of the course held open by another program
+    /// (<see cref="FileHeldOpenException"/>, Windows only, #912 F) gives the
+    /// approved title over <c>backups.backUpNow.wording.heldByAnotherProgram</c>
+    /// naming the file's own name, and offers Try Again.
     /// </summary>
-    public static (string Title, string Message) AlertForAFailedBackUpNow(string courseCode, Exception error)
+    public static BackUpNowAlert AlertForAFailedBackUpNow(string courseCode, Exception error)
     {
         if (error is not SharedMediaProblem)
         {
             ActivityTrail.Note(ActivityTrail.Event.BackupCouldNotBeSaved,
                 ActivityTrail.BackupCouldNotBeSavedLine("a backup", RestoreSwap.WordsForTheTrail(error.Message)), courseCode, 0);
         }
+        if (error is FileHeldOpenException held)
+        {
+            // Another program holds a file of the course open (#912 F, Russell's ruling of 2026-12-12, "Name the
+            // open file"): the file's own name, never its folder, and Try Again, as Restore does.
+            string message = SharedMediaWording.HeldByAnotherProgram(courseCode, Path.GetFileName(held.FilePath));
+            return new BackUpNowAlert(SharedMediaWording.BackupCouldNotBeSavedTitle, message, OffersTryAgain: true);
+        }
         if (IsAPlainBackUpFailure(error))
-            return (SharedMediaWording.BackupCouldNotBeSavedTitle, SharedMediaWording.BackupCouldNotBeSaved);
-        return (BackupProblemTitle.BackingUp(courseCode), error.Message);
+            return new BackUpNowAlert(SharedMediaWording.BackupCouldNotBeSavedTitle, SharedMediaWording.BackupCouldNotBeSaved, OffersTryAgain: false);
+        return new BackUpNowAlert(BackupProblemTitle.BackingUp(courseCode), error.Message, OffersTryAgain: false);
     }
 
     /// <summary>
@@ -613,6 +623,24 @@ public static class CourseArchiver
             if (leftOut.Contains(sub)) continue;   // Plantoir's own add-on (#581)
             AddFolder(archive, sub, entryPrefix + "/" + name, leftOut);
         }
+    }
+}
+
+/// <summary>
+/// What a failed Back Up Now shows (#912 W9; #912 F): the alert's title and
+/// message, and whether it offers Try Again (the default) beside Cancel, which
+/// it does only when another program holds a file of the course open. Read as
+/// a title and a message by every caller that shows only OK.
+/// </summary>
+public sealed record BackUpNowAlert(string Title, string Message, bool OffersTryAgain)
+{
+    // MARK: - Functions
+
+    /// <summary>The title and the message alone.</summary>
+    public void Deconstruct(out string title, out string message)
+    {
+        title = Title;
+        message = Message;
     }
 }
 

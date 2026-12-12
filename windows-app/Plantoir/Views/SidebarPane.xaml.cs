@@ -1805,8 +1805,17 @@ public sealed partial class SidebarPane : UserControl
         {
             // A plain failure says Russell's approved pair, any other its own sentence under "Could not back up
             // {CODE}"; the system's words go to the trail only (#912 W9, the mac's alertForAFailedBackUpNow).
-            (string title, string message) = CourseArchiver.AlertForAFailedBackUpNow(course.Code, error);
-            await ShowError(title, message);
+            // A file held open by another program is named, with Try Again, as Restore does (#912 F): Try Again
+            // backs up again at once, with no question. The copy mark was cleared by the finally above, so Back
+            // Up Now is not greyed while the alert is up.
+            BackUpNowAlert alert = CourseArchiver.AlertForAFailedBackUpNow(course.Code, error);
+            if (alert.OffersTryAgain)
+            {
+                if (await AskToTryAgainAfterAHeldFile(alert.Title, alert.Message))
+                    await BackUpCourse(course);
+                return;
+            }
+            await ShowError(alert.Title, alert.Message);
             return;
         }
         Workspace.IsShowingBackups = true;   // the new backup should be visible
