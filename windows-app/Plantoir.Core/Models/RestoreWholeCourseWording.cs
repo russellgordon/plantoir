@@ -38,6 +38,15 @@ public static class RestoreWholeCourseWording
         + "service such as iCloud Drive or OneDrive has not finished downloading it. Wait a few minutes and try "
         + "again, or choose another backup.";
 
+    /// <summary><c>backupHoldsNoCopy</c>: a backup with no copy of <paramref name="course"/> in it (#912 night 1w, Russell's 2a).</summary>
+    public static string BackupHoldsNoCopy(string course) => "";
+
+    /// <summary><c>backupSettingsUnreadable</c>: the course settings inside the backup do not read (Russell's 2b).</summary>
+    public static string BackupSettingsUnreadable(string course) => "";
+
+    /// <summary><c>backupPictureListUnreadable</c>: a small backup's list of pictures does not read (Russell's 2c).</summary>
+    public static string BackupPictureListUnreadable(string course) => "";
+
     /// <summary>
     /// The title and message of the alert a refused restore shows, at both
     /// Backups doors (#912 W9, the mac's <c>WorkspaceModel.saysTheBackupWillNotUnpack</c>

@@ -203,6 +203,19 @@ public class RestoreWholeCourseContractTests : IDisposable
             RestoreWholeCourseWording.BackupCouldNotBeOpened);
     }
 
+    /// <summary>
+    /// #912 night 1w (the mac's <c>testThreeUnreadableBackupsAreRussellsWords</c>): the three
+    /// messages under "This backup could not be opened.", by key and byte for byte, {CODE} the
+    /// course being restored (Russell's pm round 2, 2a to 2c, 2026-12-12).
+    /// </summary>
+    [Fact]
+    public void ThreeUnreadableBackupsAreRussellsWords()
+    {
+        Assert.Equal(Wording["backupHoldsNoCopy"]!.GetValue<string>().Replace("{CODE}", Code), RestoreWholeCourseWording.BackupHoldsNoCopy(Code));
+        Assert.Equal(Wording["backupSettingsUnreadable"]!.GetValue<string>().Replace("{CODE}", Code), RestoreWholeCourseWording.BackupSettingsUnreadable(Code));
+        Assert.Equal(Wording["backupPictureListUnreadable"]!.GetValue<string>().Replace("{CODE}", Code), RestoreWholeCourseWording.BackupPictureListUnreadable(Code));
+    }
+
     private const string KeptWhole = "courses\\_backups\\ICS3U\\ICS3U before restoring again 2026-12-07_101500";
     private const string KeptSome = "courses\\_backups\\ICS3U\\ICS3U not in the archive 2026-12-07_101500";
 
@@ -593,6 +606,8 @@ public class RestoreWholeCourseContractTests : IDisposable
         said.UnionWith(["picturesMissingTitle", "picturesMissing", "picturesMissingColumn", "copyListButton"]);
         // A backup that will not unpack, at Restore… and Restore Section N (#912 W9, BackupCouldNotBeOpenedIsRussellsWords).
         said.UnionWith(["backupCouldNotBeOpenedTitle", "backupCouldNotBeOpened"]);
+        // Three backups that cannot be opened, each saying why (#912 night 1w, ThreeUnreadableBackupsAreRussellsWords).
+        said.UnionWith(["backupHoldsNoCopy", "backupSettingsUnreadable", "backupPictureListUnreadable"]);
         // The likely cause, once at the end of the next reading's alert (#873 R1w, DidNotFinishCauseIsTheContracts).
         said.Add("didNotFinishCause");
         // The title of the alert at the next reading (#873-9c, DidNotFinishTitleIsTheContracts).
@@ -1788,7 +1803,7 @@ public class RestoreWholeCourseContractTests : IDisposable
         string? intruder = fault?["intruder"]?.GetValue<string>();
 
         string says = faultCase["says"]?.GetValue<string>() ?? "";
-        if (says is not ("" or "leftAsItWas" or "archiveUnreadable" or "stoppedPartWay+notInTheSidebar" or "leftAsItWas+newcomersKept"
+        if (says is not ("" or "leftAsItWas" or "backupSettingsUnreadable" or "stoppedPartWay+notInTheSidebar" or "leftAsItWas+newcomersKept"
                          or "leftAsItWasLocked" or "leftAsItWasFolderLocked" or "anotherRestoreUnderWay" or "the refusal"
                          or "backups.sharedMedia mediaNotPutBack"))
             throw new InvalidOperationException("a key this replay does not check: says " + says);
@@ -1927,6 +1942,7 @@ public class RestoreWholeCourseContractTests : IDisposable
             };
 
         string? said = null;
+        Exception? refusedWith = null;
         string trailPath = Path.Combine(_root, "trail " + Guid.NewGuid().ToString("N") + ".txt");
         ActivityTrail.SetCustomLogPathForTesting(trailPath);
         try
@@ -1934,8 +1950,8 @@ public class RestoreWholeCourseContractTests : IDisposable
             CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, hooks, archivedFirst: archivedFirst,
                 archiveBegan: archivedFirst is null ? null : fixture.ArchiveBegan);
         }
-        catch (CourseRestorer.RestoreException refused) { said = refused.Message; }
-        catch (SharedMediaProblem problem) { said = problem.Message; }   // the pictures' own sentence keeps its kind (#912 W8a)
+        catch (CourseRestorer.RestoreException refused) { said = refused.Message; refusedWith = refused; }
+        catch (SharedMediaProblem problem) { said = problem.Message; refusedWith = problem; }   // the pictures' own sentence keeps its kind (#912 W8a)
         finally { ActivityTrail.SetCustomLogPathForTesting(null); }
 
         // trail (873-7b): exactly one line of the event the case names, and never the other; none when it names none.
@@ -2023,9 +2039,13 @@ public class RestoreWholeCourseContractTests : IDisposable
                 Assert.StartsWith(RestoreWholeCourseWording.LeftAsItWas(Code, ""), said, StringComparison.Ordinal);
                 Assert.False(RestoreSwap.MentionsStaging(said), "the sentence names a staging folder: " + said);
                 break;
-            case "archiveUnreadable":
-                Assert.NotNull(said);
-                Assert.StartsWith(CourseRestorer.ArchiveUnreadable(""), said, StringComparison.Ordinal);
+            case "backupSettingsUnreadable":
+                // What the Backups doors show (#912 night 1w): Russell's 2b under "This backup could not be opened.",
+                // told apart by the failure's kind; the exception keeps the archive's sentence for Restore from Archived.
+                Assert.NotNull(refusedWith);
+                Assert.Equal((RestoreWholeCourseWording.BackupCouldNotBeOpenedTitle, RestoreWholeCourseWording.BackupSettingsUnreadable(Code)),
+                    RestoreWholeCourseWording.AlertForARefusedRestore(Code, refusedWith!));
+                Assert.Equal(CourseRestorer.ArchiveUnreadable(CourseRestorer.SettingsCouldNotBeRead), said);
                 break;
             case "stoppedPartWay+notInTheSidebar":
                 Assert.NotNull(said);
