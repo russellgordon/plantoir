@@ -27,7 +27,9 @@ public static class SharedMediaWording
     public const string NameAlreadyTaken =
         "A backup of {CODE} made {WHEN} is already there, so nothing was written over it.";
     public const string MediaUnreadable =
-        "\"{PATH}\" could not be read, so no backup was saved.";
+        "\"{PATH}\" could not be read, so no backup was saved.\n\n"
+        + "Wait for the working folder to finish syncing, then try again. "
+        + "If it happens again, open \"{PATH}\" to check that the file is not damaged.";
     public const string MediaNameCannotBeKept =
         "\"{PATH}\" has a backslash in its name, so no backup was saved. "
         + "Rename it, then try again.";

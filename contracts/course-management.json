@@ -1236,7 +1236,7 @@
       "wording": {
         "notASmallBackupName": "No backup was saved.",
         "nameAlreadyTaken": "A backup of {CODE} made {WHEN} is already there, so nothing was written over it.",
-        "mediaUnreadable": "\"{PATH}\" could not be read, so no backup was saved.",
+        "mediaUnreadable": "\"{PATH}\" could not be read, so no backup was saved.\n\nWait for the working folder to finish syncing, then try again. If it happens again, open \"{PATH}\" to check that the file is not damaged.",
         "mediaNameCannotBeKept": "\"{PATH}\" has a backslash in its name, so no backup was saved. Rename it, then try again.",
         "mediaChangedWhileBeingSaved": "\"{PATH}\" changed while the backup was being saved, so no backup was saved. Try again.",
         "copyDidNotMatch": "The copy of \"{PATH}\" did not match the original, so no backup was saved. Try again.",

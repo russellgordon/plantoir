@@ -22,7 +22,9 @@ nonisolated enum SharedMediaWording {
     static let nameAlreadyTaken: String =
         "A backup of {CODE} made {WHEN} is already there, so nothing was written over it."
     static let mediaUnreadable: String =
-        "\"{PATH}\" could not be read, so no backup was saved."
+        "\"{PATH}\" could not be read, so no backup was saved.\n\n"
+        + "Wait for the working folder to finish syncing, then try again. "
+        + "If it happens again, open \"{PATH}\" to check that the file is not damaged."
     static let mediaNameCannotBeKept: String =
         "\"{PATH}\" has a backslash in its name, so no backup was saved. "
         + "Rename it, then try again."
