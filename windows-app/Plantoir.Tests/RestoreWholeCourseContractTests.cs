@@ -1288,7 +1288,8 @@ public class RestoreWholeCourseContractTests : IDisposable
             writer.Write("a second index.md\n");
         }
 
-        var refused = Assert.Throws<CourseRestorer.RestoreException>(
+        // A backup that will not unpack, told apart by its type since #912 W9.
+        var refused = Assert.Throws<CourseRestorer.BackupWillNotUnpack>(
             () => CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, RestoreSwap.Hooks.Real));
 
         Assert.StartsWith(CourseRestorer.ArchiveUnreadable(""), refused.Message, StringComparison.Ordinal);

@@ -23,8 +23,12 @@ public class BackupProblemTitleTests
         string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
         foreach (string bare in new[] { "\"Could not remove\"", "\"Could not back up\"", "\"Could not restore\"", "\"Could not delete\"", "\"Some backups could not be deleted\"" })
             Assert.DoesNotContain(bare, source);
-        foreach (string call in new[] { "BackupProblemTitle.Removing(", "BackupProblemTitle.BackingUp(", "BackupProblemTitle.Restoring(",
+        foreach (string call in new[] { "BackupProblemTitle.Removing(", "BackupProblemTitle.Restoring(",
                                         "BackupProblemTitle.DeletingBackups(", "BackupProblemTitle.DeletingArchive" })
             Assert.Contains(call, source);
+        // Back Up Now's title is chosen by CourseArchiver.AlertForAFailedBackUpNow since #912 W9: the approved pair for
+        // a plain failure, BackingUp otherwise (BackUpNowCouldNotBeSavedTests.TheDoorsCallTheRules holds the door).
+        string archiver = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Models", "CourseArchiver.cs"));
+        Assert.Contains("BackupProblemTitle.BackingUp(", archiver);
     }
 }
