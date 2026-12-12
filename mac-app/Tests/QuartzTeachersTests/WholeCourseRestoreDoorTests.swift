@@ -838,7 +838,69 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
         XCTAssertEqual(said, SharedMediaStore.Problem.listUnreadable(SmallBackupFixture.zipName).localizedDescription)
     }
 
+    // MARK: - Functions: Restore from Archived keeps its own words (#785 night-1, review M1)
+
+    /// An archived section whose zip holds no folder for it: Archived says
+    /// what it said before night-1, never a backup's words.
+    func testAnArchivedSectionWithNoFolderKeepsTheArchivesWords() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let archiveURL: URL = try WholeCourseRestoreDoorTests.zipOfTwoOtherCourses(
+            fixture, named: "ICS3U-section2_" + ArchiveStamp.text(for: Date()) + ".zip"
+        )
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let archived: ArchivedItem = try XCTUnwrap(ArchivedItem.from(fileURL: archiveURL, courseCode: "ICS3U"))
+        XCTAssertEqual(archived.sectionNumber, 2)
+
+        workspace.restore(archived)
+
+        XCTAssertEqual(workspace.restoreProblem, "The archive could not be opened: it does not contain section2")
+    }
+
+    /// An archived course whose zip holds no copy of it.
+    func testAnArchivedCourseWithNoCopyKeepsTheArchivesWords() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        try FileManager.default.removeItem(at: fixture.courseURL)
+        let archiveURL: URL = try WholeCourseRestoreDoorTests.zipOfTwoOtherCourses(
+            fixture, named: "ICS3U_" + ArchiveStamp.text(for: Date()) + ".zip"
+        )
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let archived: ArchivedItem = try XCTUnwrap(ArchivedItem.from(fileURL: archiveURL, courseCode: "ICS3U"))
+
+        workspace.restore(archived)
+
+        XCTAssertEqual(workspace.restoreProblem, "The archive could not be opened: it does not contain ICS3U")
+    }
+
+    /// An archived course whose settings inside cannot be read.
+    func testAnArchivedCourseWhoseSettingsCannotBeReadKeepsTheArchivesWords() async throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let course: Course = try XCTUnwrap(WholeCourseRestoreDoorTests.course("ICS3U", in: workspace))
+        let archiveURL: URL = try await CourseArchiver.archiveCourse(course, coursesDirectoryURL: fixture.coursesDirectoryURL)
+        try FileManager.default.removeItem(at: fixture.courseURL)
+        workspace.reloadCourses()
+        try WholeCourseRestoreDoorTests.replaceInsideZip(archiveURL, entry: "ICS3U/course_config.json", with: "not settings")
+        let archived: ArchivedItem = try XCTUnwrap(ArchivedItem.from(fileURL: archiveURL, courseCode: "ICS3U"))
+
+        workspace.restore(archived)
+
+        XCTAssertEqual(workspace.restoreProblem, "The archive could not be opened: its course settings could not be read")
+    }
+
     // MARK: - Helpers
+
+    /// A zip in the fixture's root holding HIST2O and MPM2D and nothing else.
+    static func zipOfTwoOtherCourses(_ fixture: WholeCourseFixture, named name: String) throws -> URL {
+        let other: URL = fixture.rootURL.appendingPathComponent("other-\(UUID().uuidString)")
+        try WholeCourseFixture.writeCourse(at: other.appendingPathComponent("HIST2O"), tag: "OTHER")
+        try WholeCourseFixture.writeCourse(at: other.appendingPathComponent("MPM2D"), tag: "OTHER")
+        let zipURL: URL = fixture.rootURL.appendingPathComponent(name)
+        try runZip(["-r", "-q", "-X", zipURL.path, "HIST2O", "MPM2D"], in: other)
+        return zipURL
+    }
 
     /// Runs /usr/bin/zip with `arguments` from `folder`.
     static func runZip(_ arguments: [String], in folder: URL) throws {
