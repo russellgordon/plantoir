@@ -415,6 +415,28 @@ class PreflightReportTests(unittest.TestCase):
         self.assertEqual(payload["count"], 4)
         self.assertEqual(payload["more"], 1)
 
+    def test_an_entry_that_fits_only_without_count_and_more_goes_to_the_end(self):
+        # The 5g review's LOW 1: a page whose own line is exactly the cap
+        # without `count` and `more` cannot be carried in a shortened line,
+        # which always holds them; it must not hold back the pages after it.
+        limit = 4000
+        edge = {"path": "Edge/index.md", "readSha": "d" * 64, "from": 0, "remove": 0, "insert": ""}
+        bare = len(machine_line.text(MARKER, {"pages": [edge]}))
+        edge["insert"] = "y" * (limit - bare)
+        self.assertEqual(len(machine_line.text(MARKER, {"pages": [edge]})), limit)
+        short_pages = []
+        for number in range(1, 4):
+            short_pages.append({"path": f"Folder {number}/index.md", "readSha": "a" * 64,
+                                "from": 0, "remove": 0, "insert": "note"})
+        too_long = {"path": "Long/index.md", "readSha": "c" * 64,
+                    "from": 0, "remove": 9000, "insert": "y" * 9000}
+        line = build_site.preflight_changes_line({"pages": [edge] + short_pages + [too_long]}, limit)
+        self.assertLessEqual(len(line), limit)
+        payload = json.loads(line[len(MARKER) + 1:])
+        self.assertEqual(payload["pages"], short_pages, "the short pages are carried")
+        self.assertEqual(payload["count"], 5)
+        self.assertEqual(payload["more"], 2)
+
     # -- 6: preview.sh passes the flag through -------------------------------
 
     def test_preview_sh_passes_the_flag_to_the_build(self):

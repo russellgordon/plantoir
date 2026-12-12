@@ -8449,6 +8449,11 @@ def _pages_that_fit_first(base: dict, pages: list, limit: int = None) -> list:
     for page in pages:
         alone = dict(base)
         alone["pages"] = [page]
+        # A shortened line always carries `count` and `more`: measure with
+        # the largest values they can take, so a page that fits only without
+        # them is moved to the end too (#899 U4d-5g review, LOW 1).
+        alone["count"] = len(pages)
+        alone["more"] = len(pages) - 1
         if len(machine_line.text(PREFLIGHT_CHANGES_MARKER, alone)) <= cap:
             fitting.append(page)
         else:
