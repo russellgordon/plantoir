@@ -54,6 +54,13 @@ public static class SharedMediaSweeping
 #if DEBUG
     /// <summary>The watch of the test that set it, flowing with its calls; null in the product.</summary>
     internal static readonly AsyncLocal<Watch?> Watching = new();
+
+    /// <summary>
+    /// Set by the test assembly's module initializer, never by the product: a door run by a
+    /// test that is not watching starts no sweep, so no sweep outlives a test that never
+    /// awaits it (one did, holding a scratch folder's files while the next test removed it).
+    /// </summary>
+    internal static bool OnlyWhenWatched;
 #endif
 
     // ---- Functions -----------------------------------------------------------------
@@ -66,6 +73,10 @@ public static class SharedMediaSweeping
     {
 #if DEBUG
         Watch? watch = Watching.Value;
+        if (OnlyWhenWatched && watch is null)
+        {
+            return Task.FromResult(new SharedMediaStore.SweepResult(null, 0, 0, 0, 0));
+        }
         watch?.WhenStarting?.Invoke(coursesDirectory);
 #endif
         Task<SharedMediaStore.SweepResult> sweep = Task.Run(() => MakeStore(coursesDirectory).Sweep());
