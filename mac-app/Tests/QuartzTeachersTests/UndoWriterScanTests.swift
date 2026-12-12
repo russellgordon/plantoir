@@ -198,6 +198,7 @@ final class UndoWriterScanTests: XCTestCase {
         "Models/Undo/UndoPlacePath.swift": (3, "door: the one place Undo makes a new folder (mkdir) or renames onto a place (renamex_np, rename), on a String path that keeps a name's bytes (#899 U4d-0a)"),
         "Models/Undo/UndoScheduledDeploys.swift": (11, "door: a deploy set for later as an external op (U3b), its LaunchAgent plist and script, outside every working folder"),
         "Models/Undo/UndoRecovery.swift": (2, "door: pruning the list's own content and segments"),
+        "Models/Undo/UndoTrashOp.swift": (1, "door: the one trash call (#899 U5a, `UndoSystemTrash`), made inside the list's lock and recorded as one `trash` op once it says where the file went"),
         "Models/Undo/UndoUITestSeam.swift": (1, "notAStep: a debug build's test seam, only with --state-dir, which edits a page in place as another program racing a swap would (#899 U3c, the real-window test of Russell's ruling of 2026-11-20, night)"),
         "Models/UnitWordRenamer.swift": (4, "waitsFor: U7 (the rename record, written before the rename's step and cleared after it, or an earlier run's record put back (`UnitWordRenameRecordClaim`, U4d-3), which lets a run killed between the record and the step be recognised while the switch is off; the pages and `unit_word` are one step through the door since U4d-3)"),
         "Models/WholeCourseRestore.swift": (1, "waitsFor: U5 (#909: `unzip -Zt` reads a zip's directory and writes nothing; the restore it starts is RestoreSwap's)"),

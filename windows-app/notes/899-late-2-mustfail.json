@@ -1,0 +1,57 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoTrashOp.swift",
+  "find": "        return .file(identity)\n",
+  "replace": "        return .file(UndoFileIdentity(size: identity.size, fileNumber: 0, modified: 0))\n",
+  "classes": [
+   "UndoTrashOpTests"
+  ],
+  "mustFail": "testAnotherFileUnderTheSameNameInTheTrashIsChangedSince",
+  "what": "identity check skipped (only the size is compared)"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoTrashOp.swift",
+  "find": "        if atThePath == .absent && inTheTrash == .file(identity) {",
+  "replace": "        if inTheTrash == .file(identity) {",
+  "classes": [
+   "UndoTrashOpTests"
+  ],
+  "mustFail": "testThePathTakenIsChangedSinceAndBothAreLeft",
+  "what": "path-taken check skipped"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "            let destination: String = direction == .backward ? inTheFolder : resultingPath\n",
+  "replace": "            let destination: String = direction == .backward ? inTheFolder : resultingPath + \" 2\"\n",
+  "classes": [
+   "UndoTrashOpTests"
+  ],
+  "mustFail": "testRedoReturnsItToTheSameTrashPlace",
+  "what": "redo sends the file somewhere other than the recorded Trash place"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoTrashOp.swift",
+  "find": "        if let callFailed {\n            throw callFailed\n        }\n",
+  "replace": "        _ = callFailed\n",
+  "classes": [
+   "UndoTrashOpTests"
+  ],
+  "mustFail": "testAFailedTrashCallRecordsNothing",
+  "what": "a failed trash call's error is swallowed instead of returned unchanged"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoTrashOp.swift",
+  "find": "        case .notAFile:\n            return .refused(.notReadable)\n",
+  "replace": "        case .notAFile:\n            break\n",
+  "classes": [
+   "UndoTrashOpTests"
+  ],
+  "mustFail": "testAFolderIsRefused",
+  "what": "folder not refused at the door"
+ }
+]

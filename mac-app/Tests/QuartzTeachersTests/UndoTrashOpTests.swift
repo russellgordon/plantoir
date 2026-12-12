@@ -12,6 +12,11 @@ final class UndoTrashOpTests: XCTestCase {
 
     var scratchURL: URL = URL(fileURLWithPath: NSTemporaryDirectory())
 
+    /// The backup every test trashes, relative to the working folder.
+    static let backupPath: String = "backups/ICS3U 2026-12-01.zip"
+
+    static let backupBytes: Data = Data("PK backup bytes\n".utf8)
+
     // MARK: - Computed properties
 
     var root: URL {
@@ -38,11 +43,6 @@ final class UndoTrashOpTests: XCTestCase {
     override func tearDownWithError() throws {
         try? FileManager.default.removeItem(at: scratchURL)
     }
-
-    /// The backup every test trashes, relative to the working folder.
-    static let backupPath: String = "backups/ICS3U 2026-12-01.zip"
-
-    static let backupBytes: Data = Data("PK backup bytes\n".utf8)
 
     func makeTheBackup() throws {
         try UndoContractReplay.write(String(decoding: UndoTrashOpTests.backupBytes, as: UTF8.self), to: UndoTrashOpTests.backupPath, in: root)
@@ -273,7 +273,7 @@ nonisolated struct UndoFixtureTrash: UndoTrashing {
 
     // MARK: - Functions
 
-    func trashItem(at url: URL) throws -> URL {
+    func moveToTrash(_ url: URL) throws -> URL {
         let resulting: URL = folder.appendingPathComponent(url.lastPathComponent)
         try FileManager.default.moveItem(at: url, to: resulting)
         return resulting
@@ -297,9 +297,9 @@ nonisolated final class UndoCountingTrash: UndoTrashing, @unchecked Sendable {
 
     // MARK: - Functions
 
-    func trashItem(at url: URL) throws -> URL {
+    func moveToTrash(_ url: URL) throws -> URL {
         calls.append(url)
-        return try fixture.trashItem(at: url)
+        return try fixture.moveToTrash(url)
     }
 }
 
@@ -308,7 +308,7 @@ nonisolated struct UndoFailingTrash: UndoTrashing {
 
     // MARK: - Functions
 
-    func trashItem(at url: URL) throws -> URL {
+    func moveToTrash(_ url: URL) throws -> URL {
         throw CocoaError(.fileWriteNoPermission)
     }
 }
