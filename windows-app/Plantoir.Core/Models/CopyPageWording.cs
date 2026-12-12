@@ -67,9 +67,13 @@ public static class CopyPageWording
     /// <remarks>
     /// A placeholder named twice (<c>theseLinksWillNotLeadAnywhereYet</c>'s
     /// two <c>{name}</c>s) is filled by <see cref="Names"/>, never here.
+    /// <para><c>{named}</c> (<c>theBackupTaken</c>'s, a backup's file name) is
+    /// filled as <see cref="BackupItem.NameAsShown"/> gives it, here, so a small
+    /// backup is named as its whole twin (#912 W11b).</para>
     /// </remarks>
     public static string Say(string key, params (string Name, string Value)[] fills) =>
-        fills.Aggregate(Templates[key], (text, fill) => text.Replace("{" + fill.Name + "}", fill.Value));
+        fills.Aggregate(Templates[key], (text, fill) => text.Replace("{" + fill.Name + "}",
+            fill.Name == "named" ? BackupItem.NameAsShown(fill.Value) : fill.Value));
 
     /// <summary>
     /// <c>theseLinksWillNotLeadAnywhereYet</c> for any number of names: the

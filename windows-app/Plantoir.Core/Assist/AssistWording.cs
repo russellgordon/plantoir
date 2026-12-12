@@ -171,9 +171,11 @@ public static partial class AssistWording
     /// sentence rather than a caller's the day "back up this course" turned
     /// into a fixed phrasing. The contract has pinned these words since the
     /// tool arrived; the mac has always said them.
+    /// <para>The file is named as <see cref="Plantoir.Core.Models.BackupItem.NameAsShown"/>
+    /// gives it, inside this builder (#912 W11b): a small backup as its whole twin.</para>
     /// </remarks>
     public static string BackedUpCourse(string course, string fileName) =>
-        $"Backed up {course} to {fileName}. It is in Plantoir's Backups list, and restoring " +
+        $"Backed up {course} to {Plantoir.Core.Models.BackupItem.NameAsShown(fileName)}. It is in Plantoir's Backups list, and restoring " +
         "from it puts the whole course back as it is right now.";
 
     /// <summary>

@@ -89,7 +89,7 @@ public static partial class ClassChangeWording
     {
         string where = string.IsNullOrEmpty(backupPath)
             ? "The copy made before any of it is in Plantoir's Backups list."
-            : $"The copy made before any of it is {Path.GetFileName(backupPath)}, in Plantoir's Backups list.";
+            : $"The copy made before any of it is {NamedBackup(backupPath)}, in Plantoir's Backups list.";
         return "Because other classes moved, “Undo that” will not take this back. " + where;
     }
 
@@ -159,5 +159,8 @@ public static partial class ClassChangeWording
 
     private static string TheCourseCopy(string? backupPath) => string.IsNullOrEmpty(backupPath)
         ? "The copy of the course made before any of this is in Plantoir's Backups list."
-        : $"The copy of the course made before any of this is {Path.GetFileName(backupPath)}, in Plantoir's Backups list.";
+        : $"The copy of the course made before any of this is {NamedBackup(backupPath)}, in Plantoir's Backups list.";
+
+    /// <summary>The backup's file name as a sentence shows it: a small backup as its whole twin (#912 W11b).</summary>
+    private static string NamedBackup(string backupPath) => BackupItem.NameAsShown(Path.GetFileName(backupPath));
 }
