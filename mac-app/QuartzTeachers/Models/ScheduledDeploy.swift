@@ -3596,12 +3596,12 @@ enum ScheduledDeploy {
     // MARK: - Wording
 
     /// "Tuesday 12 August, 6:30 AM" — the whole moment.
-    static func dayAndTimeText(_ date: Date, locale: Locale = Locale.current) -> String {
+    nonisolated static func dayAndTimeText(_ date: Date, locale: Locale = Locale.current) -> String {
         return "\(dayText(date, locale: locale)), \(timeText(date, locale: locale))"
     }
 
     /// "Tuesday 12 August".
-    static func dayText(_ date: Date, locale: Locale = Locale.current) -> String {
+    nonisolated static func dayText(_ date: Date, locale: Locale = Locale.current) -> String {
         let formatter: DateFormatter = DateFormatter()
         formatter.locale = locale
         formatter.setLocalizedDateFormatFromTemplate("EEEEdMMMM")
@@ -3609,7 +3609,7 @@ enum ScheduledDeploy {
     }
 
     /// "6:30 AM", in whatever way this Mac writes times.
-    static func timeText(_ date: Date, locale: Locale = Locale.current) -> String {
+    nonisolated static func timeText(_ date: Date, locale: Locale = Locale.current) -> String {
         let formatter: DateFormatter = DateFormatter()
         formatter.locale = locale
         formatter.timeStyle = .short
@@ -3739,7 +3739,11 @@ struct ScheduledDeployPlan {
 /// Behind a protocol so a test can watch what would be asked of launchd
 /// without asking it — a test that really bootstrapped an agent would leave
 /// one in the person running the suite.
-protocol LaunchControlRunning {
+///
+/// Not tied to any thread (#899 pm-4): it only runs `/bin/launchctl`, so a
+/// step, an Undo or a Redo made off the main actor sets and removes a deploy
+/// for later exactly as one made on it.
+nonisolated protocol LaunchControlRunning: Sendable {
 
     // MARK: - Functions
 
@@ -3758,7 +3762,7 @@ protocol LaunchControlRunning {
 /// the modern pair names the domain explicitly (`gui/<uid>`, the logged-in
 /// user's session), reports real errors, and is what launchd's own
 /// documentation has told people to use for years.
-struct LaunchControl: LaunchControlRunning {
+nonisolated struct LaunchControl: LaunchControlRunning {
 
     // MARK: - Computed properties
 

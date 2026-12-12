@@ -873,8 +873,7 @@ nonisolated enum UndoSwap {
     /// `leaveApart` is given by an Undo or a Redo only (never by making a
     /// step, nor by recovery): an external target that stands apart (a
     /// deploy set for later) and that cannot be set at the swap, because
-    /// launchd refused it, the write was off the main thread, or it no
-    /// longer holds what the check saw, is then LEFT as it is and handed to
+    /// launchd refused it or it no longer holds what the check saw, is then LEFT as it is and handed to
     /// `leaveApart`, and the rest of the swap goes on, exactly as a marker
     /// is left apart (the review of U3b, LOW 3): one label that stays
     /// loaded must never block its step, and every step under it, for good.
