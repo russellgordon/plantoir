@@ -429,7 +429,7 @@ public sealed class SectionRestoreTests : IDisposable
     private static string RepositoryRoot()
     {
         string? folder = AppContext.BaseDirectory;
-        while (folder is not null && !Directory.Exists(Path.Combine(folder, "contracts"))) folder = Path.GetDirectoryName(folder);
+        while (folder is not null && !File.Exists(Path.Combine(folder, "Dockerfile"))) folder = Path.GetDirectoryName(folder);
         Assert.NotNull(folder);
         return folder!;
     }
