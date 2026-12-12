@@ -1,0 +1,62 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/WholeCourseRestore.swift",
+  "find": "        if sentences.isEmpty {\n            return nil\n        }\n        return sentences.joined(separator: \"\\n\\n\")",
+  "replace": "        sentences.append(contentsOf: restored.picturesNotPutBack)\n        if sentences.isEmpty {\n            return nil\n        }\n        return sentences.joined(separator: \"\\n\\n\")",
+  "classes": [
+   "WholeCourseRestoreDoorTests"
+  ],
+  "mustFail": "testTheMissingPicturesAreRowsOfTheDialogNeverASentence"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "                picturesMissingAfterARestore = report\n",
+  "replace": "                _ = report\n",
+  "classes": [
+   "WholeCourseRestoreDoorTests"
+  ],
+  "mustFail": "testTheMissingPicturesAreRowsOfTheDialogNeverASentence"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/PicturesMissingReport.swift",
+  "find": "        if restored.picturesNotPutBack.isEmpty {\n            return nil\n        }\n",
+  "replace": "",
+  "classes": [
+   "WholeCourseRestoreDoorTests"
+  ],
+  "mustFail": "testAllPicturesPutBackSaysNothingAboutPictures"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/PicturesMissingReport.swift",
+  "find": "pictures.append(RestoreWholeCourseWording.pathInsideMedia(pictureInTheCourse))",
+  "replace": "pictures.append(pictureInTheCourse)",
+  "classes": [
+   "WholeCourseRestoreDoorTests"
+  ],
+  "mustFail": "testTheMissingPicturesAreRowsOfTheDialogNeverASentence"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/PicturesMissingReport.swift",
+  "find": "                lines += \"\\n\"",
+  "replace": "                lines += \", \"",
+  "classes": [
+   "WholeCourseRestoreDoorTests"
+  ],
+  "mustFail": "testTheCopiedListIsEveryRowOnePerLine"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Views/Backups/PicturesMissingSheet.swift",
+  "find": ".defaultButton(isEnabled: true)",
+  "replace": ".defaultButton(isEnabled: true, isTheDefault: false)",
+  "classes": [
+   "PageTablesSheetTests"
+  ],
+  "mustFail": "testTheMissingPicturesDialogShowsEveryRowWithCopyListLeftOfOK"
+ }
+]

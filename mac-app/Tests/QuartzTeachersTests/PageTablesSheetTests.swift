@@ -915,32 +915,33 @@ final class PageTablesSheetTests: XCTestCase {
         for row in 0..<3 {
             XCTAssertTrue(scroll.contentView.documentVisibleRect.contains(table.rect(ofRow: row)), "row \(row) is not in view")
         }
-        var okButton: NSButton? = nil
-        var copyButton: NSButton? = nil
-        PageTablesSheetTests.findButtons(in: try XCTUnwrap(sheet.contentView), ok: &okButton, copy: &copyButton)
-        let ok: NSButton = try XCTUnwrap(okButton, "no OK button")
-        let copy: NSButton = try XCTUnwrap(copyButton, "no Copy List button")
-        XCTAssertEqual(ok.keyEquivalent, "\r", "OK is not the default button")
-        XCTAssertNotEqual(copy.keyEquivalent, "\r", "Copy List takes Return")
-        let okFrame: NSRect = ok.convert(ok.bounds, to: nil)
-        let copyFrame: NSRect = copy.convert(copy.bounds, to: nil)
-        XCTAssertLessThan(copyFrame.maxX, okFrame.minX, "Copy List is not left of OK")
         XCTAssertFalse(host.reachedAScreen, "the sheet reached a display")
-    }
 
-    /// The OK and Copy List buttons under `view`, by title.
-    static func findButtons(in view: NSView, ok: inout NSButton?, copy: inout NSButton?) {
-        if let button = view as? NSButton {
-            if button.title == AssistWording.menuDoneButton {
-                ok = button
-            }
-            if button.title == RestoreWholeCourseWording.copyListButton {
-                copy = button
-            }
+        // The buttons, in a window of their own (`TableHost`, as the
+        // picker's keys are read): a hosted sheet shows no `NSButton`.
+        let closes: KeyPresses = KeyPresses()
+        let dialog: PicturesMissingSheet = PicturesMissingSheet(report: report, close: { closes.defaults += 1 })
+        let window: TableHost = TableHost(dialog, size: PageTablesSheetTests.fittingSize(of: dialog))
+        defer {
+            window.close()
         }
-        for subview in view.subviews {
-            findButtons(in: subview, ok: &ok, copy: &copy)
-        }
+        // SwiftUI draws these buttons itself: no `NSButton` and, off
+        // screen, no accessibility element either (both measured, empty).
+        // So the row's order is read from its source, and the default from
+        // Return reaching OK below.
+        let source: String = try String(
+            contentsOf: UserFacingLabelWordsTests.macAppRoot()
+                .appendingPathComponent("QuartzTeachers/Views/Backups/PicturesMissingSheet.swift"),
+            encoding: .utf8
+        )
+        let row: String = try XCTUnwrap(source.components(separatedBy: "    var buttons: some View {").last)
+        let copyAt: Range<String.Index> = try XCTUnwrap(row.range(of: "RestoreWholeCourseWording.copyListButton"), "no Copy List")
+        let spacerAt: Range<String.Index> = try XCTUnwrap(row.range(of: "Spacer()"), "no Spacer")
+        let okAt: Range<String.Index> = try XCTUnwrap(row.range(of: "AssistWording.menuDoneButton"), "no OK")
+        XCTAssertTrue(copyAt.lowerBound < spacerAt.lowerBound && spacerAt.lowerBound < okAt.lowerBound,
+                      "Copy List is not at the leading edge with OK at the trailing edge")
+        window.press(keyCode: 36, characters: "\r")
+        XCTAssertEqual(closes.defaults, 1, "Return did not reach OK")
     }
 
     // MARK: - Helpers

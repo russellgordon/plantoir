@@ -574,7 +574,8 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         XCTAssertNil(wording["onePictureNotPutBack"], "retired by #785 pm-3: no sentence names a picture")
         let paragraphs: [String] = RestoreWholeCourseWording.picturesMissing.components(separatedBy: "\n\n")
         XCTAssertEqual(paragraphs.count, 2, "the message is two paragraphs")
-        for word in ["store", "shared", "checksum", "sweep"] {
+        // " store" with its space: "Restore from Backup..." is the menu's name.
+        for word in [" store", "shared", "checksum", "sweep"] {
             XCTAssertFalse(RestoreWholeCourseWording.picturesMissing.lowercased().contains(word), "THE MODEL line 4: no \(word)")
         }
 

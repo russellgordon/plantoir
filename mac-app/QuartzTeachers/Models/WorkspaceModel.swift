@@ -3030,7 +3030,12 @@ class WorkspaceModel {
             // What it kept is said once, where it is (the fix review's
             // I-b: a course folder no archive was made of went to a folder
             // nothing listed or named).
-            if let kept = WholeCourseRestore.sentenceForWhatWasKept(restored, courseCode: item.courseCode) {
+            // Pictures it could not find are shown in a dialog of their own,
+            // one row each, with the kept sentences inside it: one dialog,
+            // never the backup alert as well (#785 pm-3, round 5 Q4).
+            if let report = PicturesMissingReport.after(restored, courseCode: item.courseCode) {
+                picturesMissingAfterARestore = report
+            } else if let kept = WholeCourseRestore.sentenceForWhatWasKept(restored, courseCode: item.courseCode) {
                 backupProblemTitle = RestoreWholeCourseWording.restoredTitle(course: item.courseCode)
                 backupProblem = kept
             }

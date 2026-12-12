@@ -264,30 +264,28 @@ nonisolated enum RestoreWholeCourseWording {
              + "the other computer and leave it open until the restore finishes."
     }
 
-    /// The dialog after a restore that could not find some pictures (#785 pm-3).
-    static let picturesMissingTitle: String = ""
-    static let picturesMissing: String = ""
-    static let picturesMissingColumn: String = ""
-    static let copyListButton: String = ""
+    /// The dialog after a restore from Backups that could not find some
+    /// pictures (#785 pm-3, `wording.picturesMissingTitle`). Russell's
+    /// words, ruling 9 of 2026-12-07, letter for letter.
+    static let picturesMissingTitle: String = "The course was restored, but some pictures are missing."
 
-    /// After a restore some of whose pictures could not be found (785b-6b,
-    /// `backups.sharedMedia.restoreRule`): each one by its path inside the
-    /// Media folder, quoted, joined as a short list is said. `paths` are as
-    /// `RestoreSwap.Restored.picturesNotPutBack` holds them, inside the
-    /// course (`Media/...`).
-    static func picturesNotPutBack(paths: [String]) -> String {
-        if paths.count == 1 {
-            // One picture is said in the singular (785b-5b0, review 1 L3).
-            return "A picture from the backup could not be found, so it was not put back in the Media folder: "
-                 + "\"" + pathInsideMedia(paths[0]) + "\"."
-        }
-        var quotedPictures: [String] = []
-        for path in paths {
-            quotedPictures.append("\"" + pathInsideMedia(path) + "\"")
-        }
-        let pictures: String = MultiDestinationDeployRunner.joinedWithAnd(quotedPictures)
-        return "Some pictures from the backup could not be found, so they were not put back in the Media folder: \(pictures)."
-    }
+    /// That dialog's message, two paragraphs (Russell's round 6, approved),
+    /// above the table of pictures. No picture is named in it: the table's
+    /// rows name them.
+    static let picturesMissing: String =
+        "Everything else in the course is back as it was in the backup. The pictures listed below could not be found "
+        + "on this computer. This can happen when the backup was made on another computer and its pictures have not "
+        + "finished syncing.\n\nTo get them back, wait until the working folder has finished syncing, then choose "
+        + "Restore from Backup\u{2026} and pick this same backup again. Or copy the pictures into the course's Media "
+        + "folder yourself, in the folders shown below."
+
+    /// The heading of that dialog's one column (round 5 Q3), and the
+    /// table's name for VoiceOver.
+    static let picturesMissingColumn: String = "Picture"
+
+    /// The button at the dialog's bottom left that puts every row on the
+    /// clipboard, one picture per line (round 6).
+    static let copyListButton: String = "Copy List"
 
     /// A path inside the course, as the path inside its Media folder.
     static func pathInsideMedia(_ pathInTheCourse: String) -> String {

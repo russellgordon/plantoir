@@ -13984,11 +13984,21 @@ MODEL line 4).
   which carries the count only. Because the pictures are in the payload
   before the record lists a single move, a settle after a kill (which never
   unpacks) finishes or puts back a small restore exactly as a whole one.
-  The alert titled `restoredTitle` then names them, each by its path inside
-  Media, in `RestoreWholeCourseWording.picturesNotPutBack` (contract
-  `restoreWholeCourse.wording.picturesNotPutBack`, or `onePictureNotPutBack`
-  when exactly one is missing, 785b-5b0; added by
-  `sentenceForWhatWasKept` after the kept-folder sentences), and a backup
+  They are then shown in a dialog of their own, never in a sentence
+  (#785 pm-3, which retired 785b-6b's `picturesNotPutBack` and 785b-5b0's
+  `onePictureNotPutBack`; Russell's ruling 4: "Never show a list of files
+  in a dialog message"): `PicturesMissingSheet`, built from the Section
+  menu's plan sheet's parts (`SectionVerbSheet`'s frame, width, table
+  style, `flexibleTableHeight` and `ListTableMetrics`), with the title
+  `picturesMissingTitle`, the two paragraphs `picturesMissing`, the
+  kept-folder sentences of `sentenceForWhatWasKept` as their own paragraph
+  when files were kept (the backup alert is then not shown: one dialog),
+  a read-only one-column table headed `picturesMissingColumn` with a row
+  per picture by its folder inside Media and its name, Copy List
+  (`copyListButton`, bottom left, every row on the clipboard at once, one
+  per line, `PicturesMissingReport.listToCopy`) and OK, the default,
+  bottom right. `WorkspaceModel.picturesMissingAfterARestore` holds it and
+  `SidebarView` presents it with `.sheet(item:)`. A backup
   `ditto` cannot open is refused with the fixed reason
   `RestoreSwap.reasonWhenTheUnpackerFails` while `ditto`'s own words, which
   begin with the backup's real path, go only to the trail (785b-6b).

@@ -21,16 +21,36 @@ struct PicturesMissingReport: Identifiable, Equatable {
     // MARK: - Computed properties
 
     var title: String {
-        return ""
+        return RestoreWholeCourseWording.picturesMissingTitle
     }
 
     var message: String {
-        return ""
+        return RestoreWholeCourseWording.picturesMissing
     }
 
-    /// What Copy List puts on the clipboard.
+    /// The table's rows, each with its place in the list as its identity.
+    var rows: [Row] {
+        var rows: [Row] = []
+        var index: Int = 0
+        for picture in pictures {
+            rows.append(Row(id: index, picture: picture))
+            index = index + 1
+        }
+        return rows
+    }
+
+    /// What Copy List puts on the clipboard: every row, one per line, in the
+    /// table's order (Russell's round 6: "it copies every line of missing
+    /// files all at once").
     var listToCopy: String {
-        return ""
+        var lines: String = ""
+        for picture in pictures {
+            if !lines.isEmpty {
+                lines += "\n"
+            }
+            lines += picture
+        }
+        return lines
     }
 
     // MARK: - Initializer
@@ -38,7 +58,36 @@ struct PicturesMissingReport: Identifiable, Equatable {
     /// `picturesInTheCourse` as `RestoreSwap.Restored.picturesNotPutBack`
     /// holds them, inside the course (`Media/...`).
     init(picturesInTheCourse: [String], keptFiles: String?) {
-        self.pictures = []
+        var pictures: [String] = []
+        for pictureInTheCourse in picturesInTheCourse {
+            pictures.append(RestoreWholeCourseWording.pathInsideMedia(pictureInTheCourse))
+        }
+        self.pictures = pictures
         self.keptFiles = keptFiles
+    }
+
+    // MARK: - Functions
+
+    /// The dialog a restore that worked shows, or nil when it found every
+    /// picture. The kept-files paragraph is `sentenceForWhatWasKept`'s.
+    static func after(_ restored: RestoreSwap.Restored, courseCode: String) -> PicturesMissingReport? {
+        if restored.picturesNotPutBack.isEmpty {
+            return nil
+        }
+        return PicturesMissingReport(
+            picturesInTheCourse: restored.picturesNotPutBack,
+            keptFiles: WholeCourseRestore.sentenceForWhatWasKept(restored, courseCode: courseCode)
+        )
+    }
+
+    // MARK: - Row
+
+    /// One row of the table: a picture's folder inside Media and its name.
+    struct Row: Identifiable {
+
+        // MARK: - Stored properties
+
+        let id: Int
+        let picture: String
     }
 }
