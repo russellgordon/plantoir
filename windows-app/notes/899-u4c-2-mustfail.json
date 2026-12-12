@@ -1,0 +1,32 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+    "find": "        self.holds = nil\n",
+    "replace": "        self.holds = \"course\"\n",
+    "classes": [
+      "UndoNoCourseStepTests"
+    ],
+    "mustFail": "testAShelfChangeIsOneStepWithNoCourseNoSectionAndNoHolds"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+    "find": "            return givenWorkingFolder.standardizedFileURL\n",
+    "replace": "            return givenWorkingFolder.standardizedFileURL.deletingLastPathComponent().deletingLastPathComponent()\n",
+    "classes": [
+      "UndoNoCourseStepTests"
+    ],
+    "mustFail": "testAShelfChangeIsOneStepWithNoCourseNoSectionAndNoHolds"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+    "find": "        return courseCode ?? \"\"\n",
+    "replace": "        return courseCode ?? \"WORKING\"\n",
+    "classes": [
+      "UndoNoCourseStepTests"
+    ],
+    "mustFail": "testInShadowAListThatCannotBeWrittenStillMakesTheChangeAndTheLineNamesNoCourse"
+  }
+]

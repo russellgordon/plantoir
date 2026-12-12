@@ -169,7 +169,7 @@ final class UndoWriterScanTests: XCTestCase {
         "Models/ReferenceLock.swift": (1, "waitsFor: U4 (a reference course's locks, lifted and put back inside the step that changes it, plan 2.6)"),
         "Models/ReferenceReadingView.swift": (2, "waitsFor: U4"),
         "Models/ReferenceReplacer.swift": (3, "waitsFor: U5"),
-        "Models/ReferenceShelfStore.swift": (3, "waitsFor: U4"),
+        "Models/ReferenceShelfStore.swift": (3, "waitsFor: U4c (`recordArrival`: an arriving course's placement, written through `change` with no maker, rows 8 to 10) and U5 (`forgetRemoved`: a removed course's, through `recordArrival`); New Group, Rename Group, Move to Group and Remove Group plan into ONE step with no course since U4c-3 (`change(inCoursesDirectory:madeBy:)`), and Start the Groups Again's move aside is one too (`startAgain`); what is left is change's plain write for those two doors, the .internal folder it makes, and startAgain's plain move of a file it cannot read to name in a step"),
         "Models/ReferenceStaging.swift": (6, "waitsFor: U4"),
         "Models/ReferenceTreeCopier.swift": (5, "waitsFor: U4"),
         "Models/ReferenceZipSource.swift": (6, "waitsFor: U4"),

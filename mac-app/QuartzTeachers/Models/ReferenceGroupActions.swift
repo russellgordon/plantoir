@@ -61,7 +61,8 @@ extension WorkspaceModel {
             folderName: course.code, displayCode: course.displayCode, schoolYear: course.schoolYear(on: day)
         )
         let refusal: ReferenceShelfRefusal? = ReferenceShelfStore.move(
-            entry, to: place, coursesDirectoryURL: coursesDirectoryURL, entries: referenceShelfEntries(on: day)
+            entry, to: place, coursesDirectoryURL: coursesDirectoryURL, entries: referenceShelfEntries(on: day),
+            madeBy: ReferenceShelfStore.menu(ReferenceShelfStore.moveToGroupAction)
         )
         refreshReferenceShelf()
         if let refusal {
@@ -94,7 +95,8 @@ extension WorkspaceModel {
             return
         }
         let outcome: Result<String?, ReferenceShelfRefusal> = ReferenceShelfStore.startAgain(
-            coursesDirectoryURL: coursesDirectoryURL
+            coursesDirectoryURL: coursesDirectoryURL,
+            madeBy: ReferenceShelfStore.menu(ReferenceShelfStore.startAgainAction)
         )
         refreshReferenceShelf()
         if case .failure(let refusal) = outcome {
@@ -105,28 +107,43 @@ extension WorkspaceModel {
     }
 
     /// New Group…: makes it, opens it, and — when it was chosen from inside
-    /// a course's Move to Group submenu — moves that course into it.
+    /// a course's Move to Group submenu — moves that course into it, in the
+    /// same change and so ONE step (#899 U4c-3). A move that is refused
+    /// leaves the group made and the alert says why.
     /// Returns the sentence to show in the sheet, or nil when it was made.
     func makeReferenceGroup(named typed: String, on day: CalendarDay = CalendarDay.today()) -> String? {
         guard let coursesDirectoryURL else {
             return ReferenceGroupWording.couldNotSaveGroups
         }
-        let made: Result<String, ReferenceShelfRefusal> = ReferenceShelfStore.makeGroup(
-            named: typed, coursesDirectoryURL: coursesDirectoryURL
+        var moving: ReferenceShelfStore.Moving? = nil
+        if let folderName = newGroupThenMove {
+            for course in courses where course.code == folderName && course.isKeptForReference {
+                let entry: ReferenceShelf.Entry = ReferenceShelf.Entry(
+                    folderName: course.code, displayCode: course.displayCode, schoolYear: course.schoolYear(on: day)
+                )
+                moving = ReferenceShelfStore.Moving(entry: entry, entries: referenceShelfEntries(on: day))
+            }
+        }
+        let made: ReferenceShelfStore.MadeGroup = ReferenceShelfStore.makeGroup(
+            named: typed, coursesDirectoryURL: coursesDirectoryURL, thenMoving: moving,
+            madeBy: ReferenceShelfStore.menu(ReferenceShelfStore.newGroupAction)
         )
         refreshReferenceShelf()
-        switch made {
+        switch made.group {
         case .failure(let refusal):
             return refusal.sentence
         case .success(let id):
             isShowingReferenceCourses = true
             openReferenceGroup(.made(id))
             WorkspaceModel.rememberOpenFolders()
-            if let folderName = newGroupThenMove {
+            if newGroupThenMove != nil {
                 newGroupThenMove = nil
-                for course in courses where course.code == folderName && course.isKeptForReference {
-                    moveReferenceCourse(course, to: .made(id), on: day)
-                }
+            }
+            if let moving, let refusal = made.moveRefusal {
+                referenceGroupProblem = ReferenceGroupProblem(
+                    title: ReferenceGroupWording.couldNotMoveTitle(course: moving.entry.displayCode),
+                    sentence: refusal.sentence
+                )
             }
             return nil
         }
@@ -138,7 +155,8 @@ extension WorkspaceModel {
             return ReferenceGroupWording.couldNotSaveGroups
         }
         let refusal: ReferenceShelfRefusal? = ReferenceShelfStore.renameGroup(
-            group.place, to: typed, coursesDirectoryURL: coursesDirectoryURL
+            group.place, to: typed, coursesDirectoryURL: coursesDirectoryURL,
+            madeBy: ReferenceShelfStore.menu(ReferenceShelfStore.renameGroupAction)
         )
         refreshReferenceShelf()
         return refusal?.sentence
@@ -170,7 +188,8 @@ extension WorkspaceModel {
             return
         }
         let refusal: ReferenceShelfRefusal? = ReferenceShelfStore.removeGroup(
-            withID: id, coursesDirectoryURL: coursesDirectoryURL, entries: referenceShelfEntries(on: day)
+            withID: id, coursesDirectoryURL: coursesDirectoryURL, entries: referenceShelfEntries(on: day),
+            madeBy: ReferenceShelfStore.menu(ReferenceShelfStore.removeGroupAction)
         )
         refreshReferenceShelf()
         if let refusal {

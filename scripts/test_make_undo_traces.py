@@ -770,7 +770,15 @@ class ContractCaseTests(unittest.TestCase):
                   "keptWhatItReplacedSays",
                   # Review 1 of U4b2-10: empty folders, which the model does
                   # not hold (folder_of_pages); the Swift replay checks it.
-                  "foldersInside"}
+                  "foldersInside",
+                  # U4c-2: what the shelf's file holds after each call; and
+                  # what the step's begin carries, which the model does not
+                  # write (it holds no course); the Swift replay checks it.
+                  "theShelfAfterEachCall", "theShelfStepCarries"}
+
+    # U4c-2: the file of the working folder that belongs to no course.
+    SHELF = "courses/.internal/reference-shelf.json"
+    SHELF_BEFORE = "{\n  \"groups\" : [],\n  \"placements\" : {},\n  \"version\" : 1\n}\n"
 
     # U4b2-4: the two pages wholeFileStepOnTwoPagesNamedIndex writes.
     TWO_PAGES_NAMED_INDEX = ("courses/TST1O/Section 1/Classes/index.md", "courses/TST1O/Section 2/Classes/index.md")
@@ -877,6 +885,10 @@ class ContractCaseTests(unittest.TestCase):
             if current is not None:
                 op["before"] = current
             return model.ops_step([op])
+        if call == "changeTheShelfWithNoCourse":
+            if pages.get(self.SHELF) is None:
+                pages[self.SHELF] = self.SHELF_BEFORE
+            return model.ops_step([{"kind": "editJSON", "path": self.SHELF, "keyPath": ["noYearGroupName"], "after": "Example courses"}])
         if call == "editTheSettingsByHand":
             pages[self.SETTINGS] = "{\"course_name\": \"Test\", \"school_year\": \"2030-2031\"}\n"
             return None
@@ -1079,7 +1091,23 @@ class ContractCaseTests(unittest.TestCase):
                   "leaveAKeptCopyInsideTheMovedFolder", "moveThePageIntoAFolder", "moveThePageBetweenFolders",
                   "linkItsNewFolderOutside", "moveAFolderWithAFileMadeInANewFolderInside", "addAFolderInsideTheMadeFolder",
                   "moveAFolderHoldingAnEmptyFolderAndMakingAFolderInIt",
-                  "moveAFolderHoldingAnEmptyFolderAndMakingFilesInItAndBesideIt", "finderRecordsAWindowInTheMadeFolder")
+                  "moveAFolderHoldingAnEmptyFolderAndMakingFilesInItAndBesideIt", "finderRecordsAWindowInTheMadeFolder",
+                  "changeTheShelfWithNoCourse")
+
+    def the_shelf(self, model):
+        """U4c-2's theShelfAfterEachCall word for the shelf's file now."""
+        text = model.pages.get(self.SHELF)
+        if text is None:
+            return "absent"
+        try:
+            value = json.loads(text)
+        except ValueError:
+            return "other"
+        if "noYearGroupName" not in value:
+            return "asBefore"
+        if value["noYearGroupName"] == "Example courses":
+            return "changed"
+        return "other"
 
     def leftover_markers(self, model):
         source, destination = model.pages.get(self.LEFTOVER_FROM), model.pages.get(self.LEFTOVER_TO)
@@ -1130,6 +1158,7 @@ class ContractCaseTests(unittest.TestCase):
                     after = flipped(p1)
                     held.append((model.begin(traces.ops_for_change(p1, model.pages[p1], after)), after))
 
+                shelf_after_each_call = []
                 for call in case["calls"]:
                     if call == "step":
                         last = one_step(p1)
@@ -1328,6 +1357,9 @@ class ContractCaseTests(unittest.TestCase):
                         model.finish(seq)
                     else:
                         self.fail("unknown call " + call)
+                    shelf_after_each_call.append(self.the_shelf(model))
+                if "theShelfAfterEachCall" in case:
+                    self.assertEqual(shelf_after_each_call, case["theShelfAfterEachCall"])
                 summary = model.summary()
                 self.assertEqual(summary["head"], case["head"])
                 self.assertEqual(summary["redo"], case["redo"])

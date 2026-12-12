@@ -1,0 +1,42 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceShelfStore.swift",
+    "find": "            if key == \"placements\", case .object(let beforeMap)? = beforeValue, case .object(let afterMap)? = afterValue {",
+    "replace": "            if key == \"placements\" && key.isEmpty, case .object(let beforeMap)? = beforeValue, case .object(let afterMap)? = afterValue {",
+    "classes": [
+      "UndoReferenceShelfStepTests"
+    ],
+    "mustFail": "testUndoOfAMoveTakesBackOnlyThatCoursesPlacement"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceShelfStore.swift",
+    "find": "            ReferenceShelfStore.planWrite(newData, over: before, at: fileURL, into: step)\n            do {\n                try step.make()",
+    "replace": "            ReferenceShelfStore.planWrite(newData, over: before, at: fileURL, into: step)\n            lock.release()\n            do {\n                try step.make()",
+    "classes": [
+      "UndoReferenceShelfStepTests"
+    ],
+    "mustFail": "testTheShelfsLockIsHeldWhileTheStepIsMade"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceGroupActions.swift",
+    "find": "        let made: ReferenceShelfStore.MadeGroup = ReferenceShelfStore.makeGroup(\n            named: typed, coursesDirectoryURL: coursesDirectoryURL, thenMoving: moving,\n            madeBy: ReferenceShelfStore.menu(ReferenceShelfStore.newGroupAction)\n        )\n",
+    "replace": "        var made: ReferenceShelfStore.MadeGroup = ReferenceShelfStore.makeGroup(\n            named: typed, coursesDirectoryURL: coursesDirectoryURL, thenMoving: nil,\n            madeBy: ReferenceShelfStore.menu(ReferenceShelfStore.newGroupAction)\n        )\n        if case .success(let madeID) = made.group, let moving {\n            made.moveRefusal = ReferenceShelfStore.move(\n                moving.entry, to: .made(madeID), coursesDirectoryURL: coursesDirectoryURL, entries: moving.entries\n            )\n        }\n",
+    "classes": [
+      "UndoReferenceShelfStepTests"
+    ],
+    "mustFail": "testNewGroupFromAMoveToGroupSubmenuIsOneStepWithBothChanges"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceShelfStore.swift",
+    "find": "        if case .read = reading, ReferenceShelf.saysTheSame(arrangement, before) {",
+    "replace": "        if case .read = reading, ReferenceShelf.saysTheSame(arrangement, before), maker == nil {",
+    "classes": [
+      "UndoReferenceShelfStepTests"
+    ],
+    "mustFail": "testAMoveThatChangesNothingMakesNoStep"
+  }
+]
