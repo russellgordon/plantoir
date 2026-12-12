@@ -1,0 +1,32 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/SharedMedia/SharedMediaWording.swift",
+  "find": "        \"\\\"{PATH}\\\" could not be read, so no backup was saved.\\n\\n\"\n        + \"Wait for the working folder to finish syncing, then try again. \"\n        + \"If it happens again, open \\\"{PATH}\\\" to check that the file is not damaged.\"",
+  "replace": "        \"\\\"{PATH}\\\" could not be read, so no backup was saved.\"",
+  "classes": [
+   "SharedMediaContractTests"
+  ],
+  "mustFail": "testCouldNotBeReadGivesTheReasonThenTheNextStep"
+ },
+ {
+  "row": 2,
+  "file": "windows-app/Plantoir.Core/SharedMedia/SharedMediaWording.cs",
+  "find": "        \"\\\"{PATH}\\\" could not be read, so no backup was saved.\\n\\n\"\n        + \"Wait for the working folder to finish syncing, then try again. \"\n        + \"If it happens again, open \\\"{PATH}\\\" to check that the file is not damaged.\";",
+  "replace": "        \"\\\"{PATH}\\\" could not be read, so no backup was saved.\";",
+  "classes": [
+   "SharedMediaWordingContractTests"
+  ],
+  "mustFail": "CouldNotBeReadGivesTheReasonThenTheNextStep"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/SharedMedia/SharedMediaWording.swift",
+  "find": "open \\\"{PATH}\\\" to check",
+  "replace": "open \\\"Media/unit 2/graph.png\\\" to check",
+  "classes": [
+   "SharedMediaContractTests"
+  ],
+  "mustFail": "testCouldNotBeReadGivesTheReasonThenTheNextStep"
+ }
+]
