@@ -212,6 +212,10 @@ nonisolated enum ObsidianFigureAddOns {
     /// "checked").
     static let markerName: String = ".plantoir"
 
+    /// Called once a pass's step is planned, before it is made, so a test
+    /// can change the course in between. Nil in the app.
+    nonisolated(unsafe) static var afterThePassIsPlanned: (() -> Void)?
+
     /// The folder an add-on is written into before it is renamed into place.
     static let partialSuffix: String = ".plantoir-partial"
 

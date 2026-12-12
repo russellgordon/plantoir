@@ -37881,7 +37881,7 @@
           "written": []
         },
         {
-          "name": "a write fails: the list is written, the add-ons are not",
+          "name": "a write fails: nothing is written, not the list, not the add-ons",
           "needs": [
             "obsidian-tikzjax",
             "obsidian-functionplot"
@@ -37893,9 +37893,9 @@
             "obsidian-tikzjax": "couldNotWrite",
             "obsidian-functionplot": "couldNotWrite"
           },
-          "listAfter": "[\n  \"obsidian-tikzjax\",\n  \"obsidian-functionplot\"\n]",
+          "listAfter": null,
           "written": [],
-          "why": "Implementation review N2, measured with a read-only .obsidian/plugins. Harmless: Obsidian 1.13.7's initialize returns before the trust question when no manifest loads, so a listed id with no folder asks nothing, and the next pass adds it."
+          "why": "Implementation review N2, measured with a read-only .obsidian/plugins."
         }
       ]
     },

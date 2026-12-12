@@ -549,6 +549,10 @@ final class UndoActionStepsTests: XCTestCase {
         // folder note.
         recorded.append(contentsOf: try await recordThePreviewFoundFoldersActions())
 
+        // U4d-9: adding Obsidian figure add-ons, one step of made folders and
+        // the list.
+        recorded.append(contentsOf: try await recordTheFigureAddOnsActions())
+
         return recorded
     }
 
@@ -577,7 +581,7 @@ final class UndoActionStepsTests: XCTestCase {
     /// `undo-action-steps.json` (written from here, never by hand).
     func testEveryDailyActionIsOneStepThroughTheDoor() async throws {
         let recorded: [Recorded] = try await recordEveryAction()
-        XCTAssertEqual(recorded.count, 42)
+        XCTAssertEqual(recorded.count, 43)
         let expectedMakers: [String: String] = [
             "publishPages": "menu", "hidePages": "builtInAssistant:", "publishPagesAWholeUnit": "menu",
             "publishClassForADate": "builtInAssistant:", "addNextClass": "builtInAssistant:",
@@ -590,7 +594,7 @@ final class UndoActionStepsTests: XCTestCase {
             "notTodayOnTheFrontPage": "sheet", "answerTheLinksChecklist": "sheet", "keepClassesDatedLater": "sheet",
             "rollOverOntoANewWebsite": "menu", "rollOverKeepingTheWebsite": "builtInAssistant:",
             "saveCourseSettings": "sheet", "addFolder": "sheet", "copyAPage": "sheet", "addSection": "sheet", "setSchoolYear": "sheet",
-            "renameUnitWord": "sheet", "previewFoundFolders": "sheet",
+            "renameUnitWord": "sheet", "previewFoundFolders": "sheet", "addFigureAddOns": "sheet",
             "renameFolder": "sheet", "renameFolderPerSection": "sheet",
             "newCourse": "wizard", "installExampleCourse": "wizard",
             "newReferenceGroup": "menu", "renameReferenceGroup": "menu", "moveToReferenceGroup": "menu",
