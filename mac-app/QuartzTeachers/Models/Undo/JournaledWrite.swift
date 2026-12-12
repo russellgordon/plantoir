@@ -73,6 +73,40 @@ nonisolated struct UndoOpsDraft: Sendable {
     /// Every blob the ops name that holds content (a tree's listing and
     /// files, a whole file's bytes), stored before the begin.
     let blobs: [Data]
+
+    /// Every blob the ops name that is read from a file on the disk as the
+    /// begin is written (#899 U4c-1: the files of a folder taken in), one
+    /// at a time and never held whole in memory.
+    var blobFiles: [UndoBlobFile] = []
+
+    /// Each `createTree` path made going forward by renaming a folder
+    /// already on the disk (its staged place) onto it, rather than by
+    /// building it from the blobs (#899 U4c-1). Undo and Redo never read it.
+    var takenIn: [String: URL] = [:]
+}
+
+/// A blob stored from a file on the disk (#899 U4c-1): the SHA-256 its
+/// bytes had when the step was planned, the file, and the place of the op
+/// it belongs to, which a refusal names.
+nonisolated struct UndoBlobFile: Equatable, Sendable {
+
+    // MARK: - Stored properties
+
+    let sha: String
+
+    let url: URL
+
+    let place: String
+}
+
+/// A file read into the content store no longer hashes to what it held
+/// when the step was planned (#899 U4c-1): the step is refused before its
+/// begin, and nothing changes. Judged by content, never by times.
+nonisolated struct UndoBlobFileChanged: Error, Equatable {
+
+    // MARK: - Stored properties
+
+    let place: String
 }
 
 /// How the door went.
@@ -427,6 +461,8 @@ nonisolated enum JournaledWrite {
             seq = try beginOps(draft, in: journal, mode: mode, places: places)
         } catch UndoJournalError.notTheNewestStep where mode == .live {
             return .anotherChangeIsUnderWay
+        } catch let changed as UndoBlobFileChanged {
+            return .refused(.changedSince(firstPath: changed.place, others: 0))
         } catch {
             return .couldNotRecordTheStep
         }
@@ -434,7 +470,9 @@ nonisolated enum JournaledWrite {
             return .stoppedByATest
         }
         let root: URL = draft.workingFolderURL ?? URL(fileURLWithPath: "/", isDirectory: true)
-        let plan: UndoPlan = UndoCheck.plan(draft.ops, direction: .forward, root: root, journal: journal, places: places)
+        let plan: UndoPlan = UndoCheck.plan(
+            draft.ops, direction: .forward, root: root, journal: journal, places: places, takingIn: draft.takenIn
+        )
         guard case .ready(let targets, let recomputes, _) = plan else {
             finish(seq: seq, with: .failed, phase: .begin, reason: "refused", in: journal, mode: mode)
             if case .refused(let refusal) = plan {
@@ -530,6 +568,12 @@ nonisolated enum JournaledWrite {
         for blob in draft.blobs {
             given[UndoHash.sha256(of: blob)] = blob
         }
+        // Read from the disk at the begin, and checked against these names
+        // there (U4c-1).
+        var givenFromFiles: Set<String> = []
+        for blobFile in draft.blobFiles {
+            givenFromFiles.insert(blobFile.sha)
+        }
         func content(_ name: String) throws -> Data? {
             if let data = given[name] {
                 return data
@@ -538,8 +582,10 @@ nonisolated enum JournaledWrite {
         }
         do {
             for op in readBack.ops {
-                for name in op.namedBlobs where try content(name) == nil {
-                    return .refused
+                for name in op.namedBlobs where !givenFromFiles.contains(name) {
+                    if try content(name) == nil {
+                        return .refused
+                    }
                 }
                 if op.knownKind == .createTree || op.knownKind == .removeTree, let listingSha = op.listingSha {
                     guard let data = try content(listingSha), let listing = UndoTreeListing.parse(data) else {
@@ -603,6 +649,9 @@ nonisolated enum JournaledWrite {
             }
             for blob in draft.blobs {
                 try writer.writeBlob(blob)
+            }
+            for blobFile in draft.blobFiles {
+                try writer.writeBlob(copying: blobFile)
             }
             let seq: Int = writer.fold.highestSeq + 1
             let step: UndoStep = UndoStep(

@@ -219,7 +219,8 @@ nonisolated enum UndoCheck {
         keptOriginal: ((_ path: String, _ sha: String) -> Data?)? = nil,
         keptOriginalUsed: ((UndoKeptOriginalUse) -> Void)? = nil,
         leavesApart: Bool = false,
-        ownSeq: Int? = nil
+        ownSeq: Int? = nil,
+        takingIn: [String: URL] = [:]
     ) -> UndoPlan {
         var ordered: [UndoOp] = ops
         if direction == .backward {
@@ -347,7 +348,9 @@ nonisolated enum UndoCheck {
                 }
                 let wholeOrNil: UndoSwapTarget?
                 do {
-                    wholeOrNil = try UndoCheck.wholeTarget(op, direction: direction, root: root, journal: journal)
+                    wholeOrNil = try UndoCheck.wholeTarget(
+                        op, direction: direction, root: root, journal: journal, takingIn: takingIn
+                    )
                 } catch {
                     return .listUnreadable
                 }
@@ -599,7 +602,13 @@ nonisolated enum UndoCheck {
     /// The one change a move, a tree or an external op makes going this
     /// way, or nil when content it needs is missing from the list. Throws
     /// when content it needs is there and cannot be read.
-    static func wholeTarget(_ op: UndoOp, direction: UndoDirection, root: URL, journal: UndoJournal) throws -> UndoSwapTarget? {
+    ///
+    /// `takingIn` names, by path, each `createTree` made going forward by
+    /// renaming a folder already on the disk onto its place (#899 U4c-1);
+    /// its files' blobs are checked held, never read into memory.
+    static func wholeTarget(
+        _ op: UndoOp, direction: UndoDirection, root: URL, journal: UndoJournal, takingIn: [String: URL] = [:]
+    ) throws -> UndoSwapTarget? {
         switch op.knownKind {
         case .move, .moveApart, .setAside:
             guard let from = op.from, let to = op.to else {
@@ -624,6 +633,12 @@ nonisolated enum UndoCheck {
             guard let listingData = try journal.blobContent(sha: listingSha),
                   let listing = UndoTreeListing.parse(listingData), listing.sha == listingSha else {
                 return nil
+            }
+            if makes && direction == .forward, let stagedFolder = takingIn[path] {
+                for file in listing.files where !FileManager.default.fileExists(atPath: journal.blobURL(sha: file.sha).path) {
+                    return nil
+                }
+                return UndoSwapTarget(url: url, relativePath: path, change: .takeInTree(from: stagedFolder, listingSha: listingSha))
             }
             var contents: [String: Data] = [:]
             for file in listing.files {
@@ -1068,8 +1083,11 @@ nonisolated enum UndoSwap {
                     } else {
                         everyOnePutBack = false
                     }
-                case .takeInTree:
-                    break
+                case .takeInTree(let stagedFolder, _):
+                    // Back under the caller's own staged name, untouched.
+                    if failsHere || !UndoSwap.renameExclusively(target.url, onto: stagedFolder) {
+                        everyOnePutBack = false
+                    }
                 case .takeTree:
                     // Never removed by the tidy that follows: put back, or,
                     // if even that fails, left aside under its staged name.
@@ -1243,8 +1261,28 @@ nonisolated enum UndoSwap {
                 } else {
                     refusal = .fileIsInUse(path: target.relativePath)
                 }
-            case .takeInTree:
-                refusal = .couldNotWrite(path: target.relativePath)
+            case .takeInTree(let stagedFolder, let listingSha):
+                // The pair once more (#899 U4c-1): nothing at the place, then
+                // ONE rename that never replaces, then the listing checked
+                // where it now is, where nobody else writes into it. A folder
+                // whose listing differs goes back to its staged name as it is.
+                let atThePlace: UndoTreeReading = UndoTreeReading.read(at: target.url)
+                if atThePlace == .cannotRead {
+                    refusal = .cannotTellNow(path: target.relativePath)
+                } else if atThePlace != .absent {
+                    refusal = .changedSince(firstPath: target.relativePath, others: 0)
+                } else {
+                    makeTheFolder(for: target.url)
+                    if !UndoSwap.renameExclusively(stagedFolder, onto: target.url) {
+                        refusal = .fileIsInUse(path: target.relativePath)
+                    } else if UndoTreeReading.read(at: target.url).listingSha != listingSha {
+                        if UndoSwap.renameExclusively(target.url, onto: stagedFolder) {
+                            refusal = .changedSince(firstPath: target.relativePath, others: 0)
+                        } else {
+                            refusal = .cannotTellNow(path: target.relativePath)
+                        }
+                    }
+                }
             case .takeTree(let listingSha):
                 // Renamed aside FIRST, then its listing checked where nobody
                 // else writes into it: a file added while the folder was

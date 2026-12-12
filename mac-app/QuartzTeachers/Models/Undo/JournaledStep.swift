@@ -527,7 +527,21 @@ nonisolated final class JournaledStep {
 
     /// Plans the folder already made on disk at `stagedURL` to be taken in
     /// at `url` as one `createTree` (#899 U4c-1).
+    ///
+    /// The listing is read now, each file hashed as it is read and nothing
+    /// held (`UndoTreeReading.read`, `.DS_Store` left out as always): it is
+    /// the listing the step records, so a file changed between now and
+    /// `make()` no longer hashes to it and refuses the step. Forward, the
+    /// door renames the staged folder onto `url`, which never replaces
+    /// anything; refused or not recorded, the staged folder stays where it
+    /// is, untouched, for the caller to tidy. Throws, planning nothing,
+    /// when the staged folder cannot be listed just now.
     func takeInTree(from stagedURL: URL, at url: URL) throws {
+        guard case .tree(let listing, _) = UndoTreeReading.read(at: stagedURL) else {
+            let refusal: UndoRefusal = .cannotTellNow(path: stagedURL.lastPathComponent)
+            throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
+        }
+        plannedTrees.append((url: url, listing: listing, contents: [:], takenInFrom: stagedURL))
     }
 
     /// Records that a file kept true by a rule (`sectionFrontPage`) follows
@@ -746,6 +760,8 @@ nonisolated final class JournaledStep {
         }
         var ops: [UndoOp] = []
         var blobs: [Data] = []
+        var blobFiles: [UndoBlobFile] = []
+        var takenIn: [String: URL] = [:]
         var changedFiles: Int = 0
         var changeIndex: Int = -1
         // A folder's move goes first: every edit inside it, named at its new
@@ -794,6 +810,12 @@ nonisolated final class JournaledStep {
             for blob in tree.blobs {
                 blobs.append(blob)
             }
+            for blobFile in tree.blobFiles {
+                blobFiles.append(blobFile)
+            }
+            if let stagedFolder = tree.takenInFrom, let path = tree.op.path {
+                takenIn[path] = stagedFolder
+            }
         }
         for op in plannedExternals {
             ops.append(op)
@@ -813,7 +835,9 @@ nonisolated final class JournaledStep {
             actionClass: "A",
             holds: holds,
             ops: ops,
-            blobs: blobs
+            blobs: blobs,
+            blobFiles: blobFiles,
+            takenIn: takenIn
         )
         let journal: UndoJournal = UndoJournalLocation.standardJournal()
         let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal, mode: currentMode, places: places)
@@ -881,20 +905,34 @@ nonisolated final class JournaledStep {
 
     /// Each folder to make as a `createTree` op inside the working folder,
     /// with the blobs it needs (its listing and every file's bytes); nil
-    /// when any cannot be named in a step.
-    func recordableTrees(under root: URL) -> [(op: UndoOp, blobs: [Data])]? {
-        var result: [(op: UndoOp, blobs: [Data])] = []
+    /// when any cannot be named in a step. A folder taken in (U4c-1) gives
+    /// its files as `blobFiles`, read from the staged folder one at a time
+    /// as the begin is written, and names its staged place.
+    func recordableTrees(
+        under root: URL
+    ) -> [(op: UndoOp, blobs: [Data], blobFiles: [UndoBlobFile], takenInFrom: URL?)]? {
+        var result: [(op: UndoOp, blobs: [Data], blobFiles: [UndoBlobFile], takenInFrom: URL?)] = []
         for tree in plannedTrees {
             guard let path = UndoFolderPlaces.relativePath(of: tree.url, under: root) else {
                 return nil
             }
-            var blobs: [Data] = [tree.listing.data]
-            for file in tree.listing.files {
-                if let data = tree.contents[file.path] {
+            // The listing read when the step was planned, never one read now.
+            let listing: UndoTreeListing = tree.listing
+            var blobs: [Data] = [listing.data]
+            var blobFiles: [UndoBlobFile] = []
+            for listedFile in listing.files {
+                if let stagedFolder = tree.takenInFrom {
+                    blobFiles.append(UndoBlobFile(
+                        sha: listedFile.sha, url: stagedFolder.appendingPathComponent(listedFile.path), place: path
+                    ))
+                } else if let data = tree.contents[listedFile.path] {
                     blobs.append(data)
                 }
             }
-            result.append((op: UndoOp.tree(.createTree, path: path, listing: tree.listing), blobs: blobs))
+            result.append((
+                op: UndoOp.tree(.createTree, path: path, listing: listing),
+                blobs: blobs, blobFiles: blobFiles, takenInFrom: tree.takenInFrom
+            ))
         }
         return result
     }
@@ -951,6 +989,14 @@ nonisolated final class JournaledStep {
             ))
         }
         for tree in plannedTrees {
+            // A folder taken in goes in by the rename alone (U4c-1).
+            if let stagedFolder = tree.takenInFrom {
+                targets.append(UndoSwapTarget(
+                    url: tree.url, relativePath: tree.url.lastPathComponent,
+                    change: .takeInTree(from: stagedFolder, listingSha: tree.listing.sha)
+                ))
+                continue
+            }
             targets.append(UndoSwapTarget(
                 url: tree.url, relativePath: tree.url.lastPathComponent,
                 change: .makeTree(tree.listing, contents: tree.contents)

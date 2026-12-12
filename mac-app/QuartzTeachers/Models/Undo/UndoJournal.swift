@@ -760,6 +760,68 @@ nonisolated final class UndoJournalWriter {
         return sha
     }
 
+    /// Stores a file's bytes as a blob (#899 U4c-1), read and written a
+    /// megabyte at a time and hashed as they go, so a large file is never
+    /// held whole in memory. Throws `UndoBlobFileChanged` when the bytes no
+    /// longer hash to `blobFile.sha`, the name the step gives them, and
+    /// stores nothing then.
+    func writeBlob(copying blobFile: UndoBlobFile) throws {
+        let finalURL: URL = journal.blobURL(sha: blobFile.sha)
+        if UndoHash.sha256(ofFileAt: finalURL) == blobFile.sha {
+            // Already held; the file must still hold those bytes.
+            if UndoHash.sha256(ofFileAt: blobFile.url) != blobFile.sha {
+                throw UndoBlobFileChanged(place: blobFile.place)
+            }
+            return
+        }
+        let folder: URL = finalURL.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let temporaryURL: URL = folder.appendingPathComponent(".tmp-" + UUID().uuidString)
+        let copiedSha: String
+        do {
+            copiedSha = try UndoFiles.copyDurably(from: blobFile.url, to: temporaryURL)
+        } catch {
+            try? FileManager.default.removeItem(at: temporaryURL)
+            throw error
+        }
+        if copiedSha != blobFile.sha {
+            try? FileManager.default.removeItem(at: temporaryURL)
+            throw UndoBlobFileChanged(place: blobFile.place)
+        }
+        let renamed: Int32 = temporaryURL.withUnsafeFileSystemRepresentation { from in
+            return finalURL.withUnsafeFileSystemRepresentation { to in
+                guard let from, let to else {
+                    return -1
+                }
+                return renamex_np(from, to, UInt32(RENAME_EXCL))
+            }
+        }
+        if renamed != 0 {
+            let failure: Int32 = errno
+            if failure == EEXIST && UndoHash.sha256(ofFileAt: finalURL) == blobFile.sha {
+                try? FileManager.default.removeItem(at: temporaryURL)
+                return
+            }
+            // A blob under this name that does not hash to it is missing,
+            // and a volume without the exclusive rename takes a plain one:
+            // the bytes going in are checked to be the name's own.
+            let replaced: Int32 = temporaryURL.withUnsafeFileSystemRepresentation { from in
+                return finalURL.withUnsafeFileSystemRepresentation { to in
+                    guard let from, let to else {
+                        return -1
+                    }
+                    return rename(from, to)
+                }
+            }
+            if replaced != 0 {
+                let replaceFailure: Int32 = errno
+                try? FileManager.default.removeItem(at: temporaryURL)
+                throw UndoJournalError.couldNotStoreContent(replaceFailure)
+            }
+        }
+        UndoFiles.syncFolder(folder)
+    }
+
     /// The segment a line goes in: the newest, unless it has passed the size
     /// where a new one starts.
     private func segmentFor(adding byteCount: Int) throws -> FileHandle {
@@ -1019,6 +1081,67 @@ nonisolated enum UndoFiles {
         if fsync(descriptor) != 0 {
             throw UndoJournalError.couldNotSync(errno)
         }
+    }
+
+    /// Copies a file into a NEW file (exclusive create) a megabyte at a
+    /// time, then pushes it to the disk: the SHA-256 of the bytes copied
+    /// (#899 U4c-1). Nothing is held whole in memory.
+    static func copyDurably(from source: URL, to url: URL) throws -> String {
+        let reader: FileHandle
+        do {
+            reader = try FileHandle(forReadingFrom: source)
+        } catch {
+            throw UndoJournalError.couldNotStoreContent(ENOENT)
+        }
+        defer {
+            try? reader.close()
+        }
+        let descriptor: Int32 = url.withUnsafeFileSystemRepresentation { path in
+            guard let path else {
+                return -1
+            }
+            return open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o644)
+        }
+        if descriptor < 0 {
+            throw UndoJournalError.couldNotStoreContent(errno)
+        }
+        defer {
+            close(descriptor)
+        }
+        var hasher: SHA256 = SHA256()
+        while true {
+            let chunk: Data?
+            do {
+                chunk = try reader.read(upToCount: 1_048_576)
+            } catch {
+                throw UndoJournalError.couldNotStoreContent(EIO)
+            }
+            guard let chunk, !chunk.isEmpty else {
+                break
+            }
+            hasher.update(data: chunk)
+            var written: Int = 0
+            let total: Int = chunk.count
+            try chunk.withUnsafeBytes { buffer in
+                guard let base = buffer.baseAddress else {
+                    return
+                }
+                while written < total {
+                    let result: Int = Darwin.write(descriptor, base.advanced(by: written), total - written)
+                    if result < 0 {
+                        if errno == EINTR {
+                            continue
+                        }
+                        throw UndoJournalError.couldNotStoreContent(errno)
+                    }
+                    written += result
+                }
+            }
+        }
+        if fsync(descriptor) != 0 {
+            throw UndoJournalError.couldNotSync(errno)
+        }
+        return UndoHash.hex(hasher.finalize())
     }
 
     /// Pushes a folder's entries to the disk. Best effort.

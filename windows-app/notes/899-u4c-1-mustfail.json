@@ -1,0 +1,18 @@
+[
+  {"row": 1, "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+   "find": "if !UndoSwap.renameExclusively(stagedFolder, onto: target.url) {",
+   "replace": "if (try? FileManager.default.copyItem(at: stagedFolder, to: target.url)) == nil {",
+   "classes": ["UndoTakeInTreeTests"], "mustFail": "testForwardIsARenameOfTheStagedFolder"},
+  {"row": 2, "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+   "find": "} else if atThePlace != .absent {",
+   "replace": "} else if false {",
+   "classes": ["UndoTakeInTreeTests"], "mustFail": "testTheSwapRechecksThatThePlaceIsFree"},
+  {"row": 3, "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+   "find": "for listedFile in listing.files {",
+   "replace": "for listedFile in listing.files.dropFirst() {",
+   "classes": ["UndoTakeInTreeTests"], "mustFail": "testAStagedFolderIsTakenInAsOneCreateTree"},
+  {"row": 4, "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+   "find": "let listing: UndoTreeListing = tree.listing",
+   "replace": "let listing: UndoTreeListing = { if let stagedNow = tree.takenInFrom, case .tree(let fresh, _) = UndoTreeReading.read(at: stagedNow) { return fresh }; return tree.listing }()",
+   "classes": ["UndoTakeInTreeTests"], "mustFail": "testAStagedFileChangedAfterPlanningRefusesTheStep"}
+]
