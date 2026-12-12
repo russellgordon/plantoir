@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
@@ -20,36 +22,38 @@ namespace Plantoir.UiTests;
 public class PicturesMissingDialogUiTests
 {
     private const string Code = "WPM3U";
-    private const string ZipName = "WPM3U_backup_2026-12-12_201500_menu-section1_shared-media.zip";
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
 
     private static JsonObject Wording =>
         JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "contracts", "course-management.json")))!
             ["backups"]!["restoreWholeCourse"]!["wording"]!.AsObject();
 
-    /// <summary>The course with two pictures, backed up small; then the graph is taken from the store and the course.</summary>
-    private static DrivenApp Launch() => new(courses =>
+    /// <summary>The course with two pictures, backed up as Back Up Now does (small); then the graph is taken from the store and the course.</summary>
+    private static DrivenApp Launch(out Func<string> backupName)
     {
-        EndToEnd.WriteCourse(courses, Code, "Missing Pictures", new[] { "Concepts" });
-        string course = Path.Combine(courses, Code);
-        Directory.CreateDirectory(Path.Combine(course, "Media", "unit 2"));
-        File.WriteAllText(Path.Combine(course, "Media", "diagram.png"), "diagram\n");
-        File.WriteAllText(Path.Combine(course, "Media", "unit 2", "graph.png"), "graph\n");
-        var store = new SharedMediaStore(courses);
-        SharedMediaStore.Written written = store.WriteSmallBackup(course, Code, ZipName);
-        foreach (SharedMediaList.MediaFile file in written.List.Media)
+        string name = "";
+        backupName = () => name;
+        return new DrivenApp(courses =>
         {
-            if (file.Path != "Media/unit 2/graph.png") continue;
-            File.Delete(Path.Combine(store.StoreFolder, SharedMediaNames.StoreFileOf(file.Sha256).Replace('/', Path.DirectorySeparatorChar)));
-        }
-        File.Delete(Path.Combine(course, "Media", "unit 2", "graph.png"));
-    });
+            EndToEnd.WriteCourse(courses, Code, "Missing Pictures", new[] { "Concepts" });
+            string course = Path.Combine(courses, Code);
+            Directory.CreateDirectory(Path.Combine(course, "Media", "unit 2"));
+            File.WriteAllText(Path.Combine(course, "Media", "diagram.png"), "diagram\n");
+            File.WriteAllText(Path.Combine(course, "Media", "unit 2", "graph.png"), "graph\n");
+            var found = Workspace.DiscoverCourses(Path.GetDirectoryName(courses)!).First(each => each.Code == Code);
+            name = Path.GetFileName(CourseArchiver.BackUpCourse(found, courses, new BackupOccasion.TeacherPressedBackUp()));
+            string checksum = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("graph\n"))).ToLowerInvariant();
+            var store = new SharedMediaStore(courses);
+            File.Delete(Path.Combine(store.StoreFolder, SharedMediaNames.StoreFileOf(checksum).Replace('/', Path.DirectorySeparatorChar)));
+            File.Delete(Path.Combine(course, "Media", "unit 2", "graph.png"));
+        });
+    }
 
     /// <summary>All Backups…, the backup's Restore…, and the whole-course question's Restore (the default, Enter).</summary>
-    private static void RestoreTheWholeCourse(DrivenApp app)
+    private static void RestoreTheWholeCourse(DrivenApp app, string backupName)
     {
         app.PressRowMenuItem("backupsGroup", "All Backups…");
-        var row = Retry.WhileNull(() => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("allBackups-" + ZipName)),
+        var row = Retry.WhileNull(() => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("allBackups-" + backupName)),
                                   Patience).Result;
         Assert.True(row is not null, "All Backups does not list the backup");
         app.RightClickMiddleOf(row!);
@@ -85,9 +89,9 @@ public class PicturesMissingDialogUiTests
     [UiFact]
     public void TheDialogListsTheMissingPictureAndCopyListLeavesItOpen()
     {
-        using var app = Launch();
+        using var app = Launch(out var backupName);
 
-        RestoreTheWholeCourse(app);
+        RestoreTheWholeCourse(app, backupName());
 
         string title = Wording["picturesMissingTitle"]!.GetValue<string>();
         var dialog = Retry.WhileNull(() => app.OpenDialog() is { } open && open.Name == title ? open : null,
