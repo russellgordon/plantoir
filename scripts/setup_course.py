@@ -1582,14 +1582,32 @@ def _generate_alt_example_code(dest_root: Path) -> str:
         i += 1
     return f"EX{i:02d}2O"
 
-def _copy_example_course(src: Path, dest: Path, dest_code: str) -> bool:
+def _copy_contents_into_empty_folder(src: Path, dest: Path) -> None:
+    """Copy everything inside src into dest, a folder that already exists
+    and is empty (the staging folder the app claimed, #899)."""
+    for entry in sorted(src.iterdir()):
+        target = dest / entry.name
+        if entry.is_dir():
+            shutil.copytree(entry, target, dirs_exist_ok=False)
+        else:
+            shutil.copy2(entry, target)
+
+
+def _copy_example_course(src: Path, dest: Path, dest_code: str,
+                         into_existing_empty_folder: bool = False) -> bool:
     """
     Copy the example course, then make its configuration agree with the folder
     it now lives in. Without the rewrite, a course installed under an alternate
     code still calls itself EXC2O everywhere the config is read.
+
+    With into_existing_empty_folder, dest is the app's empty staging folder
+    and the course's contents are copied into it (#899, U4c).
     """
     try:
-        shutil.copytree(src, dest, dirs_exist_ok=False)
+        if into_existing_empty_folder:
+            _copy_contents_into_empty_folder(src, dest)
+        else:
+            shutil.copytree(src, dest, dirs_exist_ok=False)
     except FileExistsError:
         print(f"⚠️ Destination {dest} already exists; skipping copy.")
         return False
@@ -1621,26 +1639,44 @@ def _copy_example_course(src: Path, dest: Path, dest_code: str) -> bool:
     return True
 
 
-def install_example_course_noninteractive(courses_root: Path) -> bool:
+def install_example_course_noninteractive(courses_root: Path, staging_folder=None) -> bool:
     """
     Install the example course without asking anything. Used when the app
     offers the example course to a teacher who has never made one.
+
+    With staging_folder (#899, U4c) the course is copied into that empty
+    hidden folder the app made, which the app then takes in by one rename;
+    its code is still chosen against what is in courses/, exactly as without.
     """
+    staged_folder = None
+    if staging_folder is not None:
+        staged_folder = empty_staging_folder_for_the_example(courses_root, staging_folder)
+        if staged_folder is None:
+            print(REFERENCE_STAGING_REFUSED)
+            return False
+
     source = _find_example_source_dir()
     if not source:
         print("❌ Could not find the example course content.")
         return False
 
+    # The code is chosen against courses/, never the staging folder (empty).
+    code_taken_in = courses_root
     dest_code = EXAMPLE_COURSE_CODE
-    dest = courses_root / dest_code
-    if dest.exists():
-        dest_code = _generate_alt_example_code(courses_root)
-        dest = courses_root / dest_code
+    if (code_taken_in / dest_code).exists():
+        dest_code = _generate_alt_example_code(code_taken_in)
         print(f"ℹ️ A course named {EXAMPLE_COURSE_CODE} already exists. Using {dest_code} instead.")
 
-    if not _copy_example_course(source, dest, dest_code):
+    if staged_folder is not None:
+        copied = _copy_example_course(source, staged_folder, dest_code,
+                                      into_existing_empty_folder=True)
+    else:
+        copied = _copy_example_course(source, courses_root / dest_code, dest_code)
+    if not copied:
         return False
 
+    # These patch the working folder's own Quartz copy, never the course:
+    # outside courses/, idempotent, and part of no Undo step (#899).
     ensure_quartz_explorer_anchor()
     ensure_quartz_overflowlist_static_id()
     # The app reads this line to learn which course was created.
@@ -2923,6 +2959,107 @@ REFERENCE_PAGES_NOT_INSTALLED = (
 )
 
 
+def staging_folder_of_the_right_shape(base_path, folder_name):
+    """The staging folder, or None when its name or kind is refused.
+
+    The shape every staging door asks first (#572, #899): a bare folder name
+    beginning with REFERENCE_STAGING_PREFIX and longer than it, directly
+    inside courses/, a real folder and not a link.
+    """
+    if not isinstance(folder_name, str):
+        return None
+    if not folder_name.startswith(REFERENCE_STAGING_PREFIX):
+        return None
+    if len(folder_name) <= len(REFERENCE_STAGING_PREFIX):
+        return None
+    if not _is_a_bare_folder_name(folder_name):
+        return None
+    folder = Path(base_path) / folder_name
+    if folder.is_symlink() or not folder.is_dir():
+        return None
+    return folder
+
+
+def _staged_settings(folder):
+    """The staged course_config.json as a dict, or None when it is missing,
+    a link, unreadable or not an object."""
+    config_path = folder / "course_config.json"
+    if config_path.is_symlink() or not config_path.is_file():
+        return None
+    try:
+        with open(config_path, "r", encoding="utf-8") as f:
+            saved = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(saved, dict):
+        return None
+    return saved
+
+
+def _staged_course_code(saved):
+    """The settings' course code as stored, or None when the rule refuses it
+    (the clash with an existing course is not asked here)."""
+    raw_code = saved.get("course_code")
+    if not isinstance(raw_code, str):
+        return None
+    code = normalized_course_code(raw_code)
+    if code == "" or not _is_a_bare_folder_name(code):
+        return None
+    if course_code_trouble(code) is not None:
+        return None
+    return code
+
+
+def _a_course_already_has_code(base_path, code):
+    """True when courses/<CODE> is already there, or another entry of
+    courses/ names the same code: the clash a new code is asked (#899)."""
+    if (Path(base_path) / code).exists():
+        return True
+    existing_codes = []
+    for entry in Path(base_path).iterdir():
+        if not entry.name.startswith("."):
+            existing_codes.append(entry.name)
+    return course_code_trouble(code, existing_codes) is not None
+
+
+def live_staging_course(base_path, folder_name):
+    """The staging folder and its course code for a new live course, or None.
+
+    The door the apps use to make a new course whole in a hidden folder that
+    Undo then takes in by one rename (#899, U4c): setupIntoStaging's shape,
+    holding a course_config.json that does NOT keep the course for reference
+    and whose code the rule accepts, with no course of that code already in
+    courses/. Anything else is refused, and nothing is written.
+    """
+    folder = staging_folder_of_the_right_shape(base_path, folder_name)
+    if folder is None:
+        return None
+    saved = _staged_settings(folder)
+    if saved is None:
+        return None
+    if saved.get("kept_for_reference") is True:
+        return None
+    code = _staged_course_code(saved)
+    if code is None:
+        return None
+    if _a_course_already_has_code(base_path, code):
+        return None
+    return folder, code
+
+
+def empty_staging_folder_for_the_example(base_path, folder_name):
+    """The empty staging folder the example course is copied into, or None
+    (#899, U4c): setupIntoStaging's shape, and nothing inside it, because the
+    app made it a moment ago."""
+    folder = staging_folder_of_the_right_shape(base_path, folder_name)
+    if folder is None:
+        return None
+    for _entry in folder.iterdir():
+        # One entry is enough: the folder is not the app's fresh claim.
+        return None
+    return folder
+
+
 def reference_staging_course(base_path, folder_name):
     """The staging folder and its course code, or None when it is refused.
 
@@ -2935,16 +3072,8 @@ def reference_staging_course(base_path, folder_name):
     course of the same code is the point of the door, so the clash check is
     not asked. Anything else is refused, and nothing is written.
     """
-    if not isinstance(folder_name, str):
-        return None
-    if not folder_name.startswith(REFERENCE_STAGING_PREFIX):
-        return None
-    if len(folder_name) <= len(REFERENCE_STAGING_PREFIX):
-        return None
-    if not _is_a_bare_folder_name(folder_name):
-        return None
-    folder = Path(base_path) / folder_name
-    if folder.is_symlink() or not folder.is_dir():
+    folder = staging_folder_of_the_right_shape(base_path, folder_name)
+    if folder is None:
         return None
     config_path = folder / "course_config.json"
     if config_path.is_symlink() or not config_path.is_file():
@@ -2969,19 +3098,28 @@ def reference_staging_course(base_path, folder_name):
     return folder, code
 
 
-def setup_course(no_backup: bool = False, reference_staging_folder=None):
+def setup_course(no_backup: bool = False, reference_staging_folder=None, staging_folder=None):
     print("📚 Welcome to the Course Setup Script!\n")
 
     base_path = toolchain_paths.COURSES_DIR
 
     # A course made straight onto the Reference Courses shelf (#572) is set
     # up inside the app's own hidden staging folder, never under its code:
-    # the code may belong to a live course this run must not touch. Neither
-    # the code prompt nor the Example Course offer is asked, and no backup is
-    # made, because the app made the folder seconds ago.
+    # the code may belong to a live course this run must not touch. A new
+    # live course the app makes (#899, U4c) is built the same way, so that it
+    # is taken in whole by one rename. Neither the code prompt nor the
+    # Example Course offer is asked, and no backup is made, because the app
+    # made the folder seconds ago.
     for_reference = reference_staging_folder is not None
+    in_staging = for_reference or staging_folder is not None
     if for_reference:
         staged = reference_staging_course(base_path, reference_staging_folder)
+        if staged is None:
+            print(REFERENCE_STAGING_REFUSED)
+            sys.exit(1)
+        course_path, course_code = staged
+    elif in_staging:
+        staged = live_staging_course(base_path, staging_folder)
         if staged is None:
             print(REFERENCE_STAGING_REFUSED)
             sys.exit(1)
@@ -3003,7 +3141,7 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None):
 
     # --- NEW: Automatic backup BEFORE any mutations -------------------------
     try:
-        if course_path.exists() and not no_backup and not for_reference:
+        if course_path.exists() and not no_backup and not in_staging:
             backup_root = base_path / "_backups"
             backup_existing_course_dir(course_path, backup_root)
     except Exception as e:
@@ -3740,6 +3878,9 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None):
                         f.write(f"This is the per-section file **{file}**.\n")
 
     # ---------- Patch Quartz Explorer + OverflowList (idempotent) ------------
+    # These patch the working folder's own Quartz copy, never the course, so
+    # they run in staging too: outside courses/, idempotent, and part of no
+    # Undo step (the working folder is never an op, #899).
     ensure_quartz_explorer_anchor()
     ensure_quartz_overflowlist_static_id()
 
@@ -3765,6 +3906,8 @@ def parse_args():
     parser.add_argument("--install-example", action="store_true", help="Install the example course without prompting, then exit.")
     parser.add_argument("--reference-staging-folder", default=None, metavar="NAME",
                         help="Used by the Plantoir apps: set up a course being made for reference inside their hidden staging folder NAME, which must already hold its settings.")
+    parser.add_argument("--staging-folder", default=None, metavar="NAME",
+                        help="Used by the Plantoir apps: set up a new course inside their hidden staging folder NAME, which must already hold its settings; with --install-example, copy the example course into NAME, which must be empty.")
     return parser.parse_args()
 
 if __name__ == "__main__":
@@ -3772,7 +3915,9 @@ if __name__ == "__main__":
     # Set module-level host OS for OS-aware examples
     _HOST_OS = getattr(args, "host_os", "unknown")
     if args.install_example:
-        installed = install_example_course_noninteractive(toolchain_paths.COURSES_DIR)
+        installed = install_example_course_noninteractive(toolchain_paths.COURSES_DIR,
+                                                          staging_folder=args.staging_folder)
         sys.exit(0 if installed else 1)
     setup_course(no_backup=args.no_backup,
-                 reference_staging_folder=args.reference_staging_folder)
+                 reference_staging_folder=args.reference_staging_folder,
+                 staging_folder=args.staging_folder)
