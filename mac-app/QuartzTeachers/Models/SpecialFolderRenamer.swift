@@ -636,7 +636,13 @@ enum SpecialFolderRenamer {
                     sentence: SpecialNames.renameFolderProblemDestinationExists(name: newName)
                 )
             }
-            guard let listingSha = UndoTreeReading.read(at: location, rule: .everyItem).listingSha else {
+            // By the rule the move's two paths decide (#899 U4d-6x), as the
+            // step and every later reader of its op read it.
+            let rule: UndoTreeListing.Rule = JournaledStep.rule(
+                forFolderMoveFrom: location, to: destination,
+                workingFolder: JournaledStep.workingFolder(ofCourseAt: courseDirectory)
+            )
+            guard let listingSha = UndoTreeReading.read(at: location, rule: rule).listingSha else {
                 // A folder whose content cannot be read cannot be judged as a
                 // pair, so nothing is planned and nothing is changed.
                 let refusal: UndoRefusal = .cannotTellNow(path: location.path)

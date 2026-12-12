@@ -273,11 +273,7 @@ nonisolated final class JournaledStep {
         guard let courseDirectory else {
             return nil
         }
-        let coursesFolder: URL = courseDirectory.standardizedFileURL.deletingLastPathComponent()
-        if coursesFolder.lastPathComponent != "courses" {
-            return nil
-        }
-        return coursesFolder.deletingLastPathComponent()
+        return JournaledStep.workingFolder(ofCourseAt: courseDirectory)
     }
 
     // MARK: - Initializer
@@ -415,16 +411,59 @@ nonisolated final class JournaledStep {
     /// Plans the FOLDER at `from` to be moved whole to `to` (#899 U4b), one
     /// rename that never replaces, judged as a pair by its listing:
     /// `listingSha` when the caller read the listing itself (off the main
-    /// actor), else the listing now. False, planning nothing, when it
-    /// cannot be read. Plan every edit inside the folder AFTER this, at its
-    /// new place: the move carries it (`undoJournal.opKinds.wholeOps`).
+    /// actor, by `JournaledStep.rule(forFolderMoveFrom:to:workingFolder:)`),
+    /// else the listing now, by the rule the op's two paths decide (#899
+    /// U4d-6x). False, planning nothing, when it cannot be read. Plan every
+    /// edit inside the folder AFTER this, at its new place: the move carries
+    /// it (`undoJournal.opKinds.wholeOps`).
     @discardableResult
     func moveFolder(_ from: URL, to: URL, listingSha: String? = nil) -> Bool {
-        guard let sha = listingSha ?? UndoTreeReading.read(at: from, rule: .everyItem).listingSha else {
+        let paths: (from: String, to: String) = pathsAFolderMoveCarries(from: from, to: to)
+        let rule: UndoTreeListing.Rule = UndoTreeListing.Rule.forMove(from: paths.from, to: paths.to)
+        guard let sha = listingSha ?? UndoTreeReading.read(at: from, rule: rule).listingSha else {
             return false
         }
         plannedFolderMoves.append((from: from, to: to, listingSha: sha))
         return true
+    }
+
+    /// The two paths a planned folder move's op carries (#899 U4d-6x), the
+    /// ones its listing's rule is decided from: inside the working folder
+    /// as `recordableFolderMoves` names them, else each place's own path
+    /// (a step that cannot be named; such a path is never a course's own
+    /// folder, so it lists every item).
+    func pathsAFolderMoveCarries(from: URL, to: URL) -> (from: String, to: String) {
+        guard let root = workingFolderURL else {
+            return (from: from.path, to: to.path)
+        }
+        let fromPath: String = UndoFolderPlaces.relativePath(of: from, under: root) ?? from.path
+        let toPath: String = namedPath(of: to, under: root) ?? to.path
+        return (from: fromPath, to: toPath)
+    }
+
+    /// The rule a folder move's listing is read by when the caller reads it
+    /// itself, before any step (Rename folder's plan, off the main actor):
+    /// decided by `UndoTreeListing.Rule.forMove` from the two places inside
+    /// `workingFolder` (#899 U4d-6x).
+    nonisolated static func rule(forFolderMoveFrom from: URL, to: URL, workingFolder: URL?) -> UndoTreeListing.Rule {
+        var fromPath: String = from.path
+        var toPath: String = to.path
+        if let workingFolder {
+            fromPath = UndoFolderPlaces.relativePath(of: from, under: workingFolder) ?? from.path
+            toPath = UndoFolderPlaces.relativePath(of: to, under: workingFolder) ?? to.path
+        }
+        return UndoTreeListing.Rule.forMove(from: fromPath, to: toPath)
+    }
+
+    /// The working folder of the course whose own folder is
+    /// `courseDirectory`: the folder holding its `courses` folder, or nil
+    /// when the course is not inside one.
+    nonisolated static func workingFolder(ofCourseAt courseDirectory: URL) -> URL? {
+        let coursesFolder: URL = courseDirectory.standardizedFileURL.deletingLastPathComponent()
+        if coursesFolder.lastPathComponent != "courses" {
+            return nil
+        }
+        return coursesFolder.deletingLastPathComponent()
     }
 
     /// A planned folder move as its op, between the paths given, judged by
@@ -1070,7 +1109,10 @@ nonisolated final class JournaledStep {
         // A folder's move first, and every file inside it staged only at its
         // turn, once the folder is at its new place (U4b).
         for planned in plannedFolderMoves {
-            let op: UndoOp = JournaledStep.folderMoveOp(from: planned.from.path, to: planned.to.path, planned: planned)
+            // The op carries the paths its listing's rule was decided from
+            // (#899 U4d-6x), so the swap reads it as it was planned.
+            let paths: (from: String, to: String) = pathsAFolderMoveCarries(from: planned.from, to: planned.to)
+            let op: UndoOp = JournaledStep.folderMoveOp(from: paths.from, to: paths.to, planned: planned)
             targets.append(UndoSwapTarget(
                 url: planned.to, relativePath: planned.to.lastPathComponent,
                 change: .moveHere(from: planned.from, fromPath: planned.from.lastPathComponent, op: op)

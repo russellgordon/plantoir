@@ -405,6 +405,16 @@ def is_a_course_folder(place):
     return len(parts) == 2 and parts[0] == "courses" and parts[1] != ""
 
 
+def move_listing_place(from_place, to_place):
+    """#899 U4d-6x: the place a folder move's listing is read as
+    (UndoTreeListing.Rule.forMove): a course's own folder when the move's
+    from AND to are both one, decided from the two paths alone; None (every
+    item) for any other move, so one op is never listed by two rules."""
+    if is_a_course_folder(from_place) and is_a_course_folder(to_place):
+        return from_place
+    return None
+
+
 def listing_text(tree, place=None):
     """A folder's listing (opKinds.createTree): one line per item inside,
     `folder <path>` or `file <sha256> <path>`, in the order of the paths'
@@ -1025,14 +1035,15 @@ def _json_bytes_moved(op, wanted_key, data):
     return None
 
 
-def tree_reading(item):
-    """An item spec of the cases: absent, a file, or a folder (listing)."""
+def tree_reading(item, place=None):
+    """An item spec of the cases: absent, a file, or a folder (listing),
+    listed by the rule for `place` (a move's: move_listing_place)."""
     if item is None or item.get("absent"):
         return ("absent",)
     if "tree" in item:
         if item["tree"].get("links"):
             return ("other",)
-        return ("tree", listing_sha(item["tree"]))
+        return ("tree", listing_sha(item["tree"], place))
     if "link" in item:
         # U4b2-14: a link is read by the bytes it holds, never followed.
         return ("link", sha(item["link"]))
@@ -1051,8 +1062,10 @@ def move_state(op, at_from, at_to, listed_as=None):
     `.another`), whatever the item holds."""
     if listed_as is not None and is_case_only_move(op) and listed_as not in (op["from"], op["to"]):
         return "neither"
+    place = move_listing_place(op["from"], op["to"])
+
     def side(item):
-        reading = tree_reading(item)
+        reading = tree_reading(item, place)
         if reading[0] == "absent":
             return "free"
         if "sha" in op:
@@ -1806,13 +1819,19 @@ def empties_a_moved_folder(pages, path, folder_moves):
     return False
 
 
-def folder_hash(pages, place):
+def folder_hash(pages, place, folder_moves=()):
     """A folder the model holds as its files, hashed as its listing's
-    SHA-256 (as `trees` are); None when it holds no file there."""
+    SHA-256 (as `trees` are); None when it holds no file there. A place a
+    recorded folder move names is listed by that move's rule (#899 U4d-6x:
+    move_listing_place)."""
     tree = folder_of_pages(pages, place)
     if tree is None:
         return None
-    return listing_sha(tree)
+    listed_as = None
+    for moved in folder_moves:
+        if place in (moved["from"], moved["to"]):
+            listed_as = move_listing_place(moved["from"], moved["to"])
+    return listing_sha(tree, listed_as)
 
 
 # --------------------------------------------------------------------------
@@ -2637,7 +2656,7 @@ def action_trace(rng, recorded, number):
         calls.append(call)
         if outcome[0] != "undone":
             break
-    undone_to = path_hashes(model, paths)
+    undone_to = path_hashes(model, paths, folder_moves)
     while True:
         outcome = model.redo()
         call = {"call": "redo", "expect": outcome[0]}
@@ -2655,10 +2674,10 @@ def action_trace(rng, recorded, number):
             break
     hand_edited = any(call["call"] == "handEdit" for call in calls)
     return {"name": "action-%03d" % number, "step": recorded["name"], "handEdits": hand_edited,
-            "calls": calls, "afterUndoingAll": undone_to, "final": path_hashes(model, paths)}
+            "calls": calls, "afterUndoingAll": undone_to, "final": path_hashes(model, paths, folder_moves)}
 
 
-def path_hashes(model, paths):
+def path_hashes(model, paths, folder_moves=()):
     """Each path's SHA-256 (null: absent); a folder's is its listing's."""
     result = {}
     for path in paths:
@@ -2667,7 +2686,7 @@ def path_hashes(model, paths):
             result[path] = text[1]
         elif text is None:
             # U4b2-12: a folder a rename moved is held as its files.
-            result[path] = folder_hash(model.pages, path)
+            result[path] = folder_hash(model.pages, path, folder_moves)
         else:
             result[path] = sha(text)
     return result

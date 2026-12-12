@@ -648,7 +648,11 @@ class ContractCaseTests(unittest.TestCase):
             op["sha"] = traces.sha(op.pop("contentText"))
         if "listing" in op:
             tree = op.pop("listing")
-            op["listingSha"] = traces.listing_sha(tree)
+            place = None
+            if op["kind"] in ("move", "moveApart", "setAside"):
+                # #899 U4d-6x: a move's listing by the move's rule.
+                place = traces.move_listing_place(op.get("from"), op.get("to"))
+            op["listingSha"] = traces.listing_sha(tree, place)
             if op["kind"] in ("createTree", "removeTree"):
                 op["blobs"] = [op["listingSha"]] + [traces.sha(text) for text in tree["files"].values()]
         for key in [key for key, value in op.items() if value is None and key in ("beforeSha", "afterSha")]:

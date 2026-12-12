@@ -798,10 +798,11 @@ nonisolated struct UndoTreeListing: Equatable, Sendable {
     static let linksChecklistNameEnd: String = ".links-checklist.json"
 
     /// What a reading of a folder leaves out besides `.DS_Store` (#899
-    /// U4c-5), decided once from the tree op's path (`forPlace`), so every
-    /// reader of one op's listing (planning, the take-in, the plan's check,
-    /// the swap, recovery) lists the folder the same way. There is no
-    /// default: a reader names the rule it reads by.
+    /// U4c-5), decided once from the tree op's path (`forPlace`), or from a
+    /// folder move's two paths (`forMove`, #899 U4d-6x), so every reader of
+    /// one op's listing (planning, the take-in, the plan's check, the swap,
+    /// recovery) lists the folder the same way. There is no default: a
+    /// reader names the rule it reads by.
     enum Rule: Equatable, Sendable {
         /// Every item, as any folder that is not a course's own is listed.
         case everyItem
@@ -821,6 +822,20 @@ nonisolated struct UndoTreeListing: Equatable, Sendable {
         static func forPlace(_ relativePath: String) -> Rule {
             let parts: [Substring] = relativePath.split(separator: "/", omittingEmptySubsequences: false)
             if parts.count == 2 && parts[0] == "courses" && !parts[1].isEmpty {
+                return .courseFolder
+            }
+            return .everyItem
+        }
+
+        /// The rule for a folder MOVE's listing, at both its places (#899
+        /// U4d-6x): a course's own folder only when the move's `from` AND
+        /// `to` are both one (`forPlace`), decided from the two paths the op
+        /// carries alone, so one op is never listed by two rules. What a
+        /// build remakes at a course's top travels with the folder (a move is
+        /// one rename) and is never a change since. Any other move lists
+        /// every item.
+        static func forMove(from: String, to: String) -> Rule {
+            if forPlace(from) == .courseFolder && forPlace(to) == .courseFolder {
                 return .courseFolder
             }
             return .everyItem
@@ -1590,8 +1605,11 @@ nonisolated enum UndoMoveSide: Equatable, Sendable {
                 return (side: .cannotRead, foldersLeftOut: [])
             }
         }
-        // A folder's move lists every item, at any place.
-        switch UndoTreeReading.read(at: url, rule: .everyItem) {
+        // A folder's move is listed by the rule its two paths decide (#899
+        // U4d-6x): a course's own folder at both ends leaves out what a
+        // build remakes at its top; any other move lists every item.
+        let rule: UndoTreeListing.Rule = UndoTreeListing.Rule.forMove(from: op.from ?? "", to: op.to ?? "")
+        switch UndoTreeReading.read(at: url, rule: rule) {
         case .absent:
             return (side: .free, foldersLeftOut: [])
         case .notATree:
