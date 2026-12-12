@@ -31,7 +31,7 @@ Held on Windows: the new stackCases row, by exact name, under `Reason899U4c` (ne
   - `UndoNoCourseStepTests.swift:147: ... XCTAssertNil failed: "section" - a step with no course takes no course's or section's lease`
   - `UndoJournalContractTests.swift:118: testStackCases : ... 'U4c-2: a step with no course over the Reference Courses shelf's file: ...': the shelf's step carries course , holds section, not noCourseNoSectionNoHolds`
   - (Tests 2 to 4 passed at the shim: the shim's empty course already left the trail prefix out, and its working folder was the right one. Their must-fail rows 2 and 3 below are what prove them.)
-- Head: `UndoNoCourseStepTests`, `UndoJournalContractTests`, `UndoFilesContractTests`, `UndoWriterScanTests`, `UndoOpKindsTests`: see "Self-check" for the final count after the merge of `origin/dev`.
+- Head (1373bd833; `origin/dev` was still 6b50bb2fd at hand-back, so no merge commit was needed): `UndoNoCourseStepTests`, `UndoJournalContractTests`, `UndoFilesContractTests`, `UndoWriterScanTests`, `UndoOpKindsTests`: 71 of 71 passed, 5 classes.
 - `python3 scripts/test_make_undo_traces.py`: 38 tests OK; `make_undo_traces.py` not needed (no trace changed).
 - `UndoOpKindsContractTests` (named by the director) does not exist; `UndoOpKindsTests` was run in its place.
 
