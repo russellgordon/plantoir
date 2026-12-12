@@ -52,6 +52,7 @@ At `origin/dev` eb495c1ae:
 - The class list is in `guest/912-w14-classes.ps1`: W13b's 124 classes plus `SharedMediaSweepDoorTests`, `SharedMediaSweepRuleContractTests`, `SharedMediaUndoSeamTests` (every class the brief names is in it).
 - 336fadbe2: `-UiBuildOnly` `UI-BUILD-EXIT 0` (the app project, with `SidebarPane`, `WorkspaceViewModel` and `StartOfYearDialog`, builds). The first class run was lost to `PrlJob_GetResult: Invalid argument` (nothing ran); the second: 1751 of 1754, three red: two `ClubNounTests` (an IOException removing a scratch folder whose files an unawaited sweep from the previous test's pruning still held) and `SectionRestoreTests.OneConversationSavesOneCopyHoweverManyChangesItMakes` (the Undo list's lock busy, `TheListIsBusy`, a process-wide list shared with classes running beside it, not the store).
 - c83895c7a (the test assembly starts sweeps only for a watching test), the pushed head before these notes, one run: **1754 of 1754**, 0 skipped (`TEST-EXIT 0`). Includes `NamedGapLedgerTests`, `ContractTests`, `UndoWriterScanTests`, `DialogTitleScanTests`, `ActivityTrailWiringTests`.
+- Fix round, VM B after the full fetch (`BUILD-APP-EXIT 0`): tests first 054e9c1d1 `-BuildOnly` `BUILD-EXIT 0` before push; 488448592 `-UiBuildOnly` `UI-BUILD-EXIT 0`, then one class run: **1755 of 1755**, 0 skipped (`TEST-EXIT 0`). Only this line was added after it.
 - Only these notes were added after the run. VM B parked and unlocked. `Plantoir.UiTests` built, not run (no UI class touched).
 
 ## Must-fail rows
