@@ -124,6 +124,12 @@ enum CourseRenamer {
         }
     }
 
+    // MARK: - Stored properties
+
+    /// A test's seam: run once the rename's step is planned and before it
+    /// is made (nil in the app).
+    nonisolated(unsafe) static var stepIsPlanned: (() -> Void)?
+
     // MARK: - Functions
 
     /// Renames a course, and reports what else had to change.
