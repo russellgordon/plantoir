@@ -198,6 +198,34 @@ final class UndoSettingsStepTests: XCTestCase {
         )
     }
 
+    /// (#899 U4d-78fix) A commit reports what the teacher changed, and
+    /// nothing after an Undo or a Redo of the ID: the pane's line, "the
+    /// Cloudflare Account ID was changed", comes from that report alone.
+    /// MUST FAIL with the commit reporting the ID as shown, whoever moved it.
+    func testACommitReportsOnlyWhatTheTeacherChanged() throws {
+        let settings: AppSettings = AppSettings(defaults: store)
+        let valid: String = String(repeating: "a1", count: 16)
+
+        XCTAssertNil(settings.commitCloudflareAccountID(), "a visit changes nothing")
+
+        settings.cloudflareAccountID = valid
+        let typed: AppSettings.AccountIDChange? = settings.commitCloudflareAccountID()
+        XCTAssertEqual(typed, AppSettings.AccountIDChange(before: "", after: valid))
+        XCTAssertEqual(
+            DeployingSettingsView.trailLine(before: typed?.before ?? "", after: typed?.after ?? ""),
+            "Settings ▸ Deploying — the Cloudflare Account ID was changed"
+        )
+
+        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in nil }, places: places), .undone(seq: 1))
+        XCTAssertEqual(settings.cloudflareAccountID, "", "the box shows the Undo")
+        XCTAssertNil(settings.commitCloudflareAccountID(), "the Undo is not the teacher's change")
+
+        XCTAssertEqual(journal().redoNewest(resolveRoot: { _ in nil }, places: places), .redone(seq: 1))
+        XCTAssertEqual(settings.cloudflareAccountID, valid, "the box shows the Redo")
+        XCTAssertNil(settings.commitCloudflareAccountID(), "nor is the Redo")
+        XCTAssertEqual(try steps().count, 1)
+    }
+
     /// Plantoir's own count, whether the setting was mentioned and a token's
     /// end date never go on the list. MUST FAIL with `plansAccepted` put
     /// through the step.

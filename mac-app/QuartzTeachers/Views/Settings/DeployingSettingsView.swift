@@ -38,10 +38,6 @@ struct DeployingSettingsView: View {
     /// an entry "when people switch to another field").
     @FocusState var accountFieldIsFocused: Bool
 
-    /// The ID as it was when the pane last wrote its trail line, so leaving
-    /// the pane writes one line for a change and nothing for a visit.
-    @State var accountIDWhenNoted: String = ""
-
     /// The Netlify token's part of the pane (#696).
     @State var netlifyToken: DeployTokenPanel = DeployTokenPanel(destination: .netlify)
 
@@ -121,9 +117,6 @@ struct DeployingSettingsView: View {
                 }
             )
         }
-        .onAppear {
-            accountIDWhenNoted = AppSettings.shared.cloudflareAccountID
-        }
         // Each token is checked when the pane opens: two small requests, and
         // the pane is opened on purpose. Never cleared from here.
         .task {
@@ -170,26 +163,30 @@ struct DeployingSettingsView: View {
     }
 
     /// Commits the Account ID typed since the last commit as ONE step on
-    /// the undo list (#899 U4d-7b), then writes the trail line if it
-    /// changed. Called at Return, at leaving the box, at the pane closing
-    /// and at "Use This ID"; never while typing.
+    /// the undo list (#899 U4d-7b), then writes the trail line for what
+    /// that commit changed. Called at Return, at leaving the box, at the
+    /// pane closing and at "Use This ID"; never while typing.
+    ///
+    /// The line comes only from the commit's own change (#899 U4d-78fix):
+    /// a visit changes nothing, and an Undo or a Redo of the ID with the
+    /// pane open is shown in the box by `AppSettings` without being a
+    /// change the teacher made here, so it is never credited to Settings.
     func commitTheAccountID() {
         let settings: AppSettings = AppSettings.shared
-        settings.commitCloudflareAccountID()
-        noteTheChange()
+        if let change = settings.commitCloudflareAccountID() {
+            noteTheChange(change)
+        }
     }
 
-    /// Writes the trail line if the ID changed since the last one.
-    func noteTheChange() {
-        let now: String = AppSettings.shared.cloudflareAccountID
-        if let line = DeployingSettingsView.trailLine(before: accountIDWhenNoted, after: now) {
+    /// Writes the trail line for a change the teacher made in the box.
+    func noteTheChange(_ change: AppSettings.AccountIDChange) {
+        if let line = DeployingSettingsView.trailLine(before: change.before, after: change.after) {
             ActivityTrail.note(.cloudflareAccountIDChangedInSettings, line)
             // The token's check asks about the account, so it is asked again.
             Task { @MainActor in
                 await cloudflareToken.check()
             }
         }
-        accountIDWhenNoted = now
     }
 
     /// Opens the instructions for finding an Account ID — recorded, as it

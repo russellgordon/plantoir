@@ -15,6 +15,16 @@ import Observation
 @Observable
 class AppSettings {
 
+    /// What one commit of the Cloudflare Account ID changed in the store
+    /// (#899 U4d-78fix): the ID at the last commit and the ID now.
+    struct AccountIDChange: Equatable {
+
+        // MARK: - Stored properties
+
+        let before: String
+        let after: String
+    }
+
     // MARK: - Stored properties
 
     /// The app's own settings, used by every window.
@@ -285,12 +295,23 @@ class AppSettings {
     /// "one step on leaving the box or pressing Return"). Called by the
     /// Deploying pane at Return, at leaving the box, at the pane closing and
     /// at "Use This ID".
-    func commitCloudflareAccountID() {
+    ///
+    /// Returns what this commit changed in the store, from the value at the
+    /// last commit to the value now, or nil when it changed nothing (#899
+    /// U4d-78fix): the pane writes its trail line only from this, so a
+    /// change an Undo or a Redo made is never credited to Settings.
+    @discardableResult
+    func commitCloudflareAccountID() -> AccountIDChange? {
         if cloudflareAccountID == committedCloudflareAccountID {
-            return
+            return nil
         }
+        let before: String = committedCloudflareAccountID
         rememberTheChoice(AppSettings.cloudflareAccountIDKey, as: .string(cloudflareAccountID))
         committedCloudflareAccountID = AppSettings.storedAccountID(in: defaults)
+        if committedCloudflareAccountID == before {
+            return nil
+        }
+        return AccountIDChange(before: before, after: committedCloudflareAccountID)
     }
 
     /// Makes one change of a choice ONE step with no working folder, of one
