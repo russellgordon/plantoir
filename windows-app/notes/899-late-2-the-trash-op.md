@@ -21,7 +21,7 @@ What Windows must do (W9), without reading the Swift:
 ## Runs
 
 - Tests first, commit ab416a81b: `UndoTrashOpTests` RED, 10 tests, 27 failures, e.g. `XCTAssertEqual failed: ("refused(QuartzTeachers.UndoRefusal.notReadable)") is not equal to ("applied(seq: 1)")` (testThePathTakenIsChangedSinceAndBothAreLeft), `XCTAssertThrowsError failed: did not throw an error` (testAFailedTrashCallRecordsNothing), `XCTAssertEqual failed: ("nil") is not equal to ("Optional("trash")")` (testTrashIsAKnownKind).
-- At the head: UndoTrashOpTests, UndoWriterScanTests, UndoJournalContractTests, UndoJournalCoreTests, UndoOpKindsTests (see the hand-back for the count).
+- At the head 43b3d8ffb: UndoTrashOpTests 10, UndoWriterScanTests 6, UndoJournalContractTests 39, UndoJournalCoreTests 18, UndoOpKindsTests 21: 94 of 94 passed. `origin/dev` was still 3b31a91e7 at hand-back (no merge commit needed). `scripts/` untouched: no Windows pre-check.
 - `python3 scripts/test_make_undo_traces.py`: 39 tests OK; no trace stale.
 
 ## Must-fail lines
