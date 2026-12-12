@@ -189,6 +189,12 @@ public static class RestoreWholeCourseWording
         return $"Some pictures from the backup could not be found, so they were not put back in the Media folder: {pictures}.";
     }
 
+    // Seams for the tests-first commit (#912 night 3w): the product commit gives them Russell's words.
+    public const string PicturesMissingTitle = "";
+    public const string PicturesMissing = "";
+    public const string PicturesMissingColumn = "";
+    public const string CopyListButton = "";
+
     /// <summary>A path inside the course, as the path inside its Media folder (the mac's <c>pathInsideMedia</c>).</summary>
     public static string PathInsideMedia(string pathInTheCourse)
     {
