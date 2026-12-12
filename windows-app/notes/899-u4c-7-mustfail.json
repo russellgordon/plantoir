@@ -1,0 +1,42 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Scripting/NewCourseCreator.swift",
+    "find": "        let configFileURL: URL = run.stagingURL.appendingPathComponent(\"course_config.json\")",
+    "replace": "        try? FileManager.default.createDirectory(at: coursesDirectoryURL.appendingPathComponent(courseCode), withIntermediateDirectories: true)\n        let configFileURL: URL = coursesDirectoryURL.appendingPathComponent(courseCode).appendingPathComponent(\"course_config.json\")",
+    "classes": [
+      "UndoNewCourseStepTests"
+    ],
+    "mustFail": "testAStagedCourseLandsAsOneStep"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Scripting/NewCourseCreator.swift",
+    "find": "            ReferenceStaging.remove(at: run.stagingURL)\n            return .notLanded",
+    "replace": "            return .notLanded",
+    "classes": [
+      "UndoNewCourseStepTests"
+    ],
+    "mustFail": "testAFailedRunLeavesNothing"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Scripting/NewCourseCreator.swift",
+    "find": "        try step.takeInTree(from: stagingURL, at: placeURL)\n        try step.make()",
+    "replace": "        _ = step\n        try FileManager.default.moveItem(at: stagingURL, to: placeURL)",
+    "classes": [
+      "UndoNewCourseStepTests"
+    ],
+    "mustFail": "testAStagedCourseLandsAsOneStep"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Scripting/NewCourseCreator.swift",
+    "find": "        return .ready(run)\n    }\n\n    /// Claims the empty staged folder",
+    "replace": "        ActivityTrail.note(.courseCreated, \"created \\(courseCode) with empty folders\")\n        return .ready(run)\n    }\n\n    /// Claims the empty staged folder",
+    "classes": [
+      "UndoNewCourseStepTests"
+    ],
+    "mustFail": "testTheCourseCreatedLineIsWrittenAfterTheStep"
+  }
+]

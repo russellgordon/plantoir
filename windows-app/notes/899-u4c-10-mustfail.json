@@ -1,0 +1,42 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceCopier.swift",
+    "find": "            try ReferenceShelfStore.landAsOneStep(\n                stagedAt: stagingURL,\n                folderName: folderName,\n                inMadeGroup: nil,\n                coursesDirectoryURL: coursesDirectoryURL,\n                maker: ReferenceCopier.keepACopyMaker\n            )",
+    "replace": "            try FileManager.default.moveItem(at: stagingURL, to: destinationURL)",
+    "classes": [
+      "ReferenceCopierTests"
+    ],
+    "mustFail": "testKeepACopyIsOneStepWithItsArrival"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceCopier.swift",
+    "find": "        let addOnsLeftBehind: ObsidianAddOns.Found = ObsidianAddOns.found(inCourseAt: course.directoryURL)\n",
+    "replace": "        let addOnsLeftBehind: ObsidianAddOns.Found = ObsidianAddOns.found(inCourseAt: course.directoryURL)\n        for sectionNumber in ReferenceCopier.sectionsToRelease(in: course) {\n            _ = DeployCommand.releaseSite(forSection: sectionNumber, in: course, at: moment)\n        }\n",
+    "classes": [
+      "ReferenceCopierTests"
+    ],
+    "mustFail": "testTheLiveCourseIsNeverWritten"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceCopier.swift",
+    "find": "        do {\n            // The one step that makes it visible (#899 U4c-10)",
+    "replace": "        ReferenceShelfStore.recordArrival(of: folderName, inMadeGroup: nil, coursesDirectoryURL: coursesDirectoryURL)\n        do {\n            // The one step that makes it visible (#899 U4c-10)",
+    "classes": [
+      "ReferenceCopierTests"
+    ],
+    "mustFail": "testKeepACopyIsOneStepWithItsArrival"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/DeployCommand.swift",
+    "find": "        return netlifySiteADeployGoesOnWith(forSection: sectionNumber, in: course) != nil\n    }",
+    "replace": "        return FileManager.default.fileExists(atPath: currentNetlifyRecordURL(forSection: sectionNumber, in: course.directoryURL).path) || FileManager.default.fileExists(atPath: legacyURL.path)\n    }",
+    "classes": [
+      "RollOverFromTheMenuTests"
+    ],
+    "mustFail": "testTheSheetAndTheReleaseAgreeOnWhetherThereIsAWebsite"
+  }
+]

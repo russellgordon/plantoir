@@ -1,0 +1,42 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoJournal.swift",
+    "find": "            refusal = cloned\n",
+    "replace": "            refusal = EXDEV\n",
+    "classes": [
+      "UndoKeptCloneTests"
+    ],
+    "mustFail": "testAKeptFileIsACloneOfTheFile"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoJournal.swift",
+    "find": "            madePlain = fchmod(descriptor, 0o644) == 0\n",
+    "replace": "            madePlain = true\n",
+    "classes": [
+      "UndoKeptCloneTests"
+    ],
+    "mustFail": "testAKeptCloneCarriesNoneOfTheFilesOwnSettings"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoJournal.swift",
+    "find": "            takeOffExtendedAttributes(descriptor)\n",
+    "replace": "",
+    "classes": [
+      "UndoKeptCloneTests"
+    ],
+    "mustFail": "testAKeptCloneCarriesNoneOfTheFilesOwnSettings"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoJournal.swift",
+    "find": "            } else {\n                copiedSha = try UndoFiles.copyDurably(from: blobFile.url, to: temporaryURL)\n            }\n",
+    "replace": "            } else {\n                throw UndoJournalError.couldNotStoreContent(EXDEV)\n            }\n",
+    "classes": [
+      "UndoKeptCloneTests"
+    ],
+    "mustFail": "testWhereACloneIsRefusedTheFileIsCopied"
+  }
+]

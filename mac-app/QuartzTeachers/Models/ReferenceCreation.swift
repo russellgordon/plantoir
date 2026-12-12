@@ -383,13 +383,16 @@ enum ReferenceCreation {
     /// pages are not there → the hidden folder is removed (unlocked first,
     /// by `ReferenceStaging.remove`) and the failure line written. Otherwise
     /// the one dangerous sequence runs on it while it is still hidden, and
-    /// one rename makes it visible. The claim is given back last, however it
+    /// it lands with its shelf arrival as ONE step made by `maker` (#899
+    /// U4c-9, `ReferenceShelfStore.landAsOneStep`), whose one rename never
+    /// replaces anything. The claim is given back last, however it
     /// ended, after the tidy-up, so a sweep can never land in between.
     static func finish(
         _ prepared: Prepared,
         setupSucceeded: Bool,
         wasStopped: Bool,
-        transcript: String
+        transcript: String,
+        madeBy maker: UndoStepMaker = NewCourseCreator.referenceCourseMaker
     ) throws -> ReferenceCopier.Made {
         defer {
             ReferenceStaging.giveBack(prepared.folderName, inCoursesDirectory: prepared.coursesDirectoryURL)
@@ -408,15 +411,13 @@ enum ReferenceCreation {
             if FileManager.default.fileExists(atPath: destinationURL.path) {
                 throw Problem.folderAlreadyExists(prepared.folderName)
             }
-            // Where it goes, written BEFORE it becomes visible (plan review
-            // H2): the chosen group, or no placement at all, so a folder
-            // name freed by an earlier removal carries no stranger's group.
-            ReferenceShelfStore.recordArrival(
-                of: prepared.folderName,
+            try ReferenceShelfStore.landAsOneStep(
+                stagedAt: prepared.stagingURL,
+                folderName: prepared.folderName,
                 inMadeGroup: prepared.madeGroupID,
-                coursesDirectoryURL: prepared.coursesDirectoryURL
+                coursesDirectoryURL: prepared.coursesDirectoryURL,
+                maker: maker
             )
-            try FileManager.default.moveItem(at: prepared.stagingURL, to: destinationURL)
         } catch {
             ReferenceStaging.remove(at: prepared.stagingURL)
             let made: Problem = .couldNotBeMade(code: prepared.displayCode)

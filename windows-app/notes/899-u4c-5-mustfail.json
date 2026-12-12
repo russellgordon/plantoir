@@ -1,0 +1,6 @@
+[
+  {"row": 1, "file": "mac-app/QuartzTeachers/Models/Undo/UndoOpKinds.swift", "find": "return self == .courseFolder && atTheTop && name == UndoTreeListing.builtSiteName", "replace": "return self == .courseFolder && name == UndoTreeListing.builtSiteName", "classes": ["UndoCourseListingTests"], "mustFail": "testTheSameNameDeeperDownIsListed"},
+  {"row": 2, "file": "mac-app/QuartzTeachers/Models/Undo/UndoOpKinds.swift", "find": "if parts.count == 2 && parts[0] == \"courses\" && !parts[1].isEmpty {", "replace": "if parts.count >= 2 && parts[0] == \"courses\" && !parts[1].isEmpty {", "classes": ["UndoCourseListingTests"], "mustFail": "testATreeThatIsNotACoursesFolderListsTheName"},
+  {"row": 3, "file": "mac-app/QuartzTeachers/Models/Undo/UndoOpKinds.swift", "find": "at: root.appendingPathComponent(path), rule: UndoTreeListing.Rule.forPlace(path)", "replace": "at: root.appendingPathComponent(path), rule: .everyItem", "classes": ["UndoCourseListingTests"], "mustFail": "testABuiltSiteMadeSinceDoesNotStopTheUndo"},
+  {"row": 4, "file": "mac-app/QuartzTeachers/Models/Undo/UndoJournal.swift", "find": "if error is UndoFiles.SourceIsGone {", "replace": "if error is UndoBlobFileChanged {", "classes": ["UndoCourseListingTests"], "mustFail": "testAStagedFileRemovedAfterPlanningIsAChangeSince"}
+]

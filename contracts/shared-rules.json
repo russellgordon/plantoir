@@ -120,7 +120,7 @@
       {
         "carries": "the course code, and WHICH of the three starting points the course began from: the ready-made pages written for its code, the subject's skeleton (named — \"from the computer studies skeleton\"), or empty folders. A skeleton course also says whether the curriculum pages written for its code came with it — \"from the computer studies skeleton with the ICS4U curriculum pages\" — and only when they did. A club (#267: `class_page_scheme` \"numbered\" in the file just written) says so instead, with its page word and class folder — \"created CODING as a club, with pages named “Week 1” in “All Meetings”\" — and every other course's line is byte-identical to before. Nothing else: not the course name the teacher typed, not where it publishes, not its folder lists.",
         "event": "course created",
-        "why": "\"My new course came out empty\" is the report this event exists to answer, and until 2026-09-21 the trail could not answer it at all. Creating a course recorded ONE line — \"started setup.sh\" — whose arguments are empty for a creation, so the trail carried neither the code nor what the course was meant to start as. Adding a single folder to a list recorded more (\"folder created\" carries the course and the list). That asymmetry is how GitHub issue #248 stayed invisible for five weeks: a teacher declined the ready-made pages for a code that had some, got empty folders instead of the subject's skeleton, and nothing written down said which of those two things the app had done.\n\nThe skeleton clause was added for GitHub issue #251 (2026-09-22), and it is rule 5's \"a changed behaviour changes its line too\" rather than noise: a skeleton course now comes out TWO ways, and they differ by fifty-nine pages and by whether the curriculum coverage map works at all. A line that could not tell them apart could not answer the report it was added for. Read from include_curriculum_pages in the file the wizard has just written, so it says what was actually asked for. The other two sentences are untouched — the ready-made pages have always carried their own curriculum, and an empty course has none to speak of.\n\nIt is one line per creation, written BEFORE the launcher starts, so a creation that fails part-way still says what was asked for. Both platforms create courses, so this carries no appliesOn — a course made on Windows leaves the same line.\n\nWHICH creators write THIS event, so nobody adds a duplicate: the New Course wizard, and the \"Add Example Course\" button — which writes it AFTER the run and from the run's own output, because the example installs under another code when EXC2O is taken, so its code is not known until the script says it. Three other things that produce a course folder deliberately write their OWN event instead, each answering a different question: \"course kept for reference\" and \"course imported for reference\" (a frozen copy of a course that already exists, carrying the school year and the folder it was given), and \"section started a new website\" (a rollover, which re-points a course rather than starting one). A teacher reading the trail should see one line per thing they did, not two for the same act.\n\nThe club clause was added for #267 (2026-09-24), rule 5's \"a changed behaviour changes its line too\": a club starts from none of the three starting points — empty folders plus one first page, its pages named with ONE number in a folder it names itself — and the report it will be looked up for is \"my club's pages are not being seen\", which only the word and the folder can answer. Read from the configuration the wizard has just written, never from the interface, so it says what was actually asked for. The page word and folder are settings the teacher chose, not page content."
+        "why": "\"My new course came out empty\" is the report this event exists to answer, and until 2026-09-21 the trail could not answer it at all. Creating a course recorded ONE line — \"started setup.sh\" — whose arguments are empty for a creation, so the trail carried neither the code nor what the course was meant to start as. Adding a single folder to a list recorded more (\"folder created\" carries the course and the list). That asymmetry is how GitHub issue #248 stayed invisible for five weeks: a teacher declined the ready-made pages for a code that had some, got empty folders instead of the subject's skeleton, and nothing written down said which of those two things the app had done.\n\nThe skeleton clause was added for GitHub issue #251 (2026-09-22), and it is rule 5's \"a changed behaviour changes its line too\" rather than noise: a skeleton course now comes out TWO ways, and they differ by fifty-nine pages and by whether the curriculum coverage map works at all. A line that could not tell them apart could not answer the report it was added for. Read from include_curriculum_pages in the file the wizard has just written, so it says what was actually asked for. The other two sentences are untouched — the ready-made pages have always carried their own curriculum, and an empty course has none to speak of.\n\nIt is one line per course made, written AFTER the course has landed as its one Undo step (#899, U4c-7: setup builds it in a hidden staged folder and the folder is taken in at courses/<CODE> by one rename), never before the launcher starts and never for a run that failed, was stopped or could not be put in place: since U4c-7 such a run leaves no course behind, so a line naming one would describe a course that does not exist. What was asked for still reaches the trail on a failure through the launcher's own lines. (Until U4c-7 the wizard wrote it BEFORE the launcher started, so a creation that failed part-way, leaving a half-made course, still said what was asked for.) Both platforms create courses, so this carries no appliesOn — a course made on Windows leaves the same line.\n\nWHICH creators write THIS event, so nobody adds a duplicate: the New Course wizard, and the \"Add Example Course\" button — which, like the wizard, writes it AFTER the run and from the run's own output, because the example installs under another code when EXC2O is taken, so its code is not known until the script says it. Three other things that produce a course folder deliberately write their OWN event instead, each answering a different question: \"course kept for reference\" and \"course imported for reference\" (a frozen copy of a course that already exists, carrying the school year and the folder it was given), and \"section started a new website\" (a rollover, which re-points a course rather than starting one). A teacher reading the trail should see one line per thing they did, not two for the same act.\n\nThe club clause was added for #267 (2026-09-24), rule 5's \"a changed behaviour changes its line too\": a club starts from none of the three starting points — empty folders plus one first page, its pages named with ONE number in a folder it names itself — and the report it will be looked up for is \"my club's pages are not being seen\", which only the word and the folder can answer. Read from the configuration the wizard has just written, never from the interface, so it says what was actually asked for. The page word and folder are settings the teacher chose, not page content."
       },
       {
         "carries": "the launcher, the outcome, and how long it took; and, written by deploy.sh itself (launcherLineWhenItLetsItsSectionGo), the course and section a deploy running outside Plantoir has stopped holding",
@@ -1423,7 +1423,7 @@
         "why": "#850. Each arrives as 'Open in Browser did nothing', and only the trail can say which."
       },
       {
-        "carries": "the action's key (publishPages, hidePages, and since U3 every daily action's key, documentation 09's table), the course and the section, and a word for why (the list was busy, could not be written, could not be saved to the disk, what was written differed from what was recorded, or, since U3, a file it writes cannot be named in a step: a course outside a working folder, a file through a link that leads out of it, or a target that is not a plain file); and what became of the change, said once it is known: it went ahead (the list is not in use yet), nothing was changed, it stopped part way (what a file held kept beside it), or it was made and its record is finished at the next chance (the U3 sweep, finding 2)",
+        "carries": "the action's key (publishPages, hidePages, and since U3 every daily action's key, documentation 09's table), the course and the section (neither for a step with no course, such as a change to the Reference Courses shelf's file, #899 U4c-2: the line then starts at `the undo list`), and a word for why (the list was busy, could not be written, could not be saved to the disk, what was written differed from what was recorded, or, since U3, a file it writes cannot be named in a step: a course outside a working folder, a file through a link that leads out of it, or a target that is not a plain file); and what became of the change, said once it is known: it went ahead (the list is not in use yet), nothing was changed, it stopped part way (what a file held kept beside it), or it was made and its record is finished at the next chance (the U3 sweep, finding 2)",
         "event": "undo could not record a step",
         "line": "ICS3U/1 · the undo list could not record publishPages: the list was busy. The change went ahead (the list is not in use yet).",
         "why": "#899, piece U1. The list is written in shadow before it is ever offered, and a shadow failure must never touch the action (plan 4.9), so this line is the only trace of a step the list missed; when the list is live the same failure refuses the change before anything is written, and the line says nothing was changed. Never page text: the journal holds that, the trail does not."
@@ -50848,9 +50848,383 @@
         "listing": "file 06f961b802bc46ee168555f066d28f4f0e9afdf3f88174c1ee6f9de004fc30a0 a.md\nfolder sub\n",
         "listingSha": "06a2abe5e7f29eee718a2e6bfd0e80acf9dc26b2def756a6c6c21664d433b267",
         "why": "A folder the teacher opened in the Finder gains a .DS_Store; listing it would make every folder looked at in the Finder one Undo could not take back."
+      },
+      {
+        "name": "a course's own folder (courses/<name>): .merged_output at its top is never listed",
+        "place": "courses/ICS3U",
+        "tree": {
+          "folders": [
+            ".merged_output",
+            ".merged_output/section1",
+            "section1"
+          ],
+          "files": {
+            "course_config.json": "{}\n",
+            "section1/index.md": "# Home\n",
+            ".merged_output/index.html": "<html>site</html>\n",
+            ".merged_output/section1/page.html": "<html>page</html>\n"
+          }
+        },
+        "listing": "file ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356 course_config.json\nfolder section1\nfile 7d48eefbcff2495cc4b0cd99ea783bbc46184d78af064c56e1a7dc7ae9dba3aa section1/index.md\n",
+        "listingSha": "1a58b147e6e680366981c808f85bade45fc5b7ce2b4d75d92c85aad9285b67c6",
+        "why": "#899 U4c-5: .merged_output is the site a preview or deploy build makes inside the course, Plantoir's and rebuilt at the next build, never a step. Listing it would make a course previewed once one Undo of making it could not take back, and would hash the whole built site. Never walked, never hashed, no blob; it goes with the folder when the folder is taken out."
+      },
+      {
+        "name": "the same name deeper down in a course's own folder is listed",
+        "place": "courses/ICS3U",
+        "tree": {
+          "folders": [
+            "section1",
+            "section1/.merged_output"
+          ],
+          "files": {
+            "section1/index.md": "# Home\n",
+            "section1/.merged_output/page.html": "<html>a teacher's</html>\n"
+          }
+        },
+        "listing": "folder section1\nfolder section1/.merged_output\nfile b9069f065ee86eb538f2b49047a56d956e4dd5388e38a20f106bf17671229cdc section1/.merged_output/page.html\nfile 7d48eefbcff2495cc4b0cd99ea783bbc46184d78af064c56e1a7dc7ae9dba3aa section1/index.md\n",
+        "listingSha": "3a82093e955dd80e3f69c40530795588ee5b7712b0bf699881bdf84235a63654",
+        "why": "#899 U4c-5: only the top of a course's own folder holds the built site; a folder of that name anywhere else is the teacher's and is listed like any other."
+      },
+      {
+        "name": "a tree that is not a course's own folder lists .merged_output at its top",
+        "place": "courses/ICS3U/Some Folder",
+        "tree": {
+          "folders": [
+            ".merged_output"
+          ],
+          "files": {
+            "notes.md": "Notes.\n",
+            ".merged_output/index.html": "<html>site</html>\n"
+          }
+        },
+        "listing": "folder .merged_output\nfile f8e4010f8c66e3dd0d4390d7402e40b4116b6446b9c8107e654d525b27d503db .merged_output/index.html\nfile 8bcc07e3af5963927125230b5cbe9472ed79adbcd37b09082eba58d8ae50ac7d notes.md\n",
+        "listingSha": "f49d6aac18ea2cb63166d162697973bd12f9727fee571b027c68638c10be9ef6",
+        "why": "#899 U4c-5: the rule is read from the op's path alone, exactly two parts, the first courses. Add folder's trees are inside a course, never a course's own folder, so nothing is left out of them."
+      },
+      {
+        "name": "a course's own folder whose only difference from its recorded listing is a .merged_output: unchanged",
+        "place": "courses/ICS3U",
+        "tree": {
+          "folders": [
+            ".merged_output",
+            "section1"
+          ],
+          "files": {
+            "course_config.json": "{}\n",
+            "section1/index.md": "# Home\n",
+            ".merged_output/index.html": "<html>site</html>\n"
+          }
+        },
+        "recordedTree": {
+          "folders": [
+            "section1"
+          ],
+          "files": {
+            "course_config.json": "{}\n",
+            "section1/index.md": "# Home\n"
+          }
+        },
+        "listing": "file ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356 course_config.json\nfolder section1\nfile 7d48eefbcff2495cc4b0cd99ea783bbc46184d78af064c56e1a7dc7ae9dba3aa section1/index.md\n",
+        "listingSha": "1a58b147e6e680366981c808f85bade45fc5b7ce2b4d75d92c85aad9285b67c6",
+        "why": "#899 U4c-5: a course made, then previewed, lists as it did when it was made (recordedTree), so Undo of making it is not refused as changed since for a site Plantoir built."
       }
     ],
-    "listingCasesHow": "A folder's listing (file-formats.json -> undoJournal.opKinds.createTree): tree is the folder's content (folders, and files with their text); listing is the exact text both platforms must make from it, and listingSha its SHA-256. One line per item inside the folder, each ending in a line feed: `folder <path>` or `file <sha256 of its bytes> <path>`, path relative to the folder with forward slashes, spelled as the file system gives it; lines in the order of the paths' UTF-8 bytes; the folder itself is not listed, and an empty folder's listing is empty. A file named .DS_Store (the Finder's record of a window), at any depth, is never listed, and is removed with the folder when the folder is taken out.",
+    "listingCasesHow": "A folder's listing (file-formats.json -> undoJournal.opKinds.createTree): tree is the folder's content (folders, and files with their text); listing is the exact text both platforms must make from it, and listingSha its SHA-256. One line per item inside the folder, each ending in a line feed: `folder <path>` or `file <sha256 of its bytes> <path>`, path relative to the folder with forward slashes, spelled as the file system gives it; lines in the order of the paths' UTF-8 bytes; the folder itself is not listed, and an empty folder's listing is empty. A file named .DS_Store (the Finder's record of a window), at any depth, is never listed, and is removed with the folder when the folder is taken out. place, when a case gives it, is the tree op's path inside the working folder, which alone decides the rule (#899 U4c-5): a course's own folder, exactly two parts the first of which is courses, never lists .merged_output at its top (the site a build makes there), which goes with the folder when it is taken out; deeper down, and in any other tree, that name is listed. The case's tree is made on the disk at place and read there. recordedTree, when given, is the folder as it was made: its listing is the same listing, so the folder is unchanged since.",
+    "obsidianFirstOpen": {
+      "measured": "2026-12-12, by the brief writer: a scratch course holding support/obsidian_defaults/.obsidian as setup_course.py copies it plus two pages, opened once in an isolated Obsidian (own HOME and user data folder), left 25 to 40 seconds and quit, listed with SHA-256 before and after; two runs, the app package the installer carries and 1.15.1. Both runs rewrote .obsidian/workspace.json and added \"footnotes\": false and \"bases\": true to .obsidian/core-plugins.json, every existing member unchanged; the 1.15.1 run also added \"showRibbon\": true to .obsidian/appearance.json, cssTheme unchanged; .obsidian/app.json was rewritten with the same bytes; nothing else was written (no new file or folder, no page touched).",
+      "layoutFile": ".obsidian/workspace.json",
+      "addsOnItsOwn": {
+        ".obsidian/core-plugins.json": {
+          "footnotes": false,
+          "bases": true
+        },
+        ".obsidian/appearance.json": {
+          "showRibbon": true
+        }
+      },
+      "why": "Russell, 2026-12-11, on #899: \"A course opened in Obsidian once with nothing changed, where Obsidian saved its own window layout: Undo New Course stays available. A setting the teacher chose in Obsidian greys it.\" So a course's own folder (courses/<name>) counts as unchanged since it was made when its listing is the made listing except for layoutFile, with any content, and each file of addsOnItsOwn holding every member it was made with at an equal value plus only that file's members here, each at exactly its value here (compared as editJSON compares values). Its listing and blobs stay as made, so a Redo makes the course byte for byte; a take-out takes the folder whole, Obsidian's versions of these files with it. A later Obsidian that adds another member reads as changed since until this table gains it: the safe direction, nothing is lost."
+    },
+    "asMadeCasesHow": "#899 U4c-8a (undo.obsidianFirstOpen): whether a folder counts as unchanged since it was made, for a take-out. place is the tree op's path inside the working folder and alone decides the rule (as in listingCases); asMadeCasesTree is the folder as it was made for every case (folders, and files with their text), made on the disk at place and read there, its listing and file contents the made side; changed then writes each file it names with its text, or removes it when the text is null, making folders as needed; asMade is whether the folder now counts as unchanged since it was made. Every case is a course opened in Obsidian or changed there.",
+    "asMadeCasesTree": {
+      "folders": [
+        ".obsidian",
+        "section1"
+      ],
+      "files": {
+        "course_config.json": "{}\n",
+        ".obsidian/app.json": "{\"livePreview\": false}\n",
+        ".obsidian/appearance.json": "{\"cssTheme\": \"Minimal\"}\n",
+        ".obsidian/core-plugins.json": "{\"file-explorer\": true, \"properties\": false}\n",
+        ".obsidian/workspace.json": "{\"main\": {}}\n",
+        "section1/index.md": "# Home\n"
+      }
+    },
+    "asMadeCases": [
+      {
+        "name": "Obsidian's measured first open: the layout rewritten and the table's members added",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/workspace.json": "{\"main\": {\"id\": \"a1\"}, \"active\": \"a1\"}",
+          ".obsidian/core-plugins.json": "{\"file-explorer\": true, \"properties\": false, \"footnotes\": false, \"bases\": true}\n",
+          ".obsidian/appearance.json": "{\"cssTheme\": \"Minimal\", \"showRibbon\": true}\n"
+        },
+        "asMade": true,
+        "why": "Ruling (a): a course opened in Obsidian once with nothing changed stays undoable."
+      },
+      {
+        "name": "only the window layout rewritten",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/workspace.json": "{\"main\": {\"id\": \"b2\"}}"
+        },
+        "asMade": true,
+        "why": "The layout is Obsidian's own record of the window, any content."
+      },
+      {
+        "name": "a settings file rewritten with the same members in another order and spacing",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/core-plugins.json": "{\n  \"properties\": false,\n  \"file-explorer\": true\n}"
+        },
+        "asMade": true,
+        "why": "Members are compared by value, as editJSON compares them, never by bytes."
+      },
+      {
+        "name": "app.json rewritten with the same bytes",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/app.json": "{\"livePreview\": false}\n"
+        },
+        "asMade": true,
+        "why": "Measured: Obsidian rewrites app.json with byte-identical content; no change by content."
+      },
+      {
+        "name": "a theme chosen: cssTheme changed",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/appearance.json": "{\"cssTheme\": \"Things\", \"showRibbon\": true}\n"
+        },
+        "asMade": false,
+        "why": "A setting the teacher chose in Obsidian: changed since."
+      },
+      {
+        "name": "a table member at another value: footnotes switched on",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/core-plugins.json": "{\"file-explorer\": true, \"properties\": false, \"footnotes\": true, \"bases\": true}\n"
+        },
+        "asMade": false,
+        "why": "Only the table's value is Obsidian's own; another is the teacher's choice."
+      },
+      {
+        "name": "a table member at another value: bases switched off",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/core-plugins.json": "{\"file-explorer\": true, \"properties\": false, \"footnotes\": false, \"bases\": false}\n"
+        },
+        "asMade": false,
+        "why": "Only the table's value is Obsidian's own; another is the teacher's choice."
+      },
+      {
+        "name": "a member not in the table added",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/core-plugins.json": "{\"file-explorer\": true, \"properties\": false, \"slides\": true}\n"
+        },
+        "asMade": false,
+        "why": "Only the measured members are added on their own."
+      },
+      {
+        "name": "a member the file was made with changed",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/core-plugins.json": "{\"file-explorer\": true, \"properties\": true}\n"
+        },
+        "asMade": false,
+        "why": "Every member made must still be there at an equal value."
+      },
+      {
+        "name": "a member the file was made with removed",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/core-plugins.json": "{\"file-explorer\": true}\n"
+        },
+        "asMade": false,
+        "why": "Every member made must still be there."
+      },
+      {
+        "name": "an option changed in app.json",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/app.json": "{\"livePreview\": true}\n"
+        },
+        "asMade": false,
+        "why": "app.json is judged exactly: Obsidian adds nothing to it on its own."
+      },
+      {
+        "name": "a file added under .obsidian",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/snippets/x.css": "body {}\n"
+        },
+        "asMade": false,
+        "why": "A snippet or a community plugin is a setting the teacher chose."
+      },
+      {
+        "name": "the window layout removed",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/workspace.json": null
+        },
+        "asMade": false,
+        "why": "The layout file is a file of the made listing; only its content is Obsidian's."
+      },
+      {
+        "name": "a settings file that is not a JSON object",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/core-plugins.json": "not json\n"
+        },
+        "asMade": false,
+        "why": "A settings file that cannot be read as an object is never Obsidian's own."
+      },
+      {
+        "name": "a page deleted",
+        "place": "courses/ICS3U",
+        "changed": {
+          "section1/index.md": null
+        },
+        "asMade": false,
+        "why": "Ruling (b): a page deleted in Obsidian with nothing added: changed since."
+      },
+      {
+        "name": "a lesson written",
+        "place": "courses/ICS3U",
+        "changed": {
+          "section1/lesson.md": "A lesson.\n"
+        },
+        "asMade": false,
+        "why": "Ruling (c): lessons written since: changed since."
+      },
+      {
+        "name": "a folder that is not a course's own: the layout rewritten",
+        "place": "courses/ICS3U/Unit 1",
+        "changed": {
+          ".obsidian/workspace.json": "{\"main\": {\"id\": \"c3\"}}"
+        },
+        "asMade": false,
+        "why": "The tolerance is for a course's own folder, courses/<name>, only; any other tree is judged by its listing alone."
+      }
+    ],
+    "madeFolderChangedRule": "#899 U4c-8, Russell's ruling of 2026-12-11 on #899: \"Refusals should be a last resort. In this case we know the undo would remove content. So it should be greyed out: unable to even be invoked.\" His answers: (a) a course opened in Obsidian once with nothing changed stays undoable, a setting the teacher chose there greys it; (b) a page deleted outside Plantoir, nothing added: greyed; (c) lessons written since: greyed, never a refusal alert. So, for the step Undo would take next, each createTree op (a course made by New Course or Install Example Course, a reference course landed, a folder made by Add folder: the same op, the same rule) has one answer: nothingMadeSince when the folder at its place counts as unchanged since it was made (undo.obsidianFirstOpen, judged as asMadeCases judge it), contentMadeSince for anything else the take-out would refuse as changed since (a file added, changed or removed inside, an empty folder added, a setting chosen in Obsidian), or when the folder is gone or a file is at its place, and cannotTellNow when something inside cannot be read, or the working folder cannot be reached, just now. The answer is exactly the plan's for that Undo: never nothingMadeSince where the plan would refuse the op as changed since, never contentMadeSince where the plan would take the folder out. It writes nothing. The reader is the Edit menu (U7): any contentMadeSince greys Undo for that step, unable to be invoked, with no alert and no sentence, as ruling 10's plain greyed Undo does for a folder that cannot be reached; the swap's own changed-since refusal stays underneath as the last resort for the instant between the menu's look and the Undo. Per op kind: createTree is judged by this rule; writeFile and editJSON are not judged here (whether an Undo of a page Plantoir wrote and the teacher has since edited greys rather than refuses is U7's question), so U7 can widen the rule op kind by op kind without a new rule. A deploy is not judged here (#1071).",
+    "madeFolderChangedCasesHow": "#899 U4c-8 (undo.madeFolderChangedRule): place is the createTree op's path inside the working folder and alone decides how the folder is listed (as in listingCases); the folder as it was made is undo.asMadeCasesTree, made on the disk at place and read there, its listing and file contents the made side (the step's own listing and blobs); changed then writes each file it names with its text, or removes it when the text is null, making folders as needed; placeNow, when given, replaces the whole folder afterwards: absent removes it, file puts a file at its place; answer is the check's answer for that op. cannotTellNow is no case here: a folder that cannot be read is not made the same way on both platforms, and each platform's own tests cover it.",
+    "madeFolderChangedCases": [
+      {
+        "name": "nothing changed since the course was made",
+        "place": "courses/ICS3U",
+        "changed": {},
+        "answer": "nothingMadeSince",
+        "why": "Undo takes the course out whole; nothing anyone made is lost."
+      },
+      {
+        "name": "Obsidian's measured first open",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/workspace.json": "{\"main\": {\"id\": \"a1\"}}",
+          ".obsidian/core-plugins.json": "{\"file-explorer\": true, \"properties\": false, \"footnotes\": false, \"bases\": true}\n",
+          ".obsidian/appearance.json": "{\"cssTheme\": \"Minimal\", \"showRibbon\": true}\n"
+        },
+        "answer": "nothingMadeSince",
+        "why": "Answer (a): a course opened in Obsidian once with nothing changed stays undoable."
+      },
+      {
+        "name": "the built site made inside the course",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".merged_output/index.html": "<html></html>\n"
+        },
+        "answer": "nothingMadeSince",
+        "why": "Plantoir's own output, never a step and never listed at the top of a course's own folder (listingCases); it goes with the folder."
+      },
+      {
+        "name": "a theme chosen in Obsidian",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/appearance.json": "{\"cssTheme\": \"Things\"}\n"
+        },
+        "answer": "contentMadeSince",
+        "why": "Answer (a): a setting the teacher chose in Obsidian greys it."
+      },
+      {
+        "name": "a lesson written since",
+        "place": "courses/ICS3U",
+        "changed": {
+          "section1/lesson.md": "A lesson.\n"
+        },
+        "answer": "contentMadeSince",
+        "why": "Answer (c): lessons written since: greyed, never a refusal alert."
+      },
+      {
+        "name": "a page changed",
+        "place": "courses/ICS3U",
+        "changed": {
+          "section1/index.md": "# Home, rewritten\n"
+        },
+        "answer": "contentMadeSince",
+        "why": "Undo would remove what the teacher wrote."
+      },
+      {
+        "name": "a page removed, nothing added",
+        "place": "courses/ICS3U",
+        "changed": {
+          "section1/index.md": null
+        },
+        "answer": "contentMadeSince",
+        "why": "Answer (b): a page deleted outside Plantoir, nothing added: greyed."
+      },
+      {
+        "name": "the folder gone",
+        "place": "courses/ICS3U",
+        "changed": {},
+        "placeNow": "absent",
+        "answer": "contentMadeSince",
+        "why": "The folder the step made is not there to take out: the plan takes nothing out, so Undo would not remove the folder it made."
+      },
+      {
+        "name": "a file where the folder was",
+        "place": "courses/ICS3U",
+        "changed": {},
+        "placeNow": "file",
+        "answer": "contentMadeSince",
+        "why": "What is at the place is not the folder the step made: the plan refuses it as changed since."
+      },
+      {
+        "name": "a folder made by Add folder, nothing changed",
+        "place": "courses/ICS3U/Unit 1",
+        "changed": {},
+        "answer": "nothingMadeSince",
+        "why": "The same op and the same rule as a course: any createTree."
+      },
+      {
+        "name": "a folder made by Add folder, a page added",
+        "place": "courses/ICS3U/Unit 1",
+        "changed": {
+          "lesson.md": "A lesson.\n"
+        },
+        "answer": "contentMadeSince",
+        "why": "The same op and the same rule as a course: any createTree."
+      },
+      {
+        "name": "a folder made by Add folder, its layout rewritten",
+        "place": "courses/ICS3U/Unit 1",
+        "changed": {
+          ".obsidian/workspace.json": "{\"main\": {\"id\": \"c3\"}}"
+        },
+        "answer": "contentMadeSince",
+        "why": "Obsidian's first open is tolerated for a course's own folder only (undo.obsidianFirstOpen); any other folder is judged by its listing alone."
+      }
+    ],
     "numberSpellingRule": {
       "exponentCharactersAtMost": 4,
       "digitsWithAnExponentAtMost": 17,
@@ -52527,6 +52901,27 @@
         ]
       },
       {
+        "name": "U4c-2: a step with no course over the Reference Courses shelf's file: no course, no section, no holds, undone and redone like any other",
+        "calls": [
+          "changeTheShelfWithNoCourse",
+          "undo",
+          "redo"
+        ],
+        "expectLast": "redone",
+        "head": 1,
+        "redo": null,
+        "onTheList": [
+          1
+        ],
+        "theShelfAfterEachCall": [
+          "changed",
+          "asBefore",
+          "changed"
+        ],
+        "theShelfStepCarries": "noCourseNoSectionNoHolds",
+        "why": "A file of the working folder that belongs to no course (courses/.internal/reference-shelf.json, the Reference Courses shelf's arrangement) is changed in ONE step whose begin has no course, no section and no holds (file-formats.json -> undoJournal.stepKeys.holds); the list reads it back, undoes it and redoes it exactly as it does a course's step, and nothing about it names or depends on a course."
+      },
+      {
         "name": "U2, editJSON: the member changed by hand since: refused, the list cleared",
         "calls": [
           "editTheSettings",
@@ -53164,8 +53559,8 @@
         "why": "The part-two review of U4b, LOW 4: pages were matched by their file name, so the first page, put back from the list, was said to come from what was kept beside it because the second, also index.md, was. Each page is decided by its path in the working folder, and two pages of one step with the same file name are named by their paths inside the course."
       }
     ],
-    "stackCasesHow": "Each `step` flips the publish line of fixture page p1 of contracts/undo-traces.json in working folder A (publish: true when it does not read publish: true now, publish: false when it does); `stepOn:p2` does the same to fixture page p2; `step@B` does the same in a second working folder B, course TST2O; `steps:N` makes N steps; `step:<n>daysAgo` makes one with madeAt n days before the clock; `clock:<+n|-n|0>` sets the clock n days from now for every call after it, the final checks included; `undo` and `redo`; `editTheLineByHand` changes p1's publish line by hand; `deploy` does what a deploy does to a course (writes a fragment of the section's published-pages record) and nothing to the list; `note` appends one neutral `note` line (file-formats.json -> undoJournal.events.note) carrying keys a reader does not know; `moveFolder:B` and `restoreFolder:B` take folder B away and put it back; `foreignLine` appends one line of a newer version (v 2) with the next step number; `foreignStep` appends a begin and applied, readable as lines, whose only op is of a kind no reader knows (`aKindNobodyKnows`, with from, to and blobs naming a blob it put in content/; U1's used `move`, which U2 defines); `foreignBlobLine` appends a begin and applied of a newer version (v 2) whose op names a blob it put in content/; `stepFromAnotherVersion:<variant>` is a `step` written by another version (its begin line written raw, the page flipped, then applied) carrying what this version does not write: `theFrontPageMaintainer` adds a `recompute` op whose maintainer is sectionFrontPage (the control), `aMaintainerNobodyKnows` the same with a maintainer no reader knows, `aHoldsNobodyKnows` a `holds` of workingFolder, `openStrings` a `madeBy` of outsideAssistant:A client: with colons:session-7, a `class` of Z and an `action.key` no reader knows, and `aKeyOnAKnownOp` an `onlyWhen` key on its editLine op (file-formats.json -> undoJournal.unknown); `cleared:<reason>` appends one `cleared` line with that reason and the highest seq, a reason no reader knows included; `goLive` is the one clearing at the flip of the switch (UndoJournal.clearTheListAsTheSwitchGoesLive); `wholeFileStep` flips p1's publish line AND adds a line to its body, so the step is one writeFile op whose content is a blob; `removeContent` takes the list's content/ folder away; `begin:held` writes a step's begin and changes nothing yet, `finish:held` makes its change and appends applied; `undoWhileAStepBegins` is an undo during which another process does `begin:held` after the undo has checked its ops and before it answers; `newestSegmentGoesWhileRead` (#1004) is an undo whose reader lists the list's segments and then finds the newest of them taken away before it opens it (a sync service or a person; pruning never deletes the segment that is newest when it prunes, though one that was newest when a reader without the lock listed it can be pruned once a newer one has started, and that reader then refuses once); the segment is put back once the undo has answered, so the list after it shows that nothing was cleared; `begin:dead@B` writes the begin of a step on folder B's page by a process that is gone, which changes nothing. #1004-b: `aSegmentNamedWithOtherDigits` writes, in the list's folder, a file named `journal-` and six ARABIC-INDIC digits (U+0660 five times, then U+0662) and `.jsonl`, holding a whole begin line and its applied line of the next step number: the begin `stepFromAnotherVersion` writes for a flip of p1, with no variant's change, and p1 left as it is (file-formats.json -> undoJournal.files: six ASCII digits); `stepWithAMadeAtThatIsNotAMoment` is a `step` written by another version as `stepFromAnotherVersion` writes one (its begin line written raw, p1 flipped, then applied) whose step's madeAt is `yesterday`. U3c: `keepTheOriginal` leaves the newest step's kept original of p1 beside it, as its swap's tidy leaves one it could not remove (a file held): `.<p1's name>.plantoir-undo-<seq>-apply-orig`, holding exactly what p1 held before that step; `changeTheKeptOriginal` then adds a line to it, so its hash no longer matches. `foreignKeptOriginal` writes a file of other bytes at `.<p1's name>.plantoir-undo-<the next step's seq>-apply-orig`, as a kept original left by another Mac or an earlier list; foreignKeptOriginalUntouched: it still holds exactly those bytes after the last call. keptOriginalLeft: whether a kept original is still beside p1 after the last call. head and redo are step numbers as OFFERED after the last call (null: none); onTheList is every step offered, oldest first; onTheDisk every step still on the list in the journal (offered or not); physicallyPruned the steps with a pruned line; interrupted the steps closed interrupted; cleared the reason of a clearing the case writes; clearedSeq that clearing's seq; linesWritten how many lines the `deploy` call added to the list; blobKept that the foreign step's blob is still in content/; expectLast what the last call came to. U2's calls (contracts/undo-traces.json's folder A, each a step through the door that plans it forward as a Redo would, JournaledWrite.perform(ops:)): `moveTheMarker` moves courses/TST1O/.netlify_sites/section1.json (made first, holding {\"site_id\": \"aaa-111\"}, when neither place holds it) to section1.previous.json beside it, one `move`; `deployANewMarker` writes a new marker ({\"site_id\": \"bbb-222\"}) in the place the move emptied, as a deploy after a rollover onto a new website does, and nothing to the list; `makeAFolder` makes courses/TST1O/extra (a.md, sub/b.md) as one `createTree`; `addAFileToTheFolder` adds a file inside it by hand; `removeTheFolder` removes it, one `removeTree`; `editTheSettings` sets courses/TST1O/settings.json's school_year (made first holding 2025-2026) to 2026-2027, or back, one `editJSON`; `editTheSettingsByHand` sets it to 2030-2031 by hand; `editAHunk` turns `Line one: old.` in courses/TST1O/notes.md into `new`, or back, one `replaceText`; `setAPreference` sets the preference undoCasesPreference to b (or back to a), one `external`, in a step with no working folder; `changeThePreferenceByHand` sets it to z; `forgetTheMaintainer` takes away the runner of the sectionFrontPage maintainer (UndoMaintainers), which every case otherwise has. markers is what the two marker places hold after the last call (moved: only the moved copy; movedBack: only the original place; bothKept: the new marker in the original place and the moved copy beside it); folderKept whether the made folder is there; rederived how many times the front page's maintainer ran. No case leaves a staged file anywhere in the working folder. `stepFromAnotherVersion:twoWholeOpsOnOnePlace` adds two createTree ops, one inside the other, which breaks opKinds.wholeOps. `moveThePageAside` moves courses/TST1O/old/a.md (made first) to courses/TST1O/a.md, one `move`; `linkItsOldFolderOutside` replaces courses/TST1O/old by a link to a folder beside the working folder; nothingMovedOutside says nothing reached that folder. U3b's call: `rollOverOntoANewWebsite` is ONE step of two ops: courses/TST1O/settings.json's school_year set from 2025-2026 to 2026-2027 (editJSON; the file made first as editTheSettings makes it) and the marker moved as moveTheMarker moves it, as a `moveApart`. `rollOverOntoNewWebsitesOnTwoHosts` is ONE step of three ops: the same school_year, the same Netlify marker as a `moveApart`, and a second host's marker courses/TST1O/.cloudflare_sites/section1.json (made first, holding {\"project\": \"tst1o-s1-2025\"}, when neither place holds it) moved to section1.previous.json beside it, also a `moveApart`; cloudflareMarkers says what that second pair holds, as markers does (moved, movedBack). `rollOverTurningOffASchedule` is ONE step of two ops: the same school_year, and the external target scheduledDeploy:org.plantoir.deploy.undo-cases (set first to {\"plist\": \"cGxpc3Q=\", \"script\": \"c2NyaXB0\"}) removed; `theScheduleCannotBeSetNow` makes every later write to a scheduledDeploy target fail, as a launchd refusal does. leftApart is what the last undo or redo named as left apart (opKinds.moveApart: the places, in order; [] for none); schoolYear the settings file's school_year after the last call. `rollOverSettingALeftoverAside` is ONE step of three ops: the same school_year, the same Netlify marker as a `moveApart`, and a leftover courses/TST1O/.netlify_sites/section1.from-built-output.json (made first, holding {\"site_id\": \"ccc-333\"}, when neither place holds it) moved to section1.from-built-output.previous.json beside it, a `setAside`; `removeTheKeptLeftover` deletes that kept copy by hand; leftoverMarkers says what the leftover's pair holds, as markers does (moved, movedBack; gone: neither place holds it). `theScheduleStartsOnlyAtTheNextLogin` makes every later write that sets a scheduledDeploy target answer that the job is back on disk and was not started now, so it starts at the next login, as a launchd refusal whose plist cannot be taken away again does; startsAtTheNextLogin is what the last undo or redo named so (the targets, in order; absent: none). U4a review 1, LOW 4: `afterContentGone` takes only the newest step's content for what p1 holds after it out of the list (the list still takes a new file unless `contentCannotBeStored` follows); keptBesideThePage is how many files are kept beside p1 under a staged name ending -orig, of any step, after the last call. U4b: `moveAFolderWithAPageEditedInside` makes courses/TST1O/media (a.md holding the lines `Intro.`, `Line one: old.` and `End.`; b.md holding `B`) when neither it nor courses/TST1O/renamed is there, then makes ONE step: the folder's `move` to courses/TST1O/renamed (its listingSha), then a `replaceText` naming courses/TST1O/renamed/a.md that turns `Line one: old.` into `new` (opKinds.wholeOps' order); `addAFileInsideTheMovedFolder` adds courses/TST1O/renamed/c.md by hand; `editThePageInsideByHand` rewrites courses/TST1O/renamed/a.md as `Hand.`; `leaveAKeptCopyInsideTheMovedFolder` (the part-two review's M1) puts a file holding `Kept.` beside a.md wherever the folder is now, named as the newest step's own kept original from an undo (`.a.md.plantoir-undo-<seq>-undo-orig`), as a tidy that could not remove it leaves one, and an only copy (it holds what nothing else holds), so it stays (keptOriginalLeft); a model that holds no staged files changes nothing for it; `stepEditingInsideAMovesFrom` appends a begin and applied, changing nothing, whose ops are that move and a replaceText naming courses/TST1O/media/a.md, inside the place the move leaves. movedFolder: which place holds the folder (renamed, media, both or neither), a comma and a space, then what its a.md holds (new, old, byHand, none). U4b2-10: `moveAFolderWithAFileMadeInANewFolderInside` makes courses/TST1O/media as `moveAFolderWithAPageEditedInside` does, then makes ONE step: the same `move` and `replaceText`, then a `writeFile` naming courses/TST1O/renamed/sub/x.md, which was not there, holding `X` (its content in the list), so the step makes the folder sub for it; `addAFolderInsideTheMadeFolder` puts a folder `mine` holding y.md (`Y`) inside courses/TST1O/renamed/sub by hand. madeFolder: what the folder sub holds wherever the moved folder is now (renamed if it is there, else media), its names in the order of their bytes joined by a comma and a space, every name counted (a staged file or kept original too), `empty` when sub is there holding nothing, `none` when it is not there. Review 1 of U4b2-10: `moveAFolderHoldingAnEmptyFolderAndMakingAFolderInIt` makes courses/TST1O/media as above and an empty folder sub inside it, when neither the folder nor courses/TST1O/renamed is there, then makes ONE step: the same `move` and `replaceText`, then a `writeFile` making courses/TST1O/renamed/sub/deeper/x.md (`X`); `moveAFolderHoldingAnEmptyFolderAndMakingFilesInItAndBesideIt` makes the same folder and makes ONE step: the same `move` and `replaceText`, then `writeFile`s making courses/TST1O/renamed/sub/x.md (`X`) and courses/TST1O/renamed/new/y.md (`Y`); `finderRecordsAWindowInTheMadeFolder` writes a file named .DS_Store holding `Finder` inside courses/TST1O/renamed/sub, as the Finder does when the teacher opens that folder in a window. foldersInside: every folder below the moved folder wherever it is now (renamed if it is there, else media), as paths inside it in the order of their bytes joined by a comma and a space, `none` when there are none. `renameAFolderInCaseOnly` makes courses/TST1O/Media (the same a.md and b.md) when no spelling of it is there, then makes ONE step: its `move` to courses/TST1O/media, a capitalisation-only rename (opKinds.move), then a `replaceText` naming courses/TST1O/media/a.md that turns `Line one: old.` into `new`; `spellTheFolderAnotherWay` renames it by hand to courses/TST1O/MEDIA. caseOnlyFolder: the spelling the folder courses/TST1O lists for it (Media, media, MEDIA or none), a comma and a space, then what its a.md holds, as movedFolder says it. U4b2-2: `moveThePageIntoAFolder` moves courses/TST1O/b.md (made first, holding `page`, when neither place holds it) to courses/TST1O/new/b.md, one `move`; `moveThePageBetweenFolders` moves courses/TST1O/old/c.md (made the same way) to courses/TST1O/new/c.md, one `move`; `linkItsNewFolderOutside` replaces courses/TST1O/new by a link to the folder `linkItsOldFolderOutside` links to. refusalNamed is the place the last undo or redo's changedSince refusal named first. U4b2-4: `wholeFileStepOnTwoPagesNamedIndex` writes courses/TST1O/Section 1/Classes/index.md and courses/TST1O/Section 2/Classes/index.md, each holding `What <its path> held before the step.` and a line end, and makes one step of course TST1O, section 1, that writes each whole, to `What the step left in <its path>.` and a line end; `firstIndexAfterContentGoneAndCannotBeStored` takes the first page's after content out of the list and makes the list's folder that held it take no new file; `secondIndexBeforeContentGoneAndCannotBeStored` does the same with the second page's before content; `keepTheOriginalOfTheSecondIndex` writes what the second page held before beside it as the newest step's kept original (`-<seq>-apply-orig`). keptWhatItReplacedSays is the whole of the last 'undo kept what it replaced' line, course and section first.",
-    "netlifyRecordCasesHow": "U3b, the review of U3b's fixes, round three: which Netlify record a deploy of a section reads, by deploy.py's own rule (scripts/deploy.py load_netlify_marker): a current record (courses/<CODE>/.netlify_sites/section<N>.json) that parses as JSON wins, whatever it holds; else a legacy record (.merged_output/section<N>/.netlify_site.json, in the built output) that parses, which the deploy migrates; else none, and the deploy starts a new website. `current` and `legacy` are each file's text, absent when the file is not there (`currentStartsWithAByteOrderMark`: the current record's bytes start with the UTF-8 byte order mark, EF BB BF, before that text; a JSON reader may drop the mark from a string, so it is never written inside one; `currentEndsWithAByteThatIsNotUTF8`: the byte FF follows that text, so the file is not UTF-8); `reads` is current, legacy or none; `site` the `id` of what the deploy then goes on with (null: none, a record that is not an object, or an `id` absent or empty: a new website). Round four: `site` is the section's website. A rollover moves a Netlify record only when `site` is not null, and then only what must move: the record a deploy reads (a legacy one first brought into the current place, a current record there that does not parse first moved to section<N>.unreadable.json, never moved again), and a legacy record that parses and differs, which must leave the built output (section<N>.from-built-output.json, set aside by the step); a file no deploy can parse is ignored by every deploy wherever it sits, so it is never moved. The record a deploy reads is the section's website; every other record is a leftover no deploy reads, and a leftover never decides anything: a rollover onto a new website and its Undo leave a deploy reading the same site in every one of these states. scripts/test_netlify_record_a_deploy_reads.py runs every row through deploy.py's own function; the Mac runs them through DeployCommand.netlifyRecordADeployReads, and rolls each over, undoes and redoes it (UndoRolloverStepTests). Known to differ only on what no tool writes: Python's json also takes NaN and Infinity, and numbers too large for a double.",
+    "stackCasesHow": "Each `step` flips the publish line of fixture page p1 of contracts/undo-traces.json in working folder A (publish: true when it does not read publish: true now, publish: false when it does); `stepOn:p2` does the same to fixture page p2; `step@B` does the same in a second working folder B, course TST2O; `steps:N` makes N steps; `step:<n>daysAgo` makes one with madeAt n days before the clock; `clock:<+n|-n|0>` sets the clock n days from now for every call after it, the final checks included; `undo` and `redo`; `editTheLineByHand` changes p1's publish line by hand; `deploy` does what a deploy does to a course (writes a fragment of the section's published-pages record) and nothing to the list; `note` appends one neutral `note` line (file-formats.json -> undoJournal.events.note) carrying keys a reader does not know; `moveFolder:B` and `restoreFolder:B` take folder B away and put it back; `foreignLine` appends one line of a newer version (v 2) with the next step number; `foreignStep` appends a begin and applied, readable as lines, whose only op is of a kind no reader knows (`aKindNobodyKnows`, with from, to and blobs naming a blob it put in content/; U1's used `move`, which U2 defines); `foreignBlobLine` appends a begin and applied of a newer version (v 2) whose op names a blob it put in content/; `stepFromAnotherVersion:<variant>` is a `step` written by another version (its begin line written raw, the page flipped, then applied) carrying what this version does not write: `theFrontPageMaintainer` adds a `recompute` op whose maintainer is sectionFrontPage (the control), `aMaintainerNobodyKnows` the same with a maintainer no reader knows, `aHoldsNobodyKnows` a `holds` of workingFolder, `openStrings` a `madeBy` of outsideAssistant:A client: with colons:session-7, a `class` of Z and an `action.key` no reader knows, and `aKeyOnAKnownOp` an `onlyWhen` key on its editLine op (file-formats.json -> undoJournal.unknown); `cleared:<reason>` appends one `cleared` line with that reason and the highest seq, a reason no reader knows included; `goLive` is the one clearing at the flip of the switch (UndoJournal.clearTheListAsTheSwitchGoesLive); `wholeFileStep` flips p1's publish line AND adds a line to its body, so the step is one writeFile op whose content is a blob; `removeContent` takes the list's content/ folder away; `begin:held` writes a step's begin and changes nothing yet, `finish:held` makes its change and appends applied; `undoWhileAStepBegins` is an undo during which another process does `begin:held` after the undo has checked its ops and before it answers; `newestSegmentGoesWhileRead` (#1004) is an undo whose reader lists the list's segments and then finds the newest of them taken away before it opens it (a sync service or a person; pruning never deletes the segment that is newest when it prunes, though one that was newest when a reader without the lock listed it can be pruned once a newer one has started, and that reader then refuses once); the segment is put back once the undo has answered, so the list after it shows that nothing was cleared; `begin:dead@B` writes the begin of a step on folder B's page by a process that is gone, which changes nothing. #1004-b: `aSegmentNamedWithOtherDigits` writes, in the list's folder, a file named `journal-` and six ARABIC-INDIC digits (U+0660 five times, then U+0662) and `.jsonl`, holding a whole begin line and its applied line of the next step number: the begin `stepFromAnotherVersion` writes for a flip of p1, with no variant's change, and p1 left as it is (file-formats.json -> undoJournal.files: six ASCII digits); `stepWithAMadeAtThatIsNotAMoment` is a `step` written by another version as `stepFromAnotherVersion` writes one (its begin line written raw, p1 flipped, then applied) whose step's madeAt is `yesterday`. U3c: `keepTheOriginal` leaves the newest step's kept original of p1 beside it, as its swap's tidy leaves one it could not remove (a file held): `.<p1's name>.plantoir-undo-<seq>-apply-orig`, holding exactly what p1 held before that step; `changeTheKeptOriginal` then adds a line to it, so its hash no longer matches. `foreignKeptOriginal` writes a file of other bytes at `.<p1's name>.plantoir-undo-<the next step's seq>-apply-orig`, as a kept original left by another Mac or an earlier list; foreignKeptOriginalUntouched: it still holds exactly those bytes after the last call. keptOriginalLeft: whether a kept original is still beside p1 after the last call. head and redo are step numbers as OFFERED after the last call (null: none); onTheList is every step offered, oldest first; onTheDisk every step still on the list in the journal (offered or not); physicallyPruned the steps with a pruned line; interrupted the steps closed interrupted; cleared the reason of a clearing the case writes; clearedSeq that clearing's seq; linesWritten how many lines the `deploy` call added to the list; blobKept that the foreign step's blob is still in content/; expectLast what the last call came to. U2's calls (contracts/undo-traces.json's folder A, each a step through the door that plans it forward as a Redo would, JournaledWrite.perform(ops:)): `moveTheMarker` moves courses/TST1O/.netlify_sites/section1.json (made first, holding {\"site_id\": \"aaa-111\"}, when neither place holds it) to section1.previous.json beside it, one `move`; `deployANewMarker` writes a new marker ({\"site_id\": \"bbb-222\"}) in the place the move emptied, as a deploy after a rollover onto a new website does, and nothing to the list; `makeAFolder` makes courses/TST1O/extra (a.md, sub/b.md) as one `createTree`; `addAFileToTheFolder` adds a file inside it by hand; `removeTheFolder` removes it, one `removeTree`; `editTheSettings` sets courses/TST1O/settings.json's school_year (made first holding 2025-2026) to 2026-2027, or back, one `editJSON`; `editTheSettingsByHand` sets it to 2030-2031 by hand; `editAHunk` turns `Line one: old.` in courses/TST1O/notes.md into `new`, or back, one `replaceText`; `setAPreference` sets the preference undoCasesPreference to b (or back to a), one `external`, in a step with no working folder; `changeThePreferenceByHand` sets it to z; `forgetTheMaintainer` takes away the runner of the sectionFrontPage maintainer (UndoMaintainers), which every case otherwise has. markers is what the two marker places hold after the last call (moved: only the moved copy; movedBack: only the original place; bothKept: the new marker in the original place and the moved copy beside it); folderKept whether the made folder is there; rederived how many times the front page's maintainer ran. No case leaves a staged file anywhere in the working folder. `stepFromAnotherVersion:twoWholeOpsOnOnePlace` adds two createTree ops, one inside the other, which breaks opKinds.wholeOps. `moveThePageAside` moves courses/TST1O/old/a.md (made first) to courses/TST1O/a.md, one `move`; `linkItsOldFolderOutside` replaces courses/TST1O/old by a link to a folder beside the working folder; nothingMovedOutside says nothing reached that folder. U3b's call: `rollOverOntoANewWebsite` is ONE step of two ops: courses/TST1O/settings.json's school_year set from 2025-2026 to 2026-2027 (editJSON; the file made first as editTheSettings makes it) and the marker moved as moveTheMarker moves it, as a `moveApart`. `rollOverOntoNewWebsitesOnTwoHosts` is ONE step of three ops: the same school_year, the same Netlify marker as a `moveApart`, and a second host's marker courses/TST1O/.cloudflare_sites/section1.json (made first, holding {\"project\": \"tst1o-s1-2025\"}, when neither place holds it) moved to section1.previous.json beside it, also a `moveApart`; cloudflareMarkers says what that second pair holds, as markers does (moved, movedBack). `rollOverTurningOffASchedule` is ONE step of two ops: the same school_year, and the external target scheduledDeploy:org.plantoir.deploy.undo-cases (set first to {\"plist\": \"cGxpc3Q=\", \"script\": \"c2NyaXB0\"}) removed; `theScheduleCannotBeSetNow` makes every later write to a scheduledDeploy target fail, as a launchd refusal does. leftApart is what the last undo or redo named as left apart (opKinds.moveApart: the places, in order; [] for none); schoolYear the settings file's school_year after the last call. `rollOverSettingALeftoverAside` is ONE step of three ops: the same school_year, the same Netlify marker as a `moveApart`, and a leftover courses/TST1O/.netlify_sites/section1.from-built-output.json (made first, holding {\"site_id\": \"ccc-333\"}, when neither place holds it) moved to section1.from-built-output.previous.json beside it, a `setAside`; `removeTheKeptLeftover` deletes that kept copy by hand; leftoverMarkers says what the leftover's pair holds, as markers does (moved, movedBack; gone: neither place holds it). `theScheduleStartsOnlyAtTheNextLogin` makes every later write that sets a scheduledDeploy target answer that the job is back on disk and was not started now, so it starts at the next login, as a launchd refusal whose plist cannot be taken away again does; startsAtTheNextLogin is what the last undo or redo named so (the targets, in order; absent: none). U4a review 1, LOW 4: `afterContentGone` takes only the newest step's content for what p1 holds after it out of the list (the list still takes a new file unless `contentCannotBeStored` follows); keptBesideThePage is how many files are kept beside p1 under a staged name ending -orig, of any step, after the last call. U4b: `moveAFolderWithAPageEditedInside` makes courses/TST1O/media (a.md holding the lines `Intro.`, `Line one: old.` and `End.`; b.md holding `B`) when neither it nor courses/TST1O/renamed is there, then makes ONE step: the folder's `move` to courses/TST1O/renamed (its listingSha), then a `replaceText` naming courses/TST1O/renamed/a.md that turns `Line one: old.` into `new` (opKinds.wholeOps' order); `addAFileInsideTheMovedFolder` adds courses/TST1O/renamed/c.md by hand; `editThePageInsideByHand` rewrites courses/TST1O/renamed/a.md as `Hand.`; `leaveAKeptCopyInsideTheMovedFolder` (the part-two review's M1) puts a file holding `Kept.` beside a.md wherever the folder is now, named as the newest step's own kept original from an undo (`.a.md.plantoir-undo-<seq>-undo-orig`), as a tidy that could not remove it leaves one, and an only copy (it holds what nothing else holds), so it stays (keptOriginalLeft); a model that holds no staged files changes nothing for it; `stepEditingInsideAMovesFrom` appends a begin and applied, changing nothing, whose ops are that move and a replaceText naming courses/TST1O/media/a.md, inside the place the move leaves. movedFolder: which place holds the folder (renamed, media, both or neither), a comma and a space, then what its a.md holds (new, old, byHand, none). U4b2-10: `moveAFolderWithAFileMadeInANewFolderInside` makes courses/TST1O/media as `moveAFolderWithAPageEditedInside` does, then makes ONE step: the same `move` and `replaceText`, then a `writeFile` naming courses/TST1O/renamed/sub/x.md, which was not there, holding `X` (its content in the list), so the step makes the folder sub for it; `addAFolderInsideTheMadeFolder` puts a folder `mine` holding y.md (`Y`) inside courses/TST1O/renamed/sub by hand. madeFolder: what the folder sub holds wherever the moved folder is now (renamed if it is there, else media), its names in the order of their bytes joined by a comma and a space, every name counted (a staged file or kept original too), `empty` when sub is there holding nothing, `none` when it is not there. Review 1 of U4b2-10: `moveAFolderHoldingAnEmptyFolderAndMakingAFolderInIt` makes courses/TST1O/media as above and an empty folder sub inside it, when neither the folder nor courses/TST1O/renamed is there, then makes ONE step: the same `move` and `replaceText`, then a `writeFile` making courses/TST1O/renamed/sub/deeper/x.md (`X`); `moveAFolderHoldingAnEmptyFolderAndMakingFilesInItAndBesideIt` makes the same folder and makes ONE step: the same `move` and `replaceText`, then `writeFile`s making courses/TST1O/renamed/sub/x.md (`X`) and courses/TST1O/renamed/new/y.md (`Y`); `finderRecordsAWindowInTheMadeFolder` writes a file named .DS_Store holding `Finder` inside courses/TST1O/renamed/sub, as the Finder does when the teacher opens that folder in a window. foldersInside: every folder below the moved folder wherever it is now (renamed if it is there, else media), as paths inside it in the order of their bytes joined by a comma and a space, `none` when there are none. `renameAFolderInCaseOnly` makes courses/TST1O/Media (the same a.md and b.md) when no spelling of it is there, then makes ONE step: its `move` to courses/TST1O/media, a capitalisation-only rename (opKinds.move), then a `replaceText` naming courses/TST1O/media/a.md that turns `Line one: old.` into `new`; `spellTheFolderAnotherWay` renames it by hand to courses/TST1O/MEDIA. caseOnlyFolder: the spelling the folder courses/TST1O lists for it (Media, media, MEDIA or none), a comma and a space, then what its a.md holds, as movedFolder says it. U4b2-2: `moveThePageIntoAFolder` moves courses/TST1O/b.md (made first, holding `page`, when neither place holds it) to courses/TST1O/new/b.md, one `move`; `moveThePageBetweenFolders` moves courses/TST1O/old/c.md (made the same way) to courses/TST1O/new/c.md, one `move`; `linkItsNewFolderOutside` replaces courses/TST1O/new by a link to the folder `linkItsOldFolderOutside` links to. refusalNamed is the place the last undo or redo's changedSince refusal named first. U4b2-4: `wholeFileStepOnTwoPagesNamedIndex` writes courses/TST1O/Section 1/Classes/index.md and courses/TST1O/Section 2/Classes/index.md, each holding `What <its path> held before the step.` and a line end, and makes one step of course TST1O, section 1, that writes each whole, to `What the step left in <its path>.` and a line end; `firstIndexAfterContentGoneAndCannotBeStored` takes the first page's after content out of the list and makes the list's folder that held it take no new file; `secondIndexBeforeContentGoneAndCannotBeStored` does the same with the second page's before content; `keepTheOriginalOfTheSecondIndex` writes what the second page held before beside it as the newest step's kept original (`-<seq>-apply-orig`). keptWhatItReplacedSays is the whole of the last 'undo kept what it replaced' line, course and section first. U4c-2: `changeTheShelfWithNoCourse` writes courses/.internal/reference-shelf.json (when it is not there) holding version 1, no groups and no placements, then makes ONE step with no course, no section and no holds, one `editJSON` naming that file that gives its noYearGroupName (absent before) the value `Example courses`. theShelfAfterEachCall is what that file holds after each call, in order: `changed` (noYearGroupName is `Example courses`), `asBefore` (no noYearGroupName), `absent` (no file) or `other`; theShelfStepCarries is `noCourseNoSectionNoHolds` when step 1's begin has none of course, section and holds, else the ones it has.",
+    "netlifyRecordCasesHow": "U3b, the review of U3b's fixes, round three: which Netlify record a deploy of a section reads, by deploy.py's own rule (scripts/deploy.py load_netlify_marker): a current record (courses/<CODE>/.netlify_sites/section<N>.json) that parses as JSON wins, whatever it holds; else a legacy record (.merged_output/section<N>/.netlify_site.json, in the built output) that parses, which the deploy migrates; else none, and the deploy starts a new website. `current` and `legacy` are each file's text, absent when the file is not there (`currentStartsWithAByteOrderMark`: the current record's bytes start with the UTF-8 byte order mark, EF BB BF, before that text; a JSON reader may drop the mark from a string, so it is never written inside one; `currentEndsWithAByteThatIsNotUTF8`: the byte FF follows that text, so the file is not UTF-8); `reads` is current, legacy or none; `site` the `id` of what the deploy then goes on with (null: none, a record that is not an object, or an `id` absent or empty: a new website). Round four: `site` is the section's website. A rollover moves a Netlify record only when `site` is not null, and then only what must move: the record a deploy reads (a legacy one first brought into the current place, a current record there that does not parse first moved to section<N>.unreadable.json, never moved again), and a legacy record that parses and differs, which must leave the built output (section<N>.from-built-output.json, set aside by the step); a file no deploy can parse is ignored by every deploy wherever it sits, so it is never moved. The record a deploy reads is the section's website; every other record is a leftover no deploy reads, and a leftover never decides anything: a rollover onto a new website and its Undo leave a deploy reading the same site in every one of these states. scripts/test_netlify_record_a_deploy_reads.py runs every row through deploy.py's own function; the Mac runs them through DeployCommand.netlifyRecordADeployReads, and rolls each over, undoes and redoes it (UndoRolloverStepTests). Known to differ only on what no tool writes: Python's json also takes NaN and Infinity, numbers too large for a double, and a lone surrogate escape (\\ud800 with no partner, which the Mac's reader refuses, so the Mac finds no record a deploy reads); and of a key written twice Python keeps the last value, the Mac the first (#899 U4c-10).",
     "netlifyRecordCases": [
       {
         "name": "only the legacy record, in the built output",

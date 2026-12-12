@@ -1,0 +1,42 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoMadeFolderCheck.swift",
+    "find": "            if UndoTreeListing.isAsMade(made: madeTree, now: now, folderURL: folderURL, rule: rule) {",
+    "replace": "            if case .tree(let nowListing, _) = now, nowListing.files.count == madeTree.listing.files.count {",
+    "classes": [
+      "UndoMadeFolderCheckTests"
+    ],
+    "mustFail": "testAPageChangedIsContentMadeSince"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoMadeFolderCheck.swift",
+    "find": "        let rule: UndoTreeListing.Rule = UndoTreeListing.Rule.forPlace(path)\n        let now: UndoTreeReading",
+    "replace": "        let rule: UndoTreeListing.Rule = .everyItem\n        let now: UndoTreeReading",
+    "classes": [
+      "UndoMadeFolderCheckTests"
+    ],
+    "mustFail": "testABuiltSiteInsideIsNothingMadeSince"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoMadeFolderCheck.swift",
+    "find": "        case .cannotRead:\n            return .cannotTellNow\n        case .absent, .notATree:\n            return .contentMadeSince\n        case .tree:\n            let madeTree",
+    "replace": "        case .cannotRead:\n            return .contentMadeSince\n        case .absent, .notATree:\n            return .contentMadeSince\n        case .tree:\n            let madeTree",
+    "classes": [
+      "UndoMadeFolderCheckTests"
+    ],
+    "mustFail": "testAnUnreadableFolderInsideIsCannotTellNow"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoMadeFolderCheck.swift",
+    "find": "        case .absent, .notATree:\n            return .contentMadeSince\n        case .tree:\n            let madeTree",
+    "replace": "        case .absent:\n            return .nothingMadeSince\n        case .notATree:\n            return .contentMadeSince\n        case .tree:\n            let madeTree",
+    "classes": [
+      "UndoMadeFolderCheckTests"
+    ],
+    "mustFail": "testTheFolderGoneIsContentMadeSince"
+  }
+]

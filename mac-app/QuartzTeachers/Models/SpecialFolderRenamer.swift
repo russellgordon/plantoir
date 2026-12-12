@@ -636,7 +636,7 @@ enum SpecialFolderRenamer {
                     sentence: SpecialNames.renameFolderProblemDestinationExists(name: newName)
                 )
             }
-            guard let listingSha = UndoTreeReading.read(at: location).listingSha else {
+            guard let listingSha = UndoTreeReading.read(at: location, rule: .everyItem).listingSha else {
                 // A folder whose content cannot be read cannot be judged as a
                 // pair, so nothing is planned and nothing is changed.
                 let refusal: UndoRefusal = .cannotTellNow(path: location.path)

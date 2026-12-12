@@ -797,6 +797,403 @@
       "recomputes" : [
 
       ]
+    },
+    {
+      "action" : "newCourse",
+      "files" : [
+
+      ],
+      "madeBy" : "wizard",
+      "name" : "newCourse",
+      "ops" : [
+        "createTree"
+      ],
+      "recomputes" : [
+
+      ],
+      "trees" : [
+        {
+          "files" : {
+            "Concepts/Loops.md" : "A loop repeats work.\n",
+            "course_config.json" : "{\n  \"course_code\" : \"ICS3U\",\n  \"course_name\" : \"Introduction to Computer Science\",\n  \"num_sections\" : 1,\n  \"section_numbers\" : [\n    1\n  ]\n}\n",
+            "section1/index.md" : "# Section 1\n"
+          },
+          "folders" : [
+            "section1",
+            "Concepts"
+          ],
+          "path" : "courses/ICS3U"
+        }
+      ]
+    },
+    {
+      "action" : "installExampleCourse",
+      "files" : [
+
+      ],
+      "madeBy" : "wizard",
+      "name" : "installExampleCourse",
+      "ops" : [
+        "createTree"
+      ],
+      "recomputes" : [
+
+      ],
+      "trees" : [
+        {
+          "files" : {
+            "Concepts/Loops.md" : "A loop repeats work.\n",
+            "section1/index.md" : "# Section 1\n"
+          },
+          "folders" : [
+            "section1",
+            "Concepts"
+          ],
+          "path" : "courses/EXC2O"
+        }
+      ]
+    },
+    {
+      "action" : "newReferenceGroup",
+      "files" : [
+        {
+          "after" : "{\n  \"groups\" : [{\"id\":\"g-0000c0de\",\"name\":\"From colleagues\"},{\"id\":\"g-00000ae1\",\"name\":\"Department shares\"}],\n  \"placements\" : {\n\n  },\n  \"version\" : 1\n}",
+          "before" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n\n  },\n  \"version\" : 1\n}",
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "madeBy" : "menu",
+      "members" : [
+        {
+          "after" : [
+            {
+              "id" : "g-0000c0de",
+              "name" : "From colleagues"
+            },
+            {
+              "id" : "g-00000ae1",
+              "name" : "Department shares"
+            }
+          ],
+          "before" : [
+            {
+              "id" : "g-0000c0de",
+              "name" : "From colleagues"
+            }
+          ],
+          "keyPath" : [
+            "groups"
+          ],
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "name" : "newReferenceGroup",
+      "ops" : [
+        "editJSON"
+      ],
+      "recomputes" : [
+
+      ]
+    },
+    {
+      "action" : "renameReferenceGroup",
+      "files" : [
+        {
+          "after" : "{\n  \"groups\" : [{\"id\":\"g-0000c0de\",\"name\":\"Shared with me\"}],\n  \"placements\" : {\n\n  },\n  \"version\" : 1\n}",
+          "before" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n\n  },\n  \"version\" : 1\n}",
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "madeBy" : "menu",
+      "members" : [
+        {
+          "after" : [
+            {
+              "id" : "g-0000c0de",
+              "name" : "Shared with me"
+            }
+          ],
+          "before" : [
+            {
+              "id" : "g-0000c0de",
+              "name" : "From colleagues"
+            }
+          ],
+          "keyPath" : [
+            "groups"
+          ],
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "name" : "renameReferenceGroup",
+      "ops" : [
+        "editJSON"
+      ],
+      "recomputes" : [
+
+      ]
+    },
+    {
+      "action" : "moveToReferenceGroup",
+      "files" : [
+        {
+          "after" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n\n  \"ICS3U-2025\": \"g-0000c0de\"},\n  \"version\" : 1\n}",
+          "before" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n\n  },\n  \"version\" : 1\n}",
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "madeBy" : "menu",
+      "members" : [
+        {
+          "after" : "g-0000c0de",
+          "keyPath" : [
+            "placements",
+            "ICS3U-2025"
+          ],
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "name" : "moveToReferenceGroup",
+      "ops" : [
+        "editJSON"
+      ],
+      "recomputes" : [
+
+      ]
+    },
+    {
+      "action" : "removeReferenceGroup",
+      "files" : [
+        {
+          "after" : "{\n  \"groups\" : [],\n  \"placements\" : {\n    \n  },\n  \"version\" : 1\n}",
+          "before" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n    \"ICS3U-2025\" : \"g-0000c0de\"\n  },\n  \"version\" : 1\n}",
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "madeBy" : "menu",
+      "members" : [
+        {
+          "after" : [
+
+          ],
+          "before" : [
+            {
+              "id" : "g-0000c0de",
+              "name" : "From colleagues"
+            }
+          ],
+          "keyPath" : [
+            "groups"
+          ],
+          "path" : "courses/.internal/reference-shelf.json"
+        },
+        {
+          "before" : "g-0000c0de",
+          "keyPath" : [
+            "placements",
+            "ICS3U-2025"
+          ],
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "name" : "removeReferenceGroup",
+      "ops" : [
+        "editJSON",
+        "editJSON"
+      ],
+      "recomputes" : [
+
+      ]
+    },
+    {
+      "action" : "startReferenceGroupsAgain",
+      "files" : [
+
+      ],
+      "madeBy" : "menu",
+      "moves" : [
+        {
+          "content" : "{\n  \"version\": 1,\n  \"groups\": [",
+          "from" : "courses/.internal/reference-shelf.json",
+          "standsApart" : false,
+          "to" : "courses/.internal/reference-shelf.unreadable-2026-09-08_070000.json"
+        }
+      ],
+      "name" : "startReferenceGroupsAgain",
+      "ops" : [
+        "move"
+      ],
+      "recomputes" : [
+
+      ]
+    },
+    {
+      "action" : "newCourse",
+      "files" : [
+        {
+          "after" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n\n  \"ICS3U-2026\": \"g-0000c0de\"},\n  \"version\" : 1\n}",
+          "before" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n\n  },\n  \"version\" : 1\n}",
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "madeBy" : "wizard",
+      "members" : [
+        {
+          "after" : "g-0000c0de",
+          "keyPath" : [
+            "placements",
+            "ICS3U-2026"
+          ],
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "name" : "newCourseForReference",
+      "ops" : [
+        "editJSON",
+        "createTree"
+      ],
+      "recomputes" : [
+
+      ],
+      "trees" : [
+        {
+          "files" : {
+            ".obsidian/app.json" : "{\n  \"defaultViewMode\" : \"preview\"\n}",
+            "Concepts/Loops.md" : "A loop repeats work.\n",
+            "Concepts/Variables.md" : "---\ntitle: Variables\n---\nA ready-made page.\n",
+            "course_config.json" : "{\n  \"course_code\" : \"ICS3U\",\n  \"course_name\" : \"Introduction to Computer Science\",\n  \"deploy_folder_path\" : \"\",\n  \"deploy_target\" : \"local_folder\",\n  \"kept_for_reference\" : true,\n  \"num_sections\" : 1,\n  \"prepopulate_example_content\" : true,\n  \"reference_school_year\" : 2026,\n  \"section_numbers\" : [\n    1\n  ],\n  \"use_skeleton\" : false\n}\n",
+            "section1/index.md" : "# Section 1\n"
+          },
+          "folders" : [
+            "section1",
+            ".obsidian",
+            "Concepts"
+          ],
+          "path" : "courses/ICS3U-2026"
+        }
+      ]
+    },
+    {
+      "action" : "keepACopyForReference",
+      "files" : [
+        {
+          "after" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n    \n  },\n  \"version\" : 1\n}",
+          "before" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n    \"ICS3U-2025\" : \"g-0000c0de\"\n  },\n  \"version\" : 1\n}",
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "madeBy" : "sheet",
+      "members" : [
+        {
+          "before" : "g-0000c0de",
+          "keyPath" : [
+            "placements",
+            "ICS3U-2025"
+          ],
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "name" : "keepACopyForReference",
+      "ops" : [
+        "editJSON",
+        "createTree"
+      ],
+      "recomputes" : [
+
+      ],
+      "trees" : [
+        {
+          "files" : {
+            ".netlify_sites/section1.previous-2025-09-01_080000.json" : "{\"site_id\": \"real-site\"}\n",
+            ".obsidian/app.json" : "{\n  \"defaultViewMode\" : \"preview\"\n}",
+            "Concepts/Loops.md" : "A loop repeats work.\n",
+            "course_config.json" : "{\n  \"course_code\" : \"ICS3U\",\n  \"course_name\" : \"Introduction to Computer Science\",\n  \"deploy_folder_path\" : \"\",\n  \"deploy_target\" : \"local_folder\",\n  \"kept_for_reference\" : true,\n  \"num_sections\" : 1,\n  \"reference_school_year\" : 2025,\n  \"section_numbers\" : [\n    1\n  ]\n}\n",
+            "section1/index.md" : "# Section 1\n"
+          },
+          "folders" : [
+            "section1",
+            ".obsidian",
+            "Concepts",
+            ".netlify_sites"
+          ],
+          "path" : "courses/ICS3U-2025"
+        }
+      ]
+    },
+    {
+      "action" : "importForReference",
+      "files" : [
+        {
+          "after" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n    \n  },\n  \"version\" : 1\n}",
+          "before" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n    \"ICS3U-2025\" : \"g-0000c0de\"\n  },\n  \"version\" : 1\n}",
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "madeBy" : "sheet",
+      "members" : [
+        {
+          "before" : "g-0000c0de",
+          "keyPath" : [
+            "placements",
+            "ICS3U-2025"
+          ],
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "name" : "importForReference",
+      "ops" : [
+        "editJSON",
+        "createTree"
+      ],
+      "recomputes" : [
+
+      ],
+      "trees" : [
+        {
+          "files" : {
+            ".obsidian/app.json" : "{\n  \"defaultViewMode\" : \"preview\"\n}",
+            "Concepts/Loops.md" : "A loop repeats work.\n",
+            "course_config.json" : "{\n  \"course_code\" : \"ICS3U\",\n  \"course_name\" : \"Last year's ICS3U\",\n  \"deploy_folder_path\" : \"\",\n  \"deploy_target\" : \"local_folder\",\n  \"kept_for_reference\" : true,\n  \"num_sections\" : 1,\n  \"reference_school_year\" : 2025,\n  \"section_numbers\" : [\n    1\n  ]\n}\n",
+            "section1/index.md" : "# ICS3U, section 1\n"
+          },
+          "folders" : [
+            "section1",
+            ".obsidian",
+            "Concepts"
+          ],
+          "path" : "courses/ICS3U-2025"
+        }
+      ]
+    },
+    {
+      "action" : "importForReference",
+      "files" : [
+
+      ],
+      "madeBy" : "sheet",
+      "name" : "importForReferenceSecondCourse",
+      "ops" : [
+        "createTree"
+      ],
+      "recomputes" : [
+
+      ],
+      "trees" : [
+        {
+          "files" : {
+            ".obsidian/app.json" : "{\n  \"defaultViewMode\" : \"preview\"\n}",
+            "Concepts/Loops.md" : "A loop repeats work.\n",
+            "course_config.json" : "{\n  \"course_code\" : \"ICS4U\",\n  \"course_name\" : \"Last year's ICS4U\",\n  \"deploy_folder_path\" : \"\",\n  \"deploy_target\" : \"local_folder\",\n  \"kept_for_reference\" : true,\n  \"num_sections\" : 1,\n  \"reference_school_year\" : 2025,\n  \"section_numbers\" : [\n    1\n  ]\n}\n",
+            "section1/index.md" : "# ICS4U, section 1\n"
+          },
+          "folders" : [
+            "section1",
+            ".obsidian",
+            "Concepts"
+          ],
+          "path" : "courses/ICS4U-2025"
+        }
+      ]
     }
   ]
 }

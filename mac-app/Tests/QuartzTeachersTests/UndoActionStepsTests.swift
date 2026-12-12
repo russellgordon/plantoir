@@ -99,6 +99,13 @@ final class UndoActionStepsTests: XCTestCase {
     /// Points the list at a folder of its own, snapshots the working folder,
     /// runs the action, and reads back the ONE step it left.
     func record(_ name: String, root: URL, run: () async throws -> Void) async throws -> Recorded {
+        let recorded: [Recorded] = try await recordSteps([name], root: root, run: run)
+        return try XCTUnwrap(recorded.first, "\(name): no step on the list")
+    }
+
+    /// As `record`, for an action that leaves one step per name, in the
+    /// order they were made (U4c-11: an import of two courses is two steps).
+    func recordSteps(_ names: [String], root: URL, run: () async throws -> Void) async throws -> [Recorded] {
         let list: URL = FileManager.default.temporaryDirectory
             .appendingPathComponent("undo-action-steps-\(UUID().uuidString)", isDirectory: true)
         listFolders.append(list)
@@ -111,14 +118,38 @@ final class UndoActionStepsTests: XCTestCase {
         let foldersBefore: [String] = UndoActionStepsTests.folders(of: root)
         try await run()
         let fold: UndoFold = try UndoJournal(folderURL: list).read()
-        XCTAssertEqual(fold.records.count, 1, "\(name): \(fold.records.count) steps, not one")
-        var newest: UndoStepRecord? = nil
-        for (_, record) in fold.records {
-            if newest == nil || record.step.seq > (newest?.step.seq ?? 0) {
-                newest = record
-            }
+        let wanted: String = names.joined(separator: ", ")
+        if names.count == 1 {
+            XCTAssertEqual(fold.records.count, 1, "\(wanted): \(fold.records.count) steps, not one")
+        } else {
+            XCTAssertEqual(fold.records.count, names.count, "\(wanted): \(fold.records.count) steps, not \(names.count)")
         }
-        let record: UndoStepRecord = try XCTUnwrap(newest, "\(name): no step on the list")
+        var stepRecords: [UndoStepRecord] = []
+        for (_, record) in fold.records {
+            stepRecords.append(record)
+        }
+        stepRecords.sort { first, second in
+            return first.step.seq < second.step.seq
+        }
+        if names.count == 1 && stepRecords.count > 1 {
+            // The newest, as before, when one step was wanted.
+            stepRecords = [stepRecords[stepRecords.count - 1]]
+        }
+        var result: [Recorded] = []
+        var index: Int = 0
+        while index < names.count && index < stepRecords.count {
+            let name: String = names[index]
+            let record: UndoStepRecord = stepRecords[index]
+            result.append(recorded(name, from: record, root: root, before: before, foldersBefore: foldersBefore))
+            index += 1
+        }
+        return result
+    }
+
+    /// One step read back as the contract holds it.
+    func recorded(
+        _ name: String, from record: UndoStepRecord, root: URL, before: [String: Data], foldersBefore: [String]
+    ) -> Recorded {
         var paths: [String] = []
         var kinds: [String] = []
         var recomputes: [(path: String, maintainer: String, section: Int?)] = []
@@ -483,6 +514,21 @@ final class UndoActionStepsTests: XCTestCase {
         // U4a: Course Settings' Save, Add folder and Set School Year.
         recorded.append(contentsOf: try await recordTheCourseSettingsActions())
 
+        // U4c-7: New Course and Install Example Course, each one step.
+        recorded.append(contentsOf: try await recordTheNewCourseActions())
+        // U4c-3: the five changes to the Reference Courses shelf's groups.
+        recorded.append(contentsOf: try await recordTheReferenceShelfActions())
+
+        // U4c-9: a reference course made in the New Course wizard, one step
+        // with its shelf arrival.
+        recorded.append(contentsOf: try await recordTheReferenceCourseActions())
+
+        // U4c-10: Keep a Copy for Reference, one step with its shelf arrival.
+        recorded.append(contentsOf: try await recordTheKeepACopyActions())
+
+        // U4c-11: Import for Reference, one step per course landed.
+        recorded.append(contentsOf: try await recordTheImportForReferenceActions())
+
         return recorded
     }
 
@@ -511,7 +557,7 @@ final class UndoActionStepsTests: XCTestCase {
     /// `undo-action-steps.json` (written from here, never by hand).
     func testEveryDailyActionIsOneStepThroughTheDoor() async throws {
         let recorded: [Recorded] = try await recordEveryAction()
-        XCTAssertEqual(recorded.count, 27)
+        XCTAssertEqual(recorded.count, 38)
         let expectedMakers: [String: String] = [
             "publishPages": "menu", "hidePages": "builtInAssistant:", "publishPagesAWholeUnit": "menu",
             "publishClassForADate": "builtInAssistant:", "addNextClass": "builtInAssistant:",
@@ -525,16 +571,25 @@ final class UndoActionStepsTests: XCTestCase {
             "rollOverOntoANewWebsite": "menu", "rollOverKeepingTheWebsite": "builtInAssistant:",
             "saveCourseSettings": "sheet", "addFolder": "sheet", "setSchoolYear": "sheet",
             "renameFolder": "sheet", "renameFolderPerSection": "sheet",
+            "newCourse": "wizard", "installExampleCourse": "wizard",
+            "newReferenceGroup": "menu", "renameReferenceGroup": "menu", "moveToReferenceGroup": "menu",
+            "removeReferenceGroup": "menu", "startReferenceGroupsAgain": "menu",
+            "newCourseForReference": "wizard", "keepACopyForReference": "sheet",
+            "importForReference": "sheet", "importForReferenceSecondCourse": "sheet",
         ]
         let expectedKeys: [String: String] = [
             "publishPagesAWholeUnit": "publishPages", "renameFolderPerSection": "renameFolder",
             "rollOverOntoANewWebsite": "rollOver", "rollOverKeepingTheWebsite": "rollOver",
+            "newCourseForReference": "newCourse", "importForReferenceSecondCourse": "importForReference",
         ]
         for step in recorded {
             XCTAssertEqual(step.phase, .done, "\(step.name): the step was not closed applied")
             XCTAssertEqual(step.action, expectedKeys[step.name] ?? step.name, "\(step.name): action key")
             XCTAssertTrue(step.madeBy.hasPrefix(expectedMakers[step.name] ?? "?"), "\(step.name): made by \(step.madeBy)")
-            XCTAssertFalse(step.files.isEmpty && step.trees.isEmpty && step.folderMoves.isEmpty, "\(step.name): no file")
+            XCTAssertFalse(
+                step.files.isEmpty && step.trees.isEmpty && step.folderMoves.isEmpty && step.moves.isEmpty,
+                "\(step.name): no file"
+            )
             for file in step.files {
                 XCTAssertNotEqual(file.before, file.after, "\(step.name): \(file.path) did not change")
             }
@@ -1313,10 +1368,15 @@ final class UndoActionStepsTests: XCTestCase {
     }
 
     /// A path with the moment a rollover names its kept copies by
-    /// (`previous-yyyy-MM-dd_HHmmss`) set to one fixed moment, so the
-    /// document is the same on every run.
+    /// (`previous-yyyy-MM-dd_HHmmss`), or Start the Groups Again names the
+    /// arrangement it moves aside by (`unreadable-yyyy-MM-dd_HHmmss`, U4c-3),
+    /// set to one fixed moment, so the document is the same on every run.
     static func stampless(_ path: String) -> String {
-        guard let found = path.range(of: "previous-") else {
+        var marked: Range<String.Index>? = path.range(of: "previous-")
+        if marked == nil {
+            marked = path.range(of: "unreadable-")
+        }
+        guard let found = marked else {
             return path
         }
         let rest: Substring = path[found.upperBound...]

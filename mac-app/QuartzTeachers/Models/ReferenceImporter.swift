@@ -86,6 +86,14 @@ enum ReferenceImporter {
 
     // MARK: - Stored properties
 
+    /// The maker of each course's step (#899 U4c-11): the sheet that starts
+    /// the import (`ImportCoursesForReferenceSheet`), action
+    /// `importForReference` (U7g's title: Undo Import for Reference). Each
+    /// course an import brings in is its own step, in the order they land.
+    nonisolated static let importForReferenceMaker: UndoStepMaker = UndoStepMaker(
+        madeBy: "sheet", action: "importForReference"
+    )
+
     /// Everything an import leaves behind, in one set.
     ///
     /// Composed from the two lists that already exist rather than written out
@@ -815,8 +823,10 @@ enum ReferenceImporter {
         return (made: made, plan: plan)
     }
 
-    /// The last step of every route: one rename into place, or, when the
-    /// course replaces one on the shelf (#572), `ReferenceReplacer.replace`,
+    /// The last step of every route: the course and its arrival landed as ONE
+    /// Undo step through U4c-9's landing (`ReferenceShelfStore.landAsOneStep`:
+    /// one take-in that never replaces anything, and the shelf's arrival), or,
+    /// when the course replaces one on the shelf (#572), `ReferenceReplacer.replace`,
     /// which backs the old one up, checks the backup and swaps this one in
     /// under the old folder name. On a failed replace the replacer has
     /// already removed the staged course and written its own line.
@@ -827,16 +837,19 @@ enum ReferenceImporter {
         world: ReferenceReplacer.World
     ) async throws {
         guard let replacing else {
-            // An import lands by its school year: no placement, written
-            // before it is visible, so a folder name freed by an earlier
+            // An import lands by its school year: no placement, in the same
+            // step as the course, so a folder name freed by an earlier
             // removal carries no stranger's group (#572 plan review H2). A
             // replace keeps the replaced course's folder name, and its group.
-            ReferenceShelfStore.recordArrival(
-                of: destinationURL.lastPathComponent,
+            // A refused landing changes nothing and throws; the route's catch
+            // then tidies the staged folder away and says it was not imported.
+            try ReferenceShelfStore.landAsOneStep(
+                stagedAt: stagingURL,
+                folderName: destinationURL.lastPathComponent,
                 inMadeGroup: nil,
-                coursesDirectoryURL: destinationURL.deletingLastPathComponent()
+                coursesDirectoryURL: destinationURL.deletingLastPathComponent(),
+                maker: ReferenceImporter.importForReferenceMaker
             )
-            try FileManager.default.moveItem(at: stagingURL, to: destinationURL)
             return
         }
         _ = try await ReferenceReplacer.replace(

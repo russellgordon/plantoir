@@ -390,6 +390,15 @@ internal static class NamedGapLedger
     internal const string UndoRecoveryCases = "shared-rules.json → undo.recoveryCases";
 
     /// <summary>
+    /// <c>shared-rules.json</c> → <c>undo.listingCases</c>, by case <c>name</c>:
+    /// a case that needs a key this replay does not check yet (the mac's
+    /// U4c-5 <c>place</c> and <c>recordedTree</c>: a course's own folder
+    /// leaves out its built site). A held case must still stop at that key
+    /// (<c>UndoOpKindsContractTests.EveryListingCase</c>).
+    /// </summary>
+    internal const string UndoListingCases = "shared-rules.json → undo.listingCases";
+
+    /// <summary>
     /// The older name each <see cref="SubjectMenuItemsUnderAnOlderName"/> entry
     /// is said under here. Every entry has exactly one, and every name here has
     /// an entry (<c>NamedGapLedgerTests</c>).
@@ -488,6 +497,8 @@ internal static class NamedGapLedger
     private const string Reason899Measured = "Windows refuses these editJSON cases until its key order and number reading are measured to match the mac's Foundation (#899 W6 review 2): the mac sorts keys beyond ASCII by Unicode collation, takes canonically equivalent keys (an accent written two ways, the Kelvin sign and K) and a key or text with a byte-order mark in front for one, and reads a number with an exponent and more than 17 digits, or more than 38 without, as a decimal number or not at all; Windows answers cannot tell, or refuses to write, rather than guess";
     private const string Reason899W4cWithW7 = "the merge of the mac's U3b and U3c for #899 (2026-11-20): a rollover's Undo needs no content from the list, so no kept original is looked for for a moveApart or a setAside, and a rollover's Undo that leaves its record apart never touches another step's kept original, which is still used by its hash; Windows runs these once both W4c (kept-original recovery) and W7 (the rollover as a step) have landed, whichever is later; until then this replay does not know the calls and keys those cases use";
     private const string Reason899W7U3b = "the mac's U3b for #899 (2026-11-20): the rollover as one step, whose site markers are the op kind moveApart (judged as move, but an Undo or Redo that finds it changed since leaves it and goes on with the rest: Russell's ruling of 2026-11-19 on Q3, #959), and a step's moveApart ops move as a group, all left apart when any one is changed since (the director's decision of 2026-11-20), as is a deploy set for later the swap cannot set at an Undo or Redo (the U3b review's LOW 3); a leftover no deploy reads is the op kind setAside, judged as move and standing apart ON ITS OWN, never one of that group, and a deploy set for later put back whose job will start only at the next login is named in startsAtTheNextLogin with its own sentence, undoScheduleStartsAtTheNextLogin (U3b's fix round three, 2026-11-20; which record a deploy reads is undo.netlifyRecordCases, which W7 runs as well); Windows' W7 for #899 builds it (documentation 12, the W7 row); until it lands this app's reader takes moveApart for a kind it does not know, which the contract makes a barrier that is never acted on and never a reason to clear, so nothing it reads is guessed at";
+    // the Windows copy of U4c
+    private const string Reason899U4c = "the mac's U4c for #899 (2026-12-11): New Course and the reference courses as Undo steps; a course's own folder (a createTree at courses/<name>, read from the op's path alone) is listed without .merged_output at its top, the site a build makes there, which goes with the folder when it is taken out; a change to a file of the working folder that belongs to no course (courses/.internal/reference-shelf.json, the Reference Courses shelf's arrangement) is one step with no course, no section and no holds, recorded, read back, undone and redone like any other (file-formats.json -> undoJournal.stepKeys.holds), and New Group, Rename Group, Move to Group, Remove Group and Start the Groups Again are each one such step, the last a moves step; a reference course made in the New Course wizard lands as one course step holding the take-in and the shelf's arrival together (U4c-9); New Course and Install Example Course land as one course step holding the take-in (U4c-7), and Keep a Copy for Reference as one course step holding the take-in and the shelf's arrival together (U4c-10), and Import for Reference lands each course it brings in as its own such step, in the order they landed (U4c-11); Windows' copy of U4c builds them and teaches this replay the call changeTheShelfWithNoCourse and the keys place, recordedTree, theShelfAfterEachCall and theShelfStepCarries (documentation 12); until it lands this replay does not know them";
     private const string Reason899MenuCopy = "the menu's copy of a class as the next class (#927, the mac's #897 piece A) is ONE undo entry on the mac's old in-memory list; the night-3 ruling (no new action gets an entry in the old lists, no interim states) leaves it to the journal step the mac's U3a defines, so Windows records no entry for it on the old list, and Undo Last Change does not take the copy back: it takes back the change BEFORE the copy, the menu's last change with an entry (an Add Class… as the next class, say, whose page it removes unless edited since; the course copy saved before the copy is the way back). Since W7b2-3 the copy IS that journal step (duplicateAsTheNextClass, made by the menu); Edit ▸ Undo offering it is W11b's, and until then no Windows control takes it back";
 
     /// <summary>
@@ -678,6 +689,45 @@ internal static class NamedGapLedger
         // (2026-11-26), and that constant went with it. The kept-file alert's
         // four keys were held under Reason899W4cKeptAlert until W7b2-9 built
         // the alert (2026-11-25).
+        Owed(UndoStackCases, 899, V200, Reason899U4c,
+             "U4c-2: a step with no course over the Reference Courses shelf's file: no course, no section, no holds, undone and redone like any other"),
+        // U4c-3: the shelf's five group changes, each one step with no course;
+        // Windows has no action that makes them through the door yet, and the
+        // Start the Groups Again traces hold a `moves` step this replay does
+        // not make yet (the rollover's guard above).
+        Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4c,
+             "newReferenceGroup", "renameReferenceGroup", "moveToReferenceGroup", "removeReferenceGroup", "startReferenceGroupsAgain",
+             // U4c-9: a reference course made in the New Course wizard, one
+             // course step holding the shelf's arrival and the take-in.
+             "newCourseForReference",
+             // U4c-7: New Course and Install Example Course, each one course
+             // step holding the take-in.
+             "newCourse", "installExampleCourse",
+             // U4c-10: Keep a Copy for Reference, one course step holding the
+             // shelf's arrival and the take-in.
+             "keepACopyForReference",
+             // U4c-11: Import for Reference, one course step per course
+             // landed (two recorded from one import).
+             "importForReference", "importForReferenceSecondCourse"),
+        // Every trace of a step this replay does not make yet: New Course and
+        // Install Example Course (action-163 to action-174), the shelf's five
+        // group changes (action-175 to action-204), the wizard's reference
+        // course (action-205 to action-210) and Keep a Copy for Reference
+        // (action-211 to action-216) and Import for Reference's two courses
+        // (action-217 to action-228, U4c-11); positional, re-checked after
+        // each make_undo_traces.py (U4c-10).
+        Owed(UndoActionTraces, 899, V200, Reason899U4c,
+             "action-163", "action-164", "action-165", "action-166", "action-167", "action-168",
+             "action-169", "action-170", "action-171", "action-172", "action-173", "action-174",
+             "action-175", "action-176", "action-177", "action-178", "action-179", "action-180",
+             "action-181", "action-182", "action-183", "action-184", "action-185", "action-186",
+             "action-187", "action-188", "action-189", "action-190", "action-191", "action-192",
+             "action-193", "action-194", "action-195", "action-196", "action-197", "action-198",
+             "action-199", "action-200", "action-201", "action-202", "action-203", "action-204",
+             "action-205", "action-206", "action-207", "action-208", "action-209", "action-210",
+             "action-211", "action-212", "action-213", "action-214", "action-215", "action-216",
+             "action-217", "action-218", "action-219", "action-220", "action-221", "action-222",
+             "action-223", "action-224", "action-225", "action-226", "action-227", "action-228"),
         Owed(MachineWordUsedIn, 921, V200, Reason921, "shared-rules.json:deployTokens.words.problemCouldNotSave"),
         Owed(CredentialRequestsSaidDifferently, 921, V200, Reason921, "cloudflareToken"),
         Owed(CredentialRequestsSaidDifferently, 920, V200, Reason920, "teacherSurname", "siteName", "siteNameConflict"),
@@ -712,6 +762,13 @@ internal static class NamedGapLedger
         // Re-owned from #873 to #1069 (#873 review R-b, M3): #873 closes in window D, this sentence is #1069's.
         Owed(RestoreWholeCourseWording, 1069, V200, Reason873R5wNoAssistantSafetyCopy,
              "safetyCopyBlockedByAnOpenFileAssistant"),
+
+        // #899 U4c-5 (2026-12-11): a course's own folder leaves out its built site.
+        Owed(UndoListingCases, 899, V200, Reason899U4c,
+             "a course's own folder (courses/<name>): .merged_output at its top is never listed",
+             "the same name deeper down in a course's own folder is listed",
+             "a tree that is not a course's own folder lists .merged_output at its top",
+             "a course's own folder whose only difference from its recorded listing is a .merged_output: unchanged"),
 
         // ---- activityTrail.mustRecord. #514's two events ("preview started
         // at the page last viewed", "preview start page chosen in Settings")

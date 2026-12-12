@@ -146,16 +146,26 @@ nonisolated final class JournaledStep {
     /// what a live step leaves when it is killed part way. Nil in the app.
     nonisolated(unsafe) static var modeOverride: UndoMode?
 
-    let courseCode: String
+    /// The course the step belongs to; nil for a step with no course (U4c-2:
+    /// a file of the working folder that belongs to no course, such as
+    /// `courses/.internal/reference-shelf.json`).
+    let courseCode: String?
 
-    let courseDirectory: URL
+    /// The course's folder; nil for a step with no course.
+    let courseDirectory: URL?
 
     let section: Int?
 
     let maker: UndoStepMaker
 
-    /// `section` or `course`: which lease an undo of it takes.
-    let holds: String
+    /// `section` or `course`: which lease an undo of it takes. Nil for a
+    /// step with no course, whose begin carries no `holds`
+    /// (`undoJournal.stepKeys.holds`).
+    let holds: String?
+
+    /// The working folder a step with no course was given; nil for a
+    /// course's step, whose working folder is worked out from its course.
+    private let givenWorkingFolder: URL?
 
     /// Each planned file's place, in the order first planned.
     private(set) var plannedOrder: [String] = []
@@ -208,7 +218,13 @@ nonisolated final class JournaledStep {
 
     /// Each folder planned to be MADE with what is in it (U4a: Add folder's
     /// folder and its two pages), as one `createTree`, in the order planned.
-    private(set) var plannedTrees: [(url: URL, listing: UndoTreeListing, contents: [String: Data])] = []
+    /// A folder TAKEN IN (#899 U4c-1: one already made on disk under a
+    /// staged name) has `takenInFrom`, its staged place, and no `contents`:
+    /// its files' bytes are read from the disk one at a time as the step is
+    /// recorded, never held here.
+    private(set) var plannedTrees: [(
+        url: URL, listing: UndoTreeListing, contents: [String: Data], takenInFrom: URL?, rule: UndoTreeListing.Rule
+    )] = []
 
     /// Each FOLDER planned to be moved whole (#899 U4b: Rename folder), in
     /// the order planned, with the SHA-256 of its listing when planned. A
@@ -227,6 +243,12 @@ nonisolated final class JournaledStep {
         return UndoSwitch.currentMode
     }
 
+    /// The course a trail line names: empty for a step with no course, so
+    /// the line names none (`UndoTrail.couldNotRecordLine`).
+    var trailCourse: String {
+        return courseCode ?? ""
+    }
+
     /// Whether nothing has been planned.
     var isEmpty: Bool {
         return plannedOrder.isEmpty && plannedMoves.isEmpty && plannedExternals.isEmpty && plannedTrees.isEmpty
@@ -241,9 +263,16 @@ nonisolated final class JournaledStep {
             || !plannedFolderMoves.isEmpty
     }
 
-    /// The working folder: the folder holding the course's `courses` folder,
-    /// or nil when the course is not inside one.
+    /// The working folder: the one a step with no course was given, else
+    /// the folder holding the course's `courses` folder, or nil when the
+    /// course is not inside one.
     var workingFolderURL: URL? {
+        if let givenWorkingFolder {
+            return givenWorkingFolder.standardizedFileURL
+        }
+        guard let courseDirectory else {
+            return nil
+        }
         let coursesFolder: URL = courseDirectory.standardizedFileURL.deletingLastPathComponent()
         if coursesFolder.lastPathComponent != "courses" {
             return nil
@@ -259,6 +288,22 @@ nonisolated final class JournaledStep {
         self.section = section
         self.maker = maker
         self.holds = holds
+        self.givenWorkingFolder = nil
+    }
+
+    /// A step with no course (#899 U4c-2): a change to a file of the working
+    /// folder that belongs to no course, such as the Reference Courses
+    /// shelf's `courses/.internal/reference-shelf.json`. Its begin has no
+    /// `course`, no `section` and no `holds`; every file is planned with the
+    /// same calls and named relative to `workingFolder`, and it is always
+    /// made as ops (`UndoOpsDraft` takes no course).
+    init(workingFolder: URL, maker: UndoStepMaker) {
+        self.courseCode = nil
+        self.courseDirectory = nil
+        self.section = nil
+        self.maker = maker
+        self.holds = nil
+        self.givenWorkingFolder = workingFolder
     }
 
     @MainActor
@@ -375,7 +420,7 @@ nonisolated final class JournaledStep {
     /// new place: the move carries it (`undoJournal.opKinds.wholeOps`).
     @discardableResult
     func moveFolder(_ from: URL, to: URL, listingSha: String? = nil) -> Bool {
-        guard let sha = listingSha ?? UndoTreeReading.read(at: from).listingSha else {
+        guard let sha = listingSha ?? UndoTreeReading.read(at: from, rule: .everyItem).listingSha else {
             return false
         }
         plannedFolderMoves.append((from: from, to: to, listingSha: sha))
@@ -516,7 +561,43 @@ nonisolated final class JournaledStep {
                 listed.append(UndoTreeListing.File(path: path, sha: UndoHash.sha256(of: data)))
             }
         }
-        plannedTrees.append((url: url, listing: UndoTreeListing(folders: folders, files: listed), contents: files))
+        plannedTrees.append((
+            url: url, listing: UndoTreeListing(folders: folders, files: listed), contents: files, takenInFrom: nil,
+            rule: rule(forTreeAt: url)
+        ))
+    }
+
+    /// Plans the folder already made on disk at `stagedURL` to be taken in
+    /// at `url` as one `createTree` (#899 U4c-1).
+    ///
+    /// The listing is read now, each file hashed as it is read and nothing
+    /// held (`UndoTreeReading.read`, `.DS_Store` left out as always, and a
+    /// course's built site at the top of a course's own folder, by the rule
+    /// for `url`'s path, #899 U4c-5): it is
+    /// the listing the step records, so a file changed between now and
+    /// `make()` no longer hashes to it and refuses the step. Forward, the
+    /// door renames the staged folder onto `url`, which never replaces
+    /// anything; refused or not recorded, the staged folder stays where it
+    /// is, untouched, for the caller to tidy. Throws, planning nothing,
+    /// when the staged folder cannot be listed just now.
+    func takeInTree(from stagedURL: URL, at url: URL) throws {
+        let rule: UndoTreeListing.Rule = rule(forTreeAt: url)
+        guard case .tree(let listing, _) = UndoTreeReading.read(at: stagedURL, rule: rule) else {
+            let refusal: UndoRefusal = .cannotTellNow(path: stagedURL.lastPathComponent)
+            throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
+        }
+        plannedTrees.append((url: url, listing: listing, contents: [:], takenInFrom: stagedURL, rule: rule))
+    }
+
+    /// How a folder made at `url` is listed (#899 U4c-5): by the rule for
+    /// its path inside the working folder, the one every later reader of
+    /// its `createTree` derives from the op's path. Every item when the
+    /// step has no working folder (it cannot be named then anyway).
+    private func rule(forTreeAt url: URL) -> UndoTreeListing.Rule {
+        guard let root = workingFolderURL, let path = UndoFolderPlaces.relativePath(of: url, under: root) else {
+            return .everyItem
+        }
+        return UndoTreeListing.Rule.forPlace(path)
     }
 
     /// Records that a file kept true by a rule (`sectionFrontPage`) follows
@@ -631,11 +712,13 @@ nonisolated final class JournaledStep {
     /// the list can take it), then every planned file staged and swapped in
     /// together. Throws, having written nothing, when the door refuses.
     func make() throws {
-        if isMixed {
-            try makeAsOps()
+        if isEmpty {
             return
         }
-        if plannedOrder.isEmpty {
+        // A step with no course is always made as ops: the files draft
+        // carries a course, the ops draft may not (U4c-2).
+        guard !isMixed, let courseCode, let holds else {
+            try makeAsOps()
             return
         }
         let currentMode: UndoMode = mode
@@ -646,7 +729,7 @@ nonisolated final class JournaledStep {
             // The trail says what became of it once that is known (the U3
             // sweep, finding 2).
             try UndoTrailHook.couldNotRecord(
-                action: maker.actionKey, course: courseCode, section: section,
+                action: maker.actionKey, course: trailCourse, section: section,
                 why: "a file it writes cannot be named in a step", after: { try writePlainly() }
             )
             return
@@ -728,13 +811,15 @@ nonisolated final class JournaledStep {
                 throw JournaledStepError.couldNotRecordTheStep
             }
             try UndoTrailHook.couldNotRecord(
-                action: maker.actionKey, course: courseCode, section: section,
+                action: maker.actionKey, course: trailCourse, section: section,
                 why: "a file it writes cannot be named in a step", after: { try makeWithoutARecord() }
             )
             return
         }
         var ops: [UndoOp] = []
         var blobs: [Data] = []
+        var blobFiles: [UndoBlobFile] = []
+        var takenIn: [String: URL] = [:]
         var changedFiles: Int = 0
         var changeIndex: Int = -1
         // A folder's move goes first: every edit inside it, named at its new
@@ -783,6 +868,12 @@ nonisolated final class JournaledStep {
             for blob in tree.blobs {
                 blobs.append(blob)
             }
+            for blobFile in tree.blobFiles {
+                blobFiles.append(blobFile)
+            }
+            if let stagedFolder = tree.takenInFrom, let path = tree.op.path {
+                takenIn[path] = stagedFolder
+            }
         }
         for op in plannedExternals {
             ops.append(op)
@@ -802,7 +893,9 @@ nonisolated final class JournaledStep {
             actionClass: "A",
             holds: holds,
             ops: ops,
-            blobs: blobs
+            blobs: blobs,
+            blobFiles: blobFiles,
+            takenIn: takenIn
         )
         let journal: UndoJournal = UndoJournalLocation.standardJournal()
         let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal, mode: currentMode, places: places)
@@ -820,7 +913,7 @@ nonisolated final class JournaledStep {
                 throw JournaledStepError.couldNotRecordTheStep
             }
             try UndoTrailHook.couldNotRecord(
-                action: maker.actionKey, course: courseCode, section: section,
+                action: maker.actionKey, course: trailCourse, section: section,
                 why: "the list could not take the step", after: { try makeWithoutARecord() }
             )
         case .anotherChangeIsUnderWay:
@@ -870,20 +963,36 @@ nonisolated final class JournaledStep {
 
     /// Each folder to make as a `createTree` op inside the working folder,
     /// with the blobs it needs (its listing and every file's bytes); nil
-    /// when any cannot be named in a step.
-    func recordableTrees(under root: URL) -> [(op: UndoOp, blobs: [Data])]? {
-        var result: [(op: UndoOp, blobs: [Data])] = []
+    /// when any cannot be named in a step. A folder taken in (U4c-1) gives
+    /// its files as `blobFiles`, read from the staged folder one at a time
+    /// as the begin is written, and names its staged place.
+    func recordableTrees(
+        under root: URL
+    ) -> [(op: UndoOp, blobs: [Data], blobFiles: [UndoBlobFile], takenInFrom: URL?)]? {
+        var result: [(op: UndoOp, blobs: [Data], blobFiles: [UndoBlobFile], takenInFrom: URL?)] = []
         for tree in plannedTrees {
-            guard let path = UndoFolderPlaces.relativePath(of: tree.url, under: root) else {
+            // Recorded only where the op's path gives the rule it was read by.
+            guard let path = UndoFolderPlaces.relativePath(of: tree.url, under: root),
+                  UndoTreeListing.Rule.forPlace(path) == tree.rule else {
                 return nil
             }
-            var blobs: [Data] = [tree.listing.data]
-            for file in tree.listing.files {
-                if let data = tree.contents[file.path] {
+            // The listing read when the step was planned, never one read now.
+            let listing: UndoTreeListing = tree.listing
+            var blobs: [Data] = [listing.data]
+            var blobFiles: [UndoBlobFile] = []
+            for listedFile in listing.files {
+                if let stagedFolder = tree.takenInFrom {
+                    blobFiles.append(UndoBlobFile(
+                        sha: listedFile.sha, url: stagedFolder.appendingPathComponent(listedFile.path), place: path
+                    ))
+                } else if let data = tree.contents[listedFile.path] {
                     blobs.append(data)
                 }
             }
-            result.append((op: UndoOp.tree(.createTree, path: path, listing: tree.listing), blobs: blobs))
+            result.append((
+                op: UndoOp.tree(.createTree, path: path, listing: listing),
+                blobs: blobs, blobFiles: blobFiles, takenInFrom: tree.takenInFrom
+            ))
         }
         return result
     }
@@ -940,6 +1049,14 @@ nonisolated final class JournaledStep {
             ))
         }
         for tree in plannedTrees {
+            // A folder taken in goes in by the rename alone (U4c-1).
+            if let stagedFolder = tree.takenInFrom {
+                targets.append(UndoSwapTarget(
+                    url: tree.url, relativePath: tree.url.lastPathComponent,
+                    change: .takeInTree(from: stagedFolder, listingSha: tree.listing.sha, rule: tree.rule)
+                ))
+                continue
+            }
             targets.append(UndoSwapTarget(
                 url: tree.url, relativePath: tree.url.lastPathComponent,
                 change: .makeTree(tree.listing, contents: tree.contents)

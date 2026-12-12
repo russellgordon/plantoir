@@ -1,0 +1,5 @@
+[
+  {"row": 1, "file": "scripts/setup_course.py", "find": "    if _a_course_already_has_code(base_path, code):\n        return None", "replace": "    if False:\n        return None", "classes": ["scripts/test_setup_course_staging.py"], "mustFail": "test_every_case [a code a live course already has]"},
+  {"row": 2, "file": "scripts/setup_course.py", "find": "    media_path = course_path / \"Media\"", "replace": "    media_path = base_path / course_code / \"Media\"", "classes": ["scripts/test_setup_course_staging.py"], "mustFail": "test_every_case [a live course set up in a staging folder]"},
+  {"row": 3, "file": "scripts/setup_course.py", "find": "    code_taken_in = courses_root", "replace": "    code_taken_in = staged_folder if staged_folder is not None else courses_root", "classes": ["scripts/test_setup_course_staging.py"], "mustFail": "test_every_case [the example course when EXC2O is taken]"}
+]

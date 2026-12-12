@@ -46,10 +46,25 @@ public sealed class UndoOpKindsContractTests : IDisposable
         Assert.False(UndoContract.Undo.TryGetProperty("editJSONCases", out _), "editJSONCases is in undo-json-cases.json, not shared-rules.json");
     }
 
-    /// <summary>The listing made from the case's tree is the case's text and hash, and reads back as itself; and the same folder made on the disk lists the same.</summary>
+    /// <summary>Every case held open by name is a case the contract still has.</summary>
+    [Fact]
+    public void EveryHeldListingCaseIsStillInTheContract() =>
+        NamedGapLedger.StillNamed(NamedGapLedger.UndoListingCases, ListingCases().Select(row => (string)row[0]));
+
+    /// <summary>The listing made from the case's tree is the case's text and hash, and reads back as itself; and the same folder made on the disk lists the same. A case the ledger holds open must still stop at the key it names.</summary>
     [Theory]
     [MemberData(nameof(ListingCases))]
     public void EveryListingCase(string name)
+    {
+        if (NamedGapLedger.Holding(NamedGapLedger.UndoListingCases, name) is { } held)
+        {
+            NamedGapLedger.HeldCaseStillStopsAtItsGap(held, () => CheckListingCase(name), "a key this replay does not check");
+            return;
+        }
+        CheckListingCase(name);
+    }
+
+    private void CheckListingCase(string name)
     {
         JsonElement row = Named("listingCases", name);
         OnlyKeys(row, "name", "tree", "listing", "listingSha", "why");

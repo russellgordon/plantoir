@@ -744,8 +744,23 @@ nonisolated enum UndoContractReplay {
         var failures: [String] = []
         for testCase in cases {
             let name: String = string(testCase["name"]) ?? "?"
-            failures += unknownKeys(in: testCase, allowed: ["name", "tree", "listing", "listingSha", "why"], list: "listingCases", name: name)
-            let made: UndoTreeListing = listing(from: testCase["tree"] as? [String: Any] ?? [:])
+            failures += unknownKeys(
+                in: testCase, allowed: ["name", "place", "tree", "recordedTree", "listing", "listingSha", "why"],
+                list: "listingCases", name: name
+            )
+            var made: UndoTreeListing = listing(from: testCase["tree"] as? [String: Any] ?? [:])
+            // #899 U4c-5: a case with a place is made on the disk there and
+            // read by the rule that place alone gives.
+            if let place = string(testCase["place"]) {
+                guard let read = try listingOnTheDisk(testCase["tree"] as? [String: Any] ?? [:], at: place) else {
+                    failures.append("listingCases '\(name)': the folder made at \(place) could not be listed")
+                    continue
+                }
+                made = read
+                if let recorded = testCase["recordedTree"] as? [String: Any], listing(from: recorded).sha != made.sha {
+                    failures.append("listingCases '\(name)': the folder is not listed as it was made")
+                }
+            }
             if made.text != string(testCase["listing"]) {
                 failures.append("listingCases '\(name)': the listing is \(made.text.debugDescription)")
             }
@@ -757,6 +772,151 @@ nonisolated enum UndoContractReplay {
             }
         }
         return (cases: cases.count, failures: failures)
+    }
+
+    // MARK: - undo.asMadeCases
+
+    /// #899 U4c-8a: the made tree (`asMadeCasesTree`) made at each case's
+    /// place, read with its contents as the made side, then the case's
+    /// changes written (a null text removes the file), then
+    /// `UndoTreeListing.isAsMade` asked about the folder now.
+    static func runAsMadeCases() throws -> (cases: Int, failures: [String]) {
+        let undo: [String: Any] = try undoBlock()
+        let cases: [[String: Any]] = undo["asMadeCases"] as? [[String: Any]] ?? []
+        let tree: [String: Any] = undo["asMadeCasesTree"] as? [String: Any] ?? [:]
+        var failures: [String] = []
+        for testCase in cases {
+            let name: String = string(testCase["name"]) ?? "?"
+            failures += unknownKeys(
+                in: testCase, allowed: ["name", "place", "changed", "asMade", "why"],
+                list: "asMadeCases", name: name
+            )
+            guard let place = string(testCase["place"]), let wanted = testCase["asMade"] as? Bool else {
+                failures.append("asMadeCases '\(name)': no place or no asMade")
+                continue
+            }
+            let root: URL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("undo-as-made-case-\(UUID().uuidString)", isDirectory: true)
+            defer {
+                try? FileManager.default.removeItem(at: root)
+            }
+            let folder: URL = root.appendingPathComponent(place, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            for inside in tree["folders"] as? [String] ?? [] {
+                try FileManager.default.createDirectory(at: folder.appendingPathComponent(inside), withIntermediateDirectories: true)
+            }
+            for (path, text) in tree["files"] as? [String: String] ?? [:] {
+                try write(text, to: place + "/" + path, in: root)
+            }
+            let rule: UndoTreeListing.Rule = UndoTreeListing.Rule.forPlace(place)
+            guard case .tree(let madeListing, let madeContents) = UndoTreeReading.read(at: folder, rule: rule, keepingContents: true) else {
+                failures.append("asMadeCases '\(name)': the made folder could not be listed")
+                continue
+            }
+            let made: UndoMadeTree = UndoMadeTree.picking(madeListing, from: madeContents)
+            for (path, value) in testCase["changed"] as? [String: Any] ?? [:] {
+                if let text = value as? String {
+                    try write(text, to: place + "/" + path, in: root)
+                } else {
+                    try FileManager.default.removeItem(at: folder.appendingPathComponent(path))
+                }
+            }
+            let now: UndoTreeReading = UndoTreeReading.read(at: folder, rule: rule)
+            let answer: Bool = UndoTreeListing.isAsMade(made: made, now: now, folderURL: folder, rule: rule)
+            if answer != wanted {
+                failures.append("asMadeCases '\(name)': as made is \(answer)")
+            }
+        }
+        return (cases: cases.count, failures: failures)
+    }
+
+    // MARK: - undo.madeFolderChangedCases
+
+    /// #899 U4c-8: the made tree (`asMadeCasesTree`) made at each case's
+    /// place and read with its contents as the made side, the case's changes
+    /// written (a null text removes the file), `placeNow` applied (`absent`
+    /// removes the folder, `file` puts a file at its place), then
+    /// `UndoMadeFolderCheck.decide` asked about the folder now.
+    static func runMadeFolderChangedCases() throws -> (cases: Int, failures: [String]) {
+        let undo: [String: Any] = try undoBlock()
+        let cases: [[String: Any]] = undo["madeFolderChangedCases"] as? [[String: Any]] ?? []
+        let tree: [String: Any] = undo["asMadeCasesTree"] as? [String: Any] ?? [:]
+        var failures: [String] = []
+        for testCase in cases {
+            let name: String = string(testCase["name"]) ?? "?"
+            failures += unknownKeys(
+                in: testCase, allowed: ["name", "place", "changed", "placeNow", "answer", "why"],
+                list: "madeFolderChangedCases", name: name
+            )
+            guard let place = string(testCase["place"]),
+                  let wanted = UndoMadeFolderCheck.Answer(rawValue: string(testCase["answer"]) ?? "") else {
+                failures.append("madeFolderChangedCases '\(name)': no place or no answer this replay knows")
+                continue
+            }
+            let root: URL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("undo-made-folder-case-\(UUID().uuidString)", isDirectory: true)
+            defer {
+                try? FileManager.default.removeItem(at: root)
+            }
+            let folder: URL = root.appendingPathComponent(place, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            for inside in tree["folders"] as? [String] ?? [] {
+                try FileManager.default.createDirectory(at: folder.appendingPathComponent(inside), withIntermediateDirectories: true)
+            }
+            for (path, text) in tree["files"] as? [String: String] ?? [:] {
+                try write(text, to: place + "/" + path, in: root)
+            }
+            let rule: UndoTreeListing.Rule = UndoTreeListing.Rule.forPlace(place)
+            guard case .tree(let madeListing, let madeContents) = UndoTreeReading.read(at: folder, rule: rule, keepingContents: true) else {
+                failures.append("madeFolderChangedCases '\(name)': the made folder could not be listed")
+                continue
+            }
+            for (path, value) in testCase["changed"] as? [String: Any] ?? [:] {
+                if let text = value as? String {
+                    try write(text, to: place + "/" + path, in: root)
+                } else {
+                    try FileManager.default.removeItem(at: folder.appendingPathComponent(path))
+                }
+            }
+            if let placeNow = string(testCase["placeNow"]) {
+                try FileManager.default.removeItem(at: folder)
+                if placeNow == "file" {
+                    try Data("not a folder\n".utf8).write(to: folder)
+                } else if placeNow != "absent" {
+                    failures.append("madeFolderChangedCases '\(name)': placeNow '\(placeNow)' is one this replay does not know")
+                }
+            }
+            let now: UndoTreeReading = UndoTreeReading.read(at: folder, rule: rule)
+            let answer: UndoMadeFolderCheck.Answer = UndoMadeFolderCheck.decide(
+                made: madeListing, madeContents: madeContents, now: now, folderURL: folder, rule: rule
+            )
+            if answer != wanted {
+                failures.append("madeFolderChangedCases '\(name)': the answer is \(answer.rawValue)")
+            }
+        }
+        return (cases: cases.count, failures: failures)
+    }
+
+    /// A case's tree made on the disk at `place` inside a new working
+    /// folder, then read there by the rule the place gives (#899 U4c-5).
+    static func listingOnTheDisk(_ tree: [String: Any], at place: String) throws -> UndoTreeListing? {
+        let root: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("undo-listing-case-\(UUID().uuidString)", isDirectory: true)
+        defer {
+            try? FileManager.default.removeItem(at: root)
+        }
+        let folder: URL = root.appendingPathComponent(place, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for inside in tree["folders"] as? [String] ?? [] {
+            try FileManager.default.createDirectory(at: folder.appendingPathComponent(inside), withIntermediateDirectories: true)
+        }
+        for (path, text) in tree["files"] as? [String: String] ?? [:] {
+            try write(text, to: place + "/" + path, in: root)
+        }
+        guard case .tree(let listing, _) = UndoTreeReading.read(at: folder, rule: UndoTreeListing.Rule.forPlace(place)) else {
+            return nil
+        }
+        return listing
     }
 
     static func unknownKeys(in testCase: [String: Any], allowed: Set<String>, list: String, name: String) -> [String] {
@@ -798,6 +958,7 @@ nonisolated enum UndoContractReplay {
         "keptOriginalLeft", "foreignKeptOriginalUntouched", "keptWhatItReplacedLines", "keptBesideThePage", "why",
         "leftApart", "schoolYear", "cloudflareMarkers", "leftoverMarkers", "startsAtTheNextLogin",
         "movedFolder", "caseOnlyFolder", "refusalNamed", "keptWhatItReplacedSays", "madeFolder", "foldersInside",
+        "theShelfAfterEachCall", "theShelfStepCarries",
     ]
 
     /// Holds a step begun from inside a hook, so the case can finish it.
@@ -1016,7 +1177,13 @@ nonisolated enum UndoContractReplay {
                 try appendRaw(appliedLine, to: journal())
             }
 
+            // U4c-2: what the Reference Courses shelf's file holds after
+            // each call, for `theShelfAfterEachCall`.
+            var theShelfAfterEachCall: [String] = []
             for value in testCase["calls"] as? [String] ?? [] {
+                defer {
+                    theShelfAfterEachCall.append(UndoContractKinds.theShelf(in: root))
+                }
                 if value.hasPrefix("stepFromAnotherVersion:") {
                     try stepFromAnotherVersion(String(value.dropFirst("stepFromAnotherVersion:".count)))
                 } else if value == "aSegmentNamedWithOtherDigits" {
@@ -1436,6 +1603,15 @@ nonisolated enum UndoContractReplay {
             }
             if let wanted = int(testCase["keptWhatItReplacedLines"]), keptWhatItReplacedLines != wanted {
                 failures.append("stackCases '\(name)': \(keptWhatItReplacedLines) 'undo kept what it replaced' lines, not \(wanted)")
+            }
+            if let wanted = testCase["theShelfAfterEachCall"] as? [String], theShelfAfterEachCall != wanted {
+                failures.append("stackCases '\(name)': the shelf's file after each call was \(theShelfAfterEachCall), not \(wanted)")
+            }
+            if let wanted = string(testCase["theShelfStepCarries"]) {
+                let carried: String = UndoContractKinds.whatTheStepCarries(fold.records[1]?.step)
+                if carried != wanted {
+                    failures.append("stackCases '\(name)': the shelf's step carries \(carried), not \(wanted)")
+                }
             }
             if let wanted = string(testCase["keptWhatItReplacedSays"]), lastKeptWhatItReplacedLine != wanted {
                 failures.append("stackCases '\(name)': the last 'undo kept what it replaced' line is \(lastKeptWhatItReplacedLine ?? "none"), not \(wanted)")

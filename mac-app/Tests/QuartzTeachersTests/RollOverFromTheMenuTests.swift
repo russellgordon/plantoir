@@ -159,6 +159,35 @@ final class RollOverFromTheMenuTests: XCTestCase {
         XCTAssertNil(choice.websiteSent)
     }
 
+    /// The sheet asks the same question the release does (#899 U4c-10,
+    /// the U4 plan's LOW 3): a Netlify record no deploy goes on with a site
+    /// from (it does not parse, or it names no site) pins nothing, so the
+    /// sheet does not offer to keep a website the release would then say is
+    /// not there; a record that names a site pins the section, and one that
+    /// cannot be read at all still does (cannot tell now). MUST FAIL with
+    /// `sectionIsPinned` asking only whether a marker file is on disk.
+    func testTheSheetAndTheReleaseAgreeOnWhetherThereIsAWebsite() throws {
+        let made = try AssistFixture.makeRunner(hasDeployedBefore: false, surface: .menu)
+        defer {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o644],
+                ofItemAtPath: DeployCommand.currentNetlifyRecordURL(forSection: 1, in: made.course.directoryURL).path
+            )
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        let marker: URL = DeployCommand.currentNetlifyRecordURL(forSection: 1, in: made.course.directoryURL)
+        try FileManager.default.createDirectory(at: marker.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let noSite: [String] = ["{}", "[]", "null", "not json", "{\"name\": \"x\"}"]
+        for text in noSite {
+            try text.write(to: marker, atomically: true, encoding: .utf8)
+            XCTAssertFalse(DeployCommand.sectionIsPinned(forSection: 1, in: made.course), "\(text) pins the section")
+        }
+        try "{\"id\": \"last-year\"}".write(to: marker, atomically: true, encoding: .utf8)
+        XCTAssertTrue(DeployCommand.sectionIsPinned(forSection: 1, in: made.course))
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: marker.path)
+        XCTAssertTrue(DeployCommand.sectionIsPinned(forSection: 1, in: made.course), "an unreadable record no longer pins")
+    }
+
     /// The dates line, and the line when they have all passed.
     func testTheDatesLineSaysWhenTheDatesAreOld() throws {
         let made = try AssistFixture.makeSectionNeedingReDating(withMarker: true, surface: .menu, for: self)

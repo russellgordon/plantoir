@@ -65,6 +65,11 @@ enum ReferenceCopier {
 
     // MARK: - Stored properties
 
+    /// The maker of Keep a Copy for Reference's step (#899 U4c-10): the
+    /// sheet that starts it (`KeepACopyForReferenceSheet`), action
+    /// `keepACopyForReference` (U7g's title: Undo Keep a Copy for Reference).
+    nonisolated static let keepACopyMaker: UndoStepMaker = UndoStepMaker(madeBy: "sheet", action: "keepACopyForReference")
+
     /// Things this copy deliberately leaves behind, beyond what an archive
     /// already leaves behind (`CourseArchiver.excludedFromArchives`, which
     /// carries `.merged_output`, `node_modules`, `.git`, the caches and
@@ -264,17 +269,20 @@ enum ReferenceCopier {
         let staged: (made: Made, addOnsLeftBehind: ObsidianAddOns.Found) = try ReferenceCopier.stageTheCopy(
             of: course, into: stagingURL, schoolYear: schoolYear, at: moment
         )
-        // A copy lands by its school year: no placement, written before it
-        // is visible (#572 plan review H2).
-        ReferenceShelfStore.recordArrival(
-            of: folderName, inMadeGroup: nil, coursesDirectoryURL: coursesDirectoryURL
-        )
         do {
-            // The one step that makes it visible, and the only one that has
-            // to be atomic: a rename within `courses/`. Measured: a folder
-            // whose contents carry the lock renames cleanly, and the lock
-            // survives.
-            try fileManager.moveItem(at: stagingURL, to: destinationURL)
+            // The one step that makes it visible (#899 U4c-10): the staged,
+            // locked copy taken in at its place by one rename that never
+            // replaces anything, with its shelf arrival (no group: a copy
+            // lands by its school year, #572 plan review H2), as ONE Undo
+            // step through U4c-9's landing. The live course is only ever
+            // read: its site markers were released in the staged copy.
+            try ReferenceShelfStore.landAsOneStep(
+                stagedAt: stagingURL,
+                folderName: folderName,
+                inMadeGroup: nil,
+                coursesDirectoryURL: coursesDirectoryURL,
+                maker: ReferenceCopier.keepACopyMaker
+            )
         } catch {
             ReferenceStaging.remove(at: stagingURL)
             throw Problem.couldNotCopy(error.localizedDescription)

@@ -770,6 +770,48 @@ nonisolated struct UndoTreeListing: Equatable, Sendable {
     /// `.DS_Store`.
     static let ignoredName: String = ".DS_Store"
 
+    /// The site a preview or deploy build makes inside a course
+    /// (`setup_course.py` leaves it out of backups as "constructed
+    /// output"): Plantoir's, rebuilt at the next build, never a step. Left
+    /// out only at the top of a course's own folder (`Rule.courseFolder`).
+    static let builtSiteName: String = ".merged_output"
+
+    /// What a reading of a folder leaves out besides `.DS_Store` (#899
+    /// U4c-5), decided once from the tree op's path (`forPlace`), so every
+    /// reader of one op's listing (planning, the take-in, the plan's check,
+    /// the swap, recovery) lists the folder the same way. There is no
+    /// default: a reader names the rule it reads by.
+    enum Rule: Equatable, Sendable {
+        /// Every item, as any folder that is not a course's own is listed.
+        case everyItem
+        /// A course's own folder, `courses/<name>`: the built site at its
+        /// top (`builtSiteName`) is never walked, never hashed and holds no
+        /// blob; it goes with the folder when the folder is taken out, as
+        /// `.DS_Store` does. Deeper down the same name is listed.
+        case courseFolder
+
+        // MARK: - Functions
+
+        /// The rule for a tree op at this path inside the working folder:
+        /// a course's own folder is exactly two parts, the first `courses`.
+        static func forPlace(_ relativePath: String) -> Rule {
+            let parts: [Substring] = relativePath.split(separator: "/", omittingEmptySubsequences: false)
+            if parts.count == 2 && parts[0] == "courses" && !parts[1].isEmpty {
+                return .courseFolder
+            }
+            return .everyItem
+        }
+
+        /// Whether an item of this name is left out, at the folder's top or
+        /// deeper down.
+        func leavesOut(_ name: String, atTheTop: Bool) -> Bool {
+            if name == UndoTreeListing.ignoredName {
+                return true
+            }
+            return self == .courseFolder && atTheTop && name == UndoTreeListing.builtSiteName
+        }
+    }
+
     // MARK: - Computed properties
 
     /// The listing's text, in its one order.
@@ -853,6 +895,147 @@ nonisolated struct UndoTreeListing: Equatable, Sendable {
     }
 }
 
+/// What Obsidian writes on its own when a course is opened in it for the
+/// first time (#899 U4c-8a, Russell's ruling of 2026-12-11: a course opened
+/// in Obsidian once with nothing changed stays undoable; a setting the
+/// teacher chose there does not). Measured, never guessed: the mirror of
+/// `contracts/shared-rules.json` → `undo.obsidianFirstOpen`, held equal to it
+/// by `UndoObsidianFirstOpenTests`.
+nonisolated enum UndoObsidianFirstOpen {
+
+    // MARK: - Stored properties
+
+    /// The window layout Obsidian rewrites at every open: any content.
+    static let layoutFile: String = ".obsidian/workspace.json"
+
+    /// For each settings file, the members a bare first open adds, each at
+    /// exactly this value. Every member the file was made with must still
+    /// be there at an equal value.
+    static let addsOnItsOwn: [String: [String: UndoJSON]] = [
+        ".obsidian/core-plugins.json": ["footnotes": .bool(false), "bases": .bool(true)],
+        ".obsidian/appearance.json": ["showRibbon": .bool(true)],
+    ]
+}
+
+/// The made side of a folder a take-out judges (#899 U4c-8a): the listing
+/// it was made with and, for a course's own folder, the made bytes of the
+/// settings files Obsidian may add to on its own (the step's own blobs).
+nonisolated struct UndoMadeTree: Equatable, Sendable {
+
+    // MARK: - Stored properties
+
+    let listing: UndoTreeListing
+
+    /// By path, the made bytes of each file of `UndoObsidianFirstOpen.addsOnItsOwn`
+    /// the listing holds.
+    let settings: [String: Data]
+
+    // MARK: - Functions
+
+    /// The made side of a listing, the settings files' bytes picked out of
+    /// every file's content.
+    static func picking(_ listing: UndoTreeListing, from contents: [String: Data]) -> UndoMadeTree {
+        var settings: [String: Data] = [:]
+        for (path, _) in UndoObsidianFirstOpen.addsOnItsOwn {
+            if let data = contents[path] {
+                settings[path] = data
+            }
+        }
+        return UndoMadeTree(listing: listing, settings: settings)
+    }
+}
+
+nonisolated extension UndoTreeListing {
+
+    // MARK: - Functions
+
+    /// Whether a folder counts as unchanged since it was made, for a
+    /// take-out (#899 U4c-8a). Any folder: its listing is the made one. A
+    /// course's own folder (`Rule.courseFolder`) also when the only
+    /// differences are what Obsidian writes on its own at a first open
+    /// (`UndoObsidianFirstOpen`): the layout file with any content, and each
+    /// settings file holding every member it was made with at an equal value
+    /// plus only the table's members at exactly the table's values. The
+    /// current settings files are read from `folderURL`; nothing else is.
+    static func isAsMade(made: UndoMadeTree, now: UndoTreeReading, folderURL: URL, rule: Rule) -> Bool {
+        guard case .tree(let listing, _) = now else {
+            return false
+        }
+        if listing.sha == made.listing.sha {
+            return true
+        }
+        if rule != .courseFolder {
+            return false
+        }
+        if Set(listing.folders) != Set(made.listing.folders) {
+            return false
+        }
+        if shaByPath(listing.links) != shaByPath(made.listing.links) {
+            return false
+        }
+        let madeFiles: [String: String] = shaByPath(made.listing.files)
+        let nowFiles: [String: String] = shaByPath(listing.files)
+        if Set(madeFiles.keys) != Set(nowFiles.keys) {
+            return false
+        }
+        for (path, madeSha) in madeFiles {
+            guard let nowSha = nowFiles[path] else {
+                return false
+            }
+            if nowSha == madeSha || path == UndoObsidianFirstOpen.layoutFile {
+                continue
+            }
+            guard let addsOnItsOwn = UndoObsidianFirstOpen.addsOnItsOwn[path],
+                  let madeData = made.settings[path],
+                  let nowData = try? Data(contentsOf: folderURL.appendingPathComponent(path)) else {
+                return false
+            }
+            if !holdsOnlyWhatObsidianAdds(addsOnItsOwn, made: madeData, now: nowData) {
+                return false
+            }
+        }
+        return true
+    }
+
+    /// Each item's SHA-256 by its path.
+    private static func shaByPath(_ items: [File]) -> [String: String] {
+        var result: [String: String] = [:]
+        for item in items {
+            result[item.path] = item.sha
+        }
+        return result
+    }
+
+    /// Whether a settings file now holds every member it was made with at
+    /// an equal value, plus only members of `addsOnItsOwn` at exactly their
+    /// values. Both must read as JSON objects, as `editJSON` reads them.
+    private static func holdsOnlyWhatObsidianAdds(_ addsOnItsOwn: [String: UndoJSON], made: Data, now: Data) -> Bool {
+        guard let madeMembers = members(of: made), let nowMembers = members(of: now) else {
+            return false
+        }
+        for (name, madeValue) in madeMembers {
+            guard let nowValue = nowMembers[name], nowValue == madeValue else {
+                return false
+            }
+        }
+        for (name, nowValue) in nowMembers where madeMembers[name] == nil {
+            guard let addedValue = addsOnItsOwn[name], addedValue == nowValue else {
+                return false
+            }
+        }
+        return true
+    }
+
+    /// A file's top-level members, or nil when it is not a JSON object.
+    private static func members(of data: Data) -> [String: UndoJSON]? {
+        guard let object = UndoJSONMember.topLevel(of: data),
+              case .object(let members)? = UndoJSON.from(foundation: object) else {
+            return nil
+        }
+        return members
+    }
+}
+
 /// What is at a folder's place now.
 nonisolated enum UndoTreeReading: Equatable, Sendable {
     case absent
@@ -878,7 +1061,10 @@ nonisolated enum UndoTreeReading: Equatable, Sendable {
     /// will store them); otherwise each file is hashed as it is read, a
     /// megabyte at a time, and nothing is held (the hard review of U2b,
     /// LOW b: a check read the whole tree into memory twice).
-    static func read(at url: URL, keepingContents: Bool = false) -> UndoTreeReading {
+    ///
+    /// `rule` says what is left out besides `.DS_Store` (#899 U4c-5): a
+    /// tree op's reader passes `UndoTreeListing.Rule.forPlace(op's path)`.
+    static func read(at url: URL, rule: UndoTreeListing.Rule, keepingContents: Bool = false) -> UndoTreeReading {
         var information: stat = stat()
         let result: Int32 = url.withUnsafeFileSystemRepresentation { path in
             guard let path else {
@@ -900,7 +1086,7 @@ nonisolated enum UndoTreeReading: Equatable, Sendable {
         var links: [UndoTreeListing.File] = []
         var contents: [String: Data] = [:]
         var couldNotRead: Bool = false
-        if !walk(url, prefix: "", keepingContents: keepingContents, folders: &folders, files: &files, links: &links, contents: &contents, couldNotRead: &couldNotRead) {
+        if !walk(url, prefix: "", rule: rule, keepingContents: keepingContents, folders: &folders, files: &files, links: &links, contents: &contents, couldNotRead: &couldNotRead) {
             return couldNotRead ? .cannotRead : .notATree
         }
         return .tree(UndoTreeListing(folders: folders, files: files, links: links), contents: contents)
@@ -909,6 +1095,7 @@ nonisolated enum UndoTreeReading: Equatable, Sendable {
     private static func walk(
         _ folder: URL,
         prefix: String,
+        rule: UndoTreeListing.Rule,
         keepingContents: Bool,
         folders: inout [String],
         files: inout [UndoTreeListing.File],
@@ -924,8 +1111,9 @@ nonisolated enum UndoTreeReading: Equatable, Sendable {
             // The Finder's own record of a window it opened is not the
             // teacher's work: a folder looked at in the Finder must not
             // become one Undo cannot take back (the hard review of U2b,
-            // LOW b). Never listed, and taken out with the folder.
-            if name == UndoTreeListing.ignoredName {
+            // LOW b). Never listed, and taken out with the folder. So is a
+            // course's built site at its top (#899 U4c-5).
+            if rule.leavesOut(name, atTheTop: prefix.isEmpty) {
                 continue
             }
             let url: URL = folder.appendingPathComponent(name)
@@ -944,7 +1132,7 @@ nonisolated enum UndoTreeReading: Equatable, Sendable {
             let type: mode_t = information.st_mode & S_IFMT
             if type == S_IFDIR {
                 folders.append(path)
-                if !walk(url, prefix: path, keepingContents: keepingContents, folders: &folders, files: &files, links: &links, contents: &contents, couldNotRead: &couldNotRead) {
+                if !walk(url, prefix: path, rule: rule, keepingContents: keepingContents, folders: &folders, files: &files, links: &links, contents: &contents, couldNotRead: &couldNotRead) {
                     return false
                 }
             } else if type == S_IFREG {
@@ -1072,9 +1260,16 @@ nonisolated extension UndoCheck {
     /// on that side, what they would hold once the step's own edits there
     /// are taken back, and `.absent` for the step's own staged files and
     /// kept originals (U4b, opKinds.wholeOps): see `UndoMoveSide.read`.
+    ///
+    /// A TREE present at its place is judged by `UndoTreeListing.isAsMade`
+    /// (#899 U4c-8a): with the list given, a course's own folder that differs
+    /// from its made listing only by what Obsidian writes on its own at a
+    /// first open still counts as present as made. Without the list it is
+    /// judged by its listing alone.
     static func wholeState(
         of op: UndoOp, root: URL, places: UndoExternalPlaces,
-        overridingTo: [String: UndoItem] = [:], overridingFrom: [String: UndoItem] = [:]
+        overridingTo: [String: UndoItem] = [:], overridingFrom: [String: UndoItem] = [:],
+        journal: UndoJournal? = nil
     ) -> UndoOpState {
         switch op.knownKind {
         case .move, .moveApart, .setAside:
@@ -1120,7 +1315,9 @@ nonisolated extension UndoCheck {
             guard let path = op.path, let listingSha = op.listingSha else {
                 return .neither
             }
-            let reading: UndoTreeReading = UndoTreeReading.read(at: root.appendingPathComponent(path))
+            let url: URL = root.appendingPathComponent(path)
+            let rule: UndoTreeListing.Rule = UndoTreeListing.Rule.forPlace(path)
+            let reading: UndoTreeReading = UndoTreeReading.read(at: url, rule: rule)
             let present: Bool
             switch reading {
             case .absent:
@@ -1131,7 +1328,11 @@ nonisolated extension UndoCheck {
                 return .cannotTell
             case .tree(let listing, _):
                 if listing.sha != listingSha {
-                    return .neither
+                    guard rule == .courseFolder, let journal,
+                          let made = UndoCheck.madeTree(listingSha: listingSha, journal: journal),
+                          UndoTreeListing.isAsMade(made: made, now: reading, folderURL: url, rule: rule) else {
+                        return .neither
+                    }
                 }
                 present = true
             }
@@ -1154,6 +1355,37 @@ nonisolated extension UndoCheck {
         default:
             return .neither
         }
+    }
+
+    /// The made side of a tree op from the list (#899 U4c-8a): its listing
+    /// and the made bytes of the settings files Obsidian may add to. Nil
+    /// when the list no longer holds them, so the folder is judged by its
+    /// listing alone.
+    static func madeTree(listingSha: String, journal: UndoJournal) -> UndoMadeTree? {
+        guard let listingData = try? journal.blobContent(sha: listingSha),
+              let listing = UndoTreeListing.parse(listingData), listing.sha == listingSha else {
+            return nil
+        }
+        var settings: [String: Data] = [:]
+        for file in listing.files where UndoObsidianFirstOpen.addsOnItsOwn[file.path] != nil {
+            guard let data = try? journal.blobContent(sha: file.sha) else {
+                return nil
+            }
+            settings[file.path] = data
+        }
+        return UndoMadeTree(listing: listing, settings: settings)
+    }
+
+    /// Whether the folder at `url` is still the one a take-out was planned
+    /// for: as made by `UndoTreeListing.isAsMade` when the made side is
+    /// carried (#899 U4c-8a), else its listing hashes to `listingSha`. Read
+    /// where the folder is now: its place, or its staged name aside.
+    static func isStillToTakeOut(at url: URL, listingSha: String, rule: UndoTreeListing.Rule, made: UndoMadeTree?) -> Bool {
+        let reading: UndoTreeReading = UndoTreeReading.read(at: url, rule: rule)
+        guard let made, made.listing.sha == listingSha else {
+            return reading.listingSha == listingSha
+        }
+        return UndoTreeListing.isAsMade(made: made, now: reading, folderURL: url, rule: rule)
     }
 
     static func externalMatches(_ found: UndoExternalReading, _ expected: UndoJSON?) -> Bool {
@@ -1254,7 +1486,8 @@ nonisolated enum UndoMoveSide: Equatable, Sendable {
                 return (side: .cannotRead, foldersLeftOut: [])
             }
         }
-        switch UndoTreeReading.read(at: url) {
+        // A folder's move lists every item, at any place.
+        switch UndoTreeReading.read(at: url, rule: .everyItem) {
         case .absent:
             return (side: .free, foldersLeftOut: [])
         case .notATree:
