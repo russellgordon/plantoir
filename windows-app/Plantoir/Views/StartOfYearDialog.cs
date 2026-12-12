@@ -92,7 +92,7 @@ public static class StartOfYearDialog
                 // (AssistWorkspace.PrepareForStartOfYear), so nothing escapes
                 // the handler (2b's review, LOW 3).
                 var deferral = args.GetDeferral();
-                dialog.IsPrimaryButtonEnabled = false;
+                DialogButtons.EnablePrimary(dialog, false);
                 goIsRunning = true;
                 CancelIsEnabled(dialog, false);
                 ShowThatGoIsWorking(dialog);
@@ -111,7 +111,7 @@ public static class StartOfYearDialog
                 {
                     goIsRunning = false;
                     CancelIsEnabled(dialog, true);
-                    if (offer is null) dialog.IsPrimaryButtonEnabled = true;
+                    if (offer is null) DialogButtons.EnablePrimary(dialog, true);
                     deferral.Complete();
                 }
                 return;
