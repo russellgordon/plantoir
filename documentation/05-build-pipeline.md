@@ -4750,6 +4750,16 @@ reaches `main()`, so no node server is left behind. Pinned by
     harness that starts Python with SIGINT ignored — any `&` job in a
     non-interactive shell — shows the danger: wrangler leaves with 0 and the
     leg reads as published. Restore `default_int_handler` in such a harness.)
+    **Since wrangler 4.159.0** (#1066 pins 4.171.1) its changelog says signal
+    exits give the shell's conventional status: 130 on SIGINT, which the
+    guard above already reads as a Cancel, and 143 on SIGTERM, which it does
+    not (read in the changelog, not measured). Neither app decides a Cancel
+    by the status. The Mac's Cancel (`ScriptRunner.cancelByUser`) and
+    Windows' (`ScriptRunner.CancelByUser`) set their stop flags before they
+    send the `^C`, and every outcome reads those flags first. The Mac's
+    two-second fallback, `terminate()`, sends SIGTERM to the host-side
+    `deploy.sh`, not to wrangler in the container. Windows' fallback kills
+    the process tree with TerminateProcess, which is no signal at all.
   - **A Cancel during the upload stops the upload.** Until the #259 fix round
     it did not: the uploads ran in a `with ThreadPoolExecutor` block, and
     leaving that block on the `KeyboardInterrupt` waits for the executor to
