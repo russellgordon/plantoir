@@ -13,6 +13,48 @@ import Observation
 @Observable
 class NewCourseCreator {
 
+    // MARK: - Types
+
+    /// A staged folder claimed for one run of setup (#899, U4c-7).
+    struct StagedRun: Equatable {
+
+        // MARK: - Stored properties
+
+        /// The name the claim was taken under.
+        let claimName: String
+
+        /// The hidden folder setup builds the course in.
+        let stagingURL: URL
+
+        /// The working folder's `courses` folder.
+        let coursesDirectoryURL: URL
+
+        // MARK: - Computed properties
+
+        /// The staged folder's name, as setup is told it.
+        var stagingName: String {
+            return stagingURL.lastPathComponent
+        }
+    }
+
+    /// What came of getting a staged folder ready for a run.
+    enum Preparation: Equatable {
+        case ready(StagedRun)
+        /// Not started, for the reason the teacher is told.
+        case refused(String)
+    }
+
+    /// What came of a run once it ended.
+    enum Finished: Equatable {
+        /// The course is at `courses/<code>`, as one step.
+        case landed(String)
+        /// The run failed, was stopped, or named no course: nothing was made.
+        case notLanded
+        /// The run finished but the course could not be put at its place,
+        /// for the reason the teacher is told.
+        case refused(String)
+    }
+
     // MARK: - Stored properties
 
     let runner: ScriptRunner = ScriptRunner()
@@ -326,6 +368,23 @@ class NewCourseCreator {
             return nil
         }
         return family.label
+    }
+
+    static func prepareTheStagedCourse(
+        configuration: [String: Any], courseCode: String, coursesDirectoryURL: URL
+    ) -> Preparation {
+        return .refused("")
+    }
+
+    static func claimForTheExample(coursesDirectoryURL: URL) -> Preparation {
+        return .refused("")
+    }
+
+    static func finishTheRun(
+        _ run: StagedRun, setupSucceeded: Bool, wasStopped: Bool, landsAs courseCode: String?,
+        action: String, trailLine: (String) -> String
+    ) -> Finished {
+        return .notLanded
     }
 
     /// Reads the installed example's code out of the output.
