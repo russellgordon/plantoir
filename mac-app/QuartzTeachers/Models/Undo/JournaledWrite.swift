@@ -147,6 +147,12 @@ nonisolated enum JournaledWriteOutcome: Equatable, Sendable {
     /// offered, nothing written over the file (#899, fix round one).
     case notMade(seq: Int)
 
+    /// A `trash` step only (#899 U5a): the trash call moved the file, the
+    /// step could not be recorded, and the file could not be put back where
+    /// it was. It is in the Trash at `resultingPath` with no step for it on
+    /// the list; nothing else was changed.
+    case inTheTrashWithoutAStep(resultingPath: String)
+
     /// Nothing to change.
     case changedNothing
 

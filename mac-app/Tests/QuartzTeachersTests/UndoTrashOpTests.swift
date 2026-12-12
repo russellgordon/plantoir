@@ -159,6 +159,19 @@ final class UndoTrashOpTests: XCTestCase {
         XCTAssertEqual(journal.undoNewest(), .nothingToUndo)
     }
 
+    /// (6b) The trash call moved the file, the step cannot be recorded, and
+    /// the file cannot be put back (another file came to the path at that
+    /// moment): the caller hears that the file is in the Trash with no step
+    /// for it, never "nothing changed". Both files are left as they are.
+    func testAFileThatCannotBePutBackIsSaidToBeInTheTrash() throws {
+        try makeTheBackup()
+        let racing: UndoTrashThenANewFileAtThePath = UndoTrashThenANewFileAtThePath(folder: trashFolder)
+        XCTAssertEqual(try trashTheBackup(through: racing), .inTheTrashWithoutAStep(resultingPath: trashedURL.path))
+        XCTAssertEqual(try Data(contentsOf: trashedURL), UndoTrashOpTests.backupBytes)
+        XCTAssertEqual(try String(contentsOf: backupURL, encoding: .utf8), "a new backup\n")
+        XCTAssertEqual(journal.undoNewest(), .nothingToUndo)
+    }
+
     /// The format: `trash` is a kind this version knows, with an absolute
     /// `resultingPath` and an identity; without either it is unreadable.
     func testTrashIsAKnownKind() throws {
@@ -300,6 +313,23 @@ nonisolated final class UndoCountingTrash: UndoTrashing, @unchecked Sendable {
     func moveToTrash(_ url: URL) throws -> URL {
         calls.append(url)
         return try fixture.moveToTrash(url)
+    }
+}
+
+/// The fixture Trash, after which another file is written at the path the
+/// file left: the step cannot be recorded and the file cannot go back.
+nonisolated struct UndoTrashThenANewFileAtThePath: UndoTrashing {
+
+    // MARK: - Stored properties
+
+    let folder: URL
+
+    // MARK: - Functions
+
+    func moveToTrash(_ url: URL) throws -> URL {
+        let resulting: URL = try UndoFixtureTrash(folder: folder).moveToTrash(url)
+        try Data("a new backup\n".utf8).write(to: url)
+        return resulting
     }
 }
 
