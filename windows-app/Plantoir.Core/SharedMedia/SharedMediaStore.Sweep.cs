@@ -202,7 +202,7 @@ public sealed partial class SharedMediaStore
         int deleted = 0;
         foreach (string relativePath in decision.EntriesToDelete)
         {
-            if (DeleteFile(Path.Combine(FilesFolder, relativePath.Replace('/', Path.DirectorySeparatorChar))))
+            if (RemoveDecidedFile(Path.Combine(FilesFolder, relativePath.Replace('/', Path.DirectorySeparatorChar))))
             {
                 deleted += 1;
             }
@@ -224,7 +224,7 @@ public sealed partial class SharedMediaStore
         foreach (string fileName in decision.ListFilesToRemove)
         {
             // "lists/…" or "pending/…", inside the store.
-            if (DeleteFile(Path.Combine(StoreFolder, fileName.Replace('/', Path.DirectorySeparatorChar))))
+            if (RemoveDecidedFile(Path.Combine(StoreFolder, fileName.Replace('/', Path.DirectorySeparatorChar))))
             {
                 removed += 1;
             }
@@ -232,7 +232,7 @@ public sealed partial class SharedMediaStore
         int leftoversRemoved = 0;
         foreach (string path in decision.LeftoversToRemove)
         {
-            if (DeleteLeftover(Path.Combine(CoursesFolder, path.Replace('/', Path.DirectorySeparatorChar))))
+            if (RemoveDecidedLeftover(Path.Combine(CoursesFolder, path.Replace('/', Path.DirectorySeparatorChar))))
             {
                 leftoversRemoved += 1;
             }
@@ -550,7 +550,7 @@ public sealed partial class SharedMediaStore
     /// Deletes one file the rule decided, clearing a read-only attribute first only when
     /// one is set; true when it is gone. A delete that fails is not counted and stops nothing.
     /// </summary>
-    private static bool DeleteFile(string path)
+    private static bool RemoveDecidedFile(string path)
     {
         try
         {
@@ -573,11 +573,11 @@ public sealed partial class SharedMediaStore
     }
 
     /// <summary>A crash's leftover the rule decided: a file, or a folder another computer's writer left (the mac's <c>removeItem</c>).</summary>
-    private static bool DeleteLeftover(string path)
+    private static bool RemoveDecidedLeftover(string path)
     {
         if (!Directory.Exists(path))
         {
-            return DeleteFile(path);
+            return RemoveDecidedFile(path);
         }
         try
         {
