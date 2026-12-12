@@ -96,6 +96,10 @@ public static class StartOfYearDialog
                 goIsRunning = true;
                 CancelIsEnabled(dialog, false);
                 ShowThatGoIsWorking(dialog);
+                // The last window's close waits for this mark to end (#912 C),
+                // as it waits for a Rename folder's swap: it covers exactly
+                // the time goIsRunning is true.
+                IDisposable goingMark = StartOfYearGoing.Begin();
                 try
                 {
                     (string? Said, StartOfYearStoppedPartWay? Stop) gone = await Task.Run(() => GoAndSayWhereItStopped(folder, course, section, workspace, proposal));
@@ -109,6 +113,7 @@ public static class StartOfYearDialog
                 }
                 finally
                 {
+                    goingMark.Dispose();
                     goIsRunning = false;
                     CancelIsEnabled(dialog, true);
                     if (offer is null) DialogButtons.EnablePrimary(dialog, true);
@@ -229,6 +234,10 @@ public static class StartOfYearDialog
     private static (string? Said, StartOfYearStoppedPartWay? Stop) GoAndSayWhereItStopped(string folder, Course course, int section,
                                                                                          AssistWorkspace workspace, StartOfYearProposal proposal)
     {
+#if DEBUG
+        // A UI test's (#912 C): Go holds here, its mark begun, before it changes anything.
+        StartOfYearGoing.HoldForTests();
+#endif
         string? said = Go(folder, course, section, workspace, proposal, out StartOfYearStoppedPartWay? stop);
         return (said, stop);
     }
