@@ -170,7 +170,7 @@ class BuildReadsSettingsOnceTests(unittest.TestCase):
             'config_file = course_dir / "course_config.json"',
             "if not config_file.exists():",
             "build_settings = BuildSettings.read_from(config_file)",
-            "build_settings = preflight_the_build_settings(course_dir, section_dir, config_file, build_settings)",
+            "build_settings = preflight_the_build_settings(course_dir, section_dir, config_file, build_settings, report_changes=report_preflight_changes)",
         ]
         self.assertEqual(uses_of_the_path, allowed)
         self.assertNotIn("reference_course.is_reference(", source)

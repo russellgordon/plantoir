@@ -10,6 +10,7 @@ except ImportError:
 import subprocess
 import signal
 import html
+import hashlib
 import json
 import re
 import unicodedata
@@ -5366,6 +5367,51 @@ def _get_excluded_note_config() -> tuple[str, str, str]:
         return start, end, body
 
 
+def _read_index_page(file_path: Path):
+    """The bytes of an index.md and its text as `Path.read_text` gives it
+    (UTF-8, universal newlines). The bytes are what a preview that reports
+    rather than writes hashes (#899 U4d-4); the text is what both note rules
+    start from. Raises as `read_text` did."""
+    data = file_path.read_bytes()
+    text = data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+    return data, text
+
+
+def _text_with_sentinel_note(text: str, start: str, end: str, body: str):
+    """The text an index.md would have with the sentinel note in place, or
+    None when it already has exactly that note (nothing to write). The one
+    rule `_apply_sentinel_note` writes from and a reporting preflight reports
+    from (#899 U4d-4)."""
+    block = f"{start}\n{body}\n{end}"
+
+    if start in text and end in text:
+        pattern = re.compile(re.escape(start) + r".*?" + re.escape(end), re.DOTALL)
+        new_text = pattern.sub(block, text)
+        if new_text == text:
+            return None
+        return new_text
+    fm_match = re.match(r"^---\s*\n.*?\n---\s*\n?", text, re.DOTALL)
+    if fm_match:
+        fm_end = fm_match.end()
+        rest = text[fm_end:]
+        return text[:fm_end] + block + "\n\n" + rest.lstrip("\n")
+    return block + "\n\n" + text
+
+
+def _text_without_sentinel_note(text: str, start: str, end: str):
+    """The text an index.md would have with the sentinel note taken out, or
+    None when it has none (nothing to write). The one rule
+    `_remove_sentinel_note` writes from and a reporting preflight reports
+    from (#899 U4d-4)."""
+    if start not in text or end not in text:
+        return None
+    pattern = re.compile(re.escape(start) + r".*?" + re.escape(end) + r"\s*\n?", re.DOTALL)
+    new_text = pattern.sub("", text)
+    if new_text == text:
+        return None
+    return new_text
+
+
 def _apply_sentinel_note(file_path: Path, start: str, end: str, body: str):
     """
     Write or update the sentinel-delimited note in an existing index.md in the vault.
@@ -5375,26 +5421,14 @@ def _apply_sentinel_note(file_path: Path, start: str, end: str, body: str):
     if not file_path.exists():
         return
     try:
-        text = file_path.read_text(encoding="utf-8")
+        _, text = _read_index_page(file_path)
     except Exception as e:
         print(f"⚠️ Could not read {file_path} to apply exclusion note: {e}")
         return
 
-    block = f"{start}\n{body}\n{end}"
-
-    if start in text and end in text:
-        pattern = re.compile(re.escape(start) + r".*?" + re.escape(end), re.DOTALL)
-        new_text = pattern.sub(block, text)
-        if new_text == text:
-            return
-    else:
-        fm_match = re.match(r"^---\s*\n.*?\n---\s*\n?", text, re.DOTALL)
-        if fm_match:
-            fm_end = fm_match.end()
-            rest = text[fm_end:]
-            new_text = text[:fm_end] + block + "\n\n" + rest.lstrip("\n")
-        else:
-            new_text = block + "\n\n" + text
+    new_text = _text_with_sentinel_note(text, start, end, body)
+    if new_text is None:
+        return
 
     try:
         file_path.write_text(new_text, encoding="utf-8")
@@ -5411,22 +5445,47 @@ def _remove_sentinel_note(file_path: Path, start: str, end: str):
     if not file_path.exists():
         return
     try:
-        text = file_path.read_text(encoding="utf-8")
+        _, text = _read_index_page(file_path)
     except Exception as e:
         print(f"⚠️ Could not read {file_path} to remove exclusion note: {e}")
         return
 
-    if start not in text or end not in text:
-        return
-
-    pattern = re.compile(re.escape(start) + r".*?" + re.escape(end) + r"\s*\n?", re.DOTALL)
-    new_text = pattern.sub("", text)
-    if new_text != text:
+    new_text = _text_without_sentinel_note(text, start, end)
+    if new_text is not None:
         try:
             file_path.write_text(new_text, encoding="utf-8")
             print(f"📝 Removed exclusion note from {file_path}")
         except Exception as e:
             print(f"⚠️ Could not update {file_path} after removing exclusion note: {e}")
+
+
+def _report_sentinel_note(file_path: Path, course_dir: Path, start: str, end: str,
+                          body, report: dict):
+    """What `_apply_sentinel_note` (a body given) or `_remove_sentinel_note`
+    (body None) would write to `file_path`, added to `report["pages"]`
+    instead of written (#899 U4d-4): the page's path inside the course, the
+    SHA-256 of the bytes read and the full text. Nothing to change, nothing
+    added. A page that cannot be read is skipped with the same line the
+    writing version prints."""
+    if not file_path.exists():
+        return
+    try:
+        data, text = _read_index_page(file_path)
+    except Exception as e:
+        doing = "apply" if body is not None else "remove"
+        print(f"⚠️ Could not read {file_path} to {doing} exclusion note: {e}")
+        return
+    if body is not None:
+        new_text = _text_with_sentinel_note(text, start, end, body)
+    else:
+        new_text = _text_without_sentinel_note(text, start, end)
+    if new_text is None:
+        return
+    report.setdefault("pages", []).append({
+        "path": file_path.relative_to(course_dir).as_posix(),
+        "readSha": hashlib.sha256(data).hexdigest(),
+        "text": new_text,
+    })
 
 
 def _strip_sentinels(text: str, start: str, end: str) -> str:
@@ -8138,6 +8197,42 @@ def _atomic_write_json_with_backup(path: Path, data: dict):
             pass
         return False
 
+# The members preflight may write (#899 U4d-4), in the order it sets them.
+_PREFLIGHT_MEMBERS = ("shared_folders", "shared_files", "per_section_folders",
+                      "per_section_files", "expandable")
+
+
+def _settings_changes(config_bytes_when_read: bytes, before: dict, after: dict) -> dict:
+    """What preflight's write of `after` over the file read as `before` would
+    change (#899 U4d-4): the SHA-256 of the bytes read and, for each member
+    it writes whose value differs, `before` and `after`. A member the file
+    did not have is `"absentBefore": true` with no `before`, never null:
+    a hand-edited file may hold a real null."""
+    members = {}
+    for key in _PREFLIGHT_MEMBERS:
+        if key not in after:
+            continue
+        if key not in before:
+            members[key] = {"absentBefore": True, "after": after[key]}
+        elif before[key] != after[key]:
+            members[key] = {"before": before[key], "after": after[key]}
+    return {"readSha": hashlib.sha256(config_bytes_when_read).hexdigest(), "members": members}
+
+
+def _sync_sentinel_note(idx_file: Path, excluded: bool, course_dir: Path,
+                        start: str, end: str, body: str, report):
+    """Puts in (an excluded folder) or takes out (any other) the excluded-
+    folder note of one index.md, or, with a report (#899 U4d-4), adds what
+    it would write to the report and writes nothing."""
+    if report is not None:
+        _report_sentinel_note(idx_file, course_dir, start, end, body if excluded else None, report)
+        return
+    if excluded:
+        _apply_sentinel_note(idx_file, start, end, body)
+    else:
+        _remove_sentinel_note(idx_file, start, end)
+
+
 def _dropping_excluded_items(cfg: dict) -> dict:
     """
     A configuration with every excluded name taken out of the copy lists.
@@ -8262,23 +8357,47 @@ def preflight_update_course_config(course_dir: Path, section_dir: Path, config_p
     return settings.config
 
 
+PREFLIGHT_CHANGES_MARKER = "PLANTOIR-PREFLIGHT-CHANGES"
+
+
 def preflight_the_build_settings(course_dir: Path, section_dir: Path, config_path: Path,
-                                 settings: BuildSettings) -> BuildSettings:
+                                 settings: BuildSettings,
+                                 report_changes: bool = False) -> BuildSettings:
     """Preflight that starts from the build's own reading rather than opening
     the file again, and returns the reading every later step uses (#999).
-    A preflight that cannot run hands back the reading it was given."""
-    after = _preflight(course_dir, section_dir, config_path, settings.file_bytes, 0)
+    A preflight that cannot run hands back the reading it was given.
+
+    With `report_changes` (`--report-preflight-changes`, #899 U4d-4) it
+    writes NOTHING inside the course: not course_config.json, not its
+    backup, not an excluded-folder note. It builds with exactly the settings
+    its write would have produced, and prints one line,
+    `PLANTOIR-PREFLIGHT-CHANGES <json>`, naming every change it would have
+    made, for the app to make as one step of its own (row 5). No change, no
+    line. Without it every run is as before (Windows and a deploy's build
+    never pass it)."""
+    report = {} if report_changes else None
+    after = _preflight(course_dir, section_dir, config_path, settings.file_bytes, 0, report)
+    if report:
+        print(PREFLIGHT_CHANGES_MARKER + " "
+              + json.dumps(report, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
     if after is None:
         return settings
     return after
 
 
 def _preflight(course_dir: Path, section_dir: Path, config_path: Path,
-               config_bytes_given, _attempt: int):
+               config_bytes_given, _attempt: int, report=None):
     """Discover new items and append them to course_config.json. Return the
     BuildSettings it ends with, or None when the settings could not be read.
     Also: any newly discovered folders are added to the expandable list.
     Also: any newly discovered folders are added to the expandable list.
+
+    `report`: None writes as below. A dict (#899 U4d-4) writes nothing and
+    instead fills it with every change the writes would have made: "config"
+    (the read bytes' SHA-256 and each top-level member changed, before and
+    after) and "pages" (each index.md note change, by path inside the
+    course, with the read bytes' SHA-256 and the full text). Nothing is
+    written, so there is no compare-and-swap and no retry: it reads once.
 
     It NEVER changes `hidden` (issue #265, 2026-09-24). It used to take a
     newly discovered folder OUT of `hidden` and write the list back — so a
@@ -8431,10 +8550,8 @@ def _preflight(course_dir: Path, section_dir: Path, config_path: Path,
                 if item.is_dir() and not _is_hidden(item.name) and not _is_section_folder(item.name) and not _is_media_name(item.name) and item.name not in _IGNORED_SHARED_FOLDERS:
                     idx_file = item / "index.md"
                     if idx_file.exists():
-                        if item.name in excluded_shared:
-                            _apply_sentinel_note(idx_file, start_sentinel, end_sentinel, note_body)
-                        else:
-                            _remove_sentinel_note(idx_file, start_sentinel, end_sentinel)
+                        _sync_sentinel_note(idx_file, item.name in excluded_shared, course_dir,
+                                            start_sentinel, end_sentinel, note_body, report)
 
             for sec_item in course_dir.iterdir():
                 if sec_item.is_dir() and _is_section_folder(sec_item.name):
@@ -8442,10 +8559,8 @@ def _preflight(course_dir: Path, section_dir: Path, config_path: Path,
                         if item.is_dir() and not _is_hidden(item.name) and not _is_media_name(item.name):
                             idx_file = item / "index.md"
                             if idx_file.exists():
-                                if item.name in excluded_per_section:
-                                    _apply_sentinel_note(idx_file, start_sentinel, end_sentinel, note_body)
-                                else:
-                                    _remove_sentinel_note(idx_file, start_sentinel, end_sentinel)
+                                _sync_sentinel_note(idx_file, item.name in excluded_per_section, course_dir,
+                                                    start_sentinel, end_sentinel, note_body, report)
     except Exception as e:
         print(f"⚠️ Could not synchronize excluded folder notes: {e}")
 
@@ -8455,12 +8570,18 @@ def _preflight(course_dir: Path, section_dir: Path, config_path: Path,
     print(f"📌 Auto-discovered per-section files: {allowed_disc_sec_files or '—'}")
 
     if any([added_sf, added_sfi, added_psf, added_psfi, expandable_changed, reconciled_changed]):
+        cfg_as_read = dict(cfg)
         cfg["shared_folders"] = shared_folders
         cfg["shared_files"] = shared_files
         cfg["per_section_folders"] = per_section_folders
         cfg["per_section_files"] = per_section_files
         if expandable_changed:
             cfg["expandable"] = expandable_list
+        if report is not None:
+            # Writes nothing (#899 U4d-4): the settings this build goes on
+            # with are exactly what the write below would have left.
+            report["config"] = _settings_changes(config_bytes_when_read, cfg_as_read, cfg)
+            return BuildSettings.from_config(cfg)
         # Compare-and-swap: only write if nothing else has written since the
         # read at the top. See this function's docstring for what used to be
         # lost.
@@ -10688,6 +10809,7 @@ def build_section_site(
     build_only: bool,       # NEW: if True, do a single static build; if False (default), preview (serve) without extra build
 
     port: int = 8081,
+    report_preflight_changes: bool = False,
 ):
     # A serving run claims its address before it builds anything, and stops
     # in words if another live preview holds it (#835). In the builder only:
@@ -10799,7 +10921,7 @@ def build_section_site(
             how_i_teach_dropped_places.append(how_i_teach.place_in_the_course(str(name), section_name))
 
     print("\n🔎 Preflight: discovering new shared and per-section items...")
-    build_settings = preflight_the_build_settings(course_dir, section_dir, config_file, build_settings)
+    build_settings = preflight_the_build_settings(course_dir, section_dir, config_file, build_settings, report_changes=report_preflight_changes)
     config = build_settings.config
     # ========================================================================
 
@@ -11625,6 +11747,11 @@ def main():
     # NEW: default is preview; this flag switches to a plain static build
     parser.add_argument("--build-only", action="store_true", help="Build the static site only (no preview server)")
     parser.add_argument("--port", type=int, default=8081, help="Port for the preview server (default 8081)")
+    # #899 U4d-4: preflight writes nothing inside the course and prints one
+    # PLANTOIR-PREFLIGHT-CHANGES line instead; the app makes the change as a
+    # step. Passed only by preview.sh when the Mac app asks for it.
+    parser.add_argument("--report-preflight-changes", action="store_true",
+                        help="Write no settings change or folder note; print what would change instead")
     parser.add_argument("--host-os", choices=["windows","mac","linux","unknown"], default="unknown", help="Host OS passed by preview.sh/preview.ps1")
     args = parser.parse_args()
     _HOST_OS = getattr(args, 'host_os', 'unknown')
@@ -11638,6 +11765,7 @@ def main():
             full_rebuild=args.full_rebuild,
             build_only=args.build_only,
             port=args.port,
+            report_preflight_changes=args.report_preflight_changes,
         )
     except KeyboardInterrupt:
         # Stop in the app (the ^C it types into the console) and Ctrl-C at a
