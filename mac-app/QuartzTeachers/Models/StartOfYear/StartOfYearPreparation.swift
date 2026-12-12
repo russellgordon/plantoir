@@ -181,6 +181,15 @@ enum StartOfYearPreparation {
             noteNotDone("backupFailed", course: course, section: sectionNumber)
             return .refused(StartOfYearWording.backupFailed(course: course.displayCode))
         }
+        // 2b. From here a quit waits for this Go to finish (#912 pm-7), as
+        // it waits for a Rename folder's swap: nothing is asked, and the
+        // sheet's wheel keeps turning. While the copy is still being saved,
+        // the quit asks about the copy instead, as it does for every copy.
+        // Ended on every way out.
+        CourseActivity.beginStartOfYearRun()
+        defer {
+            CourseActivity.endStartOfYearRun()
+        }
         await whenTheCopyIsSaved()
 
         // 2a. The zip runs off the main actor (#351) and can take a minute:
