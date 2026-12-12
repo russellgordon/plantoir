@@ -485,7 +485,6 @@ internal static class NamedGapLedger
     // The same hold, brought up to dev 39d83a0a7 (2026-11-18): stack 14's #901 piece 901a and #952.
     // #873 re-cut (2026-12-07): one reason per piece that owns the rest of restoreWholeCourse.
     private const string Reason873R5wNoAssistantSafetyCopy = "the assistant window's form of the held-file sentence: no assistant tool on Windows makes a safety copy of a whole course before a restore (873-R5w searched Assist and the assistant window; Get Ready's Restore Course is the app's own restore and shows the app's alert), so there is nowhere on Windows that says it yet";
-    private const string Reason912SmallBackupRestore = "a small backup, whose Media must be put back before anything moves (backups.sharedMedia), is #912's piece of v2.0.0: until it lands Windows makes no small backup and its restore reads no marker, so this replay lays none";
     // The mac's #785 MP2 (2026-12-08): a backup that will not unpack has its own alert.
     private const string Reason912BackupWillNotUnpack = "a restore from Restore or Restore Section refused because the backup file will not unpack (damaged, or not finished downloading) says This backup could not be opened. over Russell's approved message (the mac's #785 MP2, ruling 9 of 2026-12-07); telling the unpacker's failure apart from the restore's other refusals is #912's piece of v2.0.0, with the rest of the backups the mac's #785 changed, so until it lands Windows' restore says that refusal as its other refusals are said";
     private const string Reason901 = "a built site that leaves off the course's files no published page uses, with its trail line and the build that stops at the follow limit (the mac's #901 piece 901a, shared code in build_site.py and site_files.py), is #901's piece of v2.0.0 to check and finish on Windows; until it lands this app records no 'site leaves off files' line and explains no follow-limit stop (the raw output is shown, the contract's honest fallback)";
@@ -722,13 +721,7 @@ internal static class NamedGapLedger
         Owed(CredentialRequestsSaidDifferently, 921, V200, Reason921NetlifyStep, "netlifyToken"),
 
         // #873 re-cut (2026-12-07): the whole-course restore's fault cases and sentences, held by the piece that owns each.
-        // The #873 integration tree (2026-12-07): dev's 785b-6b brought a reasonCases row for
-        // the unpacker's own words and 785b-6b's two sentences for pictures not put back;
-        // Windows unpacks no small backup and puts no picture back until #912.
-        Owed(RestoreWholeCourseReasonCases, 912, V200, Reason912SmallBackupRestore,
-             "the unpacker's own words, which name the backup's file, are not shown"),
-        Owed(RestoreWholeCourseWording, 912, V200, Reason912SmallBackupRestore,
-             "picturesNotPutBack", "onePictureNotPutBack"),
+        // The unpacker's own words and the pictures not put back landed with #912 W8b: none is held open.
         // The mac's #785 MP2 (2026-12-08): the alert for a backup that will not unpack.
         Owed(RestoreWholeCourseWording, 912, V200, Reason912BackupWillNotUnpack,
              "backupCouldNotBeOpenedTitle", "backupCouldNotBeOpened"),

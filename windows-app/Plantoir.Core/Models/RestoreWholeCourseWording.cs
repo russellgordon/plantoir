@@ -136,6 +136,12 @@ public static class RestoreWholeCourseWording
         return sentences.Count == 0 ? null : string.Join("\n\n", sentences);
     }
 
+    /// <summary>Seam for #912 W8b's tests (the product lands in the next commit).</summary>
+    public static string OnePictureNotPutBack(string picture) => "";
+
+    /// <summary>Seam for #912 W8b's tests (the product lands in the next commit).</summary>
+    public static string PicturesNotPutBack(IReadOnlyList<string> paths) => "";
+
     /// <summary><c>confirmArchived</c>: the whole-course question's last paragraph before "This backup is kept." when the course is archived first.</summary>
     public static string ConfirmArchived =>
         "Nothing is lost, though: the version you have right now moves to Archived, at the bottom of the sidebar, where you can get it back.";

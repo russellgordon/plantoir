@@ -211,6 +211,51 @@ public class RestoreWholeCourseContractTests : IDisposable
         Assert.Equal(Kept("keptWhatWasInTheFolder", KeptWhole) + "\n\n" + Kept("keptWhatTheArchiveMayNotHold", KeptSome),
             RestoreWholeCourseWording.WhatWasKept(new RestoreSwap.Restored(3, false, KeptWhole, KeptSome), Code));
 
+    // ---- The pictures a restore could not put back (#912 W8b, the mac's 785b-6b and 5b0)
+
+    private const string DiagramPath = "Media/diagram.png";
+    private const string GraphPath = "Media/unit 2/graph.png";
+
+    /// <summary>The mac's <c>RestoreWholeCourseContractTests</c> 565 to 585: one picture in the singular, several joined as a short list is said, each inside Media and quoted.</summary>
+    [Fact]
+    public void ThePicturesNotPutBackAreTheContractsSentences()
+    {
+        string one = Wording["onePictureNotPutBack"]!.GetValue<string>();
+        string several = Wording["picturesNotPutBack"]!.GetValue<string>();
+        Assert.Equal(one.Replace("{PICTURE}", "\"unit 2/graph.png\""),
+            RestoreWholeCourseWording.PicturesNotPutBack([GraphPath]));
+        Assert.Equal(several.Replace("{PICTURES}", "\"diagram.png\", \"unit 2/graph.png\" and \"c.png\""),
+            RestoreWholeCourseWording.PicturesNotPutBack([DiagramPath, GraphPath, "Media/c.png"]));
+        foreach (string template in new[] { one, several })
+            foreach (string mechanism in new[] { "store", "shared", "checksum", "list", "sweep" })
+                Assert.DoesNotContain(mechanism, template, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The pictures' sentence comes last, after a blank line; alone, it is still said, so the restored alert is shown for it.</summary>
+    [Fact]
+    public void WhatWasKeptSaysThePicturesLast()
+    {
+        var both = new RestoreSwap.Restored(3, false, KeptWhole, KeptSome) { PicturesNotPutBack = [DiagramPath, GraphPath] };
+        Assert.Equal(Kept("keptWhatWasInTheFolder", KeptWhole) + "\n\n" + Kept("keptWhatTheArchiveMayNotHold", KeptSome) + "\n\n"
+                + RestoreWholeCourseWording.PicturesNotPutBack([DiagramPath, GraphPath]),
+            RestoreWholeCourseWording.WhatWasKept(both, Code));
+        var onePicture = new RestoreSwap.Restored(3, false, null, null) { PicturesNotPutBack = [GraphPath] };
+        Assert.Equal(Wording["onePictureNotPutBack"]!.GetValue<string>().Replace("{PICTURE}", "\"unit 2/graph.png\""),
+            RestoreWholeCourseWording.WhatWasKept(onePicture, Code));
+    }
+
+    /// <summary>A guard, green on the base: every picture put back and nothing kept says nothing (the mac's <c>testAllPicturesPutBackSaysNothingAboutPictures</c>).</summary>
+    [Fact]
+    public void AllPicturesPutBackSaysNothingAboutPictures() =>
+        Assert.Null(RestoreWholeCourseWording.WhatWasKept(new RestoreSwap.Restored(3, false, null, null) { PicturesNotPutBack = [] }, Code));
+
+    private const string UnpackerRow = "the unpacker's own words, which name the backup's file, are not shown";
+
+    [Fact]
+    public void ReasonWhenTheUnpackerFailsIsTheContracts() =>
+        Assert.Equal(ReasonCases.First(node => node!["name"]!.GetValue<string>() == UnpackerRow)!["reason"]!.GetValue<string>(),
+            RestoreSwap.ReasonWhenTheUnpackerFails);
+
     // ---- The whole-course question's last paragraph (873-9b, the mac's wholeCourseRestoreConfirmation(for:))
 
     // ---- Files a cut-short restore set aside, in Russell's approved words (#873 R2w, ruling 2 and its two answers)
@@ -523,6 +568,8 @@ public class RestoreWholeCourseContractTests : IDisposable
         said.UnionWith(["setAsideFilesKeptCourseUnknown", "setAsideFilesKeptBeforeARestore"]);
         // The title of the alert a restore that worked shows when it kept files (873-9a, RestoredTitleIsTheContracts).
         said.Add("restoredTitle");
+        // The pictures a restore could not put back, last in that alert (#912 W8b, ThePicturesNotPutBackAreTheContractsSentences).
+        said.UnionWith(["picturesNotPutBack", "onePictureNotPutBack"]);
         // The likely cause, once at the end of the next reading's alert (#873 R1w, DidNotFinishCauseIsTheContracts).
         said.Add("didNotFinishCause");
         // The title of the alert at the next reading (#873-9c, DidNotFinishTitleIsTheContracts).
@@ -603,6 +650,16 @@ public class RestoreWholeCourseContractTests : IDisposable
         JsonObject row = ReasonCases.First(node => node!["name"]!.GetValue<string>() == name)!.AsObject();
         JsonObject asWindowsMeetsIt = row["windows"]?.AsObject() ?? row;
         JsonObject error = asWindowsMeetsIt["error"]!.AsObject();
+        if (error["unpacker"] is { } unpackerSaid)
+        {
+            // The unpacker's own words, thrown from the unpack as ZipFile throws them, through the one function
+            // every unpacking door's error comes through (#912 W8b): the row's reason, and none of its words.
+            string words = unpackerSaid.GetValue<string>();
+            CourseRestorer.RestoreException said = RestoreSwap.WhatAFailedUnpackSays(new InvalidDataException(words));
+            Assert.Equal(CourseRestorer.ArchiveUnreadable(asWindowsMeetsIt["reason"]!.GetValue<string>()), said.Message);
+            Assert.Equal(words, said.Data[RestoreSwap.UnpackerSaid]);
+            return;
+        }
         foreach (var pair in error)
             Assert.True(pair.Key is "win32" or "message", $"{name}: an error Windows does not meet: {pair.Key}");
         Exception thrown = error["win32"] is { } code

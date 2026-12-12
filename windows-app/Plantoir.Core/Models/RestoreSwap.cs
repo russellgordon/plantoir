@@ -1506,6 +1506,16 @@ public static class RestoreSwap
     /// </summary>
     public sealed class DiskFilledWhileUnpacking(string message) : CourseRestorer.RestoreException(message);
 
+    /// <summary>Seam for #912 W8b's tests (the product lands in the next commit).</summary>
+    public const string ReasonWhenTheUnpackerFails = "";
+
+    /// <summary>Seam for #912 W8b's tests: the key of the unpacker's own words in the error's <c>Data</c>.</summary>
+    public const string UnpackerSaid = "Plantoir.RestoreSwap.UnpackerSaid";
+
+    /// <summary>Seam for #912 W8b's tests: today's words.</summary>
+    internal static CourseRestorer.RestoreException WhatAFailedUnpackSays(Exception error) =>
+        new(CourseRestorer.ArchiveUnreadable(ReasonWithoutStagingPaths(error)));
+
     /// <summary>Whether a sentence names a staging folder (the mac's <c>mentionsStaging</c>).</summary>
     public static bool MentionsStaging(string text)
     {

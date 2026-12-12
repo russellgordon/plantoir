@@ -180,6 +180,63 @@ public sealed class WholeCourseRestoreSmallBackupTests : IDisposable
             "the steps were: " + string.Join(", ", reached));
     }
 
+    /// <summary>
+    /// #912 W8b (the mac's <c>testTheRestoredAlertNamesThePicturesNotPutBack</c>): a picture found
+    /// nowhere is named in the restored alert's words, in the singular, inside Media; the trail
+    /// keeps the count and never the picture's name.
+    /// </summary>
+    [Fact]
+    public void ARestoreWithAPictureMissingSaysWhichOne()
+    {
+        File.Delete(StoreFileOf(Graph));
+        File.Delete(Path.Combine(CourseFolder, "Media", "unit 2", "graph.png"));
+
+        RestoreSwap.Restored restored = CourseRestorer.RestoreWholeCourseFrom(_written.ZipPath, Code, Courses, RestoreSwap.Hooks.Real);
+
+        string? said = RestoreWholeCourseWording.WhatWasKept(restored, Code);
+        Assert.NotNull(said);
+        Assert.Contains(RestoreWholeCourseWording.OnePictureNotPutBack("unit 2/graph.png"), said, StringComparison.Ordinal);
+        Assert.Contains("\"unit 2/graph.png\"", said, StringComparison.Ordinal);
+        string trail = File.ReadAllText(TrailPath);
+        Assert.DoesNotContain("graph", trail, StringComparison.Ordinal);
+        Assert.DoesNotContain("diagram", trail, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// #912 W8b (the mac's <c>testAnUnreadableBackupIsNotNamedByTheUnpackersWords</c>, up to its
+    /// alert): a backup that will not unpack is said with the fixed reason; the unpacker's own
+    /// words, and the backup's file, reach only the trail's <c>course restore left as it was</c>.
+    /// </summary>
+    [Fact]
+    public void AnUnreadableBackupIsNotNamedByTheUnpackersWords()
+    {
+        const string plainTextName = "ICS3U_backup_2026-12-06_101500.zip";
+        string shelf = CourseArchiver.BackupsDirectory(Courses, Code);
+        Directory.CreateDirectory(shelf);
+        string plainText = Path.Combine(shelf, plainTextName);
+        Write(plainText, "This is not a backup, only a few words of plain text.\n");
+        string unpackerSaid = "";
+        try { using var opened = System.IO.Compression.ZipFile.OpenRead(plainText); }
+        catch (Exception error) { unpackerSaid = error.Message; }
+        Assert.NotEqual("", unpackerSaid);
+        SortedDictionary<string, string> before = FilesIn(CourseFolder);
+
+        var refused = Assert.Throws<CourseRestorer.RestoreException>(
+            () => CourseRestorer.RestoreWholeCourseFrom(plainText, Code, Courses, RestoreSwap.Hooks.Real));
+
+        Assert.Equal(CourseRestorer.ArchiveUnreadable(RestoreSwap.ReasonWhenTheUnpackerFails), refused.Message);
+        Assert.DoesNotContain("\\", refused.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("_backups", refused.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(plainTextName, refused.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(unpackerSaid.Trim(), refused.Message, StringComparison.Ordinal);
+        AssertSameFiles(before, FilesIn(CourseFolder), "the course as it was");
+        List<string> leftAsItWas = TrailLinesContaining("did not go ahead, and the course was left as it was");
+        Assert.NotEmpty(leftAsItWas);
+        string last = leftAsItWas[leftAsItWas.Count - 1];
+        Assert.Contains(plainTextName, last, StringComparison.Ordinal);
+        Assert.Contains(unpackerSaid.Trim(), last, StringComparison.Ordinal);
+    }
+
     /// <summary>A guard, green on the base: a whole zip never makes the store.</summary>
     [Fact]
     public void AWholeZipNeverTouchesTheStore()

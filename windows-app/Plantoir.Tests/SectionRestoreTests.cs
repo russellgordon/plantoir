@@ -115,6 +115,33 @@ public sealed class SectionRestoreTests : IDisposable
         Assert.EndsWith("Changed.\n", File.ReadAllText(PagePath(1, "Unit 1, Day 1")));
     }
 
+    /// <summary>
+    /// #912 W8b (the mac's <c>testASectionUnpackThatFailsOtherwiseSaysItIsDamaged</c>): a section
+    /// restored from a backup that will not unpack is said with the fixed reason, never the
+    /// unpacker's own words or the backup's file.
+    /// </summary>
+    [Fact]
+    public void ASectionRestoreOfAnUnreadableBackupSaysItIsDamaged()
+    {
+        const string plainTextName = "ICS3U_backup_2026-12-06_101500.zip";
+        string shelf = CourseArchiver.BackupsDirectory(CoursesDir, "ICS3U");
+        Directory.CreateDirectory(shelf);
+        string plainText = Path.Combine(shelf, plainTextName);
+        File.WriteAllText(plainText, "This is not a backup, only a few words of plain text.\n");
+        string unpackerSaid = "";
+        try { using var opened = System.IO.Compression.ZipFile.OpenRead(plainText); }
+        catch (Exception error) { unpackerSaid = error.Message; }
+        Assert.NotEqual("", unpackerSaid);
+        var item = BackupItem.From(plainText, "ICS3U")!;
+
+        var refused = Assert.Throws<CourseRestorer.RestoreException>(() => CourseRestorer.RestoreSection(1, item, CoursesDir));
+
+        Assert.Equal(CourseRestorer.ArchiveUnreadable(RestoreSwap.ReasonWhenTheUnpackerFails), refused.Message);
+        Assert.DoesNotContain(unpackerSaid.Trim(), refused.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(plainTextName, refused.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("\\", refused.Message, StringComparison.Ordinal);
+    }
+
     // ---- Per-section keys, line by line -------------------------------------
 
     [Theory]
