@@ -205,6 +205,9 @@ class AppSettings {
         }
     }
 
+    /// The keys whose every change is one step (#899 U4d-7b).
+    static let keysThatAreSteps: [String] = []
+
     // MARK: - Computed properties
 
     /// False while the hosted tests drive the real app, so a test run
@@ -259,5 +262,11 @@ class AppSettings {
                 forKey: AppSettings.retiredPlanModeOffKey
             )
         }
+    }
+
+    // MARK: - Functions
+
+    /// Commits the Cloudflare Account ID (#899 U4d-7b).
+    func commitCloudflareAccountID() {
     }
 }
