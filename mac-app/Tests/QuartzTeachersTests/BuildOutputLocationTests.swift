@@ -645,7 +645,7 @@ final class BuildOutputLocationTests: XCTestCase {
             try BuildOutputLocation.ensureLink(courseDirectory: courseURL, workingFolderURL: workingFolder)
         }
         BuildOutputLocation.discardBuildsForMissingCourses(
-            workingFolderURL: workingFolder, courseCodesPresent: ["ICS3U"]
+            workingFolderURL: workingFolder, courseCodesPresent: ["ICS3U"], reportFilesInUse: []
         )
         XCTAssertTrue(FileManager.default.fileExists(
             atPath: BuildOutputLocation.buildFolder(forWorkingFolder: workingFolder, courseCode: "ICS3U").path
@@ -673,11 +673,14 @@ final class BuildOutputLocationTests: XCTestCase {
             let entries: [String] = try XCTUnwrap(testCase["entries"] as? [String])
             let present: [String] = try XCTUnwrap(testCase["coursesPresent"] as? [String])
             let kept: [String] = try XCTUnwrap(testCase["kept"] as? [String])
+            // A preview's report files (#899 U4d-Q): kept only while a run
+            // names them.
+            let inUse: [String] = (testCase["reportFilesInUse"] as? [String]) ?? []
             let builds: URL = BuildOutputLocation.buildsFolder(forWorkingFolder: workingFolder)
             try? FileManager.default.removeItem(at: builds)
             try FileManager.default.createDirectory(at: builds, withIntermediateDirectories: true)
             for entry in entries {
-                if entry.hasSuffix(".txt") {
+                if entry.hasSuffix(".txt") || PreviewSettingsStep.isAReportFile(named: entry) {
                     try Data("folder\n".utf8).write(to: builds.appendingPathComponent(entry))
                 } else {
                     let folder: URL = builds.appendingPathComponent(entry)
@@ -686,7 +689,7 @@ final class BuildOutputLocationTests: XCTestCase {
                 }
             }
             BuildOutputLocation.discardBuildsForMissingCourses(
-                workingFolderURL: workingFolder, courseCodesPresent: present
+                workingFolderURL: workingFolder, courseCodesPresent: present, reportFilesInUse: inUse
             )
             let left: [String] = try FileManager.default.contentsOfDirectory(atPath: builds.path).sorted()
             XCTAssertEqual(left, kept.sorted(), name)

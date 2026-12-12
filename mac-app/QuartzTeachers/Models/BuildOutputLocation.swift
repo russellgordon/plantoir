@@ -391,7 +391,8 @@ nonisolated enum BuildOutputLocation {
     /// only entries whose course is genuinely absent.
     static func discardBuildsForMissingCourses(
         workingFolderURL: URL,
-        courseCodesPresent: [String]
+        courseCodesPresent: [String],
+        reportFilesInUse: [String]
     ) {
         let fileManager: FileManager = FileManager.default
         let builds: URL = buildsFolder(forWorkingFolder: workingFolderURL)

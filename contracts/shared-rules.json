@@ -12750,7 +12750,7 @@
       ]
     },
     "keptDownloadsSurviveTheSweep": {
-      "rule": "#674. The app's sweep of a working folder's builds folder for courses it no longer has (BuildOutputLocation.discardBuildsForMissingCourses on the Mac; its twin in BuildOutputLocation.cs) keeps `folder`, the files the courses' pages had downloaded (keptDownloads.where), as it keeps working-folder.txt: it is not a course, and its copies serve every course. The sweeps that remove a WHOLE builds folder (a working folder that is gone, a second spelling's copy) take it with them, which is right: nothing of that working folder is left to use it.",
+      "rule": "#674. The app's sweep of a working folder's builds folder for courses it no longer has (BuildOutputLocation.discardBuildsForMissingCourses on the Mac; its twin in BuildOutputLocation.cs) keeps `folder`, the files the courses' pages had downloaded (keptDownloads.where), as it keeps working-folder.txt: it is not a course, and its copies serve every course. The sweeps that remove a WHOLE builds folder (a working folder that is gone, a second spelling's copy) take it with them, which is right: nothing of that working folder is left to use it. A preview's report file (#899 U4d-P2: a name starting `.preflight-changes-`, and the `.tmp-<pid>` copy the build writes it through) is kept while a run in the app still names it (`reportFilesInUse`), because the build may be writing it; any other report file is a leftover no run will read (a preview stopped while its build went on, a quit, a power loss), and the sweep removes it (#899 U4d-Q).",
       "folder": ".downloaded",
       "why": "Without the exception every simulation a working folder had downloaded would go the next time the app read the folder's courses, and the next build would need the internet again, or stop.",
       "cases": [
@@ -12778,6 +12778,41 @@
             ".downloaded"
           ],
           "coursesPresent": [],
+          "kept": [
+            ".downloaded"
+          ]
+        },
+        {
+          "name": "a report file a running preview names stays, a leftover one goes",
+          "entries": [
+            "SCH3U",
+            ".preflight-changes-a.json",
+            ".preflight-changes-a.json.tmp-12",
+            ".preflight-changes-b.json",
+            ".preflight-changes-b.json.tmp-34",
+            "working-folder.txt"
+          ],
+          "coursesPresent": [
+            "SCH3U"
+          ],
+          "reportFilesInUse": [
+            ".preflight-changes-a.json"
+          ],
+          "kept": [
+            ".preflight-changes-a.json",
+            ".preflight-changes-a.json.tmp-12",
+            "SCH3U",
+            "working-folder.txt"
+          ]
+        },
+        {
+          "name": "no preview running: every report file goes",
+          "entries": [
+            ".preflight-changes-c.json",
+            ".downloaded"
+          ],
+          "coursesPresent": [],
+          "reportFilesInUse": [],
           "kept": [
             ".downloaded"
           ]
