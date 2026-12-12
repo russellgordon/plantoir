@@ -58,3 +58,7 @@ Reused the Rename folder claim (`CourseActivity.FolderRenameRecord`, new field `
 6. undoJournalIsLive untouched; no link code; the teacher-visible change is the ruled one.
 7. Contract rows are wording keys pinned by UndoSweepFindingsTests; no replay row.
 8. Set aside filled.
+
+## Review fix M1
+
+Copy a Page and the section menu's start-of-year group now say "Available once the course rename has finished" while the course renames (`SidebarView.renameMenuReason`). The two non-menu reasons (`SectionDetailView.greyedReason`, Course Settings' Save line) are unchanged and stay parked for Russell. Tests first deb84bc44: red 3 of 44 tests (`testACourseRenameGivesTheMenuTheCoursesLine`, `testCopyAPageHasTheRenameLineDirectlyBeneathIt`, `testCopyAPageIsGreyedByTheRename`). Fix e2e53865a: 44 of 44 (FolderRenameGreysRowMenuTests, FolderRenameGreysMenuBarTests, CourseRenameInterfaceTests, UndoSweepFindingsTests, UndoRenameCourseStepTests). Must-fail row 5 added; all 5 finds are unique.

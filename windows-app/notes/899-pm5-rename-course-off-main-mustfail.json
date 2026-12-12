@@ -1,6 +1,52 @@
 [
-  {"row": 1, "file": "mac-app/QuartzTeachers/Models/CourseRenamer.swift", "find": "        let made: MadeStep = await Task.detached(priority: .userInitiated) {\n            return CourseRenamer.make(handed.step, lettingGoOfUpTo: plannedCount)\n        }.value\n", "replace": "        let made: MadeStep = CourseRenamer.make(step, lettingGoOfUpTo: plannedCount)\n", "classes": ["UndoRenameCourseStepTests"], "mustFail": "testTheMainActorKeepsBeatingWhileACourseRenames"},
-  {"row": 2, "file": "mac-app/QuartzTeachers/Models/CourseActivity.swift", "find": "        store.activeFolderRenames.append(twin)\n", "replace": "", "classes": ["UndoRenameCourseStepTests"], "mustFail": "testTheCourseIsClaimedUnderBothCodesAndQuitWaitsWhileItRenames"},
-  {"row": 3, "file": "mac-app/QuartzTeachers/Models/CourseRenamer.swift", "find": "        defer {\n            CourseActivity.endFolderRename(claim)\n        }\n", "replace": "", "classes": ["UndoRenameCourseStepTests"], "mustFail": "testARefusedRenameGivesTheClaimBack"},
-  {"row": 4, "file": "mac-app/QuartzTeachers/Views/SidebarView.swift", "find": "        if isRenamingTheCourse {\n            return \"Renaming the course\"\n        }\n", "replace": "", "classes": ["CourseRenameInterfaceTests"], "mustFail": "testTheRowsWheelSaysTheCourseIsRenaming"}
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/CourseRenamer.swift",
+  "find": "        let made: MadeStep = await Task.detached(priority: .userInitiated) {\n            return CourseRenamer.make(handed.step, lettingGoOfUpTo: plannedCount)\n        }.value\n",
+  "replace": "        let made: MadeStep = CourseRenamer.make(step, lettingGoOfUpTo: plannedCount)\n",
+  "classes": [
+   "UndoRenameCourseStepTests"
+  ],
+  "mustFail": "testTheMainActorKeepsBeatingWhileACourseRenames"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/CourseActivity.swift",
+  "find": "        store.activeFolderRenames.append(twin)\n",
+  "replace": "",
+  "classes": [
+   "UndoRenameCourseStepTests"
+  ],
+  "mustFail": "testTheCourseIsClaimedUnderBothCodesAndQuitWaitsWhileItRenames"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/CourseRenamer.swift",
+  "find": "        defer {\n            CourseActivity.endFolderRename(claim)\n        }\n",
+  "replace": "",
+  "classes": [
+   "UndoRenameCourseStepTests"
+  ],
+  "mustFail": "testARefusedRenameGivesTheClaimBack"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+  "find": "        if isRenamingTheCourse {\n            return \"Renaming the course\"\n        }\n",
+  "replace": "",
+  "classes": [
+   "CourseRenameInterfaceTests"
+  ],
+  "mustFail": "testTheRowsWheelSaysTheCourseIsRenaming"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+  "find": "        if renamingTheCourse {\n            return CourseActivity.availableOnceTheCourseIsRenamed\n        }\n",
+  "replace": "",
+  "classes": [
+   "FolderRenameGreysRowMenuTests"
+  ],
+  "mustFail": "testACourseRenameGivesTheMenuTheCoursesLine"
+ }
 ]
