@@ -369,6 +369,64 @@ final class UndoSettingsStepTests: XCTestCase {
         XCTAssertEqual(store.string(forKey: AppSettings.obsidianFigureAddOnsKey), ObsidianFigureAddOnsAnswer.yes.rawValue)
     }
 
+    /// #1075 (n9b): "Add Them" held, then the switch turned off in Settings,
+    /// then the press ends: the switch wins. The store holds off, the switch
+    /// shows off, and the Settings change is its own one step.
+    func testTheSettingsSwitchWinsOverAHeldAddThem() throws {
+        let settings: AppSettings = AppSettings(defaults: store)
+        settings.holdTheFigureAddOnsChoice(.yes)
+        settings.obsidianFigureAddOns = .no
+        XCTAssertNil(settings.heldFigureAddOnsChoice, "the Settings change drops the held choice")
+        settings.releaseTheFigureAddOnsChoice()
+        XCTAssertEqual(store.string(forKey: AppSettings.obsidianFigureAddOnsKey), ObsidianFigureAddOnsAnswer.no.rawValue)
+        XCTAssertEqual(settings.obsidianFigureAddOns, .no)
+        XCTAssertEqual(try steps().count, 1, "the Settings change only")
+        try assertTheNewestStep(changes: AppSettings.obsidianFigureAddOnsKey, from: nil, to: .string(ObsidianFigureAddOnsAnswer.no.rawValue))
+    }
+
+    /// #1075 (n9b): the held choice already handed to a pass, then the switch
+    /// turned off in Settings, then the pass makes its step: the step does
+    /// not carry the dropped choice, and the store holds off.
+    func testAPassDoesNotCarryAChoiceDroppedInSettings() throws {
+        let settings: AppSettings = AppSettings(defaults: store)
+        settings.holdTheFigureAddOnsChoice(.yes)
+        let handedOver: HeldChoice? = settings.handOverTheFigureAddOnsChoice()
+        XCTAssertNotNil(handedOver)
+        settings.obsidianFigureAddOns = .no
+
+        let course: (courseURL: URL, carriedURL: URL, addOns: [ObsidianFigureAddOn]) = try figureAddOnsCourse()
+        let results: [ObsidianFigureAddOns.Result] = ObsidianFigureAddOns.install(
+            course.addOns, inCourseAt: course.courseURL, carriedFrom: course.carriedURL, defaultsFrom: nil,
+            riding: handedOver
+        )
+        for result in results {
+            XCTAssertEqual(result.outcome, .added, result.addOn.id)
+        }
+        settings.releaseTheFigureAddOnsChoice()
+
+        let records: [UndoStepRecord] = try steps()
+        XCTAssertEqual(records.count, 2, "the Settings change, then the add-ons")
+        let newest: UndoStepRecord = try XCTUnwrap(records.last)
+        XCTAssertEqual(newest.step.action?.key, "addFigureAddOns")
+        for op in newest.step.ops {
+            XCTAssertNotEqual(op.knownKind, .external, "the add-ons step carries no choice")
+        }
+        XCTAssertEqual(store.string(forKey: AppSettings.obsidianFigureAddOnsKey), ObsidianFigureAddOnsAnswer.no.rawValue)
+        XCTAssertEqual(settings.obsidianFigureAddOns, .no)
+    }
+
+    /// #1075 (n9b), guard: the store changing while "Add Them" is held (an
+    /// echo of another key's change) keeps the hold and the shown "yes".
+    func testAStoreEchoKeepsTheHeldAddThem() throws {
+        let settings: AppSettings = AppSettings(defaults: store)
+        settings.holdTheFigureAddOnsChoice(.yes)
+        store.set(false, forKey: AppSettings.asksBeforeStoppingADeployKey)
+        XCTAssertNotNil(settings.heldFigureAddOnsChoice, "an echo keeps the hold")
+        XCTAssertEqual(settings.obsidianFigureAddOns, .yes)
+        settings.releaseTheFigureAddOnsChoice()
+        XCTAssertEqual(store.string(forKey: AppSettings.obsidianFigureAddOnsKey), ObsidianFigureAddOnsAnswer.yes.rawValue)
+    }
+
     /// The same choices changed outside Settings are steps too: "Don't ask
     /// again" on a stop question, and the assistant's offer to stop asking.
     func testTheSameChoicesOutsideSettingsAreSteps() throws {
