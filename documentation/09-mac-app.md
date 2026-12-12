@@ -11509,7 +11509,12 @@ feature can fail in.
 
 The second way a reference course is made, and the one a teacher reaches for
 first: **File ▸ Import Courses for Reference…**, point at the folder last
-year's classes were kept in, tick what you want, press Import. It is route 1
+year's classes were kept in, tick what you want, press Import. A row names the
+course's code, name, sections and pages (`wording.courseSectionsAndPages`) and
+never its size, from any source, and the copy shows a bar under "Copying …"
+with no byte count: Russell, 2026-12-07, "Remove it too." (785b-7; the
+contract's `courseSummary` and `copiedSoFar` were removed with Windows'
+piece `2026-12-07-windows-no-backup-shows-a-size`). It is route 1
 with a different SOURCE, and it ends in route 1's code —
 `ReferenceCopier.makeIntoAReferenceCourse` — so the neutralisation, the marker,
 the year and the lock happen in exactly one place. A second copy of that
@@ -12819,7 +12824,8 @@ Replace It… first asks whether the course can be replaced at all (it must be
 a reference course, not previewing or being copied, and not open in
 Obsidian), and says why not where the door says its other problems. Then the
 warning, a facts sheet since #834: title `wording.title`, the sentence
-`wording.message`, and rows for the sections, pages and size, the day the
+`wording.message`, and rows for the sections and pages (no size since
+785b-7: Russell, 2026-12-07, "Remove it too."), the day the
 folder was made (absent when it cannot be read), the name the backup will
 have in Backups (the folder's), and that restoring that backup undoes it
 (plan review M9). No button is the default, so Return does nothing, and
@@ -13882,7 +13888,7 @@ the position is a signal only half the time, and nothing here relies on the
 teacher noticing it: the guard in the pruner is what keeps such a zip safe,
 not their attention.
 
-## Backups: what they take, and deleting several (#242)
+## Backups: deleting several (#242)
 
 **Decided by Russell, 2026-09-21 (option C): keep every backup a teacher makes,
 and make the space they take VISIBLE.** A backup is the one place where
@@ -13893,7 +13899,8 @@ Each backup carries the whole course, Media included: **467 MB and 9.7 s** per
 backup of a real course with 487 MB of Media. The assistant's own backups keep
 their cap of five (`CourseArchiver.mostBackupsKept`, untouched); a teacher's are
 never pruned. The rules are `contracts/course-management.json` → `backups`,
-with `pruneCases`, `sizeCases` and `deleteCases`.
+with `pruneCases` and `deleteCases`; `sizeCases` was removed with Windows'
+piece `2026-12-07-windows-no-backup-shows-a-size`.
 
 **Small backups: each Media file kept once (#785).** Russell's ruling,
 2026-11-13: every backup Plantoir makes on its own (the assistant's, the
@@ -13916,8 +13923,11 @@ and, last (785b-5b), moved the automatic backups onto it: the door
 (`CourseArchiver.backingUp`) writes every copy but the pressed Back Up small,
 off the main actor, and a copy the store refuses publishes nothing and is
 handled by each action as a failed copy is (ANSWERS 2026-12-06, reading 1).
-A failed pressed Back Up shows `couldNotSave` and puts `zip`'s own words on
-the trail (`CourseArchiver.sentenceForAFailedBackUp`). The code is
+A failed pressed Back Up (Course ▸ Back Up Now, a whole zip that never uses
+the store) shows "The backup could not be saved." over the approved
+message (`SharedMediaWording.backupCouldNotBeSavedTitle` and
+`backupCouldNotBeSaved`, #785 MP3) and puts `zip`'s own words on the trail
+(`CourseArchiver.alertForAFailedBackUpNow`). The code is
 `Models/SharedMedia/` (`SharedMediaStore`, `SharedMediaList`,
 `SharedMediaSweepRule`); the format is `contracts/file-formats.json` →
 `sharedMediaStore`, the rules and cases `course-management.json` →
@@ -13986,8 +13996,12 @@ MODEL line 4).
   as its whole twin: the marker at the zip's root is neither a section nor
   the settings, and no section door calls `SharedMediaStore`, so the
   course's own Media stays as it is; and `CourseRestorer.unpack` refuses a
-  backup `ditto` cannot open with the same `reasonWhenTheUnpackerFails`, so
-  no door shows the unpacker's own words. No section door writes a trail
+  backup `ditto` cannot open as `CourseRestorer.Problem.backupWillNotUnpack`,
+  so no door shows the unpacker's own words: Restore and Restore Section N
+  from Backups say "This backup could not be opened." over Russell's
+  approved message (`RestoreWholeCourseWording.backupCouldNotBeOpenedTitle`
+  and `backupCouldNotBeOpened`, #785 MP2), and the assistant window says
+  the case's description, `reasonWhenTheUnpackerFails`. No section door writes a trail
   line when it does not go ahead; the words go to the app's log instead
   (`AppLog.restore`, private), and a full disk is said as the whole-course
   restore says it, `ranOutOfSpace`, never "damaged or incomplete"
@@ -14081,18 +14095,71 @@ MODEL line 4).
   copies each file in under a temporary name with the list's exact name
   bytes, checks it again, gives it its listed date and permissions, and names
   any that fail; nothing is skipped silently.
-- **For 785b: every door that unpacks a backup must call the marker guard**
-  before it swaps anything in, or route through `beginRestore` and `fill`
-  first. On the mac today those doors are `CourseRestorer.unpack`, reached
-  from `restoreBackup` (Restore from Backup…, `WorkspaceModel`),
-  `restoreSection` (the assistant window's Restore Section N…,
-  `AssistSectionRestore`), #897 C's `restoreSectionFromTheMenu`, and
-  `extract` (a course or section restored into an empty place, and Restore
-  from Archive); `ReferenceZipSource`'s `ditto` unpack (importing a backup
-  zip as a reference course); and `ReferenceReplacer`'s check that a backup
-  holds every file (`zipinfo` listing, plan review amendment 2), which must
-  ask `pathsNotHeld(by:)` for Media. Windows' `CourseRestorer` and its import
-  are the same doors there. A test should walk every caller of `unpack`.
+- **785b, as built (#785, 2026-12-06 and 2026-12-07).** Every piece was
+  judged against THE MODEL (Russell, 2026-12-06: "Model how this works on
+  what you know about how Time Machine works"): every backup in the list is a
+  whole course at a point in time, small or whole alike; any backup restores
+  on its own, whichever others were deleted; no backup shows a size (Russell,
+  2026-12-07, which replaced the model's line about sizes); no word of the
+  mechanism reaches a teacher, on screen, in Help or in release notes; and
+  nothing new to decide (the one setting, a cap on the space backups take, is
+  #1063, after 785b). What each piece made true, in build order:
+  - 785b-1 (`issue/785b-1-a-first-sight-is-never-in-the-future`): a first
+    sight recorded in this computer's future was counted from now, in
+    `moment` and `honouredFrom` alike, by one function (F1).
+  - 785b-2 (`issue/785b-2-the-walk-refuses-before-the-store-is-touched`):
+    every refusal the Media walk makes was thrown before the store or the
+    backups folder was touched (F2, F5).
+  - 785b-3 (`issue/785b-3-the-stores-sentences-come-from-the-contract`):
+    every sentence the store can show became a contract sentence by key
+    (`backups.sharedMedia.wording`), with no program's words in it (F3).
+  - 785b-4 (`issue/785b-4-every-copy-names-why-it-was-made`): every caller of
+    the backup door named why its copy was made (`BackupOccasion`).
+  - 785b-5a-1 (`issue/785b-5a-1-a-small-backup-is-listed-as-its-whole-twin`)
+    and 785b-5a-2 (`issue/785b-5a-2-a-sentence-names-a-backup-as-today`): the
+    Backups list read a small backup as its whole twin, and every sentence
+    named it without the small ending.
+  - 785b-6a (`issue/785b-6a-a-small-backup-restores-with-its-pictures`): a
+    whole-course restore put a small backup's Media back before the swap.
+  - 785b-6b (`issue/785b-6b-a-restore-names-the-pictures-it-could-not-put-back`):
+    the restored alert named the pictures not put back, and no program's
+    words reached the alert or the refusal.
+  - 785b-6c (`issue/785b-6c-a-section-restore-reads-a-small-backup-as-whole`):
+    every section restore read a small backup as its whole twin, Media
+    untouched.
+  - 785b-6d (`issue/785b-6d-the-reference-doors-read-a-small-backup-as-whole`):
+    Import for Reference, the replace's check and the interrupted-replace
+    settle read a small backup as a whole course.
+  - 785b-5b0 (`issue/785b-5b0-a-locked-picture-is-kept-and-put-back`): every
+    copy the store makes was unlocked, so a reference course's pictures could
+    be kept.
+  - 785b-5b (`issue/785b-5b-plantoirs-own-copies-keep-pictures-once`): every
+    copy but a pressed Back Up became small, through the one door, off the
+    main actor; a refused small backup is handled as a failed copy.
+  - 785b-7 (`issue/785b-7-no-backup-shows-a-size`): no backup, and no course
+    in the reference doors, shows a size (below, "No backup shows a size").
+  - 785b-8 (`issue/785b-8-pictures-leave-only-by-the-sweep-after-every-delete`):
+    the sweep started after every delete and prune and when a folder opens,
+    the one way a picture leaves the disk (`sweepRunsWhen`).
+  - 785b-9 (`issue/785b-9-help-and-documentation-say-what-a-teacher-needs`):
+    Help named no mechanism and no size, and said to make a backup with Back
+    Up Now to take a course elsewhere (Russell, 2026-12-07); this account.
+
+  Every door that unpacks a backup was made to read a small one (6a to 6d)
+  BEFORE 5b made Plantoir's own copies small: `CourseRestorer.unpack` and
+  `extract`, `OneSectionRestore.readFacts`, `RestoreSwap.unpack` through
+  `WholeCourseRestore`, `ReferenceZipSource.openNow`, and
+  `ReferenceReplacer`'s check and settle. Not built, each cut as outside an
+  ordinary course (Russell, 2026-12-06: "Let's avoid unlikely edge case dev
+  work"): the free-space checks before a restore or an import count only the
+  zip, not a small backup's pictures; Import for Reference with some pictures
+  missing goes ahead and says nothing on screen; no kill test for a small
+  restore (Media is in the payload before `swapping`); a long list of
+  pictures not put back is shown as it is; the failed-delete sentence keeps
+  `removeItem`'s words; no sweep on a timer; nothing for two computers beyond
+  the sweep rule; Help says nothing about two computers, the fourteen days, a
+  sync service or an older Plantoir. Undo's seam (U5) is not built: see
+  "Undo's seam" below.
 - **The sweep** (`SharedMediaSweepRule.decide`, pure, with the contract's 38
   cases): anything unreadable stops it; needed is every checksum named by a
   small backup that is there (or its pre-macOS 14 `.icloud` placeholder,
@@ -14267,67 +14334,37 @@ MODEL line 4).
     Nothing is published. A caller handles it as a backup that fails is
     handled today by that action (ANSWERS 1, 2026-12-06).
 
-**Where the space is shown.** The sidebar's Backups header carries the total
-once every backup has been measured; each backup's tooltip, its own pane and
-its delete confirmation carry its size; and a new first row, **All Backups**
+**All Backups.** A first row in the Backups group, **All Backups**
 (`SidebarSelection.allBackups`, remembered with the window like every other
-selection), opens `AllBackupsView`: "These backups take 105.6 MB.", one line
-per course ("ICS4U — 11 backups, 105.6 MB"), a sentence when the working folder
-is kept in sync by a cloud service, and a table of every backup — course, when,
-who made it, size — with ordinary macOS multiple selection (⌘-click, ⇧-click)
-and ONE button whose label carries the count ("Delete 3 Backups…"). It goes
-through a confirmation with the single delete's honesty: for good, nothing
-kept, the courses untouched, and what they take together. **A backup the open
-assistant conversation holds** (below) is named in that confirmation as KEPT,
-and "Together they take" counts only what will actually go
-(`WorkspaceModel.deleteConfirmation`); a selection of held backups ONLY has
-nothing to delete, so the button is disabled rather than offering a
-confirmation that deletes nothing. The sidebar's and the pane's single "Delete
-Backup…" on a held backup offers no confirmation at all: it refuses at once
-with the same sentence the multi-delete uses (`requestDeleteBackup`).
+selection), opens `AllBackupsView`: a table of every backup — Course, Made,
+Made By — with ordinary macOS multiple selection (⌘-click, ⇧-click) and ONE
+button whose label carries the count ("Delete 3 Backups…"). It goes through a
+confirmation with the single delete's honesty: for good, nothing kept, the
+courses untouched. **A backup the open assistant conversation holds** (below)
+is named in that confirmation as KEPT (`WorkspaceModel.deleteConfirmation`); a
+selection of held backups ONLY has nothing to delete, so the button is
+disabled rather than offering a confirmation that deletes nothing. The
+sidebar's and the pane's single "Delete Backup…" on a held backup offers no
+confirmation at all: it refuses at once with the same sentence the
+multi-delete uses (`requestDeleteBackup`).
 
-**Measured, on this Mac.** Russell's real working folder, read-only
-(`~/Desktop/Class Websites - 2026-27/courses/_backups`, `stat` only, nothing
-opened), 2026-09-25: 2 course folders, 23 zips, **11 of them backups totalling
-105,612,629 bytes** (the other 12 are archives and setup-wizard zips, which the
-Backups list does not show and so its total does not count — a number a
-teacher cannot act on from that list would only mislead). Summing is cheap —
-the plan measured 23 real zips in **12.2 ms** cold and 500 sparse 467 MB zips in
-**3.4 ms** — and is still done off the main thread, because a working folder on
-a slow or network volume is not this Mac's SSD.
-
-**Off the main thread, and the traps in that.** `BackupSizes.measure` is
-`@concurrent`: this target builds with `SWIFT_APPROACHABLE_CONCURRENCY`, under
-which a plain `nonisolated async` function runs on its caller's actor — correct
-numbers, on the main thread, every other assertion passing. So it records where
-it ran through a SYNCHRONOUS helper (`noteTheThread`, the
-`CoursePageCopier.lastPassRanOnTheMainThread` seam — `Thread.isMainThread` does
-not compile inside an async function), and `BackupSpaceTests` reads it.
-`WorkspaceModel.reloadCourses` lists backups synchronously as before, then
-starts a numbered measurement; one that finishes after a newer one was started
-is thrown away (`finishMeasuringBackupSizes`), so a slow first measurement
-landing after a delete cannot put back sizes for zips that are gone. While a
-measurement is still running no total is shown — "Working out how much space
-these backups take…" — because a number that is quietly too small is worse
-than none (`BackupSpace.isComplete`). Once it has FINISHED, a backup it could
-not size (deleted in Finder between listing and measuring, or unreadable) is
-not "still being worked out": it shows the short `backupSizeCouldNotBeReadShort`
-in the Size column and the full `backupSizeCouldNotBeRead` in its tooltip, its
-pane and a line under the total, and the total — which IS then shown — leaves it
-out. Without that, one unreadable zip would leave "Working out…" up for ever.
-No GCD hop and no sleep anywhere.
-
-**The LOGICAL size, never the size on this disk.** Russell's working folder is
-in iCloud Drive (Desktop & Documents sync is on), and an evicted file takes
-almost nothing on this disk while costing its whole size in iCloud storage —
-and costing it here again the moment it is restored. The plan measured the
-sparse shape of an evicted file: logical 244.84 GB, on disk "Zero KB". So
-`fileSize`, never `totalFileAllocatedSize`, which would tell that teacher their
-backups take nothing; `sizeCases` carries a sparse case and the test checks the
-file really is sparse before trusting it. **Not measured**: a real evicted file
-(that would mean evicting Russell's), and whether a deleted zip keeps costing
-iCloud storage while it sits in iCloud's Recently Deleted — so nothing here
-promises the space comes back at once.
+**No backup shows a size (785b-7).** Russell, 2026-12-07: "Don't show backup
+sizes at all. Remember the Time Machine model: don't expose complexity that
+doesn't help the user. That info is not useful to the user." #242 first made
+the space VISIBLE: a total beside Backups in the sidebar, a Size column and a
+summary above All Backups' table (a total, a line per course, the folders
+restores kept, a cloud-sync sentence), a size in each backup's tooltip, pane
+and delete question, and the size in the "backups deleted" trail line, all
+fed by a measurement off the main thread after every reload (`BackupSizes`,
+`BackupSpace`, `WorkspaceModel.backupSizes`). All of it was removed, the
+measurement with it, and nothing measures the backups now. What stays is what
+a rule needs and no one reads as a backup's size: the free-space checks before
+a restore or an import, and the shared Media store's own accounting and trail
+lines. `backups.sizeCases` and the two `assist-wording.json` keys
+`backupSizeCouldNotBeRead` and `backupSizeCouldNotBeReadShort` were removed
+with Windows' piece `2026-12-07-windows-no-backup-shows-a-size`, with the
+Mac's two constants that fed them. #1063 (the cap)
+builds its own count against the store when it is built.
 
 **Deleting several.** `WorkspaceModel.deleteBackups` removes each permanently,
 as the single delete always did (the single delete is now its one-item case),
@@ -14596,8 +14633,8 @@ into the kill harness). The order is `contracts/course-management.json` →
    nothing. Then `courses/.internal/restoring/<id>/` and its record (`restore.json`,
    `file-formats.json` → `restoreRecord`), written to a temporary file,
    `F_FULLFSYNC`, renamed, the folder flushed. The unpack (`ditto`) into
-   `backup/`; the settings checked; 785b's Media slot (nothing today); the
-   Media guard, which refuses a small backup before anything moves; the
+   `backup/`; the settings checked; the Media slot (785b-6a fills it from a
+   small backup's list); the Media guard, which refuses a small backup before anything moves; the
    archive flushed (17 to 36 ms, measured by the plan); the refusals a third
    time, handed this restore's own staging folder so the record it has just
    written is not counted as "another restore under way" (the
@@ -14840,11 +14877,10 @@ was reproduced first; each fix has a test proven red on 7769cb7a7.
   moved) is refused with `anEarlierRestoreDidNotFinish`, never "being
   restored somewhere else" (M-d). What the settles say is added after a
   problem the alert already shows, not dropped (M-e). M-f and M-g are under
-  Known limits above. M-h: the Media guard covers every door today because
-  nothing writes a small backup yet (`writeSmallBackup` has no caller
-  outside tests); the four doors that must call it before 785b turns the
-  writer on are the two section routes, `ReferenceZipSource` and
-  `ReferenceReplacer`. M-i: the whole-course alert's own text in
+  Known limits above. M-h: when this was written nothing wrote a small
+  backup yet, so the Media guard covered every door; 785b-6c and 785b-6d then
+  made the two section routes, `ReferenceZipSource` and `ReferenceReplacer`
+  read a small backup before 785b-5b turned the writer on. M-i: the whole-course alert's own text in
   `SidebarView` is still the mac's alone, and follows with the alert's
   contract.
 
@@ -15051,10 +15087,11 @@ file that puts 66f645649's behaviour back (`909/round4/mustfail/`).
   Now a skip is made only for a real folder (`RestoreSwap.skipIfAFolder`); a
   walk never enters a link, so a link needs none. The same fix in
   `removeUnlocking`, `WholeCourseRestore.sizeOfWhatAnArchiveHolds` and
-  `BackupSizes.logicalSize(ofFolder:)`.
-- **Kept folders are counted** in the size beside Backups
-  (`BackupSpace.bytesTaken`, `BackupSizes.keptFolders`), never listed or
-  pruned; All Backups says what they add (`keptFoldersTake`).
+  `BackupSizes.logicalSize(ofFolder:)` (removed in 785b-7 with every backup
+  size).
+- **Kept folders** are named once in the restore's alert and counted nowhere,
+  never listed or pruned (they were counted in a size beside Backups until
+  785b-7 removed every backup size).
 - The known limits are `backups.restoreWholeCourse.knownLimits`.
 
 Measured on the final engine (`909/round4/harness/`, `RestoreSwap.swift` and
@@ -19961,7 +19998,9 @@ a `List` section's header is merged into ONE static text ("Backups, 4 KB").
 With an identifier on the header too, that text read "backupsGroup-backupsGroup"
 and `backupsTotal` was dead; the header's own identifier (`backupsGroup`, read by
 nothing) was dropped in the review round, and the text carries `backupsTotal`. No unit test: in process the tree does not
-reach hosted SwiftUI.
+reach hosted SwiftUI. The identifier went with the total in 785b-7, when no
+backup shows a size; the header is `Text("Backups")` with `backupsGroup`, as
+Archived's is.
 
 **Two more, found after the sweep (#366, v1.4.1):** the start-of-year sheet
 (`startOfYearSheet` — its Go, Undo and "Undo This" buttons all read back as the

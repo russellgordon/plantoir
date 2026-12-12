@@ -3444,10 +3444,8 @@ public sealed partial class AssistWorkspace
                 MenuCouldNotBackUpLine(MenuOfTheChange, course.Configuration.ClassNoun, error.Message), course.Code, sectionNumber);
             throw;
         }
-        double megabytes = 0;
-        try { megabytes = new FileInfo(made).Length / (1024.0 * 1024.0); } catch { }
         ActivityTrail.Note(ActivityTrail.Event.SectionMenuBackedUpACourse,
-            MenuBackedUpLine(MenuOfTheChange, course.Configuration.ClassNoun, Path.GetFileName(made), megabytes, clock.Elapsed.TotalSeconds),
+            MenuBackedUpLine(MenuOfTheChange, course.Configuration.ClassNoun, Path.GetFileName(made), clock.Elapsed.TotalSeconds),
             course.Code, sectionNumber);
         return made;
     }
@@ -3495,11 +3493,11 @@ public sealed partial class AssistWorkspace
     /// <summary>
     /// "the Classes menu backed up the course as …" (<c>activityTrail.mustRecord</c> → <c>lineCases</c>):
     /// the menu by the title the course's menu bar gives it, "the Meetings menu" in a club (#990).
+    /// No size: no backup shows one, on screen or on the trail (785b-7).
     /// </summary>
-    public static string MenuBackedUpLine(SubjectMenuLayout.Menu menu, ClassNoun noun, string fileName, double megabytes, double seconds) =>
+    public static string MenuBackedUpLine(SubjectMenuLayout.Menu menu, ClassNoun noun, string fileName, double seconds) =>
         $"the {SubjectMenuLayout.Title(menu, noun)} menu backed up the course as {fileName} " +
-        $"({megabytes.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} MB, " +
-        $"{seconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} s)";
+        $"({seconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} s)";
 
     /// <summary>"the Classes menu could not back up the course: …".</summary>
     public static string MenuCouldNotBackUpLine(SubjectMenuLayout.Menu menu, ClassNoun noun, string reason) =>
@@ -3508,8 +3506,8 @@ public sealed partial class AssistWorkspace
     /// <summary>
     /// The one door every assistant zip goes through — the conversation's first
     /// copy, back_up_course, and getting a section ready — so each REAL zip
-    /// leaves one <c>assistant backed up a course</c> line with its file name,
-    /// size and time (#360, mac #351): "the window hung after I approved" and
+    /// leaves one <c>assistant backed up a course</c> line with its file name
+    /// and time, never its size (785b-7) (#360, mac #351): "the window hung after I approved" and
     /// "where did this zip come from" were unanswerable before it. A failed
     /// copy is never remembered, and says why.
     /// </summary>
@@ -3532,12 +3530,9 @@ public sealed partial class AssistWorkspace
                 $"assistant could not back up the course: {error.Message}", course.Code, sectionNumber);
             throw;
         }
-        double megabytes = 0;
-        try { megabytes = new FileInfo(made).Length / (1024.0 * 1024.0); } catch { }
         ActivityTrail.Note(ActivityTrail.Event.AssistantBackedUpACourse,
             $"assistant backed up the course as {Path.GetFileName(made)} " +
-            $"({megabytes.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} MB, " +
-            $"{clock.Elapsed.TotalSeconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} s)",
+            $"({clock.Elapsed.TotalSeconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} s)",
             course.Code, sectionNumber);
         return made;
     }

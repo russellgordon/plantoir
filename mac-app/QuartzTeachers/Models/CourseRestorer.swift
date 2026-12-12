@@ -17,6 +17,12 @@ enum CourseRestorer {
         case sectionAlreadyPresent(String, Int)
         case sectionMissingFromBackup(String, Int)
         case archiveUnreadable(String)
+        /// The backup file itself would not unpack (#785 MP2): damaged, or
+        /// not finished downloading. The backup alert says Russell's
+        /// `RestoreWholeCourseWording.backupCouldNotBeOpenedTitle` and
+        /// message for it; anything else that reads this description (the
+        /// assistant window) reads the archive's sentence, as before.
+        case backupWillNotUnpack
         /// Restore Section N from the alert (#897 C): the course names its
         /// class pages differently now than the backup did.
         case namingChangedSinceTheBackup(String, Int)
@@ -67,6 +73,8 @@ enum CourseRestorer {
                 return "That copy of \(code) has no Section \(number) in it, so there is nothing to put back."
             case .archiveUnreadable(let reason):
                 return "The archive could not be opened: \(reason)"
+            case .backupWillNotUnpack:
+                return "The archive could not be opened: \(RestoreSwap.reasonWhenTheUnpackerFails)"
             case .namingChangedSinceTheBackup(let code, let number):
                 return OneSectionRestoreWording.namingChanged(section: number, course: code)
             case .foldersChangedSinceTheBackup(let code, let number):
@@ -1456,7 +1464,7 @@ enum CourseRestorer {
         if RestoreSwap.saysTheDiskIsFull(said) {
             return Problem.courseRanOutOfSpace(courseCode)
         }
-        return Problem.archiveUnreadable(RestoreSwap.reasonWhenTheUnpackerFails)
+        return Problem.backupWillNotUnpack
     }
 
     /// Unzips into the given staging folder and returns the payload — the

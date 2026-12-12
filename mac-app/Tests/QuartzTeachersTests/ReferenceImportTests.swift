@@ -1135,24 +1135,17 @@ final class ReferenceImportTests: XCTestCase {
             wording["couldNotImport"] as? String
         )
 
-        // The three with a number in them, where the contract holds the
+        // The two with a number in them, where the contract holds the
         // pattern and the test puts the numbers in.
         XCTAssertEqual(
             ReferenceImportWording.imported(course: "{course}", year: "{year}", sections: 2),
             (wording["imported"] as? String)?.replacingOccurrences(of: "{sections}", with: "2 sections")
         )
         XCTAssertEqual(
-            ReferenceImportWording.courseSummary(sections: 1, pages: 1, bytes: 0),
-            (wording["courseSummary"] as? String)?
+            ReferenceImportWording.courseSectionsAndPages(sections: 1, pages: 1),
+            (wording["courseSectionsAndPages"] as? String)?
                 .replacingOccurrences(of: "{sections}", with: "1 section")
                 .replacingOccurrences(of: "{pages}", with: "1 page")
-                .replacingOccurrences(of: "{size}", with: ReferenceImportWording.size(0))
-        )
-        XCTAssertEqual(
-            ReferenceImportWording.copiedSoFar(bytes: 0, of: 0),
-            (wording["copiedSoFar"] as? String)?
-                .replacingOccurrences(of: "{copied}", with: ReferenceImportWording.size(0))
-                .replacingOccurrences(of: "{total}", with: ReferenceImportWording.size(0))
         )
     }
 

@@ -115,14 +115,13 @@ nonisolated enum ReferenceImportWording {
 
     /// The column of ticks, and what one row says beside the code.
     ///
-    /// "2 sections · 287 pages · 489 MB" — the three facts a teacher uses to
-    /// recognise a course and to know what they are about to wait for. The
-    /// size is what will be COPIED, with last year's built website already
-    /// taken out of it.
-    static func courseSummary(sections: Int, pages: Int, bytes: Int64) -> String {
+    /// "2 sections · 287 pages" — the facts a teacher uses to recognise a
+    /// course. No size: Russell, 2026-12-07, of this sheet and Replace a
+    /// Reference Course, "Remove it too."
+    static func courseSectionsAndPages(sections: Int, pages: Int) -> String {
         let sectionWord: String = sections == 1 ? "1 section" : "\(sections) sections"
         let pageWord: String = pages == 1 ? "1 page" : "\(pages) pages"
-        return "\(sectionWord) · \(pageWord) · \(ReferenceImportWording.size(bytes))"
+        return "\(sectionWord) · \(pageWord)"
     }
 
     /// The label over each row's year list.
@@ -170,13 +169,6 @@ nonisolated enum ReferenceImportWording {
     /// The line under the progress bar.
     static func copying(course: String) -> String {
         return "Copying \(course)…"
-    }
-
-    /// "489 MB of 489 MB" — said rather than a bare percentage, because a
-    /// teacher watching a slow external disk wants to know how much is left
-    /// in the units their folder is measured in.
-    static func copiedSoFar(bytes: Int64, of total: Int64) -> String {
-        return "\(ReferenceImportWording.size(bytes)) of \(ReferenceImportWording.size(total))"
     }
 
     // MARK: - When it is done
@@ -459,10 +451,9 @@ nonisolated enum ReferenceImportWording {
 
     // MARK: - Sizes
 
-    /// A size a teacher reads: "489 MB", "1.2 GB", "84 KB".
-    ///
-    /// Plain decimal units, the way Finder counts them, so the number beside
-    /// a folder in Finder and the number in this sheet agree.
+    /// A size written the way Finder counts it: "489 MB", "1.2 GB", "84 KB".
+    /// Said only where a rule needs it (the room a zip needs to unpack) and
+    /// on the trail; no row of this sheet shows a course's size.
     static func size(_ bytes: Int64) -> String {
         let formatter: ByteCountFormatter = ByteCountFormatter()
         formatter.countStyle = .file

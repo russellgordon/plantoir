@@ -164,8 +164,8 @@ public static class ActivityTrail
         /// </summary>
         HowITeachPageStarted,
         /// <summary>
-        /// The assistant zipped a course: the backup's file name, its size in
-        /// MB and how long it took in seconds, one decimal each — or that it
+        /// The assistant zipped a course: the backup's file name and how long
+        /// it took in seconds, one decimal, never its size (785b-7) — or that it
         /// could not, and why (#360, mac #351). One line per REAL zip; the
         /// conversation's copy reused by a later write writes nothing.
         /// </summary>
@@ -639,8 +639,8 @@ public static class ActivityTrail
         PagesCopiedFromAnotherCourse,
         /// <summary>
         /// Several backups (or one) were deleted from All Backups (#283 / mac
-        /// #242): the course codes, how many, what they took together when every
-        /// size is known, each deleted file's NAME, and any kept because an open
+        /// #242): the course codes, how many (no size, 785b-7), each deleted
+        /// file's NAME, and any kept because an open
         /// assistant conversation can restore from it or that could not be
         /// deleted. A teacher's backups are never pruned, so a backup that has
         /// gone was deleted by somebody — and this line is the only answer to
@@ -706,8 +706,8 @@ public static class ActivityTrail
         RanFromAMenu,
         /// <summary>
         /// The copy the Section menu saves before EVERY change it makes (#489):
-        /// the backup's FILE NAME (<c>_menu-section&lt;N&gt;</c>), its size and
-        /// seconds; or that it could not, and why. Answers "where did this zip
+        /// the backup's FILE NAME (<c>_menu-section&lt;N&gt;</c>) and seconds, never
+        /// its size (785b-7); or that it could not, and why. Answers "where did this zip
         /// come from" and "why did Publish take ten seconds".
         /// </summary>
         SectionMenuBackedUpACourse,

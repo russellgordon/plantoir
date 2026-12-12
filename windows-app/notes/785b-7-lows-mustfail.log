@@ -1,0 +1,27 @@
+## T1: Scripting/ActivityTrail.swift
+change: return "assistant backed up the course as \(fileName) (\(took) s)"  ->  return "assistant backed up the course as \(fileName) (\(seconds) MB, \(took) s)"
+/Users/russellgordon/plantoir/wt-785b-9/mac-app/Tests/QuartzTeachersTests/NoBackupShowsASizeTests.swift:242: error: -[QuartzTeachersTests.NoBackupShowsASizeTests testNoTrailLineNamesASizeOrHowPicturesAreKept] : XCTAssertEqual failed: ("["\"MB\" in: assistant backed up the course as ICS3U_backup_2026-09-01_120000_assistant-section1.zip (1.2 MB, 1.2 s)"]") is not equal to ("[]") - "MB" in: assistant backed up the course as ICS3U_backup_2026-09-01_120000_assistant-section1.zip (1.2 MB, 1.2 s)
+	 Executed 7 tests, with 1 failure (0 unexpected) in 1.069 (1.071) seconds
+	 Executed 7 tests, with 1 failure (0 unexpected) in 1.069 (1.071) seconds
+	 Executed 7 tests, with 1 failure (0 unexpected) in 1.069 (1.072) seconds
+** TEST FAILED **
+restored byte for byte: True
+
+## T2: Models/SharedMedia/SharedMediaTrail.swift
+change: var line: String = "removed \(pictures) no backup needs"  ->  var line: String = "removed \(pictures) no backup needs from the backups' shared Media"
+/Users/russellgordon/plantoir/wt-785b-9/mac-app/Tests/QuartzTeachersTests/NoBackupShowsASizeTests.swift:242: error: -[QuartzTeachersTests.NoBackupShowsASizeTests testNoTrailLineNamesASizeOrHowPicturesAreKept] : XCTAssertEqual failed: ("["\"shared\" in: removed 3 pictures no backup needs from the backups\' shared Media; removed 1 left by a backup that stopped part way"]") is not equal to ("[]") - "shared" in: removed 3 pictures no backup needs from the backups' shared Media; removed 1 left by a backup that stopped part way
+	 Executed 7 tests, with 1 failure (0 unexpected) in 1.053 (1.055) seconds
+	 Executed 7 tests, with 1 failure (0 unexpected) in 1.053 (1.055) seconds
+	 Executed 7 tests, with 1 failure (0 unexpected) in 1.053 (1.056) seconds
+** TEST FAILED **
+restored byte for byte: True
+
+## T3: Models/ReferenceReplacer.swift
+change: + "\(ReferenceReplaceWording.pages(pages)), "  ->  + "\(ReferenceReplaceWording.pages(pages)) and \(ReferenceImportWording.size(Int64(files))), "
+/Users/russellgordon/plantoir/wt-785b-9/mac-app/Tests/QuartzTeachersTests/NoBackupShowsASizeTests.swift:242: error: -[QuartzTeachersTests.NoBackupShowsASizeTests testNoTrailLineNamesASizeOrHowPicturesAreKept] : XCTAssertEqual failed: ("["\"KB\" in: replaced ICS3U-2025 on the reference shelf (ICS3U, 2025–26) with a test course — the old one held 2 sections, 943 files and 120 pages and 1 KB, and is in the backup ICS3U-2025_backup_2026-09-01_120000_replaced.zip"]") is not equal to ("[]") - "KB" in: replaced ICS3U-2025 on the reference shelf (ICS3U, 2025–26) with a test course — the old one held 2
+	 Executed 7 tests, with 1 failure (0 unexpected) in 0.689 (0.691) seconds
+	 Executed 7 tests, with 1 failure (0 unexpected) in 0.689 (0.691) seconds
+	 Executed 7 tests, with 1 failure (0 unexpected) in 0.689 (0.691) seconds
+** TEST FAILED **
+restored byte for byte: True
+

@@ -1,6 +1,4 @@
-using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
-using Microsoft.Win32.SafeHandles;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 
@@ -8,7 +6,7 @@ namespace Plantoir.Tests;
 
 /// <summary>
 /// <c>course-management.json → backups</c> (#283 / mac #242): the pruning that
-/// follows a new backup, the space backups take, and deleting several at once.
+/// follows a new backup, and deleting several at once.
 /// Every case is read from the contract, never retyped.
 /// </summary>
 [Collection(SharedActivityState.Name)]
@@ -73,38 +71,6 @@ public class BackupsContractTests : IDisposable
     }
 
     [Fact]
-    public void CourseManagement_Backups_SizeCases()
-    {
-        int n = 0;
-        foreach (var c in Backups["sizeCases"]!.AsArray())
-        {
-            string courses = CoursesDir($"size{n++}");
-            var found = new List<BackupItem>();
-            foreach (var f in c!["files"]!.AsArray())
-            {
-                string course = f!["course"]!.ToString();
-                string dir = CourseArchiver.BackupsDirectory(courses, course);
-                Directory.CreateDirectory(dir);
-                string path = Path.Combine(dir, f["name"]!.ToString());
-                long bytes = f["bytes"]!.GetValue<long>();
-                bool sparse = f["sparse"]?.GetValue<bool>() ?? false;
-                MakeFile(path, bytes, sparse);
-                if (BackupItem.From(path, course) is { } item) found.Add(item);
-            }
-
-            var summary = BackupSizes.Measure(found);
-
-            var expected = c["expectCourses"]!.AsArray()
-                .Select(e => (e!["courseCode"]!.ToString(), e["count"]!.GetValue<int>(), e["bytes"]!.GetValue<long>()))
-                .ToList();
-            Assert.Equal(expected, summary.Courses.Select(t => (t.CourseCode, t.Count, t.Bytes)).ToList());
-            Assert.Equal(c["expectTotalCount"]!.GetValue<int>(), summary.TotalCount);
-            Assert.Equal(c["expectTotalBytes"]!.GetValue<long>(), summary.TotalBytes);
-            Assert.True(summary.EverySizeKnown);
-        }
-    }
-
-    [Fact]
     public void CourseManagement_Backups_DeleteCases()
     {
         int n = 0;
@@ -137,76 +103,20 @@ public class BackupsContractTests : IDisposable
         }
     }
 
-    [Fact]
-    public void TheSizeWordingIsTheContracts()
-    {
-        var wording = ContractLoader.LoadJson("assist-wording.json");
-        var w = (wording["wording"] ?? wording)!;
-        Assert.Equal(w["backupSizeCouldNotBeRead"]!.ToString(), AssistWording.BackupSizeCouldNotBeRead);
-        Assert.Equal(w["backupSizeCouldNotBeReadShort"]!.ToString(), AssistWording.BackupSizeCouldNotBeReadShort);
-    }
-
-    // ---- Making the files ------------------------------------------------
-
     /// <summary>
-    /// A file of <paramref name="bytes"/> LOGICAL size. A sparse one (the shape
-    /// of a file a cloud service has evicted) is marked sparse with
-    /// FSCTL_SET_SPARSE before its length is set, so it costs no disk: by
-    /// allocation it is nearly nothing, by length its whole size. Needs NTFS;
-    /// anywhere else the test FAILS naming why rather than skipping, because a
-    /// skipped sparse case is a green line that tested nothing (plan risk 3).
+    /// 785b-7 (Russell, 2026-12-07: "Don't show backup sizes at all."): the
+    /// <c>backups deleted</c> line names the backups it deleted and no size.
     /// </summary>
-    private static void MakeFile(string path, long bytes, bool sparse)
-    {
-        using var stream = new FileStream(path, FileMode.Create, FileAccess.ReadWrite);
-        if (sparse)
-        {
-            Assert.True(OperatingSystem.IsWindows(), "The sparse case needs Windows (FSCTL_SET_SPARSE).");
-            bool ok = DeviceIoControl(stream.SafeFileHandle, FsctlSetSparse, IntPtr.Zero, 0, IntPtr.Zero, 0, out _, IntPtr.Zero);
-            Assert.True(ok, $"Could not mark {path} sparse (error {Marshal.GetLastWin32Error()}); the temp folder is not on NTFS.");
-        }
-        stream.SetLength(bytes);
-    }
-
-    private const uint FsctlSetSparse = 0x000900C4;
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool DeviceIoControl(SafeFileHandle device, uint code, IntPtr inBuffer, int inSize,
-                                               IntPtr outBuffer, int outSize, out int returned, IntPtr overlapped);
-}
-
-public class BackupSizesTests
-{
-    private static BackupItem Item(string name, string course = "ICS3U") =>
-        BackupItem.From($@"C:\x\_backups\{course}\{name}", course)!;
-
     [Fact]
-    public void AnUnknownSizeIsLeftOutOfTheTotalAndCounted()
+    public void TheTrailLineNamesNoSize()
     {
-        var summary = BackupSizes.Summarize(new (BackupItem, long?)[]
-        {
-            (Item("ICS3U_backup_2026-09-01_120000.zip"), 100),
-            (Item("ICS3U_backup_2026-09-02_120000.zip"), null),
-        });
-        Assert.Equal(100, summary.TotalBytes);
-        Assert.Equal(2, summary.TotalCount);
-        Assert.Equal(1, summary.Unknown);
-        Assert.False(summary.EverySizeKnown);
+        var deleted = BackupItem.From(@"C:\x\_backups\ICS3U\ICS3U_backup_2026-09-01_120000.zip", "ICS3U")!;
+        var kept = BackupItem.From(@"C:\x\_backups\ICS3U\ICS3U_backup_2026-09-02_120000_assistant-section2.zip", "ICS3U")!;
+        var outcome = new BackupDeleter.Outcome(new[] { deleted }, new[] { kept }, Array.Empty<BackupDeleter.Failure>());
+        string line = BackupDeleter.TrailLine(outcome);
+        string beforeKept = line.Split("; kept")[0];
+        Assert.Equal("deleted 1 backup of ICS3U: ICS3U_backup_2026-09-01_120000.zip", beforeKept);
     }
-
-    [Fact]
-    public void AStaleMeasurementIsDropped()
-    {
-        var generation = new MeasurementGeneration();
-        int first = generation.Begin();
-        int second = generation.Begin();
-        Assert.False(generation.IsCurrent(first));
-        Assert.True(generation.IsCurrent(second));
-    }
-
-    [Fact]
-    public void AFileThatCannotBeReadHasNoSize() =>
-        Assert.Null(BackupSizes.LogicalSize(Path.Combine(Path.GetTempPath(), $"missing-{Guid.NewGuid():N}.zip")));
 }
 
 [Collection(SharedActivityState.Name)]
@@ -275,8 +185,8 @@ public class BackupDeleterTests
         var a = Item("ICS3U_backup_2026-09-01_120000.zip");
         var k = Item("ICS3U_backup_2026-09-02_120000_assistant-section2.zip");
         var outcome = new BackupDeleter.Outcome(new[] { a }, new[] { k }, Array.Empty<BackupDeleter.Failure>());
-        string line = BackupDeleter.TrailLine(outcome, new Dictionary<string, long?> { [a.FilePath] = 11_300_000 });
-        Assert.Contains("deleted 1 backup of ICS3U, 11.3 MB together: ICS3U_backup_2026-09-01_120000.zip", line);
+        string line = BackupDeleter.TrailLine(outcome);
+        Assert.Contains("deleted 1 backup of ICS3U: ICS3U_backup_2026-09-01_120000.zip", line);
         Assert.Contains("kept because an open assistant conversation can restore from it: ICS3U_backup_2026-09-02_120000_assistant-section2.zip", line);
     }
 
@@ -309,7 +219,7 @@ public class BackupDeleterTests
         var window = Item("ICS3U_backup_2026-09-02_120000_assistant-section2.zip");
         var session = Item("ICS3U_backup_2026-09-03_120000_assistant-section1.zip");
         var outcome = new BackupDeleter.Outcome(new[] { a }, new[] { window, session }, Array.Empty<BackupDeleter.Failure>());
-        string line = BackupDeleter.TrailLine(outcome, new Dictionary<string, long?>(),
+        string line = BackupDeleter.TrailLine(outcome,
             new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(session.FilePath) });
         Assert.Contains("; kept because an open assistant conversation can restore from it: ICS3U_backup_2026-09-02_120000_assistant-section2.zip;", line);
         Assert.Contains("; kept ICS3U_backup_2026-09-03_120000_assistant-section1.zip, which a Claude or Codex session still open made", line);

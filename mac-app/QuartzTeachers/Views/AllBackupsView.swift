@@ -1,13 +1,14 @@
 import SwiftUI
 
-/// Every backup in the working folder at once: what they take, per course and
-/// in total, and a way to delete several (issue #242).
+/// Every backup in the working folder at once, and a way to delete several
+/// (issue #242).
 ///
 /// **Why it exists.** A teacher's own backups are never pruned — Russell's
 /// decision, 2026-09-21: a backup made on purpose before a risky change should
-/// not vanish because ten more were made after it — and each one carries the
-/// whole course, Media included (467 MB for a real course). So the space is
-/// SHOWN, and deleting old ones is made easy; the teacher decides what goes.
+/// not vanish because ten more were made after it — so deleting old ones is
+/// made easy, and the teacher decides what goes. #242 first showed what they
+/// took as well; no backup shows a size since 785b-7 (Russell, 2026-12-07:
+/// "Don't show backup sizes at all").
 ///
 /// A pane of its own rather than multi-selection in the sidebar: turning the
 /// sidebar's list into a multiple-selection list would change how every
@@ -44,7 +45,6 @@ struct AllBackupsView: View {
             )
         } else {
             VStack(alignment: .leading, spacing: 12) {
-                spaceSummary
                 Table(sortedRows, selection: $selectedIdentifiers, sortOrder: $sortOrder) {
                     TableColumn("Course", value: \.courseCode) { row in
                         Text(row.item.courseCode)
@@ -54,11 +54,6 @@ struct AllBackupsView: View {
                     }
                     TableColumn("Made By") { row in
                         Text(madeBy(row.item, noun: workspace.classNoun(ofCourse: row.item.courseCode)))
-                    }
-                    TableColumn("Size", value: \.bytesForSorting) { row in
-                        Text(workspace.shortSizeDescription(of: row.item) ?? "—")
-                            .monospacedDigit()
-                            .help(workspace.sizeDescription(of: row.item) ?? "")
                     }
                 }
                 // Right-click acts on the rows under the pointer and selects
@@ -109,43 +104,9 @@ struct AllBackupsView: View {
         }
     }
 
-    /// "These backups take 29.3 MB.", then one line per course.
-    var spaceSummary: some View {
-        let space: BackupSpace = workspace.backupSpace
-        return VStack(alignment: .leading, spacing: 4) {
-            if space.isComplete {
-                Text("These backups take \(BackupSizes.description(ofBytes: space.totalBytes)).")
-                    .font(.title3)
-                    .accessibilityIdentifier("allBackupsTotal")
-                if space.keptFolderBytes > 0 {
-                    Text(RestoreWholeCourseWording.keptFoldersTake(size: BackupSizes.description(ofBytes: space.keptFolderBytes)))
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("allBackupsKeptFolders")
-                }
-                if space.unsizedCount > 0 {
-                    Text(unsizedLine(space.unsizedCount))
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(space.courses, id: \.courseCode) { share in
-                    Text(courseLine(for: share))
-                        .foregroundStyle(.secondary)
-                }
-                if let synced = workspace.syncedFolder {
-                    Text("Your working folder is kept in sync with \(synced.serviceName), so they take that much of its storage too.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
-            } else {
-                Text("Working out how much space these backups take…")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
     /// The table's rows, in the order the teacher sorted them.
     var sortedRows: [BackupRow] {
-        return BackupRow.rows(of: workspace.backupItems, sizes: workspace.backupSizes, sortedBy: sortOrder)
+        return BackupRow.rows(of: workspace.backupItems, sortedBy: sortOrder)
     }
 
     /// The backups selected, in the list's own order.
@@ -255,19 +216,6 @@ struct AllBackupsView: View {
         }
     }
 
-    /// "ICS4U — 3 backups, 27.3 MB".
-    func courseLine(for share: BackupSpace.CourseShare) -> String {
-        let noun: String = share.count == 1 ? "backup" : "backups"
-        return "\(share.courseCode) — \(share.count) \(noun), \(BackupSizes.description(ofBytes: share.bytes))"
-    }
-
-    /// "1 backup — Size could not be read, so it is not in the total". The
-    /// wording key is rendered exactly as written, never re-cased.
-    func unsizedLine(_ count: Int) -> String {
-        let noun: String = count == 1 ? "backup" : "backups"
-        return "\(count) \(noun) — " + AssistWording.backupSizeCouldNotBeRead
-    }
-
     /// Who made a backup, short enough for a column. `noun` is what the
     /// backup's course calls its class pages: a club's menu copy says "The
     /// Meetings menu" (#990).
@@ -283,11 +231,10 @@ struct AllBackupsView: View {
     }
 
     /// Built by `WorkspaceModel.deleteConfirmation`, which names a backup the
-    /// open assistant conversation holds as kept and counts only what goes.
+    /// open assistant conversation holds as kept.
     func deleteConfirmationMessage(for items: [BackupItem]) -> String {
         return WorkspaceModel.deleteConfirmation(
             for: items,
-            sizes: workspace.backupSizes,
             heldPaths: WorkspaceModel.heldBackupPaths(),
             active: AssistActivity.active,
             heldByOtherSessions: WorkspaceModel.backupPathsHeldByOtherSessions(

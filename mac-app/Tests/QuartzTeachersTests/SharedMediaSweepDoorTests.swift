@@ -175,7 +175,7 @@ final class SharedMediaSweepDoorTests: XCTestCase {
         XCTAssertEqual(result.keptEverything, .theStoreIsBusy)
         XCTAssertTrue(FileManager.default.fileExists(atPath: store.fileURL(forChecksum: try XCTUnwrap(checksums["q"])).path))
         let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
-        XCTAssertFalse(trail.contains("backups' shared Media"), "a busy store writes no trail line")
+        XCTAssertFalse(trail.contains("removed no pictures"), "a busy store writes no trail line")
     }
 
     func testTheSweepRunsOffTheMainThread() async throws {
@@ -386,6 +386,6 @@ final class SharedMediaSweepDoorTests: XCTestCase {
 
     private func keptLineCount() -> Int {
         let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
-        return trail.components(separatedBy: "kept every file in the backups' shared Media").count - 1
+        return trail.components(separatedBy: "removed no pictures: ").count - 1
     }
 }

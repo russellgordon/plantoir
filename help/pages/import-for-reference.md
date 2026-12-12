@@ -28,7 +28,7 @@ A course kept for reference is locked and is never deployed. [Keep a copy of a c
 
 1. Choose {{menu:fileImportCoursesForReference}}. A panel opens for you to choose from.
 2. Choose the folder you kept last year's classes in, or a backup or an archive of a course. A sheet titled {{control:importForReferenceSheetTitle}} lists the courses found there.
-3. Tick each course you want. Each row shows the course's code and name, how many sections and pages it has, and its size.
+3. Tick each course you want. Each row shows the course's code and name, and how many sections and pages it has.
 4. Choose a {{control:importForReferenceSheetSchoolYearPopUp}} for each course you ticked.
 
 {{picture:import-for-reference-1}}

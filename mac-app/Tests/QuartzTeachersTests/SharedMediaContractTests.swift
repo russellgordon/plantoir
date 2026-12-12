@@ -325,7 +325,29 @@ final class SharedMediaContractTests: XCTestCase {
         for fillerKey in SharedMediaContractTests.notReadKeys {
             caseKeys.remove(fillerKey)
         }
+        for backUpNowKey in SharedMediaContractTests.backUpNowKeys {
+            caseKeys.remove(backUpNowKey)
+        }
         XCTAssertEqual(keysSampled, caseKeys, "Every key has a case, and every case a key")
+    }
+
+    /// Back Up Now's own title and message for the plain failure (#785
+    /// MP3, Russell's ruling 9 of 2026-12-07, approved as written): the
+    /// contract's words, letter for letter, in the Swift copy.
+    func testBackUpNowsPlainFailureIsTheContractsWording() throws {
+        let wording: [String: String] = try SharedMediaContractTests.storeWording()
+        XCTAssertEqual(wording["backupCouldNotBeSavedTitle"], SharedMediaWording.backupCouldNotBeSavedTitle)
+        XCTAssertEqual(wording["backupCouldNotBeSaved"], SharedMediaWording.backupCouldNotBeSaved)
+        XCTAssertEqual(SharedMediaWording.backupCouldNotBeSavedTitle, "The backup could not be saved.")
+        XCTAssertEqual(
+            SharedMediaWording.backupCouldNotBeSaved,
+            "Your course has not been changed. This can happen when the working folder is busy syncing "
+            + "or cannot be reached. Try again in a moment. If it happens again, check that the working "
+            + "folder is available."
+        )
+        let shared: [String: Any] = try SharedMediaContractTests.sharedMedia()
+        let why: String = try XCTUnwrap(shared["wordingWhy"] as? String)
+        XCTAssertTrue(why.contains("backupCouldNotBeSavedTitle"), "the wordingWhy says whose the title is")
     }
 
     /// No template names the machinery (CLAUDE.md rule 1; THE MODEL, line
@@ -626,6 +648,10 @@ final class SharedMediaContractTests: XCTestCase {
     /// The two wording keys that fill `{CODE}` and `{WHEN}` for a name that
     /// does not read, rather than being a case's sentence (785b-4, LOW 2).
     static let notReadKeys: [String] = ["codeNotRead", "whenNotRead"]
+
+    /// Back Up Now's own title and message (#785 MP3), which no store case
+    /// says: the alert a plain failed Back Up Now shows.
+    static let backUpNowKeys: [String] = ["backupCouldNotBeSavedTitle", "backupCouldNotBeSaved"]
 
     /// `backups.sharedMedia.wording`, every key a sentence.
     static func storeWording() throws -> [String: String] {

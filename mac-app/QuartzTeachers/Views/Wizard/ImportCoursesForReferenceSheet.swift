@@ -477,10 +477,9 @@ struct ImportCoursesForReferenceSheet: View {
                     // A class website row that cannot come across was never
                     // measured, so it has no numbers to show.
                     if course.checkoutLayout == nil || course.problem == nil {
-                        Text(ReferenceImportWording.courseSummary(
+                        Text(ReferenceImportWording.courseSectionsAndPages(
                             sections: course.sectionNumbers.count,
-                            pages: course.pageCount,
-                            bytes: course.byteCount
+                            pages: course.pageCount
                         ))
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -595,11 +594,6 @@ struct ImportCoursesForReferenceSheet: View {
                     value: Double(progress.copiedBytes),
                     total: Double(max(progress.totalBytes, 1))
                 )
-                Text(ReferenceImportWording.copiedSoFar(
-                    bytes: progress.copiedBytes, of: progress.totalBytes
-                ))
-                .font(.callout)
-                .foregroundStyle(.secondary)
             } else {
                 ProgressView()
                     .controlSize(.small)

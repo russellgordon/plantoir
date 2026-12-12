@@ -38,7 +38,7 @@ final class FactsQuestionTests: XCTestCase {
             title: ReferenceReplaceWording.title(course: "ICS3U", group: "2025–26"),
             message: ReferenceReplaceWording.message,
             rows: ReferenceReplaceWording.rows(
-                sections: "3 sections", pages: "140 pages", size: "467 MB", date: date, folder: folder
+                sections: "3 sections", pages: "140 pages", date: date, folder: folder
             ),
             action: ReferenceReplaceWording.confirmButton,
             cancel: ReferenceReplaceWording.cancelButton

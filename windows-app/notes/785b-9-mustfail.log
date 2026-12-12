@@ -1,0 +1,10 @@
+M1: 'kept once in a shared store' put into the Back Up Now sentence of help/pages/backups.md
+AssertionError: Lists differ: ['kept once', 'store', 'shared'] != []
+FAILED (failures=1)
+restored byte for byte
+
+M2: 'simply' put into the Back Up Now sentence
+FAILED: help/pages/backups.md:50: tone: 'simply' (praise)
+Help: 90 pages written, 12 stubs, 161 scenes awaiting capture, 3 warnings, 0 publish/deploy notes, 1 failures
+(the 'exit: 0' printed here was grep's own; build_help.py reported 1 failure, the tone rule)
+restored byte for byte

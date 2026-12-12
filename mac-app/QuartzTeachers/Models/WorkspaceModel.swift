@@ -413,30 +413,6 @@ class WorkspaceModel {
     /// Saved copies of whole courses, newest first.
     var backupItems: [BackupItem] = []
 
-    /// What each backup takes, in bytes, keyed by `BackupItem.id` — its
-    /// LOGICAL size, measured off the main thread after every reload (#242).
-    /// A backup not measured yet is simply absent, and `backupSpace` then
-    /// says so rather than showing a total that is quietly too small.
-    var backupSizes: [String: Int64] = [:]
-
-    /// Every backup the last finished measurement LOOKED at, by id — so one it
-    /// could not size reads as unsized rather than as still being measured.
-    var backupsMeasured: Set<String> = []
-
-    /// What each folder a restore kept in the backups folder takes, in
-    /// bytes, keyed by its path (`BackupSizes.keptFolders`), measured with
-    /// the backups (#909 round four). Counted in the sidebar's size, never
-    /// listed as a backup.
-    var keptFolderSizes: [String: Int64] = [:]
-
-    /// How many measurements have been started, so one that finishes after a
-    /// newer one never overwrites it — a total that never shrinks after a
-    /// delete, or sizes for zips that are gone, is what that race looks like.
-    ///
-    /// Readable from outside so a test can see that opening a folder started
-    /// one — the reload's own measurement, not one the test asked for.
-    private(set) var backupSizeMeasurementsStarted: Int = 0
-
     /// The backups a delete-several confirmation is being shown for, if any.
     var backupsDeleteRequest: [BackupItem]?
 
@@ -2369,7 +2345,6 @@ class WorkspaceModel {
         placeBuiltSitesOutsideTheFolder(for: loadedCourses, everythingIn: entryURLs)
         archivedItems = WorkspaceModel.findArchivedItems(in: coursesDirectoryURL)
         backupItems = WorkspaceModel.findBackupItems(in: coursesDirectoryURL)
-        startMeasuringBackupSizes()
     }
 
     /// Points every course's `.merged_output` at this folder's builds folder,
@@ -2575,8 +2550,11 @@ class WorkspaceModel {
         do {
             try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: .teacherPressedBackUp)
         } catch {
-            backupProblemTitle = BackupProblemTitle.backingUp(course.displayCode)
-            backupProblem = CourseArchiver.sentenceForAFailedBackUp(courseCode: course.code, error: error)
+            let alert: (title: String, message: String) = CourseArchiver.alertForAFailedBackUpNow(
+                courseCode: course.code, displayCode: course.displayCode, error: error
+            )
+            backupProblemTitle = alert.title
+            backupProblem = alert.message
             return
         }
         isShowingBackups = true
@@ -3052,8 +3030,13 @@ class WorkspaceModel {
                 backupProblem = kept
             }
         } catch {
-            backupProblemTitle = BackupProblemTitle.restoring(item.courseCode)
-            backupProblem = error.localizedDescription
+            if WorkspaceModel.saysTheBackupWillNotUnpack(error) {
+                backupProblemTitle = RestoreWholeCourseWording.backupCouldNotBeOpenedTitle
+                backupProblem = RestoreWholeCourseWording.backupCouldNotBeOpened
+            } else {
+                backupProblemTitle = BackupProblemTitle.restoring(item.courseCode)
+                backupProblem = error.localizedDescription
+            }
             reloadCourses()
             return
         }
@@ -3335,14 +3318,33 @@ class WorkspaceModel {
                 section: sectionNumber, when: item.whenDescription, outcome: outcome
             )
         } catch {
-            backupProblemTitle = BackupProblemTitle.restoring(item.courseCode)
-            backupProblem = error.localizedDescription
+            if WorkspaceModel.saysTheBackupWillNotUnpack(error) {
+                backupProblemTitle = RestoreWholeCourseWording.backupCouldNotBeOpenedTitle
+                backupProblem = RestoreWholeCourseWording.backupCouldNotBeOpened
+            } else {
+                backupProblemTitle = BackupProblemTitle.restoring(item.courseCode)
+                backupProblem = error.localizedDescription
+            }
             reloadCourses()
             return
         }
         selection = nil
         reloadCourses()
         selection = SidebarSelection.section(item.courseCode, sectionNumber)
+    }
+
+    /// Whether a restore was refused because the backup file itself would
+    /// not unpack (#785 MP2): Restore and Restore Section N then say
+    /// Russell's title and message of ruling 9 (2026-12-07) in the backup
+    /// alert. Told by the problem's case, never by its words.
+    static func saysTheBackupWillNotUnpack(_ error: Error) -> Bool {
+        guard let problem = error as? CourseRestorer.Problem else {
+            return false
+        }
+        if case .backupWillNotUnpack = problem {
+            return true
+        }
+        return false
     }
 
     /// Why this section may not be put back on its own from this backup,
@@ -3522,7 +3524,7 @@ class WorkspaceModel {
         if !deleted.isEmpty {
             ActivityTrail.note(
                 .backupsDeleted,
-                WorkspaceModel.trailLine(for: deletion, sizes: backupSizes)
+                WorkspaceModel.trailLine(for: deletion)
             )
         }
         backupProblemTitle = BackupProblemTitle.deletingBackups(count: items.count)
@@ -3573,7 +3575,6 @@ class WorkspaceModel {
             }
             model.backupItems = WorkspaceModel.findBackupItems(in: theirs)
             model.letGoOfBackupsThatAreGone()
-            model.startMeasuringBackupSizes()
             followed += 1
         }
         return followed
@@ -3722,12 +3723,10 @@ class WorkspaceModel {
     ///
     /// Said BEFORE anything is deleted, so it tells the truth about what will
     /// happen: a backup the open assistant conversation holds is named as
-    /// kept, and "Together they take" counts only what will actually go. The
-    /// same honesty as the single delete — for good, nothing kept, the courses
-    /// untouched — otherwise.
+    /// kept. The same honesty as the single delete — for good, nothing kept,
+    /// the courses untouched — otherwise.
     static func deleteConfirmation(
         for items: [BackupItem],
-        sizes: [String: Int64],
         heldPaths: Set<String>,
         active: AssistActivity.Session?,
         heldByOtherSessions: Set<String> = [],
@@ -3758,19 +3757,6 @@ class WorkspaceModel {
         var message: String = going.count == 1
             ? "This deletes the backup for good — unlike removing a course, nothing is kept."
             : "This deletes them for good — unlike removing a course, nothing is kept."
-        var bytes: Int64 = 0
-        var everySizeKnown: Bool = true
-        for item in going {
-            if let size = sizes[item.id] {
-                bytes += size
-            } else {
-                everySizeKnown = false
-            }
-        }
-        if everySizeKnown && !going.isEmpty {
-            let together: String = going.count == 1 ? "It takes" : "Together they take"
-            message += " \(together) \(BackupSizes.description(ofBytes: bytes))."
-        }
         if keptCount > 0, let active {
             let which: String = keptCount == 1 ? "One of these is" : "\(keptCount) of these are"
             message += "\n\n" + which + " kept: the assistant for \(active.courseCode) Section "
@@ -3834,32 +3820,22 @@ class WorkspaceModel {
         return sentences.joined(separator: "\n\n")
     }
 
-    /// The trail's line for a delete: which course or courses, how many, what
-    /// they took when every size is known, and each file's NAME — a course
-    /// code, a moment and who made it, never anything written on a page — so
-    /// "my backup is gone" is answered precisely (the plan review's L2).
-    static func trailLine(for deletion: BackupDeletion, sizes: [String: Int64]) -> String {
+    /// The trail's line for a delete: which course or courses, how many, and
+    /// each file's NAME — a course code, a moment and who made it, never
+    /// anything written on a page — so "my backup is gone" is answered
+    /// precisely (the plan review's L2).
+    static func trailLine(for deletion: BackupDeletion) -> String {
         var courseCodes: [String] = []
         var names: [String] = []
-        var bytes: Int64 = 0
-        var everySizeKnown: Bool = true
         for item in deletion.deleted {
             if !courseCodes.contains(item.courseCode) {
                 courseCodes.append(item.courseCode)
             }
             names.append(item.fileURL.lastPathComponent)
-            if let size = sizes[item.id] {
-                bytes += size
-            } else {
-                everySizeKnown = false
-            }
         }
         let count: Int = deletion.deleted.count
         var line: String = "deleted \(count) " + (count == 1 ? "backup" : "backups")
             + " of " + courseCodes.joined(separator: ", ")
-        if everySizeKnown {
-            line += ", " + BackupSizes.description(ofBytes: bytes)
-        }
         line += ": " + names.joined(separator: ", ")
         if !deletion.keptForTheAssistant.isEmpty {
             var keptNames: [String] = []
@@ -3885,22 +3861,6 @@ class WorkspaceModel {
         return line
     }
 
-    // MARK: - What the backups take
-
-    /// What the backups take, per course and in total.
-    var backupSpace: BackupSpace {
-        return BackupSpace.of(backupItems, sizes: backupSizes, measured: backupsMeasured, keptFolderSizes: keptFolderSizes)
-    }
-
-    /// "15.9 MB" for the Size column, `AssistWording.backupSizeCouldNotBeReadShort`
-    /// for a backup a finished measurement could not size, or nil until measured.
-    func shortSizeDescription(of item: BackupItem) -> String? {
-        if backupSizes[item.id] == nil && backupsMeasured.contains(item.id) {
-            return AssistWording.backupSizeCouldNotBeReadShort
-        }
-        return sizeDescription(of: item)
-    }
-
     /// What the course with this code calls its class pages, for a sentence
     /// about one of its backups that names the Classes menu by the title
     /// that course's menu bar gives it (Meetings in a club, #990). A backup
@@ -3914,78 +3874,6 @@ class WorkspaceModel {
             return .meeting
         }
         return .class
-    }
-
-    /// "15.9 MB" for one backup, `AssistWording.backupSizeCouldNotBeRead` for
-    /// one a finished measurement could not size, or nil until it has been
-    /// measured.
-    func sizeDescription(of item: BackupItem) -> String? {
-        guard let size = backupSizes[item.id] else {
-            if backupsMeasured.contains(item.id) {
-                return AssistWording.backupSizeCouldNotBeRead
-            }
-            return nil
-        }
-        return BackupSizes.description(ofBytes: size)
-    }
-
-    /// Starts measuring the backups now listed, off the main thread, and
-    /// stores the answer when it arrives — unless a newer measurement was
-    /// started meanwhile. Never a GCD hop and never a sleep: the measurement
-    /// is awaited, and the one that was started last is the one that counts.
-    func startMeasuringBackupSizes() {
-        let measurement: (number: Int, fileURLs: [URL]) = beginMeasuringBackupSizes()
-        let courses: URL? = coursesDirectoryURL
-        Task { @MainActor [weak self] in
-            let sizes: [String: Int64] = await BackupSizes.measure(measurement.fileURLs)
-            var kept: [String: Int64] = [:]
-            if let courses {
-                kept = await BackupSizes.measureKeptFolders(in: courses)
-            }
-            self?.finishMeasuringBackupSizes(measurement.number, sizes: sizes, lookedAt: measurement.fileURLs, keptFolders: kept)
-        }
-    }
-
-    /// The same, awaited — for a caller (a test) that needs the answer in
-    /// hand before it goes on.
-    func measureBackupSizes() async {
-        let measurement: (number: Int, fileURLs: [URL]) = beginMeasuringBackupSizes()
-        let sizes: [String: Int64] = await BackupSizes.measure(measurement.fileURLs)
-        var kept: [String: Int64] = [:]
-        if let courses = coursesDirectoryURL {
-            kept = await BackupSizes.measureKeptFolders(in: courses)
-        }
-        finishMeasuringBackupSizes(measurement.number, sizes: sizes, lookedAt: measurement.fileURLs, keptFolders: kept)
-    }
-
-    /// Numbers a new measurement and says which files it covers.
-    func beginMeasuringBackupSizes() -> (number: Int, fileURLs: [URL]) {
-        backupSizeMeasurementsStarted += 1
-        var fileURLs: [URL] = []
-        for item in backupItems {
-            fileURLs.append(item.fileURL)
-        }
-        return (number: backupSizeMeasurementsStarted, fileURLs: fileURLs)
-    }
-
-    /// Stores a measurement's answer, unless a newer one has been started.
-    /// `lookedAt` is every file it was asked about, sized or not.
-    func finishMeasuringBackupSizes(
-        _ number: Int,
-        sizes: [String: Int64],
-        lookedAt fileURLs: [URL] = [],
-        keptFolders: [String: Int64] = [:]
-    ) {
-        if number != backupSizeMeasurementsStarted {
-            return
-        }
-        var lookedAtPaths: Set<String> = []
-        for fileURL in fileURLs {
-            lookedAtPaths.insert(fileURL.path)
-        }
-        backupsMeasured = lookedAtPaths
-        backupSizes = sizes
-        keptFolderSizes = keptFolders
     }
 
     /// What deleting an archive would leave behind, so the confirmation

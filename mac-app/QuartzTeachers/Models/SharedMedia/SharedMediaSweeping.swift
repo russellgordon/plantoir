@@ -32,8 +32,8 @@ nonisolated enum SharedMediaSweeping {
     nonisolated(unsafe) static var startCount: Int = 0
 
     /// Whether the last sweep ran on the main thread, read by exactly one
-    /// test, as `BackupSizes.lastPassRanOnTheMainThread` is: `@concurrent`
-    /// can be lost in an edit without anything failing to compile. Nothing
+    /// test: `@concurrent` can be lost in an edit without anything failing
+    /// to compile. Nothing
     /// in the product reads it.
     nonisolated(unsafe) static var lastRanOnTheMainThread: Bool?
 

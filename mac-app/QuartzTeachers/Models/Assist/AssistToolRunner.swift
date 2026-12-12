@@ -2012,16 +2012,13 @@ final class AssistToolRunner {
         }
         do {
             let backupURL: URL = try await backUpACourse(course, coursesDirectoryURL, occasion)
-            let bytes: Int64 = AssistToolRunner.sizeOnDisk(of: backupURL)
             var line: String = ActivityTrail.assistantBackedUpLine(
                 fileName: backupURL.lastPathComponent,
-                bytes: bytes,
                 seconds: Date().timeIntervalSince(started)
             )
             if surface == .menu {
                 line = ActivityTrail.sectionMenuBackedUpLine(
                     fileName: backupURL.lastPathComponent,
-                    bytes: bytes,
                     seconds: Date().timeIntervalSince(started),
                     inMenu: menuMakingTheChange,
                     noun: course.configuration.classNoun
@@ -2057,15 +2054,6 @@ final class AssistToolRunner {
             course: located.course.code, section: String(located.sectionNumber)
         )
         return AssistToolOutcome.refused(said)
-    }
-
-    /// A file's size in bytes, or 0 when it cannot be read.
-    private static func sizeOnDisk(of fileURL: URL) -> Int64 {
-        let attributes: [FileAttributeKey: Any]? = try? FileManager.default.attributesOfItem(atPath: fileURL.path)
-        if let size = attributes?[.size] as? NSNumber {
-            return size.int64Value
-        }
-        return 0
     }
 
     /// What the teacher is told about that copy. The same sentence whether the
