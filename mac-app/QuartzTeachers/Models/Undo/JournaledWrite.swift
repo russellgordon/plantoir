@@ -1518,8 +1518,10 @@ nonisolated enum UndoShadowStaging {
     /// The note's place, or nil when it could not be written.
     static func writeNote(for targets: [UndoSwapTarget], label: String, in journal: UndoJournal) -> URL? {
         var paths: [String] = []
+        // The place String each target is made on, so the note names it
+        // with its bytes (#899 U4d-0b; `standardizedFileURL` re-spelled é).
         for target in targets {
-            paths.append(target.url.standardizedFileURL.path)
+            paths.append(target.place)
         }
         let folder: URL = journal.folderURL.appendingPathComponent(folderName, isDirectory: true)
         let noteURL: URL = folder.appendingPathComponent("\(label).json")
@@ -1556,7 +1558,7 @@ nonisolated enum UndoShadowStaging {
             }
             var everyOneGone: Bool = true
             for path in note.targets {
-                let target: URL = URL(fileURLWithPath: path)
+                let target: URL = UndoPlacePath.url(forPath: path)
                 for role in ["new", "orig"] {
                     let stagedURL: URL = UndoSwap.besideURL(for: target, label: note.label, role: role)
                     if UndoItem.read(at: stagedURL) == .absent {

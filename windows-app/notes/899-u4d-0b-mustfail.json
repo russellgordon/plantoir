@@ -1,0 +1,42 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+    "find": "                place: UndoPlacePath.join(root: root.path, relative: path),\n                relativePath: path,\n                expected: before.data,",
+    "replace": "                place: root.appendingPathComponent(path).path,\n                relativePath: path,\n                expected: before.data,",
+    "classes": [
+      "UndoNameBytesBackwardTests"
+    ],
+    "mustFail": "testARemovedPageIsPutBackAsItWasNamed"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoOpKinds.swift",
+    "find": "            if !UndoPlacePath.makeFolders(UndoPlacePath.join(root: top, relative: folder), made: &foldersMade) {",
+    "replace": "            if (try? FileManager.default.createDirectory(at: url.appendingPathComponent(folder), withIntermediateDirectories: true)) == nil {",
+    "classes": [
+      "UndoNameBytesBackwardTests"
+    ],
+    "mustFail": "testAMadeFolderIsMadeAgainAsRecorded"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+    "find": "            let placeURL: URL = UndoPlacePath.url(root: root, relative: place)\n            for kept in UndoRecovery.keptOriginalFiles(of: step, beside: placeURL) {",
+    "replace": "            let placeURL: URL = root.appendingPathComponent(place)\n            for kept in UndoRecovery.keptOriginalFiles(of: step, beside: placeURL) {",
+    "classes": [
+      "UndoNameBytesBackwardTests"
+    ],
+    "mustFail": "testRecoveryPutsAPageBackAsItWasNamed"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledWrite.swift",
+    "find": "            paths.append(target.place)",
+    "replace": "            paths.append(target.url.standardizedFileURL.path)",
+    "classes": [
+      "UndoNameBytesBackwardTests"
+    ],
+    "mustFail": "testTheShadowNoteNamesThePlaceAsGiven"
+  }
+]

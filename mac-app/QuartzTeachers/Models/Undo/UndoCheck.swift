@@ -296,8 +296,8 @@ nonisolated enum UndoCheck {
                     // the folder, on either side, are never its content
                     // (the part-two review's M1), in both directions.
                     if carriesEdits, let ownSeq, let from = op.from {
-                        overridingTo = UndoSwap.stepsOwnFilesInside(root.appendingPathComponent(to), seq: ownSeq)
-                        overridingFrom = UndoSwap.stepsOwnFilesInside(root.appendingPathComponent(from), seq: ownSeq)
+                        overridingTo = UndoSwap.stepsOwnFilesInside(UndoPlacePath.url(root: root, relative: to), seq: ownSeq)
+                        overridingFrom = UndoSwap.stepsOwnFilesInside(UndoPlacePath.url(root: root, relative: from), seq: ownSeq)
                         if op.isCaseOnlyMove {
                             for (inside, item) in overridingFrom {
                                 overridingTo[inside] = item
@@ -378,7 +378,7 @@ nonisolated enum UndoCheck {
                     readPath = UndoOp.placeBeforeTheMove(path, from: from, to: to)
                     stagedAtItsTurn.insert(path)
                 }
-                let item: UndoItem = UndoItem.read(at: root.appendingPathComponent(readPath))
+                let item: UndoItem = UndoItem.read(at: UndoPlacePath.url(root: root, relative: readPath))
                 original[path] = item
                 working[path] = item
                 pathsInOrder.append(path)
@@ -464,7 +464,7 @@ nonisolated enum UndoCheck {
                 continue
             }
             targets.append(UndoSwapTarget(
-                url: root.appendingPathComponent(path),
+                url: UndoPlacePath.url(root: root, relative: path),
                 place: UndoPlacePath.join(root: root.path, relative: path),
                 relativePath: path,
                 expected: before.data,
@@ -619,17 +619,17 @@ nonisolated enum UndoCheck {
             let source: String = direction == .backward ? to : from
             let destination: String = direction == .backward ? from : to
             return UndoSwapTarget(
-                url: root.appendingPathComponent(destination),
+                url: UndoPlacePath.url(root: root, relative: destination),
                 place: UndoPlacePath.join(root: root.path, relative: destination),
                 relativePath: destination,
-                change: .moveHere(from: root.appendingPathComponent(source), fromPath: source, op: op)
+                change: .moveHere(from: UndoPlacePath.url(root: root, relative: source), fromPath: source, op: op)
             )
         case .createTree, .removeTree:
             guard let path = op.path, let listingSha = op.listingSha else {
                 return nil
             }
             let makes: Bool = (op.knownKind == .createTree) == (direction == .forward)
-            let url: URL = root.appendingPathComponent(path)
+            let url: URL = UndoPlacePath.url(root: root, relative: path)
             // Made on the String, with the op's bytes (#899 U4d-0a).
             let place: String = UndoPlacePath.join(root: root.path, relative: path)
             // How the folder is listed, from the op's path alone (#899 U4c-5).
@@ -760,6 +760,15 @@ nonisolated struct UndoSwapTarget: Equatable, Sendable {
     /// its turn, once the move has gone in, never beforehand, when its
     /// folder is not there yet.
     let stagesAtItsTurn: Bool
+
+    // MARK: - Computed properties
+
+    /// `place` as a URL that keeps its bytes in `.path` (#899 U4d-0b): what
+    /// every rename onto the target, and every staged, kept or visible name
+    /// beside it, is made from. No URL derived from it keeps them.
+    var placeURL: URL {
+        return UndoPlacePath.url(forPath: place)
+    }
 
     // MARK: - Initializer
 
@@ -923,7 +932,7 @@ nonisolated enum UndoSwap {
         /// name: the staged URL, or nil (with anything part-made removed)
         /// when the disk is full or the folder will not take a new file.
         func stageAFile(_ target: UndoSwapTarget, at targetIndex: Int, replacement: Data) -> URL? {
-            let stagedURL: URL = UndoSwap.besideURL(for: target.url, label: label, role: "new")
+            let stagedURL: URL = UndoSwap.besideURL(for: target.placeURL, label: label, role: "new")
             var mode: mode_t = 0o644
             var information: stat = stat()
             let found: Int32 = target.url.withUnsafeFileSystemRepresentation { path in
@@ -983,14 +992,14 @@ nonisolated enum UndoSwap {
             var position: Int = 0
             while position < staged.count {
                 if let url = staged[position], let inside = UndoOp.partInside(old.path, of: url.path), !inside.isEmpty {
-                    staged[position] = URL(fileURLWithPath: new.path + "/" + inside)
+                    staged[position] = UndoPlacePath.url(root: new, relative: inside)
                 }
                 position += 1
             }
             position = 0
             while position < originals.count {
                 if let url = originals[position], let inside = UndoOp.partInside(old.path, of: url.path), !inside.isEmpty {
-                    originals[position] = URL(fileURLWithPath: new.path + "/" + inside)
+                    originals[position] = UndoPlacePath.url(root: new, relative: inside)
                 }
                 position += 1
             }
@@ -1086,29 +1095,29 @@ nonisolated enum UndoSwap {
                         }
                     }
                 case .moveHere(let from, _, _):
-                    if failsHere || !UndoSwap.renameExclusively(target.url, onto: from) {
+                    if failsHere || !UndoSwap.renameExclusively(target.placeURL, onto: from) {
                         everyOnePutBack = false
                     } else {
-                        followTheMove(from: target.url, to: from)
+                        followTheMove(from: target.placeURL, to: from)
                     }
                 case .makeTree:
                     // Back under its staged name, removed with the rest.
-                    let stagedURL: URL = UndoSwap.besideURL(for: target.url, label: label, role: "new")
-                    if !failsHere && UndoSwap.renameExclusively(target.url, onto: stagedURL) {
+                    let stagedURL: URL = UndoSwap.besideURL(for: target.placeURL, label: label, role: "new")
+                    if !failsHere && UndoSwap.renameExclusively(target.placeURL, onto: stagedURL) {
                         staged[index] = stagedURL
                     } else {
                         everyOnePutBack = false
                     }
                 case .takeInTree(let stagedFolder, _, _):
                     // Back under the caller's own staged name, untouched.
-                    if failsHere || !UndoSwap.renameExclusively(target.url, onto: stagedFolder) {
+                    if failsHere || !UndoSwap.renameExclusively(target.placeURL, onto: stagedFolder) {
                         everyOnePutBack = false
                     }
                 case .takeTree:
                     // Never removed by the tidy that follows: put back, or,
                     // if even that fails, left aside under its staged name.
                     if let original = originals[index] {
-                        if !failsHere && UndoSwap.renameExclusively(original, onto: target.url) {
+                        if !failsHere && UndoSwap.renameExclusively(original, onto: target.placeURL) {
                             originals[index] = nil
                         } else {
                             everyOnePutBack = false
@@ -1152,7 +1161,7 @@ nonisolated enum UndoSwap {
                 return .refused(.changedSince(firstPath: leadingOut, others: 0))
             }
             if case .makeTree(let listing, let contents) = target.change {
-                let stagedURL: URL = UndoSwap.besideURL(for: target.url, label: label, role: "new")
+                let stagedURL: URL = UndoSwap.besideURL(for: target.placeURL, label: label, role: "new")
                 makeTheFolder(for: target.place)
                 _ = UndoSwap.removeStaged(stagedURL)
                 let failsHere: Bool = UndoKillPoints.stagingWriteFailsAt?(targetIndex) == true
@@ -1260,9 +1269,9 @@ nonisolated enum UndoSwap {
                     if !UndoPlacePath.renameExclusively(from.path, onto: target.place) {
                         refusal = .fileIsInUse(path: namedAs)
                     } else {
-                        followTheMove(from: from, to: target.url)
+                        followTheMove(from: from, to: target.placeURL)
                         for inside in fromReading.foldersLeftOut {
-                            foldersLeftOutOfAMove.append(target.url.appendingPathComponent(inside))
+                            foldersLeftOutOfAMove.append(UndoPlacePath.url(root: target.placeURL, relative: inside))
                         }
                     }
                 }
@@ -1299,7 +1308,7 @@ nonisolated enum UndoSwap {
                         // one that reads differently goes back as changed.
                         let placed: UndoTreeReading = UndoTreeReading.read(at: target.url, rule: rule)
                         if placed.listingSha != listingSha {
-                            if !UndoSwap.renameExclusively(target.url, onto: stagedFolder) || placed == .cannotRead {
+                            if !UndoSwap.renameExclusively(target.placeURL, onto: stagedFolder) || placed == .cannotRead {
                                 refusal = .cannotTellNow(path: target.relativePath)
                             } else {
                                 refusal = .changedSince(firstPath: target.relativePath, others: 0)
@@ -1317,10 +1326,10 @@ nonisolated enum UndoSwap {
                 // that is taken is never this swap's own, so it is never
                 // reused or refused for good (the first review of U3c,
                 // LOW 3).
-                guard let asideURL = UndoSwap.freeKeptName(for: target.url, label: label) else {
+                guard let asideURL = UndoSwap.freeKeptName(for: target.placeURL, label: label) else {
                     return refusedAfterSwapping(.couldNotWrite(path: target.relativePath))
                 }
-                if !UndoSwap.renameExclusively(target.url, onto: asideURL) {
+                if !UndoSwap.renameExclusively(target.placeURL, onto: asideURL) {
                     if !UndoCheck.isStillToTakeOut(at: target.url, listingSha: listingSha, rule: rule, made: made) {
                         refusal = .changedSince(firstPath: target.relativePath, others: 0)
                     } else {
@@ -1331,7 +1340,7 @@ nonisolated enum UndoSwap {
                     // in that instant it stays aside, hidden and whole, never
                     // deleted, and the refusal is cannotTellNow, which never
                     // clears the list (the second hard review, MEDIUM 3).
-                    if UndoSwap.renameExclusively(asideURL, onto: target.url) {
+                    if UndoSwap.renameExclusively(asideURL, onto: target.placeURL) {
                         refusal = .changedSince(firstPath: target.relativePath, others: 0)
                     } else {
                         refusal = .cannotTellNow(path: target.relativePath)
@@ -1498,12 +1507,12 @@ nonisolated enum UndoSwap {
             // Kept only under a name this swap makes itself, never over a
             // file that appeared there after the name was found free: then
             // the next free name is taken (the first review of U3c, LOW 4).
-            var originalURL: URL = UndoSwap.besideURL(for: target.url, label: label, role: "orig")
+            var originalURL: URL = UndoSwap.besideURL(for: target.placeURL, label: label, role: "orig")
             var keptFailure: Int32? = nil
             var tries: Int = 0
             while true {
                 tries += 1
-                guard tries <= 1000, let freeURL = UndoSwap.freeKeptName(for: target.url, label: label) else {
+                guard tries <= 1000, let freeURL = UndoSwap.freeKeptName(for: target.placeURL, label: label) else {
                     return .couldNotWrite(path: target.relativePath)
                 }
                 originalURL = freeURL
@@ -1570,9 +1579,9 @@ nonisolated enum UndoSwap {
     /// so a file written at an emptied place since is never replaced.
     static func putBackAKeptOriginal(_ originalURL: URL, onto target: UndoSwapTarget) -> Bool {
         if target.replacement == nil {
-            return UndoSwap.renameExclusively(originalURL, onto: target.url)
+            return UndoSwap.renameExclusively(originalURL, onto: target.placeURL)
         }
-        return UndoSwap.rename(originalURL, onto: target.url)
+        return UndoSwap.rename(originalURL, onto: target.placeURL)
     }
 
     /// A rename that never replaces what is at the destination
@@ -1592,8 +1601,10 @@ nonisolated enum UndoSwap {
     /// `.<name>.plantoir-undo-<label>-<role>` in the target's own folder:
     /// a dot file, so Obsidian and the website builder pass over it.
     static func besideURL(for target: URL, label: String, role: String) -> URL {
-        let name: String = "." + target.lastPathComponent + stagedMarker + label + "-" + role
-        return target.deletingLastPathComponent().appendingPathComponent(name)
+        // From the target's own String (#899 U4d-0b): the name a recovery
+        // reads its place from (`placeOfStagedName`) keeps the place's bytes.
+        let name: String = "." + UndoPlacePath.lastPart(of: target.path) + stagedMarker + label + "-" + role
+        return UndoPlacePath.url(beside: target.path, named: name)
     }
 
     /// The place a staged name stands beside: the name between its leading
@@ -1611,9 +1622,9 @@ nonisolated enum UndoSwap {
     /// never matches, so recovery finishes the delete of whatever is left
     /// under it as it does any staged file.
     static func goneURL(for asideURL: URL) -> URL {
-        let name: String = asideURL.lastPathComponent
+        let name: String = UndoPlacePath.lastPart(of: asideURL.path)
         let stem: String = name.hasSuffix("-orig") ? String(name.dropLast("-orig".count)) : name
-        return asideURL.deletingLastPathComponent().appendingPathComponent(stem + "-gone")
+        return UndoPlacePath.url(beside: asideURL.path, named: stem + "-gone")
     }
 
     /// Deletes a folder a swap took out, once every change has gone in: one
@@ -1896,8 +1907,11 @@ nonisolated enum UndoSwap {
     ) -> Bool {
         var number: Int = 1
         while number <= 1000 {
-            let keptURL: URL = place.deletingLastPathComponent().appendingPathComponent(
-                UndoSwap.visibleName(for: place.lastPathComponent, number: number, isAPage: isAPage)
+            // From the place's own String (#899 U4d-0b): the part of the
+            // visible name that came from the place keeps its bytes.
+            let keptURL: URL = UndoPlacePath.url(
+                beside: place.path,
+                named: UndoSwap.visibleName(for: UndoPlacePath.lastPart(of: place.path), number: number, isAPage: isAPage)
             )
             number += 1
             if UndoTreeReading.read(at: keptURL, rule: .everyItem) != .absent {
@@ -1976,14 +1990,14 @@ nonisolated enum UndoSwap {
                 continue
             }
             for name in names where UndoSwap.isStaged(name, label: label) {
-                let stagedURL: URL = folder.appendingPathComponent(name)
+                let stagedURL: URL = UndoPlacePath.url(root: folder, relative: name)
                 if UndoSwap.isAFolderSetAside(stagedURL) {
                     // A teacher's folder a dead process renamed aside.
                     guard let original = UndoSwap.placeOfStagedName(name) else {
                         allGone = false
                         continue
                     }
-                    let originalURL: URL = folder.appendingPathComponent(original)
+                    let originalURL: URL = UndoPlacePath.url(root: folder, relative: original)
                     let recorded: UndoAsideListing? = asideListings[originalURL.standardizedFileURL.path]
                     var matched: Bool = false
                     if let recorded {
@@ -2018,7 +2032,7 @@ nonisolated enum UndoSwap {
                 // raced the swap, a hand edit) is kept (the third review of
                 // U3a, LOW 1).
                 if keepingOnlyCopies && name.hasSuffix("-orig"), let place = UndoSwap.placeOfStagedName(name) {
-                    let placeURL: URL = folder.appendingPathComponent(place)
+                    let placeURL: URL = UndoPlacePath.url(root: folder, relative: place)
                     let theListHoldsIt: Bool = listHolds?(stagedURL, placeURL) ?? false
                     if !UndoSwap.isACopyOfItsPlace(stagedURL, place: placeURL) && !theListHoldsIt {
                         continue
@@ -2441,13 +2455,13 @@ nonisolated extension UndoJournal {
                 }
             }
             for path in pathsOfTheStep {
-                let place: URL = root.appendingPathComponent(path)
+                let place: URL = UndoPlacePath.url(root: root, relative: path)
                 // Each kept file by its path in the working folder, so two
                 // pages with the same name in two folders stay two (the
                 // part-two review of U4b, LOW 4).
                 let folder: String = (path as NSString).deletingLastPathComponent
                 for keptURL in UndoRecovery.keptOriginalFiles(of: record.step, beside: place) {
-                    let name: String = keptURL.lastPathComponent
+                    let name: String = UndoPlacePath.lastPart(of: keptURL.path)
                     let kept: String = folder.isEmpty ? name : folder + "/" + name
                     if keptOfWhatItHeld.contains(kept) || keptOfWhatItHoldsNow.contains(kept) {
                         continue

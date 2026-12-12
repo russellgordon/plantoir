@@ -455,18 +455,21 @@ nonisolated final class JournaledStep {
     /// planned folder move's `from` when the place is at or inside its `to`
     /// (U4b), else the place itself.
     func placeOnDiskNow(_ url: URL) -> URL {
-        let path: String = JournaledStep.key(of: url)
+        // The place's own String, never through a URL, so a place found
+        // inside a move keeps its bytes (#899 U4d-0b).
+        let path: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: url.path))
         for move in plannedFolderMoves {
             // At or inside `to` by the one comparison (`UndoOp.partInside`,
             // without regard to case), as `moveCarries` judges the step
             // (review 1 of U4b2-9, L2).
-            guard let inside = UndoOp.partInside(JournaledStep.key(of: move.to), of: path) else {
+            let movedTo: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: move.to.path))
+            guard let inside = UndoOp.partInside(movedTo, of: path) else {
                 continue
             }
             if inside.isEmpty {
                 return move.from
             }
-            return URL(fileURLWithPath: JournaledStep.key(of: move.from) + "/" + inside)
+            return UndoPlacePath.url(root: move.from, relative: inside)
         }
         return url
     }

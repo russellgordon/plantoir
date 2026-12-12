@@ -30,6 +30,19 @@ nonisolated enum UndoPlacePath {
         }
     }
 
+    /// A URL for `relative` inside `root` that keeps the relative path's
+    /// bytes in `.path` (#899 U4d-0b): `join`, then `url(forPath:)`. For
+    /// every place Undo, Redo and recovery name from a recorded path.
+    static func url(root: URL, relative: String) -> URL {
+        return url(forPath: join(root: root.path, relative: relative))
+    }
+
+    /// The URL of `name` in the folder holding `path`, keeping both their
+    /// bytes: a staged, kept or visible name beside a place.
+    static func url(beside path: String, named name: String) -> URL {
+        return url(forPath: join(root: parent(of: path), relative: name))
+    }
+
     /// `relative` inside `root`: the root's own path, `/`, then the relative
     /// path, by String concatenation only.
     static func join(root: String, relative: String) -> String {

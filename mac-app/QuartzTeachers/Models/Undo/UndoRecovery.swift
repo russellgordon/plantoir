@@ -292,13 +292,13 @@ nonisolated enum UndoRecovery {
                 guard let path = op.path else {
                     continue
                 }
-                if root.appendingPathComponent(path).standardizedFileURL.path == wanted {
+                if UndoPlacePath.url(root: root, relative: path).standardizedFileURL.path == wanted {
                     opsOnThePlace.append(op)
                 } else if let carrier = carriers[path], let from = carrier.from, let to = carrier.to {
                     // A carried page whose folder has moved back (U4b): the
                     // same op, judged at its old place.
                     let oldPlace: String = UndoOp.placeBeforeTheMove(path, from: from, to: to)
-                    if root.appendingPathComponent(oldPlace).standardizedFileURL.path == wanted {
+                    if UndoPlacePath.url(root: root, relative: oldPlace).standardizedFileURL.path == wanted {
                         var atTheOldPlace: UndoOp = op
                         atTheOldPlace.path = oldPlace
                         opsOnThePlace.append(atTheOldPlace)
@@ -346,7 +346,7 @@ nonisolated enum UndoRecovery {
             if let carrier = carriers[path] {
                 placePath = UndoRecovery.placeNow(of: path, carriedBy: carrier, root: root)
             }
-            let place: URL = root.appendingPathComponent(placePath)
+            let place: URL = UndoPlacePath.url(root: root, relative: placePath)
             var unreadable: Bool = false
             for kept in UndoRecovery.keptOriginalFiles(of: step, beside: place) {
                 let item: UndoItem = UndoItem.read(at: kept)
@@ -443,7 +443,7 @@ nonisolated enum UndoRecovery {
                 continue
             }
             var alreadyKept: Bool = false
-            for kept in UndoRecovery.keptOriginalFiles(of: step, beside: root.appendingPathComponent(target.relativePath)) {
+            for kept in UndoRecovery.keptOriginalFiles(of: step, beside: UndoPlacePath.url(root: root, relative: target.relativePath)) {
                 if case .file(let data) = UndoItem.read(at: kept), UndoHash.sha256(of: data) == outgoingSha {
                     alreadyKept = true
                 }
@@ -471,7 +471,7 @@ nonisolated enum UndoRecovery {
     /// this step's own kept copies is touched.
     static func removeSupersededKeptCopies(of step: UndoStep, root: URL, paths: [String], newestLabel: String) {
         for path in paths {
-            let place: URL = root.appendingPathComponent(path)
+            let place: URL = UndoPlacePath.url(root: root, relative: path)
             var keptFor: [String: URL] = [:]
             var others: [(url: URL, sha: String)] = []
             for kept in UndoRecovery.keptOriginalFiles(of: step, beside: place) {
@@ -479,7 +479,7 @@ nonisolated enum UndoRecovery {
                     continue
                 }
                 let sha: String = UndoHash.sha256(of: data)
-                if UndoSwap.isStaged(kept.lastPathComponent, label: newestLabel), let earlier = keptFor[sha] {
+                if UndoSwap.isStaged(UndoPlacePath.lastPart(of: kept.path), label: newestLabel), let earlier = keptFor[sha] {
                     others.append((url: earlier, sha: sha))
                     keptFor[sha] = kept
                     continue
@@ -499,17 +499,19 @@ nonisolated enum UndoRecovery {
     /// Every kept original (`-orig`, a file) of this step's beside one
     /// place, by name order.
     static func keptOriginalFiles(of step: UndoStep, beside place: URL) -> [URL] {
-        let folder: URL = place.deletingLastPathComponent()
-        guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else {
+        // Named from the place's own String, so a kept name found here is
+        // named with the bytes it has on disk (#899 U4d-0b).
+        let placeName: String = UndoPlacePath.lastPart(of: place.path)
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: UndoPlacePath.parent(of: place.path)) else {
             return []
         }
-        let prefix: String = "." + place.lastPathComponent + UndoSwap.stagedMarker + "\(step.seq)-"
+        let prefix: String = "." + placeName + UndoSwap.stagedMarker + "\(step.seq)-"
         var found: [URL] = []
         for name in names.sorted() where name.hasPrefix(prefix) && name.hasSuffix("-orig") {
-            if UndoSwap.placeOfStagedName(name) != place.lastPathComponent {
+            if UndoSwap.placeOfStagedName(name) != placeName {
                 continue
             }
-            let url: URL = folder.appendingPathComponent(name)
+            let url: URL = UndoPlacePath.url(beside: place.path, named: name)
             if UndoSwap.isAFolderSetAside(url) {
                 continue
             }
@@ -528,8 +530,8 @@ nonisolated enum UndoRecovery {
             guard let path = op.path else {
                 continue
             }
-            for kept in UndoRecovery.keptOriginalFiles(of: step, beside: root.appendingPathComponent(path)) {
-                let name: String = kept.lastPathComponent
+            for kept in UndoRecovery.keptOriginalFiles(of: step, beside: UndoPlacePath.url(root: root, relative: path)) {
+                let name: String = UndoPlacePath.lastPart(of: kept.path)
                 if !names.contains(name) || recorded.contains(name) {
                     continue
                 }
@@ -551,9 +553,9 @@ nonisolated enum UndoRecovery {
         var names: [String] = []
         for op in step.ops {
             for path in op.pathsNamed {
-                for kept in UndoRecovery.keptOriginalFiles(of: step, beside: root.appendingPathComponent(path)) {
-                    if !names.contains(kept.lastPathComponent) {
-                        names.append(kept.lastPathComponent)
+                for kept in UndoRecovery.keptOriginalFiles(of: step, beside: UndoPlacePath.url(root: root, relative: path)) {
+                    if !names.contains(UndoPlacePath.lastPart(of: kept.path)) {
+                        names.append(UndoPlacePath.lastPart(of: kept.path))
                     }
                 }
             }
@@ -609,7 +611,7 @@ nonisolated enum UndoRecovery {
         }
         var allNamed: Bool = true
         for place in places {
-            let placeURL: URL = root.appendingPathComponent(place)
+            let placeURL: URL = UndoPlacePath.url(root: root, relative: place)
             for kept in UndoRecovery.keptOriginalFiles(of: step, beside: placeURL) {
                 // Only whether anything is there counts, so every item is read.
                 let inItsPlace: UndoTreeReading = UndoTreeReading.read(at: placeURL, rule: .everyItem)
@@ -638,12 +640,11 @@ nonisolated enum UndoRecovery {
     /// A place's path inside the working folder, or its last name when it
     /// is not inside it.
     static func insideTheFolder(_ url: URL, root: URL) -> String {
-        let rootPath: String = root.standardizedFileURL.path + "/"
-        let full: String = url.standardizedFileURL.path
-        if full.hasPrefix(rootPath) {
-            return String(full.dropFirst(rootPath.count))
+        // From the place's own String, never through a URL (#899 U4d-0b).
+        if let inside = UndoPlacePath.relative(of: url.path, under: root) {
+            return inside
         }
-        return url.lastPathComponent
+        return UndoPlacePath.lastPart(of: url.path)
     }
 
     /// "1 file added, 2 changed" against the step's recorded listing, or
@@ -700,13 +701,13 @@ nonisolated enum UndoRecovery {
             guard let path = op.path else {
                 continue
             }
-            let place: URL = root.appendingPathComponent(path)
-            let folder: URL = place.deletingLastPathComponent()
-            guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else {
+            let place: URL = UndoPlacePath.url(root: root, relative: path)
+            let placeName: String = UndoPlacePath.lastPart(of: place.path)
+            guard let names = try? FileManager.default.contentsOfDirectory(atPath: UndoPlacePath.parent(of: place.path)) else {
                 continue
             }
-            for name in names where name.hasPrefix("." + place.lastPathComponent + UndoSwap.stagedMarker + "\(step.seq)-") {
-                if UndoSwap.placeOfStagedName(name) == place.lastPathComponent && UndoSwap.isAFolderSetAside(folder.appendingPathComponent(name)) {
+            for name in names where name.hasPrefix("." + placeName + UndoSwap.stagedMarker + "\(step.seq)-") {
+                if UndoSwap.placeOfStagedName(name) == placeName && UndoSwap.isAFolderSetAside(UndoPlacePath.url(beside: place.path, named: name)) {
                     kept[path] = name
                 }
             }
@@ -745,7 +746,7 @@ nonisolated enum UndoRecovery {
         var listings: [String: UndoAsideListing] = [:]
         for op in step.ops where op.knownKind == .createTree || op.knownKind == .removeTree {
             if let path = op.path, let listingSha = op.listingSha {
-                listings[root.appendingPathComponent(path).standardizedFileURL.path] = UndoAsideListing(
+                listings[UndoPlacePath.url(root: root, relative: path).standardizedFileURL.path] = UndoAsideListing(
                     sha: listingSha, rule: UndoTreeListing.Rule.forPlace(path)
                 )
             }
@@ -799,7 +800,7 @@ nonisolated enum UndoRecovery {
                 if let carrier = carriers[path] {
                     readPath = UndoRecovery.placeNow(of: path, carriedBy: carrier, root: root)
                 }
-                items[path] = UndoItem.read(at: root.appendingPathComponent(readPath))
+                items[path] = UndoItem.read(at: UndoPlacePath.url(root: root, relative: readPath))
                 order.append(path)
             }
             let state: UndoOpState = UndoCheck.state(of: op, in: items[path] ?? .absent)
@@ -826,8 +827,8 @@ nonisolated enum UndoRecovery {
         guard let from = move.from, let to = move.to else {
             return false
         }
-        let atTo: UndoItem = UndoItem.read(at: root.appendingPathComponent(to))
-        let atFrom: UndoItem = UndoItem.read(at: root.appendingPathComponent(from))
+        let atTo: UndoItem = UndoItem.read(at: UndoPlacePath.url(root: root, relative: to))
+        let atFrom: UndoItem = UndoItem.read(at: UndoPlacePath.url(root: root, relative: from))
         return atTo == .absent && atFrom != .absent
     }
 
@@ -855,7 +856,7 @@ nonisolated enum UndoRecovery {
             return .neither
         }
         let atItsOldPlace: Bool = UndoRecovery.isAtItsOldPlace(move, root: root)
-        let side: URL = root.appendingPathComponent(atItsOldPlace ? from : to)
+        let side: URL = UndoPlacePath.url(root: root, relative: atItsOldPlace ? from : to)
         var overriding: [String: UndoItem] = [:]
         let ownMarker: String = UndoSwap.stagedMarker + "\(step.seq)-"
         if let walker = FileManager.default.enumerator(atPath: side.path) {
@@ -875,7 +876,7 @@ nonisolated enum UndoRecovery {
             guard let inside = UndoOp.partInside(to, of: path) else {
                 continue
             }
-            let place: URL = inside.isEmpty ? side : side.appendingPathComponent(inside)
+            let place: URL = inside.isEmpty ? side : UndoPlacePath.url(root: side, relative: inside)
             let current: UndoItem = overriding[inside] ?? UndoItem.read(at: place)
             guard UndoCheck.state(of: edit, in: current) == .after, let journal else {
                 continue
@@ -903,12 +904,12 @@ nonisolated enum UndoRecovery {
         var urls: [URL] = []
         for op in step.ops {
             for path in op.pathsNamed {
-                urls.append(root.appendingPathComponent(path))
+                urls.append(UndoPlacePath.url(root: root, relative: path))
             }
         }
         for (path, carrier) in UndoCheck.carriers(in: step.ops) {
             if let from = carrier.from, let to = carrier.to {
-                urls.append(root.appendingPathComponent(UndoOp.placeBeforeTheMove(path, from: from, to: to)))
+                urls.append(UndoPlacePath.url(root: root, relative: UndoOp.placeBeforeTheMove(path, from: from, to: to)))
             }
         }
         return urls
