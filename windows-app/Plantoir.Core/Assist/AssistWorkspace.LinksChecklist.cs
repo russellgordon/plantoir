@@ -268,7 +268,9 @@ public sealed partial class AssistWorkspace
     /// could not read just now that really cannot be read, the unreadable-page sentence naming the course; a
     /// section page changed since it was checked, <c>linksChecklist.wording.pageChangedSince</c>; a step left
     /// part way, the checklist's part-way sentence (<see cref="LinksChecklistWording.PagesYouTicked"/>);
-    /// anything else, "Nothing was changed: …".</exception>
+    /// anything else, "Nothing was changed: …". Or the safety copy saved first could not be saved (#912 G):
+    /// "Nothing was changed: " and the store's own sentence for it, or <c>backups.sharedMedia.wording.couldNotSave</c>
+    /// for any other cause (<see cref="NothingWasChangedForACopy"/>); nothing is published.</exception>
     public LinksChecklistPublished PublishAndRemember(LinksChecklistSheet sheet)
     {
         var course = Course(sheet.CourseCode);
@@ -277,8 +279,13 @@ public sealed partial class AssistWorkspace
             throw new AssistRefusal(LinksChecklistWording.Fill(LinksChecklistWording.DeployUnderWay,
                 new Dictionary<string, string> { ["course"] = course.Code }));
 
-        string backup = BackUpOnceForThisConversation(course, section);
-        _ = backup;
+        // The safety copy comes first (#912 G, Russell's ruling of 2026-12-12): one that
+        // cannot be saved publishes nothing and says "Nothing was changed: " with the
+        // copy's own sentence, or the store's plain one; never the system's words. A
+        // failed copy is never remembered, so the next Publish tries again.
+        try { BackUpOnceForThisConversation(course, section); }
+        catch (AssistRefusal) { throw; }
+        catch (Exception error) { throw new AssistRefusal(NothingWasChangedForACopy(error)); }
         using var recording = UndoHistory.Record(_undo, $"published pages that links lead to in {course.Code} Section {section}");
         var step = NewUndoStep(LinksChecklist.AnsweredActionKey, course.Code, section, madeBy: "sheet");
         LinksChecklistPublished result;
