@@ -2978,7 +2978,7 @@ public sealed partial class AssistWorkspace
         // folder carried here from a mac would have, and releasing a file that
         // is not there costs nothing.
         recording.Done();
-        return new SiteRelease(kept, stillPinned);
+        return new SiteRelease(kept, stillPinned, new List<string>());
     }
 
     /// <summary>
@@ -3094,7 +3094,15 @@ public sealed partial class AssistWorkspace
     /// failed — kept apart from "there was nothing to release", which is the
     /// distinction that matters.
     /// </param>
-    public sealed record SiteRelease(IReadOnlyList<string> KeptFiles, IReadOnlyList<string> StillPinned)
+    /// <param name="CouldNotRead">
+    /// Records that exist but could not be READ (#899 night-2w, the mac's
+    /// <c>couldNotRead</c>), so whether the section is still tied to last
+    /// year's website cannot be told. Kept apart from <paramref name="StillPinned"/>,
+    /// which holds only records that were read and could not be moved: the
+    /// teacher is told two different things.
+    /// </param>
+    public sealed record SiteRelease(IReadOnlyList<string> KeptFiles, IReadOnlyList<string> StillPinned,
+                                     IReadOnlyList<string> CouldNotRead)
     {
         /// <summary>Whether this section was pinned to any website at all.</summary>
         public bool ReleasedAnything => KeptFiles.Count > 0;
@@ -3104,6 +3112,9 @@ public sealed partial class AssistWorkspace
         /// or because only some of several destinations came loose.
         /// </summary>
         public bool SomethingIsStillPinned => StillPinned.Count > 0;
+
+        /// <summary>Whether any record could not be read, so nothing can be said about it.</summary>
+        public bool ARecordCouldNotBeRead => CouldNotRead.Count > 0;
     }
 
     /// <summary>Carry out a re-date the teacher has agreed to, after backing the course up.</summary>
