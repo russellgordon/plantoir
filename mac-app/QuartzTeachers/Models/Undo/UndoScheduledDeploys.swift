@@ -16,21 +16,21 @@ import Foundation
 /// because a step names a working folder on one computer.
 ///
 /// launchd is reached through the runner the action was given
-/// (`LaunchControlRunning`, which is the main actor's), so a write made off
-/// the main thread is refused (`write` answers false) rather than guessed
-/// at. Making a step reads that as a change that could not be made, nothing
-/// changed; an Undo or a Redo leaves the schedule as it is and names it as
-/// left apart, as it does a launchd refusal, and moves the rest of the step
-/// (`UndoSwap.swap`'s `leaveApart`), so a label that stays loaded never
-/// blocks its step for good. Every action that makes such a step runs on
-/// the main actor.
-nonisolated struct UndoScheduledDeploys: UndoExternalPlaces, @unchecked Sendable {
+/// (`LaunchControlRunning`, which is tied to no thread and is `Sendable`),
+/// so a step, an Undo or a Redo sets and removes a deploy for later the
+/// same way on any thread (#899 pm-4; Rename Folder makes its step off the
+/// main actor). When launchd refuses the job, making a step reads that as a
+/// change that could not be made, nothing changed; an Undo or a Redo leaves
+/// the schedule as it is and names it as left apart, and moves the rest of
+/// the step (`UndoSwap.swap`'s `leaveApart`), so a label that stays loaded
+/// never blocks its step for good.
+nonisolated struct UndoScheduledDeploys: UndoExternalPlaces, Sendable {
 
     // MARK: - Stored properties
 
     /// The runner launchd is asked through: the real `LaunchControl` in the
     /// app, a fake in a test (never the real one under the suite).
-    nonisolated(unsafe) let runner: LaunchControlRunning
+    let runner: LaunchControlRunning
 
     /// The clock `canSet` judges a moment against.
     let now: @Sendable () -> Date
@@ -119,7 +119,7 @@ nonisolated struct UndoScheduledDeploys: UndoExternalPlaces, @unchecked Sendable
     /// fixes, LOW 2), and its own trail line, written only once the whole
     /// swap has gone in (`noteItStartsAtTheNextLogin(_:)`, round four, LOW 4).
     func writeSaying(_ target: String, _ value: UndoJSON?) -> UndoExternalWrite {
-        guard let label = UndoScheduledDeploys.label(of: target), Thread.isMainThread else {
+        guard let label = UndoScheduledDeploys.label(of: target) else {
             return .notWritten
         }
         let plistURL: URL = ScheduledDeploy.plistURL(label: label)
@@ -135,10 +135,7 @@ nonisolated struct UndoScheduledDeploys: UndoExternalPlaces, @unchecked Sendable
                     return .notWritten
                 }
             }
-            let job: LaunchControlRunning = runner
-            MainActor.assumeIsolated {
-                job.bootOut(label: label)
-            }
+            runner.bootOut(label: label)
             try? FileManager.default.removeItem(at: scriptURL)
             return .written
         }
@@ -164,10 +161,7 @@ nonisolated struct UndoScheduledDeploys: UndoExternalPlaces, @unchecked Sendable
             }
             return .notWritten
         }
-        let job: LaunchControlRunning = runner
-        let refusal: String? = MainActor.assumeIsolated {
-            return job.bootstrap(plistURL: plistURL)
-        }
+        let refusal: String? = runner.bootstrap(plistURL: plistURL)
         if refusal != nil {
             // launchd refused it now. If its plist cannot be taken away
             // again, it stays in LaunchAgents and loads at the next login:
@@ -190,22 +184,19 @@ nonisolated struct UndoScheduledDeploys: UndoExternalPlaces, @unchecked Sendable
     /// The trail line for a deploy set for later that Undo or Redo put
     /// back and macOS would not start now, written once the whole swap has
     /// gone in (`UndoExternalPlaces.noteItStartsAtTheNextLogin`), from the
-    /// plist then on disk. Off the main thread nothing is written: such a
-    /// write was refused, so no job of it starts at the next login.
+    /// plist then on disk, on whichever thread the swap ran.
     func noteItStartsAtTheNextLogin(_ target: String) {
-        guard let label = UndoScheduledDeploys.label(of: target), Thread.isMainThread,
+        guard let label = UndoScheduledDeploys.label(of: target),
               let plist = try? Data(contentsOf: ScheduledDeploy.plistURL(label: label)) else {
             return
         }
-        MainActor.assumeIsolated {
-            UndoScheduledDeploys.noteItStartsAtTheNextLogin(plist: plist)
-        }
+        UndoScheduledDeploys.noteItStartsAtTheNextLogin(plist: plist)
     }
 
     /// The trail line for a deploy set for later that Undo or Redo put back
     /// and macOS would not start now: it starts at the next login. Names
     /// the course, the section and the moment from the job's own plist.
-    @MainActor
+    /// `ActivityTrail.note` is tied to no thread, so neither is this.
     static func noteItStartsAtTheNextLogin(plist data: Data) {
         var line: String = "put back a scheduled deploy"
         if let moment = UndoScheduledDeploys.scheduledFor(plist: data) {
@@ -275,7 +266,7 @@ nonisolated struct UndoScheduledDeploys: UndoExternalPlaces, @unchecked Sendable
 /// app's preferences (`preference:`) and its deploys set for later
 /// (`scheduledDeploy:`). What the app's actions, and U7's Undo and Redo,
 /// pass as `places`.
-nonisolated struct UndoAppPlaces: UndoExternalPlaces, @unchecked Sendable {
+nonisolated struct UndoAppPlaces: UndoExternalPlaces, Sendable {
 
     // MARK: - Stored properties
 
