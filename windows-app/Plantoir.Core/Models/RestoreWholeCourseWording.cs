@@ -29,6 +29,20 @@ public static class RestoreWholeCourseWording
     public static string RanOutOfSpace(string course) =>
         $"{course} was left as it was, because the disk it is on ran out of room while the backup was being opened.";
 
+    /// <summary><c>backupCouldNotBeOpenedTitle</c>: the title of the alert a restore refused because the backup file will not unpack says (#912 W9; Russell's ruling 9, 2026-12-07).</summary>
+    public const string BackupCouldNotBeOpenedTitle = "";
+
+    /// <summary><c>backupCouldNotBeOpened</c>: that alert's message.</summary>
+    public const string BackupCouldNotBeOpened = "";
+
+    /// <summary>
+    /// The title and message of the alert a refused restore shows, at both
+    /// Backups doors (#912 W9): Restore… (and Get Ready's Restore Course) and
+    /// Restore Section N.
+    /// </summary>
+    public static (string Title, string Message) AlertForARefusedRestore(string courseCode, Exception error) =>
+        (BackupProblemTitle.Restoring(courseCode), error.Message);
+
     /// <summary><c>anEarlierRestoreDidNotFinish</c>: this computer wrote a record of the course that nothing is restoring.</summary>
     public static string AnEarlierRestoreDidNotFinish(string course) =>
         $"An earlier restore of {course} did not finish, and the files it set aside could not be tidied away yet. Quit Plantoir and open it again, then restore.";

@@ -221,7 +221,7 @@ public sealed class WholeCourseRestoreSmallBackupTests : IDisposable
         Assert.NotEqual("", unpackerSaid);
         SortedDictionary<string, string> before = FilesIn(CourseFolder);
 
-        var refused = Assert.Throws<CourseRestorer.RestoreException>(
+        var refused = Assert.Throws<CourseRestorer.BackupWillNotUnpack>(
             () => CourseRestorer.RestoreWholeCourseFrom(plainText, Code, Courses, RestoreSwap.Hooks.Real));
 
         Assert.Equal(CourseRestorer.ArchiveUnreadable(RestoreSwap.ReasonWhenTheUnpackerFails), refused.Message);
@@ -235,6 +235,40 @@ public sealed class WholeCourseRestoreSmallBackupTests : IDisposable
         string last = leftAsItWas[leftAsItWas.Count - 1];
         Assert.Contains(plainTextName, last, StringComparison.Ordinal);
         Assert.Contains(unpackerSaid.Trim(), last, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// #912 W9 (the mac's <c>WholeCourseRestoreDoorTests</c> 689 to 717, the alert half): Restore…
+    /// of a backup that will not unpack is refused with <see cref="CourseRestorer.BackupWillNotUnpack"/>,
+    /// told apart by its type, and the one alert function for a refused restore gives Russell's
+    /// title and message; neither names the file or its folder, and the course is as it was.
+    /// </summary>
+    [Fact]
+    public async Task ARestoreOfABackupThatWillNotUnpackSaysItCouldNotBeOpened()
+    {
+        const string plainTextName = "ICS3U_backup_2026-12-06_101500.zip";
+        string shelf = CourseArchiver.BackupsDirectory(Courses, Code);
+        Directory.CreateDirectory(shelf);
+        string plainText = Path.Combine(shelf, plainTextName);
+        Write(plainText, "This is not a backup, only a few words of plain text.\n");
+        BackupItem item = BackupItem.From(plainText, Code)!;
+        Course current = Workspace.DiscoverCourses(Folder).First(found => found.Code == Code);
+        SortedDictionary<string, string> before = FilesIn(CourseFolder);
+
+        var refused = await Assert.ThrowsAsync<CourseRestorer.BackupWillNotUnpack>(
+            () => CourseRestorer.RestoreWholeCourse(item, current, Courses));
+        (string title, string message) = RestoreWholeCourseWording.AlertForARefusedRestore(Code, refused);
+
+        Assert.Equal(RestoreWholeCourseWording.BackupCouldNotBeOpenedTitle, title);
+        Assert.Equal(RestoreWholeCourseWording.BackupCouldNotBeOpened, message);
+        Assert.NotEqual("", title);
+        foreach (string said in new[] { title, message })
+        {
+            Assert.DoesNotContain("\\", said, StringComparison.Ordinal);
+            Assert.DoesNotContain("_backups", said, StringComparison.Ordinal);
+            Assert.DoesNotContain(plainTextName, said, StringComparison.Ordinal);
+        }
+        AssertSameFiles(before, FilesIn(CourseFolder), "the course as it was");
     }
 
     /// <summary>A guard, green on the base: a whole zip never makes the store.</summary>

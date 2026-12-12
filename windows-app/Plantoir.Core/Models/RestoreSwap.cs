@@ -1239,7 +1239,7 @@ public static class RestoreSwap
             // A teacher never sees the unpacker's words, which may name the backup's file (#912 W8b, the mac's
             // 785b-6b and 6c). A full disk is asked first: the whole-course engine says it as ranOutOfSpace; a
             // section route still says the archive's sentence.
-            throw WhatAFailedUnpackSays(error);
+            throw WhatAFailedUnpackSays(error, courseCode);
         }
         return CourseRestorer.PayloadIn(unpacked, courseCode);
     }
@@ -1526,7 +1526,7 @@ public static class RestoreSwap
     /// the backup that could not be read for the trail, and the unpacker's
     /// own words kept under <see cref="UnpackerSaid"/> for the trail alone.
     /// </summary>
-    internal static CourseRestorer.RestoreException WhatAFailedUnpackSays(Exception error)
+    internal static CourseRestorer.RestoreException WhatAFailedUnpackSays(Exception error, string courseCode)
     {
         if (SaysTheDiskIsFull(error))
             return new DiskFilledWhileUnpacking(CourseRestorer.ArchiveUnreadable(ReasonWithoutStagingPaths(error)));

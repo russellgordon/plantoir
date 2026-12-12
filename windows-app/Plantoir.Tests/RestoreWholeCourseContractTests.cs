@@ -185,6 +185,24 @@ public class RestoreWholeCourseContractTests : IDisposable
     public void RestoredTitleIsTheContracts() =>
         Assert.Equal(Wording["restoredTitle"]!.GetValue<string>().Replace("{CODE}", Code), RestoreWholeCourseWording.RestoredTitle(Code));
 
+    /// <summary>
+    /// #912 W9 (the mac's <c>testBackupCouldNotBeOpenedIsRussellsWords</c>): the title and message a
+    /// restore refused because the backup will not unpack says, Russell's words of ruling 9
+    /// (2026-12-07), by key and letter for letter.
+    /// </summary>
+    [Fact]
+    public void BackupCouldNotBeOpenedIsRussellsWords()
+    {
+        Assert.Equal(Wording["backupCouldNotBeOpenedTitle"]!.GetValue<string>(), RestoreWholeCourseWording.BackupCouldNotBeOpenedTitle);
+        Assert.Equal(Wording["backupCouldNotBeOpened"]!.GetValue<string>(), RestoreWholeCourseWording.BackupCouldNotBeOpened);
+        Assert.Equal("This backup could not be opened.", RestoreWholeCourseWording.BackupCouldNotBeOpenedTitle);
+        Assert.Equal(
+            "Your course has not been changed. The backup file is damaged or incomplete, which can happen when a sync "
+            + "service such as iCloud Drive or OneDrive has not finished downloading it. Wait a few minutes and try "
+            + "again, or choose another backup.",
+            RestoreWholeCourseWording.BackupCouldNotBeOpened);
+    }
+
     private const string KeptWhole = "courses\\_backups\\ICS3U\\ICS3U before restoring again 2026-12-07_101500";
     private const string KeptSome = "courses\\_backups\\ICS3U\\ICS3U not in the archive 2026-12-07_101500";
 
@@ -570,6 +588,8 @@ public class RestoreWholeCourseContractTests : IDisposable
         said.Add("restoredTitle");
         // The pictures a restore could not put back, last in that alert (#912 W8b, ThePicturesNotPutBackAreTheContractsSentences).
         said.UnionWith(["picturesNotPutBack", "onePictureNotPutBack"]);
+        // A backup that will not unpack, at Restore… and Restore Section N (#912 W9, BackupCouldNotBeOpenedIsRussellsWords).
+        said.UnionWith(["backupCouldNotBeOpenedTitle", "backupCouldNotBeOpened"]);
         // The likely cause, once at the end of the next reading's alert (#873 R1w, DidNotFinishCauseIsTheContracts).
         said.Add("didNotFinishCause");
         // The title of the alert at the next reading (#873-9c, DidNotFinishTitleIsTheContracts).
@@ -655,7 +675,7 @@ public class RestoreWholeCourseContractTests : IDisposable
             // The unpacker's own words, thrown from the unpack as ZipFile throws them, through the one function
             // every unpacking door's error comes through (#912 W8b): the row's reason, and none of its words.
             string words = unpackerSaid.GetValue<string>();
-            CourseRestorer.RestoreException said = RestoreSwap.WhatAFailedUnpackSays(new InvalidDataException(words));
+            CourseRestorer.RestoreException said = RestoreSwap.WhatAFailedUnpackSays(new InvalidDataException(words), Code);
             Assert.Equal(CourseRestorer.ArchiveUnreadable(asWindowsMeetsIt["reason"]!.GetValue<string>()), said.Message);
             Assert.Equal(words, said.Data[RestoreSwap.UnpackerSaid]);
             return;

@@ -55,6 +55,13 @@ public static class CourseArchiver
         return backupPath;
     }
 
+    /// <summary>Whether a failed Back Up Now is the plain failure (#912 W9).</summary>
+    public static bool IsAPlainBackUpFailure(Exception error) => false;
+
+    /// <summary>The title and message of the alert a failed Back Up Now shows (#912 W9).</summary>
+    public static (string Title, string Message) AlertForAFailedBackUpNow(string courseCode, Exception error) =>
+        (BackupProblemTitle.BackingUp(courseCode), error.Message);
+
     /// <summary>
     /// Deletes the oldest backups of one course until only
     /// <see cref="MostBackupsKept"/> are left.

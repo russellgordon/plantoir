@@ -15,6 +15,20 @@ public static class CourseRestorer
     public class RestoreException(string message) : Exception(message);
 
     /// <summary>
+    /// The backup file itself would not unpack (#912 W9, the mac's
+    /// <c>CourseRestorer.Problem.backupWillNotUnpack</c>, #785 MP2): damaged,
+    /// or not finished downloading. Its message stays the archive's sentence
+    /// with <see cref="RestoreSwap.ReasonWhenTheUnpackerFails"/>, so the
+    /// assistant window's section restore and an Archived section say what
+    /// they said; the Backups doors tell it apart by its TYPE and say
+    /// Russell's <see cref="RestoreWholeCourseWording.BackupCouldNotBeOpenedTitle"/>
+    /// over <see cref="RestoreWholeCourseWording.BackupCouldNotBeOpened"/>
+    /// (<see cref="RestoreWholeCourseWording.AlertForARefusedRestore"/>).
+    /// Made in one place: <see cref="RestoreSwap.WhatAFailedUnpackSays"/>.
+    /// </summary>
+    public sealed class BackupWillNotUnpack() : RestoreException(ArchiveUnreadable(RestoreSwap.ReasonWhenTheUnpackerFails));
+
+    /// <summary>
     /// A one-section restore moved a file and then could not move every file
     /// back (#911, the mac's <c>sectionRestoreStoppedPartWay</c>): the message
     /// is the whole sentence, <c>wording.stoppedPartWay</c> or

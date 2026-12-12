@@ -111,7 +111,7 @@ public sealed class SectionRestoreTests : IDisposable
         File.WriteAllText(copy.FilePath, "not a zip");
         Page(1, "Unit 1, Day 1", "---\ntitle: Unit 1, Day 1\n---\nChanged.\n");
 
-        Assert.Throws<CourseRestorer.RestoreException>(() => CourseRestorer.RestoreSection(1, copy, CoursesDir));
+        Assert.ThrowsAny<CourseRestorer.RestoreException>(() => CourseRestorer.RestoreSection(1, copy, CoursesDir));
         Assert.EndsWith("Changed.\n", File.ReadAllText(PagePath(1, "Unit 1, Day 1")));
     }
 
@@ -134,12 +134,41 @@ public sealed class SectionRestoreTests : IDisposable
         Assert.NotEqual("", unpackerSaid);
         var item = BackupItem.From(plainText, "ICS3U")!;
 
-        var refused = Assert.Throws<CourseRestorer.RestoreException>(() => CourseRestorer.RestoreSection(1, item, CoursesDir));
+        // A backup that will not unpack, told apart by its type (#912 W9); its message is the archive's sentence.
+        var refused = Assert.Throws<CourseRestorer.BackupWillNotUnpack>(() => CourseRestorer.RestoreSection(1, item, CoursesDir));
 
         Assert.Equal(CourseRestorer.ArchiveUnreadable(RestoreSwap.ReasonWhenTheUnpackerFails), refused.Message);
         Assert.DoesNotContain(unpackerSaid.Trim(), refused.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(plainTextName, refused.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("\\", refused.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// #912 W9 (the mac's <c>problemWhenTheUnpackerFails</c>, full disk first; <c>CourseRestorerStagedTests</c>
+    /// 801 to 824): a disk that fills while a section's backup is unpacked says the disk ran out of
+    /// room, is not taken for a backup that will not unpack, and its alert is "Could not restore"
+    /// over that sentence.
+    /// </summary>
+    [Fact]
+    public void AFullDiskOnTheUnpackerIsStillTheDiskRunningOutOfRoom()
+    {
+        var copy = BackUp();
+        var hooks = new CourseRestorer.SectionSwapHooks
+        {
+            Move = CourseRestorer.SectionSwapHooks.Real.Move,
+            Reached = CourseRestorer.SectionSwapHooks.Real.Reached,
+            UnpackedAnEntry = _ => throw new IOException(
+                @"C:\Users\t\Teaching\courses\.internal\restoring\1\backup\ICS3U\a.md: There is not enough space on the disk.",
+                unchecked((int)0x80070070)),
+        };
+
+        var refused = Assert.ThrowsAny<CourseRestorer.RestoreException>(() => CourseRestorer.RestoreSection(1, copy, CoursesDir, hooks));
+        (string title, string message) = RestoreWholeCourseWording.AlertForARefusedRestore("ICS3U", refused);
+
+        Assert.Equal(RestoreWholeCourseWording.RanOutOfSpace("ICS3U"), refused.Message);
+        Assert.IsNotType<CourseRestorer.BackupWillNotUnpack>(refused);
+        Assert.Equal(BackupProblemTitle.Restoring("ICS3U"), title);
+        Assert.Equal(RestoreWholeCourseWording.RanOutOfSpace("ICS3U"), message);
     }
 
     // ---- Per-section keys, line by line -------------------------------------
