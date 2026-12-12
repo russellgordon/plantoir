@@ -1,6 +1,6 @@
 # #899 U4c-7: New Course and Install Example Course each land as one step
 
-Base: `origin/issue/899-u4c-5b-a-kept-file-is-a-clone-where-the-disk-allows` (16829d890), then `git merge --no-ff origin/issue/899-u4c-6-setup-builds-a-course-in-a-staged-folder` (9e3a0b20b) as merge commit 707a7eb24. Branch `issue/899-u4c-7-new-course-is-one-step`. The `origin/dev` merge commit is named under "Runs".
+Base: `origin/issue/899-u4c-5b-a-kept-file-is-a-clone-where-the-disk-allows` (16829d890), then `git merge --no-ff origin/issue/899-u4c-6-setup-builds-a-course-in-a-staged-folder` (9e3a0b20b) as merge commit 707a7eb24. Branch `issue/899-u4c-7-new-course-is-one-step`. `origin/dev` is already inside it (see "Runs").
 
 ## For PROGRESS
 
@@ -29,7 +29,7 @@ Which Windows test turns red: `UndoActionTraceContractTests.EveryCallOfEveryActi
 - Red check at tests-first commit 69ddeb113 (`UndoNewCourseStepTests` only): `Executed 8 tests, with 14 failures (6 unexpected)`; every test red, e.g. `testAStagedCourseLandsAsOneStep : failed - not prepared: refused("")`, `testTheExampleLandsAtTheCodeTheRunNamed : failed - not claimed: refused("")` (the stubs).
 - Contract regenerated: `TEST_RUNNER_PLANTOIR_WRITE_UNDO_ACTION_STEPS=1` on `UndoActionStepsTests/testEveryDailyActionIsOneStepThroughTheDoor`, then `python3 scripts/make_undo_traces.py` (`wrote undo-traces.json (20 traces, 174 action traces)`), then `python3 scripts/test_make_undo_traces.py`: `Ran 38 tests … OK`.
 - Green at 7268e88c3: `UndoNewCourseStepTests`, `UndoActionStepsTests`, `UndoWriterScanTests`, `ExampleCourseTests`, `NewCourseTrailTests` (reads `NewCourseCreator.swift` as source text), `ToolchainReadinessTests` (calls `createCourse`), `UndoJournalContractTests`, `SharedRulesContractTests`: `Executed 138 tests, with 0 failures`.
-- `origin/dev` merge: see the hand-back (merged after the green run, clean).
+- `origin/dev` (eb495c1ae) is already an ancestor of this branch (through rows 5 and 6), so `git merge origin/dev` was a no-op: no merge commit.
 
 ## Must-fail lines
 
