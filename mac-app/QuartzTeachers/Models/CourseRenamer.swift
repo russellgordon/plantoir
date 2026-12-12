@@ -396,6 +396,29 @@ enum CourseRenamer {
             """
     }
 
+    /// What the teacher is asked before Obsidian is closed for an Undo or a
+    /// Redo that moves a course's folder or takes it away (#899 U4d-6b,
+    /// `UndoObsidianHold`), in Russell's words of 2026-12-12
+    /// (`contracts/shared-rules.json` → `undo.wording`). Set in two short
+    /// paragraphs, as the rename's own question is: what the step does to
+    /// the folder Obsidian has open, then why Obsidian should be closed and
+    /// the question. Redo Rename Course asks the forward rename's own
+    /// question, word for word, because it is the rename happening again.
+    static func obsidianQuestion(for question: UndoObsidianHold.Question, openVaultCount: Int) -> String {
+        return ""
+    }
+
+    /// The title of that question's alert: "<course> is open in Obsidian".
+    static func obsidianHoldTitle(course: String) -> String {
+        return ""
+    }
+
+    /// Its button that closes Obsidian and takes the step; the other is
+    /// Cancel, on Escape.
+    static func obsidianHoldButton(for direction: UndoObsidianHold.Direction) -> String {
+        return ""
+    }
+
     /// "Section 1", "Sections 1 and 2", "Sections 1, 2 and 4".
     static func listed(_ sectionNumbers: [Int]) -> String {
         var numbers: [String] = []
