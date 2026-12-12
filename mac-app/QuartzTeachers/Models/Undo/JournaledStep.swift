@@ -72,6 +72,14 @@ nonisolated enum JournaledStepError: Error, LocalizedError, Equatable {
     /// retried, so nothing is written over what another program wrote.
     case notMade
 
+    /// A step made with `JournaledStep(maker:)`, which has no working
+    /// folder, was planned with an op that names a path (a file, a move, a
+    /// folder, a file kept true by a rule): a programming error, refused at
+    /// `make()` before anything is written or recorded, in every mode
+    /// (#899 U4d-7a). No teacher ever meets it, so it has no sentence of its
+    /// own.
+    case aStepWithNoWorkingFolderNamesAPath
+
     // MARK: - Computed properties
 
     var errorDescription: String? {
@@ -84,7 +92,7 @@ nonisolated enum JournaledStepError: Error, LocalizedError, Equatable {
                 said += " " + JournaledStepError.keptSentence(place: JournaledStepError.placeName(ofKept: kept), kept: kept)
             }
             return said
-        case .couldNotRecordTheStep, .anotherChangeIsUnderWay, .couldNotFinish, .notMade:
+        case .couldNotRecordTheStep, .anotherChangeIsUnderWay, .couldNotFinish, .notMade, .aStepWithNoWorkingFolderNamesAPath:
             // Never the file's name: a teacher reads these (#899, the first
             // review's MEDIUM 2), and a caller that can says its own
             // sentence instead.
@@ -166,6 +174,10 @@ nonisolated final class JournaledStep {
     /// The working folder a step with no course was given; nil for a
     /// course's step, whose working folder is worked out from its course.
     private let givenWorkingFolder: URL?
+
+    /// True for a step made with `init(maker:)` (#899 U4d-7a): it has no
+    /// working folder at all, and holds `external` ops only.
+    let hasNoWorkingFolder: Bool
 
     /// Each planned file's place, in the order first planned.
     private(set) var plannedOrder: [String] = []
@@ -285,6 +297,7 @@ nonisolated final class JournaledStep {
         self.maker = maker
         self.holds = holds
         self.givenWorkingFolder = nil
+        self.hasNoWorkingFolder = false
     }
 
     /// A step with no course (#899 U4c-2): a change to a file of the working
@@ -300,6 +313,26 @@ nonisolated final class JournaledStep {
         self.maker = maker
         self.holds = nil
         self.givenWorkingFolder = workingFolder
+        self.hasNoWorkingFolder = false
+    }
+
+    /// A step with no working folder (#899 U4d-7a): a change to something
+    /// outside every working folder, such as one choice in Plantoir ▸
+    /// Settings (7b's Settings changes, each one `preference:<key>`). Its
+    /// begin has no `course`, no `section`, no `holds` and no
+    /// `workingFolder`, and it holds `external` ops alone (`setExternal`),
+    /// which are read, undone, redone and recovered with no folder
+    /// (`UndoCheck.root`). Planning anything that names a path into it is a
+    /// programming error: `make()` refuses it, with nothing written
+    /// (`JournaledStepError.aStepWithNoWorkingFolderNamesAPath`).
+    init(maker: UndoStepMaker) {
+        self.courseCode = nil
+        self.courseDirectory = nil
+        self.section = nil
+        self.maker = maker
+        self.holds = nil
+        self.givenWorkingFolder = nil
+        self.hasNoWorkingFolder = true
     }
 
     @MainActor
