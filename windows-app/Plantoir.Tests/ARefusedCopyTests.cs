@@ -253,6 +253,46 @@ public sealed class ARefusedCopyTests : IDisposable
     }
 
     /// <summary>
+    /// #912 W14 (the item W13b set aside): while the start of the year's Go runs off the UI
+    /// thread, the sheet's Cancel is in its standard disabled state and the sheet cannot be
+    /// closed (Escape included), as the mac's sheet shows Cancel <c>.disabled(true)</c> in its
+    /// <c>.working</c> stage (<c>StartOfYearSheet.swift</c> 800 to 805). So Go's result, or its
+    /// part-way offer, is always shown. A source read: the dialog cannot be shown from a test
+    /// class. The links checklist's Publish runs only after its sheet has closed (the mac's runs
+    /// in the press itself), so no Cancel can be pressed while it runs: the guard half.
+    /// </summary>
+    [Fact]
+    public void WhileGoRunsTheSheetsCancelIsGreyedAndTheSheetStaysOpen()
+    {
+        string startOfYearFile = Path.Combine(WindowsApp, "Plantoir", "Views", "StartOfYearDialog.cs");
+        string startOfYear = UndoWriterScanTests.WithoutComments(File.ReadAllText(startOfYearFile), "Plantoir/Views/StartOfYearDialog.cs");
+        int go = startOfYear.IndexOf("Task.Run(() => GoAndSayWhereItStopped(", StringComparison.Ordinal);
+        Assert.True(go >= 0, "the start of the year's Go no longer runs in Task.Run: this test is out of date");
+        int greyed = startOfYear.IndexOf("CancelIsEnabled(dialog, false)", StringComparison.Ordinal);
+        Assert.True(greyed >= 0 && greyed < go, "Cancel is not greyed before Go starts to run");
+        int enabledAgain = startOfYear.IndexOf("CancelIsEnabled(dialog, true)", go, StringComparison.Ordinal);
+        Assert.True(enabledAgain > go, "Cancel is not enabled again once Go has finished");
+        int helper = startOfYear.IndexOf("static void CancelIsEnabled(ContentDialog dialog, bool enabled)", StringComparison.Ordinal);
+        Assert.True(helper >= 0, "no CancelIsEnabled helper");
+        int helperEnd = startOfYear.IndexOf('}', helper);
+        string helperBody = startOfYear.Substring(helper, helperEnd - helper);
+        Assert.Contains("\"CloseButton\"", helperBody);
+        Assert.Contains("IsEnabled = enabled", helperBody);
+        int closing = startOfYear.IndexOf("dialog.Closing +=", StringComparison.Ordinal);
+        Assert.True(closing >= 0, "nothing keeps the sheet open (Escape) while Go runs");
+        int closingEnd = startOfYear.IndexOf("};", closing, StringComparison.Ordinal);
+        string closingBody = startOfYear.Substring(closing, closingEnd - closing);
+        Assert.Contains("goIsRunning", closingBody);
+        Assert.Contains("args.Cancel = true", closingBody);
+
+        string linksFile = Path.Combine(WindowsApp, "Plantoir", "Views", "LinksChecklistDialog.cs");
+        string links = UndoWriterScanTests.WithoutComments(File.ReadAllText(linksFile), "Plantoir/Views/LinksChecklistDialog.cs");
+        int shown = links.IndexOf("await show(ui._dialog)", StringComparison.Ordinal);
+        int publish = links.IndexOf(".PublishAndRemember(", StringComparison.Ordinal);
+        Assert.True(shown >= 0 && publish > shown, "the links checklist's Publish no longer runs after its sheet has closed");
+    }
+
+    /// <summary>
     /// The mac's post-flight as one test: a small copy from each action (the start of the year,
     /// the assistant, the Section menu, Copy a Page, the unit word) is listed, restores the whole
     /// course with every picture back, and the menu's restores Section 1 as its whole twin would.
