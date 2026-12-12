@@ -11,6 +11,8 @@
 
 The mac's start-of-year sheet shows only Cancel, `.disabled(true)`, in its `.reading` and `.working` stages (`mac-app/QuartzTeachers/Views/Section/StartOfYearSheet.swift` 800 to 805). Windows now does the same while Go runs off the UI thread: `StartOfYearDialog.CancelIsEnabled(dialog, false)` greys the dialog's Close button (its standard disabled state, as Course Settings' rename already does), and `dialog.Closing` is cancelled while `goIsRunning`, so Escape cannot close the sheet either (the mac's Escape is the disabled Cancel's shortcut and does nothing). Both are undone in the `finally`, before the deferral completes, so the offer's Leave As It Is and the closing on a finished Go work as before. No new sentence, control or confirmation. Pinned by `ARefusedCopyTests.WhileGoRunsTheSheetsCancelIsGreyedAndTheSheetStaysOpen` (a source read; the dialog cannot be shown from a test class).
 
+**Fix round (the W14 review).** MEDIUM: while Go runs the sheet now also shows a spinning wheel in place of its content, as the mac's `.working` stage shows a `ProgressView()` (`StartOfYearSheet.swift` 503 to 505): `StartOfYearDialog.ShowThatGoIsWorking`, the real indeterminate `ProgressRing` the Rename folder sheet uses (`CourseSettingsView.xaml.cs` 473 to 487), centred in the space the content had so the sheet keeps its size; Go then closes the sheet or `ShowTheOffer` replaces the wheel. Tests first 054e9c1d1, product 09ec2af7e. Pinned by `ARefusedCopyTests.WhileGoRunsTheSheetShowsAWheelInPlaceOfItsContent` (source read). LOW 1 (R9): the Cancel test now also checks `goIsRunning = true;` comes before Go's `Task.Run` and `goIsRunning = false;` is in its `finally`. LOW 3: must-fail R10 for the opening door. LOW 2 (keep sweeps on in the suite, tear-down waiting for running sweeps) not done: it needs every scratch-folder tear-down across the suite's classes to await a Debug-only set of running sweeps, not a small change, so the Debug-only `OnlyWhenWatched` stays as the review judged it acceptable.
+
 The links checklist's Publish needed nothing: on Windows it runs after `await show(ui._dialog)` has returned, so its sheet is already closed and there is no Cancel to press while it runs (the mac's `publish()` runs in the press, on the main actor, so its sheet cannot be touched meanwhile either). The same test pins that order as a guard.
 
 ## Mac files copied
@@ -54,7 +56,7 @@ At `origin/dev` eb495c1ae:
 
 ## Must-fail rows
 
-`vm-tools/guest/912-w14-mustfail.json`, ASCII, each `old` found once in its file on the product commit (R1 1, R2 1, R3 1, R4 1, R5 1, R6 1, R7 1, R8 1). Not run by the writer.
+`vm-tools/guest/912-w14-mustfail.json`, ASCII, each `old` found once in its file on the product commit (R1 1, R2 1, R3 1, R4 1, R5 1, R6 1, R7 1, R8 1; fix round, on 09ec2af7e: R9 1, R10 1, R11 1, and R1 to R8 still 1 each). Not run by the writer.
 
 - R1: no start in `BackupDeleter.Delete`: tests 1, 2, 5 and 10 red.
 - R2: no start in `PruneBackups`: test 3 red.
@@ -64,6 +66,9 @@ At `origin/dev` eb495c1ae:
 - R6: the kept-everything memo bypassed (every sweep writes its line): test 6 red (a second line).
 - R7: `Start` runs the sweep on the caller's thread (`Task.FromResult`): test 8 red.
 - R8: Cancel not greyed while Go runs: `ARefusedCopyTests.WhileGoRunsTheSheetsCancelIsGreyedAndTheSheetStaysOpen` red.
+- R9: `goIsRunning = true;` deleted (Escape could close the sheet during Go): the same Cancel test red (the flag is not set before `Task.Run`).
+- R10: no sweep when a window opens a working folder (the start in `PointAtFolder` deleted): `SharedMediaSweepDoorTests.OpeningTheFolderSweeps` red (its source read).
+- R11: no wheel while Go runs (`ShowThatGoIsWorking(dialog);` deleted): `ARefusedCopyTests.WhileGoRunsTheSheetShowsAWheelInPlaceOfItsContent` red.
 
 ## For documentation 12
 
@@ -73,12 +78,12 @@ At `origin/dev` eb495c1ae:
 
 ## Set aside
 
-- A window closing (or the app quitting) while the start of the year's Go runs; reached by closing the window during a slow copy; the sheet's closing is held while Go runs, so the window may wait for Go to finish before it goes (Go itself always finishes and writes its trail line).
+- Closing the window, or quitting, while the start of the year's Go runs (the review's line replaces this notes' first one, which was wrong: nothing holds the window). How a teacher reaches it: pressing Go on a large course, then the window's close box, or signing out, while the sheet sits greyed. What could go wrong: on the last window Plantoir quits at once and Go stops wherever it was, the course possibly part way through being made ready, with no offer to restore it and no trail line saying so (the copy made before Go is in Backups); on another window, the window closes and Go finishes unseen; a prepared update can install at that quit. Left as it is for Russell's ruling (the review's Question 2).
 - A sweep started by a door in one test class while another test class reads the same process-wide trail; reached only in the test suite, never by a teacher; a kept-everything line could land in another class's scratch trail if its working folder vanished mid-sweep.
 
 ## Parked
 
-None.
+- The start-of-year wheel's screen-reader name: the mac's `ProgressView()` has no label and the Rename folder's ring is named by `CourseActivity.RenamingSpinnerLabel`, which says renaming and does not fit; no contract key names it, so the wheel has no name. Question for Russell: should the wheel be read out, and with which words?
 
 ## Self-check
 
