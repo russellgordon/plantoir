@@ -1002,11 +1002,25 @@ class ScriptRunner {
     /// The one place they are written, whether at once or after a step.
     private static func noteThePagesDated(from text: String) {
         for report in PagesDatedByTheBuild.reports(in: text) {
-            ActivityTrail.note(
-                .pagesDatedByTheBuild, report.trailSentence,
-                course: report.course, section: report.section
-            )
+            noteThePagesDated(report)
         }
+    }
+
+    private static func noteThePagesDated(_ report: PagesDatedByTheBuild) {
+        ActivityTrail.note(
+            .pagesDatedByTheBuild, report.trailSentence,
+            course: report.course, section: report.section
+        )
+    }
+
+    /// The names of the pages a SHORTENED report line carried, which are
+    /// all its step landed (#899 U4d-5bfix); nil for a whole line, whose
+    /// step landed every page the build changed.
+    private static func pagesLandedByAShortenedLine(_ reportLine: String) -> Set<String>? {
+        guard let report = PreviewSettingsStep.report(in: reportLine), report.pagesLeftOut > 0 else {
+            return nil
+        }
+        return report.namesOfItsPages()
     }
 
     /// Keeps each dated-pages or repair line of `text` for the step.
@@ -1019,13 +1033,31 @@ class ScriptRunner {
     }
 
     /// Writes the held lines, in the order the build printed them, through
-    /// the same readers a run without a step uses, then forgets them.
-    private func writeTheHeldStepTrailLines() {
+    /// the same readers a run without a step uses, then forgets them. When
+    /// the report line was shortened, its step landed only the pages it
+    /// carried, so each line names and counts only those, in the same
+    /// words; a line none of whose pages landed is not written (the next
+    /// preview names them when they land).
+    private func writeTheHeldStepTrailLines(landedBy reportLine: String) {
         let held: [String] = heldStepTrailLines
         heldStepTrailLines = []
+        let landedNames: Set<String>? = ScriptRunner.pagesLandedByAShortenedLine(reportLine)
         for line in held {
-            ScriptRunner.noteThePagesDated(from: line)
-            BuildRepairReport.noteOnTheTrail(from: line)
+            guard let landed = landedNames else {
+                ScriptRunner.noteThePagesDated(from: line)
+                BuildRepairReport.noteOnTheTrail(from: line)
+                continue
+            }
+            for report in PagesDatedByTheBuild.reports(in: line) {
+                if let landedPart = report.keepingOnly(pagesNamed: landed) {
+                    ScriptRunner.noteThePagesDated(landedPart)
+                }
+            }
+            for repair in BuildRepairReport.reports(in: line) {
+                if landed.contains(repair.page) {
+                    repair.noteOnTheTrail()
+                }
+            }
         }
     }
 
@@ -1044,7 +1076,7 @@ class ScriptRunner {
                 hasHandedPreflightReport = true
                 let stepWasMade: Bool = whenPreflightReports?(trimmed) ?? false
                 if stepWasMade {
-                    writeTheHeldStepTrailLines()
+                    writeTheHeldStepTrailLines(landedBy: trimmed)
                 } else {
                     heldStepTrailLines = []
                 }

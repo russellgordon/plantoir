@@ -123,6 +123,23 @@ struct PagesDatedByTheBuild: Equatable {
         return found
     }
 
+    /// This report with only the pages named in `names`, counted as named;
+    /// nil when none of them is. Used when a preview's shortened report
+    /// line landed only some of the pages the build dated (#899 U4d-5bfix),
+    /// so the activity record names and counts only those.
+    nonisolated func keepingOnly(pagesNamed names: Set<String>) -> PagesDatedByTheBuild? {
+        var kept: [String] = []
+        for page in pages {
+            if names.contains(page) {
+                kept.append(page)
+            }
+        }
+        if kept.isEmpty {
+            return nil
+        }
+        return PagesDatedByTheBuild(course: course, section: section, pages: kept)
+    }
+
     /// Whether a line is this machine-readable one, so the console can keep it
     /// out of what a teacher reads (rule 1: a raw JSON blob is machinery).
     ///

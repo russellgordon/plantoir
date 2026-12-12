@@ -98,9 +98,28 @@ enum PreviewSettingsStep {
     /// What one line carries. A shortened line (`count`, `more`) carries
     /// the first pages that fit; the rest are reported by the next preview.
     struct Report {
+
+        // MARK: - Stored properties
+
         var configReadSha: String?
         var members: [MemberChange]
         var pages: [Page]
+
+        /// The line's `more`: how many pages the build would change that a
+        /// shortened line leaves out. 0 for a whole line.
+        var pagesLeftOut: Int = 0
+
+        // MARK: - Functions
+
+        /// The names of the pages this report carries, as the activity
+        /// record's lines name them: each path without its `.md`.
+        func namesOfItsPages() -> Set<String> {
+            var names: Set<String> = []
+            for page in pages {
+                names.insert(String(page.path.dropLast(3)))
+            }
+            return names
+        }
     }
 
     // MARK: - Functions
@@ -151,6 +170,12 @@ enum PreviewSettingsStep {
                 }
                 report.members.append(MemberChange(key: key, after: after))
             }
+        }
+        if let more = object["more"] {
+            guard let leftOut = wholeNumber(more), leftOut >= 0 else {
+                return nil
+            }
+            report.pagesLeftOut = leftOut
         }
         if let pages = object["pages"] {
             guard let entries = pages as? [Any] else {

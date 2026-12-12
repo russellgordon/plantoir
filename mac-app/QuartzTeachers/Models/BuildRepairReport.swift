@@ -79,14 +79,19 @@ struct BuildRepairReport: Equatable {
     /// trail.
     nonisolated static func noteOnTheTrail(from text: String) {
         for report in reports(in: text) {
-            guard let sentence = report.trailSentence else {
-                continue
-            }
-            ActivityTrail.note(
-                .folderProblemRepaired, sentence,
-                course: report.course, section: report.section
-            )
+            report.noteOnTheTrail()
         }
+    }
+
+    /// Writes this report on the trail, when this app knows how to word it.
+    nonisolated func noteOnTheTrail() {
+        guard let sentence = trailSentence else {
+            return
+        }
+        ActivityTrail.note(
+            .folderProblemRepaired, sentence,
+            course: course, section: section
+        )
     }
 
     /// Whether a line is this machine-readable one — a line CARRYING the
