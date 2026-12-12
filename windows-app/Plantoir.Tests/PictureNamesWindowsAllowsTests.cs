@@ -92,6 +92,80 @@ public sealed class PictureNamesWindowsAllowsTests : IDisposable
         Assert.Equal("BACKUP graph\n", File.ReadAllText(Path.Combine(CourseFolder, "Media", "graph- unit 2.png")));
         Assert.Equal("BACKUP table\n", File.ReadAllText(Path.Combine(CourseFolder, "Media", "unit- 2", "table-.png")));
         Assert.Equal(PageWithLinksRenamed(), File.ReadAllText(Path.Combine(CourseFolder, Page.Replace('/', Path.DirectorySeparatorChar))));
+        // The restore's message is today's: the renaming adds no sentence for the teacher.
+        Assert.Null(RestoreWholeCourseWording.WhatWasKept(restored, Code));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AWholeZipLandsARenamedPictureAndARealOneOfTheSameNameBothWhateverTheirOrder(bool renamedFirst)
+    {
+        Dictionary<string, string> more = new();
+        if (renamedFirst)
+        {
+            more["Media/a*b.png"] = "BACKUP star\n";
+            more["Media/a-b.png"] = "BACKUP hyphen\n";
+        }
+        else
+        {
+            more["Media/a-b.png"] = "BACKUP hyphen\n";
+            more["Media/a*b.png"] = "BACKUP star\n";
+        }
+        more[Page] = "![[a*b.png]]\n![[a-b.png]]\n";
+        string zip = WholeZip(more);
+
+        CourseRestorer.RestoreWholeCourseFrom(zip, Code, Courses, RestoreSwap.Hooks.Real);
+
+        Assert.Equal("BACKUP hyphen\n", File.ReadAllText(Path.Combine(CourseFolder, "Media", "a-b.png")));
+        Assert.Equal("BACKUP star\n", File.ReadAllText(Path.Combine(CourseFolder, "Media", "a-b 2.png")));
+        Assert.Equal("![[a-b 2.png]]\n![[a-b.png]]\n", File.ReadAllText(Path.Combine(CourseFolder, Page.Replace('/', Path.DirectorySeparatorChar))));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASmallBackupLandsARenamedPictureAndARealOneOfTheSameNameBothWhateverTheirOrder(bool renamedFirst)
+    {
+        string payload = Path.Combine(_root, "unpacked", Code);
+        Write(Path.Combine(payload, Page.Replace('/', Path.DirectorySeparatorChar)), "![[a*b.png]]\n![[a-b.png]]\n");
+        SharedMediaStore store = new(Courses);
+        Write(Path.Combine(CourseFolder, "Media", "first.png"), renamedFirst ? "BACKUP star\n" : "BACKUP hyphen\n");
+        Write(Path.Combine(CourseFolder, "Media", "second.png"), renamedFirst ? "BACKUP hyphen\n" : "BACKUP star\n");
+        SharedMediaStore.Written written = store.WriteSmallBackup(CourseFolder, Code, "ICS3U_backup_2026-12-12_201500_menu-section1_shared-media.zip");
+        Assert.Equal("Media/first.png", written.List.Media[0].Path);
+        SharedMediaList list = WithPathRenamed(written.List, "Media/first.png", renamedFirst ? "Media/a*b.png" : "Media/a-b.png");
+        list = WithPathRenamed(list, "Media/second.png", renamedFirst ? "Media/a-b.png" : "Media/a*b.png");
+
+        SharedMediaRestore restore = store.BeginRestore(list, currentCourseFolder: null);
+        try
+        {
+            SharedMediaRestore.Filled filled = restore.Fill(payload, "ICS3U_backup.zip");
+            Assert.Empty(filled.Missing);
+        }
+        finally
+        {
+            restore.End();
+        }
+
+        Assert.Equal("BACKUP hyphen\n", File.ReadAllText(Path.Combine(payload, "Media", "a-b.png")));
+        Assert.Equal("BACKUP star\n", File.ReadAllText(Path.Combine(payload, "Media", "a-b 2.png")));
+        Assert.Equal("![[a-b 2.png]]\n![[a-b.png]]\n", File.ReadAllText(Path.Combine(payload, Page.Replace('/', Path.DirectorySeparatorChar))));
+    }
+
+    [Fact]
+    public void RestoreSectionWritesNoRenamingLineSinceNoPictureReachesTheCourse()
+    {
+        string zip = WholeZip(new Dictionary<string, string>
+        {
+            ["Media/graph: unit 2.png"] = "BACKUP graph\n",
+            [Page] = PageWithLinks(),
+        });
+
+        CourseRestorer.RestoreSection(1, new BackupItem(Code, DateTime.Now, zip), Courses);
+
+        Assert.Equal("BACKUP class\n", File.ReadAllText(Path.Combine(CourseFolder, "section1", "All Classes", "Unit 1, Day 1.md")));
+        Assert.Empty(TrailLinesContaining("renamed pictures whose names Windows does not allow"));
     }
 
     [Fact]
