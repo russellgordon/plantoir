@@ -24,6 +24,8 @@ public static class CourseActivity
     /// path (success, failure, a build that never reached publishing).
     /// Disposing twice is harmless.
     /// </summary>
+    public static event Action? PublishChanged;
+
     public static IDisposable BeginPublish(string folderPath, string courseCode, int sectionNumber)
     {
         var record = new PublishRecord(folderPath, courseCode, sectionNumber);
