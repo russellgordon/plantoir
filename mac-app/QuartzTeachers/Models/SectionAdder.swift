@@ -42,13 +42,20 @@ enum SectionAdder {
         }
     }
 
+    // MARK: - Stored properties
+
+    /// Called once every page the step is planned from has been read and
+    /// before anything is handed to the step, so a test can change a page
+    /// in that moment (#899 U4d-2). Nil in the app.
+    nonisolated(unsafe) static var afterThePlanIsRead: (@Sendable () -> Void)?
+
     // MARK: - Functions
 
     /// Adds one section: scaffolds its folder and adds its number to the
     /// course's settings, keeping the numbers in order. Nothing is ever
     /// written over — a folder already at the destination stops the add,
     /// because whatever is in the way may be newer work.
-    static func addSection(_ sectionNumber: Int, to course: Course) throws {
+    static func addSection(_ sectionNumber: Int, to course: Course, created: String = timestamp()) throws {
         // Adding a section re-runs the course setup, which rewrites the
         // course's folders. A course kept for reference does not gain one.
         if course.isKeptForReference {
@@ -64,7 +71,6 @@ enum SectionAdder {
             throw Problem.folderInTheWay(course.code, sectionNumber)
         }
 
-        let created: String = timestamp()
         try fileManager.createDirectory(at: sectionURL, withIntermediateDirectories: true)
 
         // A new section should behave like the sections beside it — the same
