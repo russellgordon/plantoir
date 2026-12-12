@@ -323,6 +323,33 @@ final class UndoNameBytesForwardTests: XCTestCase {
         }
     }
 
+    /// 5b. One step moves `Lecons` to `Leçons` and writes a new `café.md`
+    /// inside it (review of U4d-0, MEDIUM 1): the new file lands, and its
+    /// op path is recorded, with the bytes given, the part inside the moved
+    /// folder included. MUST FAIL with `namedPath` taking that part from
+    /// `key(of:)` (`standardizedFileURL`, which re-spells it).
+    func testANewFileInsideAFolderMovedInTheSameStepLandsAsGiven() throws {
+        for spelling in Spelling.allCases {
+            try freshStart()
+            let newName: String = "Le" + spelling.c + "ons"
+            let page: String = "caf" + spelling.e + ".md"
+            try makeFolderRaw(atPath: coursePath + "/Lecons")
+            try makeFileRaw(atPath: coursePath + "/Lecons/one.md", Data("one\n".utf8))
+            let step: JournaledStep = newStep()
+            XCTAssertTrue(step.moveFolder(place(coursePath + "/Lecons"), to: place(coursePath + "/" + newName)))
+            step.writeNew(Data("# Caf\u{E9}\n".utf8), to: place(coursePath + "/" + newName + "/" + page))
+            try step.make()
+
+            assertLists(newName, inFolderAt: coursePath)
+            assertLists(page, inFolderAt: coursePath + "/" + newName)
+            var written: String? = nil
+            for op in try newestOps() where op.knownKind == .writeFile {
+                written = op.path
+            }
+            assertBytes(written, equal: "courses/ICS3U/" + newName + "/" + page)
+        }
+    }
+
     // MARK: - 6: a folder taken in
 
     /// 6. `takeInTree` of a staged folder holding `Media/été.png` made by a
