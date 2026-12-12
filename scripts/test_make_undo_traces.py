@@ -756,8 +756,11 @@ class ContractCaseTests(unittest.TestCase):
         self.assertGreaterEqual(len(cases), 3)
         for case in cases:
             with self.subTest(case=case["name"]):
-                self.assertEqual(traces.listing_text(case["tree"]), case["listing"])
-                self.assertEqual(traces.listing_sha(case["tree"]), case["listingSha"])
+                place = case.get("place")
+                self.assertEqual(traces.listing_text(case["tree"], place), case["listing"])
+                self.assertEqual(traces.listing_sha(case["tree"], place), case["listingSha"])
+                if "recordedTree" in case:
+                    self.assertEqual(traces.listing_sha(case["recordedTree"], place), case["listingSha"])
 
     STACK_KEYS = {"name", "calls", "head", "redo", "onTheList", "onTheListCount", "oldestOnTheList",
                   "expectLast", "cleared", "clearedSeq", "linesWritten", "onTheDisk", "physicallyPruned",

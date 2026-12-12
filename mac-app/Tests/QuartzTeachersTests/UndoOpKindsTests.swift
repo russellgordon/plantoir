@@ -472,7 +472,7 @@ final class UndoOpKindsTests: XCTestCase {
             return XCTFail("the folder could not be listed")
         }
         let targets: [UndoSwapTarget] = [
-            UndoSwapTarget(url: folder, relativePath: "made", change: .takeTree(listingSha: listing.sha)),
+            UndoSwapTarget(url: folder, relativePath: "made", change: .takeTree(listingSha: listing.sha, rule: .everyItem)),
             UndoSwapTarget(url: root.appendingPathComponent("page.md"), relativePath: "page.md", expected: Data("old\n".utf8), replacement: Data("new\n".utf8)),
         ]
         UndoKillPoints.fileInUseAtSwap = { index in index == 1 }
@@ -503,7 +503,7 @@ final class UndoOpKindsTests: XCTestCase {
         try FileManager.default.createDirectory(at: foreign, withIntermediateDirectories: true)
         try Data("Another list's folder.\n".utf8).write(to: foreign.appendingPathComponent("theirs.md"))
         let targets: [UndoSwapTarget] = [
-            UndoSwapTarget(url: folder, relativePath: "made", change: .takeTree(listingSha: listing.sha)),
+            UndoSwapTarget(url: folder, relativePath: "made", change: .takeTree(listingSha: listing.sha, rule: .everyItem)),
         ]
         XCTAssertEqual(UndoSwap.swap(targets, label: "9-undo", root: root), .swapped)
         XCTAssertEqual(UndoTreeReading.read(at: folder), .absent, "the folder was not taken out")
@@ -572,7 +572,7 @@ final class UndoOpKindsTests: XCTestCase {
         let aside: URL = UndoSwap.besideURL(for: folder, label: "5-undo", role: "orig")
         XCTAssertTrue(UndoSwap.renameExclusively(folder, onto: aside))
 
-        XCTAssertTrue(UndoSwap.tidyLeftovers(label: "5-undo", beside: [folder], asideListings: [folder.standardizedFileURL.path: listing.sha]))
+        XCTAssertTrue(UndoSwap.tidyLeftovers(label: "5-undo", beside: [folder], asideListings: [folder.standardizedFileURL.path: UndoAsideListing(sha: listing.sha, rule: .everyItem)]))
 
         XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent("a.md")), Data("kept\n".utf8))
         XCTAssertFalse(FileManager.default.fileExists(atPath: aside.path))
@@ -674,7 +674,7 @@ final class UndoOpKindsTests: XCTestCase {
             return XCTFail("the folder could not be listed")
         }
         let targets: [UndoSwapTarget] = [
-            UndoSwapTarget(url: folder, relativePath: "made", change: .takeTree(listingSha: listing.sha)),
+            UndoSwapTarget(url: folder, relativePath: "made", change: .takeTree(listingSha: listing.sha, rule: .everyItem)),
         ]
         var named: [String] = []
         UndoKillPoints.hook = { point in
@@ -697,7 +697,7 @@ final class UndoOpKindsTests: XCTestCase {
         UndoKillPoints.hook = nil
         XCTAssertEqual(named, [".made.plantoir-undo-9-apply-gone"])
 
-        XCTAssertTrue(UndoSwap.tidyLeftovers(label: "9-apply", beside: [folder], asideListings: [folder.standardizedFileURL.path: listing.sha]))
+        XCTAssertTrue(UndoSwap.tidyLeftovers(label: "9-apply", beside: [folder], asideListings: [folder.standardizedFileURL.path: UndoAsideListing(sha: listing.sha, rule: .everyItem)]))
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path), "never put back half deleted")
         XCTAssertEqual(UndoContractKinds.stagedLeftovers(in: root), [])
@@ -721,7 +721,7 @@ final class UndoOpKindsTests: XCTestCase {
         try Data("half\n".utf8).write(to: aside.appendingPathComponent("stray.md"))
 
         var found: [UndoAsideFolder] = []
-        XCTAssertTrue(UndoSwap.tidyLeftovers(label: "5-redo", beside: [folder], asideListings: [folder.standardizedFileURL.path: listing.sha], onAside: { aside in found.append(aside) }))
+        XCTAssertTrue(UndoSwap.tidyLeftovers(label: "5-redo", beside: [folder], asideListings: [folder.standardizedFileURL.path: UndoAsideListing(sha: listing.sha, rule: .everyItem)], onAside: { aside in found.append(aside) }))
 
         XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent("stray.md").path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: aside.path))
@@ -743,7 +743,7 @@ final class UndoOpKindsTests: XCTestCase {
         let aside: URL = UndoSwap.besideURL(for: folder, label: "5-apply-recover", role: "orig")
         XCTAssertTrue(UndoSwap.renameExclusively(folder, onto: aside))
 
-        _ = UndoSwap.tidyLeftovers(label: "5-apply", beside: [folder], asideListings: [folder.standardizedFileURL.path: listing.sha])
+        _ = UndoSwap.tidyLeftovers(label: "5-apply", beside: [folder], asideListings: [folder.standardizedFileURL.path: UndoAsideListing(sha: listing.sha, rule: .everyItem)])
 
         let names: [String] = try FileManager.default.contentsOfDirectory(atPath: root.path)
         XCTAssertEqual(names, ["made"], "put back in its own place, under its own name")

@@ -611,7 +611,8 @@ nonisolated enum UndoRecovery {
         for place in places {
             let placeURL: URL = root.appendingPathComponent(place)
             for kept in UndoRecovery.keptOriginalFiles(of: step, beside: placeURL) {
-                let inItsPlace: UndoTreeReading = UndoTreeReading.read(at: placeURL)
+                // Only whether anything is there counts, so every item is read.
+                let inItsPlace: UndoTreeReading = UndoTreeReading.read(at: placeURL, rule: .everyItem)
                 if inItsPlace == .cannotRead {
                     allNamed = false
                     continue
@@ -654,7 +655,7 @@ nonisolated enum UndoRecovery {
         }
         guard let journal, let recordedSha, let data = try? journal.blobContent(sha: recordedSha),
               let recorded = UndoTreeListing.parse(data),
-              case .tree(let now, _) = UndoTreeReading.read(at: url) else {
+              case .tree(let now, _) = UndoTreeReading.read(at: url, rule: UndoTreeListing.Rule.forPlace(place)) else {
             return "changed"
         }
         var before: [String: String] = [:]
@@ -740,11 +741,13 @@ nonisolated enum UndoRecovery {
 
     /// The listing each tree op of a step recorded, by its folder's path:
     /// what a folder set aside must still be for recovery to put it back.
-    static func asideListings(of step: UndoStep, root: URL) -> [String: String] {
-        var listings: [String: String] = [:]
+    static func asideListings(of step: UndoStep, root: URL) -> [String: UndoAsideListing] {
+        var listings: [String: UndoAsideListing] = [:]
         for op in step.ops where op.knownKind == .createTree || op.knownKind == .removeTree {
             if let path = op.path, let listingSha = op.listingSha {
-                listings[root.appendingPathComponent(path).standardizedFileURL.path] = listingSha
+                listings[root.appendingPathComponent(path).standardizedFileURL.path] = UndoAsideListing(
+                    sha: listingSha, rule: UndoTreeListing.Rule.forPlace(path)
+                )
             }
         }
         return listings

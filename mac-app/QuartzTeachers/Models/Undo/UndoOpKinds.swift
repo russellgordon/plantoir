@@ -770,6 +770,48 @@ nonisolated struct UndoTreeListing: Equatable, Sendable {
     /// `.DS_Store`.
     static let ignoredName: String = ".DS_Store"
 
+    /// The site a preview or deploy build makes inside a course
+    /// (`setup_course.py` leaves it out of backups as "constructed
+    /// output"): Plantoir's, rebuilt at the next build, never a step. Left
+    /// out only at the top of a course's own folder (`Rule.courseFolder`).
+    static let builtSiteName: String = ".merged_output"
+
+    /// What a reading of a folder leaves out besides `.DS_Store` (#899
+    /// U4c-5), decided once from the tree op's path (`forPlace`), so every
+    /// reader of one op's listing (planning, the take-in, the plan's check,
+    /// the swap, recovery) lists the folder the same way. There is no
+    /// default: a reader names the rule it reads by.
+    enum Rule: Equatable, Sendable {
+        /// Every item, as any folder that is not a course's own is listed.
+        case everyItem
+        /// A course's own folder, `courses/<name>`: the built site at its
+        /// top (`builtSiteName`) is never walked, never hashed and holds no
+        /// blob; it goes with the folder when the folder is taken out, as
+        /// `.DS_Store` does. Deeper down the same name is listed.
+        case courseFolder
+
+        // MARK: - Functions
+
+        /// The rule for a tree op at this path inside the working folder:
+        /// a course's own folder is exactly two parts, the first `courses`.
+        static func forPlace(_ relativePath: String) -> Rule {
+            let parts: [Substring] = relativePath.split(separator: "/", omittingEmptySubsequences: false)
+            if parts.count == 2 && parts[0] == "courses" && !parts[1].isEmpty {
+                return .courseFolder
+            }
+            return .everyItem
+        }
+
+        /// Whether an item of this name is left out, at the folder's top or
+        /// deeper down.
+        func leavesOut(_ name: String, atTheTop: Bool) -> Bool {
+            if name == UndoTreeListing.ignoredName {
+                return true
+            }
+            return self == .courseFolder && atTheTop && name == UndoTreeListing.builtSiteName
+        }
+    }
+
     // MARK: - Computed properties
 
     /// The listing's text, in its one order.
@@ -878,7 +920,10 @@ nonisolated enum UndoTreeReading: Equatable, Sendable {
     /// will store them); otherwise each file is hashed as it is read, a
     /// megabyte at a time, and nothing is held (the hard review of U2b,
     /// LOW b: a check read the whole tree into memory twice).
-    static func read(at url: URL, keepingContents: Bool = false) -> UndoTreeReading {
+    ///
+    /// `rule` says what is left out besides `.DS_Store` (#899 U4c-5): a
+    /// tree op's reader passes `UndoTreeListing.Rule.forPlace(op's path)`.
+    static func read(at url: URL, rule: UndoTreeListing.Rule, keepingContents: Bool = false) -> UndoTreeReading {
         var information: stat = stat()
         let result: Int32 = url.withUnsafeFileSystemRepresentation { path in
             guard let path else {
@@ -900,7 +945,7 @@ nonisolated enum UndoTreeReading: Equatable, Sendable {
         var links: [UndoTreeListing.File] = []
         var contents: [String: Data] = [:]
         var couldNotRead: Bool = false
-        if !walk(url, prefix: "", keepingContents: keepingContents, folders: &folders, files: &files, links: &links, contents: &contents, couldNotRead: &couldNotRead) {
+        if !walk(url, prefix: "", rule: rule, keepingContents: keepingContents, folders: &folders, files: &files, links: &links, contents: &contents, couldNotRead: &couldNotRead) {
             return couldNotRead ? .cannotRead : .notATree
         }
         return .tree(UndoTreeListing(folders: folders, files: files, links: links), contents: contents)
@@ -909,6 +954,7 @@ nonisolated enum UndoTreeReading: Equatable, Sendable {
     private static func walk(
         _ folder: URL,
         prefix: String,
+        rule: UndoTreeListing.Rule,
         keepingContents: Bool,
         folders: inout [String],
         files: inout [UndoTreeListing.File],
@@ -924,8 +970,9 @@ nonisolated enum UndoTreeReading: Equatable, Sendable {
             // The Finder's own record of a window it opened is not the
             // teacher's work: a folder looked at in the Finder must not
             // become one Undo cannot take back (the hard review of U2b,
-            // LOW b). Never listed, and taken out with the folder.
-            if name == UndoTreeListing.ignoredName {
+            // LOW b). Never listed, and taken out with the folder. So is a
+            // course's built site at its top (#899 U4c-5).
+            if rule.leavesOut(name, atTheTop: prefix.isEmpty) {
                 continue
             }
             let url: URL = folder.appendingPathComponent(name)
@@ -944,7 +991,7 @@ nonisolated enum UndoTreeReading: Equatable, Sendable {
             let type: mode_t = information.st_mode & S_IFMT
             if type == S_IFDIR {
                 folders.append(path)
-                if !walk(url, prefix: path, keepingContents: keepingContents, folders: &folders, files: &files, links: &links, contents: &contents, couldNotRead: &couldNotRead) {
+                if !walk(url, prefix: path, rule: rule, keepingContents: keepingContents, folders: &folders, files: &files, links: &links, contents: &contents, couldNotRead: &couldNotRead) {
                     return false
                 }
             } else if type == S_IFREG {
@@ -1120,7 +1167,9 @@ nonisolated extension UndoCheck {
             guard let path = op.path, let listingSha = op.listingSha else {
                 return .neither
             }
-            let reading: UndoTreeReading = UndoTreeReading.read(at: root.appendingPathComponent(path))
+            let reading: UndoTreeReading = UndoTreeReading.read(
+                at: root.appendingPathComponent(path), rule: UndoTreeListing.Rule.forPlace(path)
+            )
             let present: Bool
             switch reading {
             case .absent:
@@ -1254,7 +1303,8 @@ nonisolated enum UndoMoveSide: Equatable, Sendable {
                 return (side: .cannotRead, foldersLeftOut: [])
             }
         }
-        switch UndoTreeReading.read(at: url) {
+        // A folder's move lists every item, at any place.
+        switch UndoTreeReading.read(at: url, rule: .everyItem) {
         case .absent:
             return (side: .free, foldersLeftOut: [])
         case .notATree:
