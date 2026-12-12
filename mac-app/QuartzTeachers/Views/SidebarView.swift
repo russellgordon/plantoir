@@ -1146,6 +1146,7 @@ struct SidebarView: View {
         // so the item comes back the moment the rename ends. The sheet's
         // refusal at Copy stays as the backstop.
         let renaming: Bool = workspace.isRenamingAFolder(course.code)
+        let renamingTheCourse: Bool = workspace.courseRenameTarget(course.code) != nil
         Button(CopyPageWording.menuItem, systemImage: "doc.on.doc") {
             select(row)
             copyPageCourse = course
@@ -1153,7 +1154,7 @@ struct SidebarView: View {
         .disabled(renaming)
         .accessibilityIdentifier("copyAPage-\(course.code)")
         if renaming {
-            Text(CourseActivity.availableOnceTheFolderIsRenamed)
+            Text(SidebarView.renameMenuReason(renamingTheCourse: renamingTheCourse))
         }
     }
 
@@ -1201,7 +1202,7 @@ struct SidebarView: View {
     /// it (`CourseActivity.structuralHoldReason`).
     static func whyTheStartOfYearGroupWaits(renaming: Bool, renamingTheCourse: Bool = false, deploying: Bool) -> String? {
         if renaming {
-            return CourseActivity.availableOnceTheFolderIsRenamed
+            return renameMenuReason(renamingTheCourse: renamingTheCourse)
         }
         if deploying {
             return CourseActivity.availableOnceDeployCompleted
@@ -1209,8 +1210,13 @@ struct SidebarView: View {
         return nil
     }
 
-    /// The line under a menu item a rename greys (#899 pm-5).
+    /// The line under a menu item a rename greys: the course's own line
+    /// while the course itself is being renamed (#899 pm-5, Russell's words
+    /// of 2026-12-12), the folder's otherwise.
     static func renameMenuReason(renamingTheCourse: Bool) -> String {
+        if renamingTheCourse {
+            return CourseActivity.availableOnceTheCourseIsRenamed
+        }
         return CourseActivity.availableOnceTheFolderIsRenamed
     }
 
@@ -1223,6 +1229,7 @@ struct SidebarView: View {
         // rename or a deploy begins or ends (#1067).
         let reason: String? = SidebarView.whyTheStartOfYearGroupWaits(
             renaming: workspace.isRenamingAFolder(course.code),
+            renamingTheCourse: workspace.courseRenameTarget(course.code) != nil,
             deploying: isBeingDeployed(course)
         )
         let row: SidebarSelection = SidebarSelection.section(course.code, sectionNumber)
