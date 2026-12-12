@@ -1,0 +1,409 @@
+import XCTest
+@testable import QuartzTeachers
+
+/// U4d-5 of #899: a preview the app starts passes
+/// `--report-preflight-changes`, and when the build prints a
+/// `PLANTOIR_PREFLIGHT_CHANGES:` line the app lands what it carries as ONE
+/// step of its own (`PreviewSettingsStep`): each settings member an
+/// `editJSON` planned from the bytes whose SHA-256 is the line's `readSha`,
+/// each folder note a write planned from the page's bytes compared the same
+/// way. A file whose bytes differ from its `readSha` makes no step and
+/// writes nothing; no line, no step.
+///
+/// The course sits in `courses/` of a working folder of its own, with the
+/// list in a folder of its own and the door live, so every step is
+/// recorded and can be read back, undone and redone.
+@MainActor
+final class UndoPreviewFoundFoldersStepTests: XCTestCase {
+
+    // MARK: - Stored properties
+
+    var root: URL = FileManager.default.temporaryDirectory
+
+    var listFolder: URL = FileManager.default.temporaryDirectory
+
+    var madeFolders: [URL] = []
+
+    var previousTrail: ProblemReportStore = ActivityTrail.store
+
+    /// The teacher's settings, in a spacing of their own (four spaces, a
+    /// space before each colon), which an `editJSON` keeps.
+    static let settingsText: String = "{\n"
+        + "    \"course_code\" : \"ICS3U\",\n"
+        + "    \"course_name\" : \"Introduction to Computer Science\",\n"
+        + "    \"expandable\" : [\n        \"Concepts\"\n    ],\n"
+        + "    \"num_sections\" : 1,\n"
+        + "    \"section_numbers\" : [\n        1\n    ],\n"
+        + "    \"shared_folders\" : [\n        \"Concepts\"\n    ]\n"
+        + "}\n"
+
+    static let oldTestsPage: String = "---\ntitle: Old Tests\n---\nKept for me.\n"
+
+    static let draftsPage: String = "---\ntitle: Drafts\n---\nNot yet.\n"
+
+    static let note: String = "\n<!-- plantoir: excluded -->\nThis folder is not on the website.\n"
+
+    // MARK: - Computed properties
+
+    var courseURL: URL {
+        return root.appendingPathComponent("courses/ICS3U", isDirectory: true)
+    }
+
+    var configURL: URL {
+        return courseURL.appendingPathComponent("course_config.json")
+    }
+
+    // MARK: - Setting up
+
+    override func setUp() async throws {
+        previousTrail = ActivityTrail.store
+        JournaledStep.modeOverride = .live
+        let unique: String = UUID().uuidString
+        root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("undo-preview-found-\(unique)", isDirectory: true)
+        listFolder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("undo-preview-found-list-\(unique)", isDirectory: true)
+        madeFolders.append(root)
+        madeFolders.append(listFolder)
+        try FileManager.default.createDirectory(at: courseURL, withIntermediateDirectories: true)
+        UndoJournalLocation.folderOverride = listFolder
+        ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent(".trail"))
+    }
+
+    override func tearDown() async throws {
+        UndoJournalLocation.folderOverride = nil
+        JournaledStep.modeOverride = nil
+        ActivityTrail.store = previousTrail
+        for folder in madeFolders {
+            try? FileManager.default.removeItem(at: folder)
+        }
+    }
+
+    // MARK: - Helpers
+
+    func put(_ text: String, at relativePath: String) throws {
+        let url: URL = courseURL.appendingPathComponent(relativePath)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: url)
+    }
+
+    func bytes(at relativePath: String) throws -> Data {
+        return try Data(contentsOf: courseURL.appendingPathComponent(relativePath))
+    }
+
+    /// The course with its settings and two pages a folder note goes into.
+    func buildCourse() throws -> Course {
+        try put(UndoPreviewFoundFoldersStepTests.settingsText, at: "course_config.json")
+        try put(UndoPreviewFoundFoldersStepTests.oldTestsPage, at: "Old Tests/index.md")
+        try put(UndoPreviewFoundFoldersStepTests.draftsPage, at: "section1/Drafts/index.md")
+        try FileManager.default.createDirectory(
+            at: courseURL.appendingPathComponent("Quizzes"), withIntermediateDirectories: true
+        )
+        let loaded: CourseConfiguration = try CourseConfiguration(contentsOf: configURL)
+        return Course(code: "ICS3U", directoryURL: courseURL, configuration: loaded)
+    }
+
+    /// The settings part of a line, as the build writes it, from the
+    /// settings' bytes as they are now.
+    func configPart() throws -> [String: Any] {
+        let read: Data = try bytes(at: "course_config.json")
+        return [
+            "readSha": PreviewSettingsStep.sha256Hex(read),
+            "members": [
+                "shared_folders": ["before": ["Concepts"], "after": ["Concepts", "Quizzes"]],
+                "expandable": ["before": ["Concepts"], "after": ["Concepts", "Quizzes"]],
+                "shared_files": ["absentBefore": true, "after": [String]()],
+            ] as [String: Any],
+        ]
+    }
+
+    /// The pages part of a line: each page given the note at its end.
+    func pagesPart() throws -> [[String: Any]] {
+        var pages: [[String: Any]] = []
+        let named: [(String, String)] = [
+            ("Old Tests/index.md", UndoPreviewFoundFoldersStepTests.oldTestsPage),
+            ("section1/Drafts/index.md", UndoPreviewFoundFoldersStepTests.draftsPage),
+        ]
+        for (path, text) in named {
+            pages.append([
+                "path": path,
+                "readSha": PreviewSettingsStep.sha256Hex(try bytes(at: path)),
+                "text": text + UndoPreviewFoundFoldersStepTests.note,
+            ])
+        }
+        return pages
+    }
+
+    /// One line as `machine_line.text` writes it.
+    func line(_ payload: [String: Any]) throws -> String {
+        let data: Data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys, .withoutEscapingSlashes])
+        return PreviewSettingsStep.markerPrefix + " " + String(decoding: data, as: UTF8.self)
+    }
+
+    func land(_ text: String, in course: Course) throws -> Bool {
+        let report: PreviewSettingsStep.Report = try XCTUnwrap(PreviewSettingsStep.report(in: text), text)
+        return PreviewSettingsStep.land(report, in: course, by: UndoStepMaker.sheet("previewFoundFolders"))
+    }
+
+    func journal() -> UndoJournal {
+        return UndoJournal(folderURL: listFolder)
+    }
+
+    func steps() throws -> [UndoStepRecord] {
+        let fold: UndoFold = try journal().read()
+        var records: [UndoStepRecord] = []
+        for (_, record) in fold.records {
+            records.append(record)
+        }
+        return records
+    }
+
+    func settingsValues() throws -> [String: Any] {
+        let read: Data = try bytes(at: "course_config.json")
+        return try XCTUnwrap(try JSONSerialization.jsonObject(with: read) as? [String: Any])
+    }
+
+    func editedKeys(in record: UndoStepRecord) -> [String] {
+        var result: [String] = []
+        for op in record.step.ops where op.knownKind == .editJSON {
+            result.append((op.keyPath ?? []).joined(separator: "."))
+        }
+        result.sort()
+        return result
+    }
+
+    func undo(file: StaticString = #filePath, line: UInt = #line) {
+        let workingFolder: URL = root
+        let outcome: UndoOutcome = journal().undoNewest(resolveRoot: { _ in workingFolder }, places: UndoMemoryPlaces())
+        guard case .undone = outcome else {
+            XCTFail("Undo came to \(outcome)", file: file, line: line)
+            return
+        }
+    }
+
+    func redo(file: StaticString = #filePath, line: UInt = #line) {
+        let workingFolder: URL = root
+        let outcome: UndoOutcome = journal().redoNewest(resolveRoot: { _ in workingFolder }, places: UndoMemoryPlaces())
+        guard case .redone = outcome else {
+            XCTFail("Redo came to \(outcome)", file: file, line: line)
+            return
+        }
+    }
+
+    static var repositoryRoot: URL {
+        return URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+    }
+
+    static func sourceText(_ relativePath: String) throws -> String {
+        return try String(contentsOf: repositoryRoot.appendingPathComponent(relativePath), encoding: .utf8)
+    }
+
+    // MARK: - 1: the settings
+
+    func testFoundFoldersInTheSettingsAreOneStepOfOneEditPerMember() throws {
+        let course: Course = try buildCourse()
+        let made: Bool = try land(try line(["config": try configPart()]), in: course)
+
+        XCTAssertTrue(made)
+        let records: [UndoStepRecord] = try steps()
+        XCTAssertEqual(records.count, 1, "one step")
+        let record: UndoStepRecord = try XCTUnwrap(records.first)
+        XCTAssertEqual(editedKeys(in: record), ["expandable", "shared_files", "shared_folders"])
+        let values: [String: Any] = try settingsValues()
+        XCTAssertEqual(values["shared_folders"] as? [String], ["Concepts", "Quizzes"])
+        XCTAssertEqual(values["expandable"] as? [String], ["Concepts", "Quizzes"])
+        XCTAssertEqual(values["shared_files"] as? [String], [])
+        XCTAssertEqual(values["course_name"] as? String, "Introduction to Computer Science")
+        XCTAssertEqual(values["section_numbers"] as? [Int], [1])
+        let text: String = String(decoding: try bytes(at: "course_config.json"), as: UTF8.self)
+        XCTAssertTrue(text.contains("    \"course_name\" : \"Introduction to Computer Science\",\n"),
+                      "the teacher's spacing is kept: \(text)")
+        XCTAssertEqual(course.configuration.values["shared_folders"] as? [String], ["Concepts", "Quizzes"],
+                       "the app's copy follows the file")
+    }
+
+    // MARK: - 2: the folder notes
+
+    func testTwoFolderNotesAreOneStepAndEachPageHoldsTheReportedText() throws {
+        let course: Course = try buildCourse()
+        let settingsBefore: Data = try bytes(at: "course_config.json")
+        let made: Bool = try land(try line(["pages": try pagesPart()]), in: course)
+
+        XCTAssertTrue(made)
+        XCTAssertEqual(try steps().count, 1, "one step")
+        XCTAssertEqual(try bytes(at: "Old Tests/index.md"),
+                       Data((UndoPreviewFoundFoldersStepTests.oldTestsPage + UndoPreviewFoundFoldersStepTests.note).utf8))
+        XCTAssertEqual(try bytes(at: "section1/Drafts/index.md"),
+                       Data((UndoPreviewFoundFoldersStepTests.draftsPage + UndoPreviewFoundFoldersStepTests.note).utf8))
+        XCTAssertEqual(try bytes(at: "course_config.json"), settingsBefore, "no settings named, none changed")
+    }
+
+    // MARK: - 3: changed since the line was printed
+
+    func testSettingsChangedAfterTheLineMakeNoStepAndWriteNothing() throws {
+        let course: Course = try buildCourse()
+        let text: String = try line(["config": try configPart(), "pages": try pagesPart()])
+        let changed: String = UndoPreviewFoundFoldersStepTests.settingsText
+            .replacingOccurrences(of: "\"num_sections\" : 1", with: "\"num_sections\" : 1 ")
+        try put(changed, at: "course_config.json")
+
+        XCTAssertFalse(try land(text, in: course))
+        XCTAssertEqual(try steps().count, 0, "no step")
+        XCTAssertEqual(try bytes(at: "course_config.json"), Data(changed.utf8))
+        XCTAssertEqual(try bytes(at: "Old Tests/index.md"), Data(UndoPreviewFoundFoldersStepTests.oldTestsPage.utf8))
+        XCTAssertEqual(try bytes(at: "section1/Drafts/index.md"), Data(UndoPreviewFoundFoldersStepTests.draftsPage.utf8))
+    }
+
+    func testOnePageOfTwoChangedAfterTheLineMakesNoStepAndWritesNothing() throws {
+        let course: Course = try buildCourse()
+        let settingsBefore: Data = try bytes(at: "course_config.json")
+        let text: String = try line(["config": try configPart(), "pages": try pagesPart()])
+        let edited: String = UndoPreviewFoundFoldersStepTests.draftsPage + "A line typed meanwhile.\n"
+        try put(edited, at: "section1/Drafts/index.md")
+
+        XCTAssertFalse(try land(text, in: course))
+        XCTAssertEqual(try steps().count, 0, "no step")
+        XCTAssertEqual(try bytes(at: "course_config.json"), settingsBefore)
+        XCTAssertEqual(try bytes(at: "Old Tests/index.md"), Data(UndoPreviewFoundFoldersStepTests.oldTestsPage.utf8))
+        XCTAssertEqual(try bytes(at: "section1/Drafts/index.md"), Data(edited.utf8))
+    }
+
+    /// A page the teacher saves after it was compared and before the step
+    /// is made: the step is planned from the bytes compared, so the door
+    /// refuses it and the teacher's text stays.
+    func testAPageSavedAfterTheComparisonIsNeverWrittenOver() throws {
+        let course: Course = try buildCourse()
+        let settingsBefore: Data = try bytes(at: "course_config.json")
+        let text: String = try line(["config": try configPart(), "pages": try pagesPart()])
+        let edited: String = UndoPreviewFoundFoldersStepTests.oldTestsPage + "Saved in that instant.\n"
+        let pageURL: URL = courseURL.appendingPathComponent("Old Tests/index.md")
+        PreviewSettingsStep.afterTheReadsAreCompared = {
+            try? Data(edited.utf8).write(to: pageURL)
+        }
+        defer {
+            PreviewSettingsStep.afterTheReadsAreCompared = nil
+        }
+
+        XCTAssertFalse(try land(text, in: course))
+        XCTAssertEqual(try steps().count, 0, "no step")
+        XCTAssertEqual(try bytes(at: "Old Tests/index.md"), Data(edited.utf8), "the teacher's text stays")
+        XCTAssertEqual(try bytes(at: "course_config.json"), settingsBefore)
+        XCTAssertEqual(try bytes(at: "section1/Drafts/index.md"), Data(UndoPreviewFoundFoldersStepTests.draftsPage.utf8))
+    }
+
+    // MARK: - 4: no line, and a shortened line
+
+    func testNoLineMakesNoStep() throws {
+        let course: Course = try buildCourse()
+        let runner: ScriptRunner = ScriptRunner()
+        var handed: Int = 0
+        runner.whenPreflightReports = { reported in
+            handed += 1
+            _ = PreviewSettingsStep.land(line: reported, in: course, by: UndoStepMaker.sheet("previewFoundFolders"))
+        }
+        runner.receiveOutput("Building ICS3U Section 1\r\n")
+        runner.receiveOutput("✅ Copied course_config.json\r\n")
+        XCTAssertEqual(handed, 0)
+        XCTAssertEqual(try steps().count, 0, "no step")
+    }
+
+    func testAShortenedLineLandsWhatItCarries() throws {
+        let course: Course = try buildCourse()
+        let pages: [[String: Any]] = try pagesPart()
+        let text: String = try line(["pages": [pages[0]], "count": 2, "more": 1])
+
+        XCTAssertTrue(try land(text, in: course))
+        XCTAssertEqual(try steps().count, 1)
+        XCTAssertEqual(try bytes(at: "Old Tests/index.md"),
+                       Data((UndoPreviewFoundFoldersStepTests.oldTestsPage + UndoPreviewFoundFoldersStepTests.note).utf8))
+        XCTAssertEqual(try bytes(at: "section1/Drafts/index.md"), Data(UndoPreviewFoundFoldersStepTests.draftsPage.utf8),
+                       "the page the line left out waits for the next preview")
+    }
+
+    // MARK: - 5: Undo and Redo
+
+    func testUndoPutsEverythingBackAndRedoLandsItAgainByteForByte() throws {
+        let course: Course = try buildCourse()
+        let settingsBefore: Data = try bytes(at: "course_config.json")
+        XCTAssertTrue(try land(try line(["config": try configPart(), "pages": try pagesPart()]), in: course))
+        let settingsAfter: Data = try bytes(at: "course_config.json")
+        let oldTestsAfter: Data = try bytes(at: "Old Tests/index.md")
+        let draftsAfter: Data = try bytes(at: "section1/Drafts/index.md")
+
+        undo()
+        XCTAssertEqual(try bytes(at: "course_config.json"), settingsBefore)
+        XCTAssertEqual(try bytes(at: "Old Tests/index.md"), Data(UndoPreviewFoundFoldersStepTests.oldTestsPage.utf8))
+        XCTAssertEqual(try bytes(at: "section1/Drafts/index.md"), Data(UndoPreviewFoundFoldersStepTests.draftsPage.utf8))
+
+        redo()
+        XCTAssertEqual(try bytes(at: "course_config.json"), settingsAfter)
+        XCTAssertEqual(try bytes(at: "Old Tests/index.md"), oldTestsAfter)
+        XCTAssertEqual(try bytes(at: "section1/Drafts/index.md"), draftsAfter)
+    }
+
+    // MARK: - 6: the arguments
+
+    func testTheAppsPreviewsCarryTheFlagAndADeploysBuildNever() throws {
+        let flag: String = "--report-preflight-changes"
+        XCTAssertEqual(PreviewSettingsStep.reportFlag, flag)
+        let button: [String] = PreviewSettingsStep.appPreviewArguments(["ICS3U", "1", "--port", "8081"])
+        XCTAssertTrue(button.contains(flag), "\(button)")
+        let assistant: [String] = PreviewSettingsStep.appPreviewArguments(
+            MultiDestinationDeployRunner.buildArguments(
+                courseCode: "ICS3U", sectionNumber: 1, unattended: true, forADeploy: false
+            )
+        )
+        XCTAssertTrue(assistant.contains(flag), "\(assistant)")
+        let deploy: [String] = MultiDestinationDeployRunner.buildArguments(
+            courseCode: "ICS3U", sectionNumber: 1, unattended: true, forADeploy: true
+        )
+        XCTAssertEqual(deploy, ["ICS3U", "1", "--build-only", "--non-interactive", "--for-deploy"])
+
+        let section: String = try UndoPreviewFoundFoldersStepTests.sourceText(
+            "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift"
+        )
+        XCTAssertTrue(section.contains("arguments: PreviewSettingsStep.appPreviewArguments("),
+                      "the Preview button passes the flag through the one helper")
+        let assist: String = try UndoPreviewFoundFoldersStepTests.sourceText(
+            "mac-app/QuartzTeachers/Models/Assist/AssistSiteWork.swift"
+        )
+        XCTAssertTrue(assist.contains("arguments: PreviewSettingsStep.appPreviewArguments("),
+                      "the assistant's rebuild passes the flag through the one helper")
+        let deployRunner: String = try UndoPreviewFoundFoldersStepTests.sourceText(
+            "mac-app/QuartzTeachers/Scripting/MultiDestinationDeployRunner.swift"
+        )
+        XCTAssertFalse(deployRunner.contains(flag))
+        XCTAssertFalse(deployRunner.contains("appPreviewArguments"))
+    }
+
+    // MARK: - 7: through the runner
+
+    func testTheLineIsHiddenFromTheConsoleAndHandedOverOnce() throws {
+        let runner: ScriptRunner = ScriptRunner()
+        var handed: [String] = []
+        runner.whenPreflightReports = { reported in
+            handed.append(reported)
+        }
+        let text: String = try line(["pages": [["path": "Old Tests/index.md", "readSha": "a", "text": "x"]]])
+        let middle: String.Index = text.index(text.startIndex, offsetBy: 20)
+        runner.receiveOutput("Building ICS3U Section 1\r\n")
+        runner.receiveOutput(String(text[text.startIndex..<middle]))
+        runner.receiveOutput(String(text[middle...]) + "\r\n")
+        runner.receiveOutput("ok\r\n")
+        runner.receiveOutput(text + "\r\n")
+        let shown: String = runner.transcript.displayText
+        XCTAssertFalse(shown.contains("PLANTOIR_PREFLIGHT_CHANGES"), shown)
+        XCTAssertTrue(shown.contains("Building ICS3U Section 1"), shown)
+        XCTAssertEqual(handed, [text], "once per run, the whole line")
+    }
+
+    // MARK: - 8: one prefix
+
+    func testThePrefixIsTheBuildersOwn() throws {
+        let builder: String = try UndoPreviewFoundFoldersStepTests.sourceText("scripts/build_site.py")
+        XCTAssertTrue(builder.contains("PREFLIGHT_CHANGES_MARKER = \"" + PreviewSettingsStep.markerPrefix + "\"\n"))
+        XCTAssertEqual(PreviewSettingsStep.markerPrefix, "PLANTOIR_PREFLIGHT_CHANGES:")
+    }
+}

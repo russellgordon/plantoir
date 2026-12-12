@@ -95,6 +95,10 @@ class ScriptRunner {
     /// (`WorkLeaseRegistry.anotherProgramIsBuilding`); nil for every other run.
     var endedForAnotherProgramsBuild: (@MainActor () -> Bool)?
 
+    /// Handed a build's `PLANTOIR_PREFLIGHT_CHANGES:` line (#899 U4d-5), once
+    /// per run, by the caller that passed `--report-preflight-changes`.
+    var whenPreflightReports: (@MainActor (String) -> Void)?
+
     /// Set by the section window once its preview has finished building and
     /// answers — the moment it shows the site. A preview that ends BEFORE
     /// this is a failed build, whatever else is happening on the Mac.

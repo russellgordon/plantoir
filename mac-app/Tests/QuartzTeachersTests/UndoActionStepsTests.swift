@@ -545,6 +545,10 @@ final class UndoActionStepsTests: XCTestCase {
         // U4d-3: the unit-word rename, one step of moves, pages and the word.
         recorded.append(contentsOf: try await recordTheUnitWordRenameActions())
 
+        // U4d-5: a preview's found folders, one step of the settings and a
+        // folder note.
+        recorded.append(contentsOf: try await recordThePreviewFoundFoldersActions())
+
         return recorded
     }
 
