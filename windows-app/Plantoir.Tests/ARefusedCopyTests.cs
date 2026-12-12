@@ -304,7 +304,7 @@ public sealed class ARefusedCopyTests : IDisposable
     /// spinning wheel in place of its content, as the mac's sheet shows a <c>ProgressView()</c>
     /// in its <c>.working</c> stage (<c>StartOfYearSheet.swift</c> 503 to 505), using the real
     /// indeterminate <c>ProgressRing</c> the Rename folder sheet already shows. The mac's wheel
-    /// has no label, so this one is given no name (the name is parked as a question). A source
+    /// has no visible label; this one is spoken as startOfYear.wording.wheel (#912 D) and draws no text. A source
     /// read: the dialog cannot be shown from a test class.
     /// </summary>
     [Fact]
@@ -324,7 +324,11 @@ public sealed class ARefusedCopyTests : IDisposable
         Assert.Contains("new ProgressRing", helperBody);
         Assert.Contains("IsActive = true", helperBody);
         Assert.Contains("dialog.Content =", helperBody);
-        Assert.DoesNotContain("SetName", helperBody);
+        // #912 D (Russell's round 9, the mac's pm-2): the wheel is spoken as
+        // startOfYear.wording.wheel, and nothing draws the words.
+        Assert.Contains("AutomationProperties.SetName(wheel, StartOfYearWording.Wheel);", helperBody);
+        Assert.DoesNotContain("TextBlock", helperBody);
+        Assert.DoesNotContain("Text =", helperBody);
     }
 
     /// <summary>
