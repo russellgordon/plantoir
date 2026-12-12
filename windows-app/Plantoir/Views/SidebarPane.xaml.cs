@@ -1089,7 +1089,14 @@ public sealed partial class SidebarPane : UserControl
         // course only; a copy of a frozen copy has no purpose.
         menu.Items.Add(MenuItem(ReferenceCourse.KeepACopyMenuItem, Glyphs.Star, Selecting(row, () => _ = KeepACopy(course))));
         // On EVERY course row, a reference course's included: it only reads (#247).
-        menu.Items.Add(MenuItem(CopyPageWording.Templates["menuItem"], Glyphs.Copy, Selecting(row, () => _ = OpenCopyAPage(course))));
+        // #1067 W4: greyed while a Rename folder holds the course, with its own
+        // disabled line directly under it (Russell, 2026-12-11), collapsed
+        // otherwise; the course row's busyNote pattern. The dialog's refusal
+        // at the press stays as the backstop.
+        var copyPageItem = MenuItem(CopyPageWording.Templates["menuItem"], Glyphs.Copy, Selecting(row, () => _ = OpenCopyAPage(course)));
+        var copyPageNote = new MenuFlyoutItem { IsEnabled = false, Visibility = Visibility.Collapsed };
+        menu.Items.Add(copyPageItem);
+        menu.Items.Add(copyPageNote);
 
         var reviseItems = ReviseItems(course, section: null, row);
         if (reviseItems.Count > 0)
@@ -1116,6 +1123,11 @@ public sealed partial class SidebarPane : UserControl
             string? busyText = reason == revising ? null : reason;
             busyNote.Text = busyText ?? "";
             busyNote.Visibility = busyText is null ? Visibility.Collapsed : Visibility.Visible;
+
+            string? copyWaits = folder is not null ? CourseActivity.CopyAPageWaits(folder, course.Code) : null;
+            copyPageItem.IsEnabled = copyWaits is null;
+            copyPageNote.Text = copyWaits ?? "";
+            copyPageNote.Visibility = copyWaits is null ? Visibility.Collapsed : Visibility.Visible;
 
             // Starting a conversation waits only for ANOTHER assistant. A
             // preview running is not in the way — it is the thing the teacher

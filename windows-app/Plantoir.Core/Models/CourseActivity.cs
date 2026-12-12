@@ -152,7 +152,8 @@ public static class CourseActivity
     /// else greys it: a preview or a deploy does not, since copying only reads
     /// the source course.
     /// </summary>
-    public static string? CopyAPageWaits(string folderPath, string courseCode) => null;
+    public static string? CopyAPageWaits(string folderPath, string courseCode) =>
+        CourseIsRenamingAFolder(folderPath, courseCode) ? SpecialNames.RenameFolderUnderWayMenuReason : null;
 
     /// <summary>
     /// The short line naming what stands in the way of structural work on
