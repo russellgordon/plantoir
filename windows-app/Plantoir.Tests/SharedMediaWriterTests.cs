@@ -364,7 +364,7 @@ public sealed class SharedMediaWriterTests : IDisposable
     // ---- Functions: helpers --------------------------------------------------------
 
     /// <summary>A small backup's name, one second apart for each <paramref name="second"/>.</summary>
-    private static string Name(int second) =>
+    internal static string Name(int second) =>
         "ICS3U_backup_2026-11-13_1838" + second.ToString("00") + "_menu-section1_shared-media.zip";
 
     /// <summary>
@@ -372,7 +372,7 @@ public sealed class SharedMediaWriterTests : IDisposable
     /// the same bytes, an empty file and folder, hidden files, what the zip leaves out,
     /// and a Plantoir add-on beside the teacher's own.
     /// </summary>
-    private static string MakeAwkwardCourse(string courses)
+    internal static string MakeAwkwardCourse(string courses)
     {
         string course = Path.Combine(courses, Code);
         Write(Path.Combine(course, "course_config.json"), "{\"courseCode\": \"ICS3U\"}");
@@ -397,9 +397,9 @@ public sealed class SharedMediaWriterTests : IDisposable
         return course;
     }
 
-    private static void Write(string path, string text) => Write(path, Encoding.UTF8.GetBytes(text));
+    internal static void Write(string path, string text) => Write(path, Encoding.UTF8.GetBytes(text));
 
-    private static void Write(string path, byte[] bytes)
+    internal static void Write(string path, byte[] bytes)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path, bytes);
