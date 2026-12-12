@@ -79,10 +79,12 @@ public static class SharedMediaFiles
     /// left behind, when the copy's checksum is not <paramref name="expectedChecksum"/>
     /// (the caller reads the source again to say which went wrong, as the mac's
     /// <c>keep</c> does). Throws the system's own error when a step fails; the
-    /// temporary file is removed either way.
+    /// temporary file is removed either way, unless
+    /// <paramref name="removingTheTemporaryAfterAFailure"/> is false (a small backup's
+    /// <c>TidiesUpAfterAFailure</c> hook, which makes a failure behave like a crash).
     /// </summary>
     public static bool KeepCopy(string sourcePath, string folder, string finalName, string expectedChecksum,
-                                Action<string>? copied = null)
+                                Action<string>? copied = null, bool removingTheTemporaryAfterAFailure = true)
     {
         string temporary = Path.Combine(folder, IncomingPrefix + Guid.NewGuid().ToString("D"));
         try
@@ -91,7 +93,10 @@ public static class SharedMediaFiles
             copied?.Invoke(temporary);
             if (!string.Equals(Checksum(temporary), expectedChecksum, StringComparison.Ordinal))
             {
-                Remove(temporary);
+                if (removingTheTemporaryAfterAFailure)
+                {
+                    Remove(temporary);
+                }
                 return false;
             }
             FlushToDisk(temporary);
@@ -100,7 +105,10 @@ public static class SharedMediaFiles
         }
         catch
         {
-            Remove(temporary);
+            if (removingTheTemporaryAfterAFailure)
+            {
+                Remove(temporary);
+            }
             throw;
         }
     }

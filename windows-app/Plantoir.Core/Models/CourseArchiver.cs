@@ -362,16 +362,36 @@ public static class CourseArchiver
     /// list stay, so a restored course gets Plantoir's back at the next pass on
     /// a PC whose answer is yes. Worked out at zip time, by the marker alone.</para>
     /// </summary>
-    public static void ZipFolder(string folderPath, string archivePath)
+    public static void ZipFolder(string folderPath, string archivePath) =>
+        ZipFolder(folderPath, archivePath, leavingOutMedia: false, smallBackupList: null);
+
+    /// <summary>
+    /// The ONE zipper, for a whole zip and a small backup alike (#912 W5, the mac's
+    /// <c>zipPages</c>). With <paramref name="leavingOutMedia"/>, the folder's top-level
+    /// <c>Media</c> is left out too: the small backup passes it only when its walk found
+    /// a folder listed as exactly <c>Media</c> (the mac's <c>leavingOutMedia: walked != nil</c>),
+    /// so a course with only <c>media</c> keeps it here. <paramref name="smallBackupList"/>,
+    /// when given, is added as the entry <c>.plantoir-backup.json</c> at the zip's root,
+    /// after the pages.
+    /// </summary>
+    internal static void ZipFolder(string folderPath, string archivePath, bool leavingOutMedia, byte[]? smallBackupList)
     {
         string rootName = Path.GetFileName(folderPath.TrimEnd(Path.DirectorySeparatorChar));
         var leftOut = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (string inside in PlantoirAddOnsIn(folderPath))
             leftOut.Add(Path.Combine(folderPath, inside.Replace('/', Path.DirectorySeparatorChar)));
+        if (leavingOutMedia)
+            leftOut.Add(Path.Combine(folderPath, SharedMedia.SharedMediaList.MediaFolderName));
         try
         {
             using var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create);
             AddFolder(archive, folderPath, rootName, leftOut);
+            if (smallBackupList is not null)
+            {
+                ZipArchiveEntry listEntry = archive.CreateEntry(SharedMedia.SharedMediaNames.Marker, CompressionLevel.Optimal);
+                using Stream stream = listEntry.Open();
+                stream.Write(smallBackupList, 0, smallBackupList.Length);
+            }
         }
         catch
         {

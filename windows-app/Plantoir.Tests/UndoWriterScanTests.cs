@@ -145,6 +145,7 @@ public sealed class UndoWriterScanTests
         ["Plantoir.Core/Scripting/ProblemReportStore.cs"] = (3, "notAStep: problem reports' records, outside every course"),
         ["Plantoir.Core/SharedMedia/SharedMediaFiles.cs"] = (6, "notAStep: a small backup's copy of a Media file kept once in the hidden store under courses/_backups, never a teacher's page (the mac's SharedMediaStore writes outside Undo, #912 W4)"),
         ["Plantoir.Core/SharedMedia/SharedMediaLock.cs"] = (3, "notAStep: the hidden store's own lock file under courses/_backups (#912 W4)"),
+        ["Plantoir.Core/SharedMedia/SharedMediaStore.cs"] = (6, "notAStep: a small backup's zip, list copy, pending list and kept Media files in courses/_backups and its hidden store, never a teacher's page (the mac's SharedMediaStore writes outside Undo, #912 W5)"),
         ["Plantoir.Core/Undo/FolderIdentityFile.cs"] = (6, "door: a working folder's courses/.internal/folder-id, made the first time a step is recorded there"),
         ["Plantoir.Core/Undo/UndoJournal.cs"] = (3, "door: the list itself, outside every working folder"),
         ["Plantoir.Core/Undo/UndoJournalWriter.cs"] = (6, "door: the list's segments and content"),
