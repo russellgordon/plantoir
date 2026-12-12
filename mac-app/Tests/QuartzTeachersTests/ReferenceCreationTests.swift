@@ -262,6 +262,36 @@ final class ReferenceCreationTests: XCTestCase {
 
     // MARK: - The settings written before setup runs
 
+    /// #899 night-5: another window is making the same reference course.
+    /// This one lands as the next free folder name; its settings keep the
+    /// real code; nothing is refused.
+    func testASecondReferenceCourseOfTheSameNameLandsAsTheNextName() throws {
+        try prepareWorkingFolder()
+        let plain: String = ReferenceCourseRule.proposedFolderName(
+            forCode: "ICS3U", schoolYear: 2026, existingFolderNames: ["ICS3U"]
+        )
+        XCTAssertEqual(ReferenceStaging.claim(plain, inCoursesDirectory: coursesDirectoryURL), .claimed)
+        defer {
+            ReferenceStaging.giveBack(plain, inCoursesDirectory: coursesDirectoryURL)
+        }
+        let prepared: ReferenceCreation.Prepared = try ReferenceCreation.prepare(
+            configuration: ["course_code": "ICS3U", "section_numbers": [1]], schoolYear: 2026,
+            coursesDirectoryURL: coursesDirectoryURL, existingFolderNames: ["ICS3U"], shelved: []
+        )
+        XCTAssertEqual(prepared.folderName, plain + " 2")
+        XCTAssertEqual(prepared.displayCode, "ICS3U")
+        try ReferenceCreationTests.writeWhatSetupWrites(into: prepared.stagingURL, withPages: true)
+        let made: ReferenceCopier.Made = try ReferenceCreation.finish(
+            prepared, setupSucceeded: true, wasStopped: false,
+            transcript: "📖 \(ReferenceCreation.pagesInstalledMarker): 1 page"
+        )
+        XCTAssertEqual(made.folderName, plain + " 2")
+        let configuration: CourseConfiguration = try CourseConfiguration(
+            contentsOf: coursesDirectoryURL.appendingPathComponent(plain + " 2").appendingPathComponent("course_config.json")
+        )
+        XCTAssertEqual(configuration.courseCode, "ICS3U", "the course's code changed with its folder name")
+    }
+
     func testTheSettingsWrittenBeforeSetupRuns() throws {
         let rules: [String: Any] = try XCTUnwrap(
             try ReferenceCreationTests.creatingRules()["settingsWritten"] as? [String: Any]

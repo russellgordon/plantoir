@@ -269,6 +269,61 @@ final class UndoNewCourseStepTests: XCTestCase {
         XCTAssertFalse(claimIsHeld(run.claimName))
     }
 
+    // MARK: - A second window making the same course (#899 night-5)
+
+    /// The course code written into a staged course's settings.
+    func stagedCourseCode(_ run: NewCourseCreator.StagedRun) throws -> String? {
+        let data: Data = try Data(contentsOf: run.stagingURL.appendingPathComponent("course_config.json"))
+        let settings: [String: Any] = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        return settings["course_code"] as? String
+    }
+
+    /// N5-1. Another window is making ICS3U: this one lands, the Finder's
+    /// way, as "ICS3U 2", folder and course code both, and nothing is
+    /// refused.
+    func testASecondWindowsCourseLandsAsICS3U2() throws {
+        XCTAssertEqual(ReferenceStaging.claim("ICS3U", inCoursesDirectory: coursesFolder), .claimed)
+        defer {
+            ReferenceStaging.giveBack("ICS3U", inCoursesDirectory: coursesFolder)
+        }
+        let run: NewCourseCreator.StagedRun = try prepareTheCourse()
+        XCTAssertEqual(run.claimName, "ICS3U 2")
+        XCTAssertEqual(try stagedCourseCode(run), "ICS3U 2", "the course code is not the name it lands under")
+        try runSetUp(into: run)
+
+        XCTAssertEqual(finish(run, succeeded: true, landsAs: run.claimName), .landed("ICS3U 2"))
+        let landedURL: URL = coursesFolder.appendingPathComponent("ICS3U 2")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: landedURL.appendingPathComponent("course_config.json").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: place.path), "the other window's place was taken")
+        XCTAssertFalse(claimIsHeld("ICS3U 2"))
+    }
+
+    /// N5-2. "ICS3U" is being made and a folder "ics3u 2" is already there
+    /// (any case, as the Finder counts): the next free name is "ICS3U 3".
+    func testTheNextFreeNameSkipsAClaimAndAFolder() throws {
+        XCTAssertEqual(ReferenceStaging.claim("ICS3U", inCoursesDirectory: coursesFolder), .claimed)
+        defer {
+            ReferenceStaging.giveBack("ICS3U", inCoursesDirectory: coursesFolder)
+        }
+        try FileManager.default.createDirectory(
+            at: coursesFolder.appendingPathComponent("ics3u 2"), withIntermediateDirectories: true
+        )
+        let run: NewCourseCreator.StagedRun = try prepareTheCourse()
+        XCTAssertEqual(run.claimName, "ICS3U 3")
+        XCTAssertEqual(try stagedCourseCode(run), "ICS3U 3")
+        ReferenceStaging.remove(at: run.stagingURL)
+        ReferenceStaging.giveBack(run.claimName, inCoursesDirectory: coursesFolder)
+    }
+
+    /// N5-5. No clash: the course is claimed and written as typed.
+    func testNoClashLandsAsTyped() throws {
+        let run: NewCourseCreator.StagedRun = try prepareTheCourse()
+        XCTAssertEqual(run.claimName, "ICS3U")
+        XCTAssertEqual(try stagedCourseCode(run), "ics3u")
+        ReferenceStaging.remove(at: run.stagingURL)
+        ReferenceStaging.giveBack(run.claimName, inCoursesDirectory: coursesFolder)
+    }
+
     // MARK: - The example course
 
     /// 4. The example lands as `installExampleCourse`, at the code the run's

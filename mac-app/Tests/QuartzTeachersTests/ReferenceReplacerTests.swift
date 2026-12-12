@@ -686,7 +686,7 @@ final class ReferenceReplacerTests: XCTestCase {
             )
             XCTFail("A second replace of the same course went ahead.")
         } catch {
-            XCTAssertEqual(error.localizedDescription, ReferenceWording.copyAlreadyBeingMade(folder: "ICS3U-2025"))
+            XCTAssertEqual(error.localizedDescription, ReferenceReplaceWording.notTheCourseInTheWay(folder: "ICS3U-2025"))
         }
         XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "old")
         XCTAssertEqual(ReferenceReplacerTests.whatItSays(stagingURL), "new", "The first replace's course was touched.")

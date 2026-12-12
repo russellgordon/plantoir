@@ -162,6 +162,30 @@ final class ReferenceCopierTests: XCTestCase {
         XCTAssertEqual(configuration.courseCode, "ICS3U", "The real code is what a teacher reads.")
     }
 
+    /// #899 night-5: another window is making a copy called ICS3U-2025.
+    /// This one lands, the Finder's way, as "ICS3U-2025 2"; only the folder
+    /// name changes, its settings keep the real code; nothing is refused.
+    func testASecondCopyOfTheSameNameLandsAsTheNextName() throws {
+        try prepare()
+        let live: Course = try makeLiveCourse()
+        XCTAssertEqual(ReferenceStaging.claim("ICS3U-2025", inCoursesDirectory: coursesDirectoryURL), .claimed)
+        defer {
+            ReferenceStaging.giveBack("ICS3U-2025", inCoursesDirectory: coursesDirectoryURL)
+        }
+        let made: ReferenceCopier.Made = try ReferenceCopier.keepACopy(
+            of: live, named: "ICS3U-2025", schoolYear: 2025,
+            coursesDirectoryURL: coursesDirectoryURL
+        )
+        XCTAssertEqual(made.folderName, "ICS3U-2025 2")
+        XCTAssertEqual(made.displayCode, "ICS3U")
+        let copyURL: URL = coursesDirectoryURL.appendingPathComponent("ICS3U-2025 2")
+        let configuration: CourseConfiguration = try CourseConfiguration(
+            contentsOf: copyURL.appendingPathComponent("course_config.json")
+        )
+        XCTAssertEqual(configuration.courseCode, "ICS3U", "the copy's code changed with its folder name")
+        XCTAssertTrue(configuration.keptForReference)
+    }
+
     func testTheCopyHasNowhereToDeployTo() throws {
         try prepare()
         let live: Course = try makeLiveCourse()
