@@ -611,7 +611,7 @@ internal static class NamedGapLedger
         // (backups.restoreOneSection, backups.sharedMedia, file-formats.json →
         // sharedMediaStore) have no reader here yet, so they are unrun, not red.
         Owed(ActivityTrailEvents, 912, V200, Reason912,
-             "backup kept its Media files once", "shared backup Media swept", "backup Media not found",
+             "backup kept its Media files once", "shared backup Media swept",
              "backup could not be saved"),
 
         // ---- the fourth hold (2026-11-14): what the mac's fourteen pieces
@@ -722,8 +722,6 @@ internal static class NamedGapLedger
         Owed(CredentialRequestsSaidDifferently, 921, V200, Reason921NetlifyStep, "netlifyToken"),
 
         // #873 re-cut (2026-12-07): the whole-course restore's fault cases and sentences, held by the piece that owns each.
-        Owed(RestoreWholeCourseFaultCases, 912, V200, Reason912SmallBackupRestore,
-             "a small backup none of whose pictures can be found is refused before anything moves"),
         // The #873 integration tree (2026-12-07): dev's 785b-6b brought a reasonCases row for
         // the unpacker's own words and 785b-6b's two sentences for pictures not put back;
         // Windows unpacks no small backup and puts no picture back until #912.

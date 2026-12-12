@@ -3,6 +3,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
+using Plantoir.Core.SharedMedia;
 
 namespace Plantoir.Tests;
 
@@ -24,7 +25,7 @@ public class RestoreWholeCourseContractTests : IDisposable
     {
         "failForward", "failBack", "intruder", "noCourse", "backupSettingsUnreadable",
         "readOnlyCourseFolder", "lockedAtTop", "readOnlyAtTop", "lockedInside", "heldByAnotherRestore", "deeperLeftOut",
-        "refusedBeforeTheSwap",
+        "refusedBeforeTheSwap", "smallBackupNoPicturesFound",
     };
 
     /// <summary>The case keys this replay checks; any other stops the case at "a key this replay does not check".</summary>
@@ -1707,13 +1708,15 @@ public class RestoreWholeCourseContractTests : IDisposable
 
         string says = faultCase["says"]?.GetValue<string>() ?? "";
         if (says is not ("" or "leftAsItWas" or "archiveUnreadable" or "stoppedPartWay+notInTheSidebar" or "leftAsItWas+newcomersKept"
-                         or "leftAsItWasLocked" or "leftAsItWasFolderLocked" or "anotherRestoreUnderWay" or "the refusal"))
+                         or "leftAsItWasLocked" or "leftAsItWasFolderLocked" or "anotherRestoreUnderWay" or "the refusal"
+                         or "backups.sharedMedia mediaNotPutBack"))
             throw new InvalidOperationException("a key this replay does not check: says " + says);
         string? trail = faultCase["trail"]?.GetValue<string>();
         if (trail is not (null or "course restore left as it was" or "course restore stopped part way"))
             throw new InvalidOperationException("a key this replay does not check: trail " + trail);
 
-        var fixture = new Fixture(_root, noCourse, unreadable);
+        var fixture = new Fixture(_root, noCourse, unreadable,
+            smallBackupNoPicturesFound: fault?["smallBackupNoPicturesFound"]?.GetValue<bool>() == true);
         // deeperLeftOut: each path written into the live course before the archive (the mac's replay).
         var deeper = new SortedDictionary<string, string>(StringComparer.Ordinal);
         if (fault?["deeperLeftOut"] is JsonArray deeperPaths)
@@ -1851,6 +1854,7 @@ public class RestoreWholeCourseContractTests : IDisposable
                 archiveBegan: archivedFirst is null ? null : fixture.ArchiveBegan);
         }
         catch (CourseRestorer.RestoreException refused) { said = refused.Message; }
+        catch (SharedMediaProblem problem) { said = problem.Message; }   // the pictures' own sentence keeps its kind (#912 W8a)
         finally { ActivityTrail.SetCustomLogPathForTesting(null); }
 
         // trail (873-7b): exactly one line of the event the case names, and never the other; none when it names none.
@@ -1962,6 +1966,12 @@ public class RestoreWholeCourseContractTests : IDisposable
                 break;
             case "anotherRestoreUnderWay":
                 Assert.Equal(Filled("anotherRestoreUnderWay", ""), said);
+                break;
+            case "backups.sharedMedia mediaNotPutBack":
+                // The contract's mediaNotPutBack (W3's SharedMediaWording), filled with the small backup.
+                Assert.Equal(SharedMediaProblem.MediaNotPutBack(Path.GetFileName(fixture.Zip)).Message, said);
+                Assert.Contains(WholeCourseRestoreTrail.Phrase(WholeCourseRestoreTrail.DidNotGoAhead.MediaNotPutBack),
+                    string.Join("\n", trailLines), StringComparison.Ordinal);
                 break;
             case "the refusal":
                 Assert.Equal(TheReplaysRefusal, said);
@@ -2098,7 +2108,12 @@ public class RestoreWholeCourseContractTests : IDisposable
         public string Place { get; }
         private readonly string _source;
 
-        public Fixture(string root, bool noCourse, bool backupSettingsUnreadable)
+        /// <summary>
+        /// <paramref name="smallBackupNoPicturesFound"/> makes the backup a REAL small backup of a
+        /// course holding <c>Media/diagram.png</c>, written by the store into courses\_backups\ICS3U\,
+        /// whose store's files\ folder is then emptied: none of its pictures can be found (faultFixture).
+        /// </summary>
+        public Fixture(string root, bool noCourse, bool backupSettingsUnreadable, bool smallBackupNoPicturesFound = false)
         {
             string place = Path.Combine(root, Guid.NewGuid().ToString("N"));
             Place = place;
@@ -2107,8 +2122,19 @@ public class RestoreWholeCourseContractTests : IDisposable
             _source = Path.Combine(place, "then", Code);
             WriteCourse(_source, "BACKUP");
             if (backupSettingsUnreadable) File.WriteAllText(Path.Combine(_source, "course_config.json"), "not settings");
-            Zip = Path.Combine(place, "ICS3U backup.zip");
-            CourseArchiver.ZipFolder(_source, Zip);
+            if (smallBackupNoPicturesFound)
+            {
+                Write(Path.Combine(_source, "Media", "diagram.png"), "BACKUP diagram\n");
+                var store = new SharedMediaStore(Courses);
+                Zip = store.WriteSmallBackup(_source, Code, "ICS3U_backup_2026-11-13_201500_menu-section1_shared-media.zip").ZipPath;
+                Directory.Delete(store.FilesFolder, recursive: true);
+                Directory.CreateDirectory(store.FilesFolder);
+            }
+            else
+            {
+                Zip = Path.Combine(place, "ICS3U backup.zip");
+                CourseArchiver.ZipFolder(_source, Zip);
+            }
             if (!noCourse)
             {
                 string course = Path.Combine(Courses, Code);

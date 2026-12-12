@@ -116,7 +116,16 @@ public static class RestoreSwap
     /// working folder: <see cref="KeptWhatWasReplacedAt"/> when no archive was
     /// made, <see cref="KeptWhatTheArchiveMayNotHoldAt"/> when one was (873-3b2).
     /// </summary>
-    public sealed record Restored(int MovesMade, bool LeftTidyingForLater, string? KeptWhatWasReplacedAt, string? KeptWhatTheArchiveMayNotHoldAt);
+    public sealed record Restored(int MovesMade, bool LeftTidyingForLater, string? KeptWhatWasReplacedAt, string? KeptWhatTheArchiveMayNotHoldAt)
+    {
+        /// <summary>
+        /// A small backup's pictures that could be found neither in the store nor in
+        /// the course's current Media, as paths inside the course (<c>Media/...</c>,
+        /// in the list's order); empty for a whole zip and when every one came back
+        /// (the mac's <c>picturesNotPutBack</c>, #912 W8a).
+        /// </summary>
+        public IReadOnlyList<string> PicturesNotPutBack { get; init; } = [];
+    }
 
     /// <summary>What the steps after the commit came to (the mac's <c>Finished</c>): whether the staging folder is gone, and where what was replaced was kept.</summary>
     public sealed record Finished(bool Tidied, string? KeptWhatWasReplacedAt, string? KeptWhatTheArchiveMayNotHoldAt);
