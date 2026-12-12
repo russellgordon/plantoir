@@ -276,6 +276,13 @@ class SetupNewCourseIntoStaging(unittest.TestCase):
                     self.assertIn(f"You can preview {code}, section 1", output)
                     self.assertIn(f"You can deploy {code}, section 2", output)
                     self.assertNotIn(folder + ",", output, "a command names the hidden folder")
+                    # Show details prints this transcript; a teacher reads
+                    # where the course will land, never the hidden folder.
+                    self.assertNotIn(folder, output, "a line names the hidden folder")
+                    landing = courses / code
+                    self.assertIn(f"set up successfully at: {landing}\n", output)
+                    self.assertIn(f"   {landing / 'Media'}\n", output)
+                    self.assertIn(f"Obsidian defaults installed to {landing / '.obsidian'} (", output)
                     self.assertTrue((staging / "section1" / "index.md").is_file())
                     self.assertTrue((staging / "section2").is_dir())
                     self.assertTrue((staging / "Media").is_dir())
@@ -296,6 +303,10 @@ class SetupNewCourseIntoStaging(unittest.TestCase):
                 self.assertIsNotNone(printed, output)
                 self.assertEqual(written.get("course_code"), printed)
                 self.assertTrue((staging / ".obsidian").is_dir(), "no Obsidian defaults in the staged example")
+                self.assertNotIn(folder, output, "a line names the hidden folder")
+                landing = courses / printed
+                self.assertIn(f"Example Course installed to: {landing}\n", output)
+                self.assertIn(f"Obsidian defaults installed to {landing / '.obsidian'} (", output)
                 self.assertGreater(len(list(staging.rglob("*.md"))), 5)
                 if case["exampleCode"] == "EXC2O":
                     self.assertEqual(printed, "EXC2O")
