@@ -50932,9 +50932,82 @@
         "listing": "file ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356 course_config.json\nfolder section1\nfile 7d48eefbcff2495cc4b0cd99ea783bbc46184d78af064c56e1a7dc7ae9dba3aa section1/index.md\n",
         "listingSha": "1a58b147e6e680366981c808f85bade45fc5b7ce2b4d75d92c85aad9285b67c6",
         "why": "#899 U4c-5: a course made, then previewed, lists as it did when it was made (recordedTree), so Undo of making it is not refused as changed since for a site Plantoir built."
+      },
+      {
+        "name": "a course's own folder: the links checklist a build writes in .publish_state at its top is never listed",
+        "place": "courses/ICS3U",
+        "tree": {
+          "folders": [
+            ".publish_state"
+          ],
+          "files": {
+            "index.md": "# Home\n",
+            ".publish_state/section1.links-checklist.json": "{\"version\": 1, \"pages\": [\"section1/lesson\"]}\n",
+            ".publish_state/.section1.links-checklist.json.4242.tmp": "{\"version\": 1}\n"
+          }
+        },
+        "recordedTree": {
+          "folders": [],
+          "files": {
+            "index.md": "# Home\n"
+          }
+        },
+        "listing": "",
+        "listingSha": "",
+        "why": "#899 U4d-5b3 (Russell, Q-P: \"The links checklist is left out of a course's tree like the built site\"): every build of a section writes or removes .publish_state/section<N>.links-checklist.json (file-formats.json -> linksChecklistOffer), through a hidden temporary that a killed build can leave behind. Neither is ever listed in .publish_state at a course's top, and the folder itself is listed only when something inside it is, so a course made and then previewed lists as it was made (recordedTree) and Undo of making it is not refused as changed since. Both go with the folder when it is taken out."
+      },
+      {
+        "name": "a course's own folder: the answered links checklist beside it is listed, with its folder",
+        "place": "courses/ICS3U",
+        "tree": {
+          "folders": [
+            ".publish_state"
+          ],
+          "files": {
+            "index.md": "# Home\n",
+            ".publish_state/section1.links-checklist.json": "{\"version\": 1, \"pages\": [\"section1/lesson\"]}\n",
+            ".publish_state/section1.links-checklist-answered.json": "{\"version\": 1, \"answered\": []}\n"
+          }
+        },
+        "listing": "",
+        "listingSha": "",
+        "why": "#899 U4d-5b3: only the checklist a build writes is left out. The answered checklist (file-formats.json -> linksChecklistAnswered) is the teacher's answer, written as its own step, and is listed with its folder like every other record in .publish_state."
+      },
+      {
+        "name": "a links checklist in a .publish_state deeper down in a course's own folder is listed",
+        "place": "courses/ICS3U",
+        "tree": {
+          "folders": [
+            "section1",
+            "section1/.publish_state"
+          ],
+          "files": {
+            "section1/index.md": "# Home\n",
+            "section1/.publish_state/section1.links-checklist.json": "{\"version\": 1, \"pages\": [\"section1/lesson\"]}\n"
+          }
+        },
+        "listing": "",
+        "listingSha": "",
+        "why": "#899 U4d-5b3: a build writes its checklist only in .publish_state at the top of a course's own folder; a file of that name anywhere else is the teacher's and is listed like any other."
+      },
+      {
+        "name": "a tree that is not a course's own folder lists a links checklist in its .publish_state",
+        "place": "courses/ICS3U/Some Folder",
+        "tree": {
+          "folders": [
+            ".publish_state"
+          ],
+          "files": {
+            "notes.md": "Notes.\n",
+            ".publish_state/section1.links-checklist.json": "{\"version\": 1, \"pages\": [\"section1/lesson\"]}\n"
+          }
+        },
+        "listing": "",
+        "listingSha": "",
+        "why": "#899 U4d-5b3: the rule is read from the op's path alone, exactly two parts, the first courses. A tree inside a course is never a course's own folder, so nothing is left out of it."
       }
     ],
-    "listingCasesHow": "A folder's listing (file-formats.json -> undoJournal.opKinds.createTree): tree is the folder's content (folders, and files with their text); listing is the exact text both platforms must make from it, and listingSha its SHA-256. One line per item inside the folder, each ending in a line feed: `folder <path>` or `file <sha256 of its bytes> <path>`, path relative to the folder with forward slashes, spelled as the file system gives it; lines in the order of the paths' UTF-8 bytes; the folder itself is not listed, and an empty folder's listing is empty. A file named .DS_Store (the Finder's record of a window), at any depth, is never listed, and is removed with the folder when the folder is taken out. place, when a case gives it, is the tree op's path inside the working folder, which alone decides the rule (#899 U4c-5): a course's own folder, exactly two parts the first of which is courses, never lists .merged_output at its top (the site a build makes there), which goes with the folder when it is taken out; deeper down, and in any other tree, that name is listed. The case's tree is made on the disk at place and read there. recordedTree, when given, is the folder as it was made: its listing is the same listing, so the folder is unchanged since.",
+    "listingCasesHow": "A folder's listing (file-formats.json -> undoJournal.opKinds.createTree): tree is the folder's content (folders, and files with their text); listing is the exact text both platforms must make from it, and listingSha its SHA-256. One line per item inside the folder, each ending in a line feed: `folder <path>` or `file <sha256 of its bytes> <path>`, path relative to the folder with forward slashes, spelled as the file system gives it; lines in the order of the paths' UTF-8 bytes; the folder itself is not listed, and an empty folder's listing is empty. A file named .DS_Store (the Finder's record of a window), at any depth, is never listed, and is removed with the folder when the folder is taken out. place, when a case gives it, is the tree op's path inside the working folder, which alone decides the rule (#899 U4c-5): a course's own folder, exactly two parts the first of which is courses, never lists .merged_output at its top (the site a build makes there), which goes with the folder when it is taken out; deeper down, and in any other tree, that name is listed. The case's tree is made on the disk at place and read there. In a course's own folder the links checklist a build writes, .publish_state/section<N>.links-checklist.json at its top, and the hidden temporary it is written through, .section<N>.links-checklist.json.<pid>.tmp beside it, are never listed (#899 U4d-5b3), and that .publish_state is listed only when something inside it is; both go with the folder when it is taken out, and everything else in .publish_state, any .publish_state deeper down, and any other tree are listed as before. recordedTree, when given, is the folder as it was made: its listing is the same listing, so the folder is unchanged since.",
     "obsidianFirstOpen": {
       "measured": "2026-12-12, by the brief writer: a scratch course holding support/obsidian_defaults/.obsidian as setup_course.py copies it plus two pages, opened once in an isolated Obsidian (own HOME and user data folder), left 25 to 40 seconds and quit, listed with SHA-256 before and after; two runs, the app package the installer carries and 1.15.1. Both runs rewrote .obsidian/workspace.json and added \"footnotes\": false and \"bases\": true to .obsidian/core-plugins.json, every existing member unchanged; the 1.15.1 run also added \"showRibbon\": true to .obsidian/appearance.json, cssTheme unchanged; .obsidian/app.json was rewritten with the same bytes; nothing else was written (no new file or folder, no page touched).",
       "layoutFile": ".obsidian/workspace.json",

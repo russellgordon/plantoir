@@ -776,6 +776,27 @@ nonisolated struct UndoTreeListing: Equatable, Sendable {
     /// out only at the top of a course's own folder (`Rule.courseFolder`).
     static let builtSiteName: String = ".merged_output"
 
+    /// The folder at a course's top where the build and the app keep their
+    /// records of publishing (`file-formats.json` -> `linksChecklistOffer`
+    /// and its neighbours). Listed only when something inside it is listed,
+    /// in a course's own folder (#899 U4d-5b3).
+    static let publishStateName: String = ".publish_state"
+
+    /// The links checklist a build writes in `publishStateName`, named
+    /// `section<N>.links-checklist.json` (`scripts/build_site.py` ->
+    /// `_links_checklist_path`; `file-formats.json` ->
+    /// `linksChecklistOffer`): its name starts with this, then the section's
+    /// number in digits, then `linksChecklistNameEnd`. Remade or removed by
+    /// every build of the section, like the built site, so it is never a
+    /// change to the course (#899 U4d-5b3). Left out only in the
+    /// `publishStateName` folder at the top of a course's own folder, with
+    /// the hidden temporary it is written through,
+    /// `.section<N>.links-checklist.json.<pid>.tmp`.
+    static let linksChecklistNameStart: String = "section"
+
+    /// The end of the links checklist's name (`linksChecklistNameStart`).
+    static let linksChecklistNameEnd: String = ".links-checklist.json"
+
     /// What a reading of a folder leaves out besides `.DS_Store` (#899
     /// U4c-5), decided once from the tree op's path (`forPlace`), so every
     /// reader of one op's listing (planning, the take-in, the plan's check,
