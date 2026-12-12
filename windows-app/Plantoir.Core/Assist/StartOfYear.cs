@@ -273,6 +273,8 @@ public static class StartOfYearWording
     public const string RestoreOffer = "Restore Course puts {course} back as it was before you pressed Put These into Draft, from the backup “{backup}”. The course as it is now moves to Archived, at the bottom of the sidebar, so nothing is lost.";
     public const string LeaveAsItIsButton = "Leave As It Is";
     public const string RestoreCourseButton = "Restore Course";
+    /// <summary>The sheet's wheel while Go runs, spoken to a screen reader (#912 D, the mac's pm-2; Russell's round 9). Nothing draws it.</summary>
+    public const string Wheel = "Getting ready for the start of the year";
 
     /// <summary>Every constant above, by the contract's key, for the pin.</summary>
     public static IReadOnlyDictionary<string, string> ByKey { get; } = new Dictionary<string, string>
@@ -294,6 +296,7 @@ public static class StartOfYearWording
         ["undoEndsWhenYouQuit"] = UndoEndsWhenYouQuit, ["undoAllAlreadyBack"] = UndoAllAlreadyBack,
         ["stoppedPartWay"] = StoppedPartWay, ["restoreOffer"] = RestoreOffer,
         ["leaveAsItIsButton"] = LeaveAsItIsButton, ["restoreCourseButton"] = RestoreCourseButton,
+        ["wheel"] = Wheel,
     };
 
     public static string Fill(string template, params (string Key, string Value)[] values)

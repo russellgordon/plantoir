@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Nodes;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Tools;
 using Plantoir.Core.Assist;
@@ -126,5 +127,37 @@ public sealed class StartOfYearCloseUiTests : IDisposable
         File.WriteAllText(ReleaseFile, "");
         Assert.True(EndsWithinTime(app, EndsWithin), "Plantoir did not end once Go had ended");
         Assert.DoesNotContain("publish: true", File.ReadAllText(dayTwo));
+    }
+
+    /// <summary>
+    /// #912 D (the mac's pm-2, Russell's round 9): while Go runs, the sheet's wheel is
+    /// spoken as the contract's startOfYear.wording.wheel. WinUI's ProgressRing puts
+    /// "Busy" in front of the name (ruled acceptable in 19b3), so the name is matched
+    /// by containment.
+    /// </summary>
+    [UiFact]
+    public void TheWheelWhileGoRunsIsSpokenAsTheContractSays()
+    {
+        string expected = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "contracts", "shared-rules.json")))!
+            ["startOfYear"]!["wording"]!["wheel"]!.ToString();
+        _app = new DrivenApp(WriteTheCourse, extraArguments: new[] { HoldArgument, ReleaseFile });
+        var app = _app;
+
+        app.PressRowMenuItem($"sidebar-{Code}-section1", StartOfYearWording.MenuItem);
+        var sheet = Retry.WhileNull(() =>
+        {
+            var dialog = app.OpenDialog();
+            return dialog?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))?.Name == StartOfYearWording.GoButton ? dialog : null;
+        }, Patience, TimeSpan.FromMilliseconds(250)).Result;
+        Assert.True(sheet is not null, "the Get Ready sheet never showed Go: " + app.AnsweredSoFar);
+        sheet!.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
+
+        var wheel = Retry.WhileNull(() => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("startOfYearWorking")),
+                                    Patience, TimeSpan.FromMilliseconds(250)).Result;
+        Assert.True(wheel is not null, "the sheet showed no wheel while Go was held");
+        string name = wheel!.Name ?? "";
+        Assert.True(name.Contains(expected, StringComparison.Ordinal), $"the wheel is spoken as \"{name}\", not \"{expected}\"");
+
+        File.WriteAllText(ReleaseFile, "");
     }
 }
