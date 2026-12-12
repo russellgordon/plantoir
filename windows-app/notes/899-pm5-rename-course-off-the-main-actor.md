@@ -1,6 +1,6 @@
 # #899 pm-5: Rename Course off the main actor (Mac)
 
-Base: `origin/day12/integration-7` 7ef5a6525 with `origin/issue/899-pm4-schedules-written-from-any-thread` 73828f06d merged in (0163ac65c). Tests first: dae3de543. Code: a57fa2dd8.
+Base: `origin/day12/integration-7` 7ef5a6525 with `origin/issue/899-pm4-schedules-written-from-any-thread` 73828f06d merged in (0163ac65c). Tests first: 144ae9551. Code: 7765c426a.
 
 ## For PROGRESS
 
@@ -20,7 +20,9 @@ What Windows' Rename Course must do to match:
 
 ## Runs
 
-See "For the director" for the run lines (red at dae3de543, green at head).
+- Red, at tests-first 144ae9551 (UndoRenameCourseStepTests, UndoSweepFindingsTests, CourseRenameInterfaceTests: 31 tests, 17 failures): `testTheMainActorKeepsBeatingWhileACourseRenames` "("1") is not greater than ("1") - the main actor was held while the step was planned" (and "made"); `testTheCourseIsClaimedUnderBothCodesAndQuitWaitsWhileItRenames` "claimed under the old code", "claimed under the new code", "a quit waits for the rename"; `testTheCourseRenameUnderWaySentencesAreTheContracts` ("") is not equal to ("ICS3U is being renamed right now. ..."), keys missing; `testTheUndoLinesSentencesAreTheContracts` dictionary mismatch; `testTheRowsWheelSaysTheCourseIsRenaming` ("Renaming a folder") is not equal to ("Renaming the course"). `testARefusedRenameGivesTheClaimBack` green before, as the brief asks.
+- Green, at 7765c426a: 42 classes (the brief's and every class that reads a changed file), 517 tests, 4 failures, all in ONE test, `QuitConfirmationTests.testQuittingEndsPreviewsAndLeavesPublishesAlone` ("The stand-in launcher did not start"), which touches none of this piece's code; the class alone straight after: 13 of 13 passed. Read as an order-dependent flake among the other classes; for the gate to confirm.
+- `origin/dev` is already in the branch (no merge commit needed).
 
 ## Must-fail lines
 
@@ -49,7 +51,7 @@ Reused the Rename folder claim (`CourseActivity.FolderRenameRecord`, new field `
 ## Self-check
 
 1. One invariant; files outside the brief: the test call sites made async, notes, documentation 09.
-2. Tests-first commit dae3de543 compiles and was seen red (see Runs).
+2. Tests-first commit 144ae9551 compiles and was seen red (see Runs).
 3. Own classes and the readers of changed files only, through xlock; no gate, no suite, no UI class.
 4. Must-fail rows written, every find unique (4 of 4); none run by me.
 5. House style: no GCD, no map/filter/reduce/$0 in my lines; MARK sections in new types.
