@@ -146,16 +146,26 @@ nonisolated final class JournaledStep {
     /// what a live step leaves when it is killed part way. Nil in the app.
     nonisolated(unsafe) static var modeOverride: UndoMode?
 
-    let courseCode: String
+    /// The course the step belongs to; nil for a step with no course (U4c-2:
+    /// a file of the working folder that belongs to no course, such as
+    /// `courses/.internal/reference-shelf.json`).
+    let courseCode: String?
 
-    let courseDirectory: URL
+    /// The course's folder; nil for a step with no course.
+    let courseDirectory: URL?
 
     let section: Int?
 
     let maker: UndoStepMaker
 
-    /// `section` or `course`: which lease an undo of it takes.
-    let holds: String
+    /// `section` or `course`: which lease an undo of it takes. Nil for a
+    /// step with no course, whose begin carries no `holds`
+    /// (`undoJournal.stepKeys.holds`).
+    let holds: String?
+
+    /// The working folder a step with no course was given; nil for a
+    /// course's step, whose working folder is worked out from its course.
+    private let givenWorkingFolder: URL?
 
     /// Each planned file's place, in the order first planned.
     private(set) var plannedOrder: [String] = []
@@ -233,6 +243,12 @@ nonisolated final class JournaledStep {
         return UndoSwitch.currentMode
     }
 
+    /// The course a trail line names: empty for a step with no course, so
+    /// the line names none (`UndoTrail.couldNotRecordLine`).
+    var trailCourse: String {
+        return courseCode ?? ""
+    }
+
     /// Whether nothing has been planned.
     var isEmpty: Bool {
         return plannedOrder.isEmpty && plannedMoves.isEmpty && plannedExternals.isEmpty && plannedTrees.isEmpty
@@ -247,9 +263,16 @@ nonisolated final class JournaledStep {
             || !plannedFolderMoves.isEmpty
     }
 
-    /// The working folder: the folder holding the course's `courses` folder,
-    /// or nil when the course is not inside one.
+    /// The working folder: the one a step with no course was given, else
+    /// the folder holding the course's `courses` folder, or nil when the
+    /// course is not inside one.
     var workingFolderURL: URL? {
+        if let givenWorkingFolder {
+            return givenWorkingFolder.standardizedFileURL
+        }
+        guard let courseDirectory else {
+            return nil
+        }
         let coursesFolder: URL = courseDirectory.standardizedFileURL.deletingLastPathComponent()
         if coursesFolder.lastPathComponent != "courses" {
             return nil
@@ -265,6 +288,22 @@ nonisolated final class JournaledStep {
         self.section = section
         self.maker = maker
         self.holds = holds
+        self.givenWorkingFolder = nil
+    }
+
+    /// A step with no course (#899 U4c-2): a change to a file of the working
+    /// folder that belongs to no course, such as the Reference Courses
+    /// shelf's `courses/.internal/reference-shelf.json`. Its begin has no
+    /// `course`, no `section` and no `holds`; every file is planned with the
+    /// same calls and named relative to `workingFolder`, and it is always
+    /// made as ops (`UndoOpsDraft` takes no course).
+    init(workingFolder: URL, maker: UndoStepMaker) {
+        self.courseCode = nil
+        self.courseDirectory = nil
+        self.section = nil
+        self.maker = maker
+        self.holds = nil
+        self.givenWorkingFolder = workingFolder
     }
 
     @MainActor
@@ -673,11 +712,13 @@ nonisolated final class JournaledStep {
     /// the list can take it), then every planned file staged and swapped in
     /// together. Throws, having written nothing, when the door refuses.
     func make() throws {
-        if isMixed {
-            try makeAsOps()
+        if isEmpty {
             return
         }
-        if plannedOrder.isEmpty {
+        // A step with no course is always made as ops: the files draft
+        // carries a course, the ops draft may not (U4c-2).
+        guard !isMixed, let courseCode, let holds else {
+            try makeAsOps()
             return
         }
         let currentMode: UndoMode = mode
@@ -688,7 +729,7 @@ nonisolated final class JournaledStep {
             // The trail says what became of it once that is known (the U3
             // sweep, finding 2).
             try UndoTrailHook.couldNotRecord(
-                action: maker.actionKey, course: courseCode, section: section,
+                action: maker.actionKey, course: trailCourse, section: section,
                 why: "a file it writes cannot be named in a step", after: { try writePlainly() }
             )
             return
@@ -770,7 +811,7 @@ nonisolated final class JournaledStep {
                 throw JournaledStepError.couldNotRecordTheStep
             }
             try UndoTrailHook.couldNotRecord(
-                action: maker.actionKey, course: courseCode, section: section,
+                action: maker.actionKey, course: trailCourse, section: section,
                 why: "a file it writes cannot be named in a step", after: { try makeWithoutARecord() }
             )
             return
@@ -872,7 +913,7 @@ nonisolated final class JournaledStep {
                 throw JournaledStepError.couldNotRecordTheStep
             }
             try UndoTrailHook.couldNotRecord(
-                action: maker.actionKey, course: courseCode, section: section,
+                action: maker.actionKey, course: trailCourse, section: section,
                 why: "the list could not take the step", after: { try makeWithoutARecord() }
             )
         case .anotherChangeIsUnderWay:

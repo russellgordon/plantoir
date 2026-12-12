@@ -835,6 +835,7 @@ nonisolated enum UndoContractReplay {
         "keptOriginalLeft", "foreignKeptOriginalUntouched", "keptWhatItReplacedLines", "keptBesideThePage", "why",
         "leftApart", "schoolYear", "cloudflareMarkers", "leftoverMarkers", "startsAtTheNextLogin",
         "movedFolder", "caseOnlyFolder", "refusalNamed", "keptWhatItReplacedSays", "madeFolder", "foldersInside",
+        "theShelfAfterEachCall", "theShelfStepCarries",
     ]
 
     /// Holds a step begun from inside a hook, so the case can finish it.
@@ -1053,7 +1054,13 @@ nonisolated enum UndoContractReplay {
                 try appendRaw(appliedLine, to: journal())
             }
 
+            // U4c-2: what the Reference Courses shelf's file holds after
+            // each call, for `theShelfAfterEachCall`.
+            var theShelfAfterEachCall: [String] = []
             for value in testCase["calls"] as? [String] ?? [] {
+                defer {
+                    theShelfAfterEachCall.append(UndoContractKinds.theShelf(in: root))
+                }
                 if value.hasPrefix("stepFromAnotherVersion:") {
                     try stepFromAnotherVersion(String(value.dropFirst("stepFromAnotherVersion:".count)))
                 } else if value == "aSegmentNamedWithOtherDigits" {
@@ -1473,6 +1480,15 @@ nonisolated enum UndoContractReplay {
             }
             if let wanted = int(testCase["keptWhatItReplacedLines"]), keptWhatItReplacedLines != wanted {
                 failures.append("stackCases '\(name)': \(keptWhatItReplacedLines) 'undo kept what it replaced' lines, not \(wanted)")
+            }
+            if let wanted = testCase["theShelfAfterEachCall"] as? [String], theShelfAfterEachCall != wanted {
+                failures.append("stackCases '\(name)': the shelf's file after each call was \(theShelfAfterEachCall), not \(wanted)")
+            }
+            if let wanted = string(testCase["theShelfStepCarries"]) {
+                let carried: String = UndoContractKinds.whatTheStepCarries(fold.records[1]?.step)
+                if carried != wanted {
+                    failures.append("stackCases '\(name)': the shelf's step carries \(carried), not \(wanted)")
+                }
             }
             if let wanted = string(testCase["keptWhatItReplacedSays"]), lastKeptWhatItReplacedLine != wanted {
                 failures.append("stackCases '\(name)': the last 'undo kept what it replaced' line is \(lastKeptWhatItReplacedLine ?? "none"), not \(wanted)")

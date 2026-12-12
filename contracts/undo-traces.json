@@ -4188,6 +4188,565 @@
       ],
       "afterUndoingAll": {"courses/EXC2O": null},
       "final": {"courses/EXC2O": "cfb3e98516fd798332fef63390981fdf561ed1bb0abaed17486c0fbff0b5a94e"}
+    },
+    {
+      "name": "action-175",
+      "step": "newReferenceGroup",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "newReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "handEdit", "kind": "body", "path": "courses/.internal/reference-shelf.json", "head": null, "redo": 1},
+        {"call": "redo", "expect": "changedSince", "path": "courses/.internal/reference-shelf.json", "others": 0, "droppedTheRedo": true, "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "handEdit", "kind": "deletePage", "path": "courses/.internal/reference-shelf.json", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "note", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": null},
+      "final": {"courses/.internal/reference-shelf.json": null}
+    },
+    {
+      "name": "action-176",
+      "step": "newReferenceGroup",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "newReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/.internal/reference-shelf.json", "head": 1, "redo": null},
+        {"call": "undo", "expect": "changedSince", "path": "courses/.internal/reference-shelf.json", "others": 0, "clearedTheList": true, "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "99cedffce49939884f54bc12f685f43c31108162e2251d00c476fb4bbfa065aa"},
+      "final": {"courses/.internal/reference-shelf.json": "99cedffce49939884f54bc12f685f43c31108162e2251d00c476fb4bbfa065aa"}
+    },
+    {
+      "name": "action-177",
+      "step": "newReferenceGroup",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "newReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "97c66042a5462863d705b930cca2358c970844e7e2e1f7cbde1f5ba18e9336e7"},
+      "final": {"courses/.internal/reference-shelf.json": "90f9011b5b58b121d7a2849eb55571d68a4e6e4ff381267bc9f7b5bf5d36523f"}
+    },
+    {
+      "name": "action-178",
+      "step": "newReferenceGroup",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "newReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "97c66042a5462863d705b930cca2358c970844e7e2e1f7cbde1f5ba18e9336e7"},
+      "final": {"courses/.internal/reference-shelf.json": "90f9011b5b58b121d7a2849eb55571d68a4e6e4ff381267bc9f7b5bf5d36523f"}
+    },
+    {
+      "name": "action-179",
+      "step": "newReferenceGroup",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "newReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "deletePage", "path": "courses/.internal/reference-shelf.json", "head": 1, "redo": null},
+        {"call": "undo", "expect": "changedSince", "path": "courses/.internal/reference-shelf.json", "others": 0, "clearedTheList": true, "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": null},
+      "final": {"courses/.internal/reference-shelf.json": null}
+    },
+    {
+      "name": "action-180",
+      "step": "newReferenceGroup",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "newReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "97c66042a5462863d705b930cca2358c970844e7e2e1f7cbde1f5ba18e9336e7"},
+      "final": {"courses/.internal/reference-shelf.json": "90f9011b5b58b121d7a2849eb55571d68a4e6e4ff381267bc9f7b5bf5d36523f"}
+    },
+    {
+      "name": "action-181",
+      "step": "renameReferenceGroup",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "renameReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "handEdit", "kind": "body", "path": "courses/.internal/reference-shelf.json", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "changedSince", "path": "courses/.internal/reference-shelf.json", "others": 0, "droppedTheRedo": true, "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "71480c5c02fd086efd8afc34ec4d9fbafa14b8e20b676e06eaa61fd1700310ed"},
+      "final": {"courses/.internal/reference-shelf.json": "71480c5c02fd086efd8afc34ec4d9fbafa14b8e20b676e06eaa61fd1700310ed"}
+    },
+    {
+      "name": "action-182",
+      "step": "renameReferenceGroup",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "renameReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "97c66042a5462863d705b930cca2358c970844e7e2e1f7cbde1f5ba18e9336e7"},
+      "final": {"courses/.internal/reference-shelf.json": "66d8e3bfe542c9fa191df857a4ba9f9e07987cf853d4bcad385fc97a8993f6ac"}
+    },
+    {
+      "name": "action-183",
+      "step": "renameReferenceGroup",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "renameReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "handEdit", "kind": "deletePage", "path": "courses/.internal/reference-shelf.json", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "changedSince", "path": "courses/.internal/reference-shelf.json", "others": 0, "droppedTheRedo": true, "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": null},
+      "final": {"courses/.internal/reference-shelf.json": null}
+    },
+    {
+      "name": "action-184",
+      "step": "renameReferenceGroup",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "renameReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/.internal/reference-shelf.json", "head": 1, "redo": null},
+        {"call": "undo", "expect": "changedSince", "path": "courses/.internal/reference-shelf.json", "others": 0, "clearedTheList": true, "head": null, "redo": null},
+        {"call": "note", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null},
+        {"call": "note", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "note", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "57cf3314ed2f5eb6e2872d1c508fc554259f208accfc2f0eff342634e60714f9"},
+      "final": {"courses/.internal/reference-shelf.json": "57cf3314ed2f5eb6e2872d1c508fc554259f208accfc2f0eff342634e60714f9"}
+    },
+    {
+      "name": "action-185",
+      "step": "renameReferenceGroup",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "renameReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "handEdit", "kind": "body", "path": "courses/.internal/reference-shelf.json", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "changedSince", "path": "courses/.internal/reference-shelf.json", "others": 0, "droppedTheRedo": true, "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "71480c5c02fd086efd8afc34ec4d9fbafa14b8e20b676e06eaa61fd1700310ed"},
+      "final": {"courses/.internal/reference-shelf.json": "71480c5c02fd086efd8afc34ec4d9fbafa14b8e20b676e06eaa61fd1700310ed"}
+    },
+    {
+      "name": "action-186",
+      "step": "renameReferenceGroup",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "renameReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "97c66042a5462863d705b930cca2358c970844e7e2e1f7cbde1f5ba18e9336e7"},
+      "final": {"courses/.internal/reference-shelf.json": "66d8e3bfe542c9fa191df857a4ba9f9e07987cf853d4bcad385fc97a8993f6ac"}
+    },
+    {
+      "name": "action-187",
+      "step": "moveToReferenceGroup",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "moveToReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "52a8d0fb17751c9a4311241a64aa5d07c8ac795d063e57f97dbaf736137c3738"},
+      "final": {"courses/.internal/reference-shelf.json": "ac27f09b32ee308889fcf4ea057d61c1cd8d912601e5ce32750627ec7d76d4bd"}
+    },
+    {
+      "name": "action-188",
+      "step": "moveToReferenceGroup",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "moveToReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/.internal/reference-shelf.json", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "changedSince", "path": "courses/.internal/reference-shelf.json", "others": 0, "clearedTheList": true, "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "e33fd02878ba51b878858a09beb7b67ad637c44cccb32764b8ce70bb01e8fbc2"},
+      "final": {"courses/.internal/reference-shelf.json": "e33fd02878ba51b878858a09beb7b67ad637c44cccb32764b8ce70bb01e8fbc2"}
+    },
+    {
+      "name": "action-189",
+      "step": "moveToReferenceGroup",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "moveToReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "52a8d0fb17751c9a4311241a64aa5d07c8ac795d063e57f97dbaf736137c3738"},
+      "final": {"courses/.internal/reference-shelf.json": "ac27f09b32ee308889fcf4ea057d61c1cd8d912601e5ce32750627ec7d76d4bd"}
+    },
+    {
+      "name": "action-190",
+      "step": "moveToReferenceGroup",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "moveToReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "deletePage", "path": "courses/.internal/reference-shelf.json", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "changedSince", "path": "courses/.internal/reference-shelf.json", "others": 0, "clearedTheList": true, "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": null},
+      "final": {"courses/.internal/reference-shelf.json": null}
+    },
+    {
+      "name": "action-191",
+      "step": "moveToReferenceGroup",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "moveToReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "52a8d0fb17751c9a4311241a64aa5d07c8ac795d063e57f97dbaf736137c3738"},
+      "final": {"courses/.internal/reference-shelf.json": "ac27f09b32ee308889fcf4ea057d61c1cd8d912601e5ce32750627ec7d76d4bd"}
+    },
+    {
+      "name": "action-192",
+      "step": "moveToReferenceGroup",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "moveToReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "handEdit", "kind": "deletePage", "path": "courses/.internal/reference-shelf.json", "head": null, "redo": 1},
+        {"call": "redo", "expect": "changedSince", "path": "courses/.internal/reference-shelf.json", "others": 0, "droppedTheRedo": true, "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": null},
+      "final": {"courses/.internal/reference-shelf.json": null}
+    },
+    {
+      "name": "action-193",
+      "step": "removeReferenceGroup",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "removeReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON", "editJSON"], "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "a3ce43c201a34a4748af673fd1353d6b479071767331e55c4ce242495123a503"},
+      "final": {"courses/.internal/reference-shelf.json": "882ce27fd555b42d12d1931ce1040c222f089217b94bb2127923d43d29eafbb0"}
+    },
+    {
+      "name": "action-194",
+      "step": "removeReferenceGroup",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "removeReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON", "editJSON"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "a3ce43c201a34a4748af673fd1353d6b479071767331e55c4ce242495123a503"},
+      "final": {"courses/.internal/reference-shelf.json": "882ce27fd555b42d12d1931ce1040c222f089217b94bb2127923d43d29eafbb0"}
+    },
+    {
+      "name": "action-195",
+      "step": "removeReferenceGroup",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "removeReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON", "editJSON"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "a3ce43c201a34a4748af673fd1353d6b479071767331e55c4ce242495123a503"},
+      "final": {"courses/.internal/reference-shelf.json": "882ce27fd555b42d12d1931ce1040c222f089217b94bb2127923d43d29eafbb0"}
+    },
+    {
+      "name": "action-196",
+      "step": "removeReferenceGroup",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "removeReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON", "editJSON"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/.internal/reference-shelf.json", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "changedSince", "path": "courses/.internal/reference-shelf.json", "others": 0, "clearedTheList": true, "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "58ea5c7218564227d2c96adb98101524150882afbc5b2c8246e698b32025e873"},
+      "final": {"courses/.internal/reference-shelf.json": "58ea5c7218564227d2c96adb98101524150882afbc5b2c8246e698b32025e873"}
+    },
+    {
+      "name": "action-197",
+      "step": "removeReferenceGroup",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "removeReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON", "editJSON"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "a3ce43c201a34a4748af673fd1353d6b479071767331e55c4ce242495123a503"},
+      "final": {"courses/.internal/reference-shelf.json": "882ce27fd555b42d12d1931ce1040c222f089217b94bb2127923d43d29eafbb0"}
+    },
+    {
+      "name": "action-198",
+      "step": "removeReferenceGroup",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "removeReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON", "editJSON"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "a3ce43c201a34a4748af673fd1353d6b479071767331e55c4ce242495123a503"},
+      "final": {"courses/.internal/reference-shelf.json": "882ce27fd555b42d12d1931ce1040c222f089217b94bb2127923d43d29eafbb0"}
+    },
+    {
+      "name": "action-199",
+      "step": "startReferenceGroupsAgain",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "startReferenceGroupsAgain", "expect": "applied", "seq": 1, "ops": ["move"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "fe701a777167cf70b481a5cfa38ca12a5ba807fc1d09fe524f5d64ec20f05bf0", "courses/.internal/reference-shelf.unreadable-2026-09-08_070000.json": null},
+      "final": {"courses/.internal/reference-shelf.json": null, "courses/.internal/reference-shelf.unreadable-2026-09-08_070000.json": "fe701a777167cf70b481a5cfa38ca12a5ba807fc1d09fe524f5d64ec20f05bf0"}
+    },
+    {
+      "name": "action-200",
+      "step": "startReferenceGroupsAgain",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "startReferenceGroupsAgain", "expect": "applied", "seq": 1, "ops": ["move"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "fe701a777167cf70b481a5cfa38ca12a5ba807fc1d09fe524f5d64ec20f05bf0", "courses/.internal/reference-shelf.unreadable-2026-09-08_070000.json": null},
+      "final": {"courses/.internal/reference-shelf.json": null, "courses/.internal/reference-shelf.unreadable-2026-09-08_070000.json": "fe701a777167cf70b481a5cfa38ca12a5ba807fc1d09fe524f5d64ec20f05bf0"}
+    },
+    {
+      "name": "action-201",
+      "step": "startReferenceGroupsAgain",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "startReferenceGroupsAgain", "expect": "applied", "seq": 1, "ops": ["move"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "fe701a777167cf70b481a5cfa38ca12a5ba807fc1d09fe524f5d64ec20f05bf0", "courses/.internal/reference-shelf.unreadable-2026-09-08_070000.json": null},
+      "final": {"courses/.internal/reference-shelf.json": null, "courses/.internal/reference-shelf.unreadable-2026-09-08_070000.json": "fe701a777167cf70b481a5cfa38ca12a5ba807fc1d09fe524f5d64ec20f05bf0"}
+    },
+    {
+      "name": "action-202",
+      "step": "startReferenceGroupsAgain",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "startReferenceGroupsAgain", "expect": "applied", "seq": 1, "ops": ["move"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "handEdit", "kind": "body", "path": "courses/.internal/reference-shelf.json", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "redo", "expect": "changedSince", "path": "courses/.internal/reference-shelf.json", "others": 0, "droppedTheRedo": true, "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "a0920ff15544fef44c05b658a452cb3e33a1bb424fca26a1e9bd0a0fda6a4af8", "courses/.internal/reference-shelf.unreadable-2026-09-08_070000.json": null},
+      "final": {"courses/.internal/reference-shelf.json": "a0920ff15544fef44c05b658a452cb3e33a1bb424fca26a1e9bd0a0fda6a4af8", "courses/.internal/reference-shelf.unreadable-2026-09-08_070000.json": null}
+    },
+    {
+      "name": "action-203",
+      "step": "startReferenceGroupsAgain",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "startReferenceGroupsAgain", "expect": "applied", "seq": 1, "ops": ["move"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "deletePage", "path": "courses/.internal/reference-shelf.unreadable-2026-09-08_070000.json", "head": 1, "redo": null},
+        {"call": "undo", "expect": "changedSince", "path": "courses/.internal/reference-shelf.unreadable-2026-09-08_070000.json", "others": 0, "clearedTheList": true, "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": null, "courses/.internal/reference-shelf.unreadable-2026-09-08_070000.json": null},
+      "final": {"courses/.internal/reference-shelf.json": null, "courses/.internal/reference-shelf.unreadable-2026-09-08_070000.json": null}
+    },
+    {
+      "name": "action-204",
+      "step": "startReferenceGroupsAgain",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "startReferenceGroupsAgain", "expect": "applied", "seq": 1, "ops": ["move"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/.internal/reference-shelf.unreadable-2026-09-08_070000.json", "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/.internal/reference-shelf.unreadable-2026-09-08_070000.json", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "changedSince", "path": "courses/.internal/reference-shelf.unreadable-2026-09-08_070000.json", "others": 0, "clearedTheList": true, "head": null, "redo": null},
+        {"call": "note", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": null, "courses/.internal/reference-shelf.unreadable-2026-09-08_070000.json": "8c05ea5627e1b3a92d3094206e824181fda4714299685c5611d23ced553f8462"},
+      "final": {"courses/.internal/reference-shelf.json": null, "courses/.internal/reference-shelf.unreadable-2026-09-08_070000.json": "8c05ea5627e1b3a92d3094206e824181fda4714299685c5611d23ced553f8462"}
     }
   ]
 }

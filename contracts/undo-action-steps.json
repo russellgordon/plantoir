@@ -852,6 +852,180 @@
           "path" : "courses/EXC2O"
         }
       ]
+    },
+    {
+      "action" : "newReferenceGroup",
+      "files" : [
+        {
+          "after" : "{\n  \"groups\" : [{\"id\":\"g-0000c0de\",\"name\":\"From colleagues\"},{\"id\":\"g-00000ae1\",\"name\":\"Department shares\"}],\n  \"placements\" : {\n\n  },\n  \"version\" : 1\n}",
+          "before" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n\n  },\n  \"version\" : 1\n}",
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "madeBy" : "menu",
+      "members" : [
+        {
+          "after" : [
+            {
+              "id" : "g-0000c0de",
+              "name" : "From colleagues"
+            },
+            {
+              "id" : "g-00000ae1",
+              "name" : "Department shares"
+            }
+          ],
+          "before" : [
+            {
+              "id" : "g-0000c0de",
+              "name" : "From colleagues"
+            }
+          ],
+          "keyPath" : [
+            "groups"
+          ],
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "name" : "newReferenceGroup",
+      "ops" : [
+        "editJSON"
+      ],
+      "recomputes" : [
+
+      ]
+    },
+    {
+      "action" : "renameReferenceGroup",
+      "files" : [
+        {
+          "after" : "{\n  \"groups\" : [{\"id\":\"g-0000c0de\",\"name\":\"Shared with me\"}],\n  \"placements\" : {\n\n  },\n  \"version\" : 1\n}",
+          "before" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n\n  },\n  \"version\" : 1\n}",
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "madeBy" : "menu",
+      "members" : [
+        {
+          "after" : [
+            {
+              "id" : "g-0000c0de",
+              "name" : "Shared with me"
+            }
+          ],
+          "before" : [
+            {
+              "id" : "g-0000c0de",
+              "name" : "From colleagues"
+            }
+          ],
+          "keyPath" : [
+            "groups"
+          ],
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "name" : "renameReferenceGroup",
+      "ops" : [
+        "editJSON"
+      ],
+      "recomputes" : [
+
+      ]
+    },
+    {
+      "action" : "moveToReferenceGroup",
+      "files" : [
+        {
+          "after" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n\n  \"ICS3U-2025\": \"g-0000c0de\"},\n  \"version\" : 1\n}",
+          "before" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n\n  },\n  \"version\" : 1\n}",
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "madeBy" : "menu",
+      "members" : [
+        {
+          "after" : "g-0000c0de",
+          "keyPath" : [
+            "placements",
+            "ICS3U-2025"
+          ],
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "name" : "moveToReferenceGroup",
+      "ops" : [
+        "editJSON"
+      ],
+      "recomputes" : [
+
+      ]
+    },
+    {
+      "action" : "removeReferenceGroup",
+      "files" : [
+        {
+          "after" : "{\n  \"groups\" : [],\n  \"placements\" : {\n    \n  },\n  \"version\" : 1\n}",
+          "before" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n    \"ICS3U-2025\" : \"g-0000c0de\"\n  },\n  \"version\" : 1\n}",
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "madeBy" : "menu",
+      "members" : [
+        {
+          "after" : [
+
+          ],
+          "before" : [
+            {
+              "id" : "g-0000c0de",
+              "name" : "From colleagues"
+            }
+          ],
+          "keyPath" : [
+            "groups"
+          ],
+          "path" : "courses/.internal/reference-shelf.json"
+        },
+        {
+          "before" : "g-0000c0de",
+          "keyPath" : [
+            "placements",
+            "ICS3U-2025"
+          ],
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "name" : "removeReferenceGroup",
+      "ops" : [
+        "editJSON",
+        "editJSON"
+      ],
+      "recomputes" : [
+
+      ]
+    },
+    {
+      "action" : "startReferenceGroupsAgain",
+      "files" : [
+
+      ],
+      "madeBy" : "menu",
+      "moves" : [
+        {
+          "content" : "{\n  \"version\": 1,\n  \"groups\": [",
+          "from" : "courses/.internal/reference-shelf.json",
+          "standsApart" : false,
+          "to" : "courses/.internal/reference-shelf.unreadable-2026-09-08_070000.json"
+        }
+      ],
+      "name" : "startReferenceGroupsAgain",
+      "ops" : [
+        "move"
+      ],
+      "recomputes" : [
+
+      ]
     }
   ]
 }

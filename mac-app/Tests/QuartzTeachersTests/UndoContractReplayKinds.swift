@@ -42,8 +42,15 @@ nonisolated enum UndoContractKinds {
         "moveAFolderHoldingAnEmptyFolderAndMakingAFolderInIt", "moveAFolderHoldingAnEmptyFolderAndMakingFilesInItAndBesideIt",
         "finderRecordsAWindowInTheMadeFolder",
         "moveThePageIntoAFolder", "moveThePageBetweenFolders", "linkItsNewFolderOutside",
-        "movePlainPageAwayFromDay3",
+        "movePlainPageAwayFromDay3", "changeTheShelfWithNoCourse",
     ]
+
+    /// U4c-2: the file of the working folder that belongs to no course,
+    /// which `changeTheShelfWithNoCourse` changes in a step with no course,
+    /// and what it holds before and after.
+    static let shelf: String = "courses/.internal/reference-shelf.json"
+    static let shelfBefore: String = "{\n  \"groups\" : [],\n  \"placements\" : {},\n  \"version\" : 1\n}\n"
+    static let shelfAfter: String = "{\n  \"groups\" : [],\n  \"noYearGroupName\" : \"Example courses\",\n  \"placements\" : {},\n  \"version\" : 1\n}\n"
 
     /// U4b: the three spellings of the folder a capitalisation-only rename
     /// moves (`renameAFolderInCaseOnly`), one place on a case-insensitive
@@ -484,12 +491,87 @@ nonisolated enum UndoContractKinds {
             try UndoContractReplay.appendRaw(begin, to: journal)
             try UndoContractReplay.appendRaw("{\"v\":1,\"seq\":\(next),\"event\":\"applied\"}", to: journal)
             return nil
+        case "changeTheShelfWithNoCourse":
+            return try changeTheShelfWithNoCourse(root: root, journal: journal)
         case "forgetTheMaintainer":
             UndoMaintainers.forget("sectionFrontPage")
             return nil
         default:
             return "unknown call \(value)"
         }
+    }
+
+    /// U4c-2: one step with no course, planned by the app's own planner for
+    /// a working-folder step (`JournaledStep(workingFolder:maker:)`) and
+    /// made live on this case's list: the shelf's file given a name for the
+    /// group of courses with no school year (one `editJSON`, absent before).
+    static func changeTheShelfWithNoCourse(root: URL, journal: UndoJournal) throws -> String {
+        if text(at: shelf, in: root) == nil {
+            try UndoContractReplay.write(shelfBefore, to: shelf, in: root)
+        }
+        let url: URL = root.appendingPathComponent(shelf)
+        let read: Data = try Data(contentsOf: url)
+        let folderBefore: URL? = UndoJournalLocation.folderOverride
+        let modeBefore: UndoMode? = JournaledStep.modeOverride
+        UndoJournalLocation.folderOverride = journal.folderURL
+        JournaledStep.modeOverride = .live
+        defer {
+            UndoJournalLocation.folderOverride = folderBefore
+            JournaledStep.modeOverride = modeBefore
+        }
+        let step: JournaledStep = JournaledStep(workingFolder: root, maker: UndoStepMaker(madeBy: "menu", action: "renameReferenceGroup"))
+        step.editJSON(
+            at: url, read: read,
+            members: [(keyPath: ["noYearGroupName"], before: nil, after: UndoJSON.string("Example courses"))],
+            leaving: Data(shelfAfter.utf8)
+        )
+        do {
+            try step.make()
+            return "applied"
+        } catch {
+            return "\(error)"
+        }
+    }
+
+    /// U4c-2's `theShelfAfterEachCall`: `absent` (no file), `changed` (the
+    /// group of courses with no school year is named "Example courses"),
+    /// `asBefore` (it has no name), or `other`.
+    static func theShelf(in root: URL) -> String {
+        guard let text = text(at: shelf, in: root) else {
+            return "absent"
+        }
+        guard let object = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] else {
+            return "other"
+        }
+        if object["noYearGroupName"] == nil {
+            return "asBefore"
+        }
+        if object["noYearGroupName"] as? String == "Example courses" {
+            return "changed"
+        }
+        return "other"
+    }
+
+    /// U4c-2's `theShelfStepCarries`: `noCourseNoSectionNoHolds` when the
+    /// step's begin has none of the three, else the ones it has.
+    static func whatTheStepCarries(_ step: UndoStep?) -> String {
+        guard let step else {
+            return "noStep"
+        }
+        var carried: [String] = []
+        if let course = step.course {
+            carried.append("course \(course)")
+        }
+        if let section = step.section {
+            carried.append("section \(section)")
+        }
+        if let holds = step.holds {
+            carried.append("holds \(holds)")
+        }
+        if carried.isEmpty {
+            return "noCourseNoSectionNoHolds"
+        }
+        return carried.joined(separator: ", ")
     }
 
     /// What `markers` says of the two places a rollover's marker move names.
