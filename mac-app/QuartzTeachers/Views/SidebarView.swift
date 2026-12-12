@@ -1139,11 +1139,21 @@ struct SidebarView: View {
     /// there.
     @ViewBuilder
     func copyAPageItem(course: Course, row: SidebarSelection) -> some View {
+        // Greyed while a Rename Folder holds this course, with the menu's
+        // own rename line directly beneath it (#1067, Russell 2026-12-11:
+        // "Yes"). Read where the row renders: the registry is observable,
+        // so the item comes back the moment the rename ends. The sheet's
+        // refusal at Copy stays as the backstop.
+        let renaming: Bool = workspace.isRenamingAFolder(course.code)
         Button(CopyPageWording.menuItem, systemImage: "doc.on.doc") {
             select(row)
             copyPageCourse = course
         }
+        .disabled(renaming)
         .accessibilityIdentifier("copyAPage-\(course.code)")
+        if renaming {
+            Text(CourseActivity.availableOnceTheFolderIsRenamed)
+        }
     }
 
     /// Opens the links checklist from the menu. An offer older than the
