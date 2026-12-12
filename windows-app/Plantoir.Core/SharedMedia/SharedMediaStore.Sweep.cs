@@ -46,6 +46,20 @@ public sealed partial class SharedMediaStore
         /// </summary>
         public static SweepRecord Read(byte[]? data)
         {
+            try
+            {
+                return ReadOrThrow(data);
+            }
+            catch (Exception error) when (error is JsonException or ArgumentException or InvalidOperationException)
+            {
+                // A repeated key, or a value of a kind the record does not hold: as the
+                // mac's readSweepRecord, a record that cannot be read is an empty one.
+                return new SweepRecord();
+            }
+        }
+
+        private static SweepRecord ReadOrThrow(byte[]? data)
+        {
             if (data is null)
             {
                 return new SweepRecord();
@@ -189,8 +203,9 @@ public sealed partial class SharedMediaStore
         {
             return Kept(new SharedMediaSweepRule.KeptEverything(SharedMediaSweepRule.KeptEverythingReason.TheStoreCouldNotBeRead, problem.What));
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (Exception error)
         {
+            // Every other error keeps everything, as the mac's catch-all in sweep().
             return Kept(new SharedMediaSweepRule.KeptEverything(SharedMediaSweepRule.KeptEverythingReason.TheStoreCouldNotBeRead, error.Message));
         }
         SharedMediaSweepRule.Decision decision = SharedMediaSweepRule.Decide(inputs);

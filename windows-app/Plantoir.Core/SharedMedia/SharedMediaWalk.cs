@@ -56,10 +56,22 @@ public static class SharedMediaWalk
     /// <c>MediaNameCannotBeKept</c>; a restore's search of the course passes false.
     /// </summary>
     public static SharedMediaWalked? Media(string courseFolder, bool refusingNamesTheListCannotCarry) =>
-        Media(courseFolder, refusingNamesTheListCannotCarry, MostMediaEntries);
+        Media(courseFolder, refusingNamesTheListCannotCarry, MostMediaEntries, leavingOutWhatTheZipLeavesOut: true);
+
+    /// <summary>
+    /// The walk a restore's search of the current course takes: every name, as the
+    /// mac's <c>checksumsOfMedia</c> walks with <c>namesLeftOut: []</c>; only a link
+    /// to a folder is skipped, as the mac's walk skips what it cannot follow.
+    /// </summary>
+    public static SharedMediaWalked? MediaLeavingOutNothing(string courseFolder) =>
+        Media(courseFolder, refusingNamesTheListCannotCarry: false, MostMediaEntries, leavingOutWhatTheZipLeavesOut: false);
 
     /// <summary>The walk with its limit given: a test's seam; the product passes <see cref="MostMediaEntries"/>.</summary>
-    internal static SharedMediaWalked? Media(string courseFolder, bool refusingNamesTheListCannotCarry, int mostEntries)
+    internal static SharedMediaWalked? Media(string courseFolder, bool refusingNamesTheListCannotCarry, int mostEntries) =>
+        Media(courseFolder, refusingNamesTheListCannotCarry, mostEntries, leavingOutWhatTheZipLeavesOut: true);
+
+    private static SharedMediaWalked? Media(string courseFolder, bool refusingNamesTheListCannotCarry, int mostEntries,
+                                            bool leavingOutWhatTheZipLeavesOut)
     {
         string? mediaFolder = null;
         try
@@ -76,18 +88,19 @@ public static class SharedMediaWalk
         {
             return null;
         }
-        if (mediaFolder is null || CourseArchiver.IsLeftOutOfArchives(mediaFolder, isFolder: true))
+        if (mediaFolder is null || IsSkipped(mediaFolder, isFolder: true, leavingOutWhatTheZipLeavesOut))
         {
             return null;
         }
         List<SharedMediaWalkedFile> files = [];
         List<SharedMediaList.MediaFolder> folders = [new SharedMediaList.MediaFolder(SharedMediaList.MediaFolderName)];
-        Walk(mediaFolder, SharedMediaList.MediaFolderName, refusingNamesTheListCannotCarry, mostEntries, files, folders);
+        Walk(mediaFolder, SharedMediaList.MediaFolderName, refusingNamesTheListCannotCarry, mostEntries,
+             leavingOutWhatTheZipLeavesOut, files, folders);
         return new SharedMediaWalked(files, folders);
     }
 
     private static void Walk(string folder, string relativePath, bool refusingNamesTheListCannotCarry, int mostEntries,
-                             List<SharedMediaWalkedFile> files, List<SharedMediaList.MediaFolder> folders)
+                             bool leavingOutWhatTheZipLeavesOut, List<SharedMediaWalkedFile> files, List<SharedMediaList.MediaFolder> folders)
     {
         List<string> fileEntries = [];
         List<string> folderEntries = [];
@@ -108,7 +121,7 @@ public static class SharedMediaWalk
         }
         foreach (string file in fileEntries)
         {
-            if (CourseArchiver.IsLeftOutOfArchives(file, isFolder: false))
+            if (IsSkipped(file, isFolder: false, leavingOutWhatTheZipLeavesOut))
             {
                 continue;
             }
@@ -129,7 +142,7 @@ public static class SharedMediaWalk
         }
         foreach (string sub in folderEntries)
         {
-            if (CourseArchiver.IsLeftOutOfArchives(sub, isFolder: true))
+            if (IsSkipped(sub, isFolder: true, leavingOutWhatTheZipLeavesOut))
             {
                 continue;
             }
@@ -137,8 +150,21 @@ public static class SharedMediaWalk
             string childPath = relativePath + "/" + Path.GetFileName(sub);
             RefuseANameTheListCannotCarry(childPath, refusingNamesTheListCannotCarry);
             folders.Add(new SharedMediaList.MediaFolder(childPath));
-            Walk(sub, childPath, refusingNamesTheListCannotCarry, mostEntries, files, folders);
+            Walk(sub, childPath, refusingNamesTheListCannotCarry, mostEntries, leavingOutWhatTheZipLeavesOut, files, folders);
         }
+    }
+
+    /// <summary>
+    /// Whether the walk passes over an entry: what the whole zip leaves out, or, for a
+    /// restore's search, only a link to a folder.
+    /// </summary>
+    private static bool IsSkipped(string path, bool isFolder, bool leavingOutWhatTheZipLeavesOut)
+    {
+        if (leavingOutWhatTheZipLeavesOut)
+        {
+            return CourseArchiver.IsLeftOutOfArchives(path, isFolder);
+        }
+        return isFolder && (new DirectoryInfo(path).Attributes & FileAttributes.ReparsePoint) != 0;
     }
 
     /// <summary>Refuses the next entry when the walk already holds the most it takes, as the mac checks before each.</summary>

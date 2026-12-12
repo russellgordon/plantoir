@@ -235,7 +235,7 @@ public sealed partial class SharedMediaStore
         SharedMediaWalked? walked;
         try
         {
-            walked = SharedMediaWalk.Media(courseFolder, refusingNamesTheListCannotCarry: false);
+            walked = SharedMediaWalk.MediaLeavingOutNothing(courseFolder);
         }
         catch (SharedMediaProblem)
         {
