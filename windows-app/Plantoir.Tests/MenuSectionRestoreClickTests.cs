@@ -30,7 +30,7 @@ public sealed class MenuSectionRestoreClickTests : IDisposable
         _fixture.Dispose();
     }
 
-    private static readonly BackupMaker MenuForSection2 = new BackupMaker.Menu(2, SubjectMenuLayout.Menu.Section);
+    private static readonly BackupOccasion MenuForSection2 = new BackupOccasion.Menu(2, SubjectMenuLayout.Menu.Section);
 
     private List<string> Archived() => Workspace.FindArchivedItems(_fixture.Folder).Select(item => item.FilePath).OrderBy(path => path).ToList();
 
@@ -44,7 +44,7 @@ public sealed class MenuSectionRestoreClickTests : IDisposable
         var menu = _fixture.BackUp(MenuForSection2);
         Assert.Equal(2, OneSectionRestore.OfferFor(menu, _fixture.Course(), OneSectionRestore.ReadFacts(menu.FilePath)));
         File.Delete(menu.FilePath);
-        var teacher = _fixture.BackUp(BackupMaker.DefaultTeacher);
+        var teacher = _fixture.BackUp(new BackupOccasion.TeacherPressedBackUp());
         Assert.Null(OneSectionRestore.OfferFor(teacher, _fixture.Course(), OneSectionRestore.ReadFacts(teacher.FilePath)));
     }
 
@@ -124,7 +124,7 @@ public sealed class MenuSectionRestoreClickTests : IDisposable
     public void AClickOnABackupNotMadeForTheSectionArchivesNothing()
     {
         _fixture.Write("a.md", "a");
-        var backup = _fixture.BackUp(BackupMaker.DefaultTeacher);
+        var backup = _fixture.BackUp(new BackupOccasion.TeacherPressedBackUp());
         var before = Archived();
 
         var result = Click(backup);
