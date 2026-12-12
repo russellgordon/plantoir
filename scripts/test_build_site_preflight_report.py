@@ -21,6 +21,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import contracts
 import toolchain_paths
@@ -314,6 +315,68 @@ class PreflightReportTests(unittest.TestCase):
         self.assertEqual(report["pages"][0]["insert"], "")
         self.assertGreater(report["pages"][0]["remove"], 0)
 
+    # -- 3c: the note changes only its own bytes (#899 U4d-fixW) -------------
+
+    def written_and_spliced(self, page: Path, body):
+        """The bytes the ordinary write leaves in `page` (a body: the note
+        put in; None: taken out), and the bytes the reported splice gives
+        from the same bytes read. The page itself is left as it was."""
+        start, end, _ = build_site._get_excluded_note_config()
+        read = page.read_bytes()
+        report = {}
+        with contextlib.redirect_stdout(io.StringIO()):
+            build_site._report_sentinel_note(page, page.parent, start, end, body, report)
+            if body is not None:
+                build_site._apply_sentinel_note(page, start, end, body)
+            else:
+                build_site._remove_sentinel_note(page, start, end)
+        written = page.read_bytes()
+        page.write_bytes(read)
+        spliced_bytes = read
+        for entry in report.get("pages", []):
+            spliced_bytes = spliced(read, entry)
+        return written, spliced_bytes
+
+    def test_a_page_with_crlf_line_ends_keeps_them_around_the_note(self):
+        start, end, body = build_site._get_excluded_note_config()
+        heading = b"---\r\ntitle: Unit overview\r\n---\r\n"
+        rest = "Lesson one.\r\n\r\nCafé notes.\r\n".encode("utf-8")
+        note = f"{start}\n{body}\n{end}".encode("utf-8") + b"\n\n"
+        page = self.base / "Unit" / "index.md"
+        page.parent.mkdir(parents=True)
+
+        page.write_bytes(heading + rest)
+        written, spliced_bytes = self.written_and_spliced(page, body)
+        self.assertEqual(written, heading + note + rest, "putting the note in changed the page's own bytes")
+        self.assertEqual(spliced_bytes, written, "the splice and the ordinary write differ")
+
+        page.write_bytes(heading + note + rest)
+        written, spliced_bytes = self.written_and_spliced(page, None)
+        self.assertEqual(written, heading + rest, "taking the note out changed the page's own bytes")
+        self.assertEqual(spliced_bytes, written, "the splice and the ordinary write differ")
+
+    def test_the_ordinary_write_never_translates_line_ends(self):
+        """A text-mode write turns every LF into CR LF on Windows. Here every
+        text-mode write through `Path.write_text` does so on any platform, so
+        a note write that goes through one is caught on the Mac too."""
+        _, _, body = build_site._get_excluded_note_config()
+        page = self.base / "Plain" / "index.md"
+        page.parent.mkdir(parents=True)
+        page.write_bytes(b"---\ntitle: Plain\n---\nBody.\n")
+        original_write_text = Path.write_text
+
+        def write_text_as_windows_does(path, text, *arguments, **keywords):
+            return original_write_text(path, text.replace("\n", "\r\n"), *arguments, **keywords)
+
+        with mock.patch.object(Path, "write_text", write_text_as_windows_does):
+            written, spliced_bytes = self.written_and_spliced(page, body)
+            self.assertNotIn(b"\r", written, "the ordinary write translated the page's line ends")
+            self.assertEqual(spliced_bytes, written, "the splice and the ordinary write differ")
+            page.write_bytes(written)
+            removed, spliced_bytes = self.written_and_spliced(page, None)
+            self.assertEqual(removed, b"---\ntitle: Plain\n---\nBody.\n")
+            self.assertEqual(spliced_bytes, removed, "the splice and the ordinary write differ")
+
     # -- 4: nothing to change ------------------------------------------------
 
     def test_nothing_to_change_prints_no_line_and_writes_nothing(self):
@@ -371,24 +434,47 @@ class PreflightReportTests(unittest.TestCase):
         self.assertNotIn("count", json.loads(short[len(MARKER) + 1:]), "a line that fits is whole")
 
     def test_a_page_too_long_to_carry_never_holds_back_the_pages_after_it(self):
-        # A long page with CR LF endings: the writing preflight rewrites it with
-        # LF, so its splice is the whole page and cannot fit the line alone.
-        long_page = "---\r\ntitle: Unit\r\n---\r\n" + "Lesson notes for the unit.\r\n" * 240
+        # A page's splice carries only the note (#899 U4d-fixW), so here the
+        # long entry is a note put into a folder with a very long name, and
+        # the cap is set just below that entry alone. The short entries are
+        # notes taken out (an empty insert), which fit together under it.
+        start, end, body = build_site._get_excluded_note_config()
+        long_name = "Long " + "unit name " * 23
         # Shared folders are reported before section folders, so the long page
         # (shared) is listed first and the short ones (in section1) after it.
-        course = self.make_course("crlf", {
+        course = self.make_course("long-name", {
             "course_code": "ICS3U", "section_numbers": [1], "shared_folders": [],
-            "shared_files": [], "per_section_folders": [], "per_section_files": [],
-            "expandable": [],
-            "excluded_items": {"shared": ["Long"], "per_section": ["B", "C", "D"]},
+            "shared_files": [], "per_section_folders": ["B", "C", "D"], "per_section_files": [],
+            "expandable": ["B", "C", "D"],
+            "excluded_items": {"shared": [long_name], "per_section": []},
         })
-        self.put(course, "Long/index.md", long_page)
+        self.put(course, f"{long_name}/index.md", "---\ntitle: Unit\n---\nLesson notes.\n")
         short_folders = []
         for name in ["B", "C", "D"]:
-            self.put(course, f"section1/{name}/index.md", f"{name}.\n")
+            self.put(course, f"section1/{name}/index.md", f"{start}\n{body}\n{end}\n{name}.\n")
             short_folders.append(f"section1/{name}")
         expected = self.written_texts(course, short_folders)
+
         _, printed = self.run_preflight(course, report=True)
+        whole = self.the_report(printed)
+        self.assertNotIn("more", whole)
+        long_entry = whole["pages"][0]
+        self.assertEqual(long_entry["path"], f"{long_name}/index.md")
+        base = {}
+        if "config" in whole:
+            base["config"] = whole["config"]
+        alone = dict(base)
+        alone["pages"] = [long_entry]
+        cap = len(build_site.machine_line.text(MARKER, alone)) - 1
+        shorts = dict(base)
+        shorts["pages"] = whole["pages"][1:]
+        shorts["count"] = 4
+        shorts["more"] = 1
+        self.assertLess(len(build_site.machine_line.text(MARKER, shorts)), cap,
+                        "the test's short pages must fit together under the cap")
+
+        with mock.patch.object(build_site.machine_line, "max_characters", lambda: cap):
+            _, printed = self.run_preflight(course, report=True)
         report = self.the_report(printed)
         carried = {}
         for page in report["pages"]:

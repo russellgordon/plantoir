@@ -5368,12 +5368,14 @@ def _get_excluded_note_config() -> tuple[str, str, str]:
 
 
 def _read_index_page(file_path: Path):
-    """The bytes of an index.md and its text as `Path.read_text` gives it
-    (UTF-8, universal newlines). The bytes are what a preview that reports
-    rather than writes hashes (#899 U4d-4); the text is what both note rules
-    start from. Raises as `read_text` did."""
+    """The bytes of an index.md and its text, decoded as UTF-8 with its line
+    ends as they are. The bytes are what a preview that reports rather than
+    writes hashes (#899 U4d-4); the text is what both note rules start from.
+    The line ends are kept, so a page written with CR LF keeps CR LF around
+    the note: adding or taking out the note changes only the note's own
+    bytes (#899 U4d-fixW). Raises as `read_text` did."""
     data = file_path.read_bytes()
-    text = data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+    text = data.decode("utf-8")
     return data, text
 
 
@@ -5394,7 +5396,7 @@ def _text_with_sentinel_note(text: str, start: str, end: str, body: str):
     if fm_match:
         fm_end = fm_match.end()
         rest = text[fm_end:]
-        return text[:fm_end] + block + "\n\n" + rest.lstrip("\n")
+        return text[:fm_end] + block + "\n\n" + rest.lstrip("\r\n")
     return block + "\n\n" + text
 
 
@@ -5431,7 +5433,10 @@ def _apply_sentinel_note(file_path: Path, start: str, end: str, body: str):
         return
 
     try:
-        file_path.write_text(new_text, encoding="utf-8")
+        # Bytes, never a text-mode write: that turns every LF of the page
+        # into CR LF on Windows (#899 U4d-fixW), and the reported splice
+        # gives exactly these bytes.
+        file_path.write_bytes(new_text.encode("utf-8"))
         print(f"📝 Added exclusion note to {file_path}")
     except Exception as e:
         print(f"⚠️ Could not write exclusion note to {file_path}: {e}")
@@ -5453,7 +5458,8 @@ def _remove_sentinel_note(file_path: Path, start: str, end: str):
     new_text = _text_without_sentinel_note(text, start, end)
     if new_text is not None:
         try:
-            file_path.write_text(new_text, encoding="utf-8")
+            # Bytes, never a text-mode write (#899 U4d-fixW), as above.
+            file_path.write_bytes(new_text.encode("utf-8"))
             print(f"📝 Removed exclusion note from {file_path}")
         except Exception as e:
             print(f"⚠️ Could not update {file_path} after removing exclusion note: {e}")
@@ -8441,8 +8447,8 @@ def _pages_that_fit_first(base: dict, pages: list, limit: int = None) -> list:
     """`pages` with every entry that could not fit the line even alone moved
     to the end (#899 U4d-5g), so `machine_line.listed`, which keeps the first
     entries that fit, counts it in `count` and `more` and never lets it hold
-    back the pages after it (a long page with CR LF endings, whose splice is
-    the whole page). The rest keep their order."""
+    back the pages after it (since #899 U4d-fixW a splice carries only the
+    note, so only a page under a very long path). The rest keep their order."""
     cap = machine_line.max_characters() if limit is None else limit
     fitting = []
     too_long = []
