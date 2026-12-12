@@ -492,6 +492,9 @@ final class UndoActionStepsTests: XCTestCase {
         // with its shelf arrival.
         recorded.append(contentsOf: try await recordTheReferenceCourseActions())
 
+        // U4c-10: Keep a Copy for Reference, one step with its shelf arrival.
+        recorded.append(contentsOf: try await recordTheKeepACopyActions())
+
         return recorded
     }
 
@@ -520,7 +523,7 @@ final class UndoActionStepsTests: XCTestCase {
     /// `undo-action-steps.json` (written from here, never by hand).
     func testEveryDailyActionIsOneStepThroughTheDoor() async throws {
         let recorded: [Recorded] = try await recordEveryAction()
-        XCTAssertEqual(recorded.count, 35)
+        XCTAssertEqual(recorded.count, 36)
         let expectedMakers: [String: String] = [
             "publishPages": "menu", "hidePages": "builtInAssistant:", "publishPagesAWholeUnit": "menu",
             "publishClassForADate": "builtInAssistant:", "addNextClass": "builtInAssistant:",
@@ -537,7 +540,7 @@ final class UndoActionStepsTests: XCTestCase {
             "newCourse": "wizard", "installExampleCourse": "wizard",
             "newReferenceGroup": "menu", "renameReferenceGroup": "menu", "moveToReferenceGroup": "menu",
             "removeReferenceGroup": "menu", "startReferenceGroupsAgain": "menu",
-            "newCourseForReference": "wizard",
+            "newCourseForReference": "wizard", "keepACopyForReference": "sheet",
         ]
         let expectedKeys: [String: String] = [
             "publishPagesAWholeUnit": "publishPages", "renameFolderPerSection": "renameFolder",

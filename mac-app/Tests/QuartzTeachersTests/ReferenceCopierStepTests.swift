@@ -187,7 +187,12 @@ extension ReferenceCopierTests {
         XCTAssertEqual(journal.undoNewest(resolveRoot: { _ in workingRoot }), .undone(seq: 1))
         XCTAssertFalse(FileManager.default.fileExists(atPath: copyURL.path), "the copy is still there")
         XCTAssertEqual(try leftovers(), [])
-        XCTAssertEqual(try Data(contentsOf: shelfURL), shelfBefore, "the shelf is not as it was")
+        // Member by member, as an `editJSON` puts a member back (its layout
+        // is the member rule's, not the old bytes).
+        let shelfNow: NSDictionary? = try JSONSerialization.jsonObject(with: Data(contentsOf: shelfURL)) as? NSDictionary
+        let shelfThen: NSDictionary? = try JSONSerialization.jsonObject(with: shelfBefore) as? NSDictionary
+        XCTAssertNotNil(shelfNow)
+        XCTAssertEqual(shelfNow, shelfThen, "the shelf is not as it was")
 
         XCTAssertEqual(journal.redoNewest(resolveRoot: { _ in workingRoot }), .redone(seq: 1))
         XCTAssertTrue(FileManager.default.fileExists(atPath: copyURL.appendingPathComponent("section1/index.md").path))
