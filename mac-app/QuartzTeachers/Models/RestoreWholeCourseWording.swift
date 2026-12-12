@@ -166,6 +166,35 @@ nonisolated enum RestoreWholeCourseWording {
 
     /// The title of the alert a restore that worked shows when it kept
     /// files (`keptWhatWasInTheFolder`, `keptWhatTheArchiveMayNotHold`).
+    /// Under `backupCouldNotBeOpenedTitle`: the backup holds no copy of the
+    /// course (#785 night-1, Russell's pm round 2 of 2026-12-12, approved
+    /// as written). Three paragraphs, each after a blank line.
+    static func backupHoldsNoCopy(course: String) -> String {
+        return "Your course has not been changed.\n\n"
+            + "This backup does not hold a copy of \(course). The file may have been renamed, "
+            + "or it may be a backup of a different course.\n\n"
+            + "Choose another backup of \(course)."
+    }
+
+    /// Under `backupCouldNotBeOpenedTitle`: the course settings inside the
+    /// backup cannot be read (#785 night-1, pm round 2, approved as written).
+    static func backupSettingsUnreadable(course: String) -> String {
+        return "Your course has not been changed.\n\n"
+            + "The course settings inside this backup could not be read, so Plantoir cannot tell "
+            + "how to put the course back. The backup may be damaged, or may not have finished syncing.\n\n"
+            + "Wait a few minutes and try again, or choose an earlier backup of \(course)."
+    }
+
+    /// Under `backupCouldNotBeOpenedTitle`: a restore's backup whose list of
+    /// pictures cannot be read (#785 night-1, pm round 2, approved as
+    /// written). Import for Reference keeps `SharedMediaWording.listUnreadable`.
+    static func backupPictureListUnreadable(course: String) -> String {
+        return "Your course has not been changed.\n\n"
+            + "The list of pictures inside this backup could not be read, so Plantoir cannot tell "
+            + "which pictures belong to the course. The backup may be damaged, or may not have finished syncing.\n\n"
+            + "Wait a few minutes and try again, or choose an earlier backup of \(course)."
+    }
+
     static func restoredTitle(course: String) -> String {
         return "\(course) is restored"
     }
