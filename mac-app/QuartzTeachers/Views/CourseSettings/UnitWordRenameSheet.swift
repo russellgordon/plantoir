@@ -276,17 +276,16 @@ struct UnitWordRenameSheet: View {
             // exists for here: from then on the course may have two words in
             // it. A refused step changed nothing.
             var changedTheCourse: Bool = false
-            var renamedSoFar: Int = 0
             if let problem = error as? UnitWordRenameProblem {
                 changedTheCourse = problem.changedTheCourse
-                renamedSoFar = problem.pagesRenamed
             }
             if changedTheCourse {
                 ActivityTrail.note(
                     .unitWordRenamed,
-                    "started renaming the word for a unit in " + course.code + " from " + oldWord
-                    + " to " + newWord + " and stopped after " + String(renamedSoFar)
-                    + " class pages (backup " + backupURL.lastPathComponent + ") — " + sentence
+                    UnitWordRenamer.stoppedLine(
+                        courseCode: course.code, from: oldWord, to: newWord,
+                        backupName: backupURL.lastPathComponent, sentence: sentence
+                    )
                 )
             }
             failure = sentence
