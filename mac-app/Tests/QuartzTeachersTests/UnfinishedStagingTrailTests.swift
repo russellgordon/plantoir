@@ -44,7 +44,7 @@ final class UnfinishedStagingTrailTests: XCTestCase {
     /// A staged folder left behind, holding `course_config.json` when
     /// `keptForReference` is given, nothing when it is nil.
     @discardableResult
-    func leaveAStagedFolder(named claimName: String, keptForReference: Bool?) throws -> URL {
+    func leaveAStagedFolder(named claimName: String, keptForReference: Bool?, courseCode: String = "HIST1O") throws -> URL {
         let staging: URL = coursesDirectoryURL.appendingPathComponent(
             ReferenceStaging.stagingName(for: claimName)
         )
@@ -52,7 +52,7 @@ final class UnfinishedStagingTrailTests: XCTestCase {
             at: staging.appendingPathComponent("section1"), withIntermediateDirectories: true
         )
         if let keptForReference = keptForReference {
-            var settings: String = "{\"course_code\": \"HIST1O\", \"section_numbers\": [1]"
+            var settings: String = "{\"course_code\": \"\(courseCode)\", \"section_numbers\": [1]"
             if keptForReference {
                 settings += ", \"kept_for_reference\": true, \"reference_school_year\": 2025"
             }
@@ -171,6 +171,41 @@ final class UnfinishedStagingTrailTests: XCTestCase {
 
         XCTAssertTrue(FileManager.default.fileExists(atPath: staging.path))
         XCTAssertEqual(countOfSweepLines(in: trailText()), 0, trailText())
+    }
+
+    /// 7. (#899 U4d-78fix) A copy or import kept for reference that
+    /// stopped part way still holds the live course's settings, not yet
+    /// marked as kept for reference (the mark is written last). Its staged
+    /// folder is named by `ReferenceCourseRule.proposedFolderName`, never
+    /// exactly its course code as a New Course's is, so it keeps the
+    /// import's words and is never called a new course. MUST FAIL with every
+    /// unmarked leftover called a new course.
+    func testAnUnfinishedReferenceCopyIsNeverCalledANewCourse() throws {
+        try prepareWorkingFolder()
+        let withAYear: String = ReferenceCourseRule.proposedFolderName(
+            forCode: "ICS3U", schoolYear: 2025, existingFolderNames: ["ICS3U"]
+        )
+        let withNoYear: String = ReferenceCourseRule.proposedFolderName(
+            forCode: "SCH3U", schoolYear: nil, existingFolderNames: ["SCH3U"]
+        )
+        let copy: URL = try leaveAStagedFolder(named: withAYear, keptForReference: false, courseCode: "ICS3U")
+        let anImport: URL = try leaveAStagedFolder(named: withNoYear, keptForReference: false, courseCode: "SCH3U")
+        let newCourse: URL = try leaveAStagedFolder(named: "HIST1O", keptForReference: false)
+
+        openTheWorkingFolder()
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: copy.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: anImport.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: newCourse.path))
+        let text: String = trailText()
+        XCTAssertFalse(text.contains("a new course that was not finished — \(withAYear)"), text)
+        XCTAssertFalse(text.contains("a new course that was not finished — \(withNoYear)"), text)
+        XCTAssertTrue(text.contains("tidied away unfinished imports left behind by an earlier run — "), text)
+        XCTAssertTrue(text.contains(withAYear), text)
+        XCTAssertTrue(text.contains(withNoYear), text)
+        // Russell's words for a New Course's leftover do not change.
+        XCTAssertTrue(text.contains("tidied away a new course that was not finished — HIST1O"), text)
+        XCTAssertEqual(countOfSweepLines(in: text), 2, text)
     }
 
     /// 6. The contract's `carries` and `why` say what the record now names.
