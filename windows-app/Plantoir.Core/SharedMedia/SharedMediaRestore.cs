@@ -1,3 +1,4 @@
+using Plantoir.Core.Scripting;
 using System.Text;
 
 namespace Plantoir.Core.SharedMedia;
@@ -88,7 +89,7 @@ public sealed class SharedMediaRestore : IDisposable
     /// <see cref="SharedMediaStore.RefuseUnlessItsMediaWasPutBack"/> checks. There is
     /// no mode on Windows (W2: written, ignored when read); what comes back is a new
     /// file, so it never carries the read-only attribute or a deny entry of its source.
-    /// <paramref name="backupFileName"/> is the mac's, for its trail line, which is W8's here.
+    /// <paramref name="backupFileName"/> names the backup on the trail's <c>backup Media not found</c> line.
     /// </summary>
     public Filled Fill(string payload, string backupFileName)
     {
@@ -168,6 +169,12 @@ public sealed class SharedMediaRestore : IDisposable
             }
         }
         RemoveTheMarkerBeside(payload);
+        if (missingNow.Count > 0)
+        {
+            // The mac's fill 1816 to 1823: a count and the backup's file name, never a picture's name.
+            ActivityTrail.Note(ActivityTrail.Event.BackupMediaNotFound,
+                ActivityTrail.BackupMediaNotFoundLine(backupFileName, missingNow.Count, List.Media.Count), List.Course, 0);
+        }
         return new Filled(putBack, fromTheCourse, missingNow);
     }
 

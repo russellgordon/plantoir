@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Serialization;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using Plantoir.Core.SharedMedia;
 using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
@@ -515,64 +516,88 @@ public static class RestoreSwap
             var leftOut = CourseArchiver.PlantoirAddOnsIn(Path.Combine(courses, courseCode));
             if (leftOut.Count > 0) record.LeftOutOnPurpose = leftOut;
         }
+        // A small backup's pictures (#912 W8a, the mac's 785b-6a): the store's shared lock is taken when
+        // they are searched for and let go in the ONE finally below, whether the restore returns or throws,
+        // so no sweep runs through the swap, its commit and its finish (the mac's one defer).
+        SharedMediaRestore? mediaRestore = null;
+        IReadOnlyList<string> picturesNotPutBack = [];
         try
         {
-            Directory.CreateDirectory(staging); // the staging folder, made under the hold
-            WriteRecord(record, staging, hooks); // unpacking, before the unpack
-            hooks.Reached?.Invoke("unpack");
-            string payload = UnpackBesideTheCourses(zipPath, courseCode, Path.Combine(staging, UnpackName), hooks.UnpackedAnEntry);
-            ReadTheSettings(payload);
-            // Here #912 will put a small backup's Media back, before anything of the course moves.
-            // The archive made first is on the disk before the first move (sequence step 12). A flush that
-            // fails is no refusal: the archive was written and closed whole, and only its place in the
-            // disk's own cache is in question.
-            if (archivedFirst is not null) FlushTheArchive(archivedFirst, hooks);
-            // The refusal's third ask (sequence 13, the mac's context.beforeTheSwap): after the flush, before the
-            // arrival is decided and the swapping record written. A throw goes to the catch below: the staging goes.
-            hooks.BeforeTheSwap?.Invoke(staging);
+            try
+            {
+                Directory.CreateDirectory(staging); // the staging folder, made under the hold
+                WriteRecord(record, staging, hooks); // unpacking, before the unpack
+                hooks.Reached?.Invoke("unpack");
+                string unpacked = Path.Combine(staging, UnpackName);
+                string payload = UnpackBesideTheCourses(zipPath, courseCode, unpacked, hooks.UnpackedAnEntry);
+                ReadTheSettings(payload);
+                // A small backup's Media back into the unpacked copy, before anything of the course moves (the
+                // mac's RestoreSwap 1114 to 1115). A whole zip carries no marker: the store is never asked. None
+                // found: nothing is filled, the marker stays and the guard refuses with nothing moved. Some
+                // missing: the restore goes ahead with every picture found. The pictures' sources are paths in
+                // the course as it is now, so this must run before the course is swapped out.
+                hooks.Reached?.Invoke("media");
+                picturesNotPutBack = new SharedMediaStore(courses).PutPicturesBack(unpacked, payload,
+                    Directory.Exists(course) ? course : null, record.Backup,
+                    (SharedMediaRestore holding) => mediaRestore = holding);
+                SharedMediaStore.RefuseUnlessItsMediaWasPutBack(unpacked, record.Backup);
+                // The archive made first is on the disk before the first move (sequence step 12). A flush that
+                // fails is no refusal: the archive was written and closed whole, and only its place in the
+                // disk's own cache is in question.
+                if (archivedFirst is not null) FlushTheArchive(archivedFirst, hooks);
+                // The refusal's third ask (sequence 13, the mac's context.beforeTheSwap): after the flush, before the
+                // arrival is decided and the swapping record written. A throw goes to the catch below: the staging goes.
+                hooks.BeforeTheSwap?.Invoke(staging);
 
-            // Whether this is an arrival, and so whether the set-aside copy is the only copy of what was in the
-            // folder, is decided HERE, under the hold, in the step that plans the moves it acts on (the mac's
-            // round-three review: decided by the door a moment earlier, a folder made in that gap had its one page
-            // removed). No archive and a course folder that is there: the copy is kept whole (keptFolders).
-            bool isAnArrival = !Directory.Exists(course);
-            if (archivedFirst is null && !isAnArrival) record.KeepsWhatWasReplaced = true;
-            if (isAnArrival)
-            {
-                moves.Add(new Move(Relative(payload, courses), Relative(course, courses), Out: false));
+                // Whether this is an arrival, and so whether the set-aside copy is the only copy of what was in the
+                // folder, is decided HERE, under the hold, in the step that plans the moves it acts on (the mac's
+                // round-three review: decided by the door a moment earlier, a folder made in that gap had its one page
+                // removed). No archive and a course folder that is there: the copy is kept whole (keptFolders).
+                bool isAnArrival = !Directory.Exists(course);
+                if (archivedFirst is null && !isAnArrival) record.KeepsWhatWasReplaced = true;
+                if (isAnArrival)
+                {
+                    moves.Add(new Move(Relative(payload, courses), Relative(course, courses), Out: false));
+                }
+                else
+                {
+                    string aside = Path.Combine(staging, AsideName);
+                    Directory.CreateDirectory(aside);
+                    moves = PlanCourseSwap(course, payload, aside, courses, KeptInPlace);
+                }
+                record.Phase = RestoreRecord.Swapping;
+                record.Moves = moves;
+                record.WrittenAfter = WrittenAfterMoment(DateTime.UtcNow, zipPath);
+                // A failure to write it: nothing has moved, the staging goes, and the error is the restore's.
+                WriteRecord(record, staging, hooks); // swapping, every move listed, before the first move
             }
-            else
+            catch (DiskFilledWhileUnpacking)
             {
-                string aside = Path.Combine(staging, AsideName);
-                Directory.CreateDirectory(aside);
-                moves = PlanCourseSwap(course, payload, aside, courses, KeptInPlace);
+                // The unpack's own full-disk error, the fallback the space check leaves (spaceWhy): nothing has moved.
+                RemoveStaging(staging);
+                throw new Failure.NoSpace();
             }
-            record.Phase = RestoreRecord.Swapping;
-            record.Moves = moves;
-            record.WrittenAfter = WrittenAfterMoment(DateTime.UtcNow, zipPath);
-            // A failure to write it: nothing has moved, the staging goes, and the error is the restore's.
-            WriteRecord(record, staging, hooks); // swapping, every move listed, before the first move
+            catch (Exception error) when (error is not Failure && error is not CourseRestorer.RestoreException && error is not SharedMediaProblem)
+            {
+                // Before the swap (making the staging folder, either record, the aside folder, listing the course):
+                // nothing has moved, so the course is as it was, said by the contract's sentence, never raw (sequence).
+                RemoveStaging(staging);
+                throw new Failure.LeftAsItWas(ReasonWithoutStagingPaths(error), beforeAnythingMoved: true);
+            }
+            catch
+            {
+                // A Failure (the settings unreadable), the unpack's unreadable archive, a refusal, or the pictures'
+                // own problem (its contract sentence, never "left as it was"): each keeps its kind.
+                RemoveStaging(staging);
+                throw;
+            }
+            Restored restored = SwapWithItsWayBack(moves, courses, courseCode, staging, hooks, record, archivedFirst);
+            return restored with { PicturesNotPutBack = picturesNotPutBack };
         }
-        catch (DiskFilledWhileUnpacking)
+        finally
         {
-            // The unpack's own full-disk error, the fallback the space check leaves (spaceWhy): nothing has moved.
-            RemoveStaging(staging);
-            throw new Failure.NoSpace();
+            mediaRestore?.End();
         }
-        catch (Exception error) when (error is not Failure && error is not CourseRestorer.RestoreException)
-        {
-            // Before the swap (making the staging folder, either record, the aside folder, listing the course):
-            // nothing has moved, so the course is as it was, said by the contract's sentence, never raw (sequence).
-            RemoveStaging(staging);
-            throw new Failure.LeftAsItWas(ReasonWithoutStagingPaths(error), beforeAnythingMoved: true);
-        }
-        catch
-        {
-            // A Failure (the settings unreadable), the unpack's unreadable archive, or a refusal: each keeps its kind.
-            RemoveStaging(staging);
-            throw;
-        }
-        return SwapWithItsWayBack(moves, courses, courseCode, staging, hooks, record, archivedFirst);
     }
 
     /// <summary>

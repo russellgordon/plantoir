@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO.Compression;
 using Plantoir.Core.Scripting;
+using Plantoir.Core.SharedMedia;
 using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
@@ -416,12 +417,19 @@ public static class CourseRestorer
         }
         catch (Exception error)
         {
-            // A refusal was noted where it was asked; the unpack's unreadable archive is the backup that could not be read.
+            // A refusal was noted where it was asked; the unpack's unreadable archive is the backup that could not be
+            // read; a small backup none of whose pictures could be found is the pictures' phrase, any other problem of
+            // theirs "it could not finish" (the mac's noteLeftAsItWas(_ error:), #912 W8a).
             object? kind = error.Data[WholeCourseRestoreTrail.Kind];
             if (kind is not WholeCourseRestoreTrail.Refusal)
-                WholeCourseRestoreTrail.NoteDidNotGoAhead(kind is WholeCourseRestoreTrail.Unreadable
-                    ? WholeCourseRestoreTrail.DidNotGoAhead.Unreadable : WholeCourseRestoreTrail.DidNotGoAhead.OtherProblem,
-                    courseCode, backupFileName);
+            {
+                WholeCourseRestoreTrail.DidNotGoAhead why = WholeCourseRestoreTrail.DidNotGoAhead.OtherProblem;
+                if (kind is WholeCourseRestoreTrail.Unreadable)
+                    why = WholeCourseRestoreTrail.DidNotGoAhead.Unreadable;
+                else if (error is SharedMediaProblem { Case: SharedMediaProblemCase.MediaNotPutBack })
+                    why = WholeCourseRestoreTrail.DidNotGoAhead.MediaNotPutBack;
+                WholeCourseRestoreTrail.NoteDidNotGoAhead(why, courseCode, backupFileName);
+            }
             throw;
         }
         WholeCourseRestoreTrail.NoteWhatWasKept(restored, courseCode);

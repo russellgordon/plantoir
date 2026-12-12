@@ -929,6 +929,12 @@ public static class ActivityTrail
         /// </summary>
         CourseRestoreKeptFiles,
         /// <summary>
+        /// A small backup's restore could not find every picture it lists (#912
+        /// W8a, the mac's 785b-6a): the backup's file name and how many of how
+        /// many, never which. <see cref="BackupMediaNotFoundLine"/>.
+        /// </summary>
+        BackupMediaNotFound,
+        /// <summary>
         /// The next reading settled a restore that had not finished (#873, the
         /// mac's #909): the course and the backup's file name, what was found
         /// in plain words, what was done and where anything was kept; or that
@@ -1113,6 +1119,7 @@ public static class ActivityTrail
         Event.CourseRestoreLeftAsItWas => "course restore left as it was",
         Event.CourseRestoreStoppedPartWay => "course restore stopped part way",
         Event.CourseRestoreKeptFiles => "course restore kept files",
+        Event.BackupMediaNotFound => "backup Media not found",
         Event.UnfinishedRestoreSettled => "unfinished restore settled",
         Event.SectionRestoreKeptFiles => "section restore kept files",
         Event.DeployedFolderOpenedInTheWebBrowser => "deployed folder opened in the web browser",
@@ -1470,6 +1477,14 @@ public static class ActivityTrail
     /// and where newcomers were kept. Never a size (Russell, 2026-12-07,
     /// ruling 5), never a page.
     /// </summary>
+    /// <summary>
+    /// The words for <c>backup Media not found</c> after the course in front: the
+    /// mac's <c>backupMediaNotFoundLine</c> word for word. The count, never which,
+    /// and no word of where they were looked for.
+    /// </summary>
+    public static string BackupMediaNotFoundLine(string backupFileName, int missing, int listed) =>
+        "restoring " + backupFileName + ": " + missing + " of " + listed + " Media files could not be found";
+
     public static string CourseRestoreLeftAsItWasLine(string backup, string why, string? detail, string? asked, string? newcomersKeptAt)
     {
         string line = "a whole-course restore from " + backup + " did not go ahead, and the course was left as it was: " + why;
