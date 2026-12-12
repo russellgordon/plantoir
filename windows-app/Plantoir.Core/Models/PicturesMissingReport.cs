@@ -36,6 +36,12 @@ public sealed class PicturesMissingReport
         get
         {
             string lines = "";
+            foreach (string picture in Pictures)
+            {
+                if (lines.Length > 0)
+                    lines += "\n";
+                lines += picture;
+            }
             return lines;
         }
     }
@@ -46,7 +52,8 @@ public sealed class PicturesMissingReport
     public PicturesMissingReport(IReadOnlyList<string> picturesInTheCourse, string? keptFiles)
     {
         var pictures = new List<string>();
-        // Seam for the tests-first commit: no rows yet.
+        foreach (string pictureInTheCourse in picturesInTheCourse)
+            pictures.Add(RestoreWholeCourseWording.PathInsideMedia(pictureInTheCourse));
         Pictures = pictures;
         KeptFiles = keptFiles;
     }
