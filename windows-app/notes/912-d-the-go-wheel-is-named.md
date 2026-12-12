@@ -20,7 +20,7 @@ Commit 8845a37b6:
 
 ## Runs
 
-See the hand-back (VM A, `vm-tools/guest/912-d-classes.ps1`).
+VM A, after the full fetch. Tests-first 8845a37b6 built (unit and UI projects); StartOfYearTests+StartOfYearSheetTests 31 of 33, the two new reds as expected. At 8f15b38b3 one run of the class list (interrupted) showed `ARefusedCopyTests.WhileGoRunsTheSheetShowsAWheelInPlaceOfItsContent` red: its `Assert.DoesNotContain("SetName", helperBody)` pins the old parked state the ruling answers. Not changed (a test found wrong: hand back). The full class list and the UI case were not completed by the hard stop.
 
 ## Must-fail rows
 
