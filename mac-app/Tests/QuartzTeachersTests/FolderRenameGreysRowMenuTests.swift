@@ -78,7 +78,53 @@ final class FolderRenameGreysRowMenuTests: XCTestCase {
         XCTAssertFalse(body.contains("CourseActivity.availableOnceDeployCompleted"), body)
     }
 
+    /// A course's right-click menu greys Copy a Page… while a Rename Folder
+    /// holds the course, read where the row reads it (#1067 M4).
+    func testCopyAPageIsGreyedByTheRename() throws {
+        let body: String = try FolderRenameGreysRowMenuTests.copyAPageItemBody()
+        XCTAssertTrue(body.contains("let renaming: Bool = workspace.isRenamingAFolder(course.code)"), body)
+        XCTAssertTrue(body.contains(".disabled(renaming)"), body)
+    }
+
+    /// Russell, 2026-12-11 ("Yes"): the line "Available once the folder
+    /// rename has finished" directly under Copy a Page…, only while the
+    /// rename holds the course; the menu's existing sentence, no new one.
+    func testCopyAPageHasTheRenameLineDirectlyBeneathIt() throws {
+        let body: String = try FolderRenameGreysRowMenuTests.copyAPageItemBody()
+        let collapsed: String = FolderRenameGreysRowMenuTests.withSpacesCollapsed(body)
+        XCTAssertTrue(
+            collapsed.contains(
+                ".accessibilityIdentifier(\"copyAPage-\\(course.code)\") "
+                + "if renaming { Text(CourseActivity.availableOnceTheFolderIsRenamed) }"
+            ),
+            body
+        )
+    }
+
+    /// GUARD (green on the base): the live course row and a reference
+    /// course's row both draw Copy a Page… through `copyAPageItem`, and no
+    /// other Copy a Page… button is drawn in the sidebar.
+    func testBothCourseRowsGoThroughCopyAPageItem() throws {
+        let views: URL = TextFieldStyleScanTests.viewsURL()
+        let source: String = try String(contentsOf: views.appendingPathComponent("SidebarView.swift"), encoding: .utf8)
+        let calls: Int = source.components(separatedBy: "copyAPageItem(course: course, row: row)").count - 1
+        XCTAssertEqual(calls, 2, "the live row and the reference row")
+        let buttons: Int = source.components(separatedBy: "Button(CopyPageWording.menuItem").count - 1
+        XCTAssertEqual(buttons, 1, "the one Copy a Page… button lives in copyAPageItem")
+    }
+
     // MARK: - Functions: helpers
+
+    /// The body of `copyAPageItem`, found by matching its braces.
+    static func copyAPageItemBody() throws -> String {
+        let views: URL = TextFieldStyleScanTests.viewsURL()
+        let source: String = try String(contentsOf: views.appendingPathComponent("SidebarView.swift"), encoding: .utf8)
+        let body: String = SheetConventionScanTests.functionBody(named: "copyAPageItem", in: source)
+        if body.isEmpty {
+            XCTFail("copyAPageItem was not found in SidebarView.swift")
+        }
+        return body
+    }
 
     /// The body of `startOfYearItems`, found by matching its braces, so a
     /// reindent of the sidebar does not break the scan.
