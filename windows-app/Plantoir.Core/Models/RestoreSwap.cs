@@ -1236,13 +1236,10 @@ public static class RestoreSwap
         }
         catch (Exception error)
         {
-            // A teacher never sees a staging folder or a raw path (review 1, LOW 1). A full disk is asked first: the
-            // whole-course engine says it as ranOutOfSpace; a section route still says the archive's sentence.
-            string said = CourseRestorer.ArchiveUnreadable(ReasonWithoutStagingPaths(error));
-            if (SaysTheDiskIsFull(error)) throw new DiskFilledWhileUnpacking(said);
-            var unreadable = new CourseRestorer.RestoreException(said);
-            unreadable.Data[WholeCourseRestoreTrail.Kind] = WholeCourseRestoreTrail.Unreadable;
-            throw unreadable;
+            // A teacher never sees the unpacker's words, which may name the backup's file (#912 W8b, the mac's
+            // 785b-6b and 6c). A full disk is asked first: the whole-course engine says it as ranOutOfSpace; a
+            // section route still says the archive's sentence.
+            throw WhatAFailedUnpackSays(error);
         }
         return CourseRestorer.PayloadIn(unpacked, courseCode);
     }
@@ -1506,15 +1503,42 @@ public static class RestoreSwap
     /// </summary>
     public sealed class DiskFilledWhileUnpacking(string message) : CourseRestorer.RestoreException(message);
 
-    /// <summary>Seam for #912 W8b's tests (the product lands in the next commit).</summary>
-    public const string ReasonWhenTheUnpackerFails = "";
+    /// <summary>
+    /// Why a backup the unpacker could not open was left unopened, said in
+    /// place of the unpacker's own words (the mac's <c>reasonWhenTheUnpackerFails</c>,
+    /// 785b-6b; <c>reasonCases</c>, "the unpacker's own words, which name the
+    /// backup's file, are not shown"). Those words go to the trail only.
+    /// </summary>
+    public const string ReasonWhenTheUnpackerFails = "it is damaged or incomplete";
 
-    /// <summary>Seam for #912 W8b's tests: the key of the unpacker's own words in the error's <c>Data</c>.</summary>
+    /// <summary>
+    /// The key, in an unpack error's <c>Data</c>, of the unpacker's own words
+    /// (the mac's <c>Failure.unpackerFailed(unpackerSaid:)</c>): read only by
+    /// the whole-course trail line <c>course restore left as it was</c>.
+    /// </summary>
     public const string UnpackerSaid = "Plantoir.RestoreSwap.UnpackerSaid";
 
-    /// <summary>Seam for #912 W8b's tests: today's words.</summary>
-    internal static CourseRestorer.RestoreException WhatAFailedUnpackSays(Exception error) =>
-        new(CourseRestorer.ArchiveUnreadable(ReasonWithoutStagingPaths(error)));
+    /// <summary>
+    /// What a failed unpack comes to, at every door that unpacks here (the
+    /// mac's <c>unpack</c>, 1840 to 1866): a full disk first, as each door
+    /// says it today (<see cref="DiskFilledWhileUnpacking"/>); any other
+    /// failure is the archive's sentence with <see cref="ReasonWhenTheUnpackerFails"/>,
+    /// the backup that could not be read for the trail, and the unpacker's
+    /// own words kept under <see cref="UnpackerSaid"/> for the trail alone.
+    /// </summary>
+    internal static CourseRestorer.RestoreException WhatAFailedUnpackSays(Exception error)
+    {
+        if (SaysTheDiskIsFull(error))
+            return new DiskFilledWhileUnpacking(CourseRestorer.ArchiveUnreadable(ReasonWithoutStagingPaths(error)));
+        var unreadable = new CourseRestorer.RestoreException(CourseRestorer.ArchiveUnreadable(ReasonWhenTheUnpackerFails));
+        unreadable.Data[WholeCourseRestoreTrail.Kind] = WholeCourseRestoreTrail.Unreadable;
+        unreadable.Data[UnpackerSaid] = WordsForTheTrail(error.Message);
+        return unreadable;
+    }
+
+    /// <summary>The unpacker's words on one line, for the trail (the mac's <c>wordsForTheTrail</c>).</summary>
+    internal static string WordsForTheTrail(string message) =>
+        message.Trim().Replace("\r\n", " ").Replace('\n', ' ').Replace('\r', ' ');
 
     /// <summary>Whether a sentence names a staging folder (the mac's <c>mentionsStaging</c>).</summary>
     public static bool MentionsStaging(string text)

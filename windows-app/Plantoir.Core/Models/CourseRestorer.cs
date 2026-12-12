@@ -428,7 +428,9 @@ public static class CourseRestorer
                     why = WholeCourseRestoreTrail.DidNotGoAhead.Unreadable;
                 else if (error is SharedMediaProblem { Case: SharedMediaProblemCase.MediaNotPutBack })
                     why = WholeCourseRestoreTrail.DidNotGoAhead.MediaNotPutBack;
-                WholeCourseRestoreTrail.NoteDidNotGoAhead(why, courseCode, backupFileName);
+                // The unpacker's own words, here and nowhere else (#912 W8b, the mac's noteLeftAsItWas 476 to 482).
+                string? unpackerSaid = error.Data[RestoreSwap.UnpackerSaid] as string;
+                WholeCourseRestoreTrail.NoteDidNotGoAhead(why, courseCode, backupFileName, detail: unpackerSaid);
             }
             throw;
         }

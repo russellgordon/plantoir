@@ -1,3 +1,5 @@
+using Plantoir.Core.Scripting;
+
 namespace Plantoir.Core.Models;
 
 /// <summary>
@@ -120,11 +122,11 @@ public static class RestoreWholeCourseWording
     public static string RestoredTitle(string course) => $"{course} is restored";
 
     /// <summary>
-    /// What a restore that worked tells the teacher about what it kept, or
-    /// null when it kept nothing (the mac's
-    /// <c>WholeCourseRestore.sentenceForWhatWasKept</c>, without
-    /// <c>picturesNotPutBack</c>, which #912 owns): <see cref="KeptWhatWasInTheFolder"/>,
-    /// then <see cref="KeptWhatTheArchiveMayNotHold"/>, each after a blank line (<c>joins</c>).
+    /// What a restore that worked tells the teacher about what it kept and
+    /// about the pictures it could not put back, or null when there is
+    /// neither (the mac's <c>WholeCourseRestore.sentenceForWhatWasKept</c>):
+    /// <see cref="KeptWhatWasInTheFolder"/>, then <see cref="KeptWhatTheArchiveMayNotHold"/>,
+    /// then <see cref="PicturesNotPutBack"/> (#912 W8b), each after a blank line (<c>joins</c>).
     /// </summary>
     public static string? WhatWasKept(RestoreSwap.Restored restored, string course)
     {
@@ -133,14 +135,42 @@ public static class RestoreWholeCourseWording
             sentences.Add(KeptWhatWasInTheFolder(course, whole));
         if (restored.KeptWhatTheArchiveMayNotHoldAt is { } some)
             sentences.Add(KeptWhatTheArchiveMayNotHold(course, some));
+        if (restored.PicturesNotPutBack.Count > 0)
+            sentences.Add(PicturesNotPutBack(restored.PicturesNotPutBack));
         return sentences.Count == 0 ? null : string.Join("\n\n", sentences);
     }
 
-    /// <summary>Seam for #912 W8b's tests (the product lands in the next commit).</summary>
-    public static string OnePictureNotPutBack(string picture) => "";
+    /// <summary><c>onePictureNotPutBack</c>: <paramref name="picture"/> is the path inside the Media folder, unquoted.</summary>
+    public static string OnePictureNotPutBack(string picture) =>
+        $"A picture from the backup could not be found, so it was not put back in the Media folder: \"{picture}\".";
 
-    /// <summary>Seam for #912 W8b's tests (the product lands in the next commit).</summary>
-    public static string PicturesNotPutBack(IReadOnlyList<string> paths) => "";
+    /// <summary>
+    /// After a restore some of whose pictures could not be found (the mac's
+    /// <c>picturesNotPutBack(paths:)</c>, 785b-6b): one in the singular
+    /// (<c>onePictureNotPutBack</c>, 785b-5b0), several as <c>picturesNotPutBack</c>,
+    /// each by its path inside the Media folder, quoted, joined as a short
+    /// list is said. <paramref name="paths"/> are as
+    /// <see cref="RestoreSwap.Restored.PicturesNotPutBack"/> holds them, inside the course (<c>Media/…</c>).
+    /// </summary>
+    public static string PicturesNotPutBack(IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 1)
+            return OnePictureNotPutBack(PathInsideMedia(paths[0]));
+        var quotedPictures = new List<string>();
+        foreach (string path in paths)
+            quotedPictures.Add("\"" + PathInsideMedia(path) + "\"");
+        string pictures = MultiDestinationDeployRunner.JoinedWithAnd(quotedPictures);
+        return $"Some pictures from the backup could not be found, so they were not put back in the Media folder: {pictures}.";
+    }
+
+    /// <summary>A path inside the course, as the path inside its Media folder (the mac's <c>pathInsideMedia</c>).</summary>
+    public static string PathInsideMedia(string pathInTheCourse)
+    {
+        const string mediaPrefix = "Media/";
+        return pathInTheCourse.StartsWith(mediaPrefix, StringComparison.Ordinal)
+            ? pathInTheCourse[mediaPrefix.Length..]
+            : pathInTheCourse;
+    }
 
     /// <summary><c>confirmArchived</c>: the whole-course question's last paragraph before "This backup is kept." when the course is archived first.</summary>
     public static string ConfirmArchived =>
