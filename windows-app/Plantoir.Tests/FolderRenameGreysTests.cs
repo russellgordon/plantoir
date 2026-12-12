@@ -190,7 +190,7 @@ public sealed class FolderRenameGreysTests : IDisposable
 
         Assert.Contains("menu.Items.Add(copyPageItem); menu.Items.Add(copyPageNote);", courseMenu);
 
-        int opening = courseMenu.IndexOf("menu.Opening += (_, _) =>", StringComparison.Ordinal);
+        int opening = courseMenu.IndexOf("ReadsAgainWhileOpen(menu, () =>", StringComparison.Ordinal);
         Assert.True(opening >= 0, "the course menu no longer reads its state when it opens");
         string whenItOpens = courseMenu.Substring(opening);
         Assert.Contains("CourseActivity.CopyAPageWaits(folder, course.Code)", whenItOpens);
@@ -379,7 +379,7 @@ public sealed class FolderRenameGreysTests : IDisposable
         Assert.Contains("startOfYearGroup.Add(getReadyItem);", sectionMenu);
         Assert.Contains("startOfYearGroup.Add(undoItem);", sectionMenu);
 
-        int opening = sectionMenu.IndexOf("menu.Opening += (_, _) =>", StringComparison.Ordinal);
+        int opening = sectionMenu.IndexOf("ReadsAgainWhileOpen(menu, () =>", StringComparison.Ordinal);
         Assert.True(opening >= 0, "the section menu no longer reads the group when it opens");
         string whenItOpens = sectionMenu.Substring(opening);
         Assert.Contains("CourseActivity.StartOfYearGroupWaits(folder, course.Code)", whenItOpens);

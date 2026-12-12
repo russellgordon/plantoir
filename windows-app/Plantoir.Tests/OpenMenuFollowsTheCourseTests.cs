@@ -96,6 +96,83 @@ public sealed class OpenMenuFollowsTheCourseTests : IDisposable
         }
     }
 
+    /// <summary>The handler's body after <c>=&gt;</c> at <paramref name="start"/>: a braced block, or one statement up to its <c>;</c>.</summary>
+    private static string BodyAt(string text, int start)
+    {
+        int arrow = text.IndexOf("=>", start, StringComparison.Ordinal);
+        int index = arrow + 2;
+        while (char.IsWhiteSpace(text[index])) index += 1;
+        if (text[index] != '{') return text.Substring(index, text.IndexOf(';', index) - index + 1);
+        int depth = 0;
+        for (int end = index; end < text.Length; end += 1)
+        {
+            if (text[end] == '{') depth += 1;
+            if (text[end] == '}') depth -= 1;
+            if (depth == 0) return text.Substring(index, end - index + 1);
+        }
+        return text.Substring(index);
+    }
+
+    /// <summary>The text of the method that starts with <paramref name="signature"/>, up to its first <c>return menu;</c> or the next method.</summary>
+    private static string Method(string text, string signature, string end)
+    {
+        int start = text.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, signature + " is gone");
+        int stop = text.IndexOf(end, start + signature.Length, StringComparison.Ordinal);
+        Assert.True(stop > start, signature + ": its end was not found");
+        return text.Substring(start, stop - start);
+    }
+
+    /// <summary>B: all six menus that grey for a rename or a deploy read their state through the one helper, and no other Opening handler sets an item's enabling.</summary>
+    [Fact]
+    public void EveryMenuThatGreysForARenameOrADeployReadsAgainWhileOpen()
+    {
+        string sidebar = Source("Plantoir", "Views", "SidebarPane.xaml.cs");
+        string menus = Source("Plantoir", "Views", "SidebarPane.Menus.cs");
+        const string Helper = "ReadsAgainWhileOpen(menu, () =>";
+
+        Assert.Contains(Helper, Method(sidebar, "private MenuFlyout SectionMenu(Course course, int number)", "return menu;"));
+        Assert.Contains(Helper, Method(sidebar, "private MenuFlyout CourseMenu(Course course)", "return menu;"));
+        Assert.Contains(Helper + " restoreItem.IsEnabled = !RestoreWaits(item.CourseCode)", Method(sidebar, "private MenuFlyout BackupMenu(BackupItem item)", "return menu;"));
+        Assert.Contains(Helper + " restoreItem.IsEnabled = !RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode)", Method(sidebar, "private MenuFlyout ArchivedMenu(ArchivedItem item)", "return menu;"));
+        Assert.Contains(Helper + " { int count = list.SelectedItems.Count; restoreItem.IsEnabled = Chosen() is [var one]", sidebar);
+        Assert.Contains(Helper + " { try { removal.IsEnabled", Method(menus, "private void AddRemoval(", "private "));
+
+        foreach (string text in new[] { sidebar, menus })
+        {
+            int at = text.IndexOf("menu.Opening +=", StringComparison.Ordinal);
+            while (at >= 0)
+            {
+                string body = BodyAt(text, at);
+                Assert.True(!body.Contains("IsEnabled") && !body.Contains("Visibility"),
+                    "an Opening handler sets a menu's state outside ReadsAgainWhileOpen: " + body);
+                at = text.IndexOf("menu.Opening +=", at + 1, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    /// <summary>B: the helper reads on Opening, listens to both events only from Opened until Closed, and reads through the dispatcher while the menu is open.</summary>
+    [Fact]
+    public void TheHelperListensOnlyWhileTheMenuIsOpen()
+    {
+        string menus = Source("Plantoir", "Views", "SidebarPane.Menus.cs");
+        string helper = Method(menus, "private void ReadsAgainWhileOpen(MenuFlyout menu, Action readState)", "private ");
+        Assert.Contains("menu.Opening += (_, _) => readState();", helper);
+        Assert.Contains("DispatcherQueue.TryEnqueue(() => { if (menu.IsOpen) readState(); });", helper);
+
+        int opened = helper.IndexOf("menu.Opened +=", StringComparison.Ordinal);
+        int closed = helper.IndexOf("menu.Closed +=", StringComparison.Ordinal);
+        Assert.True(opened >= 0 && closed >= 0, "the helper does not handle both Opened and Closed");
+        string whenOpened = BodyAt(helper, opened);
+        string whenClosed = BodyAt(helper, closed);
+        Assert.Contains("CourseActivity.FolderRenameChanged += Changed;", whenOpened);
+        Assert.Contains("CourseActivity.PublishChanged += Changed;", whenOpened);
+        Assert.Contains("CourseActivity.FolderRenameChanged -= Changed;", whenClosed);
+        Assert.Contains("CourseActivity.PublishChanged -= Changed;", whenClosed);
+        Assert.DoesNotContain("-=", whenOpened);
+        Assert.DoesNotContain("+=", whenClosed);
+    }
+
     /// <summary>B: every window's menu bar follows a deploy beginning or ending, beside the rename's subscription, and lets go on close.</summary>
     [Fact]
     public void EveryWindowsMenuBarFollowsADeploy()
