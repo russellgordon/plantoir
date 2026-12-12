@@ -51,6 +51,8 @@ nonisolated struct SharedMediaStore: Sendable {
         case notASmallBackupName(String)
         case nameAlreadyTaken(String)
         case mediaUnreadable(String)
+        /// A folder inside the course's Media folder that cannot be listed:
+        /// its own ending, never a file's (#912 night-6).
         case mediaFolderUnreadable(String)
         case mediaNameCannotBeKept(String)
         case mediaChangedWhileBeingSaved(String)
@@ -84,7 +86,7 @@ nonisolated struct SharedMediaStore: Sendable {
             case .mediaUnreadable(let path):
                 return SharedMediaWording.withPath(SharedMediaWording.mediaUnreadable, path)
             case .mediaFolderUnreadable(let path):
-                return SharedMediaWording.withPath(SharedMediaWording.mediaUnreadable, path)
+                return SharedMediaWording.withPath(SharedMediaWording.mediaFolderUnreadable, path)
             case .mediaNameCannotBeKept(let path):
                 return SharedMediaWording.withPath(SharedMediaWording.mediaNameCannotBeKept, path)
             case .mediaChangedWhileBeingSaved(let path):
@@ -1504,7 +1506,7 @@ nonisolated struct SharedMediaStore: Sendable {
         folders: inout [SharedMediaList.MediaFolder]
     ) throws {
         guard let names = SharedMediaFiles.names(in: parent, at: sourcePath) else {
-            throw Problem.mediaUnreadable(relativePath)
+            throw Problem.mediaFolderUnreadable(relativePath)
         }
         for name in names {
             if namesLeftOut.contains(name) {
