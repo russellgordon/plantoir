@@ -528,9 +528,10 @@ enum WholeCourseRestore {
         }
     }
 
-    /// What a restore that worked tells the teacher about what it kept, and
-    /// about the pictures it could not put back (785b-6b), or nil when there
-    /// is neither (the fix review's I-b: nothing said where the folder went).
+    /// What a restore that worked tells the teacher about what it kept, or
+    /// nil when it kept nothing (the fix review's I-b: nothing said where the
+    /// folder went). Pictures it could not put back are never in a sentence:
+    /// they are rows of `PicturesMissingReport`'s dialog (#785 pm-3).
     static func sentenceForWhatWasKept(_ restored: RestoreSwap.Restored, courseCode: String) -> String? {
         var sentences: [String] = []
         if let keptAt = restored.keptWhatWasReplacedAt {
@@ -538,9 +539,6 @@ enum WholeCourseRestore {
         }
         if let keptAt = restored.keptWhatTheArchiveMayNotHoldAt {
             sentences.append(RestoreWholeCourseWording.keptWhatTheArchiveMayNotHold(course: courseCode, keptAt: keptAt))
-        }
-        if !restored.picturesNotPutBack.isEmpty {
-            sentences.append(RestoreWholeCourseWording.picturesNotPutBack(paths: restored.picturesNotPutBack))
         }
         if sentences.isEmpty {
             return nil

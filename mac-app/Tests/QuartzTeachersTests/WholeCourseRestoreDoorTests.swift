@@ -636,14 +636,15 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
         XCTAssertTrue(lookSaid.contains(RestoreWholeCourseWording.setAsideFilesKeptCourseUnknown), lookSaid)
     }
 
-    // MARK: - Functions: what the teacher is told (785b-6b)
+    // MARK: - Functions: what the teacher is told (785b-6b, #785 pm-3)
 
     /// Some of a small backup's pictures could not be found: the restore
-    /// goes ahead, and the alert that says the course is restored names
-    /// them by their path inside Media, in the contract's sentence, with no
-    /// word of how pictures are kept and no backup's file name. The trail
-    /// keeps the count only.
-    func testTheRestoredAlertNamesThePicturesNotPutBack() async throws {
+    /// goes ahead, and the teacher sees one dialog (#785 pm-3): Russell's
+    /// title and message, and a table with one row per missing picture, its
+    /// folder inside Media and its name. No sentence the teacher reads names
+    /// a picture, and the backup alert is not shown. The trail keeps the
+    /// count only.
+    func testTheMissingPicturesAreRowsOfTheDialogNeverASentence() async throws {
         let small: SmallBackupFixture = try SmallBackupFixture()
         defer { small.fixture.tearDown() }
         try FileManager.default.removeItem(at: small.store.fileURL(forChecksum: SmallBackupFixture.checksum(SmallBackupFixture.graph)))
@@ -652,15 +653,15 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
 
         await workspace.restoreBackup(try small.item())
 
-        let said: String = try XCTUnwrap(workspace.backupProblem, "the restored alert is shown")
-        XCTAssertEqual(workspace.backupProblemTitle, RestoreWholeCourseWording.restoredTitle(course: "ICS3U"))
-        let wording: [String: Any] = try XCTUnwrap(RestoreWholeCourseContractTests.block()["wording"] as? [String: Any])
-        let template: String = try XCTUnwrap(wording["onePictureNotPutBack"] as? String, "the contract's sentence")
-        let expected: String = template.replacingOccurrences(of: "{PICTURE}", with: "\"unit 2/graph.png\"")
-        XCTAssertTrue(said.contains(expected), said)
-        let mechanism: [String] = ["shared", "store", "checksum", "list", "sweep", "_backup_", ".zip"]
-        for word in mechanism {
-            XCTAssertFalse(said.lowercased().contains(word), "no \(word) in: \(said)")
+        let report: PicturesMissingReport = try XCTUnwrap(workspace.picturesMissingAfterARestore, "the dialog is shown")
+        XCTAssertEqual(report.title, RestoreWholeCourseWording.picturesMissingTitle)
+        XCTAssertEqual(report.message, RestoreWholeCourseWording.picturesMissing)
+        XCTAssertEqual(report.pictures, ["unit 2/graph.png"], "one row, its folder inside Media and its name")
+        XCTAssertNil(report.keptFiles, "nothing was kept")
+        XCTAssertNil(workspace.backupProblem, "one dialog: the backup alert is not shown as well")
+        let read: [String] = [report.title, report.message, workspace.backupProblemTitle, workspace.backupProblem ?? ""]
+        for sentence in read {
+            XCTAssertFalse(sentence.contains("graph"), "a sentence names the picture: \(sentence)")
         }
         XCTAssertEqual(try Data(contentsOf: small.fixture.courseURL.appendingPathComponent("Media/diagram.png")), SmallBackupFixture.diagram)
         let trail: String = small.fixture.trailText()
@@ -669,8 +670,37 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
         XCTAssertFalse(trail.contains("diagram"), "no picture's name on the trail: \(trail)")
     }
 
-    /// A guard: every picture found, so nothing is said about pictures, and
-    /// the restored alert is shown only when something was kept, as before.
+    /// A restore that kept files AND could not find a picture shows one
+    /// dialog (Russell's round 5 Q4): its kept-files paragraph is the kept
+    /// sentence, and the backup alert is not shown as well.
+    func testKeptFilesAndAMissingPictureShowOneDialog() async throws {
+        let small: SmallBackupFixture = try SmallBackupFixture()
+        defer { small.fixture.tearDown() }
+        try FileManager.default.removeItem(at: small.store.fileURL(forChecksum: SmallBackupFixture.checksum(SmallBackupFixture.graph)))
+        try FileManager.default.removeItem(at: small.fixture.courseURL.appendingPathComponent("Media/unit 2/graph.png"))
+        // A folder with no settings: what is in it is kept (I-b).
+        try FileManager.default.removeItem(at: small.fixture.courseURL.appendingPathComponent("course_config.json"))
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: small.fixture)
+
+        await workspace.restoreBackup(try small.item())
+
+        let report: PicturesMissingReport = try XCTUnwrap(workspace.picturesMissingAfterARestore, "the dialog is shown")
+        XCTAssertEqual(report.pictures, ["unit 2/graph.png"])
+        let shelf: URL = small.fixture.coursesDirectoryURL.appendingPathComponent("_backups/ICS3U")
+        var keptName: String = ""
+        for name in try FileManager.default.contentsOfDirectory(atPath: shelf.path) where name.hasPrefix("ICS3U as it was before restoring again ") {
+            keptName = name
+        }
+        XCTAssertFalse(keptName.isEmpty, "what was in the folder is kept")
+        XCTAssertEqual(
+            report.keptFiles,
+            RestoreWholeCourseWording.keptWhatWasInTheFolder(course: "ICS3U", keptAt: "courses/_backups/ICS3U/" + keptName)
+        )
+        XCTAssertNil(workspace.backupProblem, "one dialog: the backup alert is not shown as well")
+    }
+
+    /// A guard: every picture found, so there is no dialog, and the restored
+    /// alert is shown only when something was kept, as before.
     func testAllPicturesPutBackSaysNothingAboutPictures() async throws {
         let small: SmallBackupFixture = try SmallBackupFixture()
         defer { small.fixture.tearDown() }
@@ -679,7 +709,33 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
         await workspace.restoreBackup(try small.item())
 
         XCTAssertNil(workspace.backupProblem, workspace.backupProblem ?? "")
+        XCTAssertNil(workspace.picturesMissingAfterARestore, "every picture was found")
         XCTAssertEqual(try Data(contentsOf: small.fixture.courseURL.appendingPathComponent("Media/unit 2/graph.png")), SmallBackupFixture.graph)
+    }
+
+    /// A guard: a restore that keeps files and finds every picture shows the
+    /// restored alert and its sentence, as before #785 pm-3, and no dialog.
+    func testKeptFilesWithEveryPictureFoundShowTheRestoredAlert() async throws {
+        let small: SmallBackupFixture = try SmallBackupFixture()
+        defer { small.fixture.tearDown() }
+        try FileManager.default.removeItem(at: small.fixture.courseURL.appendingPathComponent("course_config.json"))
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: small.fixture)
+
+        await workspace.restoreBackup(try small.item())
+
+        XCTAssertNil(workspace.picturesMissingAfterARestore, "every picture was found")
+        XCTAssertEqual(workspace.backupProblemTitle, RestoreWholeCourseWording.restoredTitle(course: "ICS3U"))
+        let said: String = try XCTUnwrap(workspace.backupProblem, "the restored alert is shown")
+        XCTAssertTrue(said.hasPrefix("What was in the ICS3U folder before the restore is kept"), said)
+    }
+
+    /// The text Copy List puts on the clipboard: every row's folder inside
+    /// Media and name, one per line, in the table's order.
+    func testTheCopiedListIsEveryRowOnePerLine() {
+        let report: PicturesMissingReport = PicturesMissingReport(
+            picturesInTheCourse: ["Media/a.png", "Media/unit 2/graph.png", "Media/unit 3/x/y.png"], keptFiles: nil
+        )
+        XCTAssertEqual(report.listToCopy, "a.png\nunit 2/graph.png\nunit 3/x/y.png")
     }
 
     /// A file named like a small backup that is not a zip: the alert says

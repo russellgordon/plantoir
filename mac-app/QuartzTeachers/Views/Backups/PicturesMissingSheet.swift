@@ -1,0 +1,87 @@
+import AppKit
+import SwiftUI
+
+/// The dialog after a restore from Backups that could not find some
+/// pictures (#785 pm-3), in the shape of the Section menu's plan sheet
+/// (`SectionVerbSheet`): Russell's title and message, the kept-files
+/// paragraph when the restore also kept files, a read-only table with one
+/// row per missing picture, Copy List at the bottom left and OK, the
+/// default, at the bottom right. No sentence in it names a picture.
+struct PicturesMissingSheet: View {
+
+    // MARK: - Stored properties
+
+    let report: PicturesMissingReport
+
+    /// OK: closes the dialog.
+    let close: () -> Void
+
+    // MARK: - Computed properties
+
+    var body: some View {
+        // The plan sheet's frame (`SectionVerbSheet.body`): the content in
+        // ONE stack under a flexible frame at the top, the buttons under it.
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(report.message)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("picturesMissingMessage")
+                if let keptFiles = report.keptFiles {
+                    Text(keptFiles)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("picturesMissingKeptFiles")
+                }
+                picturesTable
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+            buttons
+        }
+        .padding([.horizontal, .bottom], 20)
+        .sheetTitle(report.title)
+        .frame(minWidth: SectionVerbSheet.width, idealWidth: SectionVerbSheet.width, maxWidth: .infinity)
+        .background(SheetGrowsToItsMinimum(fitsItsContent: false).accessibilityHidden(true))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("picturesMissingSheet")
+        .presentationSizing(.fitted)
+    }
+
+    /// One column, "Picture": each row a picture's folder inside Media and
+    /// its name. No `selection:`: the rows are read, not chosen.
+    var picturesTable: some View {
+        Table(report.rows) {
+            TableColumn(RestoreWholeCourseWording.picturesMissingColumn) { (row: PicturesMissingReport.Row) in
+                Text(row.picture)
+                    .help(row.picture)
+            }
+        }
+        .tableStyle(.bordered(alternatesRowBackgrounds: true))
+        .flexibleTableHeight(ListTableMetrics.height(forRowCount: report.rows.count, showsHeader: true))
+        .accessibilityLabel(Text(RestoreWholeCourseWording.picturesMissingColumn))
+        .accessibilityIdentifier("picturesMissingTable")
+    }
+
+    /// Copy List at the leading edge, before the `Spacer`; OK, the default,
+    /// at the trailing edge. Copy List does not close the dialog.
+    var buttons: some View {
+        HStack {
+            Button(RestoreWholeCourseWording.copyListButton) {
+                PicturesMissingSheet.copy(report.listToCopy)
+            }
+            .accessibilityIdentifier("picturesMissingCopyList")
+            Spacer()
+            Button(AssistWording.menuDoneButton) {
+                close()
+            }
+            .defaultButton(isEnabled: true)
+            .accessibilityIdentifier("picturesMissingOK")
+        }
+    }
+
+    // MARK: - Functions
+
+    /// Puts `text` on the clipboard, as `PlanShareBar` does.
+    static func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+}
