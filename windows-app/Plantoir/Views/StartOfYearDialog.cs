@@ -73,21 +73,35 @@ public static class StartOfYearDialog
         string? said = null;
         StartOfYearRestoreOffer? offer = null;
         bool restoreCourse = false;
-        dialog.PrimaryButtonClick += (_, args) =>
+        dialog.PrimaryButtonClick += async (_, args) =>
         {
             if (offer is null)
             {
                 if (folderMovedMeanwhile()) return;
-                // Go runs inside the handler: safe, because 2a turns every IO
-                // or permission error of Go into an outcome
+                // Go runs off the UI thread under the press's deferral (#912
+                // W13b, the mac's copy off the main actor): its copy can take
+                // a while, and the sheet stays as it is meanwhile, Go greyed
+                // so a second press cannot start a second Go. Safe, because
+                // 2a turns every IO or permission error of Go into an outcome
                 // (AssistWorkspace.PrepareForStartOfYear), so nothing escapes
                 // the handler (2b's review, LOW 3).
-                said = Go(folder, course, section, workspace, proposal, out StartOfYearStoppedPartWay? stop);
-                if (stop is not null)
+                var deferral = args.GetDeferral();
+                dialog.IsPrimaryButtonEnabled = false;
+                try
                 {
-                    offer = new StartOfYearRestoreOffer(stop, () => CourseActivity.IsPublishing(folder, course.Code), folder);
-                    args.Cancel = true;
-                    ShowTheOffer(dialog, offer);
+                    (string? Said, StartOfYearStoppedPartWay? Stop) gone = await Task.Run(() => GoAndSayWhereItStopped(folder, course, section, workspace, proposal));
+                    said = gone.Said;
+                    if (gone.Stop is not null)
+                    {
+                        offer = new StartOfYearRestoreOffer(gone.Stop, () => CourseActivity.IsPublishing(folder, course.Code), folder);
+                        args.Cancel = true;
+                        ShowTheOffer(dialog, offer);
+                    }
+                }
+                finally
+                {
+                    if (offer is null) dialog.IsPrimaryButtonEnabled = true;
+                    deferral.Complete();
                 }
                 return;
             }
@@ -159,6 +173,14 @@ public static class StartOfYearDialog
         // Enter goes to the focused button before the default, so the focus
         // is put on the default itself (it may have been on Cancel).
         if (DialogButtons.TemplatePart(dialog, "PrimaryButton") is Control restore) restore.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary><see cref="Go"/>, with its part-way stop returned beside what to say, so it can run inside <c>Task.Run</c>.</summary>
+    private static (string? Said, StartOfYearStoppedPartWay? Stop) GoAndSayWhereItStopped(string folder, Course course, int section,
+                                                                                         AssistWorkspace workspace, StartOfYearProposal proposal)
+    {
+        string? said = Go(folder, course, section, workspace, proposal, out StartOfYearStoppedPartWay? stop);
+        return (said, stop);
     }
 
     /// <summary>Go itself, with the deploy check: what to say once the sheet has closed, or the part-way stop the sheet offers the restore for.</summary>

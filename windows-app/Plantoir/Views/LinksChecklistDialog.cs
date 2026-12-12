@@ -216,7 +216,9 @@ public sealed class LinksChecklistDialog
         // ONE step (#899 W7b2-8): a press that is refused changed nothing and
         // says so ("Nothing was changed: …"); one left part way says the
         // checklist's part-way sentence. Either is told, never dropped.
-        try { return workspace.PublishAndRemember(sheet).Reply(sheet); }
+        // Off the UI thread (#912 W13b): the press saves the assistant's copy
+        // of the course first, which can take a while.
+        try { return await Task.Run(() => workspace.PublishAndRemember(sheet).Reply(sheet)); }
         catch (AssistRefusal refusal) { return refusal.ForTheTeacher; }
     }
 
