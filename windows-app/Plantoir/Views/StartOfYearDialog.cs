@@ -73,6 +73,12 @@ public static class StartOfYearDialog
         string? said = null;
         StartOfYearRestoreOffer? offer = null;
         bool restoreCourse = false;
+        // While Go runs, the sheet stays up with its Cancel greyed (#912 W14,
+        // the mac's .working stage: Cancel .disabled(true)), so Go's result,
+        // or its part-way offer, is always shown. Escape asks to close too, so
+        // it is held here while Go runs, as a greyed Cancel is on the mac.
+        bool goIsRunning = false;
+        dialog.Closing += (_, args) => { if (goIsRunning) args.Cancel = true; };
         dialog.PrimaryButtonClick += async (_, args) =>
         {
             if (offer is null)
@@ -87,6 +93,8 @@ public static class StartOfYearDialog
                 // the handler (2b's review, LOW 3).
                 var deferral = args.GetDeferral();
                 dialog.IsPrimaryButtonEnabled = false;
+                goIsRunning = true;
+                CancelIsEnabled(dialog, false);
                 try
                 {
                     (string? Said, StartOfYearStoppedPartWay? Stop) gone = await Task.Run(() => GoAndSayWhereItStopped(folder, course, section, workspace, proposal));
@@ -100,6 +108,8 @@ public static class StartOfYearDialog
                 }
                 finally
                 {
+                    goIsRunning = false;
+                    CancelIsEnabled(dialog, true);
                     if (offer is null) dialog.IsPrimaryButtonEnabled = true;
                     deferral.Complete();
                 }
@@ -173,6 +183,16 @@ public static class StartOfYearDialog
         // Enter goes to the focused button before the default, so the focus
         // is put on the default itself (it may have been on Cancel).
         if (DialogButtons.TemplatePart(dialog, "PrimaryButton") is Control restore) restore.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>
+    /// The sheet's Cancel (WinUI's Close button, which becomes Leave As It Is
+    /// on the offer) in its standard enabled or disabled state: the mac greys
+    /// Cancel while Go runs (<c>StartOfYearSheet.swift</c>, <c>.working</c>).
+    /// </summary>
+    private static void CancelIsEnabled(ContentDialog dialog, bool enabled)
+    {
+        if (DialogButtons.TemplatePart(dialog, "CloseButton") is Control close) close.IsEnabled = enabled;
     }
 
     /// <summary><see cref="Go"/>, with its part-way stop returned beside what to say, so it can run inside <c>Task.Run</c>.</summary>
