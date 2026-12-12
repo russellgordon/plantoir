@@ -1216,9 +1216,27 @@ public static class RestoreSwap
         {
             using var archive = ZipFile.OpenRead(zipPath);
             int count = 0;
+            PictureNamesWindowsAllows pictureNames = new();
+            string? courseFolderInTheZip = null;
             foreach (var entry in archive.Entries)
             {
-                string target = Path.GetFullPath(Path.Combine(root, entry.FullName));
+                // A picture or folder inside the course's Media whose name Windows does not allow lands
+                // under a name it does, before the path is read (#912 night-4w); every other entry is as written.
+                string entryName = entry.FullName.Replace('\\', '/');
+                int firstSlash = entryName.IndexOf('/');
+                if (firstSlash > 0)
+                {
+                    string courseFolderName = entryName.Substring(0, firstSlash);
+                    string pathInCourse = entryName.Substring(firstSlash + 1);
+                    string landed = pictureNames.Landed(pathInCourse, Path.Combine(root, courseFolderName),
+                        isFolder: entryName.EndsWith('/'));
+                    if (!landed.Equals(pathInCourse, StringComparison.Ordinal))
+                    {
+                        entryName = courseFolderName + "/" + landed + (entryName.EndsWith('/') ? "/" : "");
+                        courseFolderInTheZip = courseFolderName;
+                    }
+                }
+                string target = Path.GetFullPath(Path.Combine(root, entryName));
                 if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
                     throw new IOException("an entry would land outside the folder it is unpacked into");
                 if (entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\'))
@@ -1232,6 +1250,10 @@ public static class RestoreSwap
                 }
                 count++;
                 unpackedAnEntry?.Invoke(count);
+            }
+            if (courseFolderInTheZip is not null)
+            {
+                pictureNames.ChangeThePagesAndNote(Path.Combine(root, courseFolderInTheZip), courseCode);
             }
         }
         catch (Exception error)

@@ -157,6 +157,38 @@ public static class FolderPathRewriter
         return ReplacedOutside(MarkdownLink, result, match => Replaced(match, oldName, newName, Style.Markdown));
     }
 
+    /// <summary>
+    /// Every link in <paramref name="text"/> whose LAST segment (the file's own
+    /// name, alone or after a path) is <paramref name="oldName"/>, pointed at
+    /// <paramref name="newName"/>: the same three passes and the same spelling
+    /// rule as <see cref="Rewritten"/>, for a file renamed rather than a folder
+    /// (#912 night-4w, a picture renamed on a restore on Windows).
+    /// </summary>
+    public static string RewrittenFileName(string text, string oldName, string newName)
+    {
+        if (string.IsNullOrEmpty(text)) return text;
+        if (string.IsNullOrWhiteSpace(oldName) || string.IsNullOrWhiteSpace(newName)) return text;
+        if (oldName.Equals(newName, StringComparison.Ordinal)) return text;
+
+        string result = ReplacedOutside(WikiLink, text, match => ReplacedFileName(match, oldName, newName, Style.Wiki));
+        result = ReplacedOutside(AngleLink, result, match => ReplacedFileName(match, oldName, newName, Style.Angle));
+        return ReplacedOutside(MarkdownLink, result, match => ReplacedFileName(match, oldName, newName, Style.Markdown));
+    }
+
+    private static string ReplacedFileName(Match match, string oldName, string newName, Style style)
+    {
+        string opening = match.Groups[1].Value;
+        string target = match.Groups[2].Value;
+        var segments = new List<string>(target.Split('/'));
+        int last = segments.Count - 1;
+        if (!SegmentIs(segments[last], oldName)) return match.Value;
+        // A name with a colon ("graph: unit 2.png") reads as a URL scheme; a
+        // target that is the old name and nothing else is the file itself.
+        if (last > 0 && PointsOutsideTheCourse(target)) return match.Value;
+        segments[last] = Spelled(newName, wasEncoded: WasEncoded(segments[last]), style);
+        return opening + string.Join("/", segments);
+    }
+
     private static string ReplacedOutside(Regex pattern, string text, Func<Match, string> replacement)
     {
         var builder = new StringBuilder();
