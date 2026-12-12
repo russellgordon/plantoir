@@ -2874,7 +2874,7 @@ public sealed partial class SidebarPane : UserControl
         {
             var obsidianDialog = new ContentDialog
             {
-                Title = $"{course.Code} is open in Obsidian",
+                Title = CourseRenamer.ObsidianHoldTitle(course.Code),
                 Content = $"Renaming moves the course folder, so Obsidian needs to close and reopen with the new course code {newNormalized}.",
                 PrimaryButtonText = "Close Obsidian and Rename",
                 CloseButtonText = "Cancel",

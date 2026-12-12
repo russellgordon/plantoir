@@ -50,7 +50,7 @@ public static class CourseRenamer
     }
 
     /// <summary>The title of the rename's Obsidian question (the Mac's <c>obsidianHoldTitle</c>; contract <c>undo.wording.undoObsidianHoldTitle</c>).</summary>
-    public static string ObsidianHoldTitle(string course) => $"{course} is open in Obsidian";
+    public static string ObsidianHoldTitle(string course) => $"{course} is open in Obsidian.";
 
     public static string ObsidianQuestion(int openVaultCount)
     {

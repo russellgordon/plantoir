@@ -3068,7 +3068,7 @@ private struct CourseRenameAlerts: ViewModifier {
             // Obsidian is closed first. Two buttons on purpose: there is no
             // third answer that leaves Obsidian showing the truth.
             .alert(
-                "\(workspace.obsidianRenameRequest?.course.code ?? "") is open in Obsidian",
+                CourseRenamer.obsidianHoldTitle(course: workspace.obsidianRenameRequest?.course.code ?? ""),
                 isPresented: obsidianRenameRequestIsPresented,
                 presenting: workspace.obsidianRenameRequest
             ) { request in
