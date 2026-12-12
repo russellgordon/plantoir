@@ -482,7 +482,6 @@ internal static class NamedGapLedger
     private const string Reason903 = "setting up Claude Code, Codex or GitHub Copilot from Settings (the mac's #855) is #903's piece of v2.0.0; Windows has no set-up yet, so none can be under way, recorded or quit through";
     private const string Reason903SetUpItem = "a Fix with… button dimmed because its assistant is missing names Settings ▸ Other Assistants in its second sentence (the mac's #990), the page Revise With ▸ Set Up an Assistant… opens; that page and the set-up behind it are #903's piece of v2.0.0, so until it lands Windows says the first sentence alone rather than send a teacher looking for a page that is not there";
 
-
     // The fourth hold (2026-11-14): the mac's fourteen pieces merged at cadd8eb11.
     private const string Reason920 = "the invented sample names on the surname and website-address sheets (the mac's #891) are #920's piece of v2.0.0, with the colour pickers and the switch; until it lands Windows' sheets carry the older example names, which name nothing a teacher acts on";
     private const string Reason921 = "Settings ▸ Deploying, the tokens checked before they are saved and the Cloudflare token's end date (the mac's #696), are #921's piece of v2.0.0; until it lands Windows shows no end date and warns of none, so its older words for the TTL step are the true ones, and it records, says and explains none of the pane's events, problems or refusals";

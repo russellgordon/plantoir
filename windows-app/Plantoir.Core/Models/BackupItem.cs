@@ -224,9 +224,10 @@ public sealed record BackupItem(string CourseCode, DateTime BackedUpAt, string F
         // after its time — the mac's CourseArchiver.unusedBackupName (#489,
         // mac #457 batch B; course-management.json → zipNames). Read past it
         // as the same moment, and nothing else: "-1" and "-x" leave the whole
-        // name unrecognised. This app's own writer still WAITS for the next
-        // second instead (#187); it reads the mac's form so a copy the mac
-        // made is listed, restored and counted here.
+        // name unrecognised. This app's small copies take the same counter
+        // (CourseArchiver.UnusedBackupName, #912 W13a); only the zips
+        // CourseArchiver.Archive writes, Back Up Now's whole copy among them,
+        // still WAIT for the next second (#187).
         string timePiece = pieces[1];
         int dash = timePiece.IndexOf('-');
         if (dash >= 0)

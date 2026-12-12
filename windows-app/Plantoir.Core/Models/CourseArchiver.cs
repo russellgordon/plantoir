@@ -441,14 +441,15 @@ public static class CourseArchiver
         // it every time. Without this the second backup throws, which (because
         // no backup means no edits) turns a routine sequence into a refusal.
         //
-        // On a collision, WAIT for the next second and stamp again (#187). This
-        // used to append "-2", "-3"… to the name, which neither reader parses —
-        // so the second backup was invisible in the Backups list, uncounted by
-        // pruning, and (on the mac, which reads the same folder) invisible
-        // there too. Rejected: teaching both readers a "-N" suffix (the MAC's
-        // reader would then hide a zip Windows wrote until it learned it too),
-        // and a millisecond stamp (it changes the frozen zipNames format). The
-        // cost is at most a second's wait, only when two land in one second.
+        // On a collision, WAIT for the next second and stamp again (#187). When
+        // this was written, a "-2", "-3"… on the name was read by neither
+        // reader, so such a backup was invisible in the Backups list and
+        // uncounted by pruning. Both readers read it now (BackupItem.From,
+        // #489), and every small copy takes it (UnusedBackupName, #912 W13a);
+        // the zips written here, Back Up Now's whole copy among them, still
+        // wait. Rejected: a millisecond stamp (it changes the frozen zipNames
+        // format). The cost is at most a second's wait, only when two land in
+        // one second.
         string archivePath = Path.Combine(backupsDir, TimestampedName(prefix, DateTime.Now, suffix));
         for (int attempt = 0; File.Exists(archivePath) && attempt < 3; attempt++)
         {

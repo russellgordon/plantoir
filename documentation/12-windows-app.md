@@ -2798,121 +2798,140 @@ reads `help/`, passed in 9 s.
 
 The mac built #785's second part, 785b, in fifteen pieces on 2026-12-06 and
 2026-12-07 (the account is `documentation/09-mac-app.md` → "785b, as built").
-What Windows owes from each, in the order of the running order's table "What
-Windows (#912) copies from each", copied from each piece's notes
-(`windows-app/notes/785b-*.md`, heading "For documentation 12"), with the
-contract key that carries it. The rule they all serve: a small backup looks,
-sorts and restores as a whole one, and no word of how pictures are kept
-reaches a teacher.
+Windows built its half as #912, in rows W1 to W14 (2026-12-08 to
+2026-12-12, branch `integration/912-n12`; notes
+`windows-app/notes/912-w*.md`, each with a heading "For documentation 12").
+Below, each mac piece in the order of the running order's table "What
+Windows (#912) copies from each", with the contract key that carries it and
+what Windows now does. The rule they all serve: a small backup looks, sorts
+and restores as a whole one, and no word of how pictures are kept reaches a
+teacher. The store's code is in `Plantoir.Core/SharedMedia/`.
 
-- **785b-1** (`backups.sharedMedia.sweepCases`, two new rows, and
-  `expectFirstSeenHoursAgo`): Windows' sweep (owed item 6) gets the same one
-  function (a recorded first sight later than now is now, in both the
-  far-future list path and the other-computer path) and the two rows as data;
-  its contract runner must read `expectFirstSeenHoursAgo` (list index name to
-  hours before now, 0 meaning now, compared exactly). No `NamedGapLedger.cs`
-  row: no Windows test reads `sweepCases` today.
+- **785b-1** (`backups.sharedMedia.sweepCases`, and
+  `expectFirstSeenHoursAgo`): Windows' sweep decision is
+  `SharedMediaSweepRule.Decide`, pure, a copy of the mac's rule, with the same
+  one function for a first sight recorded later than now (`FirstSight`). All
+  38 `sweepCases` run in `SharedMediaSweepRuleContractTests`, which reads
+  `expectFirstSeenHoursAgo` (W1).
 - **785b-2** (`backups.sharedMedia.writeRule`; `file-formats.json` →
-  `sharedMediaStore`): #912's writer (owed items 3, 10, 11) walks the Media
+  `sharedMediaStore`): `SharedMediaStore.WriteSmallBackup` walks the Media
   folder first and refuses before the store, its folders or the course's
-  backups folder are touched: a file or folder whose path the list's own path
-  rule refuses (a backslash in a name) is refused naming that path, and more
-  than 200,000 entries is refused, both before anything is copied. The
-  restore's search of a course's current Media does not apply the name rule.
-  No Windows test reads `writeRule`.
-- **785b-3** (`backups.sharedMedia.wording`): Windows shows the store's
-  sentences by key, never retyped. `{CODE}` and `{WHEN}` are what the Backups
-  list shows for the backup, never a file name; no sentence carries a
-  program's or the system's own error text, which goes to the trail as
-  `backup could not be saved`. Windows owes that event (held by name in
-  `NamedGapLedger.cs`, #912).
+  backups folder are touched: a name the list's own path rule refuses is
+  refused naming that path, and more than 200,000 entries is refused. The
+  walk reads what Windows' whole zip holds, by the one predicate
+  `CourseArchiver.IsLeftOutOfArchives`, so folder links are left out as the
+  whole zip leaves them out. The store's lock is `LockFileEx` on
+  `.shared-media\.lock`, because a folder cannot be locked on Windows
+  (error 87, measured): shared and waiting for a backup or a restore,
+  exclusive and without waiting for a sweep. The backup is written in the
+  mac's steps 0 to 7, and the zip is read back before it gets its name (W4,
+  W5).
+- **785b-3** (`backups.sharedMedia.wording`): every sentence the store can
+  show is a `wording` template in `SharedMediaWording`, filled with what the
+  Backups list shows for the backup, never a file name; `SharedMediaProblem`
+  carries the mac's cases, its `Message` built only from the templates. A
+  program's or the system's own words travel in
+  `SharedMediaProblem.ProgramWords`, for the trail only, as
+  `backup could not be saved` (W3, W13a).
 - **785b-4** (`backups.sharedMedia.smallWhenMadeBy`, `nameCases`;
-  `zipNames`): Windows' backup door names why each copy is made (the pressed
-  Back Up, before an action, the assistant, a menu), and only the pressed
-  Back Up stays whole; the copies before an action keep the teacher's name
-  form and words ("made by you", never pruned). The setup wizard's own
-  `<time>.zip` stays whole. `keepForUndo` throws one case,
-  `couldNotKeepForUndo`; `codeNotRead`/`whenNotRead` fill `{CODE}`/`{WHEN}`
-  for a name that does not read.
-- **785b-5a-1** (`backups.sharedMedia.nameCases` → `listedAs`): owed item 1
-  closes on this rule: `BackupItem.From` lists a small name as its whole twin
-  (the name without `_shared-media`, read as today), `IsSmall` from the name,
-  once Windows writes, restores and sweeps the store. Held by #912's existing
-  reason in `NamedGapLedger.cs` until then.
+  `zipNames`): every caller of `CourseArchiver.BackUpCourse` names a
+  `BackupOccasion` (`TeacherPressedBackUp`, `BeforeAnAction`,
+  `Assistant(n)`, `Menu(n, inMenu)`), with no default; the occasion alone
+  chooses the maker. Only Back Up Now says `TeacherPressedBackUp`; the start
+  of the year from the app, the unit word rename and Copy a Page say
+  `BeforeAnAction`, whose copy is named, described and kept as a pressed
+  Back Up ("made by you", never pruned) (W12).
+- **785b-5a-1** (`backups.sharedMedia.nameCases` → `listedAs`):
+  `BackupItem.From` lists, sorts and prunes a small backup as its whole twin.
+  `BackupItem.NameAsShown` is the one place the `_shared-media` ending comes
+  off; `FilePath` keeps the real name for restore, reveal, delete and the
+  trail. `IsSmall` is read from the name by code only, and nothing a teacher
+  sees differs. v1.9.3's parser still lists no small name, so an older copy
+  never shows or prunes one (W11a).
 - **785b-5a-2** (`backups.sharedMedia.shownNameCases`): Windows' sentences
-  that name a backup's file fill it with the name the cases give (the small
-  ending off; a whole name unchanged); the trail keeps the real name.
+  that name a backup's file go through `BackupItem.NameAsShown` inside each
+  builder (the assistant's, the section restore's, the start of the year's,
+  the class changes' and Copy a Page's); the trail keeps the real name
+  (W11b).
 - **785b-5b** (`backups.mediaIsAlwaysIncluded`, `backups.sharedMedia.note`;
-  `couldNotSave`): owed items 3 and 11: Windows' backup door writes every copy
-  but the pressed Back Up small, off the UI thread, with the same name rule
-  (maker's piece, then `_shared-media`, the `-2` counter before both); a
-  refused one publishes nothing and is handled by each action as a failed
-  copy is today; no whole-zip fall-back. A failed pressed Back Up Now says
-  `backupCouldNotBeSavedTitle` over `backupCouldNotBeSaved` for a plain
-  failure (MP3; W9's `CourseArchiver.AlertForAFailedBackUpNow`), the
-  program's words to the trail.
+  `couldNotSave`): every copy Plantoir saves on its own is a small backup
+  (`BackupOccasion.KeepsPicturesOnce` is false only for
+  `TeacherPressedBackUp`). `CourseArchiver.BackupName` names it (maker's
+  piece, then `_shared-media`, a same-second `-2` counter after the time)
+  and `SharedMediaStore.WriteSmallBackup` writes it. A refused copy throws
+  the store's `SharedMediaProblem`, publishes nothing, and is met by each
+  action as a failed copy is (the start of the year not done, the unit word
+  and the assistant's and menus' writes refused with the store's sentence,
+  Copy a Page refused); there is no whole-zip fall-back. Every app path to
+  `BackUpCourse` runs off the UI thread. Back Up Now's whole zip is
+  unchanged; a failed Back Up Now says `backupCouldNotBeSavedTitle` over
+  `backupCouldNotBeSaved` for a plain failure
+  (`CourseArchiver.AlertForAFailedBackUpNow`), the program's words to the
+  trail (W9, W13a, W13b).
 - **785b-5b0** (`backups.restoreWholeCourse.wording.onePictureNotPutBack`):
-  its notes have no "For documentation 12" heading; their "For #912
-  (Windows)" says: NTFS has no `uchg`; Windows' reference lock is the
-  read-only attribute (`Plantoir.Core/Models/ReferenceLock.cs`). Its store,
-  when built, must leave every copy it makes without that attribute, whatever
-  the source carried, and match its own whole-zip restore; whether its copy
-  call carries the attribute is to be measured there.
+  NTFS has no `uchg`. The store's copy streams the bytes into a new file
+  (not `File.Copy`, which carries the read-only attribute), so no copy it
+  makes, either way, carries the source's attributes; a reference course's
+  Windows lock is a deny entry (`ReferenceLock.cs`), which a new file never
+  takes from its source (W4, W6).
 - **785b-6a** (`backups.sharedMedia.restoreRule`,
-  `backups.restoreWholeCourse.faultCases`): owed item 5: Windows' whole-course
-  restore puts a small backup's Media back in staging before the swap, under
-  the store's lock to the end; none found refuses with nothing changed
-  (`mediaNotPutBack`, by the marker guard, no second refusal path); some
-  missing goes ahead and the paths (inside Media) reach the caller for 6b's
-  sentence; `restoreRule` says "goes ahead, told afterwards".
+  `backups.restoreWholeCourse.faultCases`): a whole-course restore of a small
+  backup decides everything under the store's shared lock
+  (`SharedMediaStore.BeginRestore`) and fills the unpacked copy's Media
+  (`SharedMediaRestore.Fill`) before the `swapping` record, holding the lock
+  until the restore returns or throws. None found refuses with
+  `mediaNotPutBack` and nothing changed, by the marker guard
+  (`RefuseUnlessItsMediaWasPutBack`); some missing goes ahead. A picture
+  whose copy fails or does not match is counted missing. `backup Media not
+  found` gives a count, never a picture's name (W6, W8a).
 - **785b-6b** (`backups.restoreWholeCourse.wording.picturesNotPutBack`,
-  `reasonCases`): Windows' whole-course restore says `picturesNotPutBack` in
-  its restored alert after the kept-folder sentences, `{PICTURES}` each path
-  inside Media in double quotes joined "a", "b" and "c" (owed item 5). The
-  `reasonCases` row "the unpacker's own words, which name the backup's file,
-  are not shown": Windows' unpacker words go to the trail. Restore… and
-  Restore Section N say `backupCouldNotBeOpenedTitle` over
-  `backupCouldNotBeOpened` for such a backup (MP2; W9's
-  `RestoreWholeCourseWording.AlertForARefusedRestore`); the assistant window
-  and an Archived section keep the fixed reason ("it is damaged or
-  incomplete").
+  `reasonCases`): the restored alert ends with `onePictureNotPutBack` or
+  `picturesNotPutBack`, each path inside Media in double quotes, joined "a",
+  "b" and "c". Every unpack goes through `RestoreSwap.WhatAFailedUnpackSays`;
+  the unpacker's words go only to the trail. Restore… and Restore Section N
+  say `backupCouldNotBeOpenedTitle` over `backupCouldNotBeOpened` for a
+  backup that will not unpack
+  (`RestoreWholeCourseWording.AlertForARefusedRestore`) (W8b, W9).
 - **785b-6c** (6b's `reasonCases` row; no new key): Windows' section
-  restores (`CourseRestorer`, the assistant window's and the menu's) read a
-  small backup as its whole twin, with no Media step: the marker at the zip's
-  root is neither a section nor the settings. The unpacker's words never
-  reach the teacher.
-- **785b-6d** (`backups.sharedMedia.restoreRule`): Windows' reference import
-  (#823) and reference replace (#826), with its settle of an unfinished
-  replace, read a small backup by the same rule as a restore: one store per
-  working folder, the `courses` folder three levels above the zip. Import
-  puts the pictures back into the opened course (none found: refused with
-  `mediaNotPutBack`, nothing brought in; some missing: goes ahead, trail count
-  only). The replace's check and the settle count a listed picture as in the
-  backup only when the store holds it, checked against its checksum.
+  restores (Restore Section N, the assistant window's Restore Section N…,
+  and the offer's facts) read a small backup as its whole twin, with no
+  Media step and no call to the store. The marker `.plantoir-backup.json` at
+  the zip's root is neither a section, nor the settings, nor the course
+  folder (W10).
+- **785b-6d** (`backups.sharedMedia.restoreRule`): nothing to build yet.
+  Windows imports no zip for reference (#823) and replaces no reference
+  course (#826); those pieces read a small backup by this rule when they
+  come (W10).
 - **785b-7** (`importing.wording.courseSectionsAndPages`;
   `replacing.wording.beingReplacedValue`): built on Windows by its piece
   `2026-12-07-windows-no-backup-shows-a-size` (notes
   `windows-app/notes/785b-7-windows-no-backup-shows-a-size.md`): no backup
-  size anywhere, Import for Reference's rows say `courseSectionsAndPages`, and
-  the contract's `backups.sizeCases`, the two `backupSizeCouldNotBeRead` keys,
-  `courseSummary` and `copiedSoFar` are gone ("Backups: no size shown, and
-  deleting several" below). `replacing.wording.beingReplacedValue`
-  ("{sections}, {pages}") reaches Windows with #826.
-- **785b-8** (`backups.sharedMedia.sweepRunsWhen`): owed item 2: never delete
-  under `.shared-media/` except through the sweep. Start the sweep once after
-  a delete (one backup or several: one sweep for the whole delete, after every
-  zip is gone), once after each pruning, and once when a window opens a
-  working folder; off the UI thread, never awaited by the door, never waiting
-  for the lock (a busy store deletes nothing). Trail: no line for a busy
-  store; other kept-everything reasons once per line of text per run (two
-  reasons that share a sentence write it once);
-  removals every time; nothing for a sweep with nothing to do.
+  size anywhere ("Backups: no size shown, and deleting several" below).
+  `replacing.wording.beingReplacedValue` ("{sections}, {pages}") reaches
+  Windows with #826.
+- **785b-8** (`backups.sharedMedia.sweepRunsWhen`): a picture leaves
+  `courses\_backups\.shared-media\` only by `SharedMediaStore.Sweep()`, the
+  mac's sweep line for line. `SharedMediaSweeping.Start` starts it at three
+  doors (a delete of one or several backups, once for the whole delete; each
+  pruning; a window opening a working folder), on a thread-pool thread,
+  never awaited, never waiting for the lock (a busy store deletes nothing).
+  Nothing else on Windows deletes in the store. The sweep writes `shared
+  backup Media swept` itself: the counts when pictures or leftovers went,
+  nothing for a busy store, another kept reason once per line of text per
+  run. Undo's seam (`KeepForUndo`, `ReleaseForUndo`, `IsUsableStepId`) is the
+  mac's #899 seam, built and not yet called: the Undo of Delete Backup
+  (#899's Windows W9) is to call `KeepForUndo` at the place marked in
+  `BackupDeleter.Delete`, before the zip leaves (W7a, W7b, W14).
 - **785b-9** (`backups.sharedMedia.rejected`, which no test reads): Help's
   Backups page names no mechanism and no size, and says, in one sentence, to
   make a backup with Back Up Now to take a course to another computer or
   working folder (Russell, 2026-12-07). Windows' Help says the same when its
   `{{windows}}` runs are written (`help/README.md` item 7);
   `help/tests/test_backups_page_names_no_mechanism.py` runs on Windows too.
+
+The four trail events (`backup kept its Media files once`, `shared backup
+Media swept`, `backup Media not found`, `backup could not be saved`) are in
+`ActivityTrail.Event`, and every #912 row has left `NamedGapLedger.cs`.
 
 ### After the mac's fourteen pieces: held by name a fourth time (2026-11-14)
 
@@ -7327,16 +7346,19 @@ and whether the course that came back is kept for reference, read from its
 restored settings. The line says what Windows did, never the mac's flow
 (plan review L5). `CourseBackupTests.AWholeCourseRestoreSaysWhatCameBackAndFromWhere`.
 
-**Small backups that keep each Media file once (#785) are not built here
-yet.** The mac's store, its format and its rules are 09 → "Small backups:
-each Media file kept once (#785)", `contracts/file-formats.json` →
+**Small backups that keep each Media file once (#912, the Windows half of the
+mac's #785).** The mac's store, its format and its rules are 09 → "Small
+backups: each Media file kept once (#785)", `contracts/file-formats.json` →
 `sharedMediaStore` and `course-management.json` → `backups.sharedMedia`.
-Until Windows writes, restores AND sweeps that store, `BackupItem.From` must
-go on reading every `_shared-media` name as no backup at all (it does today:
-a fourth `_` piece is refused), so a Windows build never lists a small backup
-it cannot restore. Nothing on Windows may delete files under
-`courses/_backups/.shared-media/`, including when it removes a course's
-backups folder: the mac's sweep removes what nothing needs.
+Windows writes, restores and sweeps the same store (`Plantoir.Core/SharedMedia/`).
+Every copy Plantoir saves on its own is small; Back Up Now's copy stays whole.
+`BackupItem.From` lists a small backup as its whole twin, so the Backups list
+shows it as it shows a whole one, and a whole-course restore puts its pictures
+back before anything moves. Nothing on Windows deletes files under
+`courses\_backups\.shared-media\` but `SharedMediaStore.Sweep()`, which
+`SharedMediaSweeping.Start` runs after a delete of backups, after each pruning
+and when a window opens a working folder. The account, piece by piece, is
+"For #912: what the mac's 785b brought" above.
 
 ### The scheduled-publish toast (#324)
 
