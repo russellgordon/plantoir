@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json.Nodes;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
@@ -28,7 +26,7 @@ public class PicturesMissingDialogUiTests
         JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "contracts", "course-management.json")))!
             ["backups"]!["restoreWholeCourse"]!["wording"]!.AsObject();
 
-    /// <summary>The course with two pictures, backed up as Back Up Now does (small); then the graph is taken from the store and the course.</summary>
+    /// <summary>The course with two pictures, backed up small, whole; then the graph is taken from the store and the course.</summary>
     private static DrivenApp Launch(out Func<string> backupName)
     {
         string name = "";
@@ -40,11 +38,15 @@ public class PicturesMissingDialogUiTests
             Directory.CreateDirectory(Path.Combine(course, "Media", "unit 2"));
             File.WriteAllText(Path.Combine(course, "Media", "diagram.png"), "diagram\n");
             File.WriteAllText(Path.Combine(course, "Media", "unit 2", "graph.png"), "graph\n");
-            var found = Workspace.DiscoverCourses(Path.GetDirectoryName(courses)!).First(each => each.Code == Code);
-            name = Path.GetFileName(CourseArchiver.BackUpCourse(found, courses, new BackupOccasion.TeacherPressedBackUp()));
-            string checksum = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("graph\n"))).ToLowerInvariant();
+            // A small backup of the whole course (no section in its name), as an automatic backup writes one.
+            name = Code + "_backup_2026-12-12_201500" + SharedMediaNames.SmallBackupEnding + ".zip";
             var store = new SharedMediaStore(courses);
-            File.Delete(Path.Combine(store.StoreFolder, SharedMediaNames.StoreFileOf(checksum).Replace('/', Path.DirectorySeparatorChar)));
+            SharedMediaStore.Written written = store.WriteSmallBackup(course, Code, name);
+            foreach (SharedMediaList.MediaFile file in written.List.Media)
+            {
+                if (file.Path != "Media/unit 2/graph.png") continue;
+                File.Delete(Path.Combine(store.StoreFolder, SharedMediaNames.StoreFileOf(file.Sha256).Replace('/', Path.DirectorySeparatorChar)));
+            }
             File.Delete(Path.Combine(course, "Media", "unit 2", "graph.png"));
         });
     }
