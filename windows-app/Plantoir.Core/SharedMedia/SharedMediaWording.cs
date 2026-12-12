@@ -59,7 +59,9 @@ public static class SharedMediaWording
     /// blank line between. <c>{NAME}</c> is the held file's own name, <c>{CODE}</c> the course.
     /// </summary>
     public const string BackUpNowHeldByAnotherProgram =
-        "";
+        "\u201C{NAME}\u201D is open in another program, so Plantoir could not back up {CODE}.\n\n"
+        + "Nothing in {CODE} has changed.\n\n"
+        + "Close \u201C{NAME}\u201D, then choose Try Again.";
 
     public const string BackupFolderUnreadable =
         "A folder the backup needs could not be opened, so no backup was saved. Try again.";
