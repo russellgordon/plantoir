@@ -1594,15 +1594,19 @@ def _copy_contents_into_empty_folder(src: Path, dest: Path) -> None:
 
 
 def _copy_example_course(src: Path, dest: Path, dest_code: str,
-                         into_existing_empty_folder: bool = False) -> bool:
+                         into_existing_empty_folder: bool = False,
+                         shown_dest=None) -> bool:
     """
     Copy the example course, then make its configuration agree with the folder
     it now lives in. Without the rewrite, a course installed under an alternate
     code still calls itself EXC2O everywhere the config is read.
 
     With into_existing_empty_folder, dest is the app's empty staging folder
-    and the course's contents are copied into it (#899, U4c).
+    and the course's contents are copied into it (#899, U4c); shown_dest is
+    then the place it will land, which the lines a teacher reads name.
     """
+    if shown_dest is None:
+        shown_dest = dest
     try:
         if into_existing_empty_folder:
             _copy_contents_into_empty_folder(src, dest)
@@ -1618,7 +1622,7 @@ def _copy_example_course(src: Path, dest: Path, dest_code: str,
     # The interactive wizard seeds .obsidian into every course it builds;
     # the example course must arrive equally ready to open as a vault.
     try:
-        copy_obsidian_defaults(dest)
+        copy_obsidian_defaults(dest, shown_course_dir=shown_dest)
     except Exception as e:
         print(f"⚠️  Unable to install Obsidian defaults: {e}")
 
@@ -1635,7 +1639,7 @@ def _copy_example_course(src: Path, dest: Path, dest_code: str,
         except Exception as e:
             print(f"⚠️ Could not update course_config.json with the new code: {e}")
 
-    print(f"✅ Example Course installed to: {dest}")
+    print(f"✅ Example Course installed to: {shown_dest}")
     return True
 
 
@@ -1669,7 +1673,8 @@ def install_example_course_noninteractive(courses_root: Path, staging_folder=Non
 
     if staged_folder is not None:
         copied = _copy_example_course(source, staged_folder, dest_code,
-                                      into_existing_empty_folder=True)
+                                      into_existing_empty_folder=True,
+                                      shown_dest=courses_root / dest_code)
     else:
         copied = _copy_example_course(source, courses_root / dest_code, dest_code)
     if not copied:
@@ -2790,11 +2795,13 @@ def _find_obsidian_defaults_dir() -> Path | None:
             return p
     return None
 
-def copy_obsidian_defaults(course_dir: Path) -> None:
+def copy_obsidian_defaults(course_dir: Path, shown_course_dir=None) -> None:
     """
     Copy support/obsidian_defaults/.obsidian into the given course_dir.
     - If course_dir/.obsidian already exists, merge without overwriting existing files.
     - If not found, print a warning and continue silently.
+    - shown_course_dir, when given, is the folder the line names instead:
+      the place a course built in a hidden staging folder will land (#899).
     """
     src = _find_obsidian_defaults_dir()
     if not src:
@@ -2823,10 +2830,13 @@ def copy_obsidian_defaults(course_dir: Path) -> None:
             except Exception as e:
                 print(f"⚠️  Could not copy '{sfile}' → '{dfile}': {e}")
 
+    shown_dest = dest
+    if shown_course_dir is not None:
+        shown_dest = Path(shown_course_dir) / ".obsidian"
     if copied_count > 0:
-        print(f"✅ Obsidian defaults installed to {dest} ({copied_count} new file(s); {skipped_count} skipped).")
+        print(f"✅ Obsidian defaults installed to {shown_dest} ({copied_count} new file(s); {skipped_count} skipped).")
     else:
-        print(f"ℹ️  Obsidian defaults already present at {dest} (no changes).")
+        print(f"ℹ️  Obsidian defaults already present at {shown_dest} (no changes).")
 
 # ---------- Main setup flow (baseline preserved + backups + defaults) -------
 
@@ -3151,6 +3161,13 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
     # Ensure the course directory exists (original behavior)
     course_path.mkdir(parents=True, exist_ok=True)
 
+    # The lines a teacher reads under Show details name where the course
+    # will land, never the hidden staging folder it is built in (#899, U4c).
+    # A course made for reference keeps naming its staging folder.
+    shown_course_path = course_path
+    if in_staging and not for_reference:
+        shown_course_path = base_path / course_code
+
     # --- NEW: Always ensure a course-level Media folder & announce purpose ---
     media_path = course_path / "Media"
     media_path.mkdir(parents=True, exist_ok=True)
@@ -3161,7 +3178,7 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
         pass
     print("\n🗂️  'Media' folder")
     print("A course-level folder named 'Media' has been ensured at:")
-    print(f"   {media_path}")
+    print(f"   {shown_course_path / 'Media'}")
     print("Use it to store larger binary assets (images, short videos, PDFs).")
     print("It is automatically hidden from the site's Explorer and shared across all sections.")
     print("Note: You do not need to add 'Media' to any folder lists below—it's created for you.\n")
@@ -3169,7 +3186,7 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
     # --- NEW: Copy Obsidian defaults into the new/existing course folder ----
     # This seeds sensible defaults (e.g., attachments saved to 'Media').
     try:
-        copy_obsidian_defaults(course_path)
+        copy_obsidian_defaults(course_path, shown_course_dir=shown_course_path)
     except Exception as e:
         print(f"⚠️  Unable to install Obsidian defaults: {e}")
 
@@ -3884,7 +3901,7 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
     ensure_quartz_explorer_anchor()
     ensure_quartz_overflowlist_static_id()
 
-    print(f"\n✅ Course '{course_code}' set up successfully at: {course_path}")
+    print(f"\n✅ Course '{course_code}' set up successfully at: {shown_course_path}")
     # The line above is the last courseCreation milestone the apps watch for,
     # so it is printed in both modes. The commands below would name a hidden
     # folder no launcher accepts, so a course made for reference skips them.
