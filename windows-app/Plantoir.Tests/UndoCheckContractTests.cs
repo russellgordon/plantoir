@@ -160,6 +160,7 @@ public sealed class UndoCheckContractTests : IDisposable
     {
         NamedGapLedger.StillNamed(NamedGapLedger.UndoCheckCases, EveryCaseName());
         NamedGapLedger.StillNamed(NamedGapLedger.UndoCheckCasesRefusedHere, EveryCaseName());
+        NamedGapLedger.StillNamed(NamedGapLedger.UndoCheckCasesListedEveryItem, EveryCaseName());
     }
 
     /// <summary>
@@ -194,6 +195,16 @@ public sealed class UndoCheckContractTests : IDisposable
             Assert.False(undo == expectedUndo && redo == expectedRedo, NamedGapLedger.ClosedMessage(refused));
             Assert.True(undo == "cannotTell" && redo == "cannotTell",
                 $"\"{name}\" is held open (#{refused.Issue}: {refused.Reason}), so it must be answered cannotTell both ways, never judged; it was answered {undo} and {redo}");
+            return;
+        }
+        NamedGapLedger.Entry? listedEveryItem = NamedGapLedger.Holding(NamedGapLedger.UndoCheckCasesListedEveryItem, name, entries);
+        if (listedEveryItem is not null)
+        {
+            // The mac lists both places by the course-folder rule; this app
+            // lists every item there, so what was made since is a change.
+            Assert.False(undo == expectedUndo && redo == expectedRedo, NamedGapLedger.ClosedMessage(listedEveryItem));
+            Assert.True(undo == "changedSince" && redo == "changedSince",
+                $"\"{name}\" is held open (#{listedEveryItem.Issue}), so with every item listed it must be answered changedSince both ways; it was answered {undo} and {redo}");
             return;
         }
         if (held is not null)

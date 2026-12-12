@@ -19,7 +19,7 @@ What Windows must build (unbuilt; window F's PC run proves it):
   - "move of a course's own folder (Rename Course), after an Undo: its built site back at the old name is not a change" (alreadyBack / canRedo) — HELD
   - "move of a folder inside a course: a built site inside it, made since, is a change" (changedSince both) — passes on Windows as it is
   - "move of a course's own folder to a place that is not one: a built site at its top, made since, is a change" (changedSince both) — passes on Windows as it is
-- Ledger: a new `Owed(UndoCheckCases, 899, V200, Reason899U4d, …)` row with comment "#899 U4d-6x" holds the three by exact name (checked by script, byte for byte: 3 of 3 are case names); `Reason899U4d` gains a U4d-6x clause after 5b3's. When Windows builds `forMove`, the three turn green and the row goes.
+- Ledger (corrected by the int6 fix, 2026-12-12: Windows reads the move, so `UndoCheckCases`, which holds only an unread op kind, did not fit): a new `Owed(UndoCheckCasesListedEveryItem, 899, V200, Reason899U4d, …)` row, each held case answered changedSince both ways, with comment "#899 U4d-6x" holds the three by exact name (checked by script, byte for byte: 3 of 3 are case names); `Reason899U4d` gains a U4d-6x clause after 5b3's. When Windows builds `forMove`, the three turn green and the row goes.
 
 ## Runs
 
