@@ -40,7 +40,12 @@ public static class MenuSectionRestore
         string refusedTitle = BackupProblemTitle.Restoring(item.CourseCode);
         if (busyRefusal() is { } busy) return new Result(refusedTitle, busy, false, null);
         if (OneSectionRestore.RefusalAtTheClick(sectionNumber, item, course, facts) is { } refusal)
-            return new Result(refusedTitle, refusal, false, null);
+        {
+            // Told by its kind (#912 night 1w): settings that do not read say Russell's 2b under
+            // "This backup could not be opened."; every other refusal "Could not restore {CODE}" as before.
+            (string refusalTitle, string refusalMessage) = RestoreWholeCourseWording.AlertForARefusedRestore(item.CourseCode, refusal);
+            return new Result(refusalTitle, refusalMessage, false, null);
+        }
 
         string? archive = null;
         try

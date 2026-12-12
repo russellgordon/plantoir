@@ -39,13 +39,16 @@ public static class RestoreWholeCourseWording
         + "again, or choose another backup.";
 
     /// <summary><c>backupHoldsNoCopy</c>: a backup with no copy of <paramref name="course"/> in it (#912 night 1w, Russell's 2a).</summary>
-    public static string BackupHoldsNoCopy(string course) => "";
+    public static string BackupHoldsNoCopy(string course) =>
+        $"Your course has not been changed.\n\nThis backup does not hold a copy of {course}. The file may have been renamed, or it may be a backup of a different course.\n\nChoose another backup of {course}.";
 
     /// <summary><c>backupSettingsUnreadable</c>: the course settings inside the backup do not read (Russell's 2b).</summary>
-    public static string BackupSettingsUnreadable(string course) => "";
+    public static string BackupSettingsUnreadable(string course) =>
+        $"Your course has not been changed.\n\nThe course settings inside this backup could not be read, so Plantoir cannot tell how to put the course back. The backup may be damaged, or may not have finished syncing.\n\nWait a few minutes and try again, or choose an earlier backup of {course}.";
 
     /// <summary><c>backupPictureListUnreadable</c>: a small backup's list of pictures does not read (Russell's 2c).</summary>
-    public static string BackupPictureListUnreadable(string course) => "";
+    public static string BackupPictureListUnreadable(string course) =>
+        $"Your course has not been changed.\n\nThe list of pictures inside this backup could not be read, so Plantoir cannot tell which pictures belong to the course. The backup may be damaged, or may not have finished syncing.\n\nWait a few minutes and try again, or choose an earlier backup of {course}.";
 
     /// <summary>
     /// The title and message of the alert a refused restore shows, at both
@@ -61,6 +64,14 @@ public static class RestoreWholeCourseWording
     {
         if (error is CourseRestorer.BackupWillNotUnpack)
             return (BackupCouldNotBeOpenedTitle, BackupCouldNotBeOpened);
+        // #912 night 1w (Russell's pm round 2): three more backups that cannot be opened, each saying why,
+        // told apart by kind; Restore from Archived never comes here and keeps the archive's own sentence.
+        if (error is CourseRestorer.BackupHoldsNoCopy)
+            return (BackupCouldNotBeOpenedTitle, BackupHoldsNoCopy(courseCode));
+        if (error is CourseRestorer.BackupSettingsUnreadable)
+            return (BackupCouldNotBeOpenedTitle, BackupSettingsUnreadable(courseCode));
+        if (error is SharedMedia.SharedMediaProblem { Case: SharedMedia.SharedMediaProblemCase.ListUnreadable })
+            return (BackupCouldNotBeOpenedTitle, BackupPictureListUnreadable(courseCode));
         return (BackupProblemTitle.Restoring(courseCode), error.Message);
     }
 
@@ -255,7 +266,9 @@ public static class RestoreWholeCourseWording
         if (failure is RestoreSwap.Failure.NoSpace)
             return new CourseRestorer.RestoreException(RanOutOfSpace(courseCode));
         if (failure is RestoreSwap.Failure.Unreadable unreadable)
-            return new CourseRestorer.RestoreException(CourseRestorer.ArchiveUnreadable(unreadable.Reason));
+            return unreadable.Reason == CourseRestorer.SettingsCouldNotBeRead
+                ? new CourseRestorer.BackupSettingsUnreadable()
+                : new CourseRestorer.RestoreException(CourseRestorer.ArchiveUnreadable(unreadable.Reason));
         if (failure is RestoreSwap.Failure.LeftAsItWas leftAsItWas)
         {
             // What refused, decided once by RestoreSwap.WhatRefused: the folder first, then the item, then a program holding it open.

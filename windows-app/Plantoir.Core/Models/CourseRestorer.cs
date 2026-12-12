@@ -642,7 +642,7 @@ public static class CourseRestorer
                 throw new RestoreException(SectionMissingFromBackup(item.CourseCode, sectionNumber));
             CourseConfiguration backedUpConfiguration;
             try { backedUpConfiguration = CourseConfiguration.Load(Path.Combine(payload, "course_config.json")); }
-            catch (Exception) { throw new RestoreException(ArchiveUnreadable("its course settings could not be read")); }
+            catch (Exception) { throw new BackupSettingsUnreadable(); }
             switch (OneSectionRestore.Naming.Of(liveConfiguration).DifferenceFromBackup(OneSectionRestore.Naming.Of(backedUpConfiguration)))
             {
                 case OneSectionRestore.NamingDifference.ClassPages:
@@ -1520,7 +1520,7 @@ public static class CourseRestorer
                 .Where(e => !Path.GetFileName(e).StartsWith('.'))
                 .ToList();
             if (entries.Count == 1) payload = entries[0];
-            else throw new RestoreException($"The archive could not be opened: it does not contain {expectedName}");
+            else throw new BackupHoldsNoCopy(expectedName);
         }
         return payload;
     }
