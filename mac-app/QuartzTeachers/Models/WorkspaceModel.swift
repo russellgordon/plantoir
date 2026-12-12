@@ -2734,9 +2734,10 @@ class WorkspaceModel {
     /// is the one nearest the folder being moved. The Obsidian check turns
     /// the rename into a QUESTION rather than doing it, because putting it
     /// right means closing an application the teacher is using.
-    func rename(_ course: Course, to requestedCode: String) {
+    @discardableResult
+    func rename(_ course: Course, to requestedCode: String) -> Task<Void, Never>? {
         guard coursesDirectoryURL != nil else {
-            return
+            return nil
         }
         // A Claude, Codex or GitHub Copilot session open on the course elsewhere holds it too (#458):
         // the rename moves the folder that session is writing into.
@@ -2747,7 +2748,7 @@ class WorkspaceModel {
         ) {
             renamingCourseCode = nil
             renameProblem = refusal
-            return
+            return nil
         }
 
         // Only when the folder is actually going to move. Retyping the same
@@ -2764,11 +2765,12 @@ class WorkspaceModel {
                     requestedCode: requestedCode,
                     openVaultPaths: openVaultPaths
                 )
-                return
+                return nil
             }
         }
 
         performRename(course, to: requestedCode)
+        return nil
     }
 
     /// Why what has been typed into a course's rename field cannot be used,

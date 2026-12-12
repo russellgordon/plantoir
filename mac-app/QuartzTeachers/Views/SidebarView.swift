@@ -2573,6 +2573,10 @@ struct CourseRowLabel: View {
     /// meanwhile, and this row says why, as it does for a copy.
     var isRenamingAFolder: Bool = false
 
+    /// The code typed for the course while it is being renamed (#899 pm-5),
+    /// or nil.
+    var renamingTo: String? = nil
+
     // MARK: - Computed properties
 
     /// What the row's small spinner says the course is busy with, or nil
@@ -2615,7 +2619,7 @@ struct CourseRowLabel: View {
     // MARK: - Functions
 
     /// The spinner's words for what the course is busy with, or nil.
-    static func workUnderWay(isBeingCopied: Bool, isRenamingAFolder: Bool) -> String? {
+    static func workUnderWay(isBeingCopied: Bool, isRenamingAFolder: Bool, isRenamingTheCourse: Bool = false) -> String? {
         if isBeingCopied {
             return "Saving a copy"
         }

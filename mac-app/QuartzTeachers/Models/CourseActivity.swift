@@ -239,7 +239,17 @@ enum CourseActivity {
     /// runs (#899 U4b2-9; `undo.wording.renameFolderUnderWaySpinner`).
     static let renamingSpinnerLabel: String = "Renaming"
 
+    /// The menu-length reason while the course itself is being renamed
+    /// (#899 pm-5; `undo.wording.renameCourseUnderWayMenuReason`).
+    static let availableOnceTheCourseIsRenamed: String = ""
+
     // MARK: - Functions
+
+    /// The sentence an act on a course is refused with while the course
+    /// itself is being renamed (#899 pm-5; `undo.wording.renameCourseUnderWay`).
+    nonisolated static func courseIsBeingRenamed(course: String) -> String {
+        return ""
+    }
 
     /// The sentence an act on a course is refused with at the click while a
     /// Rename folder of that course is under way (#899 U4b).

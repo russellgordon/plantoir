@@ -432,6 +432,9 @@ final class UndoSweepFindingsTests: XCTestCase {
             "renameFolderUnderWayMenuReason": CourseActivity.availableOnceTheFolderIsRenamed,
             "renameFolderUnderWaySidebarRow": CourseRowLabel.workUnderWay(isBeingCopied: false, isRenamingAFolder: true) ?? "",
             "renameFolderUnderWaySpinner": CourseActivity.renamingSpinnerLabel,
+            "renameCourseUnderWay": CourseActivity.courseIsBeingRenamed(course: "{course}"),
+            "renameCourseUnderWayMenuReason": CourseActivity.availableOnceTheCourseIsRenamed,
+            "renameCourseUnderWaySidebarRow": CourseRowLabel.workUnderWay(isBeingCopied: false, isRenamingAFolder: true, isRenamingTheCourse: true) ?? "",
             "undoRenameCourseObsidianQuestion": CourseRenamer.obsidianQuestion(for: .undoRenameCourse, openVaultCount: 1),
             "undoNewCourseObsidianQuestion": CourseRenamer.obsidianQuestion(for: .undoNewCourse, openVaultCount: 1),
             "undoInstallExampleCourseObsidianQuestion": CourseRenamer.obsidianQuestion(for: .undoInstallExampleCourse, openVaultCount: 1),
@@ -442,6 +445,29 @@ final class UndoSweepFindingsTests: XCTestCase {
             "undoObsidianHoldRedoButton": CourseRenamer.obsidianHoldButton(for: .redo),
         ]
         XCTAssertEqual(ours, wording)
+    }
+
+    /// The three sentences a teacher reads while a COURSE is being renamed
+    /// (#899 pm-5, Russell's words of 2026-12-12, round 1), as said for
+    /// ICS3U: the refusal, the greyed item's reason, and the wheel's spoken
+    /// name and hover tip. MUST FAIL with one byte of a Swift copy changed.
+    func testTheCourseRenameUnderWaySentencesAreTheContracts() throws {
+        let rules: [String: Any] = try UndoContractReplay.contract("shared-rules.json")
+        let undo: [String: Any] = try XCTUnwrap(rules["undo"] as? [String: Any])
+        let wording: [String: Any] = try XCTUnwrap(undo["wording"] as? [String: Any])
+        XCTAssertEqual(
+            CourseActivity.courseIsBeingRenamed(course: "ICS3U"),
+            "ICS3U is being renamed right now. Try again once the rename has finished."
+        )
+        XCTAssertEqual(
+            CourseActivity.courseIsBeingRenamed(course: "ICS3U"),
+            try XCTUnwrap(wording["renameCourseUnderWay"] as? String).replacingOccurrences(of: "{course}", with: "ICS3U")
+        )
+        XCTAssertEqual(CourseActivity.availableOnceTheCourseIsRenamed, "Available once the course rename has finished")
+        XCTAssertEqual(CourseActivity.availableOnceTheCourseIsRenamed, try XCTUnwrap(wording["renameCourseUnderWayMenuReason"] as? String))
+        let wheel: String? = CourseRowLabel.workUnderWay(isBeingCopied: false, isRenamingAFolder: true, isRenamingTheCourse: true)
+        XCTAssertEqual(wheel, "Renaming the course")
+        XCTAssertEqual(wheel, try XCTUnwrap(wording["renameCourseUnderWaySidebarRow"] as? String))
     }
 
     /// The three sentences a teacher reads while a folder is being renamed
