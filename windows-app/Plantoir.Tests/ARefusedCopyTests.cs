@@ -284,12 +284,47 @@ public sealed class ARefusedCopyTests : IDisposable
         string closingBody = startOfYear.Substring(closing, closingEnd - closing);
         Assert.Contains("goIsRunning", closingBody);
         Assert.Contains("args.Cancel = true", closingBody);
+        // The flag the Closing guard reads is set before Go starts to run, and cleared in the
+        // finally, so Escape is held exactly while Go runs (the W14 review, LOW 1).
+        int running = startOfYear.IndexOf("goIsRunning = true;", StringComparison.Ordinal);
+        Assert.True(running >= 0 && running < go, "the flag that keeps the sheet open is not set before Go starts to run");
+        int finallyAfterGo = startOfYear.IndexOf("finally", go, StringComparison.Ordinal);
+        int notRunning = startOfYear.IndexOf("goIsRunning = false;", go, StringComparison.Ordinal);
+        Assert.True(finallyAfterGo > go && notRunning > finallyAfterGo, "the flag that keeps the sheet open is not cleared in Go's finally");
 
         string linksFile = Path.Combine(WindowsApp, "Plantoir", "Views", "LinksChecklistDialog.cs");
         string links = UndoWriterScanTests.WithoutComments(File.ReadAllText(linksFile), "Plantoir/Views/LinksChecklistDialog.cs");
         int shown = links.IndexOf("await show(ui._dialog)", StringComparison.Ordinal);
         int publish = links.IndexOf(".PublishAndRemember(", StringComparison.Ordinal);
         Assert.True(shown >= 0 && publish > shown, "the links checklist's Publish no longer runs after its sheet has closed");
+    }
+
+    /// <summary>
+    /// #912 W14 (the review's MEDIUM): while the start of the year's Go runs, the sheet shows a
+    /// spinning wheel in place of its content, as the mac's sheet shows a <c>ProgressView()</c>
+    /// in its <c>.working</c> stage (<c>StartOfYearSheet.swift</c> 503 to 505), using the real
+    /// indeterminate <c>ProgressRing</c> the Rename folder sheet already shows. The mac's wheel
+    /// has no label, so this one is given no name (the name is parked as a question). A source
+    /// read: the dialog cannot be shown from a test class.
+    /// </summary>
+    [Fact]
+    public void WhileGoRunsTheSheetShowsAWheelInPlaceOfItsContent()
+    {
+        string startOfYearFile = Path.Combine(WindowsApp, "Plantoir", "Views", "StartOfYearDialog.cs");
+        string startOfYear = UndoWriterScanTests.WithoutComments(File.ReadAllText(startOfYearFile), "Plantoir/Views/StartOfYearDialog.cs");
+        int go = startOfYear.IndexOf("Task.Run(() => GoAndSayWhereItStopped(", StringComparison.Ordinal);
+        Assert.True(go >= 0, "the start of the year's Go no longer runs in Task.Run: this test is out of date");
+        int press = startOfYear.IndexOf("dialog.PrimaryButtonClick +=", StringComparison.Ordinal);
+        int shown = startOfYear.IndexOf("ShowThatGoIsWorking(dialog);", press, StringComparison.Ordinal);
+        Assert.True(press >= 0 && shown > press && shown < go, "the sheet does not show that Go is working before Go starts to run");
+        int helper = startOfYear.IndexOf("static void ShowThatGoIsWorking(ContentDialog dialog)", StringComparison.Ordinal);
+        Assert.True(helper >= 0, "no ShowThatGoIsWorking helper");
+        int helperEnd = startOfYear.IndexOf("\n    }", helper, StringComparison.Ordinal);
+        string helperBody = startOfYear.Substring(helper, helperEnd - helper);
+        Assert.Contains("new ProgressRing", helperBody);
+        Assert.Contains("IsActive = true", helperBody);
+        Assert.Contains("dialog.Content =", helperBody);
+        Assert.DoesNotContain("SetName", helperBody);
     }
 
     /// <summary>
