@@ -178,6 +178,26 @@ final class UndoSettingsStepTests: XCTestCase {
         XCTAssertTrue(source.contains("settings.commitCloudflareAccountID()"), "the view's commit goes through the settings")
     }
 
+    /// (#899 U4d-78fix) The pane's trail line is written only for a change
+    /// the teacher made in the box: from what its commit actually changed,
+    /// never from a value the pane remembered from when it opened, which an
+    /// Undo or a Redo with Settings open makes stale.
+    func testThePaneNotesOnlyWhatItsCommitChanged() throws {
+        let source: String = TextFieldStyleScanTests.codeWithoutComments(try String(
+            contentsOf: TextFieldStyleScanTests.viewsURL().appendingPathComponent("Settings/DeployingSettingsView.swift"),
+            encoding: .utf8
+        ))
+        XCTAssertFalse(source.contains("accountIDWhenNoted"), "no remembered value to compare with")
+        XCTAssertTrue(
+            source.contains("if let change = settings.commitCloudflareAccountID() {"),
+            "the line comes from the change the commit made"
+        )
+        XCTAssertTrue(
+            source.contains("DeployingSettingsView.trailLine(before: change.before, after: change.after)"),
+            "and from nothing else"
+        )
+    }
+
     /// Plantoir's own count, whether the setting was mentioned and a token's
     /// end date never go on the list. MUST FAIL with `plansAccepted` put
     /// through the step.
