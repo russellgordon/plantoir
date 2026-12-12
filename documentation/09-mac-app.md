@@ -13047,10 +13047,13 @@ that stranger in the old course's group, where the shelf rule never looked,
 and two ICS3Us would sit in one group. So:
 
 - every door that lands a course writes its placement at the moment it lands,
-  BEFORE the course is visible: the wizard's chosen group, or none
-  (`ReferenceShelfStore.recordArrival`, called by `ReferenceCreation.finish`,
-  `ReferenceImporter.land`, `ReferenceCopier`'s copy, and `CourseRestorer`'s
-  archive restore and its restore of a backup whose course is gone);
+  BEFORE the course is visible: the wizard's chosen group, or none. The three
+  reference doors (`ReferenceCreation.finish`, `ReferenceImporter.land` and
+  `ReferenceCopier`'s copy) plan the placement into the same Undo step as the
+  course's take-in (`ReferenceShelfStore.landAsOneStep`, #899 U4c-9 to U4c-11);
+  `CourseRestorer`'s archive restore and its restore of a backup whose course
+  is gone still call `ReferenceShelfStore.recordArrival`, as `forgetRemoved`
+  is still called on its own (both U5's);
 - Remove Course… forgets the placement (`CourseArchiver.archiveAndRemoveCourse`);
 - a replace KEEPS it, because the replacement takes the replaced course's
   folder name, and so its group (`ReferenceReplacer` writes no placement, and a
@@ -15702,10 +15705,13 @@ folder ready after an update (#473)"), with the mac's differences named:**
 - **What waits, with the reason and no dialog.** Section Preview and Deploy
   are greyed with `ToolchainReadinessWording.gettingReadyMessage` as their
   help; so is the sidebar's + and the wizard's Create and Add Example
-  Course; and `NewCourseCreator.createCourse` / `installExampleCourse` refuse
-  BEFORE `course_config.json` or the `course created` line is written, for
-  the reason the setup.sh check beside them exists (a half-made course blocks
-  a retry; finding 7). `ScriptRunner.run` is the BACKSTOP for a way in nobody
+  Course; and `NewCourseCreator.createCourse` / `installExampleCourse` still
+  refuse first, before anything is staged. Since #899 U4c-7 nothing is ever
+  half made under the course's code (the course is built in a staged folder
+  and taken in whole, and the `course created` line is written only after it
+  has landed), so the refusal no longer guards against a half-made course
+  blocking a retry (finding 7); it keeps setup from starting while the
+  website builder is still being copied. `ScriptRunner.run` is the BACKSTOP for a way in nobody
   thought of: a folder that is copying or failed sets `launchProblem` to the
   sentence and starts nothing — and only `launchProblem`, never an exit code,
   because the mac's callers check that straight after `run` and a -1 would
@@ -24264,6 +24270,10 @@ Import for Reference (`ReferenceImporter.importCourses`, the sheet's call) lands
 ### U4c-8a: obsidians-first-open-is-not-a-change
 
 Russell's ruling of 2026-12-11: a course opened in Obsidian once with nothing changed stays undoable; a setting the teacher chose there, a deleted page, or anything written since, does not. Measured 2026-12-12 in an isolated Obsidian (the installer's package and 1.15.1; Russell's own untouched), a bare first open of a new course: rewrote `.obsidian/workspace.json` (the window layout); added `"footnotes": false, "bases": true` to `.obsidian/core-plugins.json`, every existing member unchanged; added `"showRibbon": true` to `.obsidian/appearance.json` (1.15.1 only), `cssTheme` unchanged; rewrote `.obsidian/app.json` with the same bytes; wrote nothing else. That table lives once, in `contracts/shared-rules.json` → `undo.obsidianFirstOpen`, mirrored by `UndoObsidianFirstOpen` and held equal to it by `UndoObsidianFirstOpenTests.testTheTableIsTheContracts`. One function, `UndoTreeListing.isAsMade(made:now:folderURL:rule:)`, decides whether a folder counts as unchanged since it was made for a take-out: any folder when its listing is the made one; a course's own folder (`Rule.courseFolder`) also when the listings agree on every folder, link and file except the three files above, `workspace.json` with any content, and each settings file (parsed as `editJSON` parses, compared as it compares values) holding every member it was made with at an equal value plus only the table's members at exactly the table's values. The plan (`UndoCheck.wholeState`, given the list) and the swap's two checks of a `takeTree` (the failed rename aside, and the folder renamed aside, judged where it now is) call it; recovery's whole-op states call it through `wholeState`. The made listing and blobs are unchanged (the take-in, `makeTree` and `UndoTreeListing.text` are untouched), so a Redo makes the course byte for byte, Plantoir's own layout with it; a take-out takes the folder whole, Obsidian's versions of the files with it. Cases: `undo.asMadeCases` (Mac replay `UndoContractReplay.runAsMadeCases`); Windows does not read them yet. Rejected: a path leave-out of `.obsidian/` (it would let a theme or a community plugin the teacher chose be thrown away by Undo) and leaving the two settings files out whole (the same, for core plugins). A later Obsidian that adds another member at first open reads as changed since until the table gains it: the safe direction.
+
+### U4c-8: undo-of-a-made-folder-greys-when-it-would-remove-content
+
+Russell's ruling of 2026-12-11 on #899: "Refusals should be a last resort. In this case we know the undo would remove content. So it should be greyed out: unable to even be invoked." So Undo of a step that made a folder (New Course, Install Example Course, a reference course landed, Add folder: every `createTree`) is greyed, never refused with an alert, when taking the folder out would remove content made since; his answers: Obsidian's own first open leaves it available, a setting chosen there greys it (a), a page deleted outside Plantoir greys it (b), lessons written since grey it (c). U4c-8 builds the check the Edit menu (U7) will read, and nothing a teacher sees: `UndoMadeFolderCheck` (`Models/Undo/`). `decide` is pure: a reading that cannot be read is `cannotTellNow`, a folder gone or a file at its place is `contentMadeSince`, and a folder there is `nothingMadeSince` exactly when U4c-8a's `UndoTreeListing.isAsMade` says it is as made. `answers(in:resolveRoot:)` finds the step Undo would take next from the list read without its lock (`UndoJournal.offer()`, so it writes nothing, not even the torn-line cut a lock does), and gives each `createTree` op of it an answer, reading the made side as the plan does (`UndoCheck.madeTree`) and judging a missing made side by the listing alone, as the plan does; a step with no `createTree` has no answers, and a working folder that cannot be reached gives `cannotTellNow` (ruling 10 greys it already). Its answer is the plan's: `nothingMadeSince` only where `UndoCheck.plan` for Undo would take the folder out, `contentMadeSince` only where it would not (a refusal as changed since, or a folder already gone, where the plan takes nothing out), `cannotTellNow` where it refuses as cannot tell now; `UndoMadeFolderCheckTests` checks the two side by side for every fixture. The swap's own changed-since refusal stays underneath as the last resort for the instant between the menu's look and the Undo. Per op kind (`shared-rules.json` → `undo.madeFolderChangedRule`): `createTree` is judged here; `writeFile` and `editJSON` are not (whether an Undo of a page Plantoir wrote and the teacher has since edited greys rather than refuses is U7's question), so U7 can widen the rule op kind by op kind. Contract: `undo.madeFolderChangedRule`, `undo.madeFolderChangedCasesHow` and `undo.madeFolderChangedCases` (12 cases, made from `undo.asMadeCasesTree`), run by the Mac's replay (`UndoJournalContractTests.testMadeFolderChangedCases`); no case needs a folder that cannot be read, which is not made the same way on both platforms. Nothing calls the check yet: U7 decides when the menu asks.
 
 ## Settings ▸ Other Assistants: setting up Claude Code, Codex or GitHub Copilot (#855)
 

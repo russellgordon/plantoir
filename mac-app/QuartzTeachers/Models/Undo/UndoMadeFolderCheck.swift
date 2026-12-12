@@ -57,7 +57,18 @@ nonisolated enum UndoMadeFolderCheck {
         made: UndoTreeListing, madeContents: [String: Data], now: UndoTreeReading,
         folderURL: URL, rule: UndoTreeListing.Rule
     ) -> Answer {
-        return .cannotTellNow
+        switch now {
+        case .cannotRead:
+            return .cannotTellNow
+        case .absent, .notATree:
+            return .contentMadeSince
+        case .tree:
+            let madeTree: UndoMadeTree = UndoMadeTree.picking(made, from: madeContents)
+            if UndoTreeListing.isAsMade(made: madeTree, now: now, folderURL: folderURL, rule: rule) {
+                return .nothingMadeSince
+            }
+            return .contentMadeSince
+        }
     }
 
     /// For the step Undo would take next, each of its `createTree` ops'
@@ -67,6 +78,55 @@ nonisolated enum UndoMadeFolderCheck {
         in journal: UndoJournal,
         resolveRoot: (UndoWorkingFolder) -> URL? = UndoReach.root
     ) -> [OpAnswer] {
-        return []
+        guard let offer = try? journal.offer(), case .step(let record) = offer.undo else {
+            return []
+        }
+        var madeFolders: [UndoOp] = []
+        for op in record.step.ops where op.knownKind == .createTree {
+            madeFolders.append(op)
+        }
+        if madeFolders.isEmpty {
+            return []
+        }
+        let root: URL? = UndoCheck.root(of: record.step, resolveRoot: resolveRoot)
+        var result: [OpAnswer] = []
+        for op in madeFolders {
+            guard let path = op.path, let listingSha = op.listingSha else {
+                continue
+            }
+            guard let root else {
+                result.append(OpAnswer(path: path, answer: .cannotTellNow))
+                continue
+            }
+            result.append(OpAnswer(path: path, answer: answer(for: op, path: path, listingSha: listingSha, root: root, journal: journal)))
+        }
+        return result
+    }
+
+    /// One `createTree` op's answer, read as the plan reads it.
+    private static func answer(
+        for op: UndoOp, path: String, listingSha: String, root: URL, journal: UndoJournal
+    ) -> Answer {
+        // The plan's own first check: a place on the op's path that now
+        // leads out of the working folder is refused as changed since.
+        if UndoCheck.placeLeavingTheFolder(op, root: root) != nil {
+            return .contentMadeSince
+        }
+        let folderURL: URL = root.appendingPathComponent(path)
+        let rule: UndoTreeListing.Rule = UndoTreeListing.Rule.forPlace(path)
+        let now: UndoTreeReading = UndoTreeReading.read(at: folderURL, rule: rule)
+        guard let made = UndoCheck.madeTree(listingSha: listingSha, journal: journal) else {
+            // The list no longer holds the made side: judged by the listing
+            // alone, as the plan judges it then.
+            switch now {
+            case .cannotRead:
+                return .cannotTellNow
+            case .absent, .notATree:
+                return .contentMadeSince
+            case .tree:
+                return now.listingSha == listingSha ? .nothingMadeSince : .contentMadeSince
+            }
+        }
+        return decide(made: made.listing, madeContents: made.settings, now: now, folderURL: folderURL, rule: rule)
     }
 }
