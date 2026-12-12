@@ -24,7 +24,12 @@ public static class BackupDeleter
     public sealed record Outcome(
         IReadOnlyList<BackupItem> Deleted, IReadOnlyList<BackupItem> Kept, IReadOnlyList<Failure> Failed);
 
-    public static Outcome Delete(IEnumerable<BackupItem> asked, IReadOnlySet<string> held,
+    /// <param name="coursesDirectory">
+    /// The working folder's <c>courses</c> folder, from the caller
+    /// (<c>Workspace.CoursesDirectory(askedIn)</c>), never guessed from a zip's path: the
+    /// one sweep after the delete runs there. Null only in a test that sweeps nothing.
+    /// </param>
+    public static Outcome Delete(IEnumerable<BackupItem> asked, IReadOnlySet<string> held, string? coursesDirectory,
                                  Action<BackupItem>? deleteOne = null)
     {
         deleteOne ??= CourseRestorer.DeleteBackup;

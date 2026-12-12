@@ -90,7 +90,7 @@ public class BackupsContractTests : IDisposable
                 .Select(x => HeldBackups.HoldWhileOpen(items[x!.ToString()].FilePath)).ToList();
 
             var held = HeldBackups.For(Path.GetDirectoryName(courses)!, items.Values, _ => Array.Empty<int>());
-            var outcome = BackupDeleter.Delete(c["delete"]!.AsArray().Select(x => items[x!.ToString()]), held);
+            var outcome = BackupDeleter.Delete(c["delete"]!.AsArray().Select(x => items[x!.ToString()]), held, null);
             holds.ForEach(h => h.Dispose());
 
             Assert.Equal(c["expectDeleted"]!.AsArray().Select(x => x!.ToString()).Order(),
@@ -177,7 +177,7 @@ public class BackupsContractTests : IDisposable
                 .Select(x => HeldBackups.HoldWhileOpen(items[x!.ToString()].FilePath)).ToList();
 
             var held = HeldBackups.For(Path.GetDirectoryName(courses)!, items.Values, _ => Array.Empty<int>());
-            var outcome = BackupDeleter.Delete(c["delete"]!.AsArray().Select(x => items[x!.ToString()]), held);
+            var outcome = BackupDeleter.Delete(c["delete"]!.AsArray().Select(x => items[x!.ToString()]), held, null);
             holds.ForEach(h => h.Dispose());
 
             Assert.Equal(c["expectDeleted"]!.AsArray().Select(x => x!.ToString()).Order(),
@@ -215,7 +215,7 @@ public class BackupDeleterTests
         var b = Item("ICS3U_backup_2026-09-02_120000.zip");
         var c = Item("ICS3U_backup_2026-09-03_120000.zip");
         var gone = new List<BackupItem>();
-        var outcome = BackupDeleter.Delete(new[] { a, b, c }, new HashSet<string>(),
+        var outcome = BackupDeleter.Delete(new[] { a, b, c }, new HashSet<string>(), null,
             item => { if (item == b) throw new IOException("in use"); gone.Add(item); });
         Assert.Equal(new[] { a, c }, outcome.Deleted);
         Assert.Single(outcome.Failed);

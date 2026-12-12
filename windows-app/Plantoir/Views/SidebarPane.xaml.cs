@@ -816,7 +816,7 @@ public sealed partial class SidebarPane : UserControl
 
         // Re-read the hold at the moment of deleting: a conversation that made
         // its backup while the confirmation was up must not lose it.
-        var outcome = BackupDeleter.Delete(chosen, HeldBackups.For(askedIn, Workspace.BackupItems));
+        var outcome = BackupDeleter.Delete(chosen, HeldBackups.For(askedIn, Workspace.BackupItems), Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn));
         var madeBySessions = HeldBackups.ByOtherSessions(askedIn);
         if (BackupDeleter.WritesATrailLine(outcome))
             ActivityTrail.Note(ActivityTrail.Event.BackupsDeleted, BackupDeleter.TrailLine(outcome, madeBySessions));
@@ -2148,7 +2148,7 @@ public sealed partial class SidebarPane : UserControl
         // The one-item case of the delete-several: re-read the hold at the
         // moment of deleting, and leave the same trail line ("backups deleted":
         // "written by the single delete and the delete-several alike").
-        var outcome = BackupDeleter.Delete(new[] { item }, HeldBackups.For(askedIn, Workspace.BackupItems));
+        var outcome = BackupDeleter.Delete(new[] { item }, HeldBackups.For(askedIn, Workspace.BackupItems), Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn));
         if (BackupDeleter.WritesATrailLine(outcome))
         {
             ActivityTrail.Note(ActivityTrail.Event.BackupsDeleted,
