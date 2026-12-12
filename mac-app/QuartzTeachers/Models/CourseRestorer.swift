@@ -66,6 +66,21 @@ enum CourseRestorer {
         /// refusal's own sentence.
         case refused(String)
 
+        /// What Restore from Archived says (#785 night-1, review M1): an
+        /// archive is not a backup, so the two unreadable-backup cases keep
+        /// the archive's sentence they had before; anything else is said as
+        /// everywhere.
+        var wordsForRestoreFromArchived: String {
+            switch self {
+            case .backupHoldsNoCopy(let name):
+                return "The archive could not be opened: it does not contain \(name)"
+            case .backupSettingsUnreadable:
+                return "The archive could not be opened: its course settings could not be read"
+            default:
+                return localizedDescription
+            }
+        }
+
         var errorDescription: String? {
             switch self {
             case .courseAlreadyPresent(let code):

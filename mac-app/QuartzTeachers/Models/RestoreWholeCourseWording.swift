@@ -164,8 +164,6 @@ nonisolated enum RestoreWholeCourseWording {
         return "To put it right, restore a backup of \(course) again: what is in its folder now is kept first, not deleted."
     }
 
-    /// The title of the alert a restore that worked shows when it kept
-    /// files (`keptWhatWasInTheFolder`, `keptWhatTheArchiveMayNotHold`).
     /// Under `backupCouldNotBeOpenedTitle`: the backup holds no copy of the
     /// course (#785 night-1, Russell's pm round 2 of 2026-12-12, approved
     /// as written). Three paragraphs, each after a blank line.
@@ -195,6 +193,8 @@ nonisolated enum RestoreWholeCourseWording {
             + "Wait a few minutes and try again, or choose an earlier backup of \(course)."
     }
 
+    /// The title of the alert a restore that worked shows when it kept
+    /// files (`keptWhatWasInTheFolder`, `keptWhatTheArchiveMayNotHold`).
     static func restoredTitle(course: String) -> String {
         return "\(course) is restored"
     }

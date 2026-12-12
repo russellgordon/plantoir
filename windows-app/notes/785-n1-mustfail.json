@@ -39,5 +39,25 @@
       "WholeCourseRestoreDoorTests"
     ],
     "mustFail": "testABackupHoldingNoCopyOfTheCourseSaysSo"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+    "find": "                return \"The archive could not be opened: it does not contain \\(name)\"",
+    "replace": "                return localizedDescription",
+    "classes": [
+      "WholeCourseRestoreDoorTests"
+    ],
+    "mustFail": "testAnArchivedSectionWithNoFolderKeepsTheArchivesWords"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+    "find": "                return \"The archive could not be opened: its course settings could not be read\"",
+    "replace": "                return localizedDescription",
+    "classes": [
+      "WholeCourseRestoreDoorTests"
+    ],
+    "mustFail": "testAnArchivedCourseWhoseSettingsCannotBeReadKeepsTheArchivesWords"
   }
 ]

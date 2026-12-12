@@ -2465,6 +2465,10 @@ class WorkspaceModel {
         }
         do {
             try CourseRestorer.restore(item, coursesDirectoryURL: coursesDirectoryURL, courses: courses)
+        } catch let problem as CourseRestorer.Problem {
+            // Archived keeps the archive's own words (#785 night-1, review M1).
+            restoreProblem = problem.wordsForRestoreFromArchived
+            return
         } catch {
             restoreProblem = error.localizedDescription
             return
@@ -3342,14 +3346,23 @@ class WorkspaceModel {
         // The cheap questions BEFORE the archive, which can take ten seconds
         // and half a gigabyte: a refused click should leave nothing in
         // Archived (the implementation review, MINORs 2 and 7).
-        if let refusal = oneSectionRestoreRefusal(sectionNumber, from: item) {
+        let refusal: String?
+        do {
+            refusal = try oneSectionRestoreRefusal(sectionNumber, from: item)
+        } catch {
             // The backup's settings did not read when the click asked
-            // (#785 night-1): the same title as the restore's own refusal.
-            if refusal == RestoreWholeCourseWording.backupSettingsUnreadable(course: item.courseCode) {
+            // (#785 night-1): told by the problem's case, the same alert as
+            // the restore's own refusal.
+            if let unreadable = WorkspaceModel.backupCouldNotBeOpenedMessage(error, courseCode: item.courseCode) {
                 backupProblemTitle = RestoreWholeCourseWording.backupCouldNotBeOpenedTitle
-                backupProblem = refusal
-                return
+                backupProblem = unreadable
+            } else {
+                backupProblemTitle = BackupProblemTitle.restoring(item.courseCode)
+                backupProblem = error.localizedDescription
             }
+            return
+        }
+        if let refusal {
             backupProblemTitle = BackupProblemTitle.restoring(item.courseCode)
             backupProblem = refusal
             return
@@ -3455,7 +3468,10 @@ class WorkspaceModel {
     /// asked again at the click (the alert's answer was worked out when it
     /// opened), or nil when it may. Each reason is the one
     /// `OneSectionRestore.offeredSection` would have withheld the offer for.
-    func oneSectionRestoreRefusal(_ sectionNumber: Int, from item: BackupItem) -> String? {
+    /// A backup whose course settings cannot be read is thrown as
+    /// `CourseRestorer.Problem.backupSettingsUnreadable`, so the caller tells
+    /// it by its case (#785 night-1).
+    func oneSectionRestoreRefusal(_ sectionNumber: Int, from item: BackupItem) throws -> String? {
         var madeFor: Int?
         switch item.maker {
         case .teacher:
@@ -3494,7 +3510,7 @@ class WorkspaceModel {
                 return CourseRestorer.Problem.sectionMissingFromBackup(item.courseCode, sectionNumber).localizedDescription
             }
             guard let backedUpNaming = facts.naming else {
-                return CourseRestorer.Problem.backupSettingsUnreadable(item.courseCode).localizedDescription
+                throw CourseRestorer.Problem.backupSettingsUnreadable(item.courseCode)
             }
             let savedCourse: Course = (try? course.asSavedNow()) ?? course
             switch OneSectionRestore.Naming(configuration: savedCourse.configuration).difference(fromBackup: backedUpNaming) {
