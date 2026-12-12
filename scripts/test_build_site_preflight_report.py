@@ -434,24 +434,47 @@ class PreflightReportTests(unittest.TestCase):
         self.assertNotIn("count", json.loads(short[len(MARKER) + 1:]), "a line that fits is whole")
 
     def test_a_page_too_long_to_carry_never_holds_back_the_pages_after_it(self):
-        # A long page with CR LF endings: the writing preflight rewrites it with
-        # LF, so its splice is the whole page and cannot fit the line alone.
-        long_page = "---\r\ntitle: Unit\r\n---\r\n" + "Lesson notes for the unit.\r\n" * 240
+        # A page's splice carries only the note (#899 U4d-fixW), so here the
+        # long entry is a note put into a folder with a very long name, and
+        # the cap is set just below that entry alone. The short entries are
+        # notes taken out (an empty insert), which fit together under it.
+        start, end, body = build_site._get_excluded_note_config()
+        long_name = "Long " + "unit name " * 23
         # Shared folders are reported before section folders, so the long page
         # (shared) is listed first and the short ones (in section1) after it.
-        course = self.make_course("crlf", {
+        course = self.make_course("long-name", {
             "course_code": "ICS3U", "section_numbers": [1], "shared_folders": [],
-            "shared_files": [], "per_section_folders": [], "per_section_files": [],
-            "expandable": [],
-            "excluded_items": {"shared": ["Long"], "per_section": ["B", "C", "D"]},
+            "shared_files": [], "per_section_folders": ["B", "C", "D"], "per_section_files": [],
+            "expandable": ["B", "C", "D"],
+            "excluded_items": {"shared": [long_name], "per_section": []},
         })
-        self.put(course, "Long/index.md", long_page)
+        self.put(course, f"{long_name}/index.md", "---\ntitle: Unit\n---\nLesson notes.\n")
         short_folders = []
         for name in ["B", "C", "D"]:
-            self.put(course, f"section1/{name}/index.md", f"{name}.\n")
+            self.put(course, f"section1/{name}/index.md", f"{start}\n{body}\n{end}\n{name}.\n")
             short_folders.append(f"section1/{name}")
         expected = self.written_texts(course, short_folders)
+
         _, printed = self.run_preflight(course, report=True)
+        whole = self.the_report(printed)
+        self.assertNotIn("more", whole)
+        long_entry = whole["pages"][0]
+        self.assertEqual(long_entry["path"], f"{long_name}/index.md")
+        base = {}
+        if "config" in whole:
+            base["config"] = whole["config"]
+        alone = dict(base)
+        alone["pages"] = [long_entry]
+        cap = len(build_site.machine_line.text(MARKER, alone)) - 1
+        shorts = dict(base)
+        shorts["pages"] = whole["pages"][1:]
+        shorts["count"] = 4
+        shorts["more"] = 1
+        self.assertLess(len(build_site.machine_line.text(MARKER, shorts)), cap,
+                        "the test's short pages must fit together under the cap")
+
+        with mock.patch.object(build_site.machine_line, "max_characters", lambda: cap):
+            _, printed = self.run_preflight(course, report=True)
         report = self.the_report(printed)
         carried = {}
         for page in report["pages"]:

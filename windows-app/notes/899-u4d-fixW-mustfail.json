@@ -1,0 +1,17 @@
+[
+  {"row": 1, "file": "scripts/build_site.py",
+   "find": "        file_path.write_bytes(new_text.encode(\"utf-8\"))\n        print(f\"📝 Added exclusion note",
+   "replace": "        file_path.write_text(new_text, encoding=\"utf-8\")\n        print(f\"📝 Added exclusion note",
+   "classes": ["scripts/test_build_site_preflight_report.py"],
+   "mustFail": "test_the_ordinary_write_never_translates_line_ends"},
+  {"row": 2, "file": "scripts/build_site.py",
+   "find": "            file_path.write_bytes(new_text.encode(\"utf-8\"))\n            print(f\"📝 Removed exclusion note",
+   "replace": "            file_path.write_text(new_text, encoding=\"utf-8\")\n            print(f\"📝 Removed exclusion note",
+   "classes": ["scripts/test_build_site_preflight_report.py"],
+   "mustFail": "test_the_ordinary_write_never_translates_line_ends"},
+  {"row": 3, "file": "scripts/build_site.py",
+   "find": "    text = data.decode(\"utf-8\")\n    return data, text",
+   "replace": "    text = data.decode(\"utf-8\").replace(\"\\r\\n\", \"\\n\").replace(\"\\r\", \"\\n\")\n    return data, text",
+   "classes": ["scripts/test_build_site_preflight_report.py"],
+   "mustFail": "test_a_page_with_crlf_line_ends_keeps_them_around_the_note"}
+]
