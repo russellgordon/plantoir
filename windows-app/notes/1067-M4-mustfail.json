@@ -1,0 +1,32 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+    "find": "        .disabled(renaming)\n        .accessibilityIdentifier(\"copyAPage-",
+    "replace": "        .accessibilityIdentifier(\"copyAPage-",
+    "classes": [
+      "FolderRenameGreysRowMenuTests"
+    ],
+    "mustFail": "testCopyAPageIsGreyedByTheRename"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+    "find": "        .disabled(renaming)\n        .accessibilityIdentifier(\"copyAPage-",
+    "replace": "        .disabled(isBeingDeployed(course))\n        .accessibilityIdentifier(\"copyAPage-",
+    "classes": [
+      "FolderRenameGreysRowMenuTests"
+    ],
+    "mustFail": "testCopyAPageIsGreyedByTheRename"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+    "find": "        if renaming {\n            Text(CourseActivity.availableOnceTheFolderIsRenamed)\n        }\n    }\n\n    /// Opens the links checklist",
+    "replace": "    }\n\n    /// Opens the links checklist",
+    "classes": [
+      "FolderRenameGreysRowMenuTests"
+    ],
+    "mustFail": "testCopyAPageHasTheRenameLineDirectlyBeneathIt"
+  }
+]
