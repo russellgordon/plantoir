@@ -191,10 +191,10 @@ enum ScheduledDeployCleanup {
     /// one of its sections.
     ///
     /// Asked of the agents themselves rather than of the course's section
-    /// list, which is what `CourseRenamer.sectionsWithAScheduledPublish` used
-    /// to do: a section removed on an earlier build left an alarm behind and
-    /// took its number out of the settings, so a walk over the settings cannot
-    /// see it. A teacher can also delete an agent in Finder without telling
+    /// list, which is what Rename Course used to do before it read them here
+    /// (`CourseRenamer.planScheduledPublishesOff`, #899 U4d-6): a section
+    /// removed on an earlier build left an alarm behind and took its number
+    /// out of the settings, so a walk over the settings cannot see it. A teacher can also delete an agent in Finder without telling
     /// us, and acting on a list of our own is how a removal ends up reporting
     /// that it turned off something that was never on.
     static func agentsOwnedBy(

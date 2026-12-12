@@ -275,6 +275,14 @@ nonisolated final class JournaledStep {
             || !plannedFolderMoves.isEmpty
     }
 
+    /// Whether anything planned names a path: a file, a move, a folder to
+    /// make or move, or a file kept true by a rule. Everything but an
+    /// `external` op does.
+    var plansAnythingThatNamesAPath: Bool {
+        return !plannedOrder.isEmpty || !plannedMoves.isEmpty || !plannedTrees.isEmpty
+            || !plannedFolderMoves.isEmpty || !recomputeURLs.isEmpty
+    }
+
     /// The working folder: the one a step with no course was given, else
     /// the folder holding the course's `courses` folder, or nil when the
     /// course is not inside one.
@@ -835,6 +843,12 @@ nonisolated final class JournaledStep {
         if isEmpty {
             return
         }
+        // A step with no working folder holds external ops alone: anything
+        // that names a path is refused before anything is written, in every
+        // mode (#899 U4d-7a).
+        if hasNoWorkingFolder && plansAnythingThatNamesAPath {
+            throw JournaledStepError.aStepWithNoWorkingFolderNamesAPath
+        }
         // A step with no course is always made as ops: the files draft
         // carries a course, the ops draft may not (U4c-2).
         guard !isMixed, let courseCode, let holds else {
@@ -920,13 +934,23 @@ nonisolated final class JournaledStep {
     /// (`makeWithoutARecord`); a step that cannot be named (no working
     /// folder, a place through a link out of it) is the same. Live, either
     /// refuses before anything changes.
+    ///
+    /// A step with no working folder (#899 U4d-7a, `init(maker:)`) reaches
+    /// here holding external ops alone (`make()` refused anything else), so
+    /// it is named under no folder: its draft and begin carry no
+    /// `workingFolder` and no identity file is read or written. Its planned
+    /// files, moves and trees are all empty, so naming them under the file
+    /// system's root (the root `UndoCheck.root` answers for such a step)
+    /// names nothing.
     private func makeAsOps() throws {
         let currentMode: UndoMode = mode
-        guard let root = workingFolderURL,
-              let changes = recordableChanges(under: root),
-              let moveOps = recordableMoves(under: root),
-              let treeOps = recordableTrees(under: root),
-              let folderMoveOps = recordableFolderMoves(under: root) else {
+        let root: URL? = hasNoWorkingFolder ? nil : workingFolderURL
+        let namingRoot: URL = root ?? URL(fileURLWithPath: "/", isDirectory: true)
+        guard root != nil || hasNoWorkingFolder,
+              let changes = recordableChanges(under: namingRoot),
+              let moveOps = recordableMoves(under: namingRoot),
+              let treeOps = recordableTrees(under: namingRoot),
+              let folderMoveOps = recordableFolderMoves(under: namingRoot) else {
             if currentMode == .live {
                 throw JournaledStepError.couldNotRecordTheStep
             }
@@ -1009,15 +1033,20 @@ nonisolated final class JournaledStep {
             ops.append(op)
         }
         for kept in recomputeURLs {
-            if let path = UndoFolderPlaces.relativePath(of: kept.url, under: root) {
+            if let path = UndoFolderPlaces.relativePath(of: kept.url, under: namingRoot) {
                 ops.append(UndoOp.recompute(path: path, maintainer: kept.maintainer, section: kept.section))
             }
+        }
+        // No folder, no folder path: the begin carries no `workingFolder`.
+        var workingFolderPath: String? = nil
+        if let root {
+            workingFolderPath = FolderIdentity.canonicalPath(root.path)
         }
         let draft: UndoOpsDraft = UndoOpsDraft(
             action: action(changedFiles: changedFiles),
             madeBy: maker.madeBy,
             workingFolderURL: root,
-            workingFolderPath: FolderIdentity.canonicalPath(root.path),
+            workingFolderPath: workingFolderPath,
             course: courseCode,
             section: section,
             actionClass: "A",

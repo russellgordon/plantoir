@@ -124,17 +124,28 @@ enum CourseRenamer {
         }
     }
 
+    /// The scheduled publishes a rename plans off: each one planned, by its
+    /// target and section, and the sections with one whose files cannot be
+    /// read now.
+    struct PlannedSchedules {
+
+        // MARK: - Stored properties
+
+        let planned: [(target: String, section: Int)]
+        let unreadableSections: [Int]
+    }
+
     // MARK: - Stored properties
+
+    /// The action a rename's step is named for (U7g's title: Undo Rename
+    /// Course), made by the menu, as the shelf's group rename is.
+    static let renameCourseAction: String = "renameCourse"
 
     /// A test's seam: run once the rename's step is planned and before it
     /// is made (nil in the app).
     nonisolated(unsafe) static var stepIsPlanned: (() -> Void)?
 
     // MARK: - Functions
-
-    /// The action a rename's step is named for (U7g's title: Undo Rename
-    /// Course), made by the menu, as the shelf's group rename is.
-    static let renameCourseAction: String = "renameCourse"
 
     /// Renames a course as ONE step through the door (#899 U4d-6), and
     /// reports what else had to change.
@@ -282,17 +293,6 @@ enum CourseRenamer {
             }
         }
         return Outcome(newCode: newCode, stoppedScheduledSections: stopped, unstoppedScheduledSections: unstopped)
-    }
-
-    /// The scheduled publishes a rename plans off: each one planned, by its
-    /// target and section, and the sections with one whose files cannot be
-    /// read now.
-    struct PlannedSchedules {
-
-        // MARK: - Stored properties
-
-        let planned: [(target: String, section: Int)]
-        let unreadableSections: [Int]
     }
 
     /// Plans each scheduled publish of the course in THIS working folder

@@ -1,0 +1,32 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+    "find": "guard root != nil || hasNoWorkingFolder,",
+    "replace": "guard root != nil,",
+    "classes": [
+      "UndoNoFolderStepTests"
+    ],
+    "mustFail": "testAPreferenceStepIsOneStepWithNoCourseAndNoWorkingFolder"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+    "find": "if hasNoWorkingFolder && plansAnythingThatNamesAPath {",
+    "replace": "if false && hasNoWorkingFolder && plansAnythingThatNamesAPath {",
+    "classes": [
+      "UndoNoFolderStepTests"
+    ],
+    "mustFail": "testAFileWriteInAStepWithNoFolderIsRefusedAndNothingIsWritten"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+    "find": "let root: URL? = hasNoWorkingFolder ? nil : workingFolderURL",
+    "replace": "let root: URL? = hasNoWorkingFolder ? FileManager.default.temporaryDirectory : workingFolderURL",
+    "classes": [
+      "UndoNoFolderStepTests"
+    ],
+    "mustFail": "testAPreferenceStepIsOneStepWithNoCourseAndNoWorkingFolder"
+  }
+]
