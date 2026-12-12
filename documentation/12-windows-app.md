@@ -2847,8 +2847,10 @@ reaches a teacher.
   but the pressed Back Up small, off the UI thread, with the same name rule
   (maker's piece, then `_shared-media`, the `-2` counter before both); a
   refused one publishes nothing and is handled by each action as a failed
-  copy is today; no whole-zip fall-back. A failed pressed Back Up shows
-  `couldNotSave`, the program's words to the trail.
+  copy is today; no whole-zip fall-back. A failed pressed Back Up Now says
+  `backupCouldNotBeSavedTitle` over `backupCouldNotBeSaved` for a plain
+  failure (MP3; W9's `CourseArchiver.AlertForAFailedBackUpNow`), the
+  program's words to the trail.
 - **785b-5b0** (`backups.restoreWholeCourse.wording.onePictureNotPutBack`):
   its notes have no "For documentation 12" heading; their "For #912
   (Windows)" says: NTFS has no `uchg`; Windows' reference lock is the
@@ -2868,8 +2870,12 @@ reaches a teacher.
   its restored alert after the kept-folder sentences, `{PICTURES}` each path
   inside Media in double quotes joined "a", "b" and "c" (owed item 5). The
   `reasonCases` row "the unpacker's own words, which name the backup's file,
-  are not shown": Windows' unpacker words go to the trail, the teacher gets
-  the fixed reason ("it is damaged or incomplete").
+  are not shown": Windows' unpacker words go to the trail. Restore… and
+  Restore Section N say `backupCouldNotBeOpenedTitle` over
+  `backupCouldNotBeOpened` for such a backup (MP2; W9's
+  `RestoreWholeCourseWording.AlertForARefusedRestore`); the assistant window
+  and an Archived section keep the fixed reason ("it is damaged or
+  incomplete").
 - **785b-6c** (6b's `reasonCases` row; no new key): Windows' section
   restores (`CourseRestorer`, the assistant window's and the menu's) read a
   small backup as its whole twin, with no Media step: the marker at the zip's
@@ -2898,7 +2904,8 @@ reaches a teacher.
   zip is gone), once after each pruning, and once when a window opens a
   working folder; off the UI thread, never awaited by the door, never waiting
   for the lock (a busy store deletes nothing). Trail: no line for a busy
-  store; other kept-everything reasons once per folder per reason per run;
+  store; other kept-everything reasons once per line of text per run (two
+  reasons that share a sentence write it once);
   removals every time; nothing for a sweep with nothing to do.
 - **785b-9** (`backups.sharedMedia.rejected`, which no test reads): Help's
   Backups page names no mechanism and no size, and says, in one sentence, to

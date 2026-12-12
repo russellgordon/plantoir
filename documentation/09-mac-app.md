@@ -14359,8 +14359,8 @@ fed by a measurement off the main thread after every reload (`BackupSizes`,
 `BackupSpace`, `WorkspaceModel.backupSizes`). All of it was removed, the
 measurement with it, and nothing measures the backups now. What stays is what
 a rule needs and no one reads as a backup's size: the free-space checks before
-a restore or an import, and the shared Media store's own accounting and trail
-lines. `backups.sizeCases` and the two `assist-wording.json` keys
+a restore or an import, and the shared Media store's own accounting (its trail
+lines carry counts, no size, since 785b-7's lows). `backups.sizeCases` and the two `assist-wording.json` keys
 `backupSizeCouldNotBeRead` and `backupSizeCouldNotBeReadShort` were removed
 with Windows' piece `2026-12-07-windows-no-backup-shows-a-size`, with the
 Mac's two constants that fed them. #1063 (the cap)
