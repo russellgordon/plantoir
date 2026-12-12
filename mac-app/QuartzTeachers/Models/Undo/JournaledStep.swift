@@ -208,7 +208,11 @@ nonisolated final class JournaledStep {
 
     /// Each folder planned to be MADE with what is in it (U4a: Add folder's
     /// folder and its two pages), as one `createTree`, in the order planned.
-    private(set) var plannedTrees: [(url: URL, listing: UndoTreeListing, contents: [String: Data])] = []
+    /// A folder TAKEN IN (#899 U4c-1: one already made on disk under a
+    /// staged name) has `takenInFrom`, its staged place, and no `contents`:
+    /// its files' bytes are read from the disk one at a time as the step is
+    /// recorded, never held here.
+    private(set) var plannedTrees: [(url: URL, listing: UndoTreeListing, contents: [String: Data], takenInFrom: URL?)] = []
 
     /// Each FOLDER planned to be moved whole (#899 U4b: Rename folder), in
     /// the order planned, with the SHA-256 of its listing when planned. A
@@ -516,7 +520,14 @@ nonisolated final class JournaledStep {
                 listed.append(UndoTreeListing.File(path: path, sha: UndoHash.sha256(of: data)))
             }
         }
-        plannedTrees.append((url: url, listing: UndoTreeListing(folders: folders, files: listed), contents: files))
+        plannedTrees.append((
+            url: url, listing: UndoTreeListing(folders: folders, files: listed), contents: files, takenInFrom: nil
+        ))
+    }
+
+    /// Plans the folder already made on disk at `stagedURL` to be taken in
+    /// at `url` as one `createTree` (#899 U4c-1).
+    func takeInTree(from stagedURL: URL, at url: URL) throws {
     }
 
     /// Records that a file kept true by a rule (`sectionFrontPage`) follows

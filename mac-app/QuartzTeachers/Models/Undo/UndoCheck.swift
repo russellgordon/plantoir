@@ -765,6 +765,11 @@ nonisolated enum UndoSwapChange: Equatable, Sendable {
     /// under a staged name (its content is in the list), removed once every
     /// change has gone in.
     case takeTree(listingSha: String)
+    /// A folder already made on disk under a staged name (#899 U4c-1: a
+    /// course setup.sh has just built) renamed from `from` onto its free
+    /// place, one rename that never replaces, while its listing still
+    /// hashes to `listingSha`. Refused, it stays at `from`, untouched.
+    case takeInTree(from: URL, listingSha: String)
     /// An external target set (nil: removed), which must still hold
     /// `expected`.
     case setExternal(target: String, expected: UndoJSON?, value: UndoJSON?)
@@ -1063,6 +1068,8 @@ nonisolated enum UndoSwap {
                     } else {
                         everyOnePutBack = false
                     }
+                case .takeInTree:
+                    break
                 case .takeTree:
                     // Never removed by the tidy that follows: put back, or,
                     // if even that fails, left aside under its staged name.
@@ -1236,6 +1243,8 @@ nonisolated enum UndoSwap {
                 } else {
                     refusal = .fileIsInUse(path: target.relativePath)
                 }
+            case .takeInTree:
+                refusal = .couldNotWrite(path: target.relativePath)
             case .takeTree(let listingSha):
                 // Renamed aside FIRST, then its listing checked where nobody
                 // else writes into it: a file added while the folder was
