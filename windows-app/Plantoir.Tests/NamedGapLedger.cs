@@ -325,6 +325,17 @@ internal static class NamedGapLedger
     internal const string UndoCheckCasesRefusedHere = "shared-rules.json → undo.checkCases (refused here as cannot tell)";
 
     /// <summary>
+    /// <c>shared-rules.json</c> → <c>undo.checkCases</c>, by case <c>name</c>:
+    /// a move case this app reads and judges, whose places the mac lists by
+    /// the course-folder rule (U4d-6x: from and to both a course's own folder)
+    /// and this app lists every item at, as before. A held case must still be
+    /// answered <c>changedSince</c> both ways here, the verdict listing every
+    /// item gives, and must still differ from the contract
+    /// (<c>UndoCheckContractTests.EveryCheckCase</c>).
+    /// </summary>
+    internal const string UndoCheckCasesListedEveryItem = "shared-rules.json → undo.checkCases (every item listed here)";
+
+    /// <summary>
     /// <c>undo-json-cases.json</c> → <c>editJSONCases</c>, by case
     /// <c>name</c>: a move whose bytes the mac writes and this app is not
     /// measured to write the same (#899 W6 review 2). A held case must be
@@ -840,8 +851,8 @@ internal static class NamedGapLedger
              "a course's own folder: the answered links checklist beside it is listed, with its folder",
              "a links checklist in a .publish_state deeper down in a course's own folder is listed",
              "a tree that is not a course's own folder lists a links checklist in its .publish_state"),
-        // #899 U4d-6x
-        Owed(UndoCheckCases, 899, V200, Reason899U4d,
+        // #899 U4d-6x: the move is read here; its two places are listed item by item, not by the course-folder rule.
+        Owed(UndoCheckCasesListedEveryItem, 899, V200, Reason899U4d,
              "move of a course's own folder (Rename Course): its built site at the top, made since, is not a change",
              "move of a course's own folder (Rename Course): its built site and a links checklist at the top, made since, are not a change",
              "move of a course's own folder (Rename Course), after an Undo: its built site back at the old name is not a change"),
