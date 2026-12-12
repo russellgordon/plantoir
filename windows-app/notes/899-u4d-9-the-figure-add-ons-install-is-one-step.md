@@ -21,7 +21,7 @@ Row 9: every pass of `ObsidianFigureAddOns.install` that adds at least one Obsid
 
 ## Runs
 
-- Tests first (70c81fdf5), `run-red.log`: `UndoFigureAddOnsStepTests` red in `testTwoAddOnsAreOneStepOfTwoFoldersAndTheList`, `testWithNoSettingsTheOneTreeIsTheSettingsFolder`, `testAPlaceTakenAfterThePlanWritesNothing` ("failed - obsidian-tikzjax: added"), `testAReadOnlyPluginsFolderWritesNothing`, `testAPassThatAddsNothingMakesNoStep` ("XCTAssertEqual failed: ("0") is not equal to ("1")"), `testUndoTakesTheAddOnsOutAndRedoPutsThemBack`, `testEveryTriggerNamesTheSameActionAndMaker`; `ObsidianFigureAddOnsTests.testEveryVaultCase` ("is not equal to ("nil") - a write fails: nothing is written, not the list, not the add-ons: the list"); `UndoActionStepsTests.testEveryDailyActionIsOneStepThroughTheDoor` ("addFigureAddOns: 0 steps, not one", "addFigureAddOns: no step on the list").
+- Tests first (42be32d3c), `run-red.log`: `UndoFigureAddOnsStepTests` red in `testTwoAddOnsAreOneStepOfTwoFoldersAndTheList`, `testWithNoSettingsTheOneTreeIsTheSettingsFolder`, `testAPlaceTakenAfterThePlanWritesNothing` ("failed - obsidian-tikzjax: added"), `testAReadOnlyPluginsFolderWritesNothing`, `testAPassThatAddsNothingMakesNoStep` ("XCTAssertEqual failed: ("0") is not equal to ("1")"), `testUndoTakesTheAddOnsOutAndRedoPutsThemBack`, `testEveryTriggerNamesTheSameActionAndMaker`; `ObsidianFigureAddOnsTests.testEveryVaultCase` ("is not equal to ("nil") - a write fails: nothing is written, not the list, not the add-ons: the list"); `UndoActionStepsTests.testEveryDailyActionIsOneStepThroughTheDoor` ("addFigureAddOns: 0 steps, not one", "addFigureAddOns: no step on the list").
 - With the code, the seam moved from "after the plan" to "after the reads, before planning" (`afterThePassHasRead`), so test 3c, `testAListSavedAfterTheReadIsNeverWrittenOver`, was added in the code commit (must-fail row 3's); test 3a still takes the place before the step is made.
 - `undo-action-steps.json` written with `TEST_RUNNER_PLANTOIR_WRITE_UNDO_ACTION_STEPS=1`; `python3 scripts/make_undo_traces.py` (258 action traces); `python3 scripts/test_make_undo_traces.py` OK (38 tests).
 - At the code, one run (`run-all.log`): `UndoFigureAddOnsStepTests` 8 of 8, `ObsidianFigureAddOnsTests` 41 of 41, `UndoActionStepsTests` 19 of 19, `UndoWriterScanTests` 6 of 6: 74 of 74. Those are also every class that reads `ObsidianFigureAddOns.swift` as source text (`ObsidianFigureAddOnsTests`, `UndoWriterScanTests`); `OpenInObsidianRoute.swift` is unchanged.
@@ -58,7 +58,7 @@ Row 9: every pass of `ObsidianFigureAddOns.install` that adds at least one Obsid
 ## Self-check
 
 1. One invariant; outside the brief's files only the notes, documentation 09, the scan entry, the ledger rows and the one Windows test hook the brief allows.
-2. Tests-first commit 70c81fdf5 compiles and was seen red (lines above).
+2. Tests-first commit 42be32d3c compiles and was seen red (lines above).
 3. Own classes only, once green (74 of 74); no gate, no whole suite, no UI class.
 4. Must-fail rows in the JSON (4), every `find` unique; none run by me.
 5. House style: `git diff 1adf7632d -- '*.swift' | grep "DispatchQueue\|.map {\|.filter {\|.reduce(\|$0"` empty for added lines; MARK sections in the new test class, `FolderInMemory`.
