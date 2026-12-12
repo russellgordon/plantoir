@@ -33,6 +33,11 @@ struct DeployingSettingsView: View {
     /// True while the "Where do I find this?" instructions are open.
     @State var isShowingAccountHelp: Bool = false
 
+    /// True while the Account ID field itself has the focus: leaving the box
+    /// commits what was typed (#899 U4d-7b; the HIG's "Text fields": check
+    /// an entry "when people switch to another field").
+    @FocusState var accountFieldIsFocused: Bool
+
     /// The ID as it was when the pane last wrote its trail line, so leaving
     /// the pane writes one line for a change and nothing for a visit.
     @State var accountIDWhenNoted: String = ""
@@ -63,8 +68,14 @@ struct DeployingSettingsView: View {
                     TextField("", text: $settings.cloudflareAccountID, prompt: Text("32 letters and digits"))
                         .borderedTextField()
                         .accessibilityIdentifier("cloudflareAccountField")
+                        .focused($accountFieldIsFocused)
                         .onSubmit {
-                            noteTheChange()
+                            commitTheAccountID()
+                        }
+                        .onChange(of: accountFieldIsFocused) { _, isFocused in
+                            if !isFocused {
+                                commitTheAccountID()
+                            }
                         }
                 }
                 Button {
@@ -103,7 +114,7 @@ struct DeployingSettingsView: View {
                 onSend: { typed in
                     settings.cloudflareAccountID = typed
                     isShowingAccountHelp = false
-                    noteTheChange()
+                    commitTheAccountID()
                 },
                 onCancel: {
                     isShowingAccountHelp = false
@@ -120,7 +131,7 @@ struct DeployingSettingsView: View {
             await cloudflareToken.check()
         }
         .onDisappear {
-            noteTheChange()
+            commitTheAccountID()
         }
         // `.contain` BEFORE the identifier (#353): without it SwiftUI puts
         // the container's identifier on every element inside it.
@@ -156,6 +167,16 @@ struct DeployingSettingsView: View {
             return "Settings ▸ Deploying — the Cloudflare Account ID was changed, and is not a valid ID yet"
         }
         return "Settings ▸ Deploying — the Cloudflare Account ID was changed"
+    }
+
+    /// Commits the Account ID typed since the last commit as ONE step on
+    /// the undo list (#899 U4d-7b), then writes the trail line if it
+    /// changed. Called at Return, at leaving the box, at the pane closing
+    /// and at "Use This ID"; never while typing.
+    func commitTheAccountID() {
+        let settings: AppSettings = AppSettings.shared
+        settings.commitCloudflareAccountID()
+        noteTheChange()
     }
 
     /// Writes the trail line if the ID changed since the last one.

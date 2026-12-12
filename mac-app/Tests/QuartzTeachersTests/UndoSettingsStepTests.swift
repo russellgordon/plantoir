@@ -242,6 +242,101 @@ final class UndoSettingsStepTests: XCTestCase {
         }
     }
 
+    /// A course needing both figure add-ons, with Plantoir's carried copy
+    /// beside it (`recordTheFigureAddOnsActions`' fixture).
+    func figureAddOnsCourse() throws -> (courseURL: URL, carriedURL: URL, addOns: [ObsidianFigureAddOn]) {
+        let root: URL = try UndoActionStepsTests.settingsRoot()
+        let courseURL: URL = root.appendingPathComponent("courses/MPM2D", isDirectory: true)
+        let settingsURL: URL = courseURL.appendingPathComponent(".obsidian", isDirectory: true)
+        try FileManager.default.createDirectory(at: settingsURL.appendingPathComponent("plugins"), withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: settingsURL.appendingPathComponent("app.json"))
+        try Data("[\n  \"dataview\"\n]".utf8).write(to: settingsURL.appendingPathComponent(ObsidianFigureAddOns.listName))
+        let carriedURL: URL = root.appendingPathComponent("carried", isDirectory: true)
+        var addOns: [ObsidianFigureAddOn] = []
+        for pinned in ObsidianFigureAddOns.pinned {
+            let addOnURL: URL = carriedURL.appendingPathComponent(pinned.id)
+            try FileManager.default.createDirectory(at: addOnURL, withIntermediateDirectories: true)
+            var files: [ObsidianFigureAddOn.CarriedFile] = []
+            for file in pinned.files {
+                let text: String = file.name == "manifest.json"
+                    ? "{\"id\":\"\(pinned.id)\",\"version\":\"\(pinned.version)\"}"
+                    : "Plantoir's copy of \(pinned.id)/\(file.name)"
+                let data: Data = Data(text.utf8)
+                try data.write(to: addOnURL.appendingPathComponent(file.name))
+                files.append(ObsidianFigureAddOn.CarriedFile(name: file.name, bytes: data.count, sha256: ObsidianFigureAddOns.sha256(of: data)))
+            }
+            addOns.append(ObsidianFigureAddOn(kind: pinned.kind, id: pinned.id, name: pinned.name, version: pinned.version, files: files))
+        }
+        return (courseURL: courseURL, carriedURL: carriedURL, addOns: addOns)
+    }
+
+    /// "Add Them" rides in the Add Figure Add-Ons step it starts: shown at
+    /// once, no step of its own, and ONE step holding the add-ons and the
+    /// choice; releasing the press afterwards makes no second step.
+    func testAddThemRidesInTheAddFigureAddOnsStep() throws {
+        let settings: AppSettings = AppSettings(defaults: store)
+        settings.holdTheFigureAddOnsChoice(.yes)
+        XCTAssertEqual(settings.obsidianFigureAddOns, .yes, "shown at once")
+        XCTAssertNil(store.string(forKey: AppSettings.obsidianFigureAddOnsKey), "not stored until its step")
+        XCTAssertEqual(try steps().count, 0)
+
+        let course: (courseURL: URL, carriedURL: URL, addOns: [ObsidianFigureAddOn]) = try figureAddOnsCourse()
+        let results: [ObsidianFigureAddOns.Result] = ObsidianFigureAddOns.install(
+            course.addOns, inCourseAt: course.courseURL, carriedFrom: course.carriedURL, defaultsFrom: nil,
+            riding: settings.handOverTheFigureAddOnsChoice()
+        )
+        for result in results {
+            XCTAssertEqual(result.outcome, .added, result.addOn.id)
+        }
+        XCTAssertNil(settings.handOverTheFigureAddOnsChoice(), "handed to one pass only")
+        settings.releaseTheFigureAddOnsChoice()
+
+        let records: [UndoStepRecord] = try steps()
+        XCTAssertEqual(records.count, 1, "one press, one step")
+        let step: UndoStepRecord = try XCTUnwrap(records.first)
+        XCTAssertEqual(step.step.action?.key, "addFigureAddOns")
+        var externals: [UndoOp] = []
+        for op in step.step.ops where op.knownKind == .external {
+            externals.append(op)
+        }
+        XCTAssertEqual(externals.count, 1)
+        XCTAssertEqual(externals.first?.target, "preference:" + AppSettings.obsidianFigureAddOnsKey)
+        XCTAssertNil(externals.first?.valueBefore)
+        XCTAssertEqual(externals.first?.valueAfter, .string(ObsidianFigureAddOnsAnswer.yes.rawValue))
+        XCTAssertEqual(store.string(forKey: AppSettings.obsidianFigureAddOnsKey), ObsidianFigureAddOnsAnswer.yes.rawValue)
+        XCTAssertEqual(settings.obsidianFigureAddOns, .yes)
+    }
+
+    /// "Add Them" with no add-ons added after all: the choice is a step of
+    /// its own when the press ends.
+    func testAddThemWithNothingAddedIsAStepOfItsOwn() throws {
+        let settings: AppSettings = AppSettings(defaults: store)
+        settings.holdTheFigureAddOnsChoice(.yes)
+        // Another key changing meanwhile does not take the shown choice away.
+        settings.asksBeforeStoppingADeploy = false
+        XCTAssertEqual(settings.obsidianFigureAddOns, .yes)
+        settings.releaseTheFigureAddOnsChoice()
+        XCTAssertEqual(try steps().count, 2)
+        try assertTheNewestStep(changes: AppSettings.obsidianFigureAddOnsKey, from: nil, to: .string(ObsidianFigureAddOnsAnswer.yes.rawValue))
+        XCTAssertEqual(store.string(forKey: AppSettings.obsidianFigureAddOnsKey), ObsidianFigureAddOnsAnswer.yes.rawValue)
+    }
+
+    /// The same choices changed outside Settings are steps too: "Don't ask
+    /// again" on a stop question, and the assistant's offer to stop asking.
+    func testTheSameChoicesOutsideSettingsAreSteps() throws {
+        let settings: AppSettings = AppSettings(defaults: store)
+        settings.asksBeforeStoppingADeploy = false
+        try assertTheNewestStep(changes: AppSettings.asksBeforeStoppingADeployKey, from: nil, to: .bool(false))
+        let source: String = try String(
+            contentsOf: TextFieldStyleScanTests.viewsURL().deletingLastPathComponent().appendingPathComponent("Models/OpenInObsidianRoute.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(source.contains("settings.holdTheFigureAddOnsChoice(.yes)"), "Add Them holds its choice")
+        XCTAssertEqual(source.components(separatedBy: "settings.releaseTheFigureAddOnsChoice()").count - 1, 4, "released at every end of the press")
+        XCTAssertTrue(source.contains("riding: settings.handOverTheFigureAddOnsChoice()"), "and rides in the pass")
+        XCTAssertTrue(source.contains("settings.obsidianFigureAddOns = .no"), "Not Now, Don't Ask Again is a step through the setting")
+    }
+
     /// With the switch off and a list that cannot be written, the choice
     /// still changes and is remembered.
     func testInShadowAListThatCannotBeWrittenStillRemembersTheChoice() throws {

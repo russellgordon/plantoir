@@ -29,13 +29,16 @@ class AppSettings {
 
     /// The teacher's Cloudflare Account ID, entered once and used by every
     /// course that deploys to Cloudflare Pages. Empty until they give it.
-    var cloudflareAccountID: String {
-        didSet {
-            if canRemember {
-                defaults.set(cloudflareAccountID, forKey: AppSettings.cloudflareAccountIDKey)
-            }
-        }
-    }
+    ///
+    /// Written into the store only by `commitCloudflareAccountID()`, as one
+    /// step (#899 U4d-7b): the field changes this as the teacher types, and
+    /// Return, leaving the box, closing the pane or "Use This ID" commits it.
+    var cloudflareAccountID: String
+
+    /// The Account ID as the store held it at the last commit, or as the
+    /// store last reported it: what the next commit's step starts from, and
+    /// how a change the store reports (an Undo) is told from typing.
+    @ObservationIgnored private var committedCloudflareAccountID: String
 
     /// The key holding the Cloudflare token's end date (#696).
     static let cloudflareTokenEndsOnKey: String = "cloudflareTokenEndsOn"
@@ -67,8 +70,8 @@ class AppSettings {
     /// to `automatic` rather than refusing to launch.
     var assistantModelChoice: AssistModelChoice {
         didSet {
-            if canRemember {
-                defaults.set(assistantModelChoice.rawValue, forKey: AppSettings.assistantModelChoiceKey)
+            if assistantModelChoice != oldValue {
+                rememberTheChoice(AppSettings.assistantModelChoiceKey, as: .string(assistantModelChoice.rawValue))
             }
         }
     }
@@ -92,11 +95,8 @@ class AppSettings {
     /// forty-first.
     var assistantAsksBeforeChanging: Bool {
         didSet {
-            if canRemember {
-                defaults.set(
-                    assistantAsksBeforeChanging,
-                    forKey: AppSettings.assistantAsksBeforeChangingKey
-                )
+            if assistantAsksBeforeChanging != oldValue {
+                rememberTheChoice(AppSettings.assistantAsksBeforeChangingKey, as: .bool(assistantAsksBeforeChanging))
             }
         }
     }
@@ -151,8 +151,8 @@ class AppSettings {
     /// (`previewStartPage.setting` in the contract).
     var previewOpensAt: PreviewOpensAt {
         didSet {
-            if canRemember {
-                defaults.set(previewOpensAt.rawValue, forKey: AppSettings.previewOpensAtKey)
+            if previewOpensAt != oldValue {
+                rememberTheChoice(AppSettings.previewOpensAtKey, as: .string(previewOpensAt.rawValue))
             }
         }
     }
@@ -169,8 +169,8 @@ class AppSettings {
     /// as not asked (`obsidianAddOnsForFigures.answer` in the contract).
     var obsidianFigureAddOns: ObsidianFigureAddOnsAnswer {
         didSet {
-            if canRemember {
-                defaults.set(obsidianFigureAddOns.rawValue, forKey: AppSettings.obsidianFigureAddOnsKey)
+            if obsidianFigureAddOns != oldValue {
+                rememberTheChoice(AppSettings.obsidianFigureAddOnsKey, as: .string(obsidianFigureAddOns.rawValue))
             }
         }
     }
@@ -185,8 +185,8 @@ class AppSettings {
     /// once. App-wide: it is how this teacher works, not a fact about a class.
     var asksBeforeStoppingADeploy: Bool {
         didSet {
-            if canRemember {
-                defaults.set(asksBeforeStoppingADeploy, forKey: AppSettings.asksBeforeStoppingADeployKey)
+            if asksBeforeStoppingADeploy != oldValue {
+                rememberTheChoice(AppSettings.asksBeforeStoppingADeployKey, as: .bool(asksBeforeStoppingADeploy))
             }
         }
     }
@@ -199,14 +199,47 @@ class AppSettings {
     /// (ruling 2), so silencing one question never silences the other.
     var asksBeforeStoppingAShare: Bool {
         didSet {
-            if canRemember {
-                defaults.set(asksBeforeStoppingAShare, forKey: AppSettings.asksBeforeStoppingAShareKey)
+            if asksBeforeStoppingAShare != oldValue {
+                rememberTheChoice(AppSettings.asksBeforeStoppingAShareKey, as: .bool(asksBeforeStoppingAShare))
             }
         }
     }
 
-    /// The keys whose every change is one step (#899 U4d-7b).
-    static let keysThatAreSteps: [String] = []
+    /// The keys whose every change is ONE step on the undo list, with no
+    /// working folder, of one `external` op `preference:<key>` (#899 U4d-7b;
+    /// Russell's rulings of 2026-11-26 and 2026-12-12): every choice Settings
+    /// shows. Plantoir's own counts, a token's end date, the deploy tokens
+    /// and window memory are never on the list. `contracts/shared-rules.json`
+    /// -> `undo.settingsSteps` holds the same keys.
+    static let keysThatAreSteps: [String] = [
+        AppSettings.previewOpensAtKey,
+        AppSettings.obsidianFigureAddOnsKey,
+        AppSettings.assistantModelChoiceKey,
+        AppSettings.assistantAsksBeforeChangingKey,
+        AppSettings.asksBeforeStoppingADeployKey,
+        AppSettings.asksBeforeStoppingAShareKey,
+        AppSettings.cloudflareAccountIDKey,
+    ]
+
+    /// The action a Settings change is recorded as, made by the sheet.
+    static let changeSettingAction: String = "changeSetting"
+
+    /// True while a property is set to what the store now holds, so the
+    /// setting shows an Undo or a Redo without making a step of its own.
+    @ObservationIgnored private var isFollowingTheStore: Bool = false
+
+    /// The figure add-ons answer "Add Them" gave, shown here but not yet
+    /// stored: it rides in the Add Figure Add-Ons step it starts, so one
+    /// press is one Undo (Russell, 2026-12-12), and is a step of its own
+    /// only if no add-ons were added after all (`releaseTheFigureAddOnsChoice`).
+    @ObservationIgnored private(set) var heldFigureAddOnsChoice: HeldChoice?
+
+    /// True once the held choice was given to one pass, so a second pass
+    /// meanwhile (a preview's) never carries it too.
+    @ObservationIgnored private var heldChoiceIsHandedOver: Bool = false
+
+    /// The observer of the store's changes, removed when this goes away.
+    @ObservationIgnored private var storeObserver: NSObjectProtocol?
 
     // MARK: - Computed properties
 
@@ -223,50 +256,236 @@ class AppSettings {
 
     init(defaults: UserDefaults = PlantoirDefaults.shared) {
         self.defaults = defaults
-        self.cloudflareAccountID = defaults.string(forKey: AppSettings.cloudflareAccountIDKey) ?? ""
+        let accountID: String = AppSettings.storedAccountID(in: defaults)
+        self.cloudflareAccountID = accountID
+        self.committedCloudflareAccountID = accountID
         self.cloudflareTokenEndsOn = defaults.string(forKey: AppSettings.cloudflareTokenEndsOnKey) ?? ""
-        let storedChoice: String = defaults.string(forKey: AppSettings.assistantModelChoiceKey) ?? ""
-        self.assistantModelChoice = AssistModelChoice(rawValue: storedChoice) ?? .automatic
-
-        self.previewOpensAt = PreviewStartPage.setting(
-            fromStored: defaults.string(forKey: AppSettings.previewOpensAtKey)
-        )
-
-        self.obsidianFigureAddOns = ObsidianFigureAddOnsAnswer.reading(
-            stored: defaults.string(forKey: AppSettings.obsidianFigureAddOnsKey)
-        )
-
+        self.assistantModelChoice = AppSettings.storedModelChoice(in: defaults)
+        self.previewOpensAt = AppSettings.storedPreviewOpensAt(in: defaults)
+        self.obsidianFigureAddOns = AppSettings.storedFigureAddOns(in: defaults)
         self.plansAccepted = defaults.integer(forKey: AppSettings.plansAcceptedKey)
         self.hasBeenToldAboutTheSetting = defaults.bool(forKey: AppSettings.toldAboutTheSettingKey)
+        self.asksBeforeStoppingADeploy = AppSettings.storedAsks(AppSettings.asksBeforeStoppingADeployKey, in: defaults)
+        self.asksBeforeStoppingAShare = AppSettings.storedAsks(AppSettings.asksBeforeStoppingAShareKey, in: defaults)
+        self.assistantAsksBeforeChanging = AppSettings.storedAssistantAsksBeforeChanging(in: defaults)
+        followTheStoreFromNowOn()
+    }
 
-        // Both stop questions are asked until the teacher says otherwise.
-        if defaults.object(forKey: AppSettings.asksBeforeStoppingADeployKey) != nil {
-            self.asksBeforeStoppingADeploy = defaults.bool(forKey: AppSettings.asksBeforeStoppingADeployKey)
-        } else {
-            self.asksBeforeStoppingADeploy = true
-        }
-        if defaults.object(forKey: AppSettings.asksBeforeStoppingAShareKey) != nil {
-            self.asksBeforeStoppingAShare = defaults.bool(forKey: AppSettings.asksBeforeStoppingAShareKey)
-        } else {
-            self.asksBeforeStoppingAShare = true
-        }
-
-        // On unless the teacher has said otherwise — including through the
-        // retired key, which recorded the same answer the other way round.
-        if defaults.object(forKey: AppSettings.assistantAsksBeforeChangingKey) != nil {
-            self.assistantAsksBeforeChanging = defaults.bool(
-                forKey: AppSettings.assistantAsksBeforeChangingKey
-            )
-        } else {
-            self.assistantAsksBeforeChanging = !defaults.bool(
-                forKey: AppSettings.retiredPlanModeOffKey
-            )
+    isolated deinit {
+        if let storeObserver {
+            NotificationCenter.default.removeObserver(storeObserver)
         }
     }
 
     // MARK: - Functions
 
-    /// Commits the Cloudflare Account ID (#899 U4d-7b).
+    /// Commits the Cloudflare Account ID typed since the last commit: ONE
+    /// step from the value at the last commit to the value now, or nothing
+    /// when it has not changed (#899 U4d-7b, Russell's ruling of 2026-12-12:
+    /// "one step on leaving the box or pressing Return"). Called by the
+    /// Deploying pane at Return, at leaving the box, at the pane closing and
+    /// at "Use This ID".
     func commitCloudflareAccountID() {
+        if cloudflareAccountID == committedCloudflareAccountID {
+            return
+        }
+        rememberTheChoice(AppSettings.cloudflareAccountIDKey, as: .string(cloudflareAccountID))
+        committedCloudflareAccountID = AppSettings.storedAccountID(in: defaults)
     }
+
+    /// Makes one change of a choice ONE step with no working folder, of one
+    /// `external` op from the value as stored to `after`: the step is the
+    /// only writer of the store for these keys. Nothing when the store
+    /// already holds `after`, while the property only shows what the store
+    /// now holds, or while the hosted tests drive the real app. With the
+    /// switch off, a list that cannot be written still writes the choice
+    /// (`JournaledStep.makeWithoutARecord`); a step refused leaves the
+    /// setting showing what the store holds.
+    private func rememberTheChoice(_ key: String, as after: UndoJSON) {
+        if isFollowingTheStore || !canRemember {
+            return
+        }
+        let target: String = "preference:" + key
+        let preferences: UndoAppPreferences = UndoAppPreferences(store: defaults)
+        var before: UndoJSON? = nil
+        switch preferences.read(target) {
+        case .value(let stored):
+            if stored == after {
+                return
+            }
+            before = stored
+        case .notSet, .cannotTell:
+            before = nil
+        }
+        let step: JournaledStep = JournaledStep(maker: UndoStepMaker.sheet(AppSettings.changeSettingAction))
+        step.places = preferences
+        step.setExternal(target, from: before, to: after)
+        do {
+            try step.make()
+        } catch {
+            followTheStore()
+        }
+    }
+
+    /// "Add Them" on the figure add-ons offer: shows `yes` at once, makes
+    /// no step yet, and holds the change so the Add Figure Add-Ons step the
+    /// press starts carries it (`ObsidianFigureAddOns.install`'s `riding`).
+    /// Nothing is held when the store already holds `yes`.
+    func holdTheFigureAddOnsChoice(_ answer: ObsidianFigureAddOnsAnswer) {
+        let target: String = "preference:" + AppSettings.obsidianFigureAddOnsKey
+        let preferences: UndoAppPreferences = UndoAppPreferences(store: defaults)
+        let after: UndoJSON = .string(answer.rawValue)
+        var before: UndoJSON? = nil
+        if case .value(let stored) = preferences.read(target) {
+            before = stored
+        }
+        isFollowingTheStore = true
+        obsidianFigureAddOns = answer
+        isFollowingTheStore = false
+        if before == after || !canRemember {
+            heldFigureAddOnsChoice = nil
+            return
+        }
+        heldFigureAddOnsChoice = HeldChoice(target: target, before: before, after: after, places: preferences)
+        heldChoiceIsHandedOver = false
+    }
+
+    /// The held choice for the one Add Figure Add-Ons pass that carries it,
+    /// once; nil after that, or when none is held.
+    func handOverTheFigureAddOnsChoice() -> HeldChoice? {
+        if heldChoiceIsHandedOver {
+            return nil
+        }
+        heldChoiceIsHandedOver = heldFigureAddOnsChoice != nil
+        return heldFigureAddOnsChoice
+    }
+
+    /// The press "Add Them" started is over: if its Add Figure Add-Ons step
+    /// did not carry the choice (nothing was added, the step could not be
+    /// made, Obsidian did not close), the choice is a step of its own now.
+    /// Nothing when no choice is held.
+    func releaseTheFigureAddOnsChoice() {
+        guard let held = heldFigureAddOnsChoice else {
+            return
+        }
+        heldFigureAddOnsChoice = nil
+        heldChoiceIsHandedOver = false
+        rememberTheChoice(AppSettings.obsidianFigureAddOnsKey, as: held.after ?? .string(obsidianFigureAddOns.rawValue))
+        followTheStore()
+    }
+
+    /// Starts following the store: every change it reports (an Undo or a
+    /// Redo of a Settings step, or another `AppSettings` on the same store)
+    /// is shown here, without a step. An event from the store, never polling.
+    private func followTheStoreFromNowOn() {
+        storeObserver = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification, object: defaults, queue: nil
+        ) { [weak self] _ in
+            if Thread.isMainThread {
+                MainActor.assumeIsolated {
+                    self?.followTheStore()
+                }
+            } else {
+                Task { @MainActor in
+                    self?.followTheStore()
+                }
+            }
+        }
+    }
+
+    /// Sets each choice the store holds differently, making no step. The
+    /// Account ID follows only when the STORE changed since the last commit,
+    /// so a change of another key never takes away what is being typed.
+    private func followTheStore() {
+        isFollowingTheStore = true
+        defer {
+            isFollowingTheStore = false
+        }
+        let accountID: String = AppSettings.storedAccountID(in: defaults)
+        if accountID != committedCloudflareAccountID {
+            committedCloudflareAccountID = accountID
+            cloudflareAccountID = accountID
+        }
+        let modelChoice: AssistModelChoice = AppSettings.storedModelChoice(in: defaults)
+        if modelChoice != assistantModelChoice {
+            assistantModelChoice = modelChoice
+        }
+        let opensAt: PreviewOpensAt = AppSettings.storedPreviewOpensAt(in: defaults)
+        if opensAt != previewOpensAt {
+            previewOpensAt = opensAt
+        }
+        let figureAddOns: ObsidianFigureAddOnsAnswer = AppSettings.storedFigureAddOns(in: defaults)
+        if figureAddOns != obsidianFigureAddOns && heldFigureAddOnsChoice == nil {
+            obsidianFigureAddOns = figureAddOns
+        }
+        let asksADeploy: Bool = AppSettings.storedAsks(AppSettings.asksBeforeStoppingADeployKey, in: defaults)
+        if asksADeploy != asksBeforeStoppingADeploy {
+            asksBeforeStoppingADeploy = asksADeploy
+        }
+        let asksAShare: Bool = AppSettings.storedAsks(AppSettings.asksBeforeStoppingAShareKey, in: defaults)
+        if asksAShare != asksBeforeStoppingAShare {
+            asksBeforeStoppingAShare = asksAShare
+        }
+        let assistantAsks: Bool = AppSettings.storedAssistantAsksBeforeChanging(in: defaults)
+        if assistantAsks != assistantAsksBeforeChanging {
+            assistantAsksBeforeChanging = assistantAsks
+        }
+    }
+
+    /// The Account ID as stored; empty when none.
+    static func storedAccountID(in defaults: UserDefaults) -> String {
+        return defaults.string(forKey: AppSettings.cloudflareAccountIDKey) ?? ""
+    }
+
+    /// The assistant asked for, as stored: `automatic` for none, or for an
+    /// unreadable or retired one, rather than refusing to launch.
+    static func storedModelChoice(in defaults: UserDefaults) -> AssistModelChoice {
+        let storedChoice: String = defaults.string(forKey: AppSettings.assistantModelChoiceKey) ?? ""
+        return AssistModelChoice(rawValue: storedChoice) ?? .automatic
+    }
+
+    /// Where Preview opens, as stored.
+    static func storedPreviewOpensAt(in defaults: UserDefaults) -> PreviewOpensAt {
+        return PreviewStartPage.setting(fromStored: defaults.string(forKey: AppSettings.previewOpensAtKey))
+    }
+
+    /// The answer about Obsidian's add-ons, as stored.
+    static func storedFigureAddOns(in defaults: UserDefaults) -> ObsidianFigureAddOnsAnswer {
+        return ObsidianFigureAddOnsAnswer.reading(stored: defaults.string(forKey: AppSettings.obsidianFigureAddOnsKey))
+    }
+
+    /// Whether a stop question is asked, as stored: asked until the teacher
+    /// says otherwise.
+    static func storedAsks(_ key: String, in defaults: UserDefaults) -> Bool {
+        if defaults.object(forKey: key) != nil {
+            return defaults.bool(forKey: key)
+        }
+        return true
+    }
+
+    /// Whether the assistant asks before changing anything, as stored: on
+    /// unless the teacher has said otherwise, including through the retired
+    /// key, which recorded the same answer the other way round.
+    static func storedAssistantAsksBeforeChanging(in defaults: UserDefaults) -> Bool {
+        if defaults.object(forKey: AppSettings.assistantAsksBeforeChangingKey) != nil {
+            return defaults.bool(forKey: AppSettings.assistantAsksBeforeChangingKey)
+        }
+        return !defaults.bool(forKey: AppSettings.retiredPlanModeOffKey)
+    }
+}
+
+/// A choice shown in the app and not yet stored, to be carried by the step
+/// of the action it starts as one `external` op (#899 U4d-7b): the target,
+/// its before and after as stored, and the store it is written in.
+nonisolated struct HeldChoice: Sendable {
+
+    // MARK: - Stored properties
+
+    let target: String
+
+    let before: UndoJSON?
+
+    let after: UndoJSON?
+
+    let places: UndoAppPreferences
 }

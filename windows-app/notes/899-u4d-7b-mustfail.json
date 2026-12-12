@@ -1,0 +1,52 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/AppSettings.swift",
+    "find": "                rememberTheChoice(AppSettings.previewOpensAtKey, as: .string(previewOpensAt.rawValue))",
+    "replace": "                defaults.set(previewOpensAt.rawValue, forKey: AppSettings.previewOpensAtKey)",
+    "classes": [
+      "UndoSettingsStepTests"
+    ],
+    "mustFail": "testEachChoiceIsOneStepOfItsPreference"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/AppSettings.swift",
+    "find": "    var cloudflareAccountID: String\n\n",
+    "replace": "    var cloudflareAccountID: String {\n        didSet {\n            defaults.set(cloudflareAccountID, forKey: AppSettings.cloudflareAccountIDKey)\n        }\n    }\n\n",
+    "classes": [
+      "UndoSettingsStepTests"
+    ],
+    "mustFail": "testTheAccountIDTypedLetterByLetterIsOneStepAtItsCommit"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/AppSettings.swift",
+    "find": "        self.assistantAsksBeforeChanging = AppSettings.storedAssistantAsksBeforeChanging(in: defaults)\n        followTheStoreFromNowOn()",
+    "replace": "        self.assistantAsksBeforeChanging = AppSettings.storedAssistantAsksBeforeChanging(in: defaults)",
+    "classes": [
+      "UndoSettingsStepTests"
+    ],
+    "mustFail": "testUndoAndRedoAreShownAndMakeNoNewStep"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/AppSettings.swift",
+    "find": "                defaults.set(plansAccepted, forKey: AppSettings.plansAcceptedKey)",
+    "replace": "                rememberTheChoice(AppSettings.plansAcceptedKey, as: .number(Double(plansAccepted)))",
+    "classes": [
+      "UndoSettingsStepTests"
+    ],
+    "mustFail": "testTheOffListKeysMakeNoStep"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/ObsidianFigureAddOns.swift",
+    "find": "            step.setExternal(choice.target, from: choice.before, to: choice.after)\n",
+    "replace": "",
+    "classes": [
+      "UndoSettingsStepTests"
+    ],
+    "mustFail": "testAddThemRidesInTheAddFigureAddOnsStep"
+  }
+]
