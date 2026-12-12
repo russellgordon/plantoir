@@ -49,6 +49,9 @@ public static class CourseRenamer
         return new Notice(title, string.Join("\n\n", sentences));
     }
 
+    /// <summary>The title of the rename's Obsidian question (the Mac's <c>obsidianHoldTitle</c>; contract <c>undo.wording.undoObsidianHoldTitle</c>).</summary>
+    public static string ObsidianHoldTitle(string course) => $"{course} is open in Obsidian";
+
     public static string ObsidianQuestion(int openVaultCount)
     {
         string ending = openVaultCount > 1 ? "open your vaults again" : "open it again";

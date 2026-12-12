@@ -52,6 +52,13 @@ public class PreviewLeaseTests : IDisposable
     public PreviewLeaseTests() => PreviewLeases.Reset();
     public void Dispose() => PreviewLeases.Reset();
 
+    /// <summary>#1074 rider (Russell, pm round 4): the rename's Obsidian alert is titled with a full stop, as the Mac's.</summary>
+    [Fact]
+    public void TheRenamesObsidianTitleEndsWithAFullStop()
+    {
+        Assert.Equal("HIST2O is open in Obsidian.", CourseRenamer.ObsidianHoldTitle("HIST2O"));
+    }
+
     [Fact]
     public void SameSectionSameFolderIsRefused()
     {
