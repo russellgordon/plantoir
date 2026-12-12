@@ -142,7 +142,8 @@ enum ReferenceCreation {
         /// main actor when the refusal was made.
         case onTheShelfAlready(ReferenceCourseRule.Trouble, sentence: String)
         case folderAlreadyExists(String)
-        case alreadyBeingMade(String)
+        /// A replace met another replace of the same course.
+        case notTheCourseInTheWay(String)
         case couldNotBeMade(code: String)
         case pagesDidNotLand(code: String)
         case stopped
@@ -157,8 +158,8 @@ enum ReferenceCreation {
                 return sentence
             case .folderAlreadyExists(let folderName):
                 return ReferenceCopier.Problem.folderAlreadyExists(folderName).errorDescription
-            case .alreadyBeingMade(let folderName):
-                return ReferenceWording.copyAlreadyBeingMade(folder: folderName)
+            case .notTheCourseInTheWay(let folderName):
+                return ReferenceReplaceWording.notTheCourseInTheWay(folder: folderName)
             case .couldNotBeMade(let code):
                 return ReferenceCreationWording.couldNotBeMade(code: code)
             case .pagesDidNotLand(let code):
@@ -332,17 +333,31 @@ enum ReferenceCreation {
             }
         }
 
-        switch ReferenceStaging.claim(folderName, inCoursesDirectory: coursesDirectoryURL) {
-        case .claimed:
-            break
-        case .someoneElseIsMakingIt:
-            let problem: Problem = .alreadyBeingMade(folderName)
-            ReferenceCreation.noteNotMade(code: code, folderName: folderName, because: problem)
-            throw problem
-        case .couldNotStart:
-            let problem: Problem = .couldNotBeMade(code: code)
-            ReferenceCreation.noteNotMade(code: code, folderName: folderName, because: problem)
-            throw problem
+        if replacingFolder != nil {
+            // A replace lands under the old folder name or not at all.
+            switch ReferenceStaging.claim(folderName, inCoursesDirectory: coursesDirectoryURL) {
+            case .claimed:
+                break
+            case .someoneElseIsMakingIt:
+                let problem: Problem = .notTheCourseInTheWay(folderName)
+                ReferenceCreation.noteNotMade(code: code, folderName: folderName, because: problem)
+                throw problem
+            case .couldNotStart:
+                let problem: Problem = .couldNotBeMade(code: code)
+                ReferenceCreation.noteNotMade(code: code, folderName: folderName, because: problem)
+                throw problem
+            }
+        } else {
+            // Being made elsewhere is no refusal (#899 night-5): the next
+            // free folder name, the Finder's way; the code stays the code.
+            switch ReferenceStaging.claimTheNextFreeName(folderName, inCoursesDirectory: coursesDirectoryURL) {
+            case .claimed(let landingName):
+                folderName = landingName
+            case .couldNotStart:
+                let problem: Problem = .couldNotBeMade(code: code)
+                ReferenceCreation.noteNotMade(code: code, folderName: folderName, because: problem)
+                throw problem
+            }
         }
 
         let stagingURL: URL = coursesDirectoryURL.appendingPathComponent(

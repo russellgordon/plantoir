@@ -41,7 +41,6 @@ enum ReferenceCopier {
     /// Why a copy could not be made.
     enum Problem: LocalizedError, Equatable {
         case folderAlreadyExists(String)
-        case alreadyBeingMade(String)
         case couldNotCopy(String)
         /// Replace was pressed for a course that is no longer the one in the
         /// way: it was moved to another school year, or removed.
@@ -53,8 +52,6 @@ enum ReferenceCopier {
             switch self {
             case .folderAlreadyExists(let folderName):
                 return "There is already a course folder called \(folderName). Choose a different name."
-            case .alreadyBeingMade(let folderName):
-                return ReferenceWording.copyAlreadyBeingMade(folder: folderName)
             case .couldNotCopy(let reason):
                 return "The copy could not be made: \(reason)"
             case .notTheCourseInTheWay(let folderName):
@@ -172,7 +169,9 @@ enum ReferenceCopier {
             case .claimed:
                 break
             case .someoneElseIsMakingIt:
-                throw Problem.alreadyBeingMade(folderName)
+                // Another replace of the same course is under way: once it
+                // is over, this is no longer the course in the way.
+                throw Problem.notTheCourseInTheWay(folderName)
             case .couldNotStart(let reason):
                 throw Problem.couldNotCopy(reason)
             }
@@ -246,25 +245,27 @@ enum ReferenceCopier {
         // small here (a local clone) and it is the same window the importer
         // had; one answer for both. `ReferenceStaging` says why a dot-folder
         // closes it.
-        let stagingURL: URL = coursesDirectoryURL.appendingPathComponent(
-            ReferenceStaging.stagingName(for: folderName)
-        )
         // CLAIMED as one act, and only a claimer removes a staging folder:
         // an import of the same folder name, or this copy in another window,
         // is refused here rather than having its half-made work cleared away
         // by this one's tidy-up below (#245). `ReferenceStaging.claim` says
         // the order and why.
-        switch ReferenceStaging.claim(folderName, inCoursesDirectory: coursesDirectoryURL) {
-        case .claimed:
-            break
-        case .someoneElseIsMakingIt:
-            throw Problem.alreadyBeingMade(folderName)
+        // A copy of that name being made elsewhere is no refusal (#899
+        // night-5): this one lands as the next free name, "ICS3U-2025 2";
+        // only the folder name changes, the settings keep the real code.
+        let landingName: String
+        switch ReferenceStaging.claimTheNextFreeName(folderName, inCoursesDirectory: coursesDirectoryURL) {
+        case .claimed(let claimedName):
+            landingName = claimedName
         case .couldNotStart(let reason):
             throw Problem.couldNotCopy(reason)
         }
         defer {
-            ReferenceStaging.giveBack(folderName, inCoursesDirectory: coursesDirectoryURL)
+            ReferenceStaging.giveBack(landingName, inCoursesDirectory: coursesDirectoryURL)
         }
+        let stagingURL: URL = coursesDirectoryURL.appendingPathComponent(
+            ReferenceStaging.stagingName(for: landingName)
+        )
 
         let staged: (made: Made, addOnsLeftBehind: ObsidianAddOns.Found) = try ReferenceCopier.stageTheCopy(
             of: course, into: stagingURL, schoolYear: schoolYear, at: moment
@@ -278,7 +279,7 @@ enum ReferenceCopier {
             // read: its site markers were released in the staged copy.
             try ReferenceShelfStore.landAsOneStep(
                 stagedAt: stagingURL,
-                folderName: folderName,
+                folderName: landingName,
                 inMadeGroup: nil,
                 coursesDirectoryURL: coursesDirectoryURL,
                 maker: ReferenceCopier.keepACopyMaker
@@ -291,7 +292,7 @@ enum ReferenceCopier {
         // `staged` was made under the hidden name; everything else in it was
         // read from the settings and is right.
         let made: Made = Made(
-            folderName: folderName,
+            folderName: landingName,
             displayCode: staged.made.displayCode,
             schoolYear: staged.made.schoolYear,
             sectionCount: staged.made.sectionCount

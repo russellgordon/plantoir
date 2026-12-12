@@ -320,6 +320,51 @@ enum ReferenceStaging {
         }
     }
 
+    /// What `claimTheNextFreeName` got (#899 night-5).
+    enum NextFreeClaim: Equatable {
+        /// Claimed, under the name asked for or the next free one.
+        case claimed(String)
+        /// Nothing claimed, for this reason.
+        case couldNotStart(String)
+    }
+
+    /// Claims `folderName`, or when another window or another copy of
+    /// Plantoir is already making it, the next free name the Finder's way
+    /// (#899 night-5; Russell: "Treat it like the Finder. The second
+    /// instance becomes “ICS3U 2”"): "ICS3U 2", then "ICS3U 3", skipping a
+    /// name that is claimed or already a folder, in any case, as the Finder
+    /// counts. Nothing is refused for a clash, so nothing is said. The
+    /// loop ends: every name it passes is a claim or a folder, and there are
+    /// only so many of either.
+    static func claimTheNextFreeName(
+        _ folderName: String, inCoursesDirectory coursesDirectoryURL: URL
+    ) -> NextFreeClaim {
+        var folderNamesInLowerCase: Set<String> = []
+        let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: coursesDirectoryURL.path)) ?? []
+        for name in names {
+            folderNamesInLowerCase.insert(name.lowercased())
+        }
+        var number: Int = 1
+        while true {
+            var candidate: String = folderName
+            if number > 1 {
+                candidate = "\(folderName) \(number)"
+                if folderNamesInLowerCase.contains(candidate.lowercased()) {
+                    number += 1
+                    continue
+                }
+            }
+            switch ReferenceStaging.claim(candidate, inCoursesDirectory: coursesDirectoryURL) {
+            case .claimed:
+                return .claimed(candidate)
+            case .someoneElseIsMakingIt:
+                number += 1
+            case .couldNotStart(let reason):
+                return .couldNotStart(reason)
+            }
+        }
+    }
+
     /// Gives a claimed staging folder back: out of this process's set, lease
     /// released. It does NOT remove the folder — by now its owner has either
     /// renamed it into place or tidied it away, and if the tidy failed it is

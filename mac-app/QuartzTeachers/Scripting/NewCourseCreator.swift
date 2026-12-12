@@ -137,6 +137,10 @@ class NewCourseCreator {
             }
             return
         }
+        // The name it was claimed under: "ICS3U 2" when another window is
+        // making ICS3U (#899 night-5). Setup is answered, and the course
+        // lands, under it.
+        courseCode = run.claimName
 
         // Read from the configuration the wizard has just written, so the
         // line says what was actually asked for; written only once the
@@ -433,10 +437,17 @@ class NewCourseCreator {
         guard case .ready(let run) = claimed else {
             return claimed
         }
+        // Claimed under the next free name (#899 night-5): the course code
+        // is that name too, written before setup reads it (Russell: folder
+        // and code both become "ICS3U 2").
+        var settings: [String: Any] = configuration
+        if run.claimName != courseCode {
+            settings["course_code"] = run.claimName
+        }
         let configFileURL: URL = run.stagingURL.appendingPathComponent("course_config.json")
         do {
             let options: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            var data: Data = try JSONSerialization.data(withJSONObject: configuration, options: options)
+            var data: Data = try JSONSerialization.data(withJSONObject: settings, options: options)
             data.append(contentsOf: [0x0A])
             try data.write(to: configFileURL, options: [.atomic])
         } catch {
@@ -465,19 +476,18 @@ class NewCourseCreator {
 
     /// Takes the staged folder for `claimName`, in the words its callers
     /// already use for each refusal.
+    /// Another window or another copy of Plantoir making the same name is
+    /// no refusal (#899 night-5): the claim takes the next free name, the
+    /// Finder's way, and the run is made under it.
     static func claimAStagedFolder(named claimName: String, coursesDirectoryURL: URL) -> Preparation {
-        let stagingURL: URL = coursesDirectoryURL.appendingPathComponent(
-            ReferenceStaging.stagingName(for: claimName)
-        )
-        switch ReferenceStaging.claim(claimName, inCoursesDirectory: coursesDirectoryURL) {
-        case .claimed:
+        switch ReferenceStaging.claimTheNextFreeName(claimName, inCoursesDirectory: coursesDirectoryURL) {
+        case .claimed(let landingName):
+            let stagingURL: URL = coursesDirectoryURL.appendingPathComponent(
+                ReferenceStaging.stagingName(for: landingName)
+            )
             return .ready(StagedRun(
-                claimName: claimName, stagingURL: stagingURL, coursesDirectoryURL: coursesDirectoryURL
+                claimName: landingName, stagingURL: stagingURL, coursesDirectoryURL: coursesDirectoryURL
             ))
-        case .someoneElseIsMakingIt:
-            // Parked for Russell (U4c-7): no sentence yet says this truly of
-            // a live course; the nearest existing one is used.
-            return .refused(ReferenceWording.copyAlreadyBeingMade(folder: claimName))
         case .couldNotStart(let reason):
             return .refused(reason)
         }

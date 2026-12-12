@@ -12013,10 +12013,12 @@ A refused course is reported with `wording.alreadyBeingImported` and writes
 the "course could not be imported for reference" trail line, and the run
 carries on to the next course. That import sentence says only that the course
 is being imported elsewhere; it does not promise the course will appear,
-because the other import may fail or be stopped. Keep a Copy is refused with
-`referenceCourses.wording.copyAlreadyBeingMade` and writes its OWN line,
-"course could not be kept for reference" (#287 — this paragraph said it wrote
-the import's line, which no failure of Keep a Copy did until then). The cases are `contracts/shared-rules.json` →
+because the other import may fail or be stopped. Keep a Copy is not refused for this (#899 night-5): it claims the next free
+name the Finder's way (`ReferenceStaging.claimTheNextFreeName`) and lands as
+"ICS3U-2025 2", only the folder name changing, nothing shown; a replace that
+meets another replace of the same course is refused with
+`wording.notTheCourseInTheWay`. A Keep a Copy that fails writes its OWN line,
+"course could not be kept for reference" (#287). The cases are `contracts/shared-rules.json` →
 `referenceCourses.importing.oneImportPerCourseAtATime.cases`, run by
 `WorkLeaseLivenessTests.testTheClaimIsTheContracts` through the REAL claim. The sweep
 also skips any staging folder THIS app has claimed, whether or not its lease
@@ -24376,6 +24378,21 @@ P1 and P2 together make one preview land everything its build reports, however m
 ### U4d-Q: two-ruled-riders
 
 Two of Russell's rulings of 2026-12-12 and a rider. (1) When the unit-word rename's step is left part way (`UnitWordRenameProblem.changedTheCourse`), the activity record says "started renaming the word for a unit in <code> from <old> to <new> and may have stopped part way (backup <name>) — <the door's sentence>" (round 8), from `UnitWordRenamer.stoppedLine`, never a count of class pages (it always said 0, since the door cannot know how far it got). `UnitWordRenameProblem.pagesRenamed` stays, read by its tests. (2) The figure add-ons pass clears an older Plantoir's unfinished copy before its one step (round 7, Q-F; see U4d-9). (3) The sweep of a working folder's builds for courses that are gone (`BuildOutputLocation.discardBuildsForMissingCourses`) keeps a preview's report file only while a run in the app names it (`ScriptRunner.reportFileNamesInUse()`, passed by `WorkspaceModel`), with the `.tmp-<pid>` copy the build writes it through, and removes any other: a preview stopped while its build went on inside the container, a quit or a power loss would otherwise leave it there for good (review LOW 1 of P1 and P2; `shared-rules.json` → `buildOutputLocation.keptDownloadsSurviveTheSweep`, two new cases).
+
+### Night-5: a second window's course lands as "ICS3U 2"
+
+When the name a new course or a reference copy would land under is already
+claimed by another window or another copy of Plantoir, it is claimed under the
+next free name the Finder's way, "ICS3U 2" then "ICS3U 3", skipping claimed
+names and existing folders in any case (`ReferenceStaging.claimTheNextFreeName`,
+one helper for both doors). For a new course the course code becomes that name
+too, written into the settings before setup runs and answered at its code
+prompt; for Keep a Copy for Reference and a reference course made in the wizard
+only the folder name changes. Nothing is shown and nothing is refused; the
+"already being made" sentence is retired. A replace still claims the old folder
+name only, and one that meets another replace is refused with
+`notTheCourseInTheWay`. The landing is unchanged: a folder made by hand at the
+claimed name during setup still refuses it with the code-taken sentence.
 
 ## Settings ▸ Other Assistants: setting up Claude Code, Codex or GitHub Copilot (#855)
 

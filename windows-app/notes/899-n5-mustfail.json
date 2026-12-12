@@ -1,0 +1,35 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Scripting/NewCourseCreator.swift",
+    "find": "            settings[\"course_code\"] = run.claimName\n",
+    "replace": "            settings[\"course_code\"] = courseCode\n",
+    "classes": [
+      "UndoNewCourseStepTests"
+    ],
+    "mustFail": "testASecondWindowsCourseLandsAsICS3U2",
+    "what": "the next name used for the folder only"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceStaging.swift",
+    "find": "            case .someoneElseIsMakingIt:\n                number += 1\n",
+    "replace": "            case .someoneElseIsMakingIt:\n                return .couldNotStart(\"A copy called \\(candidate) is already being made in another window, or in another copy of Plantoir.\")\n",
+    "classes": [
+      "UndoNewCourseStepTests"
+    ],
+    "mustFail": "testASecondWindowsCourseLandsAsICS3U2",
+    "what": "the refusal back"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceCopier.swift",
+    "find": "        let staged: (made: Made, addOnsLeftBehind: ObsidianAddOns.Found) = try ReferenceCopier.stageTheCopy(\n            of: course, into: stagingURL, schoolYear: schoolYear, at: moment\n        )\n        do {\n",
+    "replace": "        let staged: (made: Made, addOnsLeftBehind: ObsidianAddOns.Found) = try ReferenceCopier.stageTheCopy(\n            of: course, into: stagingURL, schoolYear: schoolYear, at: moment\n        )\n        if landingName != folderName {\n            var changed: CourseConfiguration = try CourseConfiguration(contentsOf: stagingURL.appendingPathComponent(\"course_config.json\"))\n            changed.values[\"course_code\"] = landingName\n            _ = try changed.write(to: stagingURL.appendingPathComponent(\"course_config.json\"))\n        }\n        do {\n",
+    "classes": [
+      "ReferenceCopierTests"
+    ],
+    "mustFail": "testASecondCopyOfTheSameNameLandsAsTheNextName",
+    "what": "the reference copy's code changed too"
+  }
+]
