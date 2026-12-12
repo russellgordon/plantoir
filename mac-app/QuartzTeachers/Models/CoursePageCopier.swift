@@ -945,6 +945,11 @@ nonisolated enum CoursePageCopier {
     /// anything failing to compile. Nothing in the product reads it.
     nonisolated(unsafe) static var lastPassRanOnTheMainThread: Bool?
 
+    /// Run after the copy's step is planned and before it is made (#899
+    /// U4d-1): the seam a test puts a file at a planned page's place
+    /// through, the way Obsidian could in that instant. Nil in the app.
+    nonisolated(unsafe) static var beforeTheStepIsMade: (@Sendable () -> Void)?
+
     /// Reads the thread from a SYNCHRONOUS context, which is the honest place
     /// to ask: `Thread.isMainThread` is unavailable from an async function.
     static func noteTheThread() {
