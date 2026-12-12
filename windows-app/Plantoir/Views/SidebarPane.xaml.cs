@@ -1231,14 +1231,14 @@ public sealed partial class SidebarPane : UserControl
 
         // Get Ready for the Start of the Year (#355, mac #96), and its undo
         // BESIDE it — never in its place — while one is held for this section.
-        var getReadyItem = MenuItem(Plantoir.Core.Assist.StartOfYearWording.MenuItem, "",
+        var getReadyItem = MenuItem(Plantoir.Core.Assist.StartOfYearWording.MenuItem, "\uE787",
                                     Selecting(row, () => _ = OpenStartOfYear(course, number)));
         menu.Items.Add(getReadyItem);
         startOfYearGroup.Add(getReadyItem);
         if (Workspace.WorkspacePath is { } undoIn
             && Plantoir.Core.Assist.StartOfYearSessionUndo.For(undoIn, course.Code, number) is not null)
         {
-            var undoItem = MenuItem(Plantoir.Core.Assist.StartOfYearWording.UndoMenuItem, "",
+            var undoItem = MenuItem(Plantoir.Core.Assist.StartOfYearWording.UndoMenuItem, "\uE7A7",
                                     Selecting(row, () => _ = UndoStartOfYear(course, number)));
             menu.Items.Add(undoItem);
             startOfYearGroup.Add(undoItem);
