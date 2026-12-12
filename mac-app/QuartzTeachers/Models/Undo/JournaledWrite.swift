@@ -1240,6 +1240,12 @@ nonisolated enum UndoKillPoints {
     /// by tests.
     nonisolated(unsafe) static var afterTheSegmentsAreListed: ((URL) -> Void)?
 
+    /// Answers an error number to make cloning this file into the list's
+    /// content store refused, as another volume or a file system without
+    /// clones refuses it (#899 U4c-5b): the file is then copied. Nil lets
+    /// the clone go ahead. Set only by tests.
+    nonisolated(unsafe) static var cloneIntoTheStoreRefused: ((URL) -> Int32?)?
+
     /// Called with an identifier file's place once its bytes were read and
     /// found to hold no identifier, before anything else looks at the name:
     /// a test puts a good file there, as another process could in that
