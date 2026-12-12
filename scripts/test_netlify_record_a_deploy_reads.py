@@ -86,5 +86,21 @@ class NetlifyRecordADeployReadsTests(unittest.TestCase):
         self.assertEqual(what_a_deploy_reads(case), ("legacy", "legacy-good"))
 
 
+    def test_what_python_reads_and_swift_does_not_is_named(self):
+        # #899 U4c-10, the U4 plan's LOW 2: two inputs no tool writes are read
+        # differently by Python's json and the Mac's JSONSerialization, and
+        # the contract's "Known to differ" sentence names both. Python takes a
+        # lone surrogate escape (the Mac refuses the file) and keeps the LAST
+        # of a key written twice (the Mac the first).
+        lone = what_a_deploy_reads({"current": '{"id": "a", "n": "\\ud800"}'})
+        self.assertEqual(lone, ("current", "a"))
+        twice = what_a_deploy_reads({"current": '{"id": "a", "id": "b"}'})
+        self.assertEqual(twice, ("current", "b"))
+        how = json.loads(CONTRACT.read_text(encoding="utf-8"))["undo"]["netlifyRecordCasesHow"]
+        known = how[how.index("Known to differ"):]
+        self.assertIn("lone surrogate", known)
+        self.assertIn("key written twice", known)
+
+
 if __name__ == "__main__":
     unittest.main()
