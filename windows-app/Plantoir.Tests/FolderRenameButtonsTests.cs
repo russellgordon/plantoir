@@ -275,7 +275,7 @@ public sealed class FolderRenameButtonsTests : IDisposable
             if (File.ReadAllText(file).Contains("CourseActivity.FolderRenameChanged +=", StringComparison.Ordinal))
                 subscribers.Add(Path.GetFileName(file));
         }
-        Assert.Equal(new[] { "AssistWindow.xaml.cs", "CopyAPageDialog.cs", "CourseSettingsView.xaml.cs", "MainWindow.xaml.cs", "SectionDetailView.xaml.cs" },
+        Assert.Equal(new[] { "AssistWindow.xaml.cs", "CopyAPageDialog.cs", "CourseSettingsView.xaml.cs", "MainWindow.xaml.cs", "SectionDetailView.xaml.cs", "SidebarPane.Menus.cs" },
                      subscribers.ToArray());
 
         // #1067 W2: Copy a Page's first stage follows the notice (W2 review,

@@ -748,15 +748,19 @@ public sealed partial class SidebarPane : UserControl
                 list.SelectedItems.Clear();
                 target.IsSelected = true;
             }
+        };
+        // One backup, not while a question is asked or a copy of its course
+        // is made (RestoreWaits, 873-9b), and not while a Rename folder of
+        // its course runs (#899 W8b-19b2b, the mac's AllBackupsView 229).
+        // Read as the menu opens, after the re-selection above, and again
+        // while it is open (#1067 B); the re-selection stays on Opening alone.
+        ReadsAgainWhileOpen(menu, () =>
+        {
             int count = list.SelectedItems.Count;
-            // One backup, not while a question is asked or a copy of its course
-            // is made (RestoreWaits, 873-9b), and not while a Rename folder of
-            // its course runs (#899 W8b-19b2b, the mac's AllBackupsView 229).
-            // Read as the menu opens.
             restoreItem.IsEnabled = Chosen() is [var one] && !RestoreWaits(one.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode);
             showItem.IsEnabled = count > 0;
             deleteItem.IsEnabled = count > 0;
-        };
+        });
         list.KeyDown += (_, args) =>
         {
             if (args.Key != Windows.System.VirtualKey.Delete) return;
@@ -1108,8 +1112,9 @@ public sealed partial class SidebarPane : UserControl
         menu.Items.Add(reviseNote);
         // The staleness lesson from the mac (row 104): menu content is built
         // when the ROW renders, not when the teacher opens it — so the busy
-        // state is read the moment the menu opens, never captured earlier.
-        menu.Opening += (_, _) =>
+        // state is read the moment the menu opens, never captured earlier,
+        // and again while it is open when a rename or a deploy begins or ends (#1067 B).
+        ReadsAgainWhileOpen(menu, () =>
         {
             string? folder = Workspace.WorkspacePath;
             string? reason = folder is not null ? CourseActivity.BusyReason(folder, course.Code) : null;
@@ -1135,7 +1140,7 @@ public sealed partial class SidebarPane : UserControl
             // this on the same reason as Add Section stopped them from opening
             // a conversation about the preview in front of them.
             ShowReviseHold(reviseItems, reviseNote, course);
-        };
+        });
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(course.DirectoryPath))));
         menu.Items.Add(MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(course.DirectoryPath))));
@@ -1175,7 +1180,7 @@ public sealed partial class SidebarPane : UserControl
         menu.Items.Add(restoreItem);
         // Read as the menu opens (row 104's lesson): greyed while a Restore… question is being asked or the course is being zipped.
         // And while a Rename folder of the course is under way (#899 W8b-19b1, the mac's restoreOfABackupWaits).
-        menu.Opening += (_, _) => restoreItem.IsEnabled = !RestoreWaits(item.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, item.CourseCode);
+        ReadsAgainWhileOpen(menu, () => restoreItem.IsEnabled = !RestoreWaits(item.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, item.CourseCode));
         menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(item.FilePath))));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MenuItem("Delete Backup…", Glyphs.Remove, Selecting(row, () => ConfirmDeleteBackup(item))));
@@ -1227,19 +1232,12 @@ public sealed partial class SidebarPane : UserControl
                                      Selecting(row, () => AskWhenToDeploy(course, number, existing: null))));
         }
 
-        // The links checklist on demand (#392, linksChecklist.offeredWhen.onDemand):
-        // whenever an offer exists, so Not Now is not a one-way door.
         // #1067 W3: the three below are greyed together, with one line beneath
         // them saying why, while a Rename folder of the course runs or the
-        // course deploys (the mac's startOfYearItems, M2).
+        // course deploys (the mac's startOfYearItems, M2). #1067 A: in the
+        // Mac's order (Russell, 2026-12-12): Get Ready, its Undo, then the
+        // links checklist.
         var startOfYearGroup = new List<MenuFlyoutItem>();
-        if (Plantoir.Core.Assist.LinksChecklistShowing.Offer(course, number) is not null)
-        {
-            var linksItem = MenuItem(Plantoir.Core.Assist.LinksChecklistWording.MenuItem, Glyphs.Star,
-                                     Selecting(row, () => _ = OpenLinksChecklist(course, number)));
-            menu.Items.Add(linksItem);
-            startOfYearGroup.Add(linksItem);
-        }
 
         // Get Ready for the Start of the Year (#355, mac #96), and its undo
         // BESIDE it — never in its place — while one is held for this section.
@@ -1254,6 +1252,15 @@ public sealed partial class SidebarPane : UserControl
                                     Selecting(row, () => _ = UndoStartOfYear(course, number)));
             menu.Items.Add(undoItem);
             startOfYearGroup.Add(undoItem);
+        }
+        // The links checklist on demand (#392, linksChecklist.offeredWhen.onDemand):
+        // whenever an offer exists, so Not Now is not a one-way door.
+        if (Plantoir.Core.Assist.LinksChecklistShowing.Offer(course, number) is not null)
+        {
+            var linksItem = MenuItem(Plantoir.Core.Assist.LinksChecklistWording.MenuItem, Glyphs.Star,
+                                     Selecting(row, () => _ = OpenLinksChecklist(course, number)));
+            menu.Items.Add(linksItem);
+            startOfYearGroup.Add(linksItem);
         }
         var startOfYearNote = new MenuFlyoutItem { IsEnabled = false, Visibility = Visibility.Collapsed };
         menu.Items.Add(startOfYearNote);
@@ -1289,15 +1296,16 @@ public sealed partial class SidebarPane : UserControl
         AddRemoval(menu, row, SubjectMenuRules.Item.RemoveSection, "Remove Section");   // no ellipsis since #990: it only confirms
 
         // Read when the menu OPENS, never captured at render — the staleness
-        // lesson from row 104, which cost a live debugging session.
-        menu.Opening += (_, _) =>
+        // lesson from row 104, which cost a live debugging session; and again
+        // while it is open when a rename or a deploy begins or ends (#1067 B).
+        ReadsAgainWhileOpen(menu, () =>
         {
             ShowReviseHold(reviseItems, sectionReviseNote, course);
             string? waits = Workspace.WorkspacePath is { } folder ? CourseActivity.StartOfYearGroupWaits(folder, course.Code) : null;
             foreach (var item in startOfYearGroup) item.IsEnabled = waits is null;
             startOfYearNote.Text = waits ?? "";
             startOfYearNote.Visibility = waits is null ? Visibility.Collapsed : Visibility.Visible;
-        };
+        });
         return menu;
     }
 
@@ -1550,7 +1558,7 @@ public sealed partial class SidebarPane : UserControl
         menu.Items.Add(restoreItem);
         // Read as the menu opens: greyed while a Rename folder of the course
         // is under way (#899 W8b-19b1, the mac's restoreFromArchivedWaits).
-        menu.Opening += (_, _) => restoreItem.IsEnabled = !RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode);
+        ReadsAgainWhileOpen(menu, () => restoreItem.IsEnabled = !RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode));
         menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(item.FilePath))));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MenuItem("Delete Archive…", Glyphs.Remove, Selecting(row, () => ConfirmDeleteArchive(item))));

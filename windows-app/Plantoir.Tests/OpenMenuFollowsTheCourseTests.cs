@@ -1,0 +1,193 @@
+using Plantoir.Core.Models;
+
+namespace Plantoir.Tests;
+
+/// <summary>
+/// #1067 A and B (Russell, 2026-12-12). A: a section's right-click menu lists
+/// Get Ready for the Start of the Year…, its Undo, then Publish Pages That
+/// Links Lead To…, the Mac's order (<c>SidebarView.startOfYearItems</c>). B:
+/// a deploy beginning or ending is an event, <see cref="CourseActivity.PublishChanged"/>,
+/// raised outside the gate as <see cref="CourseActivity.FolderRenameChanged"/>
+/// is, and every window's menu bar follows it as it follows a rename.
+/// </summary>
+[Collection(SharedActivityState.Name)]
+public sealed class OpenMenuFollowsTheCourseTests : IDisposable
+{
+    // MARK: - Stored properties
+
+    private readonly string _folder = RunOwnedTempFolders.Create("plantoir-open-menu-follows-");
+
+    // MARK: - Initializer
+
+    public OpenMenuFollowsTheCourseTests()
+    {
+        CourseActivity.Reset();
+    }
+
+    // MARK: - Functions
+
+    public void Dispose()
+    {
+        CourseActivity.Reset();
+        try { Directory.Delete(_folder, recursive: true); } catch { }
+    }
+
+    private static string Source(params string[] parts)
+    {
+        var path = new List<string> { ContractLoader.RepositoryRoot, "windows-app" };
+        path.AddRange(parts);
+        return Squeezed(File.ReadAllText(Path.Combine(path.ToArray())));
+    }
+
+    /// <summary>The text with every run of white space made one space.</summary>
+    private static string Squeezed(string text) =>
+        System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ");
+
+    /// <summary>A: Get Ready, its Undo, the links checklist, then the one reason line beneath the three.</summary>
+    [Fact]
+    public void TheSectionMenuListsGetReadyItsUndoThenTheLinksChecklist()
+    {
+        string sidebar = Source("Plantoir", "Views", "SidebarPane.xaml.cs");
+        int menuStart = sidebar.IndexOf("private MenuFlyout SectionMenu(Course course, int number)", StringComparison.Ordinal);
+        Assert.True(menuStart >= 0, "the section menu is gone");
+        int menuEnd = sidebar.IndexOf("return menu;", menuStart, StringComparison.Ordinal);
+        Assert.True(menuEnd > menuStart, "the section menu's end was not found");
+        string sectionMenu = sidebar.Substring(menuStart, menuEnd - menuStart);
+
+        int getReady = sectionMenu.IndexOf("menu.Items.Add(getReadyItem);", StringComparison.Ordinal);
+        int undo = sectionMenu.IndexOf("menu.Items.Add(undoItem);", StringComparison.Ordinal);
+        int links = sectionMenu.IndexOf("menu.Items.Add(linksItem);", StringComparison.Ordinal);
+        int note = sectionMenu.IndexOf("menu.Items.Add(startOfYearNote);", StringComparison.Ordinal);
+        Assert.True(getReady >= 0 && undo >= 0 && links >= 0 && note >= 0, "an item of the start-of-year group is no longer added");
+        Assert.True(getReady < undo, "Get Ready is not listed before its Undo");
+        Assert.True(undo < links, "the links checklist is not listed after Get Ready's Undo");
+        Assert.True(links < note, "the reason line is not beneath the three");
+    }
+
+    /// <summary>B: a deploy from this app beginning, then ending, raises the event once each, outside the gate; a second end raises nothing.</summary>
+    [Fact]
+    public void StartingOrEndingADeployIsAnEvent()
+    {
+        int raised = 0;
+        bool readWhileRaised = false;
+        void Counted()
+        {
+            raised += 1;
+            // The gate is free: a subscriber may ask CourseActivity again.
+            readWhileRaised = CourseActivity.IsPublishing(_folder, "ICS3U") || readWhileRaised;
+        }
+        CourseActivity.PublishChanged += Counted;
+        try
+        {
+            var token = CourseActivity.BeginPublish(_folder, "ICS3U", 1);
+            Assert.Equal(1, raised);
+            Assert.True(readWhileRaised, "the subscriber did not see the deploy it was told about");
+
+            token.Dispose();
+            Assert.Equal(2, raised);
+            Assert.False(CourseActivity.IsPublishing(_folder, "ICS3U"));
+
+            token.Dispose();
+            Assert.Equal(2, raised);
+        }
+        finally
+        {
+            CourseActivity.PublishChanged -= Counted;
+        }
+    }
+
+    /// <summary>The handler's body after <c>=&gt;</c> at <paramref name="start"/>: a braced block, or one statement up to its <c>;</c>.</summary>
+    private static string BodyAt(string text, int start)
+    {
+        int arrow = text.IndexOf("=>", start, StringComparison.Ordinal);
+        int index = arrow + 2;
+        while (char.IsWhiteSpace(text[index])) index += 1;
+        if (text[index] != '{') return text.Substring(index, text.IndexOf(';', index) - index + 1);
+        int depth = 0;
+        for (int end = index; end < text.Length; end += 1)
+        {
+            if (text[end] == '{') depth += 1;
+            if (text[end] == '}') depth -= 1;
+            if (depth == 0) return text.Substring(index, end - index + 1);
+        }
+        return text.Substring(index);
+    }
+
+    /// <summary>The text of the method that starts with <paramref name="signature"/>, up to its first <c>return menu;</c> or the next method.</summary>
+    private static string Method(string text, string signature, string end)
+    {
+        int start = text.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, signature + " is gone");
+        int stop = text.IndexOf(end, start + signature.Length, StringComparison.Ordinal);
+        Assert.True(stop > start, signature + ": its end was not found");
+        return text.Substring(start, stop - start);
+    }
+
+    /// <summary>B: all six menus that grey for a rename or a deploy read their state through the one helper, and no other Opening handler sets an item's enabling.</summary>
+    [Fact]
+    public void EveryMenuThatGreysForARenameOrADeployReadsAgainWhileOpen()
+    {
+        string sidebar = Source("Plantoir", "Views", "SidebarPane.xaml.cs");
+        string menus = Source("Plantoir", "Views", "SidebarPane.Menus.cs");
+        const string Helper = "ReadsAgainWhileOpen(menu, () =>";
+
+        Assert.Contains(Helper, Method(sidebar, "private MenuFlyout SectionMenu(Course course, int number)", "return menu;"));
+        Assert.Contains(Helper, Method(sidebar, "private MenuFlyout CourseMenu(Course course)", "return menu;"));
+        Assert.Contains(Helper + " restoreItem.IsEnabled = !RestoreWaits(item.CourseCode)", Method(sidebar, "private MenuFlyout BackupMenu(BackupItem item)", "return menu;"));
+        Assert.Contains(Helper + " restoreItem.IsEnabled = !RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode)", Method(sidebar, "private MenuFlyout ArchivedMenu(ArchivedItem item)", "return menu;"));
+        Assert.Contains(Helper + " { int count = list.SelectedItems.Count; restoreItem.IsEnabled = Chosen() is [var one]", sidebar);
+        Assert.Contains(Helper + " { try { removal.IsEnabled", Method(menus, "private void AddRemoval(", "private "));
+
+        foreach (string text in new[] { sidebar, menus })
+        {
+            int at = text.IndexOf("menu.Opening +=", StringComparison.Ordinal);
+            while (at >= 0)
+            {
+                string body = BodyAt(text, at);
+                Assert.True(!body.Contains("IsEnabled") && !body.Contains("Visibility"),
+                    "an Opening handler sets a menu's state outside ReadsAgainWhileOpen: " + body);
+                at = text.IndexOf("menu.Opening +=", at + 1, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    /// <summary>B: the helper reads on Opening, listens to both events only from Opened until Closed, and reads through the dispatcher while the menu is open.</summary>
+    [Fact]
+    public void TheHelperListensOnlyWhileTheMenuIsOpen()
+    {
+        string menus = Source("Plantoir", "Views", "SidebarPane.Menus.cs");
+        string helper = Method(menus, "private void ReadsAgainWhileOpen(MenuFlyout menu, Action readState)", "private ");
+        Assert.Contains("menu.Opening += (_, _) => readState();", helper);
+        Assert.Contains("DispatcherQueue.TryEnqueue(() => { if (menu.IsOpen) readState(); });", helper);
+
+        int opened = helper.IndexOf("menu.Opened +=", StringComparison.Ordinal);
+        int closed = helper.IndexOf("menu.Closed +=", StringComparison.Ordinal);
+        Assert.True(opened >= 0 && closed >= 0, "the helper does not handle both Opened and Closed");
+        string whenOpened = BodyAt(helper, opened);
+        Assert.Contains("CourseActivity.FolderRenameChanged += Changed;", whenOpened);
+        Assert.Contains("CourseActivity.PublishChanged += Changed;", whenOpened);
+        Assert.Contains("_openMenusStopListening[menu] = StopListening;", whenOpened);
+        Assert.DoesNotContain("-=", whenOpened);
+        Assert.Contains("menu.Closed += (_, _) => StopListening();", helper);
+
+        int stop = helper.IndexOf("void StopListening()", StringComparison.Ordinal);
+        Assert.True(stop >= 0, "the helper has no StopListening");
+        string stopListening = helper.Substring(stop, helper.IndexOf('}', stop) - stop);
+        Assert.Contains("CourseActivity.FolderRenameChanged -= Changed;", stopListening);
+        Assert.Contains("CourseActivity.PublishChanged -= Changed;", stopListening);
+        Assert.DoesNotContain("+=", stopListening);
+
+        // A menu still open when its window closes lets go then too.
+        Assert.Contains("foreach (Action stopListening in _openMenusStopListening.Values.ToList()) stopListening();", menus);
+        Assert.Contains("Sidebar.LetGoOfOpenMenusAsTheWindowCloses();", Source("Plantoir", "MainWindow.xaml.cs"));
+    }
+
+    /// <summary>B: every window's menu bar follows a deploy beginning or ending, beside the rename's subscription, and lets go on close.</summary>
+    [Fact]
+    public void EveryWindowsMenuBarFollowsADeploy()
+    {
+        string window = Source("Plantoir", "MainWindow.xaml.cs");
+        Assert.Contains("CourseActivity.FolderRenameChanged += ActivityChanged; CourseActivity.PublishChanged += ActivityChanged;", window);
+        Assert.Contains("CourseActivity.FolderRenameChanged -= ActivityChanged; CourseActivity.PublishChanged -= ActivityChanged;", window);
+    }
+}

@@ -81,11 +81,54 @@ public sealed partial class SidebarPane
         var removal = MenuItem(text, Glyphs.Remove, Selecting(row, () => _window.RunFromTheSidebar(item)));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(removal);
-        menu.Opening += (_, _) =>
+        ReadsAgainWhileOpen(menu, () =>
         {
             try { removal.IsEnabled = SubjectMenuRules.Enabled(_window.SituationFor(row)).Contains(item); }
             catch (Exception ex) { App.LogDiagnostic($"{text} could not read its rule: {ex.Message}"); }
+        });
+    }
+
+    /// <summary>
+    /// A row menu's state, read when the menu OPENS (row 104's staleness
+    /// lesson) and read AGAIN while it is open, the moment a Rename folder's
+    /// claim begins, starts its swap or ends, or a deploy from this app begins
+    /// or ends (#1067 B, Russell 2026-12-12: "An open menu greys its items the
+    /// moment a rename or deploy starts"). Only the events: no poll, no timer.
+    /// Subscribed from Opened until Closed, so a menu built for a row and not
+    /// open holds nothing; each event reads through this pane's dispatcher,
+    /// and only while the menu is still open. The decisions are the same
+    /// functions <paramref name="readState"/> already calls.
+    /// </summary>
+    private void ReadsAgainWhileOpen(MenuFlyout menu, Action readState)
+    {
+        void Changed() => DispatcherQueue.TryEnqueue(() => { if (menu.IsOpen) readState(); });
+        void StopListening()
+        {
+            CourseActivity.FolderRenameChanged -= Changed;
+            CourseActivity.PublishChanged -= Changed;
+            _openMenusStopListening.Remove(menu);
+        }
+        menu.Opening += (_, _) => readState();
+        menu.Opened += (_, _) =>
+        {
+            CourseActivity.FolderRenameChanged += Changed;
+            CourseActivity.PublishChanged += Changed;
+            _openMenusStopListening[menu] = StopListening;
         };
+        menu.Closed += (_, _) => StopListening();
+    }
+
+    /// <summary>What each menu open now must do to stop listening (<see cref="ReadsAgainWhileOpen"/>).</summary>
+    private readonly Dictionary<MenuFlyout, Action> _openMenusStopListening = new();
+
+    /// <summary>
+    /// The window's Closed lets go of any menu still open, so the static
+    /// notices never root a closed window (19b review 1, MEDIUM 1): nothing
+    /// measured that a flyout raises Closed when its window closes.
+    /// </summary>
+    internal void LetGoOfOpenMenusAsTheWindowCloses()
+    {
+        foreach (Action stopListening in _openMenusStopListening.Values.ToList()) stopListening();
     }
 
     private static SidebarRow? FindRow(IEnumerable<SidebarRow> rows, SidebarSelection selection)

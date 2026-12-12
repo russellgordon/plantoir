@@ -269,8 +269,10 @@ public sealed partial class MainWindow : Window
         SectionMenuActivity.Changed += ActivityChanged;
         AssistActivity.Changed += ActivityChanged;
         // #899 W8b-19b1: a Rename folder's claim beginning, swapping or ending
-        // greys or ungreys what it holds, in every window.
+        // greys or ungreys what it holds, in every window; #1067 B: and so
+        // does a deploy from this app beginning or ending.
         CourseActivity.FolderRenameChanged += ActivityChanged;
+        CourseActivity.PublishChanged += ActivityChanged;
         // #899 W8b-19b2b: and the backup or archived pane's Restore… is drawn
         // again, greyed or not, as Restore…'s question does (ShowBackupPane).
         void RestorePaneChanged()
@@ -319,11 +321,16 @@ public sealed partial class MainWindow : Window
             // row a replaced view left behind, whose Unloaded never ran, would
             // otherwise outlive its window and refuse every other window's
             // preview of that section until relaunch.
+            // #1067 B: and any right-click menu still open, which listens to
+            // the rename and deploy notices.
+            try { Sidebar.LetGoOfOpenMenusAsTheWindowCloses(); }
+            catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: an open menu could not let go: {ex.Message}"); }
             try { LetGoOfThePreviewsThisWindowStillHolds(); }
             catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: a preview lease could not be let go: {ex.Message}"); }
             SectionMenuActivity.Changed -= ActivityChanged;
             AssistActivity.Changed -= ActivityChanged;
             CourseActivity.FolderRenameChanged -= ActivityChanged;
+            CourseActivity.PublishChanged -= ActivityChanged;
             CourseActivity.FolderRenameChanged -= RestorePaneChanged;
             CourseActivity.FolderRenameChanged -= RowWorkChanged;
             SidebarPane.CopyMarkChanged -= ActivityChanged;
