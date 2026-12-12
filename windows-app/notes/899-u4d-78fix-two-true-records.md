@@ -2,7 +2,7 @@
 
 Branch `issue/899-u4d-78fix-two-true-records`, built on `origin/issue/899-u4d-6b-an-undo-that-moves-a-course-asks-obsidian-first` (4d9b62871), the top of the row chain. Fix round for the review `vm-tools/briefs/2026-12-12-899-u4d-7a-7b-8-review.md` (8's parked sign, 7b LOW 1, 7b LOW 2).
 
-Commits: 66d498f1b tests first (invariant 1); 8515fe48b code (invariant 1); 811ffe923 tests first (invariant 2); then the code for invariant 2 with these notes, the must-fail file and documentation 09.
+Commits: 66d498f1b tests first (invariant 1); 8515fe48b code (invariant 1); 811ffe923 tests first (invariant 2); d4324bcb6 code (invariant 2) with these notes, the must-fail file and documentation 09.
 
 ## For PROGRESS
 
@@ -33,7 +33,7 @@ Needs no code: the three tests added with 7b's code (`testAddThemRidesInTheAddFi
 - Tests first, invariant 1, 66d498f1b (`.dd/run-red1.log`): 7 tests, 4 failures, all in `testAnUnfinishedReferenceCopyIsNeverCalledANewCourse`: line 201 and 202 (XCTAssertFalse failed: "a new course that was not finished — ICS3U-2025" / "— SCH3U-REF" present), 203 (no plural import line), 208 ("("3") is not equal to ("2")").
 - Tests first, invariant 2, 811ffe923 (`.dd/run-red2.log`): 12 tests, 3 failures, all in `testThePaneNotesOnlyWhatItsCommitChanged`: 190 "no remembered value to compare with", 191 "the line comes from the change the commit made", 195 "and from nothing else".
 - `testACommitReportsOnlyWhatTheTeacherChanged` was written with the code (it calls the new return value, so it could not compile at the tests-first commit); must-fail row 2 shows it goes red.
-- Head (`.dd/run-green.log`): GREEN_RESULT
+- Head (`.dd/run-green.log`): `UnfinishedStagingTrailTests`, `UndoSettingsStepTests`, `CloudflareAccountInSettingsTests`, `StopQuestionTests`, `UndoWriterScanTests` (source readers of the three files changed), `CloudflareDeployTests`, `ReferenceImportTests`, `ReferenceReplacerTests`, `WorkLeaseLivenessTests`: 124 of 124 passed, 9 classes.
 
 ## Must-fail lines
 
