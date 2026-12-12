@@ -354,6 +354,7 @@ public sealed partial class SharedMediaStore
             return null;
         }
         string group = Path.GetDirectoryName(destination)!;
+        MakeTheStoreFolder(StoreFolder);
         Directory.CreateDirectory(group);
         bool matched;
         try
@@ -423,8 +424,27 @@ public sealed partial class SharedMediaStore
 
     // ---- Functions: the disk -------------------------------------------------------
 
+    /// <summary>
+    /// Makes <c>courses\_backups\.shared-media</c> when it is not there, marked Hidden at once;
+    /// one that already exists (one OneDrive brought in from a Mac, say) keeps the attributes it
+    /// has. Best effort: a mark that will not take leaves the folder visible and the write goes on.
+    /// Only the store folder is marked; a hidden parent already hides what is inside it.
+    /// </summary>
+    internal static void MakeTheStoreFolder(string storeFolder)
+    {
+        // The Mac hides this folder by its leading dot; Russell ruled on 2026-12-12 that Windows marks it Hidden when it makes it.
+        if (Directory.Exists(storeFolder)) return;
+        Directory.CreateDirectory(storeFolder);
+        try
+        {
+            File.SetAttributes(storeFolder, File.GetAttributes(storeFolder) | FileAttributes.Hidden);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+    }
+
     private void CreateStoreFolders()
     {
+        MakeTheStoreFolder(StoreFolder);
         Directory.CreateDirectory(FilesFolder);
         Directory.CreateDirectory(ListsFolder);
         Directory.CreateDirectory(PendingFolder);

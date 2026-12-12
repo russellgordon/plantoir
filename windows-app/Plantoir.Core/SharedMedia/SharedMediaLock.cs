@@ -83,6 +83,11 @@ public sealed class SharedMediaLock : IDisposable
         {
             try
             {
+                string folder = Path.GetDirectoryName(Path.GetFullPath(lockPath))!;
+                if (Path.GetFileName(folder) == SharedMediaNames.StoreFolder)
+                {
+                    SharedMediaStore.MakeTheStoreFolder(folder);
+                }
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(lockPath))!);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
