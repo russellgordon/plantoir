@@ -51,6 +51,8 @@ None.
 
 ## For the director
 
+- `origin/dev` is already contained in the base (checked at hand-back), so no merge commit.
+- Of the 45 other `scripts/test_*.py` that read a touched file, 44 are OK; `test_image_only_tests_say_so.py` fails 2 here and 3 on the base 9177c35a3 (run from a `git archive` copy), so it is not this piece's.
 - Merge with P2 only; shares `contracts/file-formats.json`, `contracts/shared-rules.json`, `NamedGapLedger.cs` (`Reason899U4d`) with 6x/6y: re-check the ledger's held names by script after the second merge.
 - Documentation 09's older "U4d-5" paragraph still says the line is shortened and names `listsReadByAStep`; it describes the app's reading (P2's), so P2 corrects it with its own paragraph.
 - The line was added to `machineLineLength.bounded` (not asked by the brief): it gives the removed keys' test a real replacement and holds the line under the cap in `test_the_bounded_markers_stay_under_the_cap_at_their_worst`. No app test reads `bounded`.
