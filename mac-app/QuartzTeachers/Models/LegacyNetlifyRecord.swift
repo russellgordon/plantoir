@@ -171,8 +171,10 @@ extension DeployCommand {
     /// (`json.loads(path.read_text(encoding="utf-8"))`), or nil when they
     /// do not parse: strict UTF-8, no byte order mark (Python's `json`
     /// refuses one), any JSON value, `null` included (NSNull). Known to
-    /// differ only on what no tool writes: Python also takes `NaN` and
-    /// `Infinity`, and numbers too large for a double (documentation 09).
+    /// differ only on what no tool writes: Python also takes `NaN`,
+    /// `Infinity`, numbers too large for a double and a lone surrogate
+    /// escape, and keeps the last of a key written twice where this keeps
+    /// the first (documentation 09).
     nonisolated static func parsedRecord(_ data: Data) -> NSObject? {
         if data.count >= 3 && data[data.startIndex] == 0xEF
             && data[data.startIndex + 1] == 0xBB && data[data.startIndex + 2] == 0xBF {

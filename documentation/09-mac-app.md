@@ -22511,8 +22511,12 @@ changed). Two exceptions are deliberate, each true:
   `scripts/test_netlify_record_a_deploy_reads.py` and through the Swift by
   `UndoRolloverStepTests.testWhichRecordADeployReadsIsTheContracts`; one
   table drives both. Known to differ only on what no tool writes: Python's
-  `json` also takes `NaN` and `Infinity`, and numbers too large for a
-  double.
+  `json` also takes `NaN` and `Infinity`, numbers too large for a double,
+  and a lone surrogate escape (`\ud800` with no partner, which
+  `JSONSerialization` refuses, so the Mac finds no record a deploy reads);
+  and of a key written twice Python keeps the last value, the Mac the first
+  (#899 U4c-10, named rather than rejected: rejecting either is not a
+  one-line change on both sides, and deploy.py writes neither).
 
   **The section's website is the SITE a deploy goes on with**
   (`DeployCommand.netlifySiteADeployGoesOnWith`, round four): the record it
