@@ -34,7 +34,10 @@ if str(scripts_dir) not in sys.path:
     sys.path.insert(0, str(scripts_dir))
 
 import build_site
+import launcher_test_trail  # noqa: E402,F401  every launcher run here keeps its trail in a temp folder (#738)
 import machine_line
+from test_deploy_sh_questions import HAS_BASH  # noqa: E402
+from test_port_blocks import BASH  # noqa: E402
 
 MARKER = "PLANTOIR_PREFLIGHT_CHANGES:"
 REPO = Path(__file__).resolve().parent.parent
@@ -539,10 +542,16 @@ class PreflightReportTests(unittest.TestCase):
         self.assertIsNotNone(call)
         self.assertIn('  ${REPORT_PREFLIGHT_ARGS[@]+"${REPORT_PREFLIGHT_ARGS[@]}"} \\\n', call.group(1))
 
+    @unittest.skipUnless(HAS_BASH, "no bash here to run the launcher's argument loop")
     def test_preview_sh_hands_the_build_the_flag_and_the_path_as_two_words(self):
         """The argument loop and the expansion, run by bash itself (macOS's
         bash 3.2 included) under `set -u`: a path with a space arrives as
         one word, no value is refused, and no flag passes nothing."""
+        # The .sh launchers run on a Mac only; Windows runs preview.ps1, so
+        # this is skipped off POSIX, as test_launcher_tests_keep_their_trail
+        # skips its run of a launcher's function.
+        if os.name != "posix":
+            self.skipTest("the .sh launchers run on a Mac only")
         import subprocess
         script = (REPO / "preview.sh").read_text(encoding="utf-8")
         case = re.search(r"\n(    --report-preflight-changes\)\n.*?\n      ;;\n)", script, re.DOTALL).group(1)
@@ -550,7 +559,7 @@ class PreflightReportTests(unittest.TestCase):
         probe = ("set -u\nREPORT_PREFLIGHT_ARGS=()\nwhile [[ $# -gt 0 ]]; do\n  case \"$1\" in\n" + case
                  + "  esac\n  shift\ndone\nfor word in " + expansion + "; do printf '<%s>' \"$word\"; done\necho\n")
         def run(*arguments):
-            return subprocess.run(["/bin/bash", "-c", probe, "probe"] + list(arguments),
+            return subprocess.run([BASH, "-c", probe, "probe"] + list(arguments),
                                   capture_output=True, text=True)
         path = "/Users/t/Library/Application Support/Plantoir/builds/x/report.json"
         taken = run("--report-preflight-changes", path)
