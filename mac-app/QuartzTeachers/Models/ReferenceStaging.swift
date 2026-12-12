@@ -63,6 +63,27 @@ enum ReferenceStaging {
         case failed(String)
     }
 
+    /// What a leftover staged folder was going to be (#899 U4d-8). Since
+    /// U4c-7, New Course and Install Example Course stage under the same
+    /// hidden name an import uses, so the sweep meets all three.
+    enum LeftoverKind: Equatable {
+        /// A course made with the New Course wizard.
+        case newCourse
+        /// The example course (a claim named `example_<8 hex>`).
+        case exampleCourse
+        /// An import, or a copy kept for reference.
+        case importForReference
+    }
+
+    /// One folder the sweep removed, and what it was, read before removal.
+    struct SweptLeftover: Equatable {
+
+        // MARK: - Stored properties
+
+        let folderName: String
+        let kind: LeftoverKind
+    }
+
     // MARK: - Stored properties
 
     /// Staging folders THIS process is making right now, by
@@ -372,6 +393,18 @@ enum ReferenceStaging {
     /// takes minutes on.
     @discardableResult
     static func sweepLeftovers(inCoursesDirectory coursesDirectoryURL: URL) -> [String] {
+        var names: [String] = []
+        for leftover in ReferenceStaging.sweepLeftoversNamingEach(inCoursesDirectory: coursesDirectoryURL) {
+            names.append(leftover.folderName)
+        }
+        return names
+    }
+
+    /// The sweep, saying what each folder it removed was going to be
+    /// (#899 U4d-8): decided from what the folder holds BEFORE it is
+    /// removed (`kindOfLeftover`). Removes exactly what `sweepLeftovers`
+    /// removes; that function is this one with the kinds left out.
+    static func sweepLeftoversNamingEach(inCoursesDirectory coursesDirectoryURL: URL) -> [SweptLeftover] {
         let fileManager: FileManager = FileManager.default
         guard let children = try? fileManager.contentsOfDirectory(
             at: coursesDirectoryURL, includingPropertiesForKeys: nil, options: []
@@ -379,7 +412,7 @@ enum ReferenceStaging {
             return []
         }
 
-        var swept: [String] = []
+        var swept: [SweptLeftover] = []
         for child in children {
             let name: String = child.lastPathComponent
             guard ReferenceStaging.isStagingName(name) else {
@@ -398,11 +431,36 @@ enum ReferenceStaging {
             if ReferenceStaging.someoneIsWorkingOn(name, inCoursesDirectory: coursesDirectoryURL) {
                 continue
             }
+            let kind: LeftoverKind = ReferenceStaging.kindOfLeftover(at: child, folderName: folderName)
             if ReferenceStaging.remove(at: child) {
-                swept.append(folderName)
+                swept.append(SweptLeftover(folderName: folderName, kind: kind))
             }
         }
         return swept
+    }
+
+    /// What a staged folder was going to be, from what can be read in it.
+    ///
+    /// The lease is not asked: it names a process, never the action that
+    /// made the folder (`contracts/file-formats.json` → the `import` lease),
+    /// and by the time the sweep removes a folder its lease is gone anyway.
+    /// So: an `example_` claim is the example course (no course code can
+    /// hold an underscore, `CourseCodeRule`); a staged `course_config.json`
+    /// that does not keep the course for reference is a new course, read as
+    /// `Course.isKeptForReference` reads it; anything else, a course kept
+    /// for reference or no settings to read, is an import.
+    static func kindOfLeftover(at stagingURL: URL, folderName: String) -> LeftoverKind {
+        if folderName.hasPrefix(NewCourseCreator.exampleClaimPrefix) {
+            return .exampleCourse
+        }
+        let settingsURL: URL = stagingURL.appendingPathComponent("course_config.json")
+        guard let settings = try? CourseConfiguration(contentsOf: settingsURL) else {
+            return .importForReference
+        }
+        if settings.keptForReference {
+            return .importForReference
+        }
+        return .newCourse
     }
 
     /// The folder name an unfinished import was going to end up as.
@@ -421,5 +479,27 @@ enum ReferenceStaging {
         }
         let count: String = folderNames.count == 1 ? "an unfinished import" : "unfinished imports"
         return "tidied away \(count) left behind by an earlier run — \(names)"
+    }
+
+    /// The trail lines for what one sweep removed (#899 U4d-8, Russell's
+    /// words, Q-L1, 2026-12-12): one line for each new course and for the
+    /// example, and today's one line for all the imports together.
+    static func trailLines(for swept: [SweptLeftover]) -> [String] {
+        var lines: [String] = []
+        var importNames: [String] = []
+        for leftover in swept {
+            switch leftover.kind {
+            case .newCourse:
+                lines.append("tidied away a new course that was not finished — \(leftover.folderName)")
+            case .exampleCourse:
+                lines.append("tidied away the example course, which was not finished")
+            case .importForReference:
+                importNames.append(leftover.folderName)
+            }
+        }
+        if !importNames.isEmpty {
+            lines.append(ReferenceStaging.trailLine(for: importNames))
+        }
+        return lines
     }
 }

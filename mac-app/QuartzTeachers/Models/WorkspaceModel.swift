@@ -2335,12 +2335,14 @@ class WorkspaceModel {
         // A reference course is built under a hidden name and renamed into
         // place as the last act, so an import the app never finished — a
         // quit, a crash, a power cut — leaves one of those behind. Nothing
-        // can see it, so nothing would ever take it away.
-        let swept: [String] = ReferenceStaging.sweepLeftovers(inCoursesDirectory: coursesDirectoryURL)
-        if !swept.isEmpty {
-            ActivityTrail.note(
-                .unfinishedImportForReferenceTidiedAway, ReferenceStaging.trailLine(for: swept)
-            )
+        // can see it, so nothing would ever take it away. New Course and the
+        // example course stage the same way (#899 U4c-7), and the record names
+        // each for what it was (U4d-8).
+        let swept: [ReferenceStaging.SweptLeftover] = ReferenceStaging.sweepLeftoversNamingEach(
+            inCoursesDirectory: coursesDirectoryURL
+        )
+        for line in ReferenceStaging.trailLines(for: swept) {
+            ActivityTrail.note(.unfinishedImportForReferenceTidiedAway, line)
         }
         placeBuiltSitesOutsideTheFolder(for: loadedCourses, everythingIn: entryURLs)
         archivedItems = WorkspaceModel.findArchivedItems(in: coursesDirectoryURL)

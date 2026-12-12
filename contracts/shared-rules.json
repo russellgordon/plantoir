@@ -620,9 +620,9 @@
         "why": "Added for #572: Import Courses for Reference... also takes a backup or an archive zip, a colleague's included. A zip that cannot be opened, that would put files outside its own folder or holds links, or that holds no course is refused before anything is copied, and that refusal is a button pressed and refused, which rule 5 says leaves a line. The file name only: nothing read from inside the zip."
       },
       {
-        "carries": "which course an unfinished import was going to be",
+        "carries": "which course an unfinished import, New Course or Install Example Course was going to be, and which of the three it was",
         "event": "unfinished import for reference tidied away",
-        "why": "A reference course is built under a hidden name and renamed into place last, so an import the app never finished leaves a folder nothing can see - and therefore nothing would ever remove. This is the line that says the disk space came back, and the answer to 'my import did not finish and now there is no trace of it'."
+        "why": "A reference course is built under a hidden name and renamed into place last, so an import the app never finished leaves a folder nothing can see - and therefore nothing would ever remove. This is the line that says the disk space came back, and the answer to 'my import did not finish and now there is no trace of it'. New Course and Install Example Course stage the same way since #899 U4c-7, and the record names them as Russell ruled (Q-L1, 2026-12-12)."
       },
       {
         "carries": "the folder of the reference course replaced, the code it shows and its group, where the new course came from (a new course made from the ready-made pages, a copy of a live course, or a course imported from a folder or zip, by its name), what the old one held (sections, files, pages - never its size: 785b-7, Russell 2026-12-07, a teacher can open the trail), and the backup's FILE NAME; a second clause when the old course's own folder could not be removed yet. Never anything written on a page",
