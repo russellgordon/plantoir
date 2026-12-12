@@ -370,6 +370,51 @@ class PreflightReportTests(unittest.TestCase):
         short = build_site.preflight_changes_line({"pages": pages[:2]}, limit)
         self.assertNotIn("count", json.loads(short[len(MARKER) + 1:]), "a line that fits is whole")
 
+    def test_a_page_too_long_to_carry_never_holds_back_the_pages_after_it(self):
+        # A long page with CR LF endings: the writing preflight rewrites it with
+        # LF, so its splice is the whole page and cannot fit the line alone.
+        long_page = "---\r\ntitle: Unit\r\n---\r\n" + "Lesson notes for the unit.\r\n" * 240
+        # Shared folders are reported before section folders, so the long page
+        # (shared) is listed first and the short ones (in section1) after it.
+        course = self.make_course("crlf", {
+            "course_code": "ICS3U", "section_numbers": [1], "shared_folders": [],
+            "shared_files": [], "per_section_folders": [], "per_section_files": [],
+            "expandable": [],
+            "excluded_items": {"shared": ["Long"], "per_section": ["B", "C", "D"]},
+        })
+        self.put(course, "Long/index.md", long_page)
+        short_folders = []
+        for name in ["B", "C", "D"]:
+            self.put(course, f"section1/{name}/index.md", f"{name}.\n")
+            short_folders.append(f"section1/{name}")
+        expected = self.written_texts(course, short_folders)
+        _, printed = self.run_preflight(course, report=True)
+        report = self.the_report(printed)
+        carried = {}
+        for page in report["pages"]:
+            carried[page["path"]] = page
+        self.assertEqual(sorted(carried), sorted(expected), "the short pages after it are carried")
+        self.assertEqual(report["count"], 4)
+        self.assertEqual(report["more"], 1, "the long page is counted, not carried")
+        for relative, written in expected.items():
+            read = (course / relative).read_bytes()
+            self.assertEqual(spliced(read, carried[relative]), written, relative)
+
+    def test_an_entry_that_alone_cannot_fit_goes_to_the_end_of_the_list(self):
+        short_pages = []
+        for number in range(1, 4):
+            short_pages.append({"path": f"Folder {number}/index.md", "readSha": "a" * 64,
+                                "from": 0, "remove": 0, "insert": "note"})
+        too_long = {"path": "Long/index.md", "readSha": "c" * 64,
+                    "from": 0, "remove": 9000, "insert": "y" * 9000}
+        limit = 4000
+        line = build_site.preflight_changes_line({"pages": [too_long] + short_pages}, limit)
+        self.assertLessEqual(len(line), limit)
+        payload = json.loads(line[len(MARKER) + 1:])
+        self.assertEqual(payload["pages"], short_pages)
+        self.assertEqual(payload["count"], 4)
+        self.assertEqual(payload["more"], 1)
+
     # -- 6: preview.sh passes the flag through -------------------------------
 
     def test_preview_sh_passes_the_flag_to_the_build(self):
