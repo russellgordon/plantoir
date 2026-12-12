@@ -85,6 +85,53 @@ public abstract record BackupMaker
     }
 }
 
+/// <summary>
+/// Why a copy of a course is being saved: said by every caller of the backup
+/// door (<see cref="CourseArchiver.BackUpCourse"/>), which has no default, so a
+/// caller that forgets does not compile (#912 W12, the mac's
+/// <c>BackupOccasion</c>, 785b-4). A copy saved before an action is named,
+/// listed and described exactly as a pressed Back Up is, so both have the
+/// teacher as their maker (<c>course-management.json</c> &#8594;
+/// <c>backups.sharedMedia.whichWhy</c>).
+/// </summary>
+public abstract record BackupOccasion
+{
+    /// <summary>The teacher pressed Back Up Now (<c>SidebarPane.BackUpCourse</c>, the one caller that says so).</summary>
+    public sealed record TeacherPressedBackUp : BackupOccasion
+    {
+        public override BackupMaker Maker => new BackupMaker.Teacher();
+    }
+
+    /// <summary>
+    /// Plantoir, before an action: getting a course ready for a new year,
+    /// renaming the word for a unit, Copy a Page. One case for all: nothing
+    /// differs between them.
+    /// </summary>
+    public sealed record BeforeAnAction : BackupOccasion
+    {
+        public override BackupMaker Maker => new BackupMaker.Teacher();
+    }
+
+    /// <summary>The assistant, before a change it makes to this section.</summary>
+    public sealed record Assistant(int SectionNumber) : BackupOccasion
+    {
+        public override BackupMaker Maker => new BackupMaker.Assistant(SectionNumber);
+    }
+
+    /// <summary>A menu, before one change it makes to this section.</summary>
+    public sealed record Menu(int SectionNumber, SubjectMenuLayout.Menu InMenu) : BackupOccasion
+    {
+        public override BackupMaker Maker => new BackupMaker.Menu(SectionNumber, InMenu);
+    }
+
+    /// <summary>
+    /// Who the copy is named for: the only way a maker is chosen for a new
+    /// copy, so its name, its words in Backups and its pruning come from one
+    /// place and cannot disagree with why it was made.
+    /// </summary>
+    public abstract BackupMaker Maker { get; }
+}
+
 public sealed record BackupItem(string CourseCode, DateTime BackedUpAt, string FilePath, BackupMaker Maker)
 {
     public BackupItem(string courseCode, DateTime backedUpAt, string filePath)

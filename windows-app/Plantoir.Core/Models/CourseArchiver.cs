@@ -57,6 +57,10 @@ public static class CourseArchiver
         return backupPath;
     }
 
+    /// <summary>The tests-first seam (#912 W12): today's behaviour, by the occasion's maker.</summary>
+    public static string BackUpCourse(Course course, string coursesDirectory, BackupOccasion occasion) =>
+        BackUpCourse(course, coursesDirectory, occasion.Maker);
+
     /// <summary>
     /// Whether a failed Back Up Now is the plain failure, with no more
     /// specific sentence to say (#912 W9, the mac's <c>isAPlainBackUpFailure</c>,
