@@ -1,0 +1,45 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoOpKinds.swift",
+    "find": "let rule: UndoTreeListing.Rule = UndoTreeListing.Rule.forMove(from: op.from ?? \"\", to: op.to ?? \"\")",
+    "replace": "let rule: UndoTreeListing.Rule = .everyItem",
+    "classes": [
+      "UndoCourseFolderMoveListingTests"
+    ],
+    "mustFail": "testUndoAfterAPreviewedCoursesRenameIsUndoneAndRedone",
+    "alsoRed": "testTheFiveNewCheckCasesAreTheMacsVerdict (case a)"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+    "find": "let rule: UndoTreeListing.Rule = UndoTreeListing.Rule.forMove(from: paths.from, to: paths.to)",
+    "replace": "let rule: UndoTreeListing.Rule = .everyItem",
+    "classes": [
+      "UndoCourseFolderMoveListingTests"
+    ],
+    "mustFail": "testARenamedCoursesMoveIsListedAsACourseFolder"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoOpKinds.swift",
+    "find": "if forPlace(from) == .courseFolder && forPlace(to) == .courseFolder {",
+    "replace": "if forPlace(from) == .courseFolder || forPlace(to) == .courseFolder {",
+    "classes": [
+      "UndoCourseFolderMoveListingTests"
+    ],
+    "mustFail": "testTheFiveNewCheckCasesAreTheMacsVerdict",
+    "alsoRed": "case (e) named in its failure line"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoOpKinds.swift",
+    "find": "if forPlace(from) == .courseFolder && forPlace(to) == .courseFolder {",
+    "replace": "if from.hasPrefix(\"courses/\") && to.hasPrefix(\"courses/\") {",
+    "classes": [
+      "UndoCourseFolderMoveListingTests"
+    ],
+    "mustFail": "testTheFiveNewCheckCasesAreTheMacsVerdict",
+    "alsoRed": "case (d) named in its failure line; testRenameFolderStillListsEveryItemOfAFolderInsideACourse"
+  }
+]

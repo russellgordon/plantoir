@@ -94,6 +94,11 @@ final class UndoActionStepsTests: XCTestCase {
         /// SHA-256, and the listing itself as it was before the step (the
         /// folders inside it and every file's bytes by its path inside it).
         var folderMoves: [(from: String, to: String, listingSha: String, folders: [String], files: [String: Data])] = []
+
+        /// Each `external` op (U4d-6y: Rename Course's scheduled publishes),
+        /// in op order: its target and its values as the op stores them
+        /// (nil: absent).
+        var externals: [(target: String, before: UndoJSON?, after: UndoJSON?)] = []
     }
 
     /// Points the list at a folder of its own, snapshots the working folder,
@@ -157,8 +162,13 @@ final class UndoActionStepsTests: XCTestCase {
         var members: [(path: String, keyPath: [String], before: UndoJSON?, after: UndoJSON?)] = []
         var trees: [(path: String, folders: [String], files: [String: Data])] = []
         var folderMoves: [(from: String, to: String, listingSha: String, folders: [String], files: [String: Data])] = []
+        var externals: [(target: String, before: UndoJSON?, after: UndoJSON?)] = []
         for op in record.step.ops {
             kinds.append(op.kind)
+            if op.knownKind == .external {
+                externals.append((target: op.target ?? "", before: op.valueBefore, after: op.valueAfter))
+                continue
+            }
             if op.knownKind == .createTree, let path = op.path {
                 if case .tree(let listing, let contents) = UndoTreeReading.read(at: root.appendingPathComponent(path), keepingContents: true) {
                     trees.append((path: path, folders: listing.folders, files: contents))
@@ -219,6 +229,7 @@ final class UndoActionStepsTests: XCTestCase {
         recorded.members = members
         recorded.trees = trees
         recorded.folderMoves = folderMoves
+        recorded.externals = externals
         return recorded
     }
 
@@ -557,6 +568,10 @@ final class UndoActionStepsTests: XCTestCase {
         // folder and a new front page.
         recorded.append(contentsOf: try await recordTheSiteHealthRepairActions())
 
+        // U4d-6y: Rename Course, one step of the course folder's move and
+        // the code, and with a schedule that publish turned off.
+        recorded.append(contentsOf: try await recordTheRenameCourseActions())
+
         return recorded
     }
 
@@ -585,7 +600,7 @@ final class UndoActionStepsTests: XCTestCase {
     /// `undo-action-steps.json` (written from here, never by hand).
     func testEveryDailyActionIsOneStepThroughTheDoor() async throws {
         let recorded: [Recorded] = try await recordEveryAction()
-        XCTAssertEqual(recorded.count, 45)
+        XCTAssertEqual(recorded.count, 47)
         let expectedMakers: [String: String] = [
             "publishPages": "menu", "hidePages": "builtInAssistant:", "publishPagesAWholeUnit": "menu",
             "publishClassForADate": "builtInAssistant:", "addNextClass": "builtInAssistant:",
@@ -605,12 +620,13 @@ final class UndoActionStepsTests: XCTestCase {
             "removeReferenceGroup": "menu", "startReferenceGroupsAgain": "menu",
             "newCourseForReference": "wizard", "keepACopyForReference": "sheet",
             "importForReference": "sheet", "importForReferenceSecondCourse": "sheet",
+            "renameCourse": "menu", "renameCourseWithASchedule": "menu",
         ]
         let expectedKeys: [String: String] = [
             "publishPagesAWholeUnit": "publishPages", "renameFolderPerSection": "renameFolder",
             "rollOverOntoANewWebsite": "rollOver", "rollOverKeepingTheWebsite": "rollOver",
             "newCourseForReference": "newCourse", "importForReferenceSecondCourse": "importForReference",
-            "previewDatedAndQuoted": "preview",
+            "previewDatedAndQuoted": "preview", "renameCourseWithASchedule": "renameCourse",
         ]
         for step in recorded {
             XCTAssertEqual(step.phase, .done, "\(step.name): the step was not closed applied")
@@ -1386,10 +1402,24 @@ final class UndoActionStepsTests: XCTestCase {
                 }
                 entry["trees"] = trees
             }
+            if !step.externals.isEmpty {
+                var externals: [[String: Any]] = []
+                for external in step.externals {
+                    var written: [String: Any] = ["target": external.target]
+                    if let before = external.before {
+                        written["before"] = before.foundation()
+                    }
+                    if let after = external.after {
+                        written["after"] = after.foundation()
+                    }
+                    externals.append(written)
+                }
+                entry["externals"] = externals
+            }
             steps.append(entry)
         }
         let object: [String: Any] = [
-            "note": "Written by the mac's UndoActionStepsTests from the REAL action code (#899, U3), never by hand: each daily page action run once on a fixture, and the one step it left on the list read back. `files` is every file its content ops name, in op order, with its whole text before and after (null: absent); `moves` (U3b, only when there are any) every file it moved, in op order, from and to (the moment in a kept copy's name set to one fixed moment), its text, and whether it stands apart from the step (moveApart) or not (move); `members` (U4a, only when there are any) every editJSON op, in op order, its file, keyPath and before and after (left out: absent); `trees` (U4a, only when there are any) every folder made (createTree), in op order, its path, the folders inside it and every file's text by its path inside it; `folderMoves` (U4b2-11, Rename folder, only when there are any) every FOLDER moved (a move op with a listingSha), in op order, from and to, the listing's SHA-256 (`listingSha`) and the listing itself as it was before the step (the folders inside it, in byte order, and every file's text by its path inside it), and a page the move carries is in `files` at its NEW place (opKinds.wholeOps), its before the text it held at the old one; a rename's relinked pages are in the order of their paths after the move, compared as the lowercased path, and two paths alike once lowercased (in case or Unicode form only) by their UTF-8 bytes as spelled, no locale (the Mac's ClassPages.isInPathOrder, the order a section's pages are listed in), each page by its own place inside the course, a link never by its target, never the order the disk lists them; `recomputes` its recompute ops; `ops` the op kinds the door chose, in order. `madeBy` is the word before the first colon. scripts/make_undo_traces.py makes contracts/undo-traces.json -> actionTraces from it. Regenerate: TEST_RUNNER_PLANTOIR_WRITE_UNDO_ACTION_STEPS=1 xcodebuild test -only-testing:QuartzTeachersTests/UndoActionStepsTests/testEveryDailyActionIsOneStepThroughTheDoor, then python3 scripts/make_undo_traces.py.",
+            "note": "Written by the mac's UndoActionStepsTests from the REAL action code (#899, U3), never by hand: each daily page action run once on a fixture, and the one step it left on the list read back. `files` is every file its content ops name, in op order, with its whole text before and after (null: absent); `moves` (U3b, only when there are any) every file it moved, in op order, from and to (the moment in a kept copy's name set to one fixed moment), its text, and whether it stands apart from the step (moveApart) or not (move); `members` (U4a, only when there are any) every editJSON op, in op order, its file, keyPath and before and after (left out: absent); `trees` (U4a, only when there are any) every folder made (createTree), in op order, its path, the folders inside it and every file's text by its path inside it; `folderMoves` (U4b2-11, Rename folder, only when there are any) every FOLDER moved (a move op with a listingSha), in op order, from and to, the listing's SHA-256 (`listingSha`) and the listing itself as it was before the step (the folders inside it, in byte order, and every file's text by its path inside it), and a page the move carries is in `files` at its NEW place (opKinds.wholeOps), its before the text it held at the old one; `externals` (U4d-6y, Rename Course, only when there are any) every external op, in op order, its target and before and after as the op stores them (left out: absent), a scheduledDeploy's value this Mac's own (file-formats.json -> undoJournal.opKinds.external); a rename's relinked pages are in the order of their paths after the move, compared as the lowercased path, and two paths alike once lowercased (in case or Unicode form only) by their UTF-8 bytes as spelled, no locale (the Mac's ClassPages.isInPathOrder, the order a section's pages are listed in), each page by its own place inside the course, a link never by its target, never the order the disk lists them; `recomputes` its recompute ops; `ops` the op kinds the door chose, in order. `madeBy` is the word before the first colon. scripts/make_undo_traces.py makes contracts/undo-traces.json -> actionTraces from it. Regenerate: TEST_RUNNER_PLANTOIR_WRITE_UNDO_ACTION_STEPS=1 xcodebuild test -only-testing:QuartzTeachersTests/UndoActionStepsTests/testEveryDailyActionIsOneStepThroughTheDoor, then python3 scripts/make_undo_traces.py.",
             "steps": steps,
         ]
         var data: Data = try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
@@ -1521,6 +1551,35 @@ final class UndoActionStepsTests: XCTestCase {
         }
     }
 
+    /// U4d-6y: the step's ops with each external op put where the recorded
+    /// op kinds (`ops`) put it, the other ops in their own order.
+    static func placingTheExternals(_ externals: [UndoOp], among ops: [UndoOp], kinds: [String]) -> [UndoOp] {
+        if externals.isEmpty {
+            return ops
+        }
+        var placed: [UndoOp] = []
+        var nextOther: Int = 0
+        var nextExternal: Int = 0
+        for kind in kinds {
+            if kind == UndoOpKind.external.rawValue && nextExternal < externals.count {
+                placed.append(externals[nextExternal])
+                nextExternal += 1
+            } else if nextOther < ops.count {
+                placed.append(ops[nextOther])
+                nextOther += 1
+            }
+        }
+        while nextOther < ops.count {
+            placed.append(ops[nextOther])
+            nextOther += 1
+        }
+        while nextExternal < externals.count {
+            placed.append(externals[nextExternal])
+            nextExternal += 1
+        }
+        return placed
+    }
+
     static func replayActionTraces(under parent: URL) async throws -> (traces: Int, calls: Int, failures: [String]) {
         UndoContractReplay.registerTheFrontPageMaintainer()
         let document: [String: Any] = try UndoContractReplay.contract("undo-traces.json")
@@ -1644,6 +1703,44 @@ final class UndoActionStepsTests: XCTestCase {
                 }
                 folderMoveOps.append(UndoOp.moveFolder(from: moved.from, to: moved.to, listingSha: moved.listingSha))
             }
+            // U4d-6y: each external op (Rename Course's scheduled publishes),
+            // its target set to its `before` first, in folders of the
+            // trace's own, launchd a fake (never the real `launchctl`).
+            var externalOps: [UndoOp] = []
+            for external in step["externals"] as? [[String: Any]] ?? [] {
+                var before: UndoJSON? = nil
+                if let value = external["before"] {
+                    before = UndoJSON.from(foundation: value)
+                }
+                var after: UndoJSON? = nil
+                if let value = external["after"] {
+                    after = UndoJSON.from(foundation: value)
+                }
+                externalOps.append(UndoOp.external(target: external["target"] as? String ?? "", before: before, after: after))
+            }
+            let previousAgents: URL? = ScheduledDeploy.launchAgentsDirectoryOverride
+            let previousScripts: URL? = ScheduledDeploy.scheduledScriptsDirectoryOverride
+            defer {
+                ScheduledDeploy.launchAgentsDirectoryOverride = previousAgents
+                ScheduledDeploy.scheduledScriptsDirectoryOverride = previousScripts
+            }
+            var places: UndoExternalPlaces = UndoAppPreferences()
+            if !externalOps.isEmpty {
+                let schedulesFolder: URL = parent.appendingPathComponent("\(name)-schedules", isDirectory: true)
+                let agentsFolder: URL = schedulesFolder.appendingPathComponent("LaunchAgents", isDirectory: true)
+                let scriptsFolder: URL = schedulesFolder.appendingPathComponent("scheduled", isDirectory: true)
+                try FileManager.default.createDirectory(at: agentsFolder, withIntermediateDirectories: true)
+                try FileManager.default.createDirectory(at: scriptsFolder, withIntermediateDirectories: true)
+                ScheduledDeploy.launchAgentsDirectoryOverride = agentsFolder
+                ScheduledDeploy.scheduledScriptsDirectoryOverride = scriptsFolder
+                let schedules: UndoScheduledDeploys = UndoScheduledDeploys(runner: FakeLaunchControl())
+                for op in externalOps {
+                    if let before = op.valueBefore, !schedules.write(op.target ?? "", before) {
+                        failures.append("\(name): \(op.target ?? "?") could not be set to its before")
+                    }
+                }
+                places = UndoAppPlaces(schedules: schedules)
+            }
             var recomputes: [UndoOp] = []
             for kept in step["recomputes"] as? [[String: Any]] ?? [] {
                 recomputes.append(UndoOp.recompute(
@@ -1678,7 +1775,7 @@ final class UndoActionStepsTests: XCTestCase {
                         changes: changes, recomputes: recomputes
                     )
                     let outcome: JournaledWriteOutcome
-                    if moveOps.isEmpty && memberOps.isEmpty && treeOps.isEmpty && folderMoveOps.isEmpty {
+                    if moveOps.isEmpty && memberOps.isEmpty && treeOps.isEmpty && folderMoveOps.isEmpty && externalOps.isEmpty {
                         outcome = JournaledWrite.perform(draft, in: journal, mode: .live)
                     } else {
                         // U3b: a step with moves goes through the door that
@@ -1730,13 +1827,18 @@ final class UndoActionStepsTests: XCTestCase {
                         for op in recomputes {
                             ops.append(op)
                         }
+                        // U4d-6y: each external op where the recorded `ops`
+                        // put it.
+                        ops = UndoActionStepsTests.placingTheExternals(
+                            externalOps, among: ops, kinds: step["ops"] as? [String] ?? []
+                        )
                         outcome = JournaledWrite.perform(
                             ops: UndoOpsDraft(
                                 action: draft.action, madeBy: draft.madeBy, workingFolderURL: root,
                                 workingFolderPath: root.path, course: "ICS3U", section: 1, actionClass: "A",
                                 holds: "section", ops: ops, blobs: blobs
                             ),
-                            in: journal, mode: .live
+                            in: journal, mode: .live, places: places
                         )
                     }
                     if expect == "applied" {
@@ -1756,9 +1858,20 @@ final class UndoActionStepsTests: XCTestCase {
                         failures.append("\(where_): the step came to \(outcome), not changedNothing")
                     }
                 case "undo", "redo":
-                    let outcome: UndoOutcome = kind == "undo"
-                        ? await journal.undoNewestAndRederive(resolveRoot: { _ in root })
-                        : await journal.redoNewestAndRederive(resolveRoot: { _ in root })
+                    let outcome: UndoOutcome
+                    if externalOps.isEmpty {
+                        outcome = kind == "undo"
+                            ? await journal.undoNewestAndRederive(resolveRoot: { _ in root })
+                            : await journal.redoNewestAndRederive(resolveRoot: { _ in root })
+                    } else {
+                        // U4d-6y: launchd is reached only on the main actor,
+                        // so a step with a schedule is undone here, as
+                        // `UndoRenameCourseStepTests` does (it holds no
+                        // recompute op to re-derive).
+                        outcome = kind == "undo"
+                            ? journal.undoNewest(resolveRoot: { _ in root }, places: places)
+                            : journal.redoNewest(resolveRoot: { _ in root }, places: places)
+                    }
                     let word: String = UndoContractReplay.outcomeWord(outcome)
                     if word != expect {
                         failures.append("\(where_): \(kind) came to \(word), not \(expect ?? "?")")

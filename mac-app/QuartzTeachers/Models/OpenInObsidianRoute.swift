@@ -411,11 +411,16 @@ extension WorkspaceModel {
         let settings: AppSettings = obsidianOpening.settings ?? AppSettings.shared
         switch answered {
         case .addThem:
-            settings.obsidianFigureAddOns = .yes
+            // Shown at once and held: the choice rides in the Add Figure
+            // Add-Ons step this press starts, so one press is one Undo, and
+            // is a step of its own if nothing is added after all (#899
+            // U4d-7b, released at every end of the press).
+            settings.holdTheFigureAddOnsChoice(.yes)
             // The offer was shown with "Close Obsidian and Add Them": that
             // answer closes Obsidian.
             if request.courseIsOpen {
                 await reopenObsidianWithAddOns(request)
+                settings.releaseTheFigureAddOnsChoice()
                 return
             }
             // Asked again NOW: the teacher may have opened the course in
@@ -427,6 +432,7 @@ extension WorkspaceModel {
                 return
             }
             await addObsidianAddOns(toCourse: request.course, request.needed, trigger: .openInObsidian)
+            settings.releaseTheFigureAddOnsChoice()
         case .notNow:
             ObsidianFigureAddOnsThisRun.suppressed = true
         case .notNowDontAskAgain:
@@ -486,10 +492,15 @@ extension WorkspaceModel {
     /// it is and asks no more about this course until Plantoir next starts.
     func answerObsidianReopen(_ request: ObsidianAddOnsRequest, reopen: Bool) async {
         obsidianReopenRequest = nil
+        // A choice "Add Them" held while this question was up is a step of
+        // its own if no add-ons step carried it (#899 U4d-7b).
+        let settings: AppSettings = obsidianOpening.settings ?? AppSettings.shared
         if reopen {
             await reopenObsidianWithAddOns(request)
+            settings.releaseTheFigureAddOnsChoice()
             return
         }
+        settings.releaseTheFigureAddOnsChoice()
         ObsidianFigureAddOnsThisRun.reopenDeclined.insert(request.course.directoryURL.path)
         ActivityTrail.note(.obsidianReopenedForAddOns, ObsidianFigureAddOnsTrail.reopenDeclined(course: request.course.code))
         openObsidian(request.folder, page: request.page, course: request.course)
@@ -721,11 +732,13 @@ extension WorkspaceModel {
         if course.isKeptForReference || needed.isEmpty {
             return
         }
+        let settings: AppSettings = obsidianOpening.settings ?? AppSettings.shared
         let results: [ObsidianFigureAddOns.Result] = await ObsidianFigureAddOnsQueue.shared.install(
             needed,
             inCourseAt: course.directoryURL.path,
             carriedFrom: obsidianOpening.carriedFolder,
-            defaultsFrom: obsidianOpening.defaultsFolder
+            defaultsFrom: obsidianOpening.defaultsFolder,
+            riding: settings.handOverTheFigureAddOnsChoice()
         )
         ObsidianFigureAddOnsThisRun.notePass(course: course.code, trigger: trigger, results: results)
     }

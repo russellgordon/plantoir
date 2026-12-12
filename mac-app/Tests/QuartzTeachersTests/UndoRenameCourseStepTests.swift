@@ -1,0 +1,336 @@
+import XCTest
+@testable import QuartzTeachers
+
+/// U4d-6 of #899: Rename Course lands as ONE step (`CourseRenamer.rename`):
+/// the course's folder a folder move from `courses/<OLD>` to
+/// `courses/<NEW>`, then `course_code` an `editJSON` named at its new place
+/// (`undoJournal.opKinds.wholeOps`), then each scheduled publish of the
+/// course an `external` op to nil, standing apart; whole or absent. The
+/// built site outside the working folder moves after the step, only if it
+/// landed.
+///
+/// Every test runs the door LIVE (`JournaledStep.modeOverride`), as U7
+/// will, with the list in a folder of its own, launchd a fake and the
+/// scheduled publishes in folders of the test's own.
+@MainActor
+final class UndoRenameCourseStepTests: XCTestCase {
+
+    // MARK: - Stored properties
+
+    var root: URL = FileManager.default.temporaryDirectory
+
+    var listFolder: URL = FileManager.default.temporaryDirectory
+
+    /// The settings as the teacher's own hand left them: four-space
+    /// indents and their own key order.
+    static let settingsText: String = "{\n    \"course_name\": \"A Course\",\n    \"course_code\": \"ICS3U\",\n"
+        + "    \"section_numbers\": [1, 2],\n    \"num_sections\": 2\n}\n"
+
+    // MARK: - Setting up
+
+    override func setUp() async throws {
+        root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("undo-rename-course-\(UUID().uuidString)", isDirectory: true)
+        listFolder = root.appendingPathComponent("list", isDirectory: true)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("courses"), withIntermediateDirectories: true)
+        UndoJournalLocation.folderOverride = listFolder
+        JournaledStep.modeOverride = .live
+        BuildOutputLocation.buildsRootOverride = root.appendingPathComponent("builds")
+        ScheduledDeploy.launchAgentsDirectoryOverride = root.appendingPathComponent("LaunchAgents")
+        ScheduledDeploy.scheduledScriptsDirectoryOverride = root.appendingPathComponent("scheduled")
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("LaunchAgents"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("scheduled"), withIntermediateDirectories: true)
+    }
+
+    override func tearDown() async throws {
+        CourseRenamer.stepIsPlanned = nil
+        UndoJournalLocation.folderOverride = nil
+        JournaledStep.modeOverride = nil
+        BuildOutputLocation.buildsRootOverride = nil
+        ScheduledDeploy.launchAgentsDirectoryOverride = nil
+        ScheduledDeploy.scheduledScriptsDirectoryOverride = nil
+        try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.appendingPathComponent("courses").path)
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    // MARK: - The fixture
+
+    var coursesURL: URL {
+        return root.appendingPathComponent("courses")
+    }
+
+    func journal() -> UndoJournal {
+        return UndoJournal(folderURL: listFolder)
+    }
+
+    /// ICS3U with two sections, a page and the teacher's own settings.
+    func makeCourse(keptForReference: Bool = false) throws -> Course {
+        let folderName: String = keptForReference ? "ICS3U-2025-2026" : "ICS3U"
+        let courseURL: URL = coursesURL.appendingPathComponent(folderName)
+        try FileManager.default.createDirectory(at: courseURL.appendingPathComponent("section1/All Classes"), withIntermediateDirectories: true)
+        try Data("---\ntitle: Unit 1, Day 1\n---\nBody.\n".utf8)
+            .write(to: courseURL.appendingPathComponent("section1/All Classes/Unit 1, Day 1.md"))
+        var text: String = UndoRenameCourseStepTests.settingsText
+        if keptForReference {
+            text = text.replacingOccurrences(of: "\"num_sections\": 2", with: "\"num_sections\": 2,\n    \"kept_for_reference\": true")
+        }
+        let configURL: URL = courseURL.appendingPathComponent("course_config.json")
+        try Data(text.utf8).write(to: configURL)
+        return Course(code: folderName, directoryURL: courseURL, configuration: try CourseConfiguration(contentsOf: configURL))
+    }
+
+    /// A publish set for later for `section`, at `moment`, in this working
+    /// folder, with its wrapper script: its label.
+    func scheduleADeploy(section: Int, at moment: Date) throws -> String {
+        let label: String = ScheduledDeploy.agentLabel(courseCode: "ICS3U", sectionNumber: section, workingFolder: root)
+        let plist: [String: Any] = [
+            "Label": label,
+            "WorkingDirectory": root.path,
+            "ProgramArguments": [
+                "/Applications/Plantoir.app/Contents/MacOS/Plantoir",
+                ScheduledDeploy.runFlag,
+                ScheduledDeploy.scriptURL(label: label).path,
+                ScheduledDeploy.sectionFlag,
+                root.path,
+                "ICS3U",
+                "\(section)",
+            ],
+            "EnvironmentVariables": [ScheduledDeploy.scheduledForKey: ISO8601DateFormatter().string(from: moment)],
+        ]
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+            .write(to: ScheduledDeploy.plistURL(label: label))
+        try "#!/bin/bash\necho deploy\n".write(to: ScheduledDeploy.scriptURL(label: label), atomically: true, encoding: .utf8)
+        return label
+    }
+
+    func rename(_ course: Course, to code: String, runner: LaunchControlRunning = FakeLaunchControl()) throws -> CourseRenamer.Outcome {
+        return try CourseRenamer.rename(
+            course, to: code, coursesDirectoryURL: coursesURL, existingCodes: [course.code], runner: runner
+        )
+    }
+
+    func settings(of code: String) -> String? {
+        return try? String(contentsOf: coursesURL.appendingPathComponent("\(code)/course_config.json"), encoding: .utf8)
+    }
+
+    /// Every file under the courses folder, by its path, with its bytes.
+    func snapshot() -> [String: Data] {
+        var files: [String: Data] = [:]
+        let base: String = coursesURL.path + "/"
+        guard let walker = FileManager.default.enumerator(at: coursesURL, includingPropertiesForKeys: nil) else {
+            return files
+        }
+        for case let url as URL in walker {
+            if url.path.contains("/courses/.internal/") {
+                // The working folder's own identity, which the list writes;
+                // not a course's.
+                continue
+            }
+            if let data = try? Data(contentsOf: url), !url.hasDirectoryPath {
+                files[String(url.path.dropFirst(base.count))] = data
+            }
+        }
+        return files
+    }
+
+    func steps() throws -> [UndoStepRecord] {
+        var records: [UndoStepRecord] = []
+        for (_, record) in try journal().read().records {
+            records.append(record)
+        }
+        return records
+    }
+
+    // MARK: - Tests
+
+    /// ONE step: the folder's move, then `course_code` an editJSON at the
+    /// new place; the folder at the new name with the new code, every other
+    /// member and the teacher's spacing as before. MUST FAIL before U4d-6,
+    /// which wrote the settings and moved the folder outside the door.
+    func testARenameIsOneStepOfTheMoveThenTheCode() throws {
+        let course: Course = try makeCourse()
+        let outcome: CourseRenamer.Outcome = try rename(course, to: "ICS4U")
+        XCTAssertEqual(outcome.newCode, "ICS4U")
+        let records: [UndoStepRecord] = try steps()
+        XCTAssertEqual(records.count, 1)
+        let record: UndoStepRecord = try XCTUnwrap(records.first)
+        XCTAssertEqual(record.phase, .done)
+        XCTAssertEqual(record.step.action?.key, "renameCourse")
+        XCTAssertEqual(record.step.madeBy, "menu")
+        XCTAssertEqual(record.step.course, "ICS4U")
+        XCTAssertNil(record.step.section)
+        var kinds: [String] = []
+        for op in record.step.ops {
+            kinds.append(op.kind)
+        }
+        XCTAssertEqual(kinds, ["move", "editJSON"])
+        XCTAssertEqual(record.step.ops[0].from, "courses/ICS3U")
+        XCTAssertEqual(record.step.ops[0].to, "courses/ICS4U")
+        XCTAssertNotNil(record.step.ops[0].listingSha)
+        XCTAssertEqual(record.step.ops[1].path, "courses/ICS4U/course_config.json")
+        XCTAssertEqual(record.step.ops[1].keyPath ?? [], ["course_code"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: coursesURL.appendingPathComponent("ICS3U").path))
+        XCTAssertEqual(
+            settings(of: "ICS4U"),
+            UndoRenameCourseStepTests.settingsText.replacingOccurrences(of: "\"ICS3U\"", with: "\"ICS4U\"")
+        )
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: coursesURL.appendingPathComponent("ICS4U/section1/All Classes/Unit 1, Day 1.md").path
+        ))
+        XCTAssertEqual(course.configuration.courseCode, "ICS4U", "the app's copy follows the file")
+    }
+
+    /// Two scheduled sections: the same step holds both schedules'
+    /// external ops to nil, standing apart, and the outcome names both.
+    func testTwoScheduledPublishesAreInTheSameStepAndNamedAsTurnedOff() throws {
+        let course: Course = try makeCourse()
+        let first: String = try scheduleADeploy(section: 1, at: Date().addingTimeInterval(7 * 86_400))
+        let second: String = try scheduleADeploy(section: 2, at: Date().addingTimeInterval(7 * 86_400))
+        let outcome: CourseRenamer.Outcome = try rename(course, to: "ICS4U")
+        XCTAssertEqual(outcome.stoppedScheduledSections.sorted(), [1, 2])
+        XCTAssertEqual(outcome.unstoppedScheduledSections, [])
+        let records: [UndoStepRecord] = try steps()
+        XCTAssertEqual(records.count, 1)
+        var targets: [String] = []
+        for op in records.first?.step.ops ?? [] where op.knownKind == .external {
+            targets.append(op.target ?? "")
+            XCTAssertNil(op.valueAfter)
+            XCTAssertTrue(op.standsApart)
+        }
+        XCTAssertEqual(targets.sorted(), [UndoScheduledDeploys.target(label: first), UndoScheduledDeploys.target(label: second)].sorted())
+        XCTAssertFalse(FileManager.default.fileExists(atPath: ScheduledDeploy.plistURL(label: first).path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: ScheduledDeploy.plistURL(label: second).path))
+    }
+
+    /// A schedule whose files cannot be read now: left out of the step, the
+    /// rename lands, and the outcome names it as not turned off.
+    func testAScheduleThatCannotBeReadIsLeftOutAndNamedAsNotTurnedOff() throws {
+        let course: Course = try makeCourse()
+        let label: String = try scheduleADeploy(section: 1, at: Date().addingTimeInterval(7 * 86_400))
+        let script: URL = ScheduledDeploy.scriptURL(label: label)
+        try FileManager.default.removeItem(at: script)
+        try FileManager.default.createDirectory(at: script, withIntermediateDirectories: true)
+        let outcome: CourseRenamer.Outcome = try rename(course, to: "ICS4U")
+        XCTAssertEqual(outcome.newCode, "ICS4U")
+        XCTAssertEqual(outcome.stoppedScheduledSections, [])
+        XCTAssertEqual(outcome.unstoppedScheduledSections, [1])
+        for op in try steps().first?.step.ops ?? [] {
+            XCTAssertNotEqual(op.knownKind, .external)
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: ScheduledDeploy.plistURL(label: label).path))
+        XCTAssertNotNil(settings(of: "ICS4U"))
+    }
+
+    /// Whole or absent: something at the new name by the time the step is
+    /// made refuses it all. Nothing moved, `course_code` unchanged, no
+    /// schedule touched, the built site where it was, and the error is
+    /// today's folderCouldNotBeMoved.
+    func testSomethingAtTheNewNameAfterThePlanRefusesTheWholeRename() throws {
+        let course: Course = try makeCourse()
+        let label: String = try scheduleADeploy(section: 1, at: Date().addingTimeInterval(7 * 86_400))
+        let oldBuild: URL = BuildOutputLocation.buildFolder(forWorkingFolder: root, courseCode: "ICS3U")
+        try FileManager.default.createDirectory(at: oldBuild, withIntermediateDirectories: true)
+        try Data("site".utf8).write(to: oldBuild.appendingPathComponent("index.html"))
+        let before: [String: Data] = snapshot()
+        let inTheWay: URL = coursesURL.appendingPathComponent("ICS4U")
+        CourseRenamer.stepIsPlanned = {
+            try? FileManager.default.createDirectory(at: inTheWay, withIntermediateDirectories: true)
+        }
+        XCTAssertThrowsError(try rename(course, to: "ICS4U")) { error in
+            guard case .folderCouldNotBeMoved = error as? CourseRenamer.Problem else {
+                return XCTFail("\(error)")
+            }
+        }
+        try FileManager.default.removeItem(at: inTheWay)
+        XCTAssertEqual(snapshot(), before)
+        XCTAssertEqual(course.configuration.courseCode, "ICS3U")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: ScheduledDeploy.plistURL(label: label).path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: oldBuild.appendingPathComponent("index.html").path))
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: BuildOutputLocation.buildFolder(forWorkingFolder: root, courseCode: "ICS4U").path
+        ))
+    }
+
+    /// The refusals decided today, before planning: no step, no byte
+    /// changed, today's errors.
+    func testTodaysRefusalsMakeNoStepAndChangeNothing() throws {
+        let course: Course = try makeCourse()
+        let before: [String: Data] = snapshot()
+
+        XCTAssertThrowsError(try rename(course, to: "ICS4U!")) { error in
+            XCTAssertEqual(
+                (error as? CourseRenamer.Problem)?.errorDescription,
+                CourseCodeRule.problem("ICS4U!", existingCodes: ["ICS3U"])
+            )
+        }
+        let same: CourseRenamer.Outcome = try rename(course, to: "ics3u")
+        XCTAssertEqual(same.newCode, "ICS3U")
+        try FileManager.default.createDirectory(at: coursesURL.appendingPathComponent("ICS4U"), withIntermediateDirectories: true)
+        XCTAssertThrowsError(try rename(course, to: "ICS4U")) { error in
+            XCTAssertEqual(
+                (error as? CourseRenamer.Problem)?.errorDescription,
+                "There is already something called ICS4U in this working folder."
+            )
+        }
+        try FileManager.default.removeItem(at: coursesURL.appendingPathComponent("ICS4U"))
+
+        let reference: Course = try makeCourse(keptForReference: true)
+        XCTAssertTrue(reference.isKeptForReference)
+        let withReference: [String: Data] = snapshot()
+        XCTAssertThrowsError(try rename(reference, to: "ICS2O")) { error in
+            XCTAssertTrue(error is ReferenceCourseIsFrozen, "\(error)")
+        }
+        XCTAssertEqual(snapshot(), withReference)
+        var withoutReference: [String: Data] = [:]
+        for (path, data) in withReference where !path.contains("ICS3U-2025-2026/") {
+            withoutReference[path] = data
+        }
+        XCTAssertEqual(withoutReference, before)
+        XCTAssertEqual(try steps().count, 0)
+    }
+
+    /// Undo puts the folder back at the old name with the old code and sets
+    /// each schedule again while its moment is ahead (one whose moment has
+    /// gone by left apart and named); Redo makes the rename again, byte for
+    /// byte.
+    func testUndoThenRedoPutsTheCourseAndItsSchedulesBackAndRedoesItByteForByte() throws {
+        let course: Course = try makeCourse()
+        let ahead: String = try scheduleADeploy(section: 1, at: Date().addingTimeInterval(7 * 86_400))
+        let goneBy: String = try scheduleADeploy(section: 2, at: Date().addingTimeInterval(86_400))
+        let aheadPlist: Data = try Data(contentsOf: ScheduledDeploy.plistURL(label: ahead))
+        let before: [String: Data] = snapshot()
+        _ = try rename(course, to: "ICS4U")
+        let after: [String: Data] = snapshot()
+
+        let launchd: FakeLaunchControl = FakeLaunchControl()
+        let later: Date = Date().addingTimeInterval(3 * 86_400)
+        let places: UndoAppPlaces = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: launchd, now: { later }))
+        XCTAssertEqual(
+            journal().undoNewest(resolveRoot: { _ in self.root }, places: places),
+            .undone(seq: 1, leftApart: [UndoScheduledDeploys.target(label: goneBy)])
+        )
+        XCTAssertEqual(snapshot(), before)
+        XCTAssertEqual(settings(of: "ICS3U"), UndoRenameCourseStepTests.settingsText)
+        XCTAssertEqual(try Data(contentsOf: ScheduledDeploy.plistURL(label: ahead)), aheadPlist)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: ScheduledDeploy.plistURL(label: goneBy).path))
+        XCTAssertEqual(launchd.bootstrappedURLs, [ScheduledDeploy.plistURL(label: ahead)])
+
+        XCTAssertEqual(journal().redoNewest(resolveRoot: { _ in self.root }, places: places), .redone(seq: 1))
+        XCTAssertEqual(snapshot(), after)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: ScheduledDeploy.plistURL(label: ahead).path))
+    }
+
+    /// The built site outside the working folder moves only when the step
+    /// landed.
+    func testTheBuiltSiteMovesWhenTheStepLands() throws {
+        let course: Course = try makeCourse()
+        let oldBuild: URL = BuildOutputLocation.buildFolder(forWorkingFolder: root, courseCode: "ICS3U")
+        try FileManager.default.createDirectory(at: oldBuild, withIntermediateDirectories: true)
+        try Data("site".utf8).write(to: oldBuild.appendingPathComponent("index.html"))
+        _ = try rename(course, to: "ICS4U")
+        let newBuild: URL = BuildOutputLocation.buildFolder(forWorkingFolder: root, courseCode: "ICS4U")
+        XCTAssertEqual(try Data(contentsOf: newBuild.appendingPathComponent("index.html")), Data("site".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: oldBuild.path))
+    }
+}
+

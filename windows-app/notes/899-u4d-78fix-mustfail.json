@@ -1,0 +1,22 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceStaging.swift",
+    "find": "        if folderName != settings.courseCode.uppercased() {\n            return .importForReference\n        }\n",
+    "replace": "",
+    "classes": [
+      "UnfinishedStagingTrailTests"
+    ],
+    "mustFail": "testAnUnfinishedReferenceCopyIsNeverCalledANewCourse"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/AppSettings.swift",
+    "find": "        if cloudflareAccountID == committedCloudflareAccountID {\n            return nil\n        }\n        let before: String = committedCloudflareAccountID\n",
+    "replace": "        let before: String = committedCloudflareAccountID\n        if cloudflareAccountID == committedCloudflareAccountID {\n            return AccountIDChange(before: \"\", after: cloudflareAccountID)\n        }\n",
+    "classes": [
+      "UndoSettingsStepTests"
+    ],
+    "mustFail": "testACommitReportsOnlyWhatTheTeacherChanged"
+  }
+]

@@ -124,17 +124,49 @@ enum CourseRenamer {
         }
     }
 
+    /// The scheduled publishes a rename plans off: each one planned, by its
+    /// target and section, and the sections with one whose files cannot be
+    /// read now.
+    struct PlannedSchedules {
+
+        // MARK: - Stored properties
+
+        let planned: [(target: String, section: Int)]
+        let unreadableSections: [Int]
+    }
+
+    // MARK: - Stored properties
+
+    /// The action a rename's step is named for (U7g's title: Undo Rename
+    /// Course), made by the menu, as the shelf's group rename is.
+    static let renameCourseAction: String = "renameCourse"
+
+    /// A test's seam: run once the rename's step is planned and before it
+    /// is made (nil in the app).
+    nonisolated(unsafe) static var stepIsPlanned: (() -> Void)?
+
     // MARK: - Functions
 
-    /// Renames a course, and reports what else had to change.
+    /// Renames a course as ONE step through the door (#899 U4d-6), and
+    /// reports what else had to change.
     ///
-    /// The order is chosen so that a failure leaves nothing half-done: the
-    /// settings are written FIRST, while the folder is still where it was,
-    /// and put back if the move then fails. Writing them after the move
-    /// would risk a folder called one thing carrying settings that say
-    /// another — which no error message would ever surface, because the app
-    /// reads the code from the folder name and the site builder reads it
-    /// from the settings.
+    /// Every refusal decided before the step is decided before anything is
+    /// planned, exactly as before. Then the step is planned whole from what
+    /// was read: the course's folder moved from `courses/<OLD>` to
+    /// `courses/<NEW>`, judged by its listing; then `course_code` changed in
+    /// `course_config.json`, named at its NEW place, the place the move takes
+    /// it to (`undoJournal.opKinds.wholeOps`), from the bytes read now; then
+    /// each scheduled publish of the course in this working folder taken off
+    /// (`scheduledDeploy:<label>` to nil, standing apart). The door makes all
+    /// of it or none, so the old fault this function's order used to guard
+    /// against (a folder called one thing carrying settings that say another)
+    /// cannot happen: the app reads the code from the folder name and the
+    /// site builder from the settings, and the two change together.
+    ///
+    /// Made on the main actor, because launchd is reached through the main
+    /// actor's runner and the door refuses a schedule written off it
+    /// (`UndoScheduledDeploys`). The built website outside the working folder
+    /// is moved after the step, and only if it landed: it is not a step.
     @discardableResult
     static func rename(
         _ course: Course,
@@ -164,36 +196,76 @@ enum CourseRenamer {
             return Outcome(newCode: course.code, stoppedScheduledSections: [], unstoppedScheduledSections: [])
         }
 
-        let fileManager: FileManager = FileManager.default
         let destinationURL: URL = coursesDirectoryURL.appendingPathComponent(newCode)
-        if fileManager.fileExists(atPath: destinationURL.path) {
+        if FileManager.default.fileExists(atPath: destinationURL.path) {
             throw Problem.somethingIsAlreadyThere(newCode)
+        }
+
+        let workingFolderURL: URL = coursesDirectoryURL.deletingLastPathComponent()
+        let previousCode: String = course.code
+        // Named under the NEW code: the course the sidebar shows once the
+        // step has landed, and the one an Undo names.
+        let step: JournaledStep = JournaledStep(
+            courseCode: newCode, courseDirectory: destinationURL, section: nil,
+            maker: UndoStepMaker(madeBy: "menu", action: renameCourseAction), holds: "course"
+        )
+        step.places = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: runner))
+
+        // The folder's move, judged by its listing now. A folder whose
+        // content cannot be read cannot be judged as a pair, so nothing is
+        // planned and nothing is changed.
+        if !step.moveFolder(course.directoryURL, to: destinationURL) {
+            let refusal: UndoRefusal = .cannotTellNow(path: course.directoryURL.path)
+            let refused: JournaledStepError = .refused(refusal, fileName: course.directoryURL.lastPathComponent)
+            throw Problem.folderCouldNotBeMoved(refused.localizedDescription)
+        }
+
+        // `course_code`, from the bytes read now, named at its new place.
+        let changeTheCode: ([String: Any]) -> [String: Any] = { values in
+            var changed: [String: Any] = values
+            changed["course_code"] = newCode
+            return changed
+        }
+        let plannedCode: CourseConfiguration.PlannedWrite
+        do {
+            let read: Data = try Data(contentsOf: course.configFileURL)
+            plannedCode = try course.configuration.planRecordOnDisk(
+                changeTheCode,
+                at: destinationURL.appendingPathComponent(course.configFileURL.lastPathComponent),
+                read: read,
+                into: step
+            )
+        } catch {
+            throw Problem.settingsCouldNotBeWritten(error.localizedDescription)
         }
 
         // Asked BEFORE anything moves: after the move these are addressed by
         // a code no course has any more, and there would be no way to find
         // them.
-        let scheduledSections: [Int] = sectionsWithAScheduledPublish(
-            in: course,
-            inWorkingFolder: coursesDirectoryURL.deletingLastPathComponent()
+        let schedules: PlannedSchedules = planScheduledPublishesOff(
+            of: course, inWorkingFolder: workingFolderURL, into: step
         )
 
-        let previousCode: String = course.code
-        course.configuration.setCourseCode(newCode)
-        do {
-            try course.configuration.write(to: course.configFileURL)
-        } catch {
-            course.configuration.setCourseCode(previousCode)
-            throw Problem.settingsCouldNotBeWritten(error.localizedDescription)
+        stepIsPlanned?()
+        var notTurnedOff: [String] = []
+        var tries: Int = 0
+        while true {
+            tries += 1
+            do {
+                try step.make()
+                break
+            } catch JournaledStepError.refused(.couldNotWrite(let path), _)
+                where path.hasPrefix(UndoOp.scheduledDeployFamily + ":") && tries <= schedules.planned.count {
+                // launchd would not let this one go: the rest of the step is
+                // made without it, and it is named as not turned off, as the
+                // rollover does.
+                step.forgetExternal(path)
+                notTurnedOff.append(path)
+            } catch {
+                throw Problem.folderCouldNotBeMoved(error.localizedDescription)
+            }
         }
-
-        do {
-            try fileManager.moveItem(at: course.directoryURL, to: destinationURL)
-        } catch {
-            course.configuration.setCourseCode(previousCode)
-            try? course.configuration.write(to: course.configFileURL)
-            throw Problem.folderCouldNotBeMoved(error.localizedDescription)
-        }
+        course.configuration.finishRecord(plannedCode, changeTheCode)
 
         // The built website lives outside the working folder and is named
         // after the course CODE, so the folder that just moved carries a link
@@ -202,37 +274,33 @@ enum CourseRenamer {
         // somewhere else is to start again from nothing — which would throw
         // away a site that renaming the course never used to cost.
         BuildOutputLocation.moveBuild(
-            forWorkingFolder: coursesDirectoryURL.deletingLastPathComponent(),
+            forWorkingFolder: workingFolderURL,
             fromCourseCode: previousCode,
             toCourseCode: newCode,
             renamedCourseDirectory: destinationURL
         )
 
         var stopped: [Int] = []
-        var unstopped: [Int] = []
-        for sectionNumber in scheduledSections {
-            let problem: String? = ScheduledDeploy.cancelScheduledDeploy(
-                courseCode: previousCode,
-                sectionNumber: sectionNumber,
-                inWorkingFolder: coursesDirectoryURL.deletingLastPathComponent(),
-                runner: runner
-            )
-            if problem == nil {
-                stopped.append(sectionNumber)
-            } else {
-                unstopped.append(sectionNumber)
+        var unstopped: [Int] = schedules.unreadableSections
+        for schedule in schedules.planned where notTurnedOff.contains(schedule.target) {
+            if !unstopped.contains(schedule.section) {
+                unstopped.append(schedule.section)
             }
         }
-
-        return Outcome(
-            newCode: newCode,
-            stoppedScheduledSections: stopped,
-            unstoppedScheduledSections: unstopped
-        )
+        for schedule in schedules.planned {
+            if !unstopped.contains(schedule.section) && !stopped.contains(schedule.section) {
+                stopped.append(schedule.section)
+            }
+        }
+        return Outcome(newCode: newCode, stoppedScheduledSections: stopped, unstoppedScheduledSections: unstopped)
     }
 
-    /// Which of a course's sections are set to publish on their own, in THIS
-    /// working folder.
+    /// Plans each scheduled publish of the course in THIS working folder
+    /// off, one `external` op per job, by its OWN label, read off disk
+    /// (`ScheduledDeployCleanup.agentsOwnedBy`), as the rollover plans them
+    /// (`AssistToolRunner.planScheduledPublishesOff`). launchd is reached
+    /// through the step's places, given the runner `rename` was given, so
+    /// the suite never reaches the real `launchctl`.
     ///
     /// Asked of the alarms themselves rather than of a note of ours, the way
     /// the sidebar's clock is: a teacher can take one away without telling
@@ -240,30 +308,38 @@ enum CourseRenamer {
     /// reporting that it turned off something that was never on.
     ///
     /// **Scoped to the working folder since 2026-09-20**, and it was a real
-    /// fault before: this used to walk `course.sectionNumbers` asking whether
-    /// `plistURL` exists, and a label was then the course code and section and
-    /// nothing else (until #237) — so a teacher with last year's working folder and this
-    /// year's, both holding ICS3U section 1, would have a rename in the one
-    /// cancel the other's live deploy and report success. It also missed a
-    /// section whose alarm outlived its entry in the settings, which the agent
-    /// list sees and a walk over the settings cannot.
-    static func sectionsWithAScheduledPublish(
-        in course: Course,
-        inWorkingFolder workingFolderURL: URL
-    ) -> [Int] {
-        var found: [Int] = []
+    /// fault before: a label was once the course code and section and
+    /// nothing else (until #237), so a teacher with last year's working
+    /// folder and this year's, both holding ICS3U section 1, would have a
+    /// rename in the one cancel the other's live deploy and report success.
+    /// Asking the agent list also finds a section whose alarm outlived its
+    /// entry in the settings, which a walk over the settings cannot.
+    static func planScheduledPublishesOff(
+        of course: Course, inWorkingFolder workingFolderURL: URL, into step: JournaledStep
+    ) -> PlannedSchedules {
+        var planned: [(target: String, section: Int)] = []
+        var unreadable: [Int] = []
         for agent in ScheduledDeployCleanup.agentsOwnedBy(
             courseCode: course.code,
             sectionNumber: nil,
             inWorkingFolder: workingFolderURL
         ) {
-            // A section can hold two jobs in one folder (one set before #237
-            // beside one set after); the cancel below takes both, once.
-            if !found.contains(agent.sectionNumber) {
-                found.append(agent.sectionNumber)
+            let target: String = UndoScheduledDeploys.target(label: agent.label)
+            switch step.places.read(target) {
+            case .value(let value):
+                step.setExternal(target, from: value, to: nil)
+                planned.append((target: target, section: agent.sectionNumber))
+            case .notSet:
+                continue
+            case .cannotTell:
+                // Its files cannot be read now: left as it is, and said as
+                // not turned off, which is true.
+                if !unreadable.contains(agent.sectionNumber) {
+                    unreadable.append(agent.sectionNumber)
+                }
             }
         }
-        return found
+        return PlannedSchedules(planned: planned, unreadableSections: unreadable)
     }
 
     /// What the teacher is told after a rename, or nil when there is nothing
@@ -318,6 +394,56 @@ enum CourseRenamer {
 
             Plantoir can close Obsidian, rename the course, and \(ending).
             """
+    }
+
+    /// What the teacher is asked before Obsidian is closed for an Undo or a
+    /// Redo that moves a course's folder or takes it away (#899 U4d-6b,
+    /// `UndoObsidianHold`), in Russell's words of 2026-12-12
+    /// (`contracts/shared-rules.json` → `undo.wording`). Set in two short
+    /// paragraphs, as the rename's own question is: what the step does to
+    /// the folder Obsidian has open, then why Obsidian should be closed and
+    /// the question. Redo Rename Course asks the forward rename's own
+    /// question, word for word, because it is the rename happening again.
+    static func obsidianQuestion(for question: UndoObsidianHold.Question, openVaultCount: Int) -> String {
+        let removedReason: String = "To ensure that Obsidian does not show you files that have been removed by Plantoir, "
+            + "Obsidian should be closed. Proceed, closing Obsidian for you?"
+        switch question {
+        case .redoRenameCourse:
+            return obsidianQuestion(openVaultCount: openVaultCount)
+        case .undoRenameCourse:
+            return "Undo Rename Course moves this course’s folder back to its old name, "
+                + "and the course is currently open in Obsidian.\n\n"
+                + "To ensure that Obsidian does not show you files that are no longer there, "
+                + "Obsidian should be closed. Proceed, closing Obsidian for you?"
+        case .undoNewCourse:
+            return "Undo New Course removes this course’s folder, which is currently open in Obsidian.\n\n"
+                + removedReason
+        case .undoInstallExampleCourse:
+            return "Undo Install Example Course removes the example course’s folder, "
+                + "which is currently open in Obsidian.\n\n" + removedReason
+        case .undoImportForReference:
+            return "Undo Import for Reference removes the imported course’s folder, "
+                + "which is currently open in Obsidian.\n\n" + removedReason
+        case .undoKeepACopyForReference:
+            return "Undo Keep a Copy for Reference removes the copy’s folder, "
+                + "which is currently open in Obsidian.\n\n" + removedReason
+        }
+    }
+
+    /// The title of that question's alert: "<course> is open in Obsidian".
+    static func obsidianHoldTitle(course: String) -> String {
+        return "\(course) is open in Obsidian"
+    }
+
+    /// Its button that closes Obsidian and takes the step; the other is
+    /// Cancel, on Escape.
+    static func obsidianHoldButton(for direction: UndoObsidianHold.Direction) -> String {
+        switch direction {
+        case .undo:
+            return "Close Obsidian and Undo"
+        case .redo:
+            return "Close Obsidian and Redo"
+        }
     }
 
     /// "Section 1", "Sections 1 and 2", "Sections 1, 2 and 4".

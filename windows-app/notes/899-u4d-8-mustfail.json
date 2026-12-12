@@ -1,0 +1,22 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceStaging.swift",
+    "find": "            let kind: LeftoverKind = ReferenceStaging.kindOfLeftover(at: child, folderName: folderName)\n",
+    "replace": "            let kind: LeftoverKind = .importForReference\n",
+    "classes": [
+      "UnfinishedStagingTrailTests"
+    ],
+    "mustFail": "testALeftoverNewCourseIsNamedAsOne"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceStaging.swift",
+    "find": "        if folderName.hasPrefix(NewCourseCreator.exampleClaimPrefix) {\n            return .exampleCourse\n        }\n",
+    "replace": "",
+    "classes": [
+      "UnfinishedStagingTrailTests"
+    ],
+    "mustFail": "testALeftoverExampleCourseIsNamedAsTheExample"
+  }
+]

@@ -432,6 +432,14 @@ final class UndoSweepFindingsTests: XCTestCase {
             "renameFolderUnderWayMenuReason": CourseActivity.availableOnceTheFolderIsRenamed,
             "renameFolderUnderWaySidebarRow": CourseRowLabel.workUnderWay(isBeingCopied: false, isRenamingAFolder: true) ?? "",
             "renameFolderUnderWaySpinner": CourseActivity.renamingSpinnerLabel,
+            "undoRenameCourseObsidianQuestion": CourseRenamer.obsidianQuestion(for: .undoRenameCourse, openVaultCount: 1),
+            "undoNewCourseObsidianQuestion": CourseRenamer.obsidianQuestion(for: .undoNewCourse, openVaultCount: 1),
+            "undoInstallExampleCourseObsidianQuestion": CourseRenamer.obsidianQuestion(for: .undoInstallExampleCourse, openVaultCount: 1),
+            "undoImportForReferenceObsidianQuestion": CourseRenamer.obsidianQuestion(for: .undoImportForReference, openVaultCount: 1),
+            "undoKeepACopyForReferenceObsidianQuestion": CourseRenamer.obsidianQuestion(for: .undoKeepACopyForReference, openVaultCount: 1),
+            "undoObsidianHoldTitle": CourseRenamer.obsidianHoldTitle(course: "{course}"),
+            "undoObsidianHoldUndoButton": CourseRenamer.obsidianHoldButton(for: .undo),
+            "undoObsidianHoldRedoButton": CourseRenamer.obsidianHoldButton(for: .redo),
         ]
         XCTAssertEqual(ours, wording)
     }

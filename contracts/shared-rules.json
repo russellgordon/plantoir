@@ -620,9 +620,9 @@
         "why": "Added for #572: Import Courses for Reference... also takes a backup or an archive zip, a colleague's included. A zip that cannot be opened, that would put files outside its own folder or holds links, or that holds no course is refused before anything is copied, and that refusal is a button pressed and refused, which rule 5 says leaves a line. The file name only: nothing read from inside the zip."
       },
       {
-        "carries": "which course an unfinished import was going to be",
+        "carries": "which course an unfinished import, New Course or Install Example Course was going to be, and which of the three it was",
         "event": "unfinished import for reference tidied away",
-        "why": "A reference course is built under a hidden name and renamed into place last, so an import the app never finished leaves a folder nothing can see - and therefore nothing would ever remove. This is the line that says the disk space came back, and the answer to 'my import did not finish and now there is no trace of it'."
+        "why": "A reference course is built under a hidden name and renamed into place last, so an import the app never finished leaves a folder nothing can see - and therefore nothing would ever remove. This is the line that says the disk space came back, and the answer to 'my import did not finish and now there is no trace of it'. New Course and Install Example Course stage the same way since #899 U4c-7, and the record names them as Russell ruled (Q-L1, 2026-12-12)."
       },
       {
         "carries": "the folder of the reference course replaced, the code it shows and its group, where the new course came from (a new course made from the ready-made pages, a copy of a live course, or a course imported from a folder or zip, by its name), what the old one held (sections, files, pages - never its size: 785b-7, Russell 2026-12-07, a teacher can open the trail), and the backup's FILE NAME; a second clause when the old course's own folder could not be removed yet. Never anything written on a page",
@@ -48356,6 +48356,48 @@
       "shadow": "While `undoJournalIsLive` is off, a failure to write the list never blocks, slows noticeably or alters the action: the action goes ahead as the door would have made it, all of it or none, and one trail line (`undo could not record a step`) says what became of it, written once that is known (plan 4.9; the U3 sweep, finding 2: it said the change went ahead before a write that could still refuse). One rule on both platforms (Russell's ruling on #899, 2026-11-25; documentation 09): with the switch off, a daily action whose file is a link writes the file the link leads to (followed link by link, the folders above as the action named them), and the link stays a link: plan, before, staging, swap and any kept file are all at that file, for a link to a file inside the working folder and one outside it alike (writing over the link itself replaced the teacher's link with a copy; before 2026-11-25 the Mac refused a linked page, from U3, the U3 sweep's finding 3). A daily action whose file is a folder, a link to a folder, or a file that cannot be read is refused before anything changes, as is one whose file another program changed between the plan and the make; a refusal part way leaves what a file held kept beside it, hidden, beside the file a link leads to. A link whose file is missing is written through too: the file is made where the link leads, and its folder with it when that is missing as well, as on Windows (UndoSwap.MakeTheFolderOf). The rule is for a WRITE; Plantoir has no other code for a link (Russell's ruling of 2026-11-27, #1055: \"Plantoir can read OR write through a symbolic link BUT we're not writing any code to handle them for other operations\"). A step that removes or renames away a page that is a link plans the link's own place, so on the Mac it never follows the link and is refused before anything changes by the door's guard for a target that is not a plain file, the link and its file left as they are, as is a new file planned where a link already is. On the Mac that refuses Insert Class (Make Room, and Duplicate Class, which makes room through the same code) when a later class it would rename is a link, naming that class page as the file that could not be saved; on Windows, with the switch off, Insert Class goes ahead without the list, saving a plain copy at the new name and deleting the link itself, the linked file left untouched (held by name in UndoMakeRoomStepTests.ALinkedLaterClassIsWrittenPlainlyWithTheLinkRemovedAndItsFileUntouched_WhereTheMacRefusesBeforeAnythingChanges, which reads this clause). Recording still differs while the switch is off, and nothing recorded in shadow is offered: the Mac names a link to a file inside the working folder in a step, at that file, with no trail line, while Windows writes every linked page without the list, with one `undo could not record a step` line that says it went ahead; a link to a file outside the working folder is written without the list on both. Which of the two holds when the switch goes live is U7's. When live, a step whose begin cannot be written is refused before anything changes. Steps recorded in shadow are NEVER offered (the director's ruling 1 on U1's third round): a shadow list has gaps by design (most writers are journaled only from U3 to U6, and a shadow begin that misses its 50 millisecond wait is dropped: measured 579 and 986 of 1,600 with 8 processes at once), so when the switch goes live (U7) one `cleared` line with reason wentLive is written at the flip, before anything is offered, and the list starts empty (UndoJournal.clearTheListAsTheSwitchGoesLive; stackCases 'the switch going live'). Rejected: offering the shadow steps as they stand (the first Undo after the update could take back a publish from three weeks ago and leave the teacher's newest change, which nobody recorded, standing, and the content check passes whenever that page was not touched since); pruning them one by one (more lines for the same result).",
       "deployed": "Whether a step's change has reached a website (ruling 19: when Undo or Redo takes back something already deployed, it happens and Plantoir then offers to deploy, U6) is READ FROM THE PUBLISHED-PAGES RECORD (file-formats.json -> publishedPagesRecord), never from the journal: every deploy path writes it (deploy.py after each Netlify or Cloudflare upload, deploy.sh and deploy.ps1 after a folder publish, so the app's button, a deploy set for later and a deploy typed in Terminal leave the same trace), and nothing a launcher does touches the journal. Its INPUTS: the pages the move changes, each with whether students can see it in the course before and after the move; whether the move also changes what a page says; every file of the section's published-pages folder; the destination types the section deploys to NOW (its primary and any additional: netlify, cloudflare, folder); and which of those have a site marker (file-formats.json -> firstDeployMarkers: courses/<CODE>/.netlify_sites/section<N>.json or .cloudflare_sites/section<N>.json; a folder keeps none). Only the fragments of a destination deployed to now are read: one the section no longer deploys to is never a reason to offer (its last fragment would stay the newest for good, since deploying elsewhere never refreshes it: the contract review of U1's second round, I1). For each destination read, the newest fragment by the moment in its own name (yyyyMMddTHHmmssZ-<destination>.json; any other file is not a fragment) says which pages that website shows. A move (an Undo or a Redo) OFFERS TO DEPLOY when, for some page whose visibility the move changes, some destination's newest fragment shows that page as the course has it BEFORE the move (so after it the two differ). CANNOT TELL, unless some destination already gives the offer: a destination with a site marker and no fragment (a section last deployed before the record existed, v1.4.1, or rolled over with the 'same website' answer, which moves every fragment aside and keeps the marker); a destination whose newest fragment cannot be read; a published-pages folder that is there and cannot be listed, for a section that deploys somewhere now, whatever its site markers say (#1004-b: what every destination shows is then unknown; only a folder that is not there holds no fragments, and it is never this); a move that also changes what a page says without changing who can see it (the record holds which pages a site shows, not what they say). NO OFFER: every destination read already shows what the move leaves, or no destination deployed to now has a fragment or a site marker (never deployed there since the section began or rolled over). Pages are named as the record names them: an op's path courses/<CODE>/<place>.md is <place>. A place is compared with the record's after both are put in Unicode normalization form C (NFC), then code point for code point, so a name spelled decomposed on one side and composed on the other is one page on both platforms (measured by the contract review: Swift's Set matched them, Python's `in` and an ordinal C# compare did not). Content, not times: no time in the journal is read, so a clock that moved between a step and a deploy cannot mislead it (fragments are ordered among themselves by their own names; knownLimits.deployRecordClock, knownLimits.recordNotWritten). Rejected: a `deployed` event in the journal (it would be missing for every deploy the app did not start, and a v1 reader would stop at it as unknown); comparing a fragment's moment with a step's madeAt (two clocks, and the journal's clock is the one that moves); reading every destination's fragments (a destination left behind would offer for good). Answered by UndoWebsite.answer on the mac; the cases are deployedCases. What U6 does with cannotTell is the director's to settle (laterPieces.U6)."
     },
+    "settingsSteps": {
+      "rule": "#899 U4d-7b, Russell's rulings of 2026-11-26 (U4 plan Q1, answer A) and 2026-12-12 (Q-S): each change of one of these choices is ONE step with no working folder (no course, no section, no holds, no workingFolder), made by the sheet as action changeSetting, of one external op preference:<key>, its before and after as stored (null or left out: not set). The step is the only writer of the store for these keys. A toggle or picker change is a step when it is made, wherever it is made: in Settings, or by the same choice outside Settings (\"Don't ask again\" on \"Stop the deploy?\" and \"Stop this share?\", the assistant's offer to stop asking before changing, and the figure add-ons offer's \"Not Now, Don't Ask Again\" and \"Add Them\"). The Cloudflare Account ID is one step when the teacher presses Return, leaves the box, closes the pane or presses \"Use This ID\", from the value at the last such moment to the value now, never while typing. A change that changes nothing makes no step. After an Undo or a Redo writes one of these keys the app shows the value, and showing it makes no step. With the switch off, a list that cannot be written still writes the choice, with one could-not-record trail line.",
+      "menuName": "None: the Edit menu item after one of these steps reads plain \"Undo\" and \"Redo\", with no action name (Russell, 2026-12-12: \"No, just Undo.\"). No row carries a menuName.",
+      "offTheList": [
+        "assistantPlansAccepted",
+        "assistantToldAboutConfirmationSetting",
+        "cloudflareTokenEndsOn",
+        "the deploy tokens (in the Keychain or the launcher's token store)",
+        "the chosen Settings pane",
+        "every window's memory"
+      ],
+      "steps": [
+        {
+          "key": "previewOpensAt",
+          "pane": "preview"
+        },
+        {
+          "key": "obsidianFigureAddOns",
+          "pane": "obsidian"
+        },
+        {
+          "key": "assistantModelChoice",
+          "pane": "assistant"
+        },
+        {
+          "key": "assistantAsksBeforeChanging",
+          "pane": "assistant"
+        },
+        {
+          "key": "asksBeforeStoppingADeploy",
+          "pane": "deploying"
+        },
+        {
+          "key": "asksBeforeStoppingAShareOfUnitPlans",
+          "pane": "deploying"
+        },
+        {
+          "key": "cloudflareAccountID",
+          "pane": "deploying"
+        }
+      ]
+    },
     "clearReasons": [
       "changedSince",
       "interrupted",
@@ -50814,9 +50856,196 @@
         "undo": "changedSince",
         "redo": "changedSince",
         "why": "The mac's verdict, measured through its own reader (JSONSerialization) on macOS 26.7.3, 2026-11-20 (#899 W6 review 2)."
+      },
+      {
+        "name": "move of a course's own folder (Rename Course): its built site at the top, made since, is not a change",
+        "op": {
+          "kind": "move",
+          "from": "courses/ICS3U",
+          "to": "courses/ICS4U",
+          "listing": {
+            "folders": [
+              "section1"
+            ],
+            "files": {
+              "course_config.json": "{\n    \"course_code\": \"ICS3U\"\n}\n",
+              "section1/a.md": "A\n"
+            }
+          }
+        },
+        "current": {
+          "atFrom": {
+            "absent": true
+          },
+          "atTo": {
+            "tree": {
+              "folders": [
+                "section1",
+                ".merged_output"
+              ],
+              "files": {
+                "course_config.json": "{\n    \"course_code\": \"ICS3U\"\n}\n",
+                "section1/a.md": "A\n",
+                ".merged_output/index.html": "<html>site</html>\n"
+              }
+            }
+          }
+        },
+        "undo": "canUndo",
+        "redo": "alreadyRedone",
+        "why": "U4d-6x: a folder move whose from and to are both a course's own folder (courses/<name>) is listed on both sides by listingCases' course-folder rule, decided from the two paths alone (file-formats.json -> undoJournal.opKinds.move). A preview remakes the built site at a course's top after the rename; it travels with the folder and is never a change."
+      },
+      {
+        "name": "move of a course's own folder (Rename Course): its built site and a links checklist at the top, made since, are not a change",
+        "op": {
+          "kind": "move",
+          "from": "courses/ICS3U",
+          "to": "courses/ICS4U",
+          "listing": {
+            "folders": [
+              "section1"
+            ],
+            "files": {
+              "course_config.json": "{\n    \"course_code\": \"ICS3U\"\n}\n",
+              "section1/a.md": "A\n"
+            }
+          }
+        },
+        "current": {
+          "atFrom": {
+            "absent": true
+          },
+          "atTo": {
+            "tree": {
+              "folders": [
+                "section1",
+                ".merged_output",
+                ".publish_state"
+              ],
+              "files": {
+                "course_config.json": "{\n    \"course_code\": \"ICS3U\"\n}\n",
+                "section1/a.md": "A\n",
+                ".merged_output/index.html": "<html>site</html>\n",
+                ".publish_state/section1.links-checklist.json": "{\"links\": []}\n"
+              }
+            }
+          }
+        },
+        "undo": "canUndo",
+        "redo": "alreadyRedone",
+        "why": "U4d-6x: a folder move whose from and to are both a course's own folder (courses/<name>) is listed on both sides by listingCases' course-folder rule, decided from the two paths alone (file-formats.json -> undoJournal.opKinds.move). The links checklist a build writes in the top .publish_state is left out with it."
+      },
+      {
+        "name": "move of a course's own folder (Rename Course), after an Undo: its built site back at the old name is not a change",
+        "op": {
+          "kind": "move",
+          "from": "courses/ICS3U",
+          "to": "courses/ICS4U",
+          "listing": {
+            "folders": [
+              "section1"
+            ],
+            "files": {
+              "course_config.json": "{\n    \"course_code\": \"ICS3U\"\n}\n",
+              "section1/a.md": "A\n"
+            }
+          }
+        },
+        "current": {
+          "atFrom": {
+            "tree": {
+              "folders": [
+                "section1",
+                ".merged_output"
+              ],
+              "files": {
+                "course_config.json": "{\n    \"course_code\": \"ICS3U\"\n}\n",
+                "section1/a.md": "A\n",
+                ".merged_output/index.html": "<html>site</html>\n"
+              }
+            }
+          },
+          "atTo": {
+            "absent": true
+          }
+        },
+        "undo": "alreadyBack",
+        "redo": "canRedo",
+        "why": "U4d-6x: a folder move whose from and to are both a course's own folder (courses/<name>) is listed on both sides by listingCases' course-folder rule, decided from the two paths alone (file-formats.json -> undoJournal.opKinds.move). The same rule at the move's from, so a Redo is judged as the Undo was."
+      },
+      {
+        "name": "move of a folder inside a course: a built site inside it, made since, is a change",
+        "op": {
+          "kind": "move",
+          "from": "courses/ICS3U/section1/Unit 1",
+          "to": "courses/ICS3U/section1/Unit A",
+          "listing": {
+            "folders": [],
+            "files": {
+              "a.md": "A\n"
+            }
+          }
+        },
+        "current": {
+          "atFrom": {
+            "absent": true
+          },
+          "atTo": {
+            "tree": {
+              "folders": [
+                ".merged_output"
+              ],
+              "files": {
+                "a.md": "A\n",
+                ".merged_output/index.html": "<html>site</html>\n"
+              }
+            }
+          }
+        },
+        "undo": "changedSince",
+        "redo": "changedSince",
+        "why": "U4d-6x: only a course's own folder, exactly two parts, the first courses, is listed by the course-folder rule; deeper down every item is listed."
+      },
+      {
+        "name": "move of a course's own folder to a place that is not one: a built site at its top, made since, is a change",
+        "op": {
+          "kind": "move",
+          "from": "courses/ICS3U",
+          "to": "courses/ICS3U-kept/ICS3U",
+          "listing": {
+            "folders": [
+              "section1"
+            ],
+            "files": {
+              "course_config.json": "{\n    \"course_code\": \"ICS3U\"\n}\n",
+              "section1/a.md": "A\n"
+            }
+          }
+        },
+        "current": {
+          "atFrom": {
+            "absent": true
+          },
+          "atTo": {
+            "tree": {
+              "folders": [
+                "section1",
+                ".merged_output"
+              ],
+              "files": {
+                "course_config.json": "{\n    \"course_code\": \"ICS3U\"\n}\n",
+                "section1/a.md": "A\n",
+                ".merged_output/index.html": "<html>site</html>\n"
+              }
+            }
+          }
+        },
+        "undo": "changedSince",
+        "redo": "changedSince",
+        "why": "U4d-6x: one side only a course's own folder: the move lists every item at both places, so one op is never judged by two rules."
       }
     ],
-    "checkCasesHow": "op is an op of file-formats.json -> undoJournal.opKinds, at path page.md unless it names its own, with writeFile's two SHA-256s given as the texts they hash (beforeText/afterText; null: absent), a move's file hash as the text it hashes (contentText), and a folder's listingSha as the folder it lists (listing: {folders, files: {path: text}}, listed by listingCases' rule; for createTree and removeTree its blobs are then the listing's hash and every file's), and a move's linkSha as the 64-character hash itself (an older build's link move, which no build makes now). current is what is at the op's path now: text (UTF-8), absent, a folder (an empty one), raw bytes (bytesHex, used for every page with a byte-order mark, because Foundation's JSON reader drops one inside a string), or a tree (the same shape as listing). For a move, current names each side: atFrom (where the step took it from) and atTo (where it put it), each one of those; listedAs (U4b2-9, a capitalisation-only move only) is a third spelling of the same place, neither from nor to, that the folder lists the item under: what atTo describes is made at that spelling instead (on a case-insensitive volume one item under a spelling that is neither side's; on a case-sensitive one a third place, so both sides are free). For an external op, current is the target's value now: preference (any JSON), absent (not set), or unreadable (something JSON cannot hold, such as a date). An editJSON's or an external op's before and after are any JSON, null included: a JSON null is a member (or a preference) holding null, and an op with no before (or no after) means none was there. why, when present, says why the verdict is right; it is never compared. cannotBeRead: true on a place (or on a side of a move) makes what is there unreadable just now (on the mac and in Python: its permissions taken away; a folder then cannot be listed). undo and redo are the verdicts: canUndo, alreadyBack, changedSince, cannotTell, notReadable (undo); canRedo, alreadyRedone, changedSince, cannotTell, notReadable (redo). cannotTell: something the op must read is there and could not be read now, so Undo and Redo are refused (refusal cannotTellNow) WITHOUT clearing the list, and recovery leaves the step as it is and tries again on its schedule; only content that was read and differs is changedSince (the director's ruling on U2b's review, 2026-11-19). notReadable: the op is not one this version can read (undoJournal.unknown). U2 added the rows for replaceText, editJSON, move, createTree, removeTree and external (one kind of each this version does not know is still one it cannot read: the row 'an op of a kind this version does not know' uses aKindNobodyKnows, where U1's used replaceText). A place may also be a link (link: its target), and a tree may hold links (links: {path: target}); a link is never followed. A move's sides are judged as the plan judges them, by the pair and by whether each place still stays inside the working folder once the links on the way are resolved (a place that leads out is changed since, both ways). Places, and the places two ops name, are compared without regard to case, part by part, and so is whether an edit is at or inside a move's `to` (U4b2-9: one comparison for both).",
+    "checkCasesHow": "op is an op of file-formats.json -> undoJournal.opKinds, at path page.md unless it names its own, with writeFile's two SHA-256s given as the texts they hash (beforeText/afterText; null: absent), a move's file hash as the text it hashes (contentText), and a folder's listingSha as the folder it lists (listing: {folders, files: {path: text}}, listed by listingCases' rule; for a move, its listing and the trees at atFrom and atTo are listed by the move's rule, file-formats.json -> undoJournal.opKinds.move (#899 U4d-6x: the course-folder rule only when from and to are both a course's own folder); for createTree and removeTree its blobs are then the listing's hash and every file's), and a move's linkSha as the 64-character hash itself (an older build's link move, which no build makes now). current is what is at the op's path now: text (UTF-8), absent, a folder (an empty one), raw bytes (bytesHex, used for every page with a byte-order mark, because Foundation's JSON reader drops one inside a string), or a tree (the same shape as listing). For a move, current names each side: atFrom (where the step took it from) and atTo (where it put it), each one of those; listedAs (U4b2-9, a capitalisation-only move only) is a third spelling of the same place, neither from nor to, that the folder lists the item under: what atTo describes is made at that spelling instead (on a case-insensitive volume one item under a spelling that is neither side's; on a case-sensitive one a third place, so both sides are free). For an external op, current is the target's value now: preference (any JSON), absent (not set), or unreadable (something JSON cannot hold, such as a date). An editJSON's or an external op's before and after are any JSON, null included: a JSON null is a member (or a preference) holding null, and an op with no before (or no after) means none was there. why, when present, says why the verdict is right; it is never compared. cannotBeRead: true on a place (or on a side of a move) makes what is there unreadable just now (on the mac and in Python: its permissions taken away; a folder then cannot be listed). undo and redo are the verdicts: canUndo, alreadyBack, changedSince, cannotTell, notReadable (undo); canRedo, alreadyRedone, changedSince, cannotTell, notReadable (redo). cannotTell: something the op must read is there and could not be read now, so Undo and Redo are refused (refusal cannotTellNow) WITHOUT clearing the list, and recovery leaves the step as it is and tries again on its schedule; only content that was read and differs is changedSince (the director's ruling on U2b's review, 2026-11-19). notReadable: the op is not one this version can read (undoJournal.unknown). U2 added the rows for replaceText, editJSON, move, createTree, removeTree and external (one kind of each this version does not know is still one it cannot read: the row 'an op of a kind this version does not know' uses aKindNobodyKnows, where U1's used replaceText). A place may also be a link (link: its target), and a tree may hold links (links: {path: target}); a link is never followed. A move's sides are judged as the plan judges them, by the pair and by whether each place still stays inside the working folder once the links on the way are resolved (a place that leads out is changed since, both ways). Places, and the places two ops name, are compared without regard to case, part by part, and so is whether an edit is at or inside a move's `to` (U4b2-9: one comparison for both).",
     "listingCases": [
       {
         "name": "an empty folder: an empty listing",
@@ -55108,7 +55337,7 @@
     ],
     "deployedCasesHow": "Each case is one move (an Undo or a Redo) of one section, asked of rule.deployed. moves: every page the move changes, by its op path inside the working folder, with whether students can see it in the course before and after the move (the build's own hide rule, worked out by the caller). changesMoreThanVisibility: the move also changes what some page says. record: every file in the section's published-pages folder, by name, with the places it lists (null: the file could not be read). destinations: the destination types the section deploys to NOW (netlify, cloudflare, folder), its primary and any additional. siteMarkers: those of them that have a site marker (file-formats.json -> firstDeployMarkers; absent: none). answer: offerToDeploy, noOffer or cannotTell. recordListed (#1004-b): false when the section's published-pages folder is there and could not be listed, its record then []; absent: the folder was listed. A folder that is not there is record [] with recordListed absent, and is never 'could not be listed'.",
     "wording": {
-      "note": "Sentences the Mac says on the undo line's failure paths that were in Swift alone (the U3 sweep, finding 5; fixed in #899 U4a). Placeholders: {place} is the page a kept file stands beside, already quoted (“Unit 1, Day 2.md”); {kept} its hidden name; {code} and {number} the course and section; {legacy}, {place}, {current} and {aside} website records as a teacher would find them; {said} the refusal's own sentence; {old} a folder's name before a rename and {new} after it, {places} the folders a rename stopped part way left at the new name, each quoted and inside the course (U4b, W8), or, in renameFolderMayBeRenamedInPart (U4b2-6), the places it could not read or cannot tell are this rename's, said when no folder is known to be at the new name, never 'was not renamed'; {course} the course a Rename folder is under way in (renameFolderUnderWay: the refusal at the click of the sheet, Save, Replace It…, archive and removal, every restore (#909), both assistants, and Copy a Page into the course, Rename Unit Word, the Links checklist offer, Get Ready's Go and Get Ready's Undo (#899 ruling of 2026-12-06; #1065 on the Mac, W8b-19a4b and 19a4c on Windows); renameFolderUnderWayMenuReason: the reason under every item it greys, Get Ready for the Start of the Year…, its Undo, the Links checklist offer (Publish Pages That Links Lead To…) and Copy a Page… among them (#1067); renameFolderUnderWaySidebarRow: the course's row in the sidebar; U4b2-6; renameFolderUnderWaySpinner: what VoiceOver says for the Rename sheet's spinner while the rename runs, U4b2-9). Windows owes the same sentences where it builds the same failure (W4c for the kept files, W7 for the rollover's records, W8 for Rename folder); its tests read keptBesideIt (UndoActionStepTests) and classDatesKeptLead and classDatesKeptBesideIt (UndoClassDatesStepTests) by name, SpecialFolderRenamerTests pins the rename's sentences (renameFolderNothingWasChanged, renameFolderStoppedPartWay, renameFolderRenamedOnlyInPart, renameFolderMayBeRenamedInPart and the four renameFolderUnderWay sentences) by key in one place; FolderRenameClaimTests, FolderRenameRefusalTests and AssistantRefusesDuringARenameTests read renameFolderUnderWay, FolderRenameGreysTests and FolderRenameButtonsTests renameFolderUnderWayMenuReason, and FolderRenameShownTests renameFolderUnderWaySidebarRow and renameFolderUnderWaySpinner, where Windows says them (W8b-19a1 to 19b3); no Windows code or test reads classDatesRememberedTitle or the four rollover sentences yet.",
+      "note": "Sentences the Mac says on the undo line's failure paths that were in Swift alone (the U3 sweep, finding 5; fixed in #899 U4a). Placeholders: {place} is the page a kept file stands beside, already quoted (“Unit 1, Day 2.md”); {kept} its hidden name; {code} and {number} the course and section; {legacy}, {place}, {current} and {aside} website records as a teacher would find them; {said} the refusal's own sentence; {old} a folder's name before a rename and {new} after it, {places} the folders a rename stopped part way left at the new name, each quoted and inside the course (U4b, W8), or, in renameFolderMayBeRenamedInPart (U4b2-6), the places it could not read or cannot tell are this rename's, said when no folder is known to be at the new name, never 'was not renamed'; {course} the course a Rename folder is under way in (renameFolderUnderWay: the refusal at the click of the sheet, Save, Replace It…, archive and removal, every restore (#909), both assistants, and Copy a Page into the course, Rename Unit Word, the Links checklist offer, Get Ready's Go and Get Ready's Undo (#899 ruling of 2026-12-06; #1065 on the Mac, W8b-19a4b and 19a4c on Windows); renameFolderUnderWayMenuReason: the reason under every item it greys, Get Ready for the Start of the Year…, its Undo, the Links checklist offer (Publish Pages That Links Lead To…) and Copy a Page… among them (#1067); renameFolderUnderWaySidebarRow: the course's row in the sidebar; U4b2-6; renameFolderUnderWaySpinner: what VoiceOver says for the Rename sheet's spinner while the rename runs, U4b2-9). Windows owes the same sentences where it builds the same failure (W4c for the kept files, W7 for the rollover's records, W8 for Rename folder); its tests read keptBesideIt (UndoActionStepTests) and classDatesKeptLead and classDatesKeptBesideIt (UndoClassDatesStepTests) by name, SpecialFolderRenamerTests pins the rename's sentences (renameFolderNothingWasChanged, renameFolderStoppedPartWay, renameFolderRenamedOnlyInPart, renameFolderMayBeRenamedInPart and the four renameFolderUnderWay sentences) by key in one place; FolderRenameClaimTests, FolderRenameRefusalTests and AssistantRefusesDuringARenameTests read renameFolderUnderWay, FolderRenameGreysTests and FolderRenameButtonsTests renameFolderUnderWayMenuReason, and FolderRenameShownTests renameFolderUnderWaySidebarRow and renameFolderUnderWaySpinner, where Windows says them (W8b-19a1 to 19b3); no Windows code or test reads classDatesRememberedTitle or the four rollover sentences yet. The Obsidian questions (#899 U4d-6b, Russell's final words of 2026-12-12): undoRenameCourseObsidianQuestion, undoNewCourseObsidianQuestion, undoInstallExampleCourseObsidianQuestion, undoImportForReferenceObsidianQuestion and undoKeepACopyForReferenceObsidianQuestion are what an Undo asks before it closes Obsidian, when Obsidian has open the course folder that Undo moves back or takes away (the same in every case, whatever the number of vaults open; two paragraphs, split at the blank line); Redo Rename Course asks the forward rename's own existing question, word for word, and Redo New Course and the other three ask nothing; undoObsidianHoldTitle is the alert's title, {course} the course folder's name now; undoObsidianHoldUndoButton and undoObsidianHoldRedoButton the button that closes Obsidian and takes the step, beside Cancel on Escape. With Obsidian closed, or holding only other folders, nothing is asked. The Mac's UndoObsidianHoldTests reads them; no Windows code or test reads them yet.",
       "keptBesideIt": "What {place} held before is kept beside it as the hidden file “{kept}”.",
       "classDatesRememberedTitle": "The class dates for {code} Section {number} are remembered.",
       "classDatesKeptLead": "Another program may have changed their file as they were saved.",
@@ -55124,7 +55353,15 @@
       "renameFolderUnderWay": "A folder in {course} is being renamed right now. Try again once the rename has finished.",
       "renameFolderUnderWayMenuReason": "Available once the folder rename has finished",
       "renameFolderUnderWaySidebarRow": "Renaming a folder",
-      "renameFolderUnderWaySpinner": "Renaming"
+      "renameFolderUnderWaySpinner": "Renaming",
+      "undoRenameCourseObsidianQuestion": "Undo Rename Course moves this course’s folder back to its old name, and the course is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that are no longer there, Obsidian should be closed. Proceed, closing Obsidian for you?",
+      "undoNewCourseObsidianQuestion": "Undo New Course removes this course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. Proceed, closing Obsidian for you?",
+      "undoInstallExampleCourseObsidianQuestion": "Undo Install Example Course removes the example course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. Proceed, closing Obsidian for you?",
+      "undoImportForReferenceObsidianQuestion": "Undo Import for Reference removes the imported course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. Proceed, closing Obsidian for you?",
+      "undoKeepACopyForReferenceObsidianQuestion": "Undo Keep a Copy for Reference removes the copy’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. Proceed, closing Obsidian for you?",
+      "undoObsidianHoldTitle": "{course} is open in Obsidian",
+      "undoObsidianHoldUndoButton": "Close Obsidian and Undo",
+      "undoObsidianHoldRedoButton": "Close Obsidian and Redo"
     },
     "traces": "contracts/undo-traces.json, generated by scripts/make_undo_traces.py (seeded, deterministic, with its own scripts/test_make_undo_traces.py) and replayed by both suites through each app's own journal and door. U1's traces are publish and hide only, set at the line with JournaledWrite.settingEntry's rule (which drops a leading byte-order mark, as today's publish does); U3 grows them to about 120 through the real action code. Since U2 they also move pages aside (a `move` call: one `move` op, judged as a pair, made through the door that plans a step forward), 31 moves among 690 calls, so linear undo and redo, refusals and the closing runs cross a second kind.",
     "knownLimits": {

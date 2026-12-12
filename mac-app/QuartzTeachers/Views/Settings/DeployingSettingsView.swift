@@ -33,9 +33,10 @@ struct DeployingSettingsView: View {
     /// True while the "Where do I find this?" instructions are open.
     @State var isShowingAccountHelp: Bool = false
 
-    /// The ID as it was when the pane last wrote its trail line, so leaving
-    /// the pane writes one line for a change and nothing for a visit.
-    @State var accountIDWhenNoted: String = ""
+    /// True while the Account ID field itself has the focus: leaving the box
+    /// commits what was typed (#899 U4d-7b; the HIG's "Text fields": check
+    /// an entry "when people switch to another field").
+    @FocusState var accountFieldIsFocused: Bool
 
     /// The Netlify token's part of the pane (#696).
     @State var netlifyToken: DeployTokenPanel = DeployTokenPanel(destination: .netlify)
@@ -63,8 +64,14 @@ struct DeployingSettingsView: View {
                     TextField("", text: $settings.cloudflareAccountID, prompt: Text("32 letters and digits"))
                         .borderedTextField()
                         .accessibilityIdentifier("cloudflareAccountField")
+                        .focused($accountFieldIsFocused)
                         .onSubmit {
-                            noteTheChange()
+                            commitTheAccountID()
+                        }
+                        .onChange(of: accountFieldIsFocused) { _, isFocused in
+                            if !isFocused {
+                                commitTheAccountID()
+                            }
                         }
                 }
                 Button {
@@ -103,15 +110,12 @@ struct DeployingSettingsView: View {
                 onSend: { typed in
                     settings.cloudflareAccountID = typed
                     isShowingAccountHelp = false
-                    noteTheChange()
+                    commitTheAccountID()
                 },
                 onCancel: {
                     isShowingAccountHelp = false
                 }
             )
-        }
-        .onAppear {
-            accountIDWhenNoted = AppSettings.shared.cloudflareAccountID
         }
         // Each token is checked when the pane opens: two small requests, and
         // the pane is opened on purpose. Never cleared from here.
@@ -120,7 +124,7 @@ struct DeployingSettingsView: View {
             await cloudflareToken.check()
         }
         .onDisappear {
-            noteTheChange()
+            commitTheAccountID()
         }
         // `.contain` BEFORE the identifier (#353): without it SwiftUI puts
         // the container's identifier on every element inside it.
@@ -158,17 +162,31 @@ struct DeployingSettingsView: View {
         return "Settings ▸ Deploying — the Cloudflare Account ID was changed"
     }
 
-    /// Writes the trail line if the ID changed since the last one.
-    func noteTheChange() {
-        let now: String = AppSettings.shared.cloudflareAccountID
-        if let line = DeployingSettingsView.trailLine(before: accountIDWhenNoted, after: now) {
+    /// Commits the Account ID typed since the last commit as ONE step on
+    /// the undo list (#899 U4d-7b), then writes the trail line for what
+    /// that commit changed. Called at Return, at leaving the box, at the
+    /// pane closing and at "Use This ID"; never while typing.
+    ///
+    /// The line comes only from the commit's own change (#899 U4d-78fix):
+    /// a visit changes nothing, and an Undo or a Redo of the ID with the
+    /// pane open is shown in the box by `AppSettings` without being a
+    /// change the teacher made here, so it is never credited to Settings.
+    func commitTheAccountID() {
+        let settings: AppSettings = AppSettings.shared
+        if let change = settings.commitCloudflareAccountID() {
+            noteTheChange(change)
+        }
+    }
+
+    /// Writes the trail line for a change the teacher made in the box.
+    func noteTheChange(_ change: AppSettings.AccountIDChange) {
+        if let line = DeployingSettingsView.trailLine(before: change.before, after: change.after) {
             ActivityTrail.note(.cloudflareAccountIDChangedInSettings, line)
             // The token's check asks about the account, so it is asked again.
             Task { @MainActor in
                 await cloudflareToken.check()
             }
         }
-        accountIDWhenNoted = now
     }
 
     /// Opens the instructions for finding an Account ID — recorded, as it

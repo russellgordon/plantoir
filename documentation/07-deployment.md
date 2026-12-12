@@ -5164,7 +5164,7 @@ anything belonging to another folder:
 | `ScheduledDeployCleanup.removeCourse` / `.removeSection` | the sidebar's Remove |
 | `ScheduledDeployCleanup.sweepDeploysThatAreTooLate` | the folder-open sweep |
 | `ScheduledDeployCleanup.warningForConfirmation` | the extra sentence in the confirmation |
-| `CourseRenamer.sectionsWithAScheduledPublish` | what a rename turns off |
+| `CourseRenamer.planScheduledPublishesOff` | what a rename turns off (one `external` op per job in its one step, #899 U4d-6) |
 | `ScheduledDeploy.nextRun(inWorkingFolder:)` | the sidebar's clock, and so the Cancel item beside it |
 | `ScheduledDeploy.momentBeingReplaced` / `momentAlreadySet` | the card's "replaces" sentence and the failed-replacement record (Mac-wide until #237) |
 | `ScheduledDeploy.scheduleDeploy` | which of this folder's jobs a new one retires (#237) |

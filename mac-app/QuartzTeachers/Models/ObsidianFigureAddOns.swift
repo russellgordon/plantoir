@@ -458,11 +458,15 @@ nonisolated enum ObsidianFigureAddOns {
     /// `ObsidianFigureAddOnsQueue` so two passes over one course never
     /// overlap (plan review S2). `carriedURL` holds `<id>/<file>`;
     /// `defaultsURL` is the bundled `support/obsidian_defaults/.obsidian`.
+    /// `riding` is the choice "Add Them" gave (#899 U4d-7b): when the pass
+    /// makes its one step, the step carries it as an `external` op, so one
+    /// press is one Undo; a pass that makes no step leaves it to the caller.
     static func install(
         _ addOns: [ObsidianFigureAddOn],
         inCourseAt courseURL: URL,
         carriedFrom carriedURL: URL?,
-        defaultsFrom defaultsURL: URL?
+        defaultsFrom defaultsURL: URL?,
+        riding choice: HeldChoice? = nil
     ) -> [Result] {
         if addOns.isEmpty {
             return []
@@ -571,6 +575,10 @@ nonisolated enum ObsidianFigureAddOns {
             courseCode: courseURL.lastPathComponent, courseDirectory: courseURL, section: nil,
             maker: UndoStepMaker.sheet("addFigureAddOns"), holds: "course"
         )
+        if let choice {
+            step.places = choice.places
+            step.setExternal(choice.target, from: choice.before, to: choice.after)
+        }
         var listText: String?
         if case .write(let text) = listAfter {
             listText = text
@@ -902,13 +910,15 @@ actor ObsidianFigureAddOnsQueue {
         _ addOns: [ObsidianFigureAddOn],
         inCourseAt coursePath: String,
         carriedFrom carriedURL: URL?,
-        defaultsFrom defaultsURL: URL?
+        defaultsFrom defaultsURL: URL?,
+        riding choice: HeldChoice? = nil
     ) -> [ObsidianFigureAddOns.Result] {
         return ObsidianFigureAddOns.install(
             addOns,
             inCourseAt: URL(fileURLWithPath: coursePath),
             carriedFrom: carriedURL,
-            defaultsFrom: defaultsURL
+            defaultsFrom: defaultsURL,
+            riding: choice
         )
     }
 }

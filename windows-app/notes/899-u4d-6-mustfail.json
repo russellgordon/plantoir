@@ -1,0 +1,42 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/CourseRenamer.swift",
+    "find": "        stepIsPlanned?()\n",
+    "replace": "        course.configuration.setCourseCode(newCode)\n        try? course.configuration.write(to: course.configFileURL)\n        stepIsPlanned?()\n",
+    "classes": [
+      "UndoRenameCourseStepTests"
+    ],
+    "mustFail": "testSomethingAtTheNewNameAfterThePlanRefusesTheWholeRename"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/CourseRenamer.swift",
+    "find": "                at: destinationURL.appendingPathComponent(course.configFileURL.lastPathComponent),\n",
+    "replace": "                at: course.configFileURL,\n",
+    "classes": [
+      "UndoRenameCourseStepTests"
+    ],
+    "mustFail": "testARenameIsOneStepOfTheMoveThenTheCode"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/CourseRenamer.swift",
+    "find": "                try step.make()\n                break\n",
+    "replace": "                for schedule in schedules.planned {\n                    step.forgetExternal(schedule.target)\n                }\n                try step.make()\n                for schedule in schedules.planned {\n                    _ = ScheduledDeploy.cancelScheduledDeploy(\n                        courseCode: previousCode, sectionNumber: schedule.section,\n                        inWorkingFolder: workingFolderURL, runner: runner\n                    )\n                }\n                break\n",
+    "classes": [
+      "UndoRenameCourseStepTests"
+    ],
+    "mustFail": "testUndoThenRedoPutsTheCourseAndItsSchedulesBackAndRedoesItByteForByte"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/CourseRenamer.swift",
+    "find": "        if course.isKeptForReference {\n            throw ReferenceCourseIsFrozen(displayCode: course.displayCode)\n        }\n",
+    "replace": "",
+    "classes": [
+      "UndoRenameCourseStepTests"
+    ],
+    "mustFail": "testTodaysRefusalsMakeNoStepAndChangeNothing"
+  }
+]

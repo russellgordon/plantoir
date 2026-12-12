@@ -72,6 +72,14 @@ nonisolated enum JournaledStepError: Error, LocalizedError, Equatable {
     /// retried, so nothing is written over what another program wrote.
     case notMade
 
+    /// A step made with `JournaledStep(maker:)`, which has no working
+    /// folder, was planned with an op that names a path (a file, a move, a
+    /// folder, a file kept true by a rule): a programming error, refused at
+    /// `make()` before anything is written or recorded, in every mode
+    /// (#899 U4d-7a). No teacher ever meets it, so it has no sentence of its
+    /// own.
+    case aStepWithNoWorkingFolderNamesAPath
+
     // MARK: - Computed properties
 
     var errorDescription: String? {
@@ -84,7 +92,7 @@ nonisolated enum JournaledStepError: Error, LocalizedError, Equatable {
                 said += " " + JournaledStepError.keptSentence(place: JournaledStepError.placeName(ofKept: kept), kept: kept)
             }
             return said
-        case .couldNotRecordTheStep, .anotherChangeIsUnderWay, .couldNotFinish, .notMade:
+        case .couldNotRecordTheStep, .anotherChangeIsUnderWay, .couldNotFinish, .notMade, .aStepWithNoWorkingFolderNamesAPath:
             // Never the file's name: a teacher reads these (#899, the first
             // review's MEDIUM 2), and a caller that can says its own
             // sentence instead.
@@ -166,6 +174,10 @@ nonisolated final class JournaledStep {
     /// The working folder a step with no course was given; nil for a
     /// course's step, whose working folder is worked out from its course.
     private let givenWorkingFolder: URL?
+
+    /// True for a step made with `init(maker:)` (#899 U4d-7a): it has no
+    /// working folder at all, and holds `external` ops only.
+    let hasNoWorkingFolder: Bool
 
     /// Each planned file's place, in the order first planned.
     private(set) var plannedOrder: [String] = []
@@ -263,6 +275,14 @@ nonisolated final class JournaledStep {
             || !plannedFolderMoves.isEmpty
     }
 
+    /// Whether anything planned names a path: a file, a move, a folder to
+    /// make or move, or a file kept true by a rule. Everything but an
+    /// `external` op does.
+    var plansAnythingThatNamesAPath: Bool {
+        return !plannedOrder.isEmpty || !plannedMoves.isEmpty || !plannedTrees.isEmpty
+            || !plannedFolderMoves.isEmpty || !recomputeURLs.isEmpty
+    }
+
     /// The working folder: the one a step with no course was given, else
     /// the folder holding the course's `courses` folder, or nil when the
     /// course is not inside one.
@@ -273,11 +293,7 @@ nonisolated final class JournaledStep {
         guard let courseDirectory else {
             return nil
         }
-        let coursesFolder: URL = courseDirectory.standardizedFileURL.deletingLastPathComponent()
-        if coursesFolder.lastPathComponent != "courses" {
-            return nil
-        }
-        return coursesFolder.deletingLastPathComponent()
+        return JournaledStep.workingFolder(ofCourseAt: courseDirectory)
     }
 
     // MARK: - Initializer
@@ -289,6 +305,7 @@ nonisolated final class JournaledStep {
         self.maker = maker
         self.holds = holds
         self.givenWorkingFolder = nil
+        self.hasNoWorkingFolder = false
     }
 
     /// A step with no course (#899 U4c-2): a change to a file of the working
@@ -304,6 +321,26 @@ nonisolated final class JournaledStep {
         self.maker = maker
         self.holds = nil
         self.givenWorkingFolder = workingFolder
+        self.hasNoWorkingFolder = false
+    }
+
+    /// A step with no working folder (#899 U4d-7a): a change to something
+    /// outside every working folder, such as one choice in Plantoir ▸
+    /// Settings (7b's Settings changes, each one `preference:<key>`). Its
+    /// begin has no `course`, no `section`, no `holds` and no
+    /// `workingFolder`, and it holds `external` ops alone (`setExternal`),
+    /// which are read, undone, redone and recovered with no folder
+    /// (`UndoCheck.root`). Planning anything that names a path into it is a
+    /// programming error: `make()` refuses it, with nothing written
+    /// (`JournaledStepError.aStepWithNoWorkingFolderNamesAPath`).
+    init(maker: UndoStepMaker) {
+        self.courseCode = nil
+        self.courseDirectory = nil
+        self.section = nil
+        self.maker = maker
+        self.holds = nil
+        self.givenWorkingFolder = nil
+        self.hasNoWorkingFolder = true
     }
 
     @MainActor
@@ -415,16 +452,59 @@ nonisolated final class JournaledStep {
     /// Plans the FOLDER at `from` to be moved whole to `to` (#899 U4b), one
     /// rename that never replaces, judged as a pair by its listing:
     /// `listingSha` when the caller read the listing itself (off the main
-    /// actor), else the listing now. False, planning nothing, when it
-    /// cannot be read. Plan every edit inside the folder AFTER this, at its
-    /// new place: the move carries it (`undoJournal.opKinds.wholeOps`).
+    /// actor, by `JournaledStep.rule(forFolderMoveFrom:to:workingFolder:)`),
+    /// else the listing now, by the rule the op's two paths decide (#899
+    /// U4d-6x). False, planning nothing, when it cannot be read. Plan every
+    /// edit inside the folder AFTER this, at its new place: the move carries
+    /// it (`undoJournal.opKinds.wholeOps`).
     @discardableResult
     func moveFolder(_ from: URL, to: URL, listingSha: String? = nil) -> Bool {
-        guard let sha = listingSha ?? UndoTreeReading.read(at: from, rule: .everyItem).listingSha else {
+        let paths: (from: String, to: String) = pathsAFolderMoveCarries(from: from, to: to)
+        let rule: UndoTreeListing.Rule = UndoTreeListing.Rule.forMove(from: paths.from, to: paths.to)
+        guard let sha = listingSha ?? UndoTreeReading.read(at: from, rule: rule).listingSha else {
             return false
         }
         plannedFolderMoves.append((from: from, to: to, listingSha: sha))
         return true
+    }
+
+    /// The two paths a planned folder move's op carries (#899 U4d-6x), the
+    /// ones its listing's rule is decided from: inside the working folder
+    /// as `recordableFolderMoves` names them, else each place's own path
+    /// (a step that cannot be named; such a path is never a course's own
+    /// folder, so it lists every item).
+    func pathsAFolderMoveCarries(from: URL, to: URL) -> (from: String, to: String) {
+        guard let root = workingFolderURL else {
+            return (from: from.path, to: to.path)
+        }
+        let fromPath: String = UndoFolderPlaces.relativePath(of: from, under: root) ?? from.path
+        let toPath: String = namedPath(of: to, under: root) ?? to.path
+        return (from: fromPath, to: toPath)
+    }
+
+    /// The rule a folder move's listing is read by when the caller reads it
+    /// itself, before any step (Rename folder's plan, off the main actor):
+    /// decided by `UndoTreeListing.Rule.forMove` from the two places inside
+    /// `workingFolder` (#899 U4d-6x).
+    nonisolated static func rule(forFolderMoveFrom from: URL, to: URL, workingFolder: URL?) -> UndoTreeListing.Rule {
+        var fromPath: String = from.path
+        var toPath: String = to.path
+        if let workingFolder {
+            fromPath = UndoFolderPlaces.relativePath(of: from, under: workingFolder) ?? from.path
+            toPath = UndoFolderPlaces.relativePath(of: to, under: workingFolder) ?? to.path
+        }
+        return UndoTreeListing.Rule.forMove(from: fromPath, to: toPath)
+    }
+
+    /// The working folder of the course whose own folder is
+    /// `courseDirectory`: the folder holding its `courses` folder, or nil
+    /// when the course is not inside one.
+    nonisolated static func workingFolder(ofCourseAt courseDirectory: URL) -> URL? {
+        let coursesFolder: URL = courseDirectory.standardizedFileURL.deletingLastPathComponent()
+        if coursesFolder.lastPathComponent != "courses" {
+            return nil
+        }
+        return coursesFolder.deletingLastPathComponent()
     }
 
     /// A planned folder move as its op, between the paths given, judged by
@@ -763,6 +843,12 @@ nonisolated final class JournaledStep {
         if isEmpty {
             return
         }
+        // A step with no working folder holds external ops alone: anything
+        // that names a path is refused before anything is written, in every
+        // mode (#899 U4d-7a).
+        if hasNoWorkingFolder && plansAnythingThatNamesAPath {
+            throw JournaledStepError.aStepWithNoWorkingFolderNamesAPath
+        }
         // A step with no course is always made as ops: the files draft
         // carries a course, the ops draft may not (U4c-2).
         guard !isMixed, let courseCode, let holds else {
@@ -848,13 +934,23 @@ nonisolated final class JournaledStep {
     /// (`makeWithoutARecord`); a step that cannot be named (no working
     /// folder, a place through a link out of it) is the same. Live, either
     /// refuses before anything changes.
+    ///
+    /// A step with no working folder (#899 U4d-7a, `init(maker:)`) reaches
+    /// here holding external ops alone (`make()` refused anything else), so
+    /// it is named under no folder: its draft and begin carry no
+    /// `workingFolder` and no identity file is read or written. Its planned
+    /// files, moves and trees are all empty, so naming them under the file
+    /// system's root (the root `UndoCheck.root` answers for such a step)
+    /// names nothing.
     private func makeAsOps() throws {
         let currentMode: UndoMode = mode
-        guard let root = workingFolderURL,
-              let changes = recordableChanges(under: root),
-              let moveOps = recordableMoves(under: root),
-              let treeOps = recordableTrees(under: root),
-              let folderMoveOps = recordableFolderMoves(under: root) else {
+        let root: URL? = hasNoWorkingFolder ? nil : workingFolderURL
+        let namingRoot: URL = root ?? URL(fileURLWithPath: "/", isDirectory: true)
+        guard root != nil || hasNoWorkingFolder,
+              let changes = recordableChanges(under: namingRoot),
+              let moveOps = recordableMoves(under: namingRoot),
+              let treeOps = recordableTrees(under: namingRoot),
+              let folderMoveOps = recordableFolderMoves(under: namingRoot) else {
             if currentMode == .live {
                 throw JournaledStepError.couldNotRecordTheStep
             }
@@ -937,15 +1033,20 @@ nonisolated final class JournaledStep {
             ops.append(op)
         }
         for kept in recomputeURLs {
-            if let path = UndoFolderPlaces.relativePath(of: kept.url, under: root) {
+            if let path = UndoFolderPlaces.relativePath(of: kept.url, under: namingRoot) {
                 ops.append(UndoOp.recompute(path: path, maintainer: kept.maintainer, section: kept.section))
             }
+        }
+        // No folder, no folder path: the begin carries no `workingFolder`.
+        var workingFolderPath: String? = nil
+        if let root {
+            workingFolderPath = FolderIdentity.canonicalPath(root.path)
         }
         let draft: UndoOpsDraft = UndoOpsDraft(
             action: action(changedFiles: changedFiles),
             madeBy: maker.madeBy,
             workingFolderURL: root,
-            workingFolderPath: FolderIdentity.canonicalPath(root.path),
+            workingFolderPath: workingFolderPath,
             course: courseCode,
             section: section,
             actionClass: "A",
@@ -1070,7 +1171,10 @@ nonisolated final class JournaledStep {
         // A folder's move first, and every file inside it staged only at its
         // turn, once the folder is at its new place (U4b).
         for planned in plannedFolderMoves {
-            let op: UndoOp = JournaledStep.folderMoveOp(from: planned.from.path, to: planned.to.path, planned: planned)
+            // The op carries the paths its listing's rule was decided from
+            // (#899 U4d-6x), so the swap reads it as it was planned.
+            let paths: (from: String, to: String) = pathsAFolderMoveCarries(from: planned.from, to: planned.to)
+            let op: UndoOp = JournaledStep.folderMoveOp(from: paths.from, to: paths.to, planned: planned)
             targets.append(UndoSwapTarget(
                 url: planned.to, relativePath: planned.to.lastPathComponent,
                 change: .moveHere(from: planned.from, fromPath: planned.from.lastPathComponent, op: op)

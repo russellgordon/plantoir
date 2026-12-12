@@ -2335,12 +2335,14 @@ class WorkspaceModel {
         // A reference course is built under a hidden name and renamed into
         // place as the last act, so an import the app never finished — a
         // quit, a crash, a power cut — leaves one of those behind. Nothing
-        // can see it, so nothing would ever take it away.
-        let swept: [String] = ReferenceStaging.sweepLeftovers(inCoursesDirectory: coursesDirectoryURL)
-        if !swept.isEmpty {
-            ActivityTrail.note(
-                .unfinishedImportForReferenceTidiedAway, ReferenceStaging.trailLine(for: swept)
-            )
+        // can see it, so nothing would ever take it away. New Course and the
+        // example course stage the same way (#899 U4c-7), and the record names
+        // each for what it was (U4d-8).
+        let swept: [ReferenceStaging.SweptLeftover] = ReferenceStaging.sweepLeftoversNamingEach(
+            inCoursesDirectory: coursesDirectoryURL
+        )
+        for line in ReferenceStaging.trailLines(for: swept) {
+            ActivityTrail.note(.unfinishedImportForReferenceTidiedAway, line)
         }
         placeBuiltSitesOutsideTheFolder(for: loadedCourses, everythingIn: entryURLs)
         archivedItems = WorkspaceModel.findArchivedItems(in: coursesDirectoryURL)
@@ -2803,42 +2805,113 @@ class WorkspaceModel {
     }
 
     /// Closes Obsidian, renames, and opens the vaults again — the answer to
-    /// the question `rename` asked.
+    /// the question `rename` asked, through `closingObsidian`.
+    ///
+    /// If the rename fails, the vaults still open again — where they were.
+    /// Closing somebody's editor and then not reopening it because a
+    /// separate thing went wrong would be the worst of both.
+    func renameClosingObsidian(
+        _ request: CourseRenamer.ObsidianRequest,
+        calls: ObsidianCalls = ObsidianCalls.real
+    ) async {
+        let oldPath: String = request.course.directoryURL.path
+        var newPath: String = oldPath
+        if let coursesDirectoryURL {
+            newPath = coursesDirectoryURL
+                .appendingPathComponent(CourseCodeRule.normalized(request.requestedCode)).path
+        }
+        await WorkspaceModel.closingObsidian(
+            from: oldPath,
+            after: .movedTo(newPath),
+            openVaultPaths: request.openVaultPaths,
+            calls: calls
+        ) {
+            performRename(request.course, to: request.requestedCode)
+            return renameProblem == nil && coursesDirectoryURL != nil
+        }
+    }
+
+    /// The three things done to Obsidian around a step that moves a
+    /// course's folder or takes it away, as values so a test can stand in
+    /// for each (the suite never quits or opens the real Obsidian).
+    struct ObsidianCalls {
+
+        // MARK: - Stored properties
+
+        /// Quits Obsidian and waits until it has gone.
+        var quit: () async -> Void
+
+        /// Writes Obsidian's list of vaults with every vault under the
+        /// first folder moved to the second.
+        var repoint: (String, String) -> Void
+
+        /// Opens these vaults, in order: the last is left in front.
+        var reopen: ([String]) -> Void
+
+        // MARK: - Computed properties
+
+        static var real: ObsidianCalls {
+            return ObsidianCalls(
+                quit: {
+                    await FolderActions.quitObsidianAndWait()
+                },
+                repoint: { (oldFolder: String, newFolder: String) in
+                    FolderActions.repointVaults(under: oldFolder, to: newFolder)
+                },
+                reopen: { (vaultPaths: [String]) in
+                    FolderActions.reopenVaults(vaultPaths)
+                }
+            )
+        }
+    }
+
+    /// Closes Obsidian, takes the act, and opens the vaults again: the
+    /// rename's sequence, which an Undo or Redo that moves a course's folder
+    /// or takes it away also takes (#899 U4d-6b; the Edit menu, U7, passes
+    /// the step as `act` once `UndoObsidianHold` has asked and the teacher
+    /// said yes).
     ///
     /// Obsidian is quit BEFORE the folder moves and the registry is written
     /// afterwards, both for the same reason: a running Obsidian holds its
     /// vault list in memory and writes it back out when it exits, so a
     /// registry edited underneath it is simply lost.
     ///
-    /// If the rename fails, the vaults still open again — where they were.
-    /// Closing somebody's editor and then not reopening it because a
-    /// separate thing went wrong would be the worst of both.
-    func renameClosingObsidian(_ request: CourseRenamer.ObsidianRequest) async {
-        let oldPath: String = request.course.directoryURL.path
-        await FolderActions.quitObsidianAndWait()
+    /// `act` answers whether it did what it set out to. Only then are the
+    /// vaults repointed, and only to a place the folder moved to. Every
+    /// vault opens again either way, where it is now: a folder taken out
+    /// leaves its own vaults out, and the moved folder's vaults open last so
+    /// the course the teacher was just working on is the one in front.
+    static func closingObsidian(
+        from oldPath: String,
+        after: UndoObsidianHold.FolderAfter,
+        openVaultPaths: [String],
+        calls: ObsidianCalls = ObsidianCalls.real,
+        act: () async -> Bool
+    ) async {
+        await calls.quit()
 
-        performRename(request.course, to: request.requestedCode)
+        let actWorked: Bool = await act()
 
-        var newPath: String = oldPath
-        if renameProblem == nil, let coursesDirectoryURL {
-            newPath = coursesDirectoryURL
-                .appendingPathComponent(CourseCodeRule.normalized(request.requestedCode)).path
-            FolderActions.repointVaults(under: oldPath, to: newPath)
+        var movedTo: String? = nil
+        if actWorked, case .movedTo(let newPath) = after {
+            calls.repoint(oldPath, newPath)
+            movedTo = newPath
         }
 
-        // The course's own vault is opened LAST so it is the one left in
-        // front — it is the course the teacher was just working on.
         var others: [String] = []
         var moved: [String] = []
-        for vaultPath in request.openVaultPaths {
-            let whereItIsNow: String = FolderActions.path(vaultPath, movedFrom: oldPath, to: newPath)
-            if whereItIsNow == vaultPath {
-                others.append(whereItIsNow)
-            } else {
-                moved.append(whereItIsNow)
+        for vaultPath in openVaultPaths {
+            let wasInTheFolder: Bool = FolderActions.openVaultWouldBeStranded(
+                byMoving: oldPath, openVaultPaths: [vaultPath]
+            )
+            if !wasInTheFolder || !actWorked {
+                others.append(vaultPath)
+            } else if let movedTo {
+                moved.append(FolderActions.path(vaultPath, movedFrom: oldPath, to: movedTo))
             }
+            // Otherwise the folder was taken out: its vault is not opened.
         }
-        FolderActions.reopenVaults(others + moved)
+        calls.reopen(others + moved)
     }
 
     /// The rename itself, once nothing is in the way.

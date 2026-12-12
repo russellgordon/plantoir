@@ -455,9 +455,13 @@ class NewCourseCreator {
     static func claimForTheExample(coursesDirectoryURL: URL) -> Preparation {
         let unique: String = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(8)).lowercased()
         return NewCourseCreator.claimAStagedFolder(
-            named: "example_" + unique, coursesDirectoryURL: coursesDirectoryURL
+            named: NewCourseCreator.exampleClaimPrefix + unique, coursesDirectoryURL: coursesDirectoryURL
         )
     }
+
+    /// How the example course's claim begins; the leftover sweep reads it to
+    /// name a leftover as the example course (#899 U4d-8).
+    static let exampleClaimPrefix: String = "example_"
 
     /// Takes the staged folder for `claimName`, in the words its callers
     /// already use for each refusal.

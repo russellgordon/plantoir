@@ -1,0 +1,42 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoObsidianHold.swift",
+    "find": "                let pathNow: String = root.appendingPathComponent(placeNow).path\n                if !FolderActions.openVaultWouldBeStranded(byMoving: pathNow, openVaultPaths: openVaultPaths) {\n                    continue\n                }",
+    "replace": "                let pathNow: String = root.appendingPathComponent(placeNow).path",
+    "classes": [
+      "UndoObsidianHoldTests"
+    ],
+    "mustFail": "testNoVaultOpenAsksNothing"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoObsidianHold.swift",
+    "find": "                if !isACourseFolder(opFrom) && !isACourseFolder(opTo) {\n                    continue\n                }",
+    "replace": "",
+    "classes": [
+      "UndoObsidianHoldTests"
+    ],
+    "mustFail": "testRenameFolderAsksNothingWhateverIsOpen"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "if actWorked, case .movedTo(let newPath) = after {",
+    "replace": "if case .movedTo(let newPath) = after {",
+    "classes": [
+      "UndoObsidianHoldTests"
+    ],
+    "mustFail": "testAnActThatFailsRepointsNothingAndReopensEveryVaultWhereItWas"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoObsidianHold.swift",
+    "find": "if op.knownKind == .createTree && direction == .undo, let path = op.path {",
+    "replace": "if op.knownKind == .createTree, let path = op.path {",
+    "classes": [
+      "UndoObsidianHoldTests"
+    ],
+    "mustFail": "testRedoNewCourseAsksNothing"
+  }
+]

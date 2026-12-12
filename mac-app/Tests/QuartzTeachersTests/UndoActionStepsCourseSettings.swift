@@ -214,7 +214,9 @@ extension UndoActionStepsTests {
             }
             XCTAssertGreaterThan(carried, 0, "\(name): no page named inside a moved folder's new place")
         }
-        XCTAssertEqual(checked, 3, "the two rename steps' three folder moves")
+        // Rename folder's two steps hold three folder moves, Rename Course's
+        // two one each (U4d-6y).
+        XCTAssertEqual(checked, 5, "the four rename steps' five folder moves")
     }
 
     /// A regeneration on another day keeps each committed moment of a line

@@ -22,7 +22,7 @@
   {
     "row": 3,
     "file": "mac-app/QuartzTeachers/Scripting/ScriptRunner.swift",
-    "find": "                    writeTheHeldStepTrailLines()\n",
+    "find": "                    writeTheHeldStepTrailLines(landedBy: trimmed)\n",
     "replace": "                    heldStepTrailLines = []\n",
     "classes": [
       "UndoPreviewDatesStepTests"
