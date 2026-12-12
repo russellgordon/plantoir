@@ -307,6 +307,7 @@ final class LinksChecklistSheetModel: Identifiable {
 
     /// Press Publish.
     func publish() async {
+        stage = .savingACopy
         let result: LinksChecklistPublisher.Result = await LinksChecklistPublisher.publish(
             offer: LinksChecklistOffer(
                 course: offer.course, section: offer.section, buildId: offer.buildId,

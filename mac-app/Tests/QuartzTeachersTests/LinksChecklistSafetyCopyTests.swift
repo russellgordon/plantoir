@@ -259,4 +259,20 @@ final class LinksChecklistSafetyCopyTests: XCTestCase {
         }
         XCTAssertFalse(model.isSavingACopy)
     }
+
+    /// 5. The drawing: Not Now and Publish greyed while the copy is saved,
+    /// and the wheel beside them speaks `LinksChecklistWording.wheel` (read
+    /// as source, as `AccessibilityNamesTests` reads a view).
+    func testTheSheetDrawsTheWheelAndGreysBothButtons() throws {
+        let url: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("QuartzTeachers/Views/Section/LinksChecklistSheet.swift")
+        let view: String = try String(contentsOf: url, encoding: .utf8)
+        let notNow: String = ".keyboardShortcut(.cancelAction)\n                .disabled(model.isSavingACopy)"
+        XCTAssertTrue(view.contains(notNow), "Not Now is not greyed while the copy is saved")
+        XCTAssertTrue(view.contains(".defaultButton(isEnabled: !model.shownTicked.isEmpty && !model.isSavingACopy)"),
+                      "Publish is not greyed while the copy is saved")
+        XCTAssertTrue(view.contains(".accessibilityLabel(Text(LinksChecklistWording.wheel))"),
+                      "the wheel does not speak its name")
+    }
 }

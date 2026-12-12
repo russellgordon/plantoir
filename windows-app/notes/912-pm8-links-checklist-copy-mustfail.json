@@ -1,0 +1,62 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/LinksChecklist/LinksChecklistPublisher.swift",
+  "find": "            try await saveTheSafetyCopy(of: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL)\n",
+  "replace": "            _ = workspaceURL\n",
+  "classes": [
+   "LinksChecklistSafetyCopyTests"
+  ],
+  "mustFail": "testAGoodPublishSavesTheSectionMenusCopyBeforeAnyPage"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/LinksChecklist/LinksChecklistPublisher.swift",
+  "find": "        // The safety copy first, as the Section menu's changes save one\n        // (#912 pm-8): no page, record or Undo step is written until it is\n        // saved, and none at all when it cannot be.\n        do {\n            try await saveTheSafetyCopy(of: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL)\n        } catch {\n            return .refused(nothingWasChanged(sentence(forAFailedCopy: error)))\n        }\n        // ONE step through the door (#899, U3): the pages, the answer, and\n        // the later classes it published kept, all or none. The front page\n        // is not repointed for the checklist (#379, ruling F1).\n        let step: JournaledStep = JournaledStep(\n            course: course, section: sectionNumber, maker: UndoStepMaker.sheet(\"answerTheLinksChecklist\")\n        )\n        do {\n            let applied: AssistPublishPlanner.PlannedWrites = try AssistPublishPlanner.planWrites(\n                planned.plan, forSection: sectionNumber, in: course, into: step\n            )\n            for title in applied.leftAlone where !outcome.declined.contains(title) {\n                outcome.declined.append(title)\n            }\n            rememberTheAnswer(offer: offer, leftUnticked: Set(outcome.leftUntickedPlaces),\n                              course: course, sectionNumber: sectionNumber, into: step)\n            keepTheLaterClassesItPublished(\n                outcome.publishedPlaces, course: course, sectionNumber: sectionNumber,\n                today: CalendarDay.today(), into: step\n            )\n        } catch {\n            // A page the plan needs could not be read: nothing was written.\n            return .refused(AssistToolRefusal.unreadablePage(offer.course).message)\n        }\n        do {\n            try step.make()\n        } catch {\n            return .refused(sentence(forRefused: error, of: step, graph: graph, offer: offer, in: course))\n        }\n",
+  "replace": "        // ONE step through the door (#899, U3): the pages, the answer, and\n        // the later classes it published kept, all or none. The front page\n        // is not repointed for the checklist (#379, ruling F1).\n        let step: JournaledStep = JournaledStep(\n            course: course, section: sectionNumber, maker: UndoStepMaker.sheet(\"answerTheLinksChecklist\")\n        )\n        do {\n            let applied: AssistPublishPlanner.PlannedWrites = try AssistPublishPlanner.planWrites(\n                planned.plan, forSection: sectionNumber, in: course, into: step\n            )\n            for title in applied.leftAlone where !outcome.declined.contains(title) {\n                outcome.declined.append(title)\n            }\n            rememberTheAnswer(offer: offer, leftUnticked: Set(outcome.leftUntickedPlaces),\n                              course: course, sectionNumber: sectionNumber, into: step)\n            keepTheLaterClassesItPublished(\n                outcome.publishedPlaces, course: course, sectionNumber: sectionNumber,\n                today: CalendarDay.today(), into: step\n            )\n        } catch {\n            // A page the plan needs could not be read: nothing was written.\n            return .refused(AssistToolRefusal.unreadablePage(offer.course).message)\n        }\n        do {\n            try step.make()\n        } catch {\n            return .refused(sentence(forRefused: error, of: step, graph: graph, offer: offer, in: course))\n        }\n        // The safety copy first, as the Section menu's changes save one\n        // (#912 pm-8): no page, record or Undo step is written until it is\n        // saved, and none at all when it cannot be.\n        do {\n            try await saveTheSafetyCopy(of: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL)\n        } catch {\n            return .refused(nothingWasChanged(sentence(forAFailedCopy: error)))\n        }\n",
+  "classes": [
+   "LinksChecklistSafetyCopyTests"
+  ],
+  "mustFail": "testAGoodPublishSavesTheSectionMenusCopyBeforeAnyPage"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/LinksChecklist/LinksChecklistPublisher.swift",
+  "find": "            return .refused(nothingWasChanged(sentence(forAFailedCopy: error)))\n",
+  "replace": "            return .refused(sentence(forAFailedCopy: error))\n",
+  "classes": [
+   "LinksChecklistSafetyCopyTests"
+  ],
+  "mustFail": "testACopyTheStoreRefusesChangesNothingAndSaysTheStoresSentence"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/LinksChecklist/LinksChecklistPublisher.swift",
+  "find": "            return said\n        }\n        return SharedMediaWording.couldNotSave\n",
+  "replace": "            return said\n        }\n        return error.localizedDescription\n",
+  "classes": [
+   "LinksChecklistSafetyCopyTests"
+  ],
+  "mustFail": "testACopyThatFailsOtherwiseSaysCouldNotSaveAndNeverTheSystemsWords"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Views/Section/LinksChecklistSheet.swift",
+  "find": "    var isSavingACopy: Bool {\n        return stage == .savingACopy\n    }\n",
+  "replace": "    var isSavingACopy: Bool {\n        return false\n    }\n",
+  "classes": [
+   "LinksChecklistSafetyCopyTests"
+  ],
+  "mustFail": "testTheSheetGreysPublishAndNotNowWhileTheCopyIsSaved"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Views/Section/LinksChecklistSheet.swift",
+  "find": "                .keyboardShortcut(.cancelAction)\n                .disabled(model.isSavingACopy)\n",
+  "replace": "                .keyboardShortcut(.cancelAction)\n",
+  "classes": [
+   "LinksChecklistSafetyCopyTests"
+  ],
+  "mustFail": "testTheSheetDrawsTheWheelAndGreysBothButtons"
+ }
+]
