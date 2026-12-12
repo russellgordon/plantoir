@@ -1,0 +1,22 @@
+[
+ {
+  "row": 1,
+  "file": "scripts/build_site.py",
+  "find": "    return fitting + too_long\n",
+  "replace": "    return list(pages)\n",
+  "classes": [
+   "python3 -m unittest test_build_site_preflight_report (run in scripts/)"
+  ],
+  "mustFail": "test_a_page_too_long_to_carry_never_holds_back_the_pages_after_it"
+ },
+ {
+  "row": 2,
+  "file": "scripts/build_site.py",
+  "find": "        alone[\"pages\"] = [page]\n",
+  "replace": "        alone[\"pages\"] = pages\n",
+  "classes": [
+   "python3 -m unittest test_build_site_preflight_report (run in scripts/)"
+  ],
+  "mustFail": "test_an_entry_that_alone_cannot_fit_goes_to_the_end_of_the_list"
+ }
+]
