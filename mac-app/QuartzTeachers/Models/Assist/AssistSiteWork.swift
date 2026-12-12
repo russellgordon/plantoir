@@ -200,8 +200,9 @@ final class AssistToolchainWork: AssistSiteWork {
         await ToolchainReadiness.shared.waitUntilReady(workspaceURL)
         runner = ScriptRunner()
         runner.milestones = TaskMilestones.preview
-        // The build reports the folders it found instead of writing them,
-        // and they land as one step of their own (#899 U4d-5).
+        // The build reports the folders it found, the dates and the title
+        // quotes instead of writing them, and they land as one step of their
+        // own, Undo Preview (#899 U4d-5, U4d-5b2).
         runner.whenPreflightReports = { reported in
             return PreviewSettingsStep.land(line: reported, in: course, by: maker)
         }

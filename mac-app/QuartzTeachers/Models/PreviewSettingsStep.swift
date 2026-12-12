@@ -1,8 +1,11 @@
 import CryptoKit
 import Foundation
 
-/// A preview's found folders as ONE step of their own (#899 U4d-5; ruled
-/// 11-26, U4 plan Q2, answer A).
+/// A preview's changes to a course as ONE step of their own (#899 U4d-5;
+/// ruled 11-26, U4 plan Q2, answer A; widened by U4d-5b2, ruling Q-P of
+/// 2026-12-12: "the preview's dates and title quotes land in the preview's
+/// own step"). U7g's title: Undo Preview (ruling Q-T: the Undo command names
+/// the action the teacher took).
 ///
 /// A preview the app starts (the section window's Preview, the assistant's
 /// rebuild) passes `--report-preflight-changes`, so `build_site.py`'s
@@ -10,17 +13,20 @@ import Foundation
 /// `PLANTOIR_PREFLIGHT_CHANGES:` machine line instead (U4d-4,
 /// `file-formats.json` → `buildKeepsHidden.rule`): each settings member it
 /// would have changed, before and after, with the SHA-256 of the settings'
-/// bytes it read, and each folder note's page, by path inside the course,
-/// with the SHA-256 of the bytes it read and a splice of those bytes
-/// (`from`, `remove`, `insert`; U4d-5f), so a long page costs the line only
-/// its note. The app lands that here, through the door: each member an
+/// bytes it read, and each page it would have rewritten (a folder note, a
+/// class's date, a front page's title quotes, U4d-5b1), by path inside the
+/// course, with the SHA-256 of the bytes it read and ONE splice of those
+/// bytes (`from`, `remove`, `insert`; U4d-5f), so a long page costs the line
+/// only its change. The app lands that here, through the door: each member an
 /// `editJSON` (`CourseConfiguration.planRecordOnDisk`), each page a write
 /// planned from its bytes with the splice applied to them, all compared
 /// with the line's `readSha` on the very bytes the plan is built from. A
 /// file whose bytes differ, or that cannot be read, or a splice that does
 /// not fit the bytes read, makes no step and nothing is written: the next
-/// preview reports it again. The note rule stays in Python alone. A
-/// deploy's build never passes the flag (For #1071).
+/// preview reports it again. The note, date and quote rules stay in Python
+/// alone. The activity record's lines for those pages are held by
+/// `ScriptRunner` until this answers, and written only when the step was
+/// made. A deploy's build never passes the flag (For #1071).
 enum PreviewSettingsStep {
 
     // MARK: - Stored properties
@@ -35,7 +41,7 @@ enum PreviewSettingsStep {
 
     /// The step's action key, which both callers take (U7g's title: Undo
     /// Preview), so no caller spells it.
-    static let actionKey: String = "previewFoundFolders"
+    static let actionKey: String = "preview"
 
     /// The only members a preflight writes (U4d-4's notes); a line naming
     /// any other is not landed at all.
@@ -60,9 +66,9 @@ enum PreviewSettingsStep {
         let after: Any
     }
 
-    /// One folder note's page the build would have written, as a splice of
-    /// the bytes it read: `remove` bytes at byte offset `from` replaced by
-    /// `insert`.
+    /// One page the build would have written (a folder note, a date, title
+    /// quotes, or several of them at once), as a splice of the bytes it read:
+    /// `remove` bytes at byte offset `from` replaced by `insert`.
     struct Page {
 
         // MARK: - Stored properties
@@ -181,8 +187,8 @@ enum PreviewSettingsStep {
         return whole
     }
 
-    /// A page path as the build names a folder note: relative, `/`
-    /// separated, no `.` or `..` part, ending in `index.md`.
+    /// A page path as the build names a page inside the course: relative,
+    /// `/` separated, no empty, `.` or `..` part, ending in `.md`.
     static func isAPageInsideTheCourse(_ path: String) -> Bool {
         if path.isEmpty || path.hasPrefix("/") {
             return false
@@ -193,7 +199,7 @@ enum PreviewSettingsStep {
                 return false
             }
         }
-        return parts.last == "index.md"
+        return path.hasSuffix(".md")
     }
 
     /// Lands the report a line carries; false, writing nothing, when the

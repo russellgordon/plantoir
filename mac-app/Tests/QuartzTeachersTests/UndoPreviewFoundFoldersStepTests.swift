@@ -148,7 +148,7 @@ final class UndoPreviewFoundFoldersStepTests: XCTestCase {
 
     func land(_ text: String, in course: Course) throws -> Bool {
         let report: PreviewSettingsStep.Report = try XCTUnwrap(PreviewSettingsStep.report(in: text), text)
-        return PreviewSettingsStep.land(report, in: course, by: UndoStepMaker.sheet("previewFoundFolders"))
+        return PreviewSettingsStep.land(report, in: course, by: UndoStepMaker.sheet(PreviewSettingsStep.actionKey))
     }
 
     func journal() -> UndoJournal {
@@ -309,7 +309,7 @@ final class UndoPreviewFoundFoldersStepTests: XCTestCase {
         var handed: Int = 0
         runner.whenPreflightReports = { reported in
             handed += 1
-            return PreviewSettingsStep.land(line: reported, in: course, by: UndoStepMaker.sheet("previewFoundFolders"))
+            return PreviewSettingsStep.land(line: reported, in: course, by: UndoStepMaker.sheet(PreviewSettingsStep.actionKey))
         }
         runner.receiveOutput("Building ICS3U Section 1\r\n")
         runner.receiveOutput("✅ Copied course_config.json\r\n")

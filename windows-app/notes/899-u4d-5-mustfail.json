@@ -12,8 +12,8 @@
   {
     "row": 2,
     "file": "mac-app/QuartzTeachers/Models/PreviewSettingsStep.swift",
-    "find": "step.write(Data(pageRead.page.text.utf8), to: pageRead.url, plannedFrom: pageRead.read)",
-    "replace": "step.write(Data(pageRead.page.text.utf8), to: pageRead.url)",
+    "find": "step.write(pageRead.planned, to: pageRead.url, plannedFrom: pageRead.read)",
+    "replace": "step.write(pageRead.planned, to: pageRead.url)",
     "classes": [
       "UndoPreviewFoundFoldersStepTests"
     ],
@@ -42,8 +42,8 @@
   {
     "row": 5,
     "file": "mac-app/QuartzTeachers/Models/PreviewSettingsStep.swift",
-    "find": "guard let read = try? Data(contentsOf: url), sha256Hex(read) == page.readSha else {",
-    "replace": "guard let read = try? Data(contentsOf: url) else {",
+    "find": "guard let read = try? Data(contentsOf: url), sha256Hex(read) == page.readSha,",
+    "replace": "guard let read = try? Data(contentsOf: url),",
     "classes": [
       "UndoPreviewFoundFoldersStepTests"
     ],

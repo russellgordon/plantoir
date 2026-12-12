@@ -1,0 +1,42 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/PreviewSettingsStep.swift",
+    "find": "        return path.hasSuffix(\".md\")",
+    "replace": "        return parts.last == \"index.md\"",
+    "classes": [
+      "UndoPreviewDatesStepTests"
+    ],
+    "mustFail": "testADatedPageAndAQuotedAndDatedFrontPageAreOneStep"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Scripting/ScriptRunner.swift",
+    "find": "        let holdsTheStepsLines: Bool = whenPreflightReports != nil\n",
+    "replace": "        let holdsTheStepsLines: Bool = false\n",
+    "classes": [
+      "UndoPreviewDatesStepTests"
+    ],
+    "mustFail": "testAReportWhosePageNoLongerMatchesLeavesNeitherLine"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Scripting/ScriptRunner.swift",
+    "find": "                    writeTheHeldStepTrailLines()\n",
+    "replace": "                    heldStepTrailLines = []\n",
+    "classes": [
+      "UndoPreviewDatesStepTests"
+    ],
+    "mustFail": "testTheActivityLinesAreWrittenAfterTheStepLands"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift",
+    "find": "by: UndoStepMaker.sheet(PreviewSettingsStep.actionKey)",
+    "replace": "by: UndoStepMaker.sheet(\"previewFound\" + \"Folders\")",
+    "classes": [
+      "UndoPreviewDatesStepTests"
+    ],
+    "mustFail": "testTheStepsActionKeyIsPreviewForBothCallers"
+  }
+]

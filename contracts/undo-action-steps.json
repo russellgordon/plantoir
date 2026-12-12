@@ -1337,7 +1337,7 @@
       ]
     },
     {
-      "action" : "previewFoundFolders",
+      "action" : "preview",
       "files" : [
         {
           "after" : "{\n  \"course_code\" : \"ICS3U\",\n  \"course_name\" : \"Introduction to Computer Science\",\n  \"expandable\" : [\"Concepts\",\"Quizzes\"],\n  \"num_sections\" : 1,\n  \"section_numbers\" : [\n    1\n  ],\n  \"shared_folders\" : [\"Concepts\",\"Quizzes\"]\n}",
@@ -1379,11 +1379,30 @@
           "path" : "courses/ICS3U/course_config.json"
         }
       ],
-      "name" : "previewFoundFolders",
+      "name" : "preview",
       "ops" : [
         "editJSON",
         "editJSON",
         "writeFile"
+      ],
+      "recomputes" : [
+
+      ]
+    },
+    {
+      "action" : "preview",
+      "files" : [
+        {
+          "after" : "---\ntitle: \"Week 1: Loops\"\ndate: 2026-09-12\n---\nWelcome back.\n",
+          "before" : "---\ntitle: Week 1: Loops\ndate: 2026-09-10\n---\nWelcome back.\n",
+          "path" : "courses/ICS3U/section1/index.md"
+        }
+      ],
+      "madeBy" : "sheet",
+      "name" : "previewDatedAndQuoted",
+      "ops" : [
+        "editLine",
+        "editLine"
       ],
       "recomputes" : [
 

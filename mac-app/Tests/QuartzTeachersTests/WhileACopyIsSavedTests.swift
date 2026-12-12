@@ -161,7 +161,7 @@ final class WhileACopyIsSavedTests: XCTestCase {
         let (root, workspace, course) = try makeWorkspace()
         CourseActivity.beginCopy(folderPath: root.path, courseCode: "ICS3U")
         let work: AssistToolchainWork = AssistToolchainWork(workspace: workspace)
-        let rebuilt: AssistSiteWorkResult = await work.rebuildPreview(course: course, sectionNumber: 1, maker: UndoStepMaker.sheet("previewFoundFolders"))
+        let rebuilt: AssistSiteWorkResult = await work.rebuildPreview(course: course, sectionNumber: 1, maker: UndoStepMaker.sheet(PreviewSettingsStep.actionKey))
         XCTAssertFalse(rebuilt.succeeded)
         XCTAssertEqual(rebuilt.message, AssistWording.courseIsBeingCopied(course: "ICS3U"))
         let published: AssistSiteWorkResult = await work.deploy(course: course, sectionNumber: 1)

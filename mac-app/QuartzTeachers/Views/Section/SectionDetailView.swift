@@ -2649,12 +2649,13 @@ struct SectionDetailView: View {
                     folderPath: folderPathForLeases, courseCode: courseCodeForLeases, section: sectionForLeases
                 )
             }
-            // The build reports the folders it found instead of writing
-            // them, and they land here as one step of their own (#899 U4d-5).
+            // The build reports the folders it found, the dates and the
+            // title quotes instead of writing them, and they land here as one
+            // step of their own, Undo Preview (#899 U4d-5, U4d-5b2).
             let courseForTheStep: Course = course
             previewRunner.whenPreflightReports = { reported in
                 return PreviewSettingsStep.land(
-                    line: reported, in: courseForTheStep, by: UndoStepMaker.sheet("previewFoundFolders")
+                    line: reported, in: courseForTheStep, by: UndoStepMaker.sheet(PreviewSettingsStep.actionKey)
                 )
             }
             previewRunner.run(

@@ -972,7 +972,7 @@ final class WorkLeaseDecliningTests: XCTestCase {
         let pid: Int32 = try startTheOtherProgram()
         try writeOthersLease(kind: "build", pid: pid)
         let work: AssistToolchainWork = AssistToolchainWork(workspace: workspace)
-        let result: AssistSiteWorkResult = await work.rebuildPreview(course: course, sectionNumber: 1, maker: UndoStepMaker.sheet("previewFoundFolders"))
+        let result: AssistSiteWorkResult = await work.rebuildPreview(course: course, sectionNumber: 1, maker: UndoStepMaker.sheet(PreviewSettingsStep.actionKey))
         XCTAssertFalse(result.succeeded)
         XCTAssertEqual(result.message, AssistWording.courseIsBeingBuiltElsewhere(course: "ICS3U"))
         XCTAssertNil(work.runner.startedAt, "No launcher may start.")

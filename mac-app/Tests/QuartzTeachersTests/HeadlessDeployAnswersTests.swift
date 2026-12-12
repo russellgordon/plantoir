@@ -144,7 +144,7 @@ final class HeadlessDeployAnswersTests: XCTestCase {
         try script.write(to: root.appendingPathComponent("preview.sh"), atomically: true, encoding: .utf8)
 
         let work: AssistToolchainWork = AssistToolchainWork(workspace: workspace)
-        let result: AssistSiteWorkResult = await work.rebuildPreview(course: course, sectionNumber: 1, maker: UndoStepMaker.sheet("previewFoundFolders"))
+        let result: AssistSiteWorkResult = await work.rebuildPreview(course: course, sectionNumber: 1, maker: UndoStepMaker.sheet(PreviewSettingsStep.actionKey))
         XCTAssertFalse(result.succeeded)
         let lifted: String = FailureExplainer.liftedSentence(from: Substring(
             lines[0].replacingOccurrences(of: "{course}", with: "ICS3U").replacingOccurrences(of: "{section}", with: "1")
@@ -240,7 +240,7 @@ final class HeadlessDeployAnswersTests: XCTestCase {
     func testAHeadlessRebuildThatMeetsAQuestionSaysSo() async throws {
         try stubLaunchers(buildExits: 3, deployExits: 0)
         let work: AssistToolchainWork = AssistToolchainWork(workspace: workspace)
-        let result: AssistSiteWorkResult = await work.rebuildPreview(course: course, sectionNumber: 1, maker: UndoStepMaker.sheet("previewFoundFolders"))
+        let result: AssistSiteWorkResult = await work.rebuildPreview(course: course, sectionNumber: 1, maker: UndoStepMaker.sheet(PreviewSettingsStep.actionKey))
         XCTAssertFalse(result.succeeded)
         XCTAssertEqual(result.message, AssistWording.previewBuildNeedsAnAnswer(course: "ICS3U", section: "1"))
         // And the preflight report flag, as every preview the app starts

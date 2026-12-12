@@ -2866,7 +2866,7 @@ final class AssistToolRunner {
         }
 
         let rebuild: AssistSiteWorkResult = await siteWork.rebuildPreview(
-            course: course, sectionNumber: sectionNumber, maker: undoMaker("previewFoundFolders")
+            course: course, sectionNumber: sectionNumber, maker: undoMaker(PreviewSettingsStep.actionKey)
         )
         if !rebuild.succeeded {
             if rebuild.wasBuiltElsewhere {

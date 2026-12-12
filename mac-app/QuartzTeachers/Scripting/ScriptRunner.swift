@@ -96,12 +96,20 @@ class ScriptRunner {
     var endedForAnotherProgramsBuild: (@MainActor () -> Bool)?
 
     /// Handed a build's `PLANTOIR_PREFLIGHT_CHANGES:` line (#899 U4d-5), once
-    /// per run, by the caller that passed `--report-preflight-changes`.
+    /// per run, by the caller that passed `--report-preflight-changes`; it
+    /// answers whether the preview's step was made (U4d-5b2), and only then
+    /// are the activity record's lines this run held written.
     var whenPreflightReports: (@MainActor (String) -> Bool)?
 
     /// Whether this run has handed its preflight line over already: once
     /// per run, so a line seen again lands nothing twice.
     private var hasHandedPreflightReport: Bool = false
+
+    /// The `PLANTOIR_DATED:` and `PLANTOIR_REPAIRED:` lines of a run whose
+    /// report line goes to `whenPreflightReports` (#899 U4d-5b2): the pages
+    /// they name are in the preview's step, so their activity lines wait
+    /// for it, in the order printed, and are dropped when no step is made.
+    private var heldStepTrailLines: [String] = []
 
     /// Set by the section window once its preview has finished building and
     /// answers — the moment it shows the site. A preview that ends BEFORE
@@ -895,6 +903,7 @@ class ScriptRunner {
         isAskingAboutPlanShareLists = false
         planPasswordSaved = nil
         hasHandedPreflightReport = false
+        heldStepTrailLines = []
         pendingLine = ""
     }
 
@@ -911,14 +920,17 @@ class ScriptRunner {
     }
 
     private func rememberHealthFindings(in text: String) {
-        // The pages the build gave their class's date (#275, #276), by name.
-        // Read here because this is where finished lines of output arrive,
-        // carried over a chunk boundary like the health lines below.
-        for report in PagesDatedByTheBuild.reports(in: text) {
-            ActivityTrail.note(
-                .pagesDatedByTheBuild, report.trailSentence,
-                course: report.course, section: report.section
-            )
+        // On a preview whose report line lands as a step, the dated pages
+        // and the front page's quotes are in that step: their lines wait
+        // for it (#899 U4d-5b2), and are written by `handPreflightReport`.
+        let holdsTheStepsLines: Bool = whenPreflightReports != nil
+        if holdsTheStepsLines {
+            holdTheStepsTrailLines(in: text)
+        } else {
+            // The pages the build gave their class's date (#275, #276), by
+            // name. Read here because this is where finished lines of output
+            // arrive, carried over a chunk boundary like the health lines below.
+            ScriptRunner.noteThePagesDated(from: text)
         }
         // Which curriculum maps the build wrote (#128), read the same way.
         CoverageMapsBuilt.noteOnTheTrail(from: text)
@@ -960,7 +972,9 @@ class ScriptRunner {
         HowITeachKeptOffReport.noteOnTheTrail(from: text)
         // Something the build put right in the teacher's own files, such as
         // a front page's title it quoted (#584).
-        BuildRepairReport.noteOnTheTrail(from: text)
+        if !holdsTheStepsLines {
+            BuildRepairReport.noteOnTheTrail(from: text)
+        }
         for marker in LinksChecklistMarker.markers(in: text) {
             linksChecklistMarkers.append(marker)
         }
@@ -984,9 +998,42 @@ class ScriptRunner {
         }
     }
 
+    /// The activity lines for the pages the build dated, one per report.
+    /// The one place they are written, whether at once or after a step.
+    private static func noteThePagesDated(from text: String) {
+        for report in PagesDatedByTheBuild.reports(in: text) {
+            ActivityTrail.note(
+                .pagesDatedByTheBuild, report.trailSentence,
+                course: report.course, section: report.section
+            )
+        }
+    }
+
+    /// Keeps each dated-pages or repair line of `text` for the step.
+    private func holdTheStepsTrailLines(in text: String) {
+        for line in SiteHealthFinding.linesOf(text) {
+            if PagesDatedByTheBuild.isMarkerLine(line) || BuildRepairReport.isMarkerLine(line) {
+                heldStepTrailLines.append(line)
+            }
+        }
+    }
+
+    /// Writes the held lines, in the order the build printed them, through
+    /// the same readers a run without a step uses, then forgets them.
+    private func writeTheHeldStepTrailLines() {
+        let held: [String] = heldStepTrailLines
+        heldStepTrailLines = []
+        for line in held {
+            ScriptRunner.noteThePagesDated(from: line)
+            BuildRepairReport.noteOnTheTrail(from: line)
+        }
+    }
+
     /// Hands a build's `PLANTOIR_PREFLIGHT_CHANGES:` line, whole, to
     /// `whenPreflightReports`, once per run (#899 U4d-5). The transcript
-    /// drops the line itself, being a machine line.
+    /// drops the line itself, being a machine line. The activity lines held
+    /// for the step are written once it answers that the step was made, and
+    /// dropped otherwise (U4d-5b2).
     private func handPreflightReport(in lines: [String]) {
         if hasHandedPreflightReport {
             return
@@ -995,7 +1042,12 @@ class ScriptRunner {
             let trimmed: String = line.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed.hasPrefix(PreviewSettingsStep.markerPrefix + " ") {
                 hasHandedPreflightReport = true
-                _ = whenPreflightReports?(trimmed)
+                let stepWasMade: Bool = whenPreflightReports?(trimmed) ?? false
+                if stepWasMade {
+                    writeTheHeldStepTrailLines()
+                } else {
+                    heldStepTrailLines = []
+                }
                 return
             }
         }

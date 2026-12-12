@@ -380,12 +380,15 @@ final class UndoPreviewDatesStepTests: XCTestCase {
         )
         XCTAssertTrue(section.contains("UndoStepMaker.sheet(PreviewSettingsStep.actionKey)"),
                       "the Preview button names the step through the one key")
-        XCTAssertFalse(section.contains("\"previewFoundFolders\""))
+        // The old key, spelled in two halves so a search for it finds only
+        // file and class names.
+        let oldKey: String = "\"preview" + "FoundFolders\""
+        XCTAssertFalse(section.contains(oldKey))
         let assistant: String = try UndoPreviewDatesStepTests.sourceText(
             "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift"
         )
         XCTAssertTrue(assistant.contains("undoMaker(PreviewSettingsStep.actionKey)"),
                       "the assistant's rebuild names the step through the one key")
-        XCTAssertFalse(assistant.contains("\"previewFoundFolders\""))
+        XCTAssertFalse(assistant.contains(oldKey))
     }
 }
