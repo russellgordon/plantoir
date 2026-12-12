@@ -94,11 +94,30 @@ public sealed record BackupItem(string CourseCode, DateTime BackedUpAt, string F
 
     public string Id => FilePath;
 
-    /// <summary>#912 W11a: whether this is a small backup. A stub until the product commit.</summary>
-    public bool IsSmall => throw new NotImplementedException();
+    /// <summary>
+    /// Whether this is a small backup (its Media pictures kept once, in the store,
+    /// rather than in the zip). Read from the file's own name by the store's rule,
+    /// so it cannot disagree with the file. Read by code only: nothing a teacher
+    /// sees changes with it (#912 W11a, the mac's 785b-5a-1).
+    /// </summary>
+    public bool IsSmall => SharedMedia.SharedMediaNames.IsSmallBackupName(Path.GetFileName(FilePath));
 
-    /// <summary>#912 W11a: a backup's file name as it is shown. A stub until the product commit.</summary>
-    public static string NameAsShown(string fileName) => throw new NotImplementedException();
+    /// <summary>
+    /// A backup's file name as every sentence that names it shows it: a small
+    /// backup's name without <see cref="SharedMedia.SharedMediaNames.SmallBackupEnding"/>,
+    /// which is exactly the name its whole twin has; any other name unchanged.
+    /// The one place the ending is taken off (#912 W11a, the mac's
+    /// <c>BackupItem.nameAsShown</c>). <see cref="FilePath"/> keeps the real name.
+    /// </summary>
+    public static string NameAsShown(string fileName)
+    {
+        if (!SharedMedia.SharedMediaNames.IsSmallBackupName(fileName))
+        {
+            return fileName;
+        }
+        string ending = SharedMedia.SharedMediaNames.SmallBackupEnding + ".zip";
+        return fileName[..^ending.Length] + ".zip";
+    }
 
     public string Title => CourseCode;
 
@@ -125,12 +144,15 @@ public sealed record BackupItem(string CourseCode, DateTime BackedUpAt, string F
     /// teacher made, and &lt;CODE&gt;_backup_&lt;timestamp&gt;_assistant-section&lt;N&gt;.zip
     /// for one the assistant made, &lt;…&gt;_menu-section&lt;N&gt;.zip for one the
     /// Section menu made. Returns null for anything else — archives
-    /// and the wizard's automatic zips included.
+    /// and the wizard's automatic zips included. A small backup
+    /// (&lt;…&gt;_shared-media.zip) is read through <see cref="NameAsShown"/>.
     /// </summary>
     public static BackupItem? From(string filePath, string courseCode)
     {
         if (!filePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) return null;
-        string name = Path.GetFileNameWithoutExtension(filePath);
+        // A small backup's name is read as its whole twin's, so it lists, sorts
+        // and prunes exactly as that backup would (#912 W11a, the mac's 785b-5a-1).
+        string name = Path.GetFileNameWithoutExtension(NameAsShown(Path.GetFileName(filePath)));
         string expectedPrefix = courseCode + "_backup_";
         if (!name.StartsWith(expectedPrefix, StringComparison.Ordinal)) return null;
 

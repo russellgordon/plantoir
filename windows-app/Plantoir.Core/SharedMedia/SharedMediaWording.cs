@@ -123,29 +123,23 @@ public static class SharedMediaWording
     }
 
     /// <summary>
-    /// What the Backups list shows for a backup's file name. A small backup's
-    /// <c>_shared-media</c> ending is taken off first (<see cref="SharedMediaNames"/>),
-    /// then today's <see cref="Models.BackupItem.From"/> reads the name, so a small
-    /// backup is named as its whole twin (THE MODEL, line 1). A name that does not
+    /// What the Backups list shows for a backup's file name.
+    /// <see cref="Models.BackupItem.From"/> reads the name as given, and reads a small
+    /// backup as its whole twin (<see cref="Models.BackupItem.NameAsShown"/>, #912
+    /// W11a), so a small backup is named as its whole twin (THE MODEL, line 1). A name that does not
     /// read as a backup is shown as <see cref="CodeNotRead"/> and
     /// <see cref="WhenNotRead"/> (the code before <c>_backup_</c> when there is one),
     /// so no sentence shows a file name.
     /// </summary>
     public static (string Code, string When) ShownInBackups(string fileName)
     {
-        string wholeName = fileName;
-        if (SharedMediaNames.IsSmallBackupName(fileName))
-        {
-            string smallEnding = SharedMediaNames.SmallBackupEnding + ".zip";
-            wholeName = fileName.Substring(0, fileName.Length - smallEnding.Length) + ".zip";
-        }
-        int markerAt = wholeName.IndexOf(BackupMarker, StringComparison.Ordinal);
+        int markerAt = fileName.IndexOf(BackupMarker, StringComparison.Ordinal);
         if (markerAt < 0)
         {
             return (CodeNotRead, WhenNotRead);
         }
-        string code = wholeName.Substring(0, markerAt);
-        Models.BackupItem? listed = Models.BackupItem.From(wholeName, code);
+        string code = fileName.Substring(0, markerAt);
+        Models.BackupItem? listed = Models.BackupItem.From(fileName, code);
         if (listed is null)
         {
             return (code, WhenNotRead);
