@@ -1602,7 +1602,9 @@ nonisolated enum UndoSwap {
     static func removeAFolderTakenOut(_ asideURL: URL) -> Bool {
         let goneURL: URL = UndoSwap.goneURL(for: asideURL)
         if FileManager.default.fileExists(atPath: goneURL.path) {
-            // An earlier delete under this label cut short: finished first.
+            // An earlier delete under this label cut short: finished first,
+            // its files' locks lifted inside the `-gone` folder.
+            ReferenceLock.clearLock(at: goneURL)
             try? FileManager.default.removeItem(at: goneURL)
         }
         if !UndoSwap.renameExclusively(asideURL, onto: goneURL) {
@@ -1611,6 +1613,13 @@ nonisolated enum UndoSwap {
         if UndoKillPoints.stopsHere(.whileDeletingAFolder) {
             return true
         }
+        // A reference course's files carry the user-immutable flag, which
+        // no delete gets past (U4c-4). Lifted only here, inside the folder
+        // already under its `-gone` name once every change has gone in, so
+        // a step refused or set back never loses a flag. A flag that will
+        // not lift stops the delete, and the `-gone` folder is finished by
+        // a later tidy.
+        ReferenceLock.clearLock(at: goneURL)
         _ = UndoSwap.removeStaged(goneURL)
         return false
     }
@@ -1994,6 +2003,12 @@ nonisolated enum UndoSwap {
                     if UndoSwap.holdsAnyOf(notInTheList, stagedURL) {
                         continue
                     }
+                }
+                if name.hasSuffix("-gone") {
+                    // A folder taken out whose delete was cut short: its
+                    // locked files' flags lifted inside it before the delete
+                    // is finished (U4c-4).
+                    ReferenceLock.clearLock(at: stagedURL)
                 }
                 if !UndoSwap.removeStaged(stagedURL) {
                     allGone = false
