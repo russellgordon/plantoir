@@ -1,0 +1,42 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoOpKinds.swift",
+    "find": "            guard let addedValue = addsOnItsOwn[name], addedValue == nowValue else {",
+    "replace": "            guard addsOnItsOwn[name] == nil || addsOnItsOwn[name] == nowValue else {",
+    "classes": [
+      "UndoObsidianFirstOpenTests"
+    ],
+    "mustFail": "testACorePluginSettingTheTeacherChoseIsAChange"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoOpKinds.swift",
+    "find": "            guard let addedValue = addsOnItsOwn[name], addedValue == nowValue else {",
+    "replace": "            guard addsOnItsOwn[name] != nil else {",
+    "classes": [
+      "UndoObsidianFirstOpenTests"
+    ],
+    "mustFail": "testACorePluginSettingTheTeacherChoseIsAChange"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+    "find": "                } else if !UndoCheck.isStillToTakeOut(at: asideURL, listingSha: listingSha, rule: rule, made: made) {",
+    "replace": "                } else if UndoTreeReading.read(at: asideURL, rule: rule).listingSha != listingSha {",
+    "classes": [
+      "UndoObsidianFirstOpenTests"
+    ],
+    "mustFail": "testObsidiansMeasuredFirstOpenIsNotAChange"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoOpKinds.swift",
+    "find": "        if rule != .courseFolder {\n            return false\n        }\n        if Set(listing.folders)",
+    "replace": "        if Set(listing.folders)",
+    "classes": [
+      "UndoObsidianFirstOpenTests"
+    ],
+    "mustFail": "testAFolderThatIsNotACoursesOwnIsJudgedExactly"
+  }
+]
