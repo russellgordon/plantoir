@@ -11,8 +11,11 @@ namespace Plantoir.Core.SharedMedia;
 /// <item>A copy is made under a NEW temporary name <c>.incoming-&lt;uuid&gt;</c> in the
 /// destination folder, by streaming the bytes (never <c>File.Copy</c>, which carries
 /// the source's attributes and its alternate data streams, the twin of the mac's
-/// extended attributes), re-hashed, flushed to disk, then renamed to its final name
-/// refusing an existing one.</item>
+/// extended attributes), re-hashed, flushed to disk, then renamed to its final name,
+/// replacing whatever is there, as the mac's <c>keep</c> does with <c>renameat</c>: a
+/// damaged kept file is mended, and two backups keeping the same new picture both
+/// succeed. Only a small backup's finished zip (W5) is renamed refusing an existing
+/// name (<c>MoveRefusingAnExistingName</c>, the mac's <c>RENAME_EXCL</c>).</item>
 /// <item>The copy never carries the read-only attribute, whatever its source carried
 /// (785b-5b0: a kept copy is an ordinary file, as a whole zip's restore leaves one).
 /// A reference course's own lock on Windows is a deny entry
@@ -72,12 +75,11 @@ public static class SharedMediaFiles
     /// Copies <paramref name="sourcePath"/> into <paramref name="folder"/> as
     /// <paramref name="finalName"/>: under a new <c>.incoming-&lt;uuid&gt;</c> name first
     /// (<paramref name="copied"/> is told its path, a test's and the writer's hook),
-    /// re-hashed, flushed, then renamed refusing an existing name. False, with nothing
+    /// re-hashed, flushed, then renamed over whatever is under the final name. False, with nothing
     /// left behind, when the copy's checksum is not <paramref name="expectedChecksum"/>
     /// (the caller reads the source again to say which went wrong, as the mac's
-    /// <c>keep</c> does). Throws <c>NameAlreadyTaken</c> when the final name is there,
-    /// and the system's own error when a step fails; the temporary file is removed
-    /// either way.
+    /// <c>keep</c> does). Throws the system's own error when a step fails; the
+    /// temporary file is removed either way.
     /// </summary>
     public static bool KeepCopy(string sourcePath, string folder, string finalName, string expectedChecksum,
                                 Action<string>? copied = null)
@@ -86,7 +88,6 @@ public static class SharedMediaFiles
         try
         {
             CopyBytes(sourcePath, temporary);
-            File.SetAttributes(temporary, FileAttributes.Normal);
             copied?.Invoke(temporary);
             if (!string.Equals(Checksum(temporary), expectedChecksum, StringComparison.Ordinal))
             {
@@ -94,7 +95,7 @@ public static class SharedMediaFiles
                 return false;
             }
             FlushToDisk(temporary);
-            MoveRefusingAnExistingName(temporary, Path.Combine(folder, finalName));
+            MoveReplacingAnExistingName(temporary, Path.Combine(folder, finalName));
             return true;
         }
         catch
@@ -120,6 +121,16 @@ public static class SharedMediaFiles
         {
             throw SharedMediaProblem.NameAlreadyTaken(Path.GetFileName(destination));
         }
+    }
+
+    /// <summary>
+    /// Renames <paramref name="source"/> to <paramref name="destination"/>, replacing a
+    /// file that is there (<c>MoveFileEx</c> with <c>MOVEFILE_REPLACE_EXISTING</c>), as the
+    /// mac's <c>SharedMediaFiles.rename</c> (<c>renameat</c>) does for a kept file.
+    /// </summary>
+    public static void MoveReplacingAnExistingName(string source, string destination)
+    {
+        File.Move(source, destination, overwrite: true);
     }
 
     /// <summary>Asks the system to write a file's bytes to the disk (<c>FlushFileBuffers</c>).</summary>
