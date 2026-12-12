@@ -482,14 +482,20 @@ enum DeployCommand {
             .appendingPathComponent(".netlify_site.json")
     }
 
-    /// Whether ANY marker `releaseSite` would try to move is on disk for the
-    /// section: one per destination type, and the legacy one. A marker that
-    /// cannot be read still counts, since `releaseSite` reports it as still
-    /// pinned (#897 piece B, the plan review's amendment 12). The ONE test
-    /// Classes ▸ Roll Over to a New Year…'s sheet asks before offering the
-    /// website question, over the same URLs the release walks, so the sheet
-    /// and the release cannot disagree about whether there is a website to
-    /// keep or leave.
+    /// Whether the section is on a website the rollover's release would
+    /// move it off: the ONE test Classes ▸ Roll Over to a New Year…'s sheet
+    /// asks before offering the website question, asking what the release
+    /// asks (`planSiteRelease`), so the sheet and the release cannot
+    /// disagree about whether there is a website to keep or leave (#897
+    /// piece B, the plan review's amendment 12; #899 U4c-10, the U4 plan's
+    /// LOW 3).
+    ///
+    /// Netlify: the section's website is the site a deploy goes on with
+    /// (`netlifySiteADeployGoesOnWith`); a record no deploy goes on with a
+    /// site from (it does not parse, or names no site) pins nothing. A
+    /// current record or legacy record whose bytes cannot be read at all
+    /// still pins (cannot tell now, 11-19 #4), as the release reports it
+    /// still pinned or refuses. Cloudflare: any marker on disk.
     static func sectionIsPinned(forSection sectionNumber: Int, in course: Course) -> Bool {
         for destinationType in CourseConfiguration.knownDeployTargetTypes {
             guard let markerURL = firstDeployMarkerURL(
@@ -497,11 +503,21 @@ enum DeployCommand {
             ) else {
                 continue
             }
-            if FileManager.default.fileExists(atPath: markerURL.path) {
+            if !FileManager.default.fileExists(atPath: markerURL.path) {
+                continue
+            }
+            if destinationType != "netlify" {
+                return true
+            }
+            if (try? Data(contentsOf: markerURL)) == nil {
                 return true
             }
         }
-        return FileManager.default.fileExists(atPath: legacyMarkerURL(forSection: sectionNumber, in: course).path)
+        let legacyURL: URL = legacyMarkerURL(forSection: sectionNumber, in: course)
+        if FileManager.default.fileExists(atPath: legacyURL.path) && (try? Data(contentsOf: legacyURL)) == nil {
+            return true
+        }
+        return netlifySiteADeployGoesOnWith(forSection: sectionNumber, in: course) != nil
     }
 
     /// The moment, spelled the way both apps spell it in a kept filename.
