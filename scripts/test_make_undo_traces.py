@@ -193,6 +193,11 @@ class ActionTraceTests(unittest.TestCase):
                 # U4b2-12: a page a folder's move carries is undone at its
                 # folder's old place.
                 place = traces.place_before_the_moves(entry["path"], step.get("folderMoves", []))
+                # U4d-3: a page its own file's move carries is undone at the
+                # move's `from`.
+                for moved in step.get("moves", []):
+                    if not moved.get("standsApart") and traces.part_inside(moved["to"], entry["path"]) == "":
+                        place = moved["from"]
                 self.assertEqual(undone_as_read(step, entry["path"], undone[1].get(place, model.pages.get(place))),
                                  undone_as_read(step, entry["path"], entry["before"]),
                                  step["name"] + ": " + entry["path"] + " undone")
@@ -259,6 +264,15 @@ class ActionTraceTests(unittest.TestCase):
                     # U4b2-12: a page a folder's move carries is named at the
                     # new place, empty once the step is undone (its before is
                     # back at the old place, in the folder's listing).
+                    wanted = None
+                if traces.carried_by_a_file_move(entry["path"], step.get("moves", [])):
+                    # U4d-3: a page its own file's move carries is named at
+                    # the new place, empty once the step is undone; its
+                    # before is back at the move's `from`.
+                    for moved in step["moves"]:
+                        if traces.part_inside(moved["to"], entry["path"]) == "":
+                            self.assertEqual(trace["afterUndoingAll"][moved["from"]], traces.sha(entry["before"]),
+                                             trace["name"] + " " + moved["from"])
                     wanted = None
                 self.assertEqual(trace["afterUndoingAll"][entry["path"]], wanted, trace["name"] + " " + entry["path"])
             for tree in step.get("trees", []):

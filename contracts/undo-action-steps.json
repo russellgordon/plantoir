@@ -1287,6 +1287,54 @@
           "path" : "courses/ICS3U/section2"
         }
       ]
+    },
+    {
+      "action" : "renameUnitWord",
+      "files" : [
+        {
+          "after" : "---\ntitle: Module 1, Day 1\npublish: true\n---\n## Agenda\n",
+          "before" : "---\ntitle: Unit 1, Day 1\npublish: true\n---\n## Agenda\n",
+          "path" : "courses/ICS3U/section1/All Classes/Module 1, Day 1.md"
+        },
+        {
+          "after" : "---\ntitle: Loops\n---\nTaught in [[Module 1, Day 1]].\n",
+          "before" : "---\ntitle: Loops\n---\nTaught in [[Unit 1, Day 1]].\n",
+          "path" : "courses/ICS3U/Concepts/Loops.md"
+        },
+        {
+          "after" : "{\n  \"course_code\" : \"ICS3U\",\n  \"course_name\" : \"Introduction to Computer Science\",\n  \"num_sections\" : 1,\n  \"per_section_files\" : [\n\n  ],\n  \"per_section_folders\" : [\n    \"All Classes\"\n  ],\n  \"section_numbers\" : [\n    1\n  ],\n  \"shared_folders\" : [\n    \"Concepts\"\n  ],\n  \"unit_word\" : \"Module\"\n}",
+          "before" : "{\n  \"course_code\" : \"ICS3U\",\n  \"course_name\" : \"Introduction to Computer Science\",\n  \"num_sections\" : 1,\n  \"per_section_files\" : [\n\n  ],\n  \"per_section_folders\" : [\n    \"All Classes\"\n  ],\n  \"section_numbers\" : [\n    1\n  ],\n  \"shared_folders\" : [\n    \"Concepts\"\n  ]\n}",
+          "path" : "courses/ICS3U/course_config.json"
+        }
+      ],
+      "madeBy" : "sheet",
+      "members" : [
+        {
+          "after" : "Module",
+          "keyPath" : [
+            "unit_word"
+          ],
+          "path" : "courses/ICS3U/course_config.json"
+        }
+      ],
+      "moves" : [
+        {
+          "content" : "---\ntitle: Unit 1, Day 1\npublish: true\n---\n## Agenda\n",
+          "from" : "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md",
+          "standsApart" : false,
+          "to" : "courses/ICS3U/section1/All Classes/Module 1, Day 1.md"
+        }
+      ],
+      "name" : "renameUnitWord",
+      "ops" : [
+        "move",
+        "editLine",
+        "writeFile",
+        "editJSON"
+      ],
+      "recomputes" : [
+
+      ]
     }
   ]
 }

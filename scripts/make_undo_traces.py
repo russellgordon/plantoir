@@ -1698,6 +1698,33 @@ def folder_move_ops(folder_moves):
     return ops
 
 
+def move_op(moved):
+    """One recorded file move as its op (U3b): `moveApart` when it stands
+    apart, else `move`, judged by its content's SHA-256."""
+    return {"kind": "moveApart" if moved.get("standsApart") else "move",
+            "from": moved["from"], "to": moved["to"], "sha": sha(moved["content"])}
+
+
+def carries_a_change(moved, changes):
+    """U4d-3: whether a file's own move carries one of the step's changed
+    files, named at its `to` (JournaledStep.moveCarriesAChange)."""
+    if moved.get("standsApart"):
+        return False
+    for path, before, after in changes:
+        if before != after and part_inside(moved["to"], path) == "":
+            return True
+    return False
+
+
+def carried_by_a_file_move(path, moves):
+    """U4d-3: whether a recorded file's path is a file move's `to` (its
+    before is the moved file's content, laid at the move's `from`)."""
+    for moved in moves:
+        if not moved.get("standsApart") and part_inside(moved["to"], path) == "":
+            return True
+    return False
+
+
 def place_before_the_moves(path, folder_moves):
     """Where a file a step names was before its folders moved: a page a
     folder's move carries is named at the folder's NEW place, and was at
@@ -1966,7 +1993,27 @@ class Model:
         """JournaledWrite.perform(UndoStepDraft): one action's files, each
         before and after, as ops (lines where they reproduce the change,
         otherwise the whole file), in the order the action planned them,
-        the recompute ops last. ('applied', seq, ops) or ('changedNothing',)."""
+        the recompute ops last. ('applied', seq, ops) or ('changedNothing',).
+
+        A file's move that carries an edit of its own (U4d-3, the unit-word
+        rename: a class page moved to its new name and its new text named
+        there) goes FIRST, before the files, and the step is planned forward
+        and made as ops_step makes any step (opKinds.wholeOps: the same
+        order serves a folder move and a file move alike)."""
+        carrying = [moved for moved in moves if carries_a_change(moved, changes)]
+        if carrying:
+            ops = [move_op(moved) for moved in carrying]
+            ops.extend(change_ops(changes, members))
+            for moved in moves:
+                if moved not in carrying:
+                    ops.append(move_op(moved))
+            for tree in trees:
+                ops.append({"kind": "createTree", "path": tree["path"], "listingSha": listing_sha(tree, tree["path"])})
+            ops.extend(recompute_ops(recomputes))
+            outcome = self.ops_step(ops)
+            if outcome[0] != "applied":
+                return outcome
+            return ("applied", outcome[1], ops)
         ops = change_ops(changes, members)
         for moved in moves:
             # U3b: each file moved, after the files (JournaledStep's order).
@@ -2453,7 +2500,9 @@ def action_fixture(recorded):
     paths.extend(tree["path"] for tree in trees)
     pages = {}
     for entry in files:
-        if entry["before"] is not None:
+        # A page its own file's move carries (U4d-3) is laid at the move's
+        # `from` only, never at its new place.
+        if entry["before"] is not None and not carried_by_a_file_move(entry["path"], moves):
             pages[entry["path"]] = entry["before"]
     for moved in moves:
         pages[moved["from"]] = moved["content"]
@@ -2636,7 +2685,7 @@ def generate(seed=SEED, count=TRACE_COUNT, steps=None):
                     for page_id, path, text, shape in FIXTURE],
         "fixtureHashes": {page_id: sha(START[page_id]) for page_id in PAGE_IDS},
         "traces": traces,
-        "actionNote": "U3: the daily page actions' traces, made from contracts/undo-action-steps.json, where the Mac records each action's step from the real action code (UndoActionStepsTests; never typed by hand). Each starts in an empty working folder with an empty list, every file the step names written from its `before` (none when null). An `action` call makes the named recorded step through the door (the mac's JournaledWrite.perform with an UndoStepDraft: each file's before and after, its ops worked out by the door's own rule, editLine where the lines reproduce the change and writeFile otherwise, in the order recorded, then the step's recompute ops) and must come to `expect` with the op kinds `ops` in that order. Hand edits name a file by `path`; a refused undo or redo names the first file in the way by `path`. A step recorded with `moves` (U3b, the rollover) also writes each moved file's `content` at its `from` first, and its action is made through the door that takes every kind (the mac's JournaledWrite.perform(ops:)): the files' ops as above, then one `move` per moved file (`moveApart` when it standsApart), then the recompute ops; its moved places are hashed in `afterUndoingAll` and `final` too. A step recorded with `members` (U4a, Course Settings) has each file they name made as those editJSON ops, in the order recorded, instead of the door's rule (the member moved by the member rule's bytes, undo-json-cases.json -> editJSONCases); one recorded with `trees` (U4a, Add folder) also makes each folder as one `createTree` (its listing and every file's bytes in the list), after the moves; a folder is hashed as its listing's SHA-256 in `afterUndoingAll` and `final`, and only a `deletePage` hand edit changes one. A step recorded with `folderMoves` (U4b2-11, Rename folder) moves each folder whole, as one `move` carrying the folder's `listingSha` (its listing as recorded: the folders inside and every file's bytes), first in the step, and names each page the move carries at the folder's NEW place, its before the text at the old one (opKinds.wholeOps): its trace writes each folder's listing at its `from` first (every file in `files` there, by its path inside), never a carried page's before at its new place, and its action is made through the door that takes every kind: one `move` per folder (`from`, `to`, `listingSha`), then the files' ops as above, then the recompute ops; each folder is hashed in `afterUndoingAll` and `final` at both places as its listing's SHA-256 (null: no folder there), and every page of its listing at both places too; a hand edit names a page where it is at that moment, and a `deletePage` never takes the last page out of a moved folder. A `deploy` call writes `text` at `path` (a new marker in the place a rollover's marker left) and nothing to the list; an undo or redo whose `leftApart` is given must name exactly those places as left apart (none when it is absent). Undo and Redo re-derive a recompute op as the app does (a front page whose course has no settings is left alone). `afterUndoingAll` and `final` are keyed by path. Everything else as `note` says.",
+        "actionNote": "U3: the daily page actions' traces, made from contracts/undo-action-steps.json, where the Mac records each action's step from the real action code (UndoActionStepsTests; never typed by hand). Each starts in an empty working folder with an empty list, every file the step names written from its `before` (none when null). An `action` call makes the named recorded step through the door (the mac's JournaledWrite.perform with an UndoStepDraft: each file's before and after, its ops worked out by the door's own rule, editLine where the lines reproduce the change and writeFile otherwise, in the order recorded, then the step's recompute ops) and must come to `expect` with the op kinds `ops` in that order. Hand edits name a file by `path`; a refused undo or redo names the first file in the way by `path`. A step recorded with `moves` (U3b, the rollover) also writes each moved file's `content` at its `from` first, and its action is made through the door that takes every kind (the mac's JournaledWrite.perform(ops:)): the files' ops as above, then one `move` per moved file (`moveApart` when it standsApart), then the recompute ops; its moved places are hashed in `afterUndoingAll` and `final` too. A step recorded with `members` (U4a, Course Settings) has each file they name made as those editJSON ops, in the order recorded, instead of the door's rule (the member moved by the member rule's bytes, undo-json-cases.json -> editJSONCases); one recorded with `trees` (U4a, Add folder) also makes each folder as one `createTree` (its listing and every file's bytes in the list), after the moves; a folder is hashed as its listing's SHA-256 in `afterUndoingAll` and `final`, and only a `deletePage` hand edit changes one. A step recorded with `folderMoves` (U4b2-11, Rename folder) moves each folder whole, as one `move` carrying the folder's `listingSha` (its listing as recorded: the folders inside and every file's bytes), first in the step, and names each page the move carries at the folder's NEW place, its before the text at the old one (opKinds.wholeOps): its trace writes each folder's listing at its `from` first (every file in `files` there, by its path inside), never a carried page's before at its new place, and its action is made through the door that takes every kind: one `move` per folder (`from`, `to`, `listingSha`), then the files' ops as above, then the recompute ops; each folder is hashed in `afterUndoingAll` and `final` at both places as its listing's SHA-256 (null: no folder there), and every page of its listing at both places too; a hand edit names a page where it is at that moment, and a `deletePage` never takes the last page out of a moved folder. A step recorded with `moves` in which a file's move (not standing apart) has its `to` among the step's changed files (U4d-3, the unit-word rename: a class page moved to its new name and its new text named there) lays that page only at the move's `from` (never its before at the new place) and makes that move FIRST, then the files' ops (the change named at the move's `to`, its before the moved text), then any other move, then the recompute ops, planned forward as one step (opKinds.wholeOps: the same order serves a folder move and a file move alike). A `deploy` call writes `text` at `path` (a new marker in the place a rollover's marker left) and nothing to the list; an undo or redo whose `leftApart` is given must name exactly those places as left apart (none when it is absent). Undo and Redo re-derive a recompute op as the app does (a front page whose course has no settings is left alone). `afterUndoingAll` and `final` are keyed by path. Everything else as `note` says.",
         "actionTraces": action_traces,
     }
 

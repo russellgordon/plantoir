@@ -366,13 +366,19 @@ final class UndoUnitWordRenameStepTests: XCTestCase {
     // MARK: - 2: a page changed after the plan
 
     /// 2. A class page changed by another program after the plan read it and
-    /// before the step: nothing changed (no page moved, no link, no
-    /// settings), no step applied, and the record put back as it was (none).
+    /// before the step, in a way the step's own change meets (its title, the
+    /// line the rename retitles): nothing changed (no page moved, no link,
+    /// no settings), no step applied, and the record put back as it was
+    /// (none). A change elsewhere in the page is kept and carried by the
+    /// move instead: the door records a title-only retitle as `editLine`
+    /// ops, which merge a change on another line rather than refuse it
+    /// (`JournaledWrite.ops(for:)`, as U4d-2 found for Add Section).
     func testAClassPageChangedAfterThePlanChangesNothing() async throws {
         let course: Course = try buildCourse()
         let configBefore: Data = try Data(contentsOf: configURL)
         let page: URL = courseURL.appendingPathComponent("section2/All Classes/Unit 2, Day 1.md")
-        let theirs: String = UndoUnitWordRenameStepTests.classPage("Unit 2, Day 1") + "Their edit.\n"
+        let theirs: String = UndoUnitWordRenameStepTests.classPage("Unit 2, Day 1")
+            .replacingOccurrences(of: "title: Unit 2, Day 1", with: "title: Their Title") + "Their edit.\n"
         UnitWordRenamer.afterThePlanIsRead = {
             try? Data(theirs.utf8).write(to: page)
         }

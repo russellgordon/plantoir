@@ -19,13 +19,16 @@ import Foundation
 ///   skipped: the configuration would otherwise say "Module" while that page
 ///   still said "Unit", recognised by nothing — the exact silent failure
 ///   `unit_word` exists to prevent.
-/// * **A page is retitled in place and then MOVED**, never copied and deleted,
-///   so there is no moment with two copies or none, and a rename that stops
-///   part way is finished by running it again with the same word.
-/// * **A record is written before the first page moves and cleared after the
-///   configuration is written**, so an interrupted rename is recognised the
-///   next time the sheet opens rather than guessed at — and believed only
-///   when the disk agrees.
+/// * **The whole rename is ONE step through the Undo door** (#899 U4d-3, in
+///   `SpecialFolderRenamer.rename`'s shape): each page MOVED to its new name,
+///   never copied and deleted, with its new text named at the new name; each
+///   page whose links change written from the text read; `unit_word` set in
+///   the same step. Whole or absent, so a rename no longer stops part way.
+/// * **A record is written before the step and cleared once it is made**
+///   (`UnitWordRenameRecordClaim`), so a run that dies in between is
+///   recognised the next time the sheet opens rather than guessed at — and
+///   believed only when the disk agrees. A rename left part way by an older
+///   version is still finished by running it again with the same word.
 /// * **The undo is renaming it back** — the operation is its own inverse — and
 ///   a backup of the whole course is saved first as the last resort. Restoring
 ///   that backup replaces every page, edits since included, which is why the
@@ -43,9 +46,11 @@ import Foundation
 /// downloads on read. Everything here therefore works from
 /// `UnitWordRenameCourseFacts` — the five things it needs to know about a
 /// course, copied out on the main actor — rather than from the course
-/// itself. Only the backup (a subprocess) and the configuration write (the
-/// observable model) stay on the main actor, and `rename(_:in:coursesDirectoryURL:)`
-/// strings the pieces together for callers that do not care.
+/// itself. Only the backup (a subprocess) and the configuration's part of
+/// the step (the observable model) stay on the main actor; the pages are
+/// planned and the step is made off it (`carryOut`), and
+/// `rename(_:in:coursesDirectoryURL:)` strings the pieces together for
+/// callers that do not care.
 nonisolated enum UnitWordRenamer {
 
     // MARK: - Stored properties
@@ -113,8 +118,11 @@ nonisolated enum UnitWordRenamer {
                     // move; the old-word links above still need following.
                     continue
                 }
-                let toURL: URL = page.fileURL.deletingLastPathComponent()
-                    .appendingPathComponent(newTitle + ".md")
+                // Joined as Strings, so a word with an accent keeps the
+                // bytes it was typed with (#899 U4d-0a, `UndoPlacePath`).
+                let toURL: URL = UndoPlacePath.url(forPath: UndoPlacePath.join(
+                    root: UndoPlacePath.parent(of: page.fileURL.path), relative: newTitle + ".md"
+                ))
                 // Something else already there refuses everything. On a
                 // case-insensitive volume a destination differing from its
                 // source only in case "exists" because it IS the source, so
@@ -201,131 +209,201 @@ nonisolated enum UnitWordRenamer {
         return texts
     }
 
-    /// The work itself, after the pages have been read and the backup made:
-    /// the record, then every page retitled and moved, then the links.
+    /// The work itself, after the pages have been read and the backup made
+    /// (#899 U4d-3): ONE step, in `SpecialFolderRenamer.rename`'s shape. Every
+    /// page change is planned from what was read (`planPages`, off the main
+    /// actor), `unit_word` by `planRecordOnDisk` in the same step (here, on
+    /// the main actor, as `CourseSettingsView.renameFolder` plans it), the
+    /// record written, and the step made off the main actor
+    /// (`SpecialFolderRenamer.make`). Whole or absent: nothing on disk changes
+    /// unless all of it does, so a rename can no longer stop part way.
     ///
-    /// Throws `UnitWordRenameProblem`, whose sentence says how far it got and
-    /// whose `changedTheCourse` says whether anything on disk is different.
+    /// The record is this run's only while this run is unfinished
+    /// (`UnitWordRenameRecordClaim`, the shape of `RenameRecordClaim`):
+    /// written before the step, cleared once the step is made, put back as
+    /// it was when the step is refused, and kept when the step stopped part
+    /// way or the process died.
+    ///
+    /// Throws `UnitWordRenameProblem`; its `changedTheCourse` is true only
+    /// when the door left the step part way.
+    @MainActor
     static func carryOut(
         _ plan: UnitWordRenamePlan,
-        texts: [String],
-        facts: UnitWordRenameCourseFacts,
+        in course: Course,
         backupURL: URL
-    ) throws -> UnitWordRenameOutcome {
+    ) async throws -> UnitWordRenameOutcome {
         if let problem = plan.problems.first {
             throw UnitWordRenameProblem(sentence: problem, pagesRenamed: 0, linksRewritten: 0, changedTheCourse: false)
         }
-        let fileManager: FileManager = FileManager.default
+        let courseFacts: UnitWordRenameCourseFacts = facts(for: course)
+        let step: JournaledStep = JournaledStep(
+            course: course, section: nil, maker: UndoStepMaker.sheet("renameUnitWord"), holds: "course"
+        )
 
-        // The record that a rename is under way. Its failure is a refusal —
+        // The pages, off the main actor: a course's pages are read again here,
+        // and on an iCloud-backed vault an evicted page downloads on read.
+        let handed: StepHandedOver = StepHandedOver(step: step)
+        let pages: UnitWordPlannedPages = try await Task.detached(priority: .userInitiated) {
+            return try UnitWordRenamer.planPages(plan, facts: courseFacts, into: handed.step)
+        }.value
+
+        // The word, in the same step.
+        let newWord: String = plan.to
+        let change: ([String: Any]) -> [String: Any] = { values in
+            var updated: [String: Any] = values
+            updated["unit_word"] = newWord
+            return updated
+        }
+        let plannedSettings: CourseConfiguration.PlannedWrite
+        do {
+            plannedSettings = try course.configuration.planRecordOnDisk(change, at: course.configFileURL, into: step)
+        } catch {
+            throw UnitWordRenameProblem(
+                sentence: error.localizedDescription, pagesRenamed: 0, linksRewritten: 0, changedTheCourse: false
+            )
+        }
+
+        // The record that a rename is under way. Its failure is a refusal:
         // the backup already exists, so refusing here costs nothing, and a
         // rename with no record is one that cannot be recognised if it stops.
+        var record: UnitWordRenameRecordClaim = UnitWordRenameRecordClaim(
+            from: plan.from, to: plan.to, courseDirectory: courseFacts.directoryURL
+        )
         do {
-            try recordRenameStarting(from: plan.from, to: plan.to, courseDirectory: facts.directoryURL)
+            try record.renameIsStarting()
         } catch {
             throw UnitWordRenameProblem(
                 sentence: UnitWordRenameWording.problemRecordNotWritten(reason: error.localizedDescription),
                 pagesRenamed: 0, linksRewritten: 0, changedTheCourse: false
             )
         }
-
-        // Retitle in place, then MOVE. A page under its old name whose title
-        // already says the new one is harmless — every reader goes by the
-        // file name — so an interruption between the two leaves nothing that
-        // a second run cannot finish.
-        var pagesRenamed: Int = 0
-        // Whether anything in the COURSE is different yet — a page retitled
-        // counts, the record under `.internal` does not. Decided by what
-        // happened rather than by where the loop stopped: the first page can
-        // be retitled and then fail to move, and the trail is owed for that.
-        var changedTheCourse: Bool = false
-        for index in 0..<plan.renames.count {
-            let rename: UnitWordPageRename = plan.renames[index]
-            do {
-                let retitled: String = PageFrontmatter.settingTitle(in: texts[index], to: rename.to)
-                if retitled != texts[index] {
-                    try retitled.write(to: rename.fromURL, atomically: true, encoding: .utf8)
-                    changedTheCourse = true
-                }
-                try fileManager.moveItem(at: rename.fromURL, to: rename.toURL)
-                pagesRenamed += 1
-                changedTheCourse = true
-            } catch {
-                throw UnitWordRenameProblem(
-                    sentence: UnitWordRenameWording.halfDone(
-                        renamed: pagesRenamed, of: plan.renames.count,
-                        stoppedAt: rename.from, reason: error.localizedDescription
-                    ),
-                    pagesRenamed: pagesRenamed, linksRewritten: 0, changedTheCourse: changedTheCourse
-                )
+        do {
+            try await SpecialFolderRenamer.make(step)
+        } catch let stopped as JournaledStepError {
+            record.stepWasNotMade(stopped)
+            var leftPartWay: Bool = false
+            if case .leftPartWay = stopped {
+                leftPartWay = true
             }
+            throw UnitWordRenameProblem(
+                sentence: stopped.localizedDescription, pagesRenamed: 0, linksRewritten: 0, changedTheCourse: leftPartWay
+            )
+        } catch {
+            record.nothingWasChanged()
+            throw UnitWordRenameProblem(
+                sentence: error.localizedDescription, pagesRenamed: 0, linksRewritten: 0, changedTheCourse: false
+            )
         }
+        course.configuration.finishRecord(plannedSettings, change)
+        record.renameIsWhole()
 
-        // The links. Ours to do — Obsidian only rewrites links when Obsidian
-        // performs the rename. Every page of the course, shared ones
-        // included: a section's index or a shared overview may link at a
-        // class page.
-        var linksRewritten: Int = 0
-        var pagesNotWritten: Int = 0
-        if !plan.linkMap.isEmpty {
-            var oldNames: [String] = []
-            for (oldName, _) in plan.linkMap {
-                oldNames.append(oldName)
-            }
-            for pageURL in SpecialFolderRenamer.markdownPages(in: facts.directoryURL) {
-                guard let text = try? String(contentsOf: pageURL, encoding: .utf8) else {
-                    continue
-                }
-                let here: Int = WikiLinkRewriter.countLinks(to: oldNames, in: text)
-                if here == 0 {
-                    continue
-                }
-                let updated: String = WikiLinkRewriter.rewriting(text, renamedPages: plan.linkMap)
-                if updated == text {
-                    continue
-                }
-                do {
-                    try updated.write(to: pageURL, atomically: true, encoding: .utf8)
-                    linksRewritten += here
-                } catch {
-                    // One unwritable page must not abandon the rest: the pages
-                    // have already moved, so stopping here would leave MORE
-                    // links broken than carrying on does. Counted, and said.
-                    pagesNotWritten += 1
-                    continue
-                }
-            }
-        }
-
-        return UnitWordRenameOutcome(
-            pagesRenamed: pagesRenamed,
-            linksRewritten: linksRewritten,
-            pagesNotWritten: pagesNotWritten,
+        let outcome: UnitWordRenameOutcome = UnitWordRenameOutcome(
+            pagesRenamed: pages.pagesRenamed,
+            linksRewritten: pages.linksRewritten,
             sectionsTouched: plan.sectionsTouched,
             backupURL: backupURL
         )
+        // After the step, from what landed (U4c-7), in today's words.
+        ActivityTrail.note(.unitWordRenamed, renamedLine(courseCode: course.code, plan: plan, outcome: outcome))
+        return outcome
     }
 
-    /// Writes the new word into `course_config.json` and clears the record.
-    /// Last, on purpose: if the moves fail nothing has been written, and the
-    /// course is exactly as it was.
-    @MainActor
-    static func record(_ plan: UnitWordRenamePlan, in course: Course) throws {
-        do {
-            try course.configuration.recordOnDisk({ values in
-                var updated: [String: Any] = values
-                updated["unit_word"] = plan.to
-                return updated
-            }, at: course.configFileURL)
-        } catch {
-            throw UnitWordRenameProblem(
-                sentence: UnitWordRenameWording.settingsNotWritten(
-                    new: plan.to, reason: error.localizedDescription
-                ),
-                pagesRenamed: plan.renames.count, linksRewritten: plan.linksToRewrite, changedTheCourse: true
-            )
+    /// Plans every page change of the rename into `step`, from what is read
+    /// here and nothing read later (#899 U4d-3). Each class page renamed is a
+    /// `move` to its new name and, when its text changes (its title, and any
+    /// link it holds to a renamed page), its new text named at the new name:
+    /// the move carries the edit (`undoJournal.opKinds.wholeOps`). Each other
+    /// page whose links change is a write planned from the bytes read. A page
+    /// that cannot be read for its links is left out, as `SpecialFolderRenamer`'s
+    /// relink leaves one out; a class page that cannot be read refuses the
+    /// whole rename, as `readEveryPage` does.
+    static func planPages(
+        _ plan: UnitWordRenamePlan,
+        facts: UnitWordRenameCourseFacts,
+        into step: JournaledStep
+    ) throws -> UnitWordPlannedPages {
+        var oldNames: [String] = []
+        for (oldName, _) in plan.linkMap {
+            oldNames.append(oldName)
         }
-        clearRenameRecord(courseDirectory: course.directoryURL)
+
+        // 1. Read everything first: each class page that moves, then each
+        //    other page that links at an old name.
+        var movedReads: [Data] = []
+        var movedPlaces: [String] = []
+        for rename in plan.renames {
+            guard let read = try? Data(contentsOf: rename.fromURL), String(data: read, encoding: .utf8) != nil else {
+                throw UnitWordRenameProblem(
+                    sentence: UnitWordRenameWording.problemPageUnreadable(
+                        courseCode: plan.courseCode, sectionNumber: rename.sectionNumber, name: rename.from
+                    ),
+                    pagesRenamed: 0, linksRewritten: 0, changedTheCourse: false
+                )
+            }
+            movedReads.append(read)
+            movedPlaces.append(JournaledStep.key(of: rename.fromURL))
+        }
+        var linkPages: [UnitWordLinkPage] = []
+        if !oldNames.isEmpty {
+            for pageURL in SpecialFolderRenamer.markdownPages(in: facts.directoryURL) {
+                if movedPlaces.contains(JournaledStep.key(of: pageURL)) {
+                    continue
+                }
+                guard let read = try? Data(contentsOf: pageURL), let text = String(data: read, encoding: .utf8) else {
+                    continue
+                }
+                if WikiLinkRewriter.countLinks(to: oldNames, in: text) == 0 {
+                    continue
+                }
+                linkPages.append(UnitWordLinkPage(url: pageURL, read: read, text: text))
+            }
+        }
+        afterThePlanIsRead?()
+
+        // 2. Plan from what was read.
+        var linksRewritten: Int = 0
+        for index in 0..<plan.renames.count {
+            let rename: UnitWordPageRename = plan.renames[index]
+            let read: Data = movedReads[index]
+            let text: String = String(decoding: read, as: UTF8.self)
+            var updated: String = PageFrontmatter.settingTitle(in: text, to: rename.to)
+            if !oldNames.isEmpty {
+                let here: Int = WikiLinkRewriter.countLinks(to: oldNames, in: updated)
+                let relinked: String = WikiLinkRewriter.rewriting(updated, renamedPages: plan.linkMap)
+                if here > 0 && relinked != updated {
+                    linksRewritten += here
+                    updated = relinked
+                }
+            }
+            if !step.move(rename.fromURL, to: rename.toURL) {
+                throw UnitWordRenameProblem(
+                    sentence: UnitWordRenameWording.problemPageUnreadable(
+                        courseCode: plan.courseCode, sectionNumber: rename.sectionNumber, name: rename.from
+                    ),
+                    pagesRenamed: 0, linksRewritten: 0, changedTheCourse: false
+                )
+            }
+            if updated != text {
+                step.write(Data(updated.utf8), to: rename.toURL, plannedFrom: read)
+            }
+        }
+        for page in linkPages {
+            let updated: String = WikiLinkRewriter.rewriting(page.text, renamedPages: plan.linkMap)
+            if updated == page.text {
+                continue
+            }
+            linksRewritten += WikiLinkRewriter.countLinks(to: oldNames, in: page.text)
+            step.write(Data(updated.utf8), to: page.url, plannedFrom: page.read)
+        }
+        return UnitWordPlannedPages(pagesRenamed: plan.renames.count, linksRewritten: linksRewritten)
+    }
+
+    /// The `unitWordRenamed` line for a whole rename, in today's words.
+    static func renamedLine(courseCode: String, plan: UnitWordRenamePlan, outcome: UnitWordRenameOutcome) -> String {
+        return "renamed the word for a unit in " + courseCode + " from " + plan.from + " to " + plan.to
+            + " (" + String(outcome.pagesRenamed) + " class pages renamed, "
+            + String(outcome.linksRewritten) + " links updated, backup "
+            + outcome.backupURL.lastPathComponent + ")"
     }
 
     // MARK: - The whole thing, on the main actor
@@ -366,14 +444,14 @@ nonisolated enum UnitWordRenamer {
         if course.isKeptForReference {
             throw ReferenceCourseIsFrozen(displayCode: course.displayCode)
         }
-        let texts: [String] = try readEveryPage(of: plan)
+        _ = try readEveryPage(of: plan)
         if let problem = plan.problems.first {
             throw UnitWordRenameProblem(sentence: problem, pagesRenamed: 0, linksRewritten: 0, changedTheCourse: false)
         }
         let backupURL: URL = try await CourseArchiver.backUpCourse(
             course, coursesDirectoryURL: coursesDirectoryURL, for: .beforeAnAction
         )
-        return try carryOut(plan, texts: texts, facts: facts(for: course), backupURL: backupURL)
+        return try await carryOut(plan, in: course, backupURL: backupURL)
     }
 
     @MainActor
@@ -727,5 +805,124 @@ nonisolated struct UnitWordRenameProblem: LocalizedError, Sendable {
         self.pagesRenamed = pagesRenamed
         self.linksRewritten = linksRewritten
         self.changedTheCourse = changedTheCourse
+    }
+}
+
+/// What `UnitWordRenamer.planPages` planned into the step: the counts the
+/// trail line and the sentence report once the step is made.
+nonisolated struct UnitWordPlannedPages: Sendable {
+
+    // MARK: - Stored properties
+
+    let pagesRenamed: Int
+    let linksRewritten: Int
+
+    // MARK: - Initializer
+
+    init(pagesRenamed: Int, linksRewritten: Int) {
+        self.pagesRenamed = pagesRenamed
+        self.linksRewritten = linksRewritten
+    }
+}
+
+/// A page that is not renamed but links at a renamed one, as it was read:
+/// its bytes are the step's `before` for it.
+nonisolated struct UnitWordLinkPage {
+
+    // MARK: - Stored properties
+
+    let url: URL
+    let read: Data
+    let text: String
+
+    // MARK: - Initializer
+
+    init(url: URL, read: Data, text: String) {
+        self.url = url
+        self.read = read
+        self.text = text
+    }
+}
+
+/// The unit-word rename's record, claimed as `RenameRecordClaim` claims a
+/// folder rename's (#899 U4d-3): the record exists only while the rename
+/// that wrote it is unfinished, and nothing clears a record another run
+/// wrote. The record is one file per course, so this reads what was there
+/// before writing its own, and on every exit leaves the file as the rule
+/// says:
+///
+/// - refused with nothing changed (`nothingWasChanged`): the earlier record
+///   put back byte for byte, or no record when there was none;
+/// - stopped part way or killed (`stepWasNotMade` with `.leftPartWay` or
+///   `.stoppedByATest`, as a process that died): this run's record kept, so
+///   the next time the sheet opens `interruptedRenameTarget` judges it
+///   against the disk, as it always has;
+/// - whole (`renameIsWhole`): cleared, since the step set `unit_word` and an
+///   earlier record of this course's word is stale from then on (its `from`
+///   is no longer the course's word).
+///
+/// U7 drops the record altogether (`waitsFor: U7`).
+nonisolated struct UnitWordRenameRecordClaim {
+
+    // MARK: - Stored properties
+
+    let oldWord: String
+    let newWord: String
+    let courseDirectory: URL
+    let marker: URL
+
+    /// The record on disk before this run wrote anything, if any.
+    let earlierRecord: Data?
+
+    /// Whether the record on disk is this run's own.
+    private(set) var thisRunWroteTheRecord: Bool = false
+
+    // MARK: - Initializer
+
+    /// Read once, before the record is written.
+    init(from oldWord: String, to newWord: String, courseDirectory: URL) {
+        self.oldWord = oldWord
+        self.newWord = newWord
+        self.courseDirectory = courseDirectory
+        self.marker = UnitWordRenamer.renameMarkerURL(courseDirectory: courseDirectory)
+        self.earlierRecord = try? Data(contentsOf: marker)
+    }
+
+    // MARK: - Functions
+
+    /// Written BEFORE the step is made. Throws when it cannot be written.
+    mutating func renameIsStarting() throws {
+        try UnitWordRenamer.recordRenameStarting(from: oldWord, to: newWord, courseDirectory: courseDirectory)
+        thisRunWroteTheRecord = true
+    }
+
+    /// The step was not made: kept when it stopped part way or was killed,
+    /// otherwise nothing was changed.
+    mutating func stepWasNotMade(_ stopped: JournaledStepError) {
+        switch stopped {
+        case .leftPartWay, .stoppedByATest:
+            return
+        default:
+            nothingWasChanged()
+        }
+    }
+
+    /// Refused with nothing changed: the record as it was before this run.
+    mutating func nothingWasChanged() {
+        if !thisRunWroteTheRecord {
+            return
+        }
+        thisRunWroteTheRecord = false
+        if let earlierRecord {
+            try? earlierRecord.write(to: marker, options: [.atomic])
+            return
+        }
+        UnitWordRenamer.clearRenameRecord(courseDirectory: courseDirectory)
+    }
+
+    /// The step is made, so this rename is whole.
+    mutating func renameIsWhole() {
+        thisRunWroteTheRecord = false
+        UnitWordRenamer.clearRenameRecord(courseDirectory: courseDirectory)
     }
 }

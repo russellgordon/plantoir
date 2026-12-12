@@ -864,7 +864,7 @@
       "final": {"p1": null, "p2": "e1a799983d5bdf234689bb042ed2bb39633a71f79930aff006bdec24dc0ba712", "p3": "1163d98ddd2ee3a86f580921392d37e6f08d32bbd3cfd9016141535868ecbe0c", "p4": "7aa02bdedca1f66255fbac672555079e4eaf79e79accfbe35724fa7e499c09da", "p5": "191d430b59e1d11165de9ac7a1b85cb95ce7665ade8d891d2498c87a23c9a69b", "p6": "1d885cec3fc46dbcc113e8a78427f9afe2bcb30804c96f74dda292c8d191fe34", "p7": "e063a28c9708626812045524fb2f553f7e72ea648627b18c594f13bc80b92fd4", "p8": null}
     }
   ],
-  "actionNote": "U3: the daily page actions' traces, made from contracts/undo-action-steps.json, where the Mac records each action's step from the real action code (UndoActionStepsTests; never typed by hand). Each starts in an empty working folder with an empty list, every file the step names written from its `before` (none when null). An `action` call makes the named recorded step through the door (the mac's JournaledWrite.perform with an UndoStepDraft: each file's before and after, its ops worked out by the door's own rule, editLine where the lines reproduce the change and writeFile otherwise, in the order recorded, then the step's recompute ops) and must come to `expect` with the op kinds `ops` in that order. Hand edits name a file by `path`; a refused undo or redo names the first file in the way by `path`. A step recorded with `moves` (U3b, the rollover) also writes each moved file's `content` at its `from` first, and its action is made through the door that takes every kind (the mac's JournaledWrite.perform(ops:)): the files' ops as above, then one `move` per moved file (`moveApart` when it standsApart), then the recompute ops; its moved places are hashed in `afterUndoingAll` and `final` too. A step recorded with `members` (U4a, Course Settings) has each file they name made as those editJSON ops, in the order recorded, instead of the door's rule (the member moved by the member rule's bytes, undo-json-cases.json -> editJSONCases); one recorded with `trees` (U4a, Add folder) also makes each folder as one `createTree` (its listing and every file's bytes in the list), after the moves; a folder is hashed as its listing's SHA-256 in `afterUndoingAll` and `final`, and only a `deletePage` hand edit changes one. A step recorded with `folderMoves` (U4b2-11, Rename folder) moves each folder whole, as one `move` carrying the folder's `listingSha` (its listing as recorded: the folders inside and every file's bytes), first in the step, and names each page the move carries at the folder's NEW place, its before the text at the old one (opKinds.wholeOps): its trace writes each folder's listing at its `from` first (every file in `files` there, by its path inside), never a carried page's before at its new place, and its action is made through the door that takes every kind: one `move` per folder (`from`, `to`, `listingSha`), then the files' ops as above, then the recompute ops; each folder is hashed in `afterUndoingAll` and `final` at both places as its listing's SHA-256 (null: no folder there), and every page of its listing at both places too; a hand edit names a page where it is at that moment, and a `deletePage` never takes the last page out of a moved folder. A `deploy` call writes `text` at `path` (a new marker in the place a rollover's marker left) and nothing to the list; an undo or redo whose `leftApart` is given must name exactly those places as left apart (none when it is absent). Undo and Redo re-derive a recompute op as the app does (a front page whose course has no settings is left alone). `afterUndoingAll` and `final` are keyed by path. Everything else as `note` says.",
+  "actionNote": "U3: the daily page actions' traces, made from contracts/undo-action-steps.json, where the Mac records each action's step from the real action code (UndoActionStepsTests; never typed by hand). Each starts in an empty working folder with an empty list, every file the step names written from its `before` (none when null). An `action` call makes the named recorded step through the door (the mac's JournaledWrite.perform with an UndoStepDraft: each file's before and after, its ops worked out by the door's own rule, editLine where the lines reproduce the change and writeFile otherwise, in the order recorded, then the step's recompute ops) and must come to `expect` with the op kinds `ops` in that order. Hand edits name a file by `path`; a refused undo or redo names the first file in the way by `path`. A step recorded with `moves` (U3b, the rollover) also writes each moved file's `content` at its `from` first, and its action is made through the door that takes every kind (the mac's JournaledWrite.perform(ops:)): the files' ops as above, then one `move` per moved file (`moveApart` when it standsApart), then the recompute ops; its moved places are hashed in `afterUndoingAll` and `final` too. A step recorded with `members` (U4a, Course Settings) has each file they name made as those editJSON ops, in the order recorded, instead of the door's rule (the member moved by the member rule's bytes, undo-json-cases.json -> editJSONCases); one recorded with `trees` (U4a, Add folder) also makes each folder as one `createTree` (its listing and every file's bytes in the list), after the moves; a folder is hashed as its listing's SHA-256 in `afterUndoingAll` and `final`, and only a `deletePage` hand edit changes one. A step recorded with `folderMoves` (U4b2-11, Rename folder) moves each folder whole, as one `move` carrying the folder's `listingSha` (its listing as recorded: the folders inside and every file's bytes), first in the step, and names each page the move carries at the folder's NEW place, its before the text at the old one (opKinds.wholeOps): its trace writes each folder's listing at its `from` first (every file in `files` there, by its path inside), never a carried page's before at its new place, and its action is made through the door that takes every kind: one `move` per folder (`from`, `to`, `listingSha`), then the files' ops as above, then the recompute ops; each folder is hashed in `afterUndoingAll` and `final` at both places as its listing's SHA-256 (null: no folder there), and every page of its listing at both places too; a hand edit names a page where it is at that moment, and a `deletePage` never takes the last page out of a moved folder. A step recorded with `moves` in which a file's move (not standing apart) has its `to` among the step's changed files (U4d-3, the unit-word rename: a class page moved to its new name and its new text named there) lays that page only at the move's `from` (never its before at the new place) and makes that move FIRST, then the files' ops (the change named at the move's `to`, its before the moved text), then any other move, then the recompute ops, planned forward as one step (opKinds.wholeOps: the same order serves a folder move and a file move alike). A `deploy` call writes `text` at `path` (a new marker in the place a rollover's marker left) and nothing to the list; an undo or redo whose `leftApart` is given must name exactly those places as left apart (none when it is absent). Undo and Redo re-derive a recompute op as the app does (a front page whose course has no settings is left alone). `afterUndoingAll` and `final` are keyed by path. Everything else as `note` says.",
   "actionTraces": [
     {
       "name": "action-001",
@@ -5444,6 +5444,126 @@
       ],
       "afterUndoingAll": {"courses/ICS3U/Concepts/Loops.md": "86548b15054f9fc4137cdf75a240c4b73f35590cdda57cb4f915ad6f2c69ffcd", "courses/ICS3U/course_config.json": "7b3812e88cc1b63fb03a4a42fbbd8aeefe503542f4ef2432b1b7fa248ed87b4d", "courses/ICS3U/section2": null},
       "final": {"courses/ICS3U/Concepts/Loops.md": "f4b162e5771a664e8ae7570f955bc2e6e6645e417eb6ed44a7784f8457caa183", "courses/ICS3U/course_config.json": "f6ccd5ab7dd5d1c15c1530ca1d3b7dc419474ccb3de02f9f0fc6c8e59f7eb757", "courses/ICS3U/section2": "ceabe6c60a3712e21a9f605afc721fa64399feea23597a095a8328d15b75b8b4"}
+    },
+    {
+      "name": "action-241",
+      "step": "renameUnitWord",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "renameUnitWord", "expect": "applied", "seq": 1, "ops": ["move", "editLine", "writeFile", "editJSON"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Module 1, Day 1.md": null, "courses/ICS3U/Concepts/Loops.md": "fa711d32a3fcc212943bb55dfbad668b6730e8b58322a671e629effb5853f2aa", "courses/ICS3U/course_config.json": "266ce11b1155293fea398f98a29cbdea892948f5911b9d2cb0456a62a6ce65fb", "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md": "822c8b70e4d26abf2ea9332cd8ac41c93970bfa493c7cb9adf9ef49164b81d13"},
+      "final": {"courses/ICS3U/section1/All Classes/Module 1, Day 1.md": "63d6070592a2b3a354186932b9b7cfd566c4b3efddef8f0317b495fd908f9093", "courses/ICS3U/Concepts/Loops.md": "0f31b914861da895eb49932646e0caa46b1485413d348140d8bd7b6122bd9aac", "courses/ICS3U/course_config.json": "8b933a3db9738c36dadc27978d0e5d7650ca89aa774fc3098f8674e1d5260fb6", "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md": null}
+    },
+    {
+      "name": "action-242",
+      "step": "renameUnitWord",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "renameUnitWord", "expect": "applied", "seq": 1, "ops": ["move", "editLine", "writeFile", "editJSON"], "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/ICS3U/course_config.json", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/ICS3U/course_config.json", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "changedSince", "path": "courses/ICS3U/course_config.json", "others": 0, "clearedTheList": true, "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Module 1, Day 1.md": "63d6070592a2b3a354186932b9b7cfd566c4b3efddef8f0317b495fd908f9093", "courses/ICS3U/Concepts/Loops.md": "0f31b914861da895eb49932646e0caa46b1485413d348140d8bd7b6122bd9aac", "courses/ICS3U/course_config.json": "6d2cc1584981b3e2943aa4efe4ff8a37be6b582df8c64a06c255ad108c0477f5", "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md": null},
+      "final": {"courses/ICS3U/section1/All Classes/Module 1, Day 1.md": "63d6070592a2b3a354186932b9b7cfd566c4b3efddef8f0317b495fd908f9093", "courses/ICS3U/Concepts/Loops.md": "0f31b914861da895eb49932646e0caa46b1485413d348140d8bd7b6122bd9aac", "courses/ICS3U/course_config.json": "6d2cc1584981b3e2943aa4efe4ff8a37be6b582df8c64a06c255ad108c0477f5", "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md": null}
+    },
+    {
+      "name": "action-243",
+      "step": "renameUnitWord",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "renameUnitWord", "expect": "applied", "seq": 1, "ops": ["move", "editLine", "writeFile", "editJSON"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "handEdit", "kind": "body", "path": "courses/ICS3U/course_config.json", "head": null, "redo": 1},
+        {"call": "redo", "expect": "changedSince", "path": "courses/ICS3U/course_config.json", "others": 0, "droppedTheRedo": true, "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null},
+        {"call": "note", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Module 1, Day 1.md": null, "courses/ICS3U/Concepts/Loops.md": "fa711d32a3fcc212943bb55dfbad668b6730e8b58322a671e629effb5853f2aa", "courses/ICS3U/course_config.json": "82ea2acaab35967b6c62b6439cf25b65f8aaa7ed08b07593004ab3f446c41464", "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md": "822c8b70e4d26abf2ea9332cd8ac41c93970bfa493c7cb9adf9ef49164b81d13"},
+      "final": {"courses/ICS3U/section1/All Classes/Module 1, Day 1.md": null, "courses/ICS3U/Concepts/Loops.md": "fa711d32a3fcc212943bb55dfbad668b6730e8b58322a671e629effb5853f2aa", "courses/ICS3U/course_config.json": "82ea2acaab35967b6c62b6439cf25b65f8aaa7ed08b07593004ab3f446c41464", "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md": "822c8b70e4d26abf2ea9332cd8ac41c93970bfa493c7cb9adf9ef49164b81d13"}
+    },
+    {
+      "name": "action-244",
+      "step": "renameUnitWord",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "renameUnitWord", "expect": "applied", "seq": 1, "ops": ["move", "editLine", "writeFile", "editJSON"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "handEdit", "kind": "otherKey", "path": "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "changedSince", "path": "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md", "others": 1, "droppedTheRedo": true, "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Module 1, Day 1.md": null, "courses/ICS3U/Concepts/Loops.md": "fa711d32a3fcc212943bb55dfbad668b6730e8b58322a671e629effb5853f2aa", "courses/ICS3U/course_config.json": "266ce11b1155293fea398f98a29cbdea892948f5911b9d2cb0456a62a6ce65fb", "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md": "49598fd22bd7999d0145feaa4567e0d8625b87c63ac053c9bfb8d346a056022c"},
+      "final": {"courses/ICS3U/section1/All Classes/Module 1, Day 1.md": null, "courses/ICS3U/Concepts/Loops.md": "fa711d32a3fcc212943bb55dfbad668b6730e8b58322a671e629effb5853f2aa", "courses/ICS3U/course_config.json": "266ce11b1155293fea398f98a29cbdea892948f5911b9d2cb0456a62a6ce65fb", "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md": "49598fd22bd7999d0145feaa4567e0d8625b87c63ac053c9bfb8d346a056022c"}
+    },
+    {
+      "name": "action-245",
+      "step": "renameUnitWord",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "renameUnitWord", "expect": "applied", "seq": 1, "ops": ["move", "editLine", "writeFile", "editJSON"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Module 1, Day 1.md": null, "courses/ICS3U/Concepts/Loops.md": "fa711d32a3fcc212943bb55dfbad668b6730e8b58322a671e629effb5853f2aa", "courses/ICS3U/course_config.json": "266ce11b1155293fea398f98a29cbdea892948f5911b9d2cb0456a62a6ce65fb", "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md": "822c8b70e4d26abf2ea9332cd8ac41c93970bfa493c7cb9adf9ef49164b81d13"},
+      "final": {"courses/ICS3U/section1/All Classes/Module 1, Day 1.md": "63d6070592a2b3a354186932b9b7cfd566c4b3efddef8f0317b495fd908f9093", "courses/ICS3U/Concepts/Loops.md": "0f31b914861da895eb49932646e0caa46b1485413d348140d8bd7b6122bd9aac", "courses/ICS3U/course_config.json": "8b933a3db9738c36dadc27978d0e5d7650ca89aa774fc3098f8674e1d5260fb6", "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md": null}
+    },
+    {
+      "name": "action-246",
+      "step": "renameUnitWord",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "renameUnitWord", "expect": "applied", "seq": 1, "ops": ["move", "editLine", "writeFile", "editJSON"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Module 1, Day 1.md": null, "courses/ICS3U/Concepts/Loops.md": "fa711d32a3fcc212943bb55dfbad668b6730e8b58322a671e629effb5853f2aa", "courses/ICS3U/course_config.json": "266ce11b1155293fea398f98a29cbdea892948f5911b9d2cb0456a62a6ce65fb", "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md": "822c8b70e4d26abf2ea9332cd8ac41c93970bfa493c7cb9adf9ef49164b81d13"},
+      "final": {"courses/ICS3U/section1/All Classes/Module 1, Day 1.md": "63d6070592a2b3a354186932b9b7cfd566c4b3efddef8f0317b495fd908f9093", "courses/ICS3U/Concepts/Loops.md": "0f31b914861da895eb49932646e0caa46b1485413d348140d8bd7b6122bd9aac", "courses/ICS3U/course_config.json": "8b933a3db9738c36dadc27978d0e5d7650ca89aa774fc3098f8674e1d5260fb6", "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md": null}
     }
   ]
 }

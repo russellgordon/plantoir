@@ -229,7 +229,7 @@ struct UnitWordRenameSheet: View {
         // 1. Planned again with the real word — the survey on screen was made
         //    when the sheet opened, and Obsidian may be open — and every page
         //    read, both off the main actor. Nothing has changed yet.
-        let planned: Result<(UnitWordRenamePlan, [String]), Error> = await Task.detached(priority: .userInitiated) {
+        let planned: Result<UnitWordRenamePlan, Error> = await Task.detached(priority: .userInitiated) {
             let freshPlan: UnitWordRenamePlan = UnitWordRenamer.plan(from: oldWord, to: newWord, facts: facts)
             if let refusal = freshPlan.problems.first {
                 return .failure(UnitWordRenameProblem(
@@ -237,17 +237,16 @@ struct UnitWordRenameSheet: View {
                 ))
             }
             do {
-                return .success((freshPlan, try UnitWordRenamer.readEveryPage(of: freshPlan)))
+                _ = try UnitWordRenamer.readEveryPage(of: freshPlan)
+                return .success(freshPlan)
             } catch {
                 return .failure(error)
             }
         }.value
         let freshPlan: UnitWordRenamePlan
-        let texts: [String]
         switch planned {
-        case .success(let pair):
-            freshPlan = pair.0
-            texts = pair.1
+        case .success(let plan):
+            freshPlan = plan
         case .failure(let error):
             failure = error.localizedDescription
             return
@@ -265,27 +264,17 @@ struct UnitWordRenameSheet: View {
             return
         }
 
-        // 3. The work, off the main actor.
-        let carried: Result<UnitWordRenameOutcome, Error> = await Task.detached(priority: .userInitiated) {
-            do {
-                return .success(try UnitWordRenamer.carryOut(
-                    freshPlan, texts: texts, facts: facts, backupURL: backupURL
-                ))
-            } catch {
-                return .failure(error)
-            }
-        }.value
+        // 3. The work: ONE step, the pages and the word together (#899
+        //    U4d-3). The pages are planned and the step is made off the main
+        //    actor; the trail line is written after the step, by the renamer.
         let outcome: UnitWordRenameOutcome
-        switch carried {
-        case .success(let done):
-            outcome = done
-        case .failure(let error):
+        do {
+            outcome = try await UnitWordRenamer.carryOut(freshPlan, in: course, backupURL: backupURL)
+        } catch {
             let sentence: String = error.localizedDescription
-            // A rename that touched the course and stopped is the one outcome
-            // the trail exists for: from here the course has two words in it.
-            // Owed whenever anything on disk changed, which is not the same as
-            // whether a page was counted — the first page can be retitled and
-            // then fail to move.
+            // A step the door left part way is the one outcome the trail
+            // exists for here: from then on the course may have two words in
+            // it. A refused step changed nothing.
             var changedTheCourse: Bool = false
             var renamedSoFar: Int = 0
             if let problem = error as? UnitWordRenameProblem {
@@ -309,32 +298,6 @@ struct UnitWordRenameSheet: View {
             return
         }
 
-        // 4. The settings, on the main actor: the model is observable.
-        do {
-            try UnitWordRenamer.record(freshPlan, in: course)
-        } catch {
-            ActivityTrail.note(
-                .unitWordRenamed,
-                "renamed the word for a unit in " + course.code + " from " + oldWord + " to " + newWord
-                + " (" + String(outcome.pagesRenamed) + " class pages, " + String(outcome.linksRewritten)
-                + " links, backup " + outcome.backupURL.lastPathComponent
-                + ") but could not write it to this course's settings — " + error.localizedDescription
-            )
-            failure = error.localizedDescription
-            survey = nil
-            await lookOverTheCourse()
-            failure = error.localizedDescription
-            return
-        }
-
-        var line: String = "renamed the word for a unit in " + course.code + " from " + oldWord + " to " + newWord
-            + " (" + String(outcome.pagesRenamed) + " class pages renamed, "
-            + String(outcome.linksRewritten) + " links updated, backup "
-            + outcome.backupURL.lastPathComponent + ")"
-        if outcome.pagesNotWritten > 0 {
-            line += " — " + String(outcome.pagesNotWritten) + " pages could not be written, so their links still use the old names"
-        }
-        ActivityTrail.note(.unitWordRenamed, line)
         let sentence: String = UnitWordRenameWording.doneSentence(
             from: oldWord, to: newWord, pages: outcome.pagesRenamed,
             links: outcome.linksRewritten, pagesNotWritten: outcome.pagesNotWritten

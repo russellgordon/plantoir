@@ -141,7 +141,6 @@ final class UnitWordRenamerTests: XCTestCase {
 
         let plan: UnitWordRenamePlan = UnitWordRenamer.plan(from: "Unit", to: "Module", in: course)
         let outcome: UnitWordRenameOutcome = try await UnitWordRenamer.rename(plan, in: course, coursesDirectoryURL: root)
-        try UnitWordRenamer.record(plan, in: course)
 
         XCTAssertEqual(outcome.pagesRenamed, 3)
         XCTAssertEqual(outcome.linksRewritten, 4)
@@ -192,10 +191,8 @@ final class UnitWordRenamerTests: XCTestCase {
 
         let there: UnitWordRenamePlan = UnitWordRenamer.plan(from: "Unit", to: "Module", in: course)
         try await UnitWordRenamer.rename(there, in: course, coursesDirectoryURL: root)
-        try UnitWordRenamer.record(there, in: course)
         let back: UnitWordRenamePlan = UnitWordRenamer.plan(from: "Module", to: "Unit", in: course)
         let outcome: UnitWordRenameOutcome = try await UnitWordRenamer.rename(back, in: course, coursesDirectoryURL: root)
-        try UnitWordRenamer.record(back, in: course)
 
         XCTAssertEqual(outcome.pagesRenamed, 3)
         XCTAssertTrue(exists("section1/All Classes/Unit 1, Day 1.md", in: course))
@@ -211,7 +208,6 @@ final class UnitWordRenamerTests: XCTestCase {
         XCTAssertTrue(plan.canProceed, plan.problems.joined(separator: " "))
         XCTAssertEqual(plan.renames.count, 3)
         let outcome: UnitWordRenameOutcome = try await UnitWordRenamer.rename(plan, in: course, coursesDirectoryURL: root)
-        try UnitWordRenamer.record(plan, in: course)
         XCTAssertEqual(outcome.pagesRenamed, 3)
 
         let listed: [URL] = try FileManager.default.contentsOfDirectory(
@@ -278,69 +274,73 @@ final class UnitWordRenamerTests: XCTestCase {
         ))
     }
 
-    /// The trail is owed whenever the course changed, and the first page
-    /// can be retitled and then fail to move — so the problem says which.
-    func testAFirstPageRetitledAndThenNotMovedReportsTheCourseAsChanged() throws {
+    /// Something appears at a page's new name after the plan was made (a
+    /// folder, here): the step is refused whole (#899 U4d-3), so no page is
+    /// retitled or moved, the settings keep the old word, and the problem
+    /// says the course did not change.
+    func testSomethingAtANewNameAfterThePlanChangesNothing() async throws {
         let (course, root) = try makeCourse()
         defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
         let plan: UnitWordRenamePlan = UnitWordRenamer.plan(from: "Unit", to: "Module", in: course)
-        let texts: [String] = try UnitWordRenamer.readEveryPage(of: plan)
-        // Something appears at the first destination AFTER the plan was made
-        // — a folder, so the retitle (written to the source) succeeds and
-        // the move onto it fails.
         let first: UnitWordPageRename = plan.renames[0]
         try FileManager.default.createDirectory(at: first.toURL, withIntermediateDirectories: false)
-        XCTAssertThrowsError(try UnitWordRenamer.carryOut(
-            plan, texts: texts, facts: UnitWordRenamer.facts(for: course), backupURL: root
-        )) { error in
+        do {
+            try await UnitWordRenamer.carryOut(plan, in: course, backupURL: root)
+            XCTFail("a rename onto a folder in the way went ahead")
+        } catch {
             let problem: UnitWordRenameProblem? = error as? UnitWordRenameProblem
             XCTAssertEqual(problem?.pagesRenamed, 0)
-            XCTAssertEqual(problem?.changedTheCourse, true, "The page was retitled, so the course changed")
-            XCTAssertTrue(problem?.sentence.hasPrefix("Plantoir renamed 0 of 3 class pages") == true, problem?.sentence ?? "")
+            XCTAssertEqual(problem?.changedTheCourse, false, "a refused step changes nothing")
         }
-        let retitled: String = try XCTUnwrap(try? String(contentsOf: first.fromURL, encoding: .utf8))
-        XCTAssertTrue(retitled.hasPrefix("---\ntitle: Module 1, Day 1\n"), "Retitled in place, under its old name — harmless, and finished by the next run")
+        let page: String = try XCTUnwrap(try? String(contentsOf: first.fromURL, encoding: .utf8))
+        XCTAssertTrue(page.hasPrefix("---\ntitle: Unit 1, Day 1\n"), "the page was retitled by a step that did not land")
+        XCTAssertTrue(exists("section2/All Classes/Unit 2, Day 1.md", in: course))
+        XCTAssertEqual(course.configuration.unitWord, "Unit")
     }
 
-    /// And when nothing at all could be written, the course did NOT change,
-    /// whatever the loop's position — the flag follows what happened.
-    func testAFailedRetitleReportsTheCourseAsUnchanged() throws {
+    /// A folder the step cannot write in: refused whole, and the course did
+    /// NOT change.
+    func testAFolderThatCannotBeWrittenRefusesTheWholeRename() async throws {
         let (course, root) = try makeCourse()
         defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
         let plan: UnitWordRenamePlan = UnitWordRenamer.plan(from: "Unit", to: "Module", in: course)
-        let texts: [String] = try UnitWordRenamer.readEveryPage(of: plan)
         let folder: URL = course.directoryURL.appendingPathComponent("section1/All Classes")
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
-        XCTAssertThrowsError(try UnitWordRenamer.carryOut(
-            plan, texts: texts, facts: UnitWordRenamer.facts(for: course), backupURL: root
-        )) { error in
+        do {
+            try await UnitWordRenamer.carryOut(plan, in: course, backupURL: root)
+            XCTFail("a rename in a folder that cannot be written went ahead")
+        } catch {
             let problem: UnitWordRenameProblem? = error as? UnitWordRenameProblem
             XCTAssertEqual(problem?.pagesRenamed, 0)
             XCTAssertEqual(problem?.changedTheCourse, false)
         }
+        XCTAssertTrue(exists("section1/All Classes/Unit 1, Day 1.md", in: course))
+        XCTAssertTrue(exists("section2/All Classes/Unit 2, Day 1.md", in: course))
+        XCTAssertEqual(course.configuration.unitWord, "Unit")
     }
 
-    /// A page whose links cannot be written back is counted and said, not
-    /// silently dropped from the number the teacher was shown.
-    func testALinkPageThatCannotBeWrittenIsCountedAndSaid() throws {
+    /// A page whose links cannot be written back: the step is refused whole
+    /// (#899 U4d-3, as `SpecialFolderRenamer`'s relink is since U4b), so no
+    /// page moves and no link is left pointing at a name that is gone.
+    func testALinkPageThatCannotBeWrittenRefusesTheWholeRename() async throws {
         let (course, root) = try makeCourse()
         defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
         let plan: UnitWordRenamePlan = UnitWordRenamer.plan(from: "Unit", to: "Module", in: course)
-        let texts: [String] = try UnitWordRenamer.readEveryPage(of: plan)
         let shared: URL = course.directoryURL.appendingPathComponent("Concepts")
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: shared.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: shared.path) }
-        let outcome: UnitWordRenameOutcome = try UnitWordRenamer.carryOut(
-            plan, texts: texts, facts: UnitWordRenamer.facts(for: course), backupURL: root
-        )
-        XCTAssertEqual(outcome.pagesRenamed, 3)
-        XCTAssertEqual(outcome.linksRewritten, 3, "The three on the index; the one on the shared page could not be written")
-        XCTAssertEqual(outcome.pagesNotWritten, 1)
-        let sentence: String = UnitWordRenameWording.doneSentence(
-            from: "Unit", to: "Module", pages: 3, links: 3, pagesNotWritten: 1
-        )
-        XCTAssertTrue(sentence.contains(UnitWordRenameWording.doneLinksNotWritten(pages: 1)), sentence)
+        do {
+            try await UnitWordRenamer.carryOut(plan, in: course, backupURL: root)
+            XCTFail("a rename whose link page cannot be written went ahead")
+        } catch {
+            let problem: UnitWordRenameProblem? = error as? UnitWordRenameProblem
+            XCTAssertEqual(problem?.changedTheCourse, false)
+        }
+        XCTAssertTrue(exists("section1/All Classes/Unit 1, Day 1.md", in: course))
+        let index: String = try XCTUnwrap(text(of: "section1/All Classes/index.md", in: course))
+        XCTAssertTrue(index.contains("[[Unit 1, Day 1|the first day]]"), index)
+        XCTAssertEqual(course.configuration.unitWord, "Unit")
     }
 
     /// Finishing a rename that stopped during its link pass moves nothing
@@ -362,7 +362,6 @@ final class UnitWordRenamerTests: XCTestCase {
         XCTAssertTrue(plan.renames.isEmpty)
         XCTAssertEqual(plan.linksToRewrite, 4)
         let outcome: UnitWordRenameOutcome = try await UnitWordRenamer.rename(plan, in: course, coursesDirectoryURL: root)
-        try UnitWordRenamer.record(plan, in: course)
         XCTAssertEqual(outcome.pagesRenamed, 0)
         XCTAssertEqual(outcome.linksRewritten, 4)
         let sentence: String = UnitWordRenameWording.doneSentence(from: "Unit", to: "Module", pages: 0, links: 4)
@@ -497,7 +496,6 @@ final class UnitWordRenamerTests: XCTestCase {
         XCTAssertTrue(plan.canProceed)
         XCTAssertEqual(plan.renames.count, 0)
         let outcome: UnitWordRenameOutcome = try await UnitWordRenamer.rename(plan, in: course, coursesDirectoryURL: root)
-        try UnitWordRenamer.record(plan, in: course)
         XCTAssertEqual(outcome.pagesRenamed, 0)
         XCTAssertEqual(course.configuration.unitWord, "Module")
         XCTAssertEqual(
@@ -530,7 +528,6 @@ final class UnitWordRenamerTests: XCTestCase {
         XCTAssertEqual(plan.linksToRewrite, 4)
 
         let outcome: UnitWordRenameOutcome = try await UnitWordRenamer.rename(plan, in: course, coursesDirectoryURL: root)
-        try UnitWordRenamer.record(plan, in: course)
         XCTAssertEqual(outcome.pagesRenamed, 2)
         XCTAssertEqual(outcome.linksRewritten, 4)
         let index: String = try XCTUnwrap(text(of: "section1/All Classes/index.md", in: course))

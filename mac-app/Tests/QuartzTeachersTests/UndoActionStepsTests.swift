@@ -200,9 +200,15 @@ final class UndoActionStepsTests: XCTestCase {
         }
         var files: [(path: String, before: Data?, after: Data?)] = []
         for path in paths {
+            var placeBefore: String = UndoActionStepsTests.placeBeforeTheMoves(of: path, folderMoves: folderMoves)
+            // A page carried by its own file's move (U4d-3) was at the
+            // move's `from`.
+            for moved in moves where !moved.standsApart && UndoOp.partInside(moved.to, of: path) == "" {
+                placeBefore = moved.from
+            }
             files.append((
                 path: path,
-                before: before[UndoActionStepsTests.placeBeforeTheMoves(of: path, folderMoves: folderMoves)],
+                before: before[placeBefore],
                 after: UndoItem.read(at: root.appendingPathComponent(path)).data
             ))
         }
@@ -536,6 +542,9 @@ final class UndoActionStepsTests: XCTestCase {
         // settings.
         recorded.append(contentsOf: try await recordTheAddSectionActions())
 
+        // U4d-3: the unit-word rename, one step of moves, pages and the word.
+        recorded.append(contentsOf: try await recordTheUnitWordRenameActions())
+
         return recorded
     }
 
@@ -564,7 +573,7 @@ final class UndoActionStepsTests: XCTestCase {
     /// `undo-action-steps.json` (written from here, never by hand).
     func testEveryDailyActionIsOneStepThroughTheDoor() async throws {
         let recorded: [Recorded] = try await recordEveryAction()
-        XCTAssertEqual(recorded.count, 40)
+        XCTAssertEqual(recorded.count, 41)
         let expectedMakers: [String: String] = [
             "publishPages": "menu", "hidePages": "builtInAssistant:", "publishPagesAWholeUnit": "menu",
             "publishClassForADate": "builtInAssistant:", "addNextClass": "builtInAssistant:",
@@ -577,6 +586,7 @@ final class UndoActionStepsTests: XCTestCase {
             "notTodayOnTheFrontPage": "sheet", "answerTheLinksChecklist": "sheet", "keepClassesDatedLater": "sheet",
             "rollOverOntoANewWebsite": "menu", "rollOverKeepingTheWebsite": "builtInAssistant:",
             "saveCourseSettings": "sheet", "addFolder": "sheet", "copyAPage": "sheet", "addSection": "sheet", "setSchoolYear": "sheet",
+            "renameUnitWord": "sheet",
             "renameFolder": "sheet", "renameFolderPerSection": "sheet",
             "newCourse": "wizard", "installExampleCourse": "wizard",
             "newReferenceGroup": "menu", "renameReferenceGroup": "menu", "moveToReferenceGroup": "menu",
@@ -1534,12 +1544,21 @@ final class UndoActionStepsTests: XCTestCase {
                     folders: moved["folders"] as? [String] ?? [], files: files
                 ))
             }
+            // U4d-3: a page its own file's move carries is named at the
+            // move's `to` and laid only at its `from`.
+            var fileMovesTo: [String] = []
+            for moved in step["moves"] as? [[String: Any]] ?? [] where moved["standsApart"] as? Bool != true {
+                fileMovesTo.append(moved["to"] as? String ?? "")
+            }
             var changes: [UndoFileChange] = []
             var paths: [String] = []
             for file in step["files"] as? [[String: Any]] ?? [] {
                 let path: String = file["path"] as? String ?? ""
                 paths.append(path)
-                let carried: Bool = UndoActionStepsTests.placeBeforeTheMoves(of: path, folderMoves: folderMoves) != path
+                var carried: Bool = UndoActionStepsTests.placeBeforeTheMoves(of: path, folderMoves: folderMoves) != path
+                for movedTo in fileMovesTo where UndoOp.partInside(movedTo, of: path) == "" {
+                    carried = true
+                }
                 var before: Data? = nil
                 if let text = file["before"] as? String {
                     before = Data(text.utf8)
@@ -1658,6 +1677,15 @@ final class UndoActionStepsTests: XCTestCase {
                         for op in folderMoveOps {
                             ops.append(op)
                         }
+                        // U4d-3: so does a file's move that carries a page.
+                        var movesAfterTheFiles: [UndoOp] = []
+                        for op in moveOps {
+                            if JournaledStep.moveCarriesAChange(op, in: changes) {
+                                ops.append(op)
+                            } else {
+                                movesAfterTheFiles.append(op)
+                            }
+                        }
                         for change in changes where change.before != change.after {
                             if let members = memberOps[change.relativePath] {
                                 for op in members {
@@ -1677,7 +1705,7 @@ final class UndoActionStepsTests: XCTestCase {
                                 }
                             }
                         }
-                        for op in moveOps {
+                        for op in movesAfterTheFiles {
                             ops.append(op)
                         }
                         for op in treeOps {

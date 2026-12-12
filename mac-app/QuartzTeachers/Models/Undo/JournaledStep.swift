@@ -471,7 +471,32 @@ nonisolated final class JournaledStep {
             }
             return UndoPlacePath.url(root: move.from, relative: inside)
         }
+        // A file's own move (#899 U4d-3): the file planned at its `to` is
+        // where its `from` is now, by the same one comparison.
+        for move in plannedMoves where move.kind == .move {
+            let movedTo: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: move.to.path))
+            if UndoOp.partInside(movedTo, of: path) == "" {
+                return move.from
+            }
+        }
         return url
+    }
+
+    /// Whether a planned edit is named at a planned file move's `to`, so the
+    /// move carries it and goes before it in the step (#899 U4d-3,
+    /// `undoJournal.opKinds.wholeOps`: "the same order serves a folder move
+    /// and a file move alike"). A move that carries nothing keeps its place
+    /// after the files.
+    static func moveCarriesAChange(_ move: UndoOp, in changes: [UndoFileChange]) -> Bool {
+        guard move.knownKind == .move, let to = move.to else {
+            return false
+        }
+        for change in changes where change.before != change.after {
+            if UndoOp.partInside(to, of: change.relativePath) == "" {
+                return true
+            }
+        }
+        return false
     }
 
     /// The path a step names for a place, inside the working folder: a
@@ -496,6 +521,20 @@ nonisolated final class JournaledStep {
             }
             let named: String = above + "/" + UndoPlacePath.lastPart(of: toPath)
             return inside.isEmpty ? named : named + "/" + inside
+        }
+        // A file's own move (U4d-3): its `to`, and an edit planned there, are
+        // named with `to`'s own last part, so a capitalisation-only rename
+        // ("Unit 1, Day 1.md" to "unit 1, Day 1.md") is not named by the
+        // spelling the disk lists now.
+        for move in plannedMoves where move.kind == .move {
+            let toPath: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: move.to.path))
+            if UndoOp.partInside(toPath, of: path) != "" {
+                continue
+            }
+            guard let above = UndoPlacePath.relative(of: UndoPlacePath.parent(of: toPath), under: root) else {
+                return nil
+            }
+            return above + "/" + UndoPlacePath.lastPart(of: toPath)
         }
         return UndoFolderPlaces.relativePath(of: url, under: root)
     }
@@ -838,6 +877,16 @@ nonisolated final class JournaledStep {
             ops.append(op)
             changedFiles += 1
         }
+        // So does a file's move that carries an edit of its own (U4d-3).
+        var movesAfterTheFiles: [UndoOp] = []
+        for op in moveOps {
+            if JournaledStep.moveCarriesAChange(op, in: changes) {
+                ops.append(op)
+                changedFiles += 1
+            } else {
+                movesAfterTheFiles.append(op)
+            }
+        }
         for change in changes {
             changeIndex += 1
             if change.before == change.after {
@@ -867,7 +916,7 @@ nonisolated final class JournaledStep {
                 }
             }
         }
-        for op in moveOps {
+        for op in movesAfterTheFiles {
             ops.append(op)
             changedFiles += 1
         }
@@ -941,8 +990,11 @@ nonisolated final class JournaledStep {
     func recordableMoves(under root: URL) -> [UndoOp]? {
         var result: [UndoOp] = []
         for planned in plannedMoves {
-            guard let from = UndoFolderPlaces.relativePath(of: planned.from, under: root),
-                  let to = UndoFolderPlaces.relativePath(of: planned.to, under: root) else {
+            // A file's own move names its `to` as `namedPath` does (U4d-3).
+            let toNamed: String? = planned.kind == .move
+                ? namedPath(of: planned.to, under: root)
+                : UndoFolderPlaces.relativePath(of: planned.to, under: root)
+            guard let from = UndoFolderPlaces.relativePath(of: planned.from, under: root), let to = toNamed else {
                 return nil
             }
             switch planned.kind {
@@ -1024,6 +1076,26 @@ nonisolated final class JournaledStep {
                 change: .moveHere(from: planned.from, fromPath: planned.from.lastPathComponent, op: op)
             ))
         }
+        // So does a file's move that carries a file planned at its `to`
+        // (U4d-3); the file is staged at its turn, once it has moved.
+        var movesCarryingAFile: [Int] = []
+        for (index, planned) in plannedMoves.enumerated() where planned.kind == .move {
+            let movedTo: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: planned.to.path))
+            for key in plannedOrder {
+                guard let url = plannedURL[key] else {
+                    continue
+                }
+                let place: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: url.path))
+                if UndoOp.partInside(movedTo, of: place) == "" && !movesCarryingAFile.contains(index) {
+                    movesCarryingAFile.append(index)
+                    let op: UndoOp = UndoOp.moveFile(from: planned.from.path, to: planned.to.path, sha: planned.sha)
+                    targets.append(UndoSwapTarget(
+                        url: planned.to, relativePath: planned.to.lastPathComponent,
+                        change: .moveHere(from: planned.from, fromPath: planned.from.lastPathComponent, op: op)
+                    ))
+                }
+            }
+        }
         for key in plannedOrder {
             guard let url = plannedURL[key], let after = plannedAfter[key] else {
                 continue
@@ -1050,7 +1122,7 @@ nonisolated final class JournaledStep {
                 url: url, relativePath: url.lastPathComponent, expected: before, replacement: after, stagesAtItsTurn: carried
             ))
         }
-        for planned in plannedMoves {
+        for (index, planned) in plannedMoves.enumerated() where !movesCarryingAFile.contains(index) {
             let op: UndoOp = UndoOp.moveFile(from: planned.from.path, to: planned.to.path, sha: planned.sha)
             targets.append(UndoSwapTarget(
                 url: planned.to, relativePath: planned.to.lastPathComponent,
