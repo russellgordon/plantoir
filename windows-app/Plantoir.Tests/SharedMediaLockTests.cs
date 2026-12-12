@@ -90,6 +90,45 @@ public sealed class SharedMediaLockTests : IDisposable
         thread.Join();
     }
 
+    /// <summary>
+    /// The record turn (#912 W7b) is byte 1 of the same file: a backup's shared hold and a
+    /// sweep's exclusive one (byte 0) never keep it waiting, and two turns take turns.
+    /// </summary>
+    [Fact]
+    public void TheRecordTurnNeverMeetsTheStoresLock()
+    {
+        using (SharedMediaLock backup = SharedMediaLock.Shared(LockPath))
+        {
+            Assert.True(backup.IsHeld);
+            Assert.True(RecordTurnIsGrantedOnAnotherThread(), "a backup's shared hold kept the record turn waiting");
+        }
+        using (SharedMediaLock? sweep = SharedMediaLock.ExclusiveIfFree(LockPath))
+        {
+            Assert.NotNull(sweep);
+            Assert.True(RecordTurnIsGrantedOnAnotherThread(), "a sweep's exclusive hold kept the record turn waiting");
+        }
+
+        SharedMediaLock first = SharedMediaLock.RecordTurn(LockPath);
+        Assert.True(first.IsHeld);
+        using var queued = new ManualResetEventSlim(false);
+        using var granted = new ManualResetEventSlim(false);
+        SharedMediaLock? second = null;
+        var thread = new Thread(() =>
+        {
+            second = SharedMediaLock.RecordTurn(LockPath, whenQueued: queued.Set);
+            granted.Set();
+        }) { IsBackground = true };
+        thread.Start();
+        Assert.True(queued.Wait(Guard), "the second record turn was never queued behind the first");
+        Assert.False(granted.IsSet, "a second record turn was granted while the first was held");
+
+        first.Dispose();
+        Assert.True(granted.Wait(Guard), "the second record turn was not granted after the first let go");
+        Assert.True(second!.IsHeld);
+        second.Dispose();
+        thread.Join();
+    }
+
     [Fact]
     public void ALockThatCannotBeOpenedLetsABackupGoAheadAndNeverASweep()
     {
@@ -100,5 +139,21 @@ public sealed class SharedMediaLockTests : IDisposable
 
         Assert.False(backup.IsHeld);
         Assert.Null(SharedMediaLock.ExclusiveIfFree(notAFile));
+    }
+
+    /// <summary>Takes a record turn on its own thread; true when it was granted within the guard, and lets it go.</summary>
+    private bool RecordTurnIsGrantedOnAnotherThread()
+    {
+        using var granted = new ManualResetEventSlim(false);
+        SharedMediaLock? turn = null;
+        var thread = new Thread(() =>
+        {
+            turn = SharedMediaLock.RecordTurn(LockPath);
+            granted.Set();
+        }) { IsBackground = true };
+        thread.Start();
+        bool wasGranted = granted.Wait(Guard) && turn!.IsHeld;
+        turn?.Dispose();
+        return wasGranted;
     }
 }

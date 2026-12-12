@@ -93,6 +93,10 @@ public sealed class SharedMediaLock : IDisposable
     public static SharedMediaLock? ExclusiveIfFree(string lockPath) =>
         Take(lockPath, LockfileExclusiveLock | LockfileFailImmediately, whenQueued: null);
 
+    public static SharedMediaLock RecordTurn(string lockPath) => throw new NotImplementedException();
+
+    internal static SharedMediaLock RecordTurn(string lockPath, Action? whenQueued) => throw new NotImplementedException();
+
     /// <summary>Lets the lock go and closes the handle; safe to call twice, from any thread.</summary>
     public void Dispose()
     {
