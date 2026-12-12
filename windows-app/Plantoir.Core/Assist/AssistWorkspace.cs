@@ -2550,6 +2550,16 @@ public sealed partial class AssistWorkspace
     public Func<DateOnly> Today { get; init; } = () => DateOnly.FromDateTime(DateTime.Now);
 
     /// <summary>
+    /// How the assistant's own copy of a course is made: the course, the courses
+    /// directory and the maker in, the zip's path out. Injectable as the mac's
+    /// <c>AssistToolRunner.backUpACourse</c> is, so a test can hand back a copy
+    /// under a name of its choosing (#912 W11b) and see what is said and what
+    /// is written on the trail; left alone, <see cref="CourseArchiver.BackUpCourse"/>.
+    /// </summary>
+    public Func<Course, string, BackupMaker, string> BackUpACourse { get; init; } =
+        (course, coursesDirectory, maker) => CourseArchiver.BackUpCourse(course, coursesDirectory, maker);
+
+    /// <summary>
     /// Claim the build for as long as it runs, so Plantoir's own Preview and
     /// Deploy stand off rather than clearing the folder underneath it — TAKE
     /// first, then look, with nothing awaited in between, counting only leases
@@ -3521,8 +3531,8 @@ public sealed partial class AssistWorkspace
         string made;
         try
         {
-            made = CourseArchiver.BackUpCourse(course, Workspace.CoursesDirectory(_folder),
-                                               new BackupMaker.Assistant(sectionNumber));
+            made = BackUpACourse(course, Workspace.CoursesDirectory(_folder),
+                                 new BackupMaker.Assistant(sectionNumber));
         }
         catch (Exception error)
         {
