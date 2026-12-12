@@ -529,6 +529,9 @@ final class UndoActionStepsTests: XCTestCase {
         // U4c-11: Import for Reference, one step per course landed.
         recorded.append(contentsOf: try await recordTheImportForReferenceActions())
 
+        // U4d-1: Copy a Page, one step of new files.
+        recorded.append(contentsOf: try await recordTheCopyAPageActions())
+
         return recorded
     }
 
@@ -557,7 +560,7 @@ final class UndoActionStepsTests: XCTestCase {
     /// `undo-action-steps.json` (written from here, never by hand).
     func testEveryDailyActionIsOneStepThroughTheDoor() async throws {
         let recorded: [Recorded] = try await recordEveryAction()
-        XCTAssertEqual(recorded.count, 38)
+        XCTAssertEqual(recorded.count, 39)
         let expectedMakers: [String: String] = [
             "publishPages": "menu", "hidePages": "builtInAssistant:", "publishPagesAWholeUnit": "menu",
             "publishClassForADate": "builtInAssistant:", "addNextClass": "builtInAssistant:",
@@ -569,7 +572,7 @@ final class UndoActionStepsTests: XCTestCase {
             "getReadyForTheStartOfTheYear": "builtInAssistant:", "showTodaysClassOnTheFrontPage": "sheet",
             "notTodayOnTheFrontPage": "sheet", "answerTheLinksChecklist": "sheet", "keepClassesDatedLater": "sheet",
             "rollOverOntoANewWebsite": "menu", "rollOverKeepingTheWebsite": "builtInAssistant:",
-            "saveCourseSettings": "sheet", "addFolder": "sheet", "setSchoolYear": "sheet",
+            "saveCourseSettings": "sheet", "addFolder": "sheet", "copyAPage": "sheet", "setSchoolYear": "sheet",
             "renameFolder": "sheet", "renameFolderPerSection": "sheet",
             "newCourse": "wizard", "installExampleCourse": "wizard",
             "newReferenceGroup": "menu", "renameReferenceGroup": "menu", "moveToReferenceGroup": "menu",

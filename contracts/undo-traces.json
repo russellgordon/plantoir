@@ -5199,6 +5199,133 @@
       ],
       "afterUndoingAll": {"courses/ICS4U-2025": null},
       "final": {"courses/ICS4U-2025": "5c7b4db96de716d77e61f637c1f547a15f539e017760e56b800abf93177cdb45"}
+    },
+    {
+      "name": "action-229",
+      "step": "copyAPage",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "copyAPage", "expect": "applied", "seq": 1, "ops": ["writeFile", "writeFile", "writeFile"], "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/ICS4U/Concepts/Recursion.md", "head": 1, "redo": null},
+        {"call": "undo", "expect": "changedSince", "path": "courses/ICS4U/Concepts/Recursion.md", "others": 0, "clearedTheList": true, "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/ICS4U/Concepts/Loops.md", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "note", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/ICS4U/Media/one.png", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS4U/Concepts/Recursion.md": "337afd7699c2d208d5bf831bfc859726bfa6aad274721565de0d807c09f2de59", "courses/ICS4U/Concepts/Loops.md": "650e87ee0231b8a23362ad62ea90299d8dd1c31ae08bee2d67d7302abfc8764c", "courses/ICS4U/Media/one.png": "ceb268cc533f747055532aad784329fe93e367343226983b2b777ab735b4b970"},
+      "final": {"courses/ICS4U/Concepts/Recursion.md": "337afd7699c2d208d5bf831bfc859726bfa6aad274721565de0d807c09f2de59", "courses/ICS4U/Concepts/Loops.md": "650e87ee0231b8a23362ad62ea90299d8dd1c31ae08bee2d67d7302abfc8764c", "courses/ICS4U/Media/one.png": "ceb268cc533f747055532aad784329fe93e367343226983b2b777ab735b4b970"}
+    },
+    {
+      "name": "action-230",
+      "step": "copyAPage",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "copyAPage", "expect": "applied", "seq": 1, "ops": ["writeFile", "writeFile", "writeFile"], "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "sameLine", "path": "courses/ICS4U/Concepts/Recursion.md", "head": 1, "redo": null},
+        {"call": "undo", "expect": "changedSince", "path": "courses/ICS4U/Concepts/Recursion.md", "others": 0, "clearedTheList": true, "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/ICS4U/Media/one.png", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "handEdit", "kind": "deletePage", "path": "courses/ICS4U/Concepts/Recursion.md", "head": null, "redo": null},
+        {"call": "handEdit", "kind": "sameLine", "path": "courses/ICS4U/Concepts/Loops.md", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS4U/Concepts/Recursion.md": null, "courses/ICS4U/Concepts/Loops.md": "19a055b6a89164b0c88f224185433b338545c9d6e67f128caf5d885d9a786694", "courses/ICS4U/Media/one.png": "ceb268cc533f747055532aad784329fe93e367343226983b2b777ab735b4b970"},
+      "final": {"courses/ICS4U/Concepts/Recursion.md": null, "courses/ICS4U/Concepts/Loops.md": "19a055b6a89164b0c88f224185433b338545c9d6e67f128caf5d885d9a786694", "courses/ICS4U/Media/one.png": "ceb268cc533f747055532aad784329fe93e367343226983b2b777ab735b4b970"}
+    },
+    {
+      "name": "action-231",
+      "step": "copyAPage",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "copyAPage", "expect": "applied", "seq": 1, "ops": ["writeFile", "writeFile", "writeFile"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS4U/Concepts/Recursion.md": null, "courses/ICS4U/Concepts/Loops.md": null, "courses/ICS4U/Media/one.png": null},
+      "final": {"courses/ICS4U/Concepts/Recursion.md": "c989b6de4dce9e666e042ff6d8ceaf4c51d8c04bab750199fc2bb2233692b8e1", "courses/ICS4U/Concepts/Loops.md": "dfa18b6a7cacb4d689e986450c5c8c0b6e9b418ff9ce008ae0703a598b35a3c6", "courses/ICS4U/Media/one.png": "a15820b16c7daa3702ab35a523a53fbf80d4edb0d96e9fd097803c231d85fd8e"}
+    },
+    {
+      "name": "action-232",
+      "step": "copyAPage",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "copyAPage", "expect": "applied", "seq": 1, "ops": ["writeFile", "writeFile", "writeFile"], "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "deletePage", "path": "courses/ICS4U/Concepts/Recursion.md", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/ICS4U/Media/one.png", "head": 1, "redo": null},
+        {"call": "undo", "expect": "changedSince", "path": "courses/ICS4U/Media/one.png", "others": 0, "clearedTheList": true, "head": null, "redo": null},
+        {"call": "note", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS4U/Concepts/Recursion.md": null, "courses/ICS4U/Concepts/Loops.md": "dfa18b6a7cacb4d689e986450c5c8c0b6e9b418ff9ce008ae0703a598b35a3c6", "courses/ICS4U/Media/one.png": "ceb268cc533f747055532aad784329fe93e367343226983b2b777ab735b4b970"},
+      "final": {"courses/ICS4U/Concepts/Recursion.md": null, "courses/ICS4U/Concepts/Loops.md": "dfa18b6a7cacb4d689e986450c5c8c0b6e9b418ff9ce008ae0703a598b35a3c6", "courses/ICS4U/Media/one.png": "ceb268cc533f747055532aad784329fe93e367343226983b2b777ab735b4b970"}
+    },
+    {
+      "name": "action-233",
+      "step": "copyAPage",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "copyAPage", "expect": "applied", "seq": 1, "ops": ["writeFile", "writeFile", "writeFile"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS4U/Concepts/Recursion.md": null, "courses/ICS4U/Concepts/Loops.md": null, "courses/ICS4U/Media/one.png": null},
+      "final": {"courses/ICS4U/Concepts/Recursion.md": "c989b6de4dce9e666e042ff6d8ceaf4c51d8c04bab750199fc2bb2233692b8e1", "courses/ICS4U/Concepts/Loops.md": "dfa18b6a7cacb4d689e986450c5c8c0b6e9b418ff9ce008ae0703a598b35a3c6", "courses/ICS4U/Media/one.png": "a15820b16c7daa3702ab35a523a53fbf80d4edb0d96e9fd097803c231d85fd8e"}
+    },
+    {
+      "name": "action-234",
+      "step": "copyAPage",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "copyAPage", "expect": "applied", "seq": 1, "ops": ["writeFile", "writeFile", "writeFile"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS4U/Concepts/Recursion.md": null, "courses/ICS4U/Concepts/Loops.md": null, "courses/ICS4U/Media/one.png": null},
+      "final": {"courses/ICS4U/Concepts/Recursion.md": "c989b6de4dce9e666e042ff6d8ceaf4c51d8c04bab750199fc2bb2233692b8e1", "courses/ICS4U/Concepts/Loops.md": "dfa18b6a7cacb4d689e986450c5c8c0b6e9b418ff9ce008ae0703a598b35a3c6", "courses/ICS4U/Media/one.png": "a15820b16c7daa3702ab35a523a53fbf80d4edb0d96e9fd097803c231d85fd8e"}
     }
   ]
 }

@@ -255,9 +255,10 @@ final class CoursePageCopyTests: XCTestCase {
     /// A copy taken out of a course whose pages are all LOCKED arrives
     /// unlocked — the page and the picture alike.
     ///
-    /// MUST-FAIL. Without `ReferenceLock.clearLock` on the copied picture,
-    /// `copyfile` carries the user-immutable flag across and the teacher meets
-    /// a file they cannot replace, with no explanation.
+    /// MUST-FAIL. A picture copied file to file (`copyfile`) carries the
+    /// user-immutable flag across and the teacher meets a file they cannot
+    /// replace, with no explanation; since #899 U4d-1 the door writes each
+    /// copy fresh from its bytes, with no flags.
     func testACopyTakenFromALockedCourseIsNotItselfLocked() async throws {
         let built: Built = try buildOrdinaryPair()
         ReferenceLock.lock(courseDirectory: built.source.directoryURL)
@@ -604,13 +605,12 @@ final class CoursePageCopyTests: XCTestCase {
         XCTAssertTrue(text.contains("  - D3.1"), "The tags were not kept.")
     }
 
-    /// The read-back's DELETE branch, run through the real copy rather than
+    /// The hidden check's refusal, run through the real copy rather than
     /// asked of `isCertainlyHidden` alone.
     ///
-    /// A tab-indented settings line reads `cannotTell` in this app, which is
-    /// the branch that writes the file and then takes it away again — the
-    /// four most safety-critical lines in the feature, and nothing ran them
-    /// until this test.
+    /// A tab-indented settings line reads `cannotTell` in this app. Until
+    /// #899 U4d-1 this branch wrote the file and took it away again; now the
+    /// page is judged on its bytes before the copy's step and never written.
     func testThePageIsWrittenAndThenDeletedWhenItCannotBeProvedHidden() async throws {
         let built: Built = try buildPair(
             in: "tab-frontmatter",
@@ -663,37 +663,19 @@ final class CoursePageCopyTests: XCTestCase {
         XCTAssertEqual(theirs, "THEIRS")
     }
 
-    /// The read-back refuses the page AND the removal fails.
-    ///
-    /// The one outcome where "… was not copied" would be a lie, with a page
-    /// nobody could prove hidden still in the teacher's course. It cannot be
-    /// provoked end to end — the immutable parent folder that would cause it
-    /// also stops the page being written — so the decision is tested at its
-    /// own seam rather than through a path that quietly does something else.
-    func testAPageThatCouldNotBeRemovedIsNotClaimedAsNotCopied() throws {
-        let url: URL = scratch.appendingPathComponent("stuck.md")
-
+    /// A page that fails either check is reported with the reason for the
+    /// check it failed. Since #899 U4d-1 it is judged on the bytes before
+    /// the copy's step and never written, so no copy can be left behind
+    /// that must be removed (`.theCopyIsStillThereAndMustBeRemoved` is no
+    /// longer reached).
+    func testAPageThatFailsTheCheckIsReportedWithTheCheckItFailed() {
         XCTAssertEqual(
-            CoursePageCopier.refusing(url, couldBeReadButNotByTheBuilder: false) { _ in },
+            CoursePageCopier.reasonNotCopied(couldBeReadButNotByTheBuilder: false),
             .theCopyCouldNotBeMadeHidden
         )
         XCTAssertEqual(
-            CoursePageCopier.refusing(url, couldBeReadButNotByTheBuilder: true) { _ in },
+            CoursePageCopier.reasonNotCopied(couldBeReadButNotByTheBuilder: true),
             .thePageIsWrittenInAWayPlantoirCannotBeSureOf
-        )
-        struct ItWouldNotGo: Error { }
-        XCTAssertEqual(
-            CoursePageCopier.refusing(url, couldBeReadButNotByTheBuilder: false) { _ in
-                throw ItWouldNotGo()
-            },
-            .theCopyIsStillThereAndMustBeRemoved,
-            "A page that could not be removed was reported as simply not copied."
-        )
-        XCTAssertEqual(
-            CoursePageCopier.refusing(url, couldBeReadButNotByTheBuilder: true) { _ in
-                throw ItWouldNotGo()
-            },
-            .theCopyIsStillThereAndMustBeRemoved
         )
     }
 

@@ -902,7 +902,10 @@ nonisolated struct CoursePageCopyOutcome: Sendable {
 
     /// Pages that were written, could not be shown to be hidden, and could
     /// NOT be taken away again. Named in the summary and on the trail,
-    /// because the teacher has to go and remove them.
+    /// because the teacher has to go and remove them. Always empty since
+    /// #899 U4d-1, which judges a page before its step and never writes one
+    /// it would have to remove; kept because the sheet and the trail line
+    /// still read it.
     let couldNotBeRemoved: [String]
 
     /// Pages that WERE copied, whose source's settings could not be read — a
@@ -925,12 +928,14 @@ nonisolated struct CoursePageCopyOutcome: Sendable {
 
 /// Performs a copy. Everything that writes is here; nothing that decides is.
 ///
-/// **Every write refuses rather than replaces.** A page is created with
-/// `O_CREAT | O_EXCL` and a picture with `copyfile`'s `COPYFILE_CLONE`, which
-/// implies `COPYFILE_EXCL` — both measured to fail on an existing
-/// destination, including one that differs only by case or by how an accent
-/// is spelled. So a file that appears between the plan and the write surfaces
-/// as the ordinary "already here" skip, never as an overwrite.
+/// **Every write refuses rather than replaces.** Since #899 U4d-1 a copy is
+/// ONE step through Undo's door: each page and picture a new file
+/// (`JournaledStep.writeNew`), or the missing Media folder one made folder
+/// (`makeTree`), and the door refuses the whole step when anything is at a
+/// planned place by the time it is made, including a name that differs only
+/// by case or by how an accent is spelled. So a file that appears between
+/// the plan and the step surfaces as the ordinary "already here" skip, never
+/// as an overwrite.
 nonisolated enum CoursePageCopier {
 
     // MARK: - Stored properties
@@ -1023,7 +1028,6 @@ nonisolated enum CoursePageCopier {
         }
 
         var skipped: [CopySkip] = plan.skipped
-        var stillOnDisk: [String] = []
         var renamed: [CoursePageCopyOutcome.Renamed] = []
         var renaming: [String: ExactName] = [:]
         for item in plan.mediaUnderANewName {
@@ -1033,11 +1037,21 @@ nonisolated enum CoursePageCopier {
             ))
         }
 
-        // The pages first, with the media names already settled, so nothing
-        // touches a page's bytes after its read-back.
-        var pagesCreated: [String] = []
+        // Everything the copy creates is ONE step (#899 U4d-1): each page and
+        // picture a new file the door refuses to write over, so a file that
+        // appears between the plan and the step stops the whole copy rather
+        // than being replaced. Undo of it takes exactly the copies away.
+        let step: JournaledStep = JournaledStep(
+            courseCode: request.destination.code, courseDirectory: request.destination.directoryURL,
+            section: nil, maker: UndoStepMaker.sheet("copyAPage"), holds: "course"
+        )
+
+        // The pages first, with the media names already settled. Each is
+        // judged on the EXACT bytes the step will write, before it is
+        // planned: the door writes exactly those bytes or nothing, so no
+        // page is ever written and then taken away again.
+        var plannedPages: [(name: String, folder: URL, fileName: ExactName)] = []
         var sourceSettingsUnreadable: [String] = []
-        var writtenPageURLs: [URL] = []
         for placement in plan.pages {
             let sourceFolder: URL = request.source.directoryURL
                 .appendingPathComponent(placement.sourceFolderName)
@@ -1065,68 +1079,36 @@ nonisolated enum CoursePageCopier {
                 continue
             }
 
-            let destinationFolder: URL = request.destination.directoryURL
-                .appendingPathComponent(placement.destinationFolderName)
-            do {
-                try ReferenceTreeCopier.create(
-                    Data(text.utf8), named: placement.fileName.bytes, inFolderAt: destinationFolder
-                )
-            } catch {
-                // The collision rule firing late. A file that appeared while
-                // the teacher was deciding is not an error — it is the same
-                // answer the index would have given a moment earlier.
+            // The bytes the step writes, and the text read back from exactly
+            // those bytes: what students eventually meet.
+            let pageBytes: Data = Data(text.utf8)
+            let judgedText: String = String(decoding: pageBytes, as: UTF8.self)
+            let isHidden: Bool = CoursePageCopier.isCertainlyHidden(
+                text: judgedText, forSections: sections
+            )
+            let builderAgrees: Bool = CopiedPageText.theBuilderWouldReadItTheSameWay(
+                judgedText, forSections: sections
+            )
+            if !isHidden || !builderAgrees {
                 skipped.append(CopySkip(
                     name: placement.pageName,
-                    reason: CoursePageCopier.alreadyThere(at: destinationFolder, named: placement.fileName)
-                        ? .aPageOfThatNameIsAlreadyHere
-                        : .thePageCouldNotBeWritten
+                    reason: CoursePageCopier.reasonNotCopied(couldBeReadButNotByTheBuilder: isHidden)
                 ))
                 continue
             }
 
-            let writtenURL: URL = ReferenceTreeCopier.url(
-                named: placement.fileName.bytes, inFolderAt: destinationFolder
-            )
-            // Cleared BEFORE the read-back, not after: a page written with
-            // `open()` carries no flags at all, but a locked one could not be
-            // deleted — and deleting it is what the read-back has to be able
-            // to do.
-            ReferenceLock.clearLock(at: writtenURL)
-
-            let readBack: String? = try? String(contentsOf: writtenURL, encoding: .utf8)
-            let isHidden: Bool = CoursePageCopier.isCertainlyHidden(
-                at: writtenURL, forSections: sections
-            )
-            let builderAgrees: Bool = CopiedPageText.theBuilderWouldReadItTheSameWay(
-                readBack ?? "", forSections: sections
-            )
-            if !isHidden || !builderAgrees {
-                // **The removal is CHECKED.** "… was not copied" is the
-                // strongest promise this feature makes, and making it on an
-                // unchecked `try?` would let a page nobody could prove hidden
-                // sit in the teacher's course while they were told it was not
-                // there. An immutable parent folder is the realistic way it
-                // fails.
-                let refusal: CopySkip.Reason = CoursePageCopier.refusing(
-                    writtenURL, couldBeReadButNotByTheBuilder: isHidden
-                ) { url in
-                    try FileManager.default.removeItem(at: url)
-                }
-                if refusal == .theCopyIsStillThereAndMustBeRemoved {
-                    stillOnDisk.append(writtenURL.path)
-                }
-                skipped.append(CopySkip(name: placement.pageName, reason: refusal))
-                continue
-            }
-
-            pagesCreated.append(placement.pageName)
+            let destinationFolder: URL = request.destination.directoryURL
+                .appendingPathComponent(placement.destinationFolderName)
+            step.writeNew(pageBytes, to: CoursePageCopier.exactPlace(
+                named: placement.fileName, inFolderAt: destinationFolder
+            ))
+            plannedPages.append((name: placement.pageName, folder: destinationFolder, fileName: placement.fileName))
             if PageVisibilityReader.frontmatterBlock(in: sourceText) == .unreadable {
                 sourceSettingsUnreadable.append(placement.pageName)
             }
-            writtenPageURLs.append(writtenURL)
         }
 
-        if pagesCreated.isEmpty {
+        if plannedPages.isEmpty {
             return CoursePageCopyOutcome(
                 pagesCreated: [],
                 mediaCreated: 0,
@@ -1135,81 +1117,114 @@ nonisolated enum CoursePageCopier {
                 skipped: skipped,
                 linksLeadingNowhere: plan.linksLeadingNowhere,
                 bytesCopied: 0,
-                couldNotBeRemoved: stillOnDisk
+                couldNotBeRemoved: []
             )
         }
 
-        // The pictures and files, last. Nothing here can change a page.
-        var created: Int = 0
-        var reused: Int = plan.mediaAlreadyThere.count
-        var bytes: Int64 = 0
+        // The pictures and files, each read now by its exact name and
+        // planned as a new file in the destination's Media folder, or, when
+        // that folder is missing, as one folder made holding them all. Media
+        // is the ONE folder this feature makes: "Plantoir looks after the
+        // Media folder itself", and `SiteHealthRepair` makes it too.
         let destinationMedia: URL = request.destination.mediaFolderURL
-        // The ONE folder this feature will make. It is not a folder a teacher
-        // chooses or can rename — "Plantoir looks after the Media folder
-        // itself" — and `SiteHealthRepair` already creates it when it is
-        // missing.
-        try? FileManager.default.createDirectory(
-            at: destinationMedia, withIntermediateDirectories: true
-        )
+        var mediaIsThere: ObjCBool = false
+        let mediaFolderExists: Bool = FileManager.default.fileExists(
+            atPath: destinationMedia.path, isDirectory: &mediaIsThere
+        ) && mediaIsThere.boolValue
+        var plannedMedia: [CopiedMediaPlacement] = []
+        var mediaToMake: [String: Data] = [:]
         for item in plan.mediaToCreate {
-            do {
-                try ReferenceTreeCopier.copyFile(
-                    named: item.sourceName.bytes,
-                    fromFolderAt: request.source.mediaFolderURL,
-                    into: destinationMedia,
-                    as: item.destinationName.bytes
-                )
-                ReferenceLock.clearLock(at: ReferenceTreeCopier.url(
-                    named: item.destinationName.bytes, inFolderAt: destinationMedia
-                ))
-                created += 1
-                bytes += item.byteCount
-            } catch {
-                // A file that appeared between the plan and this write is
-                // NOT reported as "already here and will be used as it is":
-                // nothing compared its bytes, and the summary would be
-                // asserting a sameness that was never checked. It is a skip,
-                // named, which is the truthful answer either way.
-                skipped.append(CopySkip(
-                    name: item.sourceName.text, reason: .aPictureCouldNotBeCopied
-                ))
+            let sourcePlace: URL = CoursePageCopier.exactPlace(
+                named: item.sourceName, inFolderAt: request.source.mediaFolderURL
+            )
+            guard let pictureBytes = try? Data(contentsOf: sourcePlace) else {
+                skipped.append(CopySkip(name: item.sourceName.text, reason: .aPictureCouldNotBeCopied))
+                continue
             }
+            if mediaFolderExists {
+                step.writeNew(pictureBytes, to: CoursePageCopier.exactPlace(
+                    named: item.destinationName, inFolderAt: destinationMedia
+                ))
+            } else {
+                mediaToMake[item.destinationName.text] = pictureBytes
+            }
+            plannedMedia.append(item)
+        }
+        if !mediaToMake.isEmpty {
+            step.makeTree(
+                at: CoursePageCopier.exactPlace(
+                    named: ExactName(CopyCourseFacts.mediaFolderName), inFolderAt: request.destination.directoryURL
+                ),
+                folders: [],
+                files: mediaToMake
+            )
         }
 
+        CoursePageCopier.beforeTheStepIsMade?()
+        do {
+            try step.make()
+        } catch {
+            // Refused: nothing was created. A page whose place is taken now
+            // is the collision rule firing late, the same answer the index
+            // would have given a moment earlier; every other is not written.
+            for page in plannedPages {
+                skipped.append(CopySkip(
+                    name: page.name,
+                    reason: CoursePageCopier.alreadyThere(at: page.folder, named: page.fileName)
+                        ? .aPageOfThatNameIsAlreadyHere
+                        : .thePageCouldNotBeWritten
+                ))
+            }
+            for item in plannedMedia {
+                skipped.append(CopySkip(name: item.sourceName.text, reason: .aPictureCouldNotBeCopied))
+            }
+            return CoursePageCopyOutcome(
+                pagesCreated: [],
+                mediaCreated: 0,
+                mediaReused: 0,
+                renamed: [],
+                skipped: skipped,
+                linksLeadingNowhere: plan.linksLeadingNowhere,
+                bytesCopied: 0,
+                couldNotBeRemoved: []
+            )
+        }
+
+        var pagesCreated: [String] = []
+        for page in plannedPages {
+            pagesCreated.append(page.name)
+        }
+        var bytes: Int64 = 0
+        for item in plannedMedia {
+            bytes += item.byteCount
+        }
         return CoursePageCopyOutcome(
             pagesCreated: pagesCreated,
-            mediaCreated: created,
-            mediaReused: reused,
+            mediaCreated: plannedMedia.count,
+            mediaReused: plan.mediaAlreadyThere.count,
             renamed: renamed,
             skipped: skipped,
             linksLeadingNowhere: plan.linksLeadingNowhere,
             bytesCopied: bytes,
-            couldNotBeRemoved: stillOnDisk,
+            couldNotBeRemoved: [],
             sourceSettingsUnreadable: sourceSettingsUnreadable
         )
     }
 
-    /// What a page that failed the read-back is reported as, having tried to
-    /// take it away again.
-    ///
-    /// **The removal is CHECKED**, and this is a function of its own so that
-    /// the branch where it FAILS can be tested: it is the one outcome where
-    /// "… was not copied" would be a lie, with a page nobody could prove
-    /// hidden still sitting in the teacher's course. An immutable parent
-    /// folder is the realistic cause, and it also stops the page being
-    /// written in the first place — so the failure cannot be provoked
-    /// end to end, and the honest answer is a seam rather than a test that
-    /// quietly exercises a different path.
-    static func refusing(
-        _ url: URL,
-        couldBeReadButNotByTheBuilder: Bool,
-        removing remove: (URL) throws -> Void
-    ) -> CopySkip.Reason {
-        do {
-            try remove(url)
-        } catch {
-            return .theCopyIsStillThereAndMustBeRemoved
-        }
+    /// The place of `name` in a folder, keeping the name's bytes
+    /// (`UndoPlacePath`, #899 U4d-0a): the door makes a new entry with
+    /// exactly these bytes, so a picture typed precomposed lands
+    /// precomposed and the page's embed still matches it on a volume that
+    /// compares names as bytes.
+    static func exactPlace(named name: ExactName, inFolderAt folderURL: URL) -> URL {
+        return UndoPlacePath.url(forPath: UndoPlacePath.join(root: folderURL.path, relative: name.text))
+    }
+
+    /// What a page that is not certainly hidden, or that the builder would
+    /// read differently, is reported as. It is never written (#899 U4d-1:
+    /// judged on the bytes before the step), so "… was not copied" is
+    /// always true.
+    static func reasonNotCopied(couldBeReadButNotByTheBuilder: Bool) -> CopySkip.Reason {
         return couldBeReadButNotByTheBuilder
             ? .thePageIsWrittenInAWayPlantoirCannotBeSureOf
             : .theCopyCouldNotBeMadeHidden
@@ -1224,13 +1239,17 @@ nonisolated enum CoursePageCopier {
     /// absent section number is asked because a course can gain one, and the
     /// plain `publish: false` is what answers for it.
     ///
-    /// Read back from the FILE rather than from the string that was written,
-    /// which is the whole point: it is the bytes on disk that students
-    /// eventually meet.
+    /// Asked of a page on disk; the copy asks the text twin below of the
+    /// exact bytes its step writes (#899 U4d-1). One rule.
     static func isCertainlyHidden(at url: URL, forSections sectionNumbers: [Int]) -> Bool {
         guard let text = try? String(contentsOf: url, encoding: .utf8) else {
             return false
         }
+        return CoursePageCopier.isCertainlyHidden(text: text, forSections: sectionNumbers)
+    }
+
+    /// Whether a page's text is CERTAINLY hidden, by the rule above.
+    static func isCertainlyHidden(text: String, forSections sectionNumbers: [Int]) -> Bool {
         var toAsk: [Int] = sectionNumbers
         toAsk.append(CopiedPageText.aSectionNumberNotIn(sectionNumbers))
         for sectionNumber in toAsk {

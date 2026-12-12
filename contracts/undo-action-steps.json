@@ -1194,6 +1194,36 @@
           "path" : "courses/ICS4U-2025"
         }
       ]
+    },
+    {
+      "action" : "copyAPage",
+      "files" : [
+        {
+          "after" : "---\npublishForSection1: false\npublishForSection2: false\npublish: false\n---\n# Recursion\n![[Loops]]\n![[one.png]]\n",
+          "before" : null,
+          "path" : "courses/ICS4U/Concepts/Recursion.md"
+        },
+        {
+          "after" : "---\npublishForSection1: false\npublishForSection2: false\npublish: false\n---\nLoops repeat work.\n",
+          "before" : null,
+          "path" : "courses/ICS4U/Concepts/Loops.md"
+        },
+        {
+          "after" : "PICTURE",
+          "before" : null,
+          "path" : "courses/ICS4U/Media/one.png"
+        }
+      ],
+      "madeBy" : "sheet",
+      "name" : "copyAPage",
+      "ops" : [
+        "writeFile",
+        "writeFile",
+        "writeFile"
+      ],
+      "recomputes" : [
+
+      ]
     }
   ]
 }
