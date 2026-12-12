@@ -949,6 +949,13 @@ public static class ActivityTrail
         /// </summary>
         BackupMediaNotFound,
         /// <summary>
+        /// What a sweep of the shared Media store removed, or why it removed none
+        /// (#912 W14, the mac's 785b-7 and 785b-8): a count of pictures, never a
+        /// size, a folder inside the store or a picture's name. Written inside
+        /// <c>SharedMediaStore.Sweep</c>. <see cref="SharedMediaSweptLine"/>.
+        /// </summary>
+        SharedMediaSwept,
+        /// <summary>
         /// The next reading settled a restore that had not finished (#873, the
         /// mac's #909): the course and the backup's file name, what was found
         /// in plain words, what was done and where anything was kept; or that
@@ -1136,6 +1143,7 @@ public static class ActivityTrail
         Event.BackupKeptItsMediaOnce => "backup kept its Media files once",
         Event.CourseRestoreKeptFiles => "course restore kept files",
         Event.BackupMediaNotFound => "backup Media not found",
+        Event.SharedMediaSwept => "shared backup Media swept",
         Event.UnfinishedRestoreSettled => "unfinished restore settled",
         Event.SectionRestoreKeptFiles => "section restore kept files",
         Event.DeployedFolderOpenedInTheWebBrowser => "deployed folder opened in the web browser",
@@ -1493,6 +1501,43 @@ public static class ActivityTrail
     /// </summary>
     public static string BackupMediaNotFoundLine(string backupFileName, int missing, int listed) =>
         "restoring " + backupFileName + ": " + missing + " of " + listed + " Media files could not be found";
+
+    /// <summary>
+    /// The words for <c>shared backup Media swept</c>: the mac's
+    /// <c>sharedMediaSweptLine</c> word for word. A count of pictures, no size
+    /// and no word of how they are kept (785b-7).
+    /// </summary>
+    public static string SharedMediaSweptLine(Plantoir.Core.SharedMedia.SharedMediaStore.SweepResult result)
+    {
+        if (result.KeptEverything is { } why)
+            return "removed no pictures: " + SharedMediaKeptWords(why);
+        string pictures = result.FilesDeleted == 1 ? "1 picture" : result.FilesDeleted + " pictures";
+        string line = "removed " + pictures + " no backup needs";
+        if (result.LeftoversRemoved > 0)
+            line += "; removed " + result.LeftoversRemoved + " left by a backup that stopped part way";
+        return line;
+    }
+
+    /// <summary>
+    /// Whether a sweep writes its line: only when pictures or leftovers went
+    /// (the mac's <c>sweptLineIsWritten</c>, 785b-7 review 2, LOW 1).
+    /// </summary>
+    public static bool SweptLineIsWritten(int filesDeleted, int leftoversRemoved) =>
+        filesDeleted > 0 || leftoversRemoved > 0;
+
+    /// <summary>
+    /// Why a sweep kept everything: the mac's <c>sharedMediaKeptWords</c>. A
+    /// backup is named by its FILE name; a part of what Plantoir keeps for
+    /// backups is never named, by folder, file or the system's own words
+    /// (785b-7 review 2, MEDIUM 1).
+    /// </summary>
+    public static string SharedMediaKeptWords(Plantoir.Core.SharedMedia.SharedMediaSweepRule.KeptEverything why) =>
+        why.Reason switch
+        {
+            Plantoir.Core.SharedMedia.SharedMediaSweepRule.KeptEverythingReason.ABackupCouldNotBeRead => why.Detail + " could not be read",
+            Plantoir.Core.SharedMedia.SharedMediaSweepRule.KeptEverythingReason.TheStoreIsBusy => "a backup was being saved or put back",
+            _ => "something Plantoir keeps for backups could not be read",
+        };
 
     /// <summary>
     /// The words for <c>backup could not be saved</c> after the course in

@@ -222,6 +222,10 @@ public static class CourseArchiver
 
         KeepTheNewest(assistantBackups);
         KeepTheNewest(menuBackups);
+        // ONE sweep after each pruning, whether or not anything went (#912 W14,
+        // the mac's pruneBackups): every saved copy prunes, so a picture only
+        // a pruned copy listed leaves through the sweep and nowhere else.
+        SharedMediaSweeping.Start(coursesDirectory);
     }
 
     /// <summary>Deletes all but the <see cref="MostBackupsKept"/> newest of one maker's backups.</summary>

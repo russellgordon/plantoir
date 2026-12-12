@@ -473,8 +473,6 @@ internal static class NamedGapLedger
     private const string Reason903 = "setting up Claude Code, Codex or GitHub Copilot from Settings (the mac's #855) is #903's piece of v2.0.0; Windows has no set-up yet, so none can be under way, recorded or quit through";
     private const string Reason903SetUpItem = "a Fix with… button dimmed because its assistant is missing names Settings ▸ Other Assistants in its second sentence (the mac's #990), the page Revise With ▸ Set Up an Assistant… opens; that page and the set-up behind it are #903's piece of v2.0.0, so until it lands Windows says the first sentence alone rather than send a teacher looking for a page that is not there";
 
-    // #911's held-by-name piece (2026-11-14): the mac's #897 C and #785a merged into dev.
-    private const string Reason912 = "small backups that keep each Media file once in courses/_backups/.shared-media (the mac's #785a) are #912's piece of v2.0.0; until it lands Windows writes no small backup, sweeps nothing and lists no _shared-media name (BackupItem.From refuses every one), so none of these three can happen here";
 
     // The fourth hold (2026-11-14): the mac's fourteen pieces merged at cadd8eb11.
     private const string Reason920 = "the invented sample names on the surname and website-address sheets (the mac's #891) are #920's piece of v2.0.0, with the colour pickers and the switch; until it lands Windows' sheets carry the older example names, which name nothing a teacher acts on";
@@ -601,15 +599,6 @@ internal static class NamedGapLedger
         Owed(QuitCases, 903, V200, Reason903, "an outside assistant is being set up"),
         // #990's Windows half (2026-11-19): the dimmed button's help text.
         Owed(FixWithWordsSaidDifferently, 903, V200, Reason903SetUpItem, "notInstalledHelp"),
-
-        // ---- #911's held-by-name piece (2026-11-14): what the mac's #897 C
-        // (Restore from Backup… puts back one section, staged) and #785a (the
-        // shared Media store for small backups) brought. Their case lists
-        // (backups.restoreOneSection, backups.sharedMedia, file-formats.json →
-        // sharedMediaStore) have no reader here yet, so they are unrun, not red.
-        // "backup could not be saved" landed with W9 (Back Up Now) and "backup kept its Media
-        // files once" with W13a, both written by the small writer; the sweep's line is W14's.
-        Owed(ActivityTrailEvents, 912, V200, Reason912, "shared backup Media swept"),
 
         // ---- the fourth hold (2026-11-14): what the mac's fourteen pieces
         // brought at cadd8eb11. #891's two wizard tests were made to read the

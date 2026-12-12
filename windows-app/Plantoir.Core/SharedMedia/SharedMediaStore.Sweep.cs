@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Plantoir.Core.Scripting;
 
 namespace Plantoir.Core.SharedMedia;
 
@@ -167,6 +168,13 @@ public sealed partial class SharedMediaStore
         public string What { get; } = what;
     }
 
+    // ---- Stored properties ---------------------------------------------------------
+
+    /// <summary>Which kept-everything lines this run of the process has written, by the store's folder and the line's words.</summary>
+    private static readonly HashSet<string> s_keptLinesWritten = new(StringComparer.Ordinal);
+
+    private static readonly object s_keptLinesGate = new();
+
     // ---- Computed properties -------------------------------------------------------
 
     /// <summary>This computer's own sweep record.</summary>
@@ -179,8 +187,9 @@ public sealed partial class SharedMediaStore
     /// Never waits: when a backup or a restore holds the lock, it deletes nothing. No store
     /// folder is no sweep. Any folder or list it cannot read stops it with nothing deleted.
     /// The order is the mac's: store files, then this computer's record, then lists and
-    /// pending lists, then a crash's leftovers. Writes no trail line: the door that starts
-    /// a sweep does, from the result.
+    /// pending lists, then a crash's leftovers. Writes its own trail line, as the mac's
+    /// <c>sweep</c> does (#912 W14): <c>shared backup Media swept</c> with the removals when
+    /// pictures or leftovers went; a kept-everything line by <see cref="Kept"/>'s bounds.
     /// </summary>
     public SweepResult Sweep()
     {
@@ -252,13 +261,40 @@ public sealed partial class SharedMediaStore
                 leftoversRemoved += 1;
             }
         }
-        return new SweepResult(null, deleted, removed, firstTime, leftoversRemoved);
+        SweepResult result = new SweepResult(null, deleted, removed, firstTime, leftoversRemoved);
+        if (ActivityTrail.SweptLineIsWritten(deleted, leftoversRemoved))
+        {
+            ActivityTrail.Note(ActivityTrail.Event.SharedMediaSwept, ActivityTrail.SharedMediaSweptLine(result));
+        }
+        return result;
     }
 
-    /// <summary>A sweep that kept everything: the result only (the trail is the door's).</summary>
-    private static SweepResult Kept(SharedMediaSweepRule.KeptEverything why)
+    /// <summary>
+    /// A sweep that kept everything. The trail stays bounded now that a sweep follows every
+    /// delete, every saved copy and every opening of a folder (#912 W14, the mac's 785b-8):
+    /// a busy store writes NO line (a backup or a restore was running, and the next sweep
+    /// runs), and any other reason writes its line once per store per line of text per run
+    /// of the process.
+    /// </summary>
+    private SweepResult Kept(SharedMediaSweepRule.KeptEverything why)
     {
-        return new SweepResult(why, 0, 0, 0, 0);
+        SweepResult result = new SweepResult(why, 0, 0, 0, 0);
+        if (why.Reason == SharedMediaSweepRule.KeptEverythingReason.TheStoreIsBusy)
+        {
+            return result;
+        }
+        string line = ActivityTrail.SharedMediaSweptLine(result);
+        string key = StoreFolder + "\n" + line;
+        bool isNew;
+        lock (s_keptLinesGate)
+        {
+            isNew = s_keptLinesWritten.Add(key);
+        }
+        if (isNew)
+        {
+            ActivityTrail.Note(ActivityTrail.Event.SharedMediaSwept, line);
+        }
+        return result;
     }
 
     /// <summary>

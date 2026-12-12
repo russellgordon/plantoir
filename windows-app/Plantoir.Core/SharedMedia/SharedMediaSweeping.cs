@@ -64,6 +64,30 @@ public static class SharedMediaSweeping
     /// </summary>
     public static Task<SharedMediaStore.SweepResult> Start(string coursesDirectory)
     {
-        throw new NotImplementedException("#912 W14: tests first");
+#if DEBUG
+        Watch? watch = Watching.Value;
+        watch?.WhenStarting?.Invoke(coursesDirectory);
+#endif
+        Task<SharedMediaStore.SweepResult> sweep = Task.Run(() => MakeStore(coursesDirectory).Sweep());
+#if DEBUG
+        if (watch is not null)
+        {
+            Interlocked.Increment(ref watch.StartCount);
+            watch.LastStarted = sweep;
+        }
+#endif
+        return sweep;
+    }
+
+    /// <summary>The store the sweep runs on: the real one, or in a Debug build the watching test's.</summary>
+    private static SharedMediaStore MakeStore(string coursesDirectory)
+    {
+#if DEBUG
+        if (Watching.Value?.MakeStore is { } make)
+        {
+            return make(coursesDirectory);
+        }
+#endif
+        return new SharedMediaStore(coursesDirectory);
     }
 }
