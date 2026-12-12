@@ -58,5 +58,15 @@
    "LinksChecklistSafetyCopyTests"
   ],
   "mustFail": "testTheSheetDrawsTheWheelAndGreysBothButtons"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Views/Section/LinksChecklistSheet.swift",
+  "find": "        guard stage == .choosing else {\n            return\n        }\n        stage = .savingACopy\n",
+  "replace": "        stage = .savingACopy\n",
+  "classes": [
+   "LinksChecklistSafetyCopyTests"
+  ],
+  "mustFail": "testASecondPressWhileTheCopyIsSavedDoesNothing"
  }
 ]

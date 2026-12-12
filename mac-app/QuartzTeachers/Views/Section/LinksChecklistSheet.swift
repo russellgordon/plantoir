@@ -305,8 +305,15 @@ final class LinksChecklistSheetModel: Identifiable {
         )
     }
 
-    /// Press Publish.
+    /// Press Publish. Only from the choosing stage: a second press while
+    /// the copy is saved does nothing (the pm-8 review, LOW 2). The stage
+    /// stays `.savingACopy` while the pages are written too, which is never
+    /// seen or spoken: after the copy nothing in the press awaits, so the
+    /// stage turns to `.done` or `.problem` before the main actor can draw.
     func publish() async {
+        guard stage == .choosing else {
+            return
+        }
         stage = .savingACopy
         let result: LinksChecklistPublisher.Result = await LinksChecklistPublisher.publish(
             offer: LinksChecklistOffer(

@@ -10,8 +10,8 @@ Publish on "Publish Pages That Links Lead To…" now saves a safety copy of the 
 - **Order:** after the rename refusal, the deploy refusal and the "nothing left to publish" answer; before the step is planned. A failed copy writes no page, no answered record, no Undo step.
 - **The sentence:** "Nothing was changed: " + the store's own sentence for a `SharedMediaStore.Problem` (Windows: `SharedMediaProblem`'s message), else `SharedMediaWording.couldNotSave`. Never the system's words (those go to the trail line only).
 - **Trail:** the Section menu's lines (`sectionMenuBackedUpACourse`: "the Section menu backed up the course as {file} ({s} s)" / "the Section menu could not back up the course: {reason}").
-- **New contract key:** `contracts/shared-rules.json` → `linksChecklist.wording.wheel` = "Saving a copy" (RULINGS-pm round 1). Windows G gives the progress ring beside Publish this text as `AutomationProperties.Name`, no visible label, and greys Publish and Not Now while the copy is saved.
-- **Windows test that would turn red:** `LinksChecklistWordingContractTests.EveryKeyIsAMemberWithTheContractsWords`. It now asks `NamedGapLedger.GapsIn` and the key is held by exact name: `Owed(LinksChecklistSheetWording, 912, V200, Reason912LinksChecklistWheel, "wheel")` (new area constant `LinksChecklistSheetWording`). Windows G removes the row when it adds `LinksChecklistWording.Wheel`. Not run on Windows by the writer: the PC suite proves it.
+- **New contract key:** `contracts/shared-rules.json` → `linksChecklist.wording.wheel` = "Saving a copy" (RULINGS-pm round 1). Windows issue #1079 gives the progress ring beside Publish this text as `AutomationProperties.Name`, no visible label, and greys Publish and Not Now while the copy is saved.
+- **Windows test that would turn red:** `LinksChecklistWordingContractTests.EveryKeyIsAMemberWithTheContractsWords`. It now asks `NamedGapLedger.GapsIn` and the key is held by exact name: `Owed(LinksChecklistSheetWording, 1079, V200, Reason912LinksChecklistWheel, "wheel")` (new area constant `LinksChecklistSheetWording`). The #1079 piece removes the row when it adds `LinksChecklistWording.Wheel`. Not run on Windows by the writer: the PC suite proves it.
 
 ## HIG (read live 2026-12-12)
 
@@ -28,9 +28,14 @@ Publish on "Publish Pages That Links Lead To…" now saves a safety copy of the 
 - A fifth test, `testTheSheetDrawsTheWheelAndGreysBothButtons` (source read of the sheet), was added after the tests-first commit; must-fail row 6 proves it.
 - Head: 19 classes, 232 of 232 passed (AssistSettingsFreshness, DeployAsksAboutLaterClasses, FolderRenameRefusesLinksAndGetReady, LinksChecklistComingWith, LinksChecklistFollowing, LinksChecklistSafetyCopy, LinksChecklist, SameNamedClassPage, SectionVerbs, SheetTitleScan, UndoActionSteps, UndoPreviewDatesStep, UndoReadAhead, WorkingFolderReach, AccessibilityNames, SharedRulesContract, NoBackupShowsASize, SubjectMenuLayout, ActivityTrailWiring).
 
+- Fix round (review lows 1 to 3): tests first `6414488d3`, `testASecondPressWhileTheCopyIsSavedDoesNothing` red: `:306 XCTAssertEqual failed: ("2") is not equal to ("1") - a second press asked for a second copy`; `:307 ("problem("Nothing was changed: The backup could not be saved. Try again.")") is not equal to ("savingACopy")`.
+- Fix round head: 18 classes (every reader of `LinksChecklistSheet.swift` or documentation 09, plus LinksChecklistSafetyCopy, LinksChecklist, AccessibilityNames), 217 of 217 passed.
+- LOW 3: no change; the wheel is never up while pages are written, since after the copy nothing in the press awaits and the stage turns to `.done` or `.problem` before the main actor can draw (comment on `publish()`, documentation 09).
+- LOW 1: the Windows wheel is issue #1079; the ledger row now names #1079.
+
 ## Must-fail lines
 
-`windows-app/notes/912-pm8-links-checklist-copy-mustfail.json`, 6 rows: (1) copy skipped → test 3; (2) copy made after the step → test 3; (3) refusal without the prefix → test 1; (4) `error.localizedDescription` for a non-store error → test 2; (5) `isSavingACopy` always false (Not Now and Publish left enabled) → test 4; (6) Not Now's `.disabled` removed from the view → test 5. Every `find` checked exactly once by script.
+`windows-app/notes/912-pm8-links-checklist-copy-mustfail.json`, 7 rows: (1) copy skipped → test 3; (2) copy made after the step → test 3; (3) refusal without the prefix → test 1; (4) `error.localizedDescription` for a non-store error → test 2; (5) `isSavingACopy` always false (Not Now and Publish left enabled) → test 4; (6) Not Now's `.disabled` removed from the view → test 5. (7, the review's LOW 2) the `guard stage == .choosing` removed from `publish()` → test 6. Every `find` checked exactly once by script.
 
 ## Shared static
 

@@ -18283,6 +18283,13 @@ indicators: a spinner "next to a specific control, such as a button"; "Avoid
 labeling a spinning progress indicator"). Tests:
 `LinksChecklistSafetyCopyTests`. Rejected: a new backup occasion for the
 checklist (new words in Backups; Windows' copy here is already the menu's).
+`publish()` begins with `guard stage == .choosing`, so a second press while
+the copy is saved does nothing (not left to timing). The wheel is up only
+while the copy is saved: after the copy, the pages are planned and written
+with no `await`, on the main actor, and the stage turns to `.done` or
+`.problem` before the main actor is free to draw or answer VoiceOver.
+Windows' wheel is issue #1079 (its ledger row
+`Reason912LinksChecklistWheel`).
 
 ## Testing: the real-home tripwire (#264)
 
