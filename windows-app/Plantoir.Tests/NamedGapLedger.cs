@@ -710,9 +710,14 @@ internal static class NamedGapLedger
         // Start the Groups Again traces hold a `moves` step this replay does
         // not make yet (the rollover's guard above).
         Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4c,
-             "newReferenceGroup", "renameReferenceGroup", "moveToReferenceGroup", "removeReferenceGroup", "startReferenceGroupsAgain"),
+             "newReferenceGroup", "renameReferenceGroup", "moveToReferenceGroup", "removeReferenceGroup", "startReferenceGroupsAgain",
+             // U4c-9: a reference course made in the New Course wizard, one
+             // course step holding the shelf's arrival and the take-in.
+             "newCourseForReference"),
+        // The Start the Groups Again traces, renumbered when row 7's New
+        // Course traces and row 3's shelf traces were merged (U4c-9).
         Owed(UndoActionTraces, 899, V200, Reason899U4c,
-             "action-187", "action-188", "action-189", "action-190", "action-191", "action-192"),
+             "action-199", "action-200", "action-201", "action-202", "action-203", "action-204"),
         Owed(MachineWordUsedIn, 921, V200, Reason921, "shared-rules.json:deployTokens.words.problemCouldNotSave"),
         Owed(CredentialRequestsSaidDifferently, 921, V200, Reason921, "cloudflareToken"),
         Owed(CredentialRequestsSaidDifferently, 920, V200, Reason920, "teacherSurname", "siteName", "siteNameConflict"),

@@ -88,6 +88,15 @@ nonisolated enum ReferenceShelfStore {
         var moveRefusal: ReferenceShelfRefusal?
     }
 
+    /// What a change decided (#899 U4c-9), before anything is written:
+    /// refused with a sentence, nothing to write, or the bytes to write
+    /// over the file's bytes as read (nil when there was no file).
+    enum Decision {
+        case refused(String)
+        case unchanged(ReferenceShelf.Arrangement)
+        case write(newData: Data, over: Data?, arrangement: ReferenceShelf.Arrangement)
+    }
+
     /// The shelf's lock, held from `take` until `release` (#899 U4c-3): a
     /// change plans its step and makes it through the door while this is
     /// held, so the order is always the shelf's lock, then the list's.
@@ -172,8 +181,10 @@ nonisolated enum ReferenceShelfStore {
     /// Given a `maker` (the teacher's five group changes, #899 U4c-3), the
     /// write is planned as ONE step with no course and made through the
     /// door BEFORE the lock is let go: the shelf's lock, then the list's,
-    /// never the other way. With none (an arrival's or a removal's
-    /// placement, `recordArrival`), it is written atomically as before.
+    /// never the other way. With none (a placement written by a door that
+    /// is not yet a step, `recordArrival`), it is written atomically as
+    /// before. A course landing as a step plans its arrival into its own
+    /// step instead (`landAsOneStep`).
     ///
     /// A folder with no file and nothing to keep gets no file: an arrival
     /// clearing a placement that was never there writes nothing.
@@ -193,6 +204,46 @@ nonisolated enum ReferenceShelfStore {
             lock.release()
         }
 
+        let fileURL: URL = ReferenceShelfStore.fileURL(inCoursesDirectory: coursesDirectoryURL)
+        switch ReferenceShelfStore.decide(inCoursesDirectory: coursesDirectoryURL, apply) {
+        case .refused(let sentence):
+            return .refused(sentence)
+        case .unchanged(let arrangement):
+            return .unchanged(arrangement)
+        case .write(let newData, let oldData, let arrangement):
+            if let maker {
+                // Read when planned, inside the lock (the U3a trap): the
+                // bytes planned over are the file as the change was decided
+                // against.
+                let step: JournaledStep = JournaledStep(
+                    workingFolder: coursesDirectoryURL.deletingLastPathComponent(), maker: maker
+                )
+                ReferenceShelfStore.planWrite(newData, over: oldData, at: fileURL, into: step)
+                do {
+                    try step.make()
+                } catch {
+                    return .refused(ReferenceGroupWording.couldNotSaveGroups)
+                }
+                return .changed(arrangement)
+            }
+            do {
+                try newData.write(to: fileURL, options: [.atomic])
+            } catch {
+                return .refused(ReferenceGroupWording.couldNotSaveGroups)
+            }
+            return .changed(arrangement)
+        }
+    }
+
+    /// What a change decides, from the file read fresh (#899 U4c-9: the
+    /// caller holds the shelf's lock): let `apply` decide, prune what
+    /// nobody needs, and say whether anything is to be written. Writes
+    /// nothing; `change` writes it or plans it as a step of its own, and
+    /// `landAsOneStep` plans it into the landing course's step.
+    static func decide(
+        inCoursesDirectory coursesDirectoryURL: URL,
+        _ apply: (inout ReferenceShelf.Arrangement) -> String?
+    ) -> Decision {
         let fileURL: URL = ReferenceShelfStore.fileURL(inCoursesDirectory: coursesDirectoryURL)
         let reading: ReferenceShelf.Reading = ReferenceShelfStore.read(inCoursesDirectory: coursesDirectoryURL)
         if let refusal = reading.refusal {
@@ -218,34 +269,15 @@ nonisolated enum ReferenceShelfStore {
         guard let newData = try? ReferenceShelf.encoded(arrangement) else {
             return .refused(ReferenceGroupWording.couldNotSaveGroups)
         }
-        let oldData: Data? = try? Data(contentsOf: fileURL)
-        if let oldData, oldData == newData {
+        let onDisk: Data? = try? Data(contentsOf: fileURL)
+        if let onDisk, onDisk == newData {
             return .unchanged(arrangement)
         }
-        if let maker {
-            // Read when planned, inside the lock (the U3a trap): `before`
-            // is the file as the change was decided against.
-            let step: JournaledStep = JournaledStep(
-                workingFolder: coursesDirectoryURL.deletingLastPathComponent(), maker: maker
-            )
-            var before: Data? = nil
-            if case .read = reading {
-                before = oldData
-            }
-            ReferenceShelfStore.planWrite(newData, over: before, at: fileURL, into: step)
-            do {
-                try step.make()
-            } catch {
-                return .refused(ReferenceGroupWording.couldNotSaveGroups)
-            }
-            return .changed(arrangement)
+        var oldData: Data? = nil
+        if case .read = reading {
+            oldData = onDisk
         }
-        do {
-            try newData.write(to: fileURL, options: [.atomic])
-        } catch {
-            return .refused(ReferenceGroupWording.couldNotSaveGroups)
-        }
-        return .changed(arrangement)
+        return .write(newData: newData, over: oldData, arrangement: arrangement)
     }
 
     /// Plans the file's write into `step` (#899 U4c-3), as a Save of Course
@@ -766,19 +798,11 @@ nonisolated enum ReferenceShelfStore {
             return nil
         }
         let outcome: Outcome = ReferenceShelfStore.change(inCoursesDirectory: coursesDirectoryURL) { arrangement in
-            if let id, arrangement.group(withID: id) != nil {
-                arrangement.placements[folderName] = id
-            } else {
-                arrangement.placements.removeValue(forKey: folderName)
-                arrangement.keptPlacementEntries.removeValue(forKey: folderName)
-            }
+            ReferenceShelfStore.placeArrival(of: folderName, inMadeGroup: id, in: &arrangement)
             return nil
         }
         if let refusal = outcome.refusal {
-            ActivityTrail.note(
-                .referenceGroupsNotChanged,
-                ReferenceShelfStore.notChangedLine(asked: "record which group \(folderName) is in", sentence: refusal)
-            )
+            ReferenceShelfStore.noteArrivalNotRecorded(of: folderName, sentence: refusal)
             return ReferenceShelfRefusal(sentence: refusal)
         }
         if case .changed = outcome {
@@ -787,8 +811,43 @@ nonisolated enum ReferenceShelfStore {
         return nil
     }
 
-    /// Lands a course: STUB of the tests-first commit (#899 U4c-9), the
-    /// old two writes.
+    /// Where an arriving course goes: the made group it was given while
+    /// that group still exists, else no placement at all (the kept entries
+    /// cleared too), so a folder name freed by a removal never inherits the
+    /// old course's group.
+    static func placeArrival(of folderName: String, inMadeGroup id: String?, in arrangement: inout ReferenceShelf.Arrangement) {
+        if let id, arrangement.group(withID: id) != nil {
+            arrangement.placements[folderName] = id
+        } else {
+            arrangement.placements.removeValue(forKey: folderName)
+            arrangement.keptPlacementEntries.removeValue(forKey: folderName)
+        }
+    }
+
+    /// The line an arrival's placement that could not be written leaves.
+    static func noteArrivalNotRecorded(of folderName: String, sentence: String) {
+        ActivityTrail.note(
+            .referenceGroupsNotChanged,
+            ReferenceShelfStore.notChangedLine(asked: "record which group \(folderName) is in", sentence: sentence)
+        )
+    }
+
+    /// Lands a reference course as ONE step (#899 U4c-9): the staged, already
+    /// locked course taken in at `courses/<folderName>` (`takeInTree`, one
+    /// rename that never replaces anything) and its arrival on the shelf
+    /// (`placeArrival`, planned as the group changes plan theirs: one
+    /// `editJSON` per changed member, `placements` by folder), together.
+    /// The shelf is read inside its lock and the step is made before that
+    /// lock is let go: the shelf's lock, then the list's, never the other
+    /// way. The wizard's reference course (`ReferenceCreation.finish`) lands
+    /// through here, and Keep a Copy for Reference and Import for Reference
+    /// reuse it.
+    ///
+    /// No shelf file: the take-in alone, and no file made. A shelf that
+    /// cannot be read: the take-in alone, and the line `recordArrival`
+    /// leaves; the course still lands. Throws, having changed nothing, when
+    /// the door refuses (something already at the place); the staged folder
+    /// is then still the caller's.
     static func landAsOneStep(
         stagedAt stagingURL: URL,
         folderName: String,
@@ -796,8 +855,41 @@ nonisolated enum ReferenceShelfStore {
         coursesDirectoryURL: URL,
         maker: UndoStepMaker
     ) throws {
-        ReferenceShelfStore.recordArrival(of: folderName, inMadeGroup: id, coursesDirectoryURL: coursesDirectoryURL)
-        try FileManager.default.moveItem(at: stagingURL, to: coursesDirectoryURL.appendingPathComponent(folderName))
+        let placeURL: URL = coursesDirectoryURL.appendingPathComponent(folderName, isDirectory: true)
+        let step: JournaledStep = JournaledStep(
+            courseCode: folderName, courseDirectory: placeURL, section: nil, maker: maker, holds: "course"
+        )
+        // A folder with no `.internal` has no shelf to lock: the lock is
+        // then nothing, and the file check below finds no file.
+        let lock: HeldLock = HeldLock(on: coursesDirectoryURL.appendingPathComponent(".internal"))
+        defer {
+            lock.release()
+        }
+
+        var shelfWillChange: Bool = false
+        let fileURL: URL = ReferenceShelfStore.fileURL(inCoursesDirectory: coursesDirectoryURL)
+        // A folder with no arrangement has no placement to clear, and no
+        // group to put a course in: nothing to plan.
+        if FileManager.default.fileExists(atPath: fileURL.path) {
+            let decision: Decision = ReferenceShelfStore.decide(inCoursesDirectory: coursesDirectoryURL) { arrangement in
+                ReferenceShelfStore.placeArrival(of: folderName, inMadeGroup: id, in: &arrangement)
+                return nil
+            }
+            switch decision {
+            case .refused(let sentence):
+                ReferenceShelfStore.noteArrivalNotRecorded(of: folderName, sentence: sentence)
+            case .unchanged:
+                break
+            case .write(let newData, let oldData, _):
+                ReferenceShelfStore.planWrite(newData, over: oldData, at: fileURL, into: step)
+                shelfWillChange = true
+            }
+        }
+        try step.takeInTree(from: stagingURL, at: placeURL)
+        try step.make()
+        if shelfWillChange {
+            ReferenceShelfStore.announceChange(inCoursesDirectory: coursesDirectoryURL)
+        }
     }
 
     /// Forgets a course that has been REMOVED (Remove Course…), so its

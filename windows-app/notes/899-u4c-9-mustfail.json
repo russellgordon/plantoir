@@ -1,0 +1,42 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceShelfStore.swift",
+    "find": "                ReferenceShelfStore.planWrite(newData, over: oldData, at: fileURL, into: step)\n                shelfWillChange = true",
+    "replace": "                try? newData.write(to: fileURL, options: [.atomic])\n                shelfWillChange = true",
+    "classes": [
+      "UndoReferenceLandingTests"
+    ],
+    "mustFail": "testTheCourseAndItsArrivalAreOneStep"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceShelfStore.swift",
+    "find": "        try step.takeInTree(from: stagingURL, at: placeURL)\n        try step.make()",
+    "replace": "        lock.release()\n        try step.takeInTree(from: stagingURL, at: placeURL)\n        try step.make()",
+    "classes": [
+      "UndoReferenceLandingTests"
+    ],
+    "mustFail": "testTheStepIsMadeWhileTheShelfsLockIsHeld"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceShelfStore.swift",
+    "find": "        let lock: HeldLock = HeldLock(on: coursesDirectoryURL.appendingPathComponent(\".internal\"))\n        defer {\n            lock.release()\n        }\n\n        var shelfWillChange: Bool = false\n        let fileURL: URL = ReferenceShelfStore.fileURL(inCoursesDirectory: coursesDirectoryURL)\n        // A folder with no arrangement has no placement to clear, and no\n        // group to put a course in: nothing to plan.\n        if FileManager.default.fileExists(atPath: fileURL.path) {\n            let decision: Decision = ReferenceShelfStore.decide(inCoursesDirectory: coursesDirectoryURL) { arrangement in\n                ReferenceShelfStore.placeArrival(of: folderName, inMadeGroup: id, in: &arrangement)\n                return nil\n            }\n",
+    "replace": "        let decision: Decision = ReferenceShelfStore.decide(inCoursesDirectory: coursesDirectoryURL) { arrangement in\n            ReferenceShelfStore.placeArrival(of: folderName, inMadeGroup: id, in: &arrangement)\n            return nil\n        }\n        let lock: HeldLock = HeldLock(on: coursesDirectoryURL.appendingPathComponent(\".internal\"))\n        defer {\n            lock.release()\n        }\n\n        var shelfWillChange: Bool = false\n        let fileURL: URL = ReferenceShelfStore.fileURL(inCoursesDirectory: coursesDirectoryURL)\n        // A folder with no arrangement has no placement to clear, and no\n        // group to put a course in: nothing to plan.\n        if FileManager.default.fileExists(atPath: fileURL.path) {\n",
+    "classes": [
+      "UndoReferenceLandingTests"
+    ],
+    "mustFail": "testTheArrivalIsPlannedFromTheShelfReadInsideTheLock"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceShelfStore.swift",
+    "find": "        try step.takeInTree(from: stagingURL, at: placeURL)\n        try step.make()",
+    "replace": "        try step.make()\n        try FileManager.default.moveItem(at: stagingURL, to: placeURL)",
+    "classes": [
+      "UndoReferenceLandingTests"
+    ],
+    "mustFail": "testTheCourseAndItsArrivalAreOneStep"
+  }
+]

@@ -323,7 +323,8 @@ final class UndoReferenceLandingTests: XCTestCase {
     // MARK: - Refused
 
     /// 6. Something already at `courses/<folder>` when the landing runs:
-    /// refused, no step, the shelf unchanged, and the staged folder still
+    /// refused, no step to undo (the door closes its begin as failed, as
+    /// U4c-1's refused take-in does), the shelf unchanged, and the staged folder still
     /// there for the caller.
     func testSomethingAtThePlaceRefusesTheLandingWhole() throws {
         try writeShelfWithTwoGroups()
@@ -340,7 +341,11 @@ final class UndoReferenceLandingTests: XCTestCase {
             maker: NewCourseCreator.referenceCourseMaker
         ))
 
-        XCTAssertEqual(try steps().count, 0, "a refused landing made a step")
+        for record in try steps() {
+            XCTAssertEqual(record.phase, .failed, "a refused landing left a step to undo")
+        }
+        let workingRoot: URL = workingFolderURL
+        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in workingRoot }), .nothingToUndo)
         XCTAssertEqual(try Data(contentsOf: shelfURL), shelfBefore, "the shelf changed")
         XCTAssertTrue(FileManager.default.fileExists(atPath: prepared.stagingURL.appendingPathComponent("Lessons/Variables.md").path))
         XCTAssertEqual(try String(contentsOf: place.appendingPathComponent("note.md"), encoding: .utf8), "someone else's\n")

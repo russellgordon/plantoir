@@ -383,7 +383,9 @@ enum ReferenceCreation {
     /// pages are not there → the hidden folder is removed (unlocked first,
     /// by `ReferenceStaging.remove`) and the failure line written. Otherwise
     /// the one dangerous sequence runs on it while it is still hidden, and
-    /// one rename makes it visible. The claim is given back last, however it
+    /// it lands with its shelf arrival as ONE step made by `maker` (#899
+    /// U4c-9, `ReferenceShelfStore.landAsOneStep`), whose one rename never
+    /// replaces anything. The claim is given back last, however it
     /// ended, after the tidy-up, so a sweep can never land in between.
     static func finish(
         _ prepared: Prepared,

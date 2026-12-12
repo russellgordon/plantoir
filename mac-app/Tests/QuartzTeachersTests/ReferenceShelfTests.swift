@@ -843,7 +843,13 @@ final class ReferenceShelfTests: XCTestCase {
             case "placement":
                 XCTAssertTrue(source.contains("inMadeGroup: prepared.madeGroupID"), door)
             case "noPlacement":
-                XCTAssertTrue(source.contains("ReferenceShelfStore.recordArrival("), door)
+                // Written plainly (`recordArrival`), or planned into the
+                // course's own landing step (`landAsOneStep`, #899 U4c-9),
+                // which places an arrival by the same rule.
+                XCTAssertTrue(
+                    source.contains("ReferenceShelfStore.recordArrival(") || source.contains("ReferenceShelfStore.landAsOneStep("),
+                    door
+                )
             case "forgotten":
                 XCTAssertTrue(source.contains("ReferenceShelfStore.forgetRemoved("), door)
             default:
