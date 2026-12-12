@@ -502,6 +502,7 @@ struct StartOfYearSheet: View {
         switch model.stage {
         case .reading, .working:
             ProgressView()
+                .accessibilityLabel(Text(StartOfYearWording.wheel))
                 .frame(maxWidth: .infinity)
         case .problem(let sentence):
             Text(sentence)
