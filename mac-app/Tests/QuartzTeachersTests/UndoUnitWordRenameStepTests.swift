@@ -568,4 +568,82 @@ final class UndoUnitWordRenameStepTests: XCTestCase {
             XCTAssertEqual(Array(wordOnDisk.utf8), Array(word.utf8), "the settings hold the word as given")
         }
     }
+
+    // MARK: - 8: killed part way, made whole by recovery (review LOW 2)
+
+    /// 8. The rename killed before each of its swaps, and before the step is
+    /// marked applied, then recovered with the process gone: the course is
+    /// whole every time, either exactly as before (pages and settings) or
+    /// exactly as a rename that ran to the end leaves it, and no staged file
+    /// is left. A killed step whose swaps all went in is completed. Guards
+    /// the door's order for a file move that carries an edit (U4d-3).
+    func testARenameKilledBeforeEachOfItsSwapsIsWholeAfterRecovery() async throws {
+        let reference: Course = try buildCourse()
+        try await renameTheWord("Unit", to: "Module", in: reference)
+        var whole: [String: Data] = files(at: courseURL)
+        let wholeSettings: NSDictionary? = try settingsValues(in: &whole)
+
+        var index: Int = 0
+        try freshStart()
+        while try await killTheRename(at: .beforeSwap(index), whole: whole, wholeSettings: wholeSettings) {
+            try freshStart()
+            index += 1
+        }
+        XCTAssertGreaterThanOrEqual(index, 4, "three page moves, their pages, the links and the word: at least four swaps")
+        try freshStart()
+        let reachedApplied: Bool = try await killTheRename(at: .beforeApplied, whole: whole, wholeSettings: wholeSettings)
+        XCTAssertTrue(reachedApplied, "the kill before applied was never reached")
+    }
+
+    /// Kills the rename at `point` and recovers; returns whether the point
+    /// was reached (and so tested).
+    func killTheRename(at point: UndoKillPoint, whole: [String: Data], wholeSettings: NSDictionary?) async throws -> Bool {
+        let course: Course = try buildCourse()
+        var before: [String: Data] = files(at: courseURL)
+        let settingsBytesBefore: Data = try Data(contentsOf: configURL)
+        let beforeSettings: NSDictionary? = try settingsValues(in: &before)
+        var reachedIt: Bool = false
+        UndoKillPoints.hook = { reached in
+            if reached == point {
+                reachedIt = true
+                return true
+            }
+            return false
+        }
+        do {
+            try await renameTheWord("Unit", to: "Module", in: course)
+        } catch {
+        }
+        UndoKillPoints.hook = nil
+        if !reachedIt {
+            return false
+        }
+
+        let workingFolder: URL = root
+        let deadProcess: UndoJournal = UndoJournal(folderURL: listFolder, processIsAlive: { _ in false })
+        await UndoRecovery.recoverAndRederive(deadProcess, resolveRoot: { _ in workingFolder })
+
+        var now: [String: Data] = files(at: courseURL)
+        // The record is the rename's own, kept by a killed run and judged
+        // by `interruptedRenameTarget` (test 4b); it is no part of the step.
+        let recordPath: String = recordURL.path.replacingOccurrences(of: courseURL.path + "/", with: "")
+        now.removeValue(forKey: recordPath)
+        // The settings are put back by member; the apply's kept original of
+        // the settings file is the only copy of the teacher's spacing and
+        // stays beside it. It must be the file exactly as it was.
+        if let kept = now.removeValue(forKey: ".course_config.json.plantoir-undo-1-apply-orig") {
+            XCTAssertEqual(kept, settingsBytesBefore, "the kept settings are not the file as it was, at \(point)")
+            try FileManager.default.removeItem(at: courseURL.appendingPathComponent(".course_config.json.plantoir-undo-1-apply-orig"))
+        }
+        let nowSettings: NSDictionary? = try settingsValues(in: &now)
+        if now == before {
+            XCTAssertEqual(nowSettings, beforeSettings, "pages whole before, settings not, at \(point)")
+            XCTAssertNotEqual(point, .beforeApplied, "a step whose swaps all went in was not completed")
+        } else {
+            XCTAssertEqual(now, whole, "neither before nor after at \(point)")
+            XCTAssertEqual(nowSettings, wholeSettings, "pages whole after, settings not, at \(point)")
+        }
+        XCTAssertFalse(UndoContractReplay.staysBeside(root), "a staged file was left at \(point)")
+        return true
+    }
 }
