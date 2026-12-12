@@ -1479,13 +1479,6 @@ public static class ActivityTrail
     }
 
     /// <summary>
-    /// The words for <c>course restore left as it was</c>: the mac's
-    /// <c>courseRestoreLeftAsItWasLine</c> word for word. The fixed phrase for
-    /// why, the item's name for a lock at the top, when a refusal was asked,
-    /// and where newcomers were kept. Never a size (Russell, 2026-12-07,
-    /// ruling 5), never a page.
-    /// </summary>
-    /// <summary>
     /// The words for <c>backup Media not found</c> after the course in front: the
     /// mac's <c>backupMediaNotFoundLine</c> word for word. The count, never which,
     /// and no word of where they were looked for.
@@ -1502,6 +1495,13 @@ public static class ActivityTrail
     public static string BackupCouldNotBeSavedLine(string backupFileName, string detail) =>
         "could not save " + backupFileName + ": " + detail;
 
+    /// <summary>
+    /// The words for <c>course restore left as it was</c>: the mac's
+    /// <c>courseRestoreLeftAsItWasLine</c> word for word. The fixed phrase for
+    /// why, the item's name for a lock at the top, when a refusal was asked,
+    /// and where newcomers were kept. Never a size (Russell, 2026-12-07,
+    /// ruling 5), never a page.
+    /// </summary>
     public static string CourseRestoreLeftAsItWasLine(string backup, string why, string? detail, string? asked, string? newcomersKeptAt)
     {
         string line = "a whole-course restore from " + backup + " did not go ahead, and the course was left as it was: " + why;
