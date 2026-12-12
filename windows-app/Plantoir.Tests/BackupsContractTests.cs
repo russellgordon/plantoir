@@ -104,6 +104,90 @@ public class BackupsContractTests : IDisposable
     }
 
     /// <summary>
+    /// #912 W11a: a whole backup's name as its small twin would be called, for
+    /// every name the assistant or a menu made; a teacher's own, an archive and
+    /// anything else unchanged.
+    /// </summary>
+    private static string SmallTwinIfMadeByAProgram(string name, string course)
+    {
+        if (BackupItem.From(name, course) is not { } item || item.Maker is BackupMaker.Teacher)
+        {
+            return name;
+        }
+        return name[..^".zip".Length] + Plantoir.Core.SharedMedia.SharedMediaNames.SmallBackupEnding + ".zip";
+    }
+
+    /// <summary>
+    /// #912 W11a (the mac's 785b-5a-1): every prune case, run again with each
+    /// assistant and menu name given the small ending, deletes the same backups,
+    /// the names compared through <see cref="BackupItem.NameAsShown"/>.
+    /// </summary>
+    [Fact]
+    public void ThePruneCasesGiveTheSameOutcomeWhenTheProgramsCopiesAreSmall()
+    {
+        int n = 0;
+        var failures = new List<string>();
+        foreach (var c in Backups["pruneCases"]!.AsArray())
+        {
+            string course = c!["course"]!.ToString();
+            string courses = CoursesDir($"small-prune{n++}");
+            string dir = CourseArchiver.BackupsDirectory(courses, course);
+            Directory.CreateDirectory(dir);
+            var smallNames = new List<string>();
+            foreach (var name in c["existing"]!.AsArray())
+            {
+                string smallName = SmallTwinIfMadeByAProgram(name!.ToString(), course);
+                File.WriteAllText(Path.Combine(dir, smallName), "z");
+                smallNames.Add(smallName);
+            }
+
+            CourseArchiver.PruneBackups(course, courses, new DateTime(2026, 9, 20));
+
+            var expectDeleted = c["expectDeleted"]!.AsArray().Select(x => x!.ToString()).ToHashSet();
+            foreach (string smallName in smallNames)
+            {
+                bool shouldBeDeleted = expectDeleted.Contains(BackupItem.NameAsShown(smallName));
+                if (File.Exists(Path.Combine(dir, smallName)) == shouldBeDeleted)
+                    failures.Add($"{c["name"]}: {smallName} should {(shouldBeDeleted ? "" : "not ")}have been deleted.");
+            }
+        }
+        Assert.True(failures.Count == 0, string.Join("\n", failures));
+    }
+
+    /// <summary>#912 W11a: every delete case, with the assistant's and the menus' names small, deletes and keeps the same backups.</summary>
+    [Fact]
+    public void TheDeleteCasesGiveTheSameOutcomeWhenTheProgramsCopiesAreSmall()
+    {
+        int n = 0;
+        foreach (var c in Backups["deleteCases"]!.AsArray())
+        {
+            string courses = CoursesDir($"small-delete{n++}");
+            string dir = CourseArchiver.BackupsDirectory(courses, "ICS3U");
+            Directory.CreateDirectory(dir);
+            var items = new Dictionary<string, BackupItem>();
+            foreach (var name in c!["backups"]!.AsArray().Select(x => x!.ToString()))
+            {
+                string path = Path.Combine(dir, SmallTwinIfMadeByAProgram(name, "ICS3U"));
+                File.WriteAllText(path, "z");
+                BackupItem? listed = BackupItem.From(path, "ICS3U");
+                Assert.True(listed is not null, Path.GetFileName(path) + " is not listed");
+                items[name] = listed!;
+            }
+            var holds = c["heldByAnOpenConversation"]!.AsArray()
+                .Select(x => HeldBackups.HoldWhileOpen(items[x!.ToString()].FilePath)).ToList();
+
+            var held = HeldBackups.For(Path.GetDirectoryName(courses)!, items.Values, _ => Array.Empty<int>());
+            var outcome = BackupDeleter.Delete(c["delete"]!.AsArray().Select(x => items[x!.ToString()]), held);
+            holds.ForEach(h => h.Dispose());
+
+            Assert.Equal(c["expectDeleted"]!.AsArray().Select(x => x!.ToString()).Order(),
+                         outcome.Deleted.Select(b => BackupItem.NameAsShown(Path.GetFileName(b.FilePath))).Order());
+            Assert.Equal(c["expectKept"]!.AsArray().Select(x => x!.ToString()).Order(),
+                         outcome.Kept.Select(b => BackupItem.NameAsShown(Path.GetFileName(b.FilePath))).Order());
+        }
+    }
+
+    /// <summary>
     /// 785b-7 (Russell, 2026-12-07: "Don't show backup sizes at all."): the
     /// <c>backups deleted</c> line names the backups it deleted and no size.
     /// </summary>

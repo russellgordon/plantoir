@@ -94,6 +94,12 @@ public sealed record BackupItem(string CourseCode, DateTime BackedUpAt, string F
 
     public string Id => FilePath;
 
+    /// <summary>#912 W11a: whether this is a small backup. A stub until the product commit.</summary>
+    public bool IsSmall => throw new NotImplementedException();
+
+    /// <summary>#912 W11a: a backup's file name as it is shown. A stub until the product commit.</summary>
+    public static string NameAsShown(string fileName) => throw new NotImplementedException();
+
     public string Title => CourseCode;
 
     /// <summary>
