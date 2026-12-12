@@ -1,3 +1,4 @@
+import Synchronization
 import XCTest
 @testable import QuartzTeachers
 
@@ -1755,56 +1756,117 @@ final class ScheduledDeployTests: XCTestCase {
 /// The suite must never bootstrap a real agent: it would leave a deploy
 /// scheduled on whoever ran the tests. This records what would have been
 /// asked instead, and can be told to refuse.
-@MainActor
+///
+/// `Sendable` honestly (#899 pm-4): everything it records sits behind one
+/// `Mutex`, so a step or an Undo made off the main actor can ask it while
+/// the test reads it on the main actor.
 final class FakeLaunchControl: LaunchControlRunning {
+
+    /// Everything the fake holds, kept together behind the lock.
+    struct Record {
+
+        // MARK: - Stored properties
+
+        var bootstrappedURLs: [URL] = []
+        var bootedOutLabels: [String] = []
+        var bootstrapFailure: String?
+        var refusedPlists: [URL] = []
+        var onBootstrap: (@Sendable (URL) -> Void)?
+    }
 
     // MARK: - Stored properties
 
-    var bootstrappedURLs: [URL] = []
-    var bootedOutLabels: [String] = []
+    private let record: Mutex<Record> = Mutex(Record())
+
+    // MARK: - Computed properties
+
+    var bootstrappedURLs: [URL] {
+        get { return record.withLock { held in held.bootstrappedURLs } }
+        set { record.withLock { held in held.bootstrappedURLs = newValue } }
+    }
+
+    var bootedOutLabels: [String] {
+        get { return record.withLock { held in held.bootedOutLabels } }
+        set { record.withLock { held in held.bootedOutLabels = newValue } }
+    }
 
     /// What launchctl says when bootstrapping, or nil when it accepts.
-    var bootstrapFailure: String?
+    var bootstrapFailure: String? {
+        get { return record.withLock { held in held.bootstrapFailure } }
+        set { record.withLock { held in held.bootstrapFailure = newValue } }
+    }
 
     /// Plists it refuses whatever `bootstrapFailure` says, so a test can have
     /// macOS turn down the NEW job and take an old one back (#237).
-    var refusedPlists: [URL] = []
+    var refusedPlists: [URL] {
+        get { return record.withLock { held in held.refusedPlists } }
+        set { record.withLock { held in held.refusedPlists = newValue } }
+    }
 
     /// Runs as each bootstrap is asked for, before it answers (a test makes
-    /// the plist's folder refuse its removal there).
-    var onBootstrap: ((URL) -> Void)?
+    /// the plist's folder refuse its removal there). Called outside the lock.
+    var onBootstrap: (@Sendable (URL) -> Void)? {
+        get { return record.withLock { held in held.onBootstrap } }
+        set { record.withLock { held in held.onBootstrap = newValue } }
+    }
 
     // MARK: - Functions
 
     func bootstrap(plistURL: URL) -> String? {
         onBootstrap?(plistURL)
-        if let bootstrapFailure {
-            return bootstrapFailure
+        return record.withLock { held in
+            if let failure = held.bootstrapFailure {
+                return failure
+            }
+            if held.refusedPlists.contains(plistURL) {
+                return "Bootstrap failed: 5: Input/output error"
+            }
+            held.bootstrappedURLs.append(plistURL)
+            return nil
         }
-        if refusedPlists.contains(plistURL) {
-            return "Bootstrap failed: 5: Input/output error"
-        }
-        bootstrappedURLs.append(plistURL)
-        return nil
     }
 
     func bootOut(label: String) {
-        bootedOutLabels.append(label)
+        record.withLock { held in
+            held.bootedOutLabels.append(label)
+        }
     }
 }
 
 /// `launchctl`, stood in for, noting whether the job's plist was on disk at
-/// each boot-out — the ORDER #409's check depends on.
-@MainActor
+/// each boot-out — the ORDER #409's check depends on. `Sendable` behind one
+/// `Mutex`, as `FakeLaunchControl` is.
 final class PlistWatchingLaunchControl: LaunchControlRunning {
+
+    /// Everything the fake holds, kept together behind the lock.
+    struct Record {
+
+        // MARK: - Stored properties
+
+        var plistURL: URL = URL(fileURLWithPath: "/")
+        var bootOuts: [String] = []
+        var plistExistedAtBootOut: [Bool] = []
+    }
 
     // MARK: - Stored properties
 
-    /// The plist to look for when a boot-out is asked.
-    var plistURL: URL = URL(fileURLWithPath: "/")
+    private let record: Mutex<Record> = Mutex(Record())
 
-    var bootOuts: [String] = []
-    var plistExistedAtBootOut: [Bool] = []
+    // MARK: - Computed properties
+
+    /// The plist to look for when a boot-out is asked.
+    var plistURL: URL {
+        get { return record.withLock { held in held.plistURL } }
+        set { record.withLock { held in held.plistURL = newValue } }
+    }
+
+    var bootOuts: [String] {
+        return record.withLock { held in held.bootOuts }
+    }
+
+    var plistExistedAtBootOut: [Bool] {
+        return record.withLock { held in held.plistExistedAtBootOut }
+    }
 
     // MARK: - Functions
 
@@ -1813,7 +1875,9 @@ final class PlistWatchingLaunchControl: LaunchControlRunning {
     }
 
     func bootOut(label: String) {
-        bootOuts.append(label)
-        plistExistedAtBootOut.append(FileManager.default.fileExists(atPath: plistURL.path))
+        record.withLock { held in
+            held.bootOuts.append(label)
+            held.plistExistedAtBootOut.append(FileManager.default.fileExists(atPath: held.plistURL.path))
+        }
     }
 }
