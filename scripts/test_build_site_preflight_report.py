@@ -252,6 +252,7 @@ class PreflightReportTests(unittest.TestCase):
 
     def test_preview_sh_passes_the_flag_to_the_build(self):
         script = (REPO / "preview.sh").read_text(encoding="utf-8")
+        self.assertTrue("--report-preflight-changes)" in script, "preview.sh's argument loop does not take the flag")
         self.assertRegex(script, r'\n    --report-preflight-changes\)\n      REPORT_PREFLIGHT_CHANGES="--report-preflight-changes"\n      ;;\n')
         self.assertIn('REPORT_PREFLIGHT_CHANGES=""\n', script)
         call = re.search(r"/opt/scripts/build_site\.py \\\n(.*?)\$MODE_FLAG", script, re.DOTALL)
@@ -260,8 +261,10 @@ class PreflightReportTests(unittest.TestCase):
 
     def test_the_builder_reads_the_flag(self):
         source = (scripts_dir / "build_site.py").read_text(encoding="utf-8")
-        self.assertIn('parser.add_argument("--report-preflight-changes", action="store_true"', source)
-        self.assertIn("report_preflight_changes=args.report_preflight_changes", source)
+        self.assertTrue('parser.add_argument("--report-preflight-changes", action="store_true"' in source,
+                        "build_site.py's arguments do not take the flag")
+        self.assertTrue("report_preflight_changes=args.report_preflight_changes" in source,
+                        "main does not hand the flag to the build")
 
 
 if __name__ == "__main__":
