@@ -27,7 +27,7 @@ Commit 0d73d0e14, `Plantoir.Tests/LinksChecklistRefusedCopyTests.cs`. Expected t
 
 ## Runs
 
-VM A, after `912-w8a-full-fetch.ps1`, class script `vm-tools/guest/912-g-classes.ps1` (the 12 named classes plus every class in the 84 source-scan files, 104 class names). Results: see the hand-back.
+VM A, after `912-w8a-full-fetch.ps1`, class script `vm-tools/guest/912-g-classes.ps1` (the 12 named classes plus every class in the 84 source-scan files, 104 class names). On the tests-first commit 0d73d0e14, `LinksChecklistRefusedCopyTests`: 3 of 6 failed (tests 1, 3, 6, the red ones), 3 passed. At the head: 1256 of 1257 passed; the one failure is `LauncherRulesContractTests.TheContractCasesPassAgainstTheLaunchers`, "the launcher rules runner did not finish within 300 s" (a timeout of the launcher runner under the VM's load; this piece touches no launcher, script or contract), explained and unrelated.
 
 ## Must-fail rows
 
