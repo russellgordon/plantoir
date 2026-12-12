@@ -408,12 +408,36 @@ enum SiteHealthRepair {
         list.append(value)
     }
 
+    /// One thing a press puts back, decided before anything is planned
+    /// (#899 U4d-10a).
+    enum PlannedRepair: Equatable {
+        /// An empty `Media` folder.
+        case mediaFolder
+        /// A section's front page, in the section's folder that is there.
+        case frontPage(section: Int)
+        /// A section's front page, in its folder, which is missing too.
+        case frontPageInANewSectionFolder(section: Int)
+    }
+
+    /// What one finding comes to before anything is written: the result it
+    /// will have if the step lands, and the repair it adds to the step, if
+    /// any.
+    struct Decision: Equatable {
+
+        // MARK: - Stored properties
+
+        let result: Result
+        let repair: PlannedRepair?
+    }
+
     /// Repairs what can be repaired, and reports what each one did — one
     /// `Attempt` per finding, in the order they were given.
     ///
-    /// Never overwrites: every repair checks first, so pressing the button
-    /// twice, or pressing it after fixing the problem in Obsidian, changes
-    /// nothing.
+    /// Never overwrites: every repair is decided first, so pressing the
+    /// button twice, or pressing it after fixing the problem in Obsidian,
+    /// changes nothing. Everything one press puts back lands as ONE step
+    /// (#899 U4d-10a), whole or absent: a place taken by the time the step
+    /// is made refuses the whole step, and every repair in it fails.
     @discardableResult
     static func repair(
         _ findings: [SiteHealthFinding], in course: Course
@@ -429,41 +453,84 @@ enum SiteHealthRepair {
         if course.isKeptForReference {
             return []
         }
-        var attempts: [Attempt] = []
+        var decided: [(finding: SiteHealthFinding, decision: Decision)] = []
+        var repairs: [PlannedRepair] = []
         for finding in findings where canRepair(finding) {
-            switch finding.name {
-            case "mediaFolderMissing":
-                attempts.append(Attempt(
-                    finding: finding, result: restoreMedia(in: course)
-                ))
-            case "sectionIndexMissing":
-                attempts.append(Attempt(
-                    finding: finding,
-                    result: restoreIndex(forSection: finding.section, in: course)
-                ))
-            default:
-                break
+            guard let decision = decide(finding, in: course, alreadyPlanned: repairs) else {
+                continue
+            }
+            if case .blockedByAFolderWhereTheFrontPageBelongs(let sectionNumber) = decision.result {
+                ActivityTrail.note(
+                    .folderProblemNotRepaired,
+                    "found a folder called index.md where the front page belongs, "
+                    + "and left it alone",
+                    course: course.code, section: sectionNumber
+                )
+            }
+            decided.append((finding: finding, decision: decision))
+            if let repair = decision.repair {
+                repairs.append(repair)
+            }
+        }
+        var landed: Bool = true
+        if !repairs.isEmpty {
+            landed = landInOneStep(repairs, in: course)
+        }
+        var attempts: [Attempt] = []
+        for one in decided {
+            if one.decision.repair != nil && !landed {
+                attempts.append(Attempt(finding: one.finding, result: .failed))
+            } else {
+                attempts.append(Attempt(finding: one.finding, result: one.decision.result))
             }
         }
         return attempts
     }
 
-    static func restoreMedia(in course: Course) -> Result {
-        let url: URL = course.directoryURL.appendingPathComponent("Media")
+    /// What one finding comes to, read from the disk and from what this
+    /// press has already planned; nil for a finding with no repair here.
+    static func decide(
+        _ finding: SiteHealthFinding, in course: Course, alreadyPlanned: [PlannedRepair]
+    ) -> Decision? {
+        switch finding.name {
+        case "mediaFolderMissing":
+            return decideMediaFolder(in: course, alreadyPlanned: alreadyPlanned)
+        case "sectionIndexMissing":
+            return decideFrontPage(forSection: finding.section, in: course, alreadyPlanned: alreadyPlanned)
+        default:
+            return nil
+        }
+    }
+
+    static func decideMediaFolder(in course: Course, alreadyPlanned: [PlannedRepair]) -> Decision {
+        // The same finding twice in one press: the first one puts it back.
+        if alreadyPlanned.contains(.mediaFolder) {
+            return Decision(result: .alreadyFine, repair: nil)
+        }
+        let url: URL = place("Media", in: course)
         var isDirectory: ObjCBool = false
         if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) {
             // A FILE where the folder belongs is not "already fine".
-            return isDirectory.boolValue ? .alreadyFine : .failed
+            return Decision(result: isDirectory.boolValue ? .alreadyFine : .failed, repair: nil)
         }
-        return restoreMediaFolder(in: course) ? .restored : .failed
+        return Decision(result: .restored, repair: .mediaFolder)
     }
 
-    static func restoreIndex(forSection sectionNumber: Int, in course: Course) -> Result {
+    static func decideFrontPage(
+        forSection sectionNumber: Int, in course: Course, alreadyPlanned: [PlannedRepair]
+    ) -> Decision {
+        // A finding's section number is parsed from the build's output and
+        // falls back to 0 when it is missing or the wrong type. Creating a
+        // `section0` folder because a line was malformed would be inventing
+        // structure the course does not have.
         guard course.configuration.sectionNumbers.contains(sectionNumber) else {
-            return .failed
+            return Decision(result: .failed, repair: nil)
         }
-        let index: URL = course.sectionDirectoryURL(forSection: sectionNumber)
-            .appendingPathComponent("index.md")
+        if alreadyPlanned.contains(.frontPage(section: sectionNumber))
+            || alreadyPlanned.contains(.frontPageInANewSectionFolder(section: sectionNumber)) {
+            return Decision(result: .alreadyFine, repair: nil)
+        }
+        let index: URL = place("section\(sectionNumber)/index.md", in: course)
         var isDirectory: ObjCBool = false
         if FileManager.default.fileExists(atPath: index.path, isDirectory: &isDirectory) {
             // A FOLDER named `index.md` is not "already fine" — the section
@@ -479,43 +546,91 @@ enum SiteHealthRepair {
             // own pages, without asking, and neither app can see what is
             // inside it.
             if isDirectory.boolValue {
-                ActivityTrail.note(
-                    .folderProblemNotRepaired,
-                    "found a folder called index.md where the front page belongs, "
-                    + "and left it alone",
-                    course: course.code, section: sectionNumber
-                )
-                return .blockedByAFolderWhereTheFrontPageBelongs(section: sectionNumber)
+                return Decision(result: .blockedByAFolderWhereTheFrontPageBelongs(section: sectionNumber), repair: nil)
             }
-            return .alreadyFine
+            return Decision(result: .alreadyFine, repair: nil)
         }
-        return restoreSectionIndex(forSection: sectionNumber, in: course) ? .restored : .failed
+        let sectionFolder: URL = place("section\(sectionNumber)", in: course)
+        var sectionIsAFolder: ObjCBool = false
+        if FileManager.default.fileExists(atPath: sectionFolder.path, isDirectory: &sectionIsAFolder) {
+            // A FILE where the section's folder belongs: nothing can go
+            // inside it.
+            if !sectionIsAFolder.boolValue {
+                return Decision(result: .failed, repair: nil)
+            }
+            return Decision(result: .restored, repair: .frontPage(section: sectionNumber))
+        }
+        return Decision(result: .restored, repair: .frontPageInANewSectionFolder(section: sectionNumber))
     }
 
-    /// An empty `Media` folder beside the course, which is exactly what a new
-    /// course gets — the pictures themselves are the teacher's and cannot be
-    /// conjured back.
-    static func restoreMediaFolder(in course: Course) -> Bool {
-        if course.isKeptForReference {
-            return false
+    /// Plans every repair into ONE step and makes it. True when it landed;
+    /// false, having written nothing, when the door refused it. The trail
+    /// lines are written after the step, only for what landed (#899
+    /// U4c-7's order).
+    static func landInOneStep(_ repairs: [PlannedRepair], in course: Course) -> Bool {
+        let step: JournaledStep = JournaledStep(
+            course: course, section: sectionOfTheStep(repairs),
+            maker: UndoStepMaker.sheet("repairSiteHealth"), holds: "course"
+        )
+        let page: Data = Data(frontPageText(for: course).utf8)
+        for repair in repairs {
+            switch repair {
+            case .mediaFolder:
+                // An empty `Media` folder beside the course, which is exactly
+                // what a new course gets — the pictures themselves are the
+                // teacher's and cannot be conjured back.
+                step.makeTree(at: place("Media", in: course), folders: [], files: [:])
+            case .frontPage(let sectionNumber):
+                step.writeNew(page, to: place("section\(sectionNumber)/index.md", in: course))
+            case .frontPageInANewSectionFolder(let sectionNumber):
+                step.makeTree(at: place("section\(sectionNumber)", in: course), folders: [], files: ["index.md": page])
+            }
         }
-        let url: URL = course.directoryURL.appendingPathComponent("Media")
-        if FileManager.default.fileExists(atPath: url.path) {
-            return false
-        }
+        afterThePlan?()
         do {
-            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-            // Not `course:section:` — Media belongs to the whole course, and
-            // that overload stamps a section number into the line. Writing
-            // `ICS3U/0` would name a section that does not exist.
-            ActivityTrail.note(
-                .folderProblemRepaired,
-                course.code + " · put the Media folder back"
-            )
-            return true
+            try step.make()
         } catch {
             return false
         }
+        for repair in repairs {
+            switch repair {
+            case .mediaFolder:
+                // Not `course:section:` — Media belongs to the whole course,
+                // and that overload stamps a section number into the line.
+                // Writing `ICS3U/0` would name a section that does not exist.
+                ActivityTrail.note(
+                    .folderProblemRepaired,
+                    course.code + " · put the Media folder back"
+                )
+            case .frontPage(let sectionNumber), .frontPageInANewSectionFolder(let sectionNumber):
+                ActivityTrail.note(
+                    .folderProblemRepaired,
+                    "put the front page back",
+                    course: course.code, section: sectionNumber
+                )
+            }
+        }
+        return true
+    }
+
+    /// The step's section: the one whose front page is put back when that
+    /// is the press's only repair; nil when the press repairs the course's
+    /// Media folder or more than one thing.
+    static func sectionOfTheStep(_ repairs: [PlannedRepair]) -> Int? {
+        guard repairs.count == 1 else {
+            return nil
+        }
+        switch repairs[0] {
+        case .mediaFolder:
+            return nil
+        case .frontPage(let sectionNumber), .frontPageInANewSectionFolder(let sectionNumber):
+            return sectionNumber
+        }
+    }
+
+    /// A place inside the course, its name's bytes kept (`UndoPlacePath`).
+    static func place(_ relative: String, in course: Course) -> URL {
+        return UndoPlacePath.url(root: course.directoryURL, relative: relative)
     }
 
     /// A section's front page, with the frontmatter every page here carries.
@@ -523,43 +638,41 @@ enum SiteHealthRepair {
     /// Deliberately almost empty: this is the page a teacher will write, and
     /// inventing content for it would be putting words in their mouth. What it
     /// must have is a title, or the site shows the file name.
-    static func restoreSectionIndex(forSection sectionNumber: Int, in course: Course) -> Bool {
-        if course.isKeptForReference {
-            return false
-        }
-        // A finding's section number is parsed from the build's output and
-        // falls back to 0 when it is missing or the wrong type. Creating a
-        // `section0` folder because a line was malformed would be inventing
-        // structure the course does not have.
-        guard course.configuration.sectionNumbers.contains(sectionNumber) else {
-            return false
-        }
-        let sectionURL: URL = course.sectionDirectoryURL(forSection: sectionNumber)
-        let indexURL: URL = sectionURL.appendingPathComponent("index.md")
-        if FileManager.default.fileExists(atPath: indexURL.path) {
-            return false
-        }
+    static func frontPageText(for course: Course) -> String {
         // Quoted when written plain it would not read back (#575): a course
         // name holding ": " would put back a front page the build cannot read.
-        let page: String = """
+        return """
         ---
         title: \(FolderScaffold.frontmatterTitle(course.configuration.courseName))
         ---
 
         """
-        do {
-            try FileManager.default.createDirectory(
-                at: sectionURL, withIntermediateDirectories: true
-            )
-            try page.write(to: indexURL, atomically: true, encoding: .utf8)
-            ActivityTrail.note(
-                .folderProblemRepaired,
-                "put the front page back",
-                course: course.code, section: sectionNumber
-            )
-            return true
-        } catch {
+    }
+
+    /// Puts back an empty `Media` folder on its own, as one step. False when
+    /// there is anything at its place already, or the course is kept for
+    /// reference.
+    static func restoreMediaFolder(in course: Course) -> Bool {
+        if course.isKeptForReference {
             return false
         }
+        if FileManager.default.fileExists(atPath: place("Media", in: course).path) {
+            return false
+        }
+        return landInOneStep([.mediaFolder], in: course)
+    }
+
+    /// Puts back one section's front page on its own, as one step. False
+    /// when the section is not one the course has, anything is at the
+    /// page's place already, or the course is kept for reference.
+    static func restoreSectionIndex(forSection sectionNumber: Int, in course: Course) -> Bool {
+        if course.isKeptForReference {
+            return false
+        }
+        let decision: Decision = decideFrontPage(forSection: sectionNumber, in: course, alreadyPlanned: [])
+        guard let repair = decision.repair else {
+            return false
+        }
+        return landInOneStep([repair], in: course)
     }
 }

@@ -1435,6 +1435,36 @@
           "path" : "courses/MPM2D/.obsidian/plugins/obsidian-functionplot"
         }
       ]
+    },
+    {
+      "action" : "repairSiteHealth",
+      "files" : [
+        {
+          "after" : "---\ntitle: Introduction to Computer Science\n---\n",
+          "before" : null,
+          "path" : "courses/ICS3U/section1/index.md"
+        }
+      ],
+      "madeBy" : "sheet",
+      "name" : "repairSiteHealth",
+      "ops" : [
+        "writeFile",
+        "createTree"
+      ],
+      "recomputes" : [
+
+      ],
+      "trees" : [
+        {
+          "files" : {
+
+          },
+          "folders" : [
+
+          ],
+          "path" : "courses/ICS3U/Media"
+        }
+      ]
     }
   ]
 }

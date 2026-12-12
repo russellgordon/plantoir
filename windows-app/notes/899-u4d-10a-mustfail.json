@@ -1,0 +1,42 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/SiteHealthRepair.swift",
+    "find": "step.makeTree(at: place(\"Media\", in: course), folders: [], files: [:])",
+    "replace": "try? FileManager.default.createDirectory(at: place(\"Media\", in: course), withIntermediateDirectories: true)",
+    "classes": [
+      "UndoSiteHealthRepairStepTests"
+    ],
+    "mustFail": "testAPlaceTakenAfterThePlanWritesNothing"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/SiteHealthRepair.swift",
+    "find": "            landed = landInOneStep(repairs, in: course)\n",
+    "replace": "            for one in repairs {\n                landed = landInOneStep([one], in: course) && landed\n            }\n",
+    "classes": [
+      "UndoSiteHealthRepairStepTests"
+    ],
+    "mustFail": "testBothRepairsInOnePressAreOneStep"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/SiteHealthRepair.swift",
+    "find": "        afterThePlan?()\n",
+    "replace": "        ActivityTrail.note(.folderProblemRepaired, course.code + \" · put the Media folder back\")\n        afterThePlan?()\n",
+    "classes": [
+      "UndoSiteHealthRepairStepTests"
+    ],
+    "mustFail": "testAPlaceTakenAfterThePlanWritesNothing"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/SiteHealthRepair.swift",
+    "find": "        if course.isKeptForReference {\n            return []\n        }\n        var decided",
+    "replace": "        var decided",
+    "classes": [
+      "UndoSiteHealthRepairStepTests"
+    ],
+    "mustFail": "testACourseKeptForReferencePlansNothing"
+  }
+]

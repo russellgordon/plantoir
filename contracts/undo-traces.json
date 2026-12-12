@@ -5776,6 +5776,144 @@
       ],
       "afterUndoingAll": {"courses/MPM2D/.obsidian/community-plugins.json": "ad7db9d5b1d0c9782a30c35da0b78a613ab2a511b4f15fa8b0441cb17b2f222e", "courses/MPM2D/.obsidian/plugins/obsidian-tikzjax": null, "courses/MPM2D/.obsidian/plugins/obsidian-functionplot": null},
       "final": {"courses/MPM2D/.obsidian/community-plugins.json": "ad7db9d5b1d0c9782a30c35da0b78a613ab2a511b4f15fa8b0441cb17b2f222e", "courses/MPM2D/.obsidian/plugins/obsidian-tikzjax": null, "courses/MPM2D/.obsidian/plugins/obsidian-functionplot": null}
+    },
+    {
+      "name": "action-259",
+      "step": "repairSiteHealth",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "repairSiteHealth", "expect": "applied", "seq": 1, "ops": ["writeFile", "createTree"], "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "deletePage", "path": "courses/ICS3U/section1/index.md", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/section1/index.md": null, "courses/ICS3U/Media": null},
+      "final": {"courses/ICS3U/section1/index.md": "44c55aa5ddb99897610c4656abd96fde6dc1bf151d633b658384b5d75fd5afe5", "courses/ICS3U/Media": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+    },
+    {
+      "name": "action-260",
+      "step": "repairSiteHealth",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "repairSiteHealth", "expect": "applied", "seq": 1, "ops": ["writeFile", "createTree"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/section1/index.md": null, "courses/ICS3U/Media": null},
+      "final": {"courses/ICS3U/section1/index.md": "44c55aa5ddb99897610c4656abd96fde6dc1bf151d633b658384b5d75fd5afe5", "courses/ICS3U/Media": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+    },
+    {
+      "name": "action-261",
+      "step": "repairSiteHealth",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "repairSiteHealth", "expect": "applied", "seq": 1, "ops": ["writeFile", "createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/section1/index.md": null, "courses/ICS3U/Media": null},
+      "final": {"courses/ICS3U/section1/index.md": "44c55aa5ddb99897610c4656abd96fde6dc1bf151d633b658384b5d75fd5afe5", "courses/ICS3U/Media": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+    },
+    {
+      "name": "action-262",
+      "step": "repairSiteHealth",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "repairSiteHealth", "expect": "applied", "seq": 1, "ops": ["writeFile", "createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/ICS3U/section1/index.md", "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/ICS3U/section1/index.md", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "changedSince", "path": "courses/ICS3U/section1/index.md", "others": 0, "clearedTheList": true, "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/section1/index.md": "323f430205717bbe83ec75166bc92a397df26c0f830283d5772a342b978b6f16", "courses/ICS3U/Media": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+      "final": {"courses/ICS3U/section1/index.md": "323f430205717bbe83ec75166bc92a397df26c0f830283d5772a342b978b6f16", "courses/ICS3U/Media": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+    },
+    {
+      "name": "action-263",
+      "step": "repairSiteHealth",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "repairSiteHealth", "expect": "applied", "seq": 1, "ops": ["writeFile", "createTree"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "deletePage", "path": "courses/ICS3U/Media", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/section1/index.md": null, "courses/ICS3U/Media": null},
+      "final": {"courses/ICS3U/section1/index.md": "44c55aa5ddb99897610c4656abd96fde6dc1bf151d633b658384b5d75fd5afe5", "courses/ICS3U/Media": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+    },
+    {
+      "name": "action-264",
+      "step": "repairSiteHealth",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "repairSiteHealth", "expect": "applied", "seq": 1, "ops": ["writeFile", "createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/section1/index.md": null, "courses/ICS3U/Media": null},
+      "final": {"courses/ICS3U/section1/index.md": "44c55aa5ddb99897610c4656abd96fde6dc1bf151d633b658384b5d75fd5afe5", "courses/ICS3U/Media": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
     }
   ]
 }

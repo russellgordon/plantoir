@@ -305,10 +305,15 @@ final class UndoSiteHealthRepairStepTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: index, encoding: .utf8), theirs, "the teacher's page was written over")
         XCTAssertFalse(trailText().contains("put the Media folder back"), trailText())
         XCTAssertFalse(trailText().contains("put the front page back"), trailText())
-        XCTAssertEqual(try steps().count, 0)
+        for record in try steps() {
+            XCTAssertNotEqual(record.phase, .done, "a refused step was closed as made")
+        }
 
+        // The Media folder's place taken, by a folder holding a picture.
+        let picture: URL = mediaURL.appendingPathComponent("picture.png")
         SiteHealthRepair.afterThePlan = {
-            try? FileManager.default.createDirectory(at: self.mediaURL, withIntermediateDirectories: true)
+            try? FileManager.default.createDirectory(at: picture.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? Data("png".utf8).write(to: picture)
         }
         try FileManager.default.removeItem(at: index)
         let outcome: SiteHealthRepair.Outcome? = SiteHealthRepair.outcome(
@@ -318,6 +323,7 @@ final class UndoSiteHealthRepairStepTests: XCTestCase {
         XCTAssertEqual(outcome?.detail, SiteHealthRepair.couldNotExplanation)
         XCTAssertEqual(outcome?.canRebuild, false)
         XCTAssertFalse(FileManager.default.fileExists(atPath: index.path), "the front page landed without Media")
+        XCTAssertEqual(try Data(contentsOf: picture), Data("png".utf8), "the teacher's picture was touched")
     }
 
     // MARK: - 5: decided before planning
