@@ -38,6 +38,7 @@ public partial class StartOfYearTests
     private sealed record UnreadableOccasion : BackupOccasion
     {
         public override BackupMaker Maker => new UnreadableMaker();
+        public override bool KeepsPicturesOnce => false;   // a whole zip, so its unreadable name is written as it was
     }
 
     /// <summary>The trail this test writes, read back; the shared scratch trail is put back after.</summary>

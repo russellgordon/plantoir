@@ -607,9 +607,9 @@ internal static class NamedGapLedger
         // shared Media store for small backups) brought. Their case lists
         // (backups.restoreOneSection, backups.sharedMedia, file-formats.json →
         // sharedMediaStore) have no reader here yet, so they are unrun, not red.
-        // "backup could not be saved" landed with W9 (Back Up Now); W13 writes it from the small writer too.
-        Owed(ActivityTrailEvents, 912, V200, Reason912,
-             "backup kept its Media files once", "shared backup Media swept"),
+        // "backup could not be saved" landed with W9 (Back Up Now) and "backup kept its Media
+        // files once" with W13a, both written by the small writer; the sweep's line is W14's.
+        Owed(ActivityTrailEvents, 912, V200, Reason912, "shared backup Media swept"),
 
         // ---- the fourth hold (2026-11-14): what the mac's fourteen pieces
         // brought at cadd8eb11. #891's two wizard tests were made to read the

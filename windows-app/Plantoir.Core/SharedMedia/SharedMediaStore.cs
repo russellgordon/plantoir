@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
 
 namespace Plantoir.Core.SharedMedia;
 
@@ -62,7 +63,7 @@ public sealed partial class SharedMediaStore
         public static Hooks Real => new Hooks();
     }
 
-    /// <summary>A small backup that was written: the mac's <c>Written</c>, with the counts W13's trail line needs.</summary>
+    /// <summary>A small backup that was written: the mac's <c>Written</c>, with the counts its trail line carries (never <c>BytesAdded</c>).</summary>
     public sealed record Written(string ZipPath, SharedMediaList List, int FilesAlreadyKept, int FilesAdded, long BytesAdded);
 
     // ---- Stored properties ---------------------------------------------------------
@@ -139,8 +140,12 @@ public sealed partial class SharedMediaStore
     /// <item>(7) the pending list marked finished and kept.</item>
     /// </list>
     /// Every refusal is a <see cref="SharedMediaProblem"/>; any other failure is
-    /// <c>CouldNotSave</c> carrying the system's or a program's words. Writes no trail
-    /// line: W13's door does, from <see cref="Written"/> or the problem.
+    /// <c>CouldNotSave</c> carrying the system's or a program's words. The trail is
+    /// written here, where the mac's <c>writeSmallBackup</c> writes it, so no route to
+    /// a small backup can leave it out (#912 W13a): <c>backup kept its Media files
+    /// once</c> after step 7, with counts only; <c>backup could not be saved</c> with
+    /// the real zip name and those words when <c>CouldNotSave</c> or any system error
+    /// ends it; no line for any other refusal, whose sentence already says why.
     /// </summary>
     public Written WriteSmallBackup(string courseFolder, string courseCode, string zipName)
     {
@@ -148,14 +153,27 @@ public sealed partial class SharedMediaStore
         {
             return WriteSmallBackupSteps(courseFolder, courseCode, zipName);
         }
+        catch (SharedMediaProblem problem) when (problem.Case == SharedMediaProblemCase.CouldNotSave)
+        {
+            NoteCouldNotBeSaved(courseCode, zipName, problem.ProgramWords ?? "");
+            throw;
+        }
         catch (SharedMediaProblem)
         {
             throw;
         }
         catch (Exception error)
         {
+            NoteCouldNotBeSaved(courseCode, zipName, error.Message);
             throw SharedMediaProblem.CouldNotSave(error.Message);
         }
+    }
+
+    /// <summary><c>backup could not be saved</c>: the course in front, the real zip name, the system's or a program's words.</summary>
+    private static void NoteCouldNotBeSaved(string courseCode, string zipName, string words)
+    {
+        ActivityTrail.Note(ActivityTrail.Event.BackupCouldNotBeSaved,
+            ActivityTrail.BackupCouldNotBeSavedLine(zipName, RestoreSwap.WordsForTheTrail(words)), courseCode, 0);
     }
 
     /// <summary><see cref="WriteSmallBackup"/>'s steps, which may throw the system's own errors.</summary>
@@ -282,6 +300,8 @@ public sealed partial class SharedMediaStore
             }
             catch (SharedMediaProblem) { }   // the backup is made; the mac's try? here
 
+            ActivityTrail.Note(ActivityTrail.Event.BackupKeptItsMediaOnce,
+                ActivityTrail.BackupKeptItsMediaOnceLine(zipName, alreadyKept, added), courseCode, 0);
             return new Written(finalZipPath, list, alreadyKept, added, bytesAdded);
         }
         catch

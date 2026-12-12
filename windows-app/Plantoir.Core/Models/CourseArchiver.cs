@@ -39,12 +39,50 @@ public static class CourseArchiver
     public static string TimestampedName(string prefix, DateTime stamp, string suffix = "") =>
         $"{prefix}_{stamp.ToString(ArchivedItem.StampFormat, CultureInfo.InvariantCulture)}{suffix}.zip";
 
-    /// <summary>Tests first for #912 W13a: the door does not read it yet.</summary>
+    /// <summary>
+    /// Makes the store the door writes a small copy through, for a test that needs the
+    /// store's hooks (#912 W13a). Null in the product, where the door makes
+    /// <c>new SharedMediaStore(coursesDirectory)</c>; nothing in the product sets it.
+    /// Per flow of a test, so a test running beside it never meets its store.
+    /// </summary>
     internal static readonly AsyncLocal<Func<string, SharedMediaStore>?> StoreForTesting = new();
 
-    /// <summary>Tests first for #912 W13a: the name as a whole copy has it today.</summary>
-    public static string BackupName(string code, string stamp, BackupOccasion occasion, string folder) =>
-        $"{code}_backup_{stamp}{occasion.Maker.NameSuffix}.zip";
+    /// <summary>
+    /// The name a copy made now for <paramref name="occasion"/> takes in
+    /// <paramref name="folder"/>: its maker's piece, then, for a copy that keeps its
+    /// pictures once, <see cref="SharedMediaNames.SmallBackupEnding"/>, which is how
+    /// <see cref="BackupItem"/> and the store tell it from its whole twin (#912 W13a, the
+    /// mac's <c>backupName</c>). The door uses it for a small copy only; a whole copy
+    /// keeps <see cref="Archive"/>'s own name and wait, so Back Up Now's zip is unchanged.
+    /// </summary>
+    public static string BackupName(string code, string stamp, BackupOccasion occasion, string folder)
+    {
+        string suffix = occasion.Maker.NameSuffix;
+        if (occasion.KeepsPicturesOnce)
+        {
+            suffix += SharedMediaNames.SmallBackupEnding;
+        }
+        return UnusedBackupName(code, stamp, suffix, folder);
+    }
+
+    /// <summary>
+    /// A backup's name no other backup of the course already has (the mac's
+    /// <c>unusedBackupName</c>): stamped to the second, so a second copy in the same
+    /// second is <c>&lt;stamp&gt;-2</c>, then <c>-3</c>, before any maker's piece and the
+    /// ending (<c>course-management.json</c> &#8594; <c>backups.sharedMedia.nameCases</c>),
+    /// a form <see cref="BackupItem.From"/> reads and pruning orders.
+    /// </summary>
+    public static string UnusedBackupName(string code, string stamp, string suffix, string folder)
+    {
+        string name = $"{code}_backup_{stamp}{suffix}.zip";
+        int attempt = 2;
+        while (File.Exists(Path.Combine(folder, name)))
+        {
+            name = $"{code}_backup_{stamp}-{attempt}{suffix}.zip";
+            attempt += 1;
+        }
+        return name;
+    }
 
     public static string BackupsDirectory(string coursesDirectory, string courseCode) =>
         Path.Combine(coursesDirectory, "_backups", courseCode);
@@ -61,11 +99,29 @@ public static class CourseArchiver
     /// #912 W12, the mac's 785b-4), with no default: a caller that forgets
     /// does not compile, and the occasion alone chooses the maker, so the
     /// name, the words in Backups and the pruning cannot disagree with why it
-    /// was made.
+    /// was made. The occasion also chooses whole or small
+    /// (<see cref="BackupOccasion.KeepsPicturesOnce"/>, #912 W13a): Back Up Now's
+    /// copy is the whole zip of before; every other copy is a small backup
+    /// written by <see cref="SharedMediaStore.WriteSmallBackup"/>, named by
+    /// <see cref="BackupName"/>.
     /// </remarks>
     public static string BackUpCourse(Course course, string coursesDirectory, BackupOccasion occasion)
     {
-        string backupPath = Archive(course.DirectoryPath, course.Code + "_backup", coursesDirectory, course.Code, occasion.Maker.NameSuffix);
+        string backupPath;
+        if (occasion.KeepsPicturesOnce)
+        {
+            // Every copy Plantoir saves on its own keeps each Media file once (#912 W13a,
+            // the mac's 785b-5b). A copy the store refuses throws its SharedMediaProblem
+            // and nothing is published: there is no whole-zip fall-back.
+            string stamp = DateTime.Now.ToString(ArchivedItem.StampFormat, CultureInfo.InvariantCulture);
+            string name = BackupName(course.Code, stamp, occasion, BackupsDirectory(coursesDirectory, course.Code));
+            SharedMediaStore store = StoreForTesting.Value?.Invoke(coursesDirectory) ?? new SharedMediaStore(coursesDirectory);
+            backupPath = store.WriteSmallBackup(course.DirectoryPath, course.Code, name).ZipPath;
+        }
+        else
+        {
+            backupPath = Archive(course.DirectoryPath, course.Code + "_backup", coursesDirectory, course.Code, occasion.Maker.NameSuffix);
+        }
         PruneBackups(course.Code, coursesDirectory);
         return backupPath;
     }

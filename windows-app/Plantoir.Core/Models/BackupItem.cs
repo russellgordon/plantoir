@@ -100,6 +100,7 @@ public abstract record BackupOccasion
     public sealed record TeacherPressedBackUp : BackupOccasion
     {
         public override BackupMaker Maker => new BackupMaker.Teacher();
+        public override bool KeepsPicturesOnce => false;
     }
 
     /// <summary>
@@ -110,18 +111,21 @@ public abstract record BackupOccasion
     public sealed record BeforeAnAction : BackupOccasion
     {
         public override BackupMaker Maker => new BackupMaker.Teacher();
+        public override bool KeepsPicturesOnce => true;
     }
 
     /// <summary>The assistant, before a change it makes to this section.</summary>
     public sealed record Assistant(int SectionNumber) : BackupOccasion
     {
         public override BackupMaker Maker => new BackupMaker.Assistant(SectionNumber);
+        public override bool KeepsPicturesOnce => true;
     }
 
     /// <summary>A menu, before one change it makes to this section.</summary>
     public sealed record Menu(int SectionNumber, SubjectMenuLayout.Menu InMenu) : BackupOccasion
     {
         public override BackupMaker Maker => new BackupMaker.Menu(SectionNumber, InMenu);
+        public override bool KeepsPicturesOnce => true;
     }
 
     /// <summary>
@@ -131,8 +135,14 @@ public abstract record BackupOccasion
     /// </summary>
     public abstract BackupMaker Maker { get; }
 
-    /// <summary>Tests first for #912 W13a: every copy is still a whole zip.</summary>
-    public bool KeepsPicturesOnce => false;
+    /// <summary>
+    /// Whether the copy keeps each Media file once, in the working folder's shared
+    /// store (#912 W13a, the mac's <c>keepsPicturesOnce</c>, Russell's ruling
+    /// 2026-11-13): every copy Plantoir saves on its own does; a Back Up the teacher
+    /// pressed is a whole zip that can be carried anywhere. Read by the backup door
+    /// alone (<see cref="CourseArchiver.BackUpCourse"/>).
+    /// </summary>
+    public abstract bool KeepsPicturesOnce { get; }
 }
 
 public sealed record BackupItem(string CourseCode, DateTime BackedUpAt, string FilePath, BackupMaker Maker)

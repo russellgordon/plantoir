@@ -174,7 +174,7 @@ public sealed class BackupOccasionTests : IDisposable
 
     /// <summary>
     /// The mac's <c>testACopyBeforeAnActionIsNamedListedAndKeptAsAPressedBackUp</c>, in its
-    /// 785b-4 form: a teacher's name with no ending. The moments are forced apart by
+    /// 785b-5b form: a teacher's name with the small ending. The moments are forced apart by
     /// renaming each copy to an earlier stamp of the same form, never by a sleep.
     /// </summary>
     [Fact]
@@ -182,7 +182,8 @@ public sealed class BackupOccasionTests : IDisposable
     {
         var course = MakeCourse("ICS3U");
         string backupsDir = CourseArchiver.BackupsDirectory(CoursesDir, "ICS3U");
-        var teachersForm = new Regex(@"^ICS3U_backup_\d{4}-\d{2}-\d{2}_\d{6}\.zip$");
+        // Small since #912 W13a: the teacher's name form with the small ending, which BackupItem reads as its whole twin.
+        var teachersForm = new Regex(@"^ICS3U_backup_\d{4}-\d{2}-\d{2}_\d{6}(-\d+)?_shared-media\.zip$");
         DateTime firstStamp = DateTime.Now.AddHours(-1);
         var kept = new List<string>();
 
@@ -190,7 +191,7 @@ public sealed class BackupOccasionTests : IDisposable
         {
             string made = CourseArchiver.BackUpCourse(course, CoursesDir, new BackupOccasion.BeforeAnAction());
             string name = Path.GetFileName(made);
-            Assert.True(teachersForm.IsMatch(name), $"Copy {copy + 1} is named {name}, not a teacher's <CODE>_backup_<stamp>.zip.");
+            Assert.True(teachersForm.IsMatch(name), $"Copy {copy + 1} is named {name}, not a teacher's <CODE>_backup_<stamp>_shared-media.zip.");
 
             var item = BackupItem.From(made, "ICS3U");
             Assert.NotNull(item);

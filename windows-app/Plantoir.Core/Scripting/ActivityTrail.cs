@@ -931,6 +931,13 @@ public static class ActivityTrail
         /// </summary>
         BackupCouldNotBeSaved,
         /// <summary>
+        /// A small backup was saved, its Media files kept once (#912 W13a, the mac's
+        /// 785b-5b): the course, the backup's file name, and how many pictures were
+        /// already saved and how many were added; never a size or a picture's name.
+        /// Written by <c>SharedMediaStore.WriteSmallBackup</c>. <see cref="BackupKeptItsMediaOnceLine"/>.
+        /// </summary>
+        BackupKeptItsMediaOnce,
+        /// <summary>
         /// A whole-course restore that worked kept files beside the backups
         /// (#873, the mac's #909): why, and where. <see cref="CourseRestoreKeptFilesLine"/>.
         /// </summary>
@@ -1126,6 +1133,7 @@ public static class ActivityTrail
         Event.CourseRestoreLeftAsItWas => "course restore left as it was",
         Event.CourseRestoreStoppedPartWay => "course restore stopped part way",
         Event.BackupCouldNotBeSaved => "backup could not be saved",
+        Event.BackupKeptItsMediaOnce => "backup kept its Media files once",
         Event.CourseRestoreKeptFiles => "course restore kept files",
         Event.BackupMediaNotFound => "backup Media not found",
         Event.UnfinishedRestoreSettled => "unfinished restore settled",
@@ -1494,6 +1502,15 @@ public static class ActivityTrail
     /// </summary>
     public static string BackupCouldNotBeSavedLine(string backupFileName, string detail) =>
         "could not save " + backupFileName + ": " + detail;
+
+    /// <summary>
+    /// The words for <c>backup kept its Media files once</c> after the course in front:
+    /// the mac's <c>backupKeptItsMediaOnceLine</c> word for word ("ICS3U · saved
+    /// ICS3U_backup_…_shared-media.zip: 118 pictures already saved, 2 added"). Counts
+    /// only: no size, since no backup shows one, and no word of how the pictures are kept.
+    /// </summary>
+    public static string BackupKeptItsMediaOnceLine(string backupFileName, int alreadyKept, int added) =>
+        "saved " + backupFileName + ": " + alreadyKept + " pictures already saved, " + added + " added";
 
     /// <summary>
     /// The words for <c>course restore left as it was</c>: the mac's
