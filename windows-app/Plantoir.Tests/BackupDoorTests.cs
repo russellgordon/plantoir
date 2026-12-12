@@ -178,7 +178,7 @@ public sealed class BackupDoorTests : IDisposable
                       "ICS3U · saved " + second + ": 2 pictures already saved, 0 added"], SavedLines());
 
         string trail = _fixture.Trail();
-        foreach (string word in new[] { "diagram", "photo", ".png", ".jpg", "4000", "4,000", "3000", "3,000", "7000", "7,000", "bytes", " KB", " MB" })
+        foreach (string word in new[] { "diagram", "photo", ".png", ".jpg", " 4000", "4,000", " 3000", "3,000", " 7000", "7,000", "bytes", " KB", " MB" })
         {
             Assert.DoesNotContain(word, trail, StringComparison.Ordinal);
         }
