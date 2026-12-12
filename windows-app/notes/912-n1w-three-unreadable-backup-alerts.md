@@ -15,7 +15,7 @@
 
 ## Tests first, red
 
-Tests-first commit ad2188616 (stubs return ""): red by design `RestoreWholeCourseContractTests.ThreeUnreadableBackupsAreRussellsWords`, `EveryFaultCase("the backup's settings do not read")`, `EveryOtherWordingKeyIsHeldByName` (now passes the keys only with the said set; red on base), `UnreadableBackupKindsTests` (a), (b), (c), `MenuSectionRestoreTests.RestoreSectionNOfABackupWhoseSettingsCannotBeReadSaysSo`. Green guard: `UnreadableBackupKindsTests.RestoreFromArchivedKeepsTheArchivesWords`. The (a) fixture holds HIST2O and MPM2D, as the Mac's test does (a single other folder is taken by the unpacker's fallback; the Mac parked that).
+Tests-first commit ac60d3152 (stubs return ""): red by design `RestoreWholeCourseContractTests.ThreeUnreadableBackupsAreRussellsWords`, `EveryFaultCase("the backup's settings do not read")`, `EveryOtherWordingKeyIsHeldByName` (now passes the keys only with the said set; red on base), `UnreadableBackupKindsTests` (a), (b), (c), `MenuSectionRestoreTests.RestoreSectionNOfABackupWhoseSettingsCannotBeReadSaysSo`. Green guard: `UnreadableBackupKindsTests.RestoreFromArchivedKeepsTheArchivesWords`. The (a) fixture holds HIST2O and MPM2D, as the Mac's test does (a single other folder is taken by the unpacker's fallback; the Mac parked that).
 
 ## Runs
 
@@ -43,4 +43,4 @@ none
 
 ## Self-check
 
-1 one invariant; 2 tests first ad2188616, red listed; 3 own and source-scan classes only, VM A; 4 four rows, finds unique, not run; 5 C# follows its files; 6 no interim state; 7 contract keys pinned; 8 Set aside: none.
+1 one invariant; 2 tests first ac60d3152, red listed; 3 own and source-scan classes only, VM A; 4 four rows, finds unique, not run; 5 C# follows its files; 6 no interim state; 7 contract keys pinned; 8 Set aside: none.
