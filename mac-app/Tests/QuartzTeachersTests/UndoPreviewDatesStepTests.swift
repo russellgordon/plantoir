@@ -391,4 +391,86 @@ final class UndoPreviewDatesStepTests: XCTestCase {
                       "the assistant's rebuild names the step through the one key")
         XCTAssertFalse(assistant.contains(oldKey))
     }
+
+    // MARK: - 9: a shortened report line (#899 U4d-5bfix)
+
+    /// The name of lesson `number`'s page, without `.md`, as the dated line
+    /// names it.
+    static func lessonName(_ number: Int) -> String {
+        let twoDigits: String = number < 10 ? "0\(number)" : "\(number)"
+        return "Concepts/Lesson \(twoDigits) Using Aggregate Functions"
+    }
+
+    /// Thirty dated lessons and the front page, all dated by one preview.
+    /// The report line is shortened as the build shortens it (`count`,
+    /// `more`): it carries the first 18 entries of `order` (31 entries in
+    /// all), and the dated line names all 31 pages. Answers the activity
+    /// record after the run, and the names the step landed.
+    func runAShortenedPreview(frontPageFirst: Bool) throws -> (trail: String, landed: [String]) {
+        let course: Course = try buildCourse()
+        var order: [String] = []
+        if frontPageFirst {
+            order.append("section1/index")
+        }
+        for number in 1...30 {
+            let name: String = UndoPreviewDatesStepTests.lessonName(number)
+            try put("---\ntitle: Lesson \(number)\ncreatedSection1: 2026-09-10\n---\nSELECT COUNT(*).\n",
+                    at: name + ".md")
+            order.append(name)
+        }
+        if !frontPageFirst {
+            order.append("section1/index")
+        }
+        var entries: [[String: Any]] = []
+        var landed: [String] = []
+        for name in order {
+            if entries.count == 18 {
+                break
+            }
+            if name == "section1/index" {
+                entries.append(try frontPageEntry())
+            } else {
+                entries.append(try splice(at: name + ".md", replacing: "2026-09-10", with: "2026-09-12"))
+            }
+            landed.append(name)
+        }
+        let reportLine: String = try line(["pages": entries, "count": order.count, "more": order.count - 18])
+        let namesData: Data = try JSONSerialization.data(
+            withJSONObject: ["course": "ICS3U", "section": 1, "pages": order] as [String: Any],
+            options: [.sortedKeys, .withoutEscapingSlashes]
+        )
+        let datedLine: String = PagesDatedByTheBuild.markerPrefix + " " + String(decoding: namesData, as: UTF8.self)
+
+        let runner: ScriptRunner = previewRunner(for: course) { _ in }
+        runner.receiveOutput(UndoPreviewDatesStepTests.repairedLine + "\r\n")
+        runner.receiveOutput(datedLine + "\r\n")
+        runner.receiveOutput(reportLine + "\r\n")
+        runner.receiveOutput("ok\r\n")
+        runner.simulateFinishForTesting(exitCode: 0)
+        XCTAssertEqual(try steps().count, 1, "one step")
+        return (trail: trail, landed: landed)
+    }
+
+    func testAShortenedLineNamesAndCountsOnlyThePagesThatLanded() throws {
+        let result: (trail: String, landed: [String]) = try runAShortenedPreview(frontPageFirst: false)
+        XCTAssertEqual(result.landed.count, 18)
+        let expected: String = PagesDatedByTheBuild(course: "ICS3U", section: 1, pages: result.landed).trailSentence
+        XCTAssertEqual(count(of: "ICS3U/1 · " + expected, in: result.trail), 1, result.trail)
+        XCTAssertFalse(result.trail.contains("the build gave 31 pages"), result.trail)
+        XCTAssertFalse(result.trail.contains(UndoPreviewDatesStepTests.lessonName(19)), result.trail)
+        XCTAssertFalse(result.trail.contains(UndoPreviewDatesStepTests.lessonName(30)), result.trail)
+        XCTAssertFalse(result.trail.contains("section1/index"), "the front page did not land: \(result.trail)")
+        XCTAssertFalse(result.trail.contains(repairedSentence), "its repair did not land: \(result.trail)")
+        let lesson19: Data = try bytes(at: UndoPreviewDatesStepTests.lessonName(19) + ".md")
+        XCTAssertTrue(String(decoding: lesson19, as: UTF8.self).contains("2026-09-10"), "left for the next preview")
+    }
+
+    func testAShortenedLineKeepsTheRepairLineWhenTheFrontPageLanded() throws {
+        let result: (trail: String, landed: [String]) = try runAShortenedPreview(frontPageFirst: true)
+        XCTAssertEqual(result.landed.first, "section1/index")
+        let expected: String = PagesDatedByTheBuild(course: "ICS3U", section: 1, pages: result.landed).trailSentence
+        XCTAssertEqual(count(of: "ICS3U/1 · " + expected, in: result.trail), 1, result.trail)
+        XCTAssertEqual(count(of: "ICS3U/1 · " + repairedSentence, in: result.trail), 1, result.trail)
+        XCTAssertFalse(result.trail.contains(UndoPreviewDatesStepTests.lessonName(18)), result.trail)
+    }
 }
