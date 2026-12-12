@@ -24,23 +24,39 @@ public static class CourseActivity
     /// path (success, failure, a build that never reached publishing).
     /// Disposing twice is harmless.
     /// </summary>
-    public static event Action? PublishChanged;
-
     public static IDisposable BeginPublish(string folderPath, string courseCode, int sectionNumber)
     {
         var record = new PublishRecord(folderPath, courseCode, sectionNumber);
         lock (_gate) _publishes.Add(record);
+        PublishChanged?.Invoke();
         return new PublishToken(record);
     }
+
+    /// <summary>
+    /// Raised, outside the gate, when a deploy from this app begins and when
+    /// it ends (#1067 B): an open right-click menu and every window's menu bar
+    /// grey or ungrey what a deploy holds, as they do for a Rename folder
+    /// (<see cref="FolderRenameChanged"/>). Never raised for a second end.
+    /// Static: a subscriber lets go on close.
+    /// </summary>
+    public static event Action? PublishChanged;
 
     private sealed class PublishToken(PublishRecord record) : IDisposable
     {
         private PublishRecord? _record = record;
         public void Dispose()
         {
-            if (_record is null) return;
-            lock (_gate) _publishes.Remove(_record);
-            _record = null;
+            bool ended = false;
+            lock (_gate)
+            {
+                if (_record is not null)
+                {
+                    _publishes.Remove(_record);
+                    _record = null;
+                    ended = true;
+                }
+            }
+            if (ended) PublishChanged?.Invoke();
         }
     }
 
