@@ -164,13 +164,22 @@ public sealed class OpenMenuFollowsTheCourseTests : IDisposable
         int closed = helper.IndexOf("menu.Closed +=", StringComparison.Ordinal);
         Assert.True(opened >= 0 && closed >= 0, "the helper does not handle both Opened and Closed");
         string whenOpened = BodyAt(helper, opened);
-        string whenClosed = BodyAt(helper, closed);
         Assert.Contains("CourseActivity.FolderRenameChanged += Changed;", whenOpened);
         Assert.Contains("CourseActivity.PublishChanged += Changed;", whenOpened);
-        Assert.Contains("CourseActivity.FolderRenameChanged -= Changed;", whenClosed);
-        Assert.Contains("CourseActivity.PublishChanged -= Changed;", whenClosed);
+        Assert.Contains("_openMenusStopListening[menu] = StopListening;", whenOpened);
         Assert.DoesNotContain("-=", whenOpened);
-        Assert.DoesNotContain("+=", whenClosed);
+        Assert.Contains("menu.Closed += (_, _) => StopListening();", helper);
+
+        int stop = helper.IndexOf("void StopListening()", StringComparison.Ordinal);
+        Assert.True(stop >= 0, "the helper has no StopListening");
+        string stopListening = helper.Substring(stop, helper.IndexOf('}', stop) - stop);
+        Assert.Contains("CourseActivity.FolderRenameChanged -= Changed;", stopListening);
+        Assert.Contains("CourseActivity.PublishChanged -= Changed;", stopListening);
+        Assert.DoesNotContain("+=", stopListening);
+
+        // A menu still open when its window closes lets go then too.
+        Assert.Contains("foreach (Action stopListening in _openMenusStopListening.Values.ToList()) stopListening();", menus);
+        Assert.Contains("Sidebar.LetGoOfOpenMenusAsTheWindowCloses();", Source("Plantoir", "MainWindow.xaml.cs"));
     }
 
     /// <summary>B: every window's menu bar follows a deploy beginning or ending, beside the rename's subscription, and lets go on close.</summary>

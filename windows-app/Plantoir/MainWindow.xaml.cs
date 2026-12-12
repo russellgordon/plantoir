@@ -321,6 +321,10 @@ public sealed partial class MainWindow : Window
             // row a replaced view left behind, whose Unloaded never ran, would
             // otherwise outlive its window and refuse every other window's
             // preview of that section until relaunch.
+            // #1067 B: and any right-click menu still open, which listens to
+            // the rename and deploy notices.
+            try { Sidebar.LetGoOfOpenMenusAsTheWindowCloses(); }
+            catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: an open menu could not let go: {ex.Message}"); }
             try { LetGoOfThePreviewsThisWindowStillHolds(); }
             catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: a preview lease could not be let go: {ex.Message}"); }
             SectionMenuActivity.Changed -= ActivityChanged;

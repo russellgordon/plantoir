@@ -102,17 +102,33 @@ public sealed partial class SidebarPane
     private void ReadsAgainWhileOpen(MenuFlyout menu, Action readState)
     {
         void Changed() => DispatcherQueue.TryEnqueue(() => { if (menu.IsOpen) readState(); });
+        void StopListening()
+        {
+            CourseActivity.FolderRenameChanged -= Changed;
+            CourseActivity.PublishChanged -= Changed;
+            _openMenusStopListening.Remove(menu);
+        }
         menu.Opening += (_, _) => readState();
         menu.Opened += (_, _) =>
         {
             CourseActivity.FolderRenameChanged += Changed;
             CourseActivity.PublishChanged += Changed;
+            _openMenusStopListening[menu] = StopListening;
         };
-        menu.Closed += (_, _) =>
-        {
-            CourseActivity.FolderRenameChanged -= Changed;
-            CourseActivity.PublishChanged -= Changed;
-        };
+        menu.Closed += (_, _) => StopListening();
+    }
+
+    /// <summary>What each menu open now must do to stop listening (<see cref="ReadsAgainWhileOpen"/>).</summary>
+    private readonly Dictionary<MenuFlyout, Action> _openMenusStopListening = new();
+
+    /// <summary>
+    /// The window's Closed lets go of any menu still open, so the static
+    /// notices never root a closed window (19b review 1, MEDIUM 1): nothing
+    /// measured that a flyout raises Closed when its window closes.
+    /// </summary>
+    internal void LetGoOfOpenMenusAsTheWindowCloses()
+    {
+        foreach (Action stopListening in _openMenusStopListening.Values.ToList()) stopListening();
     }
 
     private static SidebarRow? FindRow(IEnumerable<SidebarRow> rows, SidebarSelection selection)
