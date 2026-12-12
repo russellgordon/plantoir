@@ -1,0 +1,46 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoOpKinds.swift",
+  "find": "                return UndoTreeListing.isTheLinksChecklistOrItsTemporary(name)",
+  "replace": "                return false",
+  "classes": [
+   "UndoLinksChecklistListingTests"
+  ],
+  "mustFail": "testAChecklistWrittenByABuildIsNothingMadeSince",
+  "alsoFails": "testTheFourContractCasesListAsTheMacReadsThem (case (a))"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoOpKinds.swift",
+  "find": "            if prefix == UndoTreeListing.publishStateName {",
+  "replace": "            if prefix.hasSuffix(UndoTreeListing.publishStateName) {",
+  "classes": [
+   "UndoLinksChecklistListingTests"
+  ],
+  "mustFail": "testTheFourContractCasesListAsTheMacReadsThem",
+  "why": "case (c) red: section1/.publish_state's checklist left out"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoOpKinds.swift",
+  "find": "            return self == .courseFolder && path == UndoTreeListing.publishStateName",
+  "replace": "            return false",
+  "classes": [
+   "UndoLinksChecklistListingTests"
+  ],
+  "mustFail": "testTheFourContractCasesListAsTheMacReadsThem",
+  "why": "case (a) red: folder .publish_state listed"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoOpKinds.swift",
+  "find": "            if self != .courseFolder {\n                return false\n            }\n            if prefix.isEmpty {",
+  "replace": "            if self != .courseFolder {\n                return prefix == UndoTreeListing.publishStateName && UndoTreeListing.isTheLinksChecklistOrItsTemporary(name)\n            }\n            if prefix.isEmpty {",
+  "classes": [
+   "UndoLinksChecklistListingTests"
+  ],
+  "mustFail": "testTheFourContractCasesListAsTheMacReadsThem",
+  "why": "case (d) red: the checklist left out of a tree that is not a course's own folder"
+ }
+]

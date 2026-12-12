@@ -35,6 +35,7 @@ import json
 import math
 import os
 import random
+import re
 import sys
 import unicodedata
 from pathlib import Path
@@ -409,16 +410,40 @@ def listing_text(tree, place=None):
     `folder <path>` or `file <sha256> <path>`, in the order of the paths'
     UTF-8 bytes, each ending in a line feed. tree: {"folders": [...],
     "files": {path: text}}. place, the tree op's path, decides whether the
-    built site at the top of a course's own folder is left out (#899 U4c-5)."""
+    built site at the top of a course's own folder is left out (#899 U4c-5),
+    and the links checklist a build writes in that folder's .publish_state,
+    with its hidden temporary; that .publish_state is listed only when
+    something inside it is (#899 U4d-5b3)."""
     entries = []
     ignored = ".DS_Store"   # the Finder's own record, never listed
-    built_site = ".merged_output" if is_a_course_folder(place) else None
+    course_folder = is_a_course_folder(place)
+    built_site = ".merged_output" if course_folder else None
+    publish_state = ".publish_state"
+    checklist = re.compile(r"section[0-9]+\.links-checklist\.json")
+    temporary = re.compile(r"\.section[0-9]+\.links-checklist\.json\.[0-9]+\.tmp")
 
     def left_out(path):
-        return path.split("/")[-1] == ignored or path.split("/")[0] == built_site
+        parts = path.split("/")
+        if parts[-1] == ignored or parts[0] == built_site:
+            return True
+        return (course_folder and len(parts) == 2 and parts[0] == publish_state
+                and (checklist.fullmatch(parts[1]) is not None or temporary.fullmatch(parts[1]) is not None))
+
+    listed_paths = []
+    for folder in tree.get("folders", []):
+        if not left_out(folder):
+            listed_paths.append(folder)
+    for path in tree.get("files", {}):
+        if not left_out(path):
+            listed_paths.append(path)
+
+    def listed(folder):
+        if course_folder and folder == publish_state:
+            return any(path.startswith(publish_state + "/") for path in listed_paths)
+        return True
 
     for folder in tree.get("folders", []):
-        if left_out(folder):
+        if left_out(folder) or not listed(folder):
             continue
         entries.append((folder.encode("utf-8"), "folder " + folder + "\n"))
     for path, text in tree.get("files", {}).items():

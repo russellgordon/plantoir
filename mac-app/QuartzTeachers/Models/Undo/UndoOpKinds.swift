@@ -808,7 +808,10 @@ nonisolated struct UndoTreeListing: Equatable, Sendable {
         /// A course's own folder, `courses/<name>`: the built site at its
         /// top (`builtSiteName`) is never walked, never hashed and holds no
         /// blob; it goes with the folder when the folder is taken out, as
-        /// `.DS_Store` does. Deeper down the same name is listed.
+        /// `.DS_Store` does. Deeper down the same name is listed. So is the
+        /// links checklist a build writes in `publishStateName` at its top,
+        /// with its hidden temporary (#899 U4d-5b3), and that folder is
+        /// listed only when something inside it is listed.
         case courseFolder
 
         // MARK: - Functions
@@ -823,13 +826,28 @@ nonisolated struct UndoTreeListing: Equatable, Sendable {
             return .everyItem
         }
 
-        /// Whether an item of this name is left out, at the folder's top or
-        /// deeper down.
-        func leavesOut(_ name: String, atTheTop: Bool) -> Bool {
+        /// Whether an item of this name is left out, inside the folder at
+        /// `prefix` (empty at the folder's top).
+        func leavesOut(_ name: String, inside prefix: String) -> Bool {
             if name == UndoTreeListing.ignoredName {
                 return true
             }
-            return self == .courseFolder && atTheTop && name == UndoTreeListing.builtSiteName
+            if self != .courseFolder {
+                return false
+            }
+            if prefix.isEmpty {
+                return name == UndoTreeListing.builtSiteName
+            }
+            if prefix == UndoTreeListing.publishStateName {
+                return UndoTreeListing.isTheLinksChecklistOrItsTemporary(name)
+            }
+            return false
+        }
+
+        /// Whether the folder at `path` is listed only when something
+        /// inside it is listed: `publishStateName` at a course's top.
+        func listsOnlyWhenSomethingInsideIsListed(_ path: String) -> Bool {
+            return self == .courseFolder && path == UndoTreeListing.publishStateName
         }
     }
 
@@ -866,6 +884,53 @@ nonisolated struct UndoTreeListing: Equatable, Sendable {
     }
 
     // MARK: - Functions
+
+    /// Whether `name` is the links checklist a build writes,
+    /// `section<N>.links-checklist.json` with N in digits, or the hidden
+    /// temporary it is written through,
+    /// `.section<N>.links-checklist.json.<pid>.tmp` (`build_site.py` ->
+    /// `_write_json_atomically`; #899 U4d-5b3).
+    static func isTheLinksChecklistOrItsTemporary(_ name: String) -> Bool {
+        if isTheLinksChecklist(name) {
+            return true
+        }
+        let temporaryEnd: String = ".tmp"
+        if !name.hasPrefix(".") || !name.hasSuffix(temporaryEnd) {
+            return false
+        }
+        let inside: Substring = name.dropFirst().dropLast(temporaryEnd.count)
+        guard let lastDot = inside.lastIndex(of: ".") else {
+            return false
+        }
+        let checklistName: Substring = inside[inside.startIndex..<lastDot]
+        let processNumber: Substring = inside[inside.index(after: lastDot)...]
+        return isAllDigits(processNumber) && isTheLinksChecklist(String(checklistName))
+    }
+
+    /// Whether `name` is `section<N>.links-checklist.json`, N in digits.
+    static func isTheLinksChecklist(_ name: String) -> Bool {
+        if !name.hasPrefix(linksChecklistNameStart) || !name.hasSuffix(linksChecklistNameEnd) {
+            return false
+        }
+        if name.count <= linksChecklistNameStart.count + linksChecklistNameEnd.count {
+            return false
+        }
+        let sectionNumber: Substring = name.dropFirst(linksChecklistNameStart.count).dropLast(linksChecklistNameEnd.count)
+        return isAllDigits(sectionNumber)
+    }
+
+    /// Whether `text` is one or more of the digits 0 to 9.
+    private static func isAllDigits(_ text: Substring) -> Bool {
+        if text.isEmpty {
+            return false
+        }
+        for character in text.unicodeScalars {
+            if character.value < 48 || character.value > 57 {
+                return false
+            }
+        }
+        return true
+    }
 
     /// A listing read back from its blob, or nil.
     static func parse(_ data: Data) -> UndoTreeListing? {
@@ -1133,8 +1198,10 @@ nonisolated enum UndoTreeReading: Equatable, Sendable {
             // teacher's work: a folder looked at in the Finder must not
             // become one Undo cannot take back (the hard review of U2b,
             // LOW b). Never listed, and taken out with the folder. So is a
-            // course's built site at its top (#899 U4c-5).
-            if rule.leavesOut(name, atTheTop: prefix.isEmpty) {
+            // course's built site at its top (#899 U4c-5), and the links
+            // checklist a build writes in its `.publish_state` (#899
+            // U4d-5b3).
+            if rule.leavesOut(name, inside: prefix) {
                 continue
             }
             let url: URL = folder.appendingPathComponent(name)
@@ -1152,9 +1219,20 @@ nonisolated enum UndoTreeReading: Equatable, Sendable {
             }
             let type: mode_t = information.st_mode & S_IFMT
             if type == S_IFDIR {
-                folders.append(path)
+                // A course's `.publish_state` is listed only once its walk
+                // has listed something (#899 U4d-5b3): holding only the
+                // links checklist, it is Plantoir's and goes with the course.
+                let listsOnlyWhenNotEmpty: Bool = rule.listsOnlyWhenSomethingInsideIsListed(path)
+                let place: Int = folders.count
+                let itemsBefore: Int = folders.count + files.count + links.count
+                if !listsOnlyWhenNotEmpty {
+                    folders.append(path)
+                }
                 if !walk(url, prefix: path, rule: rule, keepingContents: keepingContents, folders: &folders, files: &files, links: &links, contents: &contents, couldNotRead: &couldNotRead) {
                     return false
+                }
+                if listsOnlyWhenNotEmpty && folders.count + files.count + links.count > itemsBefore {
+                    folders.insert(path, at: place)
                 }
             } else if type == S_IFREG {
                 if keepingContents {

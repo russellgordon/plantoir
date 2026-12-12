@@ -50952,8 +50952,8 @@
             "index.md": "# Home\n"
           }
         },
-        "listing": "",
-        "listingSha": "",
+        "listing": "file 7d48eefbcff2495cc4b0cd99ea783bbc46184d78af064c56e1a7dc7ae9dba3aa index.md\n",
+        "listingSha": "f8a65677ea318660c5834726563ba423828f03ded23ffbfb2108598a1b96013f",
         "why": "#899 U4d-5b3 (Russell, Q-P: \"The links checklist is left out of a course's tree like the built site\"): every build of a section writes or removes .publish_state/section<N>.links-checklist.json (file-formats.json -> linksChecklistOffer), through a hidden temporary that a killed build can leave behind. Neither is ever listed in .publish_state at a course's top, and the folder itself is listed only when something inside it is, so a course made and then previewed lists as it was made (recordedTree) and Undo of making it is not refused as changed since. Both go with the folder when it is taken out."
       },
       {
@@ -50969,8 +50969,8 @@
             ".publish_state/section1.links-checklist-answered.json": "{\"version\": 1, \"answered\": []}\n"
           }
         },
-        "listing": "",
-        "listingSha": "",
+        "listing": "folder .publish_state\nfile 4928effaf2a623f456fc9e1ec025961af14e8acd39ffd954af0dc151cfef74aa .publish_state/section1.links-checklist-answered.json\nfile 7d48eefbcff2495cc4b0cd99ea783bbc46184d78af064c56e1a7dc7ae9dba3aa index.md\n",
+        "listingSha": "6626e091638cee804334d7590c8a40b0aa2ab7b5bf195025f53a7c113229d721",
         "why": "#899 U4d-5b3: only the checklist a build writes is left out. The answered checklist (file-formats.json -> linksChecklistAnswered) is the teacher's answer, written as its own step, and is listed with its folder like every other record in .publish_state."
       },
       {
@@ -50986,8 +50986,8 @@
             "section1/.publish_state/section1.links-checklist.json": "{\"version\": 1, \"pages\": [\"section1/lesson\"]}\n"
           }
         },
-        "listing": "",
-        "listingSha": "",
+        "listing": "folder section1\nfolder section1/.publish_state\nfile 46264988c6f8bca72990226dd3a0deefa552cc4a6d3c2032dc03595e0b3135c4 section1/.publish_state/section1.links-checklist.json\nfile 7d48eefbcff2495cc4b0cd99ea783bbc46184d78af064c56e1a7dc7ae9dba3aa section1/index.md\n",
+        "listingSha": "e037ea0efa2ed73f1d3090be906ad037ea24f98045331e312aed113bf558da52",
         "why": "#899 U4d-5b3: a build writes its checklist only in .publish_state at the top of a course's own folder; a file of that name anywhere else is the teacher's and is listed like any other."
       },
       {
@@ -51002,8 +51002,8 @@
             ".publish_state/section1.links-checklist.json": "{\"version\": 1, \"pages\": [\"section1/lesson\"]}\n"
           }
         },
-        "listing": "",
-        "listingSha": "",
+        "listing": "folder .publish_state\nfile 46264988c6f8bca72990226dd3a0deefa552cc4a6d3c2032dc03595e0b3135c4 .publish_state/section1.links-checklist.json\nfile 8bcc07e3af5963927125230b5cbe9472ed79adbcd37b09082eba58d8ae50ac7d notes.md\n",
+        "listingSha": "7debcea6e9e8452b4de9207ef1db7394bd729bf410fa0569bfae1be0d6bf23ed",
         "why": "#899 U4d-5b3: the rule is read from the op's path alone, exactly two parts, the first courses. A tree inside a course is never a course's own folder, so nothing is left out of it."
       }
     ],
