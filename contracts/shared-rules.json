@@ -51117,6 +51117,114 @@
         "why": "The tolerance is for a course's own folder, courses/<name>, only; any other tree is judged by its listing alone."
       }
     ],
+    "madeFolderChangedRule": "#899 U4c-8, Russell's ruling of 2026-12-11 on #899: \"Refusals should be a last resort. In this case we know the undo would remove content. So it should be greyed out: unable to even be invoked.\" His answers: (a) a course opened in Obsidian once with nothing changed stays undoable, a setting the teacher chose there greys it; (b) a page deleted outside Plantoir, nothing added: greyed; (c) lessons written since: greyed, never a refusal alert. So, for the step Undo would take next, each createTree op (a course made by New Course or Install Example Course, a reference course landed, a folder made by Add folder: the same op, the same rule) has one answer: nothingMadeSince when the folder at its place counts as unchanged since it was made (undo.obsidianFirstOpen, judged as asMadeCases judge it), contentMadeSince for anything else the take-out would refuse as changed since (a file added, changed or removed inside, an empty folder added, a setting chosen in Obsidian), or when the folder is gone or a file is at its place, and cannotTellNow when something inside cannot be read, or the working folder cannot be reached, just now. The answer is exactly the plan's for that Undo: never nothingMadeSince where the plan would refuse the op as changed since, never contentMadeSince where the plan would take the folder out. It writes nothing. The reader is the Edit menu (U7): any contentMadeSince greys Undo for that step, unable to be invoked, with no alert and no sentence, as ruling 10's plain greyed Undo does for a folder that cannot be reached; the swap's own changed-since refusal stays underneath as the last resort for the instant between the menu's look and the Undo. Per op kind: createTree is judged by this rule; writeFile and editJSON are not judged here (whether an Undo of a page Plantoir wrote and the teacher has since edited greys rather than refuses is U7's question), so U7 can widen the rule op kind by op kind without a new rule. A deploy is not judged here (#1071).",
+    "madeFolderChangedCasesHow": "#899 U4c-8 (undo.madeFolderChangedRule): place is the createTree op's path inside the working folder and alone decides how the folder is listed (as in listingCases); the folder as it was made is undo.asMadeCasesTree, made on the disk at place and read there, its listing and file contents the made side (the step's own listing and blobs); changed then writes each file it names with its text, or removes it when the text is null, making folders as needed; placeNow, when given, replaces the whole folder afterwards: absent removes it, file puts a file at its place; answer is the check's answer for that op. cannotTellNow is no case here: a folder that cannot be read is not made the same way on both platforms, and each platform's own tests cover it.",
+    "madeFolderChangedCases": [
+      {
+        "name": "nothing changed since the course was made",
+        "place": "courses/ICS3U",
+        "changed": {},
+        "answer": "nothingMadeSince",
+        "why": "Undo takes the course out whole; nothing anyone made is lost."
+      },
+      {
+        "name": "Obsidian's measured first open",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/workspace.json": "{\"main\": {\"id\": \"a1\"}}",
+          ".obsidian/core-plugins.json": "{\"file-explorer\": true, \"properties\": false, \"footnotes\": false, \"bases\": true}\n",
+          ".obsidian/appearance.json": "{\"cssTheme\": \"Minimal\", \"showRibbon\": true}\n"
+        },
+        "answer": "nothingMadeSince",
+        "why": "Answer (a): a course opened in Obsidian once with nothing changed stays undoable."
+      },
+      {
+        "name": "the built site made inside the course",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".merged_output/index.html": "<html></html>\n"
+        },
+        "answer": "nothingMadeSince",
+        "why": "Plantoir's own output, never a step and never listed at the top of a course's own folder (listingCases); it goes with the folder."
+      },
+      {
+        "name": "a theme chosen in Obsidian",
+        "place": "courses/ICS3U",
+        "changed": {
+          ".obsidian/appearance.json": "{\"cssTheme\": \"Things\"}\n"
+        },
+        "answer": "contentMadeSince",
+        "why": "Answer (a): a setting the teacher chose in Obsidian greys it."
+      },
+      {
+        "name": "a lesson written since",
+        "place": "courses/ICS3U",
+        "changed": {
+          "section1/lesson.md": "A lesson.\n"
+        },
+        "answer": "contentMadeSince",
+        "why": "Answer (c): lessons written since: greyed, never a refusal alert."
+      },
+      {
+        "name": "a page changed",
+        "place": "courses/ICS3U",
+        "changed": {
+          "section1/index.md": "# Home, rewritten\n"
+        },
+        "answer": "contentMadeSince",
+        "why": "Undo would remove what the teacher wrote."
+      },
+      {
+        "name": "a page removed, nothing added",
+        "place": "courses/ICS3U",
+        "changed": {
+          "section1/index.md": null
+        },
+        "answer": "contentMadeSince",
+        "why": "Answer (b): a page deleted outside Plantoir, nothing added: greyed."
+      },
+      {
+        "name": "the folder gone",
+        "place": "courses/ICS3U",
+        "changed": {},
+        "placeNow": "absent",
+        "answer": "contentMadeSince",
+        "why": "The folder the step made is not there to take out: the plan takes nothing out, so Undo would not remove the folder it made."
+      },
+      {
+        "name": "a file where the folder was",
+        "place": "courses/ICS3U",
+        "changed": {},
+        "placeNow": "file",
+        "answer": "contentMadeSince",
+        "why": "What is at the place is not the folder the step made: the plan refuses it as changed since."
+      },
+      {
+        "name": "a folder made by Add folder, nothing changed",
+        "place": "courses/ICS3U/Unit 1",
+        "changed": {},
+        "answer": "nothingMadeSince",
+        "why": "The same op and the same rule as a course: any createTree."
+      },
+      {
+        "name": "a folder made by Add folder, a page added",
+        "place": "courses/ICS3U/Unit 1",
+        "changed": {
+          "lesson.md": "A lesson.\n"
+        },
+        "answer": "contentMadeSince",
+        "why": "The same op and the same rule as a course: any createTree."
+      },
+      {
+        "name": "a folder made by Add folder, its layout rewritten",
+        "place": "courses/ICS3U/Unit 1",
+        "changed": {
+          ".obsidian/workspace.json": "{\"main\": {\"id\": \"c3\"}}"
+        },
+        "answer": "contentMadeSince",
+        "why": "Obsidian's first open is tolerated for a course's own folder only (undo.obsidianFirstOpen); any other folder is judged by its listing alone."
+      }
+    ],
     "numberSpellingRule": {
       "exponentCharactersAtMost": 4,
       "digitsWithAnExponentAtMost": 17,

@@ -121,6 +121,15 @@ final class UndoJournalContractTests: XCTestCase {
         XCTAssertEqual(result.failures, [])
     }
 
+    /// U4c-8: whether Undo of a made folder would remove content made since
+    /// (`UndoMadeFolderCheck`), for U7 to grey the item (ruling 2). MUST FAIL
+    /// before U4c-8.
+    func testMadeFolderChangedCases() throws {
+        let result: (cases: Int, failures: [String]) = try UndoContractReplay.runMadeFolderChangedCases()
+        XCTAssertGreaterThanOrEqual(result.cases, 6)
+        XCTAssertEqual(result.failures, [])
+    }
+
     func testStackCases() async throws {
         let result: (cases: Int, failures: [String]) = try await UndoContractReplay.runStackCases(under: scratchURL)
         XCTAssertGreaterThanOrEqual(result.cases, 61)

@@ -830,6 +830,73 @@ nonisolated enum UndoContractReplay {
         return (cases: cases.count, failures: failures)
     }
 
+    // MARK: - undo.madeFolderChangedCases
+
+    /// #899 U4c-8: the made tree (`asMadeCasesTree`) made at each case's
+    /// place and read with its contents as the made side, the case's changes
+    /// written (a null text removes the file), `placeNow` applied (`absent`
+    /// removes the folder, `file` puts a file at its place), then
+    /// `UndoMadeFolderCheck.decide` asked about the folder now.
+    static func runMadeFolderChangedCases() throws -> (cases: Int, failures: [String]) {
+        let undo: [String: Any] = try undoBlock()
+        let cases: [[String: Any]] = undo["madeFolderChangedCases"] as? [[String: Any]] ?? []
+        let tree: [String: Any] = undo["asMadeCasesTree"] as? [String: Any] ?? [:]
+        var failures: [String] = []
+        for testCase in cases {
+            let name: String = string(testCase["name"]) ?? "?"
+            failures += unknownKeys(
+                in: testCase, allowed: ["name", "place", "changed", "placeNow", "answer", "why"],
+                list: "madeFolderChangedCases", name: name
+            )
+            guard let place = string(testCase["place"]),
+                  let wanted = UndoMadeFolderCheck.Answer(rawValue: string(testCase["answer"]) ?? "") else {
+                failures.append("madeFolderChangedCases '\(name)': no place or no answer this replay knows")
+                continue
+            }
+            let root: URL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("undo-made-folder-case-\(UUID().uuidString)", isDirectory: true)
+            defer {
+                try? FileManager.default.removeItem(at: root)
+            }
+            let folder: URL = root.appendingPathComponent(place, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            for inside in tree["folders"] as? [String] ?? [] {
+                try FileManager.default.createDirectory(at: folder.appendingPathComponent(inside), withIntermediateDirectories: true)
+            }
+            for (path, text) in tree["files"] as? [String: String] ?? [:] {
+                try write(text, to: place + "/" + path, in: root)
+            }
+            let rule: UndoTreeListing.Rule = UndoTreeListing.Rule.forPlace(place)
+            guard case .tree(let madeListing, let madeContents) = UndoTreeReading.read(at: folder, rule: rule, keepingContents: true) else {
+                failures.append("madeFolderChangedCases '\(name)': the made folder could not be listed")
+                continue
+            }
+            for (path, value) in testCase["changed"] as? [String: Any] ?? [:] {
+                if let text = value as? String {
+                    try write(text, to: place + "/" + path, in: root)
+                } else {
+                    try FileManager.default.removeItem(at: folder.appendingPathComponent(path))
+                }
+            }
+            if let placeNow = string(testCase["placeNow"]) {
+                try FileManager.default.removeItem(at: folder)
+                if placeNow == "file" {
+                    try Data("not a folder\n".utf8).write(to: folder)
+                } else if placeNow != "absent" {
+                    failures.append("madeFolderChangedCases '\(name)': placeNow '\(placeNow)' is one this replay does not know")
+                }
+            }
+            let now: UndoTreeReading = UndoTreeReading.read(at: folder, rule: rule)
+            let answer: UndoMadeFolderCheck.Answer = UndoMadeFolderCheck.decide(
+                made: madeListing, madeContents: madeContents, now: now, folderURL: folder, rule: rule
+            )
+            if answer != wanted {
+                failures.append("madeFolderChangedCases '\(name)': the answer is \(answer.rawValue)")
+            }
+        }
+        return (cases: cases.count, failures: failures)
+    }
+
     /// A case's tree made on the disk at `place` inside a new working
     /// folder, then read there by the rule the place gives (#899 U4c-5).
     static func listingOnTheDisk(_ tree: [String: Any], at place: String) throws -> UndoTreeListing? {
