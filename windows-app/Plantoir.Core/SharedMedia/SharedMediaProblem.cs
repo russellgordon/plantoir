@@ -9,6 +9,7 @@ public enum SharedMediaProblemCase
     NotASmallBackupName,
     NameAlreadyTaken,
     MediaUnreadable,
+    MediaFolderUnreadable,
     MediaNameCannotBeKept,
     MediaChangedWhileBeingSaved,
     StoreCopyDidNotMatch,
@@ -72,6 +73,8 @@ public sealed class SharedMediaProblem : Exception
                     return SharedMediaWording.WithBackup(SharedMediaWording.NameAlreadyTaken, Named!);
                 case SharedMediaProblemCase.MediaUnreadable:
                     return SharedMediaWording.WithPath(SharedMediaWording.MediaUnreadable, Named!);
+                case SharedMediaProblemCase.MediaFolderUnreadable:
+                    return SharedMediaWording.WithPath(SharedMediaWording.MediaFolderUnreadableOnWindows, Named!);
                 case SharedMediaProblemCase.MediaNameCannotBeKept:
                     return SharedMediaWording.WithPath(SharedMediaWording.MediaNameCannotBeKept, Named!);
                 case SharedMediaProblemCase.MediaChangedWhileBeingSaved:
@@ -122,6 +125,10 @@ public sealed class SharedMediaProblem : Exception
 
     public static SharedMediaProblem MediaUnreadable(string path) =>
         new(SharedMediaProblemCase.MediaUnreadable, path, 0, null);
+
+    /// <summary>A folder inside Media that cannot be listed (#912 night-6w): the file's reason, then the folder's own ending.</summary>
+    public static SharedMediaProblem MediaFolderUnreadable(string path) =>
+        new(SharedMediaProblemCase.MediaFolderUnreadable, path, 0, null);
 
     public static SharedMediaProblem MediaNameCannotBeKept(string path) =>
         new(SharedMediaProblemCase.MediaNameCannotBeKept, path, 0, null);
