@@ -1227,19 +1227,12 @@ public sealed partial class SidebarPane : UserControl
                                      Selecting(row, () => AskWhenToDeploy(course, number, existing: null))));
         }
 
-        // The links checklist on demand (#392, linksChecklist.offeredWhen.onDemand):
-        // whenever an offer exists, so Not Now is not a one-way door.
         // #1067 W3: the three below are greyed together, with one line beneath
         // them saying why, while a Rename folder of the course runs or the
-        // course deploys (the mac's startOfYearItems, M2).
+        // course deploys (the mac's startOfYearItems, M2). #1067 A: in the
+        // Mac's order (Russell, 2026-12-12): Get Ready, its Undo, then the
+        // links checklist.
         var startOfYearGroup = new List<MenuFlyoutItem>();
-        if (Plantoir.Core.Assist.LinksChecklistShowing.Offer(course, number) is not null)
-        {
-            var linksItem = MenuItem(Plantoir.Core.Assist.LinksChecklistWording.MenuItem, Glyphs.Star,
-                                     Selecting(row, () => _ = OpenLinksChecklist(course, number)));
-            menu.Items.Add(linksItem);
-            startOfYearGroup.Add(linksItem);
-        }
 
         // Get Ready for the Start of the Year (#355, mac #96), and its undo
         // BESIDE it — never in its place — while one is held for this section.
@@ -1254,6 +1247,15 @@ public sealed partial class SidebarPane : UserControl
                                     Selecting(row, () => _ = UndoStartOfYear(course, number)));
             menu.Items.Add(undoItem);
             startOfYearGroup.Add(undoItem);
+        }
+        // The links checklist on demand (#392, linksChecklist.offeredWhen.onDemand):
+        // whenever an offer exists, so Not Now is not a one-way door.
+        if (Plantoir.Core.Assist.LinksChecklistShowing.Offer(course, number) is not null)
+        {
+            var linksItem = MenuItem(Plantoir.Core.Assist.LinksChecklistWording.MenuItem, Glyphs.Star,
+                                     Selecting(row, () => _ = OpenLinksChecklist(course, number)));
+            menu.Items.Add(linksItem);
+            startOfYearGroup.Add(linksItem);
         }
         var startOfYearNote = new MenuFlyoutItem { IsEnabled = false, Visibility = Visibility.Collapsed };
         menu.Items.Add(startOfYearNote);
