@@ -1119,6 +1119,81 @@
           "path" : "courses/ICS3U-2025"
         }
       ]
+    },
+    {
+      "action" : "importForReference",
+      "files" : [
+        {
+          "after" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n    \n  },\n  \"version\" : 1\n}",
+          "before" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n    \"ICS3U-2025\" : \"g-0000c0de\"\n  },\n  \"version\" : 1\n}",
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "madeBy" : "sheet",
+      "members" : [
+        {
+          "before" : "g-0000c0de",
+          "keyPath" : [
+            "placements",
+            "ICS3U-2025"
+          ],
+          "path" : "courses/.internal/reference-shelf.json"
+        }
+      ],
+      "name" : "importForReference",
+      "ops" : [
+        "editJSON",
+        "createTree"
+      ],
+      "recomputes" : [
+
+      ],
+      "trees" : [
+        {
+          "files" : {
+            ".obsidian/app.json" : "{\n  \"defaultViewMode\" : \"preview\"\n}",
+            "Concepts/Loops.md" : "A loop repeats work.\n",
+            "course_config.json" : "{\n  \"course_code\" : \"ICS3U\",\n  \"course_name\" : \"Last year's ICS3U\",\n  \"deploy_folder_path\" : \"\",\n  \"deploy_target\" : \"local_folder\",\n  \"kept_for_reference\" : true,\n  \"num_sections\" : 1,\n  \"reference_school_year\" : 2025,\n  \"section_numbers\" : [\n    1\n  ]\n}\n",
+            "section1/index.md" : "# ICS3U, section 1\n"
+          },
+          "folders" : [
+            "section1",
+            ".obsidian",
+            "Concepts"
+          ],
+          "path" : "courses/ICS3U-2025"
+        }
+      ]
+    },
+    {
+      "action" : "importForReference",
+      "files" : [
+
+      ],
+      "madeBy" : "sheet",
+      "name" : "importForReferenceSecondCourse",
+      "ops" : [
+        "createTree"
+      ],
+      "recomputes" : [
+
+      ],
+      "trees" : [
+        {
+          "files" : {
+            ".obsidian/app.json" : "{\n  \"defaultViewMode\" : \"preview\"\n}",
+            "Concepts/Loops.md" : "A loop repeats work.\n",
+            "course_config.json" : "{\n  \"course_code\" : \"ICS4U\",\n  \"course_name\" : \"Last year's ICS4U\",\n  \"deploy_folder_path\" : \"\",\n  \"deploy_target\" : \"local_folder\",\n  \"kept_for_reference\" : true,\n  \"num_sections\" : 1,\n  \"reference_school_year\" : 2025,\n  \"section_numbers\" : [\n    1\n  ]\n}\n",
+            "section1/index.md" : "# ICS4U, section 1\n"
+          },
+          "folders" : [
+            "section1",
+            ".obsidian",
+            "Concepts"
+          ],
+          "path" : "courses/ICS4U-2025"
+        }
+      ]
     }
   ]
 }

@@ -4971,6 +4971,234 @@
       ],
       "afterUndoingAll": {"courses/.internal/reference-shelf.json": "f70d5aea8624ba0e6af220f51f9056afa22a60ca0b71a7a3ab5f2cb4f2b58db8", "courses/ICS3U-2025": "01b8c4c2c72d0e1690052a910b3debc686065fdd0f46ad6fd904edb4aa9d7a7e"},
       "final": {"courses/.internal/reference-shelf.json": "f70d5aea8624ba0e6af220f51f9056afa22a60ca0b71a7a3ab5f2cb4f2b58db8", "courses/ICS3U-2025": "01b8c4c2c72d0e1690052a910b3debc686065fdd0f46ad6fd904edb4aa9d7a7e"}
+    },
+    {
+      "name": "action-217",
+      "step": "importForReference",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "importForReference", "expect": "applied", "seq": 1, "ops": ["editJSON", "createTree"], "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "cef262a88c2ca4ab91d1db3ea6cb00e836e5d914f310a560f73b1718443b71a3", "courses/ICS3U-2025": null},
+      "final": {"courses/.internal/reference-shelf.json": "d7c8f37306b43a63943de517b34b88e67b0506cf839ed539bcf4659913119846", "courses/ICS3U-2025": "7127b673958903758041452299c4bdf595b1dc4117364931e9c09c74f10bd8aa"}
+    },
+    {
+      "name": "action-218",
+      "step": "importForReference",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "importForReference", "expect": "applied", "seq": 1, "ops": ["editJSON", "createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "cef262a88c2ca4ab91d1db3ea6cb00e836e5d914f310a560f73b1718443b71a3", "courses/ICS3U-2025": null},
+      "final": {"courses/.internal/reference-shelf.json": "d7c8f37306b43a63943de517b34b88e67b0506cf839ed539bcf4659913119846", "courses/ICS3U-2025": "7127b673958903758041452299c4bdf595b1dc4117364931e9c09c74f10bd8aa"}
+    },
+    {
+      "name": "action-219",
+      "step": "importForReference",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "importForReference", "expect": "applied", "seq": 1, "ops": ["editJSON", "createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "handEdit", "kind": "body", "path": "courses/.internal/reference-shelf.json", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "changedSince", "path": "courses/.internal/reference-shelf.json", "others": 0, "droppedTheRedo": true, "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "3e5c6010886cd3d3d4ce442815d05a948d257eab8626121e4e80888f47e3be95", "courses/ICS3U-2025": null},
+      "final": {"courses/.internal/reference-shelf.json": "3e5c6010886cd3d3d4ce442815d05a948d257eab8626121e4e80888f47e3be95", "courses/ICS3U-2025": null}
+    },
+    {
+      "name": "action-220",
+      "step": "importForReference",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "importForReference", "expect": "applied", "seq": 1, "ops": ["editJSON", "createTree"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/.internal/reference-shelf.json", "head": 1, "redo": null},
+        {"call": "undo", "expect": "changedSince", "path": "courses/.internal/reference-shelf.json", "others": 0, "clearedTheList": true, "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "f70d5aea8624ba0e6af220f51f9056afa22a60ca0b71a7a3ab5f2cb4f2b58db8", "courses/ICS3U-2025": "7127b673958903758041452299c4bdf595b1dc4117364931e9c09c74f10bd8aa"},
+      "final": {"courses/.internal/reference-shelf.json": "f70d5aea8624ba0e6af220f51f9056afa22a60ca0b71a7a3ab5f2cb4f2b58db8", "courses/ICS3U-2025": "7127b673958903758041452299c4bdf595b1dc4117364931e9c09c74f10bd8aa"}
+    },
+    {
+      "name": "action-221",
+      "step": "importForReference",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "importForReference", "expect": "applied", "seq": 1, "ops": ["editJSON", "createTree"], "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "cef262a88c2ca4ab91d1db3ea6cb00e836e5d914f310a560f73b1718443b71a3", "courses/ICS3U-2025": null},
+      "final": {"courses/.internal/reference-shelf.json": "d7c8f37306b43a63943de517b34b88e67b0506cf839ed539bcf4659913119846", "courses/ICS3U-2025": "7127b673958903758041452299c4bdf595b1dc4117364931e9c09c74f10bd8aa"}
+    },
+    {
+      "name": "action-222",
+      "step": "importForReference",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "importForReference", "expect": "applied", "seq": 1, "ops": ["editJSON", "createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "handEdit", "kind": "body", "path": "courses/.internal/reference-shelf.json", "head": null, "redo": 1},
+        {"call": "handEdit", "kind": "deletePage", "path": "courses/.internal/reference-shelf.json", "head": null, "redo": 1},
+        {"call": "redo", "expect": "changedSince", "path": "courses/.internal/reference-shelf.json", "others": 0, "droppedTheRedo": true, "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": null, "courses/ICS3U-2025": null},
+      "final": {"courses/.internal/reference-shelf.json": null, "courses/ICS3U-2025": null}
+    },
+    {
+      "name": "action-223",
+      "step": "importForReferenceSecondCourse",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "importForReferenceSecondCourse", "expect": "applied", "seq": 1, "ops": ["createTree"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS4U-2025": null},
+      "final": {"courses/ICS4U-2025": "5c7b4db96de716d77e61f637c1f547a15f539e017760e56b800abf93177cdb45"}
+    },
+    {
+      "name": "action-224",
+      "step": "importForReferenceSecondCourse",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "importForReferenceSecondCourse", "expect": "applied", "seq": 1, "ops": ["createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS4U-2025": null},
+      "final": {"courses/ICS4U-2025": "5c7b4db96de716d77e61f637c1f547a15f539e017760e56b800abf93177cdb45"}
+    },
+    {
+      "name": "action-225",
+      "step": "importForReferenceSecondCourse",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "importForReferenceSecondCourse", "expect": "applied", "seq": 1, "ops": ["createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "deletePage", "path": "courses/ICS4U-2025", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS4U-2025": null},
+      "final": {"courses/ICS4U-2025": "5c7b4db96de716d77e61f637c1f547a15f539e017760e56b800abf93177cdb45"}
+    },
+    {
+      "name": "action-226",
+      "step": "importForReferenceSecondCourse",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "importForReferenceSecondCourse", "expect": "applied", "seq": 1, "ops": ["createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS4U-2025": null},
+      "final": {"courses/ICS4U-2025": "5c7b4db96de716d77e61f637c1f547a15f539e017760e56b800abf93177cdb45"}
+    },
+    {
+      "name": "action-227",
+      "step": "importForReferenceSecondCourse",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "importForReferenceSecondCourse", "expect": "applied", "seq": 1, "ops": ["createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS4U-2025": null},
+      "final": {"courses/ICS4U-2025": "5c7b4db96de716d77e61f637c1f547a15f539e017760e56b800abf93177cdb45"}
+    },
+    {
+      "name": "action-228",
+      "step": "importForReferenceSecondCourse",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "importForReferenceSecondCourse", "expect": "applied", "seq": 1, "ops": ["createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS4U-2025": null},
+      "final": {"courses/ICS4U-2025": "5c7b4db96de716d77e61f637c1f547a15f539e017760e56b800abf93177cdb45"}
     }
   ]
 }
