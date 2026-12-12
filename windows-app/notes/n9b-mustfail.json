@@ -1,0 +1,32 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/AppSettings.swift",
+  "find": "                    dropTheHeldFigureAddOnsChoice()\n",
+  "replace": "",
+  "classes": [
+   "UndoSettingsStepTests"
+  ],
+  "mustFail": "testTheSettingsSwitchWinsOverAHeldAddThem"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/ObsidianFigureAddOns.swift",
+  "find": "if let choice, choice.claim.takeForTheStep() {",
+  "replace": "if let choice {",
+  "classes": [
+   "UndoSettingsStepTests"
+  ],
+  "mustFail": "testAPassDoesNotCarryAChoiceDroppedInSettings"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/AppSettings.swift",
+  "find": "        if figureAddOns != obsidianFigureAddOns && heldFigureAddOnsChoice == nil {",
+  "replace": "        dropTheHeldFigureAddOnsChoice()\n        if figureAddOns != obsidianFigureAddOns && heldFigureAddOnsChoice == nil {",
+  "classes": [
+   "UndoSettingsStepTests"
+  ],
+  "mustFail": "testAStoreEchoKeepsTheHeldAddThem"
+ }
+]
