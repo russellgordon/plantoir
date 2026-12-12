@@ -18267,6 +18267,40 @@ links checklist (#379)"); this is the app's half.
   decomposed), and the twenty-class timing; sixteen mutations run red —
   recorded in the piece's ready file.
 
+### Publish saves a safety copy first (#912 pm-8)
+
+Russell, 2026-12-12 (round 9): "both Mac and Windows save a safety copy
+before Publish changes any pages; when it cannot be saved the checklist shows
+"Nothing was changed:" with the reason and what to do."
+`LinksChecklistPublisher.publish` is `async`: after the rename and deploy
+refusals and the "nothing left to publish" answer, and before the step is
+planned, it saves the **Section menu's copy**
+(`BackupOccasion.menu(sectionNumber:inMenu: .section)`, through
+`LinksChecklistPublisher.copyMaker`, which is `CourseArchiver.backUpCourse`
+outside a test). So Backups names and describes it as it does any Section
+menu change's copy, and the trail line is the Section menu's
+(`ActivityTrail.noteASectionMenuCopy`, the one place both this and
+`AssistToolRunner.savingACopy`'s menu copies write it). A copy that fails
+writes no page, record or Undo step, and the sheet shows
+`nothingWasChanged(…)` ("Nothing was changed: ", built in one place) with the
+store's own sentence for a `SharedMediaStore.Problem`, or
+`SharedMediaWording.couldNotSave` for anything else; the system's words go to
+the trail only. While the copy is saved the sheet is in `.savingACopy`:
+Publish and Not Now are greyed (`isSavingACopy`), the ticks are greyed, and a
+small `ProgressView` beside the buttons speaks `linksChecklist.wording.wheel`,
+"Saving a copy" (RULINGS-pm round 1), with no visible label (HIG, Progress
+indicators: a spinner "next to a specific control, such as a button"; "Avoid
+labeling a spinning progress indicator"). Tests:
+`LinksChecklistSafetyCopyTests`. Rejected: a new backup occasion for the
+checklist (new words in Backups; Windows' copy here is already the menu's).
+`publish()` begins with `guard stage == .choosing`, so a second press while
+the copy is saved does nothing (not left to timing). The wheel is up only
+while the copy is saved: after the copy, the pages are planned and written
+with no `await`, on the main actor, and the stage turns to `.done` or
+`.problem` before the main actor is free to draw or answer VoiceOver.
+Windows' wheel is issue #1079 (its ledger row
+`Reason912LinksChecklistWheel`).
+
 ## Testing: the real-home tripwire (#264)
 
 **One place asks where the home folder is, and a test fails if anything else

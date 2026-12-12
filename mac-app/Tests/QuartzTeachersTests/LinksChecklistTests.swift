@@ -144,6 +144,7 @@ final class LinksChecklistTests: XCTestCase {
             "publishButton": LinksChecklistWording.publishButton(count: "{count}", pages: "{pages}"),
             "publishNothingTicked": LinksChecklistWording.publishNothingTicked,
             "notNow": LinksChecklistWording.notNow,
+            "wheel": LinksChecklistWording.wheel,
             "deployUnderWay": LinksChecklistWording.deployUnderWay(course: "{course}"),
             "needsAPreviewFirst": LinksChecklistWording.needsAPreviewFirst(course: "{course}", section: "{section}"),
             "nothingLeftToPublish": LinksChecklistWording.nothingLeftToPublish,
@@ -235,7 +236,7 @@ final class LinksChecklistTests: XCTestCase {
 
     // MARK: - What Publish writes
 
-    func runPublishCase(_ start: String) throws -> (urls: [String: URL], indexBefore: String, testCase: [String: Any]) {
+    func runPublishCase(_ start: String) async throws -> (urls: [String: URL], indexBefore: String, testCase: [String: Any]) {
         let testCase: [String: Any] = try LinksChecklistTests.publishCase(start)
         let made: AssistFixture.Made = try AssistFixture.makeRunner()
         addTeardownBlock {
@@ -250,7 +251,7 @@ final class LinksChecklistTests: XCTestCase {
         for place in testCase["tick"] as? [String] ?? [] {
             ticked.insert(place)
         }
-        let result: LinksChecklistPublisher.Result = LinksChecklistPublisher.publish(
+        let result: LinksChecklistPublisher.Result = await LinksChecklistPublisher.publish(
             offer: offer, ticked: ticked, course: made.course, sectionNumber: 1, workspaceURL: made.root,
             shownComingWith: []
         )
@@ -280,7 +281,7 @@ final class LinksChecklistTests: XCTestCase {
     /// were" with the act "publishing pages that links lead to" and a count —
     /// what `activityTrail.mustRecord` says every SetDraft caller records
     /// (#425 DO 3, the links checklist's half of #421). Never the page's name.
-    func testADeclinedTickedPageIsCountedOnTheTrail() throws {
+    func testADeclinedTickedPageIsCountedOnTheTrail() async throws {
         let testCase: [String: Any] = try LinksChecklistTests.publishCase("iv-a.")
         let made: AssistFixture.Made = try AssistFixture.makeRunner()
         let previousStore: ProblemReportStore = ActivityTrail.store
@@ -295,7 +296,7 @@ final class LinksChecklistTests: XCTestCase {
         let offer: LinksChecklistOffer = try LinksChecklistTests.offer(
             from: try XCTUnwrap(testCase["offer"] as? [[String: Any]])
         )
-        let result: LinksChecklistPublisher.Result = LinksChecklistPublisher.publish(
+        let result: LinksChecklistPublisher.Result = await LinksChecklistPublisher.publish(
             offer: offer, ticked: ["Concepts/Worksheet", "Concepts/Published Once"], course: made.course,
             sectionNumber: 1, workspaceURL: made.root, shownComingWith: []
         )
@@ -310,17 +311,17 @@ final class LinksChecklistTests: XCTestCase {
         XCTAssertFalse(trail.contains("Worksheet"), "never which page: \(trail)")
     }
 
-    func testTickedPagesArePublishedWithTheOffersDates() throws {
-        try checkExpectations(try runPublishCase("iv-a."))
+    func testTickedPagesArePublishedWithTheOffersDates() async throws {
+        try checkExpectations(try await runPublishCase("iv-a."))
     }
 
-    func testATickedClassBringsItsPagesAndItsDateWins() throws {
-        try checkExpectations(try runPublishCase("iv-b."))
+    func testATickedClassBringsItsPagesAndItsDateWins() async throws {
+        try checkExpectations(try await runPublishCase("iv-b."))
     }
 
     /// Ticking only a class publishes the row it brings; that row is not
     /// "left hidden" on the trail or in the answered file (review S1).
-    func testARowATickedClassBringsIsNotLeftHidden() throws {
+    func testARowATickedClassBringsIsNotLeftHidden() async throws {
         let testCase: [String: Any] = try LinksChecklistTests.publishCase("iv-d.")
         let made: AssistFixture.Made = try AssistFixture.makeRunner()
         defer { try? FileManager.default.removeItem(at: made.root) }
@@ -332,7 +333,7 @@ final class LinksChecklistTests: XCTestCase {
         for place in testCase["tick"] as? [String] ?? [] {
             ticked.insert(place)
         }
-        let result: LinksChecklistPublisher.Result = LinksChecklistPublisher.publish(
+        let result: LinksChecklistPublisher.Result = await LinksChecklistPublisher.publish(
             offer: offer, ticked: ticked, course: made.course, sectionNumber: 1, workspaceURL: made.root,
             shownComingWith: []
         )
