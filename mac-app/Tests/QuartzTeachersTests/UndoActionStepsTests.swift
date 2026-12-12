@@ -483,6 +483,9 @@ final class UndoActionStepsTests: XCTestCase {
         // U4a: Course Settings' Save, Add folder and Set School Year.
         recorded.append(contentsOf: try await recordTheCourseSettingsActions())
 
+        // U4c-7: New Course and Install Example Course, each one step.
+        recorded.append(contentsOf: try await recordTheNewCourseActions())
+
         return recorded
     }
 
@@ -511,7 +514,7 @@ final class UndoActionStepsTests: XCTestCase {
     /// `undo-action-steps.json` (written from here, never by hand).
     func testEveryDailyActionIsOneStepThroughTheDoor() async throws {
         let recorded: [Recorded] = try await recordEveryAction()
-        XCTAssertEqual(recorded.count, 27)
+        XCTAssertEqual(recorded.count, 29)
         let expectedMakers: [String: String] = [
             "publishPages": "menu", "hidePages": "builtInAssistant:", "publishPagesAWholeUnit": "menu",
             "publishClassForADate": "builtInAssistant:", "addNextClass": "builtInAssistant:",
@@ -525,6 +528,7 @@ final class UndoActionStepsTests: XCTestCase {
             "rollOverOntoANewWebsite": "menu", "rollOverKeepingTheWebsite": "builtInAssistant:",
             "saveCourseSettings": "sheet", "addFolder": "sheet", "setSchoolYear": "sheet",
             "renameFolder": "sheet", "renameFolderPerSection": "sheet",
+            "newCourse": "wizard", "installExampleCourse": "wizard",
         ]
         let expectedKeys: [String: String] = [
             "publishPagesAWholeUnit": "publishPages", "renameFolderPerSection": "renameFolder",

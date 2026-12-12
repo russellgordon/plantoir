@@ -189,8 +189,10 @@ final class NewCourseTrailTests: XCTestCase {
     /// most easily got wrong here is not the sentence but WHERE it is
     /// written. The code is not known before the run — the example installs
     /// as EXC2O unless that code is taken — so a line written up front would
-    /// name the wrong course, and a line written outside the `if let` would
-    /// claim a course that a failed run never made.
+    /// name the wrong course, and a line written before the course landed
+    /// would claim a course that a failed run never made. Since #899 U4c-7
+    /// both creators write it through `finishTheRun`, after the landing and
+    /// from the code that landed (`UndoNewCourseStepTests` drives that).
     @MainActor
     func testAddingTheExampleCourseLeavesTheLineToo() throws {
         let source: String = try NewCourseTrailTests.creatorSource()
@@ -198,18 +200,28 @@ final class NewCourseTrailTests: XCTestCase {
             NewCourseTrailTests.body(ofFunction: "func installExampleCourse(", in: source),
             "installExampleCourse() was not found — this scan cannot see what it records."
         )
+        let finish: String = try XCTUnwrap(
+            NewCourseTrailTests.body(ofFunction: "static func finishTheRun(", in: source),
+            "finishTheRun() was not found — this scan cannot see what it records."
+        )
 
         XCTAssertTrue(
-            body.contains(".courseCreated"),
+            body.contains("finishTheRun(") && finish.contains(".courseCreated"),
             "Adding the example course records nothing, so a teacher who pressed that button "
             + "and asked about the course a week later leaves no trace of having made it "
             + "(contracts/shared-rules.json → activityTrail.mustRecord, \"course created\")."
         )
         XCTAssertTrue(
-            body.contains("if let installedCode = installedExampleCode"),
+            body.contains("landsAs: namedCode"),
             "The line no longer waits for the code the run actually installed. The example "
             + "takes another code when EXC2O is taken, so a line written before the run names "
             + "a course that may not exist — and a run that installed nothing must say nothing."
+        )
+        let landing: Range<String.Index>? = finish.range(of: "try NewCourseCreator.land(")
+        let line: Range<String.Index>? = finish.range(of: ".courseCreated")
+        XCTAssertTrue(
+            landing != nil && line != nil && (landing?.lowerBound ?? finish.endIndex) < (line?.lowerBound ?? finish.startIndex),
+            "The line is no longer written after the course has landed."
         )
         // The sentence itself comes from the same function the wizard uses,
         // so a reword reaches both creators at once.

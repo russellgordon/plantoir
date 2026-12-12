@@ -3,8 +3,10 @@ import Observation
 
 /// Creates a new course by driving the real setup wizard.
 ///
-/// The app writes the teacher's chosen settings to
-/// `courses/<CODE>/course_config.json` first, then runs `./setup.sh`. The
+/// The app writes the teacher's chosen settings to `course_config.json` in a
+/// hidden staged folder it claimed first, then runs `./setup.sh` inside it
+/// (`--staging-folder`), and takes the finished course in at
+/// `courses/<CODE>` as one Undo step (#899, U4c-7). The
 /// wizard treats that file as its saved answers and offers each one as a
 /// default, so this type simply watches the output and "presses Return" at
 /// every prompt (typing the course code at the one prompt that needs it).
@@ -82,8 +84,8 @@ class NewCourseCreator {
     private var courseCode: String = ""
 
     /// True once the teacher has pressed Cancel during a run, so the course
-    /// being made for reference is tidied away as stopped rather than
-    /// reported as failed.
+    /// being made is tidied away as stopped rather than landed or reported
+    /// as failed.
     private var wasCancelled: Bool = false
 
     /// How much of the transcript the pump has already responded to.
@@ -94,13 +96,21 @@ class NewCourseCreator {
 
     // MARK: - Functions
 
-    /// Writes the config, then starts `setup.sh` and the answer pump.
+    /// Makes a new course as ONE Undo step (#899, U4c-7): claims a hidden
+    /// staged folder for the course's code and writes the config INTO it
+    /// (`prepareTheStagedCourse`), runs `setup.sh` inside it with
+    /// `--staging-folder`, then lands the finished course at
+    /// `courses/<CODE>` or takes the staged folder away
+    /// (`finishTheRun`). Nothing is ever written under the course's code
+    /// before the landing, so a failed or cancelled run leaves no half-made
+    /// course to block a retry (#476). The tidy-up is here rather than in
+    /// the wizard so a Cancel, which dismisses the sheet, still reaches it.
     func createCourse(configuration: [String: Any], workspaceURL: URL) {
         preparationProblem = nil
-        // BEFORE `course_config.json` and the `course created` line are
-        // written (#476): a folder whose tools are still being copied, or
-        // whose copy failed, makes no course yet — a half-made course blocks
-        // a retry, which is why the setup.sh check below sits where it does.
+        finishingProblem = nil
+        wasCancelled = false
+        // BEFORE anything is claimed or written (#476): a folder whose tools
+        // are still being copied, or whose copy failed, makes no course yet.
         if let reason = ToolchainReadiness.shared.reasonToWait(workspaceURL) {
             preparationProblem = reason
             return
@@ -112,42 +122,52 @@ class NewCourseCreator {
         }
         courseCode = storedCode.uppercased()
 
-        let courseDirectoryURL: URL = workspaceURL
-            .appendingPathComponent("courses")
-            .appendingPathComponent(courseCode)
-        let configFileURL: URL = courseDirectoryURL.appendingPathComponent("course_config.json")
-
-        do {
-            try FileManager.default.createDirectory(at: courseDirectoryURL, withIntermediateDirectories: true)
-            let options: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            var data: Data = try JSONSerialization.data(withJSONObject: configuration, options: options)
-            data.append(contentsOf: [0x0A])
-            try data.write(to: configFileURL, options: [.atomic])
-        } catch {
-            preparationProblem = "Could not write the course configuration: \(error.localizedDescription)"
+        let coursesDirectoryURL: URL = workspaceURL.appendingPathComponent("courses")
+        let preparation: Preparation = NewCourseCreator.prepareTheStagedCourse(
+            configuration: configuration, courseCode: courseCode, coursesDirectoryURL: coursesDirectoryURL
+        )
+        guard case .ready(let run) = preparation else {
+            if case .refused(let reason) = preparation {
+                preparationProblem = reason
+            }
             return
         }
 
-        ActivityTrail.note(
-            .courseCreated,
-            NewCourseCreator.startingContentLine(
-                courseCode: courseCode,
-                takesExampleContent: configuration["prepopulate_example_content"] as? Bool ?? false,
-                usesSkeleton: configuration["use_skeleton"] as? Bool ?? false,
-                skeletonSubject: NewCourseCreator.skeletonSubject(forCode: courseCode),
-                withCurriculumPages: configuration["include_curriculum_pages"] as? Bool ?? false,
-                asAClub: NewCourseCreator.clubWords(in: configuration)
-            )
+        // Read from the configuration the wizard has just written, so the
+        // line says what was actually asked for; written only once the
+        // course has landed (`finishTheRun`).
+        let line: String = NewCourseCreator.startingContentLine(
+            courseCode: courseCode,
+            takesExampleContent: configuration["prepopulate_example_content"] as? Bool ?? false,
+            usesSkeleton: configuration["use_skeleton"] as? Bool ?? false,
+            skeletonSubject: NewCourseCreator.skeletonSubject(forCode: courseCode),
+            withCurriculumPages: configuration["include_curriculum_pages"] as? Bool ?? false,
+            asAClub: NewCourseCreator.clubWords(in: configuration)
         )
 
         respondedLength = 0
         responsesSent = 0
         isCreating = true
         runner.milestones = TaskMilestones.courseCreation
-        runner.run(scriptNamed: "setup.sh", arguments: [], workingDirectory: workspaceURL)
+        runner.run(
+            scriptNamed: "setup.sh",
+            arguments: ["--", "--staging-folder", run.stagingName],
+            workingDirectory: workspaceURL
+        )
 
         Task {
             await pumpAnswers()
+            let succeeded: Bool = await runner.waitUntilFinished()
+            let finished: Finished = NewCourseCreator.finishTheRun(
+                run, setupSucceeded: succeeded, wasStopped: wasCancelled, landsAs: courseCode,
+                action: "newCourse",
+                trailLine: { _ in
+                    return line
+                }
+            )
+            if case .refused(let reason) = finished {
+                finishingProblem = reason
+            }
             isCreating = false
         }
     }
@@ -242,20 +262,33 @@ class NewCourseCreator {
         }
     }
 
-    /// The wizard's Cancel while a run is going: stops it, and a course being
-    /// made for reference is then tidied away as stopped.
+    /// The wizard's Cancel while a run is going: stops it, and the course
+    /// being made is then tidied away as stopped.
     func cancel() {
         wasCancelled = true
         runner.terminate()
     }
 
-    /// Installs the example course. Nothing is asked of the teacher: the
-    /// setup script is run with the flag that installs it outright.
+    /// Installs the example course as ONE Undo step (#899, U4c-7). Nothing
+    /// is asked of the teacher: the setup script is run with the flag that
+    /// installs it outright, into an empty staged folder claimed for it
+    /// (`claimForTheExample`), and the course is landed at the code the run
+    /// names, or the staged folder is taken away.
     func installExampleCourse(workspaceURL: URL) {
         preparationProblem = nil
+        finishingProblem = nil
         installedExampleCode = nil
+        wasCancelled = false
         if let reason = ToolchainReadiness.shared.reasonToWait(workspaceURL) {
             preparationProblem = reason
+            return
+        }
+        let coursesDirectoryURL: URL = workspaceURL.appendingPathComponent("courses")
+        let preparation: Preparation = NewCourseCreator.claimForTheExample(coursesDirectoryURL: coursesDirectoryURL)
+        guard case .ready(let run) = preparation else {
+            if case .refused(let reason) = preparation {
+                preparationProblem = reason
+            }
             return
         }
         respondedLength = 0
@@ -264,32 +297,40 @@ class NewCourseCreator {
         runner.milestones = TaskMilestones.exampleCourse
         runner.run(
             scriptNamed: "setup.sh",
-            arguments: ["--", "--install-example"],
+            arguments: ["--", "--install-example", "--staging-folder", run.stagingName],
             workingDirectory: workspaceURL
         )
 
         Task {
-            await runner.waitUntilFinished()
-            installedExampleCode = NewCourseCreator.exampleCourseCode(in: runner.transcript.displayText)
+            let succeeded: Bool = await runner.waitUntilFinished()
             // The same line a course made through the wizard leaves, because
             // this button makes a course too — one a teacher will later ask
-            // about by name. It is written AFTER the run and from the run's
-            // own output, never before and never guessed: the example
-            // normally installs as EXC2O but takes another code when that one
-            // is taken, so the code is not known until the script says it. A
-            // run that installed nothing says nothing, which is why this sits
-            // inside the `if let`.
-            if let installedCode = installedExampleCode {
-                ActivityTrail.note(
-                    .courseCreated,
-                    NewCourseCreator.startingContentLine(
+            // about by name. It is written AFTER the course has landed and
+            // from the run's own output, never before and never guessed: the
+            // example normally installs as EXC2O but takes another code when
+            // that one is taken, so the code is not known until the script
+            // says it. A run that installed nothing says nothing.
+            let namedCode: String? = NewCourseCreator.exampleCourseCode(in: runner.transcript.displayText)
+            let finished: Finished = NewCourseCreator.finishTheRun(
+                run, setupSucceeded: succeeded, wasStopped: wasCancelled, landsAs: namedCode,
+                action: "installExampleCourse",
+                trailLine: { installedCode in
+                    return NewCourseCreator.startingContentLine(
                         courseCode: installedCode,
                         takesExampleContent: true,
                         usesSkeleton: false,
                         skeletonSubject: nil,
                         asAClub: nil
                     )
-                )
+                }
+            )
+            switch finished {
+            case .landed(let installedCode):
+                installedExampleCode = installedCode
+            case .refused(let reason):
+                finishingProblem = reason
+            case .notLanded:
+                break
             }
             isCreating = false
         }
@@ -370,21 +411,118 @@ class NewCourseCreator {
         return family.label
     }
 
+    /// Gets a course ready to be built in a hidden staged folder (#899,
+    /// U4c-7): claims the staged folder for the course's code
+    /// (`ReferenceStaging.claim`, so a crash leaves a leftover the existing
+    /// sweep clears) and writes `course_config.json` INTO it. Nothing is
+    /// written under `courses/<CODE>`: the course appears there only when
+    /// the finished run is taken in, whole, as one step. Refused, nothing is
+    /// left behind and the claim is given back.
     static func prepareTheStagedCourse(
         configuration: [String: Any], courseCode: String, coursesDirectoryURL: URL
     ) -> Preparation {
-        return .refused("")
+        let claimed: Preparation = NewCourseCreator.claimAStagedFolder(
+            named: courseCode, coursesDirectoryURL: coursesDirectoryURL
+        )
+        guard case .ready(let run) = claimed else {
+            return claimed
+        }
+        let configFileURL: URL = run.stagingURL.appendingPathComponent("course_config.json")
+        do {
+            let options: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            var data: Data = try JSONSerialization.data(withJSONObject: configuration, options: options)
+            data.append(contentsOf: [0x0A])
+            try data.write(to: configFileURL, options: [.atomic])
+        } catch {
+            ReferenceStaging.remove(at: run.stagingURL)
+            ReferenceStaging.giveBack(run.claimName, inCoursesDirectory: coursesDirectoryURL)
+            return .refused("Could not write the course configuration: \(error.localizedDescription)")
+        }
+        return .ready(run)
     }
 
+    /// Claims the empty staged folder the example course is copied into
+    /// (#899, U4c-7), under a name no course code can have (an underscore,
+    /// which `CourseCodeRule` refuses), so it can never meet the claim of a
+    /// course being made with the wizard. The code is not known until the
+    /// run says it.
     static func claimForTheExample(coursesDirectoryURL: URL) -> Preparation {
-        return .refused("")
+        let unique: String = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(8)).lowercased()
+        return NewCourseCreator.claimAStagedFolder(
+            named: "example_" + unique, coursesDirectoryURL: coursesDirectoryURL
+        )
     }
 
+    /// Takes the staged folder for `claimName`, in the words its callers
+    /// already use for each refusal.
+    static func claimAStagedFolder(named claimName: String, coursesDirectoryURL: URL) -> Preparation {
+        let stagingURL: URL = coursesDirectoryURL.appendingPathComponent(
+            ReferenceStaging.stagingName(for: claimName)
+        )
+        switch ReferenceStaging.claim(claimName, inCoursesDirectory: coursesDirectoryURL) {
+        case .claimed:
+            return .ready(StagedRun(
+                claimName: claimName, stagingURL: stagingURL, coursesDirectoryURL: coursesDirectoryURL
+            ))
+        case .someoneElseIsMakingIt:
+            // Parked for Russell (U4c-7): no sentence yet says this truly of
+            // a live course; the nearest existing one is used.
+            return .refused(ReferenceWording.copyAlreadyBeingMade(folder: claimName))
+        case .couldNotStart(let reason):
+            return .refused(reason)
+        }
+    }
+
+    /// Finishes a run once setup has ended (#899, U4c-7): a run that
+    /// succeeded, was not stopped and named its course is taken in at
+    /// `courses/<code>` as ONE step (`land`), and only then is the
+    /// `courseCreated` line written, from what landed. Anything else takes
+    /// the staged folder away. The claim is given back last, however it
+    /// ended, after the tidy-up, so a sweep can never land in between.
     static func finishTheRun(
         _ run: StagedRun, setupSucceeded: Bool, wasStopped: Bool, landsAs courseCode: String?,
         action: String, trailLine: (String) -> String
     ) -> Finished {
-        return .notLanded
+        defer {
+            ReferenceStaging.giveBack(run.claimName, inCoursesDirectory: run.coursesDirectoryURL)
+        }
+        guard setupSucceeded, !wasStopped, let courseCode else {
+            ReferenceStaging.remove(at: run.stagingURL)
+            return .notLanded
+        }
+        do {
+            try NewCourseCreator.land(
+                stagedAt: run.stagingURL, courseCode: courseCode,
+                coursesDirectoryURL: run.coursesDirectoryURL, action: action
+            )
+        } catch {
+            // Refused or not made, the staged folder is still ours.
+            ReferenceStaging.remove(at: run.stagingURL)
+            let placeURL: URL = run.coursesDirectoryURL.appendingPathComponent(courseCode)
+            if FileManager.default.fileExists(atPath: placeURL.path) {
+                return .refused(CourseCodeRule.Trouble.alreadyTaken(courseCode).sentence)
+            }
+            return .refused(error.localizedDescription)
+        }
+        ActivityTrail.note(.courseCreated, trailLine(courseCode))
+        return .landed(courseCode)
+    }
+
+    /// Takes the finished course in at `courses/<courseCode>` as ONE step
+    /// through the door (#899, U4c-7): one `createTree` by row 1's
+    /// `takeInTree`, made by the wizard, holding the whole course, with no
+    /// section. Forward it is one rename that never replaces anything, so a
+    /// course of that code made meanwhile refuses it. Throws, having taken
+    /// nothing in, when the door refuses; the staged folder is then still
+    /// the caller's.
+    static func land(stagedAt stagingURL: URL, courseCode: String, coursesDirectoryURL: URL, action: String) throws {
+        let placeURL: URL = coursesDirectoryURL.appendingPathComponent(courseCode, isDirectory: true)
+        let step: JournaledStep = JournaledStep(
+            courseCode: courseCode, courseDirectory: placeURL, section: nil,
+            maker: UndoStepMaker(madeBy: "wizard", action: action), holds: "course"
+        )
+        try step.takeInTree(from: stagingURL, at: placeURL)
+        try step.make()
     }
 
     /// Reads the installed example's code out of the output.

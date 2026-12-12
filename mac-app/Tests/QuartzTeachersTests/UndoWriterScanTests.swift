@@ -207,7 +207,7 @@ final class UndoWriterScanTests: XCTestCase {
         "Models/WorkLeaseRegistry.swift": (3, "notAStep: work leases"),
         "Models/WorkspaceModel.swift": (25, "waitsFor: U4 and U5 (Add Section, New Course, restore, remove, archive, delete, and the launchers it copies into a working folder)"),
         "Scripting/MultiDestinationDeployRunner.swift": (1, "waitsFor: U4 (the build before a deploy is preview.sh, whose preflight rewrites course_config.json; the deploy itself is not counted, rulings 17 and 18)"),
-        "Scripting/NewCourseCreator.swift": (5, "waitsFor: U4 (New Course from the command line: the course folder, its course_config.json, and setup.sh)"),
+        "Scripting/NewCourseCreator.swift": (4, "waitsFor: U4 (createReferenceCourse's setup.sh, the reference course made in the wizard, row 9 of U4c). New Course and Install Example Course write only into the hidden staged folder they claimed, its course_config.json and the setup.sh run into it, which is not a step (staging is not a step, U4 plan U4e); the finished course lands through the door as one createTree since #899 U4c-7 (land)"),
         "Scripting/PlanShareRunner.swift": (1, "notAStep: sharing unit plans through deploy.sh (ruling 18)"),
         "Scripting/PreviewStopper.swift": (4, "notAStep: stops a preview through preview.sh, which writes no course file when it stops"),
         "Scripting/ProblemReport.swift": (7, "notAStep: problem reports and their records, outside every course"),

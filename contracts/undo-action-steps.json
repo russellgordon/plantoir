@@ -797,6 +797,61 @@
       "recomputes" : [
 
       ]
+    },
+    {
+      "action" : "newCourse",
+      "files" : [
+
+      ],
+      "madeBy" : "wizard",
+      "name" : "newCourse",
+      "ops" : [
+        "createTree"
+      ],
+      "recomputes" : [
+
+      ],
+      "trees" : [
+        {
+          "files" : {
+            "Concepts/Loops.md" : "A loop repeats work.\n",
+            "course_config.json" : "{\n  \"course_code\" : \"ICS3U\",\n  \"course_name\" : \"Introduction to Computer Science\",\n  \"num_sections\" : 1,\n  \"section_numbers\" : [\n    1\n  ]\n}\n",
+            "section1/index.md" : "# Section 1\n"
+          },
+          "folders" : [
+            "section1",
+            "Concepts"
+          ],
+          "path" : "courses/ICS3U"
+        }
+      ]
+    },
+    {
+      "action" : "installExampleCourse",
+      "files" : [
+
+      ],
+      "madeBy" : "wizard",
+      "name" : "installExampleCourse",
+      "ops" : [
+        "createTree"
+      ],
+      "recomputes" : [
+
+      ],
+      "trees" : [
+        {
+          "files" : {
+            "Concepts/Loops.md" : "A loop repeats work.\n",
+            "section1/index.md" : "# Section 1\n"
+          },
+          "folders" : [
+            "section1",
+            "Concepts"
+          ],
+          "path" : "courses/EXC2O"
+        }
+      ]
     }
   ]
 }

@@ -3951,6 +3951,243 @@
       ],
       "afterUndoingAll": {"courses/ICS3U/section1/Assessments/Quiz 1.md": null, "courses/ICS3U/section1/index.md": "96109bad353beadea4be81f0039209f5c44135b8511882bbde4c1106eb17d163", "courses/ICS3U/course_config.json": "286af1bc9b0719e83c79af231896c2d72ff86bc7a46b90a5c3cdfd8f252db556", "courses/ICS3U/section1/Tasks": "23dc9b20edc443f6a84df5c3cee6945e26e2916d80cebb537b821091f00992df", "courses/ICS3U/section1/Assessments": null, "courses/ICS3U/section1/Tasks/Quiz 1.md": "9620d094666c44a7ba4bee42163202e77727349fd0f81e19604cd0e09ce85ade", "courses/ICS3U/section2/Tasks": "27442be4b0b580a302ae1aaa6ac7e86c4951d74290046c9c7a8d4b917446f15b", "courses/ICS3U/section2/Assessments": null, "courses/ICS3U/section2/Tasks/Quiz 2.md": "73ce91677240b3155dc7a3205e1ff8d6dc8b5317f255ff5c99fe875dadc8b20e", "courses/ICS3U/section2/Assessments/Quiz 2.md": null},
       "final": {"courses/ICS3U/section1/Assessments/Quiz 1.md": null, "courses/ICS3U/section1/index.md": "96109bad353beadea4be81f0039209f5c44135b8511882bbde4c1106eb17d163", "courses/ICS3U/course_config.json": "286af1bc9b0719e83c79af231896c2d72ff86bc7a46b90a5c3cdfd8f252db556", "courses/ICS3U/section1/Tasks": "23dc9b20edc443f6a84df5c3cee6945e26e2916d80cebb537b821091f00992df", "courses/ICS3U/section1/Assessments": null, "courses/ICS3U/section1/Tasks/Quiz 1.md": "9620d094666c44a7ba4bee42163202e77727349fd0f81e19604cd0e09ce85ade", "courses/ICS3U/section2/Tasks": "27442be4b0b580a302ae1aaa6ac7e86c4951d74290046c9c7a8d4b917446f15b", "courses/ICS3U/section2/Assessments": null, "courses/ICS3U/section2/Tasks/Quiz 2.md": "73ce91677240b3155dc7a3205e1ff8d6dc8b5317f255ff5c99fe875dadc8b20e", "courses/ICS3U/section2/Assessments/Quiz 2.md": null}
+    },
+    {
+      "name": "action-163",
+      "step": "newCourse",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "newCourse", "expect": "applied", "seq": 1, "ops": ["createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "deletePage", "path": "courses/ICS3U", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U": null},
+      "final": {"courses/ICS3U": "163196d9b2c5c1a86fce30e04677dc2cd8ab27468d6e84c2edcd754933638074"}
+    },
+    {
+      "name": "action-164",
+      "step": "newCourse",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "newCourse", "expect": "applied", "seq": 1, "ops": ["createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U": null},
+      "final": {"courses/ICS3U": "163196d9b2c5c1a86fce30e04677dc2cd8ab27468d6e84c2edcd754933638074"}
+    },
+    {
+      "name": "action-165",
+      "step": "newCourse",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "newCourse", "expect": "applied", "seq": 1, "ops": ["createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "deletePage", "path": "courses/ICS3U", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U": null},
+      "final": {"courses/ICS3U": "163196d9b2c5c1a86fce30e04677dc2cd8ab27468d6e84c2edcd754933638074"}
+    },
+    {
+      "name": "action-166",
+      "step": "newCourse",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "newCourse", "expect": "applied", "seq": 1, "ops": ["createTree"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U": null},
+      "final": {"courses/ICS3U": "163196d9b2c5c1a86fce30e04677dc2cd8ab27468d6e84c2edcd754933638074"}
+    },
+    {
+      "name": "action-167",
+      "step": "newCourse",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "newCourse", "expect": "applied", "seq": 1, "ops": ["createTree"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U": null},
+      "final": {"courses/ICS3U": "163196d9b2c5c1a86fce30e04677dc2cd8ab27468d6e84c2edcd754933638074"}
+    },
+    {
+      "name": "action-168",
+      "step": "newCourse",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "newCourse", "expect": "applied", "seq": 1, "ops": ["createTree"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U": null},
+      "final": {"courses/ICS3U": "163196d9b2c5c1a86fce30e04677dc2cd8ab27468d6e84c2edcd754933638074"}
+    },
+    {
+      "name": "action-169",
+      "step": "installExampleCourse",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "installExampleCourse", "expect": "applied", "seq": 1, "ops": ["createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/EXC2O": null},
+      "final": {"courses/EXC2O": "cfb3e98516fd798332fef63390981fdf561ed1bb0abaed17486c0fbff0b5a94e"}
+    },
+    {
+      "name": "action-170",
+      "step": "installExampleCourse",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "installExampleCourse", "expect": "applied", "seq": 1, "ops": ["createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/EXC2O": null},
+      "final": {"courses/EXC2O": "cfb3e98516fd798332fef63390981fdf561ed1bb0abaed17486c0fbff0b5a94e"}
+    },
+    {
+      "name": "action-171",
+      "step": "installExampleCourse",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "installExampleCourse", "expect": "applied", "seq": 1, "ops": ["createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/EXC2O": null},
+      "final": {"courses/EXC2O": "cfb3e98516fd798332fef63390981fdf561ed1bb0abaed17486c0fbff0b5a94e"}
+    },
+    {
+      "name": "action-172",
+      "step": "installExampleCourse",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "installExampleCourse", "expect": "applied", "seq": 1, "ops": ["createTree"], "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/EXC2O": null},
+      "final": {"courses/EXC2O": "cfb3e98516fd798332fef63390981fdf561ed1bb0abaed17486c0fbff0b5a94e"}
+    },
+    {
+      "name": "action-173",
+      "step": "installExampleCourse",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "installExampleCourse", "expect": "applied", "seq": 1, "ops": ["createTree"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/EXC2O": null},
+      "final": {"courses/EXC2O": "cfb3e98516fd798332fef63390981fdf561ed1bb0abaed17486c0fbff0b5a94e"}
+    },
+    {
+      "name": "action-174",
+      "step": "installExampleCourse",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "installExampleCourse", "expect": "applied", "seq": 1, "ops": ["createTree"], "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "deletePage", "path": "courses/EXC2O", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/EXC2O": null},
+      "final": {"courses/EXC2O": "cfb3e98516fd798332fef63390981fdf561ed1bb0abaed17486c0fbff0b5a94e"}
     }
   ]
 }
