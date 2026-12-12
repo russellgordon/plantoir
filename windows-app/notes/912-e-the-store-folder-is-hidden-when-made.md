@@ -37,11 +37,11 @@ Russell's ruling of 2026-12-12, round 4: "#912 sweep (`.shared-media` on Windows
 
 ## Tests first, red
 
-New `Plantoir.Tests/SharedMediaStoreHiddenTests.cs` (on `SectionSwapFixture`, every attribute cleared in tear-down). Expected on the base with the tests: 1 `TheFirstSmallBackupMakesTheStoreHidden` RED (the store is not Hidden), 2 `KeepingForUndoMakesTheStoreHidden` RED, 6 `NoPathMakesTheStoreUnmarked` RED (no `MakeTheStoreFolder`); 3 `AStoreThatAlreadyExistsKeepsItsAttributes`, 4 `OnlyTheStoreFolderIsMarked`, 5 `AHiddenStoreIsReadAsBefore` green guards. Seen in the VM: see "Runs".
+New `Plantoir.Tests/SharedMediaStoreHiddenTests.cs` (on `SectionSwapFixture`, every attribute cleared in tear-down). Expected on the base with the tests: 1 `TheFirstSmallBackupMakesTheStoreHidden` RED (the store is not Hidden), 2 `KeepingForUndoMakesTheStoreHidden` RED, 6 `NoPathMakesTheStoreUnmarked` RED (no `MakeTheStoreFolder`); 3 `AStoreThatAlreadyExistsKeepsItsAttributes`, 4 `OnlyTheStoreFolderIsMarked`, 5 `AHiddenStoreIsReadAsBefore` green guards. Seen in VM B on 63e9f5879 (built after the full fetch, BUILD-EXIT 0): 3 failed of 6, exactly tests 1, 2 and 6; 3, 4 and 5 passed.
 
 ## Runs
 
-VM B only, behind its lock; `912-w8a-full-fetch.ps1` first. Class script `vm-tools/guest/912-e-classes.ps1`: the 15 named classes plus every class in the 80 source-scan files (102 class names; the new test file is itself a source-scan file). No UI class, no whole suite, no gate, no app. Results: see below.
+VM B only, behind its lock; `912-w8a-full-fetch.ps1` first. Class script `vm-tools/guest/912-e-classes.ps1`: the 15 named classes plus every class in the 80 source-scan files (102 class names; the new test file is itself a source-scan file). No UI class, no whole suite, no gate, no app (teacher's order for this run: no UI tests; the brief names none). Full fetch: FULL-FETCH-EXIT 0, BUILD-APP-EXIT 0. Head 5c9203ab0: 1240 passed of 1240, 0 failed, 0 skipped (5 m 46 s).
 
 ## Must-fail rows
 
