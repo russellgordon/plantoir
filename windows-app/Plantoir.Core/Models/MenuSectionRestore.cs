@@ -13,7 +13,9 @@ namespace Plantoir.Core.Models;
 /// the restore; the <c>section restored</c> line, only once it has happened;
 /// <c>page settings left as they were</c> when pages could not take a key;
 /// then the finished title and sentence for the result dialog. A failure is
-/// said in <see cref="BackupProblemTitle.Restoring"/> with the restorer's own
+/// said by <see cref="RestoreWholeCourseWording.AlertForARefusedRestore"/>:
+/// Russell's own pair for a backup that will not unpack, otherwise
+/// <see cref="BackupProblemTitle.Restoring"/> with the restorer's own
 /// sentence, never "restored". No question is asked here: the one alert is
 /// the caller's.
 /// </summary>
@@ -68,7 +70,10 @@ public static class MenuSectionRestore
         }
         catch (Exception error)
         {
-            return new Result(refusedTitle, error.Message, false, archive);
+            // A backup that will not unpack says Russell's own title and message (#912 W9), told apart by its type;
+            // any other failure "Could not restore {CODE}" over the restorer's own sentence.
+            (string title, string message) = RestoreWholeCourseWording.AlertForARefusedRestore(item.CourseCode, error);
+            return new Result(title, message, false, archive);
         }
     }
 }

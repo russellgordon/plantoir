@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.IO.Compression;
+using Plantoir.Core.Scripting;
+using Plantoir.Core.SharedMedia;
 
 namespace Plantoir.Core.Models;
 
@@ -55,12 +57,43 @@ public static class CourseArchiver
         return backupPath;
     }
 
-    /// <summary>Whether a failed Back Up Now is the plain failure (#912 W9).</summary>
-    public static bool IsAPlainBackUpFailure(Exception error) => false;
+    /// <summary>
+    /// Whether a failed Back Up Now is the plain failure, with no more
+    /// specific sentence to say (#912 W9, the mac's <c>isAPlainBackUpFailure</c>,
+    /// #785 MP3): the store's <c>CouldNotSave</c>, or any error that is not a
+    /// <see cref="SharedMediaProblem"/> (the system's). A failure that names a
+    /// picture or a count is not. Told by type and case, never by words. Back
+    /// Up Now's copy is a whole zip that never uses the picture store, so no
+    /// store case reaches this rule today and every failure of Back Up Now is
+    /// the plain one; the rule stays right if that ever changes.
+    /// </summary>
+    public static bool IsAPlainBackUpFailure(Exception error)
+    {
+        if (error is not SharedMediaProblem problem) return true;
+        return problem.Case == SharedMediaProblemCase.CouldNotSave;
+    }
 
-    /// <summary>The title and message of the alert a failed Back Up Now shows (#912 W9).</summary>
-    public static (string Title, string Message) AlertForAFailedBackUpNow(string courseCode, Exception error) =>
-        (BackupProblemTitle.BackingUp(courseCode), error.Message);
+    /// <summary>
+    /// The title and message of the alert a failed Back Up Now shows (#912 W9,
+    /// the mac's <c>alertForAFailedBackUpNow</c>, Russell's ruling 9 of
+    /// 2026-12-07). Said first, whatever the failure: an error that is not the
+    /// store's writes <c>backup could not be saved</c> with its own words, the
+    /// backup named "a backup" (the mac's <c>sentenceForAFailedBackUp</c>).
+    /// Then the approved pair for the plain failure, and otherwise "Could not
+    /// back up {CODE}" over the problem's own sentence, which names a picture
+    /// or a count.
+    /// </summary>
+    public static (string Title, string Message) AlertForAFailedBackUpNow(string courseCode, Exception error)
+    {
+        if (error is not SharedMediaProblem)
+        {
+            ActivityTrail.Note(ActivityTrail.Event.BackupCouldNotBeSaved,
+                ActivityTrail.BackupCouldNotBeSavedLine("a backup", RestoreSwap.WordsForTheTrail(error.Message)), courseCode, 0);
+        }
+        if (IsAPlainBackUpFailure(error))
+            return (SharedMediaWording.BackupCouldNotBeSavedTitle, SharedMediaWording.BackupCouldNotBeSaved);
+        return (BackupProblemTitle.BackingUp(courseCode), error.Message);
+    }
 
     /// <summary>
     /// Deletes the oldest backups of one course until only

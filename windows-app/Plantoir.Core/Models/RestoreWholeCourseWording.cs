@@ -30,18 +30,30 @@ public static class RestoreWholeCourseWording
         $"{course} was left as it was, because the disk it is on ran out of room while the backup was being opened.";
 
     /// <summary><c>backupCouldNotBeOpenedTitle</c>: the title of the alert a restore refused because the backup file will not unpack says (#912 W9; Russell's ruling 9, 2026-12-07).</summary>
-    public const string BackupCouldNotBeOpenedTitle = "";
+    public const string BackupCouldNotBeOpenedTitle = "This backup could not be opened.";
 
     /// <summary><c>backupCouldNotBeOpened</c>: that alert's message.</summary>
-    public const string BackupCouldNotBeOpened = "";
+    public const string BackupCouldNotBeOpened =
+        "Your course has not been changed. The backup file is damaged or incomplete, which can happen when a sync "
+        + "service such as iCloud Drive or OneDrive has not finished downloading it. Wait a few minutes and try "
+        + "again, or choose another backup.";
 
     /// <summary>
     /// The title and message of the alert a refused restore shows, at both
-    /// Backups doors (#912 W9): Restore… (and Get Ready's Restore Course) and
-    /// Restore Section N.
+    /// Backups doors (#912 W9, the mac's <c>WorkspaceModel.saysTheBackupWillNotUnpack</c>
+    /// at Restore's catch and Restore Section N's): Restore… (and Get Ready's
+    /// Restore Course, which runs it) and Restore Section N. A backup that
+    /// will not unpack, told apart by its TYPE, says Russell's
+    /// <see cref="BackupCouldNotBeOpenedTitle"/> over <see cref="BackupCouldNotBeOpened"/>;
+    /// any other refusal says <see cref="BackupProblemTitle.Restoring"/> over
+    /// its own sentence, as before.
     /// </summary>
-    public static (string Title, string Message) AlertForARefusedRestore(string courseCode, Exception error) =>
-        (BackupProblemTitle.Restoring(courseCode), error.Message);
+    public static (string Title, string Message) AlertForARefusedRestore(string courseCode, Exception error)
+    {
+        if (error is CourseRestorer.BackupWillNotUnpack)
+            return (BackupCouldNotBeOpenedTitle, BackupCouldNotBeOpened);
+        return (BackupProblemTitle.Restoring(courseCode), error.Message);
+    }
 
     /// <summary><c>anEarlierRestoreDidNotFinish</c>: this computer wrote a record of the course that nothing is restoring.</summary>
     public static string AnEarlierRestoreDidNotFinish(string course) =>

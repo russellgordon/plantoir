@@ -1760,7 +1760,10 @@ public sealed partial class SidebarPane : UserControl
         }
         catch (Exception error)
         {
-            await ShowError(BackupProblemTitle.BackingUp(course.Code), error.Message);
+            // A plain failure says Russell's approved pair, any other its own sentence under "Could not back up
+            // {CODE}"; the system's words go to the trail only (#912 W9, the mac's alertForAFailedBackUpNow).
+            (string title, string message) = CourseArchiver.AlertForAFailedBackUpNow(course.Code, error);
+            await ShowError(title, message);
             return;
         }
         Workspace.IsShowingBackups = true;   // the new backup should be visible
@@ -2092,7 +2095,9 @@ public sealed partial class SidebarPane : UserControl
             // A failure, or a refusal at any of the three asks (before the archive, after it, just before the swap):
             // the window is free while the archive is made, so a dialog the teacher opened meanwhile may hold the
             // slot; the sentence waits for it and is shown once, never dropped (873-9d1f, as the one-section restore's).
-            await ShowError(BackupProblemTitle.Restoring(item.CourseCode), error.Message, waitForTheSlot: true);
+            // A backup that will not unpack says Russell's own title and message (#912 W9), told apart by its type.
+            (string title, string message) = RestoreWholeCourseWording.AlertForARefusedRestore(item.CourseCode, error);
+            await ShowError(title, message, waitForTheSlot: true);
             return;
         }
         // What it kept is said once, where it is (873-9a, the mac's restoreBackup 2967 to 2973: the backup alert

@@ -924,6 +924,13 @@ public static class ActivityTrail
         /// </summary>
         CourseRestoreStoppedPartWay,
         /// <summary>
+        /// A backup could not be saved (#912 W9, the mac's 785b-3 and MP3):
+        /// the course, the backup's file name ("a backup" from Back Up Now),
+        /// and the program's or the system's own words, which the teacher's
+        /// sentence never carries. <see cref="BackupCouldNotBeSavedLine"/>.
+        /// </summary>
+        BackupCouldNotBeSaved,
+        /// <summary>
         /// A whole-course restore that worked kept files beside the backups
         /// (#873, the mac's #909): why, and where. <see cref="CourseRestoreKeptFilesLine"/>.
         /// </summary>
@@ -1118,6 +1125,7 @@ public static class ActivityTrail
         Event.SectionRestoreStoppedPartWay => "section restore stopped part way",
         Event.CourseRestoreLeftAsItWas => "course restore left as it was",
         Event.CourseRestoreStoppedPartWay => "course restore stopped part way",
+        Event.BackupCouldNotBeSaved => "backup could not be saved",
         Event.CourseRestoreKeptFiles => "course restore kept files",
         Event.BackupMediaNotFound => "backup Media not found",
         Event.UnfinishedRestoreSettled => "unfinished restore settled",
@@ -1484,6 +1492,15 @@ public static class ActivityTrail
     /// </summary>
     public static string BackupMediaNotFoundLine(string backupFileName, int missing, int listed) =>
         "restoring " + backupFileName + ": " + missing + " of " + listed + " Media files could not be found";
+
+    /// <summary>
+    /// The words for <c>backup could not be saved</c> after the course in
+    /// front: the mac's <c>backupCouldNotBeSavedLine</c> word for word
+    /// ("ICS3U · could not save a backup: …"). The program's or the system's
+    /// own words, for the trail only.
+    /// </summary>
+    public static string BackupCouldNotBeSavedLine(string backupFileName, string detail) =>
+        "could not save " + backupFileName + ": " + detail;
 
     public static string CourseRestoreLeftAsItWasLine(string backup, string why, string? detail, string? asked, string? newcomersKeptAt)
     {

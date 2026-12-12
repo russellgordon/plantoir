@@ -41,11 +41,11 @@ public static class SharedMediaWording
     public const string CouldNotSave =
         "The backup could not be saved. Try again.";
 
-    /// <summary>Back Up Now's own alert title, for the plain failure only (MP3; its door is W9's).</summary>
+    /// <summary>Back Up Now's own alert title, for the plain failure only (MP3), said by <c>CourseArchiver.AlertForAFailedBackUpNow</c> (W9).</summary>
     public const string BackupCouldNotBeSavedTitle =
         "The backup could not be saved.";
 
-    /// <summary>Back Up Now's own alert message, for the plain failure only (MP3; its door is W9's).</summary>
+    /// <summary>Back Up Now's own alert message, for the plain failure only (MP3), said by <c>CourseArchiver.AlertForAFailedBackUpNow</c> (W9).</summary>
     public const string BackupCouldNotBeSaved =
         "Your course has not been changed. This can happen when the working folder is busy syncing "
         + "or cannot be reached. Try again in a moment. If it happens again, check that the working "

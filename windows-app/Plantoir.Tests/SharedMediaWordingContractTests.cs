@@ -35,7 +35,7 @@ public sealed class SharedMediaWordingContractTests
     /// <summary>The fillers for an unreadable name, which no store case says on its own.</summary>
     private static readonly string[] NotReadKeys = ["codeNotRead", "whenNotRead"];
 
-    /// <summary>Back Up Now's own title and message (MP3), which no store case says: W9's door.</summary>
+    /// <summary>Back Up Now's own title and message (MP3), which no store case says: Back Up Now says them for a plain failure (W9, <c>CourseArchiver.AlertForAFailedBackUpNow</c>).</summary>
     private static readonly string[] BackUpNowKeys = ["backupCouldNotBeSavedTitle", "backupCouldNotBeSaved"];
 
     /// <summary>The mac's barred words (CLAUDE.md rule 1; THE MODEL, line 4), compared word by word.</summary>

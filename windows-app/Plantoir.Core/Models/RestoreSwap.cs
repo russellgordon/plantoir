@@ -1237,8 +1237,8 @@ public static class RestoreSwap
         catch (Exception error)
         {
             // A teacher never sees the unpacker's words, which may name the backup's file (#912 W8b, the mac's
-            // 785b-6b and 6c). A full disk is asked first: the whole-course engine says it as ranOutOfSpace; a
-            // section route still says the archive's sentence.
+            // 785b-6b and 6c). A full disk is asked first and says ranOutOfSpace at every door (#912 W9); anything
+            // else is a backup that will not unpack, told apart by its type.
             throw WhatAFailedUnpackSays(error, courseCode);
         }
         return CourseRestorer.PayloadIn(unpacked, courseCode);
@@ -1496,10 +1496,12 @@ public static class RestoreSwap
     }
 
     /// <summary>
-    /// The unpack ran out of room. Its message is the archive's unreadable
-    /// sentence, so a section route that catches a <see cref="CourseRestorer.RestoreException"/>
-    /// says exactly what it said before; the whole-course engine alone
-    /// recognises it and says <c>ranOutOfSpace</c>.
+    /// The unpack ran out of room. Its message is <c>ranOutOfSpace</c>
+    /// (<see cref="RestoreWholeCourseWording.RanOutOfSpace"/>), so a section
+    /// route that catches a <see cref="CourseRestorer.RestoreException"/> says
+    /// the disk ran out of room (#912 W9, the mac's <c>problemWhenTheUnpackerFails</c>:
+    /// a full disk first); the whole-course engine recognises it by type and
+    /// says the same sentence through <see cref="Failure.NoSpace"/>.
     /// </summary>
     public sealed class DiskFilledWhileUnpacking(string message) : CourseRestorer.RestoreException(message);
 
@@ -1520,17 +1522,20 @@ public static class RestoreSwap
 
     /// <summary>
     /// What a failed unpack comes to, at every door that unpacks here (the
-    /// mac's <c>unpack</c>, 1840 to 1866): a full disk first, as each door
-    /// says it today (<see cref="DiskFilledWhileUnpacking"/>); any other
-    /// failure is the archive's sentence with <see cref="ReasonWhenTheUnpackerFails"/>,
-    /// the backup that could not be read for the trail, and the unpacker's
-    /// own words kept under <see cref="UnpackerSaid"/> for the trail alone.
+    /// mac's <c>unpack</c>, 1840 to 1866, and <c>problemWhenTheUnpackerFails</c>):
+    /// a full disk first, <see cref="DiskFilledWhileUnpacking"/> saying
+    /// <c>ranOutOfSpace</c> for <paramref name="courseCode"/>; any other
+    /// failure is <see cref="CourseRestorer.BackupWillNotUnpack"/> (#912 W9),
+    /// made here and nowhere else, whose message is the archive's sentence
+    /// with <see cref="ReasonWhenTheUnpackerFails"/>, marked as the backup
+    /// that could not be read for the trail, with the unpacker's own words
+    /// kept under <see cref="UnpackerSaid"/> for the trail alone.
     /// </summary>
     internal static CourseRestorer.RestoreException WhatAFailedUnpackSays(Exception error, string courseCode)
     {
         if (SaysTheDiskIsFull(error))
-            return new DiskFilledWhileUnpacking(CourseRestorer.ArchiveUnreadable(ReasonWithoutStagingPaths(error)));
-        var unreadable = new CourseRestorer.RestoreException(CourseRestorer.ArchiveUnreadable(ReasonWhenTheUnpackerFails));
+            return new DiskFilledWhileUnpacking(RestoreWholeCourseWording.RanOutOfSpace(courseCode));
+        var unreadable = new CourseRestorer.BackupWillNotUnpack();
         unreadable.Data[WholeCourseRestoreTrail.Kind] = WholeCourseRestoreTrail.Unreadable;
         unreadable.Data[UnpackerSaid] = WordsForTheTrail(error.Message);
         return unreadable;
