@@ -122,7 +122,9 @@ nonisolated extension JournaledWrite {
     /// recorded there once the call has said where the file went: so a
     /// call that FAILS records nothing and changes nothing, and its error is
     /// thrown to the caller unchanged. A folder, or nothing, at the path is
-    /// refused before anything changes. `draft.ops` is not read.
+    /// refused before anything changes. A file moved whose step cannot be
+    /// recorded is put back where it was; if that fails too, the answer is
+    /// `.inTheTrashWithoutAStep`, naming where it is. `draft.ops` is not read.
     static func perform(
         trashing path: String, draft: UndoOpsDraft, in journal: UndoJournal, mode: UndoMode, trashing: UndoTrashing
     ) throws -> JournaledWriteOutcome {
@@ -150,6 +152,10 @@ nonisolated extension JournaledWrite {
         }
         var callFailed: Error? = nil
         var refusedInside: UndoRefusal? = nil
+        // Set when the file went to the Trash, the step could not be
+        // recorded, and the file could not be put back: the caller is told
+        // where it is, never that nothing changed.
+        var leftInTheTrashAt: String? = nil
         let wait: Double = mode == .live ? UndoSwitch.lockWaitSeconds : UndoSwitch.shadowLockWaitSeconds
         let seq: Int?
         do {
@@ -189,26 +195,38 @@ nonisolated extension JournaledWrite {
                 // goes back where it was (a Trash that gives back a path the
                 // op cannot hold).
                 if !UndoOp.shapeIsKnown(op) || UndoCheck.trashState(of: op, root: root) != .after {
-                    _ = UndoPlacePath.renameExclusively(resulting.path, onto: place)
-                    refusedInside = .notReadable
+                    if UndoPlacePath.renameExclusively(resulting.path, onto: place) {
+                        refusedInside = .notReadable
+                    } else {
+                        leftInTheTrashAt = resulting.path
+                    }
                     return nil
                 }
                 do {
                     try writer.append(UndoEventLine(seq: newSeq, event: .begin, step: step, process: journal.process))
                     try writer.sync()
                 } catch {
-                    _ = UndoPlacePath.renameExclusively(resulting.path, onto: place)
-                    throw error
+                    if UndoPlacePath.renameExclusively(resulting.path, onto: place) {
+                        throw error
+                    }
+                    leftInTheTrashAt = resulting.path
+                    return nil
                 }
                 return newSeq
             }
         } catch UndoJournalError.notTheNewestStep where mode == .live {
             return .anotherChangeIsUnderWay
         } catch {
+            if let leftInTheTrashAt {
+                return .inTheTrashWithoutAStep(resultingPath: leftInTheTrashAt)
+            }
             return .couldNotRecordTheStep
         }
         if let callFailed {
             throw callFailed
+        }
+        if let leftInTheTrashAt {
+            return .inTheTrashWithoutAStep(resultingPath: leftInTheTrashAt)
         }
         if let refusedInside {
             return .refused(refusedInside)

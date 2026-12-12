@@ -53,5 +53,16 @@
   ],
   "mustFail": "testAFolderIsRefused",
   "what": "folder not refused at the door"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoTrashOp.swift",
+  "find": "                    if UndoPlacePath.renameExclusively(resulting.path, onto: place) {\n                        refusedInside = .notReadable\n                    } else {\n                        leftInTheTrashAt = resulting.path\n                    }\n",
+  "replace": "                    _ = UndoPlacePath.renameExclusively(resulting.path, onto: place)\n                    refusedInside = .notReadable\n",
+  "classes": [
+   "UndoTrashOpTests"
+  ],
+  "mustFail": "testAFileThatCannotBePutBackIsSaidToBeInTheTrash",
+  "what": "a failed put-back is ignored and read as nothing changed (review LOW 2)"
  }
 ]
