@@ -309,6 +309,35 @@ public sealed class FolderRenameGreysTests : IDisposable
         Assert.Contains("CourseActivity.FolderRenameChanged += ActivityChanged;", window);
     }
 
+    /// <summary>
+    /// #1067 W3 (review, MEDIUM 1): a section's right-click menu puts the
+    /// links checklist, Get Ready and its Undo in the one group, and the
+    /// group's Opening greys every item in it on the one decision. The UI
+    /// test's course has no links offer and no held undo, so it sees only Get
+    /// Ready; this pins the other two. A guard: green at W3's head; its
+    /// must-fail rows drop each of the two from the group.
+    /// </summary>
+    [Fact]
+    public void TheSectionMenuGreysTheLinksChecklistGetReadyAndItsUndoOnOneDecision()
+    {
+        string sidebar = Squeezed(File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs")));
+        int groupStart = sidebar.IndexOf("var startOfYearGroup = new List<MenuFlyoutItem>();", StringComparison.Ordinal);
+        Assert.True(groupStart >= 0, "the section menu's start-of-year group is gone");
+        int groupEnd = sidebar.IndexOf("return menu;", groupStart, StringComparison.Ordinal);
+        Assert.True(groupEnd > groupStart, "the section menu's end was not found after its group");
+        string sectionMenu = sidebar.Substring(groupStart, groupEnd - groupStart);
+
+        Assert.Contains("startOfYearGroup.Add(linksItem);", sectionMenu);
+        Assert.Contains("startOfYearGroup.Add(getReadyItem);", sectionMenu);
+        Assert.Contains("startOfYearGroup.Add(undoItem);", sectionMenu);
+
+        int opening = sectionMenu.IndexOf("menu.Opening += (_, _) =>", StringComparison.Ordinal);
+        Assert.True(opening >= 0, "the section menu no longer reads the group when it opens");
+        string whenItOpens = sectionMenu.Substring(opening);
+        Assert.Contains("CourseActivity.StartOfYearGroupWaits(folder, course.Code)", whenItOpens);
+        Assert.Contains("foreach (var item in startOfYearGroup) item.IsEnabled = waits is null;", whenItOpens);
+    }
+
     /// <summary>The text with every run of white space made one space.</summary>
     private static string Squeezed(string text) =>
         System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ");
