@@ -48,5 +48,16 @@
       "UndoUnitWordRenameStepTests"
     ],
     "mustFail": "testTheRenameIsOneStep"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+    "find": "        // spelling the disk lists now.\n        for move in plannedMoves where move.kind == .move {",
+    "replace": "        // spelling the disk lists now.\n        for move in plannedMoves where move.kind == .move && false {",
+    "classes": [
+      "UnitWordRenamerTests"
+    ],
+    "mustFail": "testAChangeOfCapitalisationAloneIsCarriedOut",
+    "why": "review LOW 3 (added on row 4's branch): namedPath's file-move branch dropped, so a capitalisation-only rename's to and its edit are named by the spelling the disk lists now"
   }
 ]
