@@ -389,6 +389,11 @@ nonisolated enum BuildOutputLocation {
     /// build standing outside would otherwise sit in Application Support for
     /// ever, invisible. Only ever touches this folder's own builds folder, and
     /// only entries whose course is genuinely absent.
+    ///
+    /// A preview's report file (#899 U4d-P2) is kept while a run in the app
+    /// still names it (`reportFilesInUse`, names only), with the `.tmp-<pid>`
+    /// copy the build writes it through; any other is a leftover no run will
+    /// read, and goes (#899 U4d-Q).
     static func discardBuildsForMissingCourses(
         workingFolderURL: URL,
         courseCodesPresent: [String],
@@ -409,9 +414,17 @@ nonisolated enum BuildOutputLocation {
             if name == keptDownloadsFolderName {
                 continue
             }
-            // A preview's report file (#899 U4d-P2): the build may be
-            // writing it right now, and the app removes it itself.
+            // A preview's report file (#899 U4d-P2): kept while a run names
+            // it, since the build may be writing it right now; a leftover
+            // goes (#899 U4d-Q).
             if PreviewSettingsStep.isAReportFile(named: name) {
+                var named: Bool = false
+                for inUse in reportFilesInUse where name.hasPrefix(inUse) {
+                    named = true
+                }
+                if !named {
+                    try? fileManager.removeItem(at: entry)
+                }
                 continue
             }
             if courseCodesPresent.contains(name) {

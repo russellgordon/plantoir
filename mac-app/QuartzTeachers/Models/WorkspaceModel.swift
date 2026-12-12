@@ -2412,7 +2412,7 @@ class WorkspaceModel {
         BuildOutputLocation.discardBuildsForMissingCourses(
             workingFolderURL: workspaceURL,
             courseCodesPresent: codesPresent,
-            reportFilesInUse: []
+            reportFilesInUse: ScriptRunner.reportFileNamesInUse()
         )
     }
 
