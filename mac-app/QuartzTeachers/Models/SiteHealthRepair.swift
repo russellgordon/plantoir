@@ -14,6 +14,12 @@ import Foundation
 /// state rather than a pretence.
 enum SiteHealthRepair {
 
+    // MARK: - Stored properties
+
+    /// Called once a press's step is planned and before it is made, so a
+    /// test can take a place in that instant (#899 U4d-10a). Nil in the app.
+    nonisolated(unsafe) static var afterThePlan: (() -> Void)?
+
     // MARK: - Functions
 
     /// Whether this app can put a finding right, as opposed to merely knowing
