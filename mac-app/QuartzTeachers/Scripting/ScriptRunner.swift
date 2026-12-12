@@ -1707,7 +1707,8 @@ class ScriptRunner {
         // A report file the line never came to read (#899 U4d-P2): in the
         // builds folder, outside every working folder, so not a course write.
         if let reportFile = preflightReportFile {
-            _ = reportFile
+            try? FileManager.default.removeItem(at: reportFile)
+            preflightReportFile = nil
         }
         waitingSentence = ""
         waitingSince = nil

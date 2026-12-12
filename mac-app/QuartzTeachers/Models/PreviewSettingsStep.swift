@@ -131,6 +131,7 @@ enum PreviewSettingsStep {
     static func appPreviewArguments(_ arguments: [String], reportFile: URL) -> [String] {
         var withTheFlag: [String] = arguments
         withTheFlag.append(reportFlag)
+        withTheFlag.append(reportFile.path)
         return withTheFlag
     }
 
@@ -265,14 +266,15 @@ enum PreviewSettingsStep {
         // Outside every working folder, in the builds folder: not a course
         // write. Removed whether or not it matches; the next preview
         // reports again.
-        guard let bytes = read, !lineSha.isEmpty,
+        try? FileManager.default.removeItem(at: file)
+        guard let bytes = read, sha256Hex(bytes) == lineSha,
               let report = report(in: bytes) else {
             return nil
         }
         guard land(report, in: course, by: maker) else {
             return nil
         }
-        return []
+        return report.console
     }
 
     /// Lands `report` as ONE step (`holds: "course"`, no section), or
