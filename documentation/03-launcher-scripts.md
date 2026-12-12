@@ -2031,7 +2031,10 @@ and it would add files to whatever syncs the course); keeping
 
 - Takes `COURSE SECTION` as positional arguments, plus pass-through flags
   understood by `build_site.py`: `--include-social-media-previews`,
-  `--force-npm-install`, `--full-rebuild`, `--build-only` — plus its own
+  `--force-npm-install`, `--full-rebuild`, `--build-only`,
+  `--report-preflight-changes` (#899 U4d-4: the build's preflight writes
+  nothing inside the course and prints one `PLANTOIR-PREFLIGHT-CHANGES` line
+  instead; see documentation 09, "U4d-4") — plus its own
   `--port N` (container port 8081–8084, which IS passed on to `build_site.py`),
   `--image REF`, `--non-interactive` (nobody is watching this build; refuse
   rather than ask — see `deploy.sh` below, where the flag is explained in

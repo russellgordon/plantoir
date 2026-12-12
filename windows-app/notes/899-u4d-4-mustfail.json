@@ -1,0 +1,35 @@
+[
+  {
+    "row": 1,
+    "file": "scripts/build_site.py",
+    "find": "        if report is not None:\n            # Writes nothing (#899 U4d-4): the settings this build goes on",
+    "replace": "        if report is not None and False:\n            # Writes nothing (#899 U4d-4): the settings this build goes on",
+    "classes": [
+      "scripts/test_build_site_preflight_report.py"
+    ],
+    "mustFail": "test_a_found_folder_is_reported_and_nothing_is_written",
+    "why": "the flag ignored by the compare-and-swap's write: the settings file and its backup are written"
+  },
+  {
+    "row": 2,
+    "file": "scripts/build_site.py",
+    "find": "    if report is not None:\n        _report_sentinel_note(idx_file, course_dir, start, end, body if excluded else None, report)\n        return\n",
+    "replace": "    if report is not None and False:\n        _report_sentinel_note(idx_file, course_dir, start, end, body if excluded else None, report)\n        return\n",
+    "classes": [
+      "scripts/test_build_site_preflight_report.py"
+    ],
+    "mustFail": "test_folder_notes_are_reported_and_no_page_is_written",
+    "why": "the writing note functions called instead of their twins under the flag"
+  },
+  {
+    "row": 3,
+    "file": "scripts/build_site.py",
+    "find": "            report[\"config\"] = _settings_changes(config_bytes_when_read, cfg_as_read, cfg)",
+    "replace": "            report[\"config\"] = _settings_changes(config_bytes_when_read, {}, cfg_as_read)",
+    "classes": [
+      "scripts/test_build_site_preflight_report.py"
+    ],
+    "mustFail": "test_the_line_is_one_line_of_json_naming_the_settings_the_build_uses",
+    "why": "the report printed with the settings read rather than the settings computed"
+  }
+]
