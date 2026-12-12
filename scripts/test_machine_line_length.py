@@ -147,6 +147,25 @@ class TheCapHolds(unittest.TestCase):
         for marker in rule("bounded"):
             self.assertTrue(any(line.startswith(marker) for line in worst), marker)
 
+    def test_a_preflight_report_with_many_long_pages_stays_under_the_cap(self):
+        # #899 U4d-5: listsReadByAStep, through the real emitter.
+        limit = rule("maxCharacters")
+        for marker, key in rule("listsReadByAStep").items():
+            self.assertEqual(marker, build_site.PREFLIGHT_CHANGES_MARKER)
+            pages = made({"template": {"path": "Unit {n} Kinematics/index.md", "readSha": "f" * 64,
+                                       "text": "---\ntitle: Unit {n}\n---\n" + "Lesson notes. " * 40},
+                          "count": 200})
+            report = {"config": {"readSha": "e" * 64,
+                                 "members": {"expandable": {"before": [], "after": ["Unit 1 Kinematics"]}}},
+                      "pages": pages}
+            line = build_site.preflight_changes_line(report)
+            self.assertLessEqual(len(line), limit)
+            payload = json.loads(line[len(marker):])
+            kept = len(payload[key])
+            self.assertEqual(payload[key], pages[:kept], "the FIRST entries are kept")
+            self.assertEqual(payload["count"], 200)
+            self.assertEqual(payload["more"], 200 - kept)
+
     def test_the_cap_leaves_room_for_wide_characters(self):
         # A Python character can be two UTF-16 units in C#, or two cells in a
         # console: twice the cap must fit the app's 8,000-unit carry and the

@@ -8357,7 +8357,7 @@ def preflight_update_course_config(course_dir: Path, section_dir: Path, config_p
     return settings.config
 
 
-PREFLIGHT_CHANGES_MARKER = "PLANTOIR-PREFLIGHT-CHANGES"
+PREFLIGHT_CHANGES_MARKER = "PLANTOIR_PREFLIGHT_CHANGES:"
 
 
 def preflight_the_build_settings(course_dir: Path, section_dir: Path, config_path: Path,
@@ -8371,18 +8371,32 @@ def preflight_the_build_settings(course_dir: Path, section_dir: Path, config_pat
     writes NOTHING inside the course: not course_config.json, not its
     backup, not an excluded-folder note. It builds with exactly the settings
     its write would have produced, and prints one line,
-    `PLANTOIR-PREFLIGHT-CHANGES <json>`, naming every change it would have
-    made, for the app to make as one step of its own (row 5). No change, no
-    line. Without it every run is as before (Windows and a deploy's build
+    `PLANTOIR_PREFLIGHT_CHANGES: <json>`, a machine line the console never
+    shows, naming every change it would have made, for the app to make as
+    one step of its own (row 5). Its pages list is shortened as
+    `machineLineLength` says (`machine_line.listed`: the first pages that
+    fit, with `count` and `more`); a page left out still lacks its note at
+    the next preview, which reports it again. No change, no line. Without it every run is as before (Windows and a deploy's build
     never pass it)."""
     report = {} if report_changes else None
     after = _preflight(course_dir, section_dir, config_path, settings.file_bytes, 0, report)
     if report:
-        print(PREFLIGHT_CHANGES_MARKER + " "
-              + json.dumps(report, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
+        print(preflight_changes_line(report))
     if after is None:
         return settings
     return after
+
+
+def preflight_changes_line(report: dict, limit: int = None) -> str:
+    """The one machine line naming a preflight's changes: `config` whole,
+    `pages` shortened to the cap by `machine_line.listed` when there are any."""
+    base = {}
+    if "config" in report:
+        base["config"] = report["config"]
+    pages = report.get("pages")
+    if pages:
+        return machine_line.listed(PREFLIGHT_CHANGES_MARKER, base, "pages", pages, limit)
+    return machine_line.text(PREFLIGHT_CHANGES_MARKER, base)
 
 
 def _preflight(course_dir: Path, section_dir: Path, config_path: Path,
@@ -11748,7 +11762,7 @@ def main():
     parser.add_argument("--build-only", action="store_true", help="Build the static site only (no preview server)")
     parser.add_argument("--port", type=int, default=8081, help="Port for the preview server (default 8081)")
     # #899 U4d-4: preflight writes nothing inside the course and prints one
-    # PLANTOIR-PREFLIGHT-CHANGES line instead; the app makes the change as a
+    # PLANTOIR_PREFLIGHT_CHANGES: line instead; the app makes the change as a
     # step. Passed only by preview.sh when the Mac app asks for it.
     parser.add_argument("--report-preflight-changes", action="store_true",
                         help="Write no settings change or folder note; print what would change instead")

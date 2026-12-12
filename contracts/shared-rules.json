@@ -40077,6 +40077,10 @@
       "PLANTOIR_KEPT_OFF:": "pages",
       "PLANTOIR_MAPS:": "maps"
     },
+    "listsReadByAStep": {
+      "PLANTOIR_PREFLIGHT_CHANGES:": "pages"
+    },
+    "listsReadByAStepRule": "Shortened exactly as lists says, but read by no trail line: the app lands what the line carries as one Undo step (#899 U4d-5), and a page the line left out still lacks its folder note at the next preview, which reports it again. Kept apart from lists because every lists marker has a readerExamples row with a trail line, and this one has none.",
     "shortenedByNamingFewer": [
       "PLANTOIR_HEALTH:"
     ],

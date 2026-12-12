@@ -6,7 +6,7 @@ With `--report-preflight-changes`, the build's preflight writes nothing
 inside the course (not course_config.json, not its backup, not an
 excluded-folder note in an index.md), builds with exactly the settings its
 write would have produced, and prints ONE line,
-`PLANTOIR-PREFLIGHT-CHANGES <json>`, naming every change it would have made.
+`PLANTOIR_PREFLIGHT_CHANGES: <json>`, shortened by `machine_line.listed`, naming every change it would have made.
 No change, no line. Without the flag every run is as before.
 
 Runs preflight directly, as test_preflight_exclusions.py does: no container.
@@ -30,8 +30,9 @@ if str(scripts_dir) not in sys.path:
     sys.path.insert(0, str(scripts_dir))
 
 import build_site
+import machine_line
 
-MARKER = "PLANTOIR-PREFLIGHT-CHANGES"
+MARKER = "PLANTOIR_PREFLIGHT_CHANGES:"
 REPO = Path(__file__).resolve().parent.parent
 
 
@@ -242,11 +243,33 @@ class PreflightReportTests(unittest.TestCase):
         self.assertEqual(len(lines), 1)
         payload = lines[0][len(MARKER) + 1:]
         report = json.loads(payload)
-        self.assertEqual(payload, json.dumps(report, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
+        self.assertEqual(lines[0], machine_line.text(MARKER, report), "machine_line's one form")
+        self.assertRegex(MARKER, r"^PLANTOIR_[A-Z_]+:$", "a machine line the console never shows")
         members = report["config"]["members"]
         self.assertEqual(sorted(members), ["expandable", "shared_files", "shared_folders"])
         for key, change in members.items():
             self.assertEqual(change["after"], settings.config[key], key)
+
+    def test_a_report_too_long_for_the_cap_keeps_the_first_pages_that_fit(self):
+        pages = []
+        for number in range(1, 41):
+            pages.append({"path": f"Folder {number}/index.md", "readSha": "a" * 64,
+                          "text": "---\ntitle: A long page\n---\n" + "x" * 300})
+        report = {"config": {"readSha": "b" * 64, "members": {"expandable": {"before": [], "after": ["Folder 1"]}}},
+                  "pages": pages}
+        limit = 4000
+        line = build_site.preflight_changes_line(report, limit)
+        self.assertLessEqual(len(line), limit)
+        payload = json.loads(line[len(MARKER) + 1:])
+        kept = len(payload["pages"])
+        self.assertGreater(kept, 0)
+        self.assertLess(kept, 40)
+        self.assertEqual(payload["pages"], pages[:kept], "the FIRST pages are kept")
+        self.assertEqual(payload["count"], 40)
+        self.assertEqual(payload["more"], 40 - kept)
+        self.assertEqual(payload["config"], report["config"], "the settings are carried whole")
+        short = build_site.preflight_changes_line({"pages": pages[:2]}, limit)
+        self.assertNotIn("count", json.loads(short[len(MARKER) + 1:]), "a line that fits is whole")
 
     # -- 6: preview.sh passes the flag through -------------------------------
 
