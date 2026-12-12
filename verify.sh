@@ -265,7 +265,7 @@ take_verify_lock
 _ran_by_name_list="/tmp/verify_ran_by_name.list"
 : >"$_ran_by_name_list"
 ran_by_name() { printf '%s\n' "$1" >>"$_ran_by_name_list"; printf '%s' "$1"; }
-tests_run_by_name_later="test_build_site_domain_resolution.py test_class_folder.py test_coverage_tab.py test_dates_follow_the_class.py test_folder_titles.py test_front_page_lines_resolve.py test_front_page_title_repair.py test_graded_folders.py test_grove_colours.py test_links_checklist.py test_links_into_hidden_pages.py test_netlify_paths.py test_page_sources.py test_published_pages_record.py test_social_card_fonts.py test_unreadable_page_settings.py"
+tests_run_by_name_later="test_build_site_domain_resolution.py test_build_site_page_changes_report.py test_class_folder.py test_coverage_tab.py test_dates_follow_the_class.py test_folder_titles.py test_front_page_lines_resolve.py test_front_page_title_repair.py test_graded_folders.py test_grove_colours.py test_links_checklist.py test_links_into_hidden_pages.py test_netlify_paths.py test_page_sources.py test_published_pages_record.py test_social_card_fonts.py test_unreadable_page_settings.py"
 # A run line that hands python3 a scripts/test_*.py without ran_by_name would
 # be missing from the list, so the discovery would run that file a second
 # time (#1052). Comment, echo, printf, pass and fail lines are left out. The
@@ -1651,6 +1651,22 @@ if docker run --rm \
 else
   fail "build_site.py: a front page whose title holds an unquoted colon is quoted by the build (scripts/test_front_page_title_repair.py, #584)"
   cat /tmp/verify_front_page_title_repair_test.log
+fi
+
+# ---- build_site.py: a preview's whole report of the pages it would change (#899) ----
+# The flagged build writes nothing into a teacher's page for the date pass,
+# the front page's title repair or a folder note, and its report file carries
+# each page as a splice that gives exactly the bytes the unflagged build
+# writes. Needs python-frontmatter, which the image has.
+echo ""
+echo "🔎 Checking that a preview reports every page it would change and writes none of them…"
+if docker run --rm \
+  --mount "$(bind_mount_argument "$(pwd)/scripts/test_build_site_page_changes_report.py" /opt/scripts/test_build_site_page_changes_report.py),readonly" \
+  "$DEV_TEST_IMAGE" python3 "/opt/scripts/$(ran_by_name test_build_site_page_changes_report.py)" >/tmp/verify_build_site_page_changes_report_test.log 2>&1; then
+  pass "build_site.py: a preview reports every page it would change, whole, and writes none (scripts/test_build_site_page_changes_report.py, #899)"
+else
+  fail "build_site.py: a preview reports every page it would change, whole, and writes none (scripts/test_build_site_page_changes_report.py, #899)"
+  cat /tmp/verify_build_site_page_changes_report_test.log
 fi
 
 # ---- build_site.py: links students would find dead (#333) ----
