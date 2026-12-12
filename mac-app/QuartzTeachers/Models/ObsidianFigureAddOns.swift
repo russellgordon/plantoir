@@ -520,10 +520,13 @@ nonisolated enum ObsidianFigureAddOns {
 
         // 5. Each add-on. A partial folder left by an earlier Plantoir is
         // ours by name and is never anything but a leftover: it goes first,
-        // outside the step, as a staged leftover does.
+        // outside the step, as a staged leftover does. So does Plantoir's
+        // own unfinished copy at the add-on's real place (an older
+        // Plantoir's: the marker and no readable manifest, which is the only
+        // folder `decide` answers `.add` for), so the add-on then lands in
+        // the same ONE step as every other pass (ruled 2026-12-12, Q-F).
         var results: [Result] = []
         var adding: [ObsidianFigureAddOn] = []
-        var replacesAnUnfinishedCopy: Bool = false
         for addOn in addOns {
             let partialURL: URL = UndoPlacePath.url(root: pluginsURL, relative: addOn.id + ObsidianFigureAddOns.partialSuffix)
             if ObsidianFigureAddOns.kind(of: partialURL) != nil {
@@ -531,10 +534,16 @@ nonisolated enum ObsidianFigureAddOns {
             }
             switch ObsidianFigureAddOns.decide(addOn, pluginsURL: pluginsURL, listed: listed) {
             case .add:
-                adding.append(addOn)
-                if ObsidianFigureAddOns.kind(of: UndoPlacePath.url(root: pluginsURL, relative: addOn.id)) != nil {
-                    replacesAnUnfinishedCopy = true
+                let placeURL: URL = UndoPlacePath.url(root: pluginsURL, relative: addOn.id)
+                if ObsidianFigureAddOns.kind(of: placeURL) != nil {
+                    do {
+                        try fileManager.removeItem(at: placeURL)
+                    } catch {
+                        results.append(Result(addOn: addOn, outcome: .couldNotWrite(reason: error.localizedDescription)))
+                        continue
+                    }
                 }
+                adding.append(addOn)
             case .keep(let outcome):
                 results.append(Result(addOn: addOn, outcome: outcome))
             }
@@ -547,16 +556,6 @@ nonisolated enum ObsidianFigureAddOns {
             addingIDs.append(addOn.id)
         }
         let listAfter: ListAfter = ObsidianFigureAddOns.listAfterAdding(addingIDs, to: listData)
-
-        // Plantoir's own unfinished copy (an older Plantoir's) sits at the
-        // add-on's real place, and the door has no op that takes a folder
-        // out inside a step: that pass stays as it was (U4d-9, parked).
-        if replacesAnUnfinishedCopy {
-            return ObsidianFigureAddOns.installReplacingAnUnfinishedCopy(
-                adding, results: results, listAfter: listAfter, listURL: listURL,
-                pluginsURL: pluginsURL, carriedURL: carriedURL
-            )
-        }
 
         // 6. One step, planned from what was read: each add-on's folder made
         // whole from bytes in memory, and the list.
@@ -629,32 +628,6 @@ nonisolated enum ObsidianFigureAddOns {
         }
         for addOn in adding {
             results.append(Result(addOn: addOn, outcome: .added))
-        }
-        return ObsidianFigureAddOns.inPinnedOrder(results)
-    }
-
-    /// Today's pass for a course holding Plantoir's own unfinished copy (an
-    /// older Plantoir's): the list, then each add-on written in place.
-    private static func installReplacingAnUnfinishedCopy(
-        _ adding: [ObsidianFigureAddOn], results kept: [Result], listAfter: ListAfter, listURL: URL,
-        pluginsURL: URL, carriedURL: URL
-    ) -> [Result] {
-        var results: [Result] = kept
-        if case .write(let text) = listAfter {
-            do {
-                try Data(text.utf8).write(to: listURL, options: [.atomic])
-            } catch {
-                for addOn in adding {
-                    results.append(Result(addOn: addOn, outcome: .couldNotWrite(reason: error.localizedDescription)))
-                }
-                return ObsidianFigureAddOns.inPinnedOrder(results)
-            }
-        }
-        for addOn in adding {
-            results.append(Result(
-                addOn: addOn,
-                outcome: ObsidianFigureAddOns.write(addOn, into: pluginsURL, from: carriedURL.appendingPathComponent(addOn.id))
-            ))
         }
         return ObsidianFigureAddOns.inPinnedOrder(results)
     }
@@ -868,33 +841,6 @@ nonisolated enum ObsidianFigureAddOns {
             return nil
         }
         return manifest["version"] as? String
-    }
-
-    /// Writes one add-on: partial folder, marker, rename, manifest last.
-    private static func write(_ addOn: ObsidianFigureAddOn, into pluginsURL: URL, from sourceURL: URL) -> Outcome {
-        let fileManager: FileManager = FileManager.default
-        let folderURL: URL = pluginsURL.appendingPathComponent(addOn.id)
-        let partialURL: URL = pluginsURL.appendingPathComponent(addOn.id + ObsidianFigureAddOns.partialSuffix)
-        do {
-            try fileManager.createDirectory(at: pluginsURL, withIntermediateDirectories: true)
-            if ObsidianFigureAddOns.kind(of: folderURL) != nil {
-                // Only reached for Plantoir's own unfinished copy (`decide`).
-                try fileManager.removeItem(at: folderURL)
-            }
-            try fileManager.createDirectory(at: partialURL, withIntermediateDirectories: false)
-            for file in addOn.files where file.name != "manifest.json" {
-                try fileManager.copyItem(at: sourceURL.appendingPathComponent(file.name), to: partialURL.appendingPathComponent(file.name))
-            }
-            try Data(ObsidianFigureAddOns.markerText(version: addOn.version).utf8)
-                .write(to: partialURL.appendingPathComponent(ObsidianFigureAddOns.markerName), options: [.atomic])
-            try fileManager.moveItem(at: partialURL, to: folderURL)
-            let manifest: Data = try Data(contentsOf: sourceURL.appendingPathComponent("manifest.json"))
-            try manifest.write(to: folderURL.appendingPathComponent("manifest.json"), options: [.atomic])
-            return .added
-        } catch {
-            try? fileManager.removeItem(at: partialURL)
-            return .couldNotWrite(reason: error.localizedDescription)
-        }
     }
 
     /// The same outcome for every add-on.
