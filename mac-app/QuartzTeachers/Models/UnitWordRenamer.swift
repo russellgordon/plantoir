@@ -48,6 +48,14 @@ import Foundation
 /// strings the pieces together for callers that do not care.
 nonisolated enum UnitWordRenamer {
 
+    // MARK: - Stored properties
+
+    /// A test's seam: called once every page the step changes has been read
+    /// and before anything is handed to the step, the moment between a
+    /// write planned from the bytes read (`plannedFrom:`) and one that reads
+    /// its before when it is planned.
+    nonisolated(unsafe) static var afterThePlanIsRead: (() -> Void)?
+
     // MARK: - Functions
 
     /// Why this word cannot replace the current one, or nil when it can.
