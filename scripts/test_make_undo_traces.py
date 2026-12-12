@@ -314,7 +314,40 @@ class ActionTraceTests(unittest.TestCase):
             for path, text in wanted.items():
                 self.assertEqual(undone_as_read(step, path, model.pages[path]), undone_as_read(step, path, text),
                                  step["name"] + ": " + path + " redone")
-        self.assertEqual(found, 2)
+        # Rename folder twice, Rename Course twice (U4d-6y).
+        self.assertEqual(found, 4)
+
+    def test_a_recorded_external_on_a_scheduled_deploy_is_made_standing_apart(self):
+        # U4d-6y: a step recorded with `externals` (Rename Course's scheduled
+        # publishes) makes each as an `external` op, in the place `ops`
+        # gives it, standing apart, and its trace starts with the target's
+        # `before`; an Undo sets it back, or leaves it apart when it cannot.
+        import copy
+        step = copy.deepcopy([recorded for recorded in traces.read_action_steps()
+                              if recorded["name"] == "renameFolder"][0])
+        target = traces.SCHEDULED_DEPLOY + "ca.russellgordon.plantoir.deploy.ICS3U.section1.0a1b2c3d"
+        value = {"plist": "cGxpc3Q=", "script": "c2NyaXB0"}
+        step["externals"] = [{"target": target, "before": value}]
+        step["ops"] = step["ops"] + ["external"]
+        start, paths = traces.action_fixture(step)
+        self.assertEqual(start.get(target), value, "the target's before is in the starting state")
+        self.assertNotIn(target, paths, "a target is not a hashed path")
+        model = traces.Model(pages=dict(start))
+        outcome = traces.make_recorded_step(model, step)
+        self.assertEqual(outcome[0], "applied")
+        self.assertEqual([op["kind"] for op in outcome[2]], step["ops"])
+        made = outcome[2][-1]
+        self.assertEqual(made, {"kind": "external", "target": target, "before": value})
+        self.assertTrue(traces.stands_apart(made))
+        self.assertNotIn(target, model.pages, "the schedule is off once the step is made")
+        self.assertEqual(model.undo()[0], "undone")
+        self.assertEqual(model.pages.get(target), value, "Undo sets the schedule back")
+        refusing = traces.Model(pages=dict(start))
+        traces.make_recorded_step(refusing, step)
+        refusing.refuses_schedules = True
+        undone = refusing.undo()
+        self.assertEqual(undone[0], "undone")
+        self.assertEqual(undone[2], [target], "a schedule that cannot be set is left apart")
 
     def test_a_refused_undo_of_a_rename_names_the_renamed_folder(self):
         # U4b2-12 (UndoOp.placeAsFound, U4b): a page taken out of the folder
@@ -360,7 +393,7 @@ class ActionTraceTests(unittest.TestCase):
                 self.assertIsNone(trace["final"][moved["from"]], trace["name"])
                 self.assertEqual(trace["final"][moved["to"]],
                                  traces.listing_sha({"folders": moved["folders"], "files": after}), trace["name"])
-        self.assertEqual(traced, 2 * traces.ACTION_TRACES_PER_STEP)
+        self.assertEqual(traced, 4 * traces.ACTION_TRACES_PER_STEP)
 
     def test_the_twenty_seeded_traces_are_unchanged_by_the_action_traces(self):
         with_steps = traces.generate()
