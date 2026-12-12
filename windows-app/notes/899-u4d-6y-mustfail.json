@@ -1,0 +1,32 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/CourseRenamer.swift",
+  "find": "                step.setExternal(target, from: value, to: nil)\n",
+  "replace": "",
+  "classes": [
+   "UndoActionStepsTests"
+  ],
+  "mustFail": "testEveryDailyActionIsOneStepThroughTheDoor"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/CourseRenamer.swift",
+  "find": "step.setExternal(target, from: value, to: nil)",
+  "replace": "step.setExternal(target, from: value, to: value)",
+  "classes": [
+   "UndoActionStepsTests"
+  ],
+  "mustFail": "testEveryDailyActionIsOneStepThroughTheDoor"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/CourseRenamer.swift",
+  "find": "        // The folder's move, judged by its listing now. A folder whose\n        // content cannot be read cannot be judged as a pair, so nothing is\n        // planned and nothing is changed.\n        if !step.moveFolder(course.directoryURL, to: destinationURL) {\n            let refusal: UndoRefusal = .cannotTellNow(path: course.directoryURL.path)\n            let refused: JournaledStepError = .refused(refusal, fileName: course.directoryURL.lastPathComponent)\n            throw Problem.folderCouldNotBeMoved(refused.localizedDescription)\n        }\n\n        // `course_code`, from the bytes read now, named at its new place.\n        let changeTheCode: ([String: Any]) -> [String: Any] = { values in\n            var changed: [String: Any] = values\n            changed[\"course_code\"] = newCode\n            return changed\n        }\n        let plannedCode: CourseConfiguration.PlannedWrite\n        do {\n            let read: Data = try Data(contentsOf: course.configFileURL)\n            plannedCode = try course.configuration.planRecordOnDisk(\n                changeTheCode,\n                at: destinationURL.appendingPathComponent(course.configFileURL.lastPathComponent),\n                read: read,\n                into: step\n            )\n        } catch {\n            throw Problem.settingsCouldNotBeWritten(error.localizedDescription)\n        }\n\n",
+  "replace": "        // `course_code`, from the bytes read now, named at its new place.\n        let changeTheCode: ([String: Any]) -> [String: Any] = { values in\n            var changed: [String: Any] = values\n            changed[\"course_code\"] = newCode\n            return changed\n        }\n        let plannedCode: CourseConfiguration.PlannedWrite\n        do {\n            let read: Data = try Data(contentsOf: course.configFileURL)\n            plannedCode = try course.configuration.planRecordOnDisk(\n                changeTheCode,\n                at: destinationURL.appendingPathComponent(course.configFileURL.lastPathComponent),\n                read: read,\n                into: step\n            )\n        } catch {\n            throw Problem.settingsCouldNotBeWritten(error.localizedDescription)\n        }\n\n        // The folder's move, judged by its listing now. A folder whose\n        // content cannot be read cannot be judged as a pair, so nothing is\n        // planned and nothing is changed.\n        if !step.moveFolder(course.directoryURL, to: destinationURL) {\n            let refusal: UndoRefusal = .cannotTellNow(path: course.directoryURL.path)\n            let refused: JournaledStepError = .refused(refusal, fileName: course.directoryURL.lastPathComponent)\n            throw Problem.folderCouldNotBeMoved(refused.localizedDescription)\n        }\n\n",
+  "classes": [
+   "UndoActionStepsTests"
+  ],
+  "mustFail": "testEveryDailyActionIsOneStepThroughTheDoor"
+ }
+]
