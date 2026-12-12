@@ -161,6 +161,12 @@ nonisolated enum StartOfYearWording {
 
     static let goButton: String = "Put These into Draft"
 
+    /// What the sheet's spinning wheel says to VoiceOver, while the sheet
+    /// reads the section and while it carries out Go (#912 pm-2). Spoken
+    /// only: a spinning wheel carries no visible label (HIG, Progress
+    /// indicators).
+    static let wheel: String = "Getting ready for the start of the year"
+
     static func nothingToDo(first: String, nouns: String) -> String {
         return "There is nothing to do: every one of the \(nouns) after “\(first)” is already in "
              + "draft, and so is every page only later \(nouns) use."
