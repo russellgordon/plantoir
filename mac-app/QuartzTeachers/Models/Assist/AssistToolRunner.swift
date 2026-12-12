@@ -5970,6 +5970,15 @@ final class AssistToolRunner {
     /// The sentence for a marker that could not be moved: the window's, or
     /// the menu's without the first person (the plan review's amendment 13).
     private func couldNotStartANewWebsite(_ release: DeployCommand.SiteRelease, fromTheMenu: Bool) -> String {
+        return AssistToolRunner.whatTheUnreleasedRecordsSay(release, fromTheMenu: fromTheMenu)
+    }
+
+    /// What a rollover says about the records it could not release (#899
+    /// night-2): a record that exists but could not be read says it could
+    /// not tell (`rolloverCouldNotTell`, Russell's words of 2026-12-12); a
+    /// record that was read and could not be moved says today's sentence.
+    /// When there are both, both are said, the unread one first.
+    static func whatTheUnreleasedRecordsSay(_ release: DeployCommand.SiteRelease, fromTheMenu: Bool) -> String {
         let stillPinned: String = release.stillPinned.joined(separator: ", ")
         if fromTheMenu {
             return AssistWording.rolloverCouldNotStartANewWebsiteFromTheMenu(stillPinned: stillPinned)

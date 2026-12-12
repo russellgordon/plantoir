@@ -438,9 +438,11 @@ final class RollOverFromTheMenuTests: XCTestCase {
         XCTAssertFalse(outcome.summary.contains(AssistWording.rolloverKeptTheSameWebsite), outcome.summary)
     }
 
-    /// A marker that cannot be read: the section is still pinned, said in the
-    /// menu's voice (amendment 13).
-    func testAMarkerThatCannotBeMovedIsSaidInTheMenusVoice() async throws {
+    /// A record that cannot be read: the menu says it could not tell, in
+    /// Russell's words of 2026-12-12 (round 2, "Without the file's name"),
+    /// and the record stays where it is (#899 night-2). MUST FAIL with the
+    /// read failure in `stillPinned`, or with the assistant's words.
+    func testARecordThatCannotBeReadSaysItCouldNotTellInTheMenusVoice() async throws {
         let made = try AssistFixture.makeSectionNeedingReDating(withMarker: true, surface: .menu, for: self)
         let marker: URL = made.course.directoryURL.appendingPathComponent(".netlify_sites/section1.json")
         defer {
@@ -453,10 +455,29 @@ final class RollOverFromTheMenuTests: XCTestCase {
         let outcome: AssistToolOutcome = await made.runner.run(
             call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "new", planning: false)
         )
-        XCTAssertTrue(outcome.summary.contains(
-            AssistWording.rolloverCouldNotStartANewWebsiteFromTheMenu(stillPinned: ".netlify_sites/section1.json")
-        ), outcome.summary)
+        XCTAssertTrue(outcome.summary.contains(AssistWording.rolloverCouldNotTellFromTheMenu), outcome.summary)
+        XCTAssertFalse(outcome.summary.contains("moved off"), outcome.summary)
+        XCTAssertFalse(outcome.summary.contains(AssistWording.rolloverCouldNotTell), outcome.summary)
         XCTAssertFalse(MenuVoiceTests.speaksAsAConversation(outcome.summary), outcome.summary)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path), "The record must stay where it is.")
+    }
+
+    /// Guard (#899 night-2): a record that was read and could not be moved
+    /// still says today's sentence, in the menu's voice; one that could not
+    /// be read says "could not tell". MUST FAIL with a move failure routed
+    /// to "could not tell".
+    func testARecordThatCouldNotBeMovedStillSaysItCouldNotBeMovedOff() {
+        let movedNot: DeployCommand.SiteRelease = DeployCommand.SiteRelease(
+            keptFiles: [], savedFiles: [], stillPinned: [".netlify_sites/section1.json"], couldNotRead: []
+        )
+        XCTAssertEqual(
+            AssistToolRunner.whatTheUnreleasedRecordsSay(movedNot, fromTheMenu: true),
+            AssistWording.rolloverCouldNotStartANewWebsiteFromTheMenu(stillPinned: ".netlify_sites/section1.json")
+        )
+        XCTAssertEqual(
+            AssistToolRunner.whatTheUnreleasedRecordsSay(movedNot, fromTheMenu: false),
+            AssistWording.rolloverCouldNotStartANewWebsite(stillPinned: ".netlify_sites/section1.json")
+        )
     }
 
     /// The menu's plan for "same" says what it does to the website, which
