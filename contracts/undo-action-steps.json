@@ -1388,6 +1388,53 @@
       "recomputes" : [
 
       ]
+    },
+    {
+      "action" : "addFigureAddOns",
+      "files" : [
+        {
+          "after" : "[\n  \"dataview\",\n  \"obsidian-tikzjax\",\n  \"obsidian-functionplot\"\n]",
+          "before" : "[\n  \"dataview\"\n]",
+          "path" : "courses/MPM2D/.obsidian/community-plugins.json"
+        }
+      ],
+      "madeBy" : "sheet",
+      "name" : "addFigureAddOns",
+      "ops" : [
+        "writeFile",
+        "createTree",
+        "createTree"
+      ],
+      "recomputes" : [
+
+      ],
+      "trees" : [
+        {
+          "files" : {
+            ".plantoir" : "{\"addedBy\":\"Plantoir\",\"version\":\"0.5.2\"}",
+            "LICENSE.md" : "Plantoir's copy of obsidian-tikzjax/LICENSE.md",
+            "main.js" : "Plantoir's copy of obsidian-tikzjax/main.js",
+            "manifest.json" : "{\"id\":\"obsidian-tikzjax\",\"version\":\"0.5.2\"}",
+            "styles.css" : "Plantoir's copy of obsidian-tikzjax/styles.css"
+          },
+          "folders" : [
+
+          ],
+          "path" : "courses/MPM2D/.obsidian/plugins/obsidian-tikzjax"
+        },
+        {
+          "files" : {
+            ".plantoir" : "{\"addedBy\":\"Plantoir\",\"version\":\"1.2.1\"}",
+            "LICENSE" : "Plantoir's copy of obsidian-functionplot/LICENSE",
+            "main.js" : "Plantoir's copy of obsidian-functionplot/main.js",
+            "manifest.json" : "{\"id\":\"obsidian-functionplot\",\"version\":\"1.2.1\"}"
+          },
+          "folders" : [
+
+          ],
+          "path" : "courses/MPM2D/.obsidian/plugins/obsidian-functionplot"
+        }
+      ]
     }
   ]
 }

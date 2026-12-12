@@ -1,0 +1,46 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/ObsidianFigureAddOns.swift",
+    "find": "        ObsidianFigureAddOns.afterThePassHasRead?()\n",
+    "replace": "        if case .write(let text) = listAfter {\n            try? Data(text.utf8).write(to: listURL, options: [.atomic])\n        }\n        ObsidianFigureAddOns.afterThePassHasRead?()\n",
+    "classes": [
+      "UndoFigureAddOnsStepTests"
+    ],
+    "mustFail": "testAReadOnlyPluginsFolderWritesNothing",
+    "why": "the list written before the step instead of planned in it: the read-only case finds the list written"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/ObsidianFigureAddOns.swift",
+    "find": "                    step.makeTree(\n                        at: UndoPlacePath.url(root: pluginsURL, relative: addOn.id),\n                        folders: [], files: addOnFolders[addOn.id]?.files ?? [:]\n                    )\n",
+    "replace": "                    _ = ObsidianFigureAddOns.write(addOn, into: pluginsURL, from: carriedURL.appendingPathComponent(addOn.id))\n",
+    "classes": [
+      "UndoFigureAddOnsStepTests"
+    ],
+    "mustFail": "testTwoAddOnsAreOneStepOfTwoFoldersAndTheList",
+    "why": "an add-on folder made by createDirectory and copies instead of planned: the step holds no createTree"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/ObsidianFigureAddOns.swift",
+    "find": "step.write(Data(listText.utf8), to: listURL, plannedFrom: listData)",
+    "replace": "step.write(Data(listText.utf8), to: listURL)",
+    "classes": [
+      "UndoFigureAddOnsStepTests"
+    ],
+    "mustFail": "testAListSavedAfterTheReadIsNeverWrittenOver",
+    "why": "the list planned from a fresh read instead of plannedFrom: the list saved after the read is written over"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/ObsidianFigureAddOns.swift",
+    "find": "        if adding.isEmpty {\n            return ObsidianFigureAddOns.inPinnedOrder(results)\n        }\n        var addingIDs",
+    "replace": "        if adding.isEmpty {\n            adding = addOns\n            results = []\n        }\n        var addingIDs",
+    "classes": [
+      "UndoFigureAddOnsStepTests"
+    ],
+    "mustFail": "testAPassThatAddsNothingMakesNoStep",
+    "why": "a pass that adds nothing still plans a step (every add-on again): the second pass is no longer left alone"
+  }
+]

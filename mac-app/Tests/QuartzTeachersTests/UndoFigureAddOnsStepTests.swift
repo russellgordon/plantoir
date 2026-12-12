@@ -62,7 +62,7 @@ final class UndoFigureAddOnsStepTests: XCTestCase {
 
     @MainActor
     override func tearDown() async throws {
-        ObsidianFigureAddOns.afterThePassIsPlanned = nil
+        ObsidianFigureAddOns.afterThePassHasRead = nil
         UndoJournalLocation.folderOverride = nil
         JournaledStep.modeOverride = nil
         if let previousTrail {
@@ -310,7 +310,7 @@ final class UndoFigureAddOnsStepTests: XCTestCase {
         let made: (addOns: [ObsidianFigureAddOn], carried: URL) = try fakeAddOns()
         try makeSettings(list: "[]", plugins: true)
         let takenURL: URL = pluginsURL.appendingPathComponent("obsidian-functionplot")
-        ObsidianFigureAddOns.afterThePassIsPlanned = {
+        ObsidianFigureAddOns.afterThePassHasRead = {
             try? FileManager.default.createDirectory(at: takenURL, withIntermediateDirectories: false)
         }
 
@@ -324,6 +324,29 @@ final class UndoFigureAddOnsStepTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: listURL, encoding: .utf8), "[]", "the list changed")
         XCTAssertFalse(FileManager.default.fileExists(atPath: pluginsURL.appendingPathComponent("obsidian-tikzjax").path))
         XCTAssertEqual(tree(at: takenURL).files.count, 0)
+        XCTAssertEqual(try doneSteps().count, 0)
+    }
+
+    /// 3c. The list saved after the pass read it: the step refuses, the
+    /// list keeps what was saved, and no folder is made.
+    func testAListSavedAfterTheReadIsNeverWrittenOver() throws {
+        let made: (addOns: [ObsidianFigureAddOn], carried: URL) = try fakeAddOns()
+        try makeSettings(list: "[]", plugins: true)
+        let saved: String = "[\n  \"dataview\"\n]"
+        let list: URL = listURL
+        ObsidianFigureAddOns.afterThePassHasRead = {
+            try? Data(saved.utf8).write(to: list)
+        }
+
+        let results: [ObsidianFigureAddOns.Result] = install(made.addOns, carried: made.carried, defaults: try fakeDefaults())
+        for result in results {
+            guard case .couldNotWrite = result.outcome else {
+                XCTFail("\(result.addOn.id): \(result.outcome)")
+                continue
+            }
+        }
+        XCTAssertEqual(try String(contentsOf: listURL, encoding: .utf8), saved, "the saved list was written over")
+        XCTAssertEqual(tree(at: pluginsURL).folders, [])
         XCTAssertEqual(try doneSteps().count, 0)
     }
 

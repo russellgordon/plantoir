@@ -5665,6 +5665,117 @@
       ],
       "afterUndoingAll": {"courses/ICS3U/course_config.json": null, "courses/ICS3U/Old Tests/index.md": "bcba97cfc6019f2a595bae620fa8ad9a9be9426dc296f657b17909b1718e33b0"},
       "final": {"courses/ICS3U/course_config.json": null, "courses/ICS3U/Old Tests/index.md": "bcba97cfc6019f2a595bae620fa8ad9a9be9426dc296f657b17909b1718e33b0"}
+    },
+    {
+      "name": "action-253",
+      "step": "addFigureAddOns",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "addFigureAddOns", "expect": "applied", "seq": 1, "ops": ["writeFile", "createTree", "createTree"], "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "deletePage", "path": "courses/MPM2D/.obsidian/plugins/obsidian-tikzjax", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/MPM2D/.obsidian/community-plugins.json": "c9ae8612986fc7377793ad7279101d89b0a7cc67f2574ae1d305fe4a1d95df93", "courses/MPM2D/.obsidian/plugins/obsidian-tikzjax": null, "courses/MPM2D/.obsidian/plugins/obsidian-functionplot": null},
+      "final": {"courses/MPM2D/.obsidian/community-plugins.json": "cf3309c7f2fd217b8e80177b57e7c7f813c660160e96acd54d34a377402c88b1", "courses/MPM2D/.obsidian/plugins/obsidian-tikzjax": "fbbd5b102d332c49fe2d8c15785e1b6e0c6de7c3d0f06ea837ef9b996fdeb850", "courses/MPM2D/.obsidian/plugins/obsidian-functionplot": "af4acee3476db6fa1961f0fe6aac6db40127dda207aebcbeaa550fbc4f21140d"}
+    },
+    {
+      "name": "action-254",
+      "step": "addFigureAddOns",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "addFigureAddOns", "expect": "applied", "seq": 1, "ops": ["writeFile", "createTree", "createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/MPM2D/.obsidian/community-plugins.json": "c9ae8612986fc7377793ad7279101d89b0a7cc67f2574ae1d305fe4a1d95df93", "courses/MPM2D/.obsidian/plugins/obsidian-tikzjax": null, "courses/MPM2D/.obsidian/plugins/obsidian-functionplot": null},
+      "final": {"courses/MPM2D/.obsidian/community-plugins.json": "cf3309c7f2fd217b8e80177b57e7c7f813c660160e96acd54d34a377402c88b1", "courses/MPM2D/.obsidian/plugins/obsidian-tikzjax": "fbbd5b102d332c49fe2d8c15785e1b6e0c6de7c3d0f06ea837ef9b996fdeb850", "courses/MPM2D/.obsidian/plugins/obsidian-functionplot": "af4acee3476db6fa1961f0fe6aac6db40127dda207aebcbeaa550fbc4f21140d"}
+    },
+    {
+      "name": "action-255",
+      "step": "addFigureAddOns",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "addFigureAddOns", "expect": "applied", "seq": 1, "ops": ["writeFile", "createTree", "createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/MPM2D/.obsidian/community-plugins.json": "c9ae8612986fc7377793ad7279101d89b0a7cc67f2574ae1d305fe4a1d95df93", "courses/MPM2D/.obsidian/plugins/obsidian-tikzjax": null, "courses/MPM2D/.obsidian/plugins/obsidian-functionplot": null},
+      "final": {"courses/MPM2D/.obsidian/community-plugins.json": "cf3309c7f2fd217b8e80177b57e7c7f813c660160e96acd54d34a377402c88b1", "courses/MPM2D/.obsidian/plugins/obsidian-tikzjax": "fbbd5b102d332c49fe2d8c15785e1b6e0c6de7c3d0f06ea837ef9b996fdeb850", "courses/MPM2D/.obsidian/plugins/obsidian-functionplot": "af4acee3476db6fa1961f0fe6aac6db40127dda207aebcbeaa550fbc4f21140d"}
+    },
+    {
+      "name": "action-256",
+      "step": "addFigureAddOns",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "addFigureAddOns", "expect": "applied", "seq": 1, "ops": ["writeFile", "createTree", "createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/MPM2D/.obsidian/community-plugins.json": "c9ae8612986fc7377793ad7279101d89b0a7cc67f2574ae1d305fe4a1d95df93", "courses/MPM2D/.obsidian/plugins/obsidian-tikzjax": null, "courses/MPM2D/.obsidian/plugins/obsidian-functionplot": null},
+      "final": {"courses/MPM2D/.obsidian/community-plugins.json": "cf3309c7f2fd217b8e80177b57e7c7f813c660160e96acd54d34a377402c88b1", "courses/MPM2D/.obsidian/plugins/obsidian-tikzjax": "fbbd5b102d332c49fe2d8c15785e1b6e0c6de7c3d0f06ea837ef9b996fdeb850", "courses/MPM2D/.obsidian/plugins/obsidian-functionplot": "af4acee3476db6fa1961f0fe6aac6db40127dda207aebcbeaa550fbc4f21140d"}
+    },
+    {
+      "name": "action-257",
+      "step": "addFigureAddOns",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "addFigureAddOns", "expect": "applied", "seq": 1, "ops": ["writeFile", "createTree", "createTree"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/MPM2D/.obsidian/community-plugins.json", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "changedSince", "path": "courses/MPM2D/.obsidian/community-plugins.json", "others": 0, "clearedTheList": true, "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/MPM2D/.obsidian/community-plugins.json": "f1b3388a0da40492b6edddd455a657b3a01a4be377b3dec4e5cb5f4c82651358", "courses/MPM2D/.obsidian/plugins/obsidian-tikzjax": "fbbd5b102d332c49fe2d8c15785e1b6e0c6de7c3d0f06ea837ef9b996fdeb850", "courses/MPM2D/.obsidian/plugins/obsidian-functionplot": "af4acee3476db6fa1961f0fe6aac6db40127dda207aebcbeaa550fbc4f21140d"},
+      "final": {"courses/MPM2D/.obsidian/community-plugins.json": "f1b3388a0da40492b6edddd455a657b3a01a4be377b3dec4e5cb5f4c82651358", "courses/MPM2D/.obsidian/plugins/obsidian-tikzjax": "fbbd5b102d332c49fe2d8c15785e1b6e0c6de7c3d0f06ea837ef9b996fdeb850", "courses/MPM2D/.obsidian/plugins/obsidian-functionplot": "af4acee3476db6fa1961f0fe6aac6db40127dda207aebcbeaa550fbc4f21140d"}
+    },
+    {
+      "name": "action-258",
+      "step": "addFigureAddOns",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "addFigureAddOns", "expect": "applied", "seq": 1, "ops": ["writeFile", "createTree", "createTree"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "handEdit", "kind": "body", "path": "courses/MPM2D/.obsidian/community-plugins.json", "head": null, "redo": 1},
+        {"call": "redo", "expect": "changedSince", "path": "courses/MPM2D/.obsidian/community-plugins.json", "others": 0, "droppedTheRedo": true, "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/MPM2D/.obsidian/community-plugins.json": "ad7db9d5b1d0c9782a30c35da0b78a613ab2a511b4f15fa8b0441cb17b2f222e", "courses/MPM2D/.obsidian/plugins/obsidian-tikzjax": null, "courses/MPM2D/.obsidian/plugins/obsidian-functionplot": null},
+      "final": {"courses/MPM2D/.obsidian/community-plugins.json": "ad7db9d5b1d0c9782a30c35da0b78a613ab2a511b4f15fa8b0441cb17b2f222e", "courses/MPM2D/.obsidian/plugins/obsidian-tikzjax": null, "courses/MPM2D/.obsidian/plugins/obsidian-functionplot": null}
     }
   ]
 }

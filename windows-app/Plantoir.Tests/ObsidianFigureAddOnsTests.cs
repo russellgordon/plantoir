@@ -459,6 +459,19 @@ public sealed class ObsidianFigureAddOnsTests : IDisposable
 
     private void RunVaultCase(JsonNode c, int n)
     {
+        // A case Windows' install does not meet yet is held by name and must
+        // still fail at its gap (#899 U4d-9, modelled on
+        // UndoActionTraceContractTests.EveryCallOfEveryActionTrace).
+        if (NamedGapLedger.Holding(NamedGapLedger.ObsidianVaultCases, c["name"]!.ToString()) is { } held)
+        {
+            NamedGapLedger.HeldCaseStillStopsAtItsGap(held, () => RunTheVaultCase(c, n), "a list was written");
+            return;
+        }
+        RunTheVaultCase(c, n);
+    }
+
+    private void RunTheVaultCase(JsonNode c, int n)
+    {
         string name = c["name"]!.ToString();
         string caseRoot = Path.Combine(_root, (c["before"]?["plugins"]?.ToString() == "readOnly" ? "plantoir-581-acl-" : "v") + n);
         string course = Path.Combine(caseRoot, "course");

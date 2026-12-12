@@ -144,6 +144,16 @@ nonisolated enum ObsidianFigureAddOns {
     }
 
     /// One add-on and what the pass did with it.
+    /// A folder's contents read into memory: its folders and each file's
+    /// bytes, by path inside it.
+    struct FolderInMemory {
+
+        // MARK: - Stored properties
+
+        let folders: [String]
+        let files: [String: Data]
+    }
+
     struct Result: Equatable, Sendable {
 
         // MARK: - Stored properties
@@ -212,9 +222,10 @@ nonisolated enum ObsidianFigureAddOns {
     /// "checked").
     static let markerName: String = ".plantoir"
 
-    /// Called once a pass's step is planned, before it is made, so a test
-    /// can change the course in between. Nil in the app.
-    nonisolated(unsafe) static var afterThePassIsPlanned: (() -> Void)?
+    /// Called once a pass has read everything its step is planned from,
+    /// before the step is planned and made, so a test can change the course
+    /// in between. Nil in the app.
+    nonisolated(unsafe) static var afterThePassHasRead: (() -> Void)?
 
     /// The folder an add-on is written into before it is renamed into place.
     static let partialSuffix: String = ".plantoir-partial"
@@ -481,33 +492,49 @@ nonisolated enum ObsidianFigureAddOns {
             return ObsidianFigureAddOns.every(addOns, .refusedCarriedCopy)
         }
 
-        // 3. The course's defaults first, or nothing.
-        if ObsidianFigureAddOns.kind(of: settingsURL) == nil, let defaultsURL {
-            try? fileManager.copyItem(at: defaultsURL, to: settingsURL)
-        }
-        if ObsidianFigureAddOns.kind(of: settingsURL.appendingPathComponent("app.json")) != S_IFREG {
+        // 3. The course's defaults first, or nothing: read into memory when
+        // there is no `.obsidian` yet, to be made in the one step.
+        let settingsFolderIsThere: Bool = ObsidianFigureAddOns.kind(of: settingsURL) != nil
+        var defaults: FolderInMemory?
+        if !settingsFolderIsThere {
+            guard let defaultsURL, let read = ObsidianFigureAddOns.readFolder(at: defaultsURL),
+                  ObsidianFigureAddOns.kind(of: defaultsURL.appendingPathComponent("app.json")) == S_IFREG else {
+                return ObsidianFigureAddOns.every(addOns, .refusedSettingsNotSeeded)
+            }
+            defaults = read
+        } else if ObsidianFigureAddOns.kind(of: settingsURL.appendingPathComponent("app.json")) != S_IFREG {
             return ObsidianFigureAddOns.every(addOns, .refusedSettingsNotSeeded)
         }
 
-        // 4. The list.
-        let listURL: URL = settingsURL.appendingPathComponent(ObsidianFigureAddOns.listName)
-        let listData: Data? = ObsidianFigureAddOns.kind(of: listURL) == nil ? nil : ((try? Data(contentsOf: listURL)) ?? Data())
+        // 4. The list: the course's own, or the defaults' when they come first.
+        let listURL: URL = UndoPlacePath.url(root: settingsURL, relative: ObsidianFigureAddOns.listName)
+        var listData: Data?
+        if let defaults {
+            listData = defaults.files[ObsidianFigureAddOns.listName]
+        } else if ObsidianFigureAddOns.kind(of: listURL) != nil {
+            listData = (try? Data(contentsOf: listURL)) ?? Data()
+        }
         guard case .ids(let listed) = ObsidianFigureAddOns.readList(listData) else {
             return ObsidianFigureAddOns.every(addOns, .refusedListUnreadable)
         }
 
-        // 5. Each add-on. A partial folder left by an earlier pass is ours by
-        // name and is never anything but a leftover: it goes first.
+        // 5. Each add-on. A partial folder left by an earlier Plantoir is
+        // ours by name and is never anything but a leftover: it goes first,
+        // outside the step, as a staged leftover does.
         var results: [Result] = []
         var adding: [ObsidianFigureAddOn] = []
+        var replacesAnUnfinishedCopy: Bool = false
         for addOn in addOns {
-            let partialURL: URL = pluginsURL.appendingPathComponent(addOn.id + ObsidianFigureAddOns.partialSuffix)
+            let partialURL: URL = UndoPlacePath.url(root: pluginsURL, relative: addOn.id + ObsidianFigureAddOns.partialSuffix)
             if ObsidianFigureAddOns.kind(of: partialURL) != nil {
                 try? fileManager.removeItem(at: partialURL)
             }
             switch ObsidianFigureAddOns.decide(addOn, pluginsURL: pluginsURL, listed: listed) {
             case .add:
                 adding.append(addOn)
+                if ObsidianFigureAddOns.kind(of: UndoPlacePath.url(root: pluginsURL, relative: addOn.id)) != nil {
+                    replacesAnUnfinishedCopy = true
+                }
             case .keep(let outcome):
                 results.append(Result(addOn: addOn, outcome: outcome))
             }
@@ -515,13 +542,105 @@ nonisolated enum ObsidianFigureAddOns {
         if adding.isEmpty {
             return ObsidianFigureAddOns.inPinnedOrder(results)
         }
-
-        // 6. The list, then the files.
         var addingIDs: [String] = []
         for addOn in adding {
             addingIDs.append(addOn.id)
         }
-        if case .write(let text) = ObsidianFigureAddOns.listAfterAdding(addingIDs, to: listData) {
+        let listAfter: ListAfter = ObsidianFigureAddOns.listAfterAdding(addingIDs, to: listData)
+
+        // Plantoir's own unfinished copy (an older Plantoir's) sits at the
+        // add-on's real place, and the door has no op that takes a folder
+        // out inside a step: that pass stays as it was (U4d-9, parked).
+        if replacesAnUnfinishedCopy {
+            return ObsidianFigureAddOns.installReplacingAnUnfinishedCopy(
+                adding, results: results, listAfter: listAfter, listURL: listURL,
+                pluginsURL: pluginsURL, carriedURL: carriedURL
+            )
+        }
+
+        // 6. One step, planned from what was read: each add-on's folder made
+        // whole from bytes in memory, and the list.
+        var addOnFolders: [String: FolderInMemory] = [:]
+        for addOn in adding {
+            guard let folder = ObsidianFigureAddOns.carriedFolder(of: addOn, in: carriedURL) else {
+                return ObsidianFigureAddOns.every(addOns, .refusedCarriedCopy)
+            }
+            addOnFolders[addOn.id] = folder
+        }
+        ObsidianFigureAddOns.afterThePassHasRead?()
+        let step: JournaledStep = JournaledStep(
+            courseCode: courseURL.lastPathComponent, courseDirectory: courseURL, section: nil,
+            maker: UndoStepMaker.sheet("addFigureAddOns"), holds: "course"
+        )
+        var listText: String?
+        if case .write(let text) = listAfter {
+            listText = text
+        }
+        if let defaults {
+            // No `.obsidian`: ONE folder holding the defaults, the list and
+            // every add-on.
+            var folders: [String] = defaults.folders
+            var files: [String: Data] = defaults.files
+            if let listText {
+                files[ObsidianFigureAddOns.listName] = Data(listText.utf8)
+            }
+            for addOn in adding {
+                ObsidianFigureAddOns.addFolder("plugins/" + addOn.id, to: &folders)
+                for (path, data) in addOnFolders[addOn.id]?.files ?? [:] {
+                    files["plugins/" + addOn.id + "/" + path] = data
+                }
+            }
+            step.makeTree(at: settingsURL, folders: folders, files: files)
+        } else {
+            if ObsidianFigureAddOns.kind(of: pluginsURL) == nil {
+                // No `plugins`: ONE folder holding every add-on.
+                var folders: [String] = []
+                var files: [String: Data] = [:]
+                for addOn in adding {
+                    ObsidianFigureAddOns.addFolder(addOn.id, to: &folders)
+                    for (path, data) in addOnFolders[addOn.id]?.files ?? [:] {
+                        files[addOn.id + "/" + path] = data
+                    }
+                }
+                step.makeTree(at: pluginsURL, folders: folders, files: files)
+            } else {
+                for addOn in adding {
+                    step.makeTree(
+                        at: UndoPlacePath.url(root: pluginsURL, relative: addOn.id),
+                        folders: [], files: addOnFolders[addOn.id]?.files ?? [:]
+                    )
+                }
+            }
+            if let listText {
+                if let listData {
+                    step.write(Data(listText.utf8), to: listURL, plannedFrom: listData)
+                } else {
+                    step.writeNew(Data(listText.utf8), to: listURL)
+                }
+            }
+        }
+        do {
+            try step.make()
+        } catch {
+            for addOn in adding {
+                results.append(Result(addOn: addOn, outcome: .couldNotWrite(reason: error.localizedDescription)))
+            }
+            return ObsidianFigureAddOns.inPinnedOrder(results)
+        }
+        for addOn in adding {
+            results.append(Result(addOn: addOn, outcome: .added))
+        }
+        return ObsidianFigureAddOns.inPinnedOrder(results)
+    }
+
+    /// Today's pass for a course holding Plantoir's own unfinished copy (an
+    /// older Plantoir's): the list, then each add-on written in place.
+    private static func installReplacingAnUnfinishedCopy(
+        _ adding: [ObsidianFigureAddOn], results kept: [Result], listAfter: ListAfter, listURL: URL,
+        pluginsURL: URL, carriedURL: URL
+    ) -> [Result] {
+        var results: [Result] = kept
+        if case .write(let text) = listAfter {
             do {
                 try Data(text.utf8).write(to: listURL, options: [.atomic])
             } catch {
@@ -538,6 +657,76 @@ nonisolated enum ObsidianFigureAddOns {
             ))
         }
         return ObsidianFigureAddOns.inPinnedOrder(results)
+    }
+
+    /// An add-on's folder as the step makes it, from the carried files read
+    /// once and re-hashed against their pins (as `carriedCopyMatches`
+    /// does), with the marker; nil when a file does not match.
+    static func carriedFolder(of addOn: ObsidianFigureAddOn, in carriedURL: URL) -> FolderInMemory? {
+        var files: [String: Data] = [:]
+        let addOnURL: URL = UndoPlacePath.url(root: carriedURL, relative: addOn.id)
+        for file in addOn.files {
+            guard let data = try? Data(contentsOf: UndoPlacePath.url(root: addOnURL, relative: file.name)) else {
+                return nil
+            }
+            if data.count != file.bytes || ObsidianFigureAddOns.sha256(of: data) != file.sha256 {
+                return nil
+            }
+            files[file.name] = data
+        }
+        files[ObsidianFigureAddOns.markerName] = Data(ObsidianFigureAddOns.markerText(version: addOn.version).utf8)
+        return FolderInMemory(folders: [], files: files)
+    }
+
+    /// Every folder and file under `folderURL`, by path inside it (`.DS_Store`
+    /// left out); nil when anything inside is neither a folder nor a file,
+    /// or cannot be read.
+    static func readFolder(at folderURL: URL) -> FolderInMemory? {
+        if ObsidianFigureAddOns.kind(of: folderURL) != S_IFDIR {
+            return nil
+        }
+        var folders: [String] = []
+        var files: [String: Data] = [:]
+        var waiting: [String] = [""]
+        while !waiting.isEmpty {
+            let relative: String = waiting.removeFirst()
+            let here: URL = relative.isEmpty ? folderURL : UndoPlacePath.url(root: folderURL, relative: relative)
+            guard let names = try? FileManager.default.contentsOfDirectory(atPath: here.path) else {
+                return nil
+            }
+            for name in names {
+                if name == UndoTreeListing.ignoredName {
+                    continue
+                }
+                let path: String = relative.isEmpty ? name : relative + "/" + name
+                let url: URL = UndoPlacePath.url(root: folderURL, relative: path)
+                let kind: mode_t? = ObsidianFigureAddOns.kind(of: url)
+                if kind == S_IFDIR {
+                    folders.append(path)
+                    waiting.append(path)
+                } else if kind == S_IFREG {
+                    guard let data = try? Data(contentsOf: url) else {
+                        return nil
+                    }
+                    files[path] = data
+                } else {
+                    return nil
+                }
+            }
+        }
+        folders.sort()
+        return FolderInMemory(folders: folders, files: files)
+    }
+
+    /// Adds a folder, and every folder above it inside the tree, once each.
+    private static func addFolder(_ path: String, to folders: inout [String]) {
+        var walked: String = ""
+        for part in path.split(separator: "/") {
+            walked = walked.isEmpty ? String(part) : walked + "/" + String(part)
+            if !folders.contains(walked) {
+                folders.append(walked)
+            }
+        }
     }
 
     /// Whether every file of these add-ons is carried, the size and SHA-256
