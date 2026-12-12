@@ -31,7 +31,7 @@ Classes: AssistContractTests, RollOverFromTheMenuTests, RolloverWebsiteTests, Me
 
 ## Must-fail lines
 
-`windows-app/notes/899-n2-mustfail.json`, three rows.
+`windows-app/notes/899-n2-mustfail.json`, four rows (1: releaseSite read failure back into stillPinned; 2: the rollover's read failure back into stillPinned; 3: the menu given the assistant's words; 4: a move failure routed to could-not-tell, guard red).
 
 ## Set aside
 
