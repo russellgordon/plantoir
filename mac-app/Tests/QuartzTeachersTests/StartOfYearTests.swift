@@ -649,6 +649,164 @@ final class StartOfYearTests: XCTestCase {
         XCTAssertEqual(missed, [], "Getting ready left pages a hidden class uses")
     }
 
+    // MARK: - A quit during Go (#912 pm-7)
+
+    /// Holds a Go once its copy is saved, until the test lets it go on.
+    @MainActor
+    final class GoHold {
+
+        // MARK: - Stored properties
+
+        let reached: XCTestExpectation
+        var isOpen: Bool = false
+        var waiter: CheckedContinuation<Void, Never>? = nil
+
+        // MARK: - Initializer
+
+        init(reached: XCTestExpectation) {
+            self.reached = reached
+        }
+
+        // MARK: - Functions
+
+        func arrive() async {
+            reached.fulfill()
+            if isOpen {
+                return
+            }
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                waiter = continuation
+            }
+        }
+
+        func open() {
+            isOpen = true
+            if let waiter {
+                self.waiter = nil
+                waiter.resume()
+            }
+        }
+    }
+
+    /// Starts a Go of section 1 that is held once its copy is saved; the
+    /// test waits until it is held. `whileHeld` runs at the hold, first.
+    static func aHeldGo(
+        of made: (root: URL, course: Course, runner: AssistToolRunner, day1: URL, day2: URL, watt: URL),
+        hold: GoHold,
+        whileHeld: @escaping () throws -> Void = {}
+    ) throws -> Task<StartOfYearPreparation.Outcome, Never> {
+        let today: CalendarDay = CalendarDay(year: 2026, month: 9, day: 8)!
+        let planned: Result<StartOfYearPlan, StartOfYearProblem> = StartOfYearPlanner.plan(
+            forSection: 1, in: made.course, workspaceURL: made.root, today: today, scheduledDeploy: nil
+        )
+        guard case .success(let plan) = planned else {
+            throw CocoaError(.fileReadUnknown)
+        }
+        let fingerprint: String = plan.fingerprint
+        return Task { @MainActor in
+            return await StartOfYearPreparation.carryOut(
+                shownFingerprint: fingerprint, forSection: 1, in: made.course,
+                workspaceURL: made.root, today: today,
+                whenTheCopyIsSaved: {
+                    try? whileHeld()
+                    await hold.arrive()
+                }
+            )
+        }
+    }
+
+    /// Test 1. A quit that goes ahead while Go carries out its changes
+    /// waits: no question, nothing halted. MUST FAIL with Go left out of the
+    /// quit's decision (`AppDelegate.quitWaitsAfterHaltingWhatOnlyPlans`).
+    func testAQuitDuringGoDecidesToWait() async throws {
+        let made = try StartOfYearTests.aSmallYear()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        addTeardownBlock { @MainActor in
+            FolderRenameRun.quitIsGoingAhead = false
+        }
+        let hold: GoHold = GoHold(reached: XCTestExpectation(description: "Go saved its copy"))
+        addTeardownBlock { @MainActor in
+            hold.open()
+        }
+        let go: Task<StartOfYearPreparation.Outcome, Never> = try StartOfYearTests.aHeldGo(of: made, hold: hold)
+        await fulfillment(of: [hold.reached], timeout: 60)
+
+        XCTAssertTrue(AppDelegate.quitWaitsAfterHaltingWhatOnlyPlans(), "the quit does not wait for Go")
+        hold.open()
+        let outcome: StartOfYearPreparation.Outcome = await go.value
+        guard case .done = outcome else {
+            return XCTFail("Go did not finish: \(outcome)")
+        }
+        XCTAssertFalse(CourseActivity.anyStartOfYearRunIsUnderWay, "Go's run was not ended")
+    }
+
+    /// Test 2. The quit's own wait (`AppDelegate.waitForWorkUnderWay`, as
+    /// `applicationShouldTerminate` awaits it) does not return until Go has
+    /// written: what it reads the moment it returns is the finished page.
+    /// MUST FAIL with Go left out of the wait.
+    func testAQuitDuringGoWaitsUntilGoHasFinished() async throws {
+        let made = try StartOfYearTests.aSmallYear()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        let hold: GoHold = GoHold(reached: XCTestExpectation(description: "Go saved its copy"))
+        addTeardownBlock { @MainActor in
+            hold.open()
+        }
+        let go: Task<StartOfYearPreparation.Outcome, Never> = try StartOfYearTests.aHeldGo(of: made, hold: hold)
+        await fulfillment(of: [hold.reached], timeout: 60)
+
+        let day2: URL = made.day2
+        let quit: Task<PageVisibilityAnswer?, Never> = Task { @MainActor in
+            await AppDelegate.waitForWorkUnderWay()
+            let text: String = (try? String(contentsOf: day2, encoding: .utf8)) ?? ""
+            return PageVisibilityReader.answer(in: text, forSection: 1)
+        }
+        // Until the quit's wait is registered: a bound on turns, not a time.
+        var turns: Int = 0
+        while CourseActivity.store.startOfYearWaiters.isEmpty && turns < 10_000 {
+            await Task.yield()
+            turns += 1
+        }
+        XCTAssertEqual(CourseActivity.store.startOfYearWaiters.count, 1, "the quit is not waiting for Go")
+        hold.open()
+        let seenAtTheQuit: PageVisibilityAnswer? = await quit.value
+        _ = await go.value
+        XCTAssertEqual(seenAtTheQuit, .hidden, "the quit went on before Go had written")
+    }
+
+    /// Test 3, the guard. With no Go running the quit's decision and wait
+    /// are as before: nothing to wait for, and the wait returns at once.
+    func testWithNoGoTheQuitDoesNotWait() async throws {
+        addTeardownBlock { @MainActor in
+            FolderRenameRun.quitIsGoingAhead = false
+        }
+        XCTAssertFalse(CourseActivity.anyStartOfYearRunIsUnderWay)
+        XCTAssertFalse(AppDelegate.quitWaitsAfterHaltingWhatOnlyPlans())
+        await AppDelegate.waitForWorkUnderWay()
+    }
+
+    /// A Go refused after its copy is saved (the course changed while the
+    /// copy was being made) leaves no run that a quit would wait for.
+    /// MUST FAIL with the run ended only on the way out that finishes.
+    func testAGoRefusedAfterItsCopyLeavesNoRunToWaitFor() async throws {
+        let made = try StartOfYearTests.aSmallYear()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        let hold: GoHold = GoHold(reached: XCTestExpectation(description: "Go saved its copy"))
+        hold.isOpen = true
+        let course: Course = made.course
+        let go: Task<StartOfYearPreparation.Outcome, Never> = try StartOfYearTests.aHeldGo(
+            of: made, hold: hold,
+            whileHeld: {
+                try AssistFixture.write(page: "Unit 1, Day 3", publish: "true", body: "Three.", in: course)
+            }
+        )
+        let outcome: StartOfYearPreparation.Outcome = await go.value
+        guard case .changedSinceShown = outcome else {
+            return XCTFail("not refused: \(outcome)")
+        }
+        XCTAssertFalse(CourseActivity.anyStartOfYearRunIsUnderWay, "a refused Go is still counted")
+        await CourseActivity.waitForEveryStartOfYearRun()
+    }
+
     // MARK: - The app's act
 
     func testGoMakesTheTeachersBackupStopsAndStartsThePreviewAndHoldsTheUndo() async throws {

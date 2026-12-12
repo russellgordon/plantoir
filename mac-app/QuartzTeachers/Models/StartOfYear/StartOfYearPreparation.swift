@@ -116,6 +116,8 @@ enum StartOfYearPreparation {
     /// `backUp` is injectable so a test can make the backup fail or see why
     /// the copy is asked for; it is `CourseArchiver.backUpCourse` otherwise.
     /// The copy is Plantoir's own, saved before an action (785b-4).
+    /// `whenTheCopyIsSaved` is awaited once the copy is saved, before
+    /// anything is planned again or written: a test holds a Go there.
     static func carryOut(
         shownFingerprint: String,
         forSection sectionNumber: Int,
@@ -124,7 +126,8 @@ enum StartOfYearPreparation {
         today: CalendarDay,
         backUp: (Course, URL, BackupOccasion) async throws -> URL = { course, coursesDirectoryURL, occasion in
             return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
-        }
+        },
+        whenTheCopyIsSaved: () async -> Void = {}
     ) async -> Outcome {
         let folderPath: String = workspaceURL.path
         let scheduled: Date? = ScheduledDeploy.nextRun(
@@ -178,6 +181,7 @@ enum StartOfYearPreparation {
             noteNotDone("backupFailed", course: course, section: sectionNumber)
             return .refused(StartOfYearWording.backupFailed(course: course.displayCode))
         }
+        await whenTheCopyIsSaved()
 
         // 2a. The zip runs off the main actor (#351) and can take a minute:
         // the teacher can edit a page in Obsidian meanwhile. Planned again
