@@ -5020,7 +5020,7 @@ def _filled_in(template: str, values: dict) -> str:
 
 
 def announce_front_page_title_quoted(outcome: str | None, course: str, section_number: int,
-                                     page: str, printer=print) -> None:
+                                     page: str, printer=print, console: list | None = None) -> None:
     """
     Says what the title repair did (#584): a sentence for the teacher and, only
     when the teacher's own page was rewritten, one machine-readable line the
@@ -5029,12 +5029,17 @@ def announce_front_page_title_quoted(outcome: str | None, course: str, section_n
     console says why and nothing goes on the trail, as the date pass's linked
     and locked pages; when the rewrite was refused at the last step nothing is
     said at all, since the next build tries again.
+
+    `console` (a preview the app starts, #899 U4d-P1): the report's console
+    list. The "written" sentence goes there instead of to `printer`, since
+    the page lands only with the app's step; the machine line is printed.
     """
     values = {"course": course, "section": section_number}
     if outcome == "written":
         sentence = _build_repair_rule("frontPageTitleQuoted", "sentence",
                                       fallback=_FALLBACK_TITLE_QUOTED_SENTENCE)
-        printer(_filled_in(sentence, values))
+        sentence_printer = printer if console is None else console.append
+        sentence_printer(_filled_in(sentence, values))
         prefix = _build_repair_rule("marker", "prefix", fallback=_FALLBACK_REPAIRED_PREFIX)
         payload = {"course": course, "section": section_number,
                    "repair": "frontPageTitleQuoted", "page": page}
@@ -5074,7 +5079,8 @@ def copy_the_section_front_page(course_dir: Path, section_dir: Path, content_roo
     outcome = _quote_the_front_page_title(section_index, dest, frozen_course,
                                           page_changes=page_changes, course_dir=course_dir)
     announce_front_page_title_quoted(outcome, course_code, section_number,
-                                     _name_in_the_course(section_index))
+                                     _name_in_the_course(section_index),
+                                     console=report_console(page_changes))
     process_frontmatter(dest, section_number)
 
     # The landing title comes from the current settings, not from
@@ -5332,12 +5338,18 @@ def _name_in_the_course(source: Path) -> str:
     return name[:-3] if name.lower().endswith(".md") else name
 
 
-def announce_dated_pages(result: dict, course: str, section_number: int, printer=print) -> None:
+def announce_dated_pages(result: dict, course: str, section_number: int, printer=print,
+                         console: list | None = None) -> None:
     """
     Says what the date pass rewrote: one line for the teacher, and one
     machine-readable line the app records on its activity trail
     (`contracts/shared-rules.json` → `pagesDatedByTheBuild`) — the NAMES of
     the pages, never anything written on them.
+
+    `console` (a preview the app starts, #899 U4d-P1): the report's console
+    list. The "Gave" sentence goes there instead of to `printer`, since the
+    pages land only with the app's step; the machine line and the two "Left
+    the date" sentences are printed as without it.
     """
     left_linked = result.get("left_linked") or []
     if left_linked:
@@ -5354,7 +5366,8 @@ def announce_dated_pages(result: dict, course: str, section_number: int, printer
     rewritten = result.get("rewritten") or []
     if not rewritten:
         return
-    printer(f"📆 Gave {len(rewritten)} of your page(s) the date of the first class that links to them.")
+    sentence_printer = printer if console is None else console.append
+    sentence_printer(f"📆 Gave {len(rewritten)} of your page(s) the date of the first class that links to them.")
     try:
         prefix = contracts.section("shared-rules", "pagesDatedByTheBuild", "marker", "prefix")
     except Exception:
@@ -5531,8 +5544,8 @@ def _report_sentinel_note(file_path: Path, course_dir: Path, start: str, end: st
     U4d-5f): `from` (a UTF-8 byte offset), `remove` (a byte count) and
     `insert` (the text put there), which the app applies to the very bytes
     it compared. The splice is the one change between the bytes read and
-    the bytes the build leaves, so it carries the note, not the page, and a
-    long page fits the machine line. Nothing to change, nothing added. A
+    the bytes the build leaves, so it carries the note, not the page, and
+    the report stays small. Nothing to change, nothing added. A
     page that cannot be read is skipped with the same line the writing
     version prints."""
     if not file_path.exists():
@@ -5618,12 +5631,23 @@ def _pages_the_build_changes(report: dict) -> list:
     return pages
 
 
-def print_the_build_changes(report: dict, printer=print) -> None:
-    """Prints the one `PLANTOIR_PREFLIGHT_CHANGES:` line for a section build
-    that reports instead of writing (#899 U4d-4, U4d-5b1): the settings it
-    would have written and every page it would have changed, the preflight's
-    notes, the front page's title quotes and the dates together. Nothing to
-    change, no line."""
+def report_console(report: dict | None) -> list | None:
+    """The report's `console` list (#899 U4d-P1): the sentences a flagged
+    build says about pages in its report, in the order it would have printed
+    them, kept for the app to show once the step has landed. None without
+    the flag, so every sentence is printed as before."""
+    if report is None:
+        return None
+    return report.setdefault("console", [])
+
+
+def print_the_build_changes(report: dict, report_file, printer=print) -> None:
+    """Writes the whole report of a section build that reports instead of
+    writing (#899 U4d-4, U4d-5b1, U4d-P1) to `report_file`, and prints the one
+    short line naming it: the settings it would have written, every page it
+    would have changed (the preflight's notes, the front page's title quotes
+    and the dates together, however many), and its console sentences.
+    Nothing to change, no file and no line."""
     finished = {}
     if "config" in report:
         finished["config"] = report["config"]
@@ -5632,7 +5656,35 @@ def print_the_build_changes(report: dict, printer=print) -> None:
         finished["pages"] = pages
     if not finished:
         return
-    printer(preflight_changes_line(finished))
+    console = report.get("console")
+    if console:
+        finished["console"] = list(console)
+    write_the_build_changes(finished, report_file, printer)
+
+
+def write_the_build_changes(finished: dict, report_file, printer=print) -> None:
+    """Writes `finished` whole as JSON, UTF-8 bytes, at exactly `report_file`
+    (the app names it in the builds folder, outside the course), under a
+    temporary name beside it renamed onto it, then prints
+    `PLANTOIR_PREFLIGHT_CHANGES: {"sha256": <the file's SHA-256>}`, whose
+    length does not depend on the report (#899 U4d-P1). Binary mode, never
+    text mode, which translates line ends on Windows (#899 U4d-fixW). A file
+    that cannot be written gives no line, and the build goes on."""
+    target = Path(report_file)
+    temporary = target.with_name(f"{target.name}.tmp-{os.getpid()}")
+    data = json.dumps(finished, ensure_ascii=False).encode("utf-8")
+    try:
+        with open(temporary, "wb") as handle:
+            handle.write(data)
+        os.replace(temporary, target)
+    except OSError:
+        try:
+            temporary.unlink()
+        except OSError:
+            pass
+        return
+    digest = hashlib.sha256(data).hexdigest()
+    printer(machine_line.text(PREFLIGHT_CHANGES_MARKER, {"sha256": digest}))
 
 
 def _splice_between(read: bytes, written: bytes) -> dict:
@@ -8537,80 +8589,39 @@ PREFLIGHT_CHANGES_MARKER = "PLANTOIR_PREFLIGHT_CHANGES:"
 
 def preflight_the_build_settings(course_dir: Path, section_dir: Path, config_path: Path,
                                  settings: BuildSettings,
-                                 report_changes: bool = False) -> BuildSettings:
+                                 report_changes=None) -> BuildSettings:
     """Preflight that starts from the build's own reading rather than opening
     the file again, and returns the reading every later step uses (#999).
     A preflight that cannot run hands back the reading it was given.
 
-    With `report_changes` (`--report-preflight-changes`, #899 U4d-4) it
-    writes NOTHING inside the course: not course_config.json, not its
-    backup, not an excluded-folder note. It builds with exactly the settings
-    its write would have produced, and prints one line,
-    `PLANTOIR_PREFLIGHT_CHANGES: <json>`, a machine line the console never
-    shows, naming every change it would have made, for the app to make as
-    one step of its own (row 5). Each page is a splice of the bytes read
-    (U4d-5f), so a long page costs no more than its note. Its pages list is
-    shortened as `machineLineLength` says (`machine_line.listed`: the first
-    pages that fit, with `count` and `more`); a page left out still lacks
-    its note at the next preview, which reports it again. A page that could
-    not fit even alone is listed last, so it never holds back the pages after
-    it (U4d-5g). No change, no line. Without it every run is as before (Windows and a deploy's build
-    never pass it).
+    With `report_changes` a file (`--report-preflight-changes <file>`, #899
+    U4d-4, U4d-P1) it writes NOTHING inside the course: not
+    course_config.json, not its backup, not an excluded-folder note. It
+    builds with exactly the settings its write would have produced, writes
+    every change it would have made, whole, to that file, and prints one
+    short machine line naming the file's SHA-256, for the app to make the
+    changes as one step of its own (`print_the_build_changes`). Each page is
+    a splice of the bytes read (U4d-5f), so the file stays small. No change,
+    no file, no line. Without it every run is as before (Windows and a
+    deploy's build never pass it).
 
     `report_changes` may instead be the build's own report (a dict, #899
-    U4d-5b1): the preflight then fills it and prints nothing, and the build
-    prints the one line once, after its date pass, with the dates and the
+    U4d-5b1): the preflight then fills it and writes nothing, and the build
+    writes the report once, after its date pass, with the dates and the
     front page's title quotes in it (`print_the_build_changes`)."""
     handed_a_report = isinstance(report_changes, dict)
     if handed_a_report:
         report = report_changes
-    elif report_changes:
+    elif report_changes is not None:
         report = {}
     else:
         report = None
     after = _preflight(course_dir, section_dir, config_path, settings.file_bytes, 0, report)
     if report is not None and not handed_a_report:
-        print_the_build_changes(report)
+        print_the_build_changes(report, report_changes)
     if after is None:
         return settings
     return after
-
-
-def preflight_changes_line(report: dict, limit: int = None) -> str:
-    """The one machine line naming a preflight's changes: `config` whole,
-    `pages` shortened to the cap by `machine_line.listed` when there are any."""
-    base = {}
-    if "config" in report:
-        base["config"] = report["config"]
-    pages = report.get("pages")
-    if pages:
-        ordered = _pages_that_fit_first(base, pages, limit)
-        return machine_line.listed(PREFLIGHT_CHANGES_MARKER, base, "pages", ordered, limit)
-    return machine_line.text(PREFLIGHT_CHANGES_MARKER, base)
-
-
-def _pages_that_fit_first(base: dict, pages: list, limit: int = None) -> list:
-    """`pages` with every entry that could not fit the line even alone moved
-    to the end (#899 U4d-5g), so `machine_line.listed`, which keeps the first
-    entries that fit, counts it in `count` and `more` and never lets it hold
-    back the pages after it (since #899 U4d-fixW a splice carries only the
-    note, so only a page under a very long path). The rest keep their order."""
-    cap = machine_line.max_characters() if limit is None else limit
-    fitting = []
-    too_long = []
-    for page in pages:
-        alone = dict(base)
-        alone["pages"] = [page]
-        # A shortened line always carries `count` and `more`: measure with
-        # the largest values they can take, so a page that fits only without
-        # them is moved to the end too (#899 U4d-5g review, LOW 1).
-        alone["count"] = len(pages)
-        alone["more"] = len(pages) - 1
-        if len(machine_line.text(PREFLIGHT_CHANGES_MARKER, alone)) <= cap:
-            fitting.append(page)
-        else:
-            too_long.append(page)
-    return fitting + too_long
 
 
 def _preflight(course_dir: Path, section_dir: Path, config_path: Path,
@@ -8623,9 +8634,10 @@ def _preflight(course_dir: Path, section_dir: Path, config_path: Path,
     `report`: None writes as below. A dict (#899 U4d-4) writes nothing and
     instead fills it with every change the writes would have made: "config"
     (the read bytes' SHA-256 and each top-level member changed, before and
-    after) and "pages" (each index.md note change, by path inside the
-    course, with the read bytes' SHA-256 and the full text). Nothing is
-    written, so there is no compare-and-swap and no retry: it reads once.
+    after) and "pending" (each index.md note change, by path inside the
+    course, with the bytes read and the text the write would leave, made a
+    splice by `_pages_the_build_changes`). Nothing is written, so there is
+    no compare-and-swap and no retry: it reads once.
 
     It NEVER changes `hidden` (issue #265, 2026-09-24). It used to take a
     newly discovered folder OUT of `hidden` and write the list back — so a
@@ -11037,7 +11049,7 @@ def build_section_site(
     build_only: bool,       # NEW: if True, do a single static build; if False (default), preview (serve) without extra build
 
     port: int = 8081,
-    report_preflight_changes: bool = False,
+    report_preflight_changes: str | None = None,
 ):
     # A serving run claims its address before it builds anything, and stops
     # in words if another live preview holds it (#835). In the builder only:
@@ -11150,9 +11162,9 @@ def build_section_site(
 
     print("\n🔎 Preflight: discovering new shared and per-section items...")
     # One report for the whole section build (#899 U4d-5b1): the preflight's
-    # settings and notes, the front page's title quotes and the dates, printed
-    # once after the date pass.
-    page_changes = {} if report_preflight_changes else None
+    # settings and notes, the front page's title quotes and the dates, written
+    # whole to the file the app names, once after the date pass (U4d-P1).
+    page_changes = {} if report_preflight_changes is not None else None
     build_settings = preflight_the_build_settings(course_dir, section_dir, config_file, build_settings, report_changes=page_changes)
     config = build_settings.config
     # ========================================================================
@@ -11578,11 +11590,12 @@ def build_section_site(
     if dating["front_page"] is not None and not health_facts["front_page_unreadable"]:
         print(f"📆 The front page now carries the date of the class it shows ({dating['front_page']}).")
     print(f"📆 Dated {dating['site_pages']} page(s) from the first class that links to them.")
-    announce_dated_pages(dating, course_code, section_number)
-    # A preview the app starts wrote none of it: the one line naming every
-    # change, for the app to make as one step (#899 U4d-5b1).
+    announce_dated_pages(dating, course_code, section_number, console=report_console(page_changes))
+    # A preview the app starts wrote none of it: the whole report in its file
+    # and one line naming it, for the app to make as one step (#899 U4d-5b1,
+    # U4d-P1).
     if page_changes is not None:
-        print_the_build_changes(page_changes)
+        print_the_build_changes(page_changes, report_preflight_changes)
     # ===========================================================================
 
     # === #379: the links checklist ==============================================
@@ -11984,11 +11997,12 @@ def main():
     # NEW: default is preview; this flag switches to a plain static build
     parser.add_argument("--build-only", action="store_true", help="Build the static site only (no preview server)")
     parser.add_argument("--port", type=int, default=8081, help="Port for the preview server (default 8081)")
-    # #899 U4d-4: preflight writes nothing inside the course and prints one
-    # PLANTOIR_PREFLIGHT_CHANGES: line instead; the app makes the change as a
-    # step. Passed only by preview.sh when the Mac app asks for it.
-    parser.add_argument("--report-preflight-changes", action="store_true",
-                        help="Write no settings change or folder note; print what would change instead")
+    # #899 U4d-4, U4d-P1: the build writes nothing inside the course; it
+    # writes its whole report to FILE and prints one PLANTOIR_PREFLIGHT_CHANGES:
+    # line naming the file's SHA-256; the app makes the changes as a step.
+    # Passed only by preview.sh when the Mac app asks for it.
+    parser.add_argument("--report-preflight-changes", metavar="FILE", default=None,
+                        help="Write no settings change, folder note or date; write what would change to FILE instead")
     parser.add_argument("--host-os", choices=["windows","mac","linux","unknown"], default="unknown", help="Host OS passed by preview.sh/preview.ps1")
     args = parser.parse_args()
     _HOST_OS = getattr(args, 'host_os', 'unknown')

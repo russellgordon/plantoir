@@ -22,8 +22,8 @@
   {
     "row": 3,
     "file": "scripts/build_site.py",
-    "find": "    if report is not None and not handed_a_report:\n        print_the_build_changes(report)\n",
-    "replace": "    if report is not None:\n        print_the_build_changes(report)\n",
+    "find": "    if report is not None and not handed_a_report:\n        print_the_build_changes(report, report_changes)\n",
+    "replace": "    if report is not None:\n        print_the_build_changes(report, report_changes)\n",
     "classes": [
       "scripts/test_build_site_page_changes_report.py"
     ],
@@ -38,15 +38,5 @@
       "scripts/test_build_site_page_changes_report.py"
     ],
     "mustFail": "test_a_course_kept_for_reference_reports_nothing"
-  },
-  {
-    "row": 5,
-    "file": "scripts/build_site.py",
-    "find": "        alone[\"count\"] = len(pages)\n        alone[\"more\"] = len(pages) - 1\n",
-    "replace": "",
-    "classes": [
-      "scripts/test_build_site_preflight_report.py"
-    ],
-    "mustFail": "test_an_entry_that_fits_only_without_count_and_more_goes_to_the_end"
   }
 ]

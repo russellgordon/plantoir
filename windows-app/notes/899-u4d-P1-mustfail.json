@@ -1,0 +1,42 @@
+[
+  {
+    "row": 1,
+    "file": "scripts/build_site.py",
+    "find": "        finished[\"pages\"] = pages\n",
+    "replace": "        finished[\"pages\"] = pages[:20]\n",
+    "classes": [
+      "scripts/test_build_site_page_changes_report.py"
+    ],
+    "mustFail": "test_a_preview_reports_every_page_however_many"
+  },
+  {
+    "row": 2,
+    "file": "scripts/build_site.py",
+    "find": "    sentence_printer = printer if console is None else console.append\n    sentence_printer(f\"📆 Gave",
+    "replace": "    sentence_printer = printer\n    sentence_printer(f\"📆 Gave",
+    "classes": [
+      "scripts/test_build_site_page_changes_report.py"
+    ],
+    "mustFail": "test_the_dates_machine_line_is_as_today_under_the_flag"
+  },
+  {
+    "row": 3,
+    "file": "scripts/build_site.py",
+    "find": "    digest = hashlib.sha256(data).hexdigest()\n    printer(machine_line.text(PREFLIGHT_CHANGES_MARKER",
+    "replace": "    digest = hashlib.sha256(json.dumps({key: value for key, value in finished.items() if key != \"console\"}, ensure_ascii=False).encode(\"utf-8\")).hexdigest()\n    printer(machine_line.text(PREFLIGHT_CHANGES_MARKER",
+    "classes": [
+      "scripts/test_build_site_preflight_report.py"
+    ],
+    "mustFail": "test_the_file_holds_every_page_and_the_line_only_its_sha"
+  },
+  {
+    "row": 4,
+    "file": "scripts/build_site.py",
+    "find": "        with open(temporary, \"wb\") as handle:\n            handle.write(data)\n        os.replace(temporary, target)\n",
+    "replace": "        target.write_text(data.decode(\"utf-8\"), encoding=\"utf-8\")\n",
+    "classes": [
+      "scripts/test_build_site_preflight_report.py"
+    ],
+    "mustFail": "test_the_file_is_utf_8_bytes_written_under_a_temporary_name_and_renamed"
+  }
+]

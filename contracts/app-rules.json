@@ -2758,6 +2758,15 @@
         "why" : "The app leases the port, not the script — several previews run at once, one per section, and the app is the only thing that knows which are taken."
       },
       {
+        "flag" : "--report-preflight-changes <file>",
+        "meaning" : "Write nothing inside the course: not the settings, not a folder note, not a date or a title's quotes. Write the whole report of what the build would have changed to this file, then print one PLANTOIR_PREFLIGHT_CHANGES: line naming the file's SHA-256 (file-formats.json → sidebarHiding.buildKeepsHidden). Without a value it is refused: \"❌ --report-preflight-changes requires a value\", exit 1.",
+        "usedFor" : [
+          "a section window's own Preview",
+          "the assistant's rebuild"
+        ],
+        "why" : "The app makes the build's changes as one step a teacher can undo, so the build must report them rather than write them. The report is written whole to a file in the builds folder, which the container sees at the same path, because a console line is capped (machineLineLength) and about twenty dated pages filled it (#899 U4d)."
+      },
+      {
         "flag" : "--stop",
         "meaning" : "Kill this section's container-side processes and exit. Start nothing.",
         "usedFor" : [

@@ -452,7 +452,9 @@ class BuildPageChangesReportTests(unittest.TestCase):
             write_exactly(course / folder / "index.md", f"---\ntitle: {folder}\n---\nOld notes.\n")
             excluded.append(folder)
         settings = dict(CONFIG)
-        settings.update({"shared_folders": ["Unit 1"], "shared_files": [], "per_section_folders": ["Unit 1", "All Classes"],
+        # "Unit 1" is on disk at the top level and not yet listed: the
+        # preflight finds it, so the report carries the settings too.
+        settings.update({"shared_folders": [], "shared_files": [], "per_section_folders": ["Unit 1", "All Classes"],
                          "per_section_files": [], "expandable": [],
                          "excluded_items": {"shared": excluded, "per_section": []}})
         write_exactly(course / "course_config.json", json.dumps(settings, indent=2))

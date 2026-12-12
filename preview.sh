@@ -181,7 +181,7 @@ fi
 INCLUDE_SOCIAL=""
 FORCE_NPM_INSTALL=""
 FULL_REBUILD=""
-REPORT_PREFLIGHT_CHANGES=""
+REPORT_PREFLIGHT_ARGS=()
 BUILD_ONLY=""   # NEW: replaces --no-preview
 FOR_DEPLOY=""   # #729: --for-deploy, a name in the process table only
 
@@ -268,8 +268,14 @@ while [[ "$#" -gt 0 ]]; do
     --full-rebuild)
       FULL_REBUILD="--full-rebuild"
       ;;
+    # Takes the file the build writes its whole report to (#899 U4d-P1),
+    # as --port takes its value: one `shift` here, the loop's own below.
+    # Two words in an array, since the path holds a space ("Application
+    # Support"); contracts/app-rules.json -> launcherFlags.preview.
     --report-preflight-changes)
-      REPORT_PREFLIGHT_CHANGES="--report-preflight-changes"
+      if [[ $# -lt 2 ]]; then echo "❌ --report-preflight-changes requires a value"; exit 1; fi
+      REPORT_PREFLIGHT_ARGS=("--report-preflight-changes" "$2")
+      shift
       ;;
     --non-interactive)
       # No `shift` here: the loop shifts once at the bottom for every case.
@@ -4054,7 +4060,7 @@ docker exec $_EXEC_TTY "$CONTAINER_NAME" python3 $_PY_UNBUFFERED /opt/scripts/bu
   $INCLUDE_SOCIAL \
   $FORCE_NPM_INSTALL \
   $FULL_REBUILD \
-  $REPORT_PREFLIGHT_CHANGES \
+  ${REPORT_PREFLIGHT_ARGS[@]+"${REPORT_PREFLIGHT_ARGS[@]}"} \
   --port "$PREVIEW_PORT" \
   $MODE_FLAG || _build_rc=$?
 # 75: build_site.py stopped a serving run before it built anything, because

@@ -442,7 +442,7 @@ class PreflightReportTests(unittest.TestCase):
         pending = {}
         for number in range(1, count + 1):
             read = f"---\ntitle: Caf\u00e9 {number}\n---\nBody.\n".encode("utf-8")
-            text = f"---\ntitle: Caf\u00e9 {number}\n---\n> [!NOTE]\n> Not on the website.\n\nBody.\n"
+            text = f"---\ntitle: Caf\u00e9 {number}\n---\n> [!NOTE]\n> Caf\u00e9 is not on the website.\n\nBody.\n"
             pending[f"Folder {number}/index.md"] = {"read": read, "text": text}
         return {"config": {"readSha": "b" * 64, "members": {"expandable": {"before": [], "after": ["Folder 1"]}}},
                 "pending": pending,
