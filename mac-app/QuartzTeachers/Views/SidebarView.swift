@@ -178,7 +178,8 @@ struct SidebarView: View {
                                 course: course,
                                 isBeingRenamed: renamingCourseCode == course.code,
                                 isBeingCopied: workspace.isBeingCopied(course.code),
-                                isRenamingAFolder: workspace.isRenamingAFolder(course.code)
+                                isRenamingAFolder: workspace.isRenamingAFolder(course.code),
+                                renamingTo: workspace.courseRenameTarget(course.code)
                             )
                                 .tag(SidebarSelection.course(course.code))
                                 .accessibilityIdentifier("sidebar-\(course.code)")
@@ -2582,11 +2583,33 @@ struct CourseRowLabel: View {
     /// What the row's small spinner says the course is busy with, or nil
     /// when it shows none: a copy being zipped first, then a rename.
     var workUnderWay: String? {
-        return CourseRowLabel.workUnderWay(isBeingCopied: isBeingCopied, isRenamingAFolder: isRenamingAFolder)
+        return CourseRowLabel.workUnderWay(
+            isBeingCopied: isBeingCopied, isRenamingAFolder: isRenamingAFolder, isRenamingTheCourse: renamingTo != nil
+        )
     }
 
     var body: some View {
-        if isBeingRenamed {
+        if let renamingTo {
+            // After Return, until the course appears under its new code
+            // (#899 pm-5, Russell's ruling): the code typed stays, greyed
+            // because nothing more can be typed, with the small wheel after
+            // it. The HIG's Progress indicators page: spinners are "good for
+            // communicating progress within a small area, such as within a
+            // text field or next to a specific control", and "Keep progress
+            // indicators moving". The line returns to normal on the
+            // rename's own answer, never after a time.
+            HStack(spacing: 6) {
+                CourseCodeLabel(code: renamingTo)
+                    .foregroundStyle(.secondary)
+                if let workUnderWay {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel(workUnderWay)
+                        .help(workUnderWay)
+                        .accessibilityIdentifier("courseBeingRenamed-\(course.code)")
+                }
+            }
+        } else if isBeingRenamed {
             CourseCodeField(course: course)
         } else {
             // `displayCode`, not `code`: decision (h) — a teacher reads
@@ -2622,6 +2645,9 @@ struct CourseRowLabel: View {
     static func workUnderWay(isBeingCopied: Bool, isRenamingAFolder: Bool, isRenamingTheCourse: Bool = false) -> String? {
         if isBeingCopied {
             return "Saving a copy"
+        }
+        if isRenamingTheCourse {
+            return "Renaming the course"
         }
         if isRenamingAFolder {
             return "Renaming a folder"
@@ -2802,6 +2828,12 @@ struct CourseCodeField: View {
         // itself clears that, and focus leaves immediately afterwards, so
         // without this check a successful rename would ask for a second one.
         if workspace.renamingCourseCode != course.code {
+            return
+        }
+        // The rename this field handed on has begun (#899 pm-5): the field
+        // goes because the line now shows the rename under way, not because
+        // the teacher clicked away.
+        if workspace.courseRenameTarget(course.code) != nil {
             return
         }
         if problem != nil {

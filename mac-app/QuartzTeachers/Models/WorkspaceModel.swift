@@ -2535,6 +2535,16 @@ class WorkspaceModel {
         return CourseActivity.courseIsRenamingAFolder(folderPath: workspacePath, courseCode: courseCode)
     }
 
+    /// The code a course is being renamed to, while its Rename Course is
+    /// under way in any window (#899 pm-5), or nil: its sidebar line shows
+    /// that code, greyed, with the small wheel after it.
+    func courseRenameTarget(_ courseCode: String) -> String? {
+        guard let workspacePath = workspaceURL?.path else {
+            return nil
+        }
+        return CourseActivity.courseRenameTarget(folderPath: workspacePath, courseCode: courseCode)
+    }
+
     /// Saves a copy of a whole course, then reloads so the Backups group
     /// shows it — opened, so the new row is visible feedback.
     ///
@@ -2769,8 +2779,9 @@ class WorkspaceModel {
             }
         }
 
-        performRename(course, to: requestedCode)
-        return nil
+        return Task {
+            await performRename(course, to: requestedCode)
+        }
     }
 
     /// Why what has been typed into a course's rename field cannot be used,
@@ -2828,7 +2839,7 @@ class WorkspaceModel {
             openVaultPaths: request.openVaultPaths,
             calls: calls
         ) {
-            performRename(request.course, to: request.requestedCode)
+            await performRename(request.course, to: request.requestedCode)
             return renameProblem == nil && coursesDirectoryURL != nil
         }
     }
@@ -2916,11 +2927,16 @@ class WorkspaceModel {
         calls.reopen(others + moved)
     }
 
-    /// The rename itself, once nothing is in the way.
-    private func performRename(_ course: Course, to requestedCode: String) {
+    /// The rename itself, once nothing is in the way. Awaited, never held
+    /// on the main actor (#899 pm-5): the field gives way in the same turn
+    /// as `CourseRenamer.rename` claims the course, so the line goes from
+    /// the field straight to the typed code with its wheel, and back to the
+    /// course under its new code on the rename's own answer.
+    private func performRename(_ course: Course, to requestedCode: String) async {
         guard let coursesDirectoryURL else {
             return
         }
+        renamingCourseCode = nil
 
         var existingCodes: [String] = []
         for existingCourse in courses {
@@ -2929,7 +2945,7 @@ class WorkspaceModel {
 
         let previousCode: String = course.code
         do {
-            let outcome: CourseRenamer.Outcome = try CourseRenamer.rename(
+            let outcome: CourseRenamer.Outcome = try await CourseRenamer.rename(
                 course,
                 to: requestedCode,
                 coursesDirectoryURL: coursesDirectoryURL,
