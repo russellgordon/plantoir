@@ -315,7 +315,8 @@ nonisolated enum UndoCheck {
                     }
                 }
                 let state: UndoOpState = UndoCheck.wholeState(
-                    of: op, root: root, places: places, overridingTo: overridingTo, overridingFrom: overridingFrom
+                    of: op, root: root, places: places, overridingTo: overridingTo, overridingFrom: overridingFrom,
+                    journal: journal
                 )
                 let verdict: UndoCheckVerdict = UndoCheck.verdict(for: state, direction: direction)
                 if verdict == .alreadyBack || verdict == .alreadyRedone {
@@ -650,7 +651,9 @@ nonisolated enum UndoCheck {
                 contents[file.path] = data
             }
             if !makes {
-                return UndoSwapTarget(url: url, relativePath: path, change: .takeTree(listingSha: listingSha, rule: rule))
+                // Judged by what it was made with (#899 U4c-8a).
+                let made: UndoMadeTree = UndoMadeTree.picking(listing, from: contents)
+                return UndoSwapTarget(url: url, relativePath: path, change: .takeTree(listingSha: listingSha, rule: rule, made: made))
             }
             return UndoSwapTarget(url: url, relativePath: path, change: .makeTree(listing, contents: contents))
         case .external:
@@ -781,7 +784,10 @@ nonisolated enum UndoSwapChange: Equatable, Sendable {
     /// A folder whose listing must still be this taken out: renamed aside
     /// under a staged name (its content is in the list), removed once every
     /// change has gone in. `rule` is how its listing is read (#899 U4c-5).
-    case takeTree(listingSha: String, rule: UndoTreeListing.Rule)
+    /// `made`, when given, is what it was made with: the folder must still
+    /// be as made by `UndoTreeListing.isAsMade` (#899 U4c-8a); without it,
+    /// its listing must hash to `listingSha`.
+    case takeTree(listingSha: String, rule: UndoTreeListing.Rule, made: UndoMadeTree? = nil)
     /// A folder already made on disk under a staged name (#899 U4c-1: a
     /// course setup.sh has just built) renamed from `from` onto its free
     /// place, one rename that never replaces, while its listing still
@@ -1294,7 +1300,7 @@ nonisolated enum UndoSwap {
                         }
                     }
                 }
-            case .takeTree(let listingSha, let rule):
+            case .takeTree(let listingSha, let rule, let made):
                 // Renamed aside FIRST, then its listing checked where nobody
                 // else writes into it: a file added while the folder was
                 // being walked can no longer go aside unseen and be deleted
@@ -1308,12 +1314,12 @@ nonisolated enum UndoSwap {
                     return refusedAfterSwapping(.couldNotWrite(path: target.relativePath))
                 }
                 if !UndoSwap.renameExclusively(target.url, onto: asideURL) {
-                    if UndoTreeReading.read(at: target.url, rule: rule).listingSha != listingSha {
+                    if !UndoCheck.isStillToTakeOut(at: target.url, listingSha: listingSha, rule: rule, made: made) {
                         refusal = .changedSince(firstPath: target.relativePath, others: 0)
                     } else {
                         refusal = .fileIsInUse(path: target.relativePath)
                     }
-                } else if UndoTreeReading.read(at: asideURL, rule: rule).listingSha != listingSha {
+                } else if !UndoCheck.isStillToTakeOut(at: asideURL, listingSha: listingSha, rule: rule, made: made) {
                     // Put back as it is: a change since. If its place was taken
                     // in that instant it stays aside, hidden and whole, never
                     // deleted, and the refusal is cannotTellNow, which never

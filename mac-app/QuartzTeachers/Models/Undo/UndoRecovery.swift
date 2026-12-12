@@ -787,7 +787,7 @@ nonisolated enum UndoRecovery {
                 if carryingMoves.contains(op) {
                     states[place] = UndoRecovery.carryingMoveState(op, of: step, carriers: carriers, root: root, places: places, journal: journal)
                 } else {
-                    states[place] = UndoCheck.wholeState(of: op, root: root, places: places)
+                    states[place] = UndoCheck.wholeState(of: op, root: root, places: places, journal: journal)
                 }
                 continue
             }
