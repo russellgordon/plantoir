@@ -586,7 +586,7 @@ public class CourseBackupTests
             string coursesDir = Path.Combine(root, "courses");
             var course = MakeCourse(coursesDir, "ICS3U");
             string zipPath = CourseArchiver.BackUpCourse(course, coursesDir, new BackupOccasion.Assistant(2));
-            Assert.Contains("_assistant-section2.zip", zipPath);
+            Assert.Contains("_assistant-section2_shared-media.zip", zipPath);   // small since #912 W13a
 
             var backup = BackupItem.From(zipPath, "ICS3U")!;
             Assert.NotNull(backup);

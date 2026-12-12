@@ -137,10 +137,8 @@ public sealed class SmallBackupSentenceTests : IDisposable
             {
                 BackUpACourse = (course, coursesDirectory, occasion) =>
                 {
-                    string made = CourseArchiver.BackUpCourse(course, coursesDirectory, occasion);
-                    smallPath = Path.Combine(Path.GetDirectoryName(made)!,
-                        Path.GetFileNameWithoutExtension(made) + "_shared-media.zip");
-                    File.Move(made, smallPath);
+                    // The assistant's copy is a small backup since #912 W13a: the door's own.
+                    smallPath = CourseArchiver.BackUpCourse(course, coursesDirectory, occasion);
                     return smallPath;
                 },
             };

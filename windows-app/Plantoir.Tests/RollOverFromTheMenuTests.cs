@@ -272,7 +272,7 @@ public sealed class RollOverFromTheMenuTests : IDisposable
     private string[] MenuCopies()
     {
         string backups = Path.Combine(_folder, "courses", "_backups", "ICS3U");
-        return Directory.Exists(backups) ? Directory.GetFiles(backups, "*_menu-section1.zip") : Array.Empty<string>();
+        return Directory.Exists(backups) ? Directory.GetFiles(backups, "*_menu-section1_shared-media.zip") : Array.Empty<string>();
     }
 
     private void Configure(string target)

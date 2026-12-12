@@ -90,7 +90,7 @@ public sealed class BackupDoorTests : IDisposable
             string name = Path.GetFileName(made);
             names.Add(name);
 
-            Assert.Matches("^ICS3U_backup_" + ending, name);
+            Assert.Matches(@"^ICS3U_backup_\d{4}-\d{2}-\d{2}_" + ending, name);
             List<string> entries = EntriesOf(made);
             foreach (string entry in entries)
             {
