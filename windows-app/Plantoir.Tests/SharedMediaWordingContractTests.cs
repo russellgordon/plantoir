@@ -74,6 +74,29 @@ public sealed class SharedMediaWordingContractTests
         Assert.True(faults.Count == 0, string.Join("\n", faults));
     }
 
+    /// <summary>
+    /// "Could not be read" says what to do next (#912 pm-1; the mac's
+    /// <c>testCouldNotBeReadGivesTheReasonThenTheNextStep</c>): the reason as before, a blank
+    /// line, then the next step naming the same path, byte for byte.
+    /// </summary>
+    [Fact]
+    public void CouldNotBeReadGivesTheReasonThenTheNextStep()
+    {
+        const string expectedTemplate =
+            "\"{PATH}\" could not be read, so no backup was saved.\n\n"
+            + "Wait for the working folder to finish syncing, then try again. "
+            + "If it happens again, open \"{PATH}\" to check that the file is not damaged.";
+        Assert.Equal(expectedTemplate, Wording["mediaUnreadable"]!.GetValue<string>());
+        Assert.Equal(expectedTemplate, SharedMediaWording.MediaUnreadable);
+
+        string sentence = SharedMediaProblem.MediaUnreadable(PathSample).Message;
+        string quotedPath = "\"" + PathSample + "\"";
+        Assert.Equal(2, sentence.Split(quotedPath).Length - 1);
+        Assert.Equal(2, sentence.Split('\n').Length - 1);
+        Assert.Equal(1, sentence.Split("\n\n").Length - 1);
+        Assert.StartsWith(quotedPath + " could not be read, so no backup was saved.\n\nWait", sentence, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void EveryProblemsSentenceIsItsTemplateFilled()
     {
