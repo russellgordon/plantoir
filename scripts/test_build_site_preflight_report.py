@@ -2,12 +2,14 @@
 """
 #899 U4d-4: a preview build reports its settings changes and writes none.
 
-With `--report-preflight-changes`, the build's preflight writes nothing
-inside the course (not course_config.json, not its backup, not an
+With `--report-preflight-changes <file>`, the build's preflight writes
+nothing inside the course (not course_config.json, not its backup, not an
 excluded-folder note in an index.md), builds with exactly the settings its
-write would have produced, and prints ONE line,
-`PLANTOIR_PREFLIGHT_CHANGES: <json>`, shortened by `machine_line.listed`, naming every change it would have made.
-No change, no line. Without the flag every run is as before.
+write would have produced, writes its whole report (every change it would
+have made, nothing left out) as one JSON file at exactly `<file>`, and
+prints ONE short line, `PLANTOIR_PREFLIGHT_CHANGES: {"sha256": <hex>}`,
+whose length does not depend on the report (#899 U4d-P1). No change, no
+file, no line. Without the flag every run is as before.
 
 Runs preflight directly, as test_preflight_exclusions.py does: no container.
 """
@@ -15,6 +17,7 @@ import contextlib
 import hashlib
 import io
 import json
+import os
 import re
 import shutil
 import sys
@@ -68,9 +71,13 @@ class PreflightReportTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.base = Path(self.temp_dir.name)
+        # The builds folder the app names the report in: outside the course
+        # and outside `base`, whose files several tests hold unchanged.
+        self.builds_dir = tempfile.TemporaryDirectory()
 
     def tearDown(self):
         self.temp_dir.cleanup()
+        self.builds_dir.cleanup()
 
     # -- helpers --------------------------------------------------------------
 
@@ -86,16 +93,22 @@ class PreflightReportTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(text.encode("utf-8"))
 
-    def run_preflight(self, course: Path, report: bool):
+    def report_file(self) -> Path:
+        """Where the app names the report: a builds folder outside the course."""
+        return Path(self.builds_dir.name) / "preview-report.json"
+
+    def run_preflight(self, course: Path, report: bool, report_file: Path = None):
         """Runs the build's preflight; returns (settings it goes on with,
         everything it printed)."""
         config = course / "course_config.json"
         settings = build_site.BuildSettings.read_from(config)
         printed = io.StringIO()
+        if report and report_file is None:
+            report_file = self.report_file()
         with contextlib.redirect_stdout(printed):
             if report:
                 after = build_site.preflight_the_build_settings(
-                    course, course / "section1", config, settings, report_changes=True)
+                    course, course / "section1", config, settings, report_changes=report_file)
             else:
                 after = build_site.preflight_the_build_settings(
                     course, course / "section1", config, settings)
@@ -108,11 +121,18 @@ class PreflightReportTests(unittest.TestCase):
                 lines.append(line)
         return lines
 
-    def the_report(self, printed: str) -> dict:
+    def the_report(self, printed: str, report_file: Path = None) -> dict:
+        """The one line's file, read whole: the line names the file's SHA-256."""
         lines = self.report_lines(printed)
         self.assertEqual(len(lines), 1, printed)
         self.assertTrue(lines[0].startswith(MARKER + " "), lines[0])
-        return json.loads(lines[0][len(MARKER) + 1:])
+        line = json.loads(lines[0][len(MARKER) + 1:])
+        self.assertEqual(sorted(line), ["sha256"], lines[0])
+        if report_file is None:
+            report_file = self.report_file()
+        data = report_file.read_bytes()
+        self.assertEqual(line["sha256"], hashlib.sha256(data).hexdigest(), "the line names the file's bytes")
+        return json.loads(data.decode("utf-8"))
 
     def a_course_missing_a_folder(self, name: str) -> Path:
         course = self.make_course(name, {
@@ -268,7 +288,7 @@ class PreflightReportTests(unittest.TestCase):
         _, printed = self.run_preflight(course, report=True)
         self.assertEqual(every_file(course), before, "a reporting preflight wrote inside the course")
         report = self.the_report(printed)
-        self.assertNotIn("more", report, "a page was left out of the line")
+        self.assertNotIn("more", report, "a page was left out of the report")
         found = {}
         for page in report["pages"]:
             found[page["path"]] = page
@@ -385,11 +405,13 @@ class PreflightReportTests(unittest.TestCase):
             build_site.preflight_the_build_settings(
                 course, course / "section1", course / "course_config.json",
                 build_site.BuildSettings.read_from(course / "course_config.json"))
-        before = every_file(self.base)
 
-        settings, printed = self.run_preflight(course, report=True)
+        report_file = self.report_file()
+        before = every_file(self.base)
+        settings, printed = self.run_preflight(course, report=True, report_file=report_file)
 
         self.assertEqual(self.report_lines(printed), [], printed)
+        self.assertFalse(report_file.exists(), "no change, but a report file was written")
         self.assertEqual(every_file(self.base), before)
         self.assertEqual(settings.file_bytes, (course / "course_config.json").read_bytes())
 
@@ -401,145 +423,149 @@ class PreflightReportTests(unittest.TestCase):
 
         settings, printed = self.run_preflight(course, report=True)
 
+        report = self.the_report(printed)
         lines = self.report_lines(printed)
-        self.assertEqual(len(lines), 1)
-        payload = lines[0][len(MARKER) + 1:]
-        report = json.loads(payload)
-        self.assertEqual(lines[0], machine_line.text(MARKER, report), "machine_line's one form")
+        self.assertEqual(lines[0], machine_line.text(MARKER, {"sha256": hashlib.sha256(
+            self.report_file().read_bytes()).hexdigest()}), "machine_line's one form")
         self.assertRegex(MARKER, r"^PLANTOIR_[A-Z_]+:$", "a machine line the console never shows")
         members = report["config"]["members"]
         self.assertEqual(sorted(members), ["expandable", "shared_files", "shared_folders"])
         for key, change in members.items():
             self.assertEqual(change["after"], settings.config[key], key)
 
-    def test_a_report_too_long_for_the_cap_keeps_the_first_pages_that_fit(self):
-        pages = []
-        for number in range(1, 41):
-            pages.append({"path": f"Folder {number}/index.md", "readSha": "a" * 64,
-                          "from": 27, "remove": 0, "insert": "> [!NOTE]\n> " + "x" * 300 + "\n\n"})
-        report = {"config": {"readSha": "b" * 64, "members": {"expandable": {"before": [], "after": ["Folder 1"]}}},
-                  "pages": pages}
-        limit = 4000
-        line = build_site.preflight_changes_line(report, limit)
-        self.assertLessEqual(len(line), limit)
-        payload = json.loads(line[len(MARKER) + 1:])
-        kept = len(payload["pages"])
-        self.assertGreater(kept, 0)
-        self.assertLess(kept, 40)
-        self.assertEqual(payload["pages"], pages[:kept], "the FIRST pages are kept")
-        self.assertEqual(payload["count"], 40)
-        self.assertEqual(payload["more"], 40 - kept)
-        self.assertEqual(payload["config"], report["config"], "the settings are carried whole")
-        short = build_site.preflight_changes_line({"pages": pages[:2]}, limit)
-        self.assertNotIn("count", json.loads(short[len(MARKER) + 1:]), "a line that fits is whole")
+    # -- 5b: the whole report goes to the file; the line stays short (#899 U4d-P1)
 
-    def test_a_page_too_long_to_carry_never_holds_back_the_pages_after_it(self):
-        # A page's splice carries only the note (#899 U4d-fixW), so here the
-        # long entry is a note put into a folder with a very long name, and
-        # the cap is set just below that entry alone. The short entries are
-        # notes taken out (an empty insert), which fit together under it.
-        start, end, body = build_site._get_excluded_note_config()
-        # About 100 characters: long enough to stand out from the short
-        # entries, short enough that the page's path under a Windows temporary
-        # folder stays well under 240 characters (no long-path setting needed).
-        long_name = "Long " + "unit name " * 9 + "end"
-        # Shared folders are reported before section folders, so the long page
-        # (shared) is listed first and the short ones (in section1) after it.
-        course = self.make_course("long-name", {
-            "course_code": "ICS3U", "section_numbers": [1], "shared_folders": [],
-            "shared_files": [], "per_section_folders": ["B", "C", "D"], "per_section_files": [],
-            "expandable": ["B", "C", "D"],
-            "excluded_items": {"shared": [long_name], "per_section": []},
-        })
-        self.put(course, f"{long_name}/index.md", "---\ntitle: Unit\n---\nLesson notes.\n")
-        short_folders = []
-        for name in ["B", "C", "D"]:
-            self.put(course, f"section1/{name}/index.md", f"{start}\n{body}\n{end}\n{name}.\n")
-            short_folders.append(f"section1/{name}")
-        expected = self.written_texts(course, short_folders)
+    def a_report_of(self, count: int) -> dict:
+        """A build's report as the build fills it: `count` pages, each read
+        as one text and left as another, the settings, and one console
+        sentence."""
+        pending = {}
+        for number in range(1, count + 1):
+            read = f"---\ntitle: Caf\u00e9 {number}\n---\nBody.\n".encode("utf-8")
+            text = f"---\ntitle: Caf\u00e9 {number}\n---\n> [!NOTE]\n> Not on the website.\n\nBody.\n"
+            pending[f"Folder {number}/index.md"] = {"read": read, "text": text}
+        return {"config": {"readSha": "b" * 64, "members": {"expandable": {"before": [], "after": ["Folder 1"]}}},
+                "pending": pending,
+                "console": ["\U0001f4c6 Gave 3 of your page(s) the date of the first class that links to them."]}
 
-        _, printed = self.run_preflight(course, report=True)
-        whole = self.the_report(printed)
-        self.assertNotIn("more", whole)
-        long_entry = whole["pages"][0]
-        self.assertEqual(long_entry["path"], f"{long_name}/index.md")
-        base = {}
-        if "config" in whole:
-            base["config"] = whole["config"]
-        alone = dict(base)
-        alone["pages"] = [long_entry]
-        cap = len(build_site.machine_line.text(MARKER, alone)) - 1
-        shorts = dict(base)
-        shorts["pages"] = whole["pages"][1:]
-        shorts["count"] = 4
-        shorts["more"] = 1
-        self.assertLess(len(build_site.machine_line.text(MARKER, shorts)), cap,
-                        "the test's short pages must fit together under the cap")
+    def write_report(self, report: dict, report_file: Path):
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            build_site.print_the_build_changes(report, report_file)
+        return printed.getvalue()
 
-        with mock.patch.object(build_site.machine_line, "max_characters", lambda: cap):
-            _, printed = self.run_preflight(course, report=True)
-        report = self.the_report(printed)
-        carried = {}
-        for page in report["pages"]:
-            carried[page["path"]] = page
-        self.assertEqual(sorted(carried), sorted(expected), "the short pages after it are carried")
-        self.assertEqual(report["count"], 4)
-        self.assertEqual(report["more"], 1, "the long page is counted, not carried")
-        for relative, written in expected.items():
-            read = (course / relative).read_bytes()
-            self.assertEqual(spliced(read, carried[relative]), written, relative)
+    def test_the_file_holds_every_page_and_the_line_only_its_sha(self):
+        lengths = []
+        for count in (1, 72):
+            report_file = self.base / "builds" / f"report-{count}.json"
+            report_file.parent.mkdir(exist_ok=True)
+            printed = self.write_report(self.a_report_of(count), report_file)
+            lines = self.report_lines(printed)
+            self.assertEqual(len(lines), 1, printed)
+            self.assertEqual(printed, lines[0] + "\n", "the line is all that is printed")
+            data = report_file.read_bytes()
+            digest = hashlib.sha256(data).hexdigest()
+            self.assertEqual(lines[0], machine_line.text(MARKER, {"sha256": digest}))
+            self.assertEqual(lines[0], MARKER + " " + json.dumps({"sha256": digest}))
+            whole = json.loads(data.decode("utf-8"))
+            self.assertEqual(len(whole["pages"]), count, "every page is in the file")
+            self.assertEqual(whole["config"]["readSha"], "b" * 64)
+            self.assertEqual(whole["console"], self.a_report_of(count)["console"])
+            for word in ("count", "more"):
+                self.assertNotIn(word, whole)
+                self.assertNotIn(word, lines[0])
+            for number in range(1, count + 1):
+                self.assertEqual(whole["pages"][number - 1]["path"], f"Folder {number}/index.md", "in order")
+            lengths.append(len(lines[0]))
+        self.assertEqual(lengths[0], lengths[1], "the line's length does not depend on the report")
 
-    def test_an_entry_that_alone_cannot_fit_goes_to_the_end_of_the_list(self):
-        short_pages = []
-        for number in range(1, 4):
-            short_pages.append({"path": f"Folder {number}/index.md", "readSha": "a" * 64,
-                                "from": 0, "remove": 0, "insert": "note"})
-        too_long = {"path": "Long/index.md", "readSha": "c" * 64,
-                    "from": 0, "remove": 9000, "insert": "y" * 9000}
-        limit = 4000
-        line = build_site.preflight_changes_line({"pages": [too_long] + short_pages}, limit)
-        self.assertLessEqual(len(line), limit)
-        payload = json.loads(line[len(MARKER) + 1:])
-        self.assertEqual(payload["pages"], short_pages)
-        self.assertEqual(payload["count"], 4)
-        self.assertEqual(payload["more"], 1)
+    def test_the_file_is_utf_8_bytes_written_under_a_temporary_name_and_renamed(self):
+        report_file = self.base / "builds" / "report.json"
+        report_file.parent.mkdir()
+        renames = []
+        original_replace = build_site.os.replace
+        original_write_text = Path.write_text
 
-    def test_an_entry_that_fits_only_without_count_and_more_goes_to_the_end(self):
-        # The 5g review's LOW 1: a page whose own line is exactly the cap
-        # without `count` and `more` cannot be carried in a shortened line,
-        # which always holds them; it must not hold back the pages after it.
-        limit = 4000
-        edge = {"path": "Edge/index.md", "readSha": "d" * 64, "from": 0, "remove": 0, "insert": ""}
-        bare = len(machine_line.text(MARKER, {"pages": [edge]}))
-        edge["insert"] = "y" * (limit - bare)
-        self.assertEqual(len(machine_line.text(MARKER, {"pages": [edge]})), limit)
-        short_pages = []
-        for number in range(1, 4):
-            short_pages.append({"path": f"Folder {number}/index.md", "readSha": "a" * 64,
-                                "from": 0, "remove": 0, "insert": "note"})
-        too_long = {"path": "Long/index.md", "readSha": "c" * 64,
-                    "from": 0, "remove": 9000, "insert": "y" * 9000}
-        line = build_site.preflight_changes_line({"pages": [edge] + short_pages + [too_long]}, limit)
-        self.assertLessEqual(len(line), limit)
-        payload = json.loads(line[len(MARKER) + 1:])
-        self.assertEqual(payload["pages"], short_pages, "the short pages are carried")
-        self.assertEqual(payload["count"], 5)
-        self.assertEqual(payload["more"], 2)
+        def replace_and_record(source, target):
+            renames.append((Path(source).name, Path(target)))
+            return original_replace(source, target)
+
+        def write_text_as_windows_does(path, text, *arguments, **keywords):
+            return original_write_text(path, text.replace("\n", "\r\n"), *arguments, **keywords)
+
+        report = self.a_report_of(2)
+        with mock.patch.object(build_site.os, "replace", replace_and_record), \
+                mock.patch.object(Path, "write_text", write_text_as_windows_does):
+            self.write_report(report, report_file)
+        self.assertEqual(renames, [(f"report.json.tmp-{os.getpid()}", report_file)])
+        whole = json.loads(report_file.read_bytes().decode("utf-8"))
+        self.assertEqual(report_file.read_bytes(), json.dumps(whole, ensure_ascii=False).encode("utf-8"),
+                         "the file is json.dumps(ensure_ascii=False) as UTF-8 bytes, line ends untouched")
+        self.assertIn("\u00e9", report_file.read_bytes().decode("utf-8"))
+        self.assertEqual(sorted(path.name for path in report_file.parent.iterdir()), ["report.json"])
+
+    def test_a_file_that_cannot_be_written_gives_no_line_and_the_build_goes_on(self):
+        course = self.a_course_missing_a_folder("unwritable")
+        missing = self.base / "no such folder" / "report.json"
+        settings, printed = self.run_preflight(course, report=True, report_file=missing)
+        self.assertEqual(self.report_lines(printed), [], printed)
+        self.assertFalse(missing.parent.exists())
+        self.assertIn("Concepts", settings.config["shared_folders"], "the build goes on with its settings")
+
+        builds = self.base / "builds"
+        builds.mkdir()
+        a_folder = builds / "report.json"
+        a_folder.mkdir()
+        printed = self.write_report(self.a_report_of(3), a_folder)
+        self.assertEqual(self.report_lines(printed), [], printed)
+        self.assertEqual(printed, "", "the failure path says nothing")
+        self.assertEqual(sorted(path.name for path in builds.iterdir()), ["report.json"],
+                         "the temporary file is not left behind")
 
     # -- 6: preview.sh passes the flag through -------------------------------
 
     def test_preview_sh_passes_the_flag_to_the_build(self):
         script = (REPO / "preview.sh").read_text(encoding="utf-8")
         self.assertTrue("--report-preflight-changes)" in script, "preview.sh's argument loop does not take the flag")
-        self.assertRegex(script, r'\n    --report-preflight-changes\)\n      REPORT_PREFLIGHT_CHANGES="--report-preflight-changes"\n      ;;\n')
-        self.assertIn('REPORT_PREFLIGHT_CHANGES=""\n', script)
+        self.assertIn(
+            '\n    --report-preflight-changes)\n'
+            '      if [[ $# -lt 2 ]]; then echo "\u274c --report-preflight-changes requires a value"; exit 1; fi\n'
+            '      REPORT_PREFLIGHT_ARGS=("--report-preflight-changes" "$2")\n'
+            '      shift\n'
+            '      ;;\n', script)
+        self.assertIn('REPORT_PREFLIGHT_ARGS=()\n', script)
+        self.assertNotIn("$REPORT_PREFLIGHT_CHANGES", script, "the path would split at its space")
         call = re.search(r"/opt/scripts/build_site\.py \\\n(.*?)\$MODE_FLAG", script, re.DOTALL)
         self.assertIsNotNone(call)
-        self.assertIn("  $REPORT_PREFLIGHT_CHANGES \\\n", call.group(1))
+        self.assertIn('  ${REPORT_PREFLIGHT_ARGS[@]+"${REPORT_PREFLIGHT_ARGS[@]}"} \\\n', call.group(1))
+
+    def test_preview_sh_hands_the_build_the_flag_and_the_path_as_two_words(self):
+        """The argument loop and the expansion, run by bash itself (macOS's
+        bash 3.2 included) under `set -u`: a path with a space arrives as
+        one word, no value is refused, and no flag passes nothing."""
+        import subprocess
+        script = (REPO / "preview.sh").read_text(encoding="utf-8")
+        case = re.search(r"\n(    --report-preflight-changes\)\n.*?\n      ;;\n)", script, re.DOTALL).group(1)
+        expansion = '${REPORT_PREFLIGHT_ARGS[@]+"${REPORT_PREFLIGHT_ARGS[@]}"}'
+        probe = ("set -u\nREPORT_PREFLIGHT_ARGS=()\nwhile [[ $# -gt 0 ]]; do\n  case \"$1\" in\n" + case
+                 + "  esac\n  shift\ndone\nfor word in " + expansion + "; do printf '<%s>' \"$word\"; done\necho\n")
+        def run(*arguments):
+            return subprocess.run(["/bin/bash", "-c", probe, "probe"] + list(arguments),
+                                  capture_output=True, text=True)
+        path = "/Users/t/Library/Application Support/Plantoir/builds/x/report.json"
+        taken = run("--report-preflight-changes", path)
+        self.assertEqual(taken.returncode, 0, taken.stderr)
+        self.assertEqual(taken.stdout, f"<--report-preflight-changes><{path}>\n")
+        refused = run("--report-preflight-changes")
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("--report-preflight-changes requires a value", refused.stdout)
+        nothing = run()
+        self.assertEqual(nothing.returncode, 0, nothing.stderr)
+        self.assertEqual(nothing.stdout, "\n")
 
     def test_the_builder_reads_the_flag(self):
         source = (scripts_dir / "build_site.py").read_text(encoding="utf-8")
-        self.assertTrue('parser.add_argument("--report-preflight-changes", action="store_true"' in source,
+        self.assertTrue('parser.add_argument("--report-preflight-changes", metavar="FILE", default=None' in source,
                         "build_site.py's arguments do not take the flag")
         self.assertTrue("report_preflight_changes=args.report_preflight_changes" in source,
                         "main does not hand the flag to the build")

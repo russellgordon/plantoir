@@ -5,8 +5,10 @@ nothing into a teacher's page for the date pass (#275, #276) or the front
 page's title repair (#584) either (#899 U4d-5b1). Each page either would have
 rewritten joins the preflight's one report, in the preflight's page form
 (`path`, `readSha`, a splice of the bytes read, U4d-5f), and a page both
-change is ONE entry. The report is printed once per section build, after
-the dated pages' machine line and before the links checklist.
+change is ONE entry. The report is written whole to the file the app names
+(#899 U4d-P1), once per section build, after the dated pages' machine line
+and before the links checklist; one short line names the file's SHA-256.
+The console sentences for pages in the report go into its `console` list.
 
 Each case lays out the same course twice and builds its front page and
 folders the way `build_section_site` does (`copy_the_section_front_page`,
@@ -130,9 +132,17 @@ class BuildPageChangesReportTests(unittest.TestCase):
         write_exactly(course / "course_config.json", json.dumps(CONFIG, indent=2))
         return course
 
-    def build(self, course: Path, flagged: bool, frozen: bool = False) -> str:
+    def report_file(self, course: Path) -> Path:
+        """The file the app names for this course's build: in a builds folder
+        beside the course, outside it."""
+        builds = course.parent.parent / "builds"
+        builds.mkdir(exist_ok=True)
+        return builds / "preview-report.json"
+
+    def build(self, course: Path, flagged: bool, frozen: bool = False, with_preflight: bool = False) -> str:
         """The front page and the folders, as `build_section_site` copies and
-        dates them; returns everything printed."""
+        dates them (and, `with_preflight`, its preflight first); returns
+        everything printed."""
         content = course.parent.parent / "content"
         if content.exists():
             shutil.rmtree(content)
@@ -140,6 +150,11 @@ class BuildPageChangesReportTests(unittest.TestCase):
         report = {} if flagged else None
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed):
+            if with_preflight:
+                config = course / "course_config.json"
+                build_site.preflight_the_build_settings(course, course / "section1", config,
+                                                        build_site.BuildSettings.read_from(config),
+                                                        report_changes=report)
             build_site.forget_vault_sources(course)
             build_site.copy_the_section_front_page(course, course / "section1", content, CONFIG, 1, False,
                                                    "TEST", frozen, page_changes=report)
@@ -153,9 +168,9 @@ class BuildPageChangesReportTests(unittest.TestCase):
             build_site.copy_the_per_section_folders(course / "section1", content, ["Unit 1", "All Classes"], 1)
             dating = build_site._date_pages_from_their_classes(content, 1, write_back=not frozen,
                                                                page_changes=report)
-            build_site.announce_dated_pages(dating, "TEST", 1)
+            build_site.announce_dated_pages(dating, "TEST", 1, console=build_site.report_console(report))
             if report is not None:
-                build_site.print_the_build_changes(report)
+                build_site.print_the_build_changes(report, self.report_file(course))
         return printed.getvalue()
 
     def report_lines(self, printed: str) -> list:
@@ -173,9 +188,48 @@ class BuildPageChangesReportTests(unittest.TestCase):
         return lines
 
     def the_report(self, printed: str) -> dict:
+        """The file the one line names, read whole (found by its SHA-256)."""
         lines = self.report_lines(printed)
         self.assertEqual(len(lines), 1, printed)
-        return json.loads(lines[0][len(MARKER) + 1:])
+        line = json.loads(lines[0][len(MARKER) + 1:])
+        self.assertEqual(sorted(line), ["sha256"], lines[0])
+        for candidate in sorted(self.temporary.glob("*/builds/preview-report.json")):
+            data = candidate.read_bytes()
+            if hashlib.sha256(data).hexdigest() == line["sha256"]:
+                return json.loads(data.decode("utf-8"))
+        self.fail(f"no report file has the bytes the line names: {lines[0]}")
+
+    def console_sentence_starts(self) -> list:
+        """How the two sentences for pages in the report begin: the date
+        pass's, and the front page's title-quoted one (contract words)."""
+        title = contracts.section("shared-rules", "buildRepairs", "frontPageTitleQuoted", "sentence")
+        return ["\U0001f4c6 Gave ", title.split("{")[0]]
+
+    def is_a_console_sentence(self, line: str) -> bool:
+        for start in self.console_sentence_starts():
+            if line.startswith(start):
+                return True
+        return False
+
+    def assert_said_as_written(self, printed_reported: str, printed_written: str) -> None:
+        """The flagged build says what the unflagged one says, except that
+        each sentence for a page in the report is in the file's `console`
+        list, in order, with today's words, and not on stdout."""
+        expected_console = []
+        expected_stdout = []
+        for line in self.other_lines(printed_written):
+            if self.is_a_console_sentence(line):
+                expected_console.append(line)
+            else:
+                expected_stdout.append(line)
+        for line in self.other_lines(printed_reported):
+            self.assertFalse(self.is_a_console_sentence(line), f"printed under the flag: {line}")
+        self.assertEqual(self.other_lines(printed_reported), expected_stdout,
+                         "the flagged build says something different")
+        console = []
+        if self.report_lines(printed_reported):
+            console = self.the_report(printed_reported).get("console", [])
+        self.assertEqual(console, expected_console, "the report's console list")
 
     def assert_reported_as_written(self, front_page: str, section_page_key: str = "created",
                                    expected_paths=None) -> dict:
@@ -206,8 +260,7 @@ class BuildPageChangesReportTests(unittest.TestCase):
             read = before[path]
             self.assertEqual(page["readSha"], hashlib.sha256(read).hexdigest(), path)
             self.assertEqual(spliced(read, page), after_writing[path], path)
-        self.assertEqual(self.other_lines(printed_reported), self.other_lines(printed_written),
-                         "the flagged build says something different")
+        self.assert_said_as_written(printed_reported, printed_written)
         self.assertEqual(self.report_lines(printed_written), [], "an unflagged build printed the line")
         return report
 
@@ -238,8 +291,10 @@ class BuildPageChangesReportTests(unittest.TestCase):
         self.assertIsNotNone(front, report)
         self.assertEqual(spliced(before["section1/index.md"], front),
                          (written / "section1" / "index.md").read_bytes())
-        self.assertEqual(self.other_lines(printed_reported), self.other_lines(printed_written))
+        self.assert_said_as_written(printed_reported, printed_written)
         self.assertIn("PLANTOIR_REPAIRED:", printed_reported)
+        self.assertEqual(self.the_report(printed_reported)["console"],
+                         [line for line in self.other_lines(printed_written) if self.is_a_console_sentence(line)])
 
     # -- 4: one page, both passes -------------------------------------------------
 
@@ -279,7 +334,7 @@ class BuildPageChangesReportTests(unittest.TestCase):
         for page in report["pages"]:
             paths.append(page["path"])
         self.assertEqual(paths, ["section1/index.md"], "only the page the build may change is reported")
-        self.assertEqual(self.other_lines(printed_reported), self.other_lines(printed_written))
+        self.assert_said_as_written(printed_reported, printed_written)
         self.assertIn("lives somewhere else", printed_reported)
         self.assertIn("locked or set so it cannot be changed", printed_reported)
 
@@ -290,7 +345,10 @@ class BuildPageChangesReportTests(unittest.TestCase):
         start = source.index("def build_section_site(")
         body = source[start:source.index("\ndef ", start + 1)]
         self.assertEqual(body.count("print_the_build_changes("), 1)
-        announced = body.index("announce_dated_pages(dating, course_code, section_number)")
+        announced = body.index("announce_dated_pages(dating, course_code, section_number, "
+                               "console=report_console(page_changes))")
+        self.assertLess(body.index("copy_the_section_front_page("), announced,
+                        "the front page's sentence is in the console list before the dates'")
         printed = body.index("print_the_build_changes(")
         checklist = body.index("_offer_the_links_checklist(content_root")
         self.assertLess(announced, printed)
@@ -317,9 +375,12 @@ class BuildPageChangesReportTests(unittest.TestCase):
         self.assertEqual(self.report_lines(printed.getvalue()), [])
         self.assertIn("config", report)
         printed = io.StringIO()
+        report_file = self.temporary / "preflight" / "builds" / "preview-report.json"
+        report_file.parent.mkdir()
         with contextlib.redirect_stdout(printed):
-            build_site.print_the_build_changes(report)
+            build_site.print_the_build_changes(report, report_file)
         self.assertEqual(len(self.report_lines(printed.getvalue())), 1)
+        self.assertIn("config", self.the_report(printed.getvalue()))
 
     def test_a_build_with_no_change_prints_no_line(self):
         course = self.make_course("settled", QUOTED_FRONT_PAGE)
@@ -328,6 +389,7 @@ class BuildPageChangesReportTests(unittest.TestCase):
         printed = self.build(course, flagged=True)
         self.assertEqual(self.report_lines(printed), [])
         self.assertEqual(every_file(course), settled)
+        self.assertFalse(self.report_file(course).exists(), "no change, but a report file was written")
 
     # -- 7: what is said is as today -------------------------------------------------
 
@@ -338,8 +400,11 @@ class BuildPageChangesReportTests(unittest.TestCase):
         printed_reported = self.build(reported, flagged=True)
         prefix = contracts.section("shared-rules", "pagesDatedByTheBuild", "marker", "prefix")
         dated_written = []
+        sentences_written = []
         for line in printed_written.splitlines():
-            if line.startswith(prefix) or line.startswith("PLANTOIR_REPAIRED:") or line.startswith("📆") \
+            if self.is_a_console_sentence(line):
+                sentences_written.append(line)
+            elif line.startswith(prefix) or line.startswith("PLANTOIR_REPAIRED:") or line.startswith("📆") \
                     or line.startswith("🔧"):
                 dated_written.append(line)
         dated_reported = []
@@ -348,7 +413,12 @@ class BuildPageChangesReportTests(unittest.TestCase):
                     or line.startswith("🔧"):
                 dated_reported.append(line)
         self.assertTrue(dated_written)
-        self.assertEqual(dated_reported, dated_written)
+        self.assertEqual(dated_reported, dated_written, "the machine lines and the other sentences are as today")
+        self.assertIn(prefix, printed_reported)
+        self.assertIn("PLANTOIR_REPAIRED:", printed_reported)
+        self.assertEqual(len(sentences_written), 2, printed_written)
+        self.assertEqual(self.the_report(printed_reported)["console"], sentences_written,
+                         "the title-quoted sentence, then the dates', in the order they were printed")
 
     # -- 8: unflagged, as today -------------------------------------------------------
 
@@ -359,6 +429,68 @@ class BuildPageChangesReportTests(unittest.TestCase):
         self.assertEqual(self.report_lines(printed), [])
         self.assertNotEqual(every_file(course)["section1/index.md"], before["section1/index.md"])
         self.assertIn(b'title: "Physics: Mechanics, Section 1"', (course / "section1" / "index.md").read_bytes())
+        sentences = [line for line in self.other_lines(printed) if self.is_a_console_sentence(line)]
+        self.assertEqual(len(sentences), 2, "without the flag both sentences are printed as today")
+        self.assertFalse(self.report_file(course).exists(), "without the flag no report file is written")
+
+    # -- 9: every page lands, however many (#899 U4d-P1) ----------------------------
+
+    def make_a_big_course(self, name: str) -> Path:
+        """A class linking 60 lesson pages dated otherwise, and 12 folders
+        whose settings keep them off the website, each needing its note."""
+        course = self.make_course(name, QUOTED_FRONT_PAGE)
+        links = ""
+        for number in range(1, 61):
+            write_exactly(course / "Unit 1" / f"Lesson {number}.md",
+                          f"---\ntitle: Lesson {number}\ncreatedSection1: {OLD_DATE}\n---\nLesson {number}.\n")
+            links += f"[[Lesson {number}]]\n"
+        write_exactly(course / "section1" / "All Classes" / "Unit 1, Day 3.md",
+                      f"---\ntitle: Unit 1, Day 3\npublish: true\ncreated: {CLASS_DATE}\n---\n" + links)
+        excluded = []
+        for number in range(1, 13):
+            folder = f"Archive {number:02d}"
+            write_exactly(course / folder / "index.md", f"---\ntitle: {folder}\n---\nOld notes.\n")
+            excluded.append(folder)
+        settings = dict(CONFIG)
+        settings.update({"shared_folders": ["Unit 1"], "shared_files": [], "per_section_folders": ["Unit 1", "All Classes"],
+                         "per_section_files": [], "expandable": [],
+                         "excluded_items": {"shared": excluded, "per_section": []}})
+        write_exactly(course / "course_config.json", json.dumps(settings, indent=2))
+        return course
+
+    def test_a_preview_reports_every_page_however_many(self):
+        written = self.make_a_big_course("big-written")
+        reported = self.make_a_big_course("big-reported")
+        before = every_file(reported)
+        start = every_file(written)
+        printed_written = self.build(written, flagged=False, with_preflight=True)
+        printed_reported = self.build(reported, flagged=True, with_preflight=True)
+        self.assertEqual(every_file(reported), before, "a flagged build wrote into the course")
+        after_writing = every_file(written)
+        changed_pages = []
+        for path, data in after_writing.items():
+            if path.endswith(".md") and start.get(path) != data:
+                changed_pages.append(path)
+        report = self.the_report(printed_reported)
+        entries = {}
+        for page in report["pages"]:
+            self.assertNotIn(page["path"], entries, "a page is listed twice")
+            entries[page["path"]] = page
+        for number in range(1, 61):
+            self.assertIn(f"Unit 1/Lesson {number}.md", entries, "a dated page was left out")
+        for number in range(1, 13):
+            self.assertIn(f"Archive {number:02d}/index.md", entries, "a folder note was left out")
+        self.assertGreaterEqual(len(entries), 72)
+        self.assertEqual(sorted(entries), sorted(changed_pages), "the entries are every page the build writes")
+        for path, page in entries.items():
+            self.assertEqual(page["readSha"], hashlib.sha256(before[path]).hexdigest(), path)
+            self.assertEqual(spliced(before[path], page), after_writing[path], path)
+        self.assertIn("config", report)
+        for key in ("count", "more"):
+            self.assertNotIn(key, report)
+        said = [line for line in self.other_lines(printed_written) if self.is_a_console_sentence(line)]
+        self.assertTrue(said, printed_written)
+        self.assertEqual(report["console"], said, "the sentence counts every page the file carries")
 
 
 if __name__ == "__main__":

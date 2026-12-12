@@ -137,6 +137,8 @@ class TheCapHolds(unittest.TestCase):
             "PLANTOIR_SWIFT: " + json.dumps({"course": long_code, "downloadedBytes": 99999999999, "ready": True,
                                              "seconds": 99999, "section": 99}, sort_keys=True),
             "PLANTOIR_CLOUDFLARE_REMADE: " + long_code + "/99 " + "a" * 58 + " " + "a" * 58 + ".pages.dev",
+            # #899 U4d-P1: the report's file's SHA-256 and nothing else.
+            "PLANTOIR_PREFLIGHT_CHANGES: " + json.dumps({"sha256": "f" * 64}),
             # #674: counts and a reason, never a page or a name.
             "PLANTOIR_DOWNLOADED: " + json.dumps({"kind": "phet", "course": long_code, "section": 99,
                                                   "downloaded": 99999, "bytes": 99999999999, "seconds": 99999.9}),
@@ -147,27 +149,13 @@ class TheCapHolds(unittest.TestCase):
         for marker in rule("bounded"):
             self.assertTrue(any(line.startswith(marker) for line in worst), marker)
 
-    def test_a_preflight_report_with_many_long_pages_stays_under_the_cap(self):
-        # #899 U4d-5: listsReadByAStep, through the real emitter.
-        limit = rule("maxCharacters")
-        self.assertEqual(rule("listsReadByAStep"), {build_site.PREFLIGHT_CHANGES_MARKER: "pages"},
-                         "listsReadByAStep names the preflight's line, and only it")
-        for marker, key in rule("listsReadByAStep").items():
-            pages = made({"template": {"path": "Unit {n} Kinematics/index.md", "readSha": "f" * 64,
-                                       "from": 31, "remove": 0,
-                                       "insert": "<!-- note:start -->\n> Unit {n} " + "is not on the website. " * 12
-                                                 + "\n<!-- note:end -->\n\n"},
-                          "count": 200})
-            report = {"config": {"readSha": "e" * 64,
-                                 "members": {"expandable": {"before": [], "after": ["Unit 1 Kinematics"]}}},
-                      "pages": pages}
-            line = build_site.preflight_changes_line(report)
-            self.assertLessEqual(len(line), limit)
-            payload = json.loads(line[len(marker):])
-            kept = len(payload[key])
-            self.assertEqual(payload[key], pages[:kept], "the FIRST entries are kept")
-            self.assertEqual(payload["count"], 200)
-            self.assertEqual(payload["more"], 200 - kept)
+    def test_the_preflight_line_names_only_its_file_and_is_bounded(self):
+        # #899 U4d-P1: the whole report goes to a file; the line carries only
+        # the file's SHA-256, so nothing is shortened and no list is named.
+        self.assertNotIn("listsReadByAStep", contracts.section("shared-rules", "machineLineLength"))
+        self.assertNotIn("listsReadByAStepRule", contracts.section("shared-rules", "machineLineLength"))
+        self.assertNotIn(build_site.PREFLIGHT_CHANGES_MARKER, rule("lists"))
+        self.assertIn(build_site.PREFLIGHT_CHANGES_MARKER, rule("bounded"))
 
     def test_the_cap_leaves_room_for_wide_characters(self):
         # A Python character can be two UTF-16 units in C#, or two cells in a
