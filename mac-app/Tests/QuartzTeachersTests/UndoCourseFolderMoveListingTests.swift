@@ -88,8 +88,8 @@ final class UndoCourseFolderMoveListingTests: XCTestCase {
         try Data("site".utf8).write(to: build.appendingPathComponent("index.html"))
     }
 
-    func rename(_ course: Course, to code: String) throws -> CourseRenamer.Outcome {
-        return try CourseRenamer.rename(
+    func rename(_ course: Course, to code: String) async throws -> CourseRenamer.Outcome {
+        return try await CourseRenamer.rename(
             course, to: code, coursesDirectoryURL: coursesURL, existingCodes: [course.code], runner: FakeLaunchControl()
         )
     }
@@ -167,7 +167,7 @@ final class UndoCourseFolderMoveListingTests: XCTestCase {
     /// A course previewed before: the step is made, and its move's listing
     /// is the course-folder listing (no `.merged_output` line). MUST FAIL
     /// before U4d-6x, which planned every move by every item.
-    func testARenamedCoursesMoveIsListedAsACourseFolder() throws {
+    func testARenamedCoursesMoveIsListedAsACourseFolder() async throws {
         let course: Course = try makeCourse()
         try previewBefore(course)
         let oldPlace: URL = coursesURL.appendingPathComponent("ICS3U")
@@ -175,7 +175,7 @@ final class UndoCourseFolderMoveListingTests: XCTestCase {
         let everyItem: String? = UndoTreeReading.read(at: oldPlace, rule: .everyItem).listingSha
         XCTAssertNotNil(asACourse)
         XCTAssertNotEqual(asACourse, everyItem, "the fixture's link is listed by every item")
-        _ = try rename(course, to: "ICS4U")
+        _ = try await rename(course, to: "ICS4U")
         let record: UndoStepRecord = try onlyStep()
         XCTAssertEqual(record.step.ops.first?.kind, "move")
         XCTAssertEqual(record.step.ops.first?.listingSha, asACourse)
@@ -184,11 +184,11 @@ final class UndoCourseFolderMoveListingTests: XCTestCase {
     /// After the rename (`moveBuild` re-pointed the link), Undo puts the
     /// folder back at the old name with the old code; Redo makes it again,
     /// byte for byte. MUST FAIL before U4d-6x (changed since).
-    func testUndoAfterAPreviewedCoursesRenameIsUndoneAndRedone() throws {
+    func testUndoAfterAPreviewedCoursesRenameIsUndoneAndRedone() async throws {
         let course: Course = try makeCourse()
         try previewBefore(course)
         let before: [String: Data] = snapshot()
-        _ = try rename(course, to: "ICS4U")
+        _ = try await rename(course, to: "ICS4U")
         let after: [String: Data] = snapshot()
         XCTAssertEqual(undoNewest(), .undone(seq: 1, leftApart: []))
         XCTAssertEqual(snapshot(), before)
@@ -201,10 +201,10 @@ final class UndoCourseFolderMoveListingTests: XCTestCase {
     /// A links checklist written into the renamed course's top
     /// `.publish_state` after the rename, as a preview would: Undo is still
     /// undone. MUST FAIL before U4d-6x.
-    func testALinksChecklistWrittenAfterTheRenameDoesNotStopTheUndo() throws {
+    func testALinksChecklistWrittenAfterTheRenameDoesNotStopTheUndo() async throws {
         let course: Course = try makeCourse()
         try previewBefore(course)
-        _ = try rename(course, to: "ICS4U")
+        _ = try await rename(course, to: "ICS4U")
         let publishState: URL = coursesURL.appendingPathComponent("ICS4U/.publish_state")
         try FileManager.default.createDirectory(at: publishState, withIntermediateDirectories: true)
         try Data("{\"links\": []}\n".utf8).write(to: publishState.appendingPathComponent("section1.links-checklist.json"))

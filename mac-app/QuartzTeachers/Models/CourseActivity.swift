@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import Synchronization
 
 /// Which courses are doing something right now, across every window:
 /// previewing (known via `PreviewLeases`) or publishing (recorded here).
@@ -124,6 +125,10 @@ enum CourseActivity {
         let courseCode: String
         let owner: UUID
         var isSwapping: Bool
+        /// The code a Rename Course is moving the course to (#899 pm-5), or
+        /// nil for a Rename folder. A course rename holds two records, one
+        /// owner: one under the old code, one under the new.
+        var renamingCourseTo: String? = nil
     }
 
     /// The backing store is observable for the same reason as
@@ -251,11 +256,35 @@ enum CourseActivity {
     /// runs (#899 U4b2-9; `undo.wording.renameFolderUnderWaySpinner`).
     static let renamingSpinnerLabel: String = "Renaming"
 
+    /// The menu-length reason while the course itself is being renamed
+    /// (#899 pm-5; `undo.wording.renameCourseUnderWayMenuReason`).
+    static let availableOnceTheCourseIsRenamed: String = "Available once the course rename has finished"
+
+    /// Every course code a Rename Course holds right now, old and new (#899
+    /// pm-5), behind a lock because the refusal's sentence
+    /// (`folderRenameIsUnderWay(course:)`) is asked from any thread.
+    nonisolated static let codesBeingRenamed: Mutex<Set<String>> = Mutex([])
+
     // MARK: - Functions
+
+    /// The sentence an act on a course is refused with while the course
+    /// itself is being renamed (#899 pm-5; `undo.wording.renameCourseUnderWay`).
+    nonisolated static func courseIsBeingRenamed(course: String) -> String {
+        return "\(course) is being renamed right now. Try again once the rename has finished."
+    }
 
     /// The sentence an act on a course is refused with at the click while a
     /// Rename folder of that course is under way (#899 U4b).
+    ///
+    /// One sentence for every act a rename holds back: when the course
+    /// itself is being renamed (#899 pm-5), the course's own sentence.
     nonisolated static func folderRenameIsUnderWay(course: String) -> String {
+        let courseItselfIsRenaming: Bool = codesBeingRenamed.withLock { (codes: inout Set<String>) -> Bool in
+            return codes.contains(course)
+        }
+        if courseItselfIsRenaming {
+            return courseIsBeingRenamed(course: course)
+        }
         return "A folder in \(course) is being renamed right now. Try again once the rename has finished."
     }
 
@@ -272,6 +301,56 @@ enum CourseActivity {
         )
         store.activeFolderRenames.append(claim)
         return claim
+    }
+
+    /// Records that the course itself is being renamed (#899 pm-5) and
+    /// returns its claim, or nil when either code is already held, in any
+    /// window. The course is claimed under its old code and its new one, so
+    /// every act on either greys or is refused, and the claim counts as a
+    /// swap from the start: a quit waits for the whole rename, whose plan is
+    /// short and whose step cannot be halted part way.
+    static func beginCourseRename(folderPath: String, from oldCode: String, to newCode: String) -> FolderRenameRecord? {
+        if courseIsRenamingAFolder(folderPath: folderPath, courseCode: oldCode)
+            || courseIsRenamingAFolder(folderPath: folderPath, courseCode: newCode) {
+            return nil
+        }
+        let owner: UUID = UUID()
+        let claim: FolderRenameRecord = FolderRenameRecord(
+            folderPath: folderPath, courseCode: oldCode, owner: owner, isSwapping: true, renamingCourseTo: newCode
+        )
+        let twin: FolderRenameRecord = FolderRenameRecord(
+            folderPath: folderPath, courseCode: newCode, owner: owner, isSwapping: true, renamingCourseTo: newCode
+        )
+        store.activeFolderRenames.append(claim)
+        store.activeFolderRenames.append(twin)
+        codesBeingRenamed.withLock { (codes: inout Set<String>) in
+            codes.insert(oldCode)
+            codes.insert(newCode)
+        }
+        return claim
+    }
+
+    /// The code the course is being renamed to, while a Rename Course of it
+    /// is under way in any window (#899 pm-5), or nil.
+    static func courseRenameTarget(folderPath: String, courseCode: String) -> String? {
+        for rename in store.activeFolderRenames {
+            if rename.courseCode == courseCode && FolderIdentity.isSameFolder(rename.folderPath, folderPath) {
+                if let target = rename.renamingCourseTo {
+                    return target
+                }
+            }
+        }
+        return nil
+    }
+
+    /// The reason under an item a rename greys: the course's own words while
+    /// the course itself is being renamed (#899 pm-5), the folder's
+    /// otherwise.
+    static func renameUnderWayMenuReason(folderPath: String, courseCode: String) -> String {
+        if courseRenameTarget(folderPath: folderPath, courseCode: courseCode) != nil {
+            return availableOnceTheCourseIsRenamed
+        }
+        return availableOnceTheFolderIsRenamed
     }
 
     /// Records that a rename's check and swap have begun: from here it can
@@ -307,6 +386,12 @@ enum CourseActivity {
             }
         }
         store.activeFolderRenames = remaining
+        if let newCode = claim.renamingCourseTo {
+            codesBeingRenamed.withLock { (codes: inout Set<String>) in
+                codes.remove(claim.courseCode)
+                codes.remove(newCode)
+            }
+        }
         if folderRenameSwapsUnderWay() == 0 {
             let waiters: [CheckedContinuation<Void, Never>] = store.folderRenameWaiters
             store.folderRenameWaiters = []
@@ -743,7 +828,7 @@ enum CourseActivity {
         // settings (#899 U4b): no Rename Course, Add Section, archive or
         // restore meanwhile, from any window.
         if courseIsRenamingAFolder(folderPath: folderPath, courseCode: courseCode) {
-            return availableOnceTheFolderIsRenamed
+            return renameUnderWayMenuReason(folderPath: folderPath, courseCode: courseCode)
         }
         if let busy = busyDescription(folderPath: folderPath, courseCode: courseCode) {
             return busy
@@ -819,6 +904,9 @@ enum CourseActivity {
         store.activePlanWork = []
         store.activeRestores = []
         store.activeFolderRenames = []
+        codesBeingRenamed.withLock { (codes: inout Set<String>) in
+            codes.removeAll()
+        }
         let waiters: [CheckedContinuation<Void, Never>] = store.folderRenameWaiters
         store.folderRenameWaiters = []
         for waiter in waiters {
