@@ -480,9 +480,13 @@ nonisolated final class JournaledStep {
     /// rename (`Media` to `media`) is not named by the spelling the disk
     /// lists now (`realpath` would give `Media`).
     func namedPath(of url: URL, under root: URL) -> String? {
-        let path: String = JournaledStep.key(of: url)
+        // Both sides from the Strings' own parts, never through a URL, so
+        // the part inside a moved folder keeps its bytes (the review of
+        // U4d-0, MEDIUM 1), as `placeOnDiskNow` does.
+        let path: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: url.path))
         for move in plannedFolderMoves {
-            guard let inside = UndoOp.partInside(JournaledStep.key(of: move.to), of: path) else {
+            let movedTo: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: move.to.path))
+            guard let inside = UndoOp.partInside(movedTo, of: path) else {
                 continue
             }
             // The String's own parts, never the URL's (#899 U4d-0a).

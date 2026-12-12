@@ -30,6 +30,7 @@ final class UndoNameBytesBackwardTests: XCTestCase {
 
     override func tearDown() async throws {
         UndoKillPoints.hook = nil
+        UndoKillPoints.fileInUseAtSwap = nil
         try await bytes.tearDown()
     }
 
@@ -213,6 +214,48 @@ final class UndoNameBytesBackwardTests: XCTestCase {
                     bytes.assertLists("caf" + spelling.e + " (kept by Undo).md", inFolderAt: coursePath)
                 }
             }
+        }
+    }
+
+    // MARK: - 6b and 6c: put-backs (the review of U4d-0, LOW 2)
+
+    /// 6b. A step removes `café.md`, then its next swap fails as a file in
+    /// use: the swap is reversed and the kept page put back with its bytes
+    /// (`putBackAKeptOriginal`). MUST FAIL with the put-back made onto a
+    /// URL built from the place's String.
+    func testAReversedRemovalPutsThePageBackAsItWasNamed() throws {
+        for spelling in Spelling.allCases {
+            try bytes.freshStart()
+            let name: String = "caf" + spelling.e + ".md"
+            try bytes.makeFileRaw(atPath: coursePath + "/" + name, Data("# Caf\u{E9}\n".utf8))
+            let step: JournaledStep = bytes.newStep()
+            step.remove(bytes.place(coursePath + "/" + name))
+            step.writeNew(Data("other\n".utf8), to: bytes.place(coursePath + "/other.md"))
+            UndoKillPoints.fileInUseAtSwap = { index in
+                return index == 1
+            }
+            XCTAssertThrowsError(try step.make())
+            UndoKillPoints.fileInUseAtSwap = nil
+            bytes.assertLists(name, inFolderAt: coursePath)
+            XCTAssertFalse(lists("other.md", inFolderAt: coursePath))
+        }
+    }
+
+    /// 6c. A teacher's folder `Leçons` a dead process renamed aside is put
+    /// back by the tidy with its bytes. MUST FAIL with the tidy's put-back
+    /// made onto a URL built from the place's String.
+    func testTheTidyPutsAFolderSetAsideBackAsItWasNamed() throws {
+        for spelling in Spelling.allCases {
+            try bytes.freshStart()
+            let folder: String = "Le" + spelling.c + "ons"
+            let aside: String = "." + folder + UndoSwap.stagedMarker + "nameBytes-orig"
+            try bytes.makeFolderRaw(atPath: coursePath + "/" + aside)
+            try bytes.makeFileRaw(atPath: coursePath + "/" + aside + "/one.md", Data("one\n".utf8))
+            UndoSwap.tidyLeftovers(
+                label: "nameBytes", beside: [bytes.place(coursePath + "/" + folder)], root: bytes.root
+            )
+            bytes.assertLists(folder, inFolderAt: coursePath)
+            XCTAssertFalse(lists(aside, inFolderAt: coursePath))
         }
     }
 
