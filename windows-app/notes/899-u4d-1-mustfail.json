@@ -1,0 +1,75 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/CoursePageCopier.swift",
+  "find": "            if !isHidden || !builderAgrees {\n",
+  "replace": "            if !isHidden {\n",
+  "classes": [
+   "UndoCopyAPageStepTests"
+  ],
+  "mustFail": "testAPageTheBuilderWouldReadDifferentlyIsNeverWritten"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/CoursePageCopier.swift",
+  "find": "            step.writeNew(pageBytes, to: CoursePageCopier.exactPlace(\n                named: placement.fileName, inFolderAt: destinationFolder\n            ))\n",
+  "replace": "            try? ReferenceTreeCopier.create(pageBytes, named: placement.fileName.bytes, inFolderAt: destinationFolder)\n",
+  "classes": [
+   "UndoCopyAPageStepTests"
+  ],
+  "mustFail": "testTwoPagesAndAPictureAreOneStep"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/CoursePageCopier.swift",
+  "find": "                    reason: CoursePageCopier.alreadyThere(at: page.folder, named: page.fileName)\n                        ? .aPageOfThatNameIsAlreadyHere\n                        : .thePageCouldNotBeWritten\n",
+  "replace": "                    reason: .thePageCouldNotBeWritten\n",
+  "classes": [
+   "UndoCopyAPageStepTests"
+  ],
+  "mustFail": "testAFileThereByTheTimeOfTheStepStopsTheWholeCopy"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/CoursePageCopier.swift",
+  "find": "        let destinationMedia: URL = request.destination.mediaFolderURL\n",
+  "replace": "        let destinationMedia: URL = request.destination.mediaFolderURL\n        try? FileManager.default.createDirectory(at: destinationMedia, withIntermediateDirectories: true)\n",
+  "classes": [
+   "UndoCopyAPageStepTests"
+  ],
+  "mustFail": "testAMissingMediaFolderIsMadeInTheStep"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+  "find": "U4d-0, MEDIUM 1), as `placeOnDiskNow` does.\n        let path: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: url.path))\n",
+  "replace": "U4d-0, MEDIUM 1), as `placeOnDiskNow` does.\n        let path: String = JournaledStep.key(of: url)\n",
+  "classes": [
+   "UndoNameBytesForwardTests"
+  ],
+  "mustFail": "testANewFileInsideAFolderMovedInTheSameStepLandsAsGiven",
+  "for": "review of U4d-0, MEDIUM 1"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "return UndoSwap.renameExclusively(originalURL, onto: target.placeURL)",
+  "replace": "return UndoSwap.renameExclusively(originalURL, onto: URL(fileURLWithPath: target.place))",
+  "classes": [
+   "UndoNameBytesBackwardTests"
+  ],
+  "mustFail": "testAReversedRemovalPutsThePageBackAsItWasNamed",
+  "for": "review of U4d-0, LOW 2"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "if !UndoSwap.renameExclusively(stagedURL, onto: originalURL) {",
+  "replace": "if !UndoSwap.renameExclusively(stagedURL, onto: URL(fileURLWithPath: originalURL.path)) {",
+  "classes": [
+   "UndoNameBytesBackwardTests"
+  ],
+  "mustFail": "testTheTidyPutsAFolderSetAsideBackAsItWasNamed",
+  "for": "review of U4d-0, LOW 2"
+ }
+]
