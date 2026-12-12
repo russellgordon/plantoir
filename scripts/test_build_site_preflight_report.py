@@ -21,6 +21,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import contracts
 import toolchain_paths
@@ -313,6 +314,68 @@ class PreflightReportTests(unittest.TestCase):
         report = self.assert_every_page_lands(course, ["Tasks"])
         self.assertEqual(report["pages"][0]["insert"], "")
         self.assertGreater(report["pages"][0]["remove"], 0)
+
+    # -- 3c: the note changes only its own bytes (#899 U4d-fixW) -------------
+
+    def written_and_spliced(self, page: Path, body):
+        """The bytes the ordinary write leaves in `page` (a body: the note
+        put in; None: taken out), and the bytes the reported splice gives
+        from the same bytes read. The page itself is left as it was."""
+        start, end, _ = build_site._get_excluded_note_config()
+        read = page.read_bytes()
+        report = {}
+        with contextlib.redirect_stdout(io.StringIO()):
+            build_site._report_sentinel_note(page, page.parent, start, end, body, report)
+            if body is not None:
+                build_site._apply_sentinel_note(page, start, end, body)
+            else:
+                build_site._remove_sentinel_note(page, start, end)
+        written = page.read_bytes()
+        page.write_bytes(read)
+        spliced_bytes = read
+        for entry in report.get("pages", []):
+            spliced_bytes = spliced(read, entry)
+        return written, spliced_bytes
+
+    def test_a_page_with_crlf_line_ends_keeps_them_around_the_note(self):
+        start, end, body = build_site._get_excluded_note_config()
+        heading = b"---\r\ntitle: Unit overview\r\n---\r\n"
+        rest = "Lesson one.\r\n\r\nCafé notes.\r\n".encode("utf-8")
+        note = f"{start}\n{body}\n{end}".encode("utf-8") + b"\n\n"
+        page = self.base / "Unit" / "index.md"
+        page.parent.mkdir(parents=True)
+
+        page.write_bytes(heading + rest)
+        written, spliced_bytes = self.written_and_spliced(page, body)
+        self.assertEqual(written, heading + note + rest, "putting the note in changed the page's own bytes")
+        self.assertEqual(spliced_bytes, written, "the splice and the ordinary write differ")
+
+        page.write_bytes(heading + note + rest)
+        written, spliced_bytes = self.written_and_spliced(page, None)
+        self.assertEqual(written, heading + rest, "taking the note out changed the page's own bytes")
+        self.assertEqual(spliced_bytes, written, "the splice and the ordinary write differ")
+
+    def test_the_ordinary_write_never_translates_line_ends(self):
+        """A text-mode write turns every LF into CR LF on Windows. Here every
+        text-mode write through `Path.write_text` does so on any platform, so
+        a note write that goes through one is caught on the Mac too."""
+        _, _, body = build_site._get_excluded_note_config()
+        page = self.base / "Plain" / "index.md"
+        page.parent.mkdir(parents=True)
+        page.write_bytes(b"---\ntitle: Plain\n---\nBody.\n")
+        original_write_text = Path.write_text
+
+        def write_text_as_windows_does(path, text, *arguments, **keywords):
+            return original_write_text(path, text.replace("\n", "\r\n"), *arguments, **keywords)
+
+        with mock.patch.object(Path, "write_text", write_text_as_windows_does):
+            written, spliced_bytes = self.written_and_spliced(page, body)
+            self.assertNotIn(b"\r", written, "the ordinary write translated the page's line ends")
+            self.assertEqual(spliced_bytes, written, "the splice and the ordinary write differ")
+            page.write_bytes(written)
+            removed, spliced_bytes = self.written_and_spliced(page, None)
+            self.assertEqual(removed, b"---\ntitle: Plain\n---\nBody.\n")
+            self.assertEqual(spliced_bytes, removed, "the splice and the ordinary write differ")
 
     # -- 4: nothing to change ------------------------------------------------
 
