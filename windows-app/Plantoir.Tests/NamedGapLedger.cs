@@ -390,6 +390,15 @@ internal static class NamedGapLedger
     internal const string UndoRecoveryCases = "shared-rules.json → undo.recoveryCases";
 
     /// <summary>
+    /// <c>shared-rules.json</c> → <c>undo.listingCases</c>, by case <c>name</c>:
+    /// a case that needs a key this replay does not check yet (the mac's
+    /// U4c-5 <c>place</c> and <c>recordedTree</c>: a course's own folder
+    /// leaves out its built site). A held case must still stop at that key
+    /// (<c>UndoOpKindsContractTests.EveryListingCase</c>).
+    /// </summary>
+    internal const string UndoListingCases = "shared-rules.json → undo.listingCases";
+
+    /// <summary>
     /// The older name each <see cref="SubjectMenuItemsUnderAnOlderName"/> entry
     /// is said under here. Every entry has exactly one, and every name here has
     /// an entry (<c>NamedGapLedgerTests</c>).
@@ -492,6 +501,8 @@ internal static class NamedGapLedger
     private const string Reason899Measured = "Windows refuses these editJSON cases until its key order and number reading are measured to match the mac's Foundation (#899 W6 review 2): the mac sorts keys beyond ASCII by Unicode collation, takes canonically equivalent keys (an accent written two ways, the Kelvin sign and K) and a key or text with a byte-order mark in front for one, and reads a number with an exponent and more than 17 digits, or more than 38 without, as a decimal number or not at all; Windows answers cannot tell, or refuses to write, rather than guess";
     private const string Reason899W4cWithW7 = "the merge of the mac's U3b and U3c for #899 (2026-11-20): a rollover's Undo needs no content from the list, so no kept original is looked for for a moveApart or a setAside, and a rollover's Undo that leaves its record apart never touches another step's kept original, which is still used by its hash; Windows runs these once both W4c (kept-original recovery) and W7 (the rollover as a step) have landed, whichever is later; until then this replay does not know the calls and keys those cases use";
     private const string Reason899W7U3b = "the mac's U3b for #899 (2026-11-20): the rollover as one step, whose site markers are the op kind moveApart (judged as move, but an Undo or Redo that finds it changed since leaves it and goes on with the rest: Russell's ruling of 2026-11-19 on Q3, #959), and a step's moveApart ops move as a group, all left apart when any one is changed since (the director's decision of 2026-11-20), as is a deploy set for later the swap cannot set at an Undo or Redo (the U3b review's LOW 3); a leftover no deploy reads is the op kind setAside, judged as move and standing apart ON ITS OWN, never one of that group, and a deploy set for later put back whose job will start only at the next login is named in startsAtTheNextLogin with its own sentence, undoScheduleStartsAtTheNextLogin (U3b's fix round three, 2026-11-20; which record a deploy reads is undo.netlifyRecordCases, which W7 runs as well); Windows' W7 for #899 builds it (documentation 12, the W7 row); until it lands this app's reader takes moveApart for a kind it does not know, which the contract makes a barrier that is never acted on and never a reason to clear, so nothing it reads is guessed at";
+    // the Windows copy of U4c
+    private const string Reason899U4c = "the mac's U4c for #899 (2026-12-11): New Course and the reference courses as Undo steps; a course's own folder (a createTree at courses/<name>, read from the op's path alone) is listed without .merged_output at its top, the site a build makes there, which goes with the folder when it is taken out; Windows' copy of U4c builds it (documentation 12), and until then this replay does not know the place and recordedTree keys those cases use";
     private const string Reason899MenuCopy = "the menu's copy of a class as the next class (#927, the mac's #897 piece A) is ONE undo entry on the mac's old in-memory list; the night-3 ruling (no new action gets an entry in the old lists, no interim states) leaves it to the journal step the mac's U3a defines, so Windows records no entry for it on the old list, and Undo Last Change does not take the copy back: it takes back the change BEFORE the copy, the menu's last change with an entry (an Add Class… as the next class, say, whose page it removes unless edited since; the course copy saved before the copy is the way back). Since W7b2-3 the copy IS that journal step (duplicateAsTheNextClass, made by the menu); Edit ▸ Undo offering it is W11b's, and until then no Windows control takes it back";
 
     /// <summary>
@@ -735,6 +746,13 @@ internal static class NamedGapLedger
         // Re-owned from #873 to #1069 (#873 review R-b, M3): #873 closes in window D, this sentence is #1069's.
         Owed(RestoreWholeCourseWording, 1069, V200, Reason873R5wNoAssistantSafetyCopy,
              "safetyCopyBlockedByAnOpenFileAssistant"),
+
+        // #899 U4c-5 (2026-12-11): a course's own folder leaves out its built site.
+        Owed(UndoListingCases, 899, V200, Reason899U4c,
+             "a course's own folder (courses/<name>): .merged_output at its top is never listed",
+             "the same name deeper down in a course's own folder is listed",
+             "a tree that is not a course's own folder lists .merged_output at its top",
+             "a course's own folder whose only difference from its recorded listing is a .merged_output: unchanged"),
 
         // ---- activityTrail.mustRecord. #514's two events ("preview started
         // at the page last viewed", "preview start page chosen in Settings")

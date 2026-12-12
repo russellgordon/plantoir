@@ -158,7 +158,7 @@ final class UndoCourseListingTests: XCTestCase {
 
         let listing: UndoTreeListing = try recordedListing()
         for path in listedPaths(listing) {
-            XCTAssertFalse(path.hasPrefix(".merged_output"), "\(path) is listed")
+            XCTAssertFalse(path.hasPrefix(UndoTreeListing.builtSiteName), "\(path) is listed")
         }
         XCTAssertEqual(listing.files.count, UndoCourseListingTests.courseFiles.count)
         for (path, data) in UndoCourseListingTests.builtSite {
@@ -285,7 +285,7 @@ final class UndoCourseListingTests: XCTestCase {
         lockedOut = [shut, place.appendingPathComponent("section1", isDirectory: true)]
         let target: UndoSwapTarget = UndoSwapTarget(
             url: place, relativePath: UndoCourseListingTests.placePath,
-            change: .takeInTree(from: staged, listingSha: listing.sha)
+            change: .takeInTree(from: staged, listingSha: listing.sha, rule: .courseFolder)
         )
 
         let result: UndoSwapResult = UndoSwap.swap([target], label: "1-apply")

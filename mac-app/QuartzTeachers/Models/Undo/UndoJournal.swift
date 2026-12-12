@@ -782,6 +782,11 @@ nonisolated final class UndoJournalWriter {
             copiedSha = try UndoFiles.copyDurably(from: blobFile.url, to: temporaryURL)
         } catch {
             try? FileManager.default.removeItem(at: temporaryURL)
+            // Removed since the step was planned (row 1's review, LOW 1): a
+            // change since, never "could not record".
+            if error is UndoFiles.SourceIsGone {
+                throw UndoBlobFileChanged(place: blobFile.place)
+            }
             throw error
         }
         if copiedSha != blobFile.sha {
@@ -1043,7 +1048,28 @@ nonisolated enum UndoHash {
 /// Small file-system helpers the list and the swaps share.
 nonisolated enum UndoFiles {
 
+    // MARK: - Stored properties
+
+    /// No file at a copy's source (#899 U4c-5).
+    struct SourceIsGone: Error, Equatable {}
+
     // MARK: - Functions
+
+    /// Whether opening a file failed because nothing is there.
+    static func isNoSuchFile(_ error: Error) -> Bool {
+        let failure: NSError = error as NSError
+        if failure.domain == NSCocoaErrorDomain
+            && (failure.code == CocoaError.fileReadNoSuchFile.rawValue || failure.code == CocoaError.fileNoSuchFile.rawValue) {
+            return true
+        }
+        if failure.domain == NSPOSIXErrorDomain && failure.code == Int(ENOENT) {
+            return true
+        }
+        if let underlying = failure.userInfo[NSUnderlyingErrorKey] as? NSError {
+            return underlying.domain == NSPOSIXErrorDomain && underlying.code == Int(ENOENT)
+        }
+        return false
+    }
 
     /// Writes bytes to a NEW file (exclusive create) and pushes them to the
     /// disk before returning.
@@ -1085,12 +1111,17 @@ nonisolated enum UndoFiles {
 
     /// Copies a file into a NEW file (exclusive create) a megabyte at a
     /// time, then pushes it to the disk: the SHA-256 of the bytes copied
-    /// (#899 U4c-1). Nothing is held whole in memory.
+    /// (#899 U4c-1). Nothing is held whole in memory. Throws `SourceIsGone`
+    /// when there is no file at `source` to open (#899 U4c-5); any other
+    /// failure to open it is `couldNotStoreContent`.
     static func copyDurably(from source: URL, to url: URL) throws -> String {
         let reader: FileHandle
         do {
             reader = try FileHandle(forReadingFrom: source)
         } catch {
+            if isNoSuchFile(error) {
+                throw SourceIsGone()
+            }
             throw UndoJournalError.couldNotStoreContent(ENOENT)
         }
         defer {

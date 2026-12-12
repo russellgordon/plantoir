@@ -744,8 +744,23 @@ nonisolated enum UndoContractReplay {
         var failures: [String] = []
         for testCase in cases {
             let name: String = string(testCase["name"]) ?? "?"
-            failures += unknownKeys(in: testCase, allowed: ["name", "tree", "listing", "listingSha", "why"], list: "listingCases", name: name)
-            let made: UndoTreeListing = listing(from: testCase["tree"] as? [String: Any] ?? [:])
+            failures += unknownKeys(
+                in: testCase, allowed: ["name", "place", "tree", "recordedTree", "listing", "listingSha", "why"],
+                list: "listingCases", name: name
+            )
+            var made: UndoTreeListing = listing(from: testCase["tree"] as? [String: Any] ?? [:])
+            // #899 U4c-5: a case with a place is made on the disk there and
+            // read by the rule that place alone gives.
+            if let place = string(testCase["place"]) {
+                guard let read = try listingOnTheDisk(testCase["tree"] as? [String: Any] ?? [:], at: place) else {
+                    failures.append("listingCases '\(name)': the folder made at \(place) could not be listed")
+                    continue
+                }
+                made = read
+                if let recorded = testCase["recordedTree"] as? [String: Any], listing(from: recorded).sha != made.sha {
+                    failures.append("listingCases '\(name)': the folder is not listed as it was made")
+                }
+            }
             if made.text != string(testCase["listing"]) {
                 failures.append("listingCases '\(name)': the listing is \(made.text.debugDescription)")
             }
@@ -757,6 +772,28 @@ nonisolated enum UndoContractReplay {
             }
         }
         return (cases: cases.count, failures: failures)
+    }
+
+    /// A case's tree made on the disk at `place` inside a new working
+    /// folder, then read there by the rule the place gives (#899 U4c-5).
+    static func listingOnTheDisk(_ tree: [String: Any], at place: String) throws -> UndoTreeListing? {
+        let root: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("undo-listing-case-\(UUID().uuidString)", isDirectory: true)
+        defer {
+            try? FileManager.default.removeItem(at: root)
+        }
+        let folder: URL = root.appendingPathComponent(place, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for inside in tree["folders"] as? [String] ?? [] {
+            try FileManager.default.createDirectory(at: folder.appendingPathComponent(inside), withIntermediateDirectories: true)
+        }
+        for (path, text) in tree["files"] as? [String: String] ?? [:] {
+            try write(text, to: place + "/" + path, in: root)
+        }
+        guard case .tree(let listing, _) = UndoTreeReading.read(at: folder, rule: UndoTreeListing.Rule.forPlace(place)) else {
+            return nil
+        }
+        return listing
     }
 
     static func unknownKeys(in testCase: [String: Any], allowed: Set<String>, list: String, name: String) -> [String] {

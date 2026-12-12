@@ -395,27 +395,42 @@ def op_state(op, current):
 # reference for undo.checkCases and undo.listingCases. Content only.
 # --------------------------------------------------------------------------
 
-def listing_text(tree):
+def is_a_course_folder(place):
+    """#899 U4c-5: a tree op's path is a course's own folder when it is
+    exactly two parts, the first `courses`."""
+    if place is None:
+        return False
+    parts = place.split("/")
+    return len(parts) == 2 and parts[0] == "courses" and parts[1] != ""
+
+
+def listing_text(tree, place=None):
     """A folder's listing (opKinds.createTree): one line per item inside,
     `folder <path>` or `file <sha256> <path>`, in the order of the paths'
     UTF-8 bytes, each ending in a line feed. tree: {"folders": [...],
-    "files": {path: text}}."""
+    "files": {path: text}}. place, the tree op's path, decides whether the
+    built site at the top of a course's own folder is left out (#899 U4c-5)."""
     entries = []
     ignored = ".DS_Store"   # the Finder's own record, never listed
+    built_site = ".merged_output" if is_a_course_folder(place) else None
+
+    def left_out(path):
+        return path.split("/")[-1] == ignored or path.split("/")[0] == built_site
+
     for folder in tree.get("folders", []):
-        if folder.split("/")[-1] == ignored:
+        if left_out(folder):
             continue
         entries.append((folder.encode("utf-8"), "folder " + folder + "\n"))
     for path, text in tree.get("files", {}).items():
-        if path.split("/")[-1] == ignored:
+        if left_out(path):
             continue
         entries.append((path.encode("utf-8"), "file " + sha(text) + " " + path + "\n"))
     entries.sort()
     return "".join(line for _, line in entries)
 
 
-def listing_sha(tree):
-    return sha(listing_text(tree))
+def listing_sha(tree, place=None):
+    return sha(listing_text(tree, place))
 
 
 def occurrences(needle, haystack):
@@ -1959,7 +1974,7 @@ class Model:
                         "from": moved["from"], "to": moved["to"], "sha": sha(moved["content"])})
         for tree in trees:
             # U4a: each folder made, after the moves (JournaledStep's order).
-            ops.append({"kind": "createTree", "path": tree["path"], "listingSha": listing_sha(tree)})
+            ops.append({"kind": "createTree", "path": tree["path"], "listingSha": listing_sha(tree, tree["path"])})
         if not ops:
             return ("changedNothing",)
         ops.extend(recompute_ops(recomputes))
@@ -1972,7 +1987,7 @@ class Model:
         for moved in moves:
             self.pages[moved["to"]] = self.pages.pop(moved["from"])
         for tree in trees:
-            self.pages[tree["path"]] = ("tree", listing_sha(tree))
+            self.pages[tree["path"]] = ("tree", listing_sha(tree, tree["path"]))
         self.finish(seq)
         return ("applied", seq, ops)
 

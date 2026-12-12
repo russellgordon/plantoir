@@ -140,7 +140,7 @@ final class UndoLockedTreeTests: XCTestCase {
         let listingSha: String = try XCTUnwrap(UndoTreeReading.read(at: place).listingSha)
         return UndoSwapTarget(
             url: place, relativePath: UndoLockedTreeTests.placePath,
-            change: .takeTree(listingSha: listingSha)
+            change: .takeTree(listingSha: listingSha, rule: UndoTreeListing.Rule.forPlace(UndoLockedTreeTests.placePath))
         )
     }
 

@@ -222,7 +222,7 @@ final class UndoTakeInTreeTests: XCTestCase {
         try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
         let target: UndoSwapTarget = UndoSwapTarget(
             url: place, relativePath: UndoTakeInTreeTests.placePath,
-            change: .takeInTree(from: staged, listingSha: listingSha)
+            change: .takeInTree(from: staged, listingSha: listingSha, rule: .courseFolder)
         )
 
         let result: UndoSwapResult = UndoSwap.swap([target], label: "1-apply")
@@ -263,7 +263,7 @@ final class UndoTakeInTreeTests: XCTestCase {
         try Data("extra\n".utf8).write(to: staged.appendingPathComponent("extra.md"))
         let target: UndoSwapTarget = UndoSwapTarget(
             url: place, relativePath: UndoTakeInTreeTests.placePath,
-            change: .takeInTree(from: staged, listingSha: listingSha)
+            change: .takeInTree(from: staged, listingSha: listingSha, rule: .courseFolder)
         )
 
         let result: UndoSwapResult = UndoSwap.swap([target], label: "1-apply")

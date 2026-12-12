@@ -50849,9 +50849,89 @@
         "listing": "file 06f961b802bc46ee168555f066d28f4f0e9afdf3f88174c1ee6f9de004fc30a0 a.md\nfolder sub\n",
         "listingSha": "06a2abe5e7f29eee718a2e6bfd0e80acf9dc26b2def756a6c6c21664d433b267",
         "why": "A folder the teacher opened in the Finder gains a .DS_Store; listing it would make every folder looked at in the Finder one Undo could not take back."
+      },
+      {
+        "name": "a course's own folder (courses/<name>): .merged_output at its top is never listed",
+        "place": "courses/ICS3U",
+        "tree": {
+          "folders": [
+            ".merged_output",
+            ".merged_output/section1",
+            "section1"
+          ],
+          "files": {
+            "course_config.json": "{}\n",
+            "section1/index.md": "# Home\n",
+            ".merged_output/index.html": "<html>site</html>\n",
+            ".merged_output/section1/page.html": "<html>page</html>\n"
+          }
+        },
+        "listing": "file ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356 course_config.json\nfolder section1\nfile 7d48eefbcff2495cc4b0cd99ea783bbc46184d78af064c56e1a7dc7ae9dba3aa section1/index.md\n",
+        "listingSha": "1a58b147e6e680366981c808f85bade45fc5b7ce2b4d75d92c85aad9285b67c6",
+        "why": "#899 U4c-5: .merged_output is the site a preview or deploy build makes inside the course, Plantoir's and rebuilt at the next build, never a step. Listing it would make a course previewed once one Undo of making it could not take back, and would hash the whole built site. Never walked, never hashed, no blob; it goes with the folder when the folder is taken out."
+      },
+      {
+        "name": "the same name deeper down in a course's own folder is listed",
+        "place": "courses/ICS3U",
+        "tree": {
+          "folders": [
+            "section1",
+            "section1/.merged_output"
+          ],
+          "files": {
+            "section1/index.md": "# Home\n",
+            "section1/.merged_output/page.html": "<html>a teacher's</html>\n"
+          }
+        },
+        "listing": "folder section1\nfolder section1/.merged_output\nfile b9069f065ee86eb538f2b49047a56d956e4dd5388e38a20f106bf17671229cdc section1/.merged_output/page.html\nfile 7d48eefbcff2495cc4b0cd99ea783bbc46184d78af064c56e1a7dc7ae9dba3aa section1/index.md\n",
+        "listingSha": "3a82093e955dd80e3f69c40530795588ee5b7712b0bf699881bdf84235a63654",
+        "why": "#899 U4c-5: only the top of a course's own folder holds the built site; a folder of that name anywhere else is the teacher's and is listed like any other."
+      },
+      {
+        "name": "a tree that is not a course's own folder lists .merged_output at its top",
+        "place": "courses/ICS3U/Some Folder",
+        "tree": {
+          "folders": [
+            ".merged_output"
+          ],
+          "files": {
+            "notes.md": "Notes.\n",
+            ".merged_output/index.html": "<html>site</html>\n"
+          }
+        },
+        "listing": "folder .merged_output\nfile f8e4010f8c66e3dd0d4390d7402e40b4116b6446b9c8107e654d525b27d503db .merged_output/index.html\nfile 8bcc07e3af5963927125230b5cbe9472ed79adbcd37b09082eba58d8ae50ac7d notes.md\n",
+        "listingSha": "f49d6aac18ea2cb63166d162697973bd12f9727fee571b027c68638c10be9ef6",
+        "why": "#899 U4c-5: the rule is read from the op's path alone, exactly two parts, the first courses. Add folder's trees are inside a course, never a course's own folder, so nothing is left out of them."
+      },
+      {
+        "name": "a course's own folder whose only difference from its recorded listing is a .merged_output: unchanged",
+        "place": "courses/ICS3U",
+        "tree": {
+          "folders": [
+            ".merged_output",
+            "section1"
+          ],
+          "files": {
+            "course_config.json": "{}\n",
+            "section1/index.md": "# Home\n",
+            ".merged_output/index.html": "<html>site</html>\n"
+          }
+        },
+        "recordedTree": {
+          "folders": [
+            "section1"
+          ],
+          "files": {
+            "course_config.json": "{}\n",
+            "section1/index.md": "# Home\n"
+          }
+        },
+        "listing": "file ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356 course_config.json\nfolder section1\nfile 7d48eefbcff2495cc4b0cd99ea783bbc46184d78af064c56e1a7dc7ae9dba3aa section1/index.md\n",
+        "listingSha": "1a58b147e6e680366981c808f85bade45fc5b7ce2b4d75d92c85aad9285b67c6",
+        "why": "#899 U4c-5: a course made, then previewed, lists as it did when it was made (recordedTree), so Undo of making it is not refused as changed since for a site Plantoir built."
       }
     ],
-    "listingCasesHow": "A folder's listing (file-formats.json -> undoJournal.opKinds.createTree): tree is the folder's content (folders, and files with their text); listing is the exact text both platforms must make from it, and listingSha its SHA-256. One line per item inside the folder, each ending in a line feed: `folder <path>` or `file <sha256 of its bytes> <path>`, path relative to the folder with forward slashes, spelled as the file system gives it; lines in the order of the paths' UTF-8 bytes; the folder itself is not listed, and an empty folder's listing is empty. A file named .DS_Store (the Finder's record of a window), at any depth, is never listed, and is removed with the folder when the folder is taken out.",
+    "listingCasesHow": "A folder's listing (file-formats.json -> undoJournal.opKinds.createTree): tree is the folder's content (folders, and files with their text); listing is the exact text both platforms must make from it, and listingSha its SHA-256. One line per item inside the folder, each ending in a line feed: `folder <path>` or `file <sha256 of its bytes> <path>`, path relative to the folder with forward slashes, spelled as the file system gives it; lines in the order of the paths' UTF-8 bytes; the folder itself is not listed, and an empty folder's listing is empty. A file named .DS_Store (the Finder's record of a window), at any depth, is never listed, and is removed with the folder when the folder is taken out. place, when a case gives it, is the tree op's path inside the working folder, which alone decides the rule (#899 U4c-5): a course's own folder, exactly two parts the first of which is courses, never lists .merged_output at its top (the site a build makes there), which goes with the folder when it is taken out; deeper down, and in any other tree, that name is listed. The case's tree is made on the disk at place and read there. recordedTree, when given, is the folder as it was made: its listing is the same listing, so the folder is unchanged since.",
     "numberSpellingRule": {
       "exponentCharactersAtMost": 4,
       "digitsWithAnExponentAtMost": 17,

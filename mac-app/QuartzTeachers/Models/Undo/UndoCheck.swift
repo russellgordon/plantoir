@@ -627,6 +627,8 @@ nonisolated enum UndoCheck {
             }
             let makes: Bool = (op.knownKind == .createTree) == (direction == .forward)
             let url: URL = root.appendingPathComponent(path)
+            // How the folder is listed, from the op's path alone (#899 U4c-5).
+            let rule: UndoTreeListing.Rule = UndoTreeListing.Rule.forPlace(path)
             // Whether the folder is made or taken out, the list must hold
             // everything needed to make it: a folder is never taken out
             // unless the list can put it back (the hard review of U2b, HIGH 2).
@@ -638,7 +640,7 @@ nonisolated enum UndoCheck {
                 for file in listing.files where !FileManager.default.fileExists(atPath: journal.blobURL(sha: file.sha).path) {
                     return nil
                 }
-                return UndoSwapTarget(url: url, relativePath: path, change: .takeInTree(from: stagedFolder, listingSha: listingSha))
+                return UndoSwapTarget(url: url, relativePath: path, change: .takeInTree(from: stagedFolder, listingSha: listingSha, rule: rule))
             }
             var contents: [String: Data] = [:]
             for file in listing.files {
@@ -648,7 +650,7 @@ nonisolated enum UndoCheck {
                 contents[file.path] = data
             }
             if !makes {
-                return UndoSwapTarget(url: url, relativePath: path, change: .takeTree(listingSha: listingSha))
+                return UndoSwapTarget(url: url, relativePath: path, change: .takeTree(listingSha: listingSha, rule: rule))
             }
             return UndoSwapTarget(url: url, relativePath: path, change: .makeTree(listing, contents: contents))
         case .external:
@@ -778,13 +780,14 @@ nonisolated enum UndoSwapChange: Equatable, Sendable {
     case makeTree(UndoTreeListing, contents: [String: Data])
     /// A folder whose listing must still be this taken out: renamed aside
     /// under a staged name (its content is in the list), removed once every
-    /// change has gone in.
-    case takeTree(listingSha: String)
+    /// change has gone in. `rule` is how its listing is read (#899 U4c-5).
+    case takeTree(listingSha: String, rule: UndoTreeListing.Rule)
     /// A folder already made on disk under a staged name (#899 U4c-1: a
     /// course setup.sh has just built) renamed from `from` onto its free
     /// place, one rename that never replaces, while its listing still
-    /// hashes to `listingSha`. Refused, it stays at `from`, untouched.
-    case takeInTree(from: URL, listingSha: String)
+    /// hashes to `listingSha`, read by `rule` (#899 U4c-5). Refused, it
+    /// stays at `from`, untouched.
+    case takeInTree(from: URL, listingSha: String, rule: UndoTreeListing.Rule)
     /// An external target set (nil: removed), which must still hold
     /// `expected`.
     case setExternal(target: String, expected: UndoJSON?, value: UndoJSON?)
@@ -1083,7 +1086,7 @@ nonisolated enum UndoSwap {
                     } else {
                         everyOnePutBack = false
                     }
-                case .takeInTree(let stagedFolder, _):
+                case .takeInTree(let stagedFolder, _, _):
                     // Back under the caller's own staged name, untouched.
                     if failsHere || !UndoSwap.renameExclusively(target.url, onto: stagedFolder) {
                         everyOnePutBack = false
@@ -1251,7 +1254,8 @@ nonisolated enum UndoSwap {
                     }
                 }
             case .makeTree:
-                let there: UndoTreeReading = UndoTreeReading.read(at: target.url)
+                // Only whether anything is there counts, so every item is read.
+                let there: UndoTreeReading = UndoTreeReading.read(at: target.url, rule: .everyItem)
                 if there == .cannotRead {
                     refusal = .cannotTellNow(path: target.relativePath)
                 } else if there != .absent {
@@ -1261,12 +1265,12 @@ nonisolated enum UndoSwap {
                 } else {
                     refusal = .fileIsInUse(path: target.relativePath)
                 }
-            case .takeInTree(let stagedFolder, let listingSha):
+            case .takeInTree(let stagedFolder, let listingSha, let rule):
                 // The pair once more (#899 U4c-1): nothing at the place, then
                 // ONE rename that never replaces, then the listing checked
                 // where it now is, where nobody else writes into it. A folder
                 // whose listing differs goes back to its staged name as it is.
-                let atThePlace: UndoTreeReading = UndoTreeReading.read(at: target.url)
+                let atThePlace: UndoTreeReading = UndoTreeReading.read(at: target.url, rule: rule)
                 if atThePlace == .cannotRead {
                     refusal = .cannotTellNow(path: target.relativePath)
                 } else if atThePlace != .absent {
@@ -1275,15 +1279,22 @@ nonisolated enum UndoSwap {
                     makeTheFolder(for: target.url)
                     if !UndoSwap.renameExclusively(stagedFolder, onto: target.url) {
                         refusal = .fileIsInUse(path: target.relativePath)
-                    } else if UndoTreeReading.read(at: target.url).listingSha != listingSha {
-                        if UndoSwap.renameExclusively(target.url, onto: stagedFolder) {
-                            refusal = .changedSince(firstPath: target.relativePath, others: 0)
-                        } else {
-                            refusal = .cannotTellNow(path: target.relativePath)
+                    } else {
+                        // Read once where it now is (row 1's review, LOW 2):
+                        // a folder that cannot be read just now cannot be
+                        // told changed, so it goes back with cannotTellNow;
+                        // one that reads differently goes back as changed.
+                        let placed: UndoTreeReading = UndoTreeReading.read(at: target.url, rule: rule)
+                        if placed.listingSha != listingSha {
+                            if !UndoSwap.renameExclusively(target.url, onto: stagedFolder) || placed == .cannotRead {
+                                refusal = .cannotTellNow(path: target.relativePath)
+                            } else {
+                                refusal = .changedSince(firstPath: target.relativePath, others: 0)
+                            }
                         }
                     }
                 }
-            case .takeTree(let listingSha):
+            case .takeTree(let listingSha, let rule):
                 // Renamed aside FIRST, then its listing checked where nobody
                 // else writes into it: a file added while the folder was
                 // being walked can no longer go aside unseen and be deleted
@@ -1297,12 +1308,12 @@ nonisolated enum UndoSwap {
                     return refusedAfterSwapping(.couldNotWrite(path: target.relativePath))
                 }
                 if !UndoSwap.renameExclusively(target.url, onto: asideURL) {
-                    if UndoTreeReading.read(at: target.url).listingSha != listingSha {
+                    if UndoTreeReading.read(at: target.url, rule: rule).listingSha != listingSha {
                         refusal = .changedSince(firstPath: target.relativePath, others: 0)
                     } else {
                         refusal = .fileIsInUse(path: target.relativePath)
                     }
-                } else if UndoTreeReading.read(at: asideURL).listingSha != listingSha {
+                } else if UndoTreeReading.read(at: asideURL, rule: rule).listingSha != listingSha {
                     // Put back as it is: a change since. If its place was taken
                     // in that instant it stays aside, hidden and whole, never
                     // deleted, and the refusal is cannotTellNow, which never
@@ -1876,14 +1887,14 @@ nonisolated enum UndoSwap {
                 UndoSwap.visibleName(for: place.lastPathComponent, number: number, isAPage: isAPage)
             )
             number += 1
-            if UndoTreeReading.read(at: keptURL) != .absent {
+            if UndoTreeReading.read(at: keptURL, rule: .everyItem) != .absent {
                 continue
             }
             tellingFirst(keptURL)
             if UndoSwap.renameExclusively(stagedURL, onto: keptURL) {
                 return true
             }
-            if UndoTreeReading.read(at: keptURL) == .absent {
+            if UndoTreeReading.read(at: keptURL, rule: .everyItem) == .absent {
                 // Not taken in that instant: the rename itself failed.
                 return false
             }
@@ -1917,7 +1928,7 @@ nonisolated enum UndoSwap {
     static func tidyLeftovers(
         label: String,
         beside urls: [URL],
-        asideListings: [String: String] = [:],
+        asideListings: [String: UndoAsideListing] = [:],
         onAside: ((UndoAsideFolder) -> Void)? = nil,
         root: URL? = nil,
         keepingOnlyCopies: Bool = false,
@@ -1960,9 +1971,12 @@ nonisolated enum UndoSwap {
                         continue
                     }
                     let originalURL: URL = folder.appendingPathComponent(original)
-                    let recorded: String? = asideListings[originalURL.standardizedFileURL.path]
-                    let matched: Bool = recorded != nil && UndoTreeReading.read(at: stagedURL).listingSha == recorded
-                    let inItsPlace: UndoTreeReading = UndoTreeReading.read(at: originalURL)
+                    let recorded: UndoAsideListing? = asideListings[originalURL.standardizedFileURL.path]
+                    var matched: Bool = false
+                    if let recorded {
+                        matched = UndoTreeReading.read(at: stagedURL, rule: recorded.rule).listingSha == recorded.sha
+                    }
+                    let inItsPlace: UndoTreeReading = UndoTreeReading.read(at: originalURL, rule: .everyItem)
                     if inItsPlace == .cannotRead {
                         // Not known to be free or taken: a later try looks again.
                         allGone = false
@@ -2017,6 +2031,18 @@ nonisolated enum UndoSwap {
         }
         return allGone
     }
+}
+
+/// The listing a tree op of a step recorded for its folder, and the rule
+/// it was read by (#899 U4c-5): what a folder set aside must still be,
+/// read the same way, for recovery to call it the one the step made.
+nonisolated struct UndoAsideListing: Equatable, Sendable {
+
+    // MARK: - Stored properties
+
+    let sha: String
+
+    let rule: UndoTreeListing.Rule
 }
 
 /// A teacher's folder recovery found set aside by a dead process, as it is
