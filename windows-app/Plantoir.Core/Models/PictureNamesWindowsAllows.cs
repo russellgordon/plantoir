@@ -196,7 +196,7 @@ public sealed class PictureNamesWindowsAllows
     public string RenamedLine(string courseCode)
     {
         StringBuilder listed = new();
-        foreach ((string oldName, string newName, bool _) in _renames)
+        foreach (var (oldName, newName, _) in _renames)
         {
             if (listed.Length > 0)
             {
