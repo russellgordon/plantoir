@@ -960,8 +960,10 @@ public class RestoreWholeCourseContractTests : IDisposable
         File.Move(fixture.Zip, archived);
         var item = new ArchivedItem(Code, null, DateTime.Now, archived);
 
-        var refused = Assert.Throws<CourseRestorer.RestoreException>(
+        // Restore from Archived keeps the archive's own words letter for letter (#912 night 1w, the mac's review M1).
+        var refused = Assert.ThrowsAny<CourseRestorer.RestoreException>(
             () => CourseRestorer.Restore(item, fixture.Courses, Array.Empty<Course>()));
+        Assert.Equal("The archive could not be opened: its course settings could not be read", refused.Message);
 
         Assert.StartsWith(CourseRestorer.ArchiveUnreadable(""), refused.Message, StringComparison.Ordinal);
         Assert.False(Directory.Exists(Path.Combine(fixture.Courses, Code)), "a course arrived from an archive whose settings do not read");
