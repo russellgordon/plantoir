@@ -1,4 +1,12 @@
 [
-  {"row": 1, "file": "scripts/build_site.py", "find": "    _record_page_change(report, course_dir, file_path, data, new_text)", "replace": "    return", "classes": ["scripts/test_build_site_preflight_report.py"], "mustFail": "test_a_page_with_crlf_line_ends_keeps_them_around_the_note"},
-  {"row": 2, "file": "mac-app/QuartzTeachers/Scripting/ScriptRunner.swift", "find": "if let landedPart = report.keepingOnly(pagesNamed: landed) {", "replace": "if let landedPart = Optional(report) {", "classes": ["UndoPreviewDatesStepTests"], "mustFail": "testAShortenedLineNamesAndCountsOnlyThePagesThatLanded"}
+  {
+    "row": 1,
+    "file": "scripts/build_site.py",
+    "find": "    _record_page_change(report, course_dir, file_path, data, new_text)",
+    "replace": "    return",
+    "classes": [
+      "scripts/test_build_site_preflight_report.py"
+    ],
+    "mustFail": "test_a_page_with_crlf_line_ends_keeps_them_around_the_note"
+  }
 ]

@@ -1,0 +1,52 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/PreviewSettingsStep.swift",
+    "find": "        guard let bytes = read, sha256Hex(bytes) == lineSha,\n",
+    "replace": "        guard let bytes = read, !lineSha.isEmpty,\n",
+    "classes": [
+      "UndoPreviewDatesStepTests"
+    ],
+    "mustFail": "testAReportFileChangedAfterItsLineLandsNothingAndIsRemoved"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/PreviewSettingsStep.swift",
+    "find": "        try? FileManager.default.removeItem(at: file)\n",
+    "replace": "",
+    "classes": [
+      "UndoPreviewDatesStepTests"
+    ],
+    "mustFail": "testTheConsoleSentencesShowAfterTheStepEachOnItsOwnLine"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/PreviewSettingsStep.swift",
+    "find": "        guard land(report, in: course, by: maker) else {\n",
+    "replace": "        guard land(report, in: course, by: maker) || !report.console.isEmpty else {\n",
+    "classes": [
+      "UndoPreviewDatesStepTests"
+    ],
+    "mustFail": "testNoStepShowsNoConsoleSentence"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/PreviewSettingsStep.swift",
+    "find": "        for page in report.pages {\n",
+    "replace": "        for page in report.pages.prefix(20) {\n",
+    "classes": [
+      "UndoPreviewDatesStepTests"
+    ],
+    "mustFail": "testAReportFileOf32PagesLandsEveryPageInOneStepAndWritesTheHeldLinesWhole"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Scripting/ScriptRunner.swift",
+    "find": "            try? FileManager.default.removeItem(at: reportFile)\n",
+    "replace": "",
+    "classes": [
+      "UndoPreviewDatesStepTests"
+    ],
+    "mustFail": "testARunThatEndsWithoutTheLineRemovesItsReportFile"
+  }
+]
