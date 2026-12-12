@@ -141,6 +141,11 @@ enum CourseActivity {
         var activeFolderRenames: [FolderRenameRecord] = []
         /// Whoever waits for every rename's swap to end: the quit (#899 U4b).
         @ObservationIgnored var folderRenameWaiters: [CheckedContinuation<Void, Never>] = []
+        /// How many Go runs of Get Ready for the Start of the Year have
+        /// saved their copy and are carrying out the changes (#912 pm-7).
+        @ObservationIgnored var startOfYearRunsUnderWay: Int = 0
+        /// Whoever waits for every such Go run to end: the quit (#912 pm-7).
+        @ObservationIgnored var startOfYearWaiters: [CheckedContinuation<Void, Never>] = []
     }
 
     // MARK: - Stored properties
@@ -231,6 +236,13 @@ enum CourseActivity {
         return folderRenameSwapsUnderWay() > 0
     }
 
+    /// Whether a Go of Get Ready for the Start of the Year is carrying out
+    /// its changes, in any window (#912 pm-7): asked at quit, which waits
+    /// for it, as it waits for a Rename folder's swap.
+    static var anyStartOfYearRunIsUnderWay: Bool {
+        return store.startOfYearRunsUnderWay > 0
+    }
+
     /// The menu-length reason while a Rename folder of the course is under
     /// way (#899 U4b), said under every item it greys.
     static let availableOnceTheFolderIsRenamed: String = "Available once the folder rename has finished"
@@ -315,6 +327,40 @@ enum CourseActivity {
         }
         await withCheckedContinuation { (waiter: CheckedContinuation<Void, Never>) in
             store.folderRenameWaiters.append(waiter)
+        }
+    }
+
+    /// Records that a Go has saved its copy and begun carrying out the
+    /// start-of-year changes (#912 pm-7). Ended by `endStartOfYearRun`, on
+    /// every way out.
+    static func beginStartOfYearRun() {
+        store.startOfYearRunsUnderWay += 1
+    }
+
+    /// Records that one Go has ended, however it ended; once none is left,
+    /// whoever waits (the quit) goes on.
+    static func endStartOfYearRun() {
+        if store.startOfYearRunsUnderWay > 0 {
+            store.startOfYearRunsUnderWay -= 1
+        }
+        if store.startOfYearRunsUnderWay == 0 {
+            let waiters: [CheckedContinuation<Void, Never>] = store.startOfYearWaiters
+            store.startOfYearWaiters = []
+            for waiter in waiters {
+                waiter.resume()
+            }
+        }
+    }
+
+    /// Waits until no Go is carrying out start-of-year changes: the quit
+    /// path (#912 pm-7), as `waitForEveryFolderRenameSwap` is for a rename.
+    /// A Go killed part way leaves pages in draft and the undo unheld.
+    static func waitForEveryStartOfYearRun() async {
+        if store.startOfYearRunsUnderWay == 0 {
+            return
+        }
+        await withCheckedContinuation { (waiter: CheckedContinuation<Void, Never>) in
+            store.startOfYearWaiters.append(waiter)
         }
     }
 
@@ -776,6 +822,12 @@ enum CourseActivity {
         let waiters: [CheckedContinuation<Void, Never>] = store.folderRenameWaiters
         store.folderRenameWaiters = []
         for waiter in waiters {
+            waiter.resume()
+        }
+        store.startOfYearRunsUnderWay = 0
+        let startOfYearWaiters: [CheckedContinuation<Void, Never>] = store.startOfYearWaiters
+        store.startOfYearWaiters = []
+        for waiter in startOfYearWaiters {
             waiter.resume()
         }
         WorkLeaseRegistry.reconcile()
