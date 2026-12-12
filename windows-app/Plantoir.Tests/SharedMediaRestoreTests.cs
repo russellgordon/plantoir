@@ -148,6 +148,25 @@ public sealed class SharedMediaRestoreTests : IDisposable
     }
 
     [Fact]
+    public void TheSearchOfTheCourseLooksUnderEveryName()
+    {
+        string courses = Path.Combine(_root, "courses");
+        string course = Path.Combine(courses, Code);
+        SharedMediaWriterTests.Write(Path.Combine(course, "course_config.json"), "{}");
+        SharedMediaWriterTests.Write(Path.Combine(course, "Media", "a.png"), "the only picture");
+        var store = new SharedMediaStore(courses);
+        SharedMediaStore.Written written = store.WriteSmallBackup(course, Code, SharedMediaWriterTests.Name(0));
+        File.Delete(KeptPath(store, FileNamed("Media/a.png", written.List).Sha256));
+        // Its only copy left in the course is under a name the whole zip leaves out.
+        Directory.CreateDirectory(Path.Combine(course, "Media", "build"));
+        File.Move(Path.Combine(course, "Media", "a.png"), Path.Combine(course, "Media", "build", "a.png"));
+
+        SharedMediaRestore restore = Begin(store, written.List, course);
+
+        Assert.Empty(restore.Missing);   // the mac's search walks with namesLeftOut: []
+    }
+
+    [Fact]
     public void ADoorThatDoesNotPutTheMediaBackIsRefused()
     {
         string courses = Path.Combine(_root, "courses");

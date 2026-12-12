@@ -37,6 +37,8 @@ public sealed class SharedMediaSweepTests : IDisposable
 
     private readonly List<IDisposable> _held = [];
 
+    private readonly List<string> _deniedFolders = [];
+
     // ---- Initializer ---------------------------------------------------------------
 
     public void Dispose()
@@ -44,6 +46,10 @@ public sealed class SharedMediaSweepTests : IDisposable
         foreach (IDisposable held in _held)
         {
             try { held.Dispose(); } catch { }
+        }
+        foreach (string folder in _deniedFolders)
+        {
+            ListDenyBitesFactAttribute.Allow(folder);
         }
         foreach (string file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
         {
@@ -315,6 +321,54 @@ public sealed class SharedMediaSweepTests : IDisposable
         Assert.Single(back.UnneededSince);
         Assert.Equal(new DateTimeOffset(2026, 11, 15, 11, 30, 0, 250, TimeSpan.Zero), back.UnneededSince["ab/" + young]);
         Assert.False(back.Shared);
+    }
+
+    [ListDenyBitesFact]
+    public void ABackupsFolderThatCannotBeListedStopsTheSweep()
+    {
+        string courses = Path.Combine(_root, "courses");
+        string course = Path.Combine(courses, Code);
+        SharedMediaWriterTests.Write(Path.Combine(course, "course_config.json"), "{}");
+        SharedMediaWriterTests.Write(Path.Combine(course, "Media", "a.png"), RandomNumberGenerator.GetBytes(1000));
+        var clock = new TestClock();
+        DateTimeOffset start = clock.Now;
+        var store = new SharedMediaStore(courses, () => clock.Now, processIsRunning: (int pid) => false);
+        SharedMediaStore.Written written = store.WriteSmallBackup(course, Code, SharedMediaWriterTests.Name(0));
+        File.Delete(Path.Combine(store.ListsFolder, "backup-" + written.List.BackupName + ".json"));
+        string courseBackups = Path.Combine(courses, "_backups", Code);
+        _deniedFolders.Add(courseBackups);
+        ListDenyBitesFactAttribute.Deny(courseBackups);
+
+        foreach (int days in new[] { 0, 2, 4 })
+        {
+            clock.Now = start.AddDays(days);
+            Assert.Equal(new SharedMediaSweepRule.KeptEverything(SharedMediaSweepRule.KeptEverythingReason.TheStoreCouldNotBeRead, "_backups/" + Code),
+                         store.Sweep().KeptEverything);
+        }
+        ListDenyBitesFactAttribute.Allow(courseBackups);
+        Assert.Empty(store.PathsNotHeld(written.List));   // the backup nobody could see keeps every picture
+    }
+
+    [Fact]
+    public void ARecordWithARepeatedKeyIsReadAsEmptyAndTheSweepGoesOn()
+    {
+        string repeated = "{\"format\": 1, \"format\": 1, \"unneededSince\": {}}";
+        SharedMediaStore.SweepRecord read = SharedMediaStore.SweepRecord.Read(Encoding.UTF8.GetBytes(repeated));
+        Assert.Empty(read.UnneededSince);
+        Assert.Empty(read.ListsFirstSeen);
+
+        string courses = Path.Combine(_root, "courses");
+        Directory.CreateDirectory(Path.Combine(courses, "_backups", Code));
+        var store = new SharedMediaStore(courses, processIsRunning: (int pid) => false);
+        WriteStoreFile(store, "ab" + new string('c', 62));
+        Directory.CreateDirectory(store.ListsFolder);
+        Directory.CreateDirectory(store.PendingFolder);
+        File.WriteAllText(store.SweepRecordPath, repeated);
+
+        SharedMediaStore.SweepResult result = store.Sweep();
+
+        Assert.Null(result.KeptEverything);
+        Assert.Equal(0, result.FilesDeleted);   // read as empty: the file starts its wait
     }
 
     [Fact]
