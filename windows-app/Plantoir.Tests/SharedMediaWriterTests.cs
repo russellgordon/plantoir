@@ -84,7 +84,7 @@ public sealed class SharedMediaWriterTests : IDisposable
         }
         Assert.Equal(walkedPaths, listedPaths);
         Assert.Contains("Media/sub/c.jpg", listedPaths);
-        Assert.Equal(written.List, list);
+        Assert.Equal(written.List.Encode(), list.Encode());   // the record keeps its clock's ticks; the list keeps milliseconds
     }
 
     [Fact]
