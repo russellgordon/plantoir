@@ -266,8 +266,8 @@ nonisolated enum UndoContractKinds {
             places.schedulesStartAtTheNextLogin = true
             return nil
         case "theScheduleCannotBeSetNow":
-            // launchd refuses the job, or the write is off the main thread:
-            // every write to a deploy set for later answers false from now.
+            // launchd refuses the job: every write to a deploy set for
+            // later answers false from now.
             places.refusesSchedules = true
             return nil
         case "deployANewMarker":

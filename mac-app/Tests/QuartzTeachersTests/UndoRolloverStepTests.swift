@@ -404,6 +404,144 @@ final class UndoRolloverStepTests: XCTestCase {
         XCTAssertNil(text(UndoRolloverStepTests.markerPath, in: made), "the rest of the rollover was made")
     }
 
+    // MARK: - A deploy set for later, from any thread (#899 pm-4)
+
+    /// A label of this test's own, for a working folder nobody else uses,
+    /// and the value a step sets it to: a plist set for a week ahead, with
+    /// its wrapper script. Its files are removed when the test ends.
+    func aScheduleOfItsOwn() -> (label: String, value: UndoJSON) {
+        let folder: URL = listFolder.appendingPathComponent("folder-\(UUID().uuidString)", isDirectory: true)
+        let label: String = ScheduledDeploy.agentLabel(courseCode: "ICS3U", sectionNumber: 1, workingFolder: folder)
+        let moment: Date = Date().addingTimeInterval(7 * 86_400)
+        let plist: [String: Any] = [
+            "Label": label,
+            "ProgramArguments": [
+                "/Applications/Plantoir.app/Contents/MacOS/Plantoir",
+                ScheduledDeploy.sectionFlag,
+                folder.path,
+                "ICS3U",
+                "1",
+            ],
+            "EnvironmentVariables": [ScheduledDeploy.scheduledForKey: ISO8601DateFormatter().string(from: moment)],
+        ]
+        let plistData: Data = (try? PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)) ?? Data()
+        let scriptData: Data = Data("#!/bin/bash\necho deploy\n".utf8)
+        let value: UndoJSON = .object([
+            "plist": .string(plistData.base64EncodedString()),
+            "script": .string(scriptData.base64EncodedString()),
+        ])
+        let plistURL: URL = ScheduledDeploy.plistURL(label: label)
+        let scriptURL: URL = ScheduledDeploy.scriptURL(label: label)
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: plistURL)
+            try? FileManager.default.removeItem(at: scriptURL)
+        }
+        return (label: label, value: value)
+    }
+
+    /// A step that sets a deploy for later (`scheduledDeploy:<label>` from
+    /// nothing to a value), made off the main actor, as Rename Folder makes
+    /// its step: the plist lands in LaunchAgents and launchd is asked once.
+    /// FAILED while the write refused any thread but the main one
+    /// (`.notWritten`, so the step was refused).
+    func testAStepMadeOffTheMainActorSetsTheDeployForLater() async throws {
+        let schedule: (label: String, value: UndoJSON) = aScheduleOfItsOwn()
+        let target: String = UndoScheduledDeploys.target(label: schedule.label)
+        let launchd: FakeLaunchControl = FakeLaunchControl()
+        let places: UndoAppPlaces = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: launchd))
+        let op: UndoOp = UndoOp.external(target: target, before: nil, after: schedule.value)
+        let draft: UndoOpsDraft = UndoContractKinds.draft(ops: [op], blobs: [], root: nil, action: "scheduleDeploy")
+        let journalURL: URL = listFolder.appendingPathComponent("off-main", isDirectory: true)
+
+        let outcome: JournaledWriteOutcome = await Task.detached {
+            let journal: UndoJournal = UndoJournal(folderURL: journalURL)
+            return JournaledWrite.perform(ops: draft, in: journal, mode: .live, places: places)
+        }.value
+
+        XCTAssertEqual(outcome, .applied(seq: 1))
+        let plistURL: URL = ScheduledDeploy.plistURL(label: schedule.label)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: plistURL.path), "the plist is in LaunchAgents")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: ScheduledDeploy.scriptURL(label: schedule.label).path))
+        XCTAssertEqual(launchd.bootstrappedURLs, [plistURL])
+    }
+
+    /// The same step, made and then undone off the main actor: the plist
+    /// and its script are gone and launchd was asked once to let it go.
+    /// FAILED while the removal refused any thread but the main one.
+    func testAStepUndoneOffTheMainActorRemovesTheDeployForLater() async throws {
+        let schedule: (label: String, value: UndoJSON) = aScheduleOfItsOwn()
+        let target: String = UndoScheduledDeploys.target(label: schedule.label)
+        let launchd: FakeLaunchControl = FakeLaunchControl()
+        let places: UndoAppPlaces = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: launchd))
+        let op: UndoOp = UndoOp.external(target: target, before: nil, after: schedule.value)
+        let draft: UndoOpsDraft = UndoContractKinds.draft(ops: [op], blobs: [], root: nil, action: "scheduleDeploy")
+        let journalURL: URL = listFolder.appendingPathComponent("off-main", isDirectory: true)
+        // Made on the main actor, so only the Undo is off it.
+        let journal: UndoJournal = UndoJournal(folderURL: journalURL)
+        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, mode: .live, places: places), .applied(seq: 1))
+
+        let outcome: UndoOutcome = await Task.detached {
+            let journal: UndoJournal = UndoJournal(folderURL: journalURL)
+            return journal.undoNewest(places: places)
+        }.value
+
+        XCTAssertEqual(outcome, .undone(seq: 1))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: ScheduledDeploy.plistURL(label: schedule.label).path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: ScheduledDeploy.scriptURL(label: schedule.label).path))
+        XCTAssertEqual(launchd.bootedOutLabels, [schedule.label])
+    }
+
+    /// launchd refusing the job at an Undo made off the main actor answers
+    /// as it does on it: when the plist cannot be taken away again the job
+    /// starts at the next login, and otherwise it is left apart. FAILED
+    /// while the write refused any thread but the main one (always left
+    /// apart, launchd never asked).
+    func testALaunchdRefusalOffTheMainActorAnswersAsOnIt() async throws {
+        for plistStays in [true, false] {
+            freshList()
+            ActivityTrail.store = ProblemReportStore(folderURL: listFolder.appendingPathComponent("trail", isDirectory: true))
+            let schedule: (label: String, value: UndoJSON) = aScheduleOfItsOwn()
+            let target: String = UndoScheduledDeploys.target(label: schedule.label)
+            let agents: URL = ScheduledDeploy.plistURL(label: schedule.label).deletingLastPathComponent()
+            defer {
+                try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: agents.path)
+            }
+            // A step that turned the deploy for later off.
+            let accepting: FakeLaunchControl = FakeLaunchControl()
+            let setUp: UndoAppPlaces = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: accepting))
+            XCTAssertEqual(setUp.writeSaying(target, schedule.value), .written)
+            let op: UndoOp = UndoOp.external(target: target, before: schedule.value, after: nil)
+            let draft: UndoOpsDraft = UndoContractKinds.draft(ops: [op], blobs: [], root: nil, action: "rollOver")
+            let journalURL: URL = listFolder.appendingPathComponent("off-main", isDirectory: true)
+            let journal: UndoJournal = UndoJournal(folderURL: journalURL)
+            XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, mode: .live, places: setUp), .applied(seq: 1))
+
+            let refusing: FakeLaunchControl = FakeLaunchControl()
+            refusing.bootstrapFailure = "Bootstrap failed: 5: Input/output error"
+            if plistStays {
+                refusing.onBootstrap = { _ in
+                    try? FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: agents.path)
+                }
+            }
+            let places: UndoAppPlaces = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: refusing))
+            let outcome: UndoOutcome = await Task.detached {
+                let journal: UndoJournal = UndoJournal(folderURL: journalURL)
+                return journal.undoNewest(places: places)
+            }.value
+
+            if plistStays {
+                XCTAssertEqual(outcome, .undone(seq: 1, leftApart: [], startsAtTheNextLogin: [target]))
+                XCTAssertTrue(FileManager.default.fileExists(atPath: ScheduledDeploy.plistURL(label: schedule.label).path))
+                let trail: String = ActivityTrail.store.activityText(includingPrompts: false)
+                XCTAssertTrue(trail.contains("it starts the next time you log in to this Mac"), trail)
+            } else {
+                XCTAssertEqual(outcome, .undone(seq: 1, leftApart: [target]))
+                XCTAssertFalse(FileManager.default.fileExists(atPath: ScheduledDeploy.plistURL(label: schedule.label).path))
+            }
+            XCTAssertEqual(refusing.bootstrappedURLs, [], "launchd was asked and refused")
+        }
+    }
+
     // MARK: - Killed part way
 
     /// Killed between its swaps, live: the reply says nothing was changed,

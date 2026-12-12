@@ -1,0 +1,22 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoScheduledDeploys.swift",
+    "find": "        guard let files = UndoScheduledDeploys.files(in: value) else {\n            return .notWritten\n        }",
+    "replace": "        guard Thread.isMainThread, let files = UndoScheduledDeploys.files(in: value) else {\n            return .notWritten\n        }",
+    "classes": [
+      "UndoRolloverStepTests"
+    ],
+    "mustFail": "testAStepMadeOffTheMainActorSetsTheDeployForLater"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoScheduledDeploys.swift",
+    "find": "        guard let value else {\n            // The plist first",
+    "replace": "        guard let value else {\n            if !Thread.isMainThread {\n                return .notWritten\n            }\n            // The plist first",
+    "classes": [
+      "UndoRolloverStepTests"
+    ],
+    "mustFail": "testAStepUndoneOffTheMainActorRemovesTheDeployForLater"
+  }
+]
