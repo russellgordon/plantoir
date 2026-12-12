@@ -33,6 +33,10 @@ enum PreviewSettingsStep {
     /// What `preview.sh` passes through to the build.
     static let reportFlag: String = "--report-preflight-changes"
 
+    /// The step's action key, which both callers take (U7g's title: Undo
+    /// Preview), so no caller spells it.
+    static let actionKey: String = "previewFoundFolders"
+
     /// The only members a preflight writes (U4d-4's notes); a line naming
     /// any other is not landed at all.
     static let membersAPreflightWrites: [String] = [
@@ -153,7 +157,7 @@ enum PreviewSettingsStep {
                       let from = wholeNumber(page["from"]),
                       let remove = wholeNumber(page["remove"]),
                       let insert = page["insert"] as? String,
-                      isAFolderNoteInsideTheCourse(path) else {
+                      isAPageInsideTheCourse(path) else {
                     return nil
                 }
                 report.pages.append(Page(path: path, readSha: readSha, from: from, remove: remove, insert: insert))
@@ -179,7 +183,7 @@ enum PreviewSettingsStep {
 
     /// A page path as the build names a folder note: relative, `/`
     /// separated, no `.` or `..` part, ending in `index.md`.
-    static func isAFolderNoteInsideTheCourse(_ path: String) -> Bool {
+    static func isAPageInsideTheCourse(_ path: String) -> Bool {
         if path.isEmpty || path.hasPrefix("/") {
             return false
         }

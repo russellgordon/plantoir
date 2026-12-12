@@ -97,7 +97,7 @@ class ScriptRunner {
 
     /// Handed a build's `PLANTOIR_PREFLIGHT_CHANGES:` line (#899 U4d-5), once
     /// per run, by the caller that passed `--report-preflight-changes`.
-    var whenPreflightReports: (@MainActor (String) -> Void)?
+    var whenPreflightReports: (@MainActor (String) -> Bool)?
 
     /// Whether this run has handed its preflight line over already: once
     /// per run, so a line seen again lands nothing twice.
@@ -995,7 +995,7 @@ class ScriptRunner {
             let trimmed: String = line.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed.hasPrefix(PreviewSettingsStep.markerPrefix + " ") {
                 hasHandedPreflightReport = true
-                whenPreflightReports?(trimmed)
+                _ = whenPreflightReports?(trimmed)
                 return
             }
         }

@@ -2653,7 +2653,7 @@ struct SectionDetailView: View {
             // them, and they land here as one step of their own (#899 U4d-5).
             let courseForTheStep: Course = course
             previewRunner.whenPreflightReports = { reported in
-                _ = PreviewSettingsStep.land(
+                return PreviewSettingsStep.land(
                     line: reported, in: courseForTheStep, by: UndoStepMaker.sheet("previewFoundFolders")
                 )
             }

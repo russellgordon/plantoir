@@ -203,7 +203,7 @@ final class AssistToolchainWork: AssistSiteWork {
         // The build reports the folders it found instead of writing them,
         // and they land as one step of their own (#899 U4d-5).
         runner.whenPreflightReports = { reported in
-            _ = PreviewSettingsStep.land(line: reported, in: course, by: maker)
+            return PreviewSettingsStep.land(line: reported, in: course, by: maker)
         }
         // `--non-interactive` (#378): nobody on this path can answer a
         // question, and one asked on a terminal nobody reads waits for ever

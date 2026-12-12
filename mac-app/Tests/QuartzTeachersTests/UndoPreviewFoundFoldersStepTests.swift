@@ -309,7 +309,7 @@ final class UndoPreviewFoundFoldersStepTests: XCTestCase {
         var handed: Int = 0
         runner.whenPreflightReports = { reported in
             handed += 1
-            _ = PreviewSettingsStep.land(line: reported, in: course, by: UndoStepMaker.sheet("previewFoundFolders"))
+            return PreviewSettingsStep.land(line: reported, in: course, by: UndoStepMaker.sheet("previewFoundFolders"))
         }
         runner.receiveOutput("Building ICS3U Section 1\r\n")
         runner.receiveOutput("✅ Copied course_config.json\r\n")
@@ -475,6 +475,7 @@ final class UndoPreviewFoundFoldersStepTests: XCTestCase {
         var handed: [String] = []
         runner.whenPreflightReports = { reported in
             handed.append(reported)
+            return false
         }
         let text: String = try line(["pages": [["path": "Old Tests/index.md", "readSha": "a", "from": 0, "remove": 0, "insert": "x"]]])
         let middle: String.Index = text.index(text.startIndex, offsetBy: 20)
