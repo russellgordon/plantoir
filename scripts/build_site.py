@@ -5523,13 +5523,15 @@ def _remove_sentinel_note(file_path: Path, start: str, end: str):
 def _report_sentinel_note(file_path: Path, course_dir: Path, start: str, end: str,
                           body, report: dict):
     """What `_apply_sentinel_note` (a body given) or `_remove_sentinel_note`
-    (body None) would write to `file_path`, added to `report["pages"]`
-    instead of written (#899 U4d-4): the page's path inside the course, the
-    SHA-256 of the bytes read, and a splice of those bytes (#899 U4d-5f):
-    `from` (a UTF-8 byte offset), `remove` (a byte count) and `insert` (the
-    text put there), which the app applies to the very bytes it compared.
-    The splice is the one change between the bytes read and the bytes the
-    writing version leaves, so it carries the note, not the page, and a
+    (body None) would write to `file_path`, recorded into
+    `report["pending"]` through `_record_page_change` instead of written
+    (#899 U4d-4, U4d-5b1). The splice is made at print time by
+    `_pages_the_build_changes`: the page's path inside the course, the
+    SHA-256 of the bytes first read, and one splice of those bytes (#899
+    U4d-5f): `from` (a UTF-8 byte offset), `remove` (a byte count) and
+    `insert` (the text put there), which the app applies to the very bytes
+    it compared. The splice is the one change between the bytes read and
+    the bytes the build leaves, so it carries the note, not the page, and a
     long page fits the machine line. Nothing to change, nothing added. A
     page that cannot be read is skipped with the same line the writing
     version prints."""

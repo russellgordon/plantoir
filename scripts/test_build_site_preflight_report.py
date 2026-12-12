@@ -333,7 +333,7 @@ class PreflightReportTests(unittest.TestCase):
         written = page.read_bytes()
         page.write_bytes(read)
         spliced_bytes = read
-        for entry in report.get("pages", []):
+        for entry in build_site._pages_the_build_changes(report):
             spliced_bytes = spliced(read, entry)
         return written, spliced_bytes
 
@@ -439,7 +439,10 @@ class PreflightReportTests(unittest.TestCase):
         # the cap is set just below that entry alone. The short entries are
         # notes taken out (an empty insert), which fit together under it.
         start, end, body = build_site._get_excluded_note_config()
-        long_name = "Long " + "unit name " * 23
+        # About 100 characters: long enough to stand out from the short
+        # entries, short enough that the page's path under a Windows temporary
+        # folder stays well under 240 characters (no long-path setting needed).
+        long_name = "Long " + "unit name " * 9 + "end"
         # Shared folders are reported before section folders, so the long page
         # (shared) is listed first and the short ones (in section1) after it.
         course = self.make_course("long-name", {
