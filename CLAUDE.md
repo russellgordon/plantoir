@@ -841,7 +841,8 @@ The image carries **wrangler**, Cloudflare's own deploy CLI, used by
 `scripts/deploy.py` for the Cloudflare Pages destination (their upload protocol
 — BLAKE3 hashing, short-lived JWT, batched uploads — is undocumented enough that
 reimplementing it would break teachers' publishing whenever Cloudflare changed
-it). It is pinned exactly at 4.156.0 since #699, in a late layer of its own;
+it). It is pinned exactly, at 4.171.1 since #1066 (4.156.0 from #699, whose
+miniflare pinned a ws with a high advisory), in a late layer of its own;
 it was held at 4.80.0, below 4.87 (the first wrangler whose engines need
 Node 22), until the image (#640) and Windows' runtime (#675) both ran Node
 22.23.4, and that move retired the `mustStayBelow` ceiling on both platforms.

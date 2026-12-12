@@ -165,7 +165,7 @@ The image is layered as follows (in order):
    `/tmp`, never baked), so editing any other script never downloads the
    33.5 MB again. What it keeps, the six replacements and the mirror:
    [`/opt/vendor/geogebra`](#optvendorgeogebra-578).
-7. **`npm install -g wrangler@4.156.0`** (#699, v1.9.1) — Cloudflare's own
+7. **`npm install -g wrangler@4.171.1`** (#699, v1.9.1; 4.171.1 since #1066) — Cloudflare's own
    deploy CLI, used by `deploy.py` when a course publishes to Cloudflare
    Pages (see [deployment](07-deployment.md)). Pinned exactly, at the newest
    4.x on the day it moved, which keeps the image reproducible and stops an
@@ -174,12 +174,14 @@ The image is layered as follows (in order):
    (the first wrangler whose engines need Node 22) until both platforms ran
    Node 22; #699 moved it here, to its own late layer, so the next bump
    re-runs this layer and nothing above it, rather than the clone, Quartz's
-   `npm install` and every engine. Its engines say `>=22.0.0`, which the
+   `npm install` and every engine. Its engines say `>=22.12.0` (4.156.0's said
+   `>=22.0.0`), which the
    `node` pin satisfies. If Node is ever raised, revalidate Quartz *before*
    chasing a newer CLI. It adds an npm-registry dependency to the image
    build, alongside the Debian and GitHub sources. What moved, what was
    measured and the delegation to Workers to know about:
-   [Node 22](#node-22-640-v190) → "wrangler 4.156.0 (#699)".
+   [Node 22](#node-22-640-v190) → "wrangler 4.156.0 (#699)", and why it
+   moved again: [the npm audit](#known-vulnerabilities-in-the-images-npm-packages-667-v190) → "Re-run 2026-12-08 for #1066".
 8. **Overwrite five Quartz source files with patched versions** from
    [`patches/`](../patches/) — three components and two filter files:
    - `patches/Explorer.tsx` → `quartz/components/Explorer.tsx`
@@ -1017,8 +1019,9 @@ Node 20.18.1 and the pin is shared (Windows moved to 22.23.4 in #675, and
 wrangler 4.80.0 answers `--version` on it there too). The contract records wrangler's own
 engines as `nodeEngine` (`>=20.3.0`): verify.sh reads it out of the image's
 wrangler `package.json`, and the mac suite checks the `node` pin satisfies it.
-(That was #640. Since #699 wrangler is 4.156.0, `nodeEngine` is `>=22.0.0`
-and `mustStayBelow` is gone: "wrangler 4.156.0 (#699)" below.)
+(That was #640. Since #699 wrangler was 4.156.0, `nodeEngine` `>=22.0.0`,
+and `mustStayBelow` is gone: "wrangler 4.156.0 (#699)" below. Since #1066
+wrangler is 4.171.1 and `nodeEngine` is `>=22.12.0`.)
 
 **Measured, before (dev's recipe) and after, on an M4 Pro, Colima, arm64,
 in an isolated buildx builder:**
@@ -1090,8 +1093,9 @@ The pin moved to **4.156.0**, the newest 4.x on 2026-10-31
 layer of its own after GeoGebra. `mustStayBelow` is retired, and with it
 `testWranglerStaysBelowTheVersionWindowsNode20CannotRun` (mac) and
 `Wrangler_StaysBelowVersionThatNeedsNode22` (Windows). The `nodeEngine`
-check stays, now `>=22.0.0`. The pin carries `windowsRuntimeContains`
-(`$WranglerVersion = "4.156.0"`, fetch-runtime.ps1's own line), so the two
+check stays, then `>=22.0.0` (`>=22.12.0` since #1066 moved the pin to
+4.171.1). The pin carries `windowsRuntimeContains`
+(`$WranglerVersion = "…"`, fetch-runtime.ps1's own line), so the two
 platforms' wranglers cannot drift apart quietly again.
 
 **Measured** (the plan and its review, 2026-10-31, throwaway containers from
@@ -1112,7 +1116,11 @@ platforms' wranglers cannot drift apart quietly again.
   that never answers, **4.80.0 and 4.156.0 both exit 0** in 0.01–0.02 s
   (SIGINT at 2 s and at 6 s, SIG_DFL restored). Nothing a teacher sees
   changes: [05](05-build-pipeline.md) → "The Cancel that arrives through
-  wrangler first".
+  wrangler first". **Changed in 4.159.0** (so in #1066's 4.171.1): its
+  changelog says signal exits now give the shell's conventional status,
+  130 on SIGINT and 143 on SIGTERM. Read in the changelog, not measured.
+  130 is already one of `STATUSES_OF_A_PROGRAM_STOPPED_BY_A_CANCEL`, and
+  neither app decides a Cancel by the exit status (05, the same section).
 - **New since 4.108: Pages-to-Workers delegation.** When wrangler believes
   an AI agent is driving it (`CLAUDECODE`, `AI_AGENT`, `CODEX_THREAD_ID`,
   `GEMINI_CLI` and others in its environment, or an agent among its
@@ -1252,6 +1260,27 @@ denials of service are reachable from the school network while a preview
 runs. *(Closed by GitHub #684 in v1.9.1: every address is published on
 127.0.0.1 now, so they are reachable from this Mac only —
 [03](03-launcher-scripts.md) → "Every preview address is this Mac's own".)*
+
+**Re-run 2026-12-08 for #1066.** Four advisories published between
+2026-12-01 and 2026-12-04 turned every gate red: ws GHSA-37g9-w4hg-h9qr
+(high, fixed in 8.23.0) in all three of quartz (ws 8.18.1), tikz-engine
+(8.22.0) and wrangler (miniflare pins 8.21.0 exactly), and cross-spawn
+GHSA-ghv9-86vm-4v8m (critical), GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f
+(high, all fixed by 7.1.1) in quartz (7.0.6, under foreground-child). Each
+was UPGRADED, none accepted: the Dockerfile sets Quartz's `ws` dependency to
+exactly 8.23.1 and overrides `cross-spawn` to exactly 7.1.2 before Quartz's
+`npm install`, and one `npm ls` per package fails the build if either
+resolves otherwise (one `npm ls` naming both would pass while either one
+matched, which the review found; both are inside the ranges that ask for them, so nothing else in the tree
+moves); `support/figures/package-lock.json` takes ws 8.23.1 (`npm update ws
+--package-lock-only`); and wrangler moved 4.156.0 -> 4.171.1 (published
+2026-12-07), whose miniflare pins ws 8.23.1. `fetch-runtime.ps1` makes the
+same Quartz move and the same wrangler pin for Windows' runtime. verify.sh
+then read 55 advisories across 5 trees, 53 accepted, 2 moderates reported
+(quartz glob GHSA-c6wh-w8c3-cv3g and minimatch GHSA-c859-jr93-m5j4), and 3
+stale: the quartz ws entry's two (fixed by 8.23.1) and picomatch
+GHSA-fc5q-39xc-vjpf. The stale entries were left in place for the next
+revisit.
 
 **Revisited at every cut** (RELEASING.md step 2). Read verify.sh's npm-audit
 line; a SKIP means it was not checked, so run it again online. Then run
