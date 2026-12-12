@@ -25,6 +25,18 @@ public static class SharedMediaNames
     /// <summary>The store's lock file.</summary>
     public const string Lock = ".lock";
 
+    /// <summary>The folder inside <c>courses/</c> that holds every course's backups and the store.</summary>
+    public const string BackupsFolder = "_backups";
+
+    /// <summary>The store's folder of kept files, by checksum.</summary>
+    public const string FilesFolder = "files";
+
+    /// <summary>The store's folder of list copies.</summary>
+    public const string ListsFolder = "lists";
+
+    /// <summary>The store's folder of backups being written.</summary>
+    public const string PendingFolder = "pending";
+
     private const string BackupListStart = "backup-";
 
     private const string UndoListStart = "undo-";
@@ -65,25 +77,25 @@ public static class SharedMediaNames
     /// <summary>Where a checksum's bytes are kept: <c>files/&lt;aa&gt;/&lt;sha256&gt;</c>.</summary>
     public static string StoreFileOf(string checksum)
     {
-        return "files/" + checksum.Substring(0, 2) + "/" + checksum;
+        return FilesFolder + "/" + checksum.Substring(0, 2) + "/" + checksum;
     }
 
     /// <summary>The copy of a small backup's list: <c>lists/backup-&lt;zip name&gt;.json</c>.</summary>
     public static string BackupListOf(string zipName)
     {
-        return "lists/" + BackupListStart + zipName + ListEnding;
+        return ListsFolder + "/" + BackupListStart + zipName + ListEnding;
     }
 
     /// <summary>An Undo step's list: <c>lists/undo-&lt;step id&gt;.json</c>.</summary>
     public static string UndoListOf(string stepId)
     {
-        return "lists/" + UndoListStart + stepId + ListEnding;
+        return ListsFolder + "/" + UndoListStart + stepId + ListEnding;
     }
 
     /// <summary>A backup being written: <c>pending/&lt;id&gt;.json</c>.</summary>
     public static string PendingListOf(string id)
     {
-        return "pending/" + id + ListEnding;
+        return PendingFolder + "/" + id + ListEnding;
     }
 
     /// <summary>One computer's own sweep record: <c>sweep-&lt;computer&gt;.json</c>.</summary>
