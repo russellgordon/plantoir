@@ -51,6 +51,7 @@ nonisolated struct SharedMediaStore: Sendable {
         case notASmallBackupName(String)
         case nameAlreadyTaken(String)
         case mediaUnreadable(String)
+        case mediaFolderUnreadable(String)
         case mediaNameCannotBeKept(String)
         case mediaChangedWhileBeingSaved(String)
         case storeCopyDidNotMatch(String)
@@ -81,6 +82,8 @@ nonisolated struct SharedMediaStore: Sendable {
             case .nameAlreadyTaken(let name):
                 return SharedMediaWording.withBackup(SharedMediaWording.nameAlreadyTaken, name)
             case .mediaUnreadable(let path):
+                return SharedMediaWording.withPath(SharedMediaWording.mediaUnreadable, path)
+            case .mediaFolderUnreadable(let path):
                 return SharedMediaWording.withPath(SharedMediaWording.mediaUnreadable, path)
             case .mediaNameCannotBeKept(let path):
                 return SharedMediaWording.withPath(SharedMediaWording.mediaNameCannotBeKept, path)
