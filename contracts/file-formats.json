@@ -2310,7 +2310,7 @@
       "course": "The course code, when the step belongs to one.",
       "section": "The section number, when it belongs to one.",
       "class": "A, B or D (undo.classes, from U3). An OPEN string: a value a reader does not know is kept and never makes the step unreadable.",
-      "holds": "Which lease an undo of it takes: section or course. Absent is readable. Any OTHER value makes the step one this version cannot read (unknown.unreadableStep), so it is a barrier: a reader never undoes a step under a lease it cannot name, or under none (stackCases: another version's step whose holds is a value this version does not know).",
+      "holds": "Which lease an undo of it takes: section or course. Absent is readable. Any OTHER value makes the step one this version cannot read (unknown.unreadableStep), so it is a barrier: a reader never undoes a step under a lease it cannot name, or under none (stackCases: another version's step whose holds is a value this version does not know). Absent is also what a step with no course carries (a change to a file of the working folder that belongs to no course, such as courses/.internal/reference-shelf.json, #899 U4c-2), and such a step takes no course's or section's lease (stackCases: a step with no course over the Reference Courses shelf's file).",
       "ops": "What it changed, in order (opKinds)."
     },
     "opKinds": {

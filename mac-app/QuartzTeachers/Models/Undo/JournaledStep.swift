@@ -286,6 +286,11 @@ nonisolated final class JournaledStep {
         self.init(courseCode: courseCode, courseDirectory: courseDirectory, section: section, maker: maker, holds: holds)
     }
 
+    /// Tests-first shim (U4c-2): replaced by the real planner in the next commit.
+    convenience init(workingFolder: URL, maker: UndoStepMaker) {
+        self.init(courseCode: "", courseDirectory: workingFolder.appendingPathComponent("courses/.internal"), section: nil, maker: maker)
+    }
+
     // MARK: - Functions: planning
 
     /// Called as each read ahead starts, so a test can see that a sheet
