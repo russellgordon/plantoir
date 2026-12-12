@@ -130,6 +130,9 @@ public abstract record BackupOccasion
     /// place and cannot disagree with why it was made.
     /// </summary>
     public abstract BackupMaker Maker { get; }
+
+    /// <summary>Tests first for #912 W13a: every copy is still a whole zip.</summary>
+    public bool KeepsPicturesOnce => false;
 }
 
 public sealed record BackupItem(string CourseCode, DateTime BackedUpAt, string FilePath, BackupMaker Maker)

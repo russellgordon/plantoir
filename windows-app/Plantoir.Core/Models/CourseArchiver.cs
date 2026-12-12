@@ -39,6 +39,13 @@ public static class CourseArchiver
     public static string TimestampedName(string prefix, DateTime stamp, string suffix = "") =>
         $"{prefix}_{stamp.ToString(ArchivedItem.StampFormat, CultureInfo.InvariantCulture)}{suffix}.zip";
 
+    /// <summary>Tests first for #912 W13a: the door does not read it yet.</summary>
+    internal static readonly AsyncLocal<Func<string, SharedMediaStore>?> StoreForTesting = new();
+
+    /// <summary>Tests first for #912 W13a: the name as a whole copy has it today.</summary>
+    public static string BackupName(string code, string stamp, BackupOccasion occasion, string folder) =>
+        $"{code}_backup_{stamp}{occasion.Maker.NameSuffix}.zip";
+
     public static string BackupsDirectory(string coursesDirectory, string courseCode) =>
         Path.Combine(coursesDirectory, "_backups", courseCode);
 
