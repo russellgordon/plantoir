@@ -219,7 +219,8 @@ nonisolated enum UndoCheck {
         keptOriginal: ((_ path: String, _ sha: String) -> Data?)? = nil,
         keptOriginalUsed: ((UndoKeptOriginalUse) -> Void)? = nil,
         leavesApart: Bool = false,
-        ownSeq: Int? = nil
+        ownSeq: Int? = nil,
+        takingIn: [String: URL] = [:]
     ) -> UndoPlan {
         var ordered: [UndoOp] = ops
         if direction == .backward {
@@ -347,7 +348,9 @@ nonisolated enum UndoCheck {
                 }
                 let wholeOrNil: UndoSwapTarget?
                 do {
-                    wholeOrNil = try UndoCheck.wholeTarget(op, direction: direction, root: root, journal: journal)
+                    wholeOrNil = try UndoCheck.wholeTarget(
+                        op, direction: direction, root: root, journal: journal, takingIn: takingIn
+                    )
                 } catch {
                     return .listUnreadable
                 }
@@ -599,7 +602,13 @@ nonisolated enum UndoCheck {
     /// The one change a move, a tree or an external op makes going this
     /// way, or nil when content it needs is missing from the list. Throws
     /// when content it needs is there and cannot be read.
-    static func wholeTarget(_ op: UndoOp, direction: UndoDirection, root: URL, journal: UndoJournal) throws -> UndoSwapTarget? {
+    ///
+    /// `takingIn` names, by path, each `createTree` made going forward by
+    /// renaming a folder already on the disk onto its place (#899 U4c-1);
+    /// its files' blobs are checked held, never read into memory.
+    static func wholeTarget(
+        _ op: UndoOp, direction: UndoDirection, root: URL, journal: UndoJournal, takingIn: [String: URL] = [:]
+    ) throws -> UndoSwapTarget? {
         switch op.knownKind {
         case .move, .moveApart, .setAside:
             guard let from = op.from, let to = op.to else {
@@ -624,6 +633,12 @@ nonisolated enum UndoCheck {
             guard let listingData = try journal.blobContent(sha: listingSha),
                   let listing = UndoTreeListing.parse(listingData), listing.sha == listingSha else {
                 return nil
+            }
+            if makes && direction == .forward, let stagedFolder = takingIn[path] {
+                for file in listing.files where !FileManager.default.fileExists(atPath: journal.blobURL(sha: file.sha).path) {
+                    return nil
+                }
+                return UndoSwapTarget(url: url, relativePath: path, change: .takeInTree(from: stagedFolder, listingSha: listingSha))
             }
             var contents: [String: Data] = [:]
             for file in listing.files {
@@ -765,6 +780,11 @@ nonisolated enum UndoSwapChange: Equatable, Sendable {
     /// under a staged name (its content is in the list), removed once every
     /// change has gone in.
     case takeTree(listingSha: String)
+    /// A folder already made on disk under a staged name (#899 U4c-1: a
+    /// course setup.sh has just built) renamed from `from` onto its free
+    /// place, one rename that never replaces, while its listing still
+    /// hashes to `listingSha`. Refused, it stays at `from`, untouched.
+    case takeInTree(from: URL, listingSha: String)
     /// An external target set (nil: removed), which must still hold
     /// `expected`.
     case setExternal(target: String, expected: UndoJSON?, value: UndoJSON?)
@@ -1063,6 +1083,11 @@ nonisolated enum UndoSwap {
                     } else {
                         everyOnePutBack = false
                     }
+                case .takeInTree(let stagedFolder, _):
+                    // Back under the caller's own staged name, untouched.
+                    if failsHere || !UndoSwap.renameExclusively(target.url, onto: stagedFolder) {
+                        everyOnePutBack = false
+                    }
                 case .takeTree:
                     // Never removed by the tidy that follows: put back, or,
                     // if even that fails, left aside under its staged name.
@@ -1235,6 +1260,28 @@ nonisolated enum UndoSwap {
                     staged[index] = nil
                 } else {
                     refusal = .fileIsInUse(path: target.relativePath)
+                }
+            case .takeInTree(let stagedFolder, let listingSha):
+                // The pair once more (#899 U4c-1): nothing at the place, then
+                // ONE rename that never replaces, then the listing checked
+                // where it now is, where nobody else writes into it. A folder
+                // whose listing differs goes back to its staged name as it is.
+                let atThePlace: UndoTreeReading = UndoTreeReading.read(at: target.url)
+                if atThePlace == .cannotRead {
+                    refusal = .cannotTellNow(path: target.relativePath)
+                } else if atThePlace != .absent {
+                    refusal = .changedSince(firstPath: target.relativePath, others: 0)
+                } else {
+                    makeTheFolder(for: target.url)
+                    if !UndoSwap.renameExclusively(stagedFolder, onto: target.url) {
+                        refusal = .fileIsInUse(path: target.relativePath)
+                    } else if UndoTreeReading.read(at: target.url).listingSha != listingSha {
+                        if UndoSwap.renameExclusively(target.url, onto: stagedFolder) {
+                            refusal = .changedSince(firstPath: target.relativePath, others: 0)
+                        } else {
+                            refusal = .cannotTellNow(path: target.relativePath)
+                        }
+                    }
                 }
             case .takeTree(let listingSha):
                 // Renamed aside FIRST, then its listing checked where nobody
@@ -1555,7 +1602,9 @@ nonisolated enum UndoSwap {
     static func removeAFolderTakenOut(_ asideURL: URL) -> Bool {
         let goneURL: URL = UndoSwap.goneURL(for: asideURL)
         if FileManager.default.fileExists(atPath: goneURL.path) {
-            // An earlier delete under this label cut short: finished first.
+            // An earlier delete under this label cut short: finished first,
+            // its files' locks lifted inside the `-gone` folder.
+            ReferenceLock.clearLock(at: goneURL)
             try? FileManager.default.removeItem(at: goneURL)
         }
         if !UndoSwap.renameExclusively(asideURL, onto: goneURL) {
@@ -1564,6 +1613,13 @@ nonisolated enum UndoSwap {
         if UndoKillPoints.stopsHere(.whileDeletingAFolder) {
             return true
         }
+        // A reference course's files carry the user-immutable flag, which
+        // no delete gets past (U4c-4). Lifted only here, inside the folder
+        // already under its `-gone` name once every change has gone in, so
+        // a step refused or set back never loses a flag. A flag that will
+        // not lift stops the delete, and the `-gone` folder is finished by
+        // a later tidy.
+        ReferenceLock.clearLock(at: goneURL)
         _ = UndoSwap.removeStaged(goneURL)
         return false
     }
@@ -1947,6 +2003,12 @@ nonisolated enum UndoSwap {
                     if UndoSwap.holdsAnyOf(notInTheList, stagedURL) {
                         continue
                     }
+                }
+                if name.hasSuffix("-gone") {
+                    // A folder taken out whose delete was cut short: its
+                    // locked files' flags lifted inside it before the delete
+                    // is finished (U4c-4).
+                    ReferenceLock.clearLock(at: stagedURL)
                 }
                 if !UndoSwap.removeStaged(stagedURL) {
                     allGone = false

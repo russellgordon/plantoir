@@ -1,0 +1,32 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "        ReferenceLock.clearLock(at: goneURL)\n        _ = UndoSwap.removeStaged(goneURL)",
+  "replace": "        _ = UndoSwap.removeStaged(goneURL)",
+  "classes": [
+   "UndoLockedTreeTests"
+  ],
+  "mustFail": "testUndoTakesOutALockedTreeWhole"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "                    originals[index] = asideURL\n",
+  "replace": "                    ReferenceLock.clearLock(at: asideURL)\n                    originals[index] = asideURL\n",
+  "classes": [
+   "UndoLockedTreeTests"
+  ],
+  "mustFail": "testARefusedStepLeavesEveryFlagAsItWas"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "                    ReferenceLock.clearLock(at: stagedURL)\n",
+  "replace": "",
+  "classes": [
+   "UndoLockedTreeTests"
+  ],
+  "mustFail": "testRecoveryFinishesTheDeleteOfALockedTree"
+ }
+]
