@@ -100,6 +100,56 @@ public sealed class FolderRenameGreysTests : IDisposable
         Assert.Null(CourseActivity.BusyReason(_folder, "ICS3U"));
     }
 
+    // 1b. The section menu's start-of-the-year group (#1067 W3, the mac's
+    // SidebarView.whyTheStartOfYearGroupWaits, M2): the rename first, then a
+    // deploy of the course; nothing else greys it.
+
+    [Fact]
+    public void TheStartOfYearGroupWaitsWithTheRenameReasonWhileAClaimHolds()
+    {
+        var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
+        Assert.Equal(Wording("renameFolderUnderWayMenuReason"), CourseActivity.StartOfYearGroupWaits(_folder, "ICS3U"));
+        Assert.Null(CourseActivity.StartOfYearGroupWaits(_folder, "MPM2D"));
+        claim!.Dispose();
+        Assert.Null(CourseActivity.StartOfYearGroupWaits(_folder, "ICS3U"));
+    }
+
+    [Fact]
+    public void TheStartOfYearGroupSaysTheRenameBeforeADeploy()
+    {
+        using var publish = CourseActivity.BeginPublish(_folder, "ICS3U", 1);
+        var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
+        Assert.Equal(Wording("renameFolderUnderWayMenuReason"), CourseActivity.StartOfYearGroupWaits(_folder, "ICS3U"));
+        claim!.Dispose();
+        Assert.Equal(CourseActivity.AvailableOnceDeployCompleted, CourseActivity.StartOfYearGroupWaits(_folder, "ICS3U"));
+    }
+
+    [Fact]
+    public void TheStartOfYearGroupWaitsForADeployOfTheCourse()
+    {
+        using (CourseActivity.BeginPublish(_folder, "ICS3U", 2))
+        {
+            Assert.Equal(CourseActivity.AvailableOnceDeployCompleted, CourseActivity.StartOfYearGroupWaits(_folder, "ICS3U"));
+            Assert.Null(CourseActivity.StartOfYearGroupWaits(_folder, "MPM2D"));
+        }
+        Assert.Null(CourseActivity.StartOfYearGroupWaits(_folder, "ICS3U"));
+    }
+
+    [Fact]
+    public void TheStartOfYearGroupIsFreeWhenNeitherHolds_APreviewIncluded()
+    {
+        Assert.Null(CourseActivity.StartOfYearGroupWaits(_folder, "ICS3U"));
+        var lease = PreviewLeases.Take(_folder, "ICS3U", 1);
+        try
+        {
+            Assert.Null(CourseActivity.StartOfYearGroupWaits(_folder, "ICS3U"));
+        }
+        finally
+        {
+            PreviewLeases.Release(lease);
+        }
+    }
+
     // 2. The items the mac greys, and only those.
 
     [Fact]

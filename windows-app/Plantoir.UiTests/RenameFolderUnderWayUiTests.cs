@@ -162,6 +162,31 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
         return (renameEnabled, reasonShown);
     }
 
+    /// <summary>
+    /// #1067 W3: opens the section row's menu in window 2 and answers whether
+    /// Get Ready for the Start of the Year… is enabled and whether a disabled
+    /// item reads <paramref name="reason"/>; the menu is closed again with Escape.
+    /// </summary>
+    private (bool GetReadyEnabled, bool ReasonShown) SectionMenuIn(AutomationElement window, string reason)
+    {
+        string getReady = Plantoir.Core.Assist.StartOfYearWording.MenuItem;
+        var row = In(window, SectionRowId, "the section's sidebar row");
+        _app!.BringToFront(window);
+        Mouse.RightClick(DrivenApp.MiddleOf(row, window.BoundingRectangle));
+        var desktop = _app.Desktop;
+        var item = Retry.WhileNull(
+            () => FirstIn(desktop, cf => cf.ByName(getReady).And(cf.ByControlType(ControlType.MenuItem))), Patience).Result;
+        Assert.True(item is not null, "the section row's menu did not open in window 2");
+        bool getReadyEnabled = EnabledOrFalse(item!);
+        bool reasonShown = FirstIn(desktop, cf => cf.ByName(reason).And(cf.ByControlType(ControlType.MenuItem))) is { } note
+                           && !EnabledOrFalse(note);
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        Assert.True(Retry.WhileFalse(
+            () => FirstIn(desktop, cf => cf.ByName(getReady).And(cf.ByControlType(ControlType.MenuItem))) is null, Patience).Result,
+            "the section row's menu did not close on Escape");
+        return (getReadyEnabled, reasonShown);
+    }
+
     private static void AssertStillRunning(DrivenApp app, string when)
     {
         bool stillRunning;
@@ -197,6 +222,9 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
         var menuBefore = CourseMenuIn(second!, reason);
         Assert.True(menuBefore.RenameEnabled, "the course menu's Rename is disabled before any rename");
         Assert.False(menuBefore.ReasonShown, "the course menu shows the rename reason before any rename");
+        var sectionMenuBefore = SectionMenuIn(second!, reason);
+        Assert.True(sectionMenuBefore.GetReadyEnabled, "the section menu's Get Ready is disabled before any rename");
+        Assert.False(sectionMenuBefore.ReasonShown, "the section menu shows the rename reason before any rename");
         Assert.Null(FirstIn(second!, cf => cf.ByAutomationId(RowSpinnerId)));
 
         // Window 1: Rename… on a shared folder, then Rename; the rename is now held.
@@ -234,6 +262,11 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
         Assert.False(menuDuring.RenameEnabled, "the course menu's Rename is enabled while a rename runs");
         Assert.True(menuDuring.ReasonShown, "the course menu does not show the rename reason");
 
+        // #1067 W3: the section menu's Get Ready is disabled, the reason beneath.
+        var sectionMenuDuring = SectionMenuIn(second!, reason);
+        Assert.False(sectionMenuDuring.GetReadyEnabled, "the section menu's Get Ready is enabled while a rename runs");
+        Assert.True(sectionMenuDuring.ReasonShown, "the section menu does not show the rename reason under Get Ready");
+
         // 19b2: the section's Preview is disabled, the reason its help text.
         ClickIn(second!, SectionRowId, "the section's sidebar row");
         Assert.True(Retry.WhileFalse(() =>
@@ -264,6 +297,7 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
                     "the course row's help text still says the work under way after the rename");
         var menuAfter = CourseMenuIn(secondAfter!, reason);
         Assert.Equal(menuBefore, menuAfter);
+        Assert.Equal(sectionMenuBefore, SectionMenuIn(secondAfter!, reason));
         Assert.True(Retry.WhileFalse(() => PreviewIn(secondAfter!) == previewBefore, Patience).Result,
                     "the section's Preview is not as it was before the rename");
         ClickIn(secondAfter!, "sidebar-" + Code, "the course's sidebar row");

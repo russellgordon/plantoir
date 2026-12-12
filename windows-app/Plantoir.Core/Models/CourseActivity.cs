@@ -130,6 +130,16 @@ public static class CourseActivity
     public const string AvailableOnceDeployCompleted = "Available once deploy completed";
 
     /// <summary>
+    /// Why a section's start-of-the-year group (Get Ready for the Start of the
+    /// Year…, its Undo, Publish Pages That Links Lead To…) is greyed in the
+    /// section's right-click menu, or null when it is not (#1067 W3, the mac's
+    /// <c>SidebarView.whyTheStartOfYearGroupWaits</c>, M2): the line shown
+    /// beneath the greyed group. A Rename folder of the course is asked first,
+    /// then a deploy of the course from this app.
+    /// </summary>
+    public static string? StartOfYearGroupWaits(string folderPath, string courseCode) => null;
+
+    /// <summary>
     /// The short line naming what stands in the way of structural work on
     /// this course, or null when it is free.
     /// </summary>
