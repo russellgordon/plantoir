@@ -446,9 +446,11 @@ enum ReferenceStaging {
     /// and by the time the sweep removes a folder its lease is gone anyway.
     /// So: an `example_` claim is the example course (no course code can
     /// hold an underscore, `CourseCodeRule`); a staged `course_config.json`
-    /// that does not keep the course for reference is a new course, read as
-    /// `Course.isKeptForReference` reads it; anything else, a course kept
-    /// for reference or no settings to read, is an import.
+    /// that does not keep the course for reference, in a folder named
+    /// exactly its course code, is a new course, read as
+    /// `Course.isKeptForReference` reads it; anything else (a course kept
+    /// for reference, an unmarked one under a reference folder name, or no
+    /// settings to read) is an import.
     static func kindOfLeftover(at stagingURL: URL, folderName: String) -> LeftoverKind {
         if folderName.hasPrefix(NewCourseCreator.exampleClaimPrefix) {
             return .exampleCourse
@@ -458,6 +460,19 @@ enum ReferenceStaging {
             return .importForReference
         }
         if settings.keptForReference {
+            return .importForReference
+        }
+        // A copy or an import kept for reference that stopped part way still
+        // holds the live course's settings, not yet marked (the mark is
+        // written last, `ReferenceCopier.makeIntoAReferenceCourse`), so the
+        // settings alone cannot tell it from a New Course (#899 U4d-78fix).
+        // The folder's name can: a New Course's staged folder is named
+        // exactly its code, upper-cased (`NewCourseCreator.createCourse`),
+        // while a reference copy's or import's is the name
+        // `ReferenceCourseRule.proposedFolderName` gives (the code plus a
+        // year or "-REF"), or the name of the reference course it replaces,
+        // never the bare code.
+        if folderName != settings.courseCode.uppercased() {
             return .importForReference
         }
         return .newCourse
