@@ -2650,17 +2650,23 @@ struct SectionDetailView: View {
                 )
             }
             // The build reports the folders it found, the dates and the
-            // title quotes instead of writing them, and they land here as one
-            // step of their own, Undo Preview (#899 U4d-5, U4d-5b2).
+            // title quotes instead of writing them, whole, in a file of this
+            // run's own in the builds folder, and they land here as one step
+            // of their own, Undo Preview (#899 U4d-5, U4d-5b2, U4d-P2).
             let courseForTheStep: Course = course
+            let reportFile: URL = PreviewSettingsStep.newReportFile(forWorkingFolder: workspaceURL)
+            previewRunner.preflightReportFile = reportFile
             previewRunner.whenPreflightReports = { reported in
                 return PreviewSettingsStep.land(
-                    line: reported, in: courseForTheStep, by: UndoStepMaker.sheet(PreviewSettingsStep.actionKey)
+                    line: reported, file: reportFile, in: courseForTheStep,
+                    by: UndoStepMaker.sheet(PreviewSettingsStep.actionKey)
                 )
             }
             previewRunner.run(
                 scriptNamed: "preview.sh",
-                arguments: PreviewSettingsStep.appPreviewArguments([course.code, String(sectionNumber), "--port", String(lease.port)]),
+                arguments: PreviewSettingsStep.appPreviewArguments(
+                    [course.code, String(sectionNumber), "--port", String(lease.port)], reportFile: reportFile
+                ),
                 workingDirectory: workspaceURL
             )
             // Said to the section's run, so a view that comes back later

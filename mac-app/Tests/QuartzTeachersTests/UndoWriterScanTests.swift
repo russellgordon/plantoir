@@ -142,7 +142,7 @@ final class UndoWriterScanTests: XCTestCase {
         "Models/Assist/AssistContract.swift": (2, "notAStep: writes the contract files for `--write-contracts`, a developer's command"),
         "Models/Assist/AssistModelStore.swift": (7, "notAStep: the assistant's model download and removal (class D, plan 7)"),
         "Models/Assist/AssistServerHost.swift": (5, "notAStep: the assistant's own launch files"),
-        "Models/Assist/AssistSiteWork.swift": (1, "notAStep: starts preview.sh with --report-preflight-changes, so its preflight writes nothing in a course; the folders it reports land as one step through PreviewSettingsStep (#899 U4d-5)"),
+        "Models/Assist/AssistSiteWork.swift": (1, "notAStep: starts preview.sh with --report-preflight-changes and a new report file in the working folder's builds folder, so its preflight writes nothing in a course; everything the file reports lands as one step through PreviewSettingsStep (#899 U4d-5, U4d-P2)"),
         "Models/Assist/ClaudeCodeLauncher.swift": (4, "notAStep: an outside assistant's launch files, outside any course"),
         "Models/Assist/CodexLauncher.swift": (2, "notAStep: an outside assistant's launch files, outside any course"),
         "Models/Assist/CopilotLauncher.swift": (3, "notAStep: an outside assistant's launch files, outside any course"),
@@ -160,6 +160,7 @@ final class UndoWriterScanTests: XCTestCase {
         "Models/OneSectionRestore.swift": (1, "notAStep: `unzip -p` reads a backup's course_config.json to its output and writes nothing; the restore itself is CourseRestorer's (U5)"),
         "Models/PlanSharing.swift": (7, "notAStep: sharing unit plans and stopping (ruling 18); its releasePlanMarkers runs inside a reference copy, which is U4's"),
         "Models/PlantoirDefaults.swift": (2, "notAStep: the preferences store's own note file under a state folder"),
+        "Models/PreviewSettingsStep.swift": (1, "notAStep: removes the run's report file once it is read, in the working folder's builds folder, outside every working folder; what the file reports lands as one step through the door (#899 U4d-5, U4d-P2)"),
         "Models/PreviewReachability.swift": (1, "notAStep: a shell that asks whether a preview answers; it writes no file"),
         "Models/RealHome.swift": (1, "notAStep: names the login shell; runs nothing"),
         "Models/ReferenceCopier.swift": (2, "notAStep: makeIntoAReferenceCourse writes the copy's settings, and copyContents removes the copied leases, inside the hidden staged folder Keep a Copy claimed (or the one the wizard or an import claimed), which is not a step (staging is not a step, U4 plan U4e); since #899 U4c-10 Keep a Copy lands the finished copy and its shelf arrival through the door as ONE step (ReferenceShelfStore.landAsOneStep), and Keep a Copy in place of a reference course lands through ReferenceReplacer, whose own entry waits for U4c row 12"),
@@ -210,9 +211,9 @@ final class UndoWriterScanTests: XCTestCase {
         "Scripting/PreviewStopper.swift": (4, "notAStep: stops a preview through preview.sh, which writes no course file when it stops"),
         "Scripting/ProblemReport.swift": (7, "notAStep: problem reports and their records, outside every course"),
         "Scripting/ProblemReportBuilder.swift": (6, "notAStep: a problem report's working folder, outside every course"),
-        "Scripting/ScriptRunner.swift": (2, "notAStep: runs the launchers through /bin/bash: setup.sh into New Course's staged folder, as NewCourseCreator's entry says; preview.sh started by the app passes --report-preflight-changes, so its preflight writes nothing in a course, the folders, class dates and an old front page's title quotes it reports landing as one step through PreviewSettingsStep (#899 U4d-5, U4d-5b2); the links checklist it writes is U4d-5b3's; a deploy's build is MultiDestinationDeployRunner's; deploy.sh is not counted, rulings 17 and 18"),
+        "Scripting/ScriptRunner.swift": (3, "notAStep: runs the launchers through /bin/bash: setup.sh into New Course's staged folder, as NewCourseCreator's entry says; preview.sh started by the app passes --report-preflight-changes with a report file, so its preflight writes nothing in a course, the folders, class dates and an old front page's title quotes the file reports landing as one step through PreviewSettingsStep (#899 U4d-5, U4d-5b2, U4d-P2); a run's report file the line never came to read is removed when the run ends, in the builds folder, outside every working folder (U4d-P2); the links checklist it writes is U4d-5b3's; a deploy's build is MultiDestinationDeployRunner's; deploy.sh is not counted, rulings 17 and 18"),
         "Views/Helpers/FolderActions.swift": (5, "waitsFor: U5"),
-        "Views/Section/SectionDetailView.swift": (1, "notAStep: starts preview.sh with --report-preflight-changes, as AssistSiteWork (#899 U4d-5)"),
+        "Views/Section/SectionDetailView.swift": (1, "notAStep: starts preview.sh with --report-preflight-changes and a new report file, as AssistSiteWork (#899 U4d-5, U4d-P2)"),
         "Views/SidebarView.swift": (4, "waitsFor: U5"),
     ]
 

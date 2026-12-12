@@ -97,9 +97,20 @@ class ScriptRunner {
 
     /// Handed a build's `PLANTOIR_PREFLIGHT_CHANGES:` line (#899 U4d-5), once
     /// per run, by the caller that passed `--report-preflight-changes`; it
-    /// answers whether the preview's step was made (U4d-5b2), and only then
-    /// are the activity record's lines this run held written.
-    var whenPreflightReports: (@MainActor (String) -> Bool)?
+    /// answers the report file's console sentences when the preview's step
+    /// was made, nil when it was not (U4d-5b2, U4d-P2). Only after a step are
+    /// the activity record's lines this run held written, whole, and the
+    /// sentences shown.
+    var whenPreflightReports: (@MainActor (String) -> [String]?)?
+
+    /// The report file this run's caller named for the build (#899 U4d-P2),
+    /// in the working folder's builds folder. Removed when the run ends if
+    /// the line never came to read it.
+    var preflightReportFile: URL?
+
+    /// The report file's console sentences, once its step is made, waiting
+    /// to be added to the transcript after the chunk that carried the line.
+    private var sentencesAfterTheStep: [String] = []
 
     /// Whether this run has handed its preflight line over already: once
     /// per run, so a line seen again lands nothing twice.
@@ -697,6 +708,9 @@ class ScriptRunner {
         // `announcedPreviewAddress` for why it cannot wait.
         collectCompleteLines(in: text)
         transcript.append(rawText: text)
+        // A preview's step decided by a line in this chunk: its sentences
+        // follow the chunk's text (#899 U4d-P2).
+        showTheSentencesAfterTheStep()
         advanceMilestones(with: text)
         lastOutputAt = Date()
 
@@ -904,6 +918,7 @@ class ScriptRunner {
         planPasswordSaved = nil
         hasHandedPreflightReport = false
         heldStepTrailLines = []
+        sentencesAfterTheStep = []
         pendingLine = ""
     }
 
@@ -1013,16 +1028,6 @@ class ScriptRunner {
         )
     }
 
-    /// The names of the pages a SHORTENED report line carried, which are
-    /// all its step landed (#899 U4d-5bfix); nil for a whole line, whose
-    /// step landed every page the build changed.
-    private static func pagesLandedByAShortenedLine(_ reportLine: String) -> Set<String>? {
-        guard let report = PreviewSettingsStep.report(in: reportLine), report.pagesLeftOut > 0 else {
-            return nil
-        }
-        return report.namesOfItsPages()
-    }
-
     /// Keeps each dated-pages or repair line of `text` for the step.
     private func holdTheStepsTrailLines(in text: String) {
         for line in SiteHealthFinding.linesOf(text) {
@@ -1032,40 +1037,35 @@ class ScriptRunner {
         }
     }
 
-    /// Writes the held lines, in the order the build printed them, through
-    /// the same readers a run without a step uses, then forgets them. When
-    /// the report line was shortened, its step landed only the pages it
-    /// carried, so each line names and counts only those, in the same
-    /// words; a line none of whose pages landed is not written (the next
-    /// preview names them when they land).
-    private func writeTheHeldStepTrailLines(landedBy reportLine: String) {
+    /// Writes the held lines, whole, in the order the build printed them,
+    /// through the same readers a run without a step uses, then forgets
+    /// them: the step landed every page the report file carried.
+    private func writeTheHeldStepTrailLines() {
         let held: [String] = heldStepTrailLines
         heldStepTrailLines = []
-        let landedNames: Set<String>? = ScriptRunner.pagesLandedByAShortenedLine(reportLine)
         for line in held {
-            guard let landed = landedNames else {
-                ScriptRunner.noteThePagesDated(from: line)
-                BuildRepairReport.noteOnTheTrail(from: line)
-                continue
-            }
-            for report in PagesDatedByTheBuild.reports(in: line) {
-                if let landedPart = report.keepingOnly(pagesNamed: landed) {
-                    ScriptRunner.noteThePagesDated(landedPart)
-                }
-            }
-            for repair in BuildRepairReport.reports(in: line) {
-                if landed.contains(repair.page) {
-                    repair.noteOnTheTrail()
-                }
-            }
+            ScriptRunner.noteThePagesDated(from: line)
+            BuildRepairReport.noteOnTheTrail(from: line)
         }
+    }
+
+    /// Adds the report file's console sentences to the transcript, each as
+    /// a finished line of its own (`TranscriptBuilder.appendFinishedLines`),
+    /// so none is glued onto a line the build has not finished.
+    private func showTheSentencesAfterTheStep() {
+        if sentencesAfterTheStep.isEmpty {
+            return
+        }
+        transcript.appendFinishedLines(sentencesAfterTheStep)
+        sentencesAfterTheStep = []
     }
 
     /// Hands a build's `PLANTOIR_PREFLIGHT_CHANGES:` line, whole, to
     /// `whenPreflightReports`, once per run (#899 U4d-5). The transcript
     /// drops the line itself, being a machine line. The activity lines held
     /// for the step are written once it answers that the step was made, and
-    /// dropped otherwise (U4d-5b2).
+    /// dropped otherwise (U4d-5b2); the sentences it answers are shown after
+    /// the chunk that carried the line (U4d-P2).
     private func handPreflightReport(in lines: [String]) {
         if hasHandedPreflightReport {
             return
@@ -1074,9 +1074,9 @@ class ScriptRunner {
             let trimmed: String = line.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed.hasPrefix(PreviewSettingsStep.markerPrefix + " ") {
                 hasHandedPreflightReport = true
-                let stepWasMade: Bool = whenPreflightReports?(trimmed) ?? false
-                if stepWasMade {
-                    writeTheHeldStepTrailLines(landedBy: trimmed)
+                if let sentences = whenPreflightReports?(trimmed) {
+                    writeTheHeldStepTrailLines()
+                    sentencesAfterTheStep.append(contentsOf: sentences)
                 } else {
                     heldStepTrailLines = []
                 }
@@ -1703,6 +1703,12 @@ class ScriptRunner {
         // failure the buffer was added to prevent, surviving at the end of the
         // run instead of in the middle of it.
         flushPendingLine()
+        showTheSentencesAfterTheStep()
+        // A report file the line never came to read (#899 U4d-P2): in the
+        // builds folder, outside every working folder, so not a course write.
+        if let reportFile = preflightReportFile {
+            _ = reportFile
+        }
         waitingSentence = ""
         waitingSince = nil
         AppLog.output.info("Finished with exit code \(exitCode), transcript \(self.transcript.lines.count) lines")

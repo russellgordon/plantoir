@@ -160,6 +160,21 @@ struct TranscriptBuilder {
         }
     }
 
+    /// Adds lines the app itself shows (a preview report file's console
+    /// sentences, #899 U4d-P2) as FINISHED lines, each on its own. They go
+    /// after every finished line and before the line still being assembled,
+    /// which is left as it is, so a sentence is never glued onto output the
+    /// build has not finished.
+    mutating func appendFinishedLines(_ newLines: [String]) {
+        cache = TranscriptTextCache()
+        for line in newLines {
+            appendUnlessMachineReadable(line)
+        }
+        if lines.count > TranscriptBuilder.maximumRetainedLines {
+            lines.removeFirst(lines.count - TranscriptBuilder.maximumRetainedLines)
+        }
+    }
+
     /// Adds a finished line, unless it is one of the machine-readable ones.
     ///
     /// Rule 1: the interface never names the machinery, and a raw JSON blob is

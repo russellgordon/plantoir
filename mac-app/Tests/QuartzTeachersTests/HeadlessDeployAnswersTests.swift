@@ -244,8 +244,14 @@ final class HeadlessDeployAnswersTests: XCTestCase {
         XCTAssertFalse(result.succeeded)
         XCTAssertEqual(result.message, AssistWording.previewBuildNeedsAnAnswer(course: "ICS3U", section: "1"))
         // And the preflight report flag, as every preview the app starts
-        // (#899 U4d-5).
-        XCTAssertEqual(wordsGiven(to: "preview"), "ICS3U 1 --build-only --non-interactive --report-preflight-changes\n")
+        // (#899 U4d-5), followed by the run's report file in the working
+        // folder's builds folder (U4d-P2; its name carries a new UUID).
+        let words: String = wordsGiven(to: "preview")
+        let fixed: String = "ICS3U 1 --build-only --non-interactive --report-preflight-changes "
+        XCTAssertTrue(words.hasPrefix(fixed), words)
+        let builds: String = BuildOutputLocation.buildsFolder(forWorkingFolder: root).path + "/"
+        XCTAssertTrue(words.dropFirst(fixed.count).hasPrefix(builds + PreviewSettingsStep.reportFilePrefix), words)
+        XCTAssertTrue(words.hasSuffix(".json\n"), words)
     }
 
     /// The window's Deploy goes through the same runner WITHOUT the flag, and

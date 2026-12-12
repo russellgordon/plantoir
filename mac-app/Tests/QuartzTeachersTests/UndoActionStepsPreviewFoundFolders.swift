@@ -3,9 +3,9 @@ import XCTest
 
 /// U4d-5 of #899: a preview's step (action key `preview`, U7g's title Undo
 /// Preview, U4d-5b2), recorded from the real code
-/// (`PreviewSettingsStep.land(line:in:by:)`, which the Preview button's and
-/// the assistant's runner hand the build's `PLANTOIR_PREFLIGHT_CHANGES:`
-/// line to) into `undo-action-steps.json`, after the unit-word rename.
+/// (`PreviewSettingsStep.land(line:file:in:by:)`, which the Preview button's
+/// and the assistant's runner hand the build's `PLANTOIR_PREFLIGHT_CHANGES:`
+/// line and the run's report file to, U4d-P2) into `undo-action-steps.json`, after the unit-word rename.
 ///
 /// Two recordings: a course whose build found a `Quizzes` folder and gave an
 /// excluded folder its note (one step of the settings' two members,
@@ -55,15 +55,15 @@ extension UndoActionStepsTests {
                 ],
             ],
         ]
-        let json: Data = try JSONSerialization.data(withJSONObject: report, options: [.sortedKeys])
-        let line: String = PreviewSettingsStep.markerPrefix + " " + String(decoding: json, as: UTF8.self)
+        let file: URL = try UndoActionStepsTests.previewReportFile(report)
+        let line: String = try UndoActionStepsTests.previewReportLine(for: file)
         let course: Course = Course(
             code: "ICS3U", directoryURL: courseURL, configuration: try CourseConfiguration(contentsOf: configURL)
         )
         let recorded: Recorded = try await record("preview", root: root) {
             let made: Bool = PreviewSettingsStep.land(
-                line: line, in: course, by: UndoStepMaker.sheet(PreviewSettingsStep.actionKey)
-            )
+                line: line, file: file, in: course, by: UndoStepMaker.sheet(PreviewSettingsStep.actionKey)
+            ) != nil
             XCTAssertTrue(made, "the preview's found folders made no step")
         }
         let dated: Recorded = try await recordTheFrontPageDatedAndQuoted(root: root, course: course)
@@ -91,13 +91,32 @@ extension UndoActionStepsTests {
                 ],
             ],
         ]
-        let json: Data = try JSONSerialization.data(withJSONObject: report, options: [.sortedKeys])
-        let line: String = PreviewSettingsStep.markerPrefix + " " + String(decoding: json, as: UTF8.self)
+        let file: URL = try UndoActionStepsTests.previewReportFile(report)
+        let line: String = try UndoActionStepsTests.previewReportLine(for: file)
         return try await record("previewDatedAndQuoted", root: root) {
             let made: Bool = PreviewSettingsStep.land(
-                line: line, in: course, by: UndoStepMaker.sheet(PreviewSettingsStep.actionKey)
-            )
+                line: line, file: file, in: course, by: UndoStepMaker.sheet(PreviewSettingsStep.actionKey)
+            ) != nil
             XCTAssertTrue(made, "the preview's dated and quoted front page made no step")
         }
+    }
+
+    /// Writes a preview's report as the build writes its file (U4d-P1), in
+    /// a folder outside the recording's working folder, as the builds
+    /// folder is.
+    static func previewReportFile(_ report: [String: Any]) throws -> URL {
+        let folder: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("undo-action-steps-builds-" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file: URL = folder.appendingPathComponent(".preflight-changes-" + UUID().uuidString + ".json")
+        let json: Data = try JSONSerialization.data(withJSONObject: report, options: [.sortedKeys])
+        try json.write(to: file)
+        return file
+    }
+
+    /// The line the build prints for `file`: its SHA-256 only.
+    static func previewReportLine(for file: URL) throws -> String {
+        let bytes: Data = try Data(contentsOf: file)
+        return PreviewSettingsStep.markerPrefix + " {\"sha256\": \"" + PreviewSettingsStep.sha256Hex(bytes) + "\"}"
     }
 }

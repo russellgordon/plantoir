@@ -8,25 +8,32 @@ import Foundation
 /// the action the teacher took).
 ///
 /// A preview the app starts (the section window's Preview, the assistant's
-/// rebuild) passes `--report-preflight-changes`, so `build_site.py`'s
-/// preflight writes nothing inside the course and prints one
-/// `PLANTOIR_PREFLIGHT_CHANGES:` machine line instead (U4d-4,
-/// `file-formats.json` → `buildKeepsHidden.rule`): each settings member it
-/// would have changed, before and after, with the SHA-256 of the settings'
-/// bytes it read, and each page it would have rewritten (a folder note, a
-/// class's date, a front page's title quotes, U4d-5b1), by path inside the
-/// course, with the SHA-256 of the bytes it read and ONE splice of those
-/// bytes (`from`, `remove`, `insert`; U4d-5f), so a long page costs the line
-/// only its change. The app lands that here, through the door: each member an
+/// rebuild) passes `--report-preflight-changes <file>`, naming a new file in
+/// the working folder's builds folder (`newReportFile(forWorkingFolder:)`):
+/// outside the course and the working folder, and seen at the same path by
+/// the build inside the container. `build_site.py`'s preflight then writes
+/// nothing inside the course. It writes its WHOLE report to that file (U4d-P1,
+/// `file-formats.json` → `buildKeepsHidden.rule`) and prints one fixed-length
+/// `PLANTOIR_PREFLIGHT_CHANGES:` machine line carrying only the file's
+/// SHA-256. The file holds each settings member the build would have changed,
+/// before and after, with the SHA-256 of the settings' bytes it read; every
+/// page it would have rewritten (a folder note, a class's date, a front
+/// page's title quotes, U4d-5b1), by path inside the course, with the SHA-256
+/// of the bytes it read and ONE splice of those bytes (`from`, `remove`,
+/// `insert`; U4d-5f); and the console sentences for those pages (`console`).
+/// The app reads the file once, compares its SHA-256 with the line's, removes
+/// it, and lands the report here, through the door: each member an
 /// `editJSON` (`CourseConfiguration.planRecordOnDisk`), each page a write
 /// planned from its bytes with the splice applied to them, all compared
-/// with the line's `readSha` on the very bytes the plan is built from. A
-/// file whose bytes differ, or that cannot be read, or a splice that does
-/// not fit the bytes read, makes no step and nothing is written: the next
-/// preview reports it again. The note, date and quote rules stay in Python
+/// with the report's `readSha` on the very bytes the plan is built from. A
+/// report file that is missing, unreadable, unparseable or whose SHA-256
+/// differs, a page whose bytes differ, or a splice that does not fit the
+/// bytes read, makes no step and nothing is written: the next preview
+/// reports it all again. The note, date and quote rules stay in Python
 /// alone. The activity record's lines for those pages are held by
-/// `ScriptRunner` until this answers, and written only when the step was
-/// made. A deploy's build never passes the flag (For #1071).
+/// `ScriptRunner` until this answers, and written whole only when the step
+/// was made; the console sentences are shown only then. A deploy's build
+/// never passes the flag (For #1071).
 enum PreviewSettingsStep {
 
     // MARK: - Stored properties
@@ -36,8 +43,13 @@ enum PreviewSettingsStep {
     /// teacher reads never shows it (`transcriptStripping.machineLines`).
     static let markerPrefix: String = "PLANTOIR_PREFLIGHT_CHANGES:"
 
-    /// What `preview.sh` passes through to the build.
+    /// What `preview.sh` passes through to the build, followed by the file.
     static let reportFlag: String = "--report-preflight-changes"
+
+    /// The start of a report file's name in the builds folder. Hidden, and
+    /// never a course code, so `BuildOutputLocation`'s sweep of builds for
+    /// missing courses passes it by (`isAReportFile`).
+    nonisolated static let reportFilePrefix: String = ".preflight-changes-"
 
     /// The step's action key, which both callers take (U7g's title: Undo
     /// Preview), so no caller spells it.
@@ -95,8 +107,8 @@ enum PreviewSettingsStep {
         }
     }
 
-    /// What one line carries. A shortened line (`count`, `more`) carries
-    /// the first pages that fit; the rest are reported by the next preview.
+    /// What one report file carries: every member and every page the build
+    /// would change, and the console sentences for them.
     struct Report {
 
         // MARK: - Stored properties
@@ -105,31 +117,35 @@ enum PreviewSettingsStep {
         var members: [MemberChange]
         var pages: [Page]
 
-        /// The line's `more`: how many pages the build would change that a
-        /// shortened line leaves out. 0 for a whole line.
-        var pagesLeftOut: Int = 0
-
-        // MARK: - Functions
-
-        /// The names of the pages this report carries, as the activity
-        /// record's lines name them: each path without its `.md`.
-        func namesOfItsPages() -> Set<String> {
-            var names: Set<String> = []
-            for page in pages {
-                names.insert(String(page.path.dropLast(3)))
-            }
-            return names
-        }
+        /// The sentences the build would have printed for these pages
+        /// ("📆 Gave N …", the front page's title quoted), in its order;
+        /// shown in the console once the step is made.
+        var console: [String] = []
     }
 
     // MARK: - Functions
 
     /// The arguments a preview the app starts passes to `preview.sh`: the
-    /// caller's own, then the flag. The one place both callers take it from.
-    static func appPreviewArguments(_ arguments: [String]) -> [String] {
+    /// caller's own, then the flag and the run's report file, as two
+    /// arguments. The one place both callers take it from.
+    static func appPreviewArguments(_ arguments: [String], reportFile: URL) -> [String] {
         var withTheFlag: [String] = arguments
         withTheFlag.append(reportFlag)
         return withTheFlag
+    }
+
+    /// A new report file's name for one run, in the working folder's builds
+    /// folder: outside the course and the working folder, and mounted at
+    /// the same path in the container, so the build writes where the app
+    /// reads. `preview.sh` makes the folder before the build runs.
+    static func newReportFile(forWorkingFolder workingFolderURL: URL) -> URL {
+        let builds: URL = BuildOutputLocation.buildsFolder(forWorkingFolder: workingFolderURL)
+        return builds.appendingPathComponent(reportFilePrefix + UUID().uuidString + ".json")
+    }
+
+    /// Whether an entry of a builds folder is a run's report file.
+    nonisolated static func isAReportFile(named name: String) -> Bool {
+        return name.hasPrefix(reportFilePrefix)
     }
 
     /// The SHA-256 of `data` in lower-case hex, as Python's `hexdigest`.
@@ -142,14 +158,24 @@ enum PreviewSettingsStep {
         return hex
     }
 
-    /// The report a line carries, or nil when the line is not one or does
-    /// not read as the build writes it (then nothing is landed).
-    static func report(in line: String) -> Report? {
+    /// The SHA-256 a report line names (`{"sha256": "<hex>"}`), or nil
+    /// when the line is not one or does not read as the build writes it.
+    static func sha256(inLine line: String) -> String? {
         guard line.hasPrefix(markerPrefix + " ") else {
             return nil
         }
         let json: String = String(line.dropFirst(markerPrefix.count + 1))
-        guard let object = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] else {
+        guard let object = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any],
+              let sha = object["sha256"] as? String else {
+            return nil
+        }
+        return sha
+    }
+
+    /// The report a report file's bytes carry, or nil when they do not read
+    /// as the build writes them (then nothing is landed).
+    static func report(in json: Data) -> Report? {
+        guard let object = (try? JSONSerialization.jsonObject(with: json)) as? [String: Any] else {
             return nil
         }
         var report: Report = Report(configReadSha: nil, members: [], pages: [])
@@ -171,12 +197,6 @@ enum PreviewSettingsStep {
                 report.members.append(MemberChange(key: key, after: after))
             }
         }
-        if let more = object["more"] {
-            guard let leftOut = wholeNumber(more), leftOut >= 0 else {
-                return nil
-            }
-            report.pagesLeftOut = leftOut
-        }
         if let pages = object["pages"] {
             guard let entries = pages as? [Any] else {
                 return nil
@@ -193,6 +213,12 @@ enum PreviewSettingsStep {
                 }
                 report.pages.append(Page(path: path, readSha: readSha, from: from, remove: remove, insert: insert))
             }
+        }
+        if let console = object["console"] {
+            guard let sentences = console as? [String] else {
+                return nil
+            }
+            report.console = sentences
         }
         return report
     }
@@ -227,13 +253,26 @@ enum PreviewSettingsStep {
         return path.hasSuffix(".md")
     }
 
-    /// Lands the report a line carries; false, writing nothing, when the
-    /// line does not read or no step was made.
-    static func land(line: String, in course: Course, by maker: UndoStepMaker) -> Bool {
-        guard let report = report(in: line) else {
-            return false
+    /// Lands the report a run's file carries, on the build's line: reads
+    /// the file once, compares its SHA-256 with the line's, removes it,
+    /// reads the report and lands it. The console sentences to show when
+    /// the step was made; nil, writing nothing, when it was not.
+    static func land(line: String, file: URL, in course: Course, by maker: UndoStepMaker) -> [String]? {
+        guard let lineSha = sha256(inLine: line) else {
+            return nil
         }
-        return land(report, in: course, by: maker)
+        let read: Data? = try? Data(contentsOf: file)
+        // Outside every working folder, in the builds folder: not a course
+        // write. Removed whether or not it matches; the next preview
+        // reports again.
+        guard let bytes = read, !lineSha.isEmpty,
+              let report = report(in: bytes) else {
+            return nil
+        }
+        guard land(report, in: course, by: maker) else {
+            return nil
+        }
+        return []
     }
 
     /// Lands `report` as ONE step (`holds: "course"`, no section), or

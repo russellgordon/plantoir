@@ -201,10 +201,13 @@ final class AssistToolchainWork: AssistSiteWork {
         runner = ScriptRunner()
         runner.milestones = TaskMilestones.preview
         // The build reports the folders it found, the dates and the title
-        // quotes instead of writing them, and they land as one step of their
-        // own, Undo Preview (#899 U4d-5, U4d-5b2).
+        // quotes instead of writing them, whole, in a file of this run's own
+        // in the builds folder, and they land as one step of their own, Undo
+        // Preview (#899 U4d-5, U4d-5b2, U4d-P2).
+        let reportFile: URL = PreviewSettingsStep.newReportFile(forWorkingFolder: workspaceURL)
+        runner.preflightReportFile = reportFile
         runner.whenPreflightReports = { reported in
-            return PreviewSettingsStep.land(line: reported, in: course, by: maker)
+            return PreviewSettingsStep.land(line: reported, file: reportFile, in: course, by: maker)
         }
         // `--non-interactive` (#378): nobody on this path can answer a
         // question, and one asked on a terminal nobody reads waits for ever
@@ -214,9 +217,12 @@ final class AssistToolchainWork: AssistSiteWork {
             scriptNamed: "preview.sh",
             // Not a deploy (#729): the launchers' guards say "already being
             // built", never "already being deployed", for this one.
-            arguments: PreviewSettingsStep.appPreviewArguments(MultiDestinationDeployRunner.buildArguments(
-                courseCode: course.code, sectionNumber: sectionNumber, unattended: true, forADeploy: false
-            )),
+            arguments: PreviewSettingsStep.appPreviewArguments(
+                MultiDestinationDeployRunner.buildArguments(
+                    courseCode: course.code, sectionNumber: sectionNumber, unattended: true, forADeploy: false
+                ),
+                reportFile: reportFile
+            ),
             workingDirectory: workspaceURL
         )
         if let problem = runner.launchProblem {

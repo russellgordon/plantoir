@@ -2,8 +2,9 @@ import XCTest
 @testable import QuartzTeachers
 
 /// U4d-5 of #899: a preview the app starts passes
-/// `--report-preflight-changes`, and when the build prints a
-/// `PLANTOIR_PREFLIGHT_CHANGES:` line the app lands what it carries as ONE
+/// `--report-preflight-changes <file>`, and when the build prints a
+/// `PLANTOIR_PREFLIGHT_CHANGES:` line the app lands what the file carries
+/// (U4d-P2: the line names only the file's SHA-256) as ONE
 /// step of its own (`PreviewSettingsStep`): each settings member an
 /// `editJSON` planned from the bytes whose SHA-256 is the line's `readSha`,
 /// each folder note a write planned from the page's bytes compared the same
@@ -23,6 +24,10 @@ final class UndoPreviewFoundFoldersStepTests: XCTestCase {
     var listFolder: URL = FileManager.default.temporaryDirectory
 
     var madeFolders: [URL] = []
+
+    /// The run's report file, outside the working folder as the builds
+    /// folder is; `line(_:)` writes it.
+    var reportFile: URL = FileManager.default.temporaryDirectory
 
     var previousTrail: ProblemReportStore = ActivityTrail.store
 
@@ -65,6 +70,11 @@ final class UndoPreviewFoundFoldersStepTests: XCTestCase {
             .appendingPathComponent("undo-preview-found-list-\(unique)", isDirectory: true)
         madeFolders.append(root)
         madeFolders.append(listFolder)
+        let reportFolder: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("undo-preview-found-builds-\(unique)", isDirectory: true)
+        madeFolders.append(reportFolder)
+        try FileManager.default.createDirectory(at: reportFolder, withIntermediateDirectories: true)
+        reportFile = reportFolder.appendingPathComponent(".preflight-changes-\(unique).json")
         try FileManager.default.createDirectory(at: courseURL, withIntermediateDirectories: true)
         UndoJournalLocation.folderOverride = listFolder
         ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent(".trail"))
@@ -140,15 +150,20 @@ final class UndoPreviewFoundFoldersStepTests: XCTestCase {
         ]
     }
 
-    /// One line as `machine_line.text` writes it.
+    /// Writes `payload` to the run's report file as the build writes it,
+    /// and answers the line the build prints for it, as `machine_line.text`
+    /// writes it (U4d-P1): the file's SHA-256 only.
     func line(_ payload: [String: Any]) throws -> String {
         let data: Data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys, .withoutEscapingSlashes])
-        return PreviewSettingsStep.markerPrefix + " " + String(decoding: data, as: UTF8.self)
+        try data.write(to: reportFile)
+        return PreviewSettingsStep.markerPrefix + " {\"sha256\": \"" + PreviewSettingsStep.sha256Hex(data) + "\"}"
     }
 
     func land(_ text: String, in course: Course) throws -> Bool {
-        let report: PreviewSettingsStep.Report = try XCTUnwrap(PreviewSettingsStep.report(in: text), text)
-        return PreviewSettingsStep.land(report, in: course, by: UndoStepMaker.sheet(PreviewSettingsStep.actionKey))
+        let sentences: [String]? = PreviewSettingsStep.land(
+            line: text, file: reportFile, in: course, by: UndoStepMaker.sheet(PreviewSettingsStep.actionKey)
+        )
+        return sentences != nil
     }
 
     func journal() -> UndoJournal {
@@ -301,33 +316,23 @@ final class UndoPreviewFoundFoldersStepTests: XCTestCase {
         XCTAssertEqual(try bytes(at: "section1/Drafts/index.md"), Data(UndoPreviewFoundFoldersStepTests.draftsPage.utf8))
     }
 
-    // MARK: - 4: no line, and a shortened line
+    // MARK: - 4: no line
 
     func testNoLineMakesNoStep() throws {
         let course: Course = try buildCourse()
         let runner: ScriptRunner = ScriptRunner()
         var handed: Int = 0
+        let file: URL = reportFile
         runner.whenPreflightReports = { reported in
             handed += 1
-            return PreviewSettingsStep.land(line: reported, in: course, by: UndoStepMaker.sheet(PreviewSettingsStep.actionKey))
+            return PreviewSettingsStep.land(
+                line: reported, file: file, in: course, by: UndoStepMaker.sheet(PreviewSettingsStep.actionKey)
+            )
         }
         runner.receiveOutput("Building ICS3U Section 1\r\n")
         runner.receiveOutput("✅ Copied course_config.json\r\n")
         XCTAssertEqual(handed, 0)
         XCTAssertEqual(try steps().count, 0, "no step")
-    }
-
-    func testAShortenedLineLandsWhatItCarries() throws {
-        let course: Course = try buildCourse()
-        let pages: [[String: Any]] = try pagesPart()
-        let text: String = try line(["pages": [pages[0]], "count": 2, "more": 1])
-
-        XCTAssertTrue(try land(text, in: course))
-        XCTAssertEqual(try steps().count, 1)
-        XCTAssertEqual(try bytes(at: "Old Tests/index.md"),
-                       Data((UndoPreviewFoundFoldersStepTests.oldTestsPage + UndoPreviewFoundFoldersStepTests.note).utf8))
-        XCTAssertEqual(try bytes(at: "section1/Drafts/index.md"), Data(UndoPreviewFoundFoldersStepTests.draftsPage.utf8),
-                       "the page the line left out waits for the next preview")
     }
 
     // MARK: - 4b: every page, however long (#899 U4d-5f)
@@ -438,14 +443,30 @@ final class UndoPreviewFoundFoldersStepTests: XCTestCase {
     func testTheAppsPreviewsCarryTheFlagAndADeploysBuildNever() throws {
         let flag: String = "--report-preflight-changes"
         XCTAssertEqual(PreviewSettingsStep.reportFlag, flag)
-        let button: [String] = PreviewSettingsStep.appPreviewArguments(["ICS3U", "1", "--port", "8081"])
-        XCTAssertTrue(button.contains(flag), "\(button)")
+        // The flag, then a new file in the working folder's builds folder
+        // (under the test bundle's builds root), never in the working folder.
+        let builds: String = BuildOutputLocation.buildsFolder(forWorkingFolder: root).path + "/"
+        XCTAssertTrue(builds.hasPrefix(BuildOutputLocation.buildsRoot.path + "/"), builds)
+        let first: URL = PreviewSettingsStep.newReportFile(forWorkingFolder: root)
+        let second: URL = PreviewSettingsStep.newReportFile(forWorkingFolder: root)
+        XCTAssertNotEqual(first, second, "a new file for every run")
+        let button: [String] = PreviewSettingsStep.appPreviewArguments(["ICS3U", "1", "--port", "8081"], reportFile: first)
+        XCTAssertEqual(Array(button.prefix(4)), ["ICS3U", "1", "--port", "8081"])
+        guard button.count == 6 else {
+            return XCTFail("the flag and the file: \(button)")
+        }
+        XCTAssertEqual(button[4], flag)
+        XCTAssertEqual(button[5], first.path)
+        XCTAssertTrue(button[5].hasPrefix(builds), button[5])
+        XCTAssertFalse(button[5].hasPrefix(root.path + "/"), "never inside the working folder")
+        XCTAssertTrue(PreviewSettingsStep.isAReportFile(named: first.lastPathComponent))
         let assistant: [String] = PreviewSettingsStep.appPreviewArguments(
             MultiDestinationDeployRunner.buildArguments(
                 courseCode: "ICS3U", sectionNumber: 1, unattended: true, forADeploy: false
-            )
+            ),
+            reportFile: second
         )
-        XCTAssertTrue(assistant.contains(flag), "\(assistant)")
+        XCTAssertEqual(Array(assistant.suffix(2)), [flag, second.path], "\(assistant)")
         let deploy: [String] = MultiDestinationDeployRunner.buildArguments(
             courseCode: "ICS3U", sectionNumber: 1, unattended: true, forADeploy: true
         )
@@ -475,9 +496,10 @@ final class UndoPreviewFoundFoldersStepTests: XCTestCase {
         var handed: [String] = []
         runner.whenPreflightReports = { reported in
             handed.append(reported)
-            return false
+            return nil
         }
         let text: String = try line(["pages": [["path": "Old Tests/index.md", "readSha": "a", "from": 0, "remove": 0, "insert": "x"]]])
+        XCTAssertLessThan(text.count, 120, "the line names only the file's SHA-256")
         let middle: String.Index = text.index(text.startIndex, offsetBy: 20)
         runner.receiveOutput("Building ICS3U Section 1\r\n")
         runner.receiveOutput(String(text[text.startIndex..<middle]))

@@ -2,8 +2,8 @@ import XCTest
 @testable import QuartzTeachers
 
 /// U4d-5b2 of #899: the preview's ONE step ("Undo Preview", action key
-/// `preview`) lands every page the build's `PLANTOIR_PREFLIGHT_CHANGES:` line
-/// carries, whichever pass reported it: a folder note, a class's date, a
+/// `preview`) lands every page the build's report file carries (U4d-P2: the
+/// `PLANTOIR_PREFLIGHT_CHANGES:` line names only the file's SHA-256), whichever pass reported it: a folder note, a class's date, a
 /// front page's title quotes (U4d-5b1). The activity record's lines for those
 /// pages (`PLANTOIR_DATED:`, `PLANTOIR_REPAIRED:`) are held, on a run that
 /// hands its report line to the app, until the step is decided: written after
@@ -21,6 +21,10 @@ final class UndoPreviewDatesStepTests: XCTestCase {
     var listFolder: URL = FileManager.default.temporaryDirectory
 
     var madeFolders: [URL] = []
+
+    /// The run's report file, outside the working folder as the builds
+    /// folder is; `line(_:)` writes it.
+    var reportFile: URL = FileManager.default.temporaryDirectory
 
     var previousTrail: ProblemReportStore = ActivityTrail.store
 
@@ -86,6 +90,11 @@ final class UndoPreviewDatesStepTests: XCTestCase {
             .appendingPathComponent("undo-preview-dates-list-\(unique)", isDirectory: true)
         madeFolders.append(root)
         madeFolders.append(listFolder)
+        let reportFolder: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("undo-preview-dates-builds-\(unique)", isDirectory: true)
+        madeFolders.append(reportFolder)
+        try FileManager.default.createDirectory(at: reportFolder, withIntermediateDirectories: true)
+        reportFile = reportFolder.appendingPathComponent(".preflight-changes-\(unique).json")
         try FileManager.default.createDirectory(at: courseURL, withIntermediateDirectories: true)
         UndoJournalLocation.folderOverride = listFolder
         ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent(".trail"))
@@ -160,9 +169,13 @@ final class UndoPreviewDatesStepTests: XCTestCase {
 
     static let frontPageAfter: String = "---\ntitle: \"Week 1: Loops\"\ndate: 2026-09-12\n---\nWelcome back.\n"
 
+    /// Writes `payload` to the run's report file as the build writes it,
+    /// and answers the line the build prints for it (U4d-P1): the file's
+    /// SHA-256 only.
     func line(_ payload: [String: Any]) throws -> String {
         let data: Data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys, .withoutEscapingSlashes])
-        return PreviewSettingsStep.markerPrefix + " " + String(decoding: data, as: UTF8.self)
+        try data.write(to: reportFile)
+        return PreviewSettingsStep.markerPrefix + " {\"sha256\": \"" + PreviewSettingsStep.sha256Hex(data) + "\"}"
     }
 
     func datesLine() throws -> String {
@@ -170,7 +183,10 @@ final class UndoPreviewDatesStepTests: XCTestCase {
     }
 
     func land(_ text: String, in course: Course) -> Bool {
-        return PreviewSettingsStep.land(line: text, in: course, by: UndoStepMaker.sheet(PreviewSettingsStep.actionKey))
+        let sentences: [String]? = PreviewSettingsStep.land(
+            line: text, file: reportFile, in: course, by: UndoStepMaker.sheet(PreviewSettingsStep.actionKey)
+        )
+        return sentences != nil
     }
 
     func journal() -> UndoJournal {
@@ -191,12 +207,14 @@ final class UndoPreviewDatesStepTests: XCTestCase {
     /// the activity record as it stood the moment the step was decided.
     func previewRunner(for course: Course, trailWhenLanded: @escaping (String) -> Void) -> ScriptRunner {
         let runner: ScriptRunner = ScriptRunner()
+        let file: URL = reportFile
+        runner.preflightReportFile = file
         runner.whenPreflightReports = { reported in
-            let landed: Bool = PreviewSettingsStep.land(
-                line: reported, in: course, by: UndoStepMaker.sheet(PreviewSettingsStep.actionKey)
+            let sentences: [String]? = PreviewSettingsStep.land(
+                line: reported, file: file, in: course, by: UndoStepMaker.sheet(PreviewSettingsStep.actionKey)
             )
             trailWhenLanded(ActivityTrail.store.activityText(includingPrompts: true))
-            return landed
+            return sentences
         }
         return runner
     }
@@ -265,7 +283,7 @@ final class UndoPreviewDatesStepTests: XCTestCase {
             var entry: [String: Any] = try loopsEntry()
             entry["path"] = path
             let text: String = try line(["pages": [try frontPageEntry(), entry]])
-            XCTAssertNil(PreviewSettingsStep.report(in: text), path)
+            XCTAssertNil(PreviewSettingsStep.report(in: try Data(contentsOf: reportFile)), path)
             XCTAssertFalse(land(text, in: course), path)
         }
         XCTAssertEqual(try steps().count, 0, "no step")
@@ -392,7 +410,7 @@ final class UndoPreviewDatesStepTests: XCTestCase {
         XCTAssertFalse(assistant.contains(oldKey))
     }
 
-    // MARK: - 9: a shortened report line (#899 U4d-5bfix)
+    // MARK: - 9: one preview lands every page (#899 U4d-P2)
 
     /// The name of lesson `number`'s page, without `.md`, as the dated line
     /// names it.
@@ -401,76 +419,134 @@ final class UndoPreviewDatesStepTests: XCTestCase {
         return "Concepts/Lesson \(twoDigits) Using Aggregate Functions"
     }
 
-    /// Thirty dated lessons and the front page, all dated by one preview.
-    /// The report line is shortened as the build shortens it (`count`,
-    /// `more`): it carries the first 18 entries of `order` (31 entries in
-    /// all), and the dated line names all 31 pages. Answers the activity
-    /// record after the run, and the names the step landed.
-    func runAShortenedPreview(frontPageFirst: Bool) throws -> (trail: String, landed: [String]) {
-        let course: Course = try buildCourse()
-        var order: [String] = []
-        if frontPageFirst {
-            order.append("section1/index")
-        }
+    static let gaveSentence: String = "📆 Gave 31 of your page(s) the date of the first class that links to them."
+
+    static let quotedSentence: String = "🔧 Put quotes around the title of the front page of ICS3U Section 1."
+
+    /// Thirty dated lessons, the dated Loops page and the front page's title
+    /// quotes: 32 pages in one report file, with the console's two
+    /// sentences. Answers the dated line (naming the 31 dated pages) and the
+    /// report line.
+    func wholeReport() throws -> (datedLine: String, reportLine: String, datedNames: [String]) {
+        var entries: [[String: Any]] = [try loopsEntry()]
+        var datedNames: [String] = ["Concepts/Loops"]
         for number in 1...30 {
             let name: String = UndoPreviewDatesStepTests.lessonName(number)
             try put("---\ntitle: Lesson \(number)\ncreatedSection1: 2026-09-10\n---\nSELECT COUNT(*).\n",
                     at: name + ".md")
-            order.append(name)
+            entries.append(try splice(at: name + ".md", replacing: "2026-09-10", with: "2026-09-12"))
+            datedNames.append(name)
         }
-        if !frontPageFirst {
-            order.append("section1/index")
-        }
-        var entries: [[String: Any]] = []
-        var landed: [String] = []
-        for name in order {
-            if entries.count == 18 {
-                break
-            }
-            if name == "section1/index" {
-                entries.append(try frontPageEntry())
-            } else {
-                entries.append(try splice(at: name + ".md", replacing: "2026-09-10", with: "2026-09-12"))
-            }
-            landed.append(name)
-        }
-        let reportLine: String = try line(["pages": entries, "count": order.count, "more": order.count - 18])
+        entries.append(try splice(at: "section1/index.md", replacing: "Week 1: Loops", with: "\"Week 1: Loops\""))
+        let reportLine: String = try line([
+            "pages": entries,
+            "console": [UndoPreviewDatesStepTests.quotedSentence, UndoPreviewDatesStepTests.gaveSentence],
+        ])
         let namesData: Data = try JSONSerialization.data(
-            withJSONObject: ["course": "ICS3U", "section": 1, "pages": order] as [String: Any],
+            withJSONObject: ["course": "ICS3U", "section": 1, "pages": datedNames] as [String: Any],
             options: [.sortedKeys, .withoutEscapingSlashes]
         )
         let datedLine: String = PagesDatedByTheBuild.markerPrefix + " " + String(decoding: namesData, as: UTF8.self)
+        return (datedLine: datedLine, reportLine: reportLine, datedNames: datedNames)
+    }
 
+    func testAReportFileOf32PagesLandsEveryPageInOneStepAndWritesTheHeldLinesWhole() throws {
+        let course: Course = try buildCourse()
+        let report: (datedLine: String, reportLine: String, datedNames: [String]) = try wholeReport()
         let runner: ScriptRunner = previewRunner(for: course) { _ in }
         runner.receiveOutput(UndoPreviewDatesStepTests.repairedLine + "\r\n")
-        runner.receiveOutput(datedLine + "\r\n")
-        runner.receiveOutput(reportLine + "\r\n")
+        runner.receiveOutput(report.datedLine + "\r\n")
+        runner.receiveOutput(report.reportLine + "\r\n")
         runner.receiveOutput("ok\r\n")
         runner.simulateFinishForTesting(exitCode: 0)
+
+        let records: [UndoStepRecord] = try steps()
+        XCTAssertEqual(records.count, 1, "one step")
+        XCTAssertEqual(records.first?.step.ops.count, 32, "every page of the file in it")
+        XCTAssertEqual(report.datedNames.count, 31)
+        let expected: String = PagesDatedByTheBuild(course: "ICS3U", section: 1, pages: report.datedNames).trailSentence
+        XCTAssertEqual(count(of: "ICS3U/1 · " + expected, in: trail), 1, trail)
+        XCTAssertEqual(count(of: "ICS3U/1 · " + repairedSentence, in: trail), 1, trail)
+        for number in [19, 30] {
+            let lesson: Data = try bytes(at: UndoPreviewDatesStepTests.lessonName(number) + ".md")
+            XCTAssertTrue(String(decoding: lesson, as: UTF8.self).contains("2026-09-12"), "lesson \(number) dated")
+        }
+        XCTAssertEqual(String(decoding: try bytes(at: "section1/index.md"), as: UTF8.self),
+                       "---\ntitle: \"Week 1: Loops\"\ndate: 2026-09-10\n---\nWelcome back.\n")
+    }
+
+    func testAReportFileChangedAfterItsLineLandsNothingAndIsRemoved() throws {
+        let course: Course = try buildCourse()
+        let report: (datedLine: String, reportLine: String, datedNames: [String]) = try wholeReport()
+        // One byte of one page's new date, so the file still reads.
+        var changed: Data = try Data(contentsOf: reportFile)
+        let newDate: Data = Data("2026-09-12".utf8)
+        let found: Range<Data.Index> = try XCTUnwrap(changed.range(of: newDate))
+        changed[found.upperBound - 1] = UInt8(ascii: "3")
+        try changed.write(to: reportFile)
+        let runner: ScriptRunner = previewRunner(for: course) { _ in }
+        runner.receiveOutput(UndoPreviewDatesStepTests.repairedLine + "\r\n")
+        runner.receiveOutput(report.datedLine + "\r\n")
+        runner.receiveOutput(report.reportLine + "\r\n")
+        runner.receiveOutput("ok\r\n")
+
+        XCTAssertEqual(try steps().count, 0, "no step")
+        XCTAssertFalse(trail.contains(repairedSentence), trail)
+        XCTAssertFalse(trail.contains("ICS3U/1 · the build gave"), trail)
+        XCTAssertFalse(runner.transcript.displayText.contains("📆 Gave"), runner.transcript.displayText)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: reportFile.path), "the file is removed")
+        let lesson: Data = try bytes(at: UndoPreviewDatesStepTests.lessonName(19) + ".md")
+        XCTAssertTrue(String(decoding: lesson, as: UTF8.self).contains("2026-09-10"), "left for the next preview")
+        runner.simulateFinishForTesting(exitCode: 0)
+    }
+
+    func testTheConsoleSentencesShowAfterTheStepEachOnItsOwnLine() throws {
+        let course: Course = try buildCourse()
+        let report: (datedLine: String, reportLine: String, datedNames: [String]) = try wholeReport()
+        let runner: ScriptRunner = previewRunner(for: course) { _ in }
+        runner.receiveOutput("Building ICS3U Section 1\r\n")
+        // The line arrives with the start of the next line in its chunk.
+        runner.receiveOutput(report.reportLine + "\r\nServing on")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: reportFile.path), "read once and removed")
+        runner.receiveOutput(" port 8081\r\n")
+
         XCTAssertEqual(try steps().count, 1, "one step")
-        return (trail: trail, landed: landed)
+        let shown: [String] = runner.transcript.lines
+        let quotedAt: Int = try XCTUnwrap(shown.firstIndex(of: UndoPreviewDatesStepTests.quotedSentence), "\(shown)")
+        let gaveAt: Int = try XCTUnwrap(shown.firstIndex(of: UndoPreviewDatesStepTests.gaveSentence), "\(shown)")
+        let buildingAt: Int = try XCTUnwrap(shown.firstIndex(of: "Building ICS3U Section 1"), "\(shown)")
+        XCTAssertTrue(buildingAt < quotedAt && quotedAt < gaveAt, "after the step, in order: \(shown)")
+        XCTAssertTrue(shown.contains("Serving on port 8081"), "nothing glued onto the unfinished line: \(shown)")
+        runner.simulateFinishForTesting(exitCode: 0)
     }
 
-    func testAShortenedLineNamesAndCountsOnlyThePagesThatLanded() throws {
-        let result: (trail: String, landed: [String]) = try runAShortenedPreview(frontPageFirst: false)
-        XCTAssertEqual(result.landed.count, 18)
-        let expected: String = PagesDatedByTheBuild(course: "ICS3U", section: 1, pages: result.landed).trailSentence
-        XCTAssertEqual(count(of: "ICS3U/1 · " + expected, in: result.trail), 1, result.trail)
-        XCTAssertFalse(result.trail.contains("the build gave 31 pages"), result.trail)
-        XCTAssertFalse(result.trail.contains(UndoPreviewDatesStepTests.lessonName(19)), result.trail)
-        XCTAssertFalse(result.trail.contains(UndoPreviewDatesStepTests.lessonName(30)), result.trail)
-        XCTAssertFalse(result.trail.contains("section1/index"), "the front page did not land: \(result.trail)")
-        XCTAssertFalse(result.trail.contains(repairedSentence), "its repair did not land: \(result.trail)")
-        let lesson19: Data = try bytes(at: UndoPreviewDatesStepTests.lessonName(19) + ".md")
-        XCTAssertTrue(String(decoding: lesson19, as: UTF8.self).contains("2026-09-10"), "left for the next preview")
+    func testNoStepShowsNoConsoleSentence() throws {
+        let course: Course = try buildCourse()
+        let report: (datedLine: String, reportLine: String, datedNames: [String]) = try wholeReport()
+        let frontPageURL: URL = courseURL.appendingPathComponent("section1/index.md")
+        PreviewSettingsStep.afterTheReadsAreCompared = {
+            try? Data((UndoPreviewDatesStepTests.frontPage + "Saved meanwhile.\n").utf8).write(to: frontPageURL)
+        }
+        let runner: ScriptRunner = previewRunner(for: course) { _ in }
+        runner.receiveOutput(report.reportLine + "\r\n")
+        runner.receiveOutput("ok\r\n")
+        runner.simulateFinishForTesting(exitCode: 0)
+
+        XCTAssertEqual(try steps().count, 0, "no step")
+        let shown: String = runner.transcript.displayText
+        XCTAssertFalse(shown.contains("📆 Gave"), shown)
+        XCTAssertFalse(shown.contains(UndoPreviewDatesStepTests.quotedSentence), shown)
     }
 
-    func testAShortenedLineKeepsTheRepairLineWhenTheFrontPageLanded() throws {
-        let result: (trail: String, landed: [String]) = try runAShortenedPreview(frontPageFirst: true)
-        XCTAssertEqual(result.landed.first, "section1/index")
-        let expected: String = PagesDatedByTheBuild(course: "ICS3U", section: 1, pages: result.landed).trailSentence
-        XCTAssertEqual(count(of: "ICS3U/1 · " + expected, in: result.trail), 1, result.trail)
-        XCTAssertEqual(count(of: "ICS3U/1 · " + repairedSentence, in: result.trail), 1, result.trail)
-        XCTAssertFalse(result.trail.contains(UndoPreviewDatesStepTests.lessonName(18)), result.trail)
+    func testARunThatEndsWithoutTheLineRemovesItsReportFile() throws {
+        let course: Course = try buildCourse()
+        _ = try wholeReport()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: reportFile.path))
+        let runner: ScriptRunner = previewRunner(for: course) { _ in }
+        runner.receiveOutput("Traceback: the build stopped\r\n")
+        runner.simulateFinishForTesting(exitCode: 1)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: reportFile.path), "removed when the run ends")
+        XCTAssertEqual(try steps().count, 0, "no step")
     }
 }

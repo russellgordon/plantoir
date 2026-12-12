@@ -408,6 +408,11 @@ nonisolated enum BuildOutputLocation {
             if name == keptDownloadsFolderName {
                 continue
             }
+            // A preview's report file (#899 U4d-P2): the build may be
+            // writing it right now, and the app removes it itself.
+            if PreviewSettingsStep.isAReportFile(named: name) {
+                continue
+            }
             if courseCodesPresent.contains(name) {
                 continue
             }
