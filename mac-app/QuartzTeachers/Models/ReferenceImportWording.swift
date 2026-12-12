@@ -452,8 +452,9 @@ nonisolated enum ReferenceImportWording {
     // MARK: - Sizes
 
     /// A size written the way Finder counts it: "489 MB", "1.2 GB", "84 KB".
-    /// Said only where a rule needs it (the room a zip needs to unpack) and
-    /// on the trail; no row of this sheet shows a course's size.
+    /// Said only where a rule needs it (the room a zip needs to unpack, and
+    /// Copy a Page); no trail line uses it, and no row of this sheet shows a
+    /// course's size.
     static func size(_ bytes: Int64) -> String {
         let formatter: ByteCountFormatter = ByteCountFormatter()
         formatter.countStyle = .file

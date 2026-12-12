@@ -105,7 +105,7 @@ public sealed partial class UndoRestoreSetAsideSectionTests : IDisposable
         _scribe.WritePage("A", DayTwo, New(DayTwo));
         _scribe.WritePage("A", Timetable, New(Timetable));
         Course course = Workspace.DiscoverCourses(_scribe.FullPath("A", "")).First(found => found.Code == Code);
-        string path = CourseArchiver.BackUpCourse(course, CoursesDir, new BackupMaker.Assistant(1));
+        string path = CourseArchiver.BackUpCourse(course, CoursesDir, new BackupOccasion.Assistant(1));
         _scribe.WritePage("A", DayOne, Old(DayOne));
         _scribe.WritePage("A", DayTwo, Old(DayTwo));
         _scribe.WritePage("A", Timetable, Old(Timetable));

@@ -2520,6 +2520,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         catch (AssistRefusal refusal) when (refusal.ForTheTeacher != refusal.Message) { return Answering(refusal.ForTheTeacher, refusal.Message); }
         catch (AssistRefusal refusal) { return Answering(refusal.Message); }
         catch (Plantoir.Core.Models.OutsideWorkspaceException refusal) { return Answering(refusal.Message); }
+        // A copy the store refused (#912 W13b): its own sentence, which names no file and no system words.
+        catch (Plantoir.Core.SharedMedia.SharedMediaProblem refused) { return Answering(refused.Message); }
         catch (IOException error) { return Answering($"That couldn’t be read: {error.Message}"); }
         catch (UnauthorizedAccessException) { return Answering("Plantoir doesn’t have permission to read that."); }
     }

@@ -2550,6 +2550,16 @@ public sealed partial class AssistWorkspace
     public Func<DateOnly> Today { get; init; } = () => DateOnly.FromDateTime(DateTime.Now);
 
     /// <summary>
+    /// How the assistant's own copy of a course is made: the course, the courses
+    /// directory and why the copy is made (#912 W12) in, the zip's path out. Injectable as the mac's
+    /// <c>AssistToolRunner.backUpACourse</c> is, so a test can hand back a copy
+    /// under a name of its choosing (#912 W11b) and see what is said and what
+    /// is written on the trail; left alone, <see cref="CourseArchiver.BackUpCourse"/>.
+    /// </summary>
+    public Func<Course, string, BackupOccasion, string> BackUpACourse { get; init; } =
+        (course, coursesDirectory, occasion) => CourseArchiver.BackUpCourse(course, coursesDirectory, occasion);
+
+    /// <summary>
     /// Claim the build for as long as it runs, so Plantoir's own Preview and
     /// Deploy stand off rather than clearing the folder underneath it — TAKE
     /// first, then look, with nothing awaited in between, counting only leases
@@ -3402,9 +3412,9 @@ public sealed partial class AssistWorkspace
     /// <summary>A whole-course backup, on its own.</summary>
     /// <remarks>
     /// <para><b>Attributed to the ASSISTANT, which is what the section is
-    /// for.</b> Left to default, <see cref="CourseArchiver.BackUpCourse"/>
-    /// records <see cref="BackupMaker.DefaultTeacher"/> — so the Backups list
-    /// says "made by you" about a copy the teacher never made, and, worse,
+    /// for.</b> Were its occasion the teacher's (<see cref="CourseArchiver.BackUpCourse"/>
+    /// takes one, with no default, #912 W12), the Backups list would say
+    /// "made by you" about a copy the teacher never made, and, worse,
     /// <see cref="CourseArchiver.PruneBackups"/> deliberately skips anything
     /// that is not the assistant's. A session following this tool's own advice
     /// to back up "before any bulk editing" would write a whole-course zip
@@ -3436,7 +3446,7 @@ public sealed partial class AssistWorkspace
         try
         {
             made = CourseArchiver.BackUpCourse(course, Workspace.CoursesDirectory(_folder),
-                                               new BackupMaker.Menu(sectionNumber, MenuOfTheChange));
+                                               new BackupOccasion.Menu(sectionNumber, MenuOfTheChange));
         }
         catch (Exception error)
         {
@@ -3521,8 +3531,8 @@ public sealed partial class AssistWorkspace
         string made;
         try
         {
-            made = CourseArchiver.BackUpCourse(course, Workspace.CoursesDirectory(_folder),
-                                               new BackupMaker.Assistant(sectionNumber));
+            made = BackUpACourse(course, Workspace.CoursesDirectory(_folder),
+                                 new BackupOccasion.Assistant(sectionNumber));
         }
         catch (Exception error)
         {

@@ -299,7 +299,14 @@ public static class StartOfYearWording
     public static string Fill(string template, params (string Key, string Value)[] values)
     {
         string text = template;
-        foreach (var (key, value) in values) text = text.Replace("{" + key + "}", value, StringComparison.Ordinal);
+        foreach (var (key, value) in values)
+        {
+            // {backup} is a backup's file name: named as Restore from Backup…
+            // lists it, a small backup as its whole twin (#912 W11b), here and
+            // nowhere else, so no caller can forget it.
+            string filled = key == "backup" ? Plantoir.Core.Models.BackupItem.NameAsShown(value) : value;
+            text = text.Replace("{" + key + "}", filled, StringComparison.Ordinal);
+        }
         return text;
     }
 

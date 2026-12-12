@@ -32,7 +32,7 @@ public class CourseBeingCopiedTests
         int door = source.IndexOf("private string AssistantBackup(", StringComparison.Ordinal);
         Assert.True(door >= 0);
         Assert.Contains("WorkLease.Take(_folder, course.Code, WorkLease.Copying)",
-            source.Substring(door, source.IndexOf("CourseArchiver.BackUpCourse", door, StringComparison.Ordinal) - door));
+            source.Substring(door, source.IndexOf("BackUpACourse(course", door, StringComparison.Ordinal) - door));
     }
 
     /// <summary>Ruling 4: the window says the copy is being saved, not that the course is being built elsewhere.</summary>

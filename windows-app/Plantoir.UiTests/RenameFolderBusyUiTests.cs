@@ -159,7 +159,7 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         {
             EndToEnd.WriteCourse(courses, Code, "Rename Busy Course", new[] { "Concepts" });
             var course = Workspace.DiscoverCourses(Path.GetDirectoryName(courses)!).First(found => found.Code == Code);
-            backupName = Path.GetFileName(CourseArchiver.BackUpCourse(course, courses));
+            backupName = Path.GetFileName(CourseArchiver.BackUpCourse(course, courses, new BackupOccasion.TeacherPressedBackUp()));
         }, extraArguments: new[] { HoldArgument, ReleaseFile });
         var app = _app;
         string underWay = UnderWay();

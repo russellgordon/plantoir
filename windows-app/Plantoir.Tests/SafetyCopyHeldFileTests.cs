@@ -23,7 +23,7 @@ public sealed class SafetyCopyHeldFileTests : IDisposable
 
     private readonly SectionSwapFixture _fixture = new();
 
-    private static readonly BackupMaker MenuForSection2 = new BackupMaker.Menu(2, SubjectMenuLayout.Menu.Section);
+    private static readonly BackupOccasion MenuForSection2 = new BackupOccasion.Menu(2, SubjectMenuLayout.Menu.Section);
 
     /// <summary>The file another program holds open, while the test holds it.</summary>
     private FileStream? _held;
@@ -58,7 +58,7 @@ public sealed class SafetyCopyHeldFileTests : IDisposable
     [Fact]
     public async Task AWholeCourseRestoreNamesTheHeldFileAndChangesNothing()
     {
-        var backup = _fixture.BackUp(BackupMaker.DefaultTeacher);
+        var backup = _fixture.BackUp(new BackupOccasion.TeacherPressedBackUp());
         var before = SectionSwapFixture.Snapshot(_fixture.CourseDir);
         var archivedBefore = Archived();
         Hold();
@@ -75,7 +75,7 @@ public sealed class SafetyCopyHeldFileTests : IDisposable
     [Fact]
     public async Task TheSentenceIsTheContractsAndNamesNoPath()
     {
-        var backup = _fixture.BackUp(BackupMaker.DefaultTeacher);
+        var backup = _fixture.BackUp(new BackupOccasion.TeacherPressedBackUp());
         Hold();
 
         var error = await Record.ExceptionAsync(() => CourseRestorer.RestoreWholeCourse(backup, _fixture.Course(), _fixture.CoursesDir));

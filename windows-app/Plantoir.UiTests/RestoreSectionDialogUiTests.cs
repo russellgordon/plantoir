@@ -59,7 +59,7 @@ public class RestoreSectionDialogUiTests
             string lesson = Path.Combine(courses, Code, "section1", "All Classes", "Lesson.md");
             File.WriteAllText(lesson, "as backed up");
             var course = Workspace.DiscoverCourses(Path.GetDirectoryName(courses)!).First(found => found.Code == Code);
-            backupName = Path.GetFileName(CourseArchiver.BackUpCourse(course, courses, new BackupMaker.Menu(1, SubjectMenuLayout.Menu.Section)));
+            backupName = Path.GetFileName(CourseArchiver.BackUpCourse(course, courses, new BackupOccasion.Menu(1, SubjectMenuLayout.Menu.Section)));
             File.WriteAllText(lesson, "changed since");
         });
 
@@ -109,7 +109,7 @@ public class RestoreSectionDialogUiTests
         {
             EndToEnd.WriteCourse(courses, Code, "Restore Section Course", new[] { "Concepts" });
             var course = Workspace.DiscoverCourses(Path.GetDirectoryName(courses)!).First(found => found.Code == Code);
-            backupName = Path.GetFileName(CourseArchiver.BackUpCourse(course, courses, new BackupMaker.Menu(1, SubjectMenuLayout.Menu.Section)));
+            backupName = Path.GetFileName(CourseArchiver.BackUpCourse(course, courses, new BackupOccasion.Menu(1, SubjectMenuLayout.Menu.Section)));
         });
 
         var group = app.Find("backupsGroup", "the Backups group");
@@ -177,7 +177,7 @@ public class RestoreSectionDialogUiTests
         {
             EndToEnd.WriteCourse(courses, Code, "Restore Section Course", new[] { "Concepts" });
             var course = Workspace.DiscoverCourses(Path.GetDirectoryName(courses)!).First(found => found.Code == Code);
-            backupName = Path.GetFileName(CourseArchiver.BackUpCourse(course, courses, new BackupMaker.Menu(1, SubjectMenuLayout.Menu.Section)));
+            backupName = Path.GetFileName(CourseArchiver.BackUpCourse(course, courses, new BackupOccasion.Menu(1, SubjectMenuLayout.Menu.Section)));
         });
         string activity = Path.Combine(app.WorkspacePath, "courses", ".internal", "activity");
         string assistLease = Path.Combine(activity, $"{Code}.{Plantoir.Core.Assist.WorkLease.Assisting}.{Environment.ProcessId}.lease");

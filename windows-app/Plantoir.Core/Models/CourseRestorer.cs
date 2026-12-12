@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO.Compression;
 using Plantoir.Core.Scripting;
+using Plantoir.Core.SharedMedia;
 using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
@@ -12,6 +13,20 @@ namespace Plantoir.Core.Models;
 public static class CourseRestorer
 {
     public class RestoreException(string message) : Exception(message);
+
+    /// <summary>
+    /// The backup file itself would not unpack (#912 W9, the mac's
+    /// <c>CourseRestorer.Problem.backupWillNotUnpack</c>, #785 MP2): damaged,
+    /// or not finished downloading. Its message stays the archive's sentence
+    /// with <see cref="RestoreSwap.ReasonWhenTheUnpackerFails"/>, so the
+    /// assistant window's section restore and an Archived section say what
+    /// they said; the Backups doors tell it apart by its TYPE and say
+    /// Russell's <see cref="RestoreWholeCourseWording.BackupCouldNotBeOpenedTitle"/>
+    /// over <see cref="RestoreWholeCourseWording.BackupCouldNotBeOpened"/>
+    /// (<see cref="RestoreWholeCourseWording.AlertForARefusedRestore"/>).
+    /// Made in one place: <see cref="RestoreSwap.WhatAFailedUnpackSays"/>.
+    /// </summary>
+    public sealed class BackupWillNotUnpack() : RestoreException(ArchiveUnreadable(RestoreSwap.ReasonWhenTheUnpackerFails));
 
     /// <summary>
     /// A one-section restore moved a file and then could not move every file
@@ -416,12 +431,21 @@ public static class CourseRestorer
         }
         catch (Exception error)
         {
-            // A refusal was noted where it was asked; the unpack's unreadable archive is the backup that could not be read.
+            // A refusal was noted where it was asked; the unpack's unreadable archive is the backup that could not be
+            // read; a small backup none of whose pictures could be found is the pictures' phrase, any other problem of
+            // theirs "it could not finish" (the mac's noteLeftAsItWas(_ error:), #912 W8a).
             object? kind = error.Data[WholeCourseRestoreTrail.Kind];
             if (kind is not WholeCourseRestoreTrail.Refusal)
-                WholeCourseRestoreTrail.NoteDidNotGoAhead(kind is WholeCourseRestoreTrail.Unreadable
-                    ? WholeCourseRestoreTrail.DidNotGoAhead.Unreadable : WholeCourseRestoreTrail.DidNotGoAhead.OtherProblem,
-                    courseCode, backupFileName);
+            {
+                WholeCourseRestoreTrail.DidNotGoAhead why = WholeCourseRestoreTrail.DidNotGoAhead.OtherProblem;
+                if (kind is WholeCourseRestoreTrail.Unreadable)
+                    why = WholeCourseRestoreTrail.DidNotGoAhead.Unreadable;
+                else if (error is SharedMediaProblem { Case: SharedMediaProblemCase.MediaNotPutBack })
+                    why = WholeCourseRestoreTrail.DidNotGoAhead.MediaNotPutBack;
+                // The unpacker's own words, here and nowhere else (#912 W8b, the mac's noteLeftAsItWas 476 to 482).
+                string? unpackerSaid = error.Data[RestoreSwap.UnpackerSaid] as string;
+                WholeCourseRestoreTrail.NoteDidNotGoAhead(why, courseCode, backupFileName, detail: unpackerSaid);
+            }
             throw;
         }
         WholeCourseRestoreTrail.NoteWhatWasKept(restored, courseCode);

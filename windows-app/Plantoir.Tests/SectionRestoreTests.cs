@@ -62,7 +62,7 @@ public sealed class SectionRestoreTests : IDisposable
 
     private BackupItem BackUp()
     {
-        string path = CourseArchiver.BackUpCourse(Course(), CoursesDir, new BackupMaker.Assistant(1));
+        string path = CourseArchiver.BackUpCourse(Course(), CoursesDir, new BackupOccasion.Assistant(1));
         return BackupItem.From(path, "ICS3U")!;
     }
 
@@ -111,8 +111,64 @@ public sealed class SectionRestoreTests : IDisposable
         File.WriteAllText(copy.FilePath, "not a zip");
         Page(1, "Unit 1, Day 1", "---\ntitle: Unit 1, Day 1\n---\nChanged.\n");
 
-        Assert.Throws<CourseRestorer.RestoreException>(() => CourseRestorer.RestoreSection(1, copy, CoursesDir));
+        Assert.ThrowsAny<CourseRestorer.RestoreException>(() => CourseRestorer.RestoreSection(1, copy, CoursesDir));
         Assert.EndsWith("Changed.\n", File.ReadAllText(PagePath(1, "Unit 1, Day 1")));
+    }
+
+    /// <summary>
+    /// #912 W8b (the mac's <c>testASectionUnpackThatFailsOtherwiseSaysItIsDamaged</c>): a section
+    /// restored from a backup that will not unpack is said with the fixed reason, never the
+    /// unpacker's own words or the backup's file.
+    /// </summary>
+    [Fact]
+    public void ASectionRestoreOfAnUnreadableBackupSaysItIsDamaged()
+    {
+        const string plainTextName = "ICS3U_backup_2026-12-06_101500.zip";
+        string shelf = CourseArchiver.BackupsDirectory(CoursesDir, "ICS3U");
+        Directory.CreateDirectory(shelf);
+        string plainText = Path.Combine(shelf, plainTextName);
+        File.WriteAllText(plainText, "This is not a backup, only a few words of plain text.\n");
+        string unpackerSaid = "";
+        try { using var opened = System.IO.Compression.ZipFile.OpenRead(plainText); }
+        catch (Exception error) { unpackerSaid = error.Message; }
+        Assert.NotEqual("", unpackerSaid);
+        var item = BackupItem.From(plainText, "ICS3U")!;
+
+        // A backup that will not unpack, told apart by its type (#912 W9); its message is the archive's sentence.
+        var refused = Assert.Throws<CourseRestorer.BackupWillNotUnpack>(() => CourseRestorer.RestoreSection(1, item, CoursesDir));
+
+        Assert.Equal(CourseRestorer.ArchiveUnreadable(RestoreSwap.ReasonWhenTheUnpackerFails), refused.Message);
+        Assert.DoesNotContain(unpackerSaid.Trim(), refused.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(plainTextName, refused.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("\\", refused.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// #912 W9 (the mac's <c>problemWhenTheUnpackerFails</c>, full disk first; <c>CourseRestorerStagedTests</c>
+    /// 801 to 824): a disk that fills while a section's backup is unpacked says the disk ran out of
+    /// room, is not taken for a backup that will not unpack, and its alert is "Could not restore"
+    /// over that sentence.
+    /// </summary>
+    [Fact]
+    public void AFullDiskOnTheUnpackerIsStillTheDiskRunningOutOfRoom()
+    {
+        var copy = BackUp();
+        var hooks = new CourseRestorer.SectionSwapHooks
+        {
+            Move = CourseRestorer.SectionSwapHooks.Real.Move,
+            Reached = CourseRestorer.SectionSwapHooks.Real.Reached,
+            UnpackedAnEntry = _ => throw new IOException(
+                @"C:\Users\t\Teaching\courses\.internal\restoring\1\backup\ICS3U\a.md: There is not enough space on the disk.",
+                unchecked((int)0x80070070)),
+        };
+
+        var refused = Assert.ThrowsAny<CourseRestorer.RestoreException>(() => CourseRestorer.RestoreSection(1, copy, CoursesDir, hooks));
+        (string title, string message) = RestoreWholeCourseWording.AlertForARefusedRestore("ICS3U", refused);
+
+        Assert.Equal(RestoreWholeCourseWording.RanOutOfSpace("ICS3U"), refused.Message);
+        Assert.IsNotType<CourseRestorer.BackupWillNotUnpack>(refused);
+        Assert.Equal(BackupProblemTitle.Restoring("ICS3U"), title);
+        Assert.Equal(RestoreWholeCourseWording.RanOutOfSpace("ICS3U"), message);
     }
 
     // ---- Per-section keys, line by line -------------------------------------
@@ -287,5 +343,94 @@ public sealed class SectionRestoreTests : IDisposable
         string aside = fixture.AsideFoldersInStaging().Single();
         Assert.Equal("ref: main", File.ReadAllText(Path.Combine(aside, "section2", ".git", "HEAD")));
         Assert.False(Directory.Exists(Path.Combine(aside, "section2", "node_modules")), "node_modules did not move");
+    }
+
+    // ---- a small backup, section by section (#912 W10, the mac's 785b-6c) ----
+
+    /// <summary>
+    /// #912 W10 (the mac's <c>testTheAssistantWindowRestoresASectionFromASmallBackup</c>): the assistant
+    /// window's section restore (<c>AssistSectionRestore</c> → <see cref="CourseRestorer.RestoreSectionSayingWhatWasKept"/>,
+    /// given the item directly, since <c>BackupItem.From</c> lists no small backup until W11) gives the same
+    /// outcome from a small backup as from its whole twin, and never touches the course's Media. A guard,
+    /// green on the base.
+    /// </summary>
+    [Fact]
+    public void TheAssistantWindowRestoresASectionFromASmallBackup()
+    {
+        using var sections = new SectionSwapFixture();
+        var twins = new SmallSectionBackupTwins(sections);
+
+        var fromTheWhole = twins.RestoredByTheWindow(twins.Whole);
+        var fromTheSmall = twins.RestoredByTheWindow(twins.Small);
+
+        Assert.Equal(fromTheWhole.Put.PagesNotPutBack, fromTheSmall.Put.PagesNotPutBack);
+        Assert.Equal(fromTheWhole.Put.LeftOutFoldersKeptAt, fromTheSmall.Put.LeftOutFoldersKeptAt);
+        Assert.Equal(fromTheWhole.Put.LeftOutFoldersKept, fromTheSmall.Put.LeftOutFoldersKept);
+        SmallSectionBackupTwins.AssertSameFiles(fromTheSmall.Course, fromTheWhole.Course);
+        twins.AssertTheSectionIsTheBackupsAndMediaIsLive(fromTheSmall.Course, "the small backup");
+        twins.AssertTheSectionIsTheBackupsAndMediaIsLive(fromTheWhole.Course, "the whole backup");
+    }
+
+    /// <summary>
+    /// #912 W10 (the mac's 785b-6c: no section door calls the store): a source read of every section
+    /// door. None of <c>CourseRestorer.cs</c>'s section functions, <c>OneSectionRestore.cs</c>,
+    /// <c>MenuSectionRestore.cs</c> or <c>AssistSectionRestore.cs</c> names the picture store. A guard,
+    /// green on the base.
+    /// </summary>
+    [Fact]
+    public void NoSectionDoorCallsTheStore()
+    {
+        string core = Path.Combine(RepositoryRoot(), "windows-app", "Plantoir.Core");
+        string restorer = File.ReadAllText(Path.Combine(core, "Models", "CourseRestorer.cs"));
+        var doors = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["OneSectionRestore.cs"] = File.ReadAllText(Path.Combine(core, "Models", "OneSectionRestore.cs")),
+            ["MenuSectionRestore.cs"] = File.ReadAllText(Path.Combine(core, "Models", "MenuSectionRestore.cs")),
+            ["AssistSectionRestore.cs"] = File.ReadAllText(Path.Combine(core, "Assist", "AssistSectionRestore.cs")),
+        };
+        string[] sectionFunctions =
+        [
+            "internal static SectionPutBack RestoreSectionSayingWhatWasKept(",
+            "internal static OneSectionRestore.Outcome RestoreSectionFromTheMenu(",
+            "private sealed class RestoreStaging",
+            "private static void Extract(",
+            "internal static string PayloadIn(",
+        ];
+        foreach (string start in sectionFunctions)
+        {
+            int at = restorer.IndexOf(start, StringComparison.Ordinal);
+            Assert.True(at >= 0, "CourseRestorer.cs no longer holds " + start);
+            doors["CourseRestorer.cs " + start] = BodyFrom(restorer, at);
+        }
+        Assert.True(restorer.Contains("SwapSectionHoldingTheList(", StringComparison.Ordinal));
+        doors["CourseRestorer.cs SwapSectionHoldingTheList"] = BodyFrom(restorer, restorer.IndexOf("SwapSectionHoldingTheList(int", StringComparison.Ordinal));
+
+        foreach (var (door, text) in doors)
+        {
+            Assert.False(text.Contains("SharedMediaStore", StringComparison.Ordinal), door + " names SharedMediaStore");
+            Assert.False(text.Contains("SharedMediaRestore", StringComparison.Ordinal), door + " names SharedMediaRestore");
+        }
+    }
+
+    /// <summary>The text from <paramref name="at"/> to the end of the first balanced brace block after it.</summary>
+    private static string BodyFrom(string text, int at)
+    {
+        Assert.True(at >= 0, "a section function was not found");
+        int open = text.IndexOf('{', at);
+        int depth = 0;
+        for (int index = open; index < text.Length; index++)
+        {
+            if (text[index] == '{') depth++;
+            else if (text[index] == '}' && --depth == 0) return text.Substring(at, index + 1 - at);
+        }
+        return text.Substring(at);
+    }
+
+    private static string RepositoryRoot()
+    {
+        string? folder = AppContext.BaseDirectory;
+        while (folder is not null && !File.Exists(Path.Combine(folder, "Dockerfile"))) folder = Path.GetDirectoryName(folder);
+        Assert.NotNull(folder);
+        return folder!;
     }
 }

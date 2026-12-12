@@ -202,7 +202,7 @@ public static class UnitWordRenamer
     {
         var texts = ReadEveryPage(plan);
         if (plan.Problems.Count > 0) throw new UnitWordRenameProblem(plan.Problems[0], 0, 0, false);
-        string backup = CourseArchiver.BackUpCourse(course, coursesDirectory);
+        string backup = CourseArchiver.BackUpCourse(course, coursesDirectory, new BackupOccasion.BeforeAnAction());
         try
         {
             var outcome = CarryOut(plan, texts, Facts(course), backup);

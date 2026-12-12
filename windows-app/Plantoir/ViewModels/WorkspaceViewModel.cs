@@ -289,6 +289,11 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
         string? leftBehind = _state.PointAt(path);
         _tryAFailedCopyAgain = true;   // a window newly on this folder tries a failed copy again (#473)
         Reload();
+        // One sweep of the backups' pictures when a window opens a folder (#912
+        // W14, the mac's pointAtFolder): catches a backup removed outside
+        // Plantoir, and is one of the later sweeps the rule's day of waiting
+        // needs. Here, not in Reload, which runs on every read.
+        Plantoir.Core.SharedMedia.SharedMediaSweeping.Start(Workspace.CoursesDirectory(path));
         // Only when a folder was actually left, so a window adopting its
         // FIRST folder still notifies exactly what it always did — that one
         // runs mid-construction, before the window has finished building

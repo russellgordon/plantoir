@@ -66,7 +66,7 @@ public class SectionMenuServerTests : IDisposable
 
     private string[] MenuBackups() =>
         Directory.Exists(Path.Combine(_folder, "courses", "_backups", "ICS3U"))
-            ? Directory.GetFiles(Path.Combine(_folder, "courses", "_backups", "ICS3U"), "*_menu-section1.zip")
+            ? Directory.GetFiles(Path.Combine(_folder, "courses", "_backups", "ICS3U"), "*_menu-section1_shared-media.zip")
             : Array.Empty<string>();
 
     private static readonly IProgress<ProgressNotificationValue> NoProgress = new Progress<ProgressNotificationValue>(_ => { });
@@ -117,7 +117,7 @@ public class SectionMenuServerTests : IDisposable
         await tools.PublishPages("ICS3U", 1, NoProgress, default, new[] { "section1/All Classes/Unit 1, Day 1" }, preview: false);
 
         string backups = Path.Combine(_folder, "courses", "_backups", "ICS3U");
-        var copies = Directory.GetFiles(backups, "*_classes-section1.zip");
+        var copies = Directory.GetFiles(backups, "*_classes-section1_shared-media.zip");
         Assert.Single(copies);
         Assert.Empty(MenuBackups());
         var maker = Assert.IsType<BackupMaker.Menu>(BackupItem.From(copies[0], "ICS3U")!.Maker);
@@ -144,7 +144,7 @@ public class SectionMenuServerTests : IDisposable
 
         string trail = File.ReadAllText(_trail);
         Assert.Contains("ICS3U/1 · the Section menu backed up the course as ICS3U_backup_", trail);
-        Assert.Contains("_menu-section1.zip (", trail);
+        Assert.Contains("_menu-section1_shared-media.zip (", trail);   // small since #912 W13a
     }
 
     [Fact]

@@ -491,9 +491,6 @@ internal static class NamedGapLedger
     private const string Reason903 = "setting up Claude Code, Codex or GitHub Copilot from Settings (the mac's #855) is #903's piece of v2.0.0; Windows has no set-up yet, so none can be under way, recorded or quit through";
     private const string Reason903SetUpItem = "a Fix with… button dimmed because its assistant is missing names Settings ▸ Other Assistants in its second sentence (the mac's #990), the page Revise With ▸ Set Up an Assistant… opens; that page and the set-up behind it are #903's piece of v2.0.0, so until it lands Windows says the first sentence alone rather than send a teacher looking for a page that is not there";
 
-    // #911's held-by-name piece (2026-11-14): the mac's #897 C and #785a merged into dev.
-    private const string Reason912 = "small backups that keep each Media file once in courses/_backups/.shared-media (the mac's #785a) are #912's piece of v2.0.0; until it lands Windows writes no small backup, sweeps nothing and lists no _shared-media name (BackupItem.From refuses every one), so none of these three can happen here";
-
     // The fourth hold (2026-11-14): the mac's fourteen pieces merged at cadd8eb11.
     private const string Reason920 = "the invented sample names on the surname and website-address sheets (the mac's #891) are #920's piece of v2.0.0, with the colour pickers and the switch; until it lands Windows' sheets carry the older example names, which name nothing a teacher acts on";
     private const string Reason921 = "Settings ▸ Deploying, the tokens checked before they are saved and the Cloudflare token's end date (the mac's #696), are #921's piece of v2.0.0; until it lands Windows shows no end date and warns of none, so its older words for the TTL step are the true ones, and it records, says and explains none of the pane's events, problems or refusals";
@@ -503,9 +500,6 @@ internal static class NamedGapLedger
     // The same hold, brought up to dev 39d83a0a7 (2026-11-18): stack 14's #901 piece 901a and #952.
     // #873 re-cut (2026-12-07): one reason per piece that owns the rest of restoreWholeCourse.
     private const string Reason873R5wNoAssistantSafetyCopy = "the assistant window's form of the held-file sentence: no assistant tool on Windows makes a safety copy of a whole course before a restore (873-R5w searched Assist and the assistant window; Get Ready's Restore Course is the app's own restore and shows the app's alert), so there is nowhere on Windows that says it yet";
-    private const string Reason912SmallBackupRestore = "a small backup, whose Media must be put back before anything moves (backups.sharedMedia), is #912's piece of v2.0.0: until it lands Windows makes no small backup and its restore reads no marker, so this replay lays none";
-    // The mac's #785 MP2 (2026-12-08): a backup that will not unpack has its own alert.
-    private const string Reason912BackupWillNotUnpack = "a restore from Restore or Restore Section refused because the backup file will not unpack (damaged, or not finished downloading) says This backup could not be opened. over Russell's approved message (the mac's #785 MP2, ruling 9 of 2026-12-07); telling the unpacker's failure apart from the restore's other refusals is #912's piece of v2.0.0, with the rest of the backups the mac's #785 changed, so until it lands Windows' restore says that refusal as its other refusals are said";
     private const string Reason901 = "a built site that leaves off the course's files no published page uses, with its trail line and the build that stops at the follow limit (the mac's #901 piece 901a, shared code in build_site.py and site_files.py), is #901's piece of v2.0.0 to check and finish on Windows; until it lands this app records no 'site leaves off files' line and explains no follow-limit stop (the raw output is shown, the contract's honest fallback)";
     private const string Reason921NetlifyStep = "the Netlify token's TTL step now says that the next deploy names a saved token that no longer works and that Settings shows whether it still works (the mac's #696, corrected by #952); Windows' Settings shows neither until #921 lands, so its older words for that step are the true ones here";
     private const string Reason899Measured = "Windows refuses these editJSON cases until its key order and number reading are measured to match the mac's Foundation (#899 W6 review 2): the mac sorts keys beyond ASCII by Unicode collation, takes canonically equivalent keys (an accent written two ways, the Kelvin sign and K) and a key or text with a byte-order mark in front for one, and reads a number with an exponent and more than 17 digits, or more than 38 without, as a decimal number or not at all; Windows answers cannot tell, or refuses to write, rather than guess";
@@ -626,15 +620,6 @@ internal static class NamedGapLedger
         Owed(QuitCases, 903, V200, Reason903, "an outside assistant is being set up"),
         // #990's Windows half (2026-11-19): the dimmed button's help text.
         Owed(FixWithWordsSaidDifferently, 903, V200, Reason903SetUpItem, "notInstalledHelp"),
-
-        // ---- #911's held-by-name piece (2026-11-14): what the mac's #897 C
-        // (Restore from Backup… puts back one section, staged) and #785a (the
-        // shared Media store for small backups) brought. Their case lists
-        // (backups.restoreOneSection, backups.sharedMedia, file-formats.json →
-        // sharedMediaStore) have no reader here yet, so they are unrun, not red.
-        Owed(ActivityTrailEvents, 912, V200, Reason912,
-             "backup kept its Media files once", "shared backup Media swept", "backup Media not found",
-             "backup could not be saved"),
 
         // ---- the fourth hold (2026-11-14): what the mac's fourteen pieces
         // brought at cadd8eb11. #891's two wizard tests were made to read the
@@ -822,18 +807,7 @@ internal static class NamedGapLedger
         Owed(CredentialRequestsSaidDifferently, 921, V200, Reason921NetlifyStep, "netlifyToken"),
 
         // #873 re-cut (2026-12-07): the whole-course restore's fault cases and sentences, held by the piece that owns each.
-        Owed(RestoreWholeCourseFaultCases, 912, V200, Reason912SmallBackupRestore,
-             "a small backup none of whose pictures can be found is refused before anything moves"),
-        // The #873 integration tree (2026-12-07): dev's 785b-6b brought a reasonCases row for
-        // the unpacker's own words and 785b-6b's two sentences for pictures not put back;
-        // Windows unpacks no small backup and puts no picture back until #912.
-        Owed(RestoreWholeCourseReasonCases, 912, V200, Reason912SmallBackupRestore,
-             "the unpacker's own words, which name the backup's file, are not shown"),
-        Owed(RestoreWholeCourseWording, 912, V200, Reason912SmallBackupRestore,
-             "picturesNotPutBack", "onePictureNotPutBack"),
-        // The mac's #785 MP2 (2026-12-08): the alert for a backup that will not unpack.
-        Owed(RestoreWholeCourseWording, 912, V200, Reason912BackupWillNotUnpack,
-             "backupCouldNotBeOpenedTitle", "backupCouldNotBeOpened"),
+        // The unpacker's own words and the pictures not put back landed with #912 W8b: none is held open.
         // Re-owned from #873 to #1069 (#873 review R-b, M3): #873 closes in window D, this sentence is #1069's.
         Owed(RestoreWholeCourseWording, 1069, V200, Reason873R5wNoAssistantSafetyCopy,
              "safetyCopyBlockedByAnOpenFileAssistant"),

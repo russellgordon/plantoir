@@ -73,21 +73,46 @@ public static class StartOfYearDialog
         string? said = null;
         StartOfYearRestoreOffer? offer = null;
         bool restoreCourse = false;
-        dialog.PrimaryButtonClick += (_, args) =>
+        // While Go runs, the sheet stays up with its Cancel greyed (#912 W14,
+        // the mac's .working stage: Cancel .disabled(true)), so Go's result,
+        // or its part-way offer, is always shown. Escape asks to close too, so
+        // it is held here while Go runs, as a greyed Cancel is on the mac.
+        bool goIsRunning = false;
+        dialog.Closing += (_, args) => { if (goIsRunning) args.Cancel = true; };
+        dialog.PrimaryButtonClick += async (_, args) =>
         {
             if (offer is null)
             {
                 if (folderMovedMeanwhile()) return;
-                // Go runs inside the handler: safe, because 2a turns every IO
-                // or permission error of Go into an outcome
+                // Go runs off the UI thread under the press's deferral (#912
+                // W13b, the mac's copy off the main actor): its copy can take
+                // a while, and the sheet stays as it is meanwhile, Go greyed
+                // so a second press cannot start a second Go. Safe, because
+                // 2a turns every IO or permission error of Go into an outcome
                 // (AssistWorkspace.PrepareForStartOfYear), so nothing escapes
                 // the handler (2b's review, LOW 3).
-                said = Go(folder, course, section, workspace, proposal, out StartOfYearStoppedPartWay? stop);
-                if (stop is not null)
+                var deferral = args.GetDeferral();
+                DialogButtons.EnablePrimary(dialog, false);
+                goIsRunning = true;
+                CancelIsEnabled(dialog, false);
+                ShowThatGoIsWorking(dialog);
+                try
                 {
-                    offer = new StartOfYearRestoreOffer(stop, () => CourseActivity.IsPublishing(folder, course.Code), folder);
-                    args.Cancel = true;
-                    ShowTheOffer(dialog, offer);
+                    (string? Said, StartOfYearStoppedPartWay? Stop) gone = await Task.Run(() => GoAndSayWhereItStopped(folder, course, section, workspace, proposal));
+                    said = gone.Said;
+                    if (gone.Stop is not null)
+                    {
+                        offer = new StartOfYearRestoreOffer(gone.Stop, () => CourseActivity.IsPublishing(folder, course.Code), folder);
+                        args.Cancel = true;
+                        ShowTheOffer(dialog, offer);
+                    }
+                }
+                finally
+                {
+                    goIsRunning = false;
+                    CancelIsEnabled(dialog, true);
+                    if (offer is null) DialogButtons.EnablePrimary(dialog, true);
+                    deferral.Complete();
                 }
                 return;
             }
@@ -161,6 +186,53 @@ public static class StartOfYearDialog
         if (DialogButtons.TemplatePart(dialog, "PrimaryButton") is Control restore) restore.Focus(FocusState.Programmatic);
     }
 
+    /// <summary>
+    /// The sheet's Cancel (WinUI's Close button, which becomes Leave As It Is
+    /// on the offer) in its standard enabled or disabled state: the mac greys
+    /// Cancel while Go runs (<c>StartOfYearSheet.swift</c>, <c>.working</c>).
+    /// </summary>
+    private static void CancelIsEnabled(ContentDialog dialog, bool enabled)
+    {
+        if (DialogButtons.TemplatePart(dialog, "CloseButton") is Control close) close.IsEnabled = enabled;
+    }
+
+    /// <summary>
+    /// While Go runs, a spinning wheel in place of the sheet's content (#912 W14's review,
+    /// MEDIUM): the mac's <c>.working</c> stage shows a <c>ProgressView()</c> there
+    /// (<c>StartOfYearSheet.swift</c> 503 to 505). The real indeterminate ProgressRing the
+    /// Rename folder sheet shows, centred in the space the content had, so the sheet keeps its
+    /// size. The mac's wheel has no label, so this one is given no name (parked as a question
+    /// for Russell). Go then closes the sheet, or <see cref="ShowTheOffer"/> replaces the wheel.
+    /// </summary>
+    private static void ShowThatGoIsWorking(ContentDialog dialog)
+    {
+        var wheel = new ProgressRing
+        {
+            IsActive = true,
+            Width = 32,
+            Height = 32,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        AutomationProperties.SetAutomationId(wheel, "startOfYearWorking");
+        var space = new Grid();
+        if (dialog.Content is FrameworkElement shown && shown.ActualWidth > 0 && shown.ActualHeight > 0)
+        {
+            space.Width = shown.ActualWidth;
+            space.Height = shown.ActualHeight;
+        }
+        space.Children.Add(wheel);
+        dialog.Content = space;
+    }
+
+    /// <summary><see cref="Go"/>, with its part-way stop returned beside what to say, so it can run inside <c>Task.Run</c>.</summary>
+    private static (string? Said, StartOfYearStoppedPartWay? Stop) GoAndSayWhereItStopped(string folder, Course course, int section,
+                                                                                         AssistWorkspace workspace, StartOfYearProposal proposal)
+    {
+        string? said = Go(folder, course, section, workspace, proposal, out StartOfYearStoppedPartWay? stop);
+        return (said, stop);
+    }
+
     /// <summary>Go itself, with the deploy check: what to say once the sheet has closed, or the part-way stop the sheet offers the restore for.</summary>
     private static string? Go(string folder, Course course, int section, AssistWorkspace workspace, StartOfYearProposal proposal,
                               out StartOfYearStoppedPartWay? stop)
@@ -182,7 +254,7 @@ public static class StartOfYearDialog
         }
 
         var outcome = workspace.PrepareForStartOfYear(course.Code, section, proposal.Code, StartOfYearAskedFrom.TheApp,
-            new BackupMaker.Teacher());
+            new BackupOccasion.BeforeAnAction());
         // Part way: the sheet's offer, never the assistants' sentence (no per-file kept sentence, the ruling).
         if (outcome.StoppedPartWay is { } partWay)
         {

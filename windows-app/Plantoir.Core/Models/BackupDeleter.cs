@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using Plantoir.Core.Assist;
+using Plantoir.Core.SharedMedia;
 
 namespace Plantoir.Core.Models;
 
@@ -24,7 +25,12 @@ public static class BackupDeleter
     public sealed record Outcome(
         IReadOnlyList<BackupItem> Deleted, IReadOnlyList<BackupItem> Kept, IReadOnlyList<Failure> Failed);
 
-    public static Outcome Delete(IEnumerable<BackupItem> asked, IReadOnlySet<string> held,
+    /// <param name="coursesDirectory">
+    /// The working folder's <c>courses</c> folder, from the caller
+    /// (<c>Workspace.CoursesDirectory(askedIn)</c>), never guessed from a zip's path: the
+    /// one sweep after the delete runs there. Null only in a test that sweeps nothing.
+    /// </param>
+    public static Outcome Delete(IEnumerable<BackupItem> asked, IReadOnlySet<string> held, string? coursesDirectory,
                                  Action<BackupItem>? deleteOne = null)
     {
         deleteOne ??= CourseRestorer.DeleteBackup;
@@ -36,6 +42,14 @@ public static class BackupDeleter
             if (held.Contains(Path.GetFullPath(item.FilePath))) { kept.Add(item); continue; }
             try
             {
+                // Only the zip leaves here; its pictures and its list in the
+                // store are the sweep's, started once after this loop (#912
+                // W14, the mac's 785b-8). #899's Windows W9 (the Undo of
+                // Delete Backup) inserts, BEFORE this removal,
+                // SharedMediaStore.KeepForUndo(stepId,
+                // store.ListOfBackupNamed(zipName, zipPath).Checksums, writtenAt),
+                // so the sweep after the delete keeps the pictures while the
+                // step is on the Undo list.
                 deleteOne(item);
                 deleted.Add(item);
             }
@@ -43,6 +57,12 @@ public static class BackupDeleter
             {
                 failed.Add(new Failure(item, error.Message));
             }
+        }
+        // ONE sweep for the whole delete, after every zip is gone (#912 W14):
+        // the only way a picture a deleted small backup listed leaves the disk.
+        if (deleted.Count > 0 && coursesDirectory is not null)
+        {
+            SharedMediaSweeping.Start(coursesDirectory);
         }
         return new Outcome(deleted, kept, failed);
     }

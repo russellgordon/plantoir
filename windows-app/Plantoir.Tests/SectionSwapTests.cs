@@ -51,11 +51,12 @@ public sealed class SectionSwapTests : IDisposable
 
     /// <summary>
     /// The assistant window's section route meets a full disk in the one
-    /// unpack and still says the archive's unreadable sentence (its words do
-    /// not change in 873-7a; only the whole-course engine says ranOutOfSpace).
+    /// unpack and says the disk ran out of room, as the whole-course engine
+    /// does (#912 W9, the mac's <c>problemWhenTheUnpackerFails</c>: a full disk
+    /// first), never the system's own words.
     /// </summary>
     [Fact]
-    public void ADiskThatFillsWhileUnpackingASectionIsSaidAsTheArchivesUnreadableSentence()
+    public void ADiskThatFillsWhileUnpackingASectionSaysTheDiskRanOutOfRoom()
     {
         var backup = BackupThenChange();
         var courseBefore = SectionSwapFixture.Snapshot(_fixture.CourseDir);
@@ -71,7 +72,27 @@ public sealed class SectionSwapTests : IDisposable
         var error = Assert.Throws<AssistSectionRestore.Problem>(() =>
             AssistSectionRestore.Restore(backup.FilePath, "ICS3U", 2, _fixture.CoursesDir, hooks));
 
-        Assert.Equal(CourseRestorer.ArchiveUnreadable(new System.ComponentModel.Win32Exception(112).Message), error.Message);
+        Assert.Equal(RestoreWholeCourseWording.RanOutOfSpace("ICS3U"), error.Message);
+        Assert.Equal(courseBefore, SectionSwapFixture.Snapshot(_fixture.CourseDir));
+    }
+
+    /// <summary>
+    /// #912 W9, a guard (green on the base after W8b): the assistant window's section restore of a
+    /// backup that will not unpack still says the archive's sentence with the fixed reason, as the
+    /// mac's assistant reads <c>backupWillNotUnpack</c>'s description; Russell's alert is the
+    /// Backups doors' alone.
+    /// </summary>
+    [Fact]
+    public void TheAssistantsSectionRestoreOfABackupThatWillNotUnpackStillSaysTheArchivesSentence()
+    {
+        var backup = BackupThenChange();
+        File.WriteAllText(backup.FilePath, "This is not a backup, only a few words of plain text.\n");
+        var courseBefore = SectionSwapFixture.Snapshot(_fixture.CourseDir);
+
+        var error = Assert.Throws<AssistSectionRestore.Problem>(() =>
+            AssistSectionRestore.Restore(backup.FilePath, "ICS3U", 2, _fixture.CoursesDir, CourseRestorer.SectionSwapHooks.Real));
+
+        Assert.Equal("The archive could not be opened: it is damaged or incomplete", error.Message);
         Assert.Equal(courseBefore, SectionSwapFixture.Snapshot(_fixture.CourseDir));
     }
 
@@ -105,7 +126,7 @@ public sealed class SectionSwapTests : IDisposable
     {
         _fixture.Write("a.md", "a");
         var course = Workspace.DiscoverCourses(_fixture.Folder).First(found => found.Code == "ICS3U");
-        var backup = BackupItem.From(CourseArchiver.BackUpCourse(course, _fixture.CoursesDir, new BackupMaker.Assistant(3)), "ICS3U")!;
+        var backup = BackupItem.From(CourseArchiver.BackUpCourse(course, _fixture.CoursesDir, new BackupOccasion.Assistant(3)), "ICS3U")!;
         var before = SectionSwapFixture.Snapshot(_fixture.CourseDir);
 
         Assert.Throws<CourseRestorer.RestoreException>(() => CourseRestorer.RestoreSection(3, backup, _fixture.CoursesDir));

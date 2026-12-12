@@ -266,7 +266,7 @@ public partial class StartOfYearTests : IDisposable
         var before = paths.ToDictionary(p => p.Key, p => File.ReadAllText(p.Value));
         var workspace = Workspace();
         var outcome = workspace.PrepareForStartOfYear(Code, 1, PlanCodeIn(workspace.PlanStartOfYear(Code, 1).Text),
-            StartOfYearAskedFrom.TheApp, new BackupMaker.Teacher());
+            StartOfYearAskedFrom.TheApp, new BackupOccasion.BeforeAnAction());
         Assert.True(outcome.Changed);
         File.AppendAllText(paths["Joule"], "\nchanged since\n");
 

@@ -34,6 +34,13 @@ public partial class StartOfYearTests
         public override string NameSuffix => "_not_a_maker_name";
     }
 
+    /// <summary>An occasion whose maker is <see cref="UnreadableMaker"/>.</summary>
+    private sealed record UnreadableOccasion : BackupOccasion
+    {
+        public override BackupMaker Maker => new UnreadableMaker();
+        public override bool KeepsPicturesOnce => false;   // a whole zip, so its unreadable name is written as it was
+    }
+
     /// <summary>The trail this test writes, read back; the shared scratch trail is put back after.</summary>
     private static string TrailWhile(Action act)
     {
@@ -58,7 +65,7 @@ public partial class StartOfYearTests
     /// shares reading and writing but not delete, so the rename is refused)
     /// and <c>putBackFailsAt</c>'s put-back refused.
     /// </summary>
-    private StartOfYearOutcome GoWithTheDoor(int? fileInUseAtSwap, int? putBackFailsAt, BackupMaker maker)
+    private StartOfYearOutcome GoWithTheDoor(int? fileInUseAtSwap, int? putBackFailsAt, BackupOccasion occasion)
     {
         string listFolder = Path.Combine(_folder, "state", "undo");
         Directory.CreateDirectory(listFolder);
@@ -80,7 +87,7 @@ public partial class StartOfYearTests
         try
         {
             return workspace.PrepareForStartOfYear(Code, 1, workspace.PlanStartOfYear(Code, 1).Code,
-                StartOfYearAskedFrom.TheApp, maker);
+                StartOfYearAskedFrom.TheApp, occasion);
         }
         finally
         {
@@ -129,7 +136,7 @@ public partial class StartOfYearTests
             _visibleBeforeGo = visibleBefore;
             Assert.NotEmpty(visibleBefore);
             StartOfYearOutcome outcome = null!;
-            string trail = TrailWhile(() => outcome = GoWithTheDoor(inUseAt, putBackFailsAt, new BackupMaker.Teacher()));
+            string trail = TrailWhile(() => outcome = GoWithTheDoor(inUseAt, putBackFailsAt, new BackupOccasion.BeforeAnAction()));
 
             Assert.True(InDraftNow(visibleBefore) == stopCase["expectInDraft"]!.GetValue<int>(), $"{name}: pages in draft");
             Assert.False(outcome.Changed, name);
@@ -258,7 +265,7 @@ public partial class StartOfYearTests
     {
         LayOut(ThePlainYear);
         _visibleBeforeGo = PlannedPagesVisibleNow();
-        var outcome = GoWithTheDoor(1, 0, new BackupMaker.Teacher());
+        var outcome = GoWithTheDoor(1, 0, new BackupOccasion.BeforeAnAction());
         return outcome.StoppedPartWay ?? throw new Xunit.Sdk.XunitException("Go did not stop part way: " + outcome.Message);
     }
 
@@ -422,7 +429,7 @@ public partial class StartOfYearTests
     {
         LayOut(ThePlainYear);
         StartOfYearOutcome outcome = null!;
-        string trail = TrailWhile(() => outcome = GoWithTheDoor(1, 0, new UnreadableMaker()));
+        string trail = TrailWhile(() => outcome = GoWithTheDoor(1, 0, new UnreadableOccasion()));
 
         Assert.Null(outcome.StoppedPartWay);
         Assert.NotNull(outcome.BackupPath);

@@ -400,8 +400,8 @@ public class CourseBackupTests
         {
             string coursesDir = Path.Combine(root, "courses");
             var course = MakeCourse(coursesDir, "ICS3U");
-            string first = CourseArchiver.BackUpCourse(course, coursesDir);
-            string second = CourseArchiver.BackUpCourse(course, coursesDir);
+            string first = CourseArchiver.BackUpCourse(course, coursesDir, new BackupOccasion.TeacherPressedBackUp());
+            string second = CourseArchiver.BackUpCourse(course, coursesDir, new BackupOccasion.TeacherPressedBackUp());
             var a = BackupItem.From(first, "ICS3U");
             var b = BackupItem.From(second, "ICS3U");
             Assert.NotNull(a);
@@ -421,7 +421,7 @@ public class CourseBackupTests
             string coursesDir = Path.Combine(root, "courses");
             var course = MakeCourse(coursesDir, "ICS3U");
 
-            string zipPath = CourseArchiver.BackUpCourse(course, coursesDir);
+            string zipPath = CourseArchiver.BackUpCourse(course, coursesDir, new BackupOccasion.TeacherPressedBackUp());
 
             Assert.True(File.Exists(Path.Combine(course.DirectoryPath, "Learning Goals.md")));
             Assert.NotNull(BackupItem.From(zipPath, "ICS3U"));
@@ -440,7 +440,7 @@ public class CourseBackupTests
         {
             string coursesDir = Path.Combine(root, "courses");
             var course = MakeCourse(coursesDir, "ICS3U");
-            string zipPath = CourseArchiver.BackUpCourse(course, coursesDir);
+            string zipPath = CourseArchiver.BackUpCourse(course, coursesDir, new BackupOccasion.TeacherPressedBackUp());
             var backup = BackupItem.From(zipPath, "ICS3U")!;
 
             // The mess an LLM might make: a page rewritten, a stray added.
@@ -480,7 +480,7 @@ public class CourseBackupTests
         {
             string coursesDir = Path.Combine(root, "courses");
             var course = MakeCourse(coursesDir, "ICS3U");
-            string zipPath = CourseArchiver.BackUpCourse(course, coursesDir);
+            string zipPath = CourseArchiver.BackUpCourse(course, coursesDir, new BackupOccasion.TeacherPressedBackUp());
             var backup = BackupItem.From(zipPath, "ICS3U")!;
             string archived = CourseArchiver.ArchiveCourseWithoutRemoving(course, coursesDir);
             CourseRestorer.RestoreBackup(backup, coursesDir);
@@ -523,7 +523,7 @@ public class CourseBackupTests
         {
             string coursesDir = Path.Combine(root, "courses");
             var course = MakeCourse(coursesDir, "ICS3U");
-            string zipPath = CourseArchiver.BackUpCourse(course, coursesDir);
+            string zipPath = CourseArchiver.BackUpCourse(course, coursesDir, new BackupOccasion.TeacherPressedBackUp());
             var backup = BackupItem.From(zipPath, "ICS3U")!;
 
             File.WriteAllText(Path.Combine(course.DirectoryPath, "Learning Goals.md"), "MANGLED");
@@ -566,7 +566,7 @@ public class CourseBackupTests
         {
             string coursesDir = Path.Combine(root, "courses");
             var course = MakeCourse(coursesDir, "ICS3U");
-            string zipPath = CourseArchiver.BackUpCourse(course, coursesDir);
+            string zipPath = CourseArchiver.BackUpCourse(course, coursesDir, new BackupOccasion.TeacherPressedBackUp());
             var backup = BackupItem.From(zipPath, "ICS3U")!;
 
             CourseRestorer.DeleteBackup(backup);
@@ -585,8 +585,8 @@ public class CourseBackupTests
         {
             string coursesDir = Path.Combine(root, "courses");
             var course = MakeCourse(coursesDir, "ICS3U");
-            string zipPath = CourseArchiver.BackUpCourse(course, coursesDir, new BackupMaker.Assistant(2));
-            Assert.Contains("_assistant-section2.zip", zipPath);
+            string zipPath = CourseArchiver.BackUpCourse(course, coursesDir, new BackupOccasion.Assistant(2));
+            Assert.Contains("_assistant-section2_shared-media.zip", zipPath);   // small since #912 W13a
 
             var backup = BackupItem.From(zipPath, "ICS3U")!;
             Assert.NotNull(backup);

@@ -3,6 +3,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
+using Plantoir.Core.SharedMedia;
 
 namespace Plantoir.Tests;
 
@@ -24,7 +25,7 @@ public class RestoreWholeCourseContractTests : IDisposable
     {
         "failForward", "failBack", "intruder", "noCourse", "backupSettingsUnreadable",
         "readOnlyCourseFolder", "lockedAtTop", "readOnlyAtTop", "lockedInside", "heldByAnotherRestore", "deeperLeftOut",
-        "refusedBeforeTheSwap",
+        "refusedBeforeTheSwap", "smallBackupNoPicturesFound",
     };
 
     /// <summary>The case keys this replay checks; any other stops the case at "a key this replay does not check".</summary>
@@ -184,6 +185,24 @@ public class RestoreWholeCourseContractTests : IDisposable
     public void RestoredTitleIsTheContracts() =>
         Assert.Equal(Wording["restoredTitle"]!.GetValue<string>().Replace("{CODE}", Code), RestoreWholeCourseWording.RestoredTitle(Code));
 
+    /// <summary>
+    /// #912 W9 (the mac's <c>testBackupCouldNotBeOpenedIsRussellsWords</c>): the title and message a
+    /// restore refused because the backup will not unpack says, Russell's words of ruling 9
+    /// (2026-12-07), by key and letter for letter.
+    /// </summary>
+    [Fact]
+    public void BackupCouldNotBeOpenedIsRussellsWords()
+    {
+        Assert.Equal(Wording["backupCouldNotBeOpenedTitle"]!.GetValue<string>(), RestoreWholeCourseWording.BackupCouldNotBeOpenedTitle);
+        Assert.Equal(Wording["backupCouldNotBeOpened"]!.GetValue<string>(), RestoreWholeCourseWording.BackupCouldNotBeOpened);
+        Assert.Equal("This backup could not be opened.", RestoreWholeCourseWording.BackupCouldNotBeOpenedTitle);
+        Assert.Equal(
+            "Your course has not been changed. The backup file is damaged or incomplete, which can happen when a sync "
+            + "service such as iCloud Drive or OneDrive has not finished downloading it. Wait a few minutes and try "
+            + "again, or choose another backup.",
+            RestoreWholeCourseWording.BackupCouldNotBeOpened);
+    }
+
     private const string KeptWhole = "courses\\_backups\\ICS3U\\ICS3U before restoring again 2026-12-07_101500";
     private const string KeptSome = "courses\\_backups\\ICS3U\\ICS3U not in the archive 2026-12-07_101500";
 
@@ -209,6 +228,51 @@ public class RestoreWholeCourseContractTests : IDisposable
     public void BothAreSaidInTheContractsOrderWithOneBlankLineBetween() =>
         Assert.Equal(Kept("keptWhatWasInTheFolder", KeptWhole) + "\n\n" + Kept("keptWhatTheArchiveMayNotHold", KeptSome),
             RestoreWholeCourseWording.WhatWasKept(new RestoreSwap.Restored(3, false, KeptWhole, KeptSome), Code));
+
+    // ---- The pictures a restore could not put back (#912 W8b, the mac's 785b-6b and 5b0)
+
+    private const string DiagramPath = "Media/diagram.png";
+    private const string GraphPath = "Media/unit 2/graph.png";
+
+    /// <summary>The mac's <c>RestoreWholeCourseContractTests</c> 565 to 585: one picture in the singular, several joined as a short list is said, each inside Media and quoted.</summary>
+    [Fact]
+    public void ThePicturesNotPutBackAreTheContractsSentences()
+    {
+        string one = Wording["onePictureNotPutBack"]!.GetValue<string>();
+        string several = Wording["picturesNotPutBack"]!.GetValue<string>();
+        Assert.Equal(one.Replace("{PICTURE}", "\"unit 2/graph.png\""),
+            RestoreWholeCourseWording.PicturesNotPutBack([GraphPath]));
+        Assert.Equal(several.Replace("{PICTURES}", "\"diagram.png\", \"unit 2/graph.png\" and \"c.png\""),
+            RestoreWholeCourseWording.PicturesNotPutBack([DiagramPath, GraphPath, "Media/c.png"]));
+        foreach (string template in new[] { one, several })
+            foreach (string mechanism in new[] { "store", "shared", "checksum", "list", "sweep" })
+                Assert.DoesNotContain(mechanism, template, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The pictures' sentence comes last, after a blank line; alone, it is still said, so the restored alert is shown for it.</summary>
+    [Fact]
+    public void WhatWasKeptSaysThePicturesLast()
+    {
+        var both = new RestoreSwap.Restored(3, false, KeptWhole, KeptSome) { PicturesNotPutBack = [DiagramPath, GraphPath] };
+        Assert.Equal(Kept("keptWhatWasInTheFolder", KeptWhole) + "\n\n" + Kept("keptWhatTheArchiveMayNotHold", KeptSome) + "\n\n"
+                + RestoreWholeCourseWording.PicturesNotPutBack([DiagramPath, GraphPath]),
+            RestoreWholeCourseWording.WhatWasKept(both, Code));
+        var onePicture = new RestoreSwap.Restored(3, false, null, null) { PicturesNotPutBack = [GraphPath] };
+        Assert.Equal(Wording["onePictureNotPutBack"]!.GetValue<string>().Replace("{PICTURE}", "\"unit 2/graph.png\""),
+            RestoreWholeCourseWording.WhatWasKept(onePicture, Code));
+    }
+
+    /// <summary>A guard, green on the base: every picture put back and nothing kept says nothing (the mac's <c>testAllPicturesPutBackSaysNothingAboutPictures</c>).</summary>
+    [Fact]
+    public void AllPicturesPutBackSaysNothingAboutPictures() =>
+        Assert.Null(RestoreWholeCourseWording.WhatWasKept(new RestoreSwap.Restored(3, false, null, null) { PicturesNotPutBack = [] }, Code));
+
+    private const string UnpackerRow = "the unpacker's own words, which name the backup's file, are not shown";
+
+    [Fact]
+    public void ReasonWhenTheUnpackerFailsIsTheContracts() =>
+        Assert.Equal(ReasonCases.First(node => node!["name"]!.GetValue<string>() == UnpackerRow)!["reason"]!.GetValue<string>(),
+            RestoreSwap.ReasonWhenTheUnpackerFails);
 
     // ---- The whole-course question's last paragraph (873-9b, the mac's wholeCourseRestoreConfirmation(for:))
 
@@ -522,6 +586,10 @@ public class RestoreWholeCourseContractTests : IDisposable
         said.UnionWith(["setAsideFilesKeptCourseUnknown", "setAsideFilesKeptBeforeARestore"]);
         // The title of the alert a restore that worked shows when it kept files (873-9a, RestoredTitleIsTheContracts).
         said.Add("restoredTitle");
+        // The pictures a restore could not put back, last in that alert (#912 W8b, ThePicturesNotPutBackAreTheContractsSentences).
+        said.UnionWith(["picturesNotPutBack", "onePictureNotPutBack"]);
+        // A backup that will not unpack, at Restore… and Restore Section N (#912 W9, BackupCouldNotBeOpenedIsRussellsWords).
+        said.UnionWith(["backupCouldNotBeOpenedTitle", "backupCouldNotBeOpened"]);
         // The likely cause, once at the end of the next reading's alert (#873 R1w, DidNotFinishCauseIsTheContracts).
         said.Add("didNotFinishCause");
         // The title of the alert at the next reading (#873-9c, DidNotFinishTitleIsTheContracts).
@@ -602,6 +670,16 @@ public class RestoreWholeCourseContractTests : IDisposable
         JsonObject row = ReasonCases.First(node => node!["name"]!.GetValue<string>() == name)!.AsObject();
         JsonObject asWindowsMeetsIt = row["windows"]?.AsObject() ?? row;
         JsonObject error = asWindowsMeetsIt["error"]!.AsObject();
+        if (error["unpacker"] is { } unpackerSaid)
+        {
+            // The unpacker's own words, thrown from the unpack as ZipFile throws them, through the one function
+            // every unpacking door's error comes through (#912 W8b): the row's reason, and none of its words.
+            string words = unpackerSaid.GetValue<string>();
+            CourseRestorer.RestoreException said = RestoreSwap.WhatAFailedUnpackSays(new InvalidDataException(words), Code);
+            Assert.Equal(CourseRestorer.ArchiveUnreadable(asWindowsMeetsIt["reason"]!.GetValue<string>()), said.Message);
+            Assert.Equal(words, said.Data[RestoreSwap.UnpackerSaid]);
+            return;
+        }
         foreach (var pair in error)
             Assert.True(pair.Key is "win32" or "message", $"{name}: an error Windows does not meet: {pair.Key}");
         Exception thrown = error["win32"] is { } code
@@ -1210,7 +1288,8 @@ public class RestoreWholeCourseContractTests : IDisposable
             writer.Write("a second index.md\n");
         }
 
-        var refused = Assert.Throws<CourseRestorer.RestoreException>(
+        // A backup that will not unpack, told apart by its type since #912 W9.
+        var refused = Assert.Throws<CourseRestorer.BackupWillNotUnpack>(
             () => CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, RestoreSwap.Hooks.Real));
 
         Assert.StartsWith(CourseRestorer.ArchiveUnreadable(""), refused.Message, StringComparison.Ordinal);
@@ -1707,13 +1786,15 @@ public class RestoreWholeCourseContractTests : IDisposable
 
         string says = faultCase["says"]?.GetValue<string>() ?? "";
         if (says is not ("" or "leftAsItWas" or "archiveUnreadable" or "stoppedPartWay+notInTheSidebar" or "leftAsItWas+newcomersKept"
-                         or "leftAsItWasLocked" or "leftAsItWasFolderLocked" or "anotherRestoreUnderWay" or "the refusal"))
+                         or "leftAsItWasLocked" or "leftAsItWasFolderLocked" or "anotherRestoreUnderWay" or "the refusal"
+                         or "backups.sharedMedia mediaNotPutBack"))
             throw new InvalidOperationException("a key this replay does not check: says " + says);
         string? trail = faultCase["trail"]?.GetValue<string>();
         if (trail is not (null or "course restore left as it was" or "course restore stopped part way"))
             throw new InvalidOperationException("a key this replay does not check: trail " + trail);
 
-        var fixture = new Fixture(_root, noCourse, unreadable);
+        var fixture = new Fixture(_root, noCourse, unreadable,
+            smallBackupNoPicturesFound: fault?["smallBackupNoPicturesFound"]?.GetValue<bool>() == true);
         // deeperLeftOut: each path written into the live course before the archive (the mac's replay).
         var deeper = new SortedDictionary<string, string>(StringComparer.Ordinal);
         if (fault?["deeperLeftOut"] is JsonArray deeperPaths)
@@ -1851,6 +1932,7 @@ public class RestoreWholeCourseContractTests : IDisposable
                 archiveBegan: archivedFirst is null ? null : fixture.ArchiveBegan);
         }
         catch (CourseRestorer.RestoreException refused) { said = refused.Message; }
+        catch (SharedMediaProblem problem) { said = problem.Message; }   // the pictures' own sentence keeps its kind (#912 W8a)
         finally { ActivityTrail.SetCustomLogPathForTesting(null); }
 
         // trail (873-7b): exactly one line of the event the case names, and never the other; none when it names none.
@@ -1962,6 +2044,12 @@ public class RestoreWholeCourseContractTests : IDisposable
                 break;
             case "anotherRestoreUnderWay":
                 Assert.Equal(Filled("anotherRestoreUnderWay", ""), said);
+                break;
+            case "backups.sharedMedia mediaNotPutBack":
+                // The contract's mediaNotPutBack (W3's SharedMediaWording), filled with the small backup.
+                Assert.Equal(SharedMediaProblem.MediaNotPutBack(Path.GetFileName(fixture.Zip)).Message, said);
+                Assert.Contains(WholeCourseRestoreTrail.Phrase(WholeCourseRestoreTrail.DidNotGoAhead.MediaNotPutBack),
+                    string.Join("\n", trailLines), StringComparison.Ordinal);
                 break;
             case "the refusal":
                 Assert.Equal(TheReplaysRefusal, said);
@@ -2098,7 +2186,12 @@ public class RestoreWholeCourseContractTests : IDisposable
         public string Place { get; }
         private readonly string _source;
 
-        public Fixture(string root, bool noCourse, bool backupSettingsUnreadable)
+        /// <summary>
+        /// <paramref name="smallBackupNoPicturesFound"/> makes the backup a REAL small backup of a
+        /// course holding <c>Media/diagram.png</c>, written by the store into courses\_backups\ICS3U\,
+        /// whose store's files\ folder is then emptied: none of its pictures can be found (faultFixture).
+        /// </summary>
+        public Fixture(string root, bool noCourse, bool backupSettingsUnreadable, bool smallBackupNoPicturesFound = false)
         {
             string place = Path.Combine(root, Guid.NewGuid().ToString("N"));
             Place = place;
@@ -2107,8 +2200,19 @@ public class RestoreWholeCourseContractTests : IDisposable
             _source = Path.Combine(place, "then", Code);
             WriteCourse(_source, "BACKUP");
             if (backupSettingsUnreadable) File.WriteAllText(Path.Combine(_source, "course_config.json"), "not settings");
-            Zip = Path.Combine(place, "ICS3U backup.zip");
-            CourseArchiver.ZipFolder(_source, Zip);
+            if (smallBackupNoPicturesFound)
+            {
+                Write(Path.Combine(_source, "Media", "diagram.png"), "BACKUP diagram\n");
+                var store = new SharedMediaStore(Courses);
+                Zip = store.WriteSmallBackup(_source, Code, "ICS3U_backup_2026-11-13_201500_menu-section1_shared-media.zip").ZipPath;
+                Directory.Delete(store.FilesFolder, recursive: true);
+                Directory.CreateDirectory(store.FilesFolder);
+            }
+            else
+            {
+                Zip = Path.Combine(place, "ICS3U backup.zip");
+                CourseArchiver.ZipFolder(_source, Zip);
+            }
             if (!noCourse)
             {
                 string course = Path.Combine(Courses, Code);

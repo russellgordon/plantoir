@@ -101,7 +101,7 @@ public sealed class RestoreRecordTests : IDisposable
         int all = FaultCases[0]!["expectMoves"]!.AsArray().Count;
         Assert.Equal(new[]
         {
-            "record unpacking", "flushed unpacking after 0 moves", "unpack",
+            "record unpacking", "flushed unpacking after 0 moves", "unpack", "media",
             "record swapping", "flushed swapping after 0 moves",
             "record done", $"flushed done after {all} moves",
         }, events.ToArray());

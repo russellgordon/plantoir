@@ -18,7 +18,7 @@ public static class WholeCourseRestoreTrail
     public enum DidNotGoAhead
     {
         FolderRename, Busy, OutsideSession, AnotherRestore, EarlierRestore, BuildingElsewhere,
-        NotEnoughSpace, RanOutOfSpace, Unreadable, AMoveFailed, LockedAtTheTop, CourseFolderLocked, OtherProblem,
+        NotEnoughSpace, RanOutOfSpace, Unreadable, MediaNotPutBack, AMoveFailed, LockedAtTheTop, CourseFolderLocked, OtherProblem,
     }
 
     /// <summary>When a refusal was asked (the mac's <c>AskedWhen</c>); <see cref="Phrase(AskedWhen)"/> says it.</summary>
@@ -47,6 +47,7 @@ public static class WholeCourseRestoreTrail
         DidNotGoAhead.NotEnoughSpace => "not enough free space on its disk",
         DidNotGoAhead.RanOutOfSpace => "the disk filled while the backup was being opened",
         DidNotGoAhead.Unreadable => "the backup could not be read",
+        DidNotGoAhead.MediaNotPutBack => "the backup's pictures could not be put back",
         DidNotGoAhead.AMoveFailed => "a file could not be moved, and every file went back",
         DidNotGoAhead.LockedAtTheTop => "an item at the top of the course is locked or cannot be changed",
         DidNotGoAhead.CourseFolderLocked => "the course folder is locked or cannot be changed",

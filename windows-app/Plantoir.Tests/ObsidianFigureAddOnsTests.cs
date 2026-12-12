@@ -686,7 +686,7 @@ public sealed class ObsidianFigureAddOnsTests : IDisposable
                 if (state!["marker"]!.GetValue<bool>()) File.WriteAllText(Path.Combine(path, ObsidianFigureAddOns.MarkerName), ObsidianFigureAddOns.MarkerText("1"));
             }
             var model = new Course("MPM2D", course, CourseConfiguration.Load(Path.Combine(course, "course_config.json")));
-            string zip = CourseArchiver.BackUpCourse(model, courses);
+            string zip = CourseArchiver.BackUpCourse(model, courses, new BackupOccasion.TeacherPressedBackUp());
             using var archive = ZipFile.OpenRead(zip);
             var entries = archive.Entries.Select(e => e.FullName).ToHashSet();
             foreach (var kept in c["inZip"]!.AsArray()) Assert.Contains("MPM2D/" + kept, entries);

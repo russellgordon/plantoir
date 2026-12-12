@@ -924,10 +924,37 @@ public static class ActivityTrail
         /// </summary>
         CourseRestoreStoppedPartWay,
         /// <summary>
+        /// A backup could not be saved (#912 W9, the mac's 785b-3 and MP3):
+        /// the course, the backup's file name ("a backup" from Back Up Now),
+        /// and the program's or the system's own words, which the teacher's
+        /// sentence never carries. <see cref="BackupCouldNotBeSavedLine"/>.
+        /// </summary>
+        BackupCouldNotBeSaved,
+        /// <summary>
+        /// A small backup was saved, its Media files kept once (#912 W13a, the mac's
+        /// 785b-5b): the course, the backup's file name, and how many pictures were
+        /// already saved and how many were added; never a size or a picture's name.
+        /// Written by <c>SharedMediaStore.WriteSmallBackup</c>. <see cref="BackupKeptItsMediaOnceLine"/>.
+        /// </summary>
+        BackupKeptItsMediaOnce,
+        /// <summary>
         /// A whole-course restore that worked kept files beside the backups
         /// (#873, the mac's #909): why, and where. <see cref="CourseRestoreKeptFilesLine"/>.
         /// </summary>
         CourseRestoreKeptFiles,
+        /// <summary>
+        /// A small backup's restore could not find every picture it lists (#912
+        /// W8a, the mac's 785b-6a): the backup's file name and how many of how
+        /// many, never which. <see cref="BackupMediaNotFoundLine"/>.
+        /// </summary>
+        BackupMediaNotFound,
+        /// <summary>
+        /// What a sweep of the shared Media store removed, or why it removed none
+        /// (#912 W14, the mac's 785b-7 and 785b-8): a count of pictures, never a
+        /// size, a folder inside the store or a picture's name. Written inside
+        /// <c>SharedMediaStore.Sweep</c>. <see cref="SharedMediaSweptLine"/>.
+        /// </summary>
+        SharedMediaSwept,
         /// <summary>
         /// The next reading settled a restore that had not finished (#873, the
         /// mac's #909): the course and the backup's file name, what was found
@@ -1112,7 +1139,11 @@ public static class ActivityTrail
         Event.SectionRestoreStoppedPartWay => "section restore stopped part way",
         Event.CourseRestoreLeftAsItWas => "course restore left as it was",
         Event.CourseRestoreStoppedPartWay => "course restore stopped part way",
+        Event.BackupCouldNotBeSaved => "backup could not be saved",
+        Event.BackupKeptItsMediaOnce => "backup kept its Media files once",
         Event.CourseRestoreKeptFiles => "course restore kept files",
+        Event.BackupMediaNotFound => "backup Media not found",
+        Event.SharedMediaSwept => "shared backup Media swept",
         Event.UnfinishedRestoreSettled => "unfinished restore settled",
         Event.SectionRestoreKeptFiles => "section restore kept files",
         Event.DeployedFolderOpenedInTheWebBrowser => "deployed folder opened in the web browser",
@@ -1462,6 +1493,69 @@ public static class ActivityTrail
             Note(Event.CourseRestoreKeptFiles, CourseRestoreKeptFilesLine(keptAt, why), outcome.Course ?? "", 0);
         }
     }
+
+    /// <summary>
+    /// The words for <c>backup Media not found</c> after the course in front: the
+    /// mac's <c>backupMediaNotFoundLine</c> word for word. The count, never which,
+    /// and no word of where they were looked for.
+    /// </summary>
+    public static string BackupMediaNotFoundLine(string backupFileName, int missing, int listed) =>
+        "restoring " + backupFileName + ": " + missing + " of " + listed + " Media files could not be found";
+
+    /// <summary>
+    /// The words for <c>shared backup Media swept</c>: the mac's
+    /// <c>sharedMediaSweptLine</c> word for word. A count of pictures, no size
+    /// and no word of how they are kept (785b-7).
+    /// </summary>
+    public static string SharedMediaSweptLine(Plantoir.Core.SharedMedia.SharedMediaStore.SweepResult result)
+    {
+        if (result.KeptEverything is { } why)
+            return "removed no pictures: " + SharedMediaKeptWords(why);
+        string pictures = result.FilesDeleted == 1 ? "1 picture" : result.FilesDeleted + " pictures";
+        string line = "removed " + pictures + " no backup needs";
+        if (result.LeftoversRemoved > 0)
+            line += "; removed " + result.LeftoversRemoved + " left by a backup that stopped part way";
+        return line;
+    }
+
+    /// <summary>
+    /// Whether a sweep writes its line: only when pictures or leftovers went
+    /// (the mac's <c>sweptLineIsWritten</c>, 785b-7 review 2, LOW 1).
+    /// </summary>
+    public static bool SweptLineIsWritten(int filesDeleted, int leftoversRemoved) =>
+        filesDeleted > 0 || leftoversRemoved > 0;
+
+    /// <summary>
+    /// Why a sweep kept everything: the mac's <c>sharedMediaKeptWords</c>. A
+    /// backup is named by its FILE name; a part of what Plantoir keeps for
+    /// backups is never named, by folder, file or the system's own words
+    /// (785b-7 review 2, MEDIUM 1).
+    /// </summary>
+    public static string SharedMediaKeptWords(Plantoir.Core.SharedMedia.SharedMediaSweepRule.KeptEverything why) =>
+        why.Reason switch
+        {
+            Plantoir.Core.SharedMedia.SharedMediaSweepRule.KeptEverythingReason.ABackupCouldNotBeRead => why.Detail + " could not be read",
+            Plantoir.Core.SharedMedia.SharedMediaSweepRule.KeptEverythingReason.TheStoreIsBusy => "a backup was being saved or put back",
+            _ => "something Plantoir keeps for backups could not be read",
+        };
+
+    /// <summary>
+    /// The words for <c>backup could not be saved</c> after the course in
+    /// front: the mac's <c>backupCouldNotBeSavedLine</c> word for word
+    /// ("ICS3U · could not save a backup: …"). The program's or the system's
+    /// own words, for the trail only.
+    /// </summary>
+    public static string BackupCouldNotBeSavedLine(string backupFileName, string detail) =>
+        "could not save " + backupFileName + ": " + detail;
+
+    /// <summary>
+    /// The words for <c>backup kept its Media files once</c> after the course in front:
+    /// the mac's <c>backupKeptItsMediaOnceLine</c> word for word ("ICS3U · saved
+    /// ICS3U_backup_…_shared-media.zip: 118 pictures already saved, 2 added"). Counts
+    /// only: no size, since no backup shows one, and no word of how the pictures are kept.
+    /// </summary>
+    public static string BackupKeptItsMediaOnceLine(string backupFileName, int alreadyKept, int added) =>
+        "saved " + backupFileName + ": " + alreadyKept + " pictures already saved, " + added + " added";
 
     /// <summary>
     /// The words for <c>course restore left as it was</c>: the mac's

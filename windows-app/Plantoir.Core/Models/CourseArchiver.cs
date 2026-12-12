@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.IO.Compression;
+using Plantoir.Core.Scripting;
+using Plantoir.Core.SharedMedia;
 
 namespace Plantoir.Core.Models;
 
@@ -37,6 +39,51 @@ public static class CourseArchiver
     public static string TimestampedName(string prefix, DateTime stamp, string suffix = "") =>
         $"{prefix}_{stamp.ToString(ArchivedItem.StampFormat, CultureInfo.InvariantCulture)}{suffix}.zip";
 
+    /// <summary>
+    /// Makes the store the door writes a small copy through, for a test that needs the
+    /// store's hooks (#912 W13a). Null in the product, where the door makes
+    /// <c>new SharedMediaStore(coursesDirectory)</c>; nothing in the product sets it.
+    /// Per flow of a test, so a test running beside it never meets its store.
+    /// </summary>
+    internal static readonly AsyncLocal<Func<string, SharedMediaStore>?> StoreForTesting = new();
+
+    /// <summary>
+    /// The name a copy made now for <paramref name="occasion"/> takes in
+    /// <paramref name="folder"/>: its maker's piece, then, for a copy that keeps its
+    /// pictures once, <see cref="SharedMediaNames.SmallBackupEnding"/>, which is how
+    /// <see cref="BackupItem"/> and the store tell it from its whole twin (#912 W13a, the
+    /// mac's <c>backupName</c>). The door uses it for a small copy only; a whole copy
+    /// keeps <see cref="Archive"/>'s own name and wait, so Back Up Now's zip is unchanged.
+    /// </summary>
+    public static string BackupName(string code, string stamp, BackupOccasion occasion, string folder)
+    {
+        string suffix = occasion.Maker.NameSuffix;
+        if (occasion.KeepsPicturesOnce)
+        {
+            suffix += SharedMediaNames.SmallBackupEnding;
+        }
+        return UnusedBackupName(code, stamp, suffix, folder);
+    }
+
+    /// <summary>
+    /// A backup's name no other backup of the course already has (the mac's
+    /// <c>unusedBackupName</c>): stamped to the second, so a second copy in the same
+    /// second is <c>&lt;stamp&gt;-2</c>, then <c>-3</c>, before any maker's piece and the
+    /// ending (<c>course-management.json</c> &#8594; <c>backups.sharedMedia.nameCases</c>),
+    /// a form <see cref="BackupItem.From"/> reads and pruning orders.
+    /// </summary>
+    public static string UnusedBackupName(string code, string stamp, string suffix, string folder)
+    {
+        string name = $"{code}_backup_{stamp}{suffix}.zip";
+        int attempt = 2;
+        while (File.Exists(Path.Combine(folder, name)))
+        {
+            name = $"{code}_backup_{stamp}-{attempt}{suffix}.zip";
+            attempt += 1;
+        }
+        return name;
+    }
+
     public static string BackupsDirectory(string coursesDirectory, string courseCode) =>
         Path.Combine(coursesDirectory, "_backups", courseCode);
 
@@ -47,12 +94,74 @@ public static class CourseArchiver
     /// (&lt;CODE&gt;_backup_&lt;timestamp&gt;.zip) is what separates a backup from an
     /// archive in the shared _backups folder.
     /// </summary>
-    public static string BackUpCourse(Course course, string coursesDirectory, BackupMaker? maker = null)
+    /// <remarks>
+    /// Every caller says why the copy is made (<paramref name="occasion"/>,
+    /// #912 W12, the mac's 785b-4), with no default: a caller that forgets
+    /// does not compile, and the occasion alone chooses the maker, so the
+    /// name, the words in Backups and the pruning cannot disagree with why it
+    /// was made. The occasion also chooses whole or small
+    /// (<see cref="BackupOccasion.KeepsPicturesOnce"/>, #912 W13a): Back Up Now's
+    /// copy is the whole zip of before; every other copy is a small backup
+    /// written by <see cref="SharedMediaStore.WriteSmallBackup"/>, named by
+    /// <see cref="BackupName"/>.
+    /// </remarks>
+    public static string BackUpCourse(Course course, string coursesDirectory, BackupOccasion occasion)
     {
-        var actualMaker = maker ?? BackupMaker.DefaultTeacher;
-        string backupPath = Archive(course.DirectoryPath, course.Code + "_backup", coursesDirectory, course.Code, actualMaker.NameSuffix);
+        string backupPath;
+        if (occasion.KeepsPicturesOnce)
+        {
+            // Every copy Plantoir saves on its own keeps each Media file once (#912 W13a,
+            // the mac's 785b-5b). A copy the store refuses throws its SharedMediaProblem
+            // and nothing is published: there is no whole-zip fall-back.
+            string stamp = DateTime.Now.ToString(ArchivedItem.StampFormat, CultureInfo.InvariantCulture);
+            string name = BackupName(course.Code, stamp, occasion, BackupsDirectory(coursesDirectory, course.Code));
+            SharedMediaStore store = StoreForTesting.Value?.Invoke(coursesDirectory) ?? new SharedMediaStore(coursesDirectory);
+            backupPath = store.WriteSmallBackup(course.DirectoryPath, course.Code, name).ZipPath;
+        }
+        else
+        {
+            backupPath = Archive(course.DirectoryPath, course.Code + "_backup", coursesDirectory, course.Code, occasion.Maker.NameSuffix);
+        }
         PruneBackups(course.Code, coursesDirectory);
         return backupPath;
+    }
+
+    /// <summary>
+    /// Whether a failed Back Up Now is the plain failure, with no more
+    /// specific sentence to say (#912 W9, the mac's <c>isAPlainBackUpFailure</c>,
+    /// #785 MP3): the store's <c>CouldNotSave</c>, or any error that is not a
+    /// <see cref="SharedMediaProblem"/> (the system's). A failure that names a
+    /// picture or a count is not. Told by type and case, never by words. Back
+    /// Up Now's copy is a whole zip that never uses the picture store, so no
+    /// store case reaches this rule today and every failure of Back Up Now is
+    /// the plain one; the rule stays right if that ever changes.
+    /// </summary>
+    public static bool IsAPlainBackUpFailure(Exception error)
+    {
+        if (error is not SharedMediaProblem problem) return true;
+        return problem.Case == SharedMediaProblemCase.CouldNotSave;
+    }
+
+    /// <summary>
+    /// The title and message of the alert a failed Back Up Now shows (#912 W9,
+    /// the mac's <c>alertForAFailedBackUpNow</c>, Russell's ruling 9 of
+    /// 2026-12-07). Said first, whatever the failure: an error that is not the
+    /// store's writes <c>backup could not be saved</c> with its own words, the
+    /// backup named "a backup" (the mac's <c>sentenceForAFailedBackUp</c>).
+    /// Then the approved pair for the plain failure, and otherwise "Could not
+    /// back up {CODE}" over the problem's own sentence, which names a picture
+    /// or a count.
+    /// </summary>
+    public static (string Title, string Message) AlertForAFailedBackUpNow(string courseCode, Exception error)
+    {
+        if (error is not SharedMediaProblem)
+        {
+            ActivityTrail.Note(ActivityTrail.Event.BackupCouldNotBeSaved,
+                ActivityTrail.BackupCouldNotBeSavedLine("a backup", RestoreSwap.WordsForTheTrail(error.Message)), courseCode, 0);
+        }
+        if (IsAPlainBackUpFailure(error))
+            return (SharedMediaWording.BackupCouldNotBeSavedTitle, SharedMediaWording.BackupCouldNotBeSaved);
+        return (BackupProblemTitle.BackingUp(courseCode), error.Message);
     }
 
     /// <summary>
@@ -113,6 +222,10 @@ public static class CourseArchiver
 
         KeepTheNewest(assistantBackups);
         KeepTheNewest(menuBackups);
+        // ONE sweep after each pruning, whether or not anything went (#912 W14,
+        // the mac's pruneBackups): every saved copy prunes, so a picture only
+        // a pruned copy listed leaves through the sweep and nowhere else.
+        SharedMediaSweeping.Start(coursesDirectory);
     }
 
     /// <summary>Deletes all but the <see cref="MostBackupsKept"/> newest of one maker's backups.</summary>
@@ -328,14 +441,15 @@ public static class CourseArchiver
         // it every time. Without this the second backup throws, which (because
         // no backup means no edits) turns a routine sequence into a refusal.
         //
-        // On a collision, WAIT for the next second and stamp again (#187). This
-        // used to append "-2", "-3"… to the name, which neither reader parses —
-        // so the second backup was invisible in the Backups list, uncounted by
-        // pruning, and (on the mac, which reads the same folder) invisible
-        // there too. Rejected: teaching both readers a "-N" suffix (the MAC's
-        // reader would then hide a zip Windows wrote until it learned it too),
-        // and a millisecond stamp (it changes the frozen zipNames format). The
-        // cost is at most a second's wait, only when two land in one second.
+        // On a collision, WAIT for the next second and stamp again (#187). When
+        // this was written, a "-2", "-3"… on the name was read by neither
+        // reader, so such a backup was invisible in the Backups list and
+        // uncounted by pruning. Both readers read it now (BackupItem.From,
+        // #489), and every small copy takes it (UnusedBackupName, #912 W13a);
+        // the zips written here, Back Up Now's whole copy among them, still
+        // wait. Rejected: a millisecond stamp (it changes the frozen zipNames
+        // format). The cost is at most a second's wait, only when two land in
+        // one second.
         string archivePath = Path.Combine(backupsDir, TimestampedName(prefix, DateTime.Now, suffix));
         for (int attempt = 0; File.Exists(archivePath) && attempt < 3; attempt++)
         {
@@ -362,16 +476,36 @@ public static class CourseArchiver
     /// list stay, so a restored course gets Plantoir's back at the next pass on
     /// a PC whose answer is yes. Worked out at zip time, by the marker alone.</para>
     /// </summary>
-    public static void ZipFolder(string folderPath, string archivePath)
+    public static void ZipFolder(string folderPath, string archivePath) =>
+        ZipFolder(folderPath, archivePath, leavingOutMedia: false, smallBackupList: null);
+
+    /// <summary>
+    /// The ONE zipper, for a whole zip and a small backup alike (#912 W5, the mac's
+    /// <c>zipPages</c>). With <paramref name="leavingOutMedia"/>, the folder's top-level
+    /// <c>Media</c> is left out too: the small backup passes it only when its walk found
+    /// a folder listed as exactly <c>Media</c> (the mac's <c>leavingOutMedia: walked != nil</c>),
+    /// so a course with only <c>media</c> keeps it here. <paramref name="smallBackupList"/>,
+    /// when given, is added as the entry <c>.plantoir-backup.json</c> at the zip's root,
+    /// after the pages.
+    /// </summary>
+    internal static void ZipFolder(string folderPath, string archivePath, bool leavingOutMedia, byte[]? smallBackupList)
     {
         string rootName = Path.GetFileName(folderPath.TrimEnd(Path.DirectorySeparatorChar));
         var leftOut = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (string inside in PlantoirAddOnsIn(folderPath))
             leftOut.Add(Path.Combine(folderPath, inside.Replace('/', Path.DirectorySeparatorChar)));
+        if (leavingOutMedia)
+            leftOut.Add(Path.Combine(folderPath, SharedMedia.SharedMediaList.MediaFolderName));
         try
         {
             using var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create);
             AddFolder(archive, folderPath, rootName, leftOut);
+            if (smallBackupList is not null)
+            {
+                ZipArchiveEntry listEntry = archive.CreateEntry(SharedMedia.SharedMediaNames.Marker, CompressionLevel.Optimal);
+                using Stream stream = listEntry.Open();
+                stream.Write(smallBackupList, 0, smallBackupList.Length);
+            }
         }
         catch
         {
@@ -439,11 +573,27 @@ public static class CourseArchiver
         return total;
     }
 
+    /// <summary>
+    /// What a whole zip leaves out of a folder it walks, at every depth: a file or
+    /// folder named in <see cref="ExcludedFromArchives"/>, and a folder that is a
+    /// directory reparse point (a junction or a folder link, never entered). The ONE
+    /// rule <see cref="AddFolder"/> and the small backup's walk of Media
+    /// (<c>SharedMediaWalk</c>, #912 W4) both call, so a small and a whole backup made
+    /// on Windows hold the same course. A file link is not left out: the zip reads it
+    /// through, as <c>CreateEntryFromFile</c> does.
+    /// </summary>
+    internal static bool IsLeftOutOfArchives(string path, bool isFolder)
+    {
+        if (ExcludedFromArchives.Contains(Path.GetFileName(path))) return true;
+        if (isFolder && (new DirectoryInfo(path).Attributes & FileAttributes.ReparsePoint) != 0) return true;
+        return false;
+    }
+
     private static void AddFolder(ZipArchive archive, string folderPath, string entryPrefix, IReadOnlySet<string> leftOut)
     {
         foreach (string file in Directory.EnumerateFiles(folderPath))
         {
-            if (ExcludedFromArchives.Contains(Path.GetFileName(file))) continue;   // .DS_Store
+            if (IsLeftOutOfArchives(file, isFolder: false)) continue;   // .DS_Store
             try
             {
                 archive.CreateEntryFromFile(file, entryPrefix + "/" + Path.GetFileName(file),
@@ -459,8 +609,7 @@ public static class CourseArchiver
         foreach (string sub in Directory.EnumerateDirectories(folderPath))
         {
             string name = Path.GetFileName(sub);
-            if (ExcludedFromArchives.Contains(name)) continue;
-            if ((new DirectoryInfo(sub).Attributes & FileAttributes.ReparsePoint) != 0) continue;
+            if (IsLeftOutOfArchives(sub, isFolder: true)) continue;
             if (leftOut.Contains(sub)) continue;   // Plantoir's own add-on (#581)
             AddFolder(archive, sub, entryPrefix + "/" + name, leftOut);
         }

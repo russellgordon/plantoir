@@ -816,7 +816,7 @@ public sealed partial class SidebarPane : UserControl
 
         // Re-read the hold at the moment of deleting: a conversation that made
         // its backup while the confirmation was up must not lose it.
-        var outcome = BackupDeleter.Delete(chosen, HeldBackups.For(askedIn, Workspace.BackupItems));
+        var outcome = BackupDeleter.Delete(chosen, HeldBackups.For(askedIn, Workspace.BackupItems), Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn));
         var madeBySessions = HeldBackups.ByOtherSessions(askedIn);
         if (BackupDeleter.WritesATrailLine(outcome))
             ActivityTrail.Note(ActivityTrail.Event.BackupsDeleted, BackupDeleter.TrailLine(outcome, madeBySessions));
@@ -1748,7 +1748,7 @@ public sealed partial class SidebarPane : UserControl
                 lock (_zipping) _zipping.Add(zipKey);
                 CopyMarkChanged?.Invoke();
                 _window.ApplyMenuEnablement();
-                zipPath = await Task.Run(() => CourseArchiver.BackUpCourse(course, courses));
+                zipPath = await Task.Run(() => CourseArchiver.BackUpCourse(course, courses, new BackupOccasion.TeacherPressedBackUp()));
             }
             finally
             {
@@ -1760,7 +1760,10 @@ public sealed partial class SidebarPane : UserControl
         }
         catch (Exception error)
         {
-            await ShowError(BackupProblemTitle.BackingUp(course.Code), error.Message);
+            // A plain failure says Russell's approved pair, any other its own sentence under "Could not back up
+            // {CODE}"; the system's words go to the trail only (#912 W9, the mac's alertForAFailedBackUpNow).
+            (string title, string message) = CourseArchiver.AlertForAFailedBackUpNow(course.Code, error);
+            await ShowError(title, message);
             return;
         }
         Workspace.IsShowingBackups = true;   // the new backup should be visible
@@ -2092,7 +2095,9 @@ public sealed partial class SidebarPane : UserControl
             // A failure, or a refusal at any of the three asks (before the archive, after it, just before the swap):
             // the window is free while the archive is made, so a dialog the teacher opened meanwhile may hold the
             // slot; the sentence waits for it and is shown once, never dropped (873-9d1f, as the one-section restore's).
-            await ShowError(BackupProblemTitle.Restoring(item.CourseCode), error.Message, waitForTheSlot: true);
+            // A backup that will not unpack says Russell's own title and message (#912 W9), told apart by its type.
+            (string title, string message) = RestoreWholeCourseWording.AlertForARefusedRestore(item.CourseCode, error);
+            await ShowError(title, message, waitForTheSlot: true);
             return;
         }
         // What it kept is said once, where it is (873-9a, the mac's restoreBackup 2967 to 2973: the backup alert
@@ -2143,7 +2148,7 @@ public sealed partial class SidebarPane : UserControl
         // The one-item case of the delete-several: re-read the hold at the
         // moment of deleting, and leave the same trail line ("backups deleted":
         // "written by the single delete and the delete-several alike").
-        var outcome = BackupDeleter.Delete(new[] { item }, HeldBackups.For(askedIn, Workspace.BackupItems));
+        var outcome = BackupDeleter.Delete(new[] { item }, HeldBackups.For(askedIn, Workspace.BackupItems), Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn));
         if (BackupDeleter.WritesATrailLine(outcome))
         {
             ActivityTrail.Note(ActivityTrail.Event.BackupsDeleted,

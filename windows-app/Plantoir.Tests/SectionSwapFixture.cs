@@ -55,12 +55,12 @@ internal sealed class SectionSwapFixture : IDisposable
     }
 
     /// <summary>A backup of the whole course, made by the assistant for Section 2.</summary>
-    public BackupItem BackUp() => BackUp(new BackupMaker.Assistant(2));
+    public BackupItem BackUp() => BackUp(new BackupOccasion.Assistant(2));
 
-    /// <summary>A backup of the whole course, made by <paramref name="maker"/>.</summary>
-    public BackupItem BackUp(BackupMaker maker)
+    /// <summary>A backup of the whole course, made for <paramref name="occasion"/>.</summary>
+    public BackupItem BackUp(BackupOccasion occasion)
     {
-        string path = CourseArchiver.BackUpCourse(Course(), CoursesDir, maker);
+        string path = CourseArchiver.BackUpCourse(Course(), CoursesDir, occasion);
         return BackupItem.From(path, "ICS3U")!;
     }
 

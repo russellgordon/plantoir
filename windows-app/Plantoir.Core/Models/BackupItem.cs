@@ -85,6 +85,66 @@ public abstract record BackupMaker
     }
 }
 
+/// <summary>
+/// Why a copy of a course is being saved: said by every caller of the backup
+/// door (<see cref="CourseArchiver.BackUpCourse"/>), which has no default, so a
+/// caller that forgets does not compile (#912 W12, the mac's
+/// <c>BackupOccasion</c>, 785b-4). A copy saved before an action is named,
+/// listed and described exactly as a pressed Back Up is, so both have the
+/// teacher as their maker (<c>course-management.json</c> &#8594;
+/// <c>backups.sharedMedia.whichWhy</c>).
+/// </summary>
+public abstract record BackupOccasion
+{
+    /// <summary>The teacher pressed Back Up Now (<c>SidebarPane.BackUpCourse</c>, the one caller that says so).</summary>
+    public sealed record TeacherPressedBackUp : BackupOccasion
+    {
+        public override BackupMaker Maker => new BackupMaker.Teacher();
+        public override bool KeepsPicturesOnce => false;
+    }
+
+    /// <summary>
+    /// Plantoir, before an action: getting a course ready for a new year,
+    /// renaming the word for a unit, Copy a Page. One case for all: nothing
+    /// differs between them.
+    /// </summary>
+    public sealed record BeforeAnAction : BackupOccasion
+    {
+        public override BackupMaker Maker => new BackupMaker.Teacher();
+        public override bool KeepsPicturesOnce => true;
+    }
+
+    /// <summary>The assistant, before a change it makes to this section.</summary>
+    public sealed record Assistant(int SectionNumber) : BackupOccasion
+    {
+        public override BackupMaker Maker => new BackupMaker.Assistant(SectionNumber);
+        public override bool KeepsPicturesOnce => true;
+    }
+
+    /// <summary>A menu, before one change it makes to this section.</summary>
+    public sealed record Menu(int SectionNumber, SubjectMenuLayout.Menu InMenu) : BackupOccasion
+    {
+        public override BackupMaker Maker => new BackupMaker.Menu(SectionNumber, InMenu);
+        public override bool KeepsPicturesOnce => true;
+    }
+
+    /// <summary>
+    /// Who the copy is named for: the only way a maker is chosen for a new
+    /// copy, so its name, its words in Backups and its pruning come from one
+    /// place and cannot disagree with why it was made.
+    /// </summary>
+    public abstract BackupMaker Maker { get; }
+
+    /// <summary>
+    /// Whether the copy keeps each Media file once, in the working folder's shared
+    /// store (#912 W13a, the mac's <c>keepsPicturesOnce</c>, Russell's ruling
+    /// 2026-11-13): every copy Plantoir saves on its own does; a Back Up the teacher
+    /// pressed is a whole zip that can be carried anywhere. Read by the backup door
+    /// alone (<see cref="CourseArchiver.BackUpCourse"/>).
+    /// </summary>
+    public abstract bool KeepsPicturesOnce { get; }
+}
+
 public sealed record BackupItem(string CourseCode, DateTime BackedUpAt, string FilePath, BackupMaker Maker)
 {
     public BackupItem(string courseCode, DateTime backedUpAt, string filePath)
@@ -93,6 +153,31 @@ public sealed record BackupItem(string CourseCode, DateTime BackedUpAt, string F
     }
 
     public string Id => FilePath;
+
+    /// <summary>
+    /// Whether this is a small backup (its Media pictures kept once, in the store,
+    /// rather than in the zip). Read from the file's own name by the store's rule,
+    /// so it cannot disagree with the file. Read by code only: nothing a teacher
+    /// sees changes with it (#912 W11a, the mac's 785b-5a-1).
+    /// </summary>
+    public bool IsSmall => SharedMedia.SharedMediaNames.IsSmallBackupName(Path.GetFileName(FilePath));
+
+    /// <summary>
+    /// A backup's file name as every sentence that names it shows it: a small
+    /// backup's name without <see cref="SharedMedia.SharedMediaNames.SmallBackupEnding"/>,
+    /// which is exactly the name its whole twin has; any other name unchanged.
+    /// The one place the ending is taken off (#912 W11a, the mac's
+    /// <c>BackupItem.nameAsShown</c>). <see cref="FilePath"/> keeps the real name.
+    /// </summary>
+    public static string NameAsShown(string fileName)
+    {
+        if (!SharedMedia.SharedMediaNames.IsSmallBackupName(fileName))
+        {
+            return fileName;
+        }
+        string ending = SharedMedia.SharedMediaNames.SmallBackupEnding + ".zip";
+        return fileName[..^ending.Length] + ".zip";
+    }
 
     public string Title => CourseCode;
 
@@ -119,12 +204,15 @@ public sealed record BackupItem(string CourseCode, DateTime BackedUpAt, string F
     /// teacher made, and &lt;CODE&gt;_backup_&lt;timestamp&gt;_assistant-section&lt;N&gt;.zip
     /// for one the assistant made, &lt;…&gt;_menu-section&lt;N&gt;.zip for one the
     /// Section menu made. Returns null for anything else — archives
-    /// and the wizard's automatic zips included.
+    /// and the wizard's automatic zips included. A small backup
+    /// (&lt;…&gt;_shared-media.zip) is read through <see cref="NameAsShown"/>.
     /// </summary>
     public static BackupItem? From(string filePath, string courseCode)
     {
         if (!filePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) return null;
-        string name = Path.GetFileNameWithoutExtension(filePath);
+        // A small backup's name is read as its whole twin's, so it lists, sorts
+        // and prunes exactly as that backup would (#912 W11a, the mac's 785b-5a-1).
+        string name = Path.GetFileNameWithoutExtension(NameAsShown(Path.GetFileName(filePath)));
         string expectedPrefix = courseCode + "_backup_";
         if (!name.StartsWith(expectedPrefix, StringComparison.Ordinal)) return null;
 
@@ -136,9 +224,10 @@ public sealed record BackupItem(string CourseCode, DateTime BackedUpAt, string F
         // after its time — the mac's CourseArchiver.unusedBackupName (#489,
         // mac #457 batch B; course-management.json → zipNames). Read past it
         // as the same moment, and nothing else: "-1" and "-x" leave the whole
-        // name unrecognised. This app's own writer still WAITS for the next
-        // second instead (#187); it reads the mac's form so a copy the mac
-        // made is listed, restored and counted here.
+        // name unrecognised. This app's small copies take the same counter
+        // (CourseArchiver.UnusedBackupName, #912 W13a); only the zips
+        // CourseArchiver.Archive writes, Back Up Now's whole copy among them,
+        // still WAIT for the next second (#187).
         string timePiece = pieces[1];
         int dash = timePiece.IndexOf('-');
         if (dash >= 0)
