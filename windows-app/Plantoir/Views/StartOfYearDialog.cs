@@ -206,8 +206,10 @@ public static class StartOfYearDialog
     /// MEDIUM): the mac's <c>.working</c> stage shows a <c>ProgressView()</c> there
     /// (<c>StartOfYearSheet.swift</c> 503 to 505). The real indeterminate ProgressRing the
     /// Rename folder sheet shows, centred in the space the content had, so the sheet keeps its
-    /// size. The mac's wheel has no label, so this one is given no name (parked as a question
-    /// for Russell). Go then closes the sheet, or <see cref="ShowTheOffer"/> replaces the wheel.
+    /// size. Its spoken name is the contract's startOfYear.wording.wheel (#912 D, the mac's
+    /// pm-2, Russell's round 9, read through StartOfYearWording.Wheel); WinUI's own peer
+    /// says "Busy" before it, as for the Rename wheel (19b3). Nothing draws the words. Go then
+    /// closes the sheet, or <see cref="ShowTheOffer"/> replaces the wheel.
     /// </summary>
     private static void ShowThatGoIsWorking(ContentDialog dialog)
     {
@@ -220,6 +222,7 @@ public static class StartOfYearDialog
             VerticalAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetAutomationId(wheel, "startOfYearWorking");
+        AutomationProperties.SetName(wheel, StartOfYearWording.Wheel);
         var space = new Grid();
         if (dialog.Content is FrameworkElement shown && shown.ActualWidth > 0 && shown.ActualHeight > 0)
         {
