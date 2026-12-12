@@ -569,6 +569,10 @@ class WorkspaceModel {
     /// a sentence met on a bad day that names nothing). `BackupProblemTitle`.
     var backupProblemTitle: String = BackupProblemTitle.generic
 
+    /// The dialog after a restore from Backups that could not find some
+    /// pictures (#785 pm-3), or nil when it is not shown. OK clears it.
+    var picturesMissingAfterARestore: PicturesMissingReport? = nil
+
     /// The course whose code is being edited IN PLACE in the sidebar, or
     /// nil when nothing is being renamed.
     ///

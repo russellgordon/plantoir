@@ -563,28 +563,19 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         XCTAssertEqual(RestoreWholeCourseWording.confirmArchived, try filled("confirmArchived"))
         XCTAssertEqual(RestoreWholeCourseWording.confirmKeptWithItsBackups(course: "ICS3U"), try filled("confirmKeptWithItsBackups"))
         XCTAssertEqual(RestoreWholeCourseWording.confirmNoCourseFolder(course: "ICS3U"), try filled("confirmNoCourseFolder"))
-        // 785b-6b: the pictures a restore could not put back, each by its
-        // path inside Media, quoted and joined as a short list is.
-        let picturesTemplate: String = try XCTUnwrap(wording["picturesNotPutBack"] as? String, "picturesNotPutBack")
-        // 785b-5b0 (review 1, L3): one picture has a sentence of its own.
-        let onePictureTemplate: String = try XCTUnwrap(wording["onePictureNotPutBack"] as? String, "onePictureNotPutBack")
-        XCTAssertEqual(
-            RestoreWholeCourseWording.picturesNotPutBack(paths: ["Media/unit 2/graph.png"]),
-            onePictureTemplate.replacingOccurrences(of: "{PICTURE}", with: "\"unit 2/graph.png\"")
-        )
-        XCTAssertEqual(
-            RestoreWholeCourseWording.picturesNotPutBack(paths: ["Media/diagram.png", "Media/c.png"]),
-            picturesTemplate.replacingOccurrences(of: "{PICTURES}", with: "\"diagram.png\" and \"c.png\"")
-        )
-        for word in ["store", "shared", "checksum", "list", "sweep"] {
-            XCTAssertFalse(onePictureTemplate.lowercased().contains(word), "THE MODEL line 4: no \(word)")
-        }
-        XCTAssertEqual(
-            RestoreWholeCourseWording.picturesNotPutBack(paths: ["Media/diagram.png", "Media/unit 2/graph.png", "Media/c.png"]),
-            picturesTemplate.replacingOccurrences(of: "{PICTURES}", with: "\"diagram.png\", \"unit 2/graph.png\" and \"c.png\"")
-        )
-        for word in ["store", "shared", "checksum", "list", "sweep"] {
-            XCTAssertFalse(picturesTemplate.lowercased().contains(word), "THE MODEL line 4: no \(word)")
+        // #785 pm-3: a restore that could not find some pictures shows them
+        // in a dialog of their own, as rows of a table, never in a sentence.
+        // The two sentences that named them are retired.
+        XCTAssertEqual(RestoreWholeCourseWording.picturesMissingTitle, try filled("picturesMissingTitle"))
+        XCTAssertEqual(RestoreWholeCourseWording.picturesMissing, try filled("picturesMissing"))
+        XCTAssertEqual(RestoreWholeCourseWording.picturesMissingColumn, try filled("picturesMissingColumn"))
+        XCTAssertEqual(RestoreWholeCourseWording.copyListButton, try filled("copyListButton"))
+        XCTAssertNil(wording["picturesNotPutBack"], "retired by #785 pm-3: no sentence names a picture")
+        XCTAssertNil(wording["onePictureNotPutBack"], "retired by #785 pm-3: no sentence names a picture")
+        let paragraphs: [String] = RestoreWholeCourseWording.picturesMissing.components(separatedBy: "\n\n")
+        XCTAssertEqual(paragraphs.count, 2, "the message is two paragraphs")
+        for word in ["store", "shared", "checksum", "sweep"] {
+            XCTAssertFalse(RestoreWholeCourseWording.picturesMissing.lowercased().contains(word), "THE MODEL line 4: no \(word)")
         }
 
         // The joins, as wording.joins says.

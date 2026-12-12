@@ -891,6 +891,58 @@ final class PageTablesSheetTests: XCTestCase {
         }
     }
 
+    // MARK: - The missing pictures (#785 pm-3)
+
+    /// After a restore that could not find some pictures, the dialog in the
+    /// plan sheet's shape: it opens at no less than its smallest size, shows
+    /// every row of a three-row report with no scrolling inside the table,
+    /// OK is the default, and Copy List lies to the left of OK.
+    func testTheMissingPicturesDialogShowsEveryRowWithCopyListLeftOfOK() throws {
+        let report: PicturesMissingReport = PicturesMissingReport(
+            picturesInTheCourse: ["Media/a.png", "Media/unit 2/graph.png", "Media/unit 3/x/y.png"], keptFiles: nil
+        )
+        let host: SheetHost = SheetHost(PicturesMissingSheet(report: report, close: {}))
+        defer {
+            host.close()
+        }
+        let sheet: NSWindow = try XCTUnwrap(host.sheet, "no sheet was presented")
+        XCTAssertGreaterThanOrEqual(sheet.frame.height, sheet.minSize.height - 0.5, "it opened below its smallest size")
+        XCTAssertGreaterThanOrEqual(sheet.frame.width, SectionVerbSheet.width - 0.5)
+        let table: NSTableView = try XCTUnwrap(host.tables().first, "the pictures are not a table")
+        XCTAssertEqual(table.numberOfRows, 3)
+        XCTAssertEqual(PageTablesSheetTests.titles(of: table), [RestoreWholeCourseWording.picturesMissingColumn])
+        let scroll: NSScrollView = try XCTUnwrap(table.enclosingScrollView)
+        for row in 0..<3 {
+            XCTAssertTrue(scroll.contentView.documentVisibleRect.contains(table.rect(ofRow: row)), "row \(row) is not in view")
+        }
+        var okButton: NSButton? = nil
+        var copyButton: NSButton? = nil
+        PageTablesSheetTests.findButtons(in: try XCTUnwrap(sheet.contentView), ok: &okButton, copy: &copyButton)
+        let ok: NSButton = try XCTUnwrap(okButton, "no OK button")
+        let copy: NSButton = try XCTUnwrap(copyButton, "no Copy List button")
+        XCTAssertEqual(ok.keyEquivalent, "\r", "OK is not the default button")
+        XCTAssertNotEqual(copy.keyEquivalent, "\r", "Copy List takes Return")
+        let okFrame: NSRect = ok.convert(ok.bounds, to: nil)
+        let copyFrame: NSRect = copy.convert(copy.bounds, to: nil)
+        XCTAssertLessThan(copyFrame.maxX, okFrame.minX, "Copy List is not left of OK")
+        XCTAssertFalse(host.reachedAScreen, "the sheet reached a display")
+    }
+
+    /// The OK and Copy List buttons under `view`, by title.
+    static func findButtons(in view: NSView, ok: inout NSButton?, copy: inout NSButton?) {
+        if let button = view as? NSButton {
+            if button.title == AssistWording.menuDoneButton {
+                ok = button
+            }
+            if button.title == RestoreWholeCourseWording.copyListButton {
+                copy = button
+            }
+        }
+        for subview in view.subviews {
+            findButtons(in: subview, ok: &ok, copy: &copy)
+        }
+    }
+
     // MARK: - Helpers
 
     /// The size a sheet opens at: its content laid out at the sheet's width,

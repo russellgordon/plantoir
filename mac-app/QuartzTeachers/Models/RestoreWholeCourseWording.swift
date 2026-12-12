@@ -264,6 +264,12 @@ nonisolated enum RestoreWholeCourseWording {
              + "the other computer and leave it open until the restore finishes."
     }
 
+    /// The dialog after a restore that could not find some pictures (#785 pm-3).
+    static let picturesMissingTitle: String = ""
+    static let picturesMissing: String = ""
+    static let picturesMissingColumn: String = ""
+    static let copyListButton: String = ""
+
     /// After a restore some of whose pictures could not be found (785b-6b,
     /// `backups.sharedMedia.restoreRule`): each one by its path inside the
     /// Media folder, quoted, joined as a short list is said. `paths` are as
