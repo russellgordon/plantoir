@@ -45,6 +45,16 @@ def every_file(folder: Path) -> dict:
     return found
 
 
+def spliced(read: bytes, page: dict) -> bytes:
+    """The bytes a page holds once its splice is applied to the bytes read,
+    as the app applies it (#899 U4d-5f). Fails the test when it does not fit."""
+    start = page["from"]
+    remove = page["remove"]
+    if start < 0 or remove < 0 or start + remove > len(read):
+        raise AssertionError(f"the splice does not fit {len(read)} bytes: {page}")
+    return read[:start] + page["insert"].encode("utf-8") + read[start + remove:]
+
+
 class PreflightReportTests(unittest.TestCase):
 
     @classmethod
@@ -201,7 +211,9 @@ class PreflightReportTests(unittest.TestCase):
             found[page["path"]] = page
         self.assertEqual(sorted(found), sorted(expected))
         for relative, text in expected.items():
-            self.assertEqual(found[relative]["text"], text, relative)
+            read = (course / relative).read_bytes()
+            self.assertEqual(sorted(found[relative]), ["from", "insert", "path", "readSha", "remove"], relative)
+            self.assertEqual(spliced(read, found[relative]), text.encode("utf-8"), relative)
             self.assertEqual(found[relative]["readSha"],
                              hashlib.sha256((course / relative).read_bytes()).hexdigest(), relative)
 
@@ -214,6 +226,93 @@ class PreflightReportTests(unittest.TestCase):
         self.assertEqual(self.report_lines(printed), [])
         for relative, text in expected.items():
             self.assertEqual((course / relative).read_text(encoding="utf-8"), text, relative)
+
+    # -- 3b: every page reaches the app, however long (#899 U4d-5f) ---------
+
+    def a_course_excluding(self, name: str, pages: dict) -> Path:
+        """A course whose settings exclude each shared folder in `pages`
+        (folder name: its index.md text), so preflight notes each one."""
+        course = self.make_course(name, {
+            "course_code": "ICS3U",
+            "section_numbers": [1],
+            "shared_folders": [],
+            "shared_files": [],
+            "per_section_folders": [],
+            "per_section_files": [],
+            "expandable": [],
+            "excluded_items": {"shared": sorted(pages), "per_section": []},
+        })
+        for folder, text in pages.items():
+            self.put(course, f"{folder}/index.md", text)
+        return course
+
+    def written_texts(self, course: Path, folders) -> dict:
+        """What today's writing preflight leaves in each folder's index.md,
+        run on a copy, by path inside the course, as bytes."""
+        copy = self.base / ("written-" + course.parent.name)
+        shutil.copytree(course, copy)
+        with contextlib.redirect_stdout(io.StringIO()):
+            build_site.preflight_the_build_settings(
+                copy, copy / "section1", copy / "course_config.json",
+                build_site.BuildSettings.read_from(copy / "course_config.json"))
+        written = {}
+        for folder in folders:
+            written[f"{folder}/index.md"] = (copy / folder / "index.md").read_bytes()
+        shutil.rmtree(copy)
+        return written
+
+    def assert_every_page_lands(self, course: Path, folders):
+        expected = self.written_texts(course, folders)
+        before = every_file(course)
+        _, printed = self.run_preflight(course, report=True)
+        self.assertEqual(every_file(course), before, "a reporting preflight wrote inside the course")
+        report = self.the_report(printed)
+        self.assertNotIn("more", report, "a page was left out of the line")
+        found = {}
+        for page in report["pages"]:
+            found[page["path"]] = page
+        self.assertEqual(sorted(found), sorted(expected))
+        for relative, written in expected.items():
+            read = (course / relative).read_bytes()
+            self.assertEqual(found[relative]["readSha"], hashlib.sha256(read).hexdigest(), relative)
+            self.assertEqual(spliced(read, found[relative]), written, relative)
+        return report
+
+    def test_a_long_page_and_a_short_page_both_reach_the_app(self):
+        heading = "---\ntitle: Unit overview\n---\n"
+        long_page = heading + ("Lesson notes for the unit. " * 160)[:4055 - len(heading)]
+        self.assertEqual(len(long_page), 4055)
+        course = self.a_course_excluding("long", {"A Unit": long_page, "B Short": "Short.\n"})
+        report = self.assert_every_page_lands(course, ["A Unit", "B Short"])
+        for page in report["pages"]:
+            self.assertLess(len(page["insert"]), 1000, "the splice carries the note, not the page")
+
+    def test_an_accented_page_name_in_both_spellings_is_spliced_in_bytes(self):
+        composed = "\u00c9valuations"
+        decomposed = "Re\u0301visions"
+        course = self.a_course_excluding("accents", {
+            composed: "---\ntitle: \u00c9valuations \u00e9t\u00e9\n---\nCaf\u00e9.\n",
+            decomposed: "---\ntitle: Re\u0301visions\n---\nNo\u0308tes.\n",
+        })
+        report = self.assert_every_page_lands(course, [composed, decomposed])
+        paths = []
+        for page in report["pages"]:
+            paths.append(page["path"])
+        self.assertIn(composed + "/index.md", paths)
+        self.assertIn(decomposed + "/index.md", paths)
+
+    def test_a_note_taken_out_is_a_splice_that_removes_it(self):
+        start, end, body = build_site._get_excluded_note_config()
+        course = self.make_course("removed", {
+            "course_code": "ICS3U", "section_numbers": [1], "shared_folders": ["Tasks"],
+            "shared_files": [], "per_section_folders": [], "per_section_files": [],
+            "expandable": ["Tasks"],
+        })
+        self.put(course, "Tasks/index.md",
+                 "---\ntitle: T\u00e2ches\n---\n" + f"{start}\n{body}\n{end}\n" + "Body. " * 900)
+        report = self.assert_every_page_lands(course, ["Tasks"])
+        self.assertEqual(report["pages"][0]["insert"], "")
+        self.assertGreater(report["pages"][0]["remove"], 0)
 
     # -- 4: nothing to change ------------------------------------------------
 
@@ -254,7 +353,7 @@ class PreflightReportTests(unittest.TestCase):
         pages = []
         for number in range(1, 41):
             pages.append({"path": f"Folder {number}/index.md", "readSha": "a" * 64,
-                          "text": "---\ntitle: A long page\n---\n" + "x" * 300})
+                          "from": 27, "remove": 0, "insert": "> [!NOTE]\n> " + "x" * 300 + "\n\n"})
         report = {"config": {"readSha": "b" * 64, "members": {"expandable": {"before": [], "after": ["Folder 1"]}}},
                   "pages": pages}
         limit = 4000

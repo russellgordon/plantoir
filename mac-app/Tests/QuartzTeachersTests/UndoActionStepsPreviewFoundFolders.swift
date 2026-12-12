@@ -45,7 +45,9 @@ extension UndoActionStepsTests {
                 [
                     "path": "Old Tests/index.md",
                     "readSha": PreviewSettingsStep.sha256Hex(Data(page.utf8)),
-                    "text": page + "\nThis folder is not on the website.\n",
+                    "from": Data(page.utf8).count,
+                    "remove": 0,
+                    "insert": "\nThis folder is not on the website.\n",
                 ],
             ],
         ]

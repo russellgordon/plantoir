@@ -150,10 +150,13 @@ class TheCapHolds(unittest.TestCase):
     def test_a_preflight_report_with_many_long_pages_stays_under_the_cap(self):
         # #899 U4d-5: listsReadByAStep, through the real emitter.
         limit = rule("maxCharacters")
+        self.assertEqual(rule("listsReadByAStep"), {build_site.PREFLIGHT_CHANGES_MARKER: "pages"},
+                         "listsReadByAStep names the preflight's line, and only it")
         for marker, key in rule("listsReadByAStep").items():
-            self.assertEqual(marker, build_site.PREFLIGHT_CHANGES_MARKER)
             pages = made({"template": {"path": "Unit {n} Kinematics/index.md", "readSha": "f" * 64,
-                                       "text": "---\ntitle: Unit {n}\n---\n" + "Lesson notes. " * 40},
+                                       "from": 31, "remove": 0,
+                                       "insert": "<!-- note:start -->\n> Unit {n} " + "is not on the website. " * 12
+                                                 + "\n<!-- note:end -->\n\n"},
                           "count": 200})
             report = {"config": {"readSha": "e" * 64,
                                  "members": {"expandable": {"before": [], "after": ["Unit 1 Kinematics"]}}},

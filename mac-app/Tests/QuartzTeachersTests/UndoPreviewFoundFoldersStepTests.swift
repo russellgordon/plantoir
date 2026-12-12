@@ -120,18 +120,24 @@ final class UndoPreviewFoundFoldersStepTests: XCTestCase {
     /// The pages part of a line: each page given the note at its end.
     func pagesPart() throws -> [[String: Any]] {
         var pages: [[String: Any]] = []
-        let named: [(String, String)] = [
-            ("Old Tests/index.md", UndoPreviewFoundFoldersStepTests.oldTestsPage),
-            ("section1/Drafts/index.md", UndoPreviewFoundFoldersStepTests.draftsPage),
-        ]
-        for (path, text) in named {
-            pages.append([
-                "path": path,
-                "readSha": PreviewSettingsStep.sha256Hex(try bytes(at: path)),
-                "text": text + UndoPreviewFoundFoldersStepTests.note,
-            ])
+        let named: [String] = ["Old Tests/index.md", "section1/Drafts/index.md"]
+        for path in named {
+            pages.append(try noteAtTheEnd(of: path))
         }
         return pages
+    }
+
+    /// One page of a line as the build writes it (#899 U4d-5f): a splice of
+    /// the bytes read, here the note added after the last byte.
+    func noteAtTheEnd(of path: String) throws -> [String: Any] {
+        let read: Data = try bytes(at: path)
+        return [
+            "path": path,
+            "readSha": PreviewSettingsStep.sha256Hex(read),
+            "from": read.count,
+            "remove": 0,
+            "insert": UndoPreviewFoundFoldersStepTests.note,
+        ]
     }
 
     /// One line as `machine_line.text` writes it.
@@ -324,6 +330,84 @@ final class UndoPreviewFoundFoldersStepTests: XCTestCase {
                        "the page the line left out waits for the next preview")
     }
 
+    // MARK: - 4b: every page, however long (#899 U4d-5f)
+
+    func testALongPageAndAShortPageLandInOneStep() throws {
+        let course: Course = try buildCourse()
+        let longPage: String = "---\ntitle: Unit overview\n---\n" + String(repeating: "Lesson notes, caf\u{e9}. ", count: 500)
+        try put(longPage, at: "Old Tests/index.md")
+        XCTAssertGreaterThan(longPage.utf8.count, 10_000)
+
+        XCTAssertTrue(try land(try line(["pages": try pagesPart()]), in: course))
+        XCTAssertEqual(try steps().count, 1, "one step")
+        XCTAssertEqual(try bytes(at: "Old Tests/index.md"), Data((longPage + UndoPreviewFoundFoldersStepTests.note).utf8))
+        XCTAssertEqual(try bytes(at: "section1/Drafts/index.md"),
+                       Data((UndoPreviewFoundFoldersStepTests.draftsPage + UndoPreviewFoundFoldersStepTests.note).utf8))
+    }
+
+    func testASpliceInTheMiddleReplacesOnlyItsBytes() throws {
+        let course: Course = try buildCourse()
+        let page: String = "---\ntitle: R\u{e9}vision\n---\nOLD NOTE\nKept.\n"
+        try put(page, at: "Old Tests/index.md")
+        let from: Int = "---\ntitle: R\u{e9}vision\n---\n".utf8.count
+        let entry: [String: Any] = [
+            "path": "Old Tests/index.md",
+            "readSha": PreviewSettingsStep.sha256Hex(try bytes(at: "Old Tests/index.md")),
+            "from": from, "remove": "OLD NOTE\n".utf8.count, "insert": "Nouvelle note \u{e9}t\u{e9}\n",
+        ]
+
+        XCTAssertTrue(try land(try line(["pages": [entry]]), in: course))
+        XCTAssertEqual(String(decoding: try bytes(at: "Old Tests/index.md"), as: UTF8.self),
+                       "---\ntitle: R\u{e9}vision\n---\nNouvelle note \u{e9}t\u{e9}\nKept.\n")
+    }
+
+    func testManyPagesLandInOneStep() throws {
+        let course: Course = try buildCourse()
+        var entries: [[String: Any]] = []
+        for number in 1...30 {
+            let path: String = "Unit \(number)/index.md"
+            try put("---\ntitle: Unit \(number)\n---\n" + String(repeating: "Notes. ", count: 600), at: path)
+            entries.append(try noteAtTheEnd(of: path))
+        }
+
+        XCTAssertTrue(try land(try line(["pages": entries]), in: course))
+        XCTAssertEqual(try steps().count, 1, "one step")
+        for number in 1...30 {
+            let text: String = String(decoding: try bytes(at: "Unit \(number)/index.md"), as: UTF8.self)
+            XCTAssertTrue(text.hasSuffix(UndoPreviewFoundFoldersStepTests.note), "Unit \(number)")
+        }
+    }
+
+    func testAnAccentedPageNameLandsInBothSpellings() throws {
+        let course: Course = try buildCourse()
+        let composed: String = "\u{c9}valuations/index.md"
+        let decomposed: String = "Re\u{301}visions/index.md"
+        try put("---\ntitle: \u{c9}valuations\n---\n", at: composed)
+        try put("---\ntitle: Re\u{301}visions\n---\n", at: decomposed)
+
+        XCTAssertTrue(try land(try line(["pages": [try noteAtTheEnd(of: composed), try noteAtTheEnd(of: decomposed)]]), in: course))
+        XCTAssertEqual(try steps().count, 1, "one step")
+        XCTAssertEqual(String(decoding: try bytes(at: composed), as: UTF8.self),
+                       "---\ntitle: \u{c9}valuations\n---\n" + UndoPreviewFoundFoldersStepTests.note)
+        XCTAssertEqual(String(decoding: try bytes(at: decomposed), as: UTF8.self),
+                       "---\ntitle: Re\u{301}visions\n---\n" + UndoPreviewFoundFoldersStepTests.note)
+    }
+
+    func testASpliceThatDoesNotFitTheBytesReadMakesNoStepAndWritesNothing() throws {
+        let course: Course = try buildCourse()
+        let settingsBefore: Data = try bytes(at: "course_config.json")
+        var tooFar: [String: Any] = try noteAtTheEnd(of: "Old Tests/index.md")
+        tooFar["from"] = UndoPreviewFoundFoldersStepTests.oldTestsPage.utf8.count - 2
+        tooFar["remove"] = 5
+        let pages: [[String: Any]] = [try noteAtTheEnd(of: "section1/Drafts/index.md"), tooFar]
+
+        XCTAssertFalse(try land(try line(["config": try configPart(), "pages": pages]), in: course))
+        XCTAssertEqual(try steps().count, 0, "no step")
+        XCTAssertEqual(try bytes(at: "course_config.json"), settingsBefore)
+        XCTAssertEqual(try bytes(at: "Old Tests/index.md"), Data(UndoPreviewFoundFoldersStepTests.oldTestsPage.utf8))
+        XCTAssertEqual(try bytes(at: "section1/Drafts/index.md"), Data(UndoPreviewFoundFoldersStepTests.draftsPage.utf8))
+    }
+
     // MARK: - 5: Undo and Redo
 
     func testUndoPutsEverythingBackAndRedoLandsItAgainByteForByte() throws {
@@ -392,7 +476,7 @@ final class UndoPreviewFoundFoldersStepTests: XCTestCase {
         runner.whenPreflightReports = { reported in
             handed.append(reported)
         }
-        let text: String = try line(["pages": [["path": "Old Tests/index.md", "readSha": "a", "text": "x"]]])
+        let text: String = try line(["pages": [["path": "Old Tests/index.md", "readSha": "a", "from": 0, "remove": 0, "insert": "x"]]])
         let middle: String.Index = text.index(text.startIndex, offsetBy: 20)
         runner.receiveOutput("Building ICS3U Section 1\r\n")
         runner.receiveOutput(String(text[text.startIndex..<middle]))
