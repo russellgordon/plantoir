@@ -1199,7 +1199,7 @@ struct SidebarView: View {
     /// when it is not (#1067). The line shown beneath the greyed group.
     /// The rename is asked first, as the course row's own hold reason asks
     /// it (`CourseActivity.structuralHoldReason`).
-    static func whyTheStartOfYearGroupWaits(renaming: Bool, deploying: Bool) -> String? {
+    static func whyTheStartOfYearGroupWaits(renaming: Bool, renamingTheCourse: Bool = false, deploying: Bool) -> String? {
         if renaming {
             return CourseActivity.availableOnceTheFolderIsRenamed
         }
@@ -1207,6 +1207,11 @@ struct SidebarView: View {
             return CourseActivity.availableOnceDeployCompleted
         }
         return nil
+    }
+
+    /// The line under a menu item a rename greys (#899 pm-5).
+    static func renameMenuReason(renamingTheCourse: Bool) -> String {
+        return CourseActivity.availableOnceTheFolderIsRenamed
     }
 
     /// "Get Ready for the Start of the Year…", and its undo while one is
