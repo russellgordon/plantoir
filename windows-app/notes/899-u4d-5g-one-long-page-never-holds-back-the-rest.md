@@ -19,7 +19,7 @@ Built on `origin/issue/899-u4d-10a-a-site-health-repair-is-one-step` (39cee0c18)
   - `test_a_page_too_long_to_carry_never_holds_back_the_pages_after_it`: `AssertionError: Lists differ: [] != ['section1/B/index.md', 'section1/C/index.md', 'section1/D/index.md']`
   - `test_an_entry_that_alone_cannot_fit_goes_to_the_end_of_the_list`: `AssertionError: Lists differ: [] != [{'path': 'Folder 1/index.md', 'readSha': [409 chars]te'}]`
 - Fix b5c5f902f. Head, Python (unittest, scripts/): `test_build_site_preflight_report` (14), `test_machine_line_length`, `test_preflight_exclusions`, `test_sidebar_hiding`, `test_backup_leaves_plantoir_addons`, `test_fetch_obsidian_addons`, `test_katex_assets`, `test_make_undo_traces`: all OK.
-- Head, Swift (the 5f classes, once): see "Swift run" below.
+- Head, Swift, once through `xlock.sh`: `UndoPreviewFoundFoldersStepTests`, `UndoActionStepsTests`, `UndoWriterScanTests`, `FileFormatsContractTests`, `MachineLineLengthReaderTests`, `ObsidianFigureAddOnsTests`, `UndoFigureAddOnsStepTests`: 105 of 105 passed.
 - `contracts/undo-traces.json`: not regenerated, unchanged; no trace changed (`test_make_undo_traces` OK).
 
 ## Must-fail lines
