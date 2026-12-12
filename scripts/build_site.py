@@ -5464,9 +5464,14 @@ def _report_sentinel_note(file_path: Path, course_dir: Path, start: str, end: st
     """What `_apply_sentinel_note` (a body given) or `_remove_sentinel_note`
     (body None) would write to `file_path`, added to `report["pages"]`
     instead of written (#899 U4d-4): the page's path inside the course, the
-    SHA-256 of the bytes read and the full text. Nothing to change, nothing
-    added. A page that cannot be read is skipped with the same line the
-    writing version prints."""
+    SHA-256 of the bytes read, and a splice of those bytes (#899 U4d-5f):
+    `from` (a UTF-8 byte offset), `remove` (a byte count) and `insert` (the
+    text put there), which the app applies to the very bytes it compared.
+    The splice is the one change between the bytes read and the bytes the
+    writing version leaves, so it carries the note, not the page, and a
+    long page fits the machine line. Nothing to change, nothing added. A
+    page that cannot be read is skipped with the same line the writing
+    version prints."""
     if not file_path.exists():
         return
     try:
@@ -5481,11 +5486,40 @@ def _report_sentinel_note(file_path: Path, course_dir: Path, start: str, end: st
         new_text = _text_without_sentinel_note(text, start, end)
     if new_text is None:
         return
-    report.setdefault("pages", []).append({
+    entry = {
         "path": file_path.relative_to(course_dir).as_posix(),
         "readSha": hashlib.sha256(data).hexdigest(),
-        "text": new_text,
-    })
+    }
+    entry.update(_splice_between(data, new_text.encode("utf-8")))
+    report.setdefault("pages", []).append(entry)
+
+
+def _splice_between(read: bytes, written: bytes) -> dict:
+    """The one splice that turns `read` into `written` (#899 U4d-5f): the
+    bytes they share at the start and at the end are kept, and what lies
+    between is replaced. Offsets are in bytes, moved back to a character's
+    first byte, so `insert` is whole UTF-8 text."""
+    shortest = min(len(read), len(written))
+    start = 0
+    while start < shortest and read[start] == written[start]:
+        start += 1
+    # Back to the first byte of a character (UTF-8 continuation bytes are 10xxxxxx).
+    while start > 0 and start < len(read) and (read[start] & 0xC0) == 0x80:
+        start -= 1
+    while start > 0 and start < len(written) and (written[start] & 0xC0) == 0x80:
+        start -= 1
+    end = 0
+    while (end < len(read) - start and end < len(written) - start
+           and read[len(read) - 1 - end] == written[len(written) - 1 - end]):
+        end += 1
+    # Forward to a character's first byte, so the kept end starts on one.
+    while end > 0 and (read[len(read) - end] & 0xC0) == 0x80:
+        end -= 1
+    return {
+        "from": start,
+        "remove": len(read) - start - end,
+        "insert": written[start:len(written) - end].decode("utf-8"),
+    }
 
 
 def _strip_sentinels(text: str, start: str, end: str) -> str:
@@ -8373,10 +8407,11 @@ def preflight_the_build_settings(course_dir: Path, section_dir: Path, config_pat
     its write would have produced, and prints one line,
     `PLANTOIR_PREFLIGHT_CHANGES: <json>`, a machine line the console never
     shows, naming every change it would have made, for the app to make as
-    one step of its own (row 5). Its pages list is shortened as
-    `machineLineLength` says (`machine_line.listed`: the first pages that
-    fit, with `count` and `more`); a page left out still lacks its note at
-    the next preview, which reports it again. No change, no line. Without it every run is as before (Windows and a deploy's build
+    one step of its own (row 5). Each page is a splice of the bytes read
+    (U4d-5f), so a long page costs no more than its note. Its pages list is
+    shortened as `machineLineLength` says (`machine_line.listed`: the first
+    pages that fit, with `count` and `more`); a page left out still lacks
+    its note at the next preview, which reports it again. No change, no line. Without it every run is as before (Windows and a deploy's build
     never pass it)."""
     report = {} if report_changes else None
     after = _preflight(course_dir, section_dir, config_path, settings.file_bytes, 0, report)

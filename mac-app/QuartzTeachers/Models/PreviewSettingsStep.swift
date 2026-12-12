@@ -11,13 +11,16 @@ import Foundation
 /// `file-formats.json` → `buildKeepsHidden.rule`): each settings member it
 /// would have changed, before and after, with the SHA-256 of the settings'
 /// bytes it read, and each folder note's page, by path inside the course,
-/// with the SHA-256 of the bytes it read and the full text it would have
-/// written. The app lands that here, through the door: each member an
+/// with the SHA-256 of the bytes it read and a splice of those bytes
+/// (`from`, `remove`, `insert`; U4d-5f), so a long page costs the line only
+/// its note. The app lands that here, through the door: each member an
 /// `editJSON` (`CourseConfiguration.planRecordOnDisk`), each page a write
-/// planned from its bytes, all compared with the line's `readSha` on the
-/// very bytes the plan is built from. A file whose bytes differ, or that
-/// cannot be read, makes no step and nothing is written: the next preview
-/// reports it again. A deploy's build never passes the flag (For #1071).
+/// planned from its bytes with the splice applied to them, all compared
+/// with the line's `readSha` on the very bytes the plan is built from. A
+/// file whose bytes differ, or that cannot be read, or a splice that does
+/// not fit the bytes read, makes no step and nothing is written: the next
+/// preview reports it again. The note rule stays in Python alone. A
+/// deploy's build never passes the flag (For #1071).
 enum PreviewSettingsStep {
 
     // MARK: - Stored properties
@@ -42,18 +45,44 @@ enum PreviewSettingsStep {
 
     // MARK: - Nested types
 
-    /// One settings member the build would have changed.
+    /// One settings member the build would have changed. The line also
+    /// carries each member's `before` (or `absentBefore`); a matching
+    /// `readSha` already proves those, so they are not read here.
     struct MemberChange {
+
+        // MARK: - Stored properties
+
         let key: String
         let after: Any
-        let absentBefore: Bool
     }
 
-    /// One folder note's page the build would have written.
+    /// One folder note's page the build would have written, as a splice of
+    /// the bytes it read: `remove` bytes at byte offset `from` replaced by
+    /// `insert`.
     struct Page {
+
+        // MARK: - Stored properties
+
         let path: String
         let readSha: String
-        let text: String
+        let from: Int
+        let remove: Int
+        let insert: String
+
+        // MARK: - Functions
+
+        /// `read` with the splice applied, or nil when the splice does not
+        /// fit those bytes (then nothing lands).
+        func spliced(into read: Data) -> Data? {
+            if from < 0 || remove < 0 || from > read.count || remove > read.count - from {
+                return nil
+            }
+            var result: Data = Data()
+            result.append(read.subdata(in: 0..<from))
+            result.append(Data(insert.utf8))
+            result.append(read.subdata(in: (from + remove)..<read.count))
+            return result
+        }
     }
 
     /// What one line carries. A shortened line (`count`, `more`) carries
@@ -110,8 +139,7 @@ enum PreviewSettingsStep {
                       let after = change["after"] else {
                     return nil
                 }
-                let absentBefore: Bool = (change["absentBefore"] as? Bool) == true
-                report.members.append(MemberChange(key: key, after: after, absentBefore: absentBefore))
+                report.members.append(MemberChange(key: key, after: after))
             }
         }
         if let pages = object["pages"] {
@@ -122,14 +150,31 @@ enum PreviewSettingsStep {
                 guard let page = entry as? [String: Any],
                       let path = page["path"] as? String,
                       let readSha = page["readSha"] as? String,
-                      let text = page["text"] as? String,
+                      let from = wholeNumber(page["from"]),
+                      let remove = wholeNumber(page["remove"]),
+                      let insert = page["insert"] as? String,
                       isAFolderNoteInsideTheCourse(path) else {
                     return nil
                 }
-                report.pages.append(Page(path: path, readSha: readSha, text: text))
+                report.pages.append(Page(path: path, readSha: readSha, from: from, remove: remove, insert: insert))
             }
         }
         return report
+    }
+
+    /// A JSON number that is a whole number (`from`, `remove`), else nil.
+    static func wholeNumber(_ value: Any?) -> Int? {
+        guard let number = value as? NSNumber else {
+            return nil
+        }
+        if CFGetTypeID(number) == CFBooleanGetTypeID() {
+            return nil
+        }
+        let whole: Int = number.intValue
+        if Double(whole) != number.doubleValue {
+            return nil
+        }
+        return whole
     }
 
     /// A page path as the build names a folder note: relative, `/`
@@ -163,14 +208,15 @@ enum PreviewSettingsStep {
             return false
         }
         // Every file read once, and compared on those very bytes.
-        var pageReads: [(url: URL, read: Data, page: Page)] = []
+        var pageReads: [(url: URL, read: Data, planned: Data)] = []
         for page in report.pages {
             // Named through `UndoPlacePath` only, so the name keeps its bytes.
             let url: URL = UndoPlacePath.url(root: course.directoryURL, relative: page.path)
-            guard let read = try? Data(contentsOf: url), sha256Hex(read) == page.readSha else {
+            guard let read = try? Data(contentsOf: url), sha256Hex(read) == page.readSha,
+                  let planned = page.spliced(into: read) else {
                 return false
             }
-            pageReads.append((url: url, read: read, page: page))
+            pageReads.append((url: url, read: read, planned: planned))
         }
         var settingsRead: Data?
         if !report.members.isEmpty {
@@ -200,7 +246,7 @@ enum PreviewSettingsStep {
                 )
             }
             for pageRead in pageReads {
-                step.write(Data(pageRead.page.text.utf8), to: pageRead.url, plannedFrom: pageRead.read)
+                step.write(pageRead.planned, to: pageRead.url, plannedFrom: pageRead.read)
             }
             try step.make()
         } catch {
