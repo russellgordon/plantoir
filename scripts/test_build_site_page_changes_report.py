@@ -336,7 +336,6 @@ class BuildPageChangesReportTests(unittest.TestCase):
         reported = self.make_course("said-reported", UNQUOTED_FRONT_PAGE)
         printed_written = self.build(written, flagged=False)
         printed_reported = self.build(reported, flagged=True)
-        self.assertIn("pagesDatedByTheBuild", json.dumps(contracts.section("shared-rules", "pagesDatedByTheBuild")))
         prefix = contracts.section("shared-rules", "pagesDatedByTheBuild", "marker", "prefix")
         dated_written = []
         for line in printed_written.splitlines():

@@ -4711,7 +4711,8 @@ def _replace_the_page_safely(source: Path, original: str, rewritten: str,
 
 
 def _write_date_into_the_teachers_page(source: Path, is_section_page: bool,
-                                       section_number: int, value) -> str | None:
+                                       section_number: int, value,
+                                       page_changes: dict | None = None) -> str | None:
     """
     Writes a class's date into the teacher's own page — only when the build
     would otherwise read a different one, so a build whose dates are already
@@ -4736,10 +4737,22 @@ def _write_date_into_the_teachers_page(source: Path, is_section_page: bool,
     "locked" when the date is wrong but the page is locked or read-only (not
     written — the build names it), or None when nothing was written for any
     other reason.
+
+    `page_changes` (a preview the app starts, #899 U4d-5b1): the build's
+    report. The page is read as the build leaves it so far (an earlier
+    pass's text, else the disk), every check is made as below, and the
+    rewrite is recorded in the report instead of written; "written" still
+    means the build gives the page this date.
     """
     try:
-        with open(source, "r", encoding="utf-8", newline="") as handle:
-            text = handle.read()
+        if page_changes is None:
+            with open(source, "r", encoding="utf-8", newline="") as handle:
+                text = handle.read()
+        else:
+            leaves = _text_this_build_leaves(page_changes, _vault_course_folder[0], source)
+            if leaves is None:
+                return None
+            first_read, text = leaves
     except Exception:
         return None
     if text.startswith("\ufeff"):
@@ -4782,6 +4795,10 @@ def _write_date_into_the_teachers_page(source: Path, is_section_page: bool,
                 (name in before.metadata) != (name in after.metadata):
             return None
 
+    if page_changes is not None:
+        if not _record_page_change(page_changes, _vault_course_folder[0], source, first_read, rewritten):
+            return None
+        return "written"
     if not _replace_the_page_safely(source, text, rewritten):
         return None
     return "written"
@@ -4909,7 +4926,9 @@ def _front_page_title_quoted(raw: str) -> str | None:
     return rewritten
 
 
-def _quote_the_front_page_title(section_index: Path, copy: Path, frozen_course: bool) -> str | None:
+def _quote_the_front_page_title(section_index: Path, copy: Path, frozen_course: bool,
+                                page_changes: dict | None = None,
+                                course_dir: Path | None = None) -> str | None:
     """
     Quotes the front page's title (#584) in the BUILD'S copy, always, so the
     site has its front page, and in the teacher's own page when it may be
@@ -4924,6 +4943,13 @@ def _quote_the_front_page_title(section_index: Path, copy: Path, frozen_course: 
     read, or the host would not let it be replaced (Finder's Locked, which the
     container cannot see; a file held open on Windows) — and the next build
     tries again; or None when there was nothing to put right.
+
+    `page_changes` (a preview the app starts, #899 U4d-5b1): the build's
+    report, with `course_dir`. The copy is quoted as below and every check
+    is made the same way, but the teacher's page is recorded in the report
+    as quoted instead of rewritten, starting from the text the build leaves
+    there so far; "written" still means the build quotes the page. A page
+    that changed since the copy was made is "not written", as below.
     """
     try:
         with open(copy, "r", encoding="utf-8", newline="") as handle:
@@ -4948,6 +4974,25 @@ def _quote_the_front_page_title(section_index: Path, copy: Path, frozen_course: 
         return "locked"
     # The copy holds what `shutil.copy2` read from the teacher's page, so
     # `raw` is that page's text: a save that landed since is kept.
+    if page_changes is not None:
+        try:
+            leaves = _text_this_build_leaves(page_changes, course_dir, section_index)
+        except Exception:
+            return "not written"
+        if leaves is None:
+            return "not written"
+        first_read, text = leaves
+        if text != raw:
+            # An earlier pass's text (or a save since the copy): quote what
+            # the build leaves, by the same rule, or leave it.
+            if _changed_page_place(course_dir, section_index) not in page_changes.get("pending", {}):
+                return "not written"
+            quoted = _front_page_title_quoted(text)
+            if quoted is None:
+                return "not written"
+        if not _record_page_change(page_changes, course_dir, section_index, first_read, quoted):
+            return "not written"
+        return "written"
     if not _replace_the_page_safely(section_index, raw, quoted, suffix=".plantoir-quoting"):
         return "not written"
     return "written"
@@ -5008,14 +5053,16 @@ def announce_front_page_title_quoted(outcome: str | None, course: str, section_n
 
 def copy_the_section_front_page(course_dir: Path, section_dir: Path, content_root: Path, config,
                                 section_number: int, show_marker, course_code: str,
-                                frozen_course: bool) -> bool:
+                                frozen_course: bool, page_changes: dict | None = None) -> bool:
     """
     Copies the section's front page into the build and prepares it: the title
     repair above (#584), its settings read (#246), the landing title, and its
     links to section pages. Returns whether there was a front page to copy.
     Factored out of `build_section_site` so the test drives exactly what the
     build runs; `forget_vault_sources(course_dir)` must already have been
-    called, since the repair asks where the page lives.
+    called, since the repair asks where the page lives. `page_changes`: the
+    build's report under `--report-preflight-changes` (#899 U4d-5b1), into
+    which the title repair records the teacher's page instead of writing it.
     """
     section_index = section_dir / "index.md"
     if not section_index.exists():
@@ -5024,7 +5071,8 @@ def copy_the_section_front_page(course_dir: Path, section_dir: Path, content_roo
     dest = content_root / "index.md"
     shutil.copy2(section_index, dest)
     remember_vault_source(dest, section_index, is_section_page=True)
-    outcome = _quote_the_front_page_title(section_index, dest, frozen_course)
+    outcome = _quote_the_front_page_title(section_index, dest, frozen_course,
+                                          page_changes=page_changes, course_dir=course_dir)
     announce_front_page_title_quoted(outcome, course_code, section_number,
                                      _name_in_the_course(section_index))
     process_frontmatter(dest, section_number)
@@ -5088,7 +5136,8 @@ def copy_the_per_section_folders(section_dir: Path, content_root: Path, per_sect
 
 
 def _date_pages_from_their_classes(content_root: Path, section_number: int = 1,
-                                   write_back: bool = True) -> dict:
+                                   write_back: bool = True,
+                                   page_changes: dict | None = None) -> dict:
     """
     Give the section's front page, and every page a visible class brings, the
     date of their class (GitHub #275 and #276). Runs on EVERY build and
@@ -5123,6 +5172,11 @@ def _date_pages_from_their_classes(content_root: Path, section_number: int = 1,
                           two names for the same file (a hard link), and so
                           are never written; a symbolic link is written
                           through, #1055}.
+
+    `page_changes` (a preview the app starts, #899 U4d-5b1): the build's
+    report. Each teacher's page is dated in the report instead of on disk,
+    starting from the text the build leaves there so far, and is listed in
+    "rewritten" exactly as a written one, so what is said stays as today.
     """
     all_pages, pages_by_stem, pages_by_rel = _read_pages_for_linking(content_root)
 
@@ -5168,7 +5222,8 @@ def _date_pages_from_their_classes(content_root: Path, section_number: int = 1,
         source = _vault_sources.get(fp)
         if write_back and source is not None:
             source_path, is_section_page = source
-            outcome = _write_date_into_the_teachers_page(source_path, is_section_page, section_number, value)
+            outcome = _write_date_into_the_teachers_page(source_path, is_section_page, section_number, value,
+                                                         page_changes=page_changes)
             if outcome == "written":
                 result["rewritten"].append(_name_in_the_course(source_path))
             elif outcome == "linked":
@@ -5486,12 +5541,90 @@ def _report_sentinel_note(file_path: Path, course_dir: Path, start: str, end: st
         new_text = _text_without_sentinel_note(text, start, end)
     if new_text is None:
         return
-    entry = {
-        "path": file_path.relative_to(course_dir).as_posix(),
-        "readSha": hashlib.sha256(data).hexdigest(),
-    }
-    entry.update(_splice_between(data, new_text.encode("utf-8")))
-    report.setdefault("pages", []).append(entry)
+    _record_page_change(report, course_dir, file_path, data, new_text)
+
+
+# === #899 U4d-5b1: one report of every page a flagged build would change =====
+# The preflight's notes, the front page's title quotes and the date pass all
+# record into `report["pending"]`: by the page's path inside the course, the
+# bytes FIRST read and the text the build leaves there so far. A later pass
+# starts from that text, so a page two passes change is one entry, and its
+# splice is worked out once, at print time, from the bytes first read to the
+# text all of them leave (`print_the_build_changes`).
+
+def _changed_page_place(course_dir: Path, page: Path) -> str | None:
+    """The page's path inside the course with `/`, or None when it is not a
+    plain path inside it (never one starting `/` or holding `..`)."""
+    try:
+        relative = Path(page).relative_to(course_dir).as_posix()
+    except ValueError:
+        return None
+    if relative.startswith("/") or ".." in relative.split("/") or relative in ("", "."):
+        return None
+    return relative
+
+
+def _text_this_build_leaves(report: dict, course_dir: Path, page: Path):
+    """(bytes first read, text the build leaves at `page` so far): an earlier
+    pass's pending text when there is one, else the page read from disk
+    exactly (UTF-8, line endings kept). None when the page is not a plain
+    path inside the course. Raises as reading the page does."""
+    place = _changed_page_place(course_dir, page)
+    if place is None:
+        return None
+    pending = report.get("pending", {})
+    if place in pending:
+        return pending[place]["read"], pending[place]["text"]
+    data = Path(page).read_bytes()
+    return data, data.decode("utf-8")
+
+
+def _record_page_change(report: dict, course_dir: Path, page: Path, data: bytes, text: str) -> bool:
+    """Records that the build leaves `text` at `page`, first read as `data`.
+    The bytes first read are kept from the first record; the page keeps its
+    first-seen place in the list. False when the page is not a plain path
+    inside the course (nothing recorded)."""
+    place = _changed_page_place(course_dir, page)
+    if place is None:
+        return False
+    pending = report.setdefault("pending", {})
+    if place in pending:
+        pending[place]["text"] = text
+    else:
+        pending[place] = {"read": data, "text": text}
+    return True
+
+
+def _pages_the_build_changes(report: dict) -> list:
+    """Each pending page whose text differs from the bytes first read, in
+    first-seen order, in the preflight's page form: `path`, `readSha` and the
+    one splice from the bytes read to the text the build leaves."""
+    pages = []
+    for place, change in report.get("pending", {}).items():
+        written = change["text"].encode("utf-8")
+        if written == change["read"]:
+            continue
+        entry = {"path": place, "readSha": hashlib.sha256(change["read"]).hexdigest()}
+        entry.update(_splice_between(change["read"], written))
+        pages.append(entry)
+    return pages
+
+
+def print_the_build_changes(report: dict, printer=print) -> None:
+    """Prints the one `PLANTOIR_PREFLIGHT_CHANGES:` line for a section build
+    that reports instead of writing (#899 U4d-4, U4d-5b1): the settings it
+    would have written and every page it would have changed, the preflight's
+    notes, the front page's title quotes and the dates together. Nothing to
+    change, no line."""
+    finished = {}
+    if "config" in report:
+        finished["config"] = report["config"]
+    pages = _pages_the_build_changes(report)
+    if pages:
+        finished["pages"] = pages
+    if not finished:
+        return
+    printer(preflight_changes_line(finished))
 
 
 def _splice_between(read: bytes, written: bytes) -> dict:
@@ -8414,11 +8547,22 @@ def preflight_the_build_settings(course_dir: Path, section_dir: Path, config_pat
     its note at the next preview, which reports it again. A page that could
     not fit even alone is listed last, so it never holds back the pages after
     it (U4d-5g). No change, no line. Without it every run is as before (Windows and a deploy's build
-    never pass it)."""
-    report = {} if report_changes else None
+    never pass it).
+
+    `report_changes` may instead be the build's own report (a dict, #899
+    U4d-5b1): the preflight then fills it and prints nothing, and the build
+    prints the one line once, after its date pass, with the dates and the
+    front page's title quotes in it (`print_the_build_changes`)."""
+    handed_a_report = isinstance(report_changes, dict)
+    if handed_a_report:
+        report = report_changes
+    elif report_changes:
+        report = {}
+    else:
+        report = None
     after = _preflight(course_dir, section_dir, config_path, settings.file_bytes, 0, report)
-    if report:
-        print(preflight_changes_line(report))
+    if report is not None and not handed_a_report:
+        print_the_build_changes(report)
     if after is None:
         return settings
     return after
@@ -10997,7 +11141,11 @@ def build_section_site(
             how_i_teach_dropped_places.append(how_i_teach.place_in_the_course(str(name), section_name))
 
     print("\n🔎 Preflight: discovering new shared and per-section items...")
-    build_settings = preflight_the_build_settings(course_dir, section_dir, config_file, build_settings, report_changes=report_preflight_changes)
+    # One report for the whole section build (#899 U4d-5b1): the preflight's
+    # settings and notes, the front page's title quotes and the dates, printed
+    # once after the date pass.
+    page_changes = {} if report_preflight_changes else None
+    build_settings = preflight_the_build_settings(course_dir, section_dir, config_file, build_settings, report_changes=page_changes)
     config = build_settings.config
     # ========================================================================
 
@@ -11181,7 +11329,7 @@ def build_section_site(
     # title, #584) but never rewrites its files.
     frozen_course = build_settings.is_frozen()
     copy_the_section_front_page(course_dir, section_dir, content_root, config, section_number,
-                                show_marker, course_code, frozen_course)
+                                show_marker, course_code, frozen_course, page_changes=page_changes)
 
     # Copy shared folders
     print(f"\n📥 Copying shared folders into {content_root}...")
@@ -11414,7 +11562,8 @@ def build_section_site(
     # A course kept for reference is last year's, frozen on purpose: its site
     # copy is dated the same way, but its files are never rewritten
     # (`frozen_course`, worked out once before the front page was copied).
-    dating = _date_pages_from_their_classes(content_root, section_number, write_back=not frozen_course)
+    dating = _date_pages_from_their_classes(content_root, section_number, write_back=not frozen_course,
+                                            page_changes=page_changes)
     # Not said of a front page hidden because its settings could not be read
     # (#246): only the build's hidden copy was dated, and the teacher's page
     # cannot be, so the sentence would describe a page nobody will see.
@@ -11422,6 +11571,10 @@ def build_section_site(
         print(f"📆 The front page now carries the date of the class it shows ({dating['front_page']}).")
     print(f"📆 Dated {dating['site_pages']} page(s) from the first class that links to them.")
     announce_dated_pages(dating, course_code, section_number)
+    # A preview the app starts wrote none of it: the one line naming every
+    # change, for the app to make as one step (#899 U4d-5b1).
+    if page_changes is not None:
+        print_the_build_changes(page_changes)
     # ===========================================================================
 
     # === #379: the links checklist ==============================================

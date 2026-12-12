@@ -1,0 +1,52 @@
+[
+  {
+    "row": 1,
+    "file": "scripts/build_site.py",
+    "find": "    if page_changes is not None:\n        if not _record_page_change(page_changes, _vault_course_folder[0], source, first_read, rewritten):\n            return None\n        return \"written\"\n",
+    "replace": "    if page_changes is not None:\n        if not _replace_the_page_safely(source, text, rewritten):\n            return None\n        return \"written\"\n",
+    "classes": [
+      "scripts/test_build_site_page_changes_report.py"
+    ],
+    "mustFail": "test_a_front_page_whose_date_differs_is_reported_not_written"
+  },
+  {
+    "row": 2,
+    "file": "scripts/build_site.py",
+    "find": "    if place in pending:\n        return pending[place][\"read\"], pending[place][\"text\"]\n",
+    "replace": "    if False:\n        return pending[place][\"read\"], pending[place][\"text\"]\n",
+    "classes": [
+      "scripts/test_build_site_page_changes_report.py"
+    ],
+    "mustFail": "test_a_front_page_quoted_and_dated_is_one_entry"
+  },
+  {
+    "row": 3,
+    "file": "scripts/build_site.py",
+    "find": "    if report is not None and not handed_a_report:\n        print_the_build_changes(report)\n",
+    "replace": "    if report is not None:\n        print_the_build_changes(report)\n",
+    "classes": [
+      "scripts/test_build_site_page_changes_report.py"
+    ],
+    "mustFail": "test_the_preflight_handed_a_report_prints_nothing_itself"
+  },
+  {
+    "row": 4,
+    "file": "scripts/build_site.py",
+    "find": "    if frozen_course:\n        return \"reference\"\n",
+    "replace": "    if frozen_course and page_changes is None:\n        return \"reference\"\n",
+    "classes": [
+      "scripts/test_build_site_page_changes_report.py"
+    ],
+    "mustFail": "test_a_course_kept_for_reference_reports_nothing"
+  },
+  {
+    "row": 5,
+    "file": "scripts/build_site.py",
+    "find": "        alone[\"count\"] = len(pages)\n        alone[\"more\"] = len(pages) - 1\n",
+    "replace": "",
+    "classes": [
+      "scripts/test_build_site_preflight_report.py"
+    ],
+    "mustFail": "test_an_entry_that_fits_only_without_count_and_more_goes_to_the_end"
+  }
+]
