@@ -9755,6 +9755,7 @@
       "publishButton": "Publish {count} {pages}",
       "publishNothingTicked": "Publish",
       "notNow": "Not Now",
+      "wheel": "Saving a copy",
       "deployUnderWay": "{course} is being deployed just now. Try again when that has finished.",
       "needsAPreviewFirst": "Pages in {course} have changed since Section {section} was last previewed or deployed. Preview it again, and this list will be up to date.",
       "nothingLeftToPublish": "Those pages have all been published or removed since the website was made.",

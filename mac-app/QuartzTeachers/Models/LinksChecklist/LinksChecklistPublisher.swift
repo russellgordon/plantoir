@@ -83,6 +83,15 @@ enum LinksChecklistPublisher {
         case refused(String)
     }
 
+    // MARK: - Stored properties
+
+    /// Saves the safety copy Publish makes before it changes any page
+    /// (#912 pm-8): the Section menu's copy, through the backup door. A test
+    /// replaces it to refuse or hold the copy.
+    static var copyMaker: @MainActor (Course, URL, BackupOccasion) async throws -> URL = { course, coursesDirectoryURL, occasion in
+        return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
+    }
+
     // MARK: - Functions
 
     /// A page's place in the course folder without `.md` — the name the offer
@@ -466,7 +475,7 @@ enum LinksChecklistPublisher {
         sectionNumber: Int,
         workspaceURL: URL,
         shownComingWith: Set<String>
-    ) -> Result {
+    ) async -> Result {
         // A Rename folder holding the course is asked first (#1065).
         if CourseActivity.courseIsRenamingAFolder(folderPath: workspaceURL.path, courseCode: course.code) {
             return .refused(CourseActivity.folderRenameIsUnderWay(course: course.displayCode))

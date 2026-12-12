@@ -1,0 +1,262 @@
+import XCTest
+@testable import QuartzTeachers
+
+/// #912 pm-8: Publish on the links checklist saves a safety copy of the
+/// course first, as the Section menu's changes do, and changes no page until
+/// that copy is saved. A copy that cannot be saved leaves everything as it
+/// was and says "Nothing was changed: " with the copy's own sentence.
+@MainActor
+final class LinksChecklistSafetyCopyTests: XCTestCase {
+
+    // MARK: - Types
+
+    /// A failure that is not the store's, with words a teacher must never read.
+    struct SystemFailure: LocalizedError {
+
+        // MARK: - Computed properties
+
+        var errorDescription: String? {
+            return "RAW-SYSTEM-WORDS errno 28"
+        }
+    }
+
+    /// One laid-out press: the fixture, the pages and the offer.
+    struct Press {
+
+        // MARK: - Stored properties
+
+        let made: AssistFixture.Made
+        let urls: [String: URL]
+        let offer: LinksChecklistOffer
+        let ticked: Set<String>
+        let undoList: URL
+        let trailFolder: URL
+    }
+
+    // MARK: - Stored properties
+
+    var previousCopyMaker: (@MainActor (Course, URL, BackupOccasion) async throws -> URL)?
+    var previousList: URL?
+    var previousStore: ProblemReportStore?
+
+    // MARK: - Functions
+
+    override func setUp() async throws {
+        previousCopyMaker = LinksChecklistPublisher.copyMaker
+        previousList = UndoJournalLocation.folderOverride
+        previousStore = ActivityTrail.store
+    }
+
+    override func tearDown() async throws {
+        if let previousCopyMaker {
+            LinksChecklistPublisher.copyMaker = previousCopyMaker
+        }
+        UndoJournalLocation.folderOverride = previousList
+        if let previousStore {
+            ActivityTrail.store = previousStore
+        }
+    }
+
+    /// Lays out contract case iv-a, with the Undo list and the trail in
+    /// folders of their own.
+    func lay() throws -> Press {
+        let testCase: [String: Any] = try LinksChecklistTests.publishCase("iv-a.")
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        let undoList: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("pm8-undo-\(UUID().uuidString)", isDirectory: true)
+        let trailFolder: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("pm8-trail-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: made.root)
+            try? FileManager.default.removeItem(at: undoList)
+            try? FileManager.default.removeItem(at: trailFolder)
+        }
+        UndoJournalLocation.folderOverride = undoList
+        ActivityTrail.store = ProblemReportStore(folderURL: trailFolder)
+        let urls: [String: URL] = try LinksChecklistTests.layOut(testCase, made: made)
+        let offer: LinksChecklistOffer = try LinksChecklistTests.offer(
+            from: try XCTUnwrap(testCase["offer"] as? [[String: Any]])
+        )
+        var ticked: Set<String> = []
+        for place in testCase["tick"] as? [String] ?? [] {
+            ticked.insert(place)
+        }
+        return Press(made: made, urls: urls, offer: offer, ticked: ticked, undoList: undoList, trailFolder: trailFolder)
+    }
+
+    /// Every page of the course, byte for byte, by its path inside the
+    /// course (hidden folders, such as the answered record's, left out).
+    func sectionBytes(_ press: Press) -> [String: Data] {
+        var bytes: [String: Data] = [:]
+        let root: URL = press.made.course.directoryURL.resolvingSymlinksInPath()
+        guard let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil) else {
+            return bytes
+        }
+        for case let url as URL in walker {
+            let path: String = url.resolvingSymlinksInPath().path
+            if !path.hasPrefix(root.path) || !path.hasSuffix(".md") {
+                continue
+            }
+            let relative: String = String(path.dropFirst(root.path.count))
+            if relative.contains("/.") {
+                continue
+            }
+            if let data = try? Data(contentsOf: url) {
+                bytes[relative] = data
+            }
+        }
+        XCTAssertTrue(bytes.count > 2, "the course's pages were not found: \(bytes.keys.sorted())")
+        return bytes
+    }
+
+    func stepsOnTheList(_ press: Press) throws -> Int {
+        if !FileManager.default.fileExists(atPath: press.undoList.path) {
+            return 0
+        }
+        return try UndoJournal(folderURL: press.undoList).read().records.count
+    }
+
+    func press(_ press: Press) async -> LinksChecklistPublisher.Result {
+        return await LinksChecklistPublisher.publish(
+            offer: press.offer, ticked: press.ticked, course: press.made.course, sectionNumber: 1,
+            workspaceURL: press.made.root, shownComingWith: []
+        )
+    }
+
+    /// Checks that a refused press wrote nothing: no page, no answered
+    /// record, no Undo step.
+    func checkNothingWasWritten(_ press: Press, before: [String: Data]) throws {
+        XCTAssertEqual(sectionBytes(press), before, "a page changed although the copy was not saved")
+        XCTAssertNil(
+            LinksChecklistAnswered.read(courseDirectory: press.made.course.directoryURL, section: 1),
+            "the answer was recorded although the copy was not saved"
+        )
+        XCTAssertEqual(try stepsOnTheList(press), 0, "an Undo step was written although the copy was not saved")
+    }
+
+    // MARK: - Tests
+
+    /// 1. The store refuses the copy for a reason it names: its own sentence.
+    func testACopyTheStoreRefusesChangesNothingAndSaysTheStoresSentence() async throws {
+        let laid: Press = try lay()
+        let before: [String: Data] = sectionBytes(laid)
+        let problem: SharedMediaStore.Problem = .mediaUnreadable("Media/graph.png")
+        LinksChecklistPublisher.copyMaker = { _, _, _ in
+            throw problem
+        }
+        let result: LinksChecklistPublisher.Result = await press(laid)
+        let storeSentence: String = try XCTUnwrap(problem.errorDescription)
+        XCTAssertEqual(result, .refused("Nothing was changed: " + storeSentence))
+        try checkNothingWasWritten(laid, before: before)
+    }
+
+    /// 2. Any other failure: the store's plain could-not-save sentence,
+    /// never the system's words.
+    func testACopyThatFailsOtherwiseSaysCouldNotSaveAndNeverTheSystemsWords() async throws {
+        let laid: Press = try lay()
+        let before: [String: Data] = sectionBytes(laid)
+        LinksChecklistPublisher.copyMaker = { _, _, _ in
+            throw SystemFailure()
+        }
+        let result: LinksChecklistPublisher.Result = await press(laid)
+        XCTAssertEqual(result, .refused("Nothing was changed: " + SharedMediaWording.couldNotSave))
+        if case .refused(let sentence) = result {
+            XCTAssertFalse(sentence.contains("RAW-SYSTEM-WORDS"), sentence)
+        }
+        try checkNothingWasWritten(laid, before: before)
+    }
+
+    /// 3. A good press saves the Section menu's copy before any page changes,
+    /// and the trail says so in the Section menu's words.
+    func testAGoodPublishSavesTheSectionMenusCopyBeforeAnyPage() async throws {
+        let laid: Press = try lay()
+        let result: LinksChecklistPublisher.Result = await press(laid)
+        guard case .published = result else {
+            return XCTFail("Publish did not publish: \(result)")
+        }
+        let backupsFolder: URL = laid.made.root
+            .appendingPathComponent("courses/_backups")
+            .appendingPathComponent(laid.made.course.code)
+        let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: backupsFolder.path)) ?? []
+        var menuBackups: [URL] = []
+        for name in names {
+            let url: URL = backupsFolder.appendingPathComponent(name)
+            let item: BackupItem? = BackupItem.from(fileURL: url, courseCode: laid.made.course.code)
+            if item?.maker == .menu(sectionNumber: 1, inMenu: .section) {
+                menuBackups.append(url)
+            }
+        }
+        XCTAssertEqual(menuBackups.count, 1, "the Section menu's copy: \(names)")
+        guard let backup = menuBackups.first else {
+            return
+        }
+        let backupTime: Date = try XCTUnwrap(
+            try FileManager.default.attributesOfItem(atPath: backup.path)[.modificationDate] as? Date
+        )
+        var earliestPage: Date?
+        for title in ["Worksheet", "Published Once"] {
+            guard let url = laid.urls[title] else {
+                continue
+            }
+            let changed: Date? = try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
+            if let changed, earliestPage == nil || changed < earliestPage! {
+                earliestPage = changed
+            }
+        }
+        let firstPage: Date = try XCTUnwrap(earliestPage)
+        XCTAssertLessThanOrEqual(backupTime, firstPage, "the copy was saved after a page changed")
+        let menu: String = SubjectMenuLayout.title(of: .section, noun: laid.made.course.configuration.classNoun)
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        XCTAssertTrue(
+            trail.contains("the \(menu) menu backed up the course as \(backup.lastPathComponent)"), trail
+        )
+    }
+
+    /// 4. While the copy is saved, the sheet is in its saving stage and
+    /// Publish and Not Now are greyed; afterwards it is done.
+    func testTheSheetGreysPublishAndNotNowWhileTheCopyIsSaved() async throws {
+        let laid: Press = try lay()
+        var release: CheckedContinuation<Void, Never>?
+        var copyStarted: CheckedContinuation<Void, Never>?
+        LinksChecklistPublisher.copyMaker = { course, coursesDirectoryURL, occasion in
+            if let started = copyStarted {
+                copyStarted = nil
+                started.resume()
+            }
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                release = continuation
+            }
+            return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
+        }
+        let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
+            course: laid.made.course, sectionNumber: 1, workspaceURL: laid.made.root,
+            offer: laid.offer, answered: nil, occasion: .afterAPreview
+        )
+        for row in model.rows {
+            model.binding(for: row).wrappedValue = laid.ticked.contains(row.place)
+        }
+        XCTAssertFalse(model.isSavingACopy)
+        var pressing: Task<Void, Never>?
+        await withCheckedContinuation { (started: CheckedContinuation<Void, Never>) in
+            copyStarted = started
+            pressing = Task { @MainActor in
+                await model.publish()
+                // A press that never saved a copy ends the wait too, so the
+                // test fails rather than hangs.
+                if let started = copyStarted {
+                    copyStarted = nil
+                    started.resume()
+                }
+            }
+        }
+        XCTAssertEqual(model.stage, .savingACopy)
+        XCTAssertTrue(model.isSavingACopy, "Publish and Not Now must be greyed while the copy is saved")
+        let held: CheckedContinuation<Void, Never> = try XCTUnwrap(release)
+        held.resume()
+        await pressing?.value
+        guard case .done = model.stage else {
+            return XCTFail("Publish did not publish: \(model.stage)")
+        }
+        XCTAssertFalse(model.isSavingACopy)
+    }
+}

@@ -174,6 +174,9 @@ internal static class NamedGapLedger
     /// <summary><c>shared-rules.json</c> → <c>startOfYear.wording</c>, by key: a sentence the Get Ready sheet does not say yet (#899's restore offer).</summary>
     internal const string StartOfYearSheetWording = "shared-rules.json → startOfYear.wording";
 
+    /// <summary><c>shared-rules.json</c> → <c>linksChecklist.wording</c>, by key: a sentence the links checklist does not say yet (<c>LinksChecklistWordingContractTests.EveryKeyIsAMemberWithTheContractsWords</c>).</summary>
+    internal const string LinksChecklistSheetWording = "shared-rules.json → linksChecklist.wording";
+
     /// <summary><c>shared-rules.json</c> → <c>subjectMenus.items</c>, by item name (both facts of <c>SubjectMenusContractTests</c>).</summary>
     internal const string SubjectMenuItems = "shared-rules.json → subjectMenus.items";
 
@@ -518,6 +521,8 @@ internal static class NamedGapLedger
     private const string Reason899W7U3b = "the mac's U3b for #899 (2026-11-20): the rollover as one step, whose site markers are the op kind moveApart (judged as move, but an Undo or Redo that finds it changed since leaves it and goes on with the rest: Russell's ruling of 2026-11-19 on Q3, #959), and a step's moveApart ops move as a group, all left apart when any one is changed since (the director's decision of 2026-11-20), as is a deploy set for later the swap cannot set at an Undo or Redo (the U3b review's LOW 3); a leftover no deploy reads is the op kind setAside, judged as move and standing apart ON ITS OWN, never one of that group, and a deploy set for later put back whose job will start only at the next login is named in startsAtTheNextLogin with its own sentence, undoScheduleStartsAtTheNextLogin (U3b's fix round three, 2026-11-20; which record a deploy reads is undo.netlifyRecordCases, which W7 runs as well); Windows' W7 for #899 builds it (documentation 12, the W7 row); until it lands this app's reader takes moveApart for a kind it does not know, which the contract makes a barrier that is never acted on and never a reason to clear, so nothing it reads is guessed at";
     // the Windows copy of U4c
     // The Windows copy of #912 pm-2: Windows D speaks the wheel's name.
+    // The Windows copy of #912 pm-8: Windows G speaks the links checklist's wheel.
+    private const string Reason912LinksChecklistWheel = "the links checklist saves a safety copy before Publish changes any page, and while it is saved a small spinning wheel beside Publish speaks linksChecklist.wording.wheel to a screen reader, with Publish and Not Now greyed (the mac's #912 pm-8, 2026-12-12); Windows G for #912 builds it (documentation 12); until it lands Windows has no such wheel";
     private const string Reason912WheelName = "the sheet's spinning wheel speaks startOfYear.wording.wheel to a screen reader while it reads the section and while it carries out Go (the mac's #912 pm-2, 2026-12-12); Windows D for #912 builds it (documentation 12); until it lands Windows' wheel has no spoken name";
     private const string Reason899U4c = "the mac's U4c for #899 (2026-12-11): New Course and the reference courses as Undo steps; a course's own folder (a createTree at courses/<name>, read from the op's path alone) is listed without .merged_output at its top, the site a build makes there, which goes with the folder when it is taken out; a change to a file of the working folder that belongs to no course (courses/.internal/reference-shelf.json, the Reference Courses shelf's arrangement) is one step with no course, no section and no holds, recorded, read back, undone and redone like any other (file-formats.json -> undoJournal.stepKeys.holds), and New Group, Rename Group, Move to Group, Remove Group and Start the Groups Again are each one such step, the last a moves step; a reference course made in the New Course wizard lands as one course step holding the take-in and the shelf's arrival together (U4c-9); New Course and Install Example Course land as one course step holding the take-in (U4c-7), and Keep a Copy for Reference as one course step holding the take-in and the shelf's arrival together (U4c-10), and Import for Reference lands each course it brings in as its own such step, in the order they landed (U4c-11); Windows' copy of U4c builds them and teaches this replay the call changeTheShelfWithNoCourse and the keys place, recordedTree, theShelfAfterEachCall and theShelfStepCarries (documentation 12); until it lands this replay does not know them";
     // the Windows copy of U4d
@@ -841,6 +846,7 @@ internal static class NamedGapLedger
 
         // #899 U4c-5 (2026-12-11): a course's own folder leaves out its built site.
         Owed(StartOfYearSheetWording, 912, V200, Reason912WheelName, "wheel"),
+        Owed(LinksChecklistSheetWording, 912, V200, Reason912LinksChecklistWheel, "wheel"),
         Owed(UndoListingCases, 899, V200, Reason899U4c,
              "a course's own folder (courses/<name>): .merged_output at its top is never listed",
              "the same name deeper down in a course's own folder is listed",

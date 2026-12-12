@@ -12,6 +12,9 @@ final class LinksChecklistSheetModel: Identifiable {
 
     enum Stage: Equatable {
         case choosing
+        /// Publish was pressed and the safety copy is being saved (#912
+        /// pm-8): Publish and Not Now are greyed, a small wheel turns.
+        case savingACopy
         case done(LinksChecklistPublisher.Outcome)
         case problem(String)
     }
@@ -69,6 +72,12 @@ final class LinksChecklistSheetModel: Identifiable {
     private(set) var stage: Stage = .choosing
 
     // MARK: - Computed properties
+
+    /// Whether the safety copy is being saved just now: Publish and Not Now
+    /// are greyed while it is (#912 pm-8).
+    var isSavingACopy: Bool {
+        return stage == .savingACopy
+    }
 
     var id: String {
         return "\(course.code)-section\(sectionNumber)-\(offer.buildId ?? "offer")"
@@ -297,8 +306,8 @@ final class LinksChecklistSheetModel: Identifiable {
     }
 
     /// Press Publish.
-    func publish() {
-        let result: LinksChecklistPublisher.Result = LinksChecklistPublisher.publish(
+    func publish() async {
+        let result: LinksChecklistPublisher.Result = await LinksChecklistPublisher.publish(
             offer: LinksChecklistOffer(
                 course: offer.course, section: offer.section, buildId: offer.buildId,
                 firstClassPlace: offer.firstClassPlace, rows: rows
@@ -383,7 +392,7 @@ struct LinksChecklistSheet: View {
     @ViewBuilder
     var content: some View {
         switch model.stage {
-        case .choosing:
+        case .choosing, .savingACopy:
             Text(LinksChecklistWording.intro)
                 .fixedSize(horizontal: false, vertical: true)
             CappedScrollArea(cap: LinksChecklistSheet.tallestList) {
@@ -393,6 +402,8 @@ struct LinksChecklistSheet: View {
                     group(LinksChecklistWording.classesHeading, rows: model.shownRows(in: .aClass))
                 }
             }
+            // The ticks were taken when Publish was pressed.
+            .disabled(model.isSavingACopy)
             if !model.classRows.isEmpty {
                 Text(LinksChecklistWording.frontPageStaysPut)
                     .foregroundStyle(.secondary)
@@ -451,18 +462,31 @@ struct LinksChecklistSheet: View {
         HStack {
             Spacer()
             switch model.stage {
-            case .choosing:
+            case .choosing, .savingACopy:
+                // A small wheel beside the buttons while the safety copy is
+                // saved (#912 pm-8; HIG, Progress indicators: a spinner "next
+                // to a specific control, such as a button"; "Avoid labeling a
+                // spinning progress indicator", so its name is spoken only).
+                if model.isSavingACopy {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel(Text(LinksChecklistWording.wheel))
+                        .accessibilityIdentifier("linksChecklistSavingACopy")
+                }
                 Button(LinksChecklistWording.notNow, role: .cancel) {
                     model.notNow()
                     dismiss()
                 }
                 .keyboardShortcut(.cancelAction)
+                .disabled(model.isSavingACopy)
                 .accessibilityIdentifier("linksChecklistNotNow")
                 Button(model.publishButtonTitle) {
-                    model.publish()
-                    onPublished()
+                    Task { @MainActor in
+                        await model.publish()
+                        onPublished()
+                    }
                 }
-                .defaultButton(isEnabled: !model.shownTicked.isEmpty)
+                .defaultButton(isEnabled: !model.shownTicked.isEmpty && !model.isSavingACopy)
                 .accessibilityIdentifier("linksChecklistPublish")
             case .done, .problem:
                 Button("Done") {
