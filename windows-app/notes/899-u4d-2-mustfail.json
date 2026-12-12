@@ -1,0 +1,42 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/SectionAdder.swift",
+  "find": "        SectionAdder.afterThePlanIsRead?()\n",
+  "replace": "        try? FileManager.default.createDirectory(at: sectionURL, withIntermediateDirectories: true)\n        SectionAdder.afterThePlanIsRead?()\n",
+  "classes": [
+   "UndoAddSectionStepTests"
+  ],
+  "mustFail": "testAPageChangedAfterThePlanChangesNothing"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/SectionAdder.swift",
+  "find": "            planned = try course.configuration.planWrite(to: course.configFileURL, into: step)\n",
+  "replace": "            try course.configuration.write(to: course.configFileURL)\n            planned = try course.configuration.planWrite(\n                to: course.configFileURL,\n                into: JournaledStep(course: course, section: nil, maker: UndoStepMaker.sheet(\"addSection\"))\n            )\n",
+  "classes": [
+   "UndoAddSectionStepTests"
+  ],
+  "mustFail": "testAddSectionIsOneStep"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/SectionAdder.swift",
+  "find": "            step.write(page.rewritten, to: page.url, plannedFrom: page.read)\n",
+  "replace": "            step.write(page.rewritten, to: page.url)\n",
+  "classes": [
+   "UndoAddSectionStepTests"
+  ],
+  "mustFail": "testAPageChangedAfterThePlanChangesNothing"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/SectionAdder.swift",
+  "find": "            try step.make()\n",
+  "replace": "            ActivityTrail.note(.sectionAdded, \"added section \\(sectionNumber)\", course: course.code, section: sectionNumber)\n            try step.make()\n",
+  "classes": [
+   "UndoAddSectionStepTests"
+  ],
+  "mustFail": "testAPageChangedAfterThePlanChangesNothing"
+ }
+]
