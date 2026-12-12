@@ -8411,7 +8411,9 @@ def preflight_the_build_settings(course_dir: Path, section_dir: Path, config_pat
     (U4d-5f), so a long page costs no more than its note. Its pages list is
     shortened as `machineLineLength` says (`machine_line.listed`: the first
     pages that fit, with `count` and `more`); a page left out still lacks
-    its note at the next preview, which reports it again. No change, no line. Without it every run is as before (Windows and a deploy's build
+    its note at the next preview, which reports it again. A page that could
+    not fit even alone is listed last, so it never holds back the pages after
+    it (U4d-5g). No change, no line. Without it every run is as before (Windows and a deploy's build
     never pass it)."""
     report = {} if report_changes else None
     after = _preflight(course_dir, section_dir, config_path, settings.file_bytes, 0, report)
@@ -8430,8 +8432,28 @@ def preflight_changes_line(report: dict, limit: int = None) -> str:
         base["config"] = report["config"]
     pages = report.get("pages")
     if pages:
-        return machine_line.listed(PREFLIGHT_CHANGES_MARKER, base, "pages", pages, limit)
+        ordered = _pages_that_fit_first(base, pages, limit)
+        return machine_line.listed(PREFLIGHT_CHANGES_MARKER, base, "pages", ordered, limit)
     return machine_line.text(PREFLIGHT_CHANGES_MARKER, base)
+
+
+def _pages_that_fit_first(base: dict, pages: list, limit: int = None) -> list:
+    """`pages` with every entry that could not fit the line even alone moved
+    to the end (#899 U4d-5g), so `machine_line.listed`, which keeps the first
+    entries that fit, counts it in `count` and `more` and never lets it hold
+    back the pages after it (a long page with CR LF endings, whose splice is
+    the whole page). The rest keep their order."""
+    cap = machine_line.max_characters() if limit is None else limit
+    fitting = []
+    too_long = []
+    for page in pages:
+        alone = dict(base)
+        alone["pages"] = [page]
+        if len(machine_line.text(PREFLIGHT_CHANGES_MARKER, alone)) <= cap:
+            fitting.append(page)
+        else:
+            too_long.append(page)
+    return fitting + too_long
 
 
 def _preflight(course_dir: Path, section_dir: Path, config_path: Path,
