@@ -121,6 +121,11 @@ final class UndoRenameCourseStepTests: XCTestCase {
             return files
         }
         for case let url as URL in walker {
+            if url.path.contains("/courses/.internal/") {
+                // The working folder's own identity, which the list writes;
+                // not a course's.
+                continue
+            }
             if let data = try? Data(contentsOf: url), !url.hasDirectoryPath {
                 files[String(url.path.dropFirst(base.count))] = data
             }
@@ -328,3 +333,4 @@ final class UndoRenameCourseStepTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: oldBuild.path))
     }
 }
+
