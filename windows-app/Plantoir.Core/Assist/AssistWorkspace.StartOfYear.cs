@@ -152,7 +152,7 @@ public sealed partial class AssistWorkspace
     /// section's front page is repointed AFTER, at its newest visible class.
     /// </summary>
     public StartOfYearOutcome PrepareForStartOfYear(string courseCode, int sectionNumber, string? planCode,
-                                                     StartOfYearAskedFrom from, BackupMaker? backupMaker = null)
+                                                     StartOfYearAskedFrom from, BackupOccasion? backupOccasion = null)
     {
         var proposal = PlanStartOfYear(courseCode, sectionNumber);
         var course = Course(proposal.CourseCode);
@@ -183,8 +183,8 @@ public sealed partial class AssistWorkspace
         {
             // The teacher's own copy from the app's Go; the assistant's goes
             // through the one door that leaves its trail line (#360).
-            backup = backupMaker is not null
-                ? CourseArchiver.BackUpCourse(course, Workspace.CoursesDirectory(_folder), backupMaker)
+            backup = backupOccasion is not null
+                ? CourseArchiver.BackUpCourse(course, Workspace.CoursesDirectory(_folder), backupOccasion)
                 : AssistantBackup(course, section);
         }
         catch

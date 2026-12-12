@@ -40,7 +40,7 @@ public class WholeCourseRestoreUiTests
         {
             EndToEnd.WriteCourse(courses, Code, "Whole Course Restore", new[] { "Concepts" });
             var course = Workspace.DiscoverCourses(Path.GetDirectoryName(courses)!).First(found => found.Code == Code);
-            name = Path.GetFileName(CourseArchiver.BackUpCourse(course, courses));
+            name = Path.GetFileName(CourseArchiver.BackUpCourse(course, courses, new BackupOccasion.TeacherPressedBackUp()));
             afterTheBackup(Path.Combine(courses, Code));
         });
     }
@@ -265,7 +265,7 @@ public class WholeCourseRestoreUiTests
                 EndToEnd.WriteCourse(courses, Code, "Whole Course Restore", new[] { "Concepts" });
                 EndToEnd.WriteCourse(courses, OtherCode, "Another Course", new[] { "Concepts" });
                 var course = Workspace.DiscoverCourses(Path.GetDirectoryName(courses)!).First(found => found.Code == Code);
-                name = Path.GetFileName(CourseArchiver.BackUpCourse(course, courses));
+                name = Path.GetFileName(CourseArchiver.BackUpCourse(course, courses, new BackupOccasion.TeacherPressedBackUp()));
             }, extraArguments: new[] { HoldArgument, release });
 
             RestoreTheWholeCourse(app, name);
@@ -361,7 +361,7 @@ public class WholeCourseRestoreUiTests
                 EndToEnd.WriteCourse(courses, Code, "Whole Course Restore", new[] { "Concepts" }, EndToEnd.PublishesTo(publishFolder));
                 EndToEnd.WriteCourse(courses, OtherCode, "Another Course", new[] { "Concepts" }, EndToEnd.PublishesTo(publishFolder));
                 var course = Workspace.DiscoverCourses(Path.GetDirectoryName(courses)!).First(found => found.Code == Code);
-                name = Path.GetFileName(CourseArchiver.BackUpCourse(course, courses));
+                name = Path.GetFileName(CourseArchiver.BackUpCourse(course, courses, new BackupOccasion.TeacherPressedBackUp()));
             }, extraArguments: new[] { HoldArgument, release });
 
             // The control: with nothing in the way, the course's section has both enabled.
@@ -697,8 +697,8 @@ public class WholeCourseRestoreUiTests
 
     private const string HeldName = "notes.md";
 
-    /// <summary>The course with a notes.md, backed up by <paramref name="maker"/> (a teacher's own backup when null).</summary>
-    private static DrivenApp LaunchWithNotes(BackupMaker? maker, out Func<string> backupName, out Func<string> notesPath)
+    /// <summary>The course with a notes.md, backed up for <paramref name="occasion"/> (a pressed Back Up Now when null).</summary>
+    private static DrivenApp LaunchWithNotes(BackupOccasion? occasion, out Func<string> backupName, out Func<string> notesPath)
     {
         string name = "";
         string notes = "";
@@ -710,7 +710,7 @@ public class WholeCourseRestoreUiTests
             notes = Path.Combine(courses, Code, HeldName);
             File.WriteAllText(notes, "Notes kept open in another program.\n");
             var course = Workspace.DiscoverCourses(Path.GetDirectoryName(courses)!).First(found => found.Code == Code);
-            name = Path.GetFileName(maker is null ? CourseArchiver.BackUpCourse(course, courses) : CourseArchiver.BackUpCourse(course, courses, maker));
+            name = Path.GetFileName(CourseArchiver.BackUpCourse(course, courses, occasion ?? new BackupOccasion.TeacherPressedBackUp()));
         });
     }
 
@@ -823,7 +823,7 @@ public class WholeCourseRestoreUiTests
     [UiFact]
     public void AFileOpenElsewhereStopsRestoreSectionWithTheSameAlertAndCancelChangesNothing()
     {
-        using var app = LaunchWithNotes(new BackupMaker.Menu(1, SubjectMenuLayout.Menu.Section), out var backupName, out var notesPath);
+        using var app = LaunchWithNotes(new BackupOccasion.Menu(1, SubjectMenuLayout.Menu.Section), out var backupName, out var notesPath);
         using (var held = Hold(notesPath()))
         {
             RestoreSectionOne(app, backupName());
@@ -838,7 +838,7 @@ public class WholeCourseRestoreUiTests
     [UiFact]
     public void TryAgainAfterTheFileIsClosedPutsTheSectionBackWithNoQuestion()
     {
-        using var app = LaunchWithNotes(new BackupMaker.Menu(1, SubjectMenuLayout.Menu.Section), out var backupName, out var notesPath);
+        using var app = LaunchWithNotes(new BackupOccasion.Menu(1, SubjectMenuLayout.Menu.Section), out var backupName, out var notesPath);
         var held = Hold(notesPath());
         try
         {

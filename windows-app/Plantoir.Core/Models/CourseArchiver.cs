@@ -49,17 +49,19 @@ public static class CourseArchiver
     /// (&lt;CODE&gt;_backup_&lt;timestamp&gt;.zip) is what separates a backup from an
     /// archive in the shared _backups folder.
     /// </summary>
-    public static string BackUpCourse(Course course, string coursesDirectory, BackupMaker? maker = null)
+    /// <remarks>
+    /// Every caller says why the copy is made (<paramref name="occasion"/>,
+    /// #912 W12, the mac's 785b-4), with no default: a caller that forgets
+    /// does not compile, and the occasion alone chooses the maker, so the
+    /// name, the words in Backups and the pruning cannot disagree with why it
+    /// was made.
+    /// </remarks>
+    public static string BackUpCourse(Course course, string coursesDirectory, BackupOccasion occasion)
     {
-        var actualMaker = maker ?? BackupMaker.DefaultTeacher;
-        string backupPath = Archive(course.DirectoryPath, course.Code + "_backup", coursesDirectory, course.Code, actualMaker.NameSuffix);
+        string backupPath = Archive(course.DirectoryPath, course.Code + "_backup", coursesDirectory, course.Code, occasion.Maker.NameSuffix);
         PruneBackups(course.Code, coursesDirectory);
         return backupPath;
     }
-
-    /// <summary>The tests-first seam (#912 W12): today's behaviour, by the occasion's maker.</summary>
-    public static string BackUpCourse(Course course, string coursesDirectory, BackupOccasion occasion) =>
-        BackUpCourse(course, coursesDirectory, occasion.Maker);
 
     /// <summary>
     /// Whether a failed Back Up Now is the plain failure, with no more

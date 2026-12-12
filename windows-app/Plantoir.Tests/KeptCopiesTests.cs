@@ -84,7 +84,7 @@ public sealed class KeptCopiesTests : IDisposable
     public void RestoringOverTheCourseKeepsTheCopiesAndClearsTheBuiltSite()
     {
         var course = MakeCourse("ICS3U");
-        var backup = BackupItem.From(CourseArchiver.BackUpCourse(course, CoursesDir), "ICS3U")!;
+        var backup = BackupItem.From(CourseArchiver.BackUpCourse(course, CoursesDir, new BackupOccasion.TeacherPressedBackUp()), "ICS3U")!;
         MakeBuildWithACopy("ICS3U");
 
         // Archived first, as the door does (RestoreWholeCourse): with no archive the old copy is kept whole since 873-3b1.
@@ -102,7 +102,7 @@ public sealed class KeptCopiesTests : IDisposable
     public void RestoringACourseThatIsGoneKeepsTheCopiesToo()
     {
         var course = MakeCourse("ICS3U");
-        var backup = BackupItem.From(CourseArchiver.BackUpCourse(course, CoursesDir), "ICS3U")!;
+        var backup = BackupItem.From(CourseArchiver.BackUpCourse(course, CoursesDir, new BackupOccasion.TeacherPressedBackUp()), "ICS3U")!;
         MakeBuildWithACopy("ICS3U");
         CourseRestorer.DeleteTree(course.DirectoryPath);
 

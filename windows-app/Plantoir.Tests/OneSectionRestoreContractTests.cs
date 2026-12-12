@@ -212,7 +212,7 @@ public sealed class OneSectionRestoreContractTests
         fixture.Write("a.md", "as backed up");          // a backup holds no empty folder: the section needs a page
         List<string> files = Strings(row["files"]!);
         foreach (string path in files) WriteInCourse(fixture, path, path);
-        var backup = fixture.BackUp(new BackupMaker.Menu(2, SubjectMenuLayout.Menu.Section));
+        var backup = fixture.BackUp(new BackupOccasion.Menu(2, SubjectMenuLayout.Menu.Section));
 
         if (route == "menu") CourseRestorer.RestoreSectionFromTheMenu(2, backup, fixture.CoursesDir);
         else CourseRestorer.RestoreSection(2, backup, fixture.CoursesDir);
@@ -248,7 +248,7 @@ public sealed class OneSectionRestoreContractTests
         using var fixture = new SectionSwapFixture();
         fixture.Write("a.md", "as backed up");
         foreach (string path in Strings(row["files"]!)) WriteInCourse(fixture, path, path);
-        var backup = fixture.BackUp(new BackupMaker.Menu(2, SubjectMenuLayout.Menu.Section));
+        var backup = fixture.BackUp(new BackupOccasion.Menu(2, SubjectMenuLayout.Menu.Section));
 
         var outcome = CourseRestorer.RestoreSectionFromTheMenu(2, backup, fixture.CoursesDir);
 
@@ -265,7 +265,7 @@ public sealed class OneSectionRestoreContractTests
         using var fixture = new SectionSwapFixture();
         fixture.Write("a.md", "as backed up");
         WriteInCourse(fixture, "section2/Unit 1/My App/.git/HEAD", "ref: main");
-        var backup = fixture.BackUp(new BackupMaker.Menu(2, SubjectMenuLayout.Menu.Section));
+        var backup = fixture.BackUp(new BackupOccasion.Menu(2, SubjectMenuLayout.Menu.Section));
 
         var put = CourseRestorer.RestoreSectionSayingWhatWasKept(2, backup, fixture.CoursesDir, Plantoir.Core.Undo.UndoListForARestore.OfThisProcess);
 
@@ -289,7 +289,7 @@ public sealed class OneSectionRestoreContractTests
         using var fixture = new SectionSwapFixture();
         fixture.Write("a.md", "as backed up");
         WriteInCourse(fixture, "section2/.git/HEAD", "ref: main");
-        var backup = fixture.BackUp(new BackupMaker.Menu(2, SubjectMenuLayout.Menu.Section));
+        var backup = fixture.BackUp(new BackupOccasion.Menu(2, SubjectMenuLayout.Menu.Section));
         fixture.Write("a.md", "changed since");
         string shelf = CourseArchiver.BackupsDirectory(fixture.CoursesDir, "ICS3U");
         OneSectionRestore.Outcome outcome;

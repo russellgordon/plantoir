@@ -62,7 +62,7 @@ public sealed class SectionRestoreTests : IDisposable
 
     private BackupItem BackUp()
     {
-        string path = CourseArchiver.BackUpCourse(Course(), CoursesDir, new BackupMaker.Assistant(1));
+        string path = CourseArchiver.BackUpCourse(Course(), CoursesDir, new BackupOccasion.Assistant(1));
         return BackupItem.From(path, "ICS3U")!;
     }
 

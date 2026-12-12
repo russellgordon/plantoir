@@ -1748,7 +1748,7 @@ public sealed partial class SidebarPane : UserControl
                 lock (_zipping) _zipping.Add(zipKey);
                 CopyMarkChanged?.Invoke();
                 _window.ApplyMenuEnablement();
-                zipPath = await Task.Run(() => CourseArchiver.BackUpCourse(course, courses));
+                zipPath = await Task.Run(() => CourseArchiver.BackUpCourse(course, courses, new BackupOccasion.TeacherPressedBackUp()));
             }
             finally
             {

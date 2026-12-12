@@ -135,9 +135,9 @@ public sealed class SmallBackupSentenceTests : IDisposable
             string? smallPath = null;
             var workspace = new AssistWorkspace(folder, new FakeLauncher())
             {
-                BackUpACourse = (course, coursesDirectory, maker) =>
+                BackUpACourse = (course, coursesDirectory, occasion) =>
                 {
-                    string made = CourseArchiver.BackUpCourse(course, coursesDirectory, maker);
+                    string made = CourseArchiver.BackUpCourse(course, coursesDirectory, occasion);
                     smallPath = Path.Combine(Path.GetDirectoryName(made)!,
                         Path.GetFileNameWithoutExtension(made) + "_shared-media.zip");
                     File.Move(made, smallPath);

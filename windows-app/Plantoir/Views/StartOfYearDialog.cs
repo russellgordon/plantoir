@@ -182,7 +182,7 @@ public static class StartOfYearDialog
         }
 
         var outcome = workspace.PrepareForStartOfYear(course.Code, section, proposal.Code, StartOfYearAskedFrom.TheApp,
-            new BackupMaker.Teacher());
+            new BackupOccasion.BeforeAnAction());
         // Part way: the sheet's offer, never the assistants' sentence (no per-file kept sentence, the ruling).
         if (outcome.StoppedPartWay is { } partWay)
         {

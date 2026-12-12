@@ -56,7 +56,7 @@ public sealed class UndoStartOfYearStepTests : IDisposable
     private static StartOfYearOutcome Go(AssistWorkspace workspace,
                                          StartOfYearAskedFrom from = StartOfYearAskedFrom.TheAssistant) =>
         workspace.PrepareForStartOfYear(Course, 1, workspace.PlanStartOfYear(Course, 1).Code, from,
-            from == StartOfYearAskedFrom.TheApp ? new BackupMaker.Teacher() : null);
+            from == StartOfYearAskedFrom.TheApp ? new BackupOccasion.BeforeAnAction() : null);
 
     private List<string> RecordedPaths()
     {

@@ -87,7 +87,7 @@ public sealed class CopyAPageDialog
         _destinations = CoursePageCopy.Destinations(source, courses);
         _offered = CoursePageCopy.Offered(source);
         _session = new CoursePageCopy.Session(destination =>
-            CourseArchiver.BackUpCourse(destination, Workspace.CoursesDirectory(workspacePath)));
+            CourseArchiver.BackUpCourse(destination, Workspace.CoursesDirectory(workspacePath), new BackupOccasion.BeforeAnAction()));
         _dialog = new ContentDialog
         {
             Title = Say("sheetTitle", ("course", ReferenceCourse.NameWithYear(source, DateOnly.FromDateTime(DateTime.Today)))),

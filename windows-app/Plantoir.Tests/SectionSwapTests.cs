@@ -126,7 +126,7 @@ public sealed class SectionSwapTests : IDisposable
     {
         _fixture.Write("a.md", "a");
         var course = Workspace.DiscoverCourses(_fixture.Folder).First(found => found.Code == "ICS3U");
-        var backup = BackupItem.From(CourseArchiver.BackUpCourse(course, _fixture.CoursesDir, new BackupMaker.Assistant(3)), "ICS3U")!;
+        var backup = BackupItem.From(CourseArchiver.BackUpCourse(course, _fixture.CoursesDir, new BackupOccasion.Assistant(3)), "ICS3U")!;
         var before = SectionSwapFixture.Snapshot(_fixture.CourseDir);
 
         Assert.Throws<CourseRestorer.RestoreException>(() => CourseRestorer.RestoreSection(3, backup, _fixture.CoursesDir));

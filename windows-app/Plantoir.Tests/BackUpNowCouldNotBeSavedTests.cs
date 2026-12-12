@@ -49,7 +49,7 @@ public sealed class BackUpNowCouldNotBeSavedTests : IDisposable
         File.WriteAllText(Path.Combine(backups, "ICS3U"), "a file where the course's backups folder would be\n");
         var before = SectionSwapFixture.Snapshot(_fixture.CourseDir);
 
-        Exception error = Assert.ThrowsAny<Exception>(() => CourseArchiver.BackUpCourse(_fixture.Course(), _fixture.CoursesDir));
+        Exception error = Assert.ThrowsAny<Exception>(() => CourseArchiver.BackUpCourse(_fixture.Course(), _fixture.CoursesDir, new BackupOccasion.TeacherPressedBackUp()));
         (string title, string message) = CourseArchiver.AlertForAFailedBackUpNow("ICS3U", error);
 
         Assert.Equal(SharedMediaWording.BackupCouldNotBeSavedTitle, title);
