@@ -35,13 +35,20 @@ A Mac backup may hold names Windows refuses; a Windows restore renames them by t
 
 ## Set aside
 
-- A backup that holds BOTH "graph: unit 2.png" and, later in the zip, a file already named "graph- unit 2.png": the renamed one takes the name first and the later entry is refused (overwrite false), so the backup reads as "will not unpack". Unlikely (a teacher would have to name two pictures that way on the Mac).
+- (Fixed by the lows fix, below: a renamed picture and a real one of the same name now both land, in either order, on both doors.)
 - A link whose target STARTS with a renamed folder name holding a colon, outside "Media/" ("![[unit: 2/graph.png]]"): read as a URL scheme and left alone. Unlikely; the Mac's embeds name the file or start at Media.
 - The activity record line is written when the pages are rewritten in staging, before the swap; a restore that then fails still leaves the line.
 
 ## Parked
 
 - A file named only of disallowed characters or of full stops and spaces (":.png" lands as "-.png"; "..." would land as an empty name): what should it be called?
+
+## Lows fix (the review's LOW 1 to 3)
+
+- LOW 1: `PictureNamesWindowsAllows.CountAsTaken` counts every name the restore writes as the backup spells it (a name Windows allows) as taken before the first picture lands, keyed by course folder and parent as spelled, case ignored; a rename's own new name is counted too. The unpack door (`RestoreSwap.UnpackBesideTheCourses`, a first pass over the entries) and the store door (`SharedMediaRestore.Fill`, a first pass over the list's folders and pictures) both call it. "a*b.png" and "a-b.png" now land as "a-b 2.png" and "a-b.png" in either order; the links follow. A renamed folder and a real folder of the same name no longer merge (the renamed one goes " 2").
+- LOW 2: `UnpackBesideTheCourses(..., picturesReachTheCourse)`; the section restores' `RestoreStaging.Unpack` passes false, so Restore Section N writes no line. The section's pages are still rewritten, and whether Restore Section N goes ahead is unchanged (parked for Russell).
+- LOW 3: test 2 asserts the restore's message (`RestoreWholeCourseWording.WhatWasKept`) is exactly today's: the one "What was in the ICS3U folder ... is kept" sentence any restore over a live course says, and nothing more. (First written as null at eb2bd7434, which was wrong for a restore over a live course; corrected in the fix commit.)
+- Tests first eb2bd7434: the two order theories (both doors) and `RestoreSectionWritesNoRenamingLineSinceNoPictureReachesTheCourse`. Must-fail rows R5 (unpack door), R6 (store door), R7 (section line).
 
 ## Self-check
 

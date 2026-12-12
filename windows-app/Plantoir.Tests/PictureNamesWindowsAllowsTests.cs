@@ -92,8 +92,12 @@ public sealed class PictureNamesWindowsAllowsTests : IDisposable
         Assert.Equal("BACKUP graph\n", File.ReadAllText(Path.Combine(CourseFolder, "Media", "graph- unit 2.png")));
         Assert.Equal("BACKUP table\n", File.ReadAllText(Path.Combine(CourseFolder, "Media", "unit- 2", "table-.png")));
         Assert.Equal(PageWithLinksRenamed(), File.ReadAllText(Path.Combine(CourseFolder, Page.Replace('/', Path.DirectorySeparatorChar))));
-        // The restore's message is today's: the renaming adds no sentence for the teacher.
-        Assert.Null(RestoreWholeCourseWording.WhatWasKept(restored, Code));
+        // The restore's message is today's: the course it replaced is kept, as any restore says, and the
+        // renaming adds no sentence for the teacher.
+        Assert.NotNull(restored.KeptWhatWasReplacedAt);
+        Assert.Null(restored.KeptWhatTheArchiveMayNotHoldAt);
+        Assert.Equal(RestoreWholeCourseWording.KeptWhatWasInTheFolder(Code, restored.KeptWhatWasReplacedAt!),
+            RestoreWholeCourseWording.WhatWasKept(restored, Code));
     }
 
     [Theory]

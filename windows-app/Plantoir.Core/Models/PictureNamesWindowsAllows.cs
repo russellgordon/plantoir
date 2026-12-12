@@ -33,6 +33,15 @@ public sealed class PictureNamesWindowsAllows
     /// <summary>Each renamed folder inside Media, by its path as the backup spells it, to its path as it landed.</summary>
     private readonly Dictionary<string, string> _landedFolders = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Every name the restore writes as the backup spells it (a name Windows already
+    /// allows), and every name a rename has taken, by course folder and path as the
+    /// backup spells it, case ignored as Windows ignores it: counted as taken before
+    /// the first picture lands, so a renamed picture never takes the name of one still
+    /// to come, in whatever order they come.
+    /// </summary>
+    private readonly HashSet<string> _namesTaken = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Every rename made, in the order made: the old name and the new, one part of a path each.</summary>
     private readonly List<(string OldName, string NewName, bool IsFolder)> _renames = [];
 
@@ -103,6 +112,31 @@ public sealed class PictureNamesWindowsAllows
     }
 
     /// <summary>
+    /// Counts every name on <paramref name="pathInCourse"/> inside Media that Windows
+    /// already allows as taken, before anything lands: called for every path the
+    /// restore will write, then <see cref="Landed"/> for each.
+    /// </summary>
+    public void CountAsTaken(string pathInCourse, string courseFolder)
+    {
+        string[] parts = pathInCourse.Split('/');
+        if (parts.Length < 2 || !parts[0].Equals("Media", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+        int lastPart = LastPartIndex(parts);
+        string spelled = parts[0];
+        for (int index = 1; index <= lastPart; index++)
+        {
+            string part = parts[index];
+            if (NameWindowsAllows(part).Equals(part, StringComparison.Ordinal))
+            {
+                _namesTaken.Add(TakenKey(courseFolder, spelled, part));
+            }
+            spelled = spelled + "/" + part;
+        }
+    }
+
+    /// <summary>
     /// Where a file of the course lands, as a path from the course folder with
     /// <c>/</c> between parts (<c>Media/unit: 2/graph?.png</c>): unchanged unless it
     /// is inside Media and a part of its path inside Media is a name Windows does not
@@ -118,14 +152,11 @@ public sealed class PictureNamesWindowsAllows
         }
         string spelled = parts[0];
         string landed = parts[0];
-        int lastPart = parts.Length - 1;
-        while (lastPart > 0 && parts[lastPart].Length == 0)
-        {
-            lastPart -= 1;
-        }
+        int lastPart = LastPartIndex(parts);
         for (int index = 1; index <= lastPart; index++)
         {
             string part = parts[index];
+            string spelledParent = spelled;
             spelled = spelled + "/" + part;
             bool partIsFolder = index < lastPart || isFolder;
             if (partIsFolder && _landedFolders.TryGetValue(spelled, out string? landedFolder))
@@ -138,7 +169,9 @@ public sealed class PictureNamesWindowsAllows
             {
                 string parent = Path.Combine(courseFolder, landed.Replace('/', Path.DirectorySeparatorChar));
                 allowed = Untaken(allowed, partIsFolder, candidate =>
-                    File.Exists(Path.Combine(parent, candidate)) || Directory.Exists(Path.Combine(parent, candidate)));
+                    _namesTaken.Contains(TakenKey(courseFolder, spelledParent, candidate))
+                    || File.Exists(Path.Combine(parent, candidate)) || Directory.Exists(Path.Combine(parent, candidate)));
+                _namesTaken.Add(TakenKey(courseFolder, spelledParent, allowed));
                 _renames.Add((part, allowed, partIsFolder));
             }
             landed = landed + "/" + allowed;
@@ -150,14 +183,31 @@ public sealed class PictureNamesWindowsAllows
         return landed;
     }
 
+    /// <summary>The index of the last part of a path, a trailing slash's empty part left out.</summary>
+    private static int LastPartIndex(string[] parts)
+    {
+        int lastPart = parts.Length - 1;
+        while (lastPart > 0 && parts[lastPart].Length == 0)
+        {
+            lastPart -= 1;
+        }
+        return lastPart;
+    }
+
+    /// <summary>The key a taken name is counted under: the course folder, the parent as the backup spells it, the name.</summary>
+    private static string TakenKey(string courseFolder, string spelledParent, string name) =>
+        courseFolder + "\n" + spelledParent + "/" + name;
+
     /// <summary>
     /// When anything was renamed: every page (<c>.md</c>) of the course at
     /// <paramref name="courseFolder"/> has its links to each renamed picture and
     /// folder pointed at the new name (the one link rewriter,
-    /// <see cref="FolderPathRewriter"/>), and the one activity record line is written.
+    /// <see cref="FolderPathRewriter"/>), and the one activity record line is written
+    /// when <paramref name="picturesReachTheCourse"/> (Restore Section N swaps in only
+    /// the section, so no renamed picture reaches the course and no line is written).
     /// Called before the restore swaps the course in, so the restore stays whole.
     /// </summary>
-    public void ChangeThePagesAndNote(string courseFolder, string courseCode)
+    public void ChangeThePagesAndNote(string courseFolder, string courseCode, bool picturesReachTheCourse = true)
     {
         if (!RenamedAny)
         {
@@ -183,8 +233,11 @@ public sealed class PictureNamesWindowsAllows
                 File.WriteAllText(page, changed);
             }
         }
-        ActivityTrail.Note(ActivityTrail.Event.PicturesRenamedForWindows,
-            RenamedLine(courseCode), courseCode, 0);
+        if (picturesReachTheCourse)
+        {
+            ActivityTrail.Note(ActivityTrail.Event.PicturesRenamedForWindows,
+                RenamedLine(courseCode), courseCode, 0);
+        }
     }
 
     /// <summary>

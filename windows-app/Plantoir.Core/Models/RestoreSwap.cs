@@ -1206,9 +1206,12 @@ public static class RestoreSwap
     /// <c>ZipFile.ExtractToDirectory</c>'s own guard: an entry whose path would
     /// land outside the folder refuses the whole backup. Returns the course
     /// folder inside it. The whole-course restore and the one-section
-    /// restore both unpack here.
+    /// restore both unpack here. <paramref name="picturesReachTheCourse"/> is false
+    /// for Restore Section N, which swaps in only the section: a picture renamed in
+    /// the unpack then writes no activity record line.
     /// </summary>
-    internal static string UnpackBesideTheCourses(string zipPath, string courseCode, string unpacked, Action<int>? unpackedAnEntry)
+    internal static string UnpackBesideTheCourses(string zipPath, string courseCode, string unpacked, Action<int>? unpackedAnEntry,
+        bool picturesReachTheCourse = true)
     {
         Directory.CreateDirectory(unpacked);
         string root = Path.GetFullPath(unpacked) + Path.DirectorySeparatorChar;
@@ -1218,6 +1221,18 @@ public static class RestoreSwap
             int count = 0;
             PictureNamesWindowsAllows pictureNames = new();
             string? courseFolderInTheZip = null;
+            // Every name the backup writes as it spells it is taken before the first entry lands, so a renamed
+            // picture never takes the name of a real one still to come (#912 n4w, the review's LOW 1).
+            foreach (var entry in archive.Entries)
+            {
+                string entryName = entry.FullName.Replace('\\', '/');
+                int firstSlash = entryName.IndexOf('/');
+                if (firstSlash > 0)
+                {
+                    pictureNames.CountAsTaken(entryName.Substring(firstSlash + 1),
+                        Path.Combine(root, entryName.Substring(0, firstSlash)));
+                }
+            }
             foreach (var entry in archive.Entries)
             {
                 // A picture or folder inside the course's Media whose name Windows does not allow lands
@@ -1253,7 +1268,7 @@ public static class RestoreSwap
             }
             if (courseFolderInTheZip is not null)
             {
-                pictureNames.ChangeThePagesAndNote(Path.Combine(root, courseFolderInTheZip), courseCode);
+                pictureNames.ChangeThePagesAndNote(Path.Combine(root, courseFolderInTheZip), courseCode, picturesReachTheCourse);
             }
         }
         catch (Exception error)
