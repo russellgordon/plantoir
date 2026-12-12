@@ -730,9 +730,11 @@ internal static class NamedGapLedger
         // only, which this replay already makes, so they are not held.
         // U4d-2: Add Section, one course step of a made folder, a page's
         // editLine ops and the settings' editJSON ops. Its traces
-        // (action-235 to action-240) hold only op kinds this replay already
-        // makes (Add folder's createTree, Save's editJSON, Publish's
-        // editLine), so they are not held.
+        // (action-235 to action-240) are held: this replay stops by name
+        // ("members", "trees") at any step whose Windows action is not
+        // converted (WhatThisReplayDoesNotMake), whatever its op kinds, and
+        // addSection is not converted yet; positional, re-checked after
+        // each make_undo_traces.py.
         // U4d-3: the unit-word rename, one course step of file moves, the
         // pages they carry (named at the new name, after the move), the
         // linking pages and the word. Its traces (action-241 to action-246)
@@ -741,6 +743,7 @@ internal static class NamedGapLedger
         // make_undo_traces.py.
         Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4d, "copyAPage", "addSection", "renameUnitWord"),
         Owed(UndoActionTraces, 899, V200, Reason899U4d,
+             "action-235", "action-236", "action-237", "action-238", "action-239", "action-240",
              "action-241", "action-242", "action-243", "action-244", "action-245", "action-246"),
         // Every trace of a step this replay does not make yet: New Course and
         // Install Example Course (action-163 to action-174), the shelf's five
