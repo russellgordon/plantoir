@@ -260,6 +260,60 @@ final class LinksChecklistSafetyCopyTests: XCTestCase {
         XCTAssertFalse(model.isSavingACopy)
     }
 
+    /// 6. A second press of Publish while the copy is saved does nothing:
+    /// no second copy, and the sheet stays in its saving stage (the pm-8
+    /// review, LOW 2: closed by the stage, not by timing).
+    func testASecondPressWhileTheCopyIsSavedDoesNothing() async throws {
+        let laid: Press = try lay()
+        var release: CheckedContinuation<Void, Never>?
+        var copyStarted: CheckedContinuation<Void, Never>?
+        var copiesAskedFor: Int = 0
+        LinksChecklistPublisher.copyMaker = { course, coursesDirectoryURL, occasion in
+            copiesAskedFor += 1
+            if copiesAskedFor > 1 {
+                // A second copy is never held, so the test fails rather than hangs.
+                throw SystemFailure()
+            }
+            if let started = copyStarted {
+                copyStarted = nil
+                started.resume()
+            }
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                release = continuation
+            }
+            return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
+        }
+        let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
+            course: laid.made.course, sectionNumber: 1, workspaceURL: laid.made.root,
+            offer: laid.offer, answered: nil, occasion: .afterAPreview
+        )
+        for row in model.rows {
+            model.binding(for: row).wrappedValue = laid.ticked.contains(row.place)
+        }
+        var pressing: Task<Void, Never>?
+        await withCheckedContinuation { (started: CheckedContinuation<Void, Never>) in
+            copyStarted = started
+            pressing = Task { @MainActor in
+                await model.publish()
+                if let started = copyStarted {
+                    copyStarted = nil
+                    started.resume()
+                }
+            }
+        }
+        XCTAssertEqual(model.stage, .savingACopy)
+        await model.publish()
+        XCTAssertEqual(copiesAskedFor, 1, "a second press asked for a second copy")
+        XCTAssertEqual(model.stage, .savingACopy, "a second press changed the sheet")
+        let held: CheckedContinuation<Void, Never> = try XCTUnwrap(release)
+        held.resume()
+        await pressing?.value
+        guard case .done = model.stage else {
+            return XCTFail("Publish did not publish: \(model.stage)")
+        }
+        XCTAssertEqual(copiesAskedFor, 1)
+    }
+
     /// 5. The drawing: Not Now and Publish greyed while the copy is saved,
     /// and the wheel beside them speaks `LinksChecklistWording.wheel` (read
     /// as source, as `AccessibilityNamesTests` reads a view).
