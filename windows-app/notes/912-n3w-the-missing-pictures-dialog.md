@@ -21,12 +21,16 @@ Read live 2026-12-12 (alerts.json, buttons.json); lines as pm-3's notes quote th
 
 ## Where Windows differs
 
-- The dialog is a `ContentDialog`: Copy List is its secondary button (the left of the row, since there is no primary), cancelling its own close (`args.Cancel = true`); OK is the close button and `DefaultButton = Close`. The list copies the plan table's look (`SectionVerbDialog` 885: `ListView`, `SelectionMode.None`, border `PageTableLayout.TableBorder`, corner 4, `CardStrokeColorDefaultBrush`, rows `PlanTableLayout.RowPitch` with `PageTableLayout.RowPadding`, tooltip with the whole text); `SectionVerbDialog` itself was not reusable for a list outside the Section menu and is unchanged. The column heading is the `ListView`'s `Header`; the list's automation name is the heading, as the Mac's VoiceOver name.
-- Clipboard: `DataPackage.SetText` plus `Clipboard.SetContent` and `Flush` (so the text survives the app closing). Rows are joined by "\n" as the Mac's: Windows 11 Notepad (since Windows 10 1809) shows a bare "\n" as a line break, so "\r\n" is not needed. Not checked on screen in Notepad this run.
+- The dialog is a `ContentDialog`: Copy List is its secondary button (the left of the row, since there is no primary), cancelling its own close (`args.Cancel = true`); OK is the close button and `DefaultButton = Close`. The list copies the plan table's look (`SectionVerbDialog` 885: `ListView`, `SelectionMode.None`, border `PageTableLayout.TableBorder`, corner 4, `CardStrokeColorDefaultBrush`, rows `PlanTableLayout.RowPitch` with `PageTableLayout.RowPadding`, tooltip with the whole text); `SectionVerbDialog` itself was not reusable for a list outside the Section menu and is unchanged. The column heading sits above the `ListView` inside one border (the review's LOW 2), so only the rows scroll and "Picture" stays in view; the list's automation name is the heading, as the Mac's VoiceOver name.
+- Clipboard: `DataPackage.SetText` plus `Clipboard.SetContent` and `Flush` (so the text survives the app closing). Rows are joined by `Environment.NewLine` ("\r\n"), the review's LOW 1: CR-LF ends each line of clipboard text by Windows' own convention (CF_TEXT), and classic edit boxes run LF-joined lines together; the Mac joins by "\n", which the contract ("one picture per line") allows.
 
 ## Runs
 
 VM A, after `912-w8a-full-fetch.ps1`. Tests first d5b104fba: 7 red of 617 (the three report tests, the three contract tests, `ARestoreWithAPictureMissingShowsItAsARow`); the guards green. Head (census fix f664f3a5c, UI fixture 1b5580445): my classes plus every source-scan class, 86 classes in two filtered runs, 617 + 712 passed, 0 failed (`DialogTitleScanTests.EveryDialogIsCounted` was red until the census row). UI, under `runs/SCREEN.lock`: `PicturesMissingDialogUiTests` 1 of 1 passed at 1b5580445; `WholeCourseRestoreUiTests.ARestoreThatKeptWhatWasInTheFolderSaysWhereInTheRestoredAlert` passed (the guard: all pictures found, the restored alert as before). The UI test's fixture at d5b104fba named a section backup and is not the red proof; the red for the dialog is must-fail R3.
+
+## Review lows (912-G)
+
+LOW 1 CR-LF (`TheCopiedListIsEveryRowOnePerLine` now expects "\r\n"; must-fail R2's `old` moved to the `Environment.NewLine` line); LOW 2 the heading pinned above the list; LOW 3 `PicturesMissingReportTests.OkIsTheDialogsDefaultButton` reads the dialog's initializer for `DefaultButton = ContentDialogButton.Close`. The review's set-aside (a clipboard held by another program) is parked for Russell; nothing built.
 
 ## Must-fail rows
 

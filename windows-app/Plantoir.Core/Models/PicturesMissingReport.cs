@@ -29,7 +29,8 @@ public sealed class PicturesMissingReport
 
     /// <summary>
     /// What Copy List puts on the clipboard: every row, one per line, joined
-    /// by "\n" as the mac's (Windows 11 Notepad reads a bare "\n" as a line break).
+    /// by the platform's line ending (Windows: CR-LF, the clipboard's own
+    /// convention for text, which classic edit boxes need; the mac joins by "\n").
     /// </summary>
     public string ListToCopy
     {
@@ -39,7 +40,7 @@ public sealed class PicturesMissingReport
             foreach (string picture in Pictures)
             {
                 if (lines.Length > 0)
-                    lines += "\n";
+                    lines += Environment.NewLine;
                 lines += picture;
             }
             return lines;

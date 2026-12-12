@@ -53,7 +53,22 @@ public sealed class PicturesMissingReportTests
     {
         var report = new PicturesMissingReport(["Media/unit 2/graph.png", "Media/cover.png", "Media/a/b/c.png"], null);
 
-        Assert.Equal("unit 2/graph.png\ncover.png\na/b/c.png", report.ListToCopy);
+        Assert.Equal("unit 2/graph.png\r\ncover.png\r\na/b/c.png", report.ListToCopy);
+    }
+
+    /// <summary>OK is the dialog's default (Enter) and Copy List is not (the review's LOW 3): read from the dialog's source.</summary>
+    [Fact]
+    public void OkIsTheDialogsDefaultButton()
+    {
+        string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot,
+            "windows-app", "Plantoir", "Views", "PicturesMissingDialog.cs"));
+        int start = source.IndexOf("var dialog = new ContentDialog", StringComparison.Ordinal);
+        Assert.True(start >= 0, "the dialog is no longer made where this test looks");
+        int end = source.IndexOf("};", start, StringComparison.Ordinal);
+        string initializer = source[start..end];
+        Assert.Contains("CloseButtonText = \"OK\"", initializer);
+        Assert.Contains("DefaultButton = ContentDialogButton.Close", initializer);
+        Assert.DoesNotContain("ContentDialogButton.Secondary", initializer);
     }
 
     /// <summary>A guard, green on the base: a restore that found every picture shows no dialog, so the restored alert is as before.</summary>

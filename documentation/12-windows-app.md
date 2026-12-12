@@ -2893,7 +2893,8 @@ teacher. The store's code is in `Plantoir.Core/SharedMedia/`.
   `picturesMissingColumn` with one row per picture inside Media in the
   restore's order, and `copyListButton` (the ContentDialog's secondary
   button, the left of the row, cancelling its own close) putting every row
-  on the clipboard joined by "\n", beside OK, the default and Escape. No
+  on the clipboard joined by `Environment.NewLine` (CR-LF, the Windows
+  clipboard's convention for text), beside OK, the default and Escape. No
   sentence names a picture; the retired `onePictureNotPutBack` and
   `picturesNotPutBack` are gone. Every unpack goes through `RestoreSwap.WhatAFailedUnpackSays`;
   the unpacker's words go only to the trail. Restore… and Restore Section N

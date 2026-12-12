@@ -40,19 +40,31 @@ internal static class PicturesMissingDialog
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Padding = new Thickness(PageTableLayout.RowPadding, 6, PageTableLayout.RowPadding, 6),
         };
+        Grid.SetRow(heading, 0);
         AutomationProperties.SetAutomationId(heading, "picturesMissingColumn");
 
+        // Only the rows scroll: the heading sits above the list, inside the table's one border, so it
+        // stays in view as the Mac's table heading does (the review's LOW 2).
         var list = new ListView
         {
             SelectionMode = ListViewSelectionMode.None,
             IsItemClickEnabled = false,
+            MaxHeight = 280,
+        };
+        Grid.SetRow(list, 1);
+        var table = new Grid();
+        table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        table.Children.Add(heading);
+        table.Children.Add(list);
+        var border = new Border
+        {
+            Child = table,
             BorderThickness = new Thickness(PageTableLayout.TableBorder),
             CornerRadius = new CornerRadius(4),
-            MaxHeight = 280,
-            Header = heading,
         };
         if (Application.Current.Resources.TryGetValue("CardStrokeColorDefaultBrush", out var stroke) && stroke is Brush brush)
-            list.BorderBrush = brush;
+            border.BorderBrush = brush;
         AutomationProperties.SetAutomationId(list, "picturesMissingTable");
         AutomationProperties.SetName(list, report.ColumnHeading);
 
@@ -79,7 +91,7 @@ internal static class PicturesMissingDialog
             list.Items.Add(row);
             position += 1;
         }
-        panel.Children.Add(list);
+        panel.Children.Add(border);
 
         var dialog = new ContentDialog
         {
