@@ -281,6 +281,12 @@ public sealed class ARefusedCopyTests : IDisposable
         string menus = await NewCopyFromAsync(async () =>
             await menu.PublishPages(Code, 1, NoProgress, default, new[] { "section1/All Classes/Unit 1, Day 3" }, preview: false));
         copies.Add(("the Section menu", menus));
+        // Section 1 is put back from the menu's copy now, while the class pages are named as in
+        // it: after the unit word changes, a one-section restore is refused by design.
+        BackupItem menuItem = BackupItem.From(menus, Code)!;
+        MenuSectionRestore.Result section = MenuSectionRestore.Run(1, menuItem, _fixture.Course(), OneSectionRestore.ReadFacts(menus),
+            _fixture.CoursesDir, () => null);
+        Assert.True(section.Finished, section.Message);
 
         (CoursePageCopy.Request request, CoursePageCopy.Session session) = ACopyOfAPage();
         string copyAPage = NewCopyFrom(() =>
@@ -303,11 +309,6 @@ public sealed class ARefusedCopyTests : IDisposable
             }
             Assert.True(isListed, $"{action}: {Path.GetFileName(zip)} is not listed");
         }
-
-        BackupItem menuItem = BackupItem.From(menus, Code)!;
-        MenuSectionRestore.Result section = MenuSectionRestore.Run(1, menuItem, _fixture.Course(), OneSectionRestore.ReadFacts(menus),
-            _fixture.CoursesDir, () => null);
-        Assert.True(section.Finished, section.Message);
 
         foreach ((string action, string zip) in copies)
         {
