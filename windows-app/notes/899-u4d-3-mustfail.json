@@ -1,0 +1,52 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/UnitWordRenamer.swift",
+    "find": "            if !step.move(rename.fromURL, to: rename.toURL) {",
+    "replace": "            try? FileManager.default.moveItem(at: rename.fromURL, to: rename.toURL)\n            if rename.from.isEmpty {",
+    "classes": [
+      "UndoUnitWordRenameStepTests"
+    ],
+    "mustFail": "testTheRenameIsOneStep"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/UnitWordRenamer.swift",
+    "find": "            plannedSettings = try course.configuration.planRecordOnDisk(change, at: course.configFileURL, into: step)",
+    "replace": "            try course.configuration.recordOnDisk(change, at: course.configFileURL)\n            plannedSettings = try course.configuration.planRecordOnDisk(change, at: course.configFileURL, into: JournaledStep(course: course, section: nil, maker: UndoStepMaker.sheet(\"thrownAway\"), holds: \"course\"))",
+    "classes": [
+      "UndoUnitWordRenameStepTests"
+    ],
+    "mustFail": "testAClassPageChangedAfterThePlanChangesNothing"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/UnitWordRenamer.swift",
+    "find": "            step.write(Data(updated.utf8), to: page.url, plannedFrom: page.read)",
+    "replace": "            step.write(Data(updated.utf8), to: page.url)",
+    "classes": [
+      "UndoUnitWordRenameStepTests"
+    ],
+    "mustFail": "testALinkingPageChangedAfterThePlanChangesNothing"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/UnitWordRenamer.swift",
+    "find": "            try await SpecialFolderRenamer.make(step)",
+    "replace": "            UnitWordRenamer.clearRenameRecord(courseDirectory: courseFacts.directoryURL)\n            try await SpecialFolderRenamer.make(step)",
+    "classes": [
+      "UndoUnitWordRenameStepTests"
+    ],
+    "mustFail": "testTheRecordIsThereWhileTheStepIsMadeAndGoneAfter"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+    "find": "            if JournaledStep.moveCarriesAChange(op, in: changes) {",
+    "replace": "            if op.to == nil {",
+    "classes": [
+      "UndoUnitWordRenameStepTests"
+    ],
+    "mustFail": "testTheRenameIsOneStep"
+  }
+]
