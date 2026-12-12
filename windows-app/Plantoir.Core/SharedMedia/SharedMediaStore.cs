@@ -76,7 +76,7 @@ public sealed partial class SharedMediaStore
     /// <summary>Which computer this is, replaceable so a test can be two computers sharing one folder.</summary>
     private readonly string _computer;
 
-    /// <summary>Whether a process that wrote a pending list still runs (the sweep's, W7a; not used by a backup).</summary>
+    /// <summary>Whether a process that wrote a pending list still runs (the sweep's, W7a; not used by a backup): <c>UndoSwap.ProcessIsRunning</c> unless a test gives its own.</summary>
     private readonly Func<int, bool> _processIsRunning;
 
     private readonly Hooks _hooks;
@@ -112,7 +112,7 @@ public sealed partial class SharedMediaStore
         CoursesFolder = coursesFolder;
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
         _computer = computer ?? ThisComputer.Id;
-        _processIsRunning = processIsRunning ?? ((int pid) => false);
+        _processIsRunning = processIsRunning ?? Plantoir.Core.Undo.UndoSwap.ProcessIsRunning;
         _hooks = hooks ?? Hooks.Real;
     }
 

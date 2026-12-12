@@ -1246,7 +1246,8 @@ internal static class UndoSwap
         }
     }
 
-    private static bool ProcessIsRunning(int pid)
+    /// <summary>Whether a process still runs: shared with the shared Media store's sweep (#912 W7a), unchanged.</summary>
+    internal static bool ProcessIsRunning(int pid)
     {
         if (pid == Environment.ProcessId) return true;
         try
