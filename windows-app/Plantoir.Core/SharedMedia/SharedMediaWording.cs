@@ -21,6 +21,7 @@ public static class SharedMediaWording
     public const string WhenPlaceholder = "{WHEN}";
     public const string PathPlaceholder = "{PATH}";
     public const string CountPlaceholder = "{COUNT}";
+    public const string NamePlaceholder = "{NAME}";
 
     public const string NotASmallBackupName =
         "No backup was saved.";
@@ -50,6 +51,15 @@ public static class SharedMediaWording
         "Your course has not been changed. This can happen when the working folder is busy syncing "
         + "or cannot be reached. Try again in a moment. If it happens again, check that the working "
         + "folder is available.";
+
+    /// <summary>
+    /// Back Up Now's message when another program holds a file of the course open
+    /// (#912 F, Russell's ruling of 2026-12-12; Windows only): <c>course-management.json</c>
+    /// → <c>backups.backUpNow.wording.heldByAnotherProgram</c>, three paragraphs with a
+    /// blank line between. <c>{NAME}</c> is the held file's own name, <c>{CODE}</c> the course.
+    /// </summary>
+    public const string BackUpNowHeldByAnotherProgram =
+        "";
 
     public const string BackupFolderUnreadable =
         "A folder the backup needs could not be opened, so no backup was saved. Try again.";
@@ -106,6 +116,29 @@ public static class SharedMediaWording
             case "whenNotRead": return WhenNotRead;
             default: return null;
         }
+    }
+
+    /// <summary>
+    /// The template held for a contract key of <c>backups.backUpNow.wording</c>
+    /// (#912 F, Windows only); null for a key this file does not hold.
+    /// </summary>
+    public static string? BackUpNowTemplateFor(string key)
+    {
+        switch (key)
+        {
+            case "heldByAnotherProgram": return BackUpNowHeldByAnotherProgram;
+            default: return null;
+        }
+    }
+
+    /// <summary>
+    /// Back Up Now's message naming the file another program holds open:
+    /// <paramref name="fileName"/> is the file's own name, never its path.
+    /// </summary>
+    public static string HeldByAnotherProgram(string courseCode, string fileName)
+    {
+        string withName = Filled(BackUpNowHeldByAnotherProgram, NamePlaceholder, fileName);
+        return Filled(withName, CodePlaceholder, courseCode);
     }
 
     /// <summary>A template with its one placeholder filled.</summary>

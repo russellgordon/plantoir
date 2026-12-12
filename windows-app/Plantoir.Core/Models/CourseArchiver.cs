@@ -152,7 +152,7 @@ public static class CourseArchiver
     /// back up {CODE}" over the problem's own sentence, which names a picture
     /// or a count.
     /// </summary>
-    public static (string Title, string Message) AlertForAFailedBackUpNow(string courseCode, Exception error)
+    public static BackUpNowAlert AlertForAFailedBackUpNow(string courseCode, Exception error)
     {
         if (error is not SharedMediaProblem)
         {
@@ -160,8 +160,8 @@ public static class CourseArchiver
                 ActivityTrail.BackupCouldNotBeSavedLine("a backup", RestoreSwap.WordsForTheTrail(error.Message)), courseCode, 0);
         }
         if (IsAPlainBackUpFailure(error))
-            return (SharedMediaWording.BackupCouldNotBeSavedTitle, SharedMediaWording.BackupCouldNotBeSaved);
-        return (BackupProblemTitle.BackingUp(courseCode), error.Message);
+            return new BackUpNowAlert(SharedMediaWording.BackupCouldNotBeSavedTitle, SharedMediaWording.BackupCouldNotBeSaved, OffersTryAgain: false);
+        return new BackUpNowAlert(BackupProblemTitle.BackingUp(courseCode), error.Message, OffersTryAgain: false);
     }
 
     /// <summary>
@@ -613,6 +613,24 @@ public static class CourseArchiver
             if (leftOut.Contains(sub)) continue;   // Plantoir's own add-on (#581)
             AddFolder(archive, sub, entryPrefix + "/" + name, leftOut);
         }
+    }
+}
+
+/// <summary>
+/// What a failed Back Up Now shows (#912 W9; #912 F): the alert's title and
+/// message, and whether it offers Try Again (the default) beside Cancel, which
+/// it does only when another program holds a file of the course open. Read as
+/// a title and a message by every caller that shows only OK.
+/// </summary>
+public sealed record BackUpNowAlert(string Title, string Message, bool OffersTryAgain)
+{
+    // MARK: - Functions
+
+    /// <summary>The title and the message alone.</summary>
+    public void Deconstruct(out string title, out string message)
+    {
+        title = Title;
+        message = Message;
     }
 }
 
