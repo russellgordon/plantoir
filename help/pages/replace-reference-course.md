@@ -35,7 +35,7 @@ You can choose a different school year or group instead, and keep both.
 1. Press {{control:referenceCourseReplaceItButton}}. A question opens. Its title names the course and the group it is in. It says:
    {{say:shared-rules#referenceCourses.replacing.wording.message}}
 2. Read the facts under it:
-   - {{control:replaceReferenceCourseQuestionBeingReplacedRow}}: how many sections and pages the course on the shelf has, and its size.
+   - {{control:replaceReferenceCourseQuestionBeingReplacedRow}}: how many sections and pages the course on the shelf has.
    - {{control:replaceReferenceCourseQuestionKeptOnRow}}: the day it was kept, when Plantoir knows it.
    - {{control:replaceReferenceCourseQuestionBackedUpFirstAsRow}}: the name the backup will have under {{control:sidebarBackupsGroup}} in the sidebar.
    - {{control:replaceReferenceCourseQuestionToUndoRow}}: restore that backup.

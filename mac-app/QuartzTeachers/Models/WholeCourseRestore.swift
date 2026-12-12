@@ -64,7 +64,7 @@ enum WholeCourseRestore {
         case notEnoughSpace = "not enough free space on its disk"
         case ranOutOfSpace = "the disk filled while the backup was being opened"
         case unreadable = "the backup could not be read"
-        case mediaNotPutBack = "a small backup whose Media files were not put back"
+        case mediaNotPutBack = "the backup's pictures could not be put back"
         case aMoveFailed = "a file could not be moved, and every file went back"
         case lockedAtTheTop = "an item at the top of the course is locked or cannot be changed"
         case courseFolderLocked = "the course folder is locked or cannot be changed"
@@ -556,7 +556,7 @@ enum WholeCourseRestore {
             switch problem {
             case .refused:
                 return
-            case .archiveUnreadable:
+            case .archiveUnreadable, .backupWillNotUnpack:
                 noteDidNotGoAhead(.unreadable, courseCode: courseCode, backupFileName: backupFileName)
                 return
             default:
@@ -605,7 +605,7 @@ enum WholeCourseRestore {
         case .unreadable(let reason):
             return .archiveUnreadable(reason)
         case .unpackerFailed:
-            return .archiveUnreadable(RestoreSwap.reasonWhenTheUnpackerFails)
+            return .backupWillNotUnpack
         case .noSpace:
             return .courseRanOutOfSpace(courseCode)
         case .leftAsItWas(let reason, let lockedItem, let courseFolderIsLocked, let newcomersKeptAt):

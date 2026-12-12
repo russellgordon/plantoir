@@ -563,7 +563,6 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         XCTAssertEqual(RestoreWholeCourseWording.confirmArchived, try filled("confirmArchived"))
         XCTAssertEqual(RestoreWholeCourseWording.confirmKeptWithItsBackups(course: "ICS3U"), try filled("confirmKeptWithItsBackups"))
         XCTAssertEqual(RestoreWholeCourseWording.confirmNoCourseFolder(course: "ICS3U"), try filled("confirmNoCourseFolder"))
-        XCTAssertEqual(RestoreWholeCourseWording.keptFoldersTake(size: "3.4 MB"), try filled("keptFoldersTake", size: "3.4 MB"))
         // 785b-6b: the pictures a restore could not put back, each by its
         // path inside Media, quoted and joined as a short list is.
         let picturesTemplate: String = try XCTUnwrap(wording["picturesNotPutBack"] as? String, "picturesNotPutBack")
@@ -668,6 +667,29 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         let wording: [String: Any] = try XCTUnwrap(block["wording"] as? [String: Any])
         XCTAssertEqual(wording["checkAgainButton"] as? String, RestoreWholeCourseWording.checkAgainButton)
         XCTAssertEqual(RestoreWholeCourseWording.checkAgainButton, "Check Again")
+    }
+
+    // MARK: - Functions: a backup that will not unpack (#785 MP2, ruling 9)
+
+    /// Russell's title and message of 2026-12-07 (ruling 9, approved as
+    /// written), letter for letter, are the contract's and the Swift copy's,
+    /// and the block's joins say where they are said.
+    @MainActor
+    func testBackupCouldNotBeOpenedIsRussellsWords() throws {
+        let block: [String: Any] = try RestoreWholeCourseContractTests.block()
+        let wording: [String: Any] = try XCTUnwrap(block["wording"] as? [String: Any])
+        XCTAssertEqual(wording["backupCouldNotBeOpenedTitle"] as? String, RestoreWholeCourseWording.backupCouldNotBeOpenedTitle)
+        XCTAssertEqual(wording["backupCouldNotBeOpened"] as? String, RestoreWholeCourseWording.backupCouldNotBeOpened)
+        XCTAssertEqual(RestoreWholeCourseWording.backupCouldNotBeOpenedTitle, "This backup could not be opened.")
+        XCTAssertEqual(
+            RestoreWholeCourseWording.backupCouldNotBeOpened,
+            "Your course has not been changed. The backup file is damaged or incomplete, which can happen when a sync "
+                + "service such as iCloud Drive or OneDrive has not finished downloading it. Wait a few minutes and try "
+                + "again, or choose another backup."
+        )
+        let joins: String = try XCTUnwrap(wording["joins"] as? String)
+        XCTAssertTrue(joins.contains("backupCouldNotBeOpenedTitle"), "the joins say where the title is said")
+        XCTAssertTrue(joins.contains("backupCouldNotBeOpened "), "the joins say where the message is said")
     }
 
     // MARK: - Functions: the contract
@@ -832,8 +854,14 @@ struct WholeCourseFixture {
     func somethingWasKept() -> Bool {
         let shelf: URL = coursesDirectoryURL.appendingPathComponent("_backups/ICS3U")
         let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: shelf.path)) ?? []
-        for name in names where BackupSizes.isFolder(shelf.appendingPathComponent(name)) {
-            return true
+        for name in names {
+            let values: URLResourceValues? = try? shelf.appendingPathComponent(name)
+                .resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            let isFolder: Bool = values?.isDirectory == true
+            let isLink: Bool = values?.isSymbolicLink == true
+            if isFolder && !isLink {
+                return true
+            }
         }
         return false
     }

@@ -196,8 +196,8 @@ struct SidebarView: View {
                     // are safety nets the teacher made on purpose, not
                     // things put away.
                     Section(isExpanded: $workspace.isShowingBackups) {
-                        // Every backup at once: what they take, and a way to
-                        // delete several (#242). First, so it is found before
+                        // Every backup at once, and a way to delete several
+                        // (#242). First, so it is found before
                         // the list it summarises.
                         Label("All Backups", systemImage: "square.stack.3d.up")
                             .tag(SidebarSelection.allBackups)
@@ -233,14 +233,8 @@ struct SidebarView: View {
                                 }
                         }
                     } header: {
-                        // The total beside the name, once every backup has
-                        // been measured — the space is what a teacher could
-                        // not see before (#242).
-                        BackupsSectionHeader(
-                            total: workspace.backupSpace.isComplete
-                                ? BackupSizes.description(ofBytes: workspace.backupSpace.bytesTaken)
-                                : nil
-                        )
+                        Text("Backups")
+                            .accessibilityIdentifier("backupsGroup")
                     }
                 }
 
@@ -951,22 +945,14 @@ struct SidebarView: View {
         )
     }
 
-    /// A backup's tooltip: when, who, and — once measured — what it takes.
+    /// A backup's tooltip: when, and who made it.
     func backupHelp(for item: BackupItem) -> String {
-        let subtitle: String = item.subtitle(noun: workspace.classNoun(ofCourse: item.courseCode))
-        guard let size = workspace.sizeDescription(of: item) else {
-            return subtitle
-        }
-        return subtitle + " · " + size
+        return item.subtitle(noun: workspace.classNoun(ofCourse: item.courseCode))
     }
 
-    /// The single delete's confirmation, with what the backup takes once it
-    /// has been measured.
+    /// The single delete's confirmation.
     func singleBackupDeleteMessage(for item: BackupItem) -> String {
         var message: String = "This deletes the backup for good — unlike removing a course, nothing is kept."
-        if let size = workspace.backupSizes[item.id] {
-            message += " It takes \(BackupSizes.description(ofBytes: size))."
-        }
         message += "\n\n\(item.courseCode) itself is not touched."
         return message
     }
@@ -2550,46 +2536,6 @@ struct RemovalRequest: Identifiable {
             return "\(courseCode)-section\(sectionNumber)"
         }
         return courseCode
-    }
-}
-
-/// The Backups section's heading in the sidebar: the name, and the space
-/// every backup takes once all have been measured (#242).
-///
-/// The total keeps the sidebar's margin on its trailing side (#997, D45):
-/// drawn against the column's edge it sat about 2 pt from the divider while
-/// every row above it, and the heading's own name, sit inset. The HIG's
-/// Layout page: "make it easy to apply standard margins around content".
-struct BackupsSectionHeader: View {
-
-    // MARK: - Stored properties
-
-    /// "271 KB", or nil until every backup has been measured.
-    let total: String?
-
-    /// The room kept between the total and the sidebar's trailing edge.
-    static let trailingMargin: CGFloat = 10
-
-    // MARK: - Computed properties
-
-    var body: some View {
-        HStack {
-            Text("Backups")
-            Spacer()
-            if let total {
-                Text(total)
-                    .foregroundStyle(.secondary)
-                    .padding(.trailing, BackupsSectionHeader.trailingMargin)
-                    .accessibilityIdentifier("backupsTotal")
-            }
-        }
-        // `.contain` (#353). A List section's header is merged into ONE
-        // static text, so two identifiers cannot both reach the tree:
-        // with an identifier on the header as well, the text read
-        // "backupsGroup-backupsGroup" and `backupsTotal` was dead (read
-        // off the real tree, 2026-09-26). The header's own was dropped;
-        // nothing read it.
-        .accessibilityElement(children: .contain)
     }
 }
 

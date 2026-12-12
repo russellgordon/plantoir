@@ -258,8 +258,6 @@ enum AssistContract {
                 AssistWording.sharedPagesWhoseSettingsCouldNotBePutBack(count: 1, section: section),
             "sharedPagesWhoseSettingsCouldNotBePutBack":
                 AssistWording.sharedPagesWhoseSettingsCouldNotBePutBack(count: 2, section: section),
-            "backupSizeCouldNotBeRead": AssistWording.backupSizeCouldNotBeRead,
-            "backupSizeCouldNotBeReadShort": AssistWording.backupSizeCouldNotBeReadShort,
             "planWasCancelled": AssistWording.planWasCancelled,
             "deployed": AssistWording.deployed(course: course, section: section),
             "couldNotBuildBeforeDeploying": AssistWording.couldNotBuildBeforeDeploying(

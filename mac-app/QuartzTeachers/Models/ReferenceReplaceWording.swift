@@ -38,8 +38,9 @@ nonisolated enum ReferenceReplaceWording {
     static let toUndoLabel: String = "To undo"
 
     /// What the course on the shelf holds.
-    static func beingReplacedValue(sections: String, pages: String, size: String) -> String {
-        return "\(sections), \(pages), \(size)"
+    /// Never the course's size (Russell, 2026-12-07, "Remove it too.").
+    static func beingReplacedValue(sections: String, pages: String) -> String {
+        return "\(sections), \(pages)"
     }
 
     /// The backup's name, as its row in Backups carries it, and where it is
@@ -53,9 +54,9 @@ nonisolated enum ReferenceReplaceWording {
 
     /// The warning's rows. "Kept on" is absent when the day the course was
     /// kept cannot be read: a fact that is missing is no row (#834).
-    static func rows(sections: String, pages: String, size: String, date: String?, folder: String) -> [FactsQuestionRow] {
+    static func rows(sections: String, pages: String, date: String?, folder: String) -> [FactsQuestionRow] {
         var rows: [FactsQuestionRow] = []
-        rows.append(FactsQuestionRow(label: beingReplacedLabel, value: beingReplacedValue(sections: sections, pages: pages, size: size)))
+        rows.append(FactsQuestionRow(label: beingReplacedLabel, value: beingReplacedValue(sections: sections, pages: pages)))
         if let date {
             rows.append(FactsQuestionRow(label: keptOnLabel, value: date))
         }

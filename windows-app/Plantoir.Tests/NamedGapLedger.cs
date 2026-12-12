@@ -494,8 +494,9 @@ internal static class NamedGapLedger
     // The same hold, brought up to dev 39d83a0a7 (2026-11-18): stack 14's #901 piece 901a and #952.
     // #873 re-cut (2026-12-07): one reason per piece that owns the rest of restoreWholeCourse.
     private const string Reason873R5wNoAssistantSafetyCopy = "the assistant window's form of the held-file sentence: no assistant tool on Windows makes a safety copy of a whole course before a restore (873-R5w searched Assist and the assistant window; Get Ready's Restore Course is the app's own restore and shows the app's alert), so there is nowhere on Windows that says it yet";
-    private const string Reason873Shown = "the whole-course restore's last held sentence: keptFoldersTake is never shown on Windows (Russell's ruling 5: no backup shows a size), and the key leaves the contract with the mac's 785b-7, which takes this hold away when dev holding it is merged into the stack";
     private const string Reason912SmallBackupRestore = "a small backup, whose Media must be put back before anything moves (backups.sharedMedia), is #912's piece of v2.0.0: until it lands Windows makes no small backup and its restore reads no marker, so this replay lays none";
+    // The mac's #785 MP2 (2026-12-08): a backup that will not unpack has its own alert.
+    private const string Reason912BackupWillNotUnpack = "a restore from Restore or Restore Section refused because the backup file will not unpack (damaged, or not finished downloading) says This backup could not be opened. over Russell's approved message (the mac's #785 MP2, ruling 9 of 2026-12-07); telling the unpacker's failure apart from the restore's other refusals is #912's piece of v2.0.0, with the rest of the backups the mac's #785 changed, so until it lands Windows' restore says that refusal as its other refusals are said";
     private const string Reason901 = "a built site that leaves off the course's files no published page uses, with its trail line and the build that stops at the follow limit (the mac's #901 piece 901a, shared code in build_site.py and site_files.py), is #901's piece of v2.0.0 to check and finish on Windows; until it lands this app records no 'site leaves off files' line and explains no follow-limit stop (the raw output is shown, the contract's honest fallback)";
     private const string Reason921NetlifyStep = "the Netlify token's TTL step now says that the next deploy names a saved token that no longer works and that Settings shows whether it still works (the mac's #696, corrected by #952); Windows' Settings shows neither until #921 lands, so its older words for that step are the true ones here";
     private const string Reason899Measured = "Windows refuses these editJSON cases until its key order and number reading are measured to match the mac's Foundation (#899 W6 review 2): the mac sorts keys beyond ASCII by Unicode collation, takes canonically equivalent keys (an accent written two ways, the Kelvin sign and K) and a key or text with a byte-order mark in front for one, and reads a number with an exponent and more than 17 digits, or more than 38 without, as a decimal number or not at all; Windows answers cannot tell, or refuses to write, rather than guess";
@@ -741,8 +742,9 @@ internal static class NamedGapLedger
              "the unpacker's own words, which name the backup's file, are not shown"),
         Owed(RestoreWholeCourseWording, 912, V200, Reason912SmallBackupRestore,
              "picturesNotPutBack", "onePictureNotPutBack"),
-        Owed(RestoreWholeCourseWording, 873, V200, Reason873Shown,
-             "keptFoldersTake"),
+        // The mac's #785 MP2 (2026-12-08): the alert for a backup that will not unpack.
+        Owed(RestoreWholeCourseWording, 912, V200, Reason912BackupWillNotUnpack,
+             "backupCouldNotBeOpenedTitle", "backupCouldNotBeOpened"),
         // Re-owned from #873 to #1069 (#873 review R-b, M3): #873 closes in window D, this sentence is #1069's.
         Owed(RestoreWholeCourseWording, 1069, V200, Reason873R5wNoAssistantSafetyCopy,
              "safetyCopyBlockedByAnOpenFileAssistant"),

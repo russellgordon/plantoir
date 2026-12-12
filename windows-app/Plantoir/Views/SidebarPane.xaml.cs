@@ -50,13 +50,8 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     /// </summary>
     public string SpokenName { get => _spokenName ?? Title; init => _spokenName = value; }
     public required string Glyph { get; init; }
-    private string? _tooltip;
-    /// <summary>Settable after creation: backup sizes arrive from a measurement off the UI thread (#283).</summary>
-    public string? Tooltip
-    {
-        get => _tooltip;
-        set { if (_tooltip != value) { _tooltip = value; Raise(nameof(Tooltip)); } }
-    }
+    /// <summary>The row's tooltip, set when the row is made (no backup shows a size, 785b-7, so nothing sets it later).</summary>
+    public string? Tooltip { get; init; }
     /// <summary>
     /// A course's row (#1024, the mac's #997 D44): when its code is cut short,
     /// the code's own text carries the whole code as a tooltip, the HIG's
@@ -546,12 +541,15 @@ public sealed partial class SidebarPane : UserControl
         var desired = new List<SidebarRow>();
         foreach (var item in Workspace.BackupItems)
         {
-            if (!byId.TryGetValue(item.Id, out var row))
+            // A row is made again when its tooltip changes, as the Archived rows
+            // are: the class noun it names follows the course (Classes or Meetings).
+            string subtitle = item.SubtitleFor(Workspace.ClassNounOf(item.CourseCode));
+            if (!byId.TryGetValue(item.Id, out var row) || row.Tooltip != subtitle)
                 row = new SidebarRow
                 {
                     Title = item.Title,
                     Glyph = RestoreGlyph,
-                    Tooltip = item.SubtitleFor(Workspace.ClassNounOf(item.CourseCode)),
+                    Tooltip = subtitle,
                     Selection = new SidebarSelection.BackupEntry(item.Id),
                     AutomationId = $"backup-{Path.GetFileName(item.FilePath)}",
                 };
@@ -559,49 +557,11 @@ public sealed partial class SidebarPane : UserControl
             desired.Add(row);
         }
         ApplyDesiredOrder(_backupsGroup.Children, desired);
-        MeasureBackupSizes(desired);
     }
 
-    // ---- Backups: what they take, and All Backups (#283) -------------------
-
-    private readonly MeasurementGeneration _backupSizeGeneration = new();
-
-    /// <summary>
-    /// Sizes are read OFF the UI thread (a folder in OneDrive can be slow to
-    /// answer) and applied only if no newer list has been read since — a slow
-    /// measurement of the old list must not overwrite the new one.
-    /// </summary>
-    private void MeasureBackupSizes(IReadOnlyList<SidebarRow> rows)
-    {
-        var group = _backupsGroup;
-        var items = Workspace.BackupItems.ToList();
-        int generation = _backupSizeGeneration.Begin();
-        _ = Task.Run(() => items.Select(i => (Item: i, Bytes: BackupSizes.LogicalSize(i.FilePath))).ToList())
-            .ContinueWith(task =>
-            {
-                if (task.IsFaulted) return;
-                DispatcherQueue.TryEnqueue(() =>
-                {
-                    if (!_backupSizeGeneration.IsCurrent(generation) || group is null) return;
-                    var summary = BackupSizes.Summarize(task.Result);
-                    group.Tooltip = BackupsSummarySentence(summary);
-                    foreach (var (item, bytes) in task.Result)
-                        if (rows.FirstOrDefault(r => r.Selection is SidebarSelection.BackupEntry(var id) && id == item.Id) is { } row)
-                            row.Tooltip = $"{item.SubtitleFor(Workspace.ClassNounOf(item.CourseCode))} · " +
-                                (bytes is { } b ? BackupSizes.Describe(b) : AssistWording.BackupSizeCouldNotBeRead);
-                });
-            });
-    }
-
-    /// <summary>"4 backups take 29.3 MB together." — the number the Backups list can act on.</summary>
-    internal static string BackupsSummarySentence(BackupSizes.Summary summary)
-    {
-        string sentence = $"{summary.TotalCount} backup{(summary.TotalCount == 1 ? "" : "s")} " +
-                          $"take{(summary.TotalCount == 1 ? "s" : "")} {BackupSizes.Describe(summary.TotalBytes)} together.";
-        if (!summary.EverySizeKnown)
-            sentence += $" {summary.Unknown} not counted: {AssistWording.BackupSizeCouldNotBeRead.ToLowerInvariant()}.";
-        return sentence;
-    }
+    // ---- Backups: All Backups (#283) ---------------------------------------
+    // No backup shows a size anywhere (785b-7; Russell, 2026-12-07: "Don't
+    // show backup sizes at all."), so nothing measures a backup's zip.
 
     private MenuFlyout BackupsGroupMenu()
     {
@@ -611,14 +571,14 @@ public sealed partial class SidebarPane : UserControl
     }
 
     /// <summary>
-    /// All Backups: one line per backup — course, when, who made it, size —
-    /// with Extended selection, and ONE button whose label carries the count.
-    /// A WinUI ListView rather than the mac's Table; the confirmation names a
-    /// backup an open assistant conversation can restore from as KEPT, and
-    /// "together" counts only what will go.
+    /// All Backups: one line per backup — course, when, who made it — with
+    /// Extended selection, and ONE button whose label carries the count. A
+    /// WinUI ListView rather than the mac's Table; the confirmation names a
+    /// backup an open assistant conversation can restore from as KEPT. No
+    /// size anywhere (785b-7): no summary, no course lines, no Size column.
     /// </summary>
     /// <remarks>
-    /// #491 item 7 (the mac's #457): sorted by Course, Made or Size from the
+    /// #491 item 7 (the mac's #457): sorted by Course or Made from the
     /// header (<see cref="AllBackupsOrder"/>; newest first until a header is
     /// pressed), a context menu — Restore… for one, Show in File Explorer,
     /// Delete… last — and the Delete key, which is Delete…. Restore… and
@@ -630,26 +590,12 @@ public sealed partial class SidebarPane : UserControl
         string? askedIn = Workspace.WorkspacePath;
         if (askedIn is null) return;
         var items = Workspace.BackupItems.ToList();
-        var measured = await Task.Run(() => items.Select(i => (Item: i, Bytes: BackupSizes.LogicalSize(i.FilePath))).ToList());
-        var sizes = measured.ToDictionary(m => m.Item.FilePath, m => m.Bytes);
-        var summary = BackupSizes.Summarize(measured);
 
+        // Three columns (80 + 200 + 150 and two 12-point gaps, with the rows'
+        // padding) fit in 520, so the width the dialog had is kept.
         var panel = new StackPanel { Spacing = 8, MinWidth = 520 };
-        panel.Children.Add(new TextBlock { Text = BackupsSummarySentence(summary), TextWrapping = TextWrapping.Wrap });
-        foreach (var course in summary.Courses)
-            panel.Children.Add(new TextBlock
-            {
-                Text = $"{course.CourseCode}: {course.Count} backup{(course.Count == 1 ? "" : "s")}, {BackupSizes.Describe(course.Bytes)}",
-                Opacity = 0.8,
-            });
-        if (CloudSyncedFolder.ServiceFor(askedIn) is { } service)
-            panel.Children.Add(new TextBlock
-            {
-                Text = $"This folder is kept in {service}, so these backups also take space in your {service} storage.",
-                TextWrapping = TextWrapping.Wrap,
-            });
 
-        int[] widths = { 80, 200, 150, 90 };
+        int[] widths = { 80, 200, 150 };
         Grid Columns()
         {
             var grid = new Grid { ColumnSpacing = 12 };
@@ -662,7 +608,7 @@ public sealed partial class SidebarPane : UserControl
         AutomationProperties.SetAutomationId(list, "allBackupsList");
         var menu = new MenuFlyout();
 
-        ListViewItem RowFor(BackupItem item, long? bytes)
+        ListViewItem RowFor(BackupItem item)
         {
             var grid = Columns();
             string who = item.Maker switch
@@ -671,12 +617,10 @@ public sealed partial class SidebarPane : UserControl
                 BackupMaker.Menu m => $"{SubjectMenuLayout.Title(m.InMenu, Workspace.ClassNounOf(item.CourseCode))} menu, Section {m.SectionNumber}",
                 _ => "You",
             };
-            string[] cells = { item.CourseCode, item.WhenDescription, who,
-                               bytes is { } b ? BackupSizes.Describe(b) : AssistWording.BackupSizeCouldNotBeReadShort };
+            string[] cells = { item.CourseCode, item.WhenDescription, who };
             for (int i = 0; i < cells.Length; i++)
             {
                 var cell = new TextBlock { Text = cells[i], TextTrimming = TextTrimming.CharacterEllipsis };
-                if (i == 3 && bytes is null) ToolTipService.SetToolTip(cell, AssistWording.BackupSizeCouldNotBeRead);
                 Grid.SetColumn(cell, i);
                 grid.Children.Add(cell);
             }
@@ -693,15 +637,15 @@ public sealed partial class SidebarPane : UserControl
             var keep = list.SelectedItems.OfType<ListViewItem>().Select(r => ((BackupItem)r.Tag).FilePath)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             list.Items.Clear();
-            foreach (var (item, bytes) in AllBackupsOrder.Sorted(measured, order.Column, order.Ascending))
+            foreach (var item in AllBackupsOrder.Sorted(items, order.Column, order.Ascending))
             {
-                var row = RowFor(item, bytes);
+                var row = RowFor(item);
                 list.Items.Add(row);
                 if (keep.Contains(item.FilePath)) row.IsSelected = true;
             }
         }
 
-        // The header: Course, Made and Size sort; Made By is a label. The
+        // The header: Course and Made sort; Made By is a label. The
         // ids are allBackupsSort…, never allBackups-…, which names a row.
         var header = Columns();
         header.Margin = new Thickness(16, 0, 12, 0);   // over the rows' own padding
@@ -715,7 +659,6 @@ public sealed partial class SidebarPane : UserControl
                  {
                      ("Course", AllBackupsOrder.Column.Course, 0, "allBackupsSortCourse"),
                      ("Made", AllBackupsOrder.Column.Made, 1, "allBackupsSortMade"),
-                     ("Size", AllBackupsOrder.Column.Size, 3, "allBackupsSortSize"),
                  })
         {
             var button = new Button
@@ -775,7 +718,7 @@ public sealed partial class SidebarPane : UserControl
         void DeleteChosen()
         {
             var chosen = Chosen();
-            if (chosen.Count > 0) AskAfterClosing(() => ConfirmDeleteBackups(chosen, sizes, askedIn));
+            if (chosen.Count > 0) AskAfterClosing(() => ConfirmDeleteBackups(chosen, askedIn));
         }
 
         var restoreItem = new MenuFlyoutItem { Text = "Restore…", Icon = new FontIcon { Glyph = RestoreGlyph } };
@@ -823,7 +766,7 @@ public sealed partial class SidebarPane : UserControl
 
         var result = await ShowDialogSafelyAsync(dialog);
         if (pending is null && result == ContentDialogResult.Primary && Chosen() is { Count: > 0 } pressed)
-            pending = () => ConfirmDeleteBackups(pressed, sizes, askedIn);
+            pending = () => ConfirmDeleteBackups(pressed, askedIn);
         if (pending is not { } ask) return;
         if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
         await ask();
@@ -836,7 +779,7 @@ public sealed partial class SidebarPane : UserControl
     internal static string DeleteBackupsLabel(int count) =>
         count == 0 ? "Delete Backups…" : count == 1 ? "Delete 1 Backup…" : $"Delete {count} Backups…";
 
-    private async Task ConfirmDeleteBackups(IReadOnlyList<BackupItem> chosen, IReadOnlyDictionary<string, long?> sizes, string askedIn)
+    private async Task ConfirmDeleteBackups(IReadOnlyList<BackupItem> chosen, string askedIn)
     {
         if (chosen.Count == 0) return;
         var held = HeldBackups.For(askedIn, Workspace.BackupItems);
@@ -847,13 +790,9 @@ public sealed partial class SidebarPane : UserControl
         var bySessions = HeldBackups.ByOtherSessions(askedIn);
         var keptBySession = kept.Where(k => bySessions.Contains(Path.GetFullPath(k.FilePath))).ToList();
         var keptByWindow = kept.Except(keptBySession).ToList();
-        var goingSizes = going.Select(b => sizes.TryGetValue(b.FilePath, out var s) ? s : null).ToList();
-        string together = going.Count > 0 && goingSizes.All(s => s is not null)
-            ? $", {BackupSizes.Describe(goingSizes.Sum(s => s!.Value))} together"
-            : "";
         string content = going.Count == 0
             ? ""
-            : $"{going.Count} backup{(going.Count == 1 ? " is" : "s are")} deleted for good{together}. " +
+            : $"{going.Count} backup{(going.Count == 1 ? " is" : "s are")} deleted for good. " +
               "The courses themselves stay put.";
         var keptLines = keptByWindow.Select(k =>
                 $"The backup of {k.CourseCode} made {k.WhenDescription} is kept: an open assistant conversation can still " +
@@ -880,7 +819,7 @@ public sealed partial class SidebarPane : UserControl
         var outcome = BackupDeleter.Delete(chosen, HeldBackups.For(askedIn, Workspace.BackupItems));
         var madeBySessions = HeldBackups.ByOtherSessions(askedIn);
         if (BackupDeleter.WritesATrailLine(outcome))
-            ActivityTrail.Note(ActivityTrail.Event.BackupsDeleted, BackupDeleter.TrailLine(outcome, sizes, madeBySessions));
+            ActivityTrail.Note(ActivityTrail.Event.BackupsDeleted, BackupDeleter.TrailLine(outcome, madeBySessions));
         if (Workspace.Selection is SidebarSelection.BackupEntry(var id) && outcome.Deleted.Any(b => b.Id == id))
             Workspace.Selection = null;
         Workspace.Reload();
@@ -2204,13 +2143,11 @@ public sealed partial class SidebarPane : UserControl
         // The one-item case of the delete-several: re-read the hold at the
         // moment of deleting, and leave the same trail line ("backups deleted":
         // "written by the single delete and the delete-several alike").
-        // Measured BEFORE it goes, so the line can say what it took.
-        var sizes = new Dictionary<string, long?> { [item.FilePath] = BackupSizes.LogicalSize(item.FilePath) };
         var outcome = BackupDeleter.Delete(new[] { item }, HeldBackups.For(askedIn, Workspace.BackupItems));
         if (BackupDeleter.WritesATrailLine(outcome))
         {
             ActivityTrail.Note(ActivityTrail.Event.BackupsDeleted,
-                BackupDeleter.TrailLine(outcome, sizes, HeldBackups.ByOtherSessions(askedIn)));
+                BackupDeleter.TrailLine(outcome, HeldBackups.ByOtherSessions(askedIn)));
             if (Workspace.Selection is SidebarSelection.BackupEntry(var id) && id == item.Id)
                 Workspace.Selection = null;
             Workspace.Reload();

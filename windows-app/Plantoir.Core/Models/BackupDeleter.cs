@@ -57,8 +57,8 @@ public static class BackupDeleter
     public static bool WritesATrailLine(Outcome outcome) => outcome.Deleted.Count > 0;
 
     /// <summary>
-    /// The trail line for <c>backups deleted</c>: course codes, how many, what
-    /// they took together when every size is known, each deleted file's NAME
+    /// The trail line for <c>backups deleted</c>: course codes, how many (no
+    /// size: no backup shows one, 785b-7), each deleted file's NAME
     /// (a course code, a moment and who made it — never anything on a page),
     /// and what was kept or could not be deleted. What was kept is told by
     /// SOURCE since #468 (mac #458): the window's clause as it always read,
@@ -66,16 +66,11 @@ public static class BackupDeleter
     /// <paramref name="madeByOtherSessions"/>, from
     /// <see cref="HeldBackups.ByOtherSessions"/>.
     /// </summary>
-    public static string TrailLine(Outcome outcome, IReadOnlyDictionary<string, long?> sizes,
-                                   IReadOnlySet<string>? madeByOtherSessions = null)
+    public static string TrailLine(Outcome outcome, IReadOnlySet<string>? madeByOtherSessions = null)
     {
         var codes = outcome.Deleted.Concat(outcome.Kept).Concat(outcome.Failed.Select(f => f.Item))
             .Select(b => b.CourseCode).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c, StringComparer.Ordinal);
-        var deletedSizes = outcome.Deleted.Select(b => sizes.TryGetValue(b.FilePath, out var s) ? s : null).ToList();
-        string together = deletedSizes.Count > 0 && deletedSizes.All(s => s is not null)
-            ? $", {BackupSizes.Describe(deletedSizes.Sum(s => s!.Value))} together"
-            : "";
-        string line = $"deleted {outcome.Deleted.Count} backup{(outcome.Deleted.Count == 1 ? "" : "s")} of {string.Join(", ", codes)}{together}";
+        string line = $"deleted {outcome.Deleted.Count} backup{(outcome.Deleted.Count == 1 ? "" : "s")} of {string.Join(", ", codes)}";
         if (outcome.Deleted.Count > 0)
             line += ": " + string.Join(", ", outcome.Deleted.Select(b => Path.GetFileName(b.FilePath)));
         var bySession = outcome.Kept.Where(b => madeByOtherSessions?.Contains(Path.GetFullPath(b.FilePath)) == true).ToList();

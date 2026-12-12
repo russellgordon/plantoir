@@ -36,7 +36,7 @@ public static class ReferenceImport
         ["thatIsTheFolderYouHaveOpen"] = "That is the folder you already have open. To keep one of these courses for reference, use Keep a Copy for Reference… on the course itself.",
         ["insideTheFolderYouHaveOpen"] = "{folder} is inside the folder you already have open. Choose a folder somewhere else.",
         ["holdsTheFolderYouHaveOpen"] = "{folder} holds the folder you already have open. Choose a folder somewhere else.",
-        ["courseSummary"] = "{sections} · {pages} · {size}",
+        ["courseSectionsAndPages"] = "{sections} · {pages}",
         ["schoolYearLabel"] = "School year",
         ["settingsCouldNotBeRead"] = "Its settings could not be read, so it can’t be brought across.",
         ["couldNotReadFolder"] = "{folder} could not be read, so this course was left as it is.",
@@ -44,7 +44,6 @@ public static class ReferenceImport
         ["importButton"] = "Import",
         ["tickSomething"] = "Tick the courses you want to keep for reference.",
         ["copying"] = "Copying {course}…",
-        ["copiedSoFar"] = "{copied} of {total}",
         ["doneTitle"] = "Imported",
         ["whereTheyAre"] = "They are in the sidebar under Reference Courses, filed by school year.",
         ["imported"] = "{course} — {year}, {sections}",
@@ -76,9 +75,10 @@ public static class ReferenceImport
     public static string ThatIsTheFolderYouHaveOpen => Wording["thatIsTheFolderYouHaveOpen"];
     public static string InsideTheFolderYouHaveOpen(string folder) => Say("insideTheFolderYouHaveOpen", ("folder", folder));
     public static string HoldsTheFolderYouHaveOpen(string folder) => Say("holdsTheFolderYouHaveOpen", ("folder", folder));
-    public static string CourseSummary(int sections, int pages, long bytes) =>
-        Say("courseSummary", ("sections", sections == 1 ? "1 section" : $"{sections} sections"),
-            ("pages", pages == 1 ? "1 page" : $"{pages} pages"), ("size", Size(bytes)));
+    /// <summary>A row's sections and pages; no size (785b-7, Russell 2026-12-07: "Remove it too.").</summary>
+    public static string CourseSectionsAndPages(int sections, int pages) =>
+        Say("courseSectionsAndPages", ("sections", sections == 1 ? "1 section" : $"{sections} sections"),
+            ("pages", pages == 1 ? "1 page" : $"{pages} pages"));
     public static string SchoolYearLabel => Wording["schoolYearLabel"];
     public static string SettingsCouldNotBeRead => Wording["settingsCouldNotBeRead"];
     public static string CouldNotReadFolder(string folder) => Say("couldNotReadFolder", ("folder", folder));
@@ -86,7 +86,6 @@ public static class ReferenceImport
     public static string ImportButton => Wording["importButton"];
     public static string TickSomething => Wording["tickSomething"];
     public static string Copying(string course) => Say("copying", ("course", course));
-    public static string CopiedSoFar(long copied, long total) => Say("copiedSoFar", ("copied", Size(copied)), ("total", Size(total)));
     public static string DoneTitle => Wording["doneTitle"];
     public static string WhereTheyAre => Wording["whereTheyAre"];
     public static string Imported(string course, int? year, int sections) =>
@@ -310,10 +309,11 @@ public static class ReferenceImport
             try
             {
                 var clock = System.Diagnostics.Stopwatch.StartNew();
-                var (made, bytes) = ImportOne(request, folderName, staging, destination, index + 1, requests.Count, progress, stop);
+                // The byte count ImportOne returns is not written: no line names a size (785b-7).
+                var (made, _) = ImportOne(request, folderName, staging, destination, index + 1, requests.Count, progress, stop);
                 ActivityTrail.Note(ActivityTrail.Event.CourseImportedForReference,
                     TrailLine(made, sourceFolderName, request.Course.AddOns)
-                    + $" ({Size(bytes)} in {clock.Elapsed.TotalSeconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} s)");
+                    + $" ({clock.Elapsed.TotalSeconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} s)");
                 outcomes.Add(new Outcome(shown, made, null, false));
                 folderNames.Add(folderName);
                 shelf.Add(new ReferenceCourse.Shelved(made.ShownCode, made.SchoolYear, made.FolderName));
@@ -370,8 +370,8 @@ public static class ReferenceImport
 
     /// <summary>
     /// <c>imported ICS4U for reference from ICS 2025 as ICS4U-2025 — 2025–26, 2 sections</c>;
-    /// the caller adds the size and the time it took, so real-world copy speeds
-    /// come back in problem reports (NTFS has no clone: this is a real copy).
+    /// the caller adds the time it took, never a size (785b-7), so real-world
+    /// copy times come back in problem reports (NTFS has no clone: this is a real copy).
     /// </summary>
     public static string TrailLine(ReferenceCopier.Made made, string sourceFolderName, ObsidianAddOns.Found addOns) =>
         $"imported {made.ShownCode} for reference from {sourceFolderName} as {made.FolderName} — " +

@@ -22,8 +22,6 @@ keywords:
 - go back
 - delete backup
 - all backups
-- disk space
-- storage
 description: A backup is a copy of a whole course saved at one moment. You can make one, see the ones Plantoir made, restore one, and delete the ones you no longer need.
 ---
 A backup is a copy of a whole course, saved at one moment. You can make one whenever you like, and Plantoir makes some by itself. Restoring a backup puts the course back as it was at that moment. Some backups can put back one section alone.
@@ -49,6 +47,8 @@ Plantoir saves a copy of a course by itself before certain changes:
 Plantoir also saves a copy before an assistant changes a course.
 {{/assistant}}
 
+To take a course to another computer or working folder, make a backup with {{menu:courseBackUpNow}}.
+
 ## See your backups
 
 The {{control:sidebarBackupsGroup}} group appears in the sidebar once there is a backup. Its first row is {{control:sidebarAllBackupsRow}}, and each backup has a row of its own below. Hold the pointer over a backup's row to read when it was made and why.
@@ -58,12 +58,9 @@ Select {{control:sidebarAllBackupsRow}} to see every backup in a table:
 - {{control:allBackupsColumnCourse}}: the course the backup is of.
 - {{control:allBackupsColumnMade}}: when it was made.
 - {{control:allBackupsColumnMadeBy}}: {{control:allBackupsMadeByYou}}, or the Section or Classes menu, whichever made it, with the number of the section.
-- {{control:allBackupsColumnSize}}: how much room it takes.
 
 {{picture:backups-1}}
-alt: All Backups, a table of every backup with the course, when it was made, who made it and its size.
-
-Above the table, Plantoir says how much room the backups take, with a line for each course. A working folder may be kept in sync with a service such as iCloud Drive. Plantoir then notes that the backups take that much of the service's storage too.
+alt: All Backups, a table of every backup with the course, when it was made and who made it.
 
 {{assistant}}
 A backup made before an assistant changed a course reads as made by the assistant, with the number of the section.
@@ -130,7 +127,7 @@ A backup made before an assistant changed one section offers that section in the
 
 1. Select the backup's row. In {{control:sidebarAllBackupsRow}} you can select several: hold Command or Shift as you click.
 2. Choose {{menu:courseDeleteBackup}}, right-click the row and choose {{control:sidebarRowDeleteBackupMenuItem}}, or press the Delete key. In {{control:sidebarAllBackupsRow}}, the {{control:allBackupsDeleteBackupButton}} button does the same.
-3. Read the question. It gives the backup's size and says the course itself is not touched. Press {{control:sidebarDeleteQuestionDeleteButton}}.
+3. Read the question. It says the course itself is not touched. Press {{control:sidebarDeleteQuestionDeleteButton}}.
 
 A deleted backup is gone for good. This is unlike removing a course, which only moves it to {{control:sidebarArchived}}.
 

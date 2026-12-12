@@ -2794,6 +2794,119 @@ test). The other classes that walk `mustRecord` (`AgentGuidanceTests`,
 `CourseBackupTests`) passed, 123 of 123. `scripts/test_held_skills.py`, which
 reads `help/`, passed in 9 s.
 
+### For #912: what the mac's 785b brought
+
+The mac built #785's second part, 785b, in fifteen pieces on 2026-12-06 and
+2026-12-07 (the account is `documentation/09-mac-app.md` → "785b, as built").
+What Windows owes from each, in the order of the running order's table "What
+Windows (#912) copies from each", copied from each piece's notes
+(`windows-app/notes/785b-*.md`, heading "For documentation 12"), with the
+contract key that carries it. The rule they all serve: a small backup looks,
+sorts and restores as a whole one, and no word of how pictures are kept
+reaches a teacher.
+
+- **785b-1** (`backups.sharedMedia.sweepCases`, two new rows, and
+  `expectFirstSeenHoursAgo`): Windows' sweep (owed item 6) gets the same one
+  function (a recorded first sight later than now is now, in both the
+  far-future list path and the other-computer path) and the two rows as data;
+  its contract runner must read `expectFirstSeenHoursAgo` (list index name to
+  hours before now, 0 meaning now, compared exactly). No `NamedGapLedger.cs`
+  row: no Windows test reads `sweepCases` today.
+- **785b-2** (`backups.sharedMedia.writeRule`; `file-formats.json` →
+  `sharedMediaStore`): #912's writer (owed items 3, 10, 11) walks the Media
+  folder first and refuses before the store, its folders or the course's
+  backups folder are touched: a file or folder whose path the list's own path
+  rule refuses (a backslash in a name) is refused naming that path, and more
+  than 200,000 entries is refused, both before anything is copied. The
+  restore's search of a course's current Media does not apply the name rule.
+  No Windows test reads `writeRule`.
+- **785b-3** (`backups.sharedMedia.wording`): Windows shows the store's
+  sentences by key, never retyped. `{CODE}` and `{WHEN}` are what the Backups
+  list shows for the backup, never a file name; no sentence carries a
+  program's or the system's own error text, which goes to the trail as
+  `backup could not be saved`. Windows owes that event (held by name in
+  `NamedGapLedger.cs`, #912).
+- **785b-4** (`backups.sharedMedia.smallWhenMadeBy`, `nameCases`;
+  `zipNames`): Windows' backup door names why each copy is made (the pressed
+  Back Up, before an action, the assistant, a menu), and only the pressed
+  Back Up stays whole; the copies before an action keep the teacher's name
+  form and words ("made by you", never pruned). The setup wizard's own
+  `<time>.zip` stays whole. `keepForUndo` throws one case,
+  `couldNotKeepForUndo`; `codeNotRead`/`whenNotRead` fill `{CODE}`/`{WHEN}`
+  for a name that does not read.
+- **785b-5a-1** (`backups.sharedMedia.nameCases` → `listedAs`): owed item 1
+  closes on this rule: `BackupItem.From` lists a small name as its whole twin
+  (the name without `_shared-media`, read as today), `IsSmall` from the name,
+  once Windows writes, restores and sweeps the store. Held by #912's existing
+  reason in `NamedGapLedger.cs` until then.
+- **785b-5a-2** (`backups.sharedMedia.shownNameCases`): Windows' sentences
+  that name a backup's file fill it with the name the cases give (the small
+  ending off; a whole name unchanged); the trail keeps the real name.
+- **785b-5b** (`backups.mediaIsAlwaysIncluded`, `backups.sharedMedia.note`;
+  `couldNotSave`): owed items 3 and 11: Windows' backup door writes every copy
+  but the pressed Back Up small, off the UI thread, with the same name rule
+  (maker's piece, then `_shared-media`, the `-2` counter before both); a
+  refused one publishes nothing and is handled by each action as a failed
+  copy is today; no whole-zip fall-back. A failed pressed Back Up shows
+  `couldNotSave`, the program's words to the trail.
+- **785b-5b0** (`backups.restoreWholeCourse.wording.onePictureNotPutBack`):
+  its notes have no "For documentation 12" heading; their "For #912
+  (Windows)" says: NTFS has no `uchg`; Windows' reference lock is the
+  read-only attribute (`Plantoir.Core/Models/ReferenceLock.cs`). Its store,
+  when built, must leave every copy it makes without that attribute, whatever
+  the source carried, and match its own whole-zip restore; whether its copy
+  call carries the attribute is to be measured there.
+- **785b-6a** (`backups.sharedMedia.restoreRule`,
+  `backups.restoreWholeCourse.faultCases`): owed item 5: Windows' whole-course
+  restore puts a small backup's Media back in staging before the swap, under
+  the store's lock to the end; none found refuses with nothing changed
+  (`mediaNotPutBack`, by the marker guard, no second refusal path); some
+  missing goes ahead and the paths (inside Media) reach the caller for 6b's
+  sentence; `restoreRule` says "goes ahead, told afterwards".
+- **785b-6b** (`backups.restoreWholeCourse.wording.picturesNotPutBack`,
+  `reasonCases`): Windows' whole-course restore says `picturesNotPutBack` in
+  its restored alert after the kept-folder sentences, `{PICTURES}` each path
+  inside Media in double quotes joined "a", "b" and "c" (owed item 5). The
+  `reasonCases` row "the unpacker's own words, which name the backup's file,
+  are not shown": Windows' unpacker words go to the trail, the teacher gets
+  the fixed reason ("it is damaged or incomplete").
+- **785b-6c** (6b's `reasonCases` row; no new key): Windows' section
+  restores (`CourseRestorer`, the assistant window's and the menu's) read a
+  small backup as its whole twin, with no Media step: the marker at the zip's
+  root is neither a section nor the settings. The unpacker's words never
+  reach the teacher.
+- **785b-6d** (`backups.sharedMedia.restoreRule`): Windows' reference import
+  (#823) and reference replace (#826), with its settle of an unfinished
+  replace, read a small backup by the same rule as a restore: one store per
+  working folder, the `courses` folder three levels above the zip. Import
+  puts the pictures back into the opened course (none found: refused with
+  `mediaNotPutBack`, nothing brought in; some missing: goes ahead, trail count
+  only). The replace's check and the settle count a listed picture as in the
+  backup only when the store holds it, checked against its checksum.
+- **785b-7** (`importing.wording.courseSectionsAndPages`;
+  `replacing.wording.beingReplacedValue`): built on Windows by its piece
+  `2026-12-07-windows-no-backup-shows-a-size` (notes
+  `windows-app/notes/785b-7-windows-no-backup-shows-a-size.md`): no backup
+  size anywhere, Import for Reference's rows say `courseSectionsAndPages`, and
+  the contract's `backups.sizeCases`, the two `backupSizeCouldNotBeRead` keys,
+  `courseSummary` and `copiedSoFar` are gone ("Backups: no size shown, and
+  deleting several" below). `replacing.wording.beingReplacedValue`
+  ("{sections}, {pages}") reaches Windows with #826.
+- **785b-8** (`backups.sharedMedia.sweepRunsWhen`): owed item 2: never delete
+  under `.shared-media/` except through the sweep. Start the sweep once after
+  a delete (one backup or several: one sweep for the whole delete, after every
+  zip is gone), once after each pruning, and once when a window opens a
+  working folder; off the UI thread, never awaited by the door, never waiting
+  for the lock (a busy store deletes nothing). Trail: no line for a busy
+  store; other kept-everything reasons once per folder per reason per run;
+  removals every time; nothing for a sweep with nothing to do.
+- **785b-9** (`backups.sharedMedia.rejected`, which no test reads): Help's
+  Backups page names no mechanism and no size, and says, in one sentence, to
+  make a backup with Back Up Now to take a course to another computer or
+  working folder (Russell, 2026-12-07). Windows' Help says the same when its
+  `{{windows}}` runs are written (`help/README.md` item 7);
+  `help/tests/test_backups_page_names_no_mechanism.py` runs on Windows too.
+
 ### After the mac's fourteen pieces: held by name a fourth time (2026-11-14)
 
 At about 05:15 EST the mac merged fourteen pieces into `dev`
@@ -7075,27 +7188,35 @@ case's `moment` apart field by field against `GregorianCalendar` (#161 part 2);
 re-formatting with our own writer would stay green while both halves were
 wrong.
 
-### Backups: what they take, and deleting several (#283)
+### Backups: no size shown, and deleting several (#283; sizes removed by 785b-7)
 
-The mac's design (09 → "Backups: what they take") in WinUI terms. What
-differs, and why:
+The mac's design (09 → "Backups: what they take") in WinUI terms. **No backup
+shows a size on Windows either** (Russell, 2026-12-07: "Don't show backup
+sizes at all. Remember the Time Machine model: don't expose complexity that
+doesn't help the user."). Windows' twin of 785b-7
+(`2026-12-07-windows-no-backup-shows-a-size`, notes
+`windows-app/notes/785b-7-windows-no-backup-shows-a-size.md`) removed the
+Backups group's total tooltip, each backup row's size tooltip, All Backups'
+summary sentence, course lines and cloud-storage sentence, its Size column and
+Size sort (`AllBackupsOrder.Column.Size`), the size in the delete-several
+question, the size in the `backups deleted` trail line, the MB in the two
+"backed up the course as" trail lines, the size in a reference import's trail
+line, and the measurement behind all of them (`BackupSizes`,
+`MeasurementGeneration`, the sparse-file contract case). Import for
+Reference's rows say `courseSectionsAndPages` and its copy shows the bar with
+no byte line. The contract no longer carries `backups.sizeCases`,
+`assist-wording.json`'s `backupSizeCouldNotBeRead` and
+`backupSizeCouldNotBeReadShort`, or `importing.wording.courseSummary` and
+`copiedSoFar`; the kept-folder keys (`backups.keptFoldersCounted`,
+`wording.keptFoldersTake`) were already gone. What differs from the mac, and why:
 
 - **All Backups is a dialog**, opened from the Backups group's context menu,
   not a sidebar row with its own pane. A `ListView` with
   `SelectionMode="Extended"` (Ctrl- and Shift-click) and columns course /
-  when / who / size; the dialog's one primary button carries the count
-  ("Delete 2 Backups…") and is disabled at zero. The confirmation is a second
-  dialog, because WinUI shows one `ContentDialog` at a time.
-- **The total is on the group's tooltip**, and each backup's size on its own
-  row's tooltip (`SidebarRow.Tooltip` became a notifying property for this).
-- **Sizes are `FileInfo.Length`** — the end of file, never the allocation —
-  measured off the UI thread and applied only if no newer measurement began
-  (`MeasurementGeneration`). The contract's sparse case is made with
-  `FSCTL_SET_SPARSE` then `SetLength(467 MB)`; counted by allocation
-  (`GetCompressedFileSizeW`) it read 0 bytes, which is the must-fail. It needs
-  NTFS and FAILS, naming why, anywhere else rather than skipping.
-- **An unreadable size is left out of the total**, shown as
-  `backupSizeCouldNotBeReadShort`, and counted in a sentence beside the total.
+  when / who, sorted by Course or Made; the dialog's one primary button
+  carries the count ("Delete 2 Backups…") and is disabled at zero. The
+  confirmation is a second dialog, because WinUI shows one `ContentDialog`
+  at a time.
 - **What is held** (`HeldBackups`): each open assistant window holds the zip
   its conversation made, from the moment it exists until the window closes.
   An outside assistant (`plantoir-mcp`) leaves no record of which zip it made,
@@ -7106,8 +7227,10 @@ differs, and why:
 - **After a delete**, every other window on the same folder re-reads its
   Backups list only (`WorkspaceViewModel.ReloadBackupsOnly`), not its courses.
 
-Trail: `backups deleted` (`BackupDeleter.TrailLine`). The UI test
-`AllBackupsUiTests` compiles and has never run (the desktop was locked).
+Trail: `backups deleted` (`BackupDeleter.TrailLine`), course codes, count and
+file names, no size. `NoBackupShowsASizeTests` scans the Views and
+`BackupDeleter.cs` for the removed names and checks the contract carries no
+backup size.
 
 **A whole-course restore is staged on the mac since #909, and on Windows
 since #873.** The mac no longer empties a course and refills it: it unpacks the
@@ -7163,8 +7286,8 @@ zip directory reader (`System.IO.Compression.ZipArchive` lists entries
 without unpacking them; its `LastWriteTime` is the recorded local time);
 the record's `leftOutOnPurpose`; the engine, not the door, decides
 `keepsWhatWasReplaced`; a settle that keeps files says `keptWhatWasInTheFolder` or
-`keptWhatTheArchiveMayNotHold`; and the size beside Backups counts kept
-folders (`backups.keptFoldersCounted`, `wording.keptFoldersTake`).
+`keptWhatTheArchiveMayNotHold`; and no backup shows a size
+any more (`backups.keptFoldersCounted` and `wording.keptFoldersTake` are gone from the contract).
 `documentation/09-mac-app.md` → "Round four" says what was measured and
 rejected.
 

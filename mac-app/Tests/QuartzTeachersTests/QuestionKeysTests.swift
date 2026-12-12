@@ -226,7 +226,7 @@ final class QuestionKeysTests: XCTestCase {
             title: "Replace EXC2O in 2025–26?",
             message: ReferenceReplaceWording.message,
             rows: ReferenceReplaceWording.rows(
-                sections: "1 section", pages: "2 pages", size: "4 KB", date: "12 November 2026", folder: "EXC2O"
+                sections: "1 section", pages: "2 pages", date: "12 November 2026", folder: "EXC2O"
             ),
             action: ReferenceReplaceWording.confirmButton,
             cancel: ReferenceReplaceWording.cancelButton

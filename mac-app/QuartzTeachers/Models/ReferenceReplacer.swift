@@ -402,7 +402,6 @@ enum ReferenceReplacer {
         )
         let sections: String = ReferenceReplaceWording.sections(old.sectionNumbers.count)
         let pages: String = ReferenceReplaceWording.pages(counted.pages)
-        let size: String = ReferenceImportWording.size(counted.bytes)
 
         var date: String?
         let created: Date? = try? old.directoryURL.resourceValues(forKeys: [.creationDateKey]).creationDate
@@ -416,7 +415,7 @@ enum ReferenceReplacer {
         let question: FactsQuestion = FactsQuestion(
             title: title,
             message: ReferenceReplaceWording.message,
-            rows: ReferenceReplaceWording.rows(sections: sections, pages: pages, size: size, date: date, folder: folderName),
+            rows: ReferenceReplaceWording.rows(sections: sections, pages: pages, date: date, folder: folderName),
             action: ReferenceReplaceWording.confirmButton,
             cancel: ReferenceReplaceWording.cancelButton
         )
@@ -521,7 +520,7 @@ enum ReferenceReplacer {
         // KEPT, and said: it is most of the course, and removing it would be
         // a delete on a failure path. The teacher reads where it is.
         let check: BackupCheck = await world.checkTheBackUp(backupURL, oldURL)
-        guard case .holdsTheCourse(let files, let pages, let bytes) = check else {
+        guard case .holdsTheCourse(let files, let pages, _) = check else {
             throw ReferenceReplacer.givingUp(
                 .backupIsIncomplete(course: course, folder: folderName), asked: asked, group: group,
                 stagingURL: stagingURL, world: world,
@@ -603,7 +602,6 @@ enum ReferenceReplacer {
                 sections: old.sectionNumbers.count,
                 files: files,
                 pages: pages,
-                bytes: bytes,
                 oldCopyIsGone: asideIsGone
             )
         )
@@ -617,13 +615,12 @@ enum ReferenceReplacer {
         sections: Int,
         files: Int,
         pages: Int,
-        bytes: Int64,
         oldCopyIsGone: Bool
     ) -> String {
         var line: String = "replaced \(replaced.folderName) on the reference shelf "
             + "(\(replaced.displayCode), \(replaced.group)) with \(source) — the old one held "
-            + "\(ReferenceReplaceWording.sections(sections)), \(files) files, "
-            + "\(ReferenceReplaceWording.pages(pages)) and \(ReferenceImportWording.size(bytes)), "
+            + "\(ReferenceReplaceWording.sections(sections)), \(files) files and "
+            + "\(ReferenceReplaceWording.pages(pages)), "
             + "and is in the backup \(replaced.backupFileName)"
         if !oldCopyIsGone {
             line += "; its own folder could not be tidied away yet, and is the next time this working folder is opened"

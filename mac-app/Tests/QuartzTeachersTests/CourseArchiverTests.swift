@@ -283,7 +283,10 @@ final class CourseArchiverTests: XCTestCase {
     }
 
     /// `WorkspaceModel.backUp(_:)` shows that sentence, never the error's
-    /// own words.
+    /// own words: through `CourseArchiver.alertForAFailedBackUpNow`, which
+    /// says it under "Could not back up {CODE}" or, for the plain failure,
+    /// says Back Up Now's approved pair (#785 MP3;
+    /// `BackUpNowCouldNotBeSavedTests`).
     func testThePressedBackUpShowsTheDoorsSentence() throws {
         let sourceURL: URL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -295,7 +298,7 @@ final class CourseArchiverTests: XCTestCase {
             return
         }
         let body: String = String(source[start.upperBound..<end.lowerBound])
-        XCTAssertTrue(body.contains("CourseArchiver.sentenceForAFailedBackUp("), body)
+        XCTAssertTrue(body.contains("CourseArchiver.alertForAFailedBackUpNow("), body)
         XCTAssertFalse(body.contains("backupProblem = error.localizedDescription"), body)
     }
 }

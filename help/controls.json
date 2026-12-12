@@ -2160,13 +2160,6 @@
    },
    "windows": null
   },
-  "allBackupsColumnSize": {
-   "label": "Size",
-   "mac": {
-    "file": "mac-app/QuartzTeachers/Views/AllBackupsView.swift"
-   },
-   "windows": null
-  },
   "allBackupsMadeByYou": {
    "label": "You",
    "mac": {

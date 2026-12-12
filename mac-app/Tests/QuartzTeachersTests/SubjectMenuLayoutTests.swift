@@ -325,7 +325,7 @@ final class SubjectMenuLayoutTests: XCTestCase {
             let noun: ClassNoun = try XCTUnwrap(ClassNoun(rawValue: testCase["noun"] as? String ?? "class"))
             if let file = testCase["file"] as? String {
                 let line: String = ActivityTrail.sectionMenuBackedUpLine(
-                    fileName: file, bytes: 1_000_000, seconds: 2, inMenu: inMenu, noun: noun
+                    fileName: file, seconds: 2, inMenu: inMenu, noun: noun
                 )
                 XCTAssertTrue(line.hasPrefix(try XCTUnwrap(testCase["startsWith"] as? String)), line)
             } else {

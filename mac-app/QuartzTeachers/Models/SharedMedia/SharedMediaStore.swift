@@ -580,7 +580,7 @@ nonisolated struct SharedMediaStore: Sendable {
                 .backupKeptItsMediaOnce,
                 ActivityTrail.backupKeptItsMediaOnceLine(
                     course: courseCode, backupFileName: zipName,
-                    alreadyKept: alreadyKept, added: added, bytesAdded: bytesAdded
+                    alreadyKept: alreadyKept, added: added
                 )
             )
             return Written(
@@ -1085,7 +1085,7 @@ nonisolated struct SharedMediaStore: Sendable {
             filesFoundUnneededForTheFirstTime: firstTime
         )
         result.leftoversRemoved = leftoversRemoved
-        if deleted > 0 || removed > 0 || leftoversRemoved > 0 {
+        if ActivityTrail.sweptLineIsWritten(filesDeleted: deleted, leftoversRemoved: leftoversRemoved) {
             ActivityTrail.note(.sharedMediaSwept, ActivityTrail.sharedMediaSweptLine(result))
         }
         return result
@@ -1095,7 +1095,7 @@ nonisolated struct SharedMediaStore: Sendable {
     /// sweep follows every delete, every saved copy and every opening of a
     /// folder (785b-8): a busy store writes NO line (a backup or a restore
     /// was running, and the next sweep runs), and any other reason writes
-    /// its line once per working folder per reason per run of the app.
+    /// its line once per working folder per line of text per run of the app.
     private func kept(_ why: SharedMediaSweepRule.KeptEverything) -> SweepResult {
         let result: SweepResult = SweepResult(
             keptEverything: why, filesDeleted: 0, bytesFreed: 0, listsRemoved: 0,

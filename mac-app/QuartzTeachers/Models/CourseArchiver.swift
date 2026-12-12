@@ -424,12 +424,14 @@ enum CourseArchiver {
         return unusedBackupName(code: code, stamp: stamp, suffix: suffix, inFolder: folderPath)
     }
 
-    /// The sentence a teacher reads when the Back Up they pressed failed.
-    /// A program's or the system's own words (`zip`'s, which can name a file
-    /// under `courses/_backups/`) go to the trail as `backup could not be
-    /// saved`, and the teacher reads the store's plain `couldNotSave`
-    /// (THE MODEL, line 4). A sentence Plantoir wrote itself is shown as it
-    /// is.
+    /// The sentence for a failed Back Up Now when it is not the plain
+    /// failure. A program's or the system's own words (`zip`'s, which can
+    /// name a file under `courses/_backups/`) go to the trail as `backup
+    /// could not be saved` (THE MODEL, line 4) and the store's plain
+    /// `couldNotSave` is returned; a sentence Plantoir wrote itself is
+    /// returned as it is. The teacher who pressed Back Up Now reads the
+    /// approved pair through `alertForAFailedBackUpNow` instead whenever
+    /// `isAPlainBackUpFailure` holds.
     nonisolated static func sentenceForAFailedBackUp(courseCode: String, error: Error) -> String {
         if let problem = error as? SharedMediaStore.Problem {
             return problem.localizedDescription
@@ -441,6 +443,46 @@ enum CourseArchiver {
             )
         )
         return SharedMediaWording.couldNotSave
+    }
+
+    /// Whether a failed Back Up Now is the plain failure, with no more
+    /// specific sentence to say: the store's `couldNotSave`, or any error
+    /// that is not a `SharedMediaStore.Problem` (`zip`'s, the system's).
+    /// A failure that names a picture or a count is not. Back Up Now's copy
+    /// is a whole zip that never uses the picture store (it does not keep
+    /// pictures once), so no store case reaches this rule today and every
+    /// failure of Back Up Now is the plain one; the rule stays correct if
+    /// Back Up Now ever keeps pictures once.
+    nonisolated static func isAPlainBackUpFailure(_ error: Error) -> Bool {
+        guard let problem = error as? SharedMediaStore.Problem else {
+            return true
+        }
+        if case .couldNotSave = problem {
+            return true
+        }
+        return false
+    }
+
+    /// The title and message of the alert a failed Back Up Now shows: the
+    /// approved pair for the plain failure (#785 MP3, Russell's ruling 9
+    /// of 2026-12-07), and otherwise "Could not back up {CODE}" over the
+    /// failure's own sentence, which names a picture or a count.
+    @MainActor
+    static func alertForAFailedBackUpNow(
+        courseCode: String,
+        displayCode: String,
+        error: Error
+    ) -> (title: String, message: String) {
+        // Said first, whatever the failure: it writes the trail line for an
+        // error that is not the store's, as before.
+        let sentence: String = sentenceForAFailedBackUp(courseCode: courseCode, error: error)
+        if isAPlainBackUpFailure(error) {
+            return (
+                title: SharedMediaWording.backupCouldNotBeSavedTitle,
+                message: SharedMediaWording.backupCouldNotBeSaved
+            )
+        }
+        return (title: BackupProblemTitle.backingUp(displayCode), message: sentence)
     }
 
     /// A backup's name no other backup of the course already has.

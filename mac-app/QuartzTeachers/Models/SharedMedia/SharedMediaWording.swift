@@ -35,6 +35,15 @@ nonisolated enum SharedMediaWording {
         "The course's Media folder holds more than {COUNT} files and folders, so no backup was saved."
     static let couldNotSave: String =
         "The backup could not be saved. Try again."
+    /// Back Up Now's own alert, for the plain failure only
+    /// (`CourseArchiver.isAPlainBackUpFailure`; #785 MP3, Russell's ruling
+    /// 9 of 2026-12-07, approved as written).
+    static let backupCouldNotBeSavedTitle: String =
+        "The backup could not be saved."
+    static let backupCouldNotBeSaved: String =
+        "Your course has not been changed. This can happen when the working folder is busy syncing "
+        + "or cannot be reached. Try again in a moment. If it happens again, check that the working "
+        + "folder is available."
     static let backupFolderUnreadable: String =
         "A folder the backup needs could not be opened, so no backup was saved. Try again."
     static let backupDidNotReadBack: String =

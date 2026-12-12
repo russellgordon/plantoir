@@ -56,6 +56,18 @@ nonisolated enum RestoreWholeCourseWording {
     /// The contract's `unlockIt`, as written there.
     static let unlockItTemplate: String = "{unlockInTheFileManager}"
 
+    /// The title of the backup alert when a restore is refused because the
+    /// backup file will not unpack, from Restore and from Restore Section N
+    /// (#785 MP2, Russell's ruling 9 of 2026-12-07, approved as written).
+    static let backupCouldNotBeOpenedTitle: String = "This backup could not be opened."
+
+    /// The message under `backupCouldNotBeOpenedTitle` (#785 MP2, Russell's
+    /// ruling 9 of 2026-12-07, approved as written).
+    static let backupCouldNotBeOpened: String =
+        "Your course has not been changed. The backup file is damaged or incomplete, which can happen when "
+        + "a sync service such as iCloud Drive or OneDrive has not finished downloading it. "
+        + "Wait a few minutes and try again, or choose another backup."
+
     // MARK: - Computed properties
 
     /// `unlockIt` with this platform's words put in.
@@ -173,13 +185,6 @@ nonisolated enum RestoreWholeCourseWording {
         return "Some files that were in \(course) may not be in the copy that moved to Archived, because they were added "
              + "or changed while that copy was being made or are of a kind backups leave out. They are kept in the folder "
              + "\"\(keptAt)\" inside your working folder."
-    }
-
-    /// Under All Backups' total, when restores have kept folders beside the
-    /// backups (#909 round four): the sidebar's size counts them too, so
-    /// the two numbers are told apart.
-    static func keptFoldersTake(size: String) -> String {
-        return "Folders that restores kept beside them take a further \(size), counted in the size beside Backups."
     }
 
     /// The confirmation's last word on what happens to the course as it is,

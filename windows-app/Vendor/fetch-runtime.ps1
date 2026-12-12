@@ -16,7 +16,7 @@ Windows pieces, and the app ships the folder the same way it ships llama/.
                         python-frontmatter 1.3.0, PyYAML 6.0.3, Pillow 12.3.0
                         (wheels by version AND SHA-256)
     runtime\quartz\     Quartz v4.5.0 + this repo's patches + node_modules
-    runtime\wrangler\   wrangler 4.156.0 (npm prefix; Cloudflare deploys)
+    runtime\wrangler\   wrangler 4.171.1 (npm prefix; Cloudflare deploys)
     runtime\fonts\      Noto Color Emoji (social sharing cards)
     runtime\vendor\     the page features a site carries only when a page
                         asks for them (#496, #503, #568): pagedjs\ (Paged.js
@@ -31,11 +31,13 @@ Windows pieces, and the app ships the folder the same way it ships llama/.
 
 Pins mirror the Dockerfile deliberately: Node 22.23.4 because that is the
 image's exact pin and Quartz v4.5.0 was revalidated on it (#640, #675);
-wrangler 4.156.0, the newest 4.x on 2026-10-31, the image's exact pin since
-#699 and this runtime's since #719 (it was held at 4.80.0, below 4.87, the
-first wrangler whose engines need Node 22, until both platforms ran Node
-22.23.4; that ceiling, mustStayBelow, is retired, and 4.156.0's own undici
-is 7.30.1 where 4.80.0's was 7.24.4). Python is the one base pin that
+wrangler 4.171.1 since #1066 (published 2026-12-07; its miniflare pins ws
+8.23.1, past the high advisory in 4.156.0's ws 8.21.0). Before that it was
+4.156.0, the newest 4.x on 2026-10-31, the image's exact pin since #699 and
+this runtime's since #719 (it was held at 4.80.0, below 4.87, the first
+wrangler whose engines need Node 22, until both platforms ran Node 22.23.4;
+that ceiling, mustStayBelow, is retired, and 4.156.0's own undici was 7.30.1
+where 4.80.0's was 7.24.4). Python is the one base pin that
 does NOT mirror the image (python:3.11-slim, 3.11.15), since #764: 3.11.9 was
 the last 3.11 with Windows binaries and its own OpenSSL is 3.0.13 (30 Jan
 2024), a line out of support since 2026-09; 3.14.10 is the newest line that
@@ -87,7 +89,7 @@ $PythonVersion   = "3.14.10"
 # (windowsPython -> opensslAtLeast): a Python bump that went back to a 3.0
 # OpenSSL would otherwise be noticed by nobody.
 $PythonOpensslAtLeast = "3.5.9"
-$WranglerVersion = "4.156.0"
+$WranglerVersion = "4.171.1"
 $QuartzTag       = "v4.5.0"
 $EmojiFontTag    = "v2.047"
 
@@ -710,8 +712,19 @@ try {
 
     Write-Host "Installing Quartz dependencies (a few minutes)..." -ForegroundColor Cyan
     Push-Location $quartzDir
+    # #1066, the Dockerfile's own move: ws to exactly 8.23.1 and cross-spawn
+    # to exactly 7.1.2 (an override), past the versions v4.5.0's lockfile
+    # names, which carry high and critical npm advisories.
+    & "$nodeDir\npm.cmd" pkg set dependencies.ws=8.23.1 overrides.cross-spawn=7.1.2
+    if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm pkg set for Quartz failed" }
     & "$nodeDir\npm.cmd" install --no-audit --no-fund --silent
     if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm install for Quartz failed" }
+    # The Dockerfile's own guard (#1066 review): one npm ls per package, since
+    # one npm ls naming both succeeds when EITHER matches.
+    & "$nodeDir\npm.cmd" ls ws@8.23.1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm ls ws@8.23.1 failed: Quartz's install did not resolve the pinned ws" }
+    & "$nodeDir\npm.cmd" ls cross-spawn@7.1.2 | Out-Null
+    if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm ls cross-spawn@7.1.2 failed: Quartz's install did not resolve the overridden cross-spawn" }
     Pop-Location
 
     # Bake the Explorer hide-filter anchor AND the OverflowList stable id,
@@ -747,7 +760,7 @@ try {
     Remove-Item Env:\PLANTOIR_CONTRACTS_DIR
     Write-Host "Quartz $QuartzTag patched and provisioned." -ForegroundColor Green
 
-    # ---- wrangler (Cloudflare's deploy CLI, pinned at 4.156.0, #699/#719) ------
+    # ---- wrangler (Cloudflare's deploy CLI, $WranglerVersion, #699/#719/#1066) --
     $wranglerDir = Join-Path $Runtime "wrangler"
     New-Item -ItemType Directory -Force $wranglerDir | Out-Null
     & "$nodeDir\npm.cmd" install --prefix $wranglerDir --no-audit --no-fund --silent "wrangler@$WranglerVersion"
