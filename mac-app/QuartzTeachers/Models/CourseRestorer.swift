@@ -16,7 +16,12 @@ enum CourseRestorer {
         case courseMissing(String)
         case sectionAlreadyPresent(String, Int)
         case sectionMissingFromBackup(String, Int)
-        case archiveUnreadable(String)
+        /// The backup holds no copy of the course (#785 night-1): the backup
+        /// alert says `backupCouldNotBeOpenedTitle` and this message.
+        case backupHoldsNoCopy(String)
+        /// The course settings inside the backup cannot be read (#785
+        /// night-1): the same title, its own message.
+        case backupSettingsUnreadable(String)
         /// The backup file itself would not unpack (#785 MP2): damaged, or
         /// not finished downloading. The backup alert says Russell's
         /// `RestoreWholeCourseWording.backupCouldNotBeOpenedTitle` and
@@ -71,8 +76,10 @@ enum CourseRestorer {
                 return "Section \(number) of \(code) already exists. Remove it first if you want the archived copy back."
             case .sectionMissingFromBackup(let code, let number):
                 return "That copy of \(code) has no Section \(number) in it, so there is nothing to put back."
-            case .archiveUnreadable(let reason):
-                return "The archive could not be opened: \(reason)"
+            case .backupHoldsNoCopy(let code):
+                return RestoreWholeCourseWording.backupHoldsNoCopy(course: code)
+            case .backupSettingsUnreadable(let code):
+                return RestoreWholeCourseWording.backupSettingsUnreadable(course: code)
             case .backupWillNotUnpack:
                 return "The archive could not be opened: \(RestoreSwap.reasonWhenTheUnpackerFails)"
             case .namingChangedSinceTheBackup(let code, let number):
@@ -747,7 +754,7 @@ enum CourseRestorer {
             contentsOf: payload.appendingPathComponent("course_config.json")
         ) else {
             // The same words the click uses for the same fact.
-            throw Problem.archiveUnreadable("its course settings could not be read")
+            throw Problem.backupSettingsUnreadable(item.courseCode)
         }
         switch OneSectionRestore.Naming(configuration: liveConfiguration)
             .difference(fromBackup: OneSectionRestore.Naming(configuration: backedUpConfiguration)) {
@@ -1493,7 +1500,7 @@ enum CourseRestorer {
             if entries.count == 1 {
                 payload = entries[0]
             } else {
-                throw Problem.archiveUnreadable("it does not contain \(expectedName)")
+                throw Problem.backupHoldsNoCopy(expectedName)
             }
         }
         return payload

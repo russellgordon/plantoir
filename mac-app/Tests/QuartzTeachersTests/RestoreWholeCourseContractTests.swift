@@ -178,8 +178,8 @@ final class RestoreWholeCourseContractTests: XCTestCase {
             )
         case "backups.sharedMedia mediaNotPutBack":
             XCTAssertEqual(said, SharedMediaStore.Problem.mediaNotPutBack(fixture.zipURL.lastPathComponent).localizedDescription, name)
-        case "archiveUnreadable":
-            XCTAssertEqual(said, CourseRestorer.Problem.archiveUnreadable("its course settings could not be read").localizedDescription, name)
+        case "backupSettingsUnreadable":
+            XCTAssertEqual(said, RestoreWholeCourseWording.backupSettingsUnreadable(course: "ICS3U"), name)
         case "the refusal":
             XCTAssertEqual(said, "REFUSED BEFORE THE SWAP", name)
         case "anotherRestoreUnderWay":

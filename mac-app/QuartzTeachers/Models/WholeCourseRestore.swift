@@ -354,7 +354,7 @@ enum WholeCourseRestore {
             archiveURL: archiveURL,
             checkPayload: { (payload: URL) throws in
                 if (try? CourseConfiguration(contentsOf: payload.appendingPathComponent("course_config.json"))) == nil {
-                    throw CourseRestorer.Problem.archiveUnreadable("its course settings could not be read")
+                    throw CourseRestorer.Problem.backupSettingsUnreadable(courseCode)
                 }
             },
             putMediaBack: { (unpacked: URL, payload: URL, liveCourse: URL?) throws in
@@ -554,7 +554,7 @@ enum WholeCourseRestore {
             switch problem {
             case .refused:
                 return
-            case .archiveUnreadable, .backupWillNotUnpack:
+            case .backupHoldsNoCopy, .backupSettingsUnreadable, .backupWillNotUnpack:
                 noteDidNotGoAhead(.unreadable, courseCode: courseCode, backupFileName: backupFileName)
                 return
             default:
@@ -600,8 +600,9 @@ enum WholeCourseRestore {
         archived: Bool
     ) -> CourseRestorer.Problem {
         switch failure {
-        case .unreadable(let reason):
-            return .archiveUnreadable(reason)
+        case .unreadable:
+            // The engine's one unreadable case: the zip holds no copy of the course.
+            return .backupHoldsNoCopy(courseCode)
         case .unpackerFailed:
             return .backupWillNotUnpack
         case .noSpace:

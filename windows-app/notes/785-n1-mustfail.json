@@ -1,0 +1,43 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/WholeCourseRestore.swift",
+    "find": "            return .backupHoldsNoCopy(courseCode)",
+    "replace": "            return .refused(\"The archive could not be opened: it does not contain \" + courseCode)",
+    "classes": [
+      "WholeCourseRestoreDoorTests"
+    ],
+    "mustFail": "testABackupHoldingNoCopyOfTheCourseSaysSo"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/RestoreWholeCourseWording.swift",
+    "find": "            + \"The course settings inside this backup could not be read, so Plantoir cannot tell \"\n            + \"how to put the course back. The backup may be damaged, or may not have finished syncing.\\n\\n\"\n",
+    "replace": "",
+    "classes": [
+      "RestoreWholeCourseContractTests",
+      "WholeCourseRestoreDoorTests"
+    ],
+    "mustFail": "testThreeUnreadableBackupsAreRussellsWords"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceZipSource.swift",
+    "find": "            case .mediaNotPutBack, .listUnreadable:\n                return problem.localizedDescription",
+    "replace": "            case .listUnreadable:\n                return RestoreWholeCourseWording.backupPictureListUnreadable(course: \"ICS3U\")\n            case .mediaNotPutBack:\n                return problem.localizedDescription",
+    "classes": [
+      "WholeCourseRestoreDoorTests"
+    ],
+    "mustFail": "testTheReferenceDoorKeepsItsOwnListSentence"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "            case .backupHoldsNoCopy(let code):\n                return RestoreWholeCourseWording.backupHoldsNoCopy(course: code)",
+    "replace": "            case .backupHoldsNoCopy:\n                return nil",
+    "classes": [
+      "WholeCourseRestoreDoorTests"
+    ],
+    "mustFail": "testABackupHoldingNoCopyOfTheCourseSaysSo"
+  }
+]
