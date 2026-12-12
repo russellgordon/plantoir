@@ -137,7 +137,12 @@ public static class CourseActivity
     /// beneath the greyed group. A Rename folder of the course is asked first,
     /// then a deploy of the course from this app.
     /// </summary>
-    public static string? StartOfYearGroupWaits(string folderPath, string courseCode) => null;
+    public static string? StartOfYearGroupWaits(string folderPath, string courseCode)
+    {
+        if (CourseIsRenamingAFolder(folderPath, courseCode)) return SpecialNames.RenameFolderUnderWayMenuReason;
+        if (IsPublishing(folderPath, courseCode)) return AvailableOnceDeployCompleted;
+        return null;
+    }
 
     /// <summary>
     /// The short line naming what stands in the way of structural work on

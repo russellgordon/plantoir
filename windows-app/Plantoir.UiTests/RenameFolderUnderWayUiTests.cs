@@ -19,7 +19,9 @@ namespace Plantoir.UiTests;
 /// the course menu's Rename is disabled with
 /// <c>undo.wording.renameFolderUnderWayMenuReason</c> beneath (19b1), the
 /// section's Preview is disabled with that reason as its help text and Save
-/// is disabled with it on its status line (19b2). Once the sheet has closed,
+/// is disabled with it on its status line (19b2), and the section menu's Get
+/// Ready for the Start of the Year… is disabled with that reason on a disabled
+/// line beneath (#1067 W3). Once the sheet has closed,
 /// every one of them is as it was. Every wait is on an element's state, never
 /// a fixed delay; the release file is created however the test ends.
 /// </summary>
