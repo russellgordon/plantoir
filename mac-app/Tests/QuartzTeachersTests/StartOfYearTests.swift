@@ -281,6 +281,7 @@ final class StartOfYearTests: XCTestCase {
             "scheduledDeploy": StartOfYearWording.scheduledDeploy(moment: "{moment}"),
             "firstClassIsHidden": StartOfYearWording.firstClassIsHidden(first: "{first}", noun: "{noun}"),
             "goButton": StartOfYearWording.goButton,
+            "wheel": StartOfYearWording.wheel,
             "nothingToDo": StartOfYearWording.nothingToDo(first: "{first}", nouns: "{nouns}"),
             "done": StartOfYearWording.done(pages: "{pages}"),
             "undoAvailable": StartOfYearWording.undoAvailable(backup: "{backup}"),
@@ -311,6 +312,16 @@ final class StartOfYearTests: XCTestCase {
         }
         let planCode: [String: Any] = try XCTUnwrap(rules["planCode"] as? [String: Any])
         XCTAssertEqual(StartOfYearPlanner.planCodeLine("{code}"), planCode["line"] as? String)
+    }
+
+    /// #912 pm-2: the sheet's spinning wheel, while it reads the section and
+    /// while it carries out Go, speaks the contract's words to VoiceOver and
+    /// shows none (HIG, Progress indicators: "Avoid labeling a spinning
+    /// progress indicator").
+    func testTheWheelSpeaksTheContractsWords() throws {
+        let sheet: String = try AccessibilityNamesTests.source("Views/Section/StartOfYearSheet.swift")
+        let named: String = "case .reading, .working:\n            ProgressView()\n                .accessibilityLabel(Text(StartOfYearWording.wheel))"
+        XCTAssertNotNil(sheet.range(of: named), "Both wheels speak StartOfYearWording.wheel")
     }
 
     /// Rule 1: no machinery words in anything this feature says.

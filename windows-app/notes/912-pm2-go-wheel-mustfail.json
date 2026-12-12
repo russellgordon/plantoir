@@ -1,0 +1,4 @@
+[
+  {"row": 1, "file": "mac-app/QuartzTeachers/Views/Section/StartOfYearSheet.swift", "find": "            ProgressView()\n                .accessibilityLabel(Text(StartOfYearWording.wheel))\n", "replace": "            ProgressView()\n", "classes": ["StartOfYearTests"], "mustFail": "testTheWheelSpeaksTheContractsWords"},
+  {"row": 2, "file": "mac-app/QuartzTeachers/Models/StartOfYear/StartOfYearWording.swift", "find": "static let wheel: String = \"Getting ready for the start of the year\"", "replace": "static let wheel: String = \"Getting ready for the start of a year\"", "classes": ["StartOfYearTests"], "mustFail": "testTheWordingIsTheContractsWording"}
+]
