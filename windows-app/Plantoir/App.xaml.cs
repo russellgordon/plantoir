@@ -198,6 +198,9 @@ public partial class App : Application
         if (Environment.GetCommandLineArgs().Contains("--start-of-year-stops-part-way-for-tests")
             || (args.Arguments ?? "").Contains("--start-of-year-stops-part-way-for-tests", StringComparison.Ordinal))
             Views.StartOfYearDialog.StopsPartWayForUiTests = true;
+        // #912 C: Get Ready's Go holds once marked, before it changes anything, until this file exists.
+        string goRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--start-of-year-go-holds-for-tests");
+        if (goRelease.Length > 0) Plantoir.Core.Models.StartOfYearGoing.HoldsForTestsUntil = goRelease;
         // #873 R3w: every Show in File Explorer and Open Folder is written to this file, never to File Explorer.
         string fileExplorerRecords = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--file-explorer-records-to-for-tests");
         if (fileExplorerRecords.Length > 0) Views.FolderActions.RecordsForTests = fileExplorerRecords;

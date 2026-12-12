@@ -579,6 +579,9 @@ public sealed partial class MainWindow : Window
     /// <summary>While the last window's close waits for a Rename folder's swap to end (#899 W8b-20b1): a second close asks nothing.</summary>
     private bool _waitingForSwaps;
 
+    /// <summary>While the last window's close waits for the start of the year's Go to end (#912 C): a second close asks nothing.</summary>
+    private bool _waitingForGo;
+
     /// <summary>The wait above has been done once; the close that follows does not wait again.</summary>
     private bool _copiesWaitedFor;
 
@@ -620,6 +623,8 @@ public sealed partial class MainWindow : Window
             // asks nothing and refuses nothing: this close finishes as it
             // would have (#899 W8b-20b1; the mac's answerWhileAQuitGoesAhead).
             if (_waitingForCopies || _waitingForSwaps) { args.Cancel = true; pass.NotAQuit(); return; }
+            // The same for the wait for the start of the year's Go (#912 C).
+            if (_waitingForGo) { args.Cancel = true; pass.NotAQuit(); return; }
             if (!App.ClosingThisQuits(this)) { pass.NotAQuit(); return; }
 
             if (!_quitConfirmed)
@@ -680,9 +685,13 @@ public sealed partial class MainWindow : Window
             // planning is halted, and whether a swap begun must be waited for.
             pass.GoAhead();
             bool waitsForSwaps = FolderRenameRun.CloseWaitsAfterHaltingWhatOnlyPlans(Plantoir.Core.Models.QuitGoingAhead.Shared, Services.SessionEnding.IsEnding);
+            // The start of the year's Go from the Get Ready sheet is waited
+            // for too, as a swap is (#912 C, Russell's ruling of 2026-12-12),
+            // never while Windows ends the session (the copy's rule).
+            bool waitsForGo = !Services.SessionEnding.IsEnding && StartOfYearGoing.AnyIsRunning;
             bool waitsForCopies = ToolchainReadiness.ClosingWaitsForTheCopy(closingQuits: true, ToolchainReadiness.AnyCopyIsWriting,
                                                                             Services.SessionEnding.IsEnding, _copiesWaitedFor);
-            if (!waitsForCopies && !waitsForSwaps)
+            if (!waitsForCopies && !waitsForSwaps && !waitsForGo)
             {
                 pass.TheCloseGoesThrough();
                 return;
@@ -713,6 +722,15 @@ public sealed partial class MainWindow : Window
                 _waitingForSwaps = false;   // before Close(), as the copy's flag
                 App.LogDiagnostic("closing: the Rename folder's swap has ended");
             }
+            if (waitsForGo)
+            {
+                // Shows nothing new: the Get Ready sheet keeps its wheel and greyed Cancel (#912 W14).
+                _waitingForGo = true;
+                App.LogDiagnostic("closing waits for the start of the year's Go to end");
+                await StartOfYearGoing.WhenEveryGoEnds();
+                _waitingForGo = false;   // before Close(), as the swap's flag
+                App.LogDiagnostic("closing: the start of the year's Go has ended");
+            }
             // A window opened while this one waited: this close no longer
             // quits, so the pass ends taking the quit back and the copies held
             // back for it go ahead after all. Otherwise the next pass decides.
@@ -726,6 +744,7 @@ public sealed partial class MainWindow : Window
             // keep every later copy waiting for the life of the process.
             _waitingForCopies = false;
             _waitingForSwaps = false;
+            _waitingForGo = false;
             pass.TakeBack();
         }
     }
