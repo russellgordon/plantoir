@@ -2887,6 +2887,30 @@ class WorkspaceModel {
         calls: ObsidianCalls = ObsidianCalls.real,
         act: () async -> Bool
     ) async {
+        await calls.quit()
+
+        let actWorked: Bool = await act()
+
+        var movedTo: String? = nil
+        if actWorked, case .movedTo(let newPath) = after {
+            calls.repoint(oldPath, newPath)
+            movedTo = newPath
+        }
+
+        var others: [String] = []
+        var moved: [String] = []
+        for vaultPath in openVaultPaths {
+            let wasInTheFolder: Bool = FolderActions.openVaultWouldBeStranded(
+                byMoving: oldPath, openVaultPaths: [vaultPath]
+            )
+            if !wasInTheFolder || !actWorked {
+                others.append(vaultPath)
+            } else if let movedTo {
+                moved.append(FolderActions.path(vaultPath, movedFrom: oldPath, to: movedTo))
+            }
+            // Otherwise the folder was taken out: its vault is not opened.
+        }
+        calls.reopen(others + moved)
     }
 
     /// The rename itself, once nothing is in the way.

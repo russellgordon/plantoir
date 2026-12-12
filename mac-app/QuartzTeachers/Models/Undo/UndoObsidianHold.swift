@@ -98,7 +98,67 @@ nonisolated enum UndoObsidianHold {
     static func answer(
         for step: UndoStep, direction: Direction, root: URL, openVaultPaths: [String]
     ) -> Answer {
+        for op in step.ops {
+            if op.knownKind == .move, let opFrom = op.from, let opTo = op.to {
+                if !isACourseFolder(opFrom) && !isACourseFolder(opTo) {
+                    continue
+                }
+                // An Undo moves the folder from the op's `to` back to its
+                // `from`; a Redo moves it again, as the step did.
+                let placeNow: String = direction == .undo ? opTo : opFrom
+                let placeAfter: String = direction == .undo ? opFrom : opTo
+                let pathNow: String = root.appendingPathComponent(placeNow).path
+                if !FolderActions.openVaultWouldBeStranded(byMoving: pathNow, openVaultPaths: openVaultPaths) {
+                    continue
+                }
+                let question: Question = direction == .undo ? .undoRenameCourse : .redoRenameCourse
+                return .closeObsidianFirst(Request(
+                    question: question,
+                    from: pathNow,
+                    after: .movedTo(root.appendingPathComponent(placeAfter).path),
+                    openVaultPaths: openVaultPaths
+                ))
+            }
+            // A made course folder is taken out only by an Undo; a Redo
+            // puts it back, and nothing can be open on a folder not there.
+            if op.knownKind == .createTree && direction == .undo, let path = op.path {
+                if !isACourseFolder(path) {
+                    continue
+                }
+                let pathNow: String = root.appendingPathComponent(path).path
+                if !FolderActions.openVaultWouldBeStranded(byMoving: pathNow, openVaultPaths: openVaultPaths) {
+                    continue
+                }
+                return .closeObsidianFirst(Request(
+                    question: questionForTakingOut(step),
+                    from: pathNow,
+                    after: .takenOut,
+                    openVaultPaths: openVaultPaths
+                ))
+            }
+        }
         return .noQuestion
+    }
+
+    /// Whether a place inside the working folder is a course's own folder
+    /// (`courses/<name>`), by the listing rule's own test.
+    private static func isACourseFolder(_ relativePath: String) -> Bool {
+        return UndoTreeListing.Rule.forPlace(relativePath) == .courseFolder
+    }
+
+    /// The question for an Undo that takes a course's folder out, by the
+    /// action that made it.
+    private static func questionForTakingOut(_ step: UndoStep) -> Question {
+        switch step.action?.key {
+        case "installExampleCourse":
+            return .undoInstallExampleCourse
+        case "importForReference":
+            return .undoImportForReference
+        case "keepACopyForReference":
+            return .undoKeepACopyForReference
+        default:
+            return .undoNewCourse
+        }
     }
 
     /// The answer for the step Undo (or Redo) would take next; no question
@@ -109,6 +169,16 @@ nonisolated enum UndoObsidianHold {
         openVaultPaths: [String],
         resolveRoot: (UndoWorkingFolder) -> URL? = UndoReach.root
     ) -> Answer {
-        return .noQuestion
+        guard let offer = try? journal.offer() else {
+            return .noQuestion
+        }
+        let side: UndoAvailability = direction == .undo ? offer.undo : offer.redo
+        guard case .step(let record) = side else {
+            return .noQuestion
+        }
+        guard let root = UndoCheck.root(of: record.step, resolveRoot: resolveRoot) else {
+            return .noQuestion
+        }
+        return answer(for: record.step, direction: direction, root: root, openVaultPaths: openVaultPaths)
     }
 }

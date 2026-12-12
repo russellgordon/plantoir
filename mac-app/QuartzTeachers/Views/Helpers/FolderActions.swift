@@ -474,7 +474,7 @@ enum FolderActions {
     /// not move, and Obsidian follows a rename inside a vault perfectly
     /// well. It is the vault's own root moving out from under the watcher
     /// that strands it.
-    static func openVaultWouldBeStranded(byMoving folderPath: String, openVaultPaths: [String]) -> Bool {
+    nonisolated static func openVaultWouldBeStranded(byMoving folderPath: String, openVaultPaths: [String]) -> Bool {
         for vaultPath in openVaultPaths {
             if vaultPath == folderPath || vaultPath.hasPrefix(folderPath + "/") {
                 return true

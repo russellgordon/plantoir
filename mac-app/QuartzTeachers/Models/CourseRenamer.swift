@@ -405,18 +405,45 @@ enum CourseRenamer {
     /// the question. Redo Rename Course asks the forward rename's own
     /// question, word for word, because it is the rename happening again.
     static func obsidianQuestion(for question: UndoObsidianHold.Question, openVaultCount: Int) -> String {
-        return ""
+        let removedReason: String = "To ensure that Obsidian does not show you files that have been removed by Plantoir, "
+            + "Obsidian should be closed. Proceed, closing Obsidian for you?"
+        switch question {
+        case .redoRenameCourse:
+            return obsidianQuestion(openVaultCount: openVaultCount)
+        case .undoRenameCourse:
+            return "Undo Rename Course moves this course’s folder back to its old name, "
+                + "and the course is currently open in Obsidian.\n\n"
+                + "To ensure that Obsidian does not show you files that are no longer there, "
+                + "Obsidian should be closed. Proceed, closing Obsidian for you?"
+        case .undoNewCourse:
+            return "Undo New Course removes this course’s folder, which is currently open in Obsidian.\n\n"
+                + removedReason
+        case .undoInstallExampleCourse:
+            return "Undo Install Example Course removes the example course’s folder, "
+                + "which is currently open in Obsidian.\n\n" + removedReason
+        case .undoImportForReference:
+            return "Undo Import for Reference removes the imported course’s folder, "
+                + "which is currently open in Obsidian.\n\n" + removedReason
+        case .undoKeepACopyForReference:
+            return "Undo Keep a Copy for Reference removes the copy’s folder, "
+                + "which is currently open in Obsidian.\n\n" + removedReason
+        }
     }
 
     /// The title of that question's alert: "<course> is open in Obsidian".
     static func obsidianHoldTitle(course: String) -> String {
-        return ""
+        return "\(course) is open in Obsidian"
     }
 
     /// Its button that closes Obsidian and takes the step; the other is
     /// Cancel, on Escape.
     static func obsidianHoldButton(for direction: UndoObsidianHold.Direction) -> String {
-        return ""
+        switch direction {
+        case .undo:
+            return "Close Obsidian and Undo"
+        case .redo:
+            return "Close Obsidian and Redo"
+        }
     }
 
     /// "Section 1", "Sections 1 and 2", "Sections 1, 2 and 4".
