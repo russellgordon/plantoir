@@ -93,7 +93,10 @@ public sealed partial class SidebarPane
     /// lesson) and read AGAIN while it is open, the moment a Rename folder's
     /// claim begins, starts its swap or ends, or a deploy from this app begins
     /// or ends (#1067 B, Russell 2026-12-12: "An open menu greys its items the
-    /// moment a rename or deploy starts"). Only the events: no poll, no timer.
+    /// moment a rename or deploy starts"), a preview of a course in this app
+    /// starts or ends, or this app's assistant starts or stops holding a course
+    /// (#1076). Another program's assistant raises nothing (read from disk);
+    /// the item still refuses on press. Only the events: no poll, no timer.
     /// Subscribed from Opened until Closed, so a menu built for a row and not
     /// open holds nothing; each event reads through this pane's dispatcher,
     /// and only while the menu is still open. The decisions are the same
@@ -101,19 +104,31 @@ public sealed partial class SidebarPane
     /// </summary>
     private void ReadsAgainWhileOpen(MenuFlyout menu, Action readState)
     {
-        void Changed() => DispatcherQueue.TryEnqueue(() => { if (menu.IsOpen) readState(); });
+        bool listening = false;
+        void Changed() => DispatcherQueue.TryEnqueue(() => { if (listening) readState(); });
         void StopListening()
         {
+            listening = false;
             CourseActivity.FolderRenameChanged -= Changed;
             CourseActivity.PublishChanged -= Changed;
+            CourseActivity.PreviewChanged -= Changed;
+            CourseActivity.AssistChanged -= Changed;
             _openMenusStopListening.Remove(menu);
         }
-        menu.Opening += (_, _) => readState();
-        menu.Opened += (_, _) =>
+        // Listening from the moment the state is read, not from Opened (n9cw review LOW 1): a change raised between
+        // Opening and Opened was missed until the menu was opened again. Subscribed once per opening, before the read.
+        menu.Opening += (_, _) =>
         {
-            CourseActivity.FolderRenameChanged += Changed;
-            CourseActivity.PublishChanged += Changed;
-            _openMenusStopListening[menu] = StopListening;
+            if (!listening)
+            {
+                CourseActivity.FolderRenameChanged += Changed;
+                CourseActivity.PublishChanged += Changed;
+                CourseActivity.PreviewChanged += Changed;
+                CourseActivity.AssistChanged += Changed;
+                _openMenusStopListening[menu] = StopListening;
+                listening = true;
+            }
+            readState();
         };
         menu.Closed += (_, _) => StopListening();
     }

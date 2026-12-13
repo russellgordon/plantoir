@@ -1,0 +1,79 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Scripting/NewCourseCreator.swift",
+    "find": "            settings[\"course_code\"] = run.claimName\n",
+    "replace": "            settings[\"course_code\"] = courseCode\n",
+    "classes": [
+      "UndoNewCourseStepTests"
+    ],
+    "mustFail": "testASecondWindowsCourseLandsAsICS3U2",
+    "what": "the next name used for the folder only"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceStaging.swift",
+    "find": "            case .someoneElseIsMakingIt:\n                number += 1\n",
+    "replace": "            case .someoneElseIsMakingIt:\n                return .couldNotStart(\"A copy called \\(candidate) is already being made in another window, or in another copy of Plantoir.\")\n",
+    "classes": [
+      "UndoNewCourseStepTests"
+    ],
+    "mustFail": "testASecondWindowsCourseLandsAsICS3U2",
+    "what": "the refusal back"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceCopier.swift",
+    "find": "        let staged: (made: Made, addOnsLeftBehind: ObsidianAddOns.Found) = try ReferenceCopier.stageTheCopy(\n            of: course, into: stagingURL, schoolYear: schoolYear, at: moment\n        )\n        do {\n",
+    "replace": "        let staged: (made: Made, addOnsLeftBehind: ObsidianAddOns.Found) = try ReferenceCopier.stageTheCopy(\n            of: course, into: stagingURL, schoolYear: schoolYear, at: moment\n        )\n        if landingName != folderName {\n            var changed: CourseConfiguration = try CourseConfiguration(contentsOf: stagingURL.appendingPathComponent(\"course_config.json\"))\n            changed.values[\"course_code\"] = landingName\n            _ = try changed.write(to: stagingURL.appendingPathComponent(\"course_config.json\"))\n        }\n        do {\n",
+    "classes": [
+      "ReferenceCopierTests"
+    ],
+    "mustFail": "testASecondCopyOfTheSameNameLandsAsTheNextName",
+    "what": "the reference copy's code changed too"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceCopier.swift",
+    "find": "                throw Problem.alreadyBeingReplaced(folderName)\n",
+    "replace": "                throw Problem.notTheCourseInTheWay(folderName)\n",
+    "classes": [
+      "ReferenceReplacerTests"
+    ],
+    "mustFail": "testASecondReplaceOfTheSameCourseIsRefused",
+    "what": "Keep a Copy's second replace says the old untrue sentence"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceCreation.swift",
+    "find": "                let problem: Problem = .alreadyBeingReplaced(folderName)\n",
+    "replace": "                let problem: Problem = .couldNotBeMade(code: code)\n",
+    "classes": [
+      "ReferenceCreationTests"
+    ],
+    "mustFail": "testAReplaceThatMeetsAnotherReplaceSaysSo",
+    "what": "the wizard's second replace says something else"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Scripting/NewCourseCreator.swift",
+    "find": "        let takesExampleContent: Bool = tookThePages && landedUnderTheTypedCode\n",
+    "replace": "        let takesExampleContent: Bool = tookThePages\n",
+    "classes": [
+      "NewCourseTrailTests"
+    ],
+    "mustFail": "testACourseThatLandedUnderTheNextNameSaysWhatItReallyGot",
+    "what": "ICS3U 2's line claims the ready-made pages"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceCopier.swift",
+    "find": "            claimedName = nextFreeName\n",
+    "replace": "",
+    "classes": [
+      "ReferenceCopierTests"
+    ],
+    "mustFail": "testAFailedCopyUnderTheNextNameNamesTheFolderItClaimed",
+    "what": "a failed copy's line names the folder asked for"
+  }
+]

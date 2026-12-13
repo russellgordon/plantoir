@@ -811,7 +811,8 @@ final class SharedMediaStoreTests: XCTestCase {
     }
 
     /// A folder inside Media that cannot be opened refuses the backup with
-    /// the folder's own sentence, never a file's (#912 night-6).
+    /// the folder's own sentence, never a file's (#912 night-6), naming the
+    /// folder by its path inside Media, "unit 2", as ruled (#912 eve-2).
     func testAFolderThatCannotBeListedRefusesWithTheFoldersOwnEnding() throws {
         let courses: URL = topURL.appendingPathComponent("courses")
         let course: URL = courses.appendingPathComponent("ICS3U")
@@ -830,7 +831,36 @@ final class SharedMediaStoreTests: XCTestCase {
             zipName: "ICS3U_backup_2026-11-13_183800_shared-media.zip",
             rules: CourseArchiver.archiveRules(forFolderAt: course)
         )) { (error: Error) in
-            XCTAssertEqual(error as? SharedMediaStore.Problem, .mediaFolderUnreadable("Media/unit 2"))
+            XCTAssertEqual(error as? SharedMediaStore.Problem, .mediaFolderUnreadable("unit 2"))
+            XCTAssertEqual(
+                error.localizedDescription,
+                SharedMediaWording.withPath(SharedMediaWording.mediaFolderUnreadable, "unit 2")
+            )
+            XCTAssertFalse(error.localizedDescription.contains("Media/"), error.localizedDescription)
+        }
+    }
+
+    /// A folder deeper inside Media is named by its whole path inside Media,
+    /// "unit 2/week 1" (#912 eve-2).
+    func testAFolderDeeperInsideMediaIsNamedByItsPathInsideMedia() throws {
+        let courses: URL = topURL.appendingPathComponent("courses")
+        let course: URL = courses.appendingPathComponent("ICS3U")
+        try SharedMediaTestFiles.write(Data("{}".utf8), to: course.appendingPathComponent("course_config.json"))
+        try SharedMediaTestFiles.write(
+            SharedMediaTestFiles.randomData(500), to: course.appendingPathComponent("Media/unit 2/week 1/graph.png")
+        )
+        let folder: URL = course.appendingPathComponent("Media/unit 2/week 1")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: folder.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+        }
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
+        XCTAssertThrowsError(try store.writeSmallBackup(
+            courseFolderURL: course, courseCode: "ICS3U",
+            zipName: "ICS3U_backup_2026-11-13_183800_shared-media.zip",
+            rules: CourseArchiver.archiveRules(forFolderAt: course)
+        )) { (error: Error) in
+            XCTAssertEqual(error as? SharedMediaStore.Problem, .mediaFolderUnreadable("unit 2/week 1"))
         }
     }
 

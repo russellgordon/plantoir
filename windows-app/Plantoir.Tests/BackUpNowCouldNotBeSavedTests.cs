@@ -148,7 +148,7 @@ public sealed class BackUpNowCouldNotBeSavedTests : IDisposable
             case SharedMediaProblemCase.NotASmallBackupName: return SharedMediaProblem.NotASmallBackupName("x.zip");
             case SharedMediaProblemCase.NameAlreadyTaken: return SharedMediaProblem.NameAlreadyTaken("x.zip");
             case SharedMediaProblemCase.MediaUnreadable: return SharedMediaProblem.MediaUnreadable("Media/a.png");
-            case SharedMediaProblemCase.MediaFolderUnreadable: return SharedMediaProblem.MediaFolderUnreadable("Media/unit 2");
+            case SharedMediaProblemCase.MediaFolderUnreadable: return SharedMediaProblem.MediaFolderUnreadable("unit 2");
             case SharedMediaProblemCase.MediaNameCannotBeKept: return SharedMediaProblem.MediaNameCannotBeKept("Media/a.png");
             case SharedMediaProblemCase.MediaChangedWhileBeingSaved: return SharedMediaProblem.MediaChangedWhileBeingSaved("Media/a.png");
             case SharedMediaProblemCase.StoreCopyDidNotMatch: return SharedMediaProblem.StoreCopyDidNotMatch("Media/a.png");

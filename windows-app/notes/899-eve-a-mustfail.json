@@ -1,0 +1,5 @@
+[
+ {"row": 1, "file": "mac-app/QuartzTeachers/App/AppDelegate.swift", "find": "        return DeployingSettingsView.commitTheTypedAccountID(in: settings)", "replace": "        return false", "classes": ["UndoSettingsStepTests"], "mustFail": "testAnAccountIDTypedIsStoredWhenTheQuitGoesAhead"},
+ {"row": 2, "file": "mac-app/QuartzTeachers/App/AppDelegate.swift", "find": "            AppDelegate.storeWhatSettingsStillHolds(AppSettings.shared)\n", "replace": "", "classes": ["UndoSettingsStepTests"], "mustFail": "testTheQuitStoresWhatSettingsHoldsOnceItGoesAhead"},
+ {"row": 3, "file": "mac-app/QuartzTeachers/Views/Settings/DeployingSettingsView.swift", "find": "            if closingWindow === paneWindow {", "replace": "            if closingWindow !== nil {", "classes": ["UndoSettingsStepTests"], "mustFail": "testThePaneCommitsWhenItsWindowCloses"}
+]

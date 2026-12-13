@@ -201,6 +201,9 @@ public partial class App : Application
         // #912 C: Get Ready's Go holds once marked, before it changes anything, until this file exists.
         string goRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--start-of-year-go-holds-for-tests");
         if (goRelease.Length > 0) Plantoir.Core.Models.StartOfYearGoing.HoldsForTestsUntil = goRelease;
+        // #1079: the links checklist's Publish holds, its wheel turning, before anything is saved or changed, until this file exists.
+        string linksCopyRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--links-checklist-copy-holds-for-tests");
+        if (linksCopyRelease.Length > 0) Views.LinksChecklistDialog.CopyHoldsForTestsUntil = linksCopyRelease;
         // #873 R3w: every Show in File Explorer and Open Folder is written to this file, never to File Explorer.
         string fileExplorerRecords = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--file-explorer-records-to-for-tests");
         if (fileExplorerRecords.Length > 0) Views.FolderActions.RecordsForTests = fileExplorerRecords;
@@ -213,6 +216,9 @@ public partial class App : Application
         // 873-9d1: every whole-course restore's archive holds, once written, until this file exists.
         string archiveRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--whole-course-restore-holds-its-archive-for-tests");
         if (archiveRelease.Length > 0) Plantoir.Core.Models.CourseRestorer.HoldTheArchiveForTestsUntil(archiveRelease);
+        // #1076: every Preview holds once its lease is taken, until this file exists, then ends.
+        string previewRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--preview-holds-its-lease-for-tests");
+        if (previewRelease.Length > 0) Views.SectionDetailView.PreviewHoldsItsLeaseForTestsUntil = previewRelease;
 #endif
         bool feedForTests = testFeed.Length > 0 && testKey.Length > 0;
         if (feedForTests) LogDiagnostic($"update feed for tests: {testFeed}");

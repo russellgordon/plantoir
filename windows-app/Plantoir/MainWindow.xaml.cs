@@ -270,9 +270,12 @@ public sealed partial class MainWindow : Window
         AssistActivity.Changed += ActivityChanged;
         // #899 W8b-19b1: a Rename folder's claim beginning, swapping or ending
         // greys or ungreys what it holds, in every window; #1067 B: and so
-        // does a deploy from this app beginning or ending.
+        // does a deploy from this app beginning or ending; #1076: and a
+        // preview, or this app's assistant holding the course, starting or ending.
         CourseActivity.FolderRenameChanged += ActivityChanged;
         CourseActivity.PublishChanged += ActivityChanged;
+        CourseActivity.PreviewChanged += ActivityChanged;
+        CourseActivity.AssistChanged += ActivityChanged;
         // #899 W8b-19b2b: and the backup or archived pane's Restore… is drawn
         // again, greyed or not, as Restore…'s question does (ShowBackupPane).
         void RestorePaneChanged()
@@ -331,6 +334,8 @@ public sealed partial class MainWindow : Window
             AssistActivity.Changed -= ActivityChanged;
             CourseActivity.FolderRenameChanged -= ActivityChanged;
             CourseActivity.PublishChanged -= ActivityChanged;
+            CourseActivity.PreviewChanged -= ActivityChanged;
+            CourseActivity.AssistChanged -= ActivityChanged;
             CourseActivity.FolderRenameChanged -= RestorePaneChanged;
             CourseActivity.FolderRenameChanged -= RowWorkChanged;
             SidebarPane.CopyMarkChanged -= ActivityChanged;

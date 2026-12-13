@@ -47,15 +47,18 @@ public static class ReferenceCopier
         IProgress<ReferenceTreeCopier.Progress>? progress = null, CancellationToken stop = default)
     {
         string shownFrom = ReferenceCourse.ShownCode(course);
+        // The folder this copy claimed, "ICS3U-2025 2" when another window
+        // was making "ICS3U-2025", so a failure line names the right one.
+        string claimedName = folderName;
         try
         {
-            return MakeTheCopy(course, folderName, schoolYear, coursesDirectory, progress, stop);
+            return MakeTheCopy(course, folderName, schoolYear, coursesDirectory, progress, stop, ref claimedName);
         }
         catch (Exception problem)
         {
             string sentence = problem is NotMade ? problem.Message : ReferenceCourse.CopyCouldNotBeMade(problem.Message);
             ActivityTrail.Note(ActivityTrail.Event.CourseCouldNotBeKeptForReference,
-                FailureTrailLine(shownFrom, folderName, sentence));
+                FailureTrailLine(shownFrom, claimedName, sentence));
             throw problem is NotMade ? problem : new NotMade(sentence);
         }
     }
@@ -65,18 +68,20 @@ public static class ReferenceCopier
         $"could not keep a copy of {copiedFrom} for reference as {folderName} — {sentence}";
 
     private static Made MakeTheCopy(Course course, string folderName, int? schoolYear, string coursesDirectory,
-        IProgress<ReferenceTreeCopier.Progress>? progress, CancellationToken stop)
+        IProgress<ReferenceTreeCopier.Progress>? progress, CancellationToken stop, ref string claimedName)
     {
         string destination = Path.Combine(coursesDirectory, folderName);
         if (Directory.Exists(destination) || File.Exists(destination))
             throw new NotMade(ReferenceCourse.FolderAlreadyThere(folderName));
 
-        string staging = Path.Combine(coursesDirectory, ReferenceStaging.StagingName(folderName));
-        var claim = ReferenceStaging.TryClaim(coursesDirectory, folderName, ReferenceCourse.CopyAlreadyBeingMade(folderName));
+        // A name another window or copy of Plantoir is making moves on to the
+        // next free name, "ICS3U-2025 2" (#912 night-5w); the code stays.
+        var (claim, nextFreeName) = ReferenceStaging.ClaimTheNextFreeName(coursesDirectory, folderName);
         if (claim.Outcome != ReferenceStaging.Outcome.Claimed)
-            throw new NotMade(claim.Outcome == ReferenceStaging.Outcome.Refused
-                ? claim.Reason!
-                : ReferenceCourse.CopyCouldNotBeMade(claim.Reason ?? ""));
+            throw new NotMade(ReferenceCourse.CopyCouldNotBeMade(claim.Reason ?? ""));
+        folderName = claimedName = nextFreeName;
+        destination = Path.Combine(coursesDirectory, folderName);
+        string staging = Path.Combine(coursesDirectory, ReferenceStaging.StagingName(folderName));
         try
         {
             var addOns = ObsidianAddOns.FoundIn(course.DirectoryPath);

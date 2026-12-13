@@ -283,7 +283,10 @@ public sealed partial class AssistWorkspace
         // cannot be saved publishes nothing and says "Nothing was changed: " with the
         // copy's own sentence, or the store's plain one; never the system's words. A
         // failed copy is never remembered, so the next Publish tries again.
-        try { BackUpOnceForThisConversation(course, section); }
+        // The Section menu's kind of copy (#1079's rider; the mac's pm-8 saves
+        // BackupOccasion.menu(sectionNumber:inMenu: .section)): a fresh one at every
+        // Publish, named and recorded as the Section menu's, never an assistant chat's.
+        try { MenuBackup(course, section, SubjectMenuLayout.Menu.Section); }
         catch (AssistRefusal) { throw; }
         catch (Exception error) { throw new AssistRefusal(NothingWasChangedForACopy(error)); }
         using var recording = UndoHistory.Record(_undo, $"published pages that links lead to in {course.Code} Section {section}");

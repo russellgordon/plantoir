@@ -1,0 +1,24 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift",
+    "find": "            return SidebarView.renameMenuReason(renamingTheCourse: renamingTheCourse)\n",
+    "replace": "            return CourseActivity.availableOnceTheFolderIsRenamed\n",
+    "classes": [
+      "CourseRenameGreyedReasonsTests"
+    ],
+    "mustFail": "testPreviewAndDeploySayTheCoursesLineDuringACourseRename",
+    "what": "Preview and Deploy keep the folder's line"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift",
+    "find": "        let renamingTheCourse: Bool = CourseActivity.courseRenameTarget(folderPath: folderPath, courseCode: courseCode) != nil\n",
+    "replace": "        let renamingTheCourse: Bool = false\n",
+    "classes": [
+      "CourseRenameGreyedReasonsTests"
+    ],
+    "mustFail": "testSaveSaysTheCoursesLineDuringACourseRename",
+    "what": "Save's line never sees the course rename"
+  }
+]
