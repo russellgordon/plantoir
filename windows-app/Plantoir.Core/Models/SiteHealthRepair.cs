@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Plantoir.Core.Scripting;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
 
@@ -324,6 +325,20 @@ public static class SiteHealthRepair
             ? new Outcome(putBack, NotPublishedYet, true)
             : new Outcome(putBack, NotOnTheSiteYet, true);
     }
+
+    /// <param name="undo">The list, mode and trail: this process's by default, a test's own in a test.</param>
+    /// <param name="door">A test's door over <paramref name="undo"/>; the list's own by default.</param>
+    internal static Outcome? OutcomeOfRepairing(
+        IReadOnlyList<SiteHealthFinding> findings, Course course,
+        Occasion occasion, UndoForThisProcess? undo, UndoDoor? door) =>
+        OutcomeOfRepairing(findings, course, occasion);
+
+    /// <summary>A test's seam (#899 Win-22): called once a press has decided every finding, before its step is made.</summary>
+    [ThreadStatic] internal static Action? AfterThePressHasDecided;
+
+    internal static IReadOnlyList<(SiteHealthFinding Finding, Result Result)> Repair(
+        IReadOnlyList<SiteHealthFinding> findings, Course course, UndoForThisProcess? undo, UndoDoor? door) =>
+        Repair(findings, course);
 
     private static void AddOnce(string item, List<string> list)
     {
