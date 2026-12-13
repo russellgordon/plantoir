@@ -90,7 +90,12 @@ public static class SectionAdder
             config.PutValuesBack(previousValues);
             // A refused step is said in the door's own sentence, in the
             // sheet's place for an error, and nothing was written.
-            if (error is UndoStepRefusedException or UndoStepNotMadeException)
+            // A step that stopped part way, or could not finish, reaches the
+            // same slot in the door's own sentence (which names where a
+            // page's earlier content is kept), never an error the sheet does
+            // not catch (Win-16 review, LOW 1).
+            if (error is UndoStepRefusedException or UndoStepNotMadeException
+                or UndoStepLeftPartWayException or UndoStepCouldNotFinishException)
                 throw new SectionAddException(error.Message);
             throw;
         }
