@@ -302,6 +302,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Stores what Settings still holds and has not committed (#899 eve-a).
+    @MainActor
+    @discardableResult
+    static func storeWhatSettingsStillHolds(_ settings: AppSettings) -> Bool {
+        return false
+    }
+
     /// Why the quit under way is happening — set by
     /// `applicationShouldTerminate` once the quit is going ahead.
     @MainActor static var closingReason: QuitConfirmation.ClosingReason?

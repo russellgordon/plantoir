@@ -169,13 +169,74 @@ final class UndoSettingsStepTests: XCTestCase {
             contentsOf: TextFieldStyleScanTests.viewsURL().appendingPathComponent("Settings/DeployingSettingsView.swift"),
             encoding: .utf8
         ))
-        XCTAssertEqual(source.components(separatedBy: "commitTheAccountID()").count - 1, 5, "four calls and the function itself")
+        XCTAssertEqual(
+            source.components(separatedBy: "commitTheAccountID()").count - 1, 6,
+            "four calls, the window closing (#899 eve-a) and the function itself"
+        )
         XCTAssertTrue(source.contains(".onSubmit {\n                            commitTheAccountID()"), "Return")
         XCTAssertTrue(source.contains(".focused($accountFieldIsFocused)"), "the visible field carries its own focus")
         XCTAssertTrue(source.contains(".onChange(of: accountFieldIsFocused)"), "the box left")
         XCTAssertTrue(source.contains(".onDisappear {\n            commitTheAccountID()"), "the pane closing")
         XCTAssertTrue(source.contains("settings.cloudflareAccountID = typed\n                    isShowingAccountHelp = false\n                    commitTheAccountID()"), "Use This ID")
         XCTAssertTrue(source.contains("settings.commitCloudflareAccountID()"), "the view's commit goes through the settings")
+    }
+
+    /// (#899 eve-a) An Account ID typed and never committed by Return or by
+    /// leaving the box is stored when a quit goes ahead, as ONE step from the
+    /// value at the last commit, exactly as Return stores it. MUST FAIL with
+    /// the quit's commit doing nothing.
+    func testAnAccountIDTypedIsStoredWhenTheQuitGoesAhead() throws {
+        store.set("first", forKey: AppSettings.cloudflareAccountIDKey)
+        let settings: AppSettings = AppSettings(defaults: store)
+        let valid: String = String(repeating: "b2", count: 16)
+        settings.cloudflareAccountID = valid
+        XCTAssertEqual(store.string(forKey: AppSettings.cloudflareAccountIDKey), "first", "nothing stored while typing")
+
+        let noted: Bool = AppDelegate.storeWhatSettingsStillHolds(settings)
+        XCTAssertTrue(noted, "the change is written on the trail, as at Return")
+        XCTAssertEqual(store.string(forKey: AppSettings.cloudflareAccountIDKey), valid, "stored at the quit")
+        XCTAssertEqual(try steps().count, 1, "one step")
+        try assertTheNewestStep(changes: AppSettings.cloudflareAccountIDKey, from: .string("first"), to: .string(valid))
+
+        // A second quit request, or the pane closing as the windows go,
+        // finds nothing left to store.
+        XCTAssertFalse(AppDelegate.storeWhatSettingsStillHolds(settings))
+        XCTAssertEqual(try steps().count, 1)
+    }
+
+    /// (#899 eve-a) The quit stores what Settings still holds once it is
+    /// going ahead: after the work-under-way question (a quit called off
+    /// stores nothing) and before any wait, on the app's own settings.
+    func testTheQuitStoresWhatSettingsHoldsOnceItGoesAhead() throws {
+        let appURL: URL = UserFacingLabelWordsTests.macAppRoot().appendingPathComponent("QuartzTeachers/App/AppDelegate.swift")
+        let source: String = TextFieldStyleScanTests.codeWithoutComments(try String(contentsOf: appURL, encoding: .utf8))
+        let call: String = "AppDelegate.storeWhatSettingsStillHolds(AppSettings.shared)"
+        XCTAssertEqual(source.components(separatedBy: call).count - 1, 1, "the quit calls it once")
+        let question: Range<String.Index> = try XCTUnwrap(source.range(of: "return .terminateCancel"))
+        let goingAhead: Range<String.Index> = try XCTUnwrap(source.range(of: "AppDelegate.closingReason = closing"))
+        let store: Range<String.Index> = try XCTUnwrap(source.range(of: call))
+        let wait: Range<String.Index> = try XCTUnwrap(source.range(of: "if AppDelegate.quitWaitsAfterHaltingWhatOnlyPlans() {"))
+        XCTAssertLessThan(question.upperBound, store.lowerBound, "after the question")
+        XCTAssertLessThan(goingAhead.upperBound, store.lowerBound, "once the quit goes ahead")
+        XCTAssertLessThan(store.upperBound, wait.lowerBound, "before any wait")
+        XCTAssertTrue(
+            source.contains("DeployingSettingsView.commitTheTypedAccountID(in: settings)"),
+            "through the pane's own commit, so the trail line is the same"
+        )
+    }
+
+    /// (#899 eve-a) Closing the Settings window commits the ID typed in it:
+    /// the pane follows its own window's close, not only its own
+    /// disappearance, and not any other window's.
+    func testThePaneCommitsWhenItsWindowCloses() throws {
+        let source: String = TextFieldStyleScanTests.codeWithoutComments(try String(
+            contentsOf: TextFieldStyleScanTests.viewsURL().appendingPathComponent("Settings/DeployingSettingsView.swift"),
+            encoding: .utf8
+        ))
+        XCTAssertTrue(source.contains("NSWindow.willCloseNotification"), "the window closing is the event")
+        XCTAssertTrue(source.contains("closingWindow === paneWindow"), "its own window only")
+        XCTAssertTrue(source.contains("if closingWindow === paneWindow {\n                commitTheAccountID()"), "commits there")
+        XCTAssertTrue(source.contains("DeployingSettingsView.commitTheTypedAccountID(in: AppSettings.shared)"), "the one commit")
     }
 
     /// (#899 U4d-78fix) The pane's trail line is written only for a change
