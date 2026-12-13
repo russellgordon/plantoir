@@ -21,6 +21,8 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
 
     var listFolder: URL = FileManager.default.temporaryDirectory
 
+    var previousTrail: ProblemReportStore = ActivityTrail.store
+
     static let settingsText: String = "{\n    \"course_name\": \"A Course\",\n    \"course_code\": \"ICS3U\",\n"
         + "    \"section_numbers\": [1, 2],\n    \"num_sections\": 2\n}\n"
 
@@ -52,6 +54,8 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
         try FileManager.default.createDirectory(at: coursesURL, withIntermediateDirectories: true)
         UndoJournalLocation.folderOverride = listFolder
         JournaledStep.modeOverride = .live
+        previousTrail = ActivityTrail.store
+        ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent("trail"))
         BuildOutputLocation.buildsRootOverride = root.appendingPathComponent("builds")
         ScheduledDeploy.launchAgentsDirectoryOverride = root.appendingPathComponent("LaunchAgents")
         ScheduledDeploy.scheduledScriptsDirectoryOverride = root.appendingPathComponent("scheduled")
@@ -61,6 +65,7 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
 
     override func tearDown() async throws {
         UndoKillPoints.hook = nil
+        ActivityTrail.store = previousTrail
         CourseActivity.reset()
         UndoJournalLocation.folderOverride = nil
         JournaledStep.modeOverride = nil
@@ -386,5 +391,121 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
             "greyed: Undo would remove the edit"
         )
         XCTAssertEqual(heldZips(), [item.fileURL.lastPathComponent], "the archive stays held")
+    }
+
+    // MARK: - Tests: what the whole-course restore did before u7-4 (review of u7-4-fix)
+
+    /// The trail's line for a whole-course restore from `archiveName` that
+    /// did not go ahead, in `WholeCourseRestore.noteDidNotGoAhead`'s words.
+    func leftAsItWasLine(_ archiveName: String, _ why: WholeCourseRestore.DidNotGoAhead) -> String {
+        return "a whole-course restore from " + archiveName
+            + " did not go ahead, and the course was left as it was: " + why.rawValue
+    }
+
+    func trailText() -> String {
+        return ActivityTrail.store.activityText(includingPrompts: true)
+    }
+
+    /// The hidden staging folders an unpack leaves beside the courses.
+    func stagingFolders() -> [String] {
+        var names: [String] = []
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: coursesURL.path)) ?? [] {
+            if name.hasPrefix(".ICS3U.plantoir-restore-") {
+                names.append(name)
+            }
+        }
+        return names
+    }
+
+    /// A restore that did not go ahead left everything as it was: the
+    /// archive in Archived, no course, nothing staged, nothing held, no step.
+    func assertLeftAsItWas(_ archiveName: String, file: StaticString = #filePath, line: UInt = #line) throws {
+        XCTAssertEqual(archives(), [archiveName], "the archive is still in Archived", file: file, line: line)
+        XCTAssertEqual(archivedItems().count, 1, "and listed", file: file, line: line)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.path), "no course folder", file: file, line: line)
+        XCTAssertEqual(stagingFolders(), [], "nothing staged is left", file: file, line: line)
+        let held: [String] = (try? FileManager.default.contentsOfDirectory(atPath: heldPlaceURL.path)) ?? []
+        XCTAssertEqual(held, [], "nothing in the held place", file: file, line: line)
+        XCTAssertEqual(try steps().count, 0, "no step on the list", file: file, line: line)
+    }
+
+    /// (8) Settings inside the archive that cannot be read: refused with
+    /// nothing moved, and the trail says so (`course restore left as it
+    /// was`, #909 I4), as `WholeCourseRestore.noteLeftAsItWas` wrote it.
+    func testUnreadableSettingsLeaveTheLineAndEverythingAsItWas() async throws {
+        let item: ArchivedItem = try await archiveTheCourse()
+        let archiveName: String = item.fileURL.lastPathComponent
+        try WholeCourseRestoreDoorTests.replaceInsideZip(item.fileURL, entry: "ICS3U/course_config.json", with: "not settings")
+        XCTAssertThrowsError(try restore(item)) { error in
+            XCTAssertEqual(error.localizedDescription, CourseRestorer.Problem.backupSettingsUnreadable("ICS3U").localizedDescription)
+        }
+        try assertLeftAsItWas(archiveName)
+        XCTAssertTrue(trailText().contains(leftAsItWasLine(archiveName, .unreadable)), trailText())
+    }
+
+    /// (9) An archive filed under ICS3U whose one folder is another course:
+    /// the different-course check refuses it on the Archived path, with
+    /// the archive's own sentence and the trail's line.
+    func testAnArchiveOfAnotherCourseIsRefused() throws {
+        let other: URL = root.appendingPathComponent("other", isDirectory: true)
+        let otherCourse: URL = other.appendingPathComponent("HIST2O/section1", isDirectory: true)
+        try FileManager.default.createDirectory(at: otherCourse, withIntermediateDirectories: true)
+        try Data("{\n    \"course_name\": \"History\",\n    \"course_code\": \"HIST2O\"\n}\n".utf8)
+            .write(to: other.appendingPathComponent("HIST2O/course_config.json"))
+        try FileManager.default.createDirectory(at: backupsURL, withIntermediateDirectories: true)
+        let archiveName: String = "ICS3U_" + ArchiveStamp.text(for: Date()) + ".zip"
+        let archiveURL: URL = backupsURL.appendingPathComponent(archiveName)
+        try WholeCourseRestoreDoorTests.runZip(["-r", "-q", "-X", archiveURL.path, "HIST2O"], in: other)
+        let item: ArchivedItem = try XCTUnwrap(ArchivedItem.from(fileURL: archiveURL, courseCode: "ICS3U"))
+        XCTAssertThrowsError(try restore(item)) { error in
+            XCTAssertEqual(error.localizedDescription, CourseRestorer.Problem.backupHoldsNoCopy("ICS3U").localizedDescription)
+        }
+        try assertLeftAsItWas(archiveName)
+        XCTAssertTrue(trailText().contains(leftAsItWasLine(archiveName, .unreadable)), trailText())
+    }
+
+    /// (10) The course's built sites go with the restore, so a later Undo
+    /// leaves no built site of a course that is not there (`justBeforeTheSwap`
+    /// threw them away before u7-4).
+    func testTheCoursesBuiltSitesAreThrownAway() async throws {
+        let item: ArchivedItem = try await archiveTheCourse()
+        let builtSite: URL = BuildOutputLocation.buildFolder(forWorkingFolder: root, courseCode: "ICS3U")
+            .appendingPathComponent("section1/index.html")
+        try FileManager.default.createDirectory(at: builtSite.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("<html>old</html>".utf8).write(to: builtSite)
+        try restore(item)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: builtSite.path), "the old built site is thrown away")
+        XCTAssertEqual(undo(), .undone(seq: 1))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: builtSite.path), "no built site without its course")
+    }
+
+    /// (11) The unit-word rename's record goes with the pages it described,
+    /// as `WholeCourseRestore.afterTheCommit` cleared it before u7-4.
+    func testTheRenameRecordIsCleared() async throws {
+        let item: ArchivedItem = try await archiveTheCourse()
+        let record: URL = UnitWordRenamer.renameMarkerURL(courseDirectory: courseURL)
+        try FileManager.default.createDirectory(at: record.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: record)
+        try restore(item)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: record.path), "the rename record is cleared")
+    }
+
+    /// (12) Another restore of the same course holds it (`RestoreSwap.holdTheCourse`):
+    /// refused, nothing moved, and the trail's line, as before u7-4.
+    func testAnotherRestoreOfTheCourseRefusesThisOne() async throws {
+        let item: ArchivedItem = try await archiveTheCourse()
+        let archiveName: String = item.fileURL.lastPathComponent
+        let hold: RestoreSwap.CourseHold = RestoreSwap.holdTheCourse("ICS3U", coursesDirectoryURL: coursesURL)
+        defer { RestoreSwap.letGo(hold) }
+        XCTAssertThrowsError(try restore(item)) { error in
+            XCTAssertEqual(
+                error.localizedDescription,
+                CourseRestorer.Problem.refused(RestoreWholeCourseWording.anotherRestoreUnderWay(course: "ICS3U")).localizedDescription
+            )
+        }
+        try assertLeftAsItWas(archiveName)
+        let line: String = leftAsItWasLine(archiveName, .anotherRestore)
+            + ", asked " + WholeCourseRestore.AskedWhen.whenItBegan.rawValue
+        XCTAssertTrue(trailText().contains(line), trailText())
     }
 }

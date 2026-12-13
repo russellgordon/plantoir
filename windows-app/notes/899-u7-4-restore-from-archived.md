@@ -67,3 +67,44 @@ None.
 
 - Fix (16:26 to 16:32): `WholeCourseRestoreDoorTests.testAnArchivedCourseWhoseSettingsCannotBeReadKeepsTheArchivesWords` failed because u7-4 dropped `WholeCourseRestore`'s `checkPayload` (unreadable `course_config.json`) and `RestoreSwap`'s different-course check from Restore from Archived; both now run on the one staged copy before the step, so Archived says its own sentence again. Test unchanged. Sweep items: contract prose for `heldBy.zip` and Redo reading at the move's `from` (`file-formats.json` removeTree, `shared-rules.json` heldByCasesHow; the case row still waits for the trace seam, so no Windows ledger row), `ScheduledDeployCleanup.swift`'s three cancel-first comments reworded, and u7-3's left-out zip now deleted after the step while Undo is not live (`leaveNoLeftOutZipWithoutAList`, test 12b, scan count 9).
 - 26 classes (restore, archive, courses list, Undo, contract readers) 408 of 408 after the scan count; must-fail rows 9 and 10 added, not run.
+
+## Fix 2 (review u7-4-fix, 16:35 to 17:50 hard stop)
+
+The fault: for an archived whole course u7-4 left `WholeCourseRestore`/`RestoreSwap` and dropped some of what they did. Restored, tests first:
+
+- MEDIUM 1: every throw from the unpack on writes `course restore left as it was` in `WholeCourseRestore.noteLeftAsItWas`'s words (`noteArchivedCourseLeftAsItWas`: a full disk as `ranOutOfSpace`, the unpacker's own words as the detail of `unreadable`, everything else through `noteLeftAsItWas`). Tests 8 (settings unreadable) and 9 (another course) in `UndoRestoreFromArchivedStepTests`, and the line in `WholeCourseRestoreDoorTests.testAnArchivedCourseWhoseSettingsCannotBeReadKeepsTheArchivesWords`.
+- LOW 1: `BuildOutputLocation.discardBuiltSites` back in the whole-course branch, just before `make()` (where the swap's `justBeforeTheSwap` ran it, the #909 plan review's M9). Test 10.
+- LOW 2: tests 8 and 9 assert the archive still in Archived and listed, no course folder, no staging left, nothing in the held place, no step; test 9 is the different-course check on the Archived path.
+- LOW 3: test 12c in `UndoRemoveCourseStepTests`, the section twin of 12b.
+- From the comparison: the course hold (`RestoreSwap.holdTheCourse`, refusal `anotherRestoreUnderWay` and its line, asked `whenItBegan`), test 12; the rename records after the commit (`WholeCourseRestore.afterTheCommit`: `UnitWordRenamer.clearRenameRecord`, `RenameRecordClaim`, the reference lock), test 11.
+
+## Old path, kept or dropped
+
+`origin/dev` 4772789b3, an archived whole course: `CourseRestorer.restore` then `WholeCourseRestore.restore(fromZipAt:…, from: .archived)` (no `archiveURL`) then `RestoreSwap.restore`.
+
+1. Unlock the course if kept for reference, lock again at the end (`defer`): kept.
+2. A course already there refused, no line: kept.
+3. `ReferenceShelfStore.recordArrival`: kept, as `planArrival` inside the step. Written before the restore and left even when the restore failed: dropped on purpose because the brief's invariant is all or none.
+4. The archive deleted after the restore: dropped on purpose because the brief's invariant moves it to the held place (still deleted at once while Undo is not live).
+5. The shared pictures' hold, `putMediaBack`, `refuseUnlessMediaWasPutBack`: dropped on purpose because every archive is a whole zip (`CourseArchiver.archiveCourse` calls `zipping`; only automatic copies keep pictures once), which the old path passed straight through.
+6. `checkPayload` (settings unreadable): kept (first fix).
+7. `RestoreSwap.holdTheCourse` and the `anotherRestoreHoldsTheCourse` refusal with its line: restored in this fix (test 12).
+8. The restore record in `courses/.internal/restoring` (unpacking, swapping, done) and `RestoreSettle`: dropped on purpose because the brief has the list's recovery settle a killed step (test 5); the staging folder beside the courses is removed at the end.
+9. The unpack, the single-folder fallback, a full disk, the unpacker failing, no folder: kept. The unpacker's own words on the trail line: restored in this fix.
+10. The different-course check: kept (first fix), now tested on the Archived path (test 9).
+11. `flush(archiveURL)` and `beforeTheSwap`: dropped on purpose because the archived door passed neither (nothing ran).
+12. The arrival's one move: kept, as the step's one-rename take-in.
+13. `justBeforeTheSwap`'s unlock and `clearLocksAtTheTop`: dropped on purpose because for an arrival there is no course folder to unlock (both did nothing there).
+14. `justBeforeTheSwap`'s `discardBuiltSites`: restored in this fix (test 10).
+15. `holdingTheListAcrossTheSwap` (`UndoRestoreSetAside`): dropped on purpose because the arrival is now itself one step made under the list's lock, and set-aside only acted when the swap replaced files of the course, which an arrival never does.
+16. The swap's way back, newcomers kept, `stoppedPartWay` with its line and sentence: dropped on purpose because the step is one rename made all or none by `make()` and recovery.
+17. A busy list: kept as a refusal with nothing moved; its line now reads `otherProblem` (the step's refusal) rather than `aMoveFailed`.
+18. `afterTheCommit`: `UnitWordRenamer.clearRenameRecord` and `RenameRecordClaim.aWholeCourseRestoreReplacedTheCourse`: restored in this fix (test 11); `lockAfterARestore`: kept.
+19. What was replaced kept, what the archive may not hold, `noteWhatWasKept`: dropped on purpose because an arrival replaces nothing.
+20. The staging removed after the commit: kept (`defer`).
+21. On a throw: the reference lock again (kept) and `noteLeftAsItWas` (restored in this fix, MEDIUM 1).
+22. The success line `course restored from a backup` (`WorkspaceModel.restore(_:)`): kept.
+
+Tally (by part): kept 12, restored in this fix 5, dropped on purpose 9.
+
+Runs: tests first 5617fd90d, 6 tests red (13 failures; 12c green, its row proves it). At the fix: 31 classes (restore, archive, courses list, Undo held zip, contract readers, `UndoWriterScanTests`), 474 of 474 passed. `JournaledStep.swift` not changed. Must-fail rows 11 to 16 added, row 9 re-indented; 16 rows, every `find` once; not run.

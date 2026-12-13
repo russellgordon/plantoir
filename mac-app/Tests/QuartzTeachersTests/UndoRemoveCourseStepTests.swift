@@ -603,6 +603,18 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertEqual(archives().count, 1, "the archive stays in Archived")
     }
 
+    /// (12c) The same for Remove Section: its call of the seam
+    /// (`CourseArchiver.archiveAndRemoveSection`) leaves nothing held.
+    func testWhatIsHeldForASectionGoesAtOnceWhileUndoIsNotLive() async throws {
+        JournaledStep.modeOverride = .shadow
+        let course: Course = try makeCourse()
+        try giveSectionTwoWhatArchivesLeaveOut()
+        let result: ScheduledDeployCleanup.RemovalResult = await removeSection(2, of: course)
+        XCTAssertTrue(result.didRemove, result.problem ?? "")
+        XCTAssertEqual(zipsInTheHeldPlace(), [], "nothing held without a list (section)")
+        XCTAssertEqual(archives().count, 1, "the archive stays in Archived")
+    }
+
     // MARK: - Tests: the held zip refused, failed or under way (review of the Round 14 fix)
 
     /// Everything in the hidden held place, zips and anything else.
