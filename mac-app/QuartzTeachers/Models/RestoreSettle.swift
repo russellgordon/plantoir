@@ -78,8 +78,9 @@ nonisolated enum RestoreSettleRule {
     // MARK: - Stored properties
 
     /// A folder with no record is judged only once it is a day old, so a
-    /// staging folder an older build (or a section restore, which writes no
-    /// record) is unpacking into right now is never taken.
+    /// staging folder an older build (or an older build's section restore,
+    /// which wrote no record before #899 u7-6a) is unpacking into right now
+    /// is never taken.
     static let unrecordedWaitSeconds: Double = 86_400
 
     /// Another computer's record is left for fourteen days, 785a's wait for
@@ -462,8 +463,30 @@ nonisolated enum RestoreSettle {
         return facts
     }
 
-    /// Settles one staging folder, or returns nil when it is left alone.
+    /// Settles one staging folder, or returns nil when it is left alone. A
+    /// one-section restore's record (#899 u7-6a) is settled by the same
+    /// rule and the same way back; its outcome names its section.
     static func settleOne(
+        _ staging: URL,
+        coursesDirectoryURL: URL,
+        onlyCourse: String?,
+        context: Context
+    ) -> Settled? {
+        var section: Int? = nil
+        if let found = recordFile(in: staging), let record = RestoreSwap.readRecord(at: found.url) {
+            section = record.section
+        }
+        guard var outcome = settleOneByItsRecord(
+            staging, coursesDirectoryURL: coursesDirectoryURL, onlyCourse: onlyCourse, context: context
+        ) else {
+            return nil
+        }
+        outcome.section = section
+        return outcome
+    }
+
+    /// `settleOne`, before its outcome is given the section.
+    static func settleOneByItsRecord(
         _ staging: URL,
         coursesDirectoryURL: URL,
         onlyCourse: String?,
@@ -547,6 +570,12 @@ nonisolated enum RestoreSettle {
         case .finish:
             guard let record else {
                 return nil
+            }
+            if record.kind == RestoreSwap.sectionKind {
+                return finishASection(
+                    record, staging: claimed, claimedRecord: claimedRecord, original: staging,
+                    coursesDirectoryURL: coursesDirectoryURL, context: context
+                )
             }
             // A restore that died after its commit and before its Undo
             // set-aside: the steps in flight in the course are set aside
@@ -632,7 +661,8 @@ nonisolated enum RestoreSettle {
             let kept: (path: String, holdsSomethingToOpen: Bool) = RestoreSwap.keepTheSetAside(
                 staging: claimed, courseCode: record.course,
                 coursesDirectoryURL: coursesDirectoryURL, context: swapContext,
-                mayRemoveWhatIsLeft: everyWrittenFileIsOut
+                mayRemoveWhatIsLeft: everyWrittenFileIsOut,
+                keptName: RestoreSwap.stoppedRestoreName(for: record)
             )
             if RestoreSwap.itemExists(at: claimed) {
                 releaseClaim(claimed, claimedRecord: claimedRecord, original: staging, context: context)
@@ -657,7 +687,8 @@ nonisolated enum RestoreSettle {
                 let kept: (path: String, holdsSomethingToOpen: Bool) = RestoreSwap.keepTheSetAside(
                     staging: claimed, courseCode: record.course,
                     coursesDirectoryURL: coursesDirectoryURL, context: swapContext,
-                    mayRemoveWhatIsLeft: everyWrittenFileIsOut
+                    mayRemoveWhatIsLeft: everyWrittenFileIsOut,
+                    keptName: RestoreSwap.stoppedRestoreName(for: record)
                 )
                 context.afterPuttingBack(record.course)
                 if RestoreSwap.itemExists(at: claimed) {
@@ -698,6 +729,50 @@ nonisolated enum RestoreSettle {
                 keptUnderCourse: record == nil ? courseCode : nil
             )
         }
+    }
+
+    /// A one-section restore found `done` (#899 u7-6a): its after-commit
+    /// work again (the section's keys from the backup still unpacked in
+    /// staging, the built site), then the folders backups leave out that
+    /// were inside the section kept under #909's name, as the restore keeps
+    /// them, and only then staging removed. When a kept folder cannot move,
+    /// staging stays with its `done` record for the next reading.
+    static func finishASection(
+        _ record: RestoreSwap.Record,
+        staging claimed: URL,
+        claimedRecord: URL?,
+        original staging: URL,
+        coursesDirectoryURL: URL,
+        context: Context
+    ) -> Settled {
+        if let courseName = courseNamed(inUnrecorded: claimed) {
+            let payload: URL = claimed.appendingPathComponent(RestoreSwap.unpackName).appendingPathComponent(courseName)
+            context.afterASectionCommit(record, payload)
+        }
+        let aside: URL = claimed.appendingPathComponent(RestoreSwap.asideName)
+        var keptAt: String? = nil
+        var everythingMoved: Bool = true
+        if let section = record.section, RestoreSwap.itemExists(at: aside) {
+            let asideSection: URL = aside.appendingPathComponent("section\(section)")
+            let kept: (keptAt: String?, everythingMoved: Bool, moved: [String]) = RestoreSwap.keepInANotInTheArchiveFolderSayingWhich(
+                RestoreSwap.leftOutItemsKeptAtAnyDepth(in: asideSection, insideTheCopyAt: aside),
+                from: aside,
+                courseCode: record.course,
+                coursesDirectoryURL: coursesDirectoryURL,
+                stamp: context.stamp()
+            )
+            keptAt = kept.keptAt
+            everythingMoved = kept.everythingMoved
+        }
+        if everythingMoved {
+            RestoreSwap.removeStaging(claimed)
+        } else {
+            releaseClaim(claimed, claimedRecord: claimedRecord, original: staging, context: context)
+        }
+        return Settled(
+            course: record.course, backup: record.backup, from: source(of: record), found: record.phase.rawValue,
+            action: .finish, says: nil, keptAt: keptAt, holdsSomethingToOpen: keptAt != nil, newcomersKeptAt: nil
+        )
     }
 
     /// A folder with no record is claimed by renaming it to

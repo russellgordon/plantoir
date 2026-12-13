@@ -625,7 +625,7 @@ enum SectionAdder {
     /// Whether a per-section key's line has nothing after its colon — the one
     /// shape whose value can continue at column 0. Asked with the reader's own
     /// matcher, for whichever of the three per-section names the line has.
-    static func valueIsEmpty(onKeyLine line: String) -> Bool {
+    nonisolated static func valueIsEmpty(onKeyLine line: String) -> Bool {
         let bare: String = PageFrontmatter.trimmingCarriageReturn(line)
         guard let colon = bare.firstIndex(of: ":") else {
             return false
@@ -746,7 +746,7 @@ enum SectionAdder {
     /// 1 was published in section 2. The section adder, the restore and the
     /// "already has keys" check all ask this one function, so they cannot
     /// disagree about which lines are per-section keys.
-    static func perSectionKeyNumber(in line: String) -> Int? {
+    nonisolated static func perSectionKeyNumber(in line: String) -> Int? {
         // A carriage return is trimmed first: the reader's matcher wants a
         // space or the end of the line after the colon, and `publishForSection1:`
         // on a page saved with Windows line endings ends in "\r".

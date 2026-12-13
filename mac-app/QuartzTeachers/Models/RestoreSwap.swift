@@ -583,6 +583,17 @@ nonisolated enum RestoreSwap {
     static let asideName: String = "as-it-was"
     static let newcomersName: String = "made while the restore was unfinished"
 
+    /// `Record.kind` for a one-section restore (#899 u7-6a): the section
+    /// folder's contents and its files outside the folder, swapped under the
+    /// same record and settled by the same `RestoreSettle`.
+    static let sectionKind: String = "section"
+
+    /// `Record.route` for Restore from Backup…'s Restore Section N.
+    static let sectionRouteMenu: String = "menu"
+
+    /// `Record.route` for the assistant window's Restore Section N….
+    static let sectionRouteAssistant: String = "assistant"
+
     /// The names a backup leaves out (`CourseArchiver.excludedFromArchives`)
     /// that are kept when they are found DEEPER in the set-aside copy than
     /// its top (`section1/Unit 2/My App/.git`): they are in neither the
@@ -638,6 +649,16 @@ nonisolated enum RestoreSwap {
     /// A stop's kept folder.
     static func stoppedRestoreName(_ courseCode: String) -> String {
         return "\(courseCode) before a restore"
+    }
+
+    /// A stop's kept folder for the restore a record describes: a
+    /// one-section restore's is named for its section, as the restore
+    /// itself names it (`CourseRestorer.keepTheSetAsideFiles`).
+    static func stoppedRestoreName(for record: Record) -> String {
+        if record.kind == sectionKind, let section = record.section {
+            return "Section \(section) before a restore"
+        }
+        return stoppedRestoreName(record.course)
     }
 
     /// The newcomers' kept folder.
@@ -2057,7 +2078,8 @@ nonisolated enum RestoreSwap {
         courseCode: String,
         coursesDirectoryURL: URL,
         context: Context,
-        mayRemoveWhatIsLeft: Bool = true
+        mayRemoveWhatIsLeft: Bool = true,
+        keptName: String? = nil
     ) -> (path: String, holdsSomethingToOpen: Bool) {
         let aside: URL = staging.appendingPathComponent(asideName)
         let newcomers: URL = staging.appendingPathComponent(newcomersName)
@@ -2065,7 +2087,7 @@ nonisolated enum RestoreSwap {
         var everythingMoved: Bool = mayRemoveWhatIsLeft
         if itemExists(at: aside) {
             keptAside = moveToTheBackupsFolder(
-                aside, courseCode: courseCode, name: stoppedRestoreName(courseCode),
+                aside, courseCode: courseCode, name: keptName ?? stoppedRestoreName(courseCode),
                 coursesDirectoryURL: coursesDirectoryURL, context: context
             )
             if keptAside == nil {

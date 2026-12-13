@@ -692,7 +692,12 @@ enum WholeCourseRestore {
             afterPuttingBack: { (courseCode: String) in
                 CourseRestorer.lockAfterARestore(courseAt: coursesDirectoryURL.appendingPathComponent(courseCode))
             },
-            hooks: RestoreSwap.Hooks.real
+            hooks: RestoreSwap.Hooks.real,
+            afterASectionCommit: { (record: RestoreSwap.Record, payload: URL) in
+                CourseRestorer.finishASectionAfterItsCommit(
+                    record, payload: payload, coursesDirectoryURL: coursesDirectoryURL
+                )
+            }
         )
         let settled: [RestoreSettle.Settled] = RestoreSettle.settle(
             coursesDirectoryURL: coursesDirectoryURL, onlyCourse: onlyCourse, context: context
@@ -701,7 +706,15 @@ enum WholeCourseRestore {
         var setAsideFolders: [URL] = []
         for outcome in settled {
             ActivityTrail.note(.unfinishedRestoreSettled, ActivityTrail.unfinishedRestoreSettledLine(outcome))
-            if outcome.says == .stoppedPartWay, let keptAt = outcome.keptAt {
+            if outcome.says == .stoppedPartWay, let keptAt = outcome.keptAt, let section = outcome.section {
+                // A one-section restore's own line (#899 u7-6a).
+                ActivityTrail.note(
+                    .sectionRestoreStoppedPartWay,
+                    ActivityTrail.sectionRestoreStoppedPartWayLine(keptAt: keptAt),
+                    course: outcome.course ?? "",
+                    section: section
+                )
+            } else if outcome.says == .stoppedPartWay, let keptAt = outcome.keptAt {
                 ActivityTrail.note(
                     .courseRestoreStoppedPartWay,
                     ActivityTrail.courseRestoreStoppedPartWayLine(keptAt: keptAt, atTheNextReading: true),
@@ -785,6 +798,14 @@ enum WholeCourseRestore {
                 sentence = RestoreWholeCourseWording.didNotFinish(course: course)
             }
         case .stoppedPartWay:
+            if let section = outcome.section {
+                // A one-section restore's (#899 u7-6a): the section's own
+                // sentence; its course's settings never moved.
+                if let keptAt = outcome.keptAt, outcome.holdsSomethingToOpen {
+                    return OneSectionRestoreWording.stoppedPartWay(section: section, keptAt: keptAt)
+                }
+                return OneSectionRestoreWording.stoppedPartWayNothingToOpen(section: section)
+            }
             if let keptAt = outcome.keptAt, outcome.holdsSomethingToOpen {
                 sentence = RestoreWholeCourseWording.stoppedPartWay(course: course, keptAt: keptAt)
             } else {

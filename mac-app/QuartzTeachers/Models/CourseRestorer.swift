@@ -165,7 +165,7 @@ enum CourseRestorer {
     /// `.merged_output` still sat inside the course folder, because a section
     /// restore replaces `section<N>` and never touched the built tree beside
     /// it. Moving the output out did not cause it and does not excuse it.
-    private static func discardBuiltSite(
+    nonisolated private static func discardBuiltSite(
         forSection sectionNumber: Int,
         courseCode: String,
         coursesDirectoryURL: URL
@@ -681,11 +681,20 @@ enum CourseRestorer {
         // renaming (#897 C).
         let staging: URL = stagingFolderBesideTheCourses(coursesDirectoryURL)
         try fileManager.createDirectory(at: staging, withIntermediateDirectories: true)
-        defer { removeStaging(staging) }
+        var keepStaging: Bool = false
+        defer {
+            if !keepStaging {
+                removeStaging(staging)
+            }
+        }
 
         // Unpack and check BEFORE touching the course, so an unreadable zip
-        // can never leave an emptied section folder behind.
-        let payload: URL = try unpack(item.fileURL, named: item.courseCode, into: staging)
+        // can never leave an emptied section folder behind. Into `backup/`
+        // beside `as-it-was/`, the layout the record and its settle read
+        // (#899 u7-6a), as the menu's route does.
+        let unpacked: URL = staging.appendingPathComponent(RestoreSwap.unpackName)
+        try fileManager.createDirectory(at: unpacked, withIntermediateDirectories: true)
+        let payload: URL = try unpack(item.fileURL, named: item.courseCode, into: unpacked)
         if RestoreSwap.backupHoldsADifferentCourse(payload, expectedCode: item.courseCode) {
             // A backup of a different course (#912 n1a): refused before anything moves.
             throw Problem.backupHoldsNoCopy(item.courseCode)
@@ -709,7 +718,7 @@ enum CourseRestorer {
         // way left it half empty. The aside folder is kept when the way back
         // did not finish, because it then holds the only copy of what the
         // section had.
-        let aside: URL = stagingFolderBesideTheCourses(coursesDirectoryURL)
+        let aside: URL = staging.appendingPathComponent(RestoreSwap.asideName)
         var notPutBack: Int = 0
         let leftOutKept: LeftOutFoldersKept
         do {
@@ -719,6 +728,7 @@ enum CourseRestorer {
                 from: payload,
                 outsideFiles: [],
                 asideURL: aside,
+                record: SectionRecord(staging: staging, backupName: item.fileURL.lastPathComponent, route: RestoreSwap.sectionRouteAssistant),
                 hooks: hooks,
                 keepingWhatWasReplaced: nil,
                 thenInsideTheLock: { () in
@@ -734,13 +744,11 @@ enum CourseRestorer {
                 aside, sectionNumber: sectionNumber, courseCode: item.courseCode,
                 coursesDirectoryURL: coursesDirectoryURL
             )
+            keepStaging = kept.isStillInStaging
             throw Problem.sectionRestoreStoppedPartWay(sectionNumber, keptAt: kept.pathToSay, archived: false)
-        } catch {
-            removeStaging(aside)
-            throw error
         }
-        if leftOutKept.everythingMoved {
-            removeStaging(aside)
+        if !leftOutKept.everythingMoved {
+            keepStaging = true
         }
         discardBuiltSite(
             forSection: sectionNumber,
@@ -756,11 +764,27 @@ enum CourseRestorer {
 
     /// What a one-section restore does after its commit, run again by the
     /// settle of a record it left `done` (#899 u7-6a).
-    static func finishASectionAfterItsCommit(
+    nonisolated static func finishASectionAfterItsCommit(
         _ record: RestoreSwap.Record,
         payload: URL,
         coursesDirectoryURL: URL
     ) {
+        guard let sectionNumber = record.section else {
+            return
+        }
+        let courseURL: URL = coursesDirectoryURL.appendingPathComponent(record.course)
+        if record.route == RestoreSwap.sectionRouteAssistant {
+            _ = restorePerSectionKeys(sectionNumber, inCourseAt: courseURL, from: payload, fromTheMenu: false)
+            discardBuiltSite(forSection: sectionNumber, courseCode: record.course, coursesDirectoryURL: coursesDirectoryURL)
+            return
+        }
+        _ = restorePerSectionKeys(sectionNumber, inCourseAt: courseURL, from: payload, fromTheMenu: true)
+        discardBuiltSiteKeepingItsWebsiteMarker(
+            forSection: sectionNumber,
+            courseURL: courseURL,
+            courseCode: record.course,
+            coursesDirectoryURL: coursesDirectoryURL
+        )
     }
 
     // MARK: - Putting ONE section back, from Restore from Backup… (#897 C)
@@ -1063,6 +1087,7 @@ enum CourseRestorer {
                 from: payload,
                 outsideFiles: OneSectionRestore.filesOutsideTheSection,
                 asideURL: aside,
+                record: SectionRecord(staging: staging, backupName: item.fileURL.lastPathComponent, route: RestoreSwap.sectionRouteMenu),
                 hooks: hooks,
                 keepingWhatWasReplaced: keepingWhatWasReplaced,
                 thenInsideTheLock: { () in
@@ -1120,13 +1145,18 @@ enum CourseRestorer {
     /// outside files, all 91 cases kept every original file, in the course
     /// or the aside folder, and 12 of the 91 left `section<N>/` holding a mix
     /// of live and backup files. That is what the stopped-part-way sentence
-    /// says.
+    /// says. That limit is for two FAILURES in this process; a KILL at any
+    /// move is settled whole since #899 u7-6a: the swap writes #909's record
+    /// (`kind` "section", every planned move) before its first move and
+    /// `done` after its last, and `RestoreSettle` puts it back or finishes
+    /// it at the next reading (`SectionRestoreSettleTests`).
     private static func swapSectionInPlace(
         _ sectionNumber: Int,
         inCourseAt courseURL: URL,
         from payload: URL,
         outsideFiles: [OneSectionRestore.OutsideFile],
         asideURL: URL,
+        record: SectionRecord,
         hooks: SectionSwapHooks,
         keepingWhatWasReplaced: ((URL) -> Void)?,
         thenInsideTheLock: () -> Void
@@ -1161,8 +1191,10 @@ enum CourseRestorer {
                 try swapTheSectionsFiles(
                     sectionNumber, inCourseAt: courseURL, from: payload, outsideFiles: outsideFiles,
                     liveSectionURL: liveSectionURL, backedUpSectionURL: backedUpSectionURL,
-                    asideSectionURL: asideSectionURL, asideOutsideURL: asideOutsideURL, hooks: hooks
+                    asideSectionURL: asideSectionURL, asideOutsideURL: asideOutsideURL,
+                    record: record, hooks: hooks
                 )
+                try? hooks.reached(.committed)
                 // The shared pages' keys for this section, inside the same
                 // lock, so no recovery judges them half written (L4).
                 thenInsideTheLock()
@@ -1227,19 +1259,23 @@ enum CourseRestorer {
         backedUpSectionURL: URL,
         asideSectionURL: URL,
         asideOutsideURL: URL,
+        record recordInto: SectionRecord,
         hooks: SectionSwapHooks
     ) throws {
         let fileManager: FileManager = FileManager.default
+        let coursesDirectoryURL: URL = courseURL.deletingLastPathComponent()
         var done: [SwapStep] = []
+        var record: RestoreSwap.Record? = nil
         do {
+            // Every move is planned first, in the order it is made, so the
+            // record lists them all before the first (#899 u7-6a).
+            var planned: [SwapStep] = []
             // Out: the section's own files, hidden ones included.
             let liveChildren: [URL] = try fileManager.contentsOfDirectory(
                 at: liveSectionURL, includingPropertiesForKeys: nil, options: []
             )
-            for child in liveChildren {
-                let destination: URL = asideSectionURL.appendingPathComponent(child.lastPathComponent)
-                try hooks.move(child, destination)
-                done.append(SwapStep(from: child, to: destination))
+            for child in sortedByName(liveChildren) {
+                planned.append(SwapStep(from: child, to: asideSectionURL.appendingPathComponent(child.lastPathComponent)))
             }
             // Out: the section's files outside its folder.
             for file in outsideFiles where file.treatment != .leftAsItIs {
@@ -1248,22 +1284,15 @@ enum CourseRestorer {
                 if !fileManager.fileExists(atPath: liveFile.path) {
                     continue
                 }
-                let destination: URL = asideOutsideURL.appendingPathComponent(relative)
-                try fileManager.createDirectory(
-                    at: destination.deletingLastPathComponent(), withIntermediateDirectories: true
-                )
-                try hooks.move(liveFile, destination)
-                done.append(SwapStep(from: liveFile, to: destination))
+                planned.append(SwapStep(from: liveFile, to: asideOutsideURL.appendingPathComponent(relative)))
             }
-            try hooks.reached(.setAside)
+            let movesOut: Int = planned.count
             // In: the backup's section files.
             let backedUpChildren: [URL] = try fileManager.contentsOfDirectory(
                 at: backedUpSectionURL, includingPropertiesForKeys: nil, options: []
             )
-            for child in backedUpChildren {
-                let destination: URL = liveSectionURL.appendingPathComponent(child.lastPathComponent)
-                try hooks.move(child, destination)
-                done.append(SwapStep(from: child, to: destination))
+            for child in sortedByName(backedUpChildren) {
+                planned.append(SwapStep(from: child, to: liveSectionURL.appendingPathComponent(child.lastPathComponent)))
             }
             // In: the backup's files outside the folder, where it has them.
             for file in outsideFiles where file.treatment == .fromTheBackup {
@@ -1272,13 +1301,63 @@ enum CourseRestorer {
                 if !fileManager.fileExists(atPath: backedUpFile.path) {
                     continue
                 }
-                let destination: URL = courseURL.appendingPathComponent(relative)
-                try fileManager.createDirectory(
-                    at: destination.deletingLastPathComponent(), withIntermediateDirectories: true
-                )
-                try hooks.move(backedUpFile, destination)
-                done.append(SwapStep(from: backedUpFile, to: destination))
+                planned.append(SwapStep(from: backedUpFile, to: courseURL.appendingPathComponent(relative)))
             }
+
+            // The record, written and flushed before the first move, exactly
+            // as a whole restore's (`RestoreSwap.writeRecord`), so a stop at
+            // any move is settled at the next reading (`RestoreSettle`).
+            var moves: [RestoreSwap.Move] = []
+            var index: Int = 0
+            for step in planned {
+                moves.append(RestoreSwap.Move(
+                    from: RestoreSwap.relative(step.from, to: coursesDirectoryURL),
+                    to: RestoreSwap.relative(step.to, to: coursesDirectoryURL),
+                    out: index < movesOut
+                ))
+                index += 1
+            }
+            var swapping: RestoreSwap.Record = RestoreSwap.Record(
+                kind: RestoreSwap.sectionKind,
+                course: courseURL.lastPathComponent,
+                backup: recordInto.backupName,
+                from: RestoreSwap.Source.backups,
+                phase: RestoreSwap.Phase.swapping,
+                moves: moves,
+                computer: SharedMediaStore.thisComputer,
+                owner: ProcessLiveness.leaseBody(),
+                writtenAt: RestoreSettle.momentText(Date())
+            )
+            swapping.section = sectionNumber
+            swapping.route = recordInto.route
+            try RestoreSwap.writeRecord(
+                swapping, to: recordInto.staging.appendingPathComponent(RestoreSwap.recordName), flushes: true
+            )
+            record = swapping
+
+            index = 0
+            for step in planned {
+                if index == movesOut {
+                    try hooks.reached(.setAside)
+                }
+                try fileManager.createDirectory(
+                    at: step.to.deletingLastPathComponent(), withIntermediateDirectories: true
+                )
+                try hooks.move(step.from, step.to)
+                done.append(step)
+                index += 1
+            }
+            if index == movesOut {
+                try hooks.reached(.setAside)
+            }
+            // The commit: every move made. What follows (the per-section
+            // keys, the built site) is owed by this record, and a settle that
+            // finds `done` does it again (`finishASectionAfterItsCommit`).
+            swapping.phase = RestoreSwap.Phase.done
+            swapping.writtenAt = RestoreSettle.momentText(Date())
+            try RestoreSwap.writeRecord(
+                swapping, to: recordInto.staging.appendingPathComponent(RestoreSwap.recordName), flushes: true
+            )
         } catch {
             var everyFileIsBack: Bool = true
             for step in done.reversed() {
@@ -1289,10 +1368,48 @@ enum CourseRestorer {
                 }
             }
             if !everyFileIsBack {
+                // As a whole restore's: the record says the set-aside copy
+                // is kept, so a settle never puts back over it.
+                if var stopped = record {
+                    stopped.phase = RestoreSwap.Phase.stopped
+                    stopped.writtenAt = RestoreSettle.momentText(Date())
+                    try? RestoreSwap.writeRecord(
+                        stopped, to: recordInto.staging.appendingPathComponent(RestoreSwap.recordName), flushes: true
+                    )
+                }
                 throw WayBackDidNotFinish()
             }
             throw Problem.sectionLeftAsItWas(sectionNumber, error.localizedDescription)
         }
+    }
+
+    /// Where a one-section restore writes its record, and what it says
+    /// (#899 u7-6a): the staging folder that holds `backup/` and
+    /// `as-it-was/`, the backup's file name, and the route.
+    struct SectionRecord {
+
+        // MARK: - Stored properties
+
+        let staging: URL
+        let backupName: String
+        let route: String
+    }
+
+    /// URLs in name order, so the plan is the same on every run.
+    private static func sortedByName(_ urls: [URL]) -> [URL] {
+        var names: [String] = []
+        var byName: [String: URL] = [:]
+        for url in urls {
+            names.append(url.lastPathComponent)
+            byName[url.lastPathComponent] = url
+        }
+        var sorted: [URL] = []
+        for name in names.sorted() {
+            if let url = byName[name] {
+                sorted.append(url)
+            }
+        }
+        return sorted
     }
 
     /// Where a one-section restore kept the folders backups leave out that
@@ -1360,7 +1477,7 @@ enum CourseRestorer {
     /// (`DeployCommand.releaseSite` says why it lives there), which
     /// `deploy.py` still reads. Throwing it away with the build would make
     /// the next deploy create a second site for a section that has one.
-    private static func discardBuiltSiteKeepingItsWebsiteMarker(
+    nonisolated private static func discardBuiltSiteKeepingItsWebsiteMarker(
         forSection sectionNumber: Int,
         courseURL: URL,
         courseCode: String,
@@ -1411,7 +1528,7 @@ enum CourseRestorer {
     /// backup counts as made since and is hidden: the safe direction, and
     /// the finished line says only that the backup has no page at that
     /// place.
-    private static func restorePerSectionKeys(
+    nonisolated private static func restorePerSectionKeys(
         _ sectionNumber: Int,
         inCourseAt courseURL: URL,
         from payload: URL,
@@ -1503,7 +1620,7 @@ enum CourseRestorer {
     /// which the teacher hid for this section with `publishForSection2:
     /// false` would then be PUBLISHED to it, while the finished line says
     /// the section is back to how it was.
-    static func hidingAPageMadeSinceTheBackup(_ sectionNumber: Int, in liveText: String) -> PageMadeSinceTheBackup {
+    nonisolated static func hidingAPageMadeSinceTheBackup(_ sectionNumber: Int, in liveText: String) -> PageMadeSinceTheBackup {
         if AssistPageVisibility.answer(in: liveText, forSection: sectionNumber) == .hidden {
             return .alreadyHidden
         }
@@ -1556,7 +1673,7 @@ enum CourseRestorer {
     /// Which lines count is asked of `SectionAdder.perSectionKeyNumber`, so
     /// this can never disagree with the code that writes them about what
     /// `draftSection2:` means.
-    static func settingPerSectionKeys(
+    nonisolated static func settingPerSectionKeys(
         _ sectionNumber: Int,
         in liveText: String,
         asIn backupText: String
@@ -1656,7 +1773,7 @@ enum CourseRestorer {
     /// The walk is `PageVisibilityReader.linesOwnedByKey` rather than
     /// `continuationLineIndices`, because a restore REMOVES a key's line —
     /// see that function for the measured difference between the two.
-    static func perSectionLineIndices(forSection sectionNumber: Int?, in pageText: String) -> [Int] {
+    nonisolated static func perSectionLineIndices(forSection sectionNumber: Int?, in pageText: String) -> [Int] {
         guard let block = PageFrontmatter.block(in: pageText) else {
             return []
         }
@@ -1687,7 +1804,7 @@ enum CourseRestorer {
 
     /// True for `section1`, `section12` — and false for `sections` or
     /// `section-notes`, which are a teacher's own folders.
-    static func namesASectionFolder(_ name: String) -> Bool {
+    nonisolated static func namesASectionFolder(_ name: String) -> Bool {
         let prefix: String = "section"
         guard name.hasPrefix(prefix) else {
             return false
@@ -1708,7 +1825,7 @@ enum CourseRestorer {
     /// for `/var`, a link's target), so the one rule decides it
     /// (`RestoreSwap.placeInside`, #909). One walk passes the same
     /// `spellings` for every entry, so the folder is resolved once.
-    private static func relativePath(of url: URL, under root: URL, remembering spellings: inout PlaceSpellings) -> String? {
+    nonisolated private static func relativePath(of url: URL, under root: URL, remembering spellings: inout PlaceSpellings) -> String? {
         return RestoreSwap.placeInside(url, of: root, remembering: &spellings)
     }
 

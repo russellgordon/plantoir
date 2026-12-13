@@ -407,7 +407,8 @@ nonisolated enum UndoReplaceContents {
                 continue
             }
             let settled: [RestoreSettle.Settled] = RestoreSettle.settle(
-                coursesDirectoryURL: coursesDirectoryURL, onlyCourse: UndoPlacePath.lastPart(of: path), context: settleContext()
+                coursesDirectoryURL: coursesDirectoryURL, onlyCourse: UndoPlacePath.lastPart(of: path),
+                context: settleContext(coursesDirectoryURL: coursesDirectoryURL)
             )
             noteWhatTheSettleKept(settled)
         }
@@ -434,7 +435,7 @@ nonisolated enum UndoReplaceContents {
 
     /// The settle's context for an Undo's own restore: the same owner rule
     /// as the app's reading (`WholeCourseRestore.ownerIsAlive`).
-    static func settleContext() -> RestoreSettle.Context {
+    static func settleContext(coursesDirectoryURL: URL) -> RestoreSettle.Context {
         return RestoreSettle.Context(
             computer: SharedMediaStore.thisComputer,
             owner: ProcessLiveness.leaseBody(),
@@ -450,7 +451,12 @@ nonisolated enum UndoReplaceContents {
             },
             afterPuttingBack: { (_: String) in
             },
-            hooks: RestoreSwap.Hooks.real
+            hooks: RestoreSwap.Hooks.real,
+            afterASectionCommit: { (record: RestoreSwap.Record, payload: URL) in
+                CourseRestorer.finishASectionAfterItsCommit(
+                    record, payload: payload, coursesDirectoryURL: coursesDirectoryURL
+                )
+            }
         )
     }
 

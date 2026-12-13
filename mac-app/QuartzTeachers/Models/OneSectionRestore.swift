@@ -214,14 +214,14 @@ enum OneSectionRestore {
     /// A copy, because the app reads no contract at run time;
     /// `OneSectionRestoreContractTests.testTheFoldersNeverPublishedAreTheContractsList`
     /// holds the two together.
-    static let foldersNeverPublished: [String] = ["private", "templates", ".obsidian"]
+    nonisolated static let foldersNeverPublished: [String] = ["private", "templates", ".obsidian"]
 
     // MARK: - Functions
 
     /// Whether a page, by its path inside the course folder, is one Quartz
     /// publishes: not under a top folder `foldersNeverPublished` names, and
     /// no part of its path starting with a dot (`geogebra.is_published`).
-    static func isPublishable(relativePath: String) -> Bool {
+    nonisolated static func isPublishable(relativePath: String) -> Bool {
         let parts: [Substring] = relativePath.split(separator: "/")
         if let first = parts.first, foldersNeverPublished.contains(String(first)) {
             return false
