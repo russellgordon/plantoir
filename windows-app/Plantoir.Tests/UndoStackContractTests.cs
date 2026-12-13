@@ -35,6 +35,8 @@ public sealed class UndoStackContractTests
         "keptWhatItReplacedSays",
         // U4a review 1, LOW 4's (W8-10)
         "keptBesideThePage",
+        // U4c-2's (W-U4c-2)
+        "theShelfAfterEachCall", "theShelfStepCarries",
     };
 
     public static IEnumerable<object[]> Cases() =>
@@ -88,7 +90,12 @@ public sealed class UndoStackContractTests
         using var scribe = new UndoScribe();
         using var denials = new UndoDenials();
         var replay = new StackReplay(scribe, denials);
-        foreach (JsonElement call in stackCase.GetProperty("calls").EnumerateArray()) replay.Call(call.GetString()!);
+        var theShelfAfterEachCall = new List<string>();
+        foreach (JsonElement call in stackCase.GetProperty("calls").EnumerateArray())
+        {
+            replay.Call(call.GetString()!);
+            theShelfAfterEachCall.Add(replay.TheShelfNow());
+        }
         // Every deny entry goes before the checks read the disk.
         denials.Dispose();
 
@@ -120,6 +127,10 @@ public sealed class UndoStackContractTests
             Assert.Equal(madeFolder.GetString(), replay.MadeFolder());
         if (stackCase.TryGetProperty("foldersInside", out JsonElement foldersInside))
             Assert.Equal(foldersInside.GetString(), replay.FoldersInside());
+        if (stackCase.TryGetProperty("theShelfAfterEachCall", out JsonElement theShelf))
+            Assert.Equal(theShelf.EnumerateArray().Select(state => state.GetString()!).ToList(), theShelfAfterEachCall);
+        if (stackCase.TryGetProperty("theShelfStepCarries", out JsonElement carries))
+            Assert.Equal(carries.GetString(), replay.TheShelfStepCarries());
         if (stackCase.TryGetProperty("refusalNamed", out JsonElement refusalNamed))
             Assert.Equal(refusalNamed.GetString(), replay.RefusalNamed);
         if (stackCase.TryGetProperty("cleared", out JsonElement cleared))
@@ -575,6 +586,9 @@ public sealed class UndoStackContractTests
                     Ops(new JsonArray(op), [], "setSchoolYear");
                     return;
                 }
+                case "changeTheShelfWithNoCourse":
+                    ChangeTheShelfWithNoCourse();
+                    return;
                 case "editTheSettingsByHand":
                     _scribe.WritePage("A", UndoKindsForTheCases.Settings, "{\"course_name\": \"Test\", \"school_year\": \"2030-2031\"}\n"u8.ToArray());
                     return;
@@ -807,6 +821,53 @@ public sealed class UndoStackContractTests
 
         /// <summary><c>movedFolder</c>: which place holds the folder (renamed, media, both or neither), then what its a.md holds (new, old, byHand, none).</summary>
         internal string MovedFolder() => UndoKindsForTheCases.MovedFolder(_scribe);
+
+        /// <summary>The Reference Courses shelf's file (stackCasesHow, U4c-2).</summary>
+        private const string Shelf = "courses/.internal/reference-shelf.json";
+
+        /// <summary>
+        /// <c>changeTheShelfWithNoCourse</c> (stackCasesHow, U4c-2): the shelf's
+        /// file written when it is not there, then ONE step with no course
+        /// through the product's planner (<see cref="UndoActionStep.WithNoCourse"/>)
+        /// giving its noYearGroupName (absent before) <c>Example courses</c>.
+        /// </summary>
+        private void ChangeTheShelfWithNoCourse()
+        {
+            if (_scribe.Page("A", Shelf) is null)
+                _scribe.WritePage("A", Shelf, "{\n  \"groups\" : [],\n  \"placements\" : {},\n  \"version\" : 1\n}\n"u8.ToArray());
+            string full = _scribe.FullPath("A", Shelf);
+            byte[] read = _scribe.Page("A", Shelf)!;
+            JsonObject shelf = JsonNode.Parse(read)!.AsObject();
+            shelf["noYearGroupName"] = "Example courses";
+            byte[] after = Encoding.UTF8.GetBytes(shelf.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }) + "\n");
+            var list = new UndoForThisProcess(_scribe.JournalFolder, UndoMode.Live, trail: null, maintainers: _scribe.Maintainers);
+            UndoActionStep step = UndoActionStep.WithNoCourse(new UndoStepMaker("sheet", "renameReferenceGroup"), _scribe.FullPath("A", ""),
+                                                              undo: list, door: _scribe.Door());
+            step.EditJson(full, read, [new UndoMemberChange(["noYearGroupName"], null, new UndoJson.Text("Example courses"))], after);
+            step.Make();
+            Last = "made";
+        }
+
+        /// <summary><c>theShelfAfterEachCall</c>: what the shelf's file holds now.</summary>
+        internal string TheShelfNow()
+        {
+            byte[]? bytes = _scribe.Page("A", Shelf);
+            if (bytes is null) return "absent";
+            if (JsonNode.Parse(bytes) is not JsonObject shelf) return "other";
+            if (!shelf.ContainsKey("noYearGroupName")) return "asBefore";
+            return (string?)shelf["noYearGroupName"] == "Example courses" ? "changed" : "other";
+        }
+
+        /// <summary><c>theShelfStepCarries</c>: which of course, section and holds step 1's begin has.</summary>
+        internal string TheShelfStepCarries()
+        {
+            UndoStep step = _scribe.Fold().Steps[1].Step;
+            var has = new List<string>();
+            if (step.Course is not null) has.Add("course");
+            if (step.Section is not null) has.Add("section");
+            if (step.Holds is not null) has.Add("holds");
+            return has.Count == 0 ? "noCourseNoSectionNoHolds" : string.Join(",", has);
+        }
 
         /// <summary>
         /// The folder <paramref name="folder"/> replaced by a junction to
