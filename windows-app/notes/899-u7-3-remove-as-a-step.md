@@ -30,7 +30,7 @@ What Windows must do (the Windows copy of u7-3):
   - `testStoppedAfterTheZipRemovesNothing` green at that commit: a guard, broken by must-fail row 3.
 - After the tests-first commit the test file changed twice, assertions only: the removal op is found by kind (files' `editJSON` ops come before tree ops in a mixed step), the snapshot reads paths inside the course whichever spelling of the temporary folder the walk gives, and the section's settings are compared by value (an `editJSON` Undo puts members back, not the teacher's spacing inside an array).
 - `ScheduledDeployCleanupTests.testARemovalThatFailsAfterTheCancelSaysTheDeployStaysOff` encoded the old order; replaced by `testARemovalThatFailsLeavesTheDeploySet` (all or none).
-- Head: see "Self-check" for the final run.
+- Head 751a5e44e (merge of `origin/dev`: already up to date at 4772789b3, no merge commit): `UndoRemoveCourseStepTests`, `UndoWriterScanTests`, `ScheduledDeployCleanupTests`, `CourseArchiverTests`, `CourseRestorerTests`, `ReferenceShelfTests`, `ReferenceLockTests`, `WhileACopyIsSavedTests`, `DoorCourseHoldTests`, `AssistBackupOffTheMainActorTests`, `BackUpNowCouldNotBeSavedTests`, `UndoHeldByZipTests`, `UndoTakeInTreeTests`, `UndoLockedTreeTests`, `UndoRenameCourseStepTests`: 196 of 196 passed, once.
 
 ## Must-fail lines
 
