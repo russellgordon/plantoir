@@ -369,7 +369,7 @@ public sealed class PreviewReportFileTests : IDisposable
         MakeCourse();
         UndoForThisProcess list = List();
         var launcher = new ReportingLauncher(this);
-        var workspace = new AssistWorkspace(_root, launcher, undo: list);
+        var workspace = new AssistWorkspace(_root, launcher) { UndoList = list };
 
         AssistResult result;
         try
