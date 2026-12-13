@@ -24464,9 +24464,17 @@ too, written into the settings before setup runs and answered at its code
 prompt; for Keep a Copy for Reference and a reference course made in the wizard
 only the folder name changes. Nothing is shown and nothing is refused; the
 "already being made" sentence is retired. A replace still claims the old folder
-name only, and one that meets another replace is refused with
-`notTheCourseInTheWay`. The landing is unchanged: a folder made by hand at the
-claimed name during setup still refuses it with the code-taken sentence.
+name only, and one that meets another replace of the same course is refused
+with `alreadyBeingReplaced`, two short paragraphs in Russell's words (round 6
+Q1): the course is already being replaced elsewhere, so nothing was made here;
+when that finishes it will hold the new copy, so there is nothing more to do.
+`notTheCourseInTheWay` stays for a course moved or removed before Replace.
+The landing is unchanged: a folder made by hand at the claimed name during
+setup still refuses it with the code-taken sentence. The trail says what is
+true: a course that landed as "ICS3U 2" is recorded with what it really got
+(setup finds ready-made and curriculum pages by the exact code, so it got
+neither; `startingContentLine(configuration:typedCode:landedCode:)`), and a
+reference copy that failed after its claim names the folder it claimed.
 
 ## Settings ▸ Other Assistants: setting up Claude Code, Codex or GitHub Copilot (#855)
 

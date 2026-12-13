@@ -164,8 +164,14 @@ final class NewCourseTrailTests: XCTestCase {
             NewCourseTrailTests.body(ofFunction: "func createCourse(", in: source),
             "createCourse() was not found — this scan cannot see what it records."
         )
+        // Since #899 night-5's fix round the line is made by the one
+        // function that also knows the code the course landed under.
         XCTAssertTrue(
-            body.contains("withCurriculumPages: configuration[\"include_curriculum_pages\"]"),
+            body.contains("NewCourseCreator.startingContentLine(\n            configuration: configuration,"),
+            "createCourse no longer makes its line from the configuration the wizard wrote."
+        )
+        XCTAssertTrue(
+            source.contains("let askedForCurriculumPages: Bool = configuration[\"include_curriculum_pages\"]"),
             "The line no longer reads the key the launcher itself answers with, so the trail "
             + "can claim curriculum pages a course did not get, or miss ones it did."
         )

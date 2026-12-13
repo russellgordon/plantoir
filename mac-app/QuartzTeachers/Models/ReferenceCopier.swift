@@ -45,6 +45,10 @@ enum ReferenceCopier {
         /// Replace was pressed for a course that is no longer the one in the
         /// way: it was moved to another school year, or removed.
         case notTheCourseInTheWay(String)
+        /// Replace was pressed while the same course is already being
+        /// replaced in another window or another copy of Plantoir (#899
+        /// night-5; Russell's words, round 6 Q1).
+        case alreadyBeingReplaced(String)
 
         // MARK: - Computed properties
 
@@ -56,6 +60,8 @@ enum ReferenceCopier {
                 return "The copy could not be made: \(reason)"
             case .notTheCourseInTheWay(let folderName):
                 return ReferenceReplaceWording.notTheCourseInTheWay(folder: folderName)
+            case .alreadyBeingReplaced(let folderName):
+                return ReferenceReplaceWording.alreadyBeingReplaced(folder: folderName)
             }
         }
     }
@@ -114,20 +120,25 @@ enum ReferenceCopier {
         coursesDirectoryURL: URL,
         at moment: Date = Date()
     ) throws -> Made {
+        // The folder the copy was claimed under, "ICS3U-2025 2" when another
+        // window holds the name (#899 night-5): a failure after the claim
+        // names THAT folder on its line (night-5 review, LOW 2).
+        var claimedName: String = folderName
         do {
             return try ReferenceCopier.makeTheCopy(
                 of: course,
                 named: folderName,
                 schoolYear: schoolYear,
                 coursesDirectoryURL: coursesDirectoryURL,
-                at: moment
+                at: moment,
+                claimedName: &claimedName
             )
         } catch {
             ActivityTrail.note(
                 .courseCouldNotBeKeptForReference,
                 ReferenceCopier.failureTrailLine(
                     copiedFrom: course.displayCode,
-                    folderName: folderName,
+                    folderName: claimedName,
                     reason: error.localizedDescription
                 )
             )
@@ -169,9 +180,9 @@ enum ReferenceCopier {
             case .claimed:
                 break
             case .someoneElseIsMakingIt:
-                // Another replace of the same course is under way: once it
-                // is over, this is no longer the course in the way.
-                throw Problem.notTheCourseInTheWay(folderName)
+                // Another replace of the same course is under way, and will
+                // leave the new copy in place: nothing more to do here.
+                throw Problem.alreadyBeingReplaced(folderName)
             case .couldNotStart(let reason):
                 throw Problem.couldNotCopy(reason)
             }
@@ -229,7 +240,8 @@ enum ReferenceCopier {
         named folderName: String,
         schoolYear: Int?,
         coursesDirectoryURL: URL,
-        at moment: Date
+        at moment: Date,
+        claimedName: inout String
     ) throws -> Made {
         let fileManager: FileManager = FileManager.default
         let destinationURL: URL = coursesDirectoryURL.appendingPathComponent(folderName)
@@ -255,8 +267,9 @@ enum ReferenceCopier {
         // only the folder name changes, the settings keep the real code.
         let landingName: String
         switch ReferenceStaging.claimTheNextFreeName(folderName, inCoursesDirectory: coursesDirectoryURL) {
-        case .claimed(let claimedName):
-            landingName = claimedName
+        case .claimed(let nextFreeName):
+            landingName = nextFreeName
+            claimedName = nextFreeName
         case .couldNotStart(let reason):
             throw Problem.couldNotCopy(reason)
         }

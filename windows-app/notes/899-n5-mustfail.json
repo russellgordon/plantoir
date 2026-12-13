@@ -31,5 +31,49 @@
     ],
     "mustFail": "testASecondCopyOfTheSameNameLandsAsTheNextName",
     "what": "the reference copy's code changed too"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceCopier.swift",
+    "find": "                throw Problem.alreadyBeingReplaced(folderName)\n",
+    "replace": "                throw Problem.notTheCourseInTheWay(folderName)\n",
+    "classes": [
+      "ReferenceReplacerTests"
+    ],
+    "mustFail": "testASecondReplaceOfTheSameCourseIsRefused",
+    "what": "Keep a Copy's second replace says the old untrue sentence"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceCreation.swift",
+    "find": "                let problem: Problem = .alreadyBeingReplaced(folderName)\n",
+    "replace": "                let problem: Problem = .couldNotBeMade(code: code)\n",
+    "classes": [
+      "ReferenceCreationTests"
+    ],
+    "mustFail": "testAReplaceThatMeetsAnotherReplaceSaysSo",
+    "what": "the wizard's second replace says something else"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Scripting/NewCourseCreator.swift",
+    "find": "        let takesExampleContent: Bool = tookThePages && landedUnderTheTypedCode\n",
+    "replace": "        let takesExampleContent: Bool = tookThePages\n",
+    "classes": [
+      "NewCourseTrailTests"
+    ],
+    "mustFail": "testACourseThatLandedUnderTheNextNameSaysWhatItReallyGot",
+    "what": "ICS3U 2's line claims the ready-made pages"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceCopier.swift",
+    "find": "            claimedName = nextFreeName\n",
+    "replace": "",
+    "classes": [
+      "ReferenceCopierTests"
+    ],
+    "mustFail": "testAFailedCopyUnderTheNextNameNamesTheFolderItClaimed",
+    "what": "a failed copy's line names the folder asked for"
   }
 ]

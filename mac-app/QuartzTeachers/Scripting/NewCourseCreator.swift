@@ -146,12 +146,7 @@ class NewCourseCreator {
         // line says what was actually asked for; written only once the
         // course has landed (`finishTheRun`).
         let line: String = NewCourseCreator.startingContentLine(
-            courseCode: courseCode,
-            takesExampleContent: configuration["prepopulate_example_content"] as? Bool ?? false,
-            usesSkeleton: configuration["use_skeleton"] as? Bool ?? false,
-            skeletonSubject: NewCourseCreator.skeletonSubject(forCode: courseCode),
-            withCurriculumPages: configuration["include_curriculum_pages"] as? Bool ?? false,
-            asAClub: NewCourseCreator.clubWords(in: configuration)
+            configuration: configuration, typedCode: storedCode.uppercased(), landedCode: courseCode
         )
 
         respondedLength = 0
@@ -347,10 +342,18 @@ class NewCourseCreator {
     }
 
     /// The line for a course the wizard made, read from the configuration
-    /// it wrote, for the code the course LANDED under.
+    /// it wrote, for the code the course LANDED under. Setup finds the
+    /// ready-made pages and the curriculum pages by the exact code, so a
+    /// course that landed as "ICS3U 2" (another window was making ICS3U,
+    /// #899 night-5) got neither, and its line never says it did (night-5
+    /// review, LOW 1); the skeleton is found by the code's first three
+    /// letters, so that part stays true.
     static func startingContentLine(configuration: [String: Any], typedCode: String, landedCode: String) -> String {
-        let takesExampleContent: Bool = configuration["prepopulate_example_content"] as? Bool ?? false
-        let withCurriculumPages: Bool = configuration["include_curriculum_pages"] as? Bool ?? false
+        let landedUnderTheTypedCode: Bool = landedCode == typedCode
+        let tookThePages: Bool = configuration["prepopulate_example_content"] as? Bool ?? false
+        let askedForCurriculumPages: Bool = configuration["include_curriculum_pages"] as? Bool ?? false
+        let takesExampleContent: Bool = tookThePages && landedUnderTheTypedCode
+        let withCurriculumPages: Bool = askedForCurriculumPages && landedUnderTheTypedCode
         return NewCourseCreator.startingContentLine(
             courseCode: landedCode,
             takesExampleContent: takesExampleContent,

@@ -142,8 +142,9 @@ enum ReferenceCreation {
         /// main actor when the refusal was made.
         case onTheShelfAlready(ReferenceCourseRule.Trouble, sentence: String)
         case folderAlreadyExists(String)
-        /// A replace met another replace of the same course.
-        case notTheCourseInTheWay(String)
+        /// A replace met another replace of the same course (#899 night-5;
+        /// Russell's words, round 6 Q1).
+        case alreadyBeingReplaced(String)
         case couldNotBeMade(code: String)
         case pagesDidNotLand(code: String)
         case stopped
@@ -158,8 +159,8 @@ enum ReferenceCreation {
                 return sentence
             case .folderAlreadyExists(let folderName):
                 return ReferenceCopier.Problem.folderAlreadyExists(folderName).errorDescription
-            case .notTheCourseInTheWay(let folderName):
-                return ReferenceReplaceWording.notTheCourseInTheWay(folder: folderName)
+            case .alreadyBeingReplaced(let folderName):
+                return ReferenceReplaceWording.alreadyBeingReplaced(folder: folderName)
             case .couldNotBeMade(let code):
                 return ReferenceCreationWording.couldNotBeMade(code: code)
             case .pagesDidNotLand(let code):
@@ -339,7 +340,7 @@ enum ReferenceCreation {
             case .claimed:
                 break
             case .someoneElseIsMakingIt:
-                let problem: Problem = .notTheCourseInTheWay(folderName)
+                let problem: Problem = .alreadyBeingReplaced(folderName)
                 ReferenceCreation.noteNotMade(code: code, folderName: folderName, because: problem)
                 throw problem
             case .couldNotStart:
