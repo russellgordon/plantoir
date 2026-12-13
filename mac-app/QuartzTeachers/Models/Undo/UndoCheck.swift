@@ -2492,6 +2492,10 @@ nonisolated extension UndoJournal {
         for place in everyScheduleStartingAtTheNextLogin {
             places.noteItStartsAtTheNextLogin(place)
         }
+        // The built site of a renamed course lives outside the working
+        // folder and is no op of the step: it follows the course's folder
+        // here, as the rename itself carries it (#1074).
+        BuildOutputLocation.followRenamedCourse(record.step, direction: direction, workingFolder: root)
         if direction == .backward {
             return .undone(seq: seq, leftApart: everyPlaceLeftApart, startsAtTheNextLogin: everyScheduleStartingAtTheNextLogin)
         }

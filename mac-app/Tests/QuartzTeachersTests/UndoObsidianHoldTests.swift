@@ -223,6 +223,18 @@ final class UndoObsidianHoldTests: XCTestCase {
         XCTAssertEqual(CourseRenamer.obsidianHoldButton(for: .redo), wording["undoObsidianHoldRedoButton"] as? String)
     }
 
+    /// #1074 rider (Russell, pm round 4: "Add to both"): the forward
+    /// rename's own alert is titled by the same words as the Undo and Redo
+    /// alerts, full stop included, never a literal of its own. MUST FAIL
+    /// with the literal title back in `SidebarView`.
+    func testTheRenamesOwnAlertIsTitledByTheSameWords() throws {
+        let views: URL = TextFieldStyleScanTests.viewsURL()
+        let source: String = try String(contentsOf: views.appendingPathComponent("SidebarView.swift"), encoding: .utf8)
+        XCTAssertFalse(source.contains("is open in Obsidian\""), "the rename's title is a literal of its own")
+        XCTAssertTrue(source.contains("CourseRenamer.obsidianHoldTitle(course: workspace.obsidianRenameRequest?.course.code ?? \"\")"))
+        XCTAssertEqual(CourseRenamer.obsidianHoldTitle(course: "HIST2O"), "HIST2O is open in Obsidian.")
+    }
+
     func testRedoRenameCourseAsksTheForwardRenamesOwnQuestionWithEachEnding() {
         for vaultCount in [1, 2] {
             XCTAssertEqual(
@@ -249,7 +261,7 @@ final class UndoObsidianHoldTests: XCTestCase {
                 + "To ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. "
                 + "Proceed, closing Obsidian for you?"
         )
-        XCTAssertEqual(CourseRenamer.obsidianHoldTitle(course: "HIST2O"), "HIST2O is open in Obsidian")
+        XCTAssertEqual(CourseRenamer.obsidianHoldTitle(course: "HIST2O"), "HIST2O is open in Obsidian.")
         XCTAssertEqual(CourseRenamer.obsidianHoldButton(for: .undo), "Close Obsidian and Undo")
         XCTAssertEqual(CourseRenamer.obsidianHoldButton(for: .redo), "Close Obsidian and Redo")
     }

@@ -55375,7 +55375,7 @@
       "undoInstallExampleCourseObsidianQuestion": "Undo Install Example Course removes the example course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. Proceed, closing Obsidian for you?",
       "undoImportForReferenceObsidianQuestion": "Undo Import for Reference removes the imported course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. Proceed, closing Obsidian for you?",
       "undoKeepACopyForReferenceObsidianQuestion": "Undo Keep a Copy for Reference removes the copy’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. Proceed, closing Obsidian for you?",
-      "undoObsidianHoldTitle": "{course} is open in Obsidian",
+      "undoObsidianHoldTitle": "{course} is open in Obsidian.",
       "undoObsidianHoldUndoButton": "Close Obsidian and Undo",
       "undoObsidianHoldRedoButton": "Close Obsidian and Redo"
     },

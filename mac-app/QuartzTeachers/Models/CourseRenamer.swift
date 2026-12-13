@@ -501,9 +501,11 @@ enum CourseRenamer {
         }
     }
 
-    /// The title of that question's alert: "<course> is open in Obsidian".
+    /// The title of that question's alert, and of the rename's own (#1074):
+    /// "<course> is open in Obsidian.", with its full stop (Russell, pm
+    /// round 4: "Add to both").
     static func obsidianHoldTitle(course: String) -> String {
-        return "\(course) is open in Obsidian"
+        return "\(course) is open in Obsidian."
     }
 
     /// Its button that closes Obsidian and takes the step; the other is
