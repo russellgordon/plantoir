@@ -13,6 +13,17 @@ import Foundation
 /// step by what the restore did (`finish`). A kill in between is settled
 /// by `RestoreSettle` and then judged by the list's recovery, by the
 /// course's listing (u7-5a).
+///
+/// An ARRIVAL (#899 u7-5c: the course is not in the sidebar, so no safety
+/// archive was made) is the same one step in another shape: one
+/// `createTree` at `courses/<CODE>` held by the backup LEFT WHERE IT IS in
+/// Backups (`heldBy` names it in place and the step holds no move of it,
+/// so the zip is judged by identity and never taken to the held place),
+/// the shelf's record of the arrival (`editJSON`, what `recordArrival`
+/// wrote before), and the store's hold for a small backup's pictures. The
+/// swap still makes the one move; the shelf is written right after the
+/// begin, before the `swapping` record, and put back if the restore does
+/// not go ahead.
 nonisolated final class UndoRestoreBackupStep {
 
     // MARK: - Stored properties
@@ -28,7 +39,8 @@ nonisolated final class UndoRestoreBackupStep {
 
     let backupURL: URL
 
-    let archiveURL: URL
+    /// The safety archive; nil for an arrival, which has none.
+    let archiveURL: URL?
 
     let mode: UndoMode
 
@@ -48,10 +60,25 @@ nonisolated final class UndoRestoreBackupStep {
     /// The zip of what the safety archive leaves out, in the held place.
     private(set) var leftOutZip: URL?
 
+    /// An arrival's shelf change, once written: the file and its bytes
+    /// before and after, so a restore that does not go ahead puts it back.
+    private var shelfWritten: (fileURL: URL, before: Data, after: Data)?
+
+    /// The shelf's lock, held from the arrival's decision to its write.
+    private var shelfLock: ReferenceShelfStore.HeldLock?
+
+    /// The arrival's shelf change, planned and not yet written.
+    private var shelfPlanned: (fileURL: URL, before: Data, after: Data)?
+
     // MARK: - Computed properties
 
     var courseURL: URL {
         return coursesDirectoryURL.appendingPathComponent(courseCode, isDirectory: true)
+    }
+
+    /// No safety archive: the course is not there (u7-5c).
+    var isAnArrival: Bool {
+        return archiveURL == nil
     }
 
     // MARK: - Initializer
@@ -60,7 +87,7 @@ nonisolated final class UndoRestoreBackupStep {
         courseCode: String,
         coursesDirectoryURL: URL,
         backupURL: URL,
-        archiveURL: URL,
+        archiveURL: URL?,
         mode: UndoMode
     ) {
         self.courseCode = courseCode
@@ -84,10 +111,19 @@ nonisolated final class UndoRestoreBackupStep {
         guard let payload, let unpacked else {
             throw RestoreSwap.Failure.unreadable(UndoReplaceContents.contentsDifferReason)
         }
+        defer {
+            letGoOfTheShelf()
+        }
         do {
-            let op: UndoOp
-            let blobs: [Data]
-            (op, blobs) = try planTheOp(root: root, payload: payload, unpacked: unpacked)
+            var ops: [UndoOp] = []
+            var blobs: [Data] = []
+            if isAnArrival {
+                (ops, blobs) = try planTheArrival(root: root, payload: payload, unpacked: unpacked)
+            } else {
+                let op: UndoOp
+                (op, blobs) = try planTheOp(root: root, payload: payload, unpacked: unpacked)
+                ops.append(op)
+            }
             var draft: UndoOpsDraft = UndoOpsDraft(
                 action: UndoAction(key: UndoRestoreBackupStep.actionKey, arguments: [:]),
                 madeBy: "menu",
@@ -97,7 +133,7 @@ nonisolated final class UndoRestoreBackupStep {
                 section: nil,
                 actionClass: "A",
                 holds: "course",
-                ops: [op],
+                ops: ops,
                 blobs: blobs
             )
             draft.picturesToHold = picturesOfASmallBackup()
@@ -105,10 +141,21 @@ nonisolated final class UndoRestoreBackupStep {
             let begun: Int = try JournaledWrite.beginOps(draft, in: journal, mode: mode)
             seq = begun
             stepID = "\(try journal.computerID())-\(begun)"
+            try writeTheShelf()
         } catch {
             letGoOfLeftOut()
+            if seq != nil {
+                // Begun, and the shelf could not be written: the restore
+                // does not go ahead and `finish` closes the step.
+                throw error
+            }
             if mode == .live {
                 throw error
+            }
+            if isAnArrival {
+                // Unrecorded in shadow: the arrival is filed as before.
+                letGoOfTheShelf()
+                ReferenceShelfStore.recordArrival(of: courseCode, inMadeGroup: nil, coursesDirectoryURL: coursesDirectoryURL)
             }
             UndoTrailHook.couldNotRecordLine?(
                 UndoRestoreBackupStep.actionKey, courseCode, nil, .wentAhead, UndoTrailHook.word(for: error)
@@ -116,9 +163,107 @@ nonisolated final class UndoRestoreBackupStep {
         }
     }
 
+    /// An arrival's ops (u7-5c): the `createTree` held by the backup where
+    /// it is, and the shelf's record, decided inside the shelf's lock,
+    /// which is held until the shelf is written.
+    private func planTheArrival(root: URL, payload: URL, unpacked: URL) throws -> (ops: [UndoOp], blobs: [Data]) {
+        let path: String = "courses/" + courseCode
+        guard case .tree(let listing, _) = UndoTreeReading.read(at: payload, rule: UndoTreeListing.Rule.forPlace(path)),
+              let backupRelative = UndoPlacePath.relative(of: backupURL.path, under: root),
+              case .file(let backupIdentity) = UndoFileIdentity.read(atPath: backupURL.path) else {
+            throw JournaledStepError.couldNotRecordTheStep
+        }
+        var op: UndoOp = UndoOp.tree(.createTree, path: path, listing: listing)
+        op.blobs = [listing.sha]
+        op.heldBy = UndoHeldBy(zip: backupRelative, identity: backupIdentity, inZip: inZip(payload: payload, unpacked: unpacked))
+        var ops: [UndoOp] = [op]
+        for shelfOp in try planTheShelf(root: root) {
+            ops.append(shelfOp)
+        }
+        return (ops: ops, blobs: [listing.data])
+    }
+
+    /// The shelf's record of the arrival, as `recordArrival` writes it
+    /// (filed by its school year), one `editJSON` per member that changes.
+    /// No shelf file, or nothing to change: none. A shelf that cannot be
+    /// read: none, and the line `recordArrival` leaves.
+    private func planTheShelf(root: URL) throws -> [UndoOp] {
+        let fileURL: URL = ReferenceShelfStore.fileURL(inCoursesDirectory: coursesDirectoryURL)
+        if !FileManager.default.fileExists(atPath: fileURL.path) {
+            return []
+        }
+        shelfLock = ReferenceShelfStore.HeldLock(on: fileURL.deletingLastPathComponent())
+        let decision: ReferenceShelfStore.Decision = ReferenceShelfStore.decide(inCoursesDirectory: coursesDirectoryURL) { arrangement in
+            ReferenceShelfStore.placeArrival(of: courseCode, inMadeGroup: nil, in: &arrangement)
+            return nil
+        }
+        switch decision {
+        case .refused(let sentence):
+            ReferenceShelfStore.noteArrivalNotRecorded(of: courseCode, sentence: sentence)
+            return []
+        case .unchanged:
+            return []
+        case .write(let newData, let oldData, _):
+            guard let oldData,
+                  let shelfPath = UndoPlacePath.relative(of: fileURL.path, under: root),
+                  let members = ReferenceShelfStore.memberChanges(from: oldData, to: newData),
+                  !members.changes.isEmpty else {
+                throw JournaledStepError.couldNotRecordTheStep
+            }
+            var ops: [UndoOp] = []
+            for member in members.changes {
+                ops.append(UndoOp.editJSON(path: shelfPath, keyPath: member.keyPath, before: member.before, after: member.after))
+            }
+            shelfPlanned = (fileURL: fileURL, before: oldData, after: members.bytes)
+            return ops
+        }
+    }
+
+    /// Writes the arrival's shelf change once the step is begun, still in
+    /// the shelf's lock, before the `swapping` record.
+    private func writeTheShelf() throws {
+        guard let planned = shelfPlanned else {
+            return
+        }
+        try planned.after.write(to: planned.fileURL, options: [.atomic])
+        shelfWritten = planned
+        shelfPlanned = nil
+    }
+
+    /// Puts the shelf back as it was when the arrival did not go ahead,
+    /// if it still holds what the arrival wrote.
+    private func putTheShelfBack() {
+        guard let written = shelfWritten else {
+            return
+        }
+        let lock: ReferenceShelfStore.HeldLock = ReferenceShelfStore.HeldLock(on: written.fileURL.deletingLastPathComponent())
+        defer {
+            lock.release()
+        }
+        if (try? Data(contentsOf: written.fileURL)) == written.after {
+            try? written.before.write(to: written.fileURL, options: [.atomic])
+        }
+        shelfWritten = nil
+    }
+
+    private func letGoOfTheShelf() {
+        shelfLock?.release()
+        shelfLock = nil
+        shelfPlanned = nil
+    }
+
+    /// The backup's place inside its zip: the folder the unpack found.
+    private func inZip(payload: URL, unpacked: URL) -> String {
+        if payload.standardizedFileURL.path != unpacked.standardizedFileURL.path {
+            return payload.lastPathComponent
+        }
+        return ""
+    }
+
     /// The `replaceContents` and its two listings, the leftOut zip made.
     private func planTheOp(root: URL, payload: URL, unpacked: URL) throws -> (op: UndoOp, blobs: [Data]) {
-        guard let listingBefore = UndoReplaceContents.listing(ofCourseAt: courseURL),
+        guard let archiveURL,
+              let listingBefore = UndoReplaceContents.listing(ofCourseAt: courseURL),
               let listingAfter = UndoReplaceContents.listing(ofCourseAt: payload),
               let archiveRelative = UndoPlacePath.relative(of: archiveURL.path, under: root),
               let backupRelative = UndoPlacePath.relative(of: backupURL.path, under: root),
@@ -136,11 +281,7 @@ nonisolated final class UndoRestoreBackupStep {
             }
             heldLeftOut = UndoHeldLeftOut(zip: leftOutRelative, identity: leftOutIdentity)
         }
-        // The backup's place inside its zip: the folder the unpack found.
-        var inZip: String = ""
-        if payload.standardizedFileURL.path != unpacked.standardizedFileURL.path {
-            inZip = payload.lastPathComponent
-        }
+        let inZip: String = inZip(payload: payload, unpacked: unpacked)
         let before: UndoContentsSide = UndoContentsSide(
             zip: archiveRelative, identity: archiveIdentity, inZip: courseURL.lastPathComponent, listingSha: listingBefore.sha
         )
@@ -170,6 +311,20 @@ nonisolated final class UndoRestoreBackupStep {
         return pictures
     }
 
+    /// Whether a step is an arrival from Backups (u7-5c): this action's
+    /// `createTree` held by a zip at a course's own folder.
+    static func isAnArrival(_ step: UndoStep) -> Bool {
+        if step.action?.key != actionKey {
+            return false
+        }
+        for op in step.ops where op.knownKind == .createTree && op.heldBy != nil {
+            if let path = op.path, path.hasPrefix("courses/"), !path.dropFirst("courses/".count).contains("/") {
+                return true
+            }
+        }
+        return false
+    }
+
     /// Closes the step by what the restore did: `applied` once every move
     /// was made; `failed` when it left the course as it was (nothing
     /// moved); `interrupted`, set aside by the restore, when it stopped
@@ -187,6 +342,10 @@ nonisolated final class UndoRestoreBackupStep {
             if mode != .live {
                 letGoOfLeftOut()
             }
+            if shelfWritten != nil {
+                ReferenceShelfStore.announceChange(inCoursesDirectory: coursesDirectoryURL)
+                shelfWritten = nil
+            }
             return
         }
         if stoppedPartWay {
@@ -202,8 +361,14 @@ nonisolated final class UndoRestoreBackupStep {
             } catch {
                 UndoTrailHook.couldNotFinish(seq: seq, event: .interrupted, problem: error)
             }
+            // In shadow no list will ever release the leftOut zip (the
+            // review of u7-5b, LOW 1), as u7-3 and u7-4 do.
+            if mode != .live {
+                letGoOfLeftOut()
+            }
             return
         }
+        putTheShelfBack()
         JournaledWrite.finish(seq: seq, with: .failed, phase: .begin, reason: "actionStopped", in: journal, mode: mode)
         letGoOfLeftOut()
     }

@@ -548,19 +548,26 @@ enum CourseRestorer {
         hooks: RestoreSwap.Hooks = RestoreSwap.Hooks.real
     ) throws -> RestoreSwap.Restored {
         let destination: URL = coursesDirectoryURL.appendingPathComponent(item.courseCode)
-        if !FileManager.default.fileExists(atPath: destination.path) {
-            // The course is not there, so this is an arrival: by its school
-            // year (#572 plan review H2). A restore IN PLACE keeps the
-            // course and its group.
-            ReferenceShelfStore.recordArrival(
-                of: item.courseCode, inMadeGroup: nil, coursesDirectoryURL: coursesDirectoryURL
-            )
-        }
         // A restore IN PLACE over the course the safety archive was made
         // of is ONE Undo step (#899 u7-5b): its contents before (the archive)
         // and after (the backup), in the restore's own record.
         var undoStep: UndoRestoreBackupStep? = nil
-        if let archiveURL, FileManager.default.fileExists(atPath: destination.path) {
+        if !FileManager.default.fileExists(atPath: destination.path) {
+            // The course is not there, so this is an arrival, ONE Undo step
+            // too (#899 u7-5c): the course made from the backup, which stays
+            // in Backups, and the shelf's record of the arrival, by its
+            // school year (#572 plan review H2), written by the step once it
+            // is begun (`recordArrival` before u7-5c, which a step not
+            // recorded in shadow still calls). A restore IN PLACE keeps the
+            // course and its group.
+            undoStep = UndoRestoreBackupStep(
+                courseCode: item.courseCode,
+                coursesDirectoryURL: coursesDirectoryURL,
+                backupURL: item.fileURL,
+                archiveURL: nil,
+                mode: JournaledStep.modeOverride ?? UndoSwitch.currentMode
+            )
+        } else if let archiveURL {
             undoStep = UndoRestoreBackupStep(
                 courseCode: item.courseCode,
                 coursesDirectoryURL: coursesDirectoryURL,

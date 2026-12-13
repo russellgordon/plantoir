@@ -94,7 +94,10 @@ nonisolated enum UndoRecovery {
                 // A course whose contents a step replaced in place (#899
                 // u7-5a): an unfinished restore of it is settled by
                 // `RestoreSettle` before anything judges the step.
-                if UndoReplaceContents.holdsOne(record.step), let root = UndoCheck.root(of: record.step, resolveRoot: resolveRoot) {
+                // So is an arrival from Backups (u7-5c), whose one move a
+                // settle may put back.
+                let restoresACourse: Bool = UndoReplaceContents.holdsOne(record.step) || UndoRestoreBackupStep.isAnArrival(record.step)
+                if restoresACourse, let root = UndoCheck.root(of: record.step, resolveRoot: resolveRoot) {
                     UndoReplaceContents.settleTheCourses(of: record.step, root: root)
                 }
             }

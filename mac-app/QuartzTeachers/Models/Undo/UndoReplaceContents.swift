@@ -397,10 +397,12 @@ nonisolated enum UndoReplaceContents {
     // MARK: - Functions: recovery
 
     /// Settles every unfinished restore of the course each `replaceContents`
-    /// of `step` names, by `RestoreSettle` alone, before the step is judged.
+    /// of `step` names (and the course an arrival from Backups makes,
+    /// u7-5c), by `RestoreSettle` alone, before the step is judged.
     static func settleTheCourses(of step: UndoStep, root: URL) {
         let coursesDirectoryURL: URL = root.appendingPathComponent("courses", isDirectory: true)
-        for op in step.ops where op.knownKind == .replaceContents {
+        let isAnArrival: Bool = UndoRestoreBackupStep.isAnArrival(step)
+        for op in step.ops where op.knownKind == .replaceContents || (isAnArrival && op.knownKind == .createTree) {
             guard let path = op.path else {
                 continue
             }
