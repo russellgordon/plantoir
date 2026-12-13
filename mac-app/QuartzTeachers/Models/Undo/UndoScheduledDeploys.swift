@@ -142,6 +142,13 @@ nonisolated struct UndoScheduledDeploys: UndoExternalPlaces, Sendable {
         guard let files = UndoScheduledDeploys.files(in: value) else {
             return .notWritten
         }
+        // A job whose plist is there may be loaded, and launchd will not
+        // load a second job under the same label: an Undo of a replace
+        // (#899 u7-9) sets the earlier job where the newer one stands, so
+        // the newer one is booted out, once the new files are written and
+        // just before the job is handed over. Nothing is loaded under a
+        // label with no plist (a cancel, a removal), so nothing is asked.
+        let aJobMayBeLoaded: Bool = FileManager.default.fileExists(atPath: plistURL.path)
         do {
             if let script = files.script {
                 try FileManager.default.createDirectory(
@@ -155,11 +162,20 @@ nonisolated struct UndoScheduledDeploys: UndoExternalPlaces, Sendable {
             )
             try files.plist.write(to: plistURL, options: .atomic)
         } catch {
-            try? FileManager.default.removeItem(at: plistURL)
-            if files.script != nil {
-                try? FileManager.default.removeItem(at: scriptURL)
+            // The plist is the last write, so one that failed never
+            // reached it: a job set before is left as it was and still
+            // stands (a failed replace says so); with none, nothing of this
+            // one is left.
+            if !aJobMayBeLoaded {
+                try? FileManager.default.removeItem(at: plistURL)
+                if files.script != nil {
+                    try? FileManager.default.removeItem(at: scriptURL)
+                }
             }
             return .notWritten
+        }
+        if aJobMayBeLoaded {
+            runner.bootOut(label: label)
         }
         let refusal: String? = runner.bootstrap(plistURL: plistURL)
         if refusal != nil {

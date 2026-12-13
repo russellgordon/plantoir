@@ -362,6 +362,15 @@ internal static class NamedGapLedger
     internal const string UndoStackCases = "shared-rules.json → undo.stackCases";
 
     /// <summary>
+    /// <c>shared-rules.json</c> → <c>undo.stepCases</c>, by case <c>name</c>:
+    /// a case whose <c>step</c> this replay does not make yet (the mac's
+    /// u7-9: a deploy set for later, set again or cancelled). A held case
+    /// must still stop at the key or step it does not know
+    /// (<c>UndoStepContractTests.EveryStepCase</c>).
+    /// </summary>
+    internal const string UndoStepCases = "shared-rules.json → undo.stepCases";
+
+    /// <summary>
     /// <c>undo-traces.json</c> → <c>traces</c>, by trace <c>name</c>: a trace
     /// holding a call this replay does not know yet (U2's <c>move</c>, W6).
     /// A held trace is still replayed and asserted call by call up to that
@@ -556,6 +565,8 @@ internal static class NamedGapLedger
     // the Windows copy of U5
     // the Windows copy of U5c
     private const string Reason899U5c = "the mac's U5c for #899 (2026-12-13): Delete Archive asks nothing and moves the archive to the Trash as one Undo step (course-management.json -> deleteArchive), leaving the trail line 'archive deleted' ('moved the archive of ICS3U Section 2 to the Trash: <file name>', or 'deleted the archive of ...' after the no-Trash question); Windows' copy (W9) sends it to the Recycle Bin the same way and writes the line";
+    // the Windows copy of U7
+    private const string Reason899U7 = "the mac's u7-9 for #899 (2026-12-13): setting a deploy for later (scheduleDeploy, made by the sheet or either assistant) and cancelling one (cancelScheduledDeploy, made by the menu or either assistant) are each ONE section step whose one op is the external target scheduledDeploy:<label>, standing apart: a set from not set (or, setting the section again, from the earlier job) to the new job, a cancel from the job to not set; Undo puts the schedule back as it was (a job whose moment has passed is left apart and named), Redo does it again; a step of external ops alone names no file (undo-action-steps.json's scheduleDeploy, scheduleDeployReplacing and cancelScheduledDeploy, whose traces have no hashed path and no hand edit); Windows' copy of U7 makes its Task Scheduler task the same step and replays these (documentation 12); until then this replay makes no such step";
     // the Windows copy of U6
     private const string Reason899U6 = "the mac's U6a for #899 (2026-12-12): after a live Undo that leaves ONE section's website showing what was undone (rule.deployed answers offerToDeploy for that section alone; a page inside section<N>/ is asked of section N only, any other page of every section), one alert in Russell's words (shared-rules.json -> undo.deployOffer: title, message, Deploy the default and Cancel), Deploy pressing that section's own Deploy and Cancel changing nothing, each answer a trail line 'undo offered to deploy'; noOffer, cannotTell, a shadow step and a deploy's own step (action key deploySection) offer nothing; a Redo, and one move that leaves two or more sections out of step, write the trail line only; Windows' copy of U6 builds it as a ContentDialog (Deploy primary, Cancel close) and replays these cases (documentation 12); until then nothing here offers";
     private const string Reason899U5 = "the mac's U5a for #899 (2026-12-12): a file moved to the Trash is one op kind, trash {kind, path, resultingPath, identity} (file-formats.json -> undoJournal.opKinds.trash): Undo renames that very file back from the Recycle Bin place it went to, Redo renames it back to that same place, anything else at either end is changed since, a folder is refused and a failed call records nothing; Windows' copy (W9) reads the kind, takes the identity from the NTFS file ID, size and last-write time, and replays these cases (documentation 12); until then its reader treats trash as unknown; and the mac's U5d (2026-12-12): a step can hold pictures of the 785 store, op kind storeHeld {kind, store, listName} (file-formats.json -> undoJournal.opKinds.storeHeld), the hold written inside the step's begin before anything changes (through the trash door, before the trash call) and released only by the prune that deletes the step's content, a hold that cannot be written refusing the step with nothing changed; Windows' copy (W9) writes and releases it the same way and replays these cases; until then its reader treats storeHeld as unknown";
@@ -829,6 +840,21 @@ internal static class NamedGapLedger
         // passes with a file, --report-preflight-changes <file>; preview.ps1
         // does not take it.
         Owed(PreviewLauncherFlags, 899, V200, Reason899U4d, "--report-preflight-changes"),
+        // u7-9: a deploy set for later, set again and cancelled, each one
+        // section step of one external op and no file. Not converted here, so
+        // held by name, and their traces (action-283 to action-300) too;
+        // positional, re-checked after each make_undo_traces.py.
+        Owed(UndoActionStepsOnWindows, 899, V200, Reason899U7, "scheduleDeploy", "scheduleDeployReplacing", "cancelScheduledDeploy"),
+        Owed(UndoStepCases, 899, V200, Reason899U7,
+             "a deploy set for later is one step: Undo takes the job away",
+             "a cancelled deploy for later is one step: Undo sets the job again while its moment is ahead",
+             "setting the section again replaces its job: Undo brings back the earlier job",
+             "Undo of a cancel once the job's moment has passed leaves it apart and names it",
+             "launchd refuses the job as it is set: nothing is recorded and nothing is left"),
+        Owed(UndoActionTraces, 899, V200, Reason899U7,
+             "action-283", "action-284", "action-285", "action-286", "action-287", "action-288",
+             "action-289", "action-290", "action-291", "action-292", "action-293", "action-294",
+             "action-295", "action-296", "action-297", "action-298", "action-299", "action-300"),
         // Every trace of a step this replay does not make yet: Install
         // Example Course (action-169 to action-174; New Course's, action-163
         // to action-168, are replayed since Win-6), the shelf's five

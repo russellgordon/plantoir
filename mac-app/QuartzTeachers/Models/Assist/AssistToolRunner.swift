@@ -3746,6 +3746,7 @@ final class AssistToolRunner {
             when: asked.when,
             workspaceURL: workspaceURL,
             cloudflareAccountID: AppSettings.shared.cloudflareAccountID,
+            maker: undoMaker(ScheduledDeploy.setActionKey),
             runner: launchControl
         ) {
             return AssistToolOutcome.refused("Nothing was scheduled. \(problem)")
@@ -3826,6 +3827,7 @@ final class AssistToolRunner {
             courseCode: located.course.code,
             sectionNumber: located.sectionNumber,
             inWorkingFolder: workspace.workspaceURL ?? located.course.directoryURL,
+            maker: undoMaker(ScheduledDeploy.cancelActionKey),
             runner: launchControl
         ) {
             return AssistToolOutcome.refused("That could not be cancelled: \(problem)")

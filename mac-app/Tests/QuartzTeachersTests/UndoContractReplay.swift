@@ -2570,13 +2570,23 @@ nonisolated enum UndoContractReplay {
     static let stepKeys: Set<String> = [
         "name", "pages", "step", "handEdit", "undo", "named", "others", "files", "phase", "fileInUseAtSwap",
         "stagingFailsAt", "why",
+        // u7-9: a deploy set for later, set again or cancelled
+        // (UndoScheduleStepCases, run by UndoDeployLaterStepTests).
+        "launchd", "undoAt", "leftApart", "jobAfterUndo",
     ]
+
+    /// u7-9: the step kinds of a deploy set for later, set again or
+    /// cancelled, whose cases `UndoScheduleStepCases` runs (on the main
+    /// actor, as the real code is), never this page replay.
+    static let scheduleStepKinds: Set<String> = ["scheduleDeploy", "scheduleDeployReplacing", "cancelScheduledDeploy"]
 
     static func runStepCases(under parent: URL) throws -> (cases: Int, failures: [String]) {
         registerTheFrontPageMaintainer()
         let cases: [[String: Any]] = try undoBlock()["stepCases"] as? [[String: Any]] ?? []
         var failures: [String] = []
         var number: Int = 0
+        // The page cases only: the schedule cases are UndoScheduleStepCases'.
+        var scheduleCases: Int = 0
         defer {
             UndoKillPoints.fileInUseAtSwap = nil
             UndoKillPoints.stagingWriteFailsAt = nil
@@ -2585,6 +2595,10 @@ nonisolated enum UndoContractReplay {
             number += 1
             let name: String = string(testCase["name"]) ?? "?"
             failures += unknownKeys(in: testCase, allowed: stepKeys, list: "stepCases", name: name)
+            if scheduleStepKinds.contains(string(testCase["step"]) ?? "") {
+                scheduleCases += 1
+                continue
+            }
             guard let pageCount = int(testCase["pages"]), pageCount > 0 else {
                 failures.append("stepCases '\(name)': no number of pages")
                 continue
@@ -2715,7 +2729,7 @@ nonisolated enum UndoContractReplay {
                 failures.append("stepCases '\(name)': a staged file was left beside a page")
             }
         }
-        return (cases: cases.count, failures: failures)
+        return (cases: cases.count - scheduleCases, failures: failures)
     }
 
     // MARK: - Two writers, one process
