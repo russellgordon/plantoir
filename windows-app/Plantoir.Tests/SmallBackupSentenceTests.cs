@@ -173,7 +173,7 @@ public sealed class SmallBackupSentenceTests : IDisposable
         var sites = new (string File, string Marker)[]
         {
             ("windows-app/Plantoir.Core/Assist/AssistWorkspace.cs", "assistant backed up the course as"),
-            ("windows-app/Plantoir.Core/Assist/AssistWorkspace.cs", "MenuBackedUpLine(MenuOfTheChange"),
+            ("windows-app/Plantoir.Core/Assist/AssistWorkspace.cs", "MenuBackedUpLine(menu, course.Configuration.ClassNoun, Path.GetFileName(made)"),
             ("windows-app/Plantoir.Core/Assist/AssistWorkspace.StartOfYear.cs", "StartOfYearStoppedPartWayLine(where"),
             ("windows-app/Plantoir.Core/Assist/AssistWorkspace.StartOfYear.cs", "left as they were; backup {Path.GetFileName(backup)}"),
             ("windows-app/Plantoir.Core/Assist/AssistWorkspace.HowITeach.cs", "backup is null ? null : Path.GetFileName(backup)"),
