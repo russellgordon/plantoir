@@ -924,6 +924,17 @@ nonisolated enum ReferenceShelfStore {
         }
     }
 
+    /// Plans a RESTORED course's arrival from Archived into the restore's
+    /// own step (#899 u7-4): filed by its school year, as every arrival
+    /// with no group (`recordArrival`), so Undo puts the shelf back with
+    /// the folder. The same change, planned the same way, as a removed
+    /// course's forgetting (`forgetRemoved(_:coursesDirectoryURL:into:)`);
+    /// the caller holds the shelf's lock (`HeldLock`) until the step is
+    /// made. True when the shelf will change.
+    static func planArrival(of folderName: String, coursesDirectoryURL: URL, into step: JournaledStep) -> Bool {
+        return ReferenceShelfStore.forgetRemoved(folderName, coursesDirectoryURL: coursesDirectoryURL, into: step)
+    }
+
     // MARK: - Helpers
 
     /// The shelf rule's view of the courses, with each one's made group as

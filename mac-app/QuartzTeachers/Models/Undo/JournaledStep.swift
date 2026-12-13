@@ -253,6 +253,15 @@ nonisolated final class JournaledStep {
         url: URL, listing: UndoTreeListing, rule: UndoTreeListing.Rule, zip: URL, identity: UndoFileIdentity, inZip: String
     )] = []
 
+    /// Each folder already made on disk planned to be TAKEN IN whose
+    /// content a zip Plantoir made holds (#899 u7-4: Restore from Archived),
+    /// as one `createTree` carrying `heldBy`, in the order planned. The list
+    /// keeps only the folder's listing; Redo makes it again from the zip.
+    private(set) var plannedHeldTakeIns: [(
+        url: URL, listing: UndoTreeListing, rule: UndoTreeListing.Rule, stagedURL: URL,
+        zipPath: URL, identity: UndoFileIdentity, inZip: String
+    )] = []
+
     // MARK: - Computed properties
 
     /// The mode the step is made in.
@@ -272,7 +281,7 @@ nonisolated final class JournaledStep {
     /// Whether nothing has been planned.
     var isEmpty: Bool {
         return plannedOrder.isEmpty && plannedMoves.isEmpty && plannedExternals.isEmpty && plannedTrees.isEmpty
-            && plannedFolderMoves.isEmpty && plannedHeldRemovals.isEmpty
+            && plannedFolderMoves.isEmpty && plannedHeldRemovals.isEmpty && plannedHeldTakeIns.isEmpty
     }
 
     /// Whether the step holds a move, an external op, a JSON file planned
@@ -280,7 +289,7 @@ nonisolated final class JournaledStep {
     /// (`JournaledWrite.perform(ops:)`) rather than as files.
     var isMixed: Bool {
         return !plannedMoves.isEmpty || !plannedExternals.isEmpty || !plannedMembers.isEmpty || !plannedTrees.isEmpty
-            || !plannedFolderMoves.isEmpty || !plannedHeldRemovals.isEmpty
+            || !plannedFolderMoves.isEmpty || !plannedHeldRemovals.isEmpty || !plannedHeldTakeIns.isEmpty
     }
 
     /// Whether anything planned names a path: a file, a move, a folder to
@@ -289,6 +298,7 @@ nonisolated final class JournaledStep {
     var plansAnythingThatNamesAPath: Bool {
         return !plannedOrder.isEmpty || !plannedMoves.isEmpty || !plannedTrees.isEmpty
             || !plannedFolderMoves.isEmpty || !recomputeURLs.isEmpty || !plannedHeldRemovals.isEmpty
+            || !plannedHeldTakeIns.isEmpty
     }
 
     /// The working folder: the one a step with no course was given, else
@@ -750,6 +760,33 @@ nonisolated final class JournaledStep {
         ))
     }
 
+    /// Plans the folder already made on disk at `stagedURL` to be taken in
+    /// at `url` as one `createTree` whose content the zip at `zipURL` holds,
+    /// at `inZip` inside it (#899 u7-4, u7-2's `heldBy`): Restore from
+    /// Archived, which unpacked that zip into `stagedURL` and moves the zip
+    /// to `heldZipURL` in the same step (`move`), so the op names the zip
+    /// where the step leaves it. The listing is read now, by the rule for
+    /// `url`'s path, and so is the zip's identity, which a rename keeps.
+    /// Forward, the door renames the staged folder onto `url`; refused or
+    /// not recorded, the staged folder stays for the caller to tidy.
+    /// Throws, planning nothing, when the staged folder cannot be listed or
+    /// the zip cannot be read just now.
+    func takeInTree(from stagedURL: URL, at url: URL, heldBy zipURL: URL, heldAt heldZipURL: URL, inZip: String) throws {
+        let rule: UndoTreeListing.Rule = rule(forTreeAt: url)
+        guard case .tree(let listing, _) = UndoTreeReading.read(at: stagedURL, rule: rule) else {
+            let refusal: UndoRefusal = .cannotTellNow(path: stagedURL.lastPathComponent)
+            throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
+        }
+        guard case .file(let identity) = UndoFileIdentity.read(atPath: zipURL.path) else {
+            let refusal: UndoRefusal = .cannotTellNow(path: zipURL.lastPathComponent)
+            throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
+        }
+        plannedHeldTakeIns.append((
+            url: url, listing: listing, rule: rule, stagedURL: stagedURL,
+            zipPath: heldZipURL, identity: identity, inZip: inZip
+        ))
+    }
+
     /// How a folder made at `url` is listed (#899 U4c-5): by the rule for
     /// its path inside the working folder, the one every later reader of
     /// its `createTree` derives from the op's path. Every item when the
@@ -1197,6 +1234,20 @@ nonisolated final class JournaledStep {
                 blobs: blobs, blobFiles: blobFiles, takenInFrom: tree.takenInFrom
             ))
         }
+        // A folder taken in whose content its zip holds (#899 u7-4): the
+        // listing alone is kept, its files are the zip's; forward, the
+        // staged folder goes in by one rename.
+        for takeIn in plannedHeldTakeIns {
+            guard let path = UndoFolderPlaces.relativePath(of: takeIn.url, under: root),
+                  UndoTreeListing.Rule.forPlace(path) == takeIn.rule,
+                  let zipPath = UndoFolderPlaces.relativePath(of: takeIn.zipPath, under: root) else {
+                return nil
+            }
+            var op: UndoOp = UndoOp.tree(.createTree, path: path, listing: takeIn.listing)
+            op.blobs = [takeIn.listing.sha]
+            op.heldBy = UndoHeldBy(zip: zipPath, identity: takeIn.identity, inZip: takeIn.inZip)
+            result.append((op: op, blobs: [takeIn.listing.data], blobFiles: [], takenInFrom: takeIn.stagedURL))
+        }
         // A folder taken out whose content its zip holds (#899 u7-3): the
         // listing alone is kept, its files are the zip's.
         for removal in plannedHeldRemovals {
@@ -1299,6 +1350,13 @@ nonisolated final class JournaledStep {
             targets.append(UndoSwapTarget(
                 url: tree.url, relativePath: tree.url.lastPathComponent,
                 change: .makeTree(tree.listing, contents: tree.contents)
+            ))
+        }
+        // A folder taken in from its staged place (#899 u7-4).
+        for takeIn in plannedHeldTakeIns {
+            targets.append(UndoSwapTarget(
+                url: takeIn.url, relativePath: takeIn.url.lastPathComponent,
+                change: .takeInTree(from: takeIn.stagedURL, listingSha: takeIn.listing.sha, rule: takeIn.rule)
             ))
         }
         // A folder taken out (#899 u7-3): renamed aside while its listing is

@@ -222,13 +222,35 @@ enum CourseRestorer {
         lockIfKeptForReference(courseAt: courseURL)
     }
 
-    /// Restores one archived item, then removes the archive — the content is
-    /// live again, and a list of archived things should not include it.
+    /// The action key of Restore from Archived's step (`undoJournal.stepKeys`).
+    static let restoreArchivedAction: String = "restoreFromArchive"
+
+    /// Restores one archived item. The content is live again, and the list
+    /// of archived things does not include it.
+    ///
+    /// **One step** (#899 u7-4): the archive is unpacked once, beside the
+    /// courses, and checked (`unpack`); then the folder is taken in as a
+    /// `createTree` held by that archive (`heldBy`), the archive is MOVED
+    /// to the hidden held place (`UndoHeldByZip.heldPlace`, never listed in
+    /// Archived) rather than deleted, and the shelf's record (a course) or
+    /// the settings' section list (a section) goes in the same step, all or
+    /// none. Undo takes the folder out and puts the archive back in
+    /// Archived, unchanged; Redo restores it again from it; the held
+    /// archive is deleted for good only when the step leaves the list
+    /// (`UndoPruning.releaseUnneededHolds`). A course can only arrive here
+    /// (one already there is refused), so the whole-course swap
+    /// (`WholeCourseRestore`), which replaces a course in place, is not
+    /// needed: a killed step is settled by the list's recovery alone.
     static func restore(_ item: ArchivedItem, coursesDirectoryURL: URL, courses: [Course]) throws {
         let fileManager: FileManager = FileManager.default
         let courseURL: URL = coursesDirectoryURL.appendingPathComponent(item.courseCode)
         unlockIfKeptForReference(courseAt: courseURL)
         defer { lockIfKeptForReference(courseAt: courseURL) }
+
+        let workingFolderURL: URL = coursesDirectoryURL.deletingLastPathComponent()
+        let heldPlaceURL: URL = workingFolderURL.appendingPathComponent(UndoHeldByZip.heldPlace, isDirectory: true)
+        let heldZipURL: URL = heldPlaceURL.appendingPathComponent(item.fileURL.lastPathComponent)
+        let maker: UndoStepMaker = UndoStepMaker(madeBy: "menu", action: restoreArchivedAction)
 
         if let sectionNumber = item.sectionNumber {
             var matchingCourse: Course?
@@ -244,36 +266,105 @@ enum CourseRestorer {
             if fileManager.fileExists(atPath: sectionURL.path) {
                 throw Problem.sectionAlreadyPresent(item.courseCode, sectionNumber)
             }
+            let staging: URL = try stagingBeside(coursesDirectoryURL, courseCode: item.courseCode)
+            defer { try? fileManager.removeItem(at: staging) }
+            let payload: URL = try unpack(item.fileURL, named: "section\(sectionNumber)", into: staging)
 
-            try extract(item.fileURL, named: "section\(sectionNumber)", into: courseURL)
-            try putSectionBack(sectionNumber, into: course)
+            let step: JournaledStep = JournaledStep(course: course, section: sectionNumber, maker: maker, holds: "course")
+            try step.takeInTree(
+                from: payload, at: sectionURL, heldBy: item.fileURL, heldAt: heldZipURL, inZip: payload.lastPathComponent
+            )
+            var numbers: [Int] = course.sectionNumbers
+            if !numbers.contains(sectionNumber) {
+                numbers.append(sectionNumber)
+            }
+            numbers.sort()
+            let putTheSectionBack: ([String: Any]) -> [String: Any] = { values in
+                var changed: [String: Any] = values
+                changed["section_numbers"] = numbers
+                changed["num_sections"] = numbers.count
+                return changed
+            }
+            let plannedSettings: CourseConfiguration.PlannedWrite = try course.configuration.planRecordOnDisk(
+                putTheSectionBack, at: course.configFileURL, into: step
+            )
+            try planTheArchivesMove(item.fileURL, to: heldZipURL, into: step)
+            try step.make()
+            leaveNoHeldArchiveWithoutAList(step, heldZipURL: heldZipURL)
+            course.configuration.finishRecord(plannedSettings, putTheSectionBack)
             discardBuiltSite(
                 forSection: sectionNumber,
                 courseCode: item.courseCode,
                 coursesDirectoryURL: coursesDirectoryURL
             )
-        } else {
-            if fileManager.fileExists(atPath: courseURL.path) {
-                throw Problem.courseAlreadyPresent(item.courseCode)
-            }
-            // A removed course comes back by its school year, like every
-            // other arrival on the shelf (#572 plan review H2).
-            ReferenceShelfStore.recordArrival(
-                of: item.courseCode, inMadeGroup: nil, coursesDirectoryURL: coursesDirectoryURL
-            )
-            // Staged beside the courses since #909, so on another volume the
-            // last step is still one rename, and a crash part way is put
-            // back at the next reading. Until then it was unpacked into the
-            // system temporary folder and MOVED, which across volumes is a
-            // copy (1.10 s for 512 MB onto exFAT, measured), and a kill in
-            // it left part of a course that might already hold its settings.
-            try WholeCourseRestore.restore(
-                fromZipAt: item.fileURL, courseCode: item.courseCode, from: RestoreSwap.Source.archived,
-                coursesDirectoryURL: coursesDirectoryURL
-            )
+            return
         }
 
-        try? fileManager.removeItem(at: item.fileURL)
+        if fileManager.fileExists(atPath: courseURL.path) {
+            throw Problem.courseAlreadyPresent(item.courseCode)
+        }
+        let staging: URL = try stagingBeside(coursesDirectoryURL, courseCode: item.courseCode)
+        defer { try? fileManager.removeItem(at: staging) }
+        let payload: URL = try unpack(item.fileURL, named: item.courseCode, into: staging)
+
+        let step: JournaledStep = JournaledStep(
+            courseCode: item.courseCode, courseDirectory: courseURL, section: nil, maker: maker, holds: "course"
+        )
+        try step.takeInTree(
+            from: payload, at: courseURL, heldBy: item.fileURL, heldAt: heldZipURL, inZip: payload.lastPathComponent
+        )
+        try planTheArchivesMove(item.fileURL, to: heldZipURL, into: step)
+        // A removed course comes back by its school year, like every other
+        // arrival on the shelf (#572 plan review H2), in the same step. The
+        // shelf's lock, then the list's.
+        let shelfLock: ReferenceShelfStore.HeldLock = ReferenceShelfStore.HeldLock(
+            on: coursesDirectoryURL.appendingPathComponent(".internal")
+        )
+        let shelfWillChange: Bool = ReferenceShelfStore.planArrival(
+            of: item.courseCode, coursesDirectoryURL: coursesDirectoryURL, into: step
+        )
+        do {
+            try step.make()
+        } catch {
+            shelfLock.release()
+            throw error
+        }
+        shelfLock.release()
+        leaveNoHeldArchiveWithoutAList(step, heldZipURL: heldZipURL)
+        if shelfWillChange {
+            ReferenceShelfStore.announceChange(inCoursesDirectory: coursesDirectoryURL)
+        }
+    }
+
+    /// While Undo is not live, no list holds the step, so nothing would
+    /// ever release the archive: it is deleted for good, as it always was
+    /// before u7-4 (the switch's one seam; u7-21 removes the shadow).
+    private static func leaveNoHeldArchiveWithoutAList(_ step: JournaledStep, heldZipURL: URL) {
+        if step.mode != .live {
+            try? FileManager.default.removeItem(at: heldZipURL)
+        }
+    }
+
+    /// A hidden folder beside the courses for one unpack (#899 u7-4), on
+    /// the courses' own volume, so the step's take-in is one rename.
+    private static func stagingBeside(_ coursesDirectoryURL: URL, courseCode: String) throws -> URL {
+        let staging: URL = coursesDirectoryURL.appendingPathComponent(
+            ".\(courseCode).plantoir-restore-\(UUID().uuidString)", isDirectory: true
+        )
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+        return staging
+    }
+
+    /// Plans the archive's move to the held place into the step (#899
+    /// u7-4); the held place is made first, and stays.
+    private static func planTheArchivesMove(_ archiveURL: URL, to heldZipURL: URL, into step: JournaledStep) throws {
+        try FileManager.default.createDirectory(
+            at: heldZipURL.deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+        if !step.move(archiveURL, to: heldZipURL) {
+            let refusal: UndoRefusal = .cannotTellNow(path: archiveURL.lastPathComponent)
+            throw JournaledStepError.refused(refusal, fileName: archiveURL.lastPathComponent)
+        }
     }
 
     /// Puts a backed-up course back. Unlike an archive restore, the
@@ -1451,33 +1542,6 @@ enum CourseRestorer {
     /// `spellings` for every entry, so the folder is resolved once.
     private static func relativePath(of url: URL, under root: URL, remembering spellings: inout PlaceSpellings) -> String? {
         return RestoreSwap.placeInside(url, of: root, remembering: &spellings)
-    }
-
-    /// Adds the section number back to the course's settings, in order.
-    /// Archiving took it out; restoring has to put it back or the section
-    /// exists on disk while the course carries on ignoring it.
-    private static func putSectionBack(_ sectionNumber: Int, into course: Course) throws {
-        var numbers: [Int] = course.sectionNumbers
-        if !numbers.contains(sectionNumber) {
-            numbers.append(sectionNumber)
-        }
-        numbers.sort()
-        course.configuration.setSectionNumbers(numbers)
-        try course.configuration.write(to: course.configFileURL)
-    }
-
-    /// Unpacks the archive somewhere safe, checks it holds what its name
-    /// promised, and only then moves it into place.
-    private static func extract(_ archiveURL: URL, named expectedName: String, into destinationParent: URL) throws {
-        let fileManager: FileManager = FileManager.default
-        let staging: URL = fileManager.temporaryDirectory.appendingPathComponent("restore-" + UUID().uuidString)
-        try fileManager.createDirectory(at: staging, withIntermediateDirectories: true)
-        defer { try? fileManager.removeItem(at: staging) }
-
-        let payload: URL = try unpack(archiveURL, named: expectedName, into: staging)
-
-        try fileManager.createDirectory(at: destinationParent, withIntermediateDirectories: true)
-        try fileManager.moveItem(at: payload, to: destinationParent.appendingPathComponent(expectedName))
     }
 
     /// What a teacher is told when the unpacker fails, given its own words.

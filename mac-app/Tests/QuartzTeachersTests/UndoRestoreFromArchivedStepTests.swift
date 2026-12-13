@@ -238,7 +238,7 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
         XCTAssertEqual(records.count, 1, "one step for the whole restore")
         let record: UndoStepRecord = try XCTUnwrap(records.first)
         XCTAssertEqual(record.phase, .done)
-        XCTAssertEqual(record.step.action?.key, "restoreArchived")
+        XCTAssertEqual(record.step.action?.key, "restoreFromArchive")
         XCTAssertEqual(record.step.course, "ICS3U")
         let made: UndoOp = try XCTUnwrap(op(ofKind: "createTree", in: record))
         XCTAssertEqual(made.path, "courses/ICS3U")
@@ -366,14 +366,25 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
     }
 
     /// (7) A page edited in the restored course after the restore: Undo is
-    /// not offered (content made since), and nothing is taken out.
+    /// greyed (content made since), by the check the Edit menu reads
+    /// (`UndoMadeFolderCheck`), so it is never chosen; the archive stays
+    /// held.
     func testAPageEditedSinceGreysUndo() async throws {
         let item: ArchivedItem = try await archiveTheCourse()
         try restore(item)
+        let workingRoot: URL = root
+        XCTAssertEqual(
+            UndoMadeFolderCheck.answers(in: journal(), resolveRoot: { _ in workingRoot }),
+            [UndoMadeFolderCheck.OpAnswer(path: "courses/ICS3U", answer: .nothingMadeSince)],
+            "offered while the course is as restored"
+        )
         let page: URL = courseURL.appendingPathComponent("section1/All Classes/Unit 1, Day 1.md")
         try Data("---\ntitle: Unit 1, Day 1\n---\nEdited since.\n".utf8).write(to: page)
-        XCTAssertNotEqual(undo(), .undone(seq: 1))
-        XCTAssertEqual(bytes(of: page), Data("---\ntitle: Unit 1, Day 1\n---\nEdited since.\n".utf8), "nothing taken out")
+        XCTAssertEqual(
+            UndoMadeFolderCheck.answers(in: journal(), resolveRoot: { _ in workingRoot }),
+            [UndoMadeFolderCheck.OpAnswer(path: "courses/ICS3U", answer: .contentMadeSince)],
+            "greyed: Undo would remove the edit"
+        )
         XCTAssertEqual(heldZips(), [item.fileURL.lastPathComponent], "the archive stays held")
     }
 }

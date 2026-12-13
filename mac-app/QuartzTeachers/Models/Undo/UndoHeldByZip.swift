@@ -73,11 +73,11 @@ nonisolated enum UndoHeldByZip {
     /// What one op's zip is now, by identity alone (cheap: the menu's
     /// check; the zip is never opened here). The listing inside it is read
     /// at Undo and Redo time only, by `unpack`.
-    static func answer(for op: UndoOp, root: URL) -> UndoHeldByAnswer {
+    static func answer(for op: UndoOp, root: URL, zipNow: String? = nil) -> UndoHeldByAnswer {
         guard let heldBy = op.heldBy else {
             return .available
         }
-        let zipPath: String = UndoPlacePath.join(root: root.path, relative: heldBy.zip)
+        let zipPath: String = UndoPlacePath.join(root: root.path, relative: zipNow ?? heldBy.zip)
         switch UndoFileIdentity.read(atPath: zipPath) {
         case .absent:
             return .zipGone
@@ -131,12 +131,31 @@ nonisolated enum UndoHeldByZip {
             return .cannotTellNow
         }
         for op in heldByAZip {
-            let found: UndoHeldByAnswer = answer(for: op, root: root)
+            let found: UndoHeldByAnswer = answer(for: op, root: root, zipNow: zipNow(of: op, in: step, direction: direction))
             if found != .available {
                 return found
             }
         }
         return .available
+    }
+
+    /// Where an op's zip is before its step goes `direction` (#899 u7-4).
+    /// `heldBy.zip` names it where the step LEAVES it; a step that moves
+    /// the zip there itself (Restore from Archived moves its archive into
+    /// the held place) has it at that move's `from` until it is redone, so
+    /// going forward the zip is read there. Nil when the op has no zip.
+    static func zipNow(of op: UndoOp, in step: UndoStep, direction: UndoDirection) -> String? {
+        guard let heldBy = op.heldBy else {
+            return nil
+        }
+        if direction == .forward {
+            for other in step.ops where other.knownKind == .move && other.to == heldBy.zip {
+                if let from = other.from {
+                    return from
+                }
+            }
+        }
+        return heldBy.zip
     }
 
     /// The unzip folder of one op, beside its place: never the place itself.
@@ -163,7 +182,7 @@ nonisolated enum UndoHeldByZip {
         // zip, or the folder could never be made again (the am6 review of
         // u7-2, MEDIUM 1). Identity only; nothing is unzipped for it.
         for op in step.ops where op.heldBy != nil && !makesFromTheZip(op, direction: direction) {
-            let identityNow: UndoHeldByAnswer = answer(for: op, root: root)
+            let identityNow: UndoHeldByAnswer = answer(for: op, root: root, zipNow: zipNow(of: op, in: step, direction: direction))
             if identityNow != .available {
                 return ([:], identityNow)
             }
@@ -173,13 +192,14 @@ nonisolated enum UndoHeldByZip {
                   let unzipFolder = unzipFolder(for: op, seq: step.seq, root: root) else {
                 continue
             }
-            let identityNow: UndoHeldByAnswer = answer(for: op, root: root)
+            let zipRelative: String = zipNow(of: op, in: step, direction: direction) ?? heldBy.zip
+            let identityNow: UndoHeldByAnswer = answer(for: op, root: root, zipNow: zipRelative)
             if identityNow != .available {
                 tidy(step, root: root)
                 return ([:], identityNow)
             }
             try? FileManager.default.removeItem(at: unzipFolder)
-            let zipPath: String = UndoPlacePath.join(root: root.path, relative: heldBy.zip)
+            let zipPath: String = UndoPlacePath.join(root: root.path, relative: zipRelative)
             if !unzip(zipPath: zipPath, into: unzipFolder) {
                 tidy(step, root: root)
                 return ([:], .cannotTellNow)
@@ -225,6 +245,11 @@ nonisolated enum UndoHeldByZip {
             for op in record.step.ops {
                 if let heldBy = op.heldBy {
                     named.insert(UndoPlacePath.url(root: root, relative: heldBy.zip).standardizedFileURL.path)
+                    // Where the step's own move takes it from (#899 u7-4):
+                    // an archive put back in Archived by an Undo.
+                    if let from = zipNow(of: op, in: record.step, direction: .forward) {
+                        named.insert(UndoPlacePath.url(root: root, relative: from).standardizedFileURL.path)
+                    }
                 }
             }
         }
