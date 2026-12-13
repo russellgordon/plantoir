@@ -926,6 +926,8 @@ internal static class NamedGapLedger
              "a folder made from a zip (a restore): undo takes it out",
              "a folder made from a zip: redo makes it again from the zip",
              "a folder made from a zip: redo with the zip gone is greyed",
+             "a folder made from a zip: undo with the zip gone is greyed, the folder kept",
+             "redo with the zip gone is greyed, the folder kept",
              "the prune of backups keeps a zip a step on the list names",
              "a zip in the held place goes when its step leaves the list",
              "a zip in the held place stays while its step is on the list",

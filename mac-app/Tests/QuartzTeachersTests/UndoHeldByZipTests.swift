@@ -227,7 +227,10 @@ final class UndoHeldByZipTests: XCTestCase {
         let folderEndsAt: String = try XCTUnwrap(row["folderEndsAt"] as? String)
         let zipURL: URL = try makeTheStep(kind: kind, zipState: zipState)
         var last: String = ""
-        for step in steps {
+        for (index, step) in steps.enumerated() {
+            if zipState == "goneBeforeTheLast" && index == steps.count - 1 {
+                try FileManager.default.removeItem(at: zipURL)
+            }
             switch step {
             case "undo":
                 let before: Int? = seqOfTheStepUndoWouldTake()
@@ -238,9 +241,6 @@ final class UndoHeldByZipTests: XCTestCase {
                 }
             case "redo":
                 let before: Int? = seqOfTheStepRedoWouldTake()
-                if zipState == "gone" && kind == "createTree" {
-                    try? FileManager.default.removeItem(at: zipURL)
-                }
                 let outcome: UndoOutcome = journal().redoNewest(resolveRoot: resolve())
                 last = word(outcome)
                 if last == "greyed" {
@@ -343,6 +343,23 @@ final class UndoHeldByZipTests: XCTestCase {
         XCTAssertEqual(answer, .zipGone)
     }
 
+    /// 3b. Taking the folder out checks the zip too (the am6 review of
+    /// u7-2, MEDIUM 1): Redo of a removeTree with its zip gone is greyed,
+    /// and the menu's answer says so beforehand; the folder stays.
+    func testRedoWithTheZipGoneIsGreyed() throws {
+        try replay(try row(named: "redo with the zip gone is greyed, the folder kept"))
+        let answer: UndoHeldByAnswer = UndoHeldByZip.answer(in: journal(), direction: .forward, resolveRoot: resolve())
+        XCTAssertEqual(answer, .zipGone)
+    }
+
+    /// 3c. The mirror: Undo of a restore with its zip gone is greyed, the
+    /// restored folder kept, and the menu's answer says so beforehand.
+    func testUndoOfARestoreWithTheZipGoneIsGreyed() throws {
+        try replay(try row(named: "a folder made from a zip: undo with the zip gone is greyed, the folder kept"))
+        let answer: UndoHeldByAnswer = UndoHeldByZip.answer(in: journal(), direction: .backward, resolveRoot: resolve())
+        XCTAssertEqual(answer, .zipGone)
+    }
+
     /// 4. The zip replaced by an identical copy (a new file number): greyed.
     func testAnIdenticalCopyIsGreyed() throws {
         try replay(try row(named: "the zip replaced by an identical copy: the identity differs, greyed"))
@@ -374,7 +391,7 @@ final class UndoHeldByZipTests: XCTestCase {
     /// 8. Every `heldByCases` row replays.
     func testEveryHeldByCaseReplays() throws {
         let all: [[String: Any]] = try rows()
-        XCTAssertGreaterThanOrEqual(all.count, 13)
+        XCTAssertGreaterThanOrEqual(all.count, 15)
         for candidate in all {
             // A fresh list and working folder for each row: the list is read
             // on from where this process last stopped, so it is never
