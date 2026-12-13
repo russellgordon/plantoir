@@ -37,7 +37,7 @@ internal static class WindowsActionsOnTheMacFixture
         "showTodaysClassOnTheFrontPage", "notTodayOnTheFrontPage", "keepClassesDatedLater", "answerTheLinksChecklist",
         "makeRoomForClasses", "duplicateClass", "duplicateAsTheNextClass", "setSchoolYear", "saveCourseSettings",
         "addFolder", "renameFolder", "renameFolderPerSection",
-        "newCourse", "installExampleCourse",
+        "newCourse", "installExampleCourse", "copyAPage",
     ];
 
     /// <summary>The example course's code in the recorded step, and the claim its staged folder is laid under (#899 Win-12).</summary>
@@ -162,6 +162,11 @@ internal static class WindowsActionsOnTheMacFixture
             LayTheSettingsCourse(workingFolder);
             return;
         }
+        if (recorded.GetProperty("name").GetString() == "copyAPage")
+        {
+            LayTheCopyCourses(workingFolder);
+            return;
+        }
         if (recorded.GetProperty("name").GetString() is "renameFolder" or "renameFolderPerSection")
         {
             LayTheRenameCourse(workingFolder);
@@ -185,6 +190,30 @@ internal static class WindowsActionsOnTheMacFixture
     /// curriculum folder among them and EMPTY, so the page to duplicate has no
     /// curriculum connection, and its settings.
     /// </summary>
+    /// <summary>
+    /// The mac's <c>recordTheCopyAPageActions</c> (#899 Win-15): last year's
+    /// <c>ICS4U-2025</c>, whose <c>Recursion</c> shows <c>Loops</c> and embeds
+    /// <c>one.png</c>, and this year's two-section <c>ICS4U</c> with an empty
+    /// <c>Concepts</c> and an empty Media folder.
+    /// </summary>
+    private static void LayTheCopyCourses(string workingFolder)
+    {
+        File.WriteAllText(Path.Combine(workingFolder, Workspace.MarkerLauncher), "");
+        string source = Path.Combine(workingFolder, "courses", "ICS4U-2025");
+        string destination = Path.Combine(workingFolder, "courses", "ICS4U");
+        Directory.CreateDirectory(Path.Combine(source, "Concepts"));
+        Directory.CreateDirectory(Path.Combine(source, "Media"));
+        Directory.CreateDirectory(Path.Combine(destination, "Concepts"));
+        Directory.CreateDirectory(Path.Combine(destination, "Media"));
+        File.WriteAllText(Path.Combine(source, "course_config.json"),
+            "{\"course_code\":\"ICS4U-2025\",\"section_numbers\":[1],\"shared_folders\":[\"Concepts\"],\"per_section_folders\":[\"All Classes\"]}");
+        File.WriteAllText(Path.Combine(destination, "course_config.json"),
+            "{\"course_code\":\"ICS4U\",\"section_numbers\":[1,2],\"shared_folders\":[\"Concepts\"],\"per_section_folders\":[\"All Classes\"]}");
+        WriteAt(workingFolder, "courses/ICS4U-2025/Concepts/Recursion.md", new UTF8Encoding(false).GetBytes("# Recursion\n![[Loops]]\n![[one.png]]\n"));
+        WriteAt(workingFolder, "courses/ICS4U-2025/Concepts/Loops.md", new UTF8Encoding(false).GetBytes("Loops repeat work.\n"));
+        WriteAt(workingFolder, "courses/ICS4U-2025/Media/one.png", new UTF8Encoding(false).GetBytes("PICTURE"));
+    }
+
     /// <summary>
     /// The course New Course's setup built in its staged folder (#899 Win-6):
     /// the working folder's marker and <c>courses</c>, nothing at
@@ -372,6 +401,21 @@ internal static class WindowsActionsOnTheMacFixture
             Plantoir.Core.Scripting.NewCourseCreator.Land(Path.Combine(courses, Plantoir.Core.Models.ReferenceStaging.StagingName(ExampleClaim)),
                 ExampleCourse, courses, "installExampleCourse", workspace.UndoList, workspace.UndoDoorOfATest);
             return "landed";
+        }
+        // Copy a Page is the sheet's Copy, given the page, the folder and the
+        // linked pages the mac's recordTheCopyAPageActions was given, on the
+        // workspace's list and door (#899 Win-15).
+        if (stepName == "copyAPage")
+        {
+            string courses = Path.Combine(workspace.FolderPath, "courses");
+            var source = new Course("ICS4U-2025", Path.Combine(courses, "ICS4U-2025"),
+                CourseConfiguration.Load(Path.Combine(courses, "ICS4U-2025", "course_config.json")));
+            var destination = new Course("ICS4U", Path.Combine(courses, "ICS4U"),
+                CourseConfiguration.Load(Path.Combine(courses, "ICS4U", "course_config.json")));
+            var request = new CoursePageCopy.Request(source, destination, "Concepts/Recursion.md", "Concepts", true);
+            var outcome = CoursePageCopy.Copy(CoursePageCopy.MakePlan(request), request, new CoursePageCopy.Session(_ => "B.zip"),
+                null, workspace.UndoList, workspace.UndoDoorOfATest);
+            return $"pages {outcome.PagesCreated.Count}, pictures {outcome.MediaCreated.Count}";
         }
         if (stepName == "startHowITeachPage")
         {

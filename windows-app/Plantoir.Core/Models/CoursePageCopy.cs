@@ -546,7 +546,13 @@ public static class CoursePageCopy
     /// trail line at the end in every outcome but a refusal.
     /// </summary>
     /// <param name="isDeploying">Asked immediately before the first write; a deploy of the destination refuses.</param>
-    public static Outcome Copy(Plan plan, Request request, Session session, Func<bool>? isDeploying = null)
+    public static Outcome Copy(Plan plan, Request request, Session session, Func<bool>? isDeploying = null) =>
+        Copy(plan, request, session, isDeploying, undo: null, door: null);
+
+    /// <param name="undo">The list the step is made on: this process's by default, a test's own in a test.</param>
+    /// <param name="door">A test's door over <paramref name="undo"/>; the list's own by default.</param>
+    internal static Outcome Copy(Plan plan, Request request, Session session, Func<bool>? isDeploying,
+                                 Plantoir.Core.Undo.UndoForThisProcess? undo, Plantoir.Core.Undo.UndoDoor? door)
     {
         var outcome = new Outcome();
         var destination = request.Destination;

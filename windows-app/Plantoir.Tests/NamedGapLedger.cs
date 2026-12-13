@@ -798,7 +798,7 @@ internal static class NamedGapLedger
         // dated and quoted (previewDatedAndQuoted, pages only); its traces
         // (action-253 to action-258) hold only files, which this replay
         // makes, so they are NOT held.
-        Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4d, "copyAPage", "addSection", "renameUnitWord", "preview",
+        Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4d, "addSection", "renameUnitWord", "preview",
              "previewDatedAndQuoted", "addFigureAddOns", "repairSiteHealth", "renameCourse", "renameCourseWithASchedule"),
         // U4d-9: a read-only plugins folder now writes nothing, not the list;
         // Windows' install still writes the list first. Adding figure
