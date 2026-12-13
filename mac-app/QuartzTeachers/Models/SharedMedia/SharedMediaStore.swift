@@ -1510,7 +1510,8 @@ nonisolated struct SharedMediaStore: Sendable {
         folders: inout [SharedMediaList.MediaFolder]
     ) throws {
         guard let names = SharedMediaFiles.names(in: parent, at: sourcePath) else {
-            throw Problem.mediaFolderUnreadable(relativePath)
+            // Named by its path inside Media ("unit 2"), as ruled (#912 eve-2).
+            throw Problem.mediaFolderUnreadable(RestoreWholeCourseWording.pathInsideMedia(relativePath))
         }
         for name in names {
             if namesLeftOut.contains(name) {
