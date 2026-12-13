@@ -945,6 +945,53 @@ final class StartOfYearTests: XCTestCase {
         await CourseActivity.waitForEveryStartOfYearRun()
     }
 
+    /// Once the assistant has written the start-of-year changes and put them
+    /// on the trail its run is over, as Go's is: a quit does not also wait
+    /// for the preview to be brought up to date (a whole site build for an
+    /// outside assistant). MUST FAIL with the run ended only when the call
+    /// returns.
+    func testAQuitDoesNotWaitForTheAssistantsPreviewRebuild() async throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .mcp)
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        try AssistFixture.write(page: "Unit 1, Day 1", publish: "true", date: "2026-09-08",
+                                body: "One.", in: made.course)
+        try AssistFixture.write(page: "Unit 1, Day 2", publish: "true", date: "2026-09-09",
+                                body: "See [[Watt]].", in: made.course)
+        try StartOfYearTests.writeCoursePage("Watt", links: [], in: made.course)
+        let day2: URL = AssistFixture.pageURL(of: "Unit 1, Day 2", in: made.course)
+        let hold: GoHold = GoHold(reached: XCTestExpectation(description: "the preview rebuild started"))
+        addTeardownBlock { @MainActor in
+            hold.open()
+        }
+        made.siteWork.whenARebuildStarts = {
+            await hold.arrive()
+        }
+        let planned: AssistToolOutcome = await made.runner.run(call: StartOfYearTests.call(
+            "plan_prepare_for_start_of_year", ["course": "ICS3U", "section": 1]
+        ))
+        let code: String = try XCTUnwrap(StartOfYearPlanner.planCode(in: planned.detail))
+        let runner: AssistToolRunner = made.runner
+        let run: Task<AssistToolOutcome, Never> = Task { @MainActor in
+            return await runner.run(call: StartOfYearTests.call(
+                "prepare_for_start_of_year", ["course": "ICS3U", "section": 1, "planCode": code]
+            ))
+        }
+        await fulfillment(of: [hold.reached], timeout: 60)
+
+        XCTAssertEqual(
+            PageVisibilityReader.answer(in: try String(contentsOf: day2, encoding: .utf8), forSection: 1),
+            .hidden, "the rebuild started before the assistant had written"
+        )
+        XCTAssertFalse(
+            CourseActivity.anyStartOfYearRunIsUnderWay,
+            "a quit would wait for the assistant's preview rebuild"
+        )
+        hold.open()
+        _ = await run.value
+        XCTAssertEqual(made.siteWork.previewRebuilds, 1)
+        XCTAssertFalse(CourseActivity.anyStartOfYearRunIsUnderWay)
+    }
+
     /// What a replaced copy closure saw while the copy was being saved.
     @MainActor
     final class CountedDuringTheCopy {
