@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
@@ -126,5 +127,66 @@ public class PicturesMissingDialogUiTests
 
         ok.AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "OK did not close the dialog");
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool OpenClipboard(IntPtr owner);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool CloseClipboard();
+
+    /// <summary>
+    /// #912 n7w2 (Russell, 2026-12-13 round 11 M4): with the clipboard held open by another
+    /// program (this test), Copy List greys while it tries again, then SHOWS NOTHING: no second
+    /// message, no other OK; the one dialog and its list are still there and Plantoir is still
+    /// running. With the clipboard free, Copy List copies. Escape, a real key, closes the dialog.
+    /// </summary>
+    [UiFact]
+    public void CopyListWhileTheClipboardIsHeldShowsNothingAndTheDialogStays()
+    {
+        using var app = Launch(out var backupName);
+
+        RestoreTheWholeCourse(app, backupName());
+
+        string title = Wording["picturesMissingTitle"]!.GetValue<string>();
+        var dialog = Retry.WhileNull(() => app.OpenDialog() is { } open && open.Name == title ? open : null,
+                                     TimeSpan.FromSeconds(60)).Result;
+        Assert.True(dialog is not null, "no dialog titled " + title);
+        var copyList = dialog!.FindFirstDescendant(cf => cf.ByAutomationId("SecondaryButton"));
+        var dialogOK = dialog.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"));
+        Assert.NotNull(copyList);
+        Assert.NotNull(dialogOK);
+        var dialogOKRectangle = dialogOK!.BoundingRectangle;
+
+        Assert.True(OpenClipboard(IntPtr.Zero), "the test could not hold the clipboard");
+        try
+        {
+            copyList!.AsButton().Invoke();
+            // Copy List is greyed while it tries (at least the tries' gaps, about 400 ms, with the
+            // clipboard held), then usable again: both are waited on as conditions.
+            Assert.True(Retry.WhileFalse(() => !copyList.IsEnabled || app.OpenDialog() is null, Patience).Result,
+                "Copy List was never greyed while it tried");
+            Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null || copyList.IsEnabled, Patience).Result,
+                "Copy List stayed greyed");
+        }
+        finally
+        {
+            CloseClipboard();
+        }
+
+        Assert.True(app.OpenDialog()?.Name == title, "the missing-pictures dialog did not stay open (Plantoir closed?)");
+        Assert.Equal("unit 2/graph.png", app.OpenDialog()!.FindFirstDescendant(cf => cf.ByAutomationId("picturesMissingRow0"))?.Name);
+        foreach (var button in app.Desktop.FindAllDescendants(cf => cf.ByName("OK").And(cf.ByControlType(ControlType.Button))))
+        {
+            Assert.True(button.BoundingRectangle.Equals(dialogOKRectangle), "an OK other than the dialog's is on screen: something was shown");
+        }
+
+        copyList!.AsButton().Invoke();
+        Assert.True(Retry.WhileFalse(() => ClipboardText() == "unit 2/graph.png", Patience).Result,
+            "Copy List did not copy once the clipboard was free; it holds: " + ClipboardText());
+
+        CopyAPageEscapeUiTests.Front(app);
+        FlaUI.Core.Input.Keyboard.Type(VirtualKeyShort.ESCAPE);
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "Escape did not close the dialog");
     }
 }

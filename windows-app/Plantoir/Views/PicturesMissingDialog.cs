@@ -18,7 +18,9 @@ namespace Plantoir.Views;
 /// <c>picturesMissingColumn</c> and one row per picture, Copy List at the
 /// bottom left (puts every row on the clipboard, one per line, and leaves the
 /// dialog open) and OK, the default, at the bottom right. Escape closes it as
-/// OK does. The list's look is the Section menu's plan table's
+/// OK does. When another program holds the clipboard, Copy List is greyed
+/// while it tries again for a moment and then shows nothing (#912 n7w2;
+/// Russell, round 11 M4: "Just make this one dialog … SHOW NOTHING"). The list's look is the Section menu's plan table's
 /// (<see cref="SectionVerbDialog"/>: its border, corner and row padding).
 /// No sentence in it names a picture.
 /// </summary>
@@ -102,22 +104,48 @@ internal static class PicturesMissingDialog
             CloseButtonText = "OK",
             DefaultButton = ContentDialogButton.Close,
         };
-        dialog.SecondaryButtonClick += (sender, args) =>
+        dialog.SecondaryButtonClick += async (sender, args) =>
         {
-            // Copy List copies and never closes the dialog.
+            // Copy List copies and never closes the dialog (set before the first await, as
+            // ContentDialog reads it when the handler returns). A copy the clipboard refuses is
+            // tried again and then shows nothing (round 11 M4); it never throws. Greyed while it
+            // tries, so a second press cannot start a second round.
             args.Cancel = true;
-            PutOnTheClipboard(report.ListToCopy);
+            FrameworkElement? copyList = CopyListButtonOf(sender);
+            bool copyListHadFocus = copyList is not null && copyList.FocusState != FocusState.Unfocused;
+            sender.IsSecondaryButtonEnabled = false;
+            await ClipboardCopy.CopyAsync(new WindowsClipboard(), report.ListToCopy);
+            sender.IsSecondaryButtonEnabled = true;
+            // Greying the button dropped its focus; the keyboard is given it back.
+            if (copyListHadFocus) copyList!.Focus(FocusState.Keyboard);
         };
         return dialog;
     }
 
-    /// <summary>Puts <paramref name="text"/> on the clipboard as plain text.</summary>
-    private static void PutOnTheClipboard(string text)
+    /// <summary>The dialog's own Copy List button (its template part <c>SecondaryButton</c>), or null.</summary>
+    private static FrameworkElement? CopyListButtonOf(DependencyObject parent)
     {
-        var package = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
-        package.SetText(text);
-        Clipboard.SetContent(package);
-        Clipboard.Flush();
+        int count = VisualTreeHelper.GetChildrenCount(parent);
+        for (int index = 0; index < count; index++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(parent, index);
+            if (child is Button button && button.Name == "SecondaryButton") return button;
+            FrameworkElement? found = CopyListButtonOf(child);
+            if (found is not null) return found;
+        }
+        return null;
+    }
+
+    /// <summary>The WinRT clipboard: plain text, flushed so it stays after Plantoir quits; throws while another program holds it.</summary>
+    private sealed class WindowsClipboard : IClipboardWriter
+    {
+        public void Write(string text)
+        {
+            var package = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
+            package.SetText(text);
+            Clipboard.SetContent(package);
+            Clipboard.Flush();
+        }
     }
 
     private static TextBlock Words(string text, string automationId)
