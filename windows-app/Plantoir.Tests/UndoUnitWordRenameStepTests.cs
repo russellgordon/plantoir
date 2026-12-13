@@ -416,11 +416,12 @@ public sealed class UndoUnitWordRenameStepTests : IDisposable
 
         Assert.True(problem.ChangedTheCourse, "the step was not left part way: " + problem.Message);
         Assert.True(File.Exists(RecordFile), "the record was not kept after a step left part way");
-        string eventName = WordForAUnitRenamedEvent();
+        // The line is noted under the contract's event (the trail writes no event name in the line itself).
+        Assert.Equal(WordForAUnitRenamedEvent(), ActivityTrail.KeyFor(ActivityTrail.Event.WordForAUnitRenamed));
         var lines = new List<string>();
         foreach (string line in File.ReadAllLines(TrailPath))
         {
-            if (line.Contains(eventName, StringComparison.Ordinal)) lines.Add(line);
+            if (line.Contains("the word for a unit", StringComparison.Ordinal)) lines.Add(line);
         }
         string only = Assert.Single(lines);
         string opening = "ICS3U · started renaming the word for a unit in ICS3U from Unit to Module and may have stopped part way (backup ";
