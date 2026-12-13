@@ -1512,6 +1512,12 @@ public static class CourseRestorer
         }
     }
 
+    /// <summary>Stub until #912 n1aw.</summary>
+    public static bool HoldsADifferentCourse(string folderName, string? settingsCode, string courseCode) => false;
+
+    /// <summary>Stub until #912 n1aw.</summary>
+    internal static void RefuseADifferentCourse(string payload, string courseCode) { }
+
     /// <summary>The folder the archive's name promised inside <paramref name="staging"/>, or the single folder it holds.</summary>
     internal static string PayloadIn(string staging, string expectedName)
     {

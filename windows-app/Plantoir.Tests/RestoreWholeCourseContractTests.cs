@@ -55,6 +55,29 @@ public class RestoreWholeCourseContractTests : IDisposable
             yield return new object[] { faultCase!["name"]!.GetValue<string>() };
     }
 
+    // #912 n1aw (round 8 Q11): differentCourseCases, replayed by name through the one rule.
+    public static IEnumerable<object[]> DifferentCourseCases()
+    {
+        foreach (var row in Whole["differentCourseCases"]!.AsArray())
+            yield return new object[] { row!["name"]!.GetValue<string>() };
+    }
+
+    [Fact]
+    public void TheContractHoldsTheDifferentCourseCases() =>
+        Assert.True(DifferentCourseCases().Count() >= 8, "differentCourseCases has shrunk");
+
+    [Theory]
+    [MemberData(nameof(DifferentCourseCases))]
+    public void EveryDifferentCourseCase(string name)
+    {
+        JsonObject row = Whole["differentCourseCases"]!.AsArray().Single(found => found!["name"]!.GetValue<string>() == name)!.AsObject();
+        string expected = row["expectedCode"]!.GetValue<string>();
+        string folderName = row["folderName"]!.GetValue<string>();
+        string? settingsCode = row["settingsCode"]?.GetValue<string>();
+        bool refused = row["refused"]!.GetValue<bool>();
+        Assert.Equal(refused, CourseRestorer.HoldsADifferentCourse(folderName, settingsCode, expected));
+    }
+
     [Fact]
     public void TheContractHoldsTheFaultCases()
     {

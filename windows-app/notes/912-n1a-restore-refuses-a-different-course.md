@@ -16,7 +16,7 @@ Restore from Backup... of ICS3U, and Restore Section N of ICS3U, from a backup w
 
 A folder named the code being restored is the course, as it always was. Otherwise (the single-folder fallback), the folder's `course_code` decides: the backup holds a different course when that code is not empty, is not the code being restored, and the code being restored is not that code followed by a dash (a reference course's folder). Accepted: a folder named the code; a folder of another name whose settings say the code; a reference course's backup; a backup made before a Rename Course. Refused: a folder whose settings name another course (HIST2O, or a reference HIST2O-2025). Checked right after the unpack, before anything moves, at the three places a backup is restored: `RestoreSwap.restore` (whole course, `Failure.unreadable`, mapped to `backupHoldsNoCopy` as before), `CourseRestorer.restoreSection` and `restoreSectionFromTheMenu` (`Problem.backupHoldsNoCopy`). No new words: the 2a alert's strings come from `RestoreWholeCourseWording` through `WorkspaceModel.backupCouldNotBeOpenedMessage`.
 
-Archives: not checked. `restore(_ item: ArchivedItem...)` refuses when the course (`courseAlreadyPresent`) or the section (`sectionAlreadyPresent`) is already there, so an archive never restores onto an existing course of another code; archives are left as they are.
+Archives: a whole-course Restore from Archived goes through `RestoreSwap.restore` and is checked (an archive's folder is always its code, so it passes on the folder name); only an archived SECTION is not checked (it uses `extract`, and only where the section is absent). (Corrected on the Windows twin's branch, n1a review LOW 1.)
 
 ## HIG
 
