@@ -2012,29 +2012,29 @@ final class AssistToolRunner {
         }
         do {
             let backupURL: URL = try await backUpACourse(course, coursesDirectoryURL, occasion)
-            var line: String = ActivityTrail.assistantBackedUpLine(
-                fileName: backupURL.lastPathComponent,
-                seconds: Date().timeIntervalSince(started)
-            )
             if surface == .menu {
-                line = ActivityTrail.sectionMenuBackedUpLine(
-                    fileName: backupURL.lastPathComponent,
-                    seconds: Date().timeIntervalSince(started),
-                    inMenu: menuMakingTheChange,
-                    noun: course.configuration.classNoun
+                ActivityTrail.noteASectionMenuCopy(
+                    course: course, section: sectionNumber, inMenu: menuMakingTheChange,
+                    started: started, saved: .success(backupURL)
                 )
+            } else {
+                let line: String = ActivityTrail.assistantBackedUpLine(
+                    fileName: backupURL.lastPathComponent,
+                    seconds: Date().timeIntervalSince(started)
+                )
+                ActivityTrail.note(event, line, course: code, section: sectionNumber)
             }
-            ActivityTrail.note(event, line, course: code, section: sectionNumber)
             return backupURL
         } catch {
-            var line: String = ActivityTrail.assistantCouldNotBackUpLine(reason: error.localizedDescription)
             if surface == .menu {
-                line = ActivityTrail.sectionMenuCouldNotBackUpLine(
-                    reason: error.localizedDescription, inMenu: menuMakingTheChange,
-                    noun: course.configuration.classNoun
+                ActivityTrail.noteASectionMenuCopy(
+                    course: course, section: sectionNumber, inMenu: menuMakingTheChange,
+                    started: started, saved: .failure(error)
                 )
+            } else {
+                let line: String = ActivityTrail.assistantCouldNotBackUpLine(reason: error.localizedDescription)
+                ActivityTrail.note(event, line, course: code, section: sectionNumber)
             }
-            ActivityTrail.note(event, line, course: code, section: sectionNumber)
             throw error
         }
     }

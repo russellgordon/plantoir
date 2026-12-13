@@ -52,7 +52,7 @@ extension UndoActionStepsTests {
         let plainRoot: URL = try UndoActionStepsTests.settingsRoot()
         let plainCourse: Course = try UndoActionStepsTests.courseToRename(in: plainRoot)
         recorded.append(try await record("renameCourse", root: plainRoot) {
-            try CourseRenamer.rename(
+            try await CourseRenamer.rename(
                 plainCourse, to: "ICS4U", coursesDirectoryURL: plainRoot.appendingPathComponent("courses"),
                 existingCodes: [plainCourse.code], runner: FakeLaunchControl()
             )
@@ -61,7 +61,7 @@ extension UndoActionStepsTests {
         let scheduledCourse: Course = try UndoActionStepsTests.courseToRename(in: workingFolder)
         try UndoActionStepsTests.scheduleSectionOne(of: "ICS3U", in: workingFolder)
         recorded.append(try await record("renameCourseWithASchedule", root: workingFolder) {
-            try CourseRenamer.rename(
+            try await CourseRenamer.rename(
                 scheduledCourse, to: "ICS4U", coursesDirectoryURL: workingFolder.appendingPathComponent("courses"),
                 existingCodes: [scheduledCourse.code], runner: FakeLaunchControl()
             )

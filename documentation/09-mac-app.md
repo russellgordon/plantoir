@@ -18267,6 +18267,40 @@ links checklist (#379)"); this is the app's half.
   decomposed), and the twenty-class timing; sixteen mutations run red —
   recorded in the piece's ready file.
 
+### Publish saves a safety copy first (#912 pm-8)
+
+Russell, 2026-12-12 (round 9): "both Mac and Windows save a safety copy
+before Publish changes any pages; when it cannot be saved the checklist shows
+"Nothing was changed:" with the reason and what to do."
+`LinksChecklistPublisher.publish` is `async`: after the rename and deploy
+refusals and the "nothing left to publish" answer, and before the step is
+planned, it saves the **Section menu's copy**
+(`BackupOccasion.menu(sectionNumber:inMenu: .section)`, through
+`LinksChecklistPublisher.copyMaker`, which is `CourseArchiver.backUpCourse`
+outside a test). So Backups names and describes it as it does any Section
+menu change's copy, and the trail line is the Section menu's
+(`ActivityTrail.noteASectionMenuCopy`, the one place both this and
+`AssistToolRunner.savingACopy`'s menu copies write it). A copy that fails
+writes no page, record or Undo step, and the sheet shows
+`nothingWasChanged(…)` ("Nothing was changed: ", built in one place) with the
+store's own sentence for a `SharedMediaStore.Problem`, or
+`SharedMediaWording.couldNotSave` for anything else; the system's words go to
+the trail only. While the copy is saved the sheet is in `.savingACopy`:
+Publish and Not Now are greyed (`isSavingACopy`), the ticks are greyed, and a
+small `ProgressView` beside the buttons speaks `linksChecklist.wording.wheel`,
+"Saving a copy" (RULINGS-pm round 1), with no visible label (HIG, Progress
+indicators: a spinner "next to a specific control, such as a button"; "Avoid
+labeling a spinning progress indicator"). Tests:
+`LinksChecklistSafetyCopyTests`. Rejected: a new backup occasion for the
+checklist (new words in Backups; Windows' copy here is already the menu's).
+`publish()` begins with `guard stage == .choosing`, so a second press while
+the copy is saved does nothing (not left to timing). The wheel is up only
+while the copy is saved: after the copy, the pages are planned and written
+with no `await`, on the main actor, and the stage turns to `.done` or
+`.problem` before the main actor is free to draw or answer VoiceOver.
+Windows' wheel is issue #1079 (its ledger row
+`Reason912LinksChecklistWheel`).
+
 ## Testing: the real-home tripwire (#264)
 
 **One place asks where the home folder is, and a test fails if anything else
@@ -24398,6 +24432,10 @@ A file moved to the Trash is ONE op the list knows (#899 U5a, ruling 12), `trash
 ### U5d: late-3: a step holds its pictures in the store
 
 A step can hold pictures of the 785 store (#899 U5d, Russell's ruling 1 of 2026-12-11: the backup comes back with its pictures; Plantoir's own tidying is never a step), `storeHeld {kind, store, listName}` (`file-formats.json` → `undoJournal.opKinds.storeHeld`, out of `reserved`; no `blobs`, the pictures are the store's). A caller sets `UndoOpsDraft.picturesToHold` (checksums); `JournaledWrite.beginOps` writes the hold whole through the store's seam `keepForUndo(stepID:checksums:writtenAt:)` inside the list's lock, once the step's number is known (`<computer id>-<seq>`) and before the begin, with the step's `madeAt`, and records the op in the begin; a hold that cannot be written refuses the step (could not record it) with nothing changed, and a begin that cannot be written removes the hold. The hold MUST be written inside the begin, under the list's lock and before the begin line, never after `beginOps` returns: test 1's stop after the begin cannot tell "before the begin" from "after the begin but before the first swap", so `testAHoldThatCannotBeWrittenLeavesNoBeginLine` is the guard (a hold written after the begin leaves a begin line behind it). The trash door, `JournaledWrite.perform(trashing:…)` (U5a), holds by the same rule (review of late-3, MEDIUM 1): inside its lock, once the step's number is known and BEFORE the trash call, so a hold that cannot be written refuses with nothing trashed, and every path of that door that records no step releases it (the call failed, a place the op cannot hold, a begin not written, the file left in the Trash without a step); Delete Backup is the step Russell's ruling is about, and it goes through that door. Undo and Redo pass over the op (judged as it is). The release sits beside the prune's own decision about content (`UndoPruning.releaseUnneededHolds`, after `deleteUnneededContent`): a step off the list (pruned, cleared, dropped or failed) has its hold released, live only, never while it is on the list, and the release is tried at every prune while the step's record is still in the list's files (not once: removing a list already gone is nothing, and an unreachable working folder is tried again at the next prune, at the cost of resolving that folder at each begin until the record's segment goes); a step this version cannot read keeps its hold, which ends by its own 61 days, as it does in shadow. Why there: a hold then lasts exactly as long as the step's blobs, by one rule. Nothing calls it yet (Delete Backup is U5b). Cases: `shared-rules.json` → `undo.storeHeldCases`, replayed by `UndoStoreHoldTests` and held on Windows under `Reason899U5`.
+
+### pm-5: rename-course-off-the-main-actor
+
+Rename Course never holds the main actor (#899 pm-5). `CourseRenamer.rename` is `async`: the course folder's move is judged by its listing, the scheduled publishes are read and planned off, and the step is made, each in a detached task, the step handed over whole (`StepHandedOver`, as `SpecialFolderRenamer.make` does; pm-4 lets launchd's schedules be written from any thread). What touches `Course` (its directory, its settings' bytes, `planRecordOnDisk`, `finishRecord`) and `ScheduledDeployCleanup.agentsOwnedBy` stay on the main actor, before and after. Before its first wait the rename claims the course under its OLD code and its NEW one (`CourseActivity.beginCourseRename`): the Rename folder claim's kind, two records with one owner, `renamingCourseTo` set, the swap counted as begun from the start. Reusing that kind, rather than a sibling, was chosen because the forty-odd places that already grey or refuse during a Rename folder, and the quit's wait (`waitForEveryFolderRenameSwap`), then hold for a course rename with no new code; only the words differ: `folderRenameIsUnderWay(course:)` says the course's own sentence for a code a course rename holds (a lock-guarded set, since it is asked from any thread), and `structuralHoldReason` the course's reason. The claim is given back by `defer` however the rename ends; a refusal decided before it (a code that cannot be used, a folder already at the new name, a reference course) takes none. From Return until the course appears under its new code the sidebar line shows the typed code in the secondary colour with the small wheel after it (spoken name and hover tip "Renaming the course"); the HIG's Progress indicators page: spinners are "good for communicating progress within a small area, such as within a text field or next to a specific control", and "Keep progress indicators moving". The line returns on the rename's own answer, never after a time. The words are Russell's of 2026-12-12 (`undo.wording.renameCourseUnderWay`, `renameCourseUnderWayMenuReason`, `renameCourseUnderWaySidebarRow`).
 
 ## Settings ▸ Other Assistants: setting up Claude Code, Codex or GitHub Copilot (#855)
 

@@ -173,16 +173,17 @@ final class ReferenceInterfaceTests: XCTestCase {
 
     /// Renaming would rewrite `course_code` to match the folder — replacing
     /// the code a teacher reads with a suffixed one on every surface.
-    func testRenamingIsWithheld() throws {
+    func testRenamingIsWithheld() async throws {
         try prepare()
-        XCTAssertThrowsError(
-            try CourseRenamer.rename(
+        let thrown: Error = await errorThrown(by: {
+            _ = try await CourseRenamer.rename(
                 reference, to: "ICS3U-OLD",
                 coursesDirectoryURL: root.appendingPathComponent("courses"),
                 existingCodes: ["ICS3U"],
                 runner: SilentLaunchControl()
             )
-        )
+        })
+        XCTAssertFalse(thrown is NothingWasThrown)
         XCTAssertEqual(reference.configuration.courseCode, "ICS3U")
     }
 

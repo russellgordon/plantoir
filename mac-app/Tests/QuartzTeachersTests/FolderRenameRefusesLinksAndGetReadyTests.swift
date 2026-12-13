@@ -146,7 +146,7 @@ final class FolderRenameRefusesLinksAndGetReadyTests: XCTestCase {
     // MARK: - Functions: the Links checklist
 
     /// RED on the tests-first commit, where Publish asks only about a deploy.
-    func testPublishingTheLinksChecklistIsRefusedWhileAFolderIsRenamed() throws {
+    func testPublishingTheLinksChecklistIsRefusedWhileAFolderIsRenamed() async throws {
         let testCase: [String: Any] = try LinksChecklistTests.publishCase("iv-a.")
         let made: AssistFixture.Made = try AssistFixture.makeRunner()
         defer { try? FileManager.default.removeItem(at: made.root) }
@@ -168,14 +168,14 @@ final class FolderRenameRefusesLinksAndGetReadyTests: XCTestCase {
         let claim: CourseActivity.FolderRenameRecord = try XCTUnwrap(
             CourseActivity.beginFolderRename(folderPath: folderPath, courseCode: "ICS3U")
         )
-        let alone: LinksChecklistPublisher.Result = LinksChecklistPublisher.publish(
+        let alone: LinksChecklistPublisher.Result = await LinksChecklistPublisher.publish(
             offer: offer, ticked: ticked, course: made.course, sectionNumber: 1, workspaceURL: made.root,
             shownComingWith: []
         )
         XCTAssertEqual(alone, .refused(renameSentence), "a rename alone")
 
         CourseActivity.beginPublish(folderPath: folderPath, courseCode: "ICS3U", sectionNumber: 1)
-        let both: LinksChecklistPublisher.Result = LinksChecklistPublisher.publish(
+        let both: LinksChecklistPublisher.Result = await LinksChecklistPublisher.publish(
             offer: offer, ticked: ticked, course: made.course, sectionNumber: 1, workspaceURL: made.root,
             shownComingWith: []
         )

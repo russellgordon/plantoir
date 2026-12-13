@@ -368,7 +368,7 @@ final class ScheduledDeployCleanupTests: XCTestCase {
             let course: Course = try makeCourse()
             try writeAgent(sectionNumber: 1)
             try writeAgent(sectionNumber: 2)
-            let outcome = try CourseRenamer.rename(
+            let outcome = try await CourseRenamer.rename(
                 course,
                 to: "ICS4U",
                 coursesDirectoryURL: coursesDirectoryURL,

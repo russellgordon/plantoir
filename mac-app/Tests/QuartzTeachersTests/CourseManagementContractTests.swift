@@ -513,7 +513,7 @@ final class CourseManagementContractTests: XCTestCase {
     /// as much by what it refuses to touch — the teacher's own course name,
     /// their backups, the address their students have — as by the move
     /// itself.
-    func testRenamingHasTheEffectsTheContractNames() throws {
+    func testRenamingHasTheEffectsTheContractNames() async throws {
         let section: [String: Any] = try CourseManagementContractTests.section("courseCode")
         let fileManager: FileManager = FileManager.default
         let fixture: RenameFixture = try makeCourseReadyToRename()
@@ -528,7 +528,7 @@ final class CourseManagementContractTests: XCTestCase {
             inWorkingFolder: fixture.coursesURL.deletingLastPathComponent()
         )
 
-        let outcome: CourseRenamer.Outcome = try CourseRenamer.rename(
+        let outcome: CourseRenamer.Outcome = try await CourseRenamer.rename(
             fixture.course,
             to: "ICS4U",
             coursesDirectoryURL: fixture.coursesURL,

@@ -992,7 +992,7 @@ final class UndoActionStepsTests: XCTestCase {
         let made: AssistFixture.Made = pressed.made
         let offer: LinksChecklistOffer = pressed.offer
         let later: CalendarDay = try UndoActionStepsTests.day(fromToday: 10)
-        let result: LinksChecklistPublisher.Result = LinksChecklistPublisher.publish(
+        let result: LinksChecklistPublisher.Result = await LinksChecklistPublisher.publish(
             offer: offer, ticked: ["section1/All Classes/Unit 2, Day 5"], course: made.course, sectionNumber: 1,
             workspaceURL: made.root, shownComingWith: []
         )
@@ -1037,7 +1037,7 @@ final class UndoActionStepsTests: XCTestCase {
     /// full disk is "Nothing was changed: …" with the file that could not
     /// be saved. Nothing is written either way. MUST FAIL on U3a's first
     /// round, which said the unreadable-page sentence for both.
-    func testARefusedLinksChecklistPressSaysWhatIsTrue() throws {
+    func testARefusedLinksChecklistPressSaysWhatIsTrue() async throws {
         let raced = try checklistToPress()
         let classURL: URL = AssistFixture.pageURL(of: "Unit 2, Day 5", in: raced.made.course)
         UndoKillPoints.beforeTheRename = { _, url in
@@ -1051,7 +1051,7 @@ final class UndoActionStepsTests: XCTestCase {
             try? handle.write(contentsOf: Data("Edited in Obsidian.\n".utf8))
             try? handle.close()
         }
-        let racedResult: LinksChecklistPublisher.Result = LinksChecklistPublisher.publish(
+        let racedResult: LinksChecklistPublisher.Result = await LinksChecklistPublisher.publish(
             offer: raced.offer, ticked: ["section1/All Classes/Unit 2, Day 5"], course: raced.made.course,
             sectionNumber: 1, workspaceURL: raced.made.root, shownComingWith: []
         )
@@ -1066,7 +1066,7 @@ final class UndoActionStepsTests: XCTestCase {
 
         let full = try checklistToPress()
         UndoKillPoints.stagingWriteFailsAt = { index in index == 0 }
-        let fullResult: LinksChecklistPublisher.Result = LinksChecklistPublisher.publish(
+        let fullResult: LinksChecklistPublisher.Result = await LinksChecklistPublisher.publish(
             offer: full.offer, ticked: ["section1/All Classes/Unit 2, Day 5"], course: full.made.course,
             sectionNumber: 1, workspaceURL: full.made.root, shownComingWith: []
         )

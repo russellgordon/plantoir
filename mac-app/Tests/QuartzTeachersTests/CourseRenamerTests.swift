@@ -55,18 +55,19 @@ final class CourseRenamerTests: XCTestCase {
     /// The folder is checked, not just the list of courses the app knows
     /// about. A folder with no settings in it is invisible to the sidebar
     /// but very much in the way of a move.
-    func testRenamingOntoAFolderThatIsAlreadyThereIsRefused() throws {
+    func testRenamingOntoAFolderThatIsAlreadyThereIsRefused() async throws {
         let course: Course = try makeCourse(code: "ICS3U")
         try FileManager.default.createDirectory(
             at: coursesURL.appendingPathComponent("ICS4U"), withIntermediateDirectories: true
         )
 
-        XCTAssertThrowsError(
-            try CourseRenamer.rename(
+        do {
+            let error: Error = await errorThrown(by: {
+            _ = try await CourseRenamer.rename(
                 course, to: "ICS4U", coursesDirectoryURL: coursesURL, existingCodes: ["ICS3U"],
                 runner: SilentLaunchControl()
             )
-        ) { error in
+        })
             XCTAssertEqual(
                 (error as? CourseRenamer.Problem)?.errorDescription,
                 "There is already something called ICS4U in this working folder."
@@ -90,15 +91,16 @@ final class CourseRenamerTests: XCTestCase {
     /// the reason a teacher reads comes off `CourseCodeRule` rather than
     /// being written a second time here, so any still-refused character
     /// serves.
-    func testAnUnusableCodeIsRefusedInTheRulesOwnWords() throws {
+    func testAnUnusableCodeIsRefusedInTheRulesOwnWords() async throws {
         let course: Course = try makeCourse(code: "ICS3U")
 
-        XCTAssertThrowsError(
-            try CourseRenamer.rename(
+        do {
+            let error: Error = await errorThrown(by: {
+            _ = try await CourseRenamer.rename(
                 course, to: "ICS4U!", coursesDirectoryURL: coursesURL, existingCodes: ["ICS3U"],
                 runner: SilentLaunchControl()
             )
-        ) { error in
+        })
             XCTAssertEqual(
                 (error as? CourseRenamer.Problem)?.errorDescription,
                 CourseCodeRule.problem("ICS4U!", existingCodes: ["ICS3U"])
@@ -109,11 +111,11 @@ final class CourseRenamerTests: XCTestCase {
     /// Pressing Return without changing anything, or changing only the
     /// capitalisation, is a teacher changing their mind — not an error, and
     /// not a move.
-    func testRenamingToTheSameCodeDoesNothingAtAll() throws {
+    func testRenamingToTheSameCodeDoesNothingAtAll() async throws {
         let course: Course = try makeCourse(code: "ICS3U")
 
         for typed in ["ICS3U", "ics3u", "  ICS3U  ", ""] {
-            let outcome: CourseRenamer.Outcome = try CourseRenamer.rename(
+            let outcome: CourseRenamer.Outcome = try await CourseRenamer.rename(
                 course, to: typed, coursesDirectoryURL: coursesURL, existingCodes: ["ICS3U"],
                 runner: SilentLaunchControl()
             )
@@ -130,14 +132,14 @@ final class CourseRenamerTests: XCTestCase {
     /// says "rename the course in Plantoir" — a course made at the command
     /// line before #402 could be called "C++". That sentence is only true if
     /// the rename accepts any old code and asks the rule of the NEW one only.
-    func testACourseWithACodeOutsideTheRuleCanBeRenamedIntoIt() throws {
+    func testACourseWithACodeOutsideTheRuleCanBeRenamedIntoIt() async throws {
         let buildsRoot: URL = coursesURL.deletingLastPathComponent().appendingPathComponent("builds")
         BuildOutputLocation.buildsRootOverride = buildsRoot
         defer { BuildOutputLocation.buildsRootOverride = nil }
         let course: Course = try makeCourse(code: "C++")
         XCTAssertNotNil(CourseCodeRule.problem("C++", existingCodes: []), "the old code is outside the rule")
 
-        let outcome: CourseRenamer.Outcome = try CourseRenamer.rename(
+        let outcome: CourseRenamer.Outcome = try await CourseRenamer.rename(
             course, to: "CPP", coursesDirectoryURL: coursesURL, existingCodes: ["C++"],
             runner: SilentLaunchControl()
         )
