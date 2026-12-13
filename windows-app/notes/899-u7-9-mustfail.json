@@ -86,5 +86,16 @@
     ],
     "mustFail": "testALaunchdRefusalRecordsNothingAndChangesNothing",
     "why": "launchd's refusal said as success"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+    "find": "            maker: UndoStepMaker(madeBy: \"menu\", action: ScheduledDeploy.cancelActionKey)\n",
+    "replace": "            maker: nil\n",
+    "classes": [
+      "UndoDeployLaterStepTests"
+    ],
+    "mustFail": "testTheSidebarsCancelIsAStep",
+    "why": "the sidebar's Cancel Scheduled Deploy is not a step (the review's MEDIUM 1)"
   }
 ]

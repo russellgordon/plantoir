@@ -275,33 +275,32 @@ final class UndoDeployLaterStepTests: XCTestCase {
         XCTAssertEqual(undoing.bootstrappedURLs, [])
     }
 
-    /// (5) The outside assistant's `schedule_deploy` and
-    /// `cancel_scheduled_deploy` make the same steps, made by the
-    /// assistant. MUST FAIL while the assistant's path is not a step.
+    /// (5) Both assistants' `schedule_deploy` and
+    /// `cancel_scheduled_deploy` make the same steps, made by that
+    /// assistant: the outside one (`.mcp`) and the built-in one (`.local`),
+    /// each from a fresh fixture. MUST FAIL while either assistant's path
+    /// is not a step.
     func testTheAssistantsSetAndCancelAreTheSameSteps() async throws {
-        let made = try AssistFixture.makeRunner(hasDeployedBefore: true, surface: .mcp)
-        root = made.root
-        let before: Int = try steps().count
-        let set: AssistToolOutcome = await AssistFixture.run(
-            "schedule_deploy", with: ["when": "2030-09-09 06:30"], on: made.runner
-        )
-        XCTAssertTrue(set.summary.hasPrefix("Scheduled:"), set.summary)
-        let cancelled: AssistToolOutcome = await AssistFixture.run("cancel_scheduled_deploy", with: [:], on: made.runner)
-        XCTAssertTrue(cancelled.summary.hasPrefix("Cancelled"), cancelled.summary)
+        try await assertSetAndCancelAreSteps(on: .mcp, madeByPrefix: "outsideAssistant:")
+        try await assertSetAndCancelAreSteps(on: .local, madeByPrefix: "builtInAssistant:")
+    }
 
-        let every: [UndoStep] = try steps()
-        XCTAssertEqual(every.count, before + 2, "the set, then the cancel")
-        let steps: [UndoStep] = Array(every.suffix(2))
-        var keys: [String] = []
-        for step in steps {
-            keys.append(step.action?.key ?? "")
-            XCTAssertTrue((step.madeBy ?? "").hasPrefix("outsideAssistant:"), step.madeBy ?? "")
-            let op: UndoOp? = theOneExternalOp(of: step)
-            XCTAssertNotNil(op)
-        }
-        XCTAssertEqual(keys, ["scheduleDeploy", "cancelScheduledDeploy"])
-        XCTAssertNil(steps.first?.ops.first?.valueBefore)
-        XCTAssertNil(steps.last?.ops.first?.valueAfter)
+    /// (5a) The sidebar's Cancel Scheduled Deploy passes a maker, so it is a
+    /// step: `cancelScheduledDeploy`'s `maker` defaults to nil (the tidy of
+    /// jobs whose moment has passed is not a step), and the sidebar's call
+    /// is the teacher's main door to cancel. A source-text pin, in the style
+    /// of the other sidebar scans, since the view's call cannot be driven
+    /// here. MUST FAIL when the sidebar's maker is taken away.
+    func testTheSidebarsCancelIsAStep() throws {
+        let sidebar: String = try String(
+            contentsOf: TextFieldStyleScanTests.viewsURL().appendingPathComponent("SidebarView.swift"), encoding: .utf8
+        )
+        let body: String = SheetConventionScanTests.functionBody(named: "cancelScheduledDeploy", in: sidebar)
+        XCTAssertTrue(body.contains("ScheduledDeploy.cancelScheduledDeploy("), body)
+        XCTAssertTrue(
+            body.contains("maker: UndoStepMaker(madeBy: \"menu\", action: ScheduledDeploy.cancelActionKey)"),
+            "the sidebar's cancel is made as a step by the menu: \(body)"
+        )
     }
 
     /// (6) launchd refuses the job as it is set: nothing is recorded and
@@ -323,5 +322,33 @@ final class UndoDeployLaterStepTests: XCTestCase {
             seq += 1
         }
         XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }, places: places(FakeLaunchControl())), .nothingToUndo)
+    }
+
+    // MARK: - The assistants
+
+    func assertSetAndCancelAreSteps(on surface: AssistToolRunner.Surface, madeByPrefix: String) async throws {
+        let made = try AssistFixture.makeRunner(hasDeployedBefore: true, surface: surface)
+        root = made.root
+        let before: Int = try steps().count
+        let set: AssistToolOutcome = await AssistFixture.run(
+            "schedule_deploy", with: ["when": "2030-09-09 06:30"], on: made.runner
+        )
+        XCTAssertTrue(set.summary.hasPrefix("Scheduled:"), set.summary)
+        let cancelled: AssistToolOutcome = await AssistFixture.run("cancel_scheduled_deploy", with: [:], on: made.runner)
+        XCTAssertTrue(cancelled.summary.hasPrefix("Cancelled"), cancelled.summary)
+
+        let every: [UndoStep] = try steps()
+        XCTAssertEqual(every.count, before + 2, "the set, then the cancel")
+        let steps: [UndoStep] = Array(every.suffix(2))
+        var keys: [String] = []
+        for step in steps {
+            keys.append(step.action?.key ?? "")
+            XCTAssertTrue((step.madeBy ?? "").hasPrefix(madeByPrefix), step.madeBy ?? "")
+            let op: UndoOp? = theOneExternalOp(of: step)
+            XCTAssertNotNil(op)
+        }
+        XCTAssertEqual(keys, ["scheduleDeploy", "cancelScheduledDeploy"])
+        XCTAssertNil(steps.first?.ops.first?.valueBefore)
+        XCTAssertNil(steps.last?.ops.first?.valueAfter)
     }
 }

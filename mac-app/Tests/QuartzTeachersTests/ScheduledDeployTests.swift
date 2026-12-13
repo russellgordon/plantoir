@@ -400,7 +400,8 @@ final class ScheduledDeployTests: XCTestCase {
         // One label, booted out before the new job was written, and again
         // by the step as it set the new job where the old plist stood
         // (#899 u7-9: `UndoScheduledDeploys.writeSaying`).
-        XCTAssertEqual(Set(runner.bootedOutLabels).count, 1, "The old deploy was booted out before the new one was refused")
+        let label: String = ScheduledDeploy.agentLabel(courseCode: course.code, sectionNumber: 1, workingFolder: workspaceURL)
+        XCTAssertEqual(runner.bootedOutLabels, [label, label], "The old deploy was booted out before the new one was refused")
 
         let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
         XCTAssertTrue(trail.contains(ScheduledDeploy.dayAndTimeText(alreadySet)), trail)

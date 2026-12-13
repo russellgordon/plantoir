@@ -3830,12 +3830,6 @@ nonisolated protocol LaunchControlRunning: Sendable {
     func bootOut(label: String)
 }
 
-/// The real `launchctl`.
-///
-/// `bootstrap` and `bootout` rather than the deprecated `load`/`unload`:
-/// the modern pair names the domain explicitly (`gui/<uid>`, the logged-in
-/// user's session), reports real errors, and is what launchd's own
-/// documentation has told people to use for years.
 /// A runner that passes every call on and notes what launchd said when it
 /// refused a job (#899 u7-9): setting a deploy for later goes through the
 /// step, whose op says only that the job was not set, and the teacher is
@@ -3882,6 +3876,12 @@ nonisolated final class LaunchdRefusalNoting: LaunchControlRunning, @unchecked S
     }
 }
 
+/// The real `launchctl`.
+///
+/// `bootstrap` and `bootout` rather than the deprecated `load`/`unload`:
+/// the modern pair names the domain explicitly (`gui/<uid>`, the logged-in
+/// user's session), reports real errors, and is what launchd's own
+/// documentation has told people to use for years.
 nonisolated struct LaunchControl: LaunchControlRunning {
 
     // MARK: - Computed properties
