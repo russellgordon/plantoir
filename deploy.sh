@@ -2891,12 +2891,14 @@ _json_string() {
   printf '"%s"' "$s"
 }
 
-# keep_what_this_deploy_replaces <built> <target> <kept>: copies into <kept>
-# every file the copy from <built> to <target> is about to replace or remove,
-# and makes every folder it is about to remove. Returns 1 if any of it fails.
+# keep_what_this_deploy_replaces <kept>: copies into <kept> every file the
+# copy from PUBLIC_DIR_HOST to TARGET_DIR is about to replace or remove, and
+# makes every folder it is about to remove. Returns 1 if any of it fails.
+# The globals by name, as the copy itself names them: test_coverage_tab.py
+# holds every rsync here to copying public/ alone into the target.
 keep_what_this_deploy_replaces() {
-  local from="$1" into="$2" kept="$3" said line code path
-  said="$(rsync -a --delete --itemize-changes --dry-run "${from}/" "${into}/")" || return 1
+  local into="${TARGET_DIR}" kept="$1" said line code path
+  said="$(rsync -a --delete --itemize-changes --dry-run "${PUBLIC_DIR_HOST}/" "${TARGET_DIR}/")" || return 1
   mkdir -p "$kept" || return 1
   while IFS= read -r line; do
     [[ -n "$line" ]] || continue
@@ -3111,7 +3113,7 @@ if [[ -n "$TO_FOLDER" ]]; then
       /*) _kept_in="$KEEP_REPLACED_IN" ;;
       *) _kept_in="$(pwd)/${KEEP_REPLACED_IN}" ;;
     esac
-    keep_what_this_deploy_replaces "${PUBLIC_DIR_HOST}" "${TARGET_DIR}" "${_kept_in}" || _kept_in=""
+    keep_what_this_deploy_replaces "${_kept_in}" || _kept_in=""
   fi
   _rsync_rc=0
   _rsync_said="$(rsync -a --delete --itemize-changes "${PUBLIC_DIR_HOST}/" "${TARGET_DIR}/")" || _rsync_rc=$?
