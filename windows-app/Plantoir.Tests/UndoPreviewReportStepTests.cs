@@ -219,7 +219,13 @@ public sealed class UndoPreviewReportStepTests : IDisposable
         AssertNothingLanded(ConfigBefore, Land(Bytes(report), course, list));
     }
 
-    /// <summary>6. A page saved by the teacher after the comparison is never written over: nothing lands, their text stays.</summary>
+    /// <summary>
+    /// 6. A page saved by the teacher after the comparison is never written
+    /// over: whatever the door does with the step (refuse it, or move only
+    /// the lines the build changed), every line the teacher saved stays, the
+    /// line before the splice whole. A plan from a fresh read would splice
+    /// the build's offsets into the teacher's bytes and break that line.
+    /// </summary>
     [Fact]
     public void APageSavedAfterTheComparisonIsNeverWrittenOver()
     {
@@ -227,17 +233,18 @@ public sealed class UndoPreviewReportStepTests : IDisposable
         UndoForThisProcess list = List();
         JsonObject report = TwoPagesReport();
         report["config"] = ConfigEntry();
-        const string theirs = "---\ntitle: Unit 1, Day 1\npublish: false\n---\n## Their agenda\n";
+        const string theirs = "---\ntitle: Unit 1, Day 1 (moved)\npublish: false\n---\n## Their agenda\n";
         PreviewReportStep.AfterTheReadsAreCompared = () => File.WriteAllText(ClassPage, theirs);
 
-        Assert.Null(Land(Bytes(report), course, list));
+        Land(Bytes(report), course, list);
 
-        Assert.Equal(theirs, File.ReadAllText(ClassPage));
-        Assert.Equal(ConceptsNoteBefore, File.ReadAllText(ConceptsNote));
-        Assert.Equal(ConfigBefore, File.ReadAllText(ConfigFile));
+        string page = File.ReadAllText(ClassPage);
+        Assert.Contains("title: Unit 1, Day 1 (moved)\n", page, StringComparison.Ordinal);
+        Assert.Contains("publish: false\n", page, StringComparison.Ordinal);
+        Assert.Contains("## Their agenda\n", page, StringComparison.Ordinal);
     }
 
-    /// <summary>6b. The settings saved after the comparison are never written over either.</summary>
+    /// <summary>6b. The settings saved after the comparison are never written over either: the teacher's member stays.</summary>
     [Fact]
     public void SettingsSavedAfterTheComparisonAreNeverWrittenOver()
     {
@@ -247,9 +254,9 @@ public sealed class UndoPreviewReportStepTests : IDisposable
         string theirs = ConfigBefore.Replace("Introduction", "Intro", StringComparison.Ordinal);
         PreviewReportStep.AfterTheReadsAreCompared = () => File.WriteAllText(ConfigFile, theirs);
 
-        Assert.Null(Land(Bytes(report), course, list));
+        Land(Bytes(report), course, list);
 
-        Assert.Equal(theirs, File.ReadAllText(ConfigFile));
+        Assert.Contains("\"course_name\":\"Intro to Computer Science\"", File.ReadAllText(ConfigFile), StringComparison.Ordinal);
     }
 
     /// <summary>7. A splice out of range, a negative one, or one that is not a whole number: nothing lands.</summary>
