@@ -227,11 +227,19 @@ nonisolated extension JournaledWrite {
                     }
                     return nil
                 }
+                // The hold is released only when the begin line was never
+                // written: a begin appended but not made durable is on the
+                // list, recovery completes that step, and the step keeps its
+                // hold (late-3 review LOW).
+                var beginWritten: Bool = false
                 do {
                     try writer.append(UndoEventLine(seq: newSeq, event: .begin, step: step, process: journal.process))
+                    beginWritten = true
                     try writer.sync()
                 } catch {
-                    held?.releaseForUndo(stepID: heldStepID)
+                    if !beginWritten {
+                        held?.releaseForUndo(stepID: heldStepID)
+                    }
                     if UndoPlacePath.renameExclusively(resulting.path, onto: place) {
                         throw error
                     }

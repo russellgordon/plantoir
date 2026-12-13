@@ -119,5 +119,16 @@
   ],
   "mustFail": "testAHoldThatCannotBeWrittenLeavesNoBeginLine",
   "what": "the hold is written after the begin line (review LOW 2): a hold that cannot be written leaves a begin behind"
+ },
+ {
+  "row": 12,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoTrashOp.swift",
+  "find": "                    beginWritten = true\n",
+  "replace": "",
+  "classes": [
+   "UndoStoreHoldTests"
+  ],
+  "mustFail": "testABeginWrittenButNotSyncedKeepsItsHold",
+  "what": "the trash door releases the hold when the begin line was written but not synced (late-3 review LOW)"
  }
 ]
