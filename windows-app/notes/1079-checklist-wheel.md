@@ -29,11 +29,15 @@ Windows' Rename Course runs `CourseRenamer.Rename` synchronously on the UI threa
 ## Tests (tests-first commit 0c865453a)
 
 - `LinksChecklistWordingContractTests.EveryKeyIsAMemberWithTheContractsWords`: red with the ledger row gone and no member.
-- `LinksChecklistWheelTests` (3, source reads): the wheel named from the contract; the words only in `LinksChecklistWording.cs`; greying and the held close. Red on the base.
+- `LinksChecklistWheelTests` (3, source reads): the wheel named from the contract; the words in `LinksChecklistWording.cs` and in no view (the same words are also `CourseActivity.SavingACopySidebarRow`, another key's member); greying and the held close. Red on the base.
+- `UndoLinksChecklistStepTests.APageThePlanCannotReadIsSaidThroughThePressAsTheMacSaysIt`: the page is now held once the press's own fresh copy is whole (store hook at `ListCopied`), since the press no longer reuses an earlier copy.
+- `FolderRenameRefusalTests`: `PressPublish` is an entry point (rename asked before the deploy check and the publish).
 - `LinksChecklistRefusedCopyTests.APublishSavesTheSectionMenusKindOfCopy`: red on the base (an assistant copy).
 - `UndoWordingHeldHereTests`: green on the base (it reads the new rows).
 - `ARefusedCopyTests.WhileGoRunsTheSheetsCancelIsGreyedAndTheSheetStaysOpen`: its links-checklist guard half rewritten (Publish now runs with the sheet up, between `ShowSavingACopy(true)` and its finally).
-- UI: `LinksChecklistSavingACopyUiTests` (the wheel's Name, Publish and Not Now disabled while held; the class published once released).
+- UI: `LinksChecklistSavingACopyUiTests` (the wheel's Name, Publish and Not Now disabled while held; the class published once released). Passed in VM B at 732107098 under SCREEN.lock; WinUI's peer reads "Busy Saving a copy", accepted as for the Rename wheel (19b3). `LinksChecklistUiTests` passed beside it.
+
+Runs (VM B): 1223 of 1226 in my classes plus every source-scan class at a6a0fd5ea (3 failures, all fixed in 71602f711), then the five touched classes 56 of 56 at 71602f711.
 
 Must-fail rows: `vm-tools/guest/1079-mustfail.json` (7).
 
