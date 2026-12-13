@@ -134,7 +134,7 @@ internal sealed class UndoActionStep
     private readonly string? _root;
     private readonly string? _course;
     private readonly long? _section;
-    private readonly string _holds;
+    private readonly string? _holds;
     private readonly UndoDoor _door;
     private readonly UndoMode _mode;
     private readonly Action<UndoTrailLine>? _trail;
@@ -166,7 +166,7 @@ internal sealed class UndoActionStep
     /// <param name="workingFolder">The folder holding <c>courses\</c>, or null when the course is not inside one.</param>
     /// <param name="undo">The list, mode and trail: this process's by default (<see cref="UndoForThisProcess.Current"/>), a test's own in a test.</param>
     /// <param name="door">A test's door over <paramref name="undo"/> (seams); the list's own by default.</param>
-    internal UndoActionStep(UndoStepMaker maker, string? workingFolder, string? course, long? section, string holds = "section",
+    internal UndoActionStep(UndoStepMaker maker, string? workingFolder, string? course, long? section, string? holds = "section",
                             UndoForThisProcess? undo = null, UndoDoor? door = null, UndoSeams? plainSeams = null)
     {
         UndoForThisProcess list = undo ?? UndoForThisProcess.Current;
@@ -181,6 +181,24 @@ internal sealed class UndoActionStep
         _maintainers = list.Maintainers;
         _plainSeams = plainSeams;
     }
+
+    /// <summary>
+    /// A step over a file of the working folder that belongs to no course
+    /// (#899 W-U4c-2, the mac's <c>JournaledStep(workingFolder:maker:)</c>;
+    /// today <c>courses/.internal/reference-shelf.json</c>, the Reference
+    /// Courses shelf's arrangement): its begin carries no <c>course</c>, no
+    /// <c>section</c> and no <c>holds</c> at all
+    /// (<c>undoJournal.stepKeys.holds</c>), and it is recorded, read back,
+    /// undone and redone like any other. The working folder is the one given,
+    /// never worked out from a course's folder; every file is named relative
+    /// to it, and one outside it refuses live and is written plainly in
+    /// shadow, as a course's step does. Its "undo could not record a step"
+    /// line names no course. No caller on Windows yet: the Reference Courses
+    /// shelf's groups wait on #827.
+    /// </summary>
+    internal static UndoActionStep WithNoCourse(UndoStepMaker maker, string workingFolder,
+                                                UndoForThisProcess? undo = null, UndoDoor? door = null) =>
+        new(maker, workingFolder, course: null, section: null, holds: null, undo: undo, door: door);
 
     // ---- Computed properties ---------------------------------------------------------
 
