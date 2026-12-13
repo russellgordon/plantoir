@@ -118,6 +118,9 @@ internal sealed class UndoSeams
     /// <summary>Called with each folder a move's last look left out, just before the tidy after every swap removes it if empty (U4b2-10; #899 W8-4): a test sees that a refused swap tidies none.</summary>
     internal Action<string>? RemovingAFolderLeftOut { get; init; }
 
+    /// <summary>A test's: the folder a take-in has just renamed onto its place cannot be read at this full path (#899 W-U4c-1, the mac's U4c-5 LOW 2).</summary>
+    internal Func<string, bool>? CannotReadOnceTakenIn { get; init; }
+
     internal bool Stops(string point, int index = -1) => StopsHere?.Invoke(point, index) == true;
 }
 
@@ -269,6 +272,10 @@ internal static class UndoSwap
                         else whole = false;
                         continue;
                     }
+                    case UndoSwapChange.TakeInTree takeIn:
+                        // Back under the caller's own staged name, untouched (W-U4c-1).
+                        if (RenameWithRetries(target.FullPath, takeIn.FromFull, replace: false, seams) != 0) whole = false;
+                        continue;
                     case UndoSwapChange.TakeTree:
                         // Never removed by the tidy that follows: put back, or,
                         // if even that fails, left aside under its staged name
@@ -432,6 +439,17 @@ internal static class UndoSwap
                     return new UndoSwapResult.Refused(new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath));
                 }
                 stagedFolders[index] = stagedFolder;
+                continue;
+            }
+            if (target.Change is UndoSwapChange.TakeInTree)
+            {
+                // Nothing staged: the folder is already made. Its parent only (W-U4c-1).
+                try { MakeTheFolderOf(target.FullPath, foldersMade); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    Tidy();
+                    return new UndoSwapResult.Refused(new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath));
+                }
                 continue;
             }
             if (target.Change is not null) continue;
@@ -600,6 +618,27 @@ internal static class UndoSwap
                     return null;
                 }
                 return new UndoRefusal(UndoRefusalKind.FileIsInUse, target.RelativePath);
+            }
+            case UndoSwapChange.TakeInTree takeIn:
+            {
+                // The place once more (#899 W-U4c-1; the mac's takeInTree):
+                // nothing there, then ONE rename that never replaces, then the
+                // listing read ONCE where it now is, where nobody else writes
+                // into it. A folder whose listing differs, or that cannot be
+                // read there, goes back to its staged name as it is.
+                switch (UndoTreeReading.Read(target.FullPath))
+                {
+                    case UndoTreeReading.CannotRead: return new UndoRefusal(UndoRefusalKind.CannotTellNow, target.RelativePath);
+                    case UndoTreeReading.Absent: break;
+                    default: return new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
+                }
+                int renamed = RenameWithRetries(takeIn.FromFull, target.FullPath, replace: false, seams);
+                if (renamed != 0) return new UndoRefusal(Classify(renamed, takeIn.FromFull), target.RelativePath);
+                UndoTreeReading placed = UndoTreeReading.Read(target.FullPath, cannotRead: seams?.CannotReadOnceTakenIn);
+                if (placed is not UndoTreeReading.CannotRead && placed.ListingSha == takeIn.ListingSha) return null;
+                bool wentBack = RenameWithRetries(target.FullPath, takeIn.FromFull, replace: false, seams) == 0;
+                if (!wentBack || placed is UndoTreeReading.CannotRead) return new UndoRefusal(UndoRefusalKind.CannotTellNow, target.RelativePath);
+                return new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
             }
             case UndoSwapChange.TakeTree take:
             {
