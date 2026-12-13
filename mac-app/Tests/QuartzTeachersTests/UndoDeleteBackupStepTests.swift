@@ -1,0 +1,323 @@
+import XCTest
+@testable import QuartzTeachers
+
+/// Delete Backup moves each backup to the Trash as ONE Undo step, nothing
+/// asked (#899 U5b, Russell's round 6 Q2). Every test works in a scratch
+/// working folder, with its own Undo list and a fixture Trash folder: no
+/// test ever puts anything into, or takes anything out of, the real Trash.
+@MainActor
+final class UndoDeleteBackupStepTests: XCTestCase {
+
+    // MARK: - Stored properties
+
+    var scratchURL: URL = URL(fileURLWithPath: NSTemporaryDirectory())
+
+    static let firstName: String = "ICS3U_backup_2026-12-01_090000.zip"
+
+    static let secondName: String = "ICS3U_backup_2026-12-02_090000.zip"
+
+    static let thirdName: String = "ICS3U_backup_2026-12-03_090000.zip"
+
+    // MARK: - Computed properties
+
+    var root: URL {
+        return scratchURL.appendingPathComponent("folder", isDirectory: true)
+    }
+
+    var trashFolder: URL {
+        return scratchURL.appendingPathComponent("Trash", isDirectory: true)
+    }
+
+    var journal: UndoJournal {
+        return UndoJournal(folderURL: scratchURL.appendingPathComponent("undo", isDirectory: true))
+    }
+
+    // MARK: - Functions
+
+    override func setUp() async throws {
+        scratchURL = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("UndoDeleteBackupStepTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: trashFolder, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("courses/_backups/ICS3U"), withIntermediateDirectories: true
+        )
+        FileManager.default.createFile(atPath: root.appendingPathComponent("preview.sh").path, contents: Data())
+        UndoJournalLocation.folderOverride = scratchURL.appendingPathComponent("undo", isDirectory: true)
+        UndoTrashLocation.override = UndoFixtureTrash(folder: trashFolder)
+        JournaledStep.modeOverride = .live
+    }
+
+    override func tearDown() async throws {
+        _ = await SharedMediaSweeping.lastStarted?.value
+        UndoJournalLocation.folderOverride = nil
+        UndoTrashLocation.override = nil
+        JournaledStep.modeOverride = nil
+        try? FileManager.default.removeItem(at: scratchURL)
+    }
+
+    func makeBackup(named name: String) throws -> URL {
+        let url: URL = root.appendingPathComponent("courses/_backups/ICS3U/\(name)")
+        try Data("PK \(name)\n".utf8).write(to: url)
+        return url
+    }
+
+    func openModel() -> WorkspaceModel {
+        let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        model.chooseWorkspace(at: root)
+        return model
+    }
+
+    func item(named name: String, in model: WorkspaceModel) throws -> BackupItem {
+        var match: BackupItem? = nil
+        for item in model.backupItems where item.fileURL.lastPathComponent == name {
+            match = item
+        }
+        return try XCTUnwrap(match, "\(name) is not in the list")
+    }
+
+    func listed(_ name: String, in model: WorkspaceModel) -> Bool {
+        for item in model.backupItems where item.fileURL.lastPathComponent == name {
+            return true
+        }
+        return false
+    }
+
+    func steps() throws -> [UndoStepRecord] {
+        return try journal.read().stepsOnTheList
+    }
+
+    func opKinds(of record: UndoStepRecord) -> [String] {
+        var kinds: [String] = []
+        for op in record.step.ops {
+            kinds.append(op.kind)
+        }
+        return kinds
+    }
+
+    func countOf(_ kind: String, in kinds: [String]) -> Int {
+        var count: Int = 0
+        for each in kinds where each == kind {
+            count += 1
+        }
+        return count
+    }
+
+    /// (1) One backup: one step, the file in the Trash, the list without it.
+    func testOneBackupIsOneStepAndGoesToTheTrash() throws {
+        let zip: URL = try makeBackup(named: UndoDeleteBackupStepTests.firstName)
+        let model: WorkspaceModel = openModel()
+        model.requestDeleteBackup(try item(named: UndoDeleteBackupStepTests.firstName, in: model))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: zip.path))
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: trashFolder.appendingPathComponent(UndoDeleteBackupStepTests.firstName).path
+        ), "the backup is in the Trash, not deleted for good")
+        XCTAssertFalse(listed(UndoDeleteBackupStepTests.firstName, in: model))
+        let records: [UndoStepRecord] = try steps()
+        XCTAssertEqual(records.count, 1)
+        XCTAssertEqual(records.first?.step.action?.key, "deleteBackup")
+        XCTAssertNil(model.backupProblem)
+    }
+
+    /// (2) Undo puts it back byte for byte.
+    func testUndoPutsTheBackupBackByteForByte() throws {
+        let zip: URL = try makeBackup(named: UndoDeleteBackupStepTests.firstName)
+        let before: Data = try Data(contentsOf: zip)
+        let model: WorkspaceModel = openModel()
+        model.requestDeleteBackup(try item(named: UndoDeleteBackupStepTests.firstName, in: model))
+        XCTAssertEqual(journal.undoNewest(), .undone(seq: 1))
+        XCTAssertEqual(try Data(contentsOf: zip), before)
+    }
+
+    /// (3) Three backups: ONE step with three `trash` ops; Undo puts all back.
+    func testThreeBackupsAreOneStepOfThreeTrashOps() throws {
+        var zips: [URL] = []
+        var names: [String] = [UndoDeleteBackupStepTests.firstName, UndoDeleteBackupStepTests.secondName]
+        names.append(UndoDeleteBackupStepTests.thirdName)
+        for name in names {
+            zips.append(try makeBackup(named: name))
+        }
+        let model: WorkspaceModel = openModel()
+        var chosen: [BackupItem] = []
+        for name in names {
+            chosen.append(try item(named: name, in: model))
+        }
+        model.deleteBackups(chosen, following: [])
+        let records: [UndoStepRecord] = try steps()
+        XCTAssertEqual(records.count, 1, "one step for the whole delete")
+        XCTAssertEqual(countOf("trash", in: opKinds(of: try XCTUnwrap(records.first))), 3)
+        XCTAssertEqual(journal.undoNewest(), .undone(seq: 1))
+        for zip in zips {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: zip.path))
+        }
+    }
+
+    /// (4) One of three fails its trash call: the step holds the other two,
+    /// and the failure sentence names the one.
+    func testAFailedTrashCallLeavesItOutAndTheRestStillGo() throws {
+        var names: [String] = [UndoDeleteBackupStepTests.firstName, UndoDeleteBackupStepTests.secondName]
+        names.append(UndoDeleteBackupStepTests.thirdName)
+        for name in names {
+            _ = try makeBackup(named: name)
+        }
+        UndoTrashLocation.override = UndoOneFailingTrash(
+            fixture: UndoFixtureTrash(folder: trashFolder), failing: UndoDeleteBackupStepTests.secondName,
+            error: CocoaError(.fileWriteNoPermission)
+        )
+        let model: WorkspaceModel = openModel()
+        var chosen: [BackupItem] = []
+        for name in names {
+            chosen.append(try item(named: name, in: model))
+        }
+        let deletion: WorkspaceModel.BackupDeletion = model.deleteBackups(chosen, following: [])
+        XCTAssertEqual(deletion.deleted.count, 2)
+        XCTAssertEqual(deletion.failed.count, 1)
+        XCTAssertEqual(countOf("trash", in: opKinds(of: try XCTUnwrap(try steps().first))), 2)
+        XCTAssertTrue(model.backupProblem?.contains("1 backup could not be deleted") ?? false, model.backupProblem ?? "")
+    }
+
+    /// (5) A backup the open assistant conversation holds is refused at
+    /// once: nothing moved, no step.
+    func testABackupTheAssistantHoldsIsRefusedAtOnce() throws {
+        let held: URL = try makeBackup(named: "ICS3U_backup_2026-12-04_090000_assistant-section2.zip")
+        let model: WorkspaceModel = openModel()
+        AssistActivity.begin(folderPath: root.path, courseCode: "ICS3U", sectionNumber: 2)
+        defer { AssistActivity.end(folderPath: root.path, courseCode: "ICS3U", sectionNumber: 2) }
+        AssistActivity.holdBackups(folderPath: root.path, courseCode: "ICS3U", sectionNumber: 2) {
+            return [held]
+        }
+        model.requestDeleteBackup(try item(named: held.lastPathComponent, in: model))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: held.path))
+        XCTAssertNotNil(model.backupProblem)
+        XCTAssertEqual(try steps().count, 0)
+    }
+
+    /// (6) A drive with no Trash: the question in the contract's words;
+    /// Delete removes it for good with no step; Cancel leaves it.
+    func testADriveWithNoTrashAsksInTheFindersWords() throws {
+        let zip: URL = try makeBackup(named: UndoDeleteBackupStepTests.firstName)
+        UndoTrashLocation.override = UndoOneFailingTrash(
+            fixture: UndoFixtureTrash(folder: trashFolder), failing: UndoDeleteBackupStepTests.firstName,
+            error: CocoaError(.featureUnsupported)
+        )
+        let model: WorkspaceModel = openModel()
+        let backup: BackupItem = try item(named: UndoDeleteBackupStepTests.firstName, in: model)
+        model.requestDeleteBackup(backup)
+        XCTAssertEqual(model.backupDeleteForGoodRequest, backup)
+        XCTAssertNil(model.backupProblem, "the question, not a failure")
+        let words: [String: Any] = try UndoDeleteBackupStepTests.noTrashWords()
+        XCTAssertEqual(
+            BackupDeleteWording.noTrashTitle(fileName: UndoDeleteBackupStepTests.firstName),
+            (words["title"] as? String)?.replacingOccurrences(of: "{fileName}", with: UndoDeleteBackupStepTests.firstName)
+        )
+        XCTAssertEqual(BackupDeleteWording.noTrashMessage, words["message"] as? String)
+        XCTAssertEqual(BackupDeleteWording.noTrashDelete, words["delete"] as? String)
+        XCTAssertEqual(BackupDeleteWording.noTrashCancel, words["cancel"] as? String)
+
+        // Cancel leaves it.
+        model.backupDeleteForGoodRequest = nil
+        XCTAssertTrue(FileManager.default.fileExists(atPath: zip.path))
+
+        // Delete removes it for good, with no step.
+        model.deleteBackupForGood(backup)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: zip.path))
+        XCTAssertEqual(try steps().count, 0)
+        XCTAssertFalse(listed(UndoDeleteBackupStepTests.firstName, in: model))
+    }
+
+    /// (7) Any other failure (no permission): no question, today's failure.
+    func testAPermissionErrorAsksNothing() throws {
+        let zip: URL = try makeBackup(named: UndoDeleteBackupStepTests.firstName)
+        UndoTrashLocation.override = UndoOneFailingTrash(
+            fixture: UndoFixtureTrash(folder: trashFolder), failing: UndoDeleteBackupStepTests.firstName,
+            error: CocoaError(.fileWriteNoPermission)
+        )
+        let model: WorkspaceModel = openModel()
+        model.requestDeleteBackup(try item(named: UndoDeleteBackupStepTests.firstName, in: model))
+        XCTAssertNil(model.backupDeleteForGoodRequest)
+        XCTAssertTrue(model.backupProblem?.contains("1 backup could not be deleted") ?? false, model.backupProblem ?? "")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: zip.path))
+    }
+
+    /// (8) A small backup's pictures are held under the step's id, and the
+    /// sweep after keeps them.
+    func testASmallBackupsPicturesAreHeldAndSurviveTheSweep() async throws {
+        let name: String = "ICS3U_backup_2026-12-05_090000_menu-section1_shared-media.zip"
+        let zip: URL = try makeBackup(named: name)
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: root.appendingPathComponent("courses"))
+        let pictureBytes: Data = Data("a picture\n".utf8)
+        let checksum: String = UndoHash.sha256(of: pictureBytes)
+        let picture: URL = store.fileURL(forChecksum: checksum)
+        try FileManager.default.createDirectory(at: picture.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try pictureBytes.write(to: picture)
+        let list: SharedMediaList = SharedMediaList(
+            course: "ICS3U", backupName: name, writtenAt: Date(), host: "test",
+            media: [SharedMediaList.MediaFile(path: "Media/a.png", sha256: checksum, size: 10, modified: Date(), mode: 420)],
+            folders: []
+        )
+        try FileManager.default.createDirectory(at: store.listsURL, withIntermediateDirectories: true)
+        try list.encoded().write(to: store.listsURL.appendingPathComponent("backup-\(name).json"))
+        let model: WorkspaceModel = openModel()
+        model.requestDeleteBackup(try item(named: name, in: model))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: zip.path))
+        let record: UndoStepRecord = try XCTUnwrap(try steps().first)
+        XCTAssertEqual(countOf("storeHeld", in: opKinds(of: record)), 1, "the step holds its pictures")
+        let stepID: String = "\(try journal.computerID())-\(record.step.seq)"
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: store.listsURL.appendingPathComponent("undo-\(stepID).json").path
+        ))
+        _ = await SharedMediaSweeping.lastStarted?.value
+        XCTAssertTrue(FileManager.default.fileExists(atPath: picture.path), "the sweep kept the held picture")
+    }
+
+    /// (9) The trail line says the backup was moved to the Trash.
+    func testTheTrailLineSaysMovedToTheTrash() throws {
+        let one: WorkspaceModel.BackupDeletion = WorkspaceModel.BackupDeletion(
+            deleted: [BackupItem(courseCode: "ICS3U", backedUpAt: Date(), fileURL: URL(fileURLWithPath: "/tmp/ICS3U 2026-12-01.zip"), maker: .teacher)],
+            keptForTheAssistant: [], failed: []
+        )
+        XCTAssertEqual(
+            WorkspaceModel.trailLine(for: one),
+            "moved 1 backup of ICS3U to the Trash: ICS3U 2026-12-01.zip"
+        )
+        let forGood: WorkspaceModel.BackupDeletion = WorkspaceModel.BackupDeletion(
+            deleted: [BackupItem(courseCode: "ICS3U", backedUpAt: Date(), fileURL: URL(fileURLWithPath: "/tmp/ICS3U 2026-12-01.zip"), maker: .teacher)],
+            keptForTheAssistant: [], failed: [], deletedForGood: true
+        )
+        XCTAssertEqual(
+            WorkspaceModel.trailLine(for: forGood),
+            "deleted 1 backup of ICS3U: ICS3U 2026-12-01.zip"
+        )
+    }
+
+    /// The no-Trash question's words, from the contract.
+    static func noTrashWords() throws -> [String: Any] {
+        let url: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("contracts/course-management.json")
+        let object: Any = try JSONSerialization.jsonObject(with: try Data(contentsOf: url))
+        let top: [String: Any] = try XCTUnwrap(object as? [String: Any])
+        let delete: [String: Any] = try XCTUnwrap(top["deleteBackup"] as? [String: Any])
+        return try XCTUnwrap(delete["noTrashQuestion"] as? [String: Any])
+    }
+}
+
+/// The fixture Trash, failing one named file with a given error.
+nonisolated struct UndoOneFailingTrash: UndoTrashing {
+
+    // MARK: - Stored properties
+
+    let fixture: UndoFixtureTrash
+
+    let failing: String
+
+    let error: CocoaError
+
+    // MARK: - Functions
+
+    func moveToTrash(_ url: URL) throws -> URL {
+        if url.lastPathComponent == failing {
+            throw error
+        }
+        return try fixture.moveToTrash(url)
+    }
+}

@@ -526,6 +526,10 @@ class WorkspaceModel {
     /// The backup a delete confirmation is being shown for, if any.
     var backupDeleteRequest: BackupItem?
 
+    /// The backup on a drive with no Trash that the teacher is being asked
+    /// about deleting for good (#899 U5b, round 6 Q2); nil otherwise.
+    var backupDeleteForGoodRequest: BackupItem?
+
     /// The staging folders of another computer's unfinished restores this
     /// window has already told the teacher about (#909, the implementation
     /// review's I2), so each is said once per opening and not at every
@@ -3564,6 +3568,10 @@ class WorkspaceModel {
         deleteBackups([item])
     }
 
+    func deleteBackupForGood(_ item: BackupItem) {
+        deleteBackups([item])
+    }
+
     /// What deleting several backups did.
     struct BackupDeletion {
 
@@ -3588,6 +3596,10 @@ class WorkspaceModel {
         /// comparable path: the key its `assist` lease records, or "" when it
         /// names none (#783), so the sentence can name the assistant.
         var sessionAssistants: [String: String] = [:]
+
+        /// True for the delete a drive with no Trash asked about (#899
+        /// U5b): the backup is gone for good, with no Undo step.
+        var deletedForGood: Bool = false
     }
 
     /// Deletes several backups for good, each permanently, as the single
