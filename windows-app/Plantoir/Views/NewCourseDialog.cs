@@ -1542,9 +1542,10 @@ public sealed class NewCourseDialog : ContentDialog
             ShowValidation(preparationProblem);
             return;
         }
-        // The code it was made under: "ICS3U 2" when another window was
-        // making ICS3U (#899 night-5), never the field typed.
-        CreatedCourseCode = _creator.CourseCode;
+        // The code it landed under: "ICS3U 2" when another window was
+        // making ICS3U (#899 night-5), never the field typed; null after a
+        // failed or stopped run, so no course is selected (#899 Win-6).
+        CreatedCourseCode = _creator.LandedCourseCode;
         FinishProgress();
     }
 

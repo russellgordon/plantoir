@@ -24,7 +24,7 @@ public sealed class NewCourseCreator
     public string CourseCode => _courseCode;
 
     /// <summary>The code the course landed under, or null when no course landed (a failed, stopped or refused run): the course the wizard selects (#899 Win-6 review LOW).</summary>
-    public string? LandedCourseCode => _courseCode;
+    public string? LandedCourseCode { get; private set; }
 
     private string _courseCode = "";
     private long _respondedVersion = -1;
@@ -68,6 +68,7 @@ public sealed class NewCourseCreator
     public async Task CreateCourse(JObject configuration, string workspacePath)
     {
         PreparationProblem = null;
+        LandedCourseCode = null;
         if (configuration["course_code"]?.ToString() is not { Length: > 0 } storedCode)
         {
             PreparationProblem = "The course needs a code.";
@@ -194,6 +195,7 @@ public sealed class NewCourseCreator
             try
             {
                 Land(staged, _courseCode, coursesDirectory, "newCourse", Undo, UndoDoorOfATest);
+                LandedCourseCode = _courseCode;
                 ActivityTrail.Note(ActivityTrail.Event.CourseCreated, line);
             }
             catch (Exception error)
