@@ -799,17 +799,16 @@ internal static class NamedGapLedger
         // not the list, not the add-ons" are met by the Windows pass, so
         // none is held.
         Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4d,
-             "repairSiteHealth", "renameCourse", "renameCourseWithASchedule"),
-        // U4d-10a: one press of a
-        // Site Health repair is one course step of the Media folder made and
-        // a new front page; its traces (action-265 to action-270) hold trees,
-        // so they are held the same way. U4d-6y: Rename Course is one course
+             "renameCourse", "renameCourseWithASchedule"),
+        // U4d-10a: one press of a Site Health repair, one course step of the
+        // Media folder made and a new front page. Converted on Windows by
+        // Win-22 (#899): its step and its traces (action-265 to action-270)
+        // are made by the Windows repair, so neither is held. U4d-6y: Rename Course is one course
         // step of the course folder's move and course_code, with a schedule
         // also that publish turned off (externals); its traces (action-271
         // to action-282) hold a folder move and members, so they are held;
         // positional, re-checked after each make_undo_traces.py.
         Owed(UndoActionTraces, 899, V200, Reason899U4d,
-             "action-265", "action-266", "action-267", "action-268", "action-269", "action-270",
              "action-271", "action-272", "action-273", "action-274", "action-275", "action-276",
              "action-277", "action-278", "action-279", "action-280", "action-281", "action-282"),
         // Every trace of a step this replay does not make yet (New Course's,

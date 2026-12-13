@@ -38,7 +38,7 @@ internal static class WindowsActionsOnTheMacFixture
         "makeRoomForClasses", "duplicateClass", "duplicateAsTheNextClass", "setSchoolYear", "saveCourseSettings",
         "addFolder", "renameFolder", "renameFolderPerSection",
         "newCourse", "installExampleCourse", "copyAPage", "addSection", "renameUnitWord",
-        "preview", "previewDatedAndQuoted", "addFigureAddOns",
+        "preview", "previewDatedAndQuoted", "addFigureAddOns", "repairSiteHealth",
     ];
 
     /// <summary>The example course's code in the recorded step, and the claim its staged folder is laid under (#899 Win-12).</summary>
@@ -543,6 +543,23 @@ internal static class WindowsActionsOnTheMacFixture
                 workspace.UndoList, workspace.UndoDoorOfATest);
             var said = new List<string>();
             foreach (var result in results) said.Add(result.AddOn.Id + " " + result.Outcome.ContractName);
+            return string.Join(", ", said);
+        }
+        // One press of the Site Health sheet's repair, the Media folder and
+        // section 1's front page both missing, as the mac's
+        // recordTheSiteHealthActions pressed it (#899 Win-22).
+        if (stepName == "repairSiteHealth")
+        {
+            string folder = Path.Combine(workspace.FolderPath, "courses", Course);
+            var course = new Course(Course, folder, CourseConfiguration.Load(Path.Combine(folder, "course_config.json")));
+            var findings = new[]
+            {
+                new SiteHealthFinding("mediaFolderMissing", "", "", true, Course, 1),
+                new SiteHealthFinding("sectionIndexMissing", "", "", true, Course, 1),
+            };
+            var said = new List<string>();
+            foreach (var (_, result) in SiteHealthRepair.Repair(findings, course, workspace.UndoList, workspace.UndoDoorOfATest))
+                said.Add(result.ToString());
             return string.Join(", ", said);
         }
         // A preview's report lands as one step (#899 Win-18): the report the

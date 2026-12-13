@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Plantoir.Core.Scripting;
 using Plantoir.Core.Undo;
 
@@ -241,7 +242,14 @@ public static class SiteHealthRepair
     /// </summary>
     public static Outcome? OutcomeOfRepairing(
         IReadOnlyList<SiteHealthFinding> findings, Course course,
-        Occasion occasion = Occasion.Building)
+        Occasion occasion = Occasion.Building) =>
+        OutcomeOfRepairing(findings, course, occasion, null, null);
+
+    /// <param name="undo">The list, mode and trail: this process's by default, a test's own in a test.</param>
+    /// <param name="door">A test's door over <paramref name="undo"/>; the list's own by default.</param>
+    internal static Outcome? OutcomeOfRepairing(
+        IReadOnlyList<SiteHealthFinding> findings, Course course,
+        Occasion occasion, UndoForThisProcess? undo, UndoDoor? door)
     {
         // Never on a course kept for reference (#241): the button is not
         // drawn there, and this is what any other caller meets.
@@ -249,7 +257,7 @@ public static class SiteHealthRepair
         var wanted = Repairable(findings);
         if (wanted.Count == 0) return null;
 
-        var results = Repair(wanted, course);
+        var results = Repair(wanted, course, undo, door);
 
         // Named once each, however many findings produced them: two sections
         // both missing a front page are two repairs and one sentence, and
@@ -326,20 +334,6 @@ public static class SiteHealthRepair
             : new Outcome(putBack, NotOnTheSiteYet, true);
     }
 
-    /// <param name="undo">The list, mode and trail: this process's by default, a test's own in a test.</param>
-    /// <param name="door">A test's door over <paramref name="undo"/>; the list's own by default.</param>
-    internal static Outcome? OutcomeOfRepairing(
-        IReadOnlyList<SiteHealthFinding> findings, Course course,
-        Occasion occasion, UndoForThisProcess? undo, UndoDoor? door) =>
-        OutcomeOfRepairing(findings, course, occasion);
-
-    /// <summary>A test's seam (#899 Win-22): called once a press has decided every finding, before its step is made.</summary>
-    [ThreadStatic] internal static Action? AfterThePressHasDecided;
-
-    internal static IReadOnlyList<(SiteHealthFinding Finding, Result Result)> Repair(
-        IReadOnlyList<SiteHealthFinding> findings, Course course, UndoForThisProcess? undo, UndoDoor? door) =>
-        Repair(findings, course);
-
     private static void AddOnce(string item, List<string> list)
     {
         if (!list.Contains(item)) list.Add(item);
@@ -351,6 +345,16 @@ public static class SiteHealthRepair
     /// <para><b>Never overwrites.</b> Every repair checks first, so pressing the
     /// button twice — or pressing it after fixing the problem in Obsidian —
     /// changes nothing.</para>
+    ///
+    /// <para><b>One press is one Undo step</b> (#899 Win-22, the mac's
+    /// U4d-10a): each finding is decided first, reading only, in the order
+    /// given and against what this press has already planned; then ONE step
+    /// (<c>repairSiteHealth</c>, made by the sheet, holding the course) makes
+    /// every repair, or none of them. A press that repairs nothing makes no
+    /// step. A step that cannot be made writes nothing, and every repair it
+    /// planned is <see cref="Result.Failed"/>, so the sheet says so in
+    /// today's words. The repaired trail lines come after the step, only for
+    /// what landed.</para>
     /// </summary>
     /// <remarks>
     /// One entry per FINDING, not per check name. Two sections each missing a
@@ -365,50 +369,37 @@ public static class SiteHealthRepair
     /// whose cases <c>SiteHealthContractTests</c> runs.
     /// </remarks>
     public static IReadOnlyList<(SiteHealthFinding Finding, Result Result)> Repair(
-        IReadOnlyList<SiteHealthFinding> findings, Course course)
+        IReadOnlyList<SiteHealthFinding> findings, Course course) =>
+        Repair(findings, course, null, null);
+
+    /// <param name="undo">The list, mode and trail: this process's by default, a test's own in a test.</param>
+    /// <param name="door">A test's door over <paramref name="undo"/>; the list's own by default.</param>
+    internal static IReadOnlyList<(SiteHealthFinding Finding, Result Result)> Repair(
+        IReadOnlyList<SiteHealthFinding> findings, Course course, UndoForThisProcess? undo, UndoDoor? door)
     {
-        var results = new List<(SiteHealthFinding, Result)>();
+        var press = new Press(course);
+        var decided = new List<(SiteHealthFinding Finding, Result Result, Planned? Planned)>();
         foreach (var finding in findings)
         {
             if (!CanRepair(finding)) continue;
             if (finding.Name == "mediaFolderMissing")
-                results.Add((finding, RestoreMedia(course)));
+                decided.Add(DecideMedia(finding, press));
             else if (finding.Name == "sectionIndexMissing")
-                results.Add((finding, RestoreIndex(finding.Section, course)));
+                decided.Add(DecideIndex(finding, press));
         }
-        return results;
+        return MakeThePress(decided, press, undo, door);
     }
 
     /// <summary>
     /// An empty <c>Media</c> folder beside the course, which is exactly what a
-    /// new course gets.
+    /// new course gets. One repair as one step.
     /// </summary>
-    public static Result RestoreMedia(Course course)
-    {
-        string path = Path.Combine(course.DirectoryPath, "Media");
-        try
-        {
-            // A FILE where the folder belongs is not "already fine": the build
-            // is looking for a directory, and a file there is a problem the
-            // teacher has to resolve themselves.
-            if (Directory.Exists(path)) return Result.AlreadyFine;
-            if (File.Exists(path)) return Result.Failed;
-            Directory.CreateDirectory(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            return Result.Failed;
-        }
-        // Not the course+section overload — Media belongs to the whole course,
-        // and stamping a section number into the line would name a section the
-        // finding may not even be about.
-        ActivityTrail.Note(ActivityTrail.Event.FolderProblemRepaired,
-                           course.Code + " · put the Media folder back");
-        return Result.Restored;
-    }
+    public static Result RestoreMedia(Course course) =>
+        Repair(new[] { new SiteHealthFinding("mediaFolderMissing", "", "", true, course.Code, 0) }, course)[0].Result;
 
     /// <summary>
-    /// A section's front page, carrying a title and nothing else.
+    /// A section's front page, carrying a title and nothing else. One repair
+    /// as one step.
     ///
     /// <para>Deliberately almost empty: this is the page a teacher will write,
     /// and inventing content for it would be putting words in their mouth. What
@@ -417,22 +408,67 @@ public static class SiteHealthRepair
     /// <c>pageVisibility.readingCases</c> — so the bare page restores the
     /// FEATURE rather than merely satisfying the check.</para>
     /// </summary>
-    public static Result RestoreIndex(int sectionNumber, Course course)
+    public static Result RestoreIndex(int sectionNumber, Course course) =>
+        Repair(new[] { new SiteHealthFinding("sectionIndexMissing", "", "", true, course.Code, sectionNumber) }, course)[0].Result;
+
+    /// <summary>A test's seam (#899 Win-22): called once a press has decided every finding and planned something, before its step is made.</summary>
+    [ThreadStatic] internal static Action? AfterThePressHasDecided;
+
+    /// <summary><c>undo-action-steps.json</c> → <c>repairSiteHealth</c>'s action key.</summary>
+    internal const string RepairSiteHealthActionKey = "repairSiteHealth";
+
+    /// <summary>What one press has planned so far: Media, and each section whose front page it puts back.</summary>
+    private sealed class Press(Course course)
     {
+        internal Course Course { get; } = course;
+        internal bool MediaPlanned { get; set; }
+        internal HashSet<int> FrontPagesPlanned { get; } = [];
+    }
+
+    /// <summary>One repair planned: Media, a front page in its folder, or a front page in a new section folder.</summary>
+    private sealed record Planned(PlannedKind Kind, int Section);
+
+    private enum PlannedKind { Media, FrontPage, SectionFolder }
+
+    private static (SiteHealthFinding, Result, Planned?) DecideMedia(SiteHealthFinding finding, Press press)
+    {
+        string path = Path.Combine(press.Course.DirectoryPath, "Media");
+        try
+        {
+            // A FILE where the folder belongs is not "already fine": the build
+            // is looking for a directory, and a file there is a problem the
+            // teacher has to resolve themselves.
+            if (press.MediaPlanned || Directory.Exists(path)) return (finding, Result.AlreadyFine, null);
+            if (File.Exists(path)) return (finding, Result.Failed, null);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return (finding, Result.Failed, null);
+        }
+        press.MediaPlanned = true;
+        return (finding, Result.Restored, new Planned(PlannedKind.Media, 0));
+    }
+
+    private static (SiteHealthFinding, Result, Planned?) DecideIndex(SiteHealthFinding finding, Press press)
+    {
+        int sectionNumber = finding.Section;
+        Course course = press.Course;
         // A finding's section number is parsed from the build's output and
         // falls back to 0 when it is missing or the wrong type. Creating a
         // `section0` folder because a line was malformed would be inventing
         // structure the course does not have.
-        if (!course.Configuration.SectionNumbers.Contains(sectionNumber)) return Result.Failed;
+        if (!course.Configuration.SectionNumbers.Contains(sectionNumber)) return (finding, Result.Failed, null);
+        if (press.FrontPagesPlanned.Contains(sectionNumber)) return (finding, Result.AlreadyFine, null);
 
         string sectionDirectory = course.SectionDirectory(sectionNumber);
         string index = Path.Combine(sectionDirectory, "index.md");
+        PlannedKind kind;
         try
         {
             // A FOLDER named index.md is not "already fine": the section still
             // has no front page, so the build still produces no site and the
             // publish still refuses. File.Exists answers false for a directory,
-            // so without this check the write below would fail and the teacher
+            // so without this check the write would fail and the teacher
             // would be sent to check whether their disk is read-only, which is
             // not the problem. (The mac's bare fileExists answered TRUE and
             // reported it as already put right — the worse answer; fixed there
@@ -448,23 +484,120 @@ public static class SiteHealthRepair
                 ActivityTrail.Note(ActivityTrail.Event.FolderProblemNotRepaired,
                                    "found a folder called index.md where the front page belongs, " +
                                    "and left it alone", course.Code, sectionNumber);
-                return Result.Refused;
+                return (finding, Result.Refused, null);
             }
-            if (File.Exists(index)) return Result.AlreadyFine;
-            Directory.CreateDirectory(sectionDirectory);
-            // The course's own name, matching the mac character for character:
-            // the same button on the two platforms must not write differently
-            // titled pages into a teacher's vault. Quoted by #580's rule when
-            // YAML would misread it plain (#586): "Physics: Mechanics" put
-            // back unquoted is a front page the build still cannot read.
-            File.WriteAllText(index, $"---\ntitle: {FolderScaffold.FrontmatterTitle(course.Configuration.CourseName)}\n---\n");
+            if (File.Exists(index)) return (finding, Result.AlreadyFine, null);
+            // A FILE where the section folder belongs: the folder cannot be
+            // made (today's CreateDirectory threw, and that was a failure).
+            if (File.Exists(sectionDirectory)) return (finding, Result.Failed, null);
+            kind = Directory.Exists(sectionDirectory) ? PlannedKind.FrontPage : PlannedKind.SectionFolder;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            return Result.Failed;
+            return (finding, Result.Failed, null);
         }
-        ActivityTrail.Note(ActivityTrail.Event.FolderProblemRepaired,
-                           "put the front page back", course.Code, sectionNumber);
-        return Result.Restored;
+        press.FrontPagesPlanned.Add(sectionNumber);
+        return (finding, Result.Restored, new Planned(kind, sectionNumber));
+    }
+
+    /// <summary>
+    /// The front page's bytes: the course's own name, matching the mac
+    /// character for character, UTF-8 with no BOM (the bytes the page was
+    /// written with before #899 Win-22). The same button on the two platforms must
+    /// not write differently titled pages into a teacher's vault. Quoted by
+    /// #580's rule when YAML would misread it plain (#586): "Physics:
+    /// Mechanics" put back unquoted is a front page the build still cannot read.
+    /// </summary>
+    private static byte[] FrontPageBytes(Course course) =>
+        new UTF8Encoding(false).GetBytes($"---\ntitle: {FolderScaffold.FrontmatterTitle(course.Configuration.CourseName)}\n---\n");
+
+    /// <summary>Plans every decided repair as ONE step, makes it, then writes the repaired lines for what landed.</summary>
+    private static IReadOnlyList<(SiteHealthFinding Finding, Result Result)> MakeThePress(
+        List<(SiteHealthFinding Finding, Result Result, Planned? Planned)> decided, Press press,
+        UndoForThisProcess? undo, UndoDoor? door)
+    {
+        var plannedRepairs = new List<Planned>();
+        foreach (var (_, _, planned) in decided)
+        {
+            if (planned is not null) plannedRepairs.Add(planned);
+        }
+
+        bool landed = false;
+        if (plannedRepairs.Count > 0)
+        {
+            Course course = press.Course;
+            // The section is the front page's only when that is the press's
+            // only repair; Media belongs to the whole course.
+            long? section = plannedRepairs.Count == 1 && plannedRepairs[0].Kind != PlannedKind.Media
+                ? plannedRepairs[0].Section
+                : null;
+            AfterThePressHasDecided?.Invoke();
+            try
+            {
+                var step = new UndoActionStep(new UndoStepMaker("sheet", RepairSiteHealthActionKey),
+                    HowITeachSettingsRow.WorkingFolderOf(course.DirectoryPath), course.Code,
+                    section: section, holds: "course", undo: undo, door: door);
+                byte[] frontPage = FrontPageBytes(course);
+                foreach (Planned planned in plannedRepairs)
+                {
+                    if (planned.Kind == PlannedKind.Media)
+                    {
+                        step.MakeTree(Path.Combine(course.DirectoryPath, "Media"), new List<string>(), new Dictionary<string, byte[]>());
+                    }
+                    else if (planned.Kind == PlannedKind.FrontPage)
+                    {
+                        step.WriteNewFile(Path.Combine(course.SectionDirectory(planned.Section), "index.md"), frontPage);
+                    }
+                    else
+                    {
+                        step.MakeTree(course.SectionDirectory(planned.Section), new List<string>(),
+                            new Dictionary<string, byte[]> { ["index.md"] = frontPage });
+                    }
+                }
+                step.Make();
+                landed = true;
+            }
+            catch (UndoStepStoppedByATestException)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                // Refused, stopped part way or not finished: nothing of the
+                // press landed, and every repair it planned reads as failed,
+                // which the sheet tells the teacher in today's words.
+                landed = false;
+            }
+        }
+
+        var results = new List<(SiteHealthFinding Finding, Result Result)>();
+        foreach (var (finding, result, planned) in decided)
+        {
+            if (planned is null)
+            {
+                results.Add((finding, result));
+                continue;
+            }
+            if (!landed)
+            {
+                results.Add((finding, Result.Failed));
+                continue;
+            }
+            if (planned.Kind == PlannedKind.Media)
+            {
+                // Not the course+section overload — Media belongs to the whole
+                // course, and stamping a section number into the line would
+                // name a section the finding may not even be about.
+                ActivityTrail.Note(ActivityTrail.Event.FolderProblemRepaired,
+                                   press.Course.Code + " · put the Media folder back");
+            }
+            else
+            {
+                ActivityTrail.Note(ActivityTrail.Event.FolderProblemRepaired,
+                                   "put the front page back", press.Course.Code, planned.Section);
+            }
+            results.Add((finding, Result.Restored));
+        }
+        return results;
     }
 }
