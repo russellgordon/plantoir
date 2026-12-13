@@ -74,7 +74,12 @@ public sealed class LinksChecklistSavingACopyUiTests : IDisposable
 
         var wheel = app.FindOrNull("linksChecklistSavingACopy", Patience);
         Assert.True(wheel is not null, "no wheel turned beside Publish while the copy was saved");
-        Assert.Equal(WheelWords, wheel!.Name);
+        // WinUI's own ProgressRing peer puts its status before the given name while the ring
+        // turns ("Busy Saving a copy", measured in VM B), as for the Rename wheel (19b3):
+        // the contract's words are the name's end.
+        string name = wheel!.Name;
+        Assert.True(name == WheelWords || name.EndsWith(" " + WheelWords, StringComparison.Ordinal),
+                    $"the wheel is named \"{name}\", not the contract's \"{WheelWords}\"");
         Assert.False(EnabledOrFalse(app.FindOrNull("linksChecklistPublish")), "Publish was not greyed while the copy was saved");
         Assert.False(EnabledOrFalse(app.FindOrNull("linksChecklistNotNow")), "Not Now was not greyed while the copy was saved");
 
