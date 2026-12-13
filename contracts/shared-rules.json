@@ -701,10 +701,10 @@
         "why": "Added with #785. A restore that could not put every picture back must never read as a plain success, and the trail is where a report next week finds out which restore it was. The #785 plan review (amendment 5) moved the file names OFF the trail: a picture's name can carry a student's, and problem reports hand the trail over. No appliesOn."
       },
       {
-        "carries": "the course, and every picture or folder inside Media a restore on Windows renamed because Windows does not allow its name, each as its old name and its new one",
+        "carries": "the course and how many pictures or folders inside Media a restore on Windows renamed because Windows does not allow their names - a count, never which",
         "event": "pictures renamed for Windows",
-        "line": "{course} · renamed pictures whose names Windows does not allow while restoring {course} — “{old}” is now “{new}”[, “{old}” is now “{new}”…]; the pages that show them were changed to match",
-        "why": "#912 night-4w. A backup made on a Mac can hold a picture whose name Windows does not allow (a colon, a question mark, a reserved name such as con.png); the restore renames it silently and changes every link to it in the same restore (course-management.json → backups.picturesWindowsDoesNotAllow), so the trail is the one place that says why a picture's name changed. One line per restore that renamed, every renamed picture listed. Russell's words, 2026-12-12 (pm round 5, Q-N3), letter for letter.",
+        "line": "{course} · renamed {n} pictures whose names Windows does not allow while restoring {course}; the pages that show them were changed to match | {course} · renamed 1 picture whose name Windows does not allow while restoring {course}; the pages that show it were changed to match",
+        "why": "#912 night-4w. A backup made on a Mac can hold a picture whose name Windows does not allow (a colon, a question mark, a reserved name such as con.png); the restore renames it silently and changes every link to it in the same restore (course-management.json → backups.picturesWindowsDoesNotAllow), so the trail is the one place that says why a picture's name changed. One line per restore that renamed, giving how many (every renamed picture or folder inside Media counts). Names are kept off the record: a picture can be named after a student, and the record goes with problem reports (Russell, 2026-12-12 pm round 7 Q5, letter for letter; \"show it\" for one picture completes his ellipsis), as the #785 plan review's amendment 5 did for the backup Media not found line.",
         "appliesOn": [
           "windows"
         ],

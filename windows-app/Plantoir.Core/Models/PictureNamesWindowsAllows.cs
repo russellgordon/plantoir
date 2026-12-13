@@ -241,23 +241,23 @@ public sealed class PictureNamesWindowsAllows
     }
 
     /// <summary>
-    /// The activity record line, Russell's words (pm round 5, Q-N3), every renamed
-    /// picture listed: "renamed pictures whose names Windows does not allow while
-    /// restoring ICS3U — “graph: unit 2.png” is now “graph- unit 2.png”; the pages
-    /// that show them were changed to match".
+    /// The activity record line, Russell's words (round 7 Q5): a count, never a name,
+    /// since a picture can be named after a student and the record goes with problem
+    /// reports. "renamed 2 pictures whose names Windows does not allow while restoring
+    /// ICS3U; the pages that show them were changed to match"; for one, "renamed 1
+    /// picture whose name Windows does not allow while restoring ICS3U; the pages that
+    /// show it were changed to match". Every renamed part counts, a folder inside Media
+    /// included.
     /// </summary>
     public string RenamedLine(string courseCode)
     {
-        StringBuilder listed = new();
-        foreach (var (oldName, newName, _) in _renames)
+        int renamedCount = _renames.Count;
+        if (renamedCount == 1)
         {
-            if (listed.Length > 0)
-            {
-                listed.Append(", ");
-            }
-            listed.Append('“').Append(oldName).Append("” is now “").Append(newName).Append('”');
+            return "renamed 1 picture whose name Windows does not allow while restoring " + courseCode
+                + "; the pages that show it were changed to match";
         }
-        return "renamed pictures whose names Windows does not allow while restoring " + courseCode
-            + " — " + listed + "; the pages that show them were changed to match";
+        return "renamed " + renamedCount + " pictures whose names Windows does not allow while restoring "
+            + courseCode + "; the pages that show them were changed to match";
     }
 }

@@ -951,7 +951,7 @@ public static class ActivityTrail
         /// <summary>
         /// A restore on Windows renamed pictures (or folders inside Media) whose names
         /// Windows does not allow, and changed the pages that show them (#912
-        /// night-4w; Russell's words, 2026-12-12 pm round 5, Q-N3). Windows only.
+        /// night-4w; count only, never a name: Russell, 2026-12-12 pm round 7 Q5). Windows only.
         /// <see cref="Plantoir.Core.Models.PictureNamesWindowsAllows.RenamedLine"/>.
         /// </summary>
         PicturesRenamedForWindows,
