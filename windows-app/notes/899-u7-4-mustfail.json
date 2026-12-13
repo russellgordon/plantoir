@@ -174,5 +174,60 @@
   ],
   "mustFail": "testWhatIsHeldForASectionGoesAtOnceWhileUndoIsNotLive",
   "why": "Remove Section's call of the seam dropped: its left-out zip kept while Undo is not live"
+ },
+ {
+  "row": 17,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "                if theListWasBusy(error) {\n                    // Nothing moved, as when the list was busy before u7-4",
+  "replace": "                if theListWasBusy(error) && false {\n                    // Nothing moved, as when the list was busy before u7-4",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testABusyListLeavesTheCourseAsItWasInTheOldSentence",
+  "why": "a busy list shows Cocoa's 'couldn't be saved' for a whole course again"
+ },
+ {
+  "row": 18,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "                if theListWasBusy(error) {\n                    throw Problem.sectionLeftAsItWas(sectionNumber, RestoreSwap.listBusyReason)",
+  "replace": "                if theListWasBusy(error) && false {\n                    throw Problem.sectionLeftAsItWas(sectionNumber, RestoreSwap.listBusyReason)",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testABusyListLeavesTheSectionAsItWasInTheOldSentence",
+  "why": "a busy list shows Cocoa's 'couldn't be saved' for a section again"
+ },
+ {
+  "row": 19,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "                WholeCourseRestore.noteDidNotGoAhead(.aMoveFailed, courseCode: courseCode, backupFileName: archiveName)",
+  "replace": "                WholeCourseRestore.noteDidNotGoAhead(.otherProblem, courseCode: courseCode, backupFileName: archiveName)",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testABusyListLeavesTheCourseAsItWasInTheOldSentence",
+  "why": "the busy list's trail line not the old path's"
+ },
+ {
+  "row": 20,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "            try RestoreSwap.writeRecord(record, in: staging, hooks: RestoreSwap.Hooks.real)",
+  "replace": "            _ = record",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testAKilledUnpackIsSweptAndALiveOneIsNot",
+  "why": "no record in the staging: the settle cannot tell a killed unpack from a live one"
+ },
+ {
+  "row": 21,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "        let staging: URL = RestoreSwap.restoringFolder(coursesDirectoryURL)\n            .appendingPathComponent(UUID().uuidString, isDirectory: true)",
+  "replace": "        let staging: URL = coursesDirectoryURL\n            .appendingPathComponent(\".\\(courseCode).plantoir-restore-\" + UUID().uuidString, isDirectory: true)",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testASectionsUnpackIsStagedWhereItIsSwept",
+  "why": "staged back beside the courses, where nothing sweeps"
  }
 ]

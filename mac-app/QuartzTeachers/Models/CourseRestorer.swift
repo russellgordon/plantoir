@@ -271,9 +271,14 @@ enum CourseRestorer {
             if fileManager.fileExists(atPath: sectionURL.path) {
                 throw Problem.sectionAlreadyPresent(item.courseCode, sectionNumber)
             }
-            let staging: URL = try stagingBeside(coursesDirectoryURL, courseCode: item.courseCode)
-            defer { try? fileManager.removeItem(at: staging) }
-            let payload: URL = try unpack(item.fileURL, named: "section\(sectionNumber)", into: staging)
+            let staging: URL = try stagingWhereItIsSwept(
+                coursesDirectoryURL, courseCode: item.courseCode, archiveName: item.fileURL.lastPathComponent
+            )
+            defer { RestoreSwap.removeStaging(staging) }
+            let payload: URL = try unpack(
+                item.fileURL, named: "section\(sectionNumber)", into: staging.appendingPathComponent(RestoreSwap.unpackName)
+            )
+            whileStaged?(staging)
 
             let step: JournaledStep = JournaledStep(course: course, section: sectionNumber, maker: maker, holds: "course")
             try step.takeInTree(
@@ -294,7 +299,14 @@ enum CourseRestorer {
                 putTheSectionBack, at: course.configFileURL, into: step
             )
             try planTheArchivesMove(item.fileURL, to: heldZipURL, into: step)
-            try step.make()
+            do {
+                try step.make()
+            } catch {
+                if theListWasBusy(error) {
+                    throw Problem.sectionLeftAsItWas(sectionNumber, RestoreSwap.listBusyReason)
+                }
+                throw error
+            }
             leaveNoHeldArchiveWithoutAList(step, heldZipURL: heldZipURL)
             course.configuration.finishRecord(plannedSettings, putTheSectionBack)
             discardBuiltSite(
@@ -327,10 +339,12 @@ enum CourseRestorer {
         // wrote them before u7-4, the unpacker's own words included.
         var unpackerSaid: String? = nil
         do {
-            let staging: URL = try stagingBeside(coursesDirectoryURL, courseCode: item.courseCode)
-            defer { try? fileManager.removeItem(at: staging) }
+            let staging: URL = try stagingWhereItIsSwept(
+                coursesDirectoryURL, courseCode: item.courseCode, archiveName: archiveName
+            )
+            defer { RestoreSwap.removeStaging(staging) }
             let payload: URL = try unpack(
-                item.fileURL, named: item.courseCode, into: staging,
+                item.fileURL, named: item.courseCode, into: staging.appendingPathComponent(RestoreSwap.unpackName),
                 whenTheUnpackerFails: { (said: String) in
                     unpackerSaid = said
                 }
@@ -345,6 +359,7 @@ enum CourseRestorer {
             if (try? CourseConfiguration(contentsOf: payload.appendingPathComponent("course_config.json"))) == nil {
                 throw Problem.backupSettingsUnreadable(item.courseCode)
             }
+            whileStaged?(staging)
 
             let step: JournaledStep = JournaledStep(
                 courseCode: item.courseCode, courseDirectory: courseURL, section: nil, maker: maker, holds: "course"
@@ -370,6 +385,11 @@ enum CourseRestorer {
                 try step.make()
             } catch {
                 shelfLock.release()
+                if theListWasBusy(error) {
+                    // Nothing moved, as when the list was busy before u7-4
+                    // (`UndoRestoreSetAside.TheListIsBusy`): the old sentence.
+                    throw Problem.courseLeftAsItWas(item.courseCode, RestoreSwap.listBusyReason, newcomersKeptAt: nil)
+                }
                 throw error
             }
             shelfLock.release()
@@ -399,6 +419,12 @@ enum CourseRestorer {
                 WholeCourseRestore.noteDidNotGoAhead(.ranOutOfSpace, courseCode: courseCode, backupFileName: archiveName)
                 return
             }
+            if case .courseLeftAsItWas = problem {
+                // The line the old path wrote for a busy list (`RestoreSwap`'s
+                // `TheListIsBusy` as `Failure.leftAsItWas`): no new phrase.
+                WholeCourseRestore.noteDidNotGoAhead(.aMoveFailed, courseCode: courseCode, backupFileName: archiveName)
+                return
+            }
             if case .backupWillNotUnpack = problem, let unpackerSaid {
                 WholeCourseRestore.noteDidNotGoAhead(
                     .unreadable, courseCode: courseCode, backupFileName: archiveName, detail: unpackerSaid
@@ -418,13 +444,48 @@ enum CourseRestorer {
         }
     }
 
-    /// A hidden folder beside the courses for one unpack (#899 u7-4), on
-    /// the courses' own volume, so the step's take-in is one rename.
-    private static func stagingBeside(_ coursesDirectoryURL: URL, courseCode: String) throws -> URL {
-        let staging: URL = coursesDirectoryURL.appendingPathComponent(
-            ".\(courseCode).plantoir-restore-\(UUID().uuidString)", isDirectory: true
+    /// Whether a live step's `make()` was refused because the list is
+    /// held by another change or cannot be written: nothing moved.
+    private static func theListWasBusy(_ error: Error) -> Bool {
+        guard let stepError = error as? JournaledStepError else {
+            return false
+        }
+        return stepError == .couldNotRecordTheStep || stepError == .anotherChangeIsUnderWay
+    }
+
+    /// Where Restore from Archived unpacks (#899 u7-4; the fix-2 review's
+    /// LOW 1): a folder in `courses/.internal/restoring/`, where every
+    /// whole-course restore stages and `RestoreSettle` sweeps at the next
+    /// reading, with a record at `unpacking` naming this process. A restore
+    /// killed before its step leaves a folder the next reading removes; one
+    /// still at work is left alone. On the courses' own volume, so the
+    /// step's take-in is one rename. Until fix 3 it was a hidden
+    /// `courses/.<CODE>.plantoir-restore-<id>` that nothing swept.
+    private static func stagingWhereItIsSwept(
+        _ coursesDirectoryURL: URL, courseCode: String, archiveName: String
+    ) throws -> URL {
+        let staging: URL = RestoreSwap.restoringFolder(coursesDirectoryURL)
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: staging.appendingPathComponent(RestoreSwap.unpackName), withIntermediateDirectories: true
         )
-        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+        let record: RestoreSwap.Record = RestoreSwap.Record(
+            course: courseCode,
+            backup: archiveName,
+            from: RestoreSwap.Source.archived,
+            archive: nil,
+            phase: .unpacking,
+            moves: [],
+            computer: SharedMediaStore.thisComputer,
+            owner: ProcessLiveness.leaseBody(),
+            writtenAt: RestoreSettle.momentText(Date())
+        )
+        do {
+            try RestoreSwap.writeRecord(record, in: staging, hooks: RestoreSwap.Hooks.real)
+        } catch {
+            RestoreSwap.removeStaging(staging)
+            throw error
+        }
         return staging
     }
 
