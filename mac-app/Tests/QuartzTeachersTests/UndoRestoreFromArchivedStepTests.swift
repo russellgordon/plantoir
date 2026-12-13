@@ -508,4 +508,129 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
             + ", asked " + WholeCourseRestore.AskedWhen.whenItBegan.rawValue
         XCTAssertTrue(trailText().contains(line), trailText())
     }
+
+    // MARK: - Tests: a busy list, a killed unpack (review of u7-4-fix2)
+
+    /// Holds the list's lock through a second open of its lock file, as
+    /// another process holding it does (`flock` belongs to the open file).
+    /// Returns the descriptor; closing it lets the lock go.
+    func holdTheListsLock() throws -> Int32 {
+        try FileManager.default.createDirectory(at: listFolder, withIntermediateDirectories: true)
+        let lockURL: URL = journal().lockFileURL
+        let descriptor: Int32 = open(lockURL.path, O_RDWR | O_CREAT | O_CLOEXEC, 0o644)
+        XCTAssertGreaterThanOrEqual(descriptor, 0)
+        XCTAssertEqual(flock(descriptor, LOCK_EX | LOCK_NB), 0, "the test holds the list's lock")
+        return descriptor
+    }
+
+    /// (13) The list busy with another change: the whole course is left as
+    /// it was, in the contract's sentence the old path said
+    /// (`restoreWholeCourse.wording.leftAsItWas` with
+    /// `RestoreSwap.listBusyReason`), never Cocoa's "couldn't be saved"; the
+    /// trail's line as the old path wrote it (`aMoveFailed`).
+    func testABusyListLeavesTheCourseAsItWasInTheOldSentence() async throws {
+        let item: ArchivedItem = try await archiveTheCourse()
+        let archiveName: String = item.fileURL.lastPathComponent
+        let descriptor: Int32 = try holdTheListsLock()
+        defer { close(descriptor) }
+        XCTAssertThrowsError(try restore(item)) { error in
+            let expected: String = RestoreWholeCourseWording.leftAsItWas(course: "ICS3U", reason: RestoreSwap.listBusyReason)
+            XCTAssertEqual((error as? CourseRestorer.Problem)?.wordsForRestoreFromArchived, expected)
+            XCTAssertEqual(error.localizedDescription, expected)
+        }
+        try assertLeftAsItWas(archiveName)
+        XCTAssertTrue(trailText().contains(leftAsItWasLine(archiveName, .aMoveFailed)), trailText())
+    }
+
+    /// (14) The same for a section: `sectionLeftAsItWas` in the contract's
+    /// sentence, the section not made, the settings and the archive as they
+    /// were.
+    func testABusyListLeavesTheSectionAsItWasInTheOldSentence() async throws {
+        let item: ArchivedItem = try await archiveSectionTwo()
+        let archiveName: String = item.fileURL.lastPathComponent
+        let descriptor: Int32 = try holdTheListsLock()
+        defer { close(descriptor) }
+        XCTAssertThrowsError(try restore(item)) { error in
+            let expected: String = CourseRestorer.Problem.sectionLeftAsItWas(2, RestoreSwap.listBusyReason).localizedDescription
+            XCTAssertTrue(expected.contains(RestoreSwap.listBusyReason), expected)
+            XCTAssertEqual((error as? CourseRestorer.Problem)?.wordsForRestoreFromArchived, expected)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent("section2").path))
+        XCTAssertEqual(loadCourse().sectionNumbers, [1])
+        XCTAssertEqual(archives(), [archiveName])
+        XCTAssertEqual(heldZips(), [])
+        XCTAssertEqual(stagingFolders(), [])
+    }
+
+    /// Every staging folder a restore has in `courses/.internal/restoring`.
+    func restoringFolders() -> [String] {
+        let restoring: URL = RestoreSwap.restoringFolder(coursesURL)
+        var names: [String] = []
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: restoring.path)) ?? [] where !name.hasPrefix(".") {
+            names.append(name)
+        }
+        return names
+    }
+
+    /// A lease body naming a process that was really killed (SIGKILL), as
+    /// the record of a restore whose process was killed names it.
+    func leaseBodyOfAKilledProcess() throws -> String {
+        let sleeper: Process = Process()
+        sleeper.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        sleeper.arguments = ["600"]
+        try sleeper.run()
+        let pid: Int32 = sleeper.processIdentifier
+        kill(pid, SIGKILL)
+        sleeper.waitUntilExit()
+        XCTAssertFalse(WholeCourseRestore.ownerIsAlive(leaseBody: "\(pid)\nsleep\n\n\n"))
+        return "\(pid)\nsleep\n\n\n"
+    }
+
+    /// (15) A killed unpack is swept: the staging is where `RestoreSettle`
+    /// sweeps, with a restore record naming its process. Frozen at the
+    /// moment after the unpack (no cleanup of the restore has run), while
+    /// the restore is live the settle leaves it; once its process is a
+    /// killed one, the settle at the next reading removes it.
+    func testAKilledUnpackIsSweptAndALiveOneIsNot() async throws {
+        let item: ArchivedItem = try await archiveTheCourse()
+        let deadOwner: String = try leaseBodyOfAKilledProcess()
+        var seenWhileLive: [String] = []
+        var seenAfterTheKill: [String] = []
+        var stagingWasThere: Bool = false
+        CourseRestorer.whileStaged = { (staging: URL) in
+            stagingWasThere = FileManager.default.fileExists(
+                atPath: staging.appendingPathComponent(RestoreSwap.recordName).path
+            )
+            _ = WholeCourseRestore.settleUnfinishedRestores(in: self.coursesURL)
+            seenWhileLive = self.restoringFolders()
+            // The process that wrote the record is gone, as after a kill.
+            let recordURL: URL = staging.appendingPathComponent(RestoreSwap.recordName)
+            if var record = RestoreSwap.readRecord(at: recordURL) {
+                record.owner = deadOwner
+                try? RestoreSwap.writeRecord(record, to: recordURL, flushes: false)
+            }
+            _ = WholeCourseRestore.settleUnfinishedRestores(in: self.coursesURL)
+            seenAfterTheKill = self.restoringFolders()
+        }
+        defer { CourseRestorer.whileStaged = nil }
+        _ = try? restore(item)
+        XCTAssertTrue(stagingWasThere, "the staging is in the swept place, with its record")
+        XCTAssertEqual(seenWhileLive.count, 1, "a live restore's staging is never swept")
+        XCTAssertEqual(seenAfterTheKill, [], "a killed restore's staging is swept at the next reading")
+        XCTAssertEqual(stagingFolders(), [], "nothing hidden beside the courses")
+    }
+
+    /// (16) A section's unpack is staged in the same swept place.
+    func testASectionsUnpackIsStagedWhereItIsSwept() async throws {
+        let item: ArchivedItem = try await archiveSectionTwo()
+        var seen: [String] = []
+        CourseRestorer.whileStaged = { (_: URL) in
+            seen = self.restoringFolders()
+        }
+        defer { CourseRestorer.whileStaged = nil }
+        try restore(item)
+        XCTAssertEqual(seen.count, 1, "staged where RestoreSettle sweeps")
+        XCTAssertEqual(restoringFolders(), [], "and removed at the end")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: RestoreSwap.restoringFolder(coursesURL).path))
+    }
 }
