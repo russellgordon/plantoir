@@ -242,8 +242,11 @@ internal sealed class UndoLock : IDisposable
     /// </summary>
     /// <param name="whenQueued">Called once the request is queued by the system and waiting (a test's signal
     /// that the waiter has asked, W2a's review LOW 3); never called for a grant at once or a refusal.</param>
+    /// <param name="refuseAtOnce">A test's seam (#1077): given the request's number (1 for the first), true
+    /// answers that request as the PC's fault did, refused at once with <c>ERROR_LOCK_VIOLATION</c>, without
+    /// asking the system. Never set outside tests.</param>
     internal static UndoLock Take(string lockPath, TimeSpan wait, bool inShadow, UndoProcessMemory memory,
-                                  Action? whenQueued = null)
+                                  Action? whenQueued = null, Func<int, bool>? refuseAtOnce = null)
     {
         string folder = Path.GetDirectoryName(Path.GetFullPath(lockPath))!;
         bool tryOnceOnly = inShadow && memory.ShadowHasGivenUp(folder);
@@ -263,10 +266,11 @@ internal sealed class UndoLock : IDisposable
             Marshal.Copy(new byte[OverlappedSize], 0, overlapped, OverlappedSize);
             Marshal.WriteIntPtr(overlapped, EventOffset, signal.SafeWaitHandle.DangerousGetHandle());
             uint flags = LockfileExclusiveLock | (tryOnceOnly ? LockfileFailImmediately : 0);
-            bool granted = LockFileEx(handle, flags, 0, 1, 0, overlapped);
+            bool refusedBySeam = refuseAtOnce is not null && refuseAtOnce(1);
+            bool granted = !refusedBySeam && LockFileEx(handle, flags, 0, 1, 0, overlapped);
             if (!granted)
             {
-                int error = Marshal.GetLastWin32Error();
+                int error = refusedBySeam ? ErrorLockViolation : Marshal.GetLastWin32Error();
                 if (error == ErrorLockViolation)
                 {
                     // Only a try-once asks to fail at once.
