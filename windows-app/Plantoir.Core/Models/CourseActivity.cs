@@ -59,6 +59,12 @@ public static class CourseActivity
     /// </summary>
     public static event Action? AssistChanged;
 
+    /// <summary>Raised by <see cref="PreviewLeases"/>, outside its gate, when a lease is taken or let go.</summary>
+    internal static void PreviewLeasesChanged() => PreviewChanged?.Invoke();
+
+    /// <summary>Raised by <see cref="Assist.WindowServers"/> when one of this app's window servers starts or stops holding its course.</summary>
+    internal static void WindowServerHoldChanged() => AssistChanged?.Invoke();
+
     private sealed class PublishToken(PublishRecord record) : IDisposable
     {
         private PublishRecord? _record = record;

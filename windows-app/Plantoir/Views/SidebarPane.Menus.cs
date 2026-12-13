@@ -93,7 +93,10 @@ public sealed partial class SidebarPane
     /// lesson) and read AGAIN while it is open, the moment a Rename folder's
     /// claim begins, starts its swap or ends, or a deploy from this app begins
     /// or ends (#1067 B, Russell 2026-12-12: "An open menu greys its items the
-    /// moment a rename or deploy starts"). Only the events: no poll, no timer.
+    /// moment a rename or deploy starts"), a preview of a course in this app
+    /// starts or ends, or this app's assistant starts or stops holding a course
+    /// (#1076). Another program's assistant raises nothing (read from disk);
+    /// the item still refuses on press. Only the events: no poll, no timer.
     /// Subscribed from Opened until Closed, so a menu built for a row and not
     /// open holds nothing; each event reads through this pane's dispatcher,
     /// and only while the menu is still open. The decisions are the same
@@ -106,6 +109,8 @@ public sealed partial class SidebarPane
         {
             CourseActivity.FolderRenameChanged -= Changed;
             CourseActivity.PublishChanged -= Changed;
+            CourseActivity.PreviewChanged -= Changed;
+            CourseActivity.AssistChanged -= Changed;
             _openMenusStopListening.Remove(menu);
         }
         menu.Opening += (_, _) => readState();
@@ -113,6 +118,8 @@ public sealed partial class SidebarPane
         {
             CourseActivity.FolderRenameChanged += Changed;
             CourseActivity.PublishChanged += Changed;
+            CourseActivity.PreviewChanged += Changed;
+            CourseActivity.AssistChanged += Changed;
             _openMenusStopListening[menu] = StopListening;
         };
         menu.Closed += (_, _) => StopListening();

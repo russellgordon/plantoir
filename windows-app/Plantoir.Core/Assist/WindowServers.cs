@@ -64,6 +64,7 @@ public static class WindowServers
     /// </summary>
     public static void Answering(int pid)
     {
+        if (Find(pid) is not null) Models.CourseActivity.WindowServerHoldChanged();
     }
 
     /// <summary>For tests: forget every registration.</summary>
@@ -79,15 +80,19 @@ public static class WindowServers
 
         public void Dispose()
         {
+            bool forgotten = false;
             lock (s_gate)
             {
                 if (_entry is null) return;
+                forgotten = true;
                 // Only if it is still THIS registration: a recycled id may have
                 // been registered again since.
                 if (s_entries.TryGetValue(_entry.Pid, out var now) && ReferenceEquals(now, _entry))
                     s_entries.Remove(_entry.Pid);
                 _entry = null;
             }
+            // Outside the gate, once the server has exited and its lease with it (#1076).
+            if (forgotten) Models.CourseActivity.WindowServerHoldChanged();
         }
     }
 }
