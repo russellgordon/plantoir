@@ -104,23 +104,31 @@ public sealed partial class SidebarPane
     /// </summary>
     private void ReadsAgainWhileOpen(MenuFlyout menu, Action readState)
     {
-        void Changed() => DispatcherQueue.TryEnqueue(() => { if (menu.IsOpen) readState(); });
+        bool listening = false;
+        void Changed() => DispatcherQueue.TryEnqueue(() => { if (listening) readState(); });
         void StopListening()
         {
+            listening = false;
             CourseActivity.FolderRenameChanged -= Changed;
             CourseActivity.PublishChanged -= Changed;
             CourseActivity.PreviewChanged -= Changed;
             CourseActivity.AssistChanged -= Changed;
             _openMenusStopListening.Remove(menu);
         }
-        menu.Opening += (_, _) => readState();
-        menu.Opened += (_, _) =>
+        // Listening from the moment the state is read, not from Opened (n9cw review LOW 1): a change raised between
+        // Opening and Opened was missed until the menu was opened again. Subscribed once per opening, before the read.
+        menu.Opening += (_, _) =>
         {
-            CourseActivity.FolderRenameChanged += Changed;
-            CourseActivity.PublishChanged += Changed;
-            CourseActivity.PreviewChanged += Changed;
-            CourseActivity.AssistChanged += Changed;
-            _openMenusStopListening[menu] = StopListening;
+            if (!listening)
+            {
+                CourseActivity.FolderRenameChanged += Changed;
+                CourseActivity.PublishChanged += Changed;
+                CourseActivity.PreviewChanged += Changed;
+                CourseActivity.AssistChanged += Changed;
+                _openMenusStopListening[menu] = StopListening;
+                listening = true;
+            }
+            readState();
         };
         menu.Closed += (_, _) => StopListening();
     }

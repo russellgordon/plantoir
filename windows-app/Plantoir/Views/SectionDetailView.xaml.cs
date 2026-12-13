@@ -2204,13 +2204,29 @@ public sealed partial class SectionDetailView : UserControl
     private static async Task HoldThePreviewForTests(string release)
     {
         var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var watcher = new FileSystemWatcher(Path.GetDirectoryName(Path.GetFullPath(release))!, Path.GetFileName(release));
-        watcher.Created += (_, _) => released.TrySetResult();
-        watcher.Renamed += (_, _) => released.TrySetResult();
-        // Watching first, then looking once: a file made in between is seen by one or the other.
-        watcher.EnableRaisingEvents = true;
-        if (!File.Exists(release)) await released.Task;
+        var watcher = new FileSystemWatcher(Path.GetDirectoryName(Path.GetFullPath(release))!, Path.GetFileName(release));
+        // Held in a static field while it waits, as CourseRestorer's HeldReleaseWatchers (n9cw review MEDIUM 1): .NET's
+        // watcher on Windows reaches itself only weakly from its pending read, and nothing else holds this awaited
+        // chain, so a garbage collection during the hold took the watcher, the release was never seen and the preview
+        // never ended (Add Section stayed grey in the UI case). One per held preview, each removes its own.
+        lock (HeldPreviewReleaseWatchers) HeldPreviewReleaseWatchers.Add(watcher);
+        try
+        {
+            watcher.Created += (_, _) => released.TrySetResult();
+            watcher.Renamed += (_, _) => released.TrySetResult();
+            // Watching first, then looking once: a file made in between is seen by one or the other.
+            watcher.EnableRaisingEvents = true;
+            if (!File.Exists(release)) await released.Task;
+        }
+        finally
+        {
+            lock (HeldPreviewReleaseWatchers) HeldPreviewReleaseWatchers.Remove(watcher);
+            watcher.Dispose();
+        }
     }
+
+    /// <summary>Each held preview's release watcher, kept alive while it waits (<see cref="HoldThePreviewForTests"/>); each removes its own.</summary>
+    private static readonly HashSet<FileSystemWatcher> HeldPreviewReleaseWatchers = new();
 #endif
 
     private void HandBackAfterAFailure(PreviewLeases.Lease? ownLease, Guid thisStart)
