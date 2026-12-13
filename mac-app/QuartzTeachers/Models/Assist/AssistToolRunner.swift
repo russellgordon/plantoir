@@ -3207,6 +3207,31 @@ final class AssistToolRunner {
         // offers the copy from before this conversation changed anything.
         rememberConversationBackup(backupURL, forCourse: course.code)
 
+        // The write and its trail line are the run a quit waits for; the
+        // preview is brought up to date after it has ended, as Go starts
+        // its preview without waiting (#912 eve-b review, M1).
+        let carriedOut: (outcome: AssistToolOutcome, wasWritten: Bool) = await carryingOutTheStartOfYear(
+            plan, arguments: arguments, in: course, sectionNumber: sectionNumber, backupURL: backupURL, source: source
+        )
+        if !carriedOut.wasWritten {
+            return carriedOut.outcome
+        }
+        let preview: String = await bringThePreviewUpToDate(for: course, sectionNumber: sectionNumber)
+        return AssistToolOutcome.wrote(
+            carriedOut.outcome.summary, detail: carriedOut.outcome.detail + "\n\n" + preview
+        )
+    }
+
+    /// Writes the start-of-year plan once its copy is saved, and puts it on
+    /// the trail: the span a quit waits for, as it waits for the sheet's Go
+    /// (#912 eve-b). Its own `defer` ends the run on every way out, before
+    /// the caller brings the preview up to date, so a quit never waits for
+    /// a site build or for a window to open. `wasWritten` is false for a
+    /// refusal, whose outcome is the whole answer.
+    private func carryingOutTheStartOfYear(
+        _ plan: StartOfYearPlan, arguments: [String: Any], in course: Course,
+        sectionNumber: Int, backupURL: URL, source: String
+    ) async -> (outcome: AssistToolOutcome, wasWritten: Bool) {
         // From here a quit waits for this run to finish, exactly as it waits
         // for the sheet's Go (#912 eve-b; morning round 17 Q4, "Yes, Quit
         // waits"; pm-7 built it for Go): this run does not go through
@@ -3234,7 +3259,7 @@ final class AssistToolRunner {
                 ActivityTrail.startOfYearNotDoneLine(source: source, reason: problem.reason),
                 course: course.code, section: sectionNumber
             )
-            return AssistToolOutcome.refused(problem.message)
+            return (AssistToolOutcome.refused(problem.message), false)
         }
         if case .success(let afterTheBackup) = replanned,
            afterTheBackup.plan.fingerprint != plan.fingerprint {
@@ -3244,9 +3269,10 @@ final class AssistToolRunner {
                 course: course.code, section: sectionNumber
             )
             let said: String = AssistWording.startOfYearPlanHasChanged(course: course.code, section: String(sectionNumber))
-            return AssistToolOutcome(
+            let refusal: AssistToolOutcome = AssistToolOutcome(
                 summary: said, detail: said + "\n\n" + afterTheBackup.plan.describe(), shouldContinue: false
             )
+            return (refusal, false)
         }
 
         let previewCanBeRebuilt: Bool = whatBlocksABuild(of: course) == nil
@@ -3266,9 +3292,10 @@ final class AssistToolRunner {
                 ActivityTrail.startOfYearNotDoneLine(source: source, reason: "writeFailed"),
                 course: course.code, section: sectionNumber
             )
-            return AssistToolOutcome.refused(
+            let refusal: AssistToolOutcome = AssistToolOutcome.refused(
                 StartOfYearWording.writeFailed(backup: backupURL.lastPathComponent)
             )
+            return (refusal, false)
         }
         history.record(change)
 
@@ -3294,8 +3321,7 @@ final class AssistToolRunner {
         detail += "\n\n" + StartOfYearWording.publishingFromNowOn(noun: plan.noun.singular)
         detail += "\n\nundo_last_change takes this back while this session lasts. The course was backed up "
                 + "first, as “\(BackupItem.nameAsShown(backupURL.lastPathComponent))”, which is the way back after that."
-        detail += "\n\n" + (await bringThePreviewUpToDate(for: course, sectionNumber: sectionNumber))
-        return AssistToolOutcome.wrote(said, detail: detail)
+        return (AssistToolOutcome.wrote(said, detail: detail), true)
     }
 
     /// What to call the pages a class-page add created, for the sentence an

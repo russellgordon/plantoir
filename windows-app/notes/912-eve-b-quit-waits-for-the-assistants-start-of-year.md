@@ -25,6 +25,7 @@ Confirmed at 4a1ba8f16: `AssistToolRunner.prepareForStartOfYear` saves its own c
   - `StartOfYearTests.swift:898: testAQuitDuringTheAssistantsRunWaitsUntilItHasFinished : XCTAssertEqual failed: ("0") is not equal to ("1") - the quit is not waiting for the assistant`
   - `StartOfYearTests.swift:902: ... ("Optional(...PageVisibilityAnswer.visible)") is not equal to (...hidden) - the quit went on before the assistant had written`
 - Head: `StartOfYearTests`, `AssistBackupOffTheMainActorTests`, and the source-text readers of `AssistToolRunner.swift` (`AssistSettingsFreshnessTests`, `DeployAsksAboutLaterClassesTests`, `UndoPreviewDatesStepTests`, `WorkingFolderReachTests`): 92 of 92, 6 classes.
+- Review M1 fix: the run now ends once the write and its trail line are done (`carryingOutTheStartOfYear`, its own `defer`), before `bringThePreviewUpToDate`, as Go's span ends before its preview. Red at b3d741c8e: `testAQuitDoesNotWaitForTheAssistantsPreviewRebuild : XCTAssertFalse failed - a quit would wait for the assistant's preview rebuild` (rebuild held through the stub `siteWork`). Head: same 6 classes, 93 of 93. Must-fail row 4 added.
 
 ## Must-fail lines
 
