@@ -289,6 +289,143 @@ final class UndoDeleteBackupStepTests: XCTestCase {
         )
     }
 
+    /// (10) The list cannot take the step: the backup stays, and the
+    /// teacher reads why and how to recover, never "couldn't be saved"
+    /// (#899 U5b review, LOW 1).
+    func testAStepThatCannotBeWrittenDownSaysSoAndHowToRecover() throws {
+        let zip: URL = try makeBackup(named: UndoDeleteBackupStepTests.firstName)
+        try blockTheUndoList()
+        let model: WorkspaceModel = openModel()
+        model.requestDeleteBackup(try item(named: UndoDeleteBackupStepTests.firstName, in: model))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: zip.path), "left where it was")
+        let words: [String: Any] = try UndoDeleteBackupStepTests.notMovedWords()
+        let expected: String = try XCTUnwrap(words["couldNotRecord"] as? String)
+            .replacingOccurrences(of: "{action}", with: "Delete Backup")
+        XCTAssertEqual(model.backupProblem, "1 backup could not be deleted: " + expected)
+    }
+
+    /// (11) Each reason an item was not moved is the contract's sentence:
+    /// true, and saying how to recover.
+    func testEachReasonNotMovedIsTheContractsSentence() throws {
+        let words: [String: Any] = try UndoDeleteBackupStepTests.notMovedWords()
+        func said(_ key: String) throws -> String {
+            return try XCTUnwrap(words[key] as? String).replacingOccurrences(of: "{action}", with: "Delete Backup")
+        }
+        XCTAssertEqual(BackupDeleteWording.notMovedCouldNotRecord(action: "Delete Backup"), try said("couldNotRecord"))
+        XCTAssertEqual(
+            BackupDeleteWording.notMovedAnotherChangeIsUnderWay(action: "Delete Backup"), try said("anotherChangeIsUnderWay")
+        )
+        XCTAssertEqual(BackupDeleteWording.notMovedCouldNotReadIt(action: "Delete Backup"), try said("couldNotReadIt"))
+        XCTAssertEqual(
+            BackupDeleteWording.notMovedNotAFileUndoCanBringBack(action: "Delete Backup"), try said("notAFileUndoCanBringBack")
+        )
+        XCTAssertEqual(
+            WorkspaceModel.whyNotMoved(outcome: .anotherChangeIsUnderWay, action: "Delete Backup"),
+            try said("anotherChangeIsUnderWay")
+        )
+        XCTAssertEqual(
+            WorkspaceModel.whyNotMoved(outcome: .couldNotRecordTheStep, action: "Delete Backup"), try said("couldNotRecord")
+        )
+        XCTAssertNil(WorkspaceModel.whyNotMoved(outcome: .applied(seq: 1), action: "Delete Backup"))
+        XCTAssertEqual(
+            WorkspaceModel.whyNotMoved(refusal: .cannotTellNow(path: "x.zip"), action: "Delete Backup"), try said("couldNotReadIt")
+        )
+        XCTAssertEqual(
+            WorkspaceModel.whyNotMoved(refusal: .notReadable, action: "Delete Backup"), try said("notAFileUndoCanBringBack")
+        )
+        XCTAssertEqual(
+            WorkspaceModel.whyNotMoved(refusal: .changedSince(firstPath: "x.zip", others: 0), action: "Delete Backup"),
+            CocoaError(.fileNoSuchFile).localizedDescription,
+            "a backup no longer there keeps the no-such-file sentence, which is true"
+        )
+    }
+
+    /// (12) Shadow mode: a list that cannot take the step never makes the
+    /// delete fail (`UndoMode.shadow`'s promise, #899 U5b review, LOW 2).
+    func testInShadowAListThatCannotTakeTheStepNeverStopsTheDelete() throws {
+        let zip: URL = try makeBackup(named: UndoDeleteBackupStepTests.firstName)
+        try blockTheUndoList()
+        JournaledStep.modeOverride = .shadow
+        let model: WorkspaceModel = openModel()
+        model.requestDeleteBackup(try item(named: UndoDeleteBackupStepTests.firstName, in: model))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: zip.path))
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: trashFolder.appendingPathComponent(UndoDeleteBackupStepTests.firstName).path
+        ), "in the Trash, as without a list")
+        XCTAssertNil(model.backupProblem)
+        XCTAssertFalse(listed(UndoDeleteBackupStepTests.firstName, in: model))
+    }
+
+    /// (13) Three backups in one step, one of them since emptied from the
+    /// Trash: the whole Undo is refused and nothing is put back (#899 U5b
+    /// review, LOW 4).
+    func testAThreeBackupStepWithOneEmptiedFromTheTrashRefusesTheWholeUndo() throws {
+        var zips: [URL] = []
+        var names: [String] = [UndoDeleteBackupStepTests.firstName, UndoDeleteBackupStepTests.secondName]
+        names.append(UndoDeleteBackupStepTests.thirdName)
+        for name in names {
+            zips.append(try makeBackup(named: name))
+        }
+        let model: WorkspaceModel = openModel()
+        var chosen: [BackupItem] = []
+        for name in names {
+            chosen.append(try item(named: name, in: model))
+        }
+        model.deleteBackups(chosen, following: [])
+        XCTAssertEqual(try steps().count, 1)
+        try FileManager.default.removeItem(at: trashFolder.appendingPathComponent(UndoDeleteBackupStepTests.secondName))
+        let outcome: UndoOutcome = journal.undoNewest()
+        if case .undone = outcome {
+            XCTFail("an Undo with one backup emptied from the Trash must be refused whole: \(outcome)")
+        }
+        for zip in zips {
+            XCTAssertFalse(FileManager.default.fileExists(atPath: zip.path), "nothing put back: \(zip.lastPathComponent)")
+        }
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: trashFolder.appendingPathComponent(UndoDeleteBackupStepTests.firstName).path
+        ))
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: trashFolder.appendingPathComponent(UndoDeleteBackupStepTests.thirdName).path
+        ))
+    }
+
+    /// (14) The no-Trash question's Delete is a plain button: the teacher
+    /// chose Delete Backup (HIG, Alerts: the destructive style is for an
+    /// action people didn't deliberately choose).
+    func testTheNoTrashDeleteIsAPlainButton() throws {
+        let words: [String: Any] = try UndoDeleteBackupStepTests.noTrashWords()
+        XCTAssertEqual(words["deleteIsDestructive"] as? Bool, false)
+        let sidebar: URL = UndoDeleteBackupStepTests.repositoryRoot()
+            .appendingPathComponent("mac-app/QuartzTeachers/Views/SidebarView.swift")
+        let source: String = try String(contentsOf: sidebar, encoding: .utf8)
+        XCTAssertFalse(source.contains("Button(BackupDeleteWording.noTrashDelete, role: .destructive)"))
+        XCTAssertTrue(source.contains("Button(BackupDeleteWording.noTrashDelete)"))
+    }
+
+    /// Makes the Undo list's folder impossible to create: a file sits
+    /// where its parent folder would be.
+    func blockTheUndoList() throws {
+        let blocker: URL = scratchURL.appendingPathComponent("blocker")
+        try Data("not a folder\n".utf8).write(to: blocker)
+        UndoJournalLocation.folderOverride = blocker.appendingPathComponent("undo", isDirectory: true)
+    }
+
+    /// The repository's root folder, from this file's place.
+    static func repositoryRoot() -> URL {
+        return URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+    }
+
+    /// The reasons an item was not moved, from the contract.
+    static func notMovedWords() throws -> [String: Any] {
+        let url: URL = repositoryRoot().appendingPathComponent("contracts/course-management.json")
+        let object: Any = try JSONSerialization.jsonObject(with: try Data(contentsOf: url))
+        let top: [String: Any] = try XCTUnwrap(object as? [String: Any])
+        let delete: [String: Any] = try XCTUnwrap(top["deleteBackup"] as? [String: Any])
+        return try XCTUnwrap(delete["notMoved"] as? [String: Any])
+    }
+
     /// The no-Trash question's words, from the contract.
     static func noTrashWords() throws -> [String: Any] {
         let url: URL = URL(fileURLWithPath: #filePath)

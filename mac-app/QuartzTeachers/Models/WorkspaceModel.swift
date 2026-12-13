@@ -3686,6 +3686,19 @@ class WorkspaceModel {
         return result
     }
 
+    /// Why an item asked for was refused before its trash call, in words
+    /// that say how to recover (#899 U5b review, LOW 1). `action` is the
+    /// command's title.
+    static func whyNotMoved(refusal: UndoRefusal, action: String) -> String {
+        return CocoaError(.fileNoSuchFile).localizedDescription
+    }
+
+    /// Why nothing was moved when the step itself could not be made, or nil
+    /// for an outcome that moved what it could.
+    static func whyNotMoved(outcome: JournaledWriteOutcome, action: String) -> String? {
+        return CocoaError(.fileWriteUnknown).localizedDescription
+    }
+
     /// Whether `path` is among the failed or refused paths.
     static func contains(
         _ path: String, in failed: [(path: String, error: Error)], _ refused: [(path: String, refusal: UndoRefusal)]

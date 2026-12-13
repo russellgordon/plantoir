@@ -18,4 +18,24 @@ nonisolated enum BackupDeleteWording {
     static func noTrashTitle(fileName: String) -> String {
         return "Are you sure you want to delete \u{201C}\(fileName)\u{201D}?"
     }
+
+    /// Why an item was not moved when its step could not be written down.
+    static func notMovedCouldNotRecord(action: String) -> String {
+        return CocoaError(.fileWriteUnknown).localizedDescription
+    }
+
+    /// Why an item was not moved while another change was being saved.
+    static func notMovedAnotherChangeIsUnderWay(action: String) -> String {
+        return CocoaError(.fileWriteUnknown).localizedDescription
+    }
+
+    /// Why an item was not moved when it could not be read just now.
+    static func notMovedCouldNotReadIt(action: String) -> String {
+        return CocoaError(.fileNoSuchFile).localizedDescription
+    }
+
+    /// Why an item was not moved when Undo could not bring it back.
+    static func notMovedNotAFileUndoCanBringBack(action: String) -> String {
+        return CocoaError(.fileNoSuchFile).localizedDescription
+    }
 }

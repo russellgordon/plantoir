@@ -3452,9 +3452,16 @@
       "message": "This item will be deleted immediately. You can’t undo this action.",
       "delete": "Delete",
       "cancel": "Cancel",
-      "deleteIsDestructive": true,
+      "deleteIsDestructive": false,
       "cancelKey": "Escape",
-      "why": "The Finder's own words on a drive with no Trash (round 6 Q2, letter for letter). {fileName} is the backup's file name."
+      "why": "The Finder's own words on a drive with no Trash (round 6 Q2, letter for letter). {fileName} is the backup's file name. Delete is a plain button, not the destructive style: HIG, Alerts: \"Use the destructive style to identify a button that performs a destructive action people didn’t deliberately choose.\" The teacher chose Delete Backup, so Delete carries out what they asked for, as the Finder's Empty Trash button does."
+    },
+    "notMoved": {
+      "couldNotRecord": "Plantoir could not write it down for Undo, so it was left where it was. Try {action} again.",
+      "anotherChangeIsUnderWay": "Another change was still being saved, so it was left where it was. Try {action} again in a moment.",
+      "couldNotReadIt": "Plantoir could not read it just now, so it was left where it was. Try {action} again.",
+      "notAFileUndoCanBringBack": "It could not be moved to the Trash in a way Undo can bring back, so it was left where it was. Try {action} again.",
+      "why": "#899 U5b review, LOW 1: the reason after \"{count} backups could not be deleted: \" when the item was not moved. Each says what happened and how to recover (Russell, 2026-12-12: \"It should tell them in a specific way how to recover or complete their attempted action\"), never Cocoa's \"couldn't be saved\" or \"no such file\" for a file that is still there. {action} is the command's title (Delete Backup). DRAFT, parked for Russell. An item no longer at its place keeps Cocoa's no-such-file sentence, which is true."
     },
     "severalOnADriveWithNoTrash": "Not ruled (Set aside, #899 U5b notes): each is named in the failure sentence and nothing is deleted."
   }
