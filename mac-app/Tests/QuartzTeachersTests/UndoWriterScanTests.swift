@@ -336,6 +336,21 @@ final class UndoWriterScanTests: XCTestCase {
         }
     }
 
+    /// U4 is finished (#899 U4d-11): no entry may still say it waits for U4
+    /// or one of its parts (U4b2, U4c, U4d). Each writer U4 finished is named
+    /// as the step it is part of, as `notAStep` with its reason, or as "For
+    /// #1071" (a deploy's writes).
+    func testNoWriterStillWaitsForU4() {
+        var stillWaiting: [String] = []
+        for (path, entry) in UndoWriterScanTests.allowed {
+            if entry.reason.contains("waitsFor: U4") {
+                stillWaiting.append(path)
+            }
+        }
+        stillWaiting.sort()
+        XCTAssertEqual(stillWaiting, [], "These entries still say they wait for U4, which is finished.")
+    }
+
     /// U7 flips the switch only once no writer waits for a piece.
     func testTheSwitchStaysOffWhileWritersWait() {
         var waiting: Int = 0
