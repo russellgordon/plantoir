@@ -244,6 +244,48 @@ public sealed class PictureNamesWindowsAllowsTests : IDisposable
         Assert.Single(TrailLinesContaining(LineMark));
     }
 
+    /// <summary>
+    /// The count is of pictures, never of folders (round 7 Q5 names pictures only):
+    /// a renamed folder holding three pictures Windows allows moves three pictures, so
+    /// the line says three; the folder itself is not counted.
+    /// </summary>
+    [Fact]
+    public void ARenamedFolderCountsThePicturesItHolds()
+    {
+        string zip = WholeZip(new Dictionary<string, string>
+        {
+            ["Media/unit: 2/one.png"] = "BACKUP one\n",
+            ["Media/unit: 2/two.png"] = "BACKUP two\n",
+            ["Media/unit: 2/three.png"] = "BACKUP three\n",
+            [Page] = "![[Media/unit: 2/one.png]]\n",
+        });
+
+        CourseRestorer.RestoreWholeCourseFrom(zip, Code, Courses, RestoreSwap.Hooks.Real);
+
+        string expected = "renamed 3 pictures whose names Windows does not allow while restoring ICS3U; "
+            + "the pages that show them were changed to match";
+        Assert.Single(TrailLinesContaining(expected));
+        Assert.Single(TrailLinesContaining(LineMark));
+    }
+
+    /// <summary>A renamed picture inside a renamed folder is one picture, counted once.</summary>
+    [Fact]
+    public void ARenamedPictureInARenamedFolderCountsOnce()
+    {
+        string zip = WholeZip(new Dictionary<string, string>
+        {
+            ["Media/unit: 2/table?.png"] = "BACKUP table\n",
+            [Page] = "![[Media/unit: 2/table?.png]]\n",
+        });
+
+        CourseRestorer.RestoreWholeCourseFrom(zip, Code, Courses, RestoreSwap.Hooks.Real);
+
+        string expected = "renamed 1 picture whose name Windows does not allow while restoring ICS3U; "
+            + "the pages that show it were changed to match";
+        Assert.Single(TrailLinesContaining(expected));
+        Assert.Single(TrailLinesContaining(LineMark));
+    }
+
     /// <summary>No old name and no new name reaches the record.</summary>
     [Fact]
     public void TheRecordLineNamesNoPicture()
