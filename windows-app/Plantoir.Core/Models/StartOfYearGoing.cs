@@ -58,6 +58,12 @@ public static class StartOfYearGoing
         return new Mark();
     }
 
+    /// <summary>The assistant's start-of-year tool (round 7 Q8); stub until #912 n9w.</summary>
+    public const string AssistantsRunTool = "prepare_for_start_of_year";
+
+    /// <summary>Stub until #912 n9w.</summary>
+    public static IDisposable? BeginForTool(string toolName) => null;
+
     /// <summary>
     /// Completes once no Go runs: already complete when none runs, otherwise
     /// completed by the end of the last Go running (the copy of
