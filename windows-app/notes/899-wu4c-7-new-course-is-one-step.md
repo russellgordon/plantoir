@@ -74,9 +74,18 @@ after landing; the line after landing; "ICS3U 2" never says ready-made pages.
   (line 778), a timing test nothing here touches, passed in the next run.
 - a9c180b9d (adds Win-5 LOW 1 and its test): 1,643 of 1,643.
 
+## Review LOW (Win-6 review)
+
+The window selected a course that did not exist after a failed or stopped
+run. `NewCourseCreator.LandedCourseCode` (null unless the course landed) is
+what the wizard now sets `CreatedCourseCode` from, as the Mac selects nothing.
+Test `AFailedRunLandsNoCourseForTheWindowToSelect`: red at d4b67df47 in VM B
+(Actual "ICS3U"), green at fe92270bc (8 of 8), `UndoWriterScanTests` 5 of 5.
+Must-fail row 6.
+
 ## Must-fail rows
 
-`vm-tools/guest/899-wu4c-7-mustfail.json`, 5 rows, each `old` found once at
+`vm-tools/guest/899-wu4c-7-mustfail.json`, 6 rows, each `old` found once at
 the fix head; not run by the writer.
 
 ## Parked
@@ -87,7 +96,3 @@ None.
 
 - Setup killed mid-run (as the Mac's): the claim's lease makes the staged
   folder a leftover the existing sweep clears.
-- After a FAILED setup run (exit not 0, not stopped) the wizard still sets
-  `CreatedCourseCode` to the code, as before this piece; there is now no
-  course folder for it. Reached by any failed setup; at worst the window
-  selects no course. Pre-existing flow, not this invariant.
