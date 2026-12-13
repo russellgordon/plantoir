@@ -12,7 +12,7 @@
  {
   "row": 2,
   "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
-  "find": "            let moving: WorkspaceModel.BackupsToTheTrash = moveToTheTrash(toTrash)",
+  "find": "            let moving: WorkspaceModel.BackupsToTheTrash = moveToTheTrash(toTrash, action: action)",
   "replace": "            var moving: WorkspaceModel.BackupsToTheTrash = WorkspaceModel.BackupsToTheTrash()\n            for gone in toTrash {\n                try? FileManager.default.removeItem(at: gone.fileURL)\n                moving.moved.append(gone)\n            }",
   "classes": [
    "UndoDeleteBackupStepTests"
@@ -62,8 +62,8 @@
  {
   "row": 7,
   "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
-  "find": "            return BackupDeleteWording.notMovedCouldNotRecord(action: action)",
-  "replace": "            return CocoaError(.fileWriteUnknown).localizedDescription",
+  "find": "        case .couldNotRecordTheStep:\n            return BackupDeleteWording.notMovedForAMoment(thing: thing, count: count, action: action)",
+  "replace": "        case .couldNotRecordTheStep:\n            return CocoaError(.fileWriteUnknown).localizedDescription",
   "classes": [
    "UndoDeleteBackupStepTests"
   ],
@@ -98,5 +98,85 @@
    "UndoDeleteBackupStepTests"
   ],
   "mustFail": "testAThreeBackupStepWithOneEmptiedFromTheTrashRefusesTheWholeUndo"
+ },
+ {
+  "row": 11,
+  "file": "mac-app/QuartzTeachers/Models/BackupDeleteWording.swift",
+  "find": "so the \\(thing) was left where it was. Try \\(action) again in a moment.\"",
+  "replace": "so it was left where it was. Try \\(action) again in a moment.\"",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testAStepThatCannotBeWrittenDownSaysSoAndHowToRecover"
+ },
+ {
+  "row": 12,
+  "file": "mac-app/QuartzTeachers/Models/BackupDeleteWording.swift",
+  "find": "so the \\(thing)s were left where they were. Try \\(action) again in a moment.\"",
+  "replace": "so it was left where it was. Try \\(action) again in a moment.\"",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testThreeBackupsNotMovedSayTheBackupsAndDeleteThreeBackups"
+ },
+ {
+  "row": 13,
+  "file": "mac-app/QuartzTeachers/Models/BackupDeleteWording.swift",
+  "find": "+ \"so it was left where it was. To remove it, delete it in the Finder.\"",
+  "replace": "+ \"so it was left where it was. Try again.\"",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testEachReasonNotMovedIsTheContractsSentence"
+ },
+ {
+  "row": 14,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "            return BackupDeleteWording.notMovedTrashCannotTakeIt(thing: thing, count: count)",
+  "replace": "            return BackupDeleteWording.notMovedForAMoment(thing: thing, count: count, action: action)",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testEachReasonNotMovedIsTheContractsSentence"
+ },
+ {
+  "row": 15,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "let action: String = items.count == 1 ? \"Delete Backup\" : \"Delete \\(items.count) Backups\"",
+  "replace": "let action: String = \"Delete Backup\"",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testThreeBackupsNotMovedSayTheBackupsAndDeleteThreeBackups"
+ },
+ {
+  "row": 16,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "            for path in paths where !WorkspaceModel.contains(path, in: each.failed, each.refused) {\n                notMovedCount += 1",
+  "replace": "            for path in paths where !WorkspaceModel.contains(path, in: each.failed, each.refused) && path.isEmpty {\n                notMovedCount += 1",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testAStepThatCannotBeWrittenDownSaysSoAndHowToRecover"
+ },
+ {
+  "row": 17,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "        case .anotherChangeIsUnderWay:\n            return BackupDeleteWording.notMovedForAMoment(thing: thing, count: count, action: action)",
+  "replace": "        case .anotherChangeIsUnderWay:\n            return nil",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testEachReasonNotMovedIsTheContractsSentence"
+ },
+ {
+  "row": 18,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "        default:\n            return BackupDeleteWording.notMovedForAMoment(thing: thing, count: count, action: action)",
+  "replace": "        default:\n            return CocoaError(.fileReadUnknown).localizedDescription",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testEachReasonNotMovedIsTheContractsSentence"
  }
 ]
