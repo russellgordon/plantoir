@@ -335,6 +335,51 @@ final class UndoRenameCourseStepTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: oldBuild.path))
     }
 
+    /// #1074 (Russell, pm round 4): Undo Rename Course carries the built
+    /// site back to the old code's place, the link in the course folder
+    /// pointing at it; Redo carries it forward again, as the rename does.
+    /// MUST FAIL with the Undo move left out, or with the codes not swapped
+    /// on Undo.
+    func testUndoAndRedoCarryTheBuiltSiteWithTheCourse() async throws {
+        let course: Course = try makeCourse()
+        let oldBuild: URL = BuildOutputLocation.buildFolder(forWorkingFolder: root, courseCode: "ICS3U")
+        let newBuild: URL = BuildOutputLocation.buildFolder(forWorkingFolder: root, courseCode: "ICS3UE")
+        try FileManager.default.createDirectory(at: oldBuild, withIntermediateDirectories: true)
+        try Data("site".utf8).write(to: oldBuild.appendingPathComponent("index.html"))
+        _ = try await rename(course, to: "ICS3UE")
+        let places: UndoAppPlaces = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: FakeLaunchControl(), now: { Date() }))
+
+        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }, places: places), .undone(seq: 1))
+        XCTAssertEqual(try? Data(contentsOf: oldBuild.appendingPathComponent("index.html")), Data("site".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: newBuild.path))
+        let linkBack: URL = BuildOutputLocation.linkURL(courseDirectory: coursesURL.appendingPathComponent("ICS3U"))
+        XCTAssertEqual(try? FileManager.default.destinationOfSymbolicLink(atPath: linkBack.path), oldBuild.path)
+
+        XCTAssertEqual(journal().redoNewest(resolveRoot: { _ in self.root }, places: places), .redone(seq: 1))
+        XCTAssertEqual(try? Data(contentsOf: newBuild.appendingPathComponent("index.html")), Data("site".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: oldBuild.path))
+        let linkForward: URL = BuildOutputLocation.linkURL(courseDirectory: coursesURL.appendingPathComponent("ICS3UE"))
+        XCTAssertEqual(try? FileManager.default.destinationOfSymbolicLink(atPath: linkForward.path), newBuild.path)
+    }
+
+    /// GUARD (#1074): with no built site, Undo and Redo of the rename both
+    /// land and make no site at either code's place.
+    func testWithNoBuiltSiteUndoAndRedoLandAndMakeNoSite() async throws {
+        let course: Course = try makeCourse()
+        _ = try await rename(course, to: "ICS3UE")
+        let oldBuild: URL = BuildOutputLocation.buildFolder(forWorkingFolder: root, courseCode: "ICS3U")
+        let newBuild: URL = BuildOutputLocation.buildFolder(forWorkingFolder: root, courseCode: "ICS3UE")
+        try? FileManager.default.removeItem(at: newBuild)
+        let places: UndoAppPlaces = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: FakeLaunchControl(), now: { Date() }))
+
+        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }, places: places), .undone(seq: 1))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: oldBuild.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: newBuild.path))
+        XCTAssertEqual(journal().redoNewest(resolveRoot: { _ in self.root }, places: places), .redone(seq: 1))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: oldBuild.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: newBuild.path))
+    }
+
     // MARK: - Off the main actor, and claimed while it works (#899 pm-5)
 
     /// The window never freezes: while a course with many pages renames, a

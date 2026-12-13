@@ -178,8 +178,8 @@ final class RestoreWholeCourseContractTests: XCTestCase {
             )
         case "backups.sharedMedia mediaNotPutBack":
             XCTAssertEqual(said, SharedMediaStore.Problem.mediaNotPutBack(fixture.zipURL.lastPathComponent).localizedDescription, name)
-        case "archiveUnreadable":
-            XCTAssertEqual(said, CourseRestorer.Problem.archiveUnreadable("its course settings could not be read").localizedDescription, name)
+        case "backupSettingsUnreadable":
+            XCTAssertEqual(said, RestoreWholeCourseWording.backupSettingsUnreadable(course: "ICS3U"), name)
         case "the refusal":
             XCTAssertEqual(said, "REFUSED BEFORE THE SWAP", name)
         case "anotherRestoreUnderWay":
@@ -682,6 +682,42 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         let joins: String = try XCTUnwrap(wording["joins"] as? String)
         XCTAssertTrue(joins.contains("backupCouldNotBeOpenedTitle"), "the joins say where the title is said")
         XCTAssertTrue(joins.contains("backupCouldNotBeOpened "), "the joins say where the message is said")
+    }
+
+    // MARK: - Functions: three backups that cannot be read (#785 night-1, pm round 2)
+
+    /// Russell's three messages of 2026-12-12 (pm round 2, approved as
+    /// written) are the contract's and the Swift copy's, {CODE} the course,
+    /// each three paragraphs joined by one blank line; the joins say where.
+    func testThreeUnreadableBackupsAreRussellsWords() throws {
+        let block: [String: Any] = try RestoreWholeCourseContractTests.block()
+        let wording: [String: Any] = try XCTUnwrap(block["wording"] as? [String: Any])
+        let pairs: [(key: String, swift: String)] = [
+            ("backupHoldsNoCopy", RestoreWholeCourseWording.backupHoldsNoCopy(course: "ICS3U")),
+            ("backupSettingsUnreadable", RestoreWholeCourseWording.backupSettingsUnreadable(course: "ICS3U")),
+            ("backupPictureListUnreadable", RestoreWholeCourseWording.backupPictureListUnreadable(course: "ICS3U"))
+        ]
+        for pair in pairs {
+            let template: String = try XCTUnwrap(wording[pair.key] as? String, "the contract has \(pair.key)")
+            XCTAssertEqual(template.replacingOccurrences(of: "{CODE}", with: "ICS3U"), pair.swift, pair.key)
+            XCTAssertEqual(pair.swift.components(separatedBy: "\n\n").count, 3, "three paragraphs: \(pair.key)")
+            XCTAssertFalse(pair.swift.contains("\n\n\n"), "one blank line between paragraphs: \(pair.key)")
+            XCTAssertTrue(pair.swift.hasPrefix("Your course has not been changed.\n\n"), pair.key)
+        }
+        XCTAssertEqual(
+            RestoreWholeCourseWording.backupSettingsUnreadable(course: "ICS3U"),
+            "Your course has not been changed.\n\nThe course settings inside this backup could not be read, so "
+                + "Plantoir cannot tell how to put the course back. The backup may be damaged, or may not have "
+                + "finished syncing.\n\nWait a few minutes and try again, or choose an earlier backup of ICS3U."
+        )
+        let joins: String = try XCTUnwrap(wording["joins"] as? String)
+        for pair in pairs {
+            XCTAssertTrue(joins.contains(pair.key), "the joins say where \(pair.key) is said")
+        }
+        XCTAssertTrue(
+            joins.contains("On Windows, Escape closes the alert as OK does; on the Mac OK is the default button and answers Return"),
+            "the Esc clause is Windows only (pm round 3)"
+        )
     }
 
     // MARK: - Functions: the contract

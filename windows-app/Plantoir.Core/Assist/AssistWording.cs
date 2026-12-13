@@ -644,6 +644,17 @@ public static partial class AssistWording
         "open somewhere else.";
 
     /// <summary>
+    /// A website record that exists and could not be READ, so whether the
+    /// section is still tied to last year's website cannot be told (#899
+    /// night-2w; Russell's words of 2026-12-12, round 5 Q-N2). Without the
+    /// file's name, so it is the same for every destination.
+    /// </summary>
+    public const string RolloverCouldNotTell =
+        "I could not read the file that records which website this section deploys to, so I could not tell " +
+        "whether the section is still tied to last year's website. Nothing about its website was changed.\n\n" +
+        "Wait for the working folder to finish syncing, then ask me again to roll the section over and start a new website.";
+
+    /// <summary>
     /// Added when releasing a website turned off a deploy that was set to
     /// happen on its own.
     /// </summary>

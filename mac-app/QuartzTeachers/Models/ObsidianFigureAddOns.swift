@@ -575,7 +575,7 @@ nonisolated enum ObsidianFigureAddOns {
             courseCode: courseURL.lastPathComponent, courseDirectory: courseURL, section: nil,
             maker: UndoStepMaker.sheet("addFigureAddOns"), holds: "course"
         )
-        if let choice {
+        if let choice, choice.claim.takeForTheStep() {
             step.places = choice.places
             step.setExternal(choice.target, from: choice.before, to: choice.after)
         }

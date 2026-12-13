@@ -1,3 +1,4 @@
+using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
 using System.Text;
 
@@ -105,9 +106,22 @@ public sealed class SharedMediaRestore : IDisposable
         {
             throw SharedMediaProblem.RestoreFolderUnreadable();
         }
+        // A picture or folder whose name Windows does not allow lands under a name it does (#912
+        // night-4w); the list's names, and the store's, are never changed.
+        PictureNamesWindowsAllows pictureNames = new();
+        // Every name the list writes as it spells it is taken first, so a renamed picture never takes the name
+        // of a real one still to come and is then removed by it (#912 n4w, the review's LOW 1).
+        foreach (SharedMediaList.MediaFolder folder in List.Folders)
+        {
+            pictureNames.CountAsTaken(folder.Path, payload);
+        }
+        foreach (SharedMediaList.MediaFile file in List.Media)
+        {
+            pictureNames.CountAsTaken(file.Path, payload);
+        }
         foreach (SharedMediaList.MediaFolder folder in ShortestFirst(List.Folders))
         {
-            if (!MakeFolders(payload, folder.Path))
+            if (!MakeFolders(payload, pictureNames.Landed(folder.Path, payload, isFolder: true)))
             {
                 throw SharedMediaProblem.CouldNotMakeAFolder(folder.Path);
             }
@@ -122,14 +136,15 @@ public sealed class SharedMediaRestore : IDisposable
                 missingNow.Add(file.Path);
                 continue;
             }
-            string parentPath = FolderPart(file.Path);
+            string landedPath = pictureNames.Landed(file.Path, payload, isFolder: false);
+            string parentPath = FolderPart(landedPath);
             if (!MakeFolders(payload, parentPath))
             {
                 missingNow.Add(file.Path);
                 continue;
             }
             string temporary = InPayload(payload, parentPath + "/" + SharedMediaFiles.IncomingPrefix + Guid.NewGuid().ToString("D"));
-            string destination = InPayload(payload, file.Path);
+            string destination = InPayload(payload, landedPath);
             try
             {
                 SharedMediaFiles.CopyBytes(source, temporary);
@@ -168,6 +183,7 @@ public sealed class SharedMediaRestore : IDisposable
                 fromTheCourse += 1;
             }
         }
+        pictureNames.ChangeThePagesAndNote(payload, List.Course);
         RemoveTheMarkerBeside(payload);
         if (missingNow.Count > 0)
         {

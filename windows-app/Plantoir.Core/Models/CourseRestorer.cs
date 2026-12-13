@@ -29,6 +29,23 @@ public static class CourseRestorer
     public sealed class BackupWillNotUnpack() : RestoreException(ArchiveUnreadable(RestoreSwap.ReasonWhenTheUnpackerFails));
 
     /// <summary>
+    /// The backup holds no folder named <paramref name="expectedName"/> (#912 night 1w, the mac's
+    /// <c>Problem.backupHoldsNoCopy</c>). Its message stays the archive's sentence, so Restore from
+    /// Archived says what it said (the mac's review M1); the Backups doors tell it apart by its TYPE
+    /// (<see cref="RestoreWholeCourseWording.AlertForARefusedRestore"/>).
+    /// </summary>
+    public sealed class BackupHoldsNoCopy(string expectedName) : RestoreException(ArchiveUnreadable("it does not contain " + expectedName));
+
+    /// <summary>
+    /// The course settings inside the backup do not read (#912 night 1w, the mac's
+    /// <c>Problem.backupSettingsUnreadable</c>); the archive's sentence kept, told apart by its TYPE.
+    /// </summary>
+    public sealed class BackupSettingsUnreadable() : RestoreException(ArchiveUnreadable(SettingsCouldNotBeRead));
+
+    /// <summary>The archive sentence's reason when the course settings inside a backup do not read.</summary>
+    public const string SettingsCouldNotBeRead = "its course settings could not be read";
+
+    /// <summary>
     /// A one-section restore moved a file and then could not move every file
     /// back (#911, the mac's <c>sectionRestoreStoppedPartWay</c>): the message
     /// is the whole sentence, <c>wording.stoppedPartWay</c> or
@@ -625,7 +642,7 @@ public static class CourseRestorer
                 throw new RestoreException(SectionMissingFromBackup(item.CourseCode, sectionNumber));
             CourseConfiguration backedUpConfiguration;
             try { backedUpConfiguration = CourseConfiguration.Load(Path.Combine(payload, "course_config.json")); }
-            catch (Exception) { throw new RestoreException(ArchiveUnreadable("its course settings could not be read")); }
+            catch (Exception) { throw new BackupSettingsUnreadable(); }
             switch (OneSectionRestore.Naming.Of(liveConfiguration).DifferenceFromBackup(OneSectionRestore.Naming.Of(backedUpConfiguration)))
             {
                 case OneSectionRestore.NamingDifference.ClassPages:
@@ -883,10 +900,12 @@ public static class CourseRestorer
         /// Unpacks the backup into <c>backup\</c>, one entry at a time so the
         /// kill harness can stop part way through (<see cref="SectionSwapHooks.UnpackedAnEntry"/>),
         /// with <c>ZipFile.ExtractToDirectory</c>'s own guard: an entry whose
-        /// path would land outside the folder refuses the whole backup.
+        /// path would land outside the folder refuses the whole backup. Only the
+        /// section is swapped in, so no picture reaches the course.
         /// </summary>
         public string Unpack(BackupItem item, SectionSwapHooks hooks) =>
-            RestoreSwap.UnpackBesideTheCourses(item.FilePath, item.CourseCode, _unpacked, hooks.UnpackedAnEntry);
+            RestoreSwap.UnpackBesideTheCourses(item.FilePath, item.CourseCode, _unpacked, hooks.UnpackedAnEntry,
+                picturesReachTheCourse: false);
 
         /// <summary>
         /// The unpacked backup always goes. The aside folder goes unless it
@@ -1503,7 +1522,7 @@ public static class CourseRestorer
                 .Where(e => !Path.GetFileName(e).StartsWith('.'))
                 .ToList();
             if (entries.Count == 1) payload = entries[0];
-            else throw new RestoreException($"The archive could not be opened: it does not contain {expectedName}");
+            else throw new BackupHoldsNoCopy(expectedName);
         }
         return payload;
     }

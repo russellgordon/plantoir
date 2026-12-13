@@ -38,6 +38,9 @@ public sealed class SharedMediaWordingContractTests
     /// <summary>Back Up Now's own title and message (MP3), which no store case says: Back Up Now says them for a plain failure (W9, <c>CourseArchiver.AlertForAFailedBackUpNow</c>).</summary>
     private static readonly string[] BackUpNowKeys = ["backupCouldNotBeSavedTitle", "backupCouldNotBeSaved"];
 
+    /// <summary>The Mac's own sentences (#912 night-6): "in the Finder", never said on Windows, which says the <c>OnWindows</c> twin.</summary>
+    private static readonly string[] MacOnlyKeys = ["mediaFolderUnreadable"];
+
     /// <summary>The mac's barred words (CLAUDE.md rule 1; THE MODEL, line 4), compared word by word.</summary>
     private static readonly string[] BarredWords =
     [
@@ -56,13 +59,20 @@ public sealed class SharedMediaWordingContractTests
     public void EveryStoreSentenceIsTheContractsWording()
     {
         JsonObject wording = Wording;
-        Assert.Equal(19, wording.Count);
+        Assert.Equal(21, wording.Count);
         List<string> faults = [];
         foreach (KeyValuePair<string, JsonNode?> entry in wording)
         {
             string contractSentence = entry.Value!.GetValue<string>();
             string? template = SharedMediaWording.TemplateFor(entry.Key);
-            if (template is null)
+            if (Array.IndexOf(MacOnlyKeys, entry.Key) >= 0)
+            {
+                if (template is not null)
+                {
+                    faults.Add(entry.Key + ": the Mac's own sentence is held here");
+                }
+            }
+            else if (template is null)
             {
                 faults.Add(entry.Key + ": no template here");
             }
@@ -97,6 +107,31 @@ public sealed class SharedMediaWordingContractTests
         Assert.StartsWith(quotedPath + " could not be read, so no backup was saved.\n\nWait", sentence, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A folder inside Media that cannot be listed gets its own ending (#912 night-6w; the
+    /// mac's <c>testAFolderThatCannotBeReadGetsItsOwnEnding</c>): the file's reason, a blank
+    /// line, then the folder's ending in File Explorer, the same path in both places.
+    /// </summary>
+    [Fact]
+    public void AFolderThatCannotBeReadGetsItsOwnEnding()
+    {
+        const string expectedTemplate =
+            "\"{PATH}\" could not be read, so no backup was saved.\n\n"
+            + "Wait for the working folder to finish syncing, then try again. "
+            + "If it happens again, open the folder \"{PATH}\" in File Explorer to check that it can be opened.";
+        Assert.Equal(expectedTemplate, Wording["mediaFolderUnreadableOnWindows"]!.GetValue<string>());
+        Assert.Equal(expectedTemplate, SharedMediaWording.MediaFolderUnreadableOnWindows);
+
+        string sentence = SharedMediaProblem.MediaFolderUnreadable("Media/unit 2").Message;
+        string quotedPath = "\"Media/unit 2\"";
+        Assert.Equal(2, sentence.Split(quotedPath).Length - 1);
+        Assert.Equal(1, sentence.Split("in File Explorer").Length - 1);
+        Assert.Equal(1, sentence.Split("\n\n").Length - 1);
+        Assert.Equal(2, sentence.Split('\n').Length - 1);
+        Assert.DoesNotContain("Finder", sentence, StringComparison.Ordinal);
+        Assert.StartsWith(quotedPath + " could not be read, so no backup was saved.\n\nWait", sentence, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void EveryProblemsSentenceIsItsTemplateFilled()
     {
@@ -126,6 +161,10 @@ public sealed class SharedMediaWordingContractTests
             caseKeys.Remove(key);
         }
         foreach (string key in BackUpNowKeys)
+        {
+            caseKeys.Remove(key);
+        }
+        foreach (string key in MacOnlyKeys)
         {
             caseKeys.Remove(key);
         }
@@ -323,6 +362,7 @@ public sealed class SharedMediaWordingContractTests
             (SharedMediaProblem.NotASmallBackupName("ICS3U 2026-11-13.zip"), none),
             (SharedMediaProblem.NameAlreadyTaken(SmallSample), shown),
             (SharedMediaProblem.MediaUnreadable(PathSample), path),
+            (SharedMediaProblem.MediaFolderUnreadable("Media/unit 2"), new Dictionary<string, string> { ["{PATH}"] = "Media/unit 2" }),
             (SharedMediaProblem.MediaNameCannotBeKept(PathSample), path),
             (SharedMediaProblem.MediaChangedWhileBeingSaved(PathSample), path),
             (SharedMediaProblem.StoreCopyDidNotMatch(PathSample), path),
@@ -346,6 +386,7 @@ public sealed class SharedMediaWordingContractTests
             case SharedMediaProblemCase.NotASmallBackupName: return "notASmallBackupName";
             case SharedMediaProblemCase.NameAlreadyTaken: return "nameAlreadyTaken";
             case SharedMediaProblemCase.MediaUnreadable: return "mediaUnreadable";
+            case SharedMediaProblemCase.MediaFolderUnreadable: return "mediaFolderUnreadableOnWindows";
             case SharedMediaProblemCase.MediaNameCannotBeKept: return "mediaNameCannotBeKept";
             case SharedMediaProblemCase.MediaChangedWhileBeingSaved: return "mediaChangedWhileBeingSaved";
             case SharedMediaProblemCase.StoreCopyDidNotMatch: return "copyDidNotMatch";

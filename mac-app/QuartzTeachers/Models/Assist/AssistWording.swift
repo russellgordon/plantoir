@@ -786,6 +786,18 @@ nonisolated enum AssistWording {
              + "locked or open somewhere else."
     }
 
+    /// Said when a rollover asked to start a new website met a website
+    /// record that exists but cannot be read (#899 night-2; Russell's ruling
+    /// of 2026-12-12, round 5, Q-N2). Its own sentence because "could not
+    /// move this section off" is untrue there: nothing was moved or tried,
+    /// and whether the section is still tied to last year's website cannot
+    /// be told. No file name, by the same ruling as the menu's twin.
+    static let rolloverCouldNotTell: String =
+        "I could not read the file that records which website this section deploys to, so I "
+        + "could not tell whether the section is still tied to last year's website. Nothing about "
+        + "its website was changed.\n\nWait for the working folder to finish syncing, then ask me "
+        + "again to roll the section over and start a new website."
+
     /// Added when releasing a website turned off a deploy that was set to
     /// happen on its own.
     ///
@@ -2761,6 +2773,15 @@ nonisolated enum AssistWording {
     static let menuRollOverPlanSetsTheRecordAside: String =
         "It would also set aside last year's record of which pages students could reach, and the "
         + "answers given about them last year, so the new year starts afresh."
+
+    /// `rolloverCouldNotTell` in the menu's voice, for Classes ▸ Roll Over
+    /// to a New Year… (Russell's ruling of 2026-12-12, round 2, "Without the
+    /// file's name").
+    static let rolloverCouldNotTellFromTheMenu: String =
+        "Plantoir could not read the file that records which website this section deploys to, "
+        + "so it could not tell whether the section is still tied to last year's website. Nothing "
+        + "about its website was changed.\n\nWait for the working folder to finish syncing, then "
+        + "roll the section over again and choose Start a new website."
 
     /// `rolloverCouldNotStartANewWebsite` without the first person (the plan
     /// review's amendment 13).

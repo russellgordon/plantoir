@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
@@ -192,6 +193,12 @@ internal sealed class UndoProcessMemory
 /// is let go at once and the take still refuses. A lock is never left held by
 /// a take that said busy.</para>
 ///
+/// <para><b>Refused at once while allowed to wait</b> (#1077): the system
+/// should queue such a request (<c>ERROR_IO_PENDING</c>), but on the PC it was
+/// twice answered <c>ERROR_LOCK_VIOLATION</c> at once. The take asks again,
+/// within its own wait, until it is queued or granted; only a try-once is
+/// refused at once.</para>
+///
 /// <para><b>Whose lock.</b> A byte-range lock belongs to the HANDLE, not the
 /// thread (the earlier run's P4), so two journals in one process exclude each
 /// other, a hold may span an <c>await</c> and be let go on another thread, and
@@ -242,8 +249,11 @@ internal sealed class UndoLock : IDisposable
     /// </summary>
     /// <param name="whenQueued">Called once the request is queued by the system and waiting (a test's signal
     /// that the waiter has asked, W2a's review LOW 3); never called for a grant at once or a refusal.</param>
+    /// <param name="refuseAtOnce">A test's seam (#1077): given the request's number (1 for the first), true
+    /// answers that request as the PC's fault did, refused at once with <c>ERROR_LOCK_VIOLATION</c>, without
+    /// asking the system. Never set outside tests.</param>
     internal static UndoLock Take(string lockPath, TimeSpan wait, bool inShadow, UndoProcessMemory memory,
-                                  Action? whenQueued = null)
+                                  Action? whenQueued = null, Func<int, bool>? refuseAtOnce = null)
     {
         string folder = Path.GetDirectoryName(Path.GetFullPath(lockPath))!;
         bool tryOnceOnly = inShadow && memory.ShadowHasGivenUp(folder);
@@ -263,20 +273,40 @@ internal sealed class UndoLock : IDisposable
             Marshal.Copy(new byte[OverlappedSize], 0, overlapped, OverlappedSize);
             Marshal.WriteIntPtr(overlapped, EventOffset, signal.SafeWaitHandle.DangerousGetHandle());
             uint flags = LockfileExclusiveLock | (tryOnceOnly ? LockfileFailImmediately : 0);
-            bool granted = LockFileEx(handle, flags, 0, 1, 0, overlapped);
-            if (!granted)
+            var clock = Stopwatch.StartNew();
+            int request = 0;
+            bool granted = false;
+            while (!granted)
             {
-                int error = Marshal.GetLastWin32Error();
+                request += 1;
+                signal.Reset();
+                bool refusedBySeam = refuseAtOnce is not null && refuseAtOnce(request);
+                granted = !refusedBySeam && LockFileEx(handle, flags, 0, 1, 0, overlapped);
+                if (granted) break;
+                int error = refusedBySeam ? ErrorLockViolation : Marshal.GetLastWin32Error();
                 if (error == ErrorLockViolation)
                 {
-                    // Only a try-once asks to fail at once.
+                    // A try-once asked to fail at once: refused, as asked.
+                    if (tryOnceOnly) throw new UndoJournalException(UndoJournalFailure.LockBusy, "The list is busy.");
+                    // A request allowed to wait was refused at once anyway (#1077:
+                    // seen on the PC, likely a filter driver holding the file a
+                    // moment). Its wait is not over, so it asks again, as the
+                    // mac's blocking flock asks again after EINTR; a refusal
+                    // only once the wait has run out.
+                    if (clock.Elapsed < wait)
+                    {
+                        Thread.Yield();
+                        continue;
+                    }
+                    if (inShadow) memory.NoteShadowGaveUp(folder);
                     throw new UndoJournalException(UndoJournalFailure.LockBusy, "The list is busy.");
                 }
                 if (error != ErrorIoPending)
                     throw new UndoJournalException(UndoJournalFailure.CouldNotOpenTheLock,
                         "The list's lock could not be requested.", new Win32Exception(error));
                 whenQueued?.Invoke();
-                granted = AwaitTheGrant(handle, overlapped, signal, wait);
+                TimeSpan left = wait - clock.Elapsed;
+                granted = AwaitTheGrant(handle, overlapped, signal, left > TimeSpan.Zero ? left : TimeSpan.Zero);
                 if (!granted)
                 {
                     if (inShadow) memory.NoteShadowGaveUp(folder);

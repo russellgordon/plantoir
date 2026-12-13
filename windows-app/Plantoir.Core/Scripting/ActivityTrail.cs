@@ -949,6 +949,13 @@ public static class ActivityTrail
         /// </summary>
         BackupMediaNotFound,
         /// <summary>
+        /// A restore on Windows renamed pictures (or folders inside Media) whose names
+        /// Windows does not allow, and changed the pages that show them (#912
+        /// night-4w; Russell's words, 2026-12-12 pm round 5, Q-N3). Windows only.
+        /// <see cref="Plantoir.Core.Models.PictureNamesWindowsAllows.RenamedLine"/>.
+        /// </summary>
+        PicturesRenamedForWindows,
+        /// <summary>
         /// What a sweep of the shared Media store removed, or why it removed none
         /// (#912 W14, the mac's 785b-7 and 785b-8): a count of pictures, never a
         /// size, a folder inside the store or a picture's name. Written inside
@@ -1143,6 +1150,7 @@ public static class ActivityTrail
         Event.BackupKeptItsMediaOnce => "backup kept its Media files once",
         Event.CourseRestoreKeptFiles => "course restore kept files",
         Event.BackupMediaNotFound => "backup Media not found",
+        Event.PicturesRenamedForWindows => "pictures renamed for Windows",
         Event.SharedMediaSwept => "shared backup Media swept",
         Event.UnfinishedRestoreSettled => "unfinished restore settled",
         Event.SectionRestoreKeptFiles => "section restore kept files",

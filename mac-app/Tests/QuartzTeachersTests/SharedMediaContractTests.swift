@@ -328,6 +328,9 @@ final class SharedMediaContractTests: XCTestCase {
         for backUpNowKey in SharedMediaContractTests.backUpNowKeys {
             caseKeys.remove(backUpNowKey)
         }
+        for windowsOnlyKey in SharedMediaContractTests.windowsOnlyKeys {
+            caseKeys.remove(windowsOnlyKey)
+        }
         XCTAssertEqual(keysSampled, caseKeys, "Every key has a case, and every case a key")
     }
 
@@ -369,6 +372,42 @@ final class SharedMediaContractTests: XCTestCase {
         XCTAssertEqual(sentence.components(separatedBy: "\n").count - 1, 2, "one blank line, no other break")
         XCTAssertEqual(sentence.components(separatedBy: "\n\n").count - 1, 1, "exactly one blank line")
         XCTAssertTrue(sentence.hasPrefix("\"\(path)\" could not be read, so no backup was saved.\n\nWait"))
+    }
+
+    /// A folder inside the Media folder that cannot be opened gets its own
+    /// ending (#912 night-6; Russell's ruling "A folder inside Media that
+    /// cannot be read", "Folder's own ending"): the reason as for a file, a
+    /// blank line, then the folder's next step naming the same path. The
+    /// contract's words, letter for letter, in the Swift copy; Windows'
+    /// "in File Explorer" lives in its own key.
+    func testAFolderThatCannotBeReadGetsItsOwnEnding() throws {
+        let wording: [String: String] = try SharedMediaContractTests.storeWording()
+        let expectedTemplate: String =
+            "\"{PATH}\" could not be read, so no backup was saved.\n\n"
+            + "Wait for the working folder to finish syncing, then try again. "
+            + "If it happens again, open the folder \"{PATH}\" in the Finder to check that it can be opened."
+        let expectedOnWindows: String =
+            "\"{PATH}\" could not be read, so no backup was saved.\n\n"
+            + "Wait for the working folder to finish syncing, then try again. "
+            + "If it happens again, open the folder \"{PATH}\" in File Explorer to check that it can be opened."
+        XCTAssertEqual(wording["mediaFolderUnreadable"], expectedTemplate)
+        XCTAssertEqual(wording["mediaFolderUnreadableOnWindows"], expectedOnWindows)
+        XCTAssertEqual(SharedMediaWording.mediaFolderUnreadable, expectedTemplate)
+
+        let path: String = "Media/unit 2"
+        let sentence: String = try XCTUnwrap(
+            SharedMediaStore.Problem.mediaFolderUnreadable(path).errorDescription
+        )
+        XCTAssertEqual(sentence.components(separatedBy: "\"\(path)\"").count - 1, 2, "the path, quoted, twice")
+        XCTAssertEqual(sentence.components(separatedBy: "in the Finder").count - 1, 1, "the Finder, once")
+        XCTAssertFalse(sentence.contains("File Explorer"), "the Mac names its own program")
+        XCTAssertFalse(sentence.contains("the file is not damaged"), "a folder is not called a file")
+        XCTAssertEqual(sentence.components(separatedBy: "\n").count - 1, 2, "one blank line, no other break")
+        XCTAssertEqual(sentence.components(separatedBy: "\n\n").count - 1, 1, "exactly one blank line")
+
+        let shared: [String: Any] = try SharedMediaContractTests.sharedMedia()
+        let why: String = try XCTUnwrap(shared["wordingWhy"] as? String)
+        XCTAssertTrue(why.contains("mediaFolderUnreadableOnWindows"), "the wordingWhy names the Windows key")
     }
 
     /// Guard (#912 pm-1): the two-paragraph sentence still writes ONE trail
@@ -689,6 +728,10 @@ final class SharedMediaContractTests: XCTestCase {
     /// says: the alert a plain failed Back Up Now shows.
     static let backUpNowKeys: [String] = ["backupCouldNotBeSavedTitle", "backupCouldNotBeSaved"]
 
+    /// A case's sentence as Windows says it, where only a program's name
+    /// differs (#912 night-6): no Mac case says it.
+    static let windowsOnlyKeys: [String] = ["mediaFolderUnreadableOnWindows"]
+
     /// `backups.sharedMedia.wording`, every key a sentence.
     static func storeWording() throws -> [String: String] {
         let shared: [String: Any] = try sharedMedia()
@@ -726,6 +769,8 @@ final class SharedMediaContractTests: XCTestCase {
             return "nameAlreadyTaken"
         case .mediaUnreadable:
             return "mediaUnreadable"
+        case .mediaFolderUnreadable:
+            return "mediaFolderUnreadable"
         case .mediaNameCannotBeKept:
             return "mediaNameCannotBeKept"
         case .mediaChangedWhileBeingSaved:
@@ -771,6 +816,7 @@ final class SharedMediaContractTests: XCTestCase {
             (.notASmallBackupName("ICS3U 2026-12-06.zip"), [:]),
             (.nameAlreadyTaken(name), shown),
             (.mediaUnreadable(path), ["{PATH}": path]),
+            (.mediaFolderUnreadable("Media/Unit 1"), ["{PATH}": "Media/Unit 1"]),
             (.mediaNameCannotBeKept(path), ["{PATH}": path]),
             (.mediaChangedWhileBeingSaved(path), ["{PATH}": path]),
             (.storeCopyDidNotMatch(path), ["{PATH}": path]),

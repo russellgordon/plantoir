@@ -49,6 +49,8 @@ final class MenuVoiceTests: XCTestCase {
         ("theCopyCouldNotBeMadeHidden", "theCopyCouldNotBeMadeHiddenFromTheMenu"),
         // #897 piece B: Classes ▸ Roll Over to a New Year…'s marker that cannot be moved.
         ("rolloverCouldNotStartANewWebsite", "rolloverCouldNotStartANewWebsiteFromTheMenu"),
+        // #899 night-2: the record that cannot be read (Russell, 2026-12-12).
+        ("rolloverCouldNotTell", "rolloverCouldNotTellFromTheMenu"),
     ]
 
     // MARK: - Set up and tear down

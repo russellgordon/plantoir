@@ -158,12 +158,30 @@ public sealed class BackupDoorTests : IDisposable
         SharedMediaProblem problem = Assert.Throws<SharedMediaProblem>(
             () => CourseArchiver.BackUpCourse(_fixture.Course(), _fixture.CoursesDir, new BackupOccasion.Assistant(1)));
 
-        Assert.Equal(SharedMediaProblemCase.MediaUnreadable, problem.Case);
-        string template = ContractLoader.LoadJson("course-management.json")["backups"]!["sharedMedia"]!["wording"]!["mediaUnreadable"]!.GetValue<string>();
+        Assert.Equal(SharedMediaProblemCase.MediaFolderUnreadable, problem.Case);
+        string template = ContractLoader.LoadJson("course-management.json")["backups"]!["sharedMedia"]!["wording"]!["mediaFolderUnreadableOnWindows"]!.GetValue<string>();
         Assert.Equal(template.Replace("{PATH}", "Media/locked"), problem.Message);
         Assert.Empty(ZipNamesOf(BackupsOfTheCourse));
         Assert.Empty(FilesInTheStore());
         Assert.DoesNotContain("could not save", _fixture.Trail(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A picture another program holds still says the file's sentence (#912 night-6w guard): pm-1's words, not the folder's ending.</summary>
+    [Fact]
+    public void AHeldPictureStillSaysTheFilesSentence()
+    {
+        string held = Path.Combine(_fixture.CourseDir, "Media", "diagram.png");
+        SharedMediaProblem problem;
+        using (new FileStream(held, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            problem = Assert.Throws<SharedMediaProblem>(
+                () => CourseArchiver.BackUpCourse(_fixture.Course(), _fixture.CoursesDir, new BackupOccasion.Assistant(1)));
+        }
+
+        Assert.Equal(SharedMediaProblemCase.MediaUnreadable, problem.Case);
+        string template = ContractLoader.LoadJson("course-management.json")["backups"]!["sharedMedia"]!["wording"]!["mediaUnreadable"]!.GetValue<string>();
+        Assert.Equal(template.Replace("{PATH}", "Media/diagram.png"), problem.Message);
+        Assert.Empty(ZipNamesOf(BackupsOfTheCourse));
     }
 
     /// <summary>A small copy leaves one trail line: the course, the real name, and counts only; never a picture's name or a size.</summary>

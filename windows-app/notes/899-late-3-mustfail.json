@@ -1,0 +1,134 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/JournaledWrite.swift",
+  "find": "                try store.keepForUndo(stepID: heldStepID, checksums: draft.picturesToHold, writtenAt: madeAt)\n",
+  "replace": "                _ = madeAt\n",
+  "classes": [
+   "UndoStoreHoldTests"
+  ],
+  "mustFail": "testTheHoldIsWrittenBeforeTheFirstSwap",
+  "what": "the hold is not written inside the begin, so it is not there before the first swap"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/JournaledWrite.swift",
+  "find": "                try store.keepForUndo(stepID: heldStepID, checksums: draft.picturesToHold, writtenAt: madeAt)\n",
+  "replace": "                try? store.keepForUndo(stepID: heldStepID, checksums: draft.picturesToHold, writtenAt: madeAt)\n",
+  "classes": [
+   "UndoStoreHoldTests"
+  ],
+  "mustFail": "testAHoldThatCannotBeWrittenRefusesTheStep",
+  "what": "a hold that cannot be written still lets the step go ahead"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "            guard let record = writer.fold.records[seq], !stillNeeds(record), record.isReadable else {\n",
+  "replace": "            guard let record = writer.fold.records[seq], record.phase != .done, record.isReadable else {\n",
+  "classes": [
+   "UndoStoreHoldTests"
+  ],
+  "mustFail": "testUndoAndRedoLeaveTheHold",
+  "what": "an undone step's hold is released (Undo releases the hold)"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "            releaseUnneededHolds(writer, resolveRoot: resolveRoot)\n",
+  "replace": "            _ = resolveRoot\n",
+  "classes": [
+   "UndoStoreHoldTests"
+  ],
+  "mustFail": "testPruningTheStepReleasesItsHold",
+  "what": "the prune never releases a hold"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "            guard let record = writer.fold.records[seq], !stillNeeds(record), record.isReadable else {\n",
+  "replace": "            guard let record = writer.fold.records[seq], record.isReadable else {\n",
+  "classes": [
+   "UndoStoreHoldTests"
+  ],
+  "mustFail": "testAStepStillOnTheListKeepsItsHold",
+  "what": "the prune releases the hold of a step still on the list"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "            if kind == .storeHeld {\n                continue\n            }\n",
+  "replace": "",
+  "classes": [
+   "UndoStoreHoldTests"
+  ],
+  "mustFail": "testUndoAndRedoLeaveTheHold",
+  "what": "the storeHeld op is judged as a file op, so Undo of a step holding pictures is refused"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoTrashOp.swift",
+  "find": "                    try store.keepForUndo(stepID: heldStepID, checksums: draft.picturesToHold, writtenAt: madeAt)\n",
+  "replace": "                    _ = madeAt\n",
+  "classes": [
+   "UndoStoreHoldTests"
+  ],
+  "mustFail": "testATrashStepHoldsItsPictures",
+  "what": "the trash door writes no hold: a trash step carrying pictures records no storeHeld op and holds nothing"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoTrashOp.swift",
+  "find": "                    try store.keepForUndo(stepID: heldStepID, checksums: draft.picturesToHold, writtenAt: madeAt)\n",
+  "replace": "                    try? store.keepForUndo(stepID: heldStepID, checksums: draft.picturesToHold, writtenAt: madeAt)\n",
+  "classes": [
+   "UndoStoreHoldTests"
+  ],
+  "mustFail": "testATrashStepWhoseHoldCannotBeWrittenTrashesNothing",
+  "what": "a trash step whose hold cannot be written still trashes the file"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoTrashOp.swift",
+  "find": "                    held?.releaseForUndo(stepID: heldStepID)\n                    callFailed = error\n",
+  "replace": "                    callFailed = error\n",
+  "classes": [
+   "UndoStoreHoldTests"
+  ],
+  "mustFail": "testAFailedTrashCallLeavesNoHold",
+  "what": "a failed trash call leaves its hold behind"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoTrashOp.swift",
+  "find": "                    held?.releaseForUndo(stepID: heldStepID)\n                    if UndoPlacePath.renameExclusively(resulting.path, onto: place) {\n                        refusedInside = .notReadable\n",
+  "replace": "                    if UndoPlacePath.renameExclusively(resulting.path, onto: place) {\n                        refusedInside = .notReadable\n",
+  "classes": [
+   "UndoStoreHoldTests"
+  ],
+  "mustFail": "testATrashStepThatCannotBeRecordedLeavesNoHold",
+  "what": "a trash step the op cannot hold goes back but leaves its hold behind"
+ },
+ {
+  "row": 11,
+  "file": "mac-app/QuartzTeachers/Models/Undo/JournaledWrite.swift",
+  "find": "                try store.keepForUndo(stepID: heldStepID, checksums: draft.picturesToHold, writtenAt: madeAt)\n                held = store\n                ops.append(UndoOp.storeHeld(store: SharedMediaStore.storeRelativePath, listName: \"undo-\\(heldStepID).json\"))\n            }\n            let step: UndoStep = UndoStep(\n                seq: seq,\n                madeAt: UndoMoment.text(madeAt),\n                action: draft.action,\n                madeBy: draft.madeBy,\n                workingFolder: folder,\n                course: draft.course,\n                section: draft.section,\n                actionClass: draft.actionClass,\n                holds: draft.holds,\n                ops: ops\n            )\n            do {\n                try writer.append(UndoEventLine(seq: seq, event: .begin, step: step, process: journal.process))\n                try writer.sync()\n",
+  "replace": "                held = store\n                ops.append(UndoOp.storeHeld(store: SharedMediaStore.storeRelativePath, listName: \"undo-\\(heldStepID).json\"))\n            }\n            let step: UndoStep = UndoStep(\n                seq: seq,\n                madeAt: UndoMoment.text(madeAt),\n                action: draft.action,\n                madeBy: draft.madeBy,\n                workingFolder: folder,\n                course: draft.course,\n                section: draft.section,\n                actionClass: draft.actionClass,\n                holds: draft.holds,\n                ops: ops\n            )\n            do {\n                try writer.append(UndoEventLine(seq: seq, event: .begin, step: step, process: journal.process))\n                try writer.sync()\n                try held?.keepForUndo(stepID: heldStepID, checksums: draft.picturesToHold, writtenAt: madeAt)\n",
+  "classes": [
+   "UndoStoreHoldTests"
+  ],
+  "mustFail": "testAHoldThatCannotBeWrittenLeavesNoBeginLine",
+  "what": "the hold is written after the begin line (review LOW 2): a hold that cannot be written leaves a begin behind"
+ },
+ {
+  "row": 12,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoTrashOp.swift",
+  "find": "                    beginWritten = true\n",
+  "replace": "",
+  "classes": [
+   "UndoStoreHoldTests"
+  ],
+  "mustFail": "testABeginWrittenButNotSyncedKeepsItsHold",
+  "what": "the trash door releases the hold when the begin line was written but not synced (late-3 review LOW)"
+ }
+]
