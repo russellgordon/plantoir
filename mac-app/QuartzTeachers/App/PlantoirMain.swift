@@ -26,6 +26,14 @@ enum PlantoirMain {
         if let folder = DeployedFolderCommandLine.requestedFolder(from: CommandLine.arguments) {
             DeployedFolderCommandLine.serve(folder: folder)
         }
+        #if DEBUG
+        // #899 U5b step 0: a Debug-only proof that the real Trash can be
+        // read and renamed back without Full Disk Access.
+        if let proof = UndoRealTrashProof.request(from: CommandLine.arguments) {
+            UndoRealTrashProof.run(file: proof.file, report: proof.report)
+            exit(0)
+        }
+        #endif
         QuartzTeachersApp.main()
     }
 }
