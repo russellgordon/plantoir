@@ -1,0 +1,90 @@
+[
+ {
+  "row": 1,
+  "file": "scripts/deploy.py",
+  "find": "\"site\": site_id, \"before\": before,",
+  "replace": "\"site\": site_id, \"before\": netlify_live_deploy(site_id, netlify_token)[0],",
+  "classes": [
+   "scripts/test_deploy_says_what_it_replaced.py"
+  ],
+  "mustFail": "test_netlify_names_the_deploy_it_replaced_and_the_new_one",
+  "why": "before read after the upload: equals after"
+ },
+ {
+  "row": 2,
+  "file": "scripts/deploy.py",
+  "find": "    print(\" Preparing delta deploy manifest\u2026\")",
+  "replace": "    print_what_the_deploy_replaced({\"destination\": \"netlify\", \"site\": site_id, \"before\": before, \"after\": None})\n    print(\" Preparing delta deploy manifest\u2026\")",
+  "classes": [
+   "scripts/test_deploy_says_what_it_replaced.py"
+  ],
+  "mustFail": "test_a_failed_netlify_upload_prints_no_line",
+  "why": "line printed before the upload"
+ },
+ {
+  "row": 3,
+  "file": "deploy.sh",
+  "find": "  _kept_in=\"\"\n  if [[ -n \"$KEEP_REPLACED_IN\" ]]; then",
+  "replace": "  _kept_in=\"\"\n  KEEP_REPLACED_IN=\"${KEEP_REPLACED_IN:-${TO_FOLDER%/}/.kept}\"\n  if [[ -n \"$KEEP_REPLACED_IN\" ]]; then",
+  "classes": [
+   "scripts/test_deploy_says_what_it_replaced.py"
+  ],
+  "mustFail": "test_without_the_flag_it_keeps_nothing_and_runs_rsync_as_today",
+  "why": "kept folder written without the flag"
+ },
+ {
+  "row": 4,
+  "file": "deploy.sh",
+  "find": "      folders+=(\"${path%/}\")",
+  "replace": "      :",
+  "classes": [
+   "scripts/test_deploy_says_what_it_replaced.py"
+  ],
+  "mustFail": "test_with_the_flag_it_keeps_what_it_replaced_and_removed_and_lists_what_it_added",
+  "why": "added list missing folders"
+ },
+ {
+  "row": 5,
+  "file": "contracts/shared-rules.json",
+  "find": "\"line\": \"PLANTOIR_DEPLOY_REPLACED: {",
+  "replace": "\"line\": \"PLANTOIR_DEPLOYED: {",
+  "classes": [
+   "scripts/test_deploy_says_what_it_replaced.py"
+  ],
+  "mustFail": "test_the_contract_lists_the_line_as_hidden_and_its_rule_matches_it",
+  "why": "prefix missing from the console filter's list"
+ },
+ {
+  "row": 6,
+  "file": "scripts/deploy.py",
+  "find": "        before = cloudflare_live_deployment(token, account_id, project_name)\n",
+  "replace": "        before = None\n",
+  "classes": [
+   "scripts/test_deploy_says_what_it_replaced.py"
+  ],
+  "mustFail": "test_cloudflare_names_the_deployment_it_replaced_and_the_new_one",
+  "why": "Cloudflare before not read"
+ },
+ {
+  "row": 7,
+  "file": "scripts/deploy.py",
+  "find": "    except Exception:\n        return BEFORE_UNKNOWN, None",
+  "replace": "    except Exception:\n        raise",
+  "classes": [
+   "scripts/test_deploy_says_what_it_replaced.py"
+  ],
+  "mustFail": "test_netlify_not_answering_the_before_read_still_deploys_and_says_unknown",
+  "why": "a before-read failure stops the deploy instead of saying unknown"
+ },
+ {
+  "row": 8,
+  "file": "scripts/deploy.py",
+  "find": "        made = deployment_id_wrangler_wrote(output_path)",
+  "replace": "        made = None",
+  "classes": [
+   "scripts/test_deploy_says_what_it_replaced.py"
+  ],
+  "mustFail": "test_the_new_deployment_id_is_read_from_wranglers_output_file",
+  "why": "wrangler's output file not read"
+ }
+]
