@@ -213,6 +213,9 @@ public partial class App : Application
         // 873-9d1: every whole-course restore's archive holds, once written, until this file exists.
         string archiveRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--whole-course-restore-holds-its-archive-for-tests");
         if (archiveRelease.Length > 0) Plantoir.Core.Models.CourseRestorer.HoldTheArchiveForTestsUntil(archiveRelease);
+        // #1076: every Preview holds once its lease is taken, until this file exists, then ends.
+        string previewRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--preview-holds-its-lease-for-tests");
+        if (previewRelease.Length > 0) Views.SectionDetailView.PreviewHoldsItsLeaseForTestsUntil = previewRelease;
 #endif
         bool feedForTests = testFeed.Length > 0 && testKey.Length > 0;
         if (feedForTests) LogDiagnostic($"update feed for tests: {testFeed}");

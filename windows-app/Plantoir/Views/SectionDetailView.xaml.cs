@@ -2048,6 +2048,16 @@ public sealed partial class SectionDetailView : UserControl
             }
             heldLease = ownLease;
             heldStart = thisStart;
+#if DEBUG
+            // #1076's UI case: the lease is held until the test's release file
+            // exists, then the preview ends as a stop does. A Debug build only.
+            if (PreviewHoldsItsLeaseForTestsUntil is { } release)
+            {
+                await HoldThePreviewForTests(release);
+                StopPreview();
+                return;
+            }
+#endif
 
             // The same stop-sweep race the deploy path guards against: a
             // just-stopped preview's sweep would kill this one's build.
@@ -2184,6 +2194,23 @@ public sealed partial class SectionDetailView : UserControl
     /// and the next press is not swallowed. A start a stop or a later start
     /// has already dealt with is left alone.
     /// </summary>
+#if DEBUG
+    /// <summary>A UI test's: every Preview holds once its lease is taken, until this file exists, then ends. Set only by the Debug build's <c>--preview-holds-its-lease-for-tests</c>.</summary>
+    public static string? PreviewHoldsItsLeaseForTestsUntil { get; set; }
+
+    /// <summary>The hold itself: waits on the release file's creation, never a sleep or a poll, and never blocks this window's thread.</summary>
+    private static async Task HoldThePreviewForTests(string release)
+    {
+        var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var watcher = new FileSystemWatcher(Path.GetDirectoryName(Path.GetFullPath(release))!, Path.GetFileName(release));
+        watcher.Created += (_, _) => released.TrySetResult();
+        watcher.Renamed += (_, _) => released.TrySetResult();
+        // Watching first, then looking once: a file made in between is seen by one or the other.
+        watcher.EnableRaisingEvents = true;
+        if (!File.Exists(release)) await released.Task;
+    }
+#endif
+
     private void HandBackAfterAFailure(PreviewLeases.Lease? ownLease, Guid thisStart)
     {
         if (ownLease is null || !PreviewStarts.TheStartStillHoldsItsOwn(_lease, ownLease, _latestPreviewStart, thisStart)) return;

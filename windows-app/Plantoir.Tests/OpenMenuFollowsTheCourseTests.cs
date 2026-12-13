@@ -267,4 +267,18 @@ public sealed class OpenMenuFollowsTheCourseTests : IDisposable
         Assert.Contains("CourseActivity.FolderRenameChanged += ActivityChanged; CourseActivity.PublishChanged += ActivityChanged;", window);
         Assert.Contains("CourseActivity.FolderRenameChanged -= ActivityChanged; CourseActivity.PublishChanged -= ActivityChanged;", window);
     }
+
+    /// <summary>
+    /// #1076 (Russell, pm round 4, and "grey out before refusing"): every
+    /// window's menu bar follows a preview and this app's assistant starting
+    /// or stopping too, beside the rename's and the deploy's subscriptions,
+    /// and lets go of both when the window closes. Only the events.
+    /// </summary>
+    [Fact]
+    public void EveryWindowsMenuBarFollowsAPreviewAndTheAssistant()
+    {
+        string window = Source("Plantoir", "MainWindow.xaml.cs");
+        Assert.Contains("CourseActivity.PublishChanged += ActivityChanged; CourseActivity.PreviewChanged += ActivityChanged; CourseActivity.AssistChanged += ActivityChanged;", window);
+        Assert.Contains("CourseActivity.PublishChanged -= ActivityChanged; CourseActivity.PreviewChanged -= ActivityChanged; CourseActivity.AssistChanged -= ActivityChanged;", window);
+    }
 }
