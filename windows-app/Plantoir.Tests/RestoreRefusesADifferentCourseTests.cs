@@ -123,6 +123,18 @@ public sealed class RestoreRefusesADifferentCourseTests : IDisposable
         Assert.Equal("BACKUP front page\n", File.ReadAllText(Path.Combine(CourseFolder, "index.md")));
     }
 
+    /// <summary>
+    /// The settings' course_code is trimmed before it is compared, as the mac's
+    /// RestoreSwap.holdsADifferentCourse trims it (am1 review, LOW C1): a padded
+    /// code is the course, and spaces alone are no code at all.
+    /// </summary>
+    [Theory]
+    [InlineData(" ICS3U")]
+    [InlineData("ICS3U \n")]
+    [InlineData("   ")]
+    public void APaddedSettingsCodeIsReadAsTheMacReadsIt(string settingsCode) =>
+        Assert.False(CourseRestorer.HoldsADifferentCourse("ICS3U copy", settingsCode, Code));
+
     // MARK: - Functions: helpers
 
     private string ZipOfOneCourse(string folderName, string settingsCode, string tag)
