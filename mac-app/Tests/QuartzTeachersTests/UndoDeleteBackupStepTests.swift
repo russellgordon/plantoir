@@ -375,9 +375,13 @@ final class UndoDeleteBackupStepTests: XCTestCase {
         XCTAssertEqual(try steps().count, 1)
         try FileManager.default.removeItem(at: trashFolder.appendingPathComponent(UndoDeleteBackupStepTests.secondName))
         let outcome: UndoOutcome = journal.undoNewest()
-        if case .undone = outcome {
-            XCTFail("an Undo with one backup emptied from the Trash must be refused whole: \(outcome)")
+        // Refused by the check as changed since, before anything is put back:
+        // never a rename tried and failed (which would say a file is in use).
+        var isChangedSince: Bool = false
+        if case .refused(.changedSince, _) = outcome {
+            isChangedSince = true
         }
+        XCTAssertTrue(isChangedSince, "an Undo with one backup emptied from the Trash must be refused whole as changed since: \(outcome)")
         for zip in zips {
             XCTAssertFalse(FileManager.default.fileExists(atPath: zip.path), "nothing put back: \(zip.lastPathComponent)")
         }
