@@ -18,13 +18,13 @@ The table is mirrored in C# (`UndoAsMade.AddsOnItsOwn`, `LayoutFile`); `UndoObsi
 - `UndoSwap.cs`, `TakeTree`, after a failed rename aside (on the place: as made → file in use, else changed since) and after the rename aside (on the staged name): `UndoAsMade.IsStillToTakeOut`, with the made side carried in `UndoSwapChange.TakeTree(ListingSha, Made, MadeBytes)` (the Mac's `.takeTree(made:)`), set by `UndoCheck.WholeTarget` from the listing and blobs it already reads; exact when none is carried.
 - Stay exact, unchanged: the take-in (`UndoSwap.cs` `TakeInTree`, `placed.ListingSha == takeIn.ListingSha`); the make-tree (`MakeTree`, `UndoTreeReading.Make`); tidy's `matched` (`UndoSwap.cs`, the trail wording of a folder found set aside); the folder `move` sides (`UndoMoveSides.Read`); the listing and blobs recorded; Redo (a `createTree` made again from the made listing and blobs, byte for byte).
 
-## Rider: Win-1's must-fail row 3 dropped
+## Rider: Win-1's must-fail row 3 dropped, then restored at Win-15
 
-`vm-tools/guest/899-wu4c-1-mustfail.json`, "the take-in rename made with replace" (`UndoSwap.cs`, `replace: true`): DROPPED, not rewritten. On NTFS `MoveFileEx` will not put a folder over a folder even with `MOVEFILE_REPLACE_EXISTING` (Win-1 review, LOW 1), so no test can see the flag; a test that could would have to take the place with a file, which the swap's own re-check just before the rename already refuses (that is row 1). The file now has 3 rows; the old row 4 is row 3. Nothing for the clerk to run for it.
+`vm-tools/guest/899-wu4c-1-mustfail.json`, "the take-in rename made with replace" (`UndoSwap.cs`, `replace: true`): RESTORED at Win-15 (the Win-13 review's LOW 1). The reason given for dropping it argued from `MoveFileEx` only, but `Rename(replace: true)` tries `PosixRename` first and falls back to `MoveFileEx` only on 87 or 50. `PosixRename` opens its source with `CreateFileW` and no `FILE_FLAG_BACKUP_SEMANTICS`, which a folder refuses with 5 (access denied); 5 is not 87 or 50, so there is no fallback, and every take-in of a folder made with `replace: true` fails, place free or not. So the row CAN fail on NTFS, though not for the reason it was written for (a folder put over a folder): it is restored as row 3 against `UndoTakeInTreeTests.ForwardIsARenameOfTheStagedFolder`, which a take-in that fails turns red. The clerk runs it.
 
 ## Must-fail rows
 
-`vm-tools/guest/899-wu4c-8a-mustfail.json`, 4 rows, each `old` found exactly once at `72c90aed5`: (1) unlisted members accepted; (2) table values not compared; (3) the swap's check after the rename aside exact; (4) the tolerance applied to every-item reading. Not run by the writer.
+`vm-tools/guest/899-wu4c-8a-mustfail.json`, 4 rows, each `old` found exactly once at `72c90aed5`: (1) unlisted members accepted; (2) table values not compared; (3) the swap's check after the rename aside exact; (4) the tolerance applied to every-item reading; (5), added at Win-15 (the Win-13 review's LOW 2), the swap's check after a failed rename aside exact, against `UndoObsidianFirstOpenTests.ACourseHeldOpenAfterObsidiansFirstOpenIsInUseNotChanged`. Not run by the writer.
 
 ## Runs
 

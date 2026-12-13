@@ -452,32 +452,42 @@ public sealed class UndoNewCourseStepTests : IDisposable
     }
     // ---- A stopped run (#899 Win-12 review, LOW 1; the mac's testAStoppedRunLeavesNothing) ----
 
-    private string Go => Path.Combine(_root, "go.txt");
+    // Two named events the stand-in and the test share: the stand-in sets Started once it
+    // has written what it saw, then blocks on Go; the test blocks on Started, stops the run
+    // and sets Go. No file is polled and nothing sleeps (#899 Win-14 review, LOW 1).
+    private readonly string _startedName = "plantoir-test-started-" + Guid.NewGuid().ToString("N");
+    private readonly string _goName = "plantoir-test-go-" + Guid.NewGuid().ToString("N");
 
     /// <summary>
     /// Makes the stand-in already written a run the teacher stops that still
-    /// exits 0: it treats Control-C as input, and waits for <see cref="Go"/>
-    /// before its <c>exit 0</c>, so the run ends succeeded AND stopped.
+    /// exits 0: it treats Control-C as input, sets the started event, and blocks
+    /// on the go event before its <c>exit 0</c>, so the run ends succeeded AND stopped.
     /// </summary>
     private void MakeTheRunWaitToBeStopped()
     {
         string path = Path.Combine(Workspace, "setup.ps1");
         string body = File.ReadAllText(path);
         Assert.EndsWith("exit 0\n", body, StringComparison.Ordinal);
-        string go = Go.Replace("'", "''");
         body = "[Console]::TreatControlCAsInput = $true\n" + body[..^"exit 0\n".Length] +
-               $"$waited = 0\nwhile (-not (Test-Path -LiteralPath '{go}') -and $waited -lt 1200) {{ Start-Sleep -Milliseconds 50; $waited++ }}\n" +
+               $"$started = [System.Threading.EventWaitHandle]::OpenExisting('{_startedName}')\n" +
+               "[void]$started.Set()\n" +
+               $"$go = [System.Threading.EventWaitHandle]::OpenExisting('{_goName}')\n" +
+               "[void]$go.WaitOne(60000)\n" +
                "exit 0\n";
         File.WriteAllText(path, body);
     }
 
-    /// <summary>Starts <paramref name="run"/>, stops it once the stand-in is running, lets it exit 0, and waits for both.</summary>
-    private async Task StopOnceRunning(NewCourseCreator creator, Task run)
+    /// <summary>Starts <paramref name="run"/>, stops it once the stand-in has signalled it is running, lets it exit 0, and waits for both.</summary>
+    private async Task StopOnceRunning(NewCourseCreator creator, Func<Task> startRun)
     {
-        for (int tries = 0; tries < 1200 && !File.Exists(SeenBySetup); tries++) await Task.Delay(50);
+        using var started = new EventWaitHandle(false, EventResetMode.ManualReset, _startedName);
+        using var go = new EventWaitHandle(false, EventResetMode.ManualReset, _goName);
+        Task run = startRun();
+        bool standInStarted = await Task.Run(() => started.WaitOne(TimeSpan.FromMinutes(1)));
+        Assert.True(standInStarted, "the stand-in never ran");
         Assert.True(File.Exists(SeenBySetup), "the stand-in never ran");
         Task fallback = creator.Runner.CancelByUser();
-        File.WriteAllText(Go, "go");
+        go.Set();
         await run;
         await fallback;
         Assert.True(creator.Runner.WasStoppedByUser, "the run was not stopped");
@@ -492,7 +502,7 @@ public sealed class UndoNewCourseStepTests : IDisposable
         MakeTheRunWaitToBeStopped();
         var creator = Creator();
 
-        await StopOnceRunning(creator, creator.CreateCourse(Configuration(), Workspace));
+        await StopOnceRunning(creator, () => creator.CreateCourse(Configuration(), Workspace));
 
         Assert.Null(creator.LandedCourseCode);
         Assert.False(Directory.Exists(Path.Combine(Courses, "ICS3U")));
@@ -510,7 +520,7 @@ public sealed class UndoNewCourseStepTests : IDisposable
         MakeTheRunWaitToBeStopped();
         var creator = Creator();
 
-        await StopOnceRunning(creator, creator.InstallExampleCourse(Workspace));
+        await StopOnceRunning(creator, () => creator.InstallExampleCourse(Workspace));
 
         Assert.Null(creator.InstalledExampleCode);
         Assert.False(Directory.Exists(Path.Combine(Courses, "EXC2O")));
