@@ -227,7 +227,7 @@ struct SidebarView: View {
                                         NSWorkspace.shared.activateFileViewerSelecting([item.fileURL])
                                     }
                                     Divider()
-                                    Button("Delete Backup…", systemImage: "trash", role: .destructive) {
+                                    Button("Delete Backup", systemImage: "trash", role: .destructive) {
                                         select(SidebarSelection.backup(item.id))
                                         workspace.requestDeleteBackup(item)
                                     }
@@ -269,9 +269,9 @@ struct SidebarView: View {
                                         NSWorkspace.shared.activateFileViewerSelecting([item.fileURL])
                                     }
                                     Divider()
-                                    Button("Delete Archive…", systemImage: "trash", role: .destructive) {
+                                    Button("Delete Archive", systemImage: "trash", role: .destructive) {
                                         select(SidebarSelection.archived(item.id))
-                                        workspace.archiveDeleteRequest = item
+                                        workspace.deleteArchive(item)
                                     }
                                 }
                         }
@@ -462,55 +462,42 @@ struct SidebarView: View {
                 """)
             }
         }
+        // Delete Backup asks nothing: the backup goes to the Trash as one
+        // Undo step (#899 U5b). Only a drive with no Trash asks, in the
+        // Finder's words (round 6 Q2).
         .alert(
-            "Delete this backup of \(workspace.backupDeleteRequest?.courseCode ?? "")?",
-            isPresented: backupDeleteRequestIsPresented,
-            presenting: workspace.backupDeleteRequest
+            BackupDeleteWording.noTrashTitle(fileName: workspace.backupDeleteForGoodRequest?.fileURL.lastPathComponent ?? ""),
+            isPresented: backupDeleteForGoodRequestIsPresented,
+            presenting: workspace.backupDeleteForGoodRequest
         ) { item in
-            Button("Delete", role: .destructive) {
-                workspace.deleteBackup(item)
+            // Plain, not destructive: the teacher chose Delete Backup (HIG,
+            // Alerts: the destructive style is for an action people didn't
+            // deliberately choose).
+            Button(BackupDeleteWording.noTrashDelete) {
+                workspace.deleteBackupForGood(item)
             }
-            Button("Cancel", role: .cancel) {
+            Button(BackupDeleteWording.noTrashCancel, role: .cancel) {
             }
             .keyboardShortcut(.cancelAction)
-        } message: { item in
-            Text(singleBackupDeleteMessage(for: item))
+        } message: { _ in
+            Text(BackupDeleteWording.noTrashMessage)
         }
+        // Delete Archive asks nothing: the archive goes to the Trash as one
+        // Undo step (#899 U5c). Only a drive with no Trash asks, in the
+        // Finder's words (round 6 Q2), with a plain Delete (HIG, Alerts).
         .alert(
-            "Delete this archive of \(workspace.archiveDeleteRequest?.title ?? "")?",
-            isPresented: archiveDeleteRequestIsPresented,
-            presenting: workspace.archiveDeleteRequest
+            BackupDeleteWording.noTrashTitle(fileName: workspace.archiveDeleteForGoodRequest?.fileURL.lastPathComponent ?? ""),
+            isPresented: archiveDeleteForGoodRequestIsPresented,
+            presenting: workspace.archiveDeleteForGoodRequest
         ) { item in
-            Button("Delete", role: .destructive) {
-                workspace.deleteArchive(item)
+            Button(BackupDeleteWording.noTrashDelete) {
+                workspace.deleteArchiveForGood(item)
             }
-            Button("Cancel", role: .cancel) {
+            Button(BackupDeleteWording.noTrashCancel, role: .cancel) {
             }
             .keyboardShortcut(.cancelAction)
-        } message: { item in
-            // The app knows what deleting would leave behind — the live
-            // course, another archive or backup, or nothing at all — so
-            // the warning states a fact, not an "if".
-            switch workspace.archiveStanding(item) {
-            case .liveInCourses:
-                Text("""
-                    This deletes the archive for good — nothing is kept.
-
-                    \(item.title) itself is not touched — it’s still in Courses & Clubs.
-                    """)
-            case .otherCopiesRemain:
-                Text("""
-                    This deletes the archive for good — nothing is kept.
-
-                    \(item.title) isn’t in Courses & Clubs any more, but this isn’t its only copy — another archive or backup of it remains.
-                    """)
-            case .onlyRemainingCopy:
-                Text("""
-                    This deletes the archive for good — nothing is kept.
-
-                    \(item.title) isn’t in Courses & Clubs any more, and this archive is its only remaining copy.
-                    """)
-            }
+        } message: { _ in
+            Text(BackupDeleteWording.noTrashMessage)
         }
         .alert(workspace.backupProblemTitle, isPresented: backupProblemBinding) {
             // When the alert tells of files a restore set aside, Show in
@@ -959,30 +946,23 @@ struct SidebarView: View {
         return item.subtitle(noun: workspace.classNoun(ofCourse: item.courseCode))
     }
 
-    /// The single delete's confirmation.
-    func singleBackupDeleteMessage(for item: BackupItem) -> String {
-        var message: String = "This deletes the backup for good — unlike removing a course, nothing is kept."
-        message += "\n\n\(item.courseCode) itself is not touched."
-        return message
-    }
-
-    var backupDeleteRequestIsPresented: Binding<Bool> {
+    var backupDeleteForGoodRequestIsPresented: Binding<Bool> {
         return Binding(
-            get: { workspace.backupDeleteRequest != nil },
+            get: { workspace.backupDeleteForGoodRequest != nil },
             set: { isPresented in
                 if !isPresented {
-                    workspace.backupDeleteRequest = nil
+                    workspace.backupDeleteForGoodRequest = nil
                 }
             }
         )
     }
 
-    var archiveDeleteRequestIsPresented: Binding<Bool> {
+    var archiveDeleteForGoodRequestIsPresented: Binding<Bool> {
         return Binding(
-            get: { workspace.archiveDeleteRequest != nil },
+            get: { workspace.archiveDeleteForGoodRequest != nil },
             set: { isPresented in
                 if !isPresented {
-                    workspace.archiveDeleteRequest = nil
+                    workspace.archiveDeleteForGoodRequest = nil
                 }
             }
         )
@@ -2316,7 +2296,9 @@ struct SidebarView: View {
                 workspace.requestDeleteBackup(backup)
             }
         case .deleteArchive:
-            workspace.archiveDeleteRequest = workspace.selectedArchivedItem
+            if let archived = workspace.selectedArchivedItem {
+                workspace.deleteArchive(archived)
+            }
         case .removeCourse, .removeSection:
             prepareRemoval()
         case .scheduleDeploy:
@@ -2382,7 +2364,7 @@ struct SidebarView: View {
     }
 
     /// Delete, pressed with a sidebar row selected: runs the item the menu
-    /// bar would — Remove Course…, Remove Section, Delete Backup… or Delete
+    /// bar would — Remove Course…, Remove Section, Delete Backup or Delete
     /// Archive… — through `performMenuItem`, which asks the same rule the
     /// menu greys by (so nothing on a reference section, nothing under a
     /// sheet: a beep, as for any greyed item) and then asks the same question.

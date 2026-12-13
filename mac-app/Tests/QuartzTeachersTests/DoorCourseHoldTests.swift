@@ -483,7 +483,7 @@ final class DoorCourseHoldTests: XCTestCase {
         }
     }
 
-    /// The single "Delete Backup…" refuses at once, and the delete-several
+    /// The single "Delete Backup" refuses at once, and the delete-several
     /// confirmation tells the two kinds of kept backup apart (ruling 7).
     func testKeptBackupsAreToldBySource() throws {
         let made: (root: URL, workspace: WorkspaceModel) = try makeFolder()
@@ -498,7 +498,6 @@ final class DoorCourseHoldTests: XCTestCase {
         }
 
         made.workspace.requestDeleteBackup(try item(sessions, in: made.workspace))
-        XCTAssertNil(made.workspace.backupDeleteRequest)
         XCTAssertEqual(
             made.workspace.backupProblem,
             AssistWording.finishTheSessionToDeleteItsBackup(course: "ICS3U", count: 1, assistant: AssistWording.anyOutsideAssistant)
@@ -509,15 +508,6 @@ final class DoorCourseHoldTests: XCTestCase {
             try item(windows, in: made.workspace),
             try item(ordinary, in: made.workspace),
         ]
-        let message: String = WorkspaceModel.deleteConfirmation(
-            for: chosen,
-            heldPaths: WorkspaceModel.heldBackupPaths(),
-            active: AssistActivity.active,
-            heldByOtherSessions: WorkspaceModel.backupPathsHeldByOtherSessions(inWorkingFolder: made.root)
-        )
-        XCTAssertTrue(message.contains("the assistant for ICS3U Section 1 is open"), message)
-        XCTAssertTrue(message.contains(AssistWording.backupsKeptForASession(course: "ICS3U", count: 1, assistant: AssistWording.anyOutsideAssistant)), message)
-
         let deletion: WorkspaceModel.BackupDeletion = made.workspace.deleteBackups(chosen, following: [])
         XCTAssertEqual(deletion.deleted.count, 1)
         XCTAssertEqual(deletion.keptForTheAssistant.count, 1)

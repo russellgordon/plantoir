@@ -457,3 +457,28 @@ nonisolated enum UndoTrail {
         return line + " · the undo list put back \(counted) left part way by \(what) that stopped"
     }
 }
+
+/// Which Trash the app's own trash calls go to (#899 U5b): the system's
+/// Trash in the app as a teacher runs it; a `.Trash` folder in the
+/// redirected home under the unit suite or `--state-dir` (UI tests), so no
+/// test ever puts anything into, or takes anything out of, the real Trash.
+nonisolated enum UndoTrashLocation {
+
+    // MARK: - Stored properties
+
+    /// A test hands in a Trash of its own (one that fails as a drive with
+    /// no Trash does, say). Nil in the app.
+    nonisolated(unsafe) static var override: UndoTrashing?
+
+    // MARK: - Computed properties
+
+    static var forThisProcess: UndoTrashing {
+        if let override {
+            return override
+        }
+        if RealHome.isRedirected {
+            return UndoFolderTrash(folder: RealHome.forFiles.appendingPathComponent(".Trash", isDirectory: true))
+        }
+        return UndoSystemTrash()
+    }
+}

@@ -1,0 +1,83 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "        archiveDeleteForGoodRequest = nil\n        let action: String = \"Delete Archive\"",
+  "replace": "        archiveDeleteForGoodRequest = item\n        if item.courseCode.isEmpty == false {\n            return\n        }\n        let action: String = \"Delete Archive\"",
+  "classes": [
+   "UndoDeleteArchiveStepTests"
+  ],
+  "mustFail": "testDeleteArchiveIsOneStepAndGoesToTheTrash"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "        let each: UndoTrashEachOutcome = JournaledWrite.perform(\n            trashingEach: [path], draft: draft, in: UndoJournalLocation.standardJournal(), mode: mode,\n            trashing: UndoTrashLocation.forThisProcess\n        )",
+  "replace": "        try? FileManager.default.removeItem(at: item.fileURL)\n        _ = draft\n        _ = mode\n        let each: UndoTrashEachOutcome = UndoTrashEachOutcome(outcome: .changedNothing)",
+  "classes": [
+   "UndoDeleteArchiveStepTests"
+  ],
+  "mustFail": "testUndoPutsTheArchiveBackByteForByte"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "            if WorkspaceModel.isNoTrashOnThatDrive(failure.error) {\n                archiveDeleteForGoodRequest = item",
+  "replace": "            if WorkspaceModel.isNoTrashOnThatDrive(failure.error) || failure.path.isEmpty == false {\n                archiveDeleteForGoodRequest = item",
+  "classes": [
+   "UndoDeleteArchiveStepTests"
+  ],
+  "mustFail": "testAPermissionErrorShowsTodaysAlertAndAsksNothing"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "        ActivityTrail.note(.archiveDeleted, WorkspaceModel.trailLine(forArchive: item, deletedForGood: deletedForGood))",
+  "replace": "        _ = WorkspaceModel.trailLine(forArchive: item, deletedForGood: deletedForGood)",
+  "classes": [
+   "UndoDeleteArchiveStepTests"
+  ],
+  "mustFail": "testTheTrailLineSaysMovedToTheTrash"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "        archiveDeleteForGoodRequest = nil\n        do {\n            try FileManager.default.removeItem(at: item.fileURL)",
+  "replace": "        archiveDeleteForGoodRequest = nil\n        do {\n            _ = try FileManager.default.contentsOfDirectory(at: item.fileURL.deletingLastPathComponent(), includingPropertiesForKeys: nil)",
+  "classes": [
+   "UndoDeleteArchiveStepTests"
+  ],
+  "mustFail": "testADriveWithNoTrashAsksAndDeleteRemovesItWithNoStep"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/App/SubjectMenus.swift",
+  "find": "item(\"Delete Archive\", .deleteArchive, enabled)",
+  "replace": "item(\"Delete Archive\\u{2026}\", .deleteArchive, enabled)",
+  "classes": [
+   "UndoDeleteArchiveStepTests",
+   "MenuBarTreeTests"
+  ],
+  "mustFail": "testNoConfirmationAndNoEllipsis"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "if let reason = WorkspaceModel.whyNotMoved(outcome: each.outcome, thing: \"archive\", count: 1, action: action) {",
+  "replace": "if let reason = WorkspaceModel.whyNotMoved(outcome: each.outcome, thing: \"backup\", count: 1, action: action) {",
+  "classes": [
+   "UndoDeleteArchiveStepTests"
+  ],
+  "mustFail": "testAStepThatCannotBeWrittenDownSaysSoAndHowToRecover"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "showArchiveProblem(WorkspaceModel.whyNotMoved(refusal: refused.refusal, thing: \"archive\", count: 1, action: action))",
+  "replace": "showArchiveProblem(WorkspaceModel.whyNotMoved(refusal: refused.refusal, thing: \"backup\", count: 1, action: action))",
+  "classes": [
+   "UndoDeleteArchiveStepTests"
+  ],
+  "mustFail": "testAStepThatCannotBeWrittenDownSaysSoAndHowToRecover"
+ }
+]

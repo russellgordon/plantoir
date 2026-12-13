@@ -1,0 +1,182 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "            return\n        }\n        deleteBackups([item])\n    }",
+  "replace": "            return\n        }\n        backupDeleteForGoodRequest = item\n    }",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testOneBackupIsOneStepAndGoesToTheTrash"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "            let moving: WorkspaceModel.BackupsToTheTrash = moveToTheTrash(toTrash, action: action)",
+  "replace": "            var moving: WorkspaceModel.BackupsToTheTrash = WorkspaceModel.BackupsToTheTrash()\n            for gone in toTrash {\n                try? FileManager.default.removeItem(at: gone.fileURL)\n                moving.moved.append(gone)\n            }",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testUndoPutsTheBackupBackByteForByte"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "        let each: UndoTrashEachOutcome = JournaledWrite.perform(\n            trashingEach: paths, draft: draft, in: UndoJournalLocation.standardJournal(), mode: mode,\n            trashing: UndoTrashLocation.forThisProcess\n        )",
+  "replace": "        var each: UndoTrashEachOutcome = UndoTrashEachOutcome(outcome: .changedNothing)\n        for onePath in paths {\n            let one: UndoTrashEachOutcome = JournaledWrite.perform(\n                trashingEach: [onePath], draft: draft, in: UndoJournalLocation.standardJournal(), mode: mode,\n                trashing: UndoTrashLocation.forThisProcess\n            )\n            each.outcome = one.outcome\n            for movedPath in one.moved {\n                each.moved.append(movedPath)\n            }\n        }",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testThreeBackupsAreOneStepOfThreeTrashOps"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoTrashOp.swift",
+  "find": "                        failed.append((path: path, error: error))\n                        continue",
+  "replace": "                        failed.append((path: path, error: error))\n                        break",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testAFailedTrashCallLeavesItOutAndTheRestStillGo"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "        return nsError.domain == NSCocoaErrorDomain && nsError.code == NSFeatureUnsupportedError",
+  "replace": "        return nsError.domain == NSCocoaErrorDomain",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testAPermissionErrorAsksNothing"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "        draft.picturesToHold = pictures\n",
+  "replace": "        draft.picturesToHold = []\n",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testASmallBackupsPicturesAreHeldAndSurviveTheSweep"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "        case .couldNotRecordTheStep:\n            return BackupDeleteWording.notMovedForAMoment(thing: thing, count: count, action: action)",
+  "replace": "        case .couldNotRecordTheStep:\n            return CocoaError(.fileWriteUnknown).localizedDescription",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testAStepThatCannotBeWrittenDownSaysSoAndHowToRecover"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoTrashOp.swift",
+  "find": "            if mode == .shadow {\n                result.failed = failed",
+  "replace": "            if mode == .shadow && paths.isEmpty {\n                result.failed = failed",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testInShadowAListThatCannotTakeTheStepNeverStopsTheDelete"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+  "find": "            Button(BackupDeleteWording.noTrashDelete) {\n                workspace.deleteBackupForGood(item)",
+  "replace": "            Button(BackupDeleteWording.noTrashDelete, role: .destructive) {\n                workspace.deleteBackupForGood(item)",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testTheNoTrashDeleteIsAPlainButton"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoTrashOp.swift",
+  "find": "            return .before\n        }\n        return .neither\n    }\n}",
+  "replace": "            return .before\n        }\n        return .after\n    }\n}",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testAThreeBackupStepWithOneEmptiedFromTheTrashRefusesTheWholeUndo"
+ },
+ {
+  "row": 11,
+  "file": "mac-app/QuartzTeachers/Models/BackupDeleteWording.swift",
+  "find": "so the \\(thing) was left where it was. Try \\(action) again in a moment.\"",
+  "replace": "so it was left where it was. Try \\(action) again in a moment.\"",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testAStepThatCannotBeWrittenDownSaysSoAndHowToRecover"
+ },
+ {
+  "row": 12,
+  "file": "mac-app/QuartzTeachers/Models/BackupDeleteWording.swift",
+  "find": "so the \\(thing)s were left where they were. Try \\(action) again in a moment.\"",
+  "replace": "so it was left where it was. Try \\(action) again in a moment.\"",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testThreeBackupsNotMovedSayTheBackupsAndDeleteThreeBackups"
+ },
+ {
+  "row": 13,
+  "file": "mac-app/QuartzTeachers/Models/BackupDeleteWording.swift",
+  "find": "+ \"so it was left where it was. To remove it, delete it in the Finder.\"",
+  "replace": "+ \"so it was left where it was. Try again.\"",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testEachReasonNotMovedIsTheContractsSentence"
+ },
+ {
+  "row": 14,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "            return BackupDeleteWording.notMovedTrashCannotTakeIt(thing: thing, count: count)",
+  "replace": "            return BackupDeleteWording.notMovedForAMoment(thing: thing, count: count, action: action)",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testEachReasonNotMovedIsTheContractsSentence"
+ },
+ {
+  "row": 15,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "let action: String = items.count == 1 ? \"Delete Backup\" : \"Delete \\(items.count) Backups\"",
+  "replace": "let action: String = \"Delete Backup\"",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testThreeBackupsNotMovedSayTheBackupsAndDeleteThreeBackups"
+ },
+ {
+  "row": 16,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "            for path in paths where !WorkspaceModel.contains(path, in: each.failed, each.refused) {\n                notMovedCount += 1",
+  "replace": "            for path in paths where !WorkspaceModel.contains(path, in: each.failed, each.refused) && path.isEmpty {\n                notMovedCount += 1",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testAStepThatCannotBeWrittenDownSaysSoAndHowToRecover"
+ },
+ {
+  "row": 17,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "        case .anotherChangeIsUnderWay:\n            return BackupDeleteWording.notMovedForAMoment(thing: thing, count: count, action: action)",
+  "replace": "        case .anotherChangeIsUnderWay:\n            return nil",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testEachReasonNotMovedIsTheContractsSentence"
+ },
+ {
+  "row": 18,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "        default:\n            return BackupDeleteWording.notMovedForAMoment(thing: thing, count: count, action: action)",
+  "replace": "        default:\n            return CocoaError(.fileReadUnknown).localizedDescription",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testEachReasonNotMovedIsTheContractsSentence"
+ }
+]

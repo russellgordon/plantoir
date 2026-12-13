@@ -3446,5 +3446,51 @@
       "note": "The moment a recognised name is read as. Pinned because the stamp is written and read in the GREGORIAN calendar on every machine, whatever calendar the machine itself is set to. A date formatter given no locale renders `yyyy` in the CURRENT LOCALE'S calendar, so the same instant is spelled `2569-08-09_141530` on a Buddhist-calendar machine, `0008-08-09_141530` on a Japanese one and `1448-02-26_141530` on an Islamic one (measured on macOS 26 for 2026-08-09 14:15:30) — none of them a name this file says Plantoir writes, and none of them sortable once the folder is opened anywhere else. Windows has always pinned `CultureInfo.InvariantCulture`; the mac pinned `en_US_POSIX` on 2026-09-10 for issue #160, and also goes on READING the old spellings, because a teacher on such a machine has zips already named that way and refusing them would empty their Archives and Backups lists on the day they updated. That reading half is the mac's own migration and is deliberately not a case here: the mac cannot check it on the other side, because .NET's TryParseExact does not treat native digits the way Foundation does. Issue #161 carries what Windows was asked to do about it. The live defect it named — a backup named in another machine's calendar sorts as the newest thing in the folder, and their PruneBackups had no guard against a date that cannot be true — was fixed there on 2026-09-19; what is still owed is asserting these values."
     },
     "note": "Three kinds of zip live side by side in `courses/_backups/<CODE>/`, told apart by NAME. Each parser accepts only its own form, so the three can never appear in each other's lists — an archive showing up under Backups is a teacher restoring the wrong thing. The timestamp is `yyyy-MM-dd_HHmmss` and contains an underscore of its own, which is why the pieces are counted rather than split on the last underscore."
+  },
+  "deleteBackup": {
+    "rule": "Delete Backup (one backup, or several from All Backups) asks nothing: each backup goes to the Trash at once, as ONE Undo step (action deleteBackup, one trash op per backup), and Undo brings every one back. A backup whose trash call fails is left out and named in the failure sentence; the others still go. Only when the trash call says the drive has no Trash is the teacher asked, once, in the Finder's words; Delete then removes it for good with no step, Cancel leaves it.",
+    "why": "Russell's round 6 Q2 (2026-12-12): like the Finder. Apple's HIG, Alerts: \"Avoid displaying alerts for common, undoable actions, even when they're destructive.\" The Finder asks only where it cannot put the item in the Trash, and in these words.",
+    "titles": {
+      "one": "Delete Backup",
+      "several": "Delete {count} Backups",
+      "severalOne": "Delete 1 Backup",
+      "severalNoneChosen": "Delete Backups",
+      "why": "HIG, Menus: an ellipsis only when the command needs more information before it acts; this one asks for none."
+    },
+    "noTrashQuestion": {
+      "title": "Are you sure you want to delete “{fileName}”?",
+      "message": "This item will be deleted immediately. You can’t undo this action.",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "deleteIsDestructive": false,
+      "cancelKey": "Escape",
+      "why": "The Finder's own words on a drive with no Trash (round 6 Q2, letter for letter). {fileName} is the backup's file name. Delete is a plain button, not the destructive style: HIG, Alerts: \"Use the destructive style to identify a button that performs a destructive action people didn’t deliberately choose.\" The teacher chose Delete Backup, so Delete carries out what they asked for, as the Finder's Empty Trash button does."
+    },
+    "notMoved": {
+      "couldNotRecord": {
+        "one": "Another change was still being saved, so the {thing} was left where it was. Try {action} again in a moment.",
+        "several": "Another change was still being saved, so the {thing}s were left where they were. Try {action} again in a moment."
+      },
+      "anotherChangeIsUnderWay": {
+        "one": "Another change was still being saved, so the {thing} was left where it was. Try {action} again in a moment.",
+        "several": "Another change was still being saved, so the {thing}s were left where they were. Try {action} again in a moment."
+      },
+      "couldNotReadIt": {
+        "one": "Another change was still being saved, so the {thing} was left where it was. Try {action} again in a moment.",
+        "several": "Another change was still being saved, so the {thing}s were left where they were. Try {action} again in a moment."
+      },
+      "notAFileUndoCanBringBack": {
+        "one": "The Trash on this drive could not take the {thing} in a way Undo can bring back, so it was left where it was. To remove it, delete it in the Finder.",
+        "several": "The Trash on this drive could not take the {thing}s in a way Undo can bring back, so they were left where they were. To remove them, delete them in the Finder."
+      },
+      "why": "#899 U5b review, LOW 1: the reason after \"{count} backups could not be deleted: \" (or in Delete Archive's alert) when the item was not moved. Ruled by Russell, round 11 (2026-12-13): \"Users don't need to know about Plantoir internals.\" The three cases couldNotRecord, anotherChangeIsUnderWay and couldNotReadIt say the same sentence; notAFileUndoCanBringBack says where to remove it instead. {thing} is backup or archive; one or several follows how many were not moved; {action} is the command's title as the teacher chose it (Delete Backup, Delete 3 Backups, Delete Archive). An item no longer at its place keeps Cocoa's no-such-file sentence, which is true."
+    },
+    "severalOnADriveWithNoTrash": "Not ruled (Set aside, #899 U5b notes): each is named in the failure sentence and nothing is deleted."
+  },
+  "deleteArchive": {
+    "rule": "Delete Archive asks nothing: the archive goes to the Trash at once, as ONE Undo step (action deleteArchive, one trash op), and Undo brings it back. Only when the trash call says the drive has no Trash is the teacher asked, in deleteBackup.noTrashQuestion's words with the archive's file name as {fileName}; Delete then removes it for good with no step, Cancel leaves it. Any other failure is the alert titled 'Could not delete the archive', with the reasons of deleteBackup.notMoved ({thing} is archive, the one form, {action} is Delete Archive) when the item was not moved, nothing asked.",
+    "why": "Russell's round 6 Q2 (2026-12-12): Delete Backup and Delete Archive like the Finder. The confirmation and its three for-good messages are gone (HIG, Alerts: \"Avoid displaying alerts for common, undoable actions, even when they're destructive.\").",
+    "title": "Delete Archive",
+    "titleWhy": "HIG, Menus: an ellipsis only when the command needs more information before it acts; this one asks for none."
   }
 }

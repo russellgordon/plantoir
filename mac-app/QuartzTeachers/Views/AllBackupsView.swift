@@ -61,7 +61,7 @@ struct AllBackupsView: View {
                 .contextMenu(forSelectionType: String.self) { identifiers in
                     backupsMenu(for: identifiers)
                 }
-                // Delete asks the same "Delete N backups?" the button asks.
+                // Delete does what the button does: to the Trash, nothing asked.
                 .onDeleteCommand(perform: requestDeletingTheSelection)
                 .accessibilityIdentifier("allBackupsTable")
                 HStack {
@@ -70,14 +70,14 @@ struct AllBackupsView: View {
                         .foregroundStyle(.secondary)
                     Spacer()
                     Button(deleteButtonTitle, role: .destructive) {
-                        workspace.backupsDeleteRequest = selectedItems
+                        deleteChosen(selectedItems)
                     }
-                    // Disabled when nothing selected can go — including a
-                    // selection of held backups only (the delete would keep
-                    // them all, so there is nothing to confirm).
-                    // Held includes a Claude, Codex or GitHub Copilot session's backup elsewhere
-                    // (#458), read when the pane draws: one listing of the
-                    // activity folder, and the confirmation reads it again.
+                    // Greyed when nothing selected can go — including a
+                    // selection of held backups only: nothing to delete,
+                    // nothing to press. Held includes a Claude, Codex or
+                    // GitHub Copilot session's backup elsewhere (#458), read
+                    // when the pane draws: one listing of the activity
+                    // folder, and the delete reads it again.
                     .disabled(!canDelete(selectedItems))
                     .accessibilityIdentifier("deleteSelectedBackupsButton")
                 }
@@ -85,21 +85,6 @@ struct AllBackupsView: View {
             .padding()
             .onChange(of: workspace.backupItems) {
                 keepOnlyListedSelections()
-            }
-            .alert(
-                deleteConfirmationTitle,
-                isPresented: deleteRequestIsPresented,
-                presenting: workspace.backupsDeleteRequest
-            ) { items in
-                Button("Delete", role: .destructive) {
-                    workspace.deleteBackups(items)
-                    selectedIdentifiers = []
-                }
-                Button("Cancel", role: .cancel) {
-                }
-                .keyboardShortcut(.cancelAction)
-            } message: { items in
-                Text(deleteConfirmationMessage(for: items))
             }
         }
     }
@@ -120,36 +105,18 @@ struct AllBackupsView: View {
         return items
     }
 
-    /// "Delete 3 Backups…" — the count in the label, so what one press will
-    /// do is on the button itself.
+    /// "Delete 3 Backups" — the count in the label, so what one press will
+    /// do is on the button itself. No ellipsis: it asks for nothing more
+    /// (HIG, Menus; #899 U5b).
     var deleteButtonTitle: String {
         let count: Int = selectedItems.count
         if count == 0 {
-            return "Delete Backups…"
+            return "Delete Backups"
         }
         if count == 1 {
-            return "Delete 1 Backup…"
+            return "Delete 1 Backup"
         }
-        return "Delete \(count) Backups…"
-    }
-
-    var deleteConfirmationTitle: String {
-        let count: Int = workspace.backupsDeleteRequest?.count ?? 0
-        if count == 1 {
-            return "Delete this backup?"
-        }
-        return "Delete these \(count) backups?"
-    }
-
-    var deleteRequestIsPresented: Binding<Bool> {
-        return Binding(
-            get: { workspace.backupsDeleteRequest != nil },
-            set: { isPresented in
-                if !isPresented {
-                    workspace.backupsDeleteRequest = nil
-                }
-            }
-        )
+        return "Delete \(count) Backups"
     }
 
     // MARK: - Functions
@@ -197,23 +164,30 @@ struct AllBackupsView: View {
                 NSWorkspace.shared.activateFileViewerSelecting(urls)
             }
             Divider()
-            Button(chosen.count == 1 ? "Delete Backup…" : "Delete \(chosen.count) Backups…", systemImage: "trash", role: .destructive) {
+            Button(chosen.count == 1 ? "Delete Backup" : "Delete \(chosen.count) Backups", systemImage: "trash", role: .destructive) {
                 selectedIdentifiers = identifiers
-                workspace.backupsDeleteRequest = chosen
+                deleteChosen(chosen)
             }
             .disabled(!canDelete(chosen))
         }
     }
 
-    /// Delete, pressed in the table: the Delete button's question, for what
+    /// Delete, pressed in the table: what the Delete button does, for what
     /// is selected — nothing when nothing selected can go.
     func requestDeletingTheSelection() {
         let chosen: [BackupItem] = selectedItems
         if canDelete(chosen) {
-            workspace.backupsDeleteRequest = chosen
+            deleteChosen(chosen)
         } else {
             NSSound.beep()
         }
+    }
+
+    /// Moves `chosen` to the Trash as one Undo step, nothing asked (#899
+    /// U5b, round 6 Q2), and lets the selection go.
+    func deleteChosen(_ chosen: [BackupItem]) {
+        workspace.deleteBackups(chosen)
+        selectedIdentifiers = []
     }
 
     /// Who made a backup, short enough for a column. `noun` is what the
@@ -228,22 +202,6 @@ struct AllBackupsView: View {
         case .menu(let sectionNumber, let inMenu):
             return "The \(SubjectMenuLayout.title(of: inMenu, noun: noun)) menu, Section \(sectionNumber)"
         }
-    }
-
-    /// Built by `WorkspaceModel.deleteConfirmation`, which names a backup the
-    /// open assistant conversation holds as kept.
-    func deleteConfirmationMessage(for items: [BackupItem]) -> String {
-        return WorkspaceModel.deleteConfirmation(
-            for: items,
-            heldPaths: WorkspaceModel.heldBackupPaths(),
-            active: AssistActivity.active,
-            heldByOtherSessions: WorkspaceModel.backupPathsHeldByOtherSessions(
-                inWorkingFolder: workspace.workspaceURL
-            ),
-            sessionAssistants: WorkspaceModel.sessionAssistantsOfHeldBackups(
-                inWorkingFolder: workspace.workspaceURL
-            )
-        )
     }
 
     /// Drops a selection whose backup is no longer listed — deleted here, or

@@ -62,8 +62,8 @@ menus: Plantoir · File · Edit · View · Course · Section · Classes · Windo
   Show in Finder
   New Terminal at Folder
   ----
-  Delete Backup…
-  Delete Archive…
+  Delete Backup
+  Delete Archive
   Remove Course…
 == Section
   Preview  [⌘Y]

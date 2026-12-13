@@ -192,8 +192,8 @@ struct MainWindowView: View {
                     // waits for a Rename folder of the course (#909).
                     .prominentButton(isEnabled: !workspace.restoreFromArchivedWaits(item.courseCode))
                     .accessibilityIdentifier("restoreArchivedButton")
-                    Button("Delete Archive…") {
-                        workspace.archiveDeleteRequest = item
+                    Button("Delete Archive") {
+                        workspace.deleteArchive(item)
                     }
                     .accessibilityIdentifier("deleteArchivedButton")
                 }
@@ -213,7 +213,7 @@ struct MainWindowView: View {
                     // The accent only while it can be pressed (#457).
                     .prominentButton(isEnabled: !workspace.restoreOfABackupWaits(item.courseCode))
                     .accessibilityIdentifier("restoreBackupButton")
-                    Button("Delete Backup…") {
+                    Button("Delete Backup") {
                         workspace.requestDeleteBackup(item)
                     }
                     .accessibilityIdentifier("deleteBackupButton")

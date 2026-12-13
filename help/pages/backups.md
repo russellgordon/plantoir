@@ -127,9 +127,9 @@ A backup made before an assistant changed one section offers that section in the
 
 1. Select the backup's row. In {{control:sidebarAllBackupsRow}} you can select several: hold Command or Shift as you click.
 2. Choose {{menu:courseDeleteBackup}}, right-click the row and choose {{control:sidebarRowDeleteBackupMenuItem}}, or press the Delete key. In {{control:sidebarAllBackupsRow}}, the {{control:allBackupsDeleteBackupButton}} button does the same.
-3. Read the question. It says the course itself is not touched. Press {{control:sidebarDeleteQuestionDeleteButton}}.
+3. Nothing is asked: each backup moves to the Trash. To bring them back, choose Undo from the Edit menu while they are still in the Trash.
 
-A deleted backup is gone for good. This is unlike removing a course, which only moves it to {{control:sidebarArchived}}.
+On a drive with no Trash, a question asks first. Pressing {{control:sidebarNoTrashQuestionDeleteButton}} there deletes the backup for good.
 
 ## If it does not work
 

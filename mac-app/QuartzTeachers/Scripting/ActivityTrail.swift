@@ -1125,6 +1125,7 @@ nonisolated enum ActivityTrail {
         /// this line and by nothing else. There was no line for it at all
         /// before, for one delete or many.
         case backupsDeleted = "backups deleted"
+        case archiveDeleted = "archive deleted"
 
         /// A backup Plantoir made on its own was saved small, its Media
         /// files kept once in the working folder's shared store (#785).

@@ -28,31 +28,6 @@ final class NoBackupShowsASizeTests: XCTestCase {
 
     // MARK: - No backup shows a size (785b-7)
 
-    /// The delete-several question says the backups go for good, and never
-    /// what they take.
-    func testTheDeleteQuestionNamesNoSize() throws {
-        let root: URL = try makeWorkingFolder()
-        // Each zip is 5 MB on disk, so a size, if one were shown, would read
-        // "5 MB" for one and "10 MB" for both (785b-7 review 1, LOW 5: with
-        // 1-byte zips those two asserts could not fail).
-        _ = try makeBackup(named: "ICS3U_backup_2026-09-01_120000.zip", course: "ICS3U", in: root, bytes: 5_000_000)
-        _ = try makeBackup(named: "ICS3U_backup_2026-09-02_120000.zip", course: "ICS3U", in: root, bytes: 5_000_000)
-        let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
-        model.chooseWorkspace(at: root)
-
-        let message: String = WorkspaceModel.deleteConfirmation(
-            for: model.backupItems,
-            heldPaths: [],
-            active: nil
-        )
-
-        let together: String = ByteCountFormatter.string(fromByteCount: 10_000_000, countStyle: .file)
-        let one: String = ByteCountFormatter.string(fromByteCount: 5_000_000, countStyle: .file)
-        XCTAssertFalse(message.contains("take"), message)
-        XCTAssertFalse(message.contains(together), message)
-        XCTAssertFalse(message.contains(one), message)
-    }
-
     /// The trail names what went, by file name, and never what it took.
     func testTheDeletesTrailLineNamesNoSize() throws {
         let root: URL = try makeWorkingFolder()
@@ -72,7 +47,7 @@ final class NoBackupShowsASizeTests: XCTestCase {
         model.deleteBackups(model.backupItems)
 
         let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
-        XCTAssertTrue(trail.contains("deleted 1 backup of ICS3U: ICS3U_backup_2026-09-01_120000.zip"), trail)
+        XCTAssertTrue(trail.contains("moved 1 backup of ICS3U to the Trash: ICS3U_backup_2026-09-01_120000.zip"), trail)
     }
 
     /// No screen, and nothing that feeds one, names or measures a backup's

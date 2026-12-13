@@ -2105,7 +2105,7 @@
    "windows": null
   },
   "sidebarRowDeleteBackupMenuItem": {
-   "label": "Delete Backup\u2026",
+   "label": "Delete Backup",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/SidebarView.swift"
    },
@@ -2132,10 +2132,10 @@
    },
    "windows": null
   },
-  "sidebarDeleteQuestionDeleteButton": {
+  "sidebarNoTrashQuestionDeleteButton": {
    "label": "Delete",
    "mac": {
-    "file": "mac-app/QuartzTeachers/Views/SidebarView.swift"
+    "say": "course-management#deleteBackup.noTrashQuestion.delete"
    },
    "windows": null
   },
@@ -2168,7 +2168,7 @@
    "windows": null
   },
   "allBackupsDeleteBackupButton": {
-   "label": "Delete Backup\u2026",
+   "label": "Delete Backup",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/AllBackupsView.swift"
    },
