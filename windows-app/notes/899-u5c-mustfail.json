@@ -43,7 +43,7 @@
   "row": 5,
   "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
   "find": "        archiveDeleteForGoodRequest = nil\n        do {\n            try FileManager.default.removeItem(at: item.fileURL)",
-  "replace": "        archiveDeleteForGoodRequest = nil\n        do {\n            _ = try UndoFolderTrash(folder: item.fileURL.deletingLastPathComponent().appendingPathComponent(\"kept\")).moveToTrash(item.fileURL)",
+  "replace": "        archiveDeleteForGoodRequest = nil\n        do {\n            _ = try FileManager.default.contentsOfDirectory(at: item.fileURL.deletingLastPathComponent(), includingPropertiesForKeys: nil)",
   "classes": [
    "UndoDeleteArchiveStepTests"
   ],

@@ -2132,6 +2132,13 @@
    },
    "windows": null
   },
+  "sidebarNoTrashQuestionDeleteButton": {
+   "label": "Delete",
+   "mac": {
+    "say": "course-management#deleteBackup.noTrashQuestion.delete"
+   },
+   "windows": null
+  },
   "allBackupsColumnCourse": {
    "label": "Course",
    "mac": {

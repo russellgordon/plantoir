@@ -17,7 +17,7 @@ keywords:
 - restore from archive
 - undo remove
 - delete archive
-description: A removed course or section is moved to Archived in the sidebar, not deleted. You can put it back, keep it for reference, or delete it for good.
+description: A removed course or section is moved to Archived in the sidebar, not deleted. You can put it back, keep it for reference, or move it to the Trash.
 ---
 Removing a course or a section does not delete it. Plantoir moves it to {{control:sidebarArchived}} in the sidebar, and you can put it back.
 
@@ -42,7 +42,7 @@ Right-click the archived course and choose {{control:sidebarRowImportForReferenc
 2. Choose {{menu:courseDeleteArchive}}. Nothing is asked: the archive moves to the Trash.
 3. To bring it back, choose Undo from the Edit menu while it is still in the Trash.
 
-On a drive with no Trash, a question asks first. Pressing Delete there deletes the archive for good.
+On a drive with no Trash, a question asks first. Pressing {{control:sidebarNoTrashQuestionDeleteButton}} there deletes the archive for good.
 
 ## What else is under Archived
 
