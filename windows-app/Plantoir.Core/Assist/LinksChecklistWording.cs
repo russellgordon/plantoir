@@ -34,6 +34,8 @@ public static class LinksChecklistWording
     public const string PublishButton = @"Publish {count} {pages}";
     public const string PublishNothingTicked = @"Publish";
     public const string NotNow = @"Not Now";
+    /// <summary>The spoken name of the small wheel beside Publish while the safety copy is saved (#1079, the mac's #912 pm-8; Russell's round 1).</summary>
+    public const string Wheel = @"Saving a copy";
     public const string DeployUnderWay = @"{course} is being deployed just now. Try again when that has finished.";
     public const string NeedsAPreviewFirst = @"Pages in {course} have changed since Section {section} was last previewed or deployed. Preview it again, and this list will be up to date.";
     public const string NothingLeftToPublish = @"Those pages have all been published or removed since the website was made.";
