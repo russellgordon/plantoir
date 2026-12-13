@@ -59,8 +59,8 @@ None (no door records the op). `scripts/make_undo_traces.py` not touched.
 
 ## Parked
 
-- For the director (not a teacher question): a Redo of a restore from a SMALL backup (pictures in the shared store) is refused with nothing moved: `perform` passes no `putMediaBack` (the store's put-back needs the main actor and holds a lock across the swap), so `refuseUnlessMediaWasPutBack` refuses, and the step is greyed. u7-5b should say whether Undo's restore puts the pictures back, as the door's does.
-- For the director: when Undo's recovery settles a stopped Undo's restore, no "did not finish" sentence or trail line is written (`RestoreSettle.settle` is called directly; `WholeCourseRestore.settleUnfinishedRestoresTelling`, which says and notes, is main-actor). Is silence right for Undo's own restore, or does U7 owe a line?
+- (Settled by the fix round below: the small backup's pictures are now put back.)
+- (Settled by the review's L1: silence towards the teacher is right; the two trail lines are owed by u7-5b, below.)
 
 ## For U7
 
@@ -81,3 +81,20 @@ None (no door records the op). `scripts/make_undo_traces.py` not touched.
 6. Switch off, nothing offered, no door records the op, no link code, nothing a teacher sees. Yes.
 7. `undo.replaceContentsCases` replayed by the Mac (`testEveryReplaceContentsCaseJudgesAsTheContractSays`) and held by exact name under `Reason899U5` on Windows. Yes.
 8. Set aside: filled (two lines).
+
+## Fix round (review `vm-tools/briefs/2026-12-13-pm-review-u7-5a.md`: HIGH 1, MEDIUM 1, LOW 2)
+
+Started 16:32, hard stop 18:32. First merged `origin/issue/899-u7-4-restore-from-archived` (0632dccb4): clean, no conflict, no scan count of this piece's files changed by it (u7-4's own `CourseArchiver.swift` count came with it).
+
+- **H1, a step with another op beside the `replaceContents`.** A course's contents that took effect are put back only by `UndoReplaceContents.perform` the other way (the same `RestoreSwap.restore`, its record carrying `journalStep`), never dropped and never moved by anything else. The door (`UndoCheck.swift`, step 4): the contents moved are remembered; an `UndoSwap.swap` refused after them, or a second `replaceContents` that fails, puts them back (`UndoReplaceContents.putBack`) before the attempt closes `failed`; not put back leaves the step in flight (no closing event), never `failed`. Recovery (`UndoRecovery.settle`, the some-of-each branch): a `replaceContents` among the ops to put back is put back first by that restore, then the other ops by `UndoSwap`; a restore that stops or is refused leaves the step in flight for the next pass (which settles the course with `RestoreSettle` first). Contract: `opKinds.replaceContents` now says the order (contents first) and how a mixed step is put back, so Windows copies it.
+- **M1, Redo of a restore from a small backup.** `perform`'s `putMediaBack` is `WholeCourseRestore.restore`'s: `SharedMediaStore(coursesDirectoryURL:).putPicturesBack(unpackedAt:intoCourseAt:currentCourseFolderURL:backupFileName:holding:)`, the holding kept in `mediaRestore` and ended by `defer`. The listing check moved out of `checkPayload` (which runs before `putMediaBack` in `RestoreSwap.restore`) into `beforeTheSwap` (`checkListing`), which runs after the pictures are in and still before the record goes `swapping` and before the first move. `RestoreSwap.restore` is unchanged, so the teacher's own restore's order is untouched. Contract "Moved" says "a small zip's pictures are put back from the store, as a restore's are".
+- **L2.** `Reason899U5` (`NamedGapLedger.cs`) now names u7-5a's `replaceContents` and the cases it holds.
+- **L1, owed by u7-5b (not built here).** Two trail lines where something lands in Backups: `RestoreSwap.restore`'s result is dropped in `perform` and `RestoreSettle.settle`'s outcomes in `settleTheCourses`, so a copy kept in Backups (what neither zip holds) or a settle's `keptAt` writes no `courseRestoreKeptFiles` / `courseRestoreStoppedPartWay` line. u7-5b writes them through an `UndoTrailHook`-style hook, no alert; silence towards the teacher stays (the list's ruled recovery writes nothing for a step that settles `completed` or `nothingTookEffect`).
+
+Tests (tests-first commit b779d5df3): `testATwoOpStepKilledAtEachPointIsAllOrNone` (a `replaceContents` and a `writeFile` at `courses/OTHER/page.md`, an Undo killed before the course, between the course and the page, and after the page: both as the step left them, or both undone, and the list matching), `testTheOtherPartRefusedAtTheSwapLeavesNothingHalfDone` (`UndoKillPoints.fileInUseAtSwap` on the page), `testRedoOfASmallBackupPutsItsPicturesBack` (a small backup written by `SharedMediaStore.writeSmallBackup`, the step's own move, Undo, Redo).
+
+Must-fail rows 9 to 12 added (recovery not putting the course back; the door not putting it back after a refused swap; the pictures not put back; the listing checked before the pictures). Every `find` occurs once at the head (script). Not run by the writer.
+
+For the director: recovery's put-back runs `RestoreSwap.restore` inside the list's lock (as recovery's `RestoreSettle` already did), and with a small zip it now also takes the store's shared lock inside it. No path found that takes the list's lock while holding the store's, but the reviewer should look at the order.
+
+Set aside (fix round): a zip deleted by hand while a two-op step is stopped half applied: the step stays in flight, retried on the schedule, the course never put back (reached only by deleting a backup from Backups by hand between a kill and the next launch; nothing is lost, the course holds the other side's whole contents).

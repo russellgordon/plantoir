@@ -86,5 +86,49 @@
   ],
   "mustFail": "testTheOpReadsAndWritesBackByteForByte",
   "why": "a path that is not a course's own folder read as one"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "                            try UndoReplaceContents.perform(op, direction: back, root: root, journalStep: stepID)",
+  "replace": "                            _ = (op, back, stepID)",
+  "classes": [
+   "UndoReplaceContentsTests"
+  ],
+  "mustFail": "testATwoOpStepKilledAtEachPointIsAllOrNone",
+  "why": "recovery of a two-op step killed between the course and the page does not put the course back (the plan passes the op over), yet says rolled back"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "            if !UndoReplaceContents.putBack(contentsMoved, movedGoing: direction, root: root, journalStep: stepID) {\n                return .refused(refusal, clearedTheList: false)",
+  "replace": "            if contentsMoved.isEmpty && !UndoReplaceContents.putBack(contentsMoved, movedGoing: direction, root: root, journalStep: stepID) {\n                return .refused(refusal, clearedTheList: false)",
+  "classes": [
+   "UndoReplaceContentsTests"
+  ],
+  "mustFail": "testTheOtherPartRefusedAtTheSwapLeavesNothingHalfDone",
+  "why": "the other part refused at the swap after the contents moved: the course left half done and the attempt closed failed"
+ },
+ {
+  "row": 11,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoReplaceContents.swift",
+  "find": "                let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: coursesDirectoryURL)\n                _ = try store.putPicturesBack(",
+  "replace": "                let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: coursesDirectoryURL.appendingPathComponent(\"nowhere\"))\n                _ = try store.putPicturesBack(",
+  "classes": [
+   "UndoReplaceContentsTests"
+  ],
+  "mustFail": "testRedoOfASmallBackupPutsItsPicturesBack",
+  "why": "a small backup's pictures not put back from the store: its restore (and so Redo) refused"
+ },
+ {
+  "row": 12,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoReplaceContents.swift",
+  "find": "                try prepare(payload, side: side, leftOutURL: leftOutURL, addOns: addOns)",
+  "replace": "                try prepare(payload, side: side, leftOutURL: leftOutURL, addOns: addOns)\n                try checkListing(payload, side: side)",
+  "classes": [
+   "UndoReplaceContentsTests"
+  ],
+  "mustFail": "testRedoOfASmallBackupPutsItsPicturesBack",
+  "why": "the listing checked before a small zip's pictures are in: the step's own Redo refused by its listing"
  }
 ]
