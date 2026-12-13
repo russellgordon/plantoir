@@ -1424,6 +1424,15 @@ nonisolated enum UndoTrailHook {
     /// be reached at all (`closed` false: nothing was closed).
     nonisolated(unsafe) static var setAsideByARestoreLine: ((_ course: String, _ section: Int?, _ phase: UndoPhase, _ files: Int, _ stillJudged: Int, _ closed: Bool) -> Void)?
 
+    /// `course restore kept files` for an Undo or Redo of a restore (#899
+    /// u7-5b, the review of u7-5a, L1): what it kept in Backups, a path
+    /// inside the working folder, and whether because no archive held it.
+    nonisolated(unsafe) static var restoreKeptFilesLine: ((_ course: String, _ keptAt: String, _ noArchive: Bool) -> Void)?
+
+    /// `course restore stopped part way` for an Undo or Redo of a restore,
+    /// or its settle at the next reading: where the copy was kept.
+    nonisolated(unsafe) static var restoreStoppedPartWayLine: ((_ course: String, _ keptAt: String, _ atTheNextReading: Bool) -> Void)?
+
     // MARK: - Functions
 
     static func couldNotRecord(draft: UndoStepDraft, change: UndoUnrecordedChange, problem: Error) {

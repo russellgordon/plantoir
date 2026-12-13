@@ -364,6 +364,28 @@ final class UndoRestoreFromBackupStepTests: XCTestCase {
         XCTAssertEqual(try stepsOnTheList().count, 0, "no step")
     }
 
+    /// The review of u7-5a, L1: what an Undo or Redo of the restore keeps
+    /// in Backups writes the restore's own `course restore kept files`
+    /// line, so nothing of the teacher's stays hidden with nothing said.
+    func testWhatARedoKeepsInBackupsIsOnTheTrail() async throws {
+        UndoTrail.install()
+        let fixture: WholeCourseFixture = try makeFixture()
+        let workspace: WorkspaceModel = try open(fixture)
+        await workspace.restoreBackup(try WholeCourseRestoreDoorTests.backup(fixture))
+        let seq: Int = try XCTUnwrap(try stepsOnTheList().first).step.seq
+        let line: String = "a whole-course restore kept files instead of removing them"
+        let afterTheRestore: Int = WholeCourseRestoreDoorTests.timesSaid(line, in: fixture.trailText())
+
+        XCTAssertEqual(undo(root: fixture.rootURL), .undone(seq: seq))
+        XCTAssertEqual(redo(root: fixture.rootURL), .redone(seq: seq))
+
+        // Redo's restore keeps `section1/node_modules`, which neither zip
+        // holds (Undo put it back from the leftOut zip).
+        XCTAssertGreaterThan(
+            WholeCourseRestoreDoorTests.timesSaid(line, in: fixture.trailText()), afterTheRestore, fixture.trailText()
+        )
+    }
+
     // MARK: - Helpers: kills and small backups
 
     func setUpAgain() async throws {

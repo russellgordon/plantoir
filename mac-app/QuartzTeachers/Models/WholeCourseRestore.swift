@@ -327,7 +327,8 @@ enum WholeCourseRestore {
         archiveBegan: Date? = nil,
         beforeTheSwap: @escaping (URL) throws -> Void = { (_: URL) throws in },
         hooks: RestoreSwap.Hooks = RestoreSwap.Hooks.real,
-        keepingWhatWasReplaced: ((URL) -> Void)? = nil
+        keepingWhatWasReplaced: ((URL) -> Void)? = nil,
+        undoStep: UndoRestoreBackupStep? = nil
     ) throws -> RestoreSwap.Restored {
         let courseURL: URL = coursesDirectoryURL.appendingPathComponent(courseCode)
         let backupFileName: String = zipURL.lastPathComponent
@@ -358,6 +359,8 @@ enum WholeCourseRestore {
                 }
             },
             putMediaBack: { (unpacked: URL, payload: URL, liveCourse: URL?) throws in
+                undoStep?.unpacked = unpacked
+                undoStep?.payload = payload
                 // A whole zip carries no list and passes straight on. A small
                 // backup none of whose pictures can be found is not filled:
                 // its marker stays, and the guard below refuses it with
@@ -377,7 +380,12 @@ enum WholeCourseRestore {
             refuseUnlessMediaWasPutBack: { (unpacked: URL) throws in
                 try SharedMediaStore.refuseUnlessItsMediaWasPutBack(unpackedAt: unpacked, backupFileName: backupFileName)
             },
-            beforeTheSwap: beforeTheSwap,
+            beforeTheSwap: { (ownStaging: URL) throws in
+                try beforeTheSwap(ownStaging)
+                // The restore's Undo step (#899 u7-5b): written once the
+                // refusals have let it go ahead, before the first move.
+                try undoStep?.begin()
+            },
             justBeforeTheSwap: { () in
                 CourseRestorer.unlockForARestore(courseAt: courseURL)
                 if !aLockedItemAtTheTopChangesNothing {
@@ -403,8 +411,15 @@ enum WholeCourseRestore {
         context.holdingTheListAcrossTheSwap = { (swap: () -> Bool) throws in
             try UndoRestoreSetAside.swapHoldingTheList(
                 inside: ["courses/" + courseCode], workingFolderRoot: workingFolderURL,
-                course: courseCode, journal: UndoJournalLocation.standardJournal(), swap
+                course: courseCode, journal: UndoJournalLocation.standardJournal(),
+                keeping: { () -> Int? in
+                    return undoStep?.seq
+                },
+                swap
             )
+        }
+        context.journalStepAtTheSwap = { () -> String? in
+            return undoStep?.stepID
         }
         do {
             var restored: RestoreSwap.Restored = try RestoreSwap.restore(
@@ -417,15 +432,22 @@ enum WholeCourseRestore {
                 hooks: hooks
             )
             restored.picturesNotPutBack = picturesNotPutBack
+            undoStep?.finish(restored: true, stoppedPartWay: false)
             noteWhatWasKept(restored, courseCode: courseCode)
             return restored
         } catch let failure as RestoreSwap.Failure {
+            var stoppedPartWay: Bool = false
+            if case .stoppedPartWay = failure {
+                stoppedPartWay = true
+            }
+            undoStep?.finish(restored: false, stoppedPartWay: stoppedPartWay)
             // Locked again whatever happened: a reference course left as it
             // was is still a reference course.
             CourseRestorer.lockAfterARestore(courseAt: courseURL)
             noteLeftAsItWas(failure, courseCode: courseCode, backupFileName: backupFileName)
             throw problem(for: failure, courseCode: courseCode, courseURL: courseURL, archived: archiveURL != nil)
         } catch {
+            undoStep?.finish(restored: false, stoppedPartWay: false)
             CourseRestorer.lockAfterARestore(courseAt: courseURL)
             noteLeftAsItWas(error, courseCode: courseCode, backupFileName: backupFileName)
             throw error

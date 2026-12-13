@@ -79,8 +79,10 @@ final class UndoRestoreSetAsideTests: XCTestCase {
         })
 
         let settled: [UndoStepRecord] = UndoRestoreSetAsideTests.steps(in: try atLaunch.read(), after: baseline, folderID: folderID)
+        // The restore is itself a step since #899 u7-5b
+        // (`restoreFromBackup`): only Get Ready's are counted here.
         var done: Int = 0
-        for record in settled where record.phase == .done {
+        for record in settled where record.phase == .done && record.step.action?.key != UndoRestoreBackupStep.actionKey {
             done += 1
         }
         XCTAssertEqual(done, 1, "exactly one Get Ready on the list: \(UndoRestoreSetAsideTests.phases(settled))")

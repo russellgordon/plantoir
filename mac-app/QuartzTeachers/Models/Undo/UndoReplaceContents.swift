@@ -313,14 +313,35 @@ nonisolated enum UndoReplaceContents {
             leftOutOnPurpose: WholeCourseRestore.leftOutOnPurpose(courseURL: courseURL)
         )
         context.journalStep = journalStep
-        _ = try RestoreSwap.restore(
-            fromZipAt: zipURL,
-            courseCode: courseCode,
-            backupFileName: zipURL.lastPathComponent,
-            coursesDirectoryURL: coursesDirectoryURL,
-            context: context,
-            hooks: hooks
-        )
+        let restored: RestoreSwap.Restored
+        do {
+            restored = try RestoreSwap.restore(
+                fromZipAt: zipURL,
+                courseCode: courseCode,
+                backupFileName: zipURL.lastPathComponent,
+                coursesDirectoryURL: coursesDirectoryURL,
+                context: context,
+                hooks: hooks
+            )
+        } catch RestoreSwap.Failure.stoppedPartWay(let keptAt, let holdsSomethingToOpen) {
+            // Nothing of the teacher's stays hidden with nothing said: the
+            // same line a restore writes (the review of u7-5a, L1).
+            UndoTrailHook.restoreStoppedPartWayLine?(courseCode, keptAt, false)
+            throw RestoreSwap.Failure.stoppedPartWay(keptAt: keptAt, holdsSomethingToOpen: holdsSomethingToOpen)
+        }
+        noteWhatWasKept(restored, courseCode: courseCode)
+    }
+
+    /// The `course restore kept files` lines for what an Undo or Redo of a
+    /// restore kept in Backups, as `WholeCourseRestore.noteWhatWasKept`
+    /// writes them for a restore.
+    static func noteWhatWasKept(_ restored: RestoreSwap.Restored, courseCode: String) {
+        if let keptAt = restored.keptWhatWasReplacedAt {
+            UndoTrailHook.restoreKeptFilesLine?(courseCode, keptAt, true)
+        }
+        if let keptAt = restored.keptWhatTheArchiveMayNotHoldAt {
+            UndoTrailHook.restoreKeptFilesLine?(courseCode, keptAt, false)
+        }
     }
 
     /// The staged contents made exactly as the side held them, before the
@@ -383,9 +404,29 @@ nonisolated enum UndoReplaceContents {
             guard let path = op.path else {
                 continue
             }
-            _ = RestoreSettle.settle(
+            let settled: [RestoreSettle.Settled] = RestoreSettle.settle(
                 coursesDirectoryURL: coursesDirectoryURL, onlyCourse: UndoPlacePath.lastPart(of: path), context: settleContext()
             )
+            noteWhatTheSettleKept(settled)
+        }
+    }
+
+    /// The two lines `WholeCourseRestore.settleUnfinishedRestoresTelling`
+    /// writes for a settle that kept files: a stop part way, and a finish
+    /// that kept what the archive may not hold (the review of u7-5a, L1).
+    /// Nothing is said to the teacher: the list's recovery says nothing for
+    /// a step it settles.
+    static func noteWhatTheSettleKept(_ settled: [RestoreSettle.Settled]) {
+        for outcome in settled {
+            guard let keptAt = outcome.keptAt else {
+                continue
+            }
+            if outcome.says == .stoppedPartWay {
+                UndoTrailHook.restoreStoppedPartWayLine?(outcome.course ?? "", keptAt, true)
+            }
+            if outcome.action == .finish {
+                UndoTrailHook.restoreKeptFilesLine?(outcome.course ?? "", keptAt, outcome.says == .keptWhatWasInTheFolder)
+            }
         }
     }
 

@@ -1,0 +1,101 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "        if let archiveURL, FileManager.default.fileExists(atPath: destination.path) {",
+  "replace": "        if let archiveURL, !FileManager.default.fileExists(atPath: destination.path) {",
+  "classes": [
+   "UndoRestoreFromBackupStepTests"
+  ],
+  "mustFail": "testRestoreIsOneStep",
+  "why": "no step for a restore in place (two steps or none)"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRestoreBackupStep.swift",
+  "find": "            zip: archiveRelative, identity: archiveIdentity, inZip: courseURL.lastPathComponent, listingSha: listingBefore.sha",
+  "replace": "            zip: backupRelative, identity: backupIdentity, inZip: courseURL.lastPathComponent, listingSha: listingBefore.sha",
+  "classes": [
+   "UndoRestoreFromBackupStepTests"
+  ],
+  "mustFail": "testRestoreIsOneStep",
+  "why": "the safety archive is not the before zip"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRestoreBackupStep.swift",
+  "find": "        leftOutZip = try CourseArchiver.holdLeftOut(leftOut.held, ofFolderAt: courseURL, workingFolderURL: root)",
+  "replace": "        leftOutZip = nil",
+  "classes": [
+   "UndoRestoreFromBackupStepTests"
+  ],
+  "mustFail": "testUndoBringsTheCourseBackExactly",
+  "why": "what the safety archive leaves out is not held (leftOut not made)"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRestoreBackupStep.swift",
+  "find": "            draft.picturesToHold = picturesOfASmallBackup()",
+  "replace": "            draft.picturesToHold = []",
+  "classes": [
+   "UndoRestoreFromBackupStepTests"
+  ],
+  "mustFail": "testASmallBackupsPicturesAreHeldByTheStep",
+  "why": "the small backup's pictures are not held by the step"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/WholeCourseRestore.swift",
+  "find": "                try undoStep?.begin()",
+  "replace": "                _ = undoStep",
+  "classes": [
+   "UndoRestoreFromBackupStepTests"
+  ],
+  "mustFail": "testKilledAtEachMoveIsAllOrNone",
+  "why": "the step's begin is not on the list before the first move"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoReplaceContents.swift",
+  "find": "        noteWhatWasKept(restored, courseCode: courseCode)\n    }",
+  "replace": "        noteWhatWasKept(restored, courseCode: courseCode)\n        if direction == .backward {\n            try? FileManager.default.removeItem(at: zipURL)\n        }\n    }",
+  "classes": [
+   "UndoRestoreFromBackupStepTests"
+  ],
+  "mustFail": "testTheBackupAndTheSafetyArchiveStayEitherWay",
+  "why": "the safety archive removed on Undo"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/RestoreSwap.swift",
+  "find": "            if let stepNow = context.journalStepAtTheSwap() {",
+  "replace": "            if let stepNow = context.journalStepAtTheSwap(), stepNow.isEmpty {",
+  "classes": [
+   "UndoRestoreFromBackupStepTests"
+  ],
+  "mustFail": "testKilledAtEachMoveIsAllOrNone",
+  "why": "the restore's record does not name the step"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRestoreSetAside.swift",
+  "find": "            if let ownStep, record.step.seq == ownStep {",
+  "replace": "            if let ownStep, record.step.seq == ownStep + 1_000_000 {",
+  "classes": [
+   "UndoRestoreFromBackupStepTests"
+  ],
+  "mustFail": "testUndoBringsTheCourseBackExactly",
+  "why": "the restore sets aside its own step"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoReplaceContents.swift",
+  "find": "        if let keptAt = restored.keptWhatTheArchiveMayNotHoldAt {\n            UndoTrailHook.restoreKeptFilesLine?(courseCode, keptAt, false)",
+  "replace": "        if let keptAt = restored.keptWhatTheArchiveMayNotHoldAt {\n            _ = keptAt",
+  "classes": [
+   "UndoRestoreFromBackupStepTests"
+  ],
+  "mustFail": "testWhatARedoKeepsInBackupsIsOnTheTrail",
+  "why": "an Undo or Redo of a restore keeps files in Backups with no trail line"
+ }
+]

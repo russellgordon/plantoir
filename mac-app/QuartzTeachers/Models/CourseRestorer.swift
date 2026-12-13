@@ -490,9 +490,22 @@ enum CourseRestorer {
                 of: item.courseCode, inMadeGroup: nil, coursesDirectoryURL: coursesDirectoryURL
             )
         }
+        // A restore IN PLACE over the course the safety archive was made
+        // of is ONE Undo step (#899 u7-5b): its contents before (the archive)
+        // and after (the backup), in the restore's own record.
+        var undoStep: UndoRestoreBackupStep? = nil
+        if let archiveURL, FileManager.default.fileExists(atPath: destination.path) {
+            undoStep = UndoRestoreBackupStep(
+                courseCode: item.courseCode,
+                coursesDirectoryURL: coursesDirectoryURL,
+                backupURL: item.fileURL,
+                archiveURL: archiveURL,
+                mode: JournaledStep.modeOverride ?? UndoSwitch.currentMode
+            )
+        }
         // Every Undo step left in flight in the course is set aside by
         // `WholeCourseRestore.restore` once the swap has replaced its files
-        // (#899, `UndoRestoreSetAside`).
+        // (#899, `UndoRestoreSetAside`), all but the restore's own.
         return try WholeCourseRestore.restore(
             fromZipAt: item.fileURL,
             courseCode: item.courseCode,
@@ -500,7 +513,8 @@ enum CourseRestorer {
             archiveURL: archiveURL,
             archiveBegan: archiveBegan,
             beforeTheSwap: beforeTheSwap,
-            hooks: hooks
+            hooks: hooks,
+            undoStep: undoStep
         )
     }
 

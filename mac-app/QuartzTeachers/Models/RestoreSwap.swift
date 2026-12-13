@@ -234,6 +234,15 @@ nonisolated enum RestoreSwap {
         /// teacher's own restore.
         var journalStep: String? = nil
 
+        /// The Undo step a teacher's own restore makes of itself (#899
+        /// u7-5b, Restore from Backup), asked once the step's begin is
+        /// written (in `beforeTheSwap`) and before the record goes
+        /// `swapping`, so the record names it before the first move. Nil:
+        /// none (or `journalStep` already names one).
+        var journalStepAtTheSwap: () -> String? = { () -> String? in
+            return nil
+        }
+
         /// Runs the swap (handed in, answering whether the restore has
         /// replaced files of the course: every move made, or stopped part
         /// way with some not put back). Undo's door (#899) runs it holding
@@ -1164,6 +1173,9 @@ nonisolated enum RestoreSwap {
             }
             record.phase = .swapping
             record.moves = moves
+            if let stepNow = context.journalStepAtTheSwap() {
+                record.journalStep = stepNow
+            }
             record.writtenAt = context.now()
             record.writtenAfter = writtenAfterMoment(swapping: record.writtenAt, zipURL: zipURL)
             try writeRecord(record, in: staging, hooks: hooks)
