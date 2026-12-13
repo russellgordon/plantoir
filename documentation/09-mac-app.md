@@ -12027,7 +12027,8 @@ because the other import may fail or be stopped. Keep a Copy is not refused for 
 name the Finder's way (`ReferenceStaging.claimTheNextFreeName`) and lands as
 "ICS3U-2025 2", only the folder name changing, nothing shown; a replace that
 meets another replace of the same course is refused with
-`wording.notTheCourseInTheWay`. A Keep a Copy that fails writes its OWN line,
+`wording.alreadyBeingReplaced` (`notTheCourseInTheWay` is for a course moved or
+removed before Replace). A Keep a Copy that fails writes its OWN line,
 "course could not be kept for reference" (#287). The cases are `contracts/shared-rules.json` →
 `referenceCourses.importing.oneImportPerCourseAtATime.cases`, run by
 `WorkLeaseLivenessTests.testTheClaimIsTheContracts` through the REAL claim. The sweep
