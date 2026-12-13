@@ -30,7 +30,10 @@ nonisolated enum UndoRealTrashProof {
     /// Runs the proof and writes its report. Never throws.
     static func run(file: String, report: String) {
         var lines: [String] = []
-        let trashFolder: String = (NSHomeDirectory() as NSString).appendingPathComponent(".Trash")
+        // The home comes through the one door (`RealHome`): the proof runs
+        // only from its launch flag, outside the suite, so this is the real
+        // home there, and the tripwire keeps every other file off it.
+        let trashFolder: String = RealHome.forFiles.appendingPathComponent(".Trash").path
 
         // The control: is listing the Trash refused (no Full Disk Access)?
         do {
