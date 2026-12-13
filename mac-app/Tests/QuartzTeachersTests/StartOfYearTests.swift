@@ -946,16 +946,16 @@ final class StartOfYearTests: XCTestCase {
         XCTAssertEqual(seenAtTheQuit, .hidden, "the quit went on before the assistant had written")
     }
 
-    /// While the assistant's copy is still being saved its run is not yet
-    /// counted: a quit then asks about the copy (Cancel / Quit Anyway), as
-    /// it does during Go's copy, rather than waiting.
-    func testTheAssistantsRunIsNotCountedWhileItsCopyIsBeingSaved() async throws {
+    /// Round 7 Q8 (Russell, 2026-12-12): Quit waits for the whole of the
+    /// assistant's run, its copy included, asking nothing. While its copy is
+    /// being saved the run is already counted, and that copy is not asked
+    /// about. MUST FAIL with the run begun only once the copy is saved.
+    func testTheAssistantsRunIsCountedWhileItsCopyIsBeingSaved() async throws {
         let made = try StartOfYearTests.aSmallYear()
         defer { try? FileManager.default.removeItem(at: made.root) }
         let seen: CountedDuringTheCopy = CountedDuringTheCopy()
         made.runner.backUpACourse = { course, coursesDirectoryURL, occasion in
-            seen.counted = CourseActivity.anyStartOfYearRunIsUnderWay
-            seen.copies += 1
+            StartOfYearTests.lookDuringTheCopy(of: course, into: seen)
             return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
         }
         let hold: GoHold = GoHold(reached: XCTestExpectation(description: "the assistant saved its copy"))
@@ -963,8 +963,86 @@ final class StartOfYearTests: XCTestCase {
         let run: Task<AssistToolOutcome, Never> = try await StartOfYearTests.aHeldAssistantRun(of: made, hold: hold)
         _ = await run.value
         XCTAssertGreaterThan(seen.copies, 0, "no copy was saved")
-        XCTAssertFalse(seen.counted, "the run was counted before its copy was saved")
+        XCTAssertTrue(seen.counted, "the run was not counted while its copy was being saved")
+        XCTAssertTrue(seen.quitWouldWait, "a quit during the assistant's copy would not wait")
+        XCTAssertNil(seen.quitWouldAsk, "a quit during the assistant's copy would ask: \(seen.quitWouldAsk ?? "")")
+        XCTAssertEqual(seen.anotherCoursesCopyIsAsked, "saving a copy of HIST2O", "another course's copy is no longer asked about")
         XCTAssertFalse(CourseActivity.anyStartOfYearRunIsUnderWay)
+    }
+
+    /// Round 7 Q8: the same for the sheet's Go. MUST FAIL with Go's run
+    /// begun only once its copy is saved.
+    func testGosRunIsCountedWhileItsCopyIsBeingSaved() async throws {
+        let made = try StartOfYearTests.aSmallYear()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        let today: CalendarDay = CalendarDay(year: 2026, month: 9, day: 8)!
+        let planned: Result<StartOfYearPlan, StartOfYearProblem> = StartOfYearPlanner.plan(
+            forSection: 1, in: made.course, workspaceURL: made.root, today: today, scheduledDeploy: nil
+        )
+        guard case .success(let plan) = planned else {
+            return XCTFail("no plan")
+        }
+        let seen: CountedDuringTheCopy = CountedDuringTheCopy()
+        let outcome: StartOfYearPreparation.Outcome = await StartOfYearPreparation.carryOut(
+            shownFingerprint: plan.fingerprint, forSection: 1, in: made.course,
+            workspaceURL: made.root, today: today,
+            backUp: { course, coursesDirectoryURL, occasion in
+                StartOfYearTests.lookDuringTheCopy(of: course, into: seen)
+                return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
+            }
+        )
+        guard case .done = outcome else {
+            return XCTFail("Go did not finish: \(outcome)")
+        }
+        XCTAssertTrue(seen.counted, "Go's run was not counted while its copy was being saved")
+        XCTAssertTrue(seen.quitWouldWait, "a quit during Go's copy would not wait")
+        XCTAssertNil(seen.quitWouldAsk, "a quit during Go's copy would ask: \(seen.quitWouldAsk ?? "")")
+        XCTAssertEqual(seen.anotherCoursesCopyIsAsked, "saving a copy of HIST2O", "another course's copy is no longer asked about")
+        XCTAssertFalse(CourseActivity.anyStartOfYearRunIsUnderWay)
+    }
+
+    /// A Go whose copy could not be saved leaves no run that a quit would
+    /// wait for. MUST FAIL with the run left counted when the copy fails.
+    func testAGoWhoseCopyFailedLeavesNoRunToWaitFor() async throws {
+        let made = try StartOfYearTests.aSmallYear()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        let today: CalendarDay = CalendarDay(year: 2026, month: 9, day: 8)!
+        let planned: Result<StartOfYearPlan, StartOfYearProblem> = StartOfYearPlanner.plan(
+            forSection: 1, in: made.course, workspaceURL: made.root, today: today, scheduledDeploy: nil
+        )
+        guard case .success(let plan) = planned else {
+            return XCTFail("no plan")
+        }
+        let outcome: StartOfYearPreparation.Outcome = await StartOfYearPreparation.carryOut(
+            shownFingerprint: plan.fingerprint, forSection: 1, in: made.course,
+            workspaceURL: made.root, today: today,
+            backUp: { _, _, _ in
+                throw CocoaError(.fileWriteUnknown)
+            }
+        )
+        guard case .refused = outcome else {
+            return XCTFail("not refused: \(outcome)")
+        }
+        XCTAssertFalse(CourseActivity.anyStartOfYearRunIsUnderWay, "a Go whose copy failed is still counted")
+    }
+
+    /// What a quit would do at this moment of a copy: the run's own copy
+    /// held as a record (as `CourseArchiver` holds it), and beside it a copy
+    /// of another course, which is still asked about.
+    static func lookDuringTheCopy(of course: Course, into seen: CountedDuringTheCopy) {
+        let folderPath: String = course.workingFolderPath
+        CourseActivity.beginCopy(folderPath: folderPath, courseCode: course.code, displayCode: course.displayCode)
+        seen.counted = CourseActivity.anyStartOfYearRunIsUnderWay
+        seen.copies += 1
+        seen.quitWouldWait = AppDelegate.quitWaitsForWorkUnderWay(
+            toolchainCopying: false, renamingAFolder: false,
+            gettingReadyForTheYear: CourseActivity.anyStartOfYearRunIsUnderWay
+        )
+        seen.quitWouldAsk = QuitConfirmation.workUnderWay()
+        CourseActivity.beginCopy(folderPath: folderPath, courseCode: "HIST2O", displayCode: "HIST2O")
+        seen.anotherCoursesCopyIsAsked = QuitConfirmation.workUnderWay()
+        CourseActivity.endCopy(folderPath: folderPath, courseCode: "HIST2O")
+        CourseActivity.endCopy(folderPath: folderPath, courseCode: course.code)
     }
 
     /// The assistant's run refused after its copy is saved (the course
@@ -1044,6 +1122,9 @@ final class StartOfYearTests: XCTestCase {
 
         var counted: Bool = false
         var copies: Int = 0
+        var quitWouldWait: Bool = false
+        var quitWouldAsk: String? = nil
+        var anotherCoursesCopyIsAsked: String? = nil
     }
 
     // MARK: - The app's act
