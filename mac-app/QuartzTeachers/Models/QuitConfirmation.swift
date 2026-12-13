@@ -313,7 +313,7 @@ enum QuitConfirmation {
     static func onlySettingUpNow() -> Bool {
         return CourseActivity.activePublishes.isEmpty
             && CourseActivity.activePreviewBuilds.isEmpty
-            && CourseActivity.activeCopies.isEmpty
+            && CourseActivity.copiesAQuitAsksAbout.isEmpty
             && !SetUpsUnderWay.names.isEmpty
     }
 
@@ -332,7 +332,7 @@ enum QuitConfirmation {
             publishes: CourseActivity.activePublishes,
             previews: PreviewLeases.active,
             previewBuilds: CourseActivity.activePreviewBuilds,
-            copies: CourseActivity.activeCopies,
+            copies: CourseActivity.copiesAQuitAsksAbout,
             planWork: CourseActivity.activePlanWork,
             setUps: SetUpsUnderWay.names
         )

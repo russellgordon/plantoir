@@ -1,0 +1,46 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/QuitConfirmation.swift",
+    "find": "            copies: CourseActivity.copiesAQuitAsksAbout,\n",
+    "replace": "            copies: CourseActivity.activeCopies,\n",
+    "classes": [
+      "StartOfYearTests"
+    ],
+    "mustFail": "testGosRunIsCountedWhileItsCopyIsBeingSaved",
+    "what": "the quit asks about the run's own copy"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/CourseActivity.swift",
+    "find": "            if !partOfARun {\n                asked.append(copy)\n",
+    "replace": "            if true {\n                asked.append(copy)\n",
+    "classes": [
+      "StartOfYearTests"
+    ],
+    "mustFail": "testTheAssistantsRunIsCountedWhileItsCopyIsBeingSaved",
+    "what": "no copy is left out of the question"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/CourseActivity.swift",
+    "find": "                if run.courseCode == copy.courseCode && FolderIdentity.isSameFolder(run.folderPath, copy.folderPath) {\n",
+    "replace": "                if FolderIdentity.isSameFolder(run.folderPath, copy.folderPath) {\n",
+    "classes": [
+      "StartOfYearTests"
+    ],
+    "mustFail": "testGosRunIsCountedWhileItsCopyIsBeingSaved",
+    "what": "another course's copy is left out of the question too"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/StartOfYear/StartOfYearPreparation.swift",
+    "find": "        defer {\n            CourseActivity.endStartOfYearRun(run)\n        }\n\n        // 2b. A backup, or nothing.\n",
+    "replace": "\n        // 2b. A backup, or nothing.\n",
+    "classes": [
+      "StartOfYearTests"
+    ],
+    "mustFail": "testAGoWhoseCopyFailedLeavesNoRunToWaitFor",
+    "what": "Go's run never ended"
+  }
+]

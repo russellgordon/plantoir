@@ -3186,6 +3186,47 @@ final class AssistToolRunner {
             return AssistToolOutcome.wrote(nothing, detail: nothing)
         }
 
+        // The copy, the write and its trail line are the run a quit waits
+        // for; the preview is brought up to date after it has ended, as Go
+        // starts its preview without waiting (#912 eve-b review, M1).
+        let carriedOut: (outcome: AssistToolOutcome, wasWritten: Bool) = await carryingOutTheStartOfYear(
+            plan, arguments: arguments, in: course, sectionNumber: sectionNumber, source: source
+        )
+        if !carriedOut.wasWritten {
+            return carriedOut.outcome
+        }
+        let preview: String = await bringThePreviewUpToDate(for: course, sectionNumber: sectionNumber)
+        return AssistToolOutcome.wrote(
+            carriedOut.outcome.summary, detail: carriedOut.outcome.detail + "\n\n" + preview
+        )
+    }
+
+    /// Saves the copy, writes the start-of-year plan and puts it on the
+    /// trail: the span a quit waits for, the copy included, as it waits for
+    /// the sheet's Go (#912 eve-b; Russell, 2026-12-12, round 7 Q8). Its own
+    /// `defer` ends the run on every way out, before the caller brings the
+    /// preview up to date, so a quit never waits for a site build or for a
+    /// window to open. `wasWritten` is false for a refusal, whose outcome is
+    /// the whole answer.
+    private func carryingOutTheStartOfYear(
+        _ plan: StartOfYearPlan, arguments: [String: Any], in course: Course,
+        sectionNumber: Int, source: String
+    ) async -> (outcome: AssistToolOutcome, wasWritten: Bool) {
+        // From here a quit waits for this run to finish, its copy included,
+        // exactly as it waits for the sheet's Go (#912 eve-b; round 7 Q8,
+        // "Quit waits for the whole of Go, the copy included, asking
+        // nothing"): this run does not go through
+        // `StartOfYearPreparation.carryOut`, so it registers itself. Its copy
+        // is not asked about (`CourseActivity.copiesAQuitAsksAbout`), and
+        // killed part way the run would leave a half-written copy or pages
+        // in draft. Ended on every way out.
+        let run: CourseActivity.StartOfYearRunRecord = CourseActivity.beginStartOfYearRun(
+            folderPath: course.workingFolderPath, courseCode: course.code
+        )
+        defer {
+            CourseActivity.endStartOfYearRun(run)
+        }
+
         // A copy of its OWN, always, through the assistant's one door
         // (`savingACopy`, #351): off the main actor, with the window's line
         // while it runs and "assistant backed up a course" on the trail.
@@ -3201,49 +3242,11 @@ final class AssistToolRunner {
                 ActivityTrail.startOfYearNotDoneLine(source: source, reason: "backupFailed"),
                 course: course.code, section: sectionNumber
             )
-            return AssistToolOutcome.refused(AssistWording.startOfYearNeedsABackup(course: course.code))
+            return (AssistToolOutcome.refused(AssistWording.startOfYearNeedsABackup(course: course.code)), false)
         }
         // The conversation's way back, if it had none yet: the Restore banner
         // offers the copy from before this conversation changed anything.
         rememberConversationBackup(backupURL, forCourse: course.code)
-
-        // The write and its trail line are the run a quit waits for; the
-        // preview is brought up to date after it has ended, as Go starts
-        // its preview without waiting (#912 eve-b review, M1).
-        let carriedOut: (outcome: AssistToolOutcome, wasWritten: Bool) = await carryingOutTheStartOfYear(
-            plan, arguments: arguments, in: course, sectionNumber: sectionNumber, backupURL: backupURL, source: source
-        )
-        if !carriedOut.wasWritten {
-            return carriedOut.outcome
-        }
-        let preview: String = await bringThePreviewUpToDate(for: course, sectionNumber: sectionNumber)
-        return AssistToolOutcome.wrote(
-            carriedOut.outcome.summary, detail: carriedOut.outcome.detail + "\n\n" + preview
-        )
-    }
-
-    /// Writes the start-of-year plan once its copy is saved, and puts it on
-    /// the trail: the span a quit waits for, as it waits for the sheet's Go
-    /// (#912 eve-b). Its own `defer` ends the run on every way out, before
-    /// the caller brings the preview up to date, so a quit never waits for
-    /// a site build or for a window to open. `wasWritten` is false for a
-    /// refusal, whose outcome is the whole answer.
-    private func carryingOutTheStartOfYear(
-        _ plan: StartOfYearPlan, arguments: [String: Any], in course: Course,
-        sectionNumber: Int, backupURL: URL, source: String
-    ) async -> (outcome: AssistToolOutcome, wasWritten: Bool) {
-        // From here a quit waits for this run to finish, exactly as it waits
-        // for the sheet's Go (#912 eve-b; morning round 17 Q4, "Yes, Quit
-        // waits"; pm-7 built it for Go): this run does not go through
-        // `StartOfYearPreparation.carryOut`, so it registers itself. Nothing
-        // is asked, and killed part way it would leave pages in draft. While
-        // the copy was still being saved the quit asked about the copy
-        // instead (Cancel / Quit Anyway), as it does during Go's copy.
-        // Ended on every way out.
-        CourseActivity.beginStartOfYearRun()
-        defer {
-            CourseActivity.endStartOfYearRun()
-        }
         await whenTheStartOfYearCopyIsSaved()
 
         // The copy can take a minute, and the teacher can edit in Obsidian
