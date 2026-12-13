@@ -1,0 +1,90 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRestoreBackupStep.swift",
+  "find": "        op.heldBy = UndoHeldBy(zip: backupRelative, identity: backupIdentity, inZip: inZip(payload: payload, unpacked: unpacked))",
+  "replace": "        op.heldBy = UndoHeldBy(zip: UndoHeldByZip.heldPlace + \"/\" + backupURL.lastPathComponent, identity: backupIdentity, inZip: inZip(payload: payload, unpacked: unpacked))",
+  "classes": [
+   "UndoArrivalFromBackupsStepTests"
+  ],
+  "mustFail": "testAnArrivalIsOneStepHeldByTheBackupWhereItIs",
+  "why": "the zip named as moved out of Backups into the held place"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRestoreBackupStep.swift",
+  "find": "        for shelfOp in try planTheShelf(root: root) {",
+  "replace": "        for shelfOp in [UndoOp]() {",
+  "classes": [
+   "UndoArrivalFromBackupsStepTests"
+  ],
+  "mustFail": "testAnArrivalIsOneStepHeldByTheBackupWhereItIs",
+  "why": "the sidebar's record of the arrival not in the step"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRestoreBackupStep.swift",
+  "find": "            draft.picturesToHold = picturesOfASmallBackup()",
+  "replace": "            draft.picturesToHold = isAnArrival ? [] : picturesOfASmallBackup()",
+  "classes": [
+   "UndoArrivalFromBackupsStepTests"
+  ],
+  "mustFail": "testASmallBackupsPicturesAreHeldByTheStep",
+  "why": "the store's hold on a small backup's pictures not in the arrival's step"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/WholeCourseRestore.swift",
+  "find": "                try undoStep?.begin()\n            },",
+  "replace": "            },",
+  "classes": [
+   "UndoArrivalFromBackupsStepTests"
+  ],
+  "mustFail": "testKilledAtEachPointIsAllOrNone",
+  "why": "the step not begun before the swapping record (no begin there; the record names no step)"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+  "find": "        switch UndoFileIdentity.read(atPath: zipPath) {\n        case .absent:\n            return .zipGone",
+  "replace": "        switch UndoFileIdentity.read(atPath: zipPath) {\n        case .absent:\n            return .available",
+  "classes": [
+   "UndoArrivalFromBackupsStepTests"
+  ],
+  "mustFail": "testTheBackupGoneGreysRedoUntilItIsBack",
+  "why": "Redo offered after Delete Backup took the backup away"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRestoreBackupStep.swift",
+  "find": "            if mode != .live {\n                letGoOfLeftOut()\n            }\n            return\n        }\n        putTheShelfBack()",
+  "replace": "            return\n        }\n        putTheShelfBack()",
+  "classes": [
+   "UndoArrivalFromBackupsStepTests"
+  ],
+  "mustFail": "testInShadowAStopPartWayLeavesNoLeftOutZip",
+  "why": "in shadow, the left-out zip of a restore stopped part way kept with nothing to remove it"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+  "find": "            if !putBackPictures(unzippedAt: unzipFolder,",
+  "replace": "            if false && !putBackPictures(unzippedAt: unzipFolder,",
+  "classes": [
+   "UndoArrivalFromBackupsStepTests"
+  ],
+  "mustFail": "testRedoOfASmallBackupPutsItsPicturesBack",
+  "why": "Redo of a small backup's arrival without its pictures from the store"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": " || UndoRestoreBackupStep.isAnArrival(record.step)",
+  "replace": "",
+  "classes": [
+   "UndoArrivalFromBackupsStepTests"
+  ],
+  "mustFail": "testKilledAtEachPointIsAllOrNone",
+  "why": "an arrival's step judged before its unfinished restore is settled"
+ }
+]
