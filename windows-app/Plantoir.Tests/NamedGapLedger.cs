@@ -792,15 +792,15 @@ internal static class NamedGapLedger
         // quoted (previewDatedAndQuoted, pages only). Converted on Windows by
         // Win-18 (#899): both steps and their traces (action-247 to
         // action-258) are made by the Windows lander from the report the
-        // recording carries, so neither is held.
+        // recording carries, so neither is held. U4d-9: adding figure
+        // add-ons, one course step of made folders and the list. Converted
+        // on Windows by Win-21 (#899): its step, its traces (action-259 to
+        // action-264) and the vault case "a write fails: nothing is written,
+        // not the list, not the add-ons" are met by the Windows pass, so
+        // none is held.
         Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4d,
-             "addFigureAddOns", "repairSiteHealth", "renameCourse", "renameCourseWithASchedule"),
-        // U4d-9: a read-only plugins folder now writes nothing, not the list;
-        // Windows' install still writes the list first. Adding figure
-        // add-ons is one course step of made folders and the list; its traces
-        // (action-259 to action-264) hold trees, at which this replay stops
-        // by name for an action not converted, so they are held; positional,
-        // re-checked after each make_undo_traces.py. U4d-10a: one press of a
+             "repairSiteHealth", "renameCourse", "renameCourseWithASchedule"),
+        // U4d-10a: one press of a
         // Site Health repair is one course step of the Media folder made and
         // a new front page; its traces (action-265 to action-270) hold trees,
         // so they are held the same way. U4d-6y: Rename Course is one course
@@ -808,9 +808,7 @@ internal static class NamedGapLedger
         // also that publish turned off (externals); its traces (action-271
         // to action-282) hold a folder move and members, so they are held;
         // positional, re-checked after each make_undo_traces.py.
-        Owed(ObsidianVaultCases, 899, V200, Reason899U4d, "a write fails: nothing is written, not the list, not the add-ons"),
         Owed(UndoActionTraces, 899, V200, Reason899U4d,
-             "action-259", "action-260", "action-261", "action-262", "action-263", "action-264",
              "action-265", "action-266", "action-267", "action-268", "action-269", "action-270",
              "action-271", "action-272", "action-273", "action-274", "action-275", "action-276",
              "action-277", "action-278", "action-279", "action-280", "action-281", "action-282"),

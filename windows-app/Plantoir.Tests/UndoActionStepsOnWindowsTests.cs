@@ -38,7 +38,7 @@ internal static class WindowsActionsOnTheMacFixture
         "makeRoomForClasses", "duplicateClass", "duplicateAsTheNextClass", "setSchoolYear", "saveCourseSettings",
         "addFolder", "renameFolder", "renameFolderPerSection",
         "newCourse", "installExampleCourse", "copyAPage", "addSection", "renameUnitWord",
-        "preview", "previewDatedAndQuoted",
+        "preview", "previewDatedAndQuoted", "addFigureAddOns",
     ];
 
     /// <summary>The example course's code in the recorded step, and the claim its staged folder is laid under (#899 Win-12).</summary>
@@ -173,6 +173,11 @@ internal static class WindowsActionsOnTheMacFixture
             LayTheAddSectionCourse(workingFolder, recorded);
             return;
         }
+        if (recorded.GetProperty("name").GetString() == "addFigureAddOns")
+        {
+            LayTheFigureAddOnsCourse(workingFolder);
+            return;
+        }
         if (recorded.GetProperty("name").GetString() == "renameUnitWord")
         {
             LayTheUnitWordCourse(workingFolder, recorded);
@@ -193,6 +198,20 @@ internal static class WindowsActionsOnTheMacFixture
         foreach ((string path, string text) in MacSection()) WriteAt(workingFolder, path, new UTF8Encoding(false).GetBytes(text));
         foreach (JsonElement file in recorded.GetProperty("files").EnumerateArray())
             WriteAt(workingFolder, file.GetProperty("path").GetString()!, Bytes(file.GetProperty("before")));
+    }
+
+    /// <summary>
+    /// The mac's <c>recordTheFigureAddOnsActions</c> (#899 Win-21): MPM2D with
+    /// <c>.obsidian</c>, its <c>plugins</c> folder, an <c>app.json</c> and a
+    /// list naming one add-on of the teacher's.
+    /// </summary>
+    private static void LayTheFigureAddOnsCourse(string workingFolder)
+    {
+        string settings = Path.Combine(workingFolder, "courses", "MPM2D", ".obsidian");
+        Directory.CreateDirectory(Path.Combine(settings, "plugins"));
+        File.WriteAllText(Path.Combine(settings, "app.json"), "{}");
+        File.WriteAllBytes(Path.Combine(settings, ObsidianFigureAddOns.ListName), new UTF8Encoding(false).GetBytes("[\n  \"dataview\"\n]"));
+        File.WriteAllText(Path.Combine(workingFolder, Workspace.MarkerLauncher), "");
     }
 
     /// <summary>
@@ -513,6 +532,18 @@ internal static class WindowsActionsOnTheMacFixture
             var course = new Course(Course, folder, CourseConfiguration.Load(Path.Combine(folder, "course_config.json")));
             SectionAdder.AddSection(2, course, "2026-09-08T07:00:00.000-0400", workspace.UndoList, workspace.UndoDoorOfATest);
             return "added";
+        }
+        // Adding the figure add-ons is the pass every trigger runs, with
+        // stand-ins for the carried add-ons pinned to their own bytes, as the
+        // mac's recordTheFigureAddOnsActions gave its own (#899 Win-21).
+        if (stepName == "addFigureAddOns")
+        {
+            var (addOns, carried) = ObsidianFigureAddOnsTests.FakeAddOns(Path.Combine(workspace.FolderPath, "figure-add-ons"), mismatched: false);
+            var results = ObsidianFigureAddOns.Install(addOns, Path.Combine(workspace.FolderPath, "courses", "MPM2D"), carried, null,
+                workspace.UndoList, workspace.UndoDoorOfATest);
+            var said = new List<string>();
+            foreach (var result in results) said.Add(result.AddOn.Id + " " + result.Outcome.ContractName);
+            return string.Join(", ", said);
         }
         // A preview's report lands as one step (#899 Win-18): the report the
         // mac's build would have written for the recorded step, each member's

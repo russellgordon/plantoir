@@ -253,6 +253,14 @@ internal sealed class UndoActionStep
     internal void WriteBytes(string fullPath, byte[] bytes, byte[] plannedFrom) => PlanFrom(fullPath, plannedFrom, bytes);
 
     /// <summary>
+    /// Plans <paramref name="bytes"/> as a NEW file where the caller's plan
+    /// read none (the mac's <c>writeNew</c>): its before is "no file", never a
+    /// second read of the disk, so a file another program makes there after
+    /// that read refuses the step instead of being written over.
+    /// </summary>
+    internal void WriteNewFile(string fullPath, byte[] bytes) => PlanFrom(fullPath, null, bytes);
+
+    /// <summary>
     /// Plans a JSON file's change as one <c>editJSON</c> per member (#899 W8-11;
     /// the mac's <c>JournaledStep.editJSON</c>, U4a): <paramref name="read"/>
     /// is the bytes the caller's plan was built from, read when planned and
@@ -277,7 +285,7 @@ internal sealed class UndoActionStep
     /// <see cref="WriteBytes(string, byte[], byte[])"/>); a file already
     /// planned is planned whole, its first before kept.
     /// </summary>
-    private void PlanFrom(string fullPath, byte[] read, byte[] after)
+    private void PlanFrom(string fullPath, byte[]? read, byte[] after)
     {
         string key = Path.GetFullPath(fullPath);
         if (_before.ContainsKey(key))
