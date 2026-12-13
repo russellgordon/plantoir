@@ -11376,14 +11376,17 @@ course in it does no work at all.
 
 ### What removal, restore and copying do about it
 
-- **Removing the whole course unlocks first.** `FileManager.removeItem` and
-  `rm -rf` both refuse a locked tree — the message a teacher would otherwise
-  have read is *"“ICS3U-2025” couldn't be removed because you don't have
-  permission to access it."*, which is the file system's words, not the
-  product's. The unlock sits in `ScheduledDeployCleanup.removeCourse`, after
-  the scheduled-deploy cancel and before the archive, so the one thing that can
-  still stop a removal is the cancel. The confirmation says nothing about the
-  lock: that would be the app talking about its own plumbing.
+- **Removing the whole course takes it out whole.** `FileManager.removeItem`
+  and `rm -rf` both refuse a locked tree — the message a teacher would
+  otherwise have read is *"“ICS3U-2025” couldn't be removed because you don't
+  have permission to access it."*, which is the file system's words, not the
+  product's. Since #899 u7-3 nothing unlocks it first: the zip reads a locked
+  tree perfectly well, and the removal's one step takes the locked folder out
+  through the door (U4c-4), which lifts the locks only once the folder is out
+  of its place, so a removal refused part way leaves the course locked, where
+  it started (`shared-rules.json` → `referenceCourses.frozen.removing.aWholeCourse`).
+  The confirmation says nothing about the lock: that would be the app talking
+  about its own plumbing.
 - **The settings FORM is not shown at all** on a reference course: the row
   opens a short read-only summary instead. The form carried a "Deploying"
   section, and a reference course is deliberately left with no deploy folder —
@@ -11437,7 +11440,7 @@ one, where the move is a rename within the volume).
 What that means in practice: the course leaves the sidebar, Plantoir stops
 seeing it, and **emptying the Trash is where the lock bites** — the Finder
 asks for confirmation to delete locked items. The teacher's own Remove is the
-supported route and unlocks first, so they never meet that; this is written
+supported route and takes the locked course out whole, so they never meet that; this is written
 down because "what happens if I just drag it out" is the first thing somebody
 will try, and an answer of "nobody measured" is worse than either outcome.
 
@@ -24519,7 +24522,7 @@ A `removeTree` or `createTree` may carry `heldBy {zip, identity, inZip}` (#899 u
 
 ### u7-3: Remove Course and Remove Section are one step each
 
-Remove Course… and Remove Section (`ScheduledDeployCleanup.removeCourse` and `removeSection`, through `CourseArchiver.archiveAndRemoveCourse` and `archiveAndRemoveSection`) make the archive first, exactly as before, and the archive stays in Archived whatever follows; then ONE step (`removeCourse`, `removeSection`, made by `menu`, holding the course's lease) takes the folder out as a `removeTree` held by that archive (`JournaledStep.takeOutTree`, u7-2's `heldBy`), with each deploy set for later the removal turns off as an `external` op to nothing (`scheduledDeploy:<label>`, as Rename Course and the rollover plan theirs), the reference shelf's placement of the course (`ReferenceShelfStore.forgetRemoved(_:coursesDirectoryURL:into:)`, planned inside the shelf's lock, which is held until the step is made) and, for a section, the settings' `section_numbers` and `num_sections` as `editJSON` ops. All or none: a deploy launchd will not let go refuses the whole step with today's "could not turn that off" sentence, and the course stays; before u7-3 the deploys were turned off first, so a removal that then failed said the deploy stayed off (`removalFailedAfterTurningItOff*`, which the Mac no longer reaches). Undo makes the folder again from the archive and sets each deploy again while its moment is ahead (a moment gone by is left apart and reported); Redo takes it out again; the archive in the Trash (Delete Archive) greys Undo Remove Course until Undo Delete Archive. The folder's listing and the make run off the main actor. A locked reference course is no longer unlocked between the zip and the delete (#351): the door takes it out whole and lifts the locks only once it is out of its place (U4c-4). The built website outside the working folder is still discarded after the step and is not part of it (it is made again from the pages). Known limit, parked for Russell: the archive leaves out what every archive leaves out (`CourseArchiver.excludedFromArchives` and Plantoir's Obsidian add-ons), so for a course holding any of those the zip does not list as the folder did and Undo Remove Course is greyed.
+Remove Course… and Remove Section (`ScheduledDeployCleanup.removeCourse` and `removeSection`, through `CourseArchiver.archiveAndRemoveCourse` and `archiveAndRemoveSection`) make the archive first, exactly as before, and the archive stays in Archived whatever follows; then ONE step (`removeCourse`, `removeSection`, made by `menu`, holding the course's lease) takes the folder out as a `removeTree` held by that archive (`JournaledStep.takeOutTree`, u7-2's `heldBy`), with each deploy set for later the removal turns off as an `external` op to nothing (`scheduledDeploy:<label>`, as Rename Course and the rollover plan theirs), the reference shelf's placement of the course (`ReferenceShelfStore.forgetRemoved(_:coursesDirectoryURL:into:)`, planned inside the shelf's lock, which is held until the step is made) and, for a section, the settings' `section_numbers` and `num_sections` as `editJSON` ops. All or none: a deploy launchd will not let go refuses the whole step with today's "could not turn that off" sentence, and the course stays; before u7-3 the deploys were turned off first, so a removal that then failed said the deploy stayed off (`removalFailedAfterTurningItOff*`, which the Mac no longer reaches). Undo makes the folder again from the archive and sets each deploy again while its moment is ahead (a moment gone by is left apart and reported); Redo takes it out again; the archive in the Trash (Delete Archive) greys Undo Remove Course until Undo Delete Archive. The folder's listing and the make run off the main actor. A locked reference course is no longer unlocked between the zip and the delete (#351): the door takes it out whole and lifts the locks only once it is out of its place (U4c-4). The built website outside the working folder is still discarded after the step and is not part of it (it is made again from the pages). What the archive leaves out comes back too (Russell's Round 14, "Back exactly"): the archive is unchanged and still leaves out `CourseArchiver.excludedFromArchives` and Plantoir's figure add-ons, so before the step `CourseArchiver.takeOut` reads what it leaves out (`leftOutOfTheArchive`, past what the listing leaves out anyway: `.DS_Store` and a course's built site at its top). Plantoir's add-ons found exactly as a pass makes them from the app's carried copy are recorded by id in `heldBy.addOns` and never held: Undo makes each one at `.obsidian/plugins/<id>` from the carried copy (`UndoHeldByZip.putBackAddOns`, the same bytes `ObsidianFigureAddOns.carriedFolder` gives a pass), silently. Everything else left out (`.git`, `node_modules`, `build`, any add-on folder that is not exactly as carried) is zipped into the hidden held place (`courses/_backups/.plantoir-undo-held/`, `holdLeftOut`, links kept as links) and named in `heldBy.leftOut` {zip, identity}. The listing the step records is the whole folder's; Undo unzips the archive, then the held zip over it, then the add-ons, all beside the place, and only then checks the listing, so the course comes back byte for byte and the archive leaving them out never greys Undo. Redo takes the folder out again and the held zip stays for the next Undo; the list's prune deletes the held zip once the step leaves the list, as any zip in the held place. A step that is refused or not recorded deletes its held zip at once. Rejected: putting the add-ons in the held zip (12.9 MB per course that Plantoir already carries, and the ruling says Plantoir puts them back itself); running the add-on pass after the Undo (it would be a second step, and the listing check would grey before it ran); changing the archive (the ruling keeps it as it is).
 
 ### u7-4: Restore from Archived is one step
 

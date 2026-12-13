@@ -244,10 +244,12 @@ enum CourseArchiver {
         )
         step.places = places
         let handed: StepHandedOver = StepHandedOver(step: step)
-        // The folder's listing, read and hashed off the main actor.
-        try await Task.detached(priority: .userInitiated) {
-            try handed.step.takeOutTree(at: courseURL, heldBy: archiveURL, inZip: courseURL.lastPathComponent)
-        }.value
+        // The folder's listing, read and hashed off the main actor, with
+        // what the archive leaves out held for the step (Round 14).
+        let leftOutZip: URL? = try await holdingWhatTheArchiveLeavesOut(
+            of: courseURL, heldBy: archiveURL, rule: .courseFolder, course: course,
+            coursesDirectoryURL: coursesDirectoryURL, into: handed
+        )
         for deploy in deploysToTurnOff {
             step.setExternal(deploy.target, from: deploy.value, to: nil)
         }
@@ -267,6 +269,7 @@ enum CourseArchiver {
             }.value
         } catch {
             shelfLock.release()
+            CourseArchiver.letGoOfLeftOut(leftOutZip, after: error)
             throw error
         }
         shelfLock.release()
@@ -315,36 +318,42 @@ enum CourseArchiver {
         step.places = places
         let handed: StepHandedOver = StepHandedOver(step: step)
         // A section whose folder is already gone has only its settings to
-        // change.
+        // change. What the archive leaves out is held for the step (Round 14).
+        var leftOutZip: URL?
         if FileManager.default.fileExists(atPath: sectionURL.path) {
-            try await Task.detached(priority: .userInitiated) {
-                try handed.step.takeOutTree(at: sectionURL, heldBy: archiveURL, inZip: sectionURL.lastPathComponent)
-            }.value
+            leftOutZip = try await holdingWhatTheArchiveLeavesOut(
+                of: sectionURL, heldBy: archiveURL, rule: .everyItem, course: course,
+                coursesDirectoryURL: coursesDirectoryURL, into: handed
+            )
         }
-
-        var remainingSections: [Int] = []
-        for existingSection in course.sectionNumbers {
-            if existingSection != sectionNumber {
-                remainingSections.append(existingSection)
+        do {
+            var remainingSections: [Int] = []
+            for existingSection in course.sectionNumbers {
+                if existingSection != sectionNumber {
+                    remainingSections.append(existingSection)
+                }
             }
+            remainingSections.sort()
+            let leaveTheSectionOut: ([String: Any]) -> [String: Any] = { values in
+                var changed: [String: Any] = values
+                changed["section_numbers"] = remainingSections
+                changed["num_sections"] = remainingSections.count
+                return changed
+            }
+            let plannedSettings: CourseConfiguration.PlannedWrite = try course.configuration.planRecordOnDisk(
+                leaveTheSectionOut, at: course.configFileURL, into: step
+            )
+            for deploy in deploysToTurnOff {
+                step.setExternal(deploy.target, from: deploy.value, to: nil)
+            }
+            try await Task.detached(priority: .userInitiated) {
+                try handed.step.make()
+            }.value
+            course.configuration.finishRecord(plannedSettings, leaveTheSectionOut)
+        } catch {
+            CourseArchiver.letGoOfLeftOut(leftOutZip, after: error)
+            throw error
         }
-        remainingSections.sort()
-        let leaveTheSectionOut: ([String: Any]) -> [String: Any] = { values in
-            var changed: [String: Any] = values
-            changed["section_numbers"] = remainingSections
-            changed["num_sections"] = remainingSections.count
-            return changed
-        }
-        let plannedSettings: CourseConfiguration.PlannedWrite = try course.configuration.planRecordOnDisk(
-            leaveTheSectionOut, at: course.configFileURL, into: step
-        )
-        for deploy in deploysToTurnOff {
-            step.setExternal(deploy.target, from: deploy.value, to: nil)
-        }
-        try await Task.detached(priority: .userInitiated) {
-            try handed.step.make()
-        }.value
-        course.configuration.finishRecord(plannedSettings, leaveTheSectionOut)
 
         // This section's built website goes with it, for the same reason the
         // whole course's does: a section restored later carries the timestamps
@@ -357,6 +366,194 @@ enum CourseArchiver {
             sectionNumber: sectionNumber
         )
         return archiveURL
+    }
+
+    /// What a zip of a folder leaves out that Undo puts back (#899 u7-3,
+    /// Russell's Round 14, "Back exactly"): `held`, the paths inside the
+    /// folder of every item named in `excludedFromArchives` (and of any
+    /// add-on folder of Plantoir's that is not exactly as the app carries
+    /// it), which Plantoir zips into the held place for the step; and
+    /// `addOns`, Plantoir's figure add-ons exactly as a pass makes them,
+    /// which Undo puts back from the app's carried copy.
+    nonisolated struct LeftOutOfTheArchive: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        let held: [String]
+
+        let addOns: [String]
+    }
+
+    /// Reads what a zip of the folder at `folderURL` leaves out, by the
+    /// archive's own rules (`archiveRules`), past what the folder's listing
+    /// leaves out anyway (`rule`: `.DS_Store`, and a course's built site at
+    /// its top). Never follows a link.
+    nonisolated static func leftOutOfTheArchive(
+        inFolderAt folderURL: URL, rule: UndoTreeListing.Rule, carriedAddOns: URL?
+    ) -> LeftOutOfTheArchive {
+        var held: [String] = []
+        var addOns: [String] = []
+        var addOnPaths: Set<String> = []
+        if !ObsidianFigureAddOns.backupExclusions(forFolderAt: folderURL).isEmpty {
+            let pluginsURL: URL = folderURL
+                .appendingPathComponent(ObsidianAddOns.settingsFolderName, isDirectory: true)
+                .appendingPathComponent("plugins", isDirectory: true)
+            for name in ObsidianFigureAddOns.plantoirAddOnFolders(inPluginsAt: pluginsURL) {
+                let path: String = ObsidianAddOns.settingsFolderName + "/plugins/" + name
+                addOnPaths.insert(path)
+                if isExactlyAsCarried(name, at: pluginsURL.appendingPathComponent(name, isDirectory: true), carriedAddOns: carriedAddOns) {
+                    addOns.append(name)
+                } else {
+                    held.append(path)
+                }
+            }
+        }
+        var waiting: [String] = [""]
+        while !waiting.isEmpty {
+            let prefix: String = waiting.removeFirst()
+            let here: URL = prefix.isEmpty ? folderURL : UndoPlacePath.url(root: folderURL, relative: prefix)
+            guard let names = try? FileManager.default.contentsOfDirectory(atPath: here.path) else {
+                continue
+            }
+            for name in names.sorted() {
+                let path: String = prefix.isEmpty ? name : prefix + "/" + name
+                if addOnPaths.contains(path) || rule.leavesOut(name, inside: prefix) {
+                    continue
+                }
+                if excludedFromArchives.contains(name) {
+                    held.append(path)
+                    continue
+                }
+                var status: stat = stat()
+                if lstat(here.appendingPathComponent(name).path, &status) == 0 && (status.st_mode & S_IFMT) == S_IFDIR {
+                    waiting.append(path)
+                }
+            }
+        }
+        return LeftOutOfTheArchive(held: held, addOns: addOns)
+    }
+
+    /// Whether an add-on folder of Plantoir's is exactly what a pass makes
+    /// from the app's carried copy (`ObsidianFigureAddOns.carriedFolder`):
+    /// a pinned id, the same files, byte for byte, and nothing else.
+    nonisolated static func isExactlyAsCarried(_ id: String, at folderURL: URL, carriedAddOns: URL?) -> Bool {
+        guard let carriedAddOns else {
+            return false
+        }
+        var pinned: ObsidianFigureAddOn?
+        for addOn in ObsidianFigureAddOns.pinned where addOn.id == id {
+            pinned = addOn
+        }
+        guard let addOn = pinned,
+              let made = ObsidianFigureAddOns.carriedFolder(of: addOn, in: carriedAddOns),
+              let found = ObsidianFigureAddOns.readFolder(at: folderURL) else {
+            return false
+        }
+        return found.folders.isEmpty && found.files == made.files
+    }
+
+    /// Zips `paths` (inside the folder at `folderURL`) into a new zip in the
+    /// held place (`UndoHeldByZip.heldPlace`), laid out as the archive is
+    /// (the folder's own name at the top), links kept as links. Nil when
+    /// there is nothing to hold.
+    nonisolated static func holdLeftOut(_ paths: [String], ofFolderAt folderURL: URL, workingFolderURL: URL) throws -> URL? {
+        if paths.isEmpty {
+            return nil
+        }
+        let heldURL: URL = workingFolderURL.appendingPathComponent(UndoHeldByZip.heldPlace, isDirectory: true)
+        try FileManager.default.createDirectory(at: heldURL, withIntermediateDirectories: true)
+        let zipURL: URL = heldURL.appendingPathComponent("\(folderURL.lastPathComponent)-left-out-\(UUID().uuidString).zip")
+        var names: String = ""
+        for path in paths {
+            names += folderURL.lastPathComponent + "/" + path + "\n"
+        }
+        let zipper: Process = Process()
+        zipper.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
+        zipper.arguments = ["-r", "-q", "-X", "-y", zipURL.path, "-@"]
+        zipper.currentDirectoryURL = folderURL.deletingLastPathComponent()
+        let input: Pipe = Pipe()
+        zipper.standardInput = input
+        zipper.standardOutput = FileHandle.nullDevice
+        let errors: Pipe = Pipe()
+        zipper.standardError = errors
+        try zipper.run()
+        input.fileHandleForWriting.write(Data(names.utf8))
+        try input.fileHandleForWriting.close()
+        zipper.waitUntilExit()
+        if zipper.terminationStatus != 0 {
+            try? FileManager.default.removeItem(at: zipURL)
+            // The removal fails as it does when the archive itself cannot
+            // be written, in those same words: nothing new is said (Round 14).
+            let data: Data = errors.fileHandleForReading.readDataToEndOfFile()
+            throw couldNotWriteTheArchive(status: zipper.terminationStatus, zipSaid: data)
+        }
+        return zipURL
+    }
+
+    /// Plans a removal's take-out with what its archive leaves out held
+    /// (#899 u7-3, Round 14): reads what is left out, zips what Plantoir
+    /// must hold into the held place, and plans the `removeTree` held by
+    /// the archive, the held zip and the add-ons. Gives back the held zip,
+    /// which the caller lets go of if the step is not made.
+    nonisolated static func takeOut(
+        _ folderURL: URL, heldBy archiveURL: URL, rule: UndoTreeListing.Rule, workingFolderURL: URL, into step: JournaledStep
+    ) throws -> URL? {
+        let leftOut: LeftOutOfTheArchive = leftOutOfTheArchive(
+            inFolderAt: folderURL, rule: rule, carriedAddOns: UndoHeldByZip.carriedAddOnsURL
+        )
+        let heldZip: URL? = try holdLeftOut(leftOut.held, ofFolderAt: folderURL, workingFolderURL: workingFolderURL)
+        do {
+            try step.takeOutTree(
+                at: folderURL, heldBy: archiveURL, inZip: folderURL.lastPathComponent, leftOut: heldZip, addOns: leftOut.addOns
+            )
+        } catch {
+            if let heldZip {
+                try? FileManager.default.removeItem(at: heldZip)
+            }
+            throw error
+        }
+        return heldZip
+    }
+
+    /// `takeOut` off the main actor, its held zip recorded as a copy of the
+    /// course for exactly as long as it runs, as the archive's zip is, so
+    /// Quit waits for it (#351). Ended before the step is made.
+    private static func holdingWhatTheArchiveLeavesOut(
+        of folderURL: URL,
+        heldBy archiveURL: URL,
+        rule: UndoTreeListing.Rule,
+        course: Course,
+        coursesDirectoryURL: URL,
+        into handed: StepHandedOver
+    ) async throws -> URL? {
+        let workingFolderURL: URL = coursesDirectoryURL.deletingLastPathComponent()
+        CourseActivity.beginCopy(folderPath: workingFolderURL.path, courseCode: course.code, displayCode: course.displayCode)
+        defer {
+            CourseActivity.endCopy(folderPath: workingFolderURL.path, courseCode: course.code)
+        }
+        return try await Task.detached(priority: .userInitiated) {
+            return try CourseArchiver.takeOut(
+                folderURL, heldBy: archiveURL, rule: rule, workingFolderURL: workingFolderURL, into: handed.step
+            )
+        }.value
+    }
+
+    /// Deletes a held zip whose step was not made (refused, or the list not
+    /// written). A step a test stopped part way, or one left part way, may
+    /// be on the list, and recovery needs its zip: kept.
+    nonisolated static func letGoOfLeftOut(_ heldZip: URL?, after error: Error) {
+        guard let heldZip else {
+            return
+        }
+        if let stepError = error as? JournaledStepError {
+            switch stepError {
+            case .stoppedByATest, .leftPartWay, .couldNotFinish:
+                return
+            default:
+                break
+            }
+        }
+        try? FileManager.default.removeItem(at: heldZip)
     }
 
     /// The section's zip, recorded as a copy for exactly as long as it runs —
@@ -679,14 +876,20 @@ enum CourseArchiver {
         zipper.waitUntilExit()
         if zipper.terminationStatus != 0 {
             let data: Data = errors.fileHandleForReading.readDataToEndOfFile()
-            let reason: String = String(data: data, encoding: .utf8) ?? "unknown error"
-            throw NSError(
-                domain: "CourseArchiver",
-                code: Int(zipper.terminationStatus),
-                userInfo: [NSLocalizedDescriptionKey: "Could not write the archive: \(reason.trimmingCharacters(in: .whitespacesAndNewlines))"]
-            )
+            throw couldNotWriteTheArchive(status: zipper.terminationStatus, zipSaid: data)
         }
         return archiveURL
+    }
+
+    /// A zip of a removal that did not finish: the archive's, or the held
+    /// zip of what it leaves out (#899 u7-3), said in the one sentence.
+    nonisolated static func couldNotWriteTheArchive(status: Int32, zipSaid data: Data) -> NSError {
+        let reason: String = String(data: data, encoding: .utf8) ?? "unknown error"
+        return NSError(
+            domain: "CourseArchiver",
+            code: Int(status),
+            userInfo: [NSLocalizedDescriptionKey: "Could not write the archive: \(reason.trimmingCharacters(in: .whitespacesAndNewlines))"]
+        )
     }
 
     /// "ICS3U_2026-08-09_141530.zip", or with a suffix,
