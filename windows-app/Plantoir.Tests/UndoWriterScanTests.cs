@@ -109,7 +109,6 @@ public sealed class UndoWriterScanTests
         ["Plantoir.Core/Models/BuildOutputLocation.cs"] = (4, "notAStep: the built websites' folder and its marker, carried to a renamed course's new code (#805)"),
         ["Plantoir.Core/Models/CourseArchiver.cs"] = (4, W9 + " (the archive zip it makes, seen since W4's review, LOW 3)"),
         ["Plantoir.Core/Models/CourseConfiguration.cs"] = (5, W8 + " (a course's course_config.json written whole by Write and RecordOnDisk, its one replace shared by both: Rename folder's settings write, W8b, and Add Section, archive, restore and rename, each with its own action. Course Settings' Save and Set School Year go through the door as editJSON steps since W8-12 and W8-11, SaveCourseSettings and WriteMemberAsOneStep, which hold no writing call)"),
-        ["Plantoir.Core/Models/CoursePageCopy.cs"] = (6, W8 + " (Copy a Page, the mac's CoursePageCopier)"),
         ["Plantoir.Core/Models/CourseRenamer.cs"] = (1, W8),
         ["Plantoir.Core/Models/CourseRestorer.cs"] = (21, W9 + " (restore, remove, archive and delete, the mac's CourseRestorer; a file's move is UndoSwap.Rename's since 873-3b1)"),
         ["Plantoir.Core/Models/DeployCommand.cs"] = (1, "notAStep: names deploy.ps1; the deploy is not counted (rulings 17 and 18)"),
