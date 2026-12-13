@@ -11803,6 +11803,11 @@
           "why": "2026-09-30: a section's Cloudflare project made again, for the trail's 'cloudflare project made again'. Printed by the shared deploy.py, so on both platforms."
         },
         {
+          "line": "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"netlify\",\"site\":\"3f1c\",\"before\":\"6750a1\",\"beforeCreated\":\"2026-12-01T08:15:00.000Z\",\"after\":\"6751b2\"}",
+          "hidden": true,
+          "why": "#1071 D1: what one deploy leg replaced (the version live just before the upload) and the new one, so Undo Deploy can put the website back. Printed once per successful leg by the shared deploy.py (Netlify, Cloudflare Pages) and by deploy.sh's folder leg."
+        },
+        {
           "line": "PLANTOIR_DATED: {\"course\": \"ICS4U\", \"section\": 1, \"pages\": [\"section1/index\"]}",
           "hidden": true
         },
