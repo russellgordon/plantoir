@@ -1789,6 +1789,11 @@ DIAGNOSE=""
 TEAM_SLUG=""
 RESET_TOKEN="false"
 TO_FOLDER=""
+# --keep-replaced-in <dir> (#1071 D1): a folder deploy keeps there every file
+# it replaces or removes, so Undo Deploy can put the folder back. Only the app
+# passes it (a hidden place it owns); never a default, so a deploy typed in
+# Terminal keeps nothing and leaves nothing behind.
+KEEP_REPLACED_IN=""
 TARGET="netlify"
 # Whether --target was typed. Without it, and without --to-folder, the
 # destination comes from the course's own settings (#668, below).
@@ -1839,6 +1844,11 @@ while [[ $# -gt 0 ]]; do
       TO_FOLDER="$2"; shift ;;
     --to-folder=*)
       TO_FOLDER="${1#*=}" ;;
+    --keep-replaced-in)
+      if [[ $# -lt 2 ]]; then echo "❌ Missing value for $1"; echo; usage; exit 1; fi
+      KEEP_REPLACED_IN="$2"; shift ;;
+    --keep-replaced-in=*)
+      KEEP_REPLACED_IN="${1#*=}" ;;
     --diagnose) DIAGNOSE="--diagnose" ;;
     --non-interactive) NON_INTERACTIVE="true" ;;
     --team|--team-slug)
@@ -2857,6 +2867,89 @@ record_published_pages() {
 }
 # END record_published_pages
 
+# ---- What a folder deploy replaced (#1071 D1) ----
+# The folder leg's PLANTOIR_DEPLOY_REPLACED: line, the same machine line
+# deploy.py prints for Netlify and Cloudflare Pages: a folder has no
+# versions, so before and after are null; `kept` is where the replaced and
+# removed files were kept (null without --keep-replaced-in, or when keeping
+# them failed, so a later Undo is refused rather than guessed), and `added`
+# lists every file and folder the copy added, folders after their files.
+#
+# Kept by a dry run read BEFORE the copy, not by rsync's own --backup: on
+# this Mac's rsync (openrsync, "rsync version 2.6.9 compatible", macOS 26)
+# --backup makes --delete do nothing at all, measured 2026-12-13, so a page
+# the teacher took down would have stayed published. The itemize codes
+# differ too (openrsync `>f+++++++`, GNU rsync 3 `>f+++++++++`; openrsync
+# "*deleting x", GNU "*deleting   x"), so both are read by shape.
+_json_string() {
+  local s="$1"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\t'/\\t}"
+  s="${s//$'\n'/\\n}"
+  s="${s//$'\r'/\\r}"
+  printf '"%s"' "$s"
+}
+
+# keep_what_this_deploy_replaces <built> <target> <kept>: copies into <kept>
+# every file the copy from <built> to <target> is about to replace or remove,
+# and makes every folder it is about to remove. Returns 1 if any of it fails.
+keep_what_this_deploy_replaces() {
+  local from="$1" into="$2" kept="$3" said line code path
+  said="$(rsync -a --delete --itemize-changes --dry-run "${from}/" "${into}/")" || return 1
+  mkdir -p "$kept" || return 1
+  while IFS= read -r line; do
+    [[ -n "$line" ]] || continue
+    if [[ "$line" == "*deleting"* ]]; then
+      path="${line#\*deleting}"
+      path="${path#"${path%%[! ]*}"}"
+      if [[ "$path" == */ ]]; then
+        mkdir -p "${kept}/${path%/}" || return 1
+        continue
+      fi
+    else
+      code="${line%% *}"
+      path="${line#* }"
+      case "$code" in
+        ">f"*) ;;
+        *) continue ;;
+      esac
+      # An added file has nothing to keep: every flag after ">f" is "+".
+      if [[ "${code#>f}" =~ ^\++$ ]]; then continue; fi
+    fi
+    [[ -f "${into}/${path}" ]] || continue
+    mkdir -p "$(dirname "${kept}/${path}")" || return 1
+    cp -p "${into}/${path}" "${kept}/${path}" || return 1
+  done <<< "$said"
+  return 0
+}
+
+# print_what_the_folder_deploy_replaced <rsync's itemized output> <kept or "">
+print_what_the_folder_deploy_replaced() {
+  local said="$1" kept="$2" line code path added="" separator="" index
+  local folders=()
+  while IFS= read -r line; do
+    [[ -n "$line" ]] || continue
+    code="${line%% *}"
+    path="${line#* }"
+    if [[ "$code" =~ ^\>f\++$ ]]; then
+      added="${added}${separator}$(_json_string "$path")"
+      separator=","
+    elif [[ "$code" =~ ^cd\++$ && "$path" != "./" ]]; then
+      folders+=("${path%/}")
+    fi
+  done <<< "$said"
+  # Deepest folder first, after every file, so taking them away in this
+  # order empties each folder before it goes.
+  for ((index=${#folders[@]}-1; index>=0; index--)); do
+    added="${added}${separator}$(_json_string "${folders[$index]}")"
+    separator=","
+  done
+  local kept_json="null"
+  if [[ -n "$kept" ]]; then kept_json="$(_json_string "$kept")"; fi
+  echo "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"local_folder\",\"before\":null,\"after\":null,\"kept\":${kept_json},\"added\":[${added}]}"
+}
+
 if [[ -n "$TO_FOLDER" ]]; then
   # A relative folder is taken from THIS working folder (line 5 already
   # cd'd here), and made a full path before anything reads it. Three
@@ -3010,6 +3103,16 @@ if [[ -n "$TO_FOLDER" ]]; then
   # teacher took down. No PUBLISHED_FOLDER= line follows a failure, so the
   # app offers no folder to open. The sentence below is matched by the
   # app (app-rules.json -> failureExplanations), so keep its first line.
+  # Kept before the copy, and only when the app asked (#1071 D1). Keeping
+  # that fails leaves the deploy as it was and says kept: null.
+  _kept_in=""
+  if [[ -n "$KEEP_REPLACED_IN" ]]; then
+    case "$KEEP_REPLACED_IN" in
+      /*) _kept_in="$KEEP_REPLACED_IN" ;;
+      *) _kept_in="$(pwd)/${KEEP_REPLACED_IN}" ;;
+    esac
+    keep_what_this_deploy_replaces "${PUBLIC_DIR_HOST}" "${TARGET_DIR}" "${_kept_in}" || _kept_in=""
+  fi
   _rsync_rc=0
   _rsync_said="$(rsync -a --delete --itemize-changes "${PUBLIC_DIR_HOST}/" "${TARGET_DIR}/")" || _rsync_rc=$?
   if [[ $_rsync_rc -ne 0 ]]; then
@@ -3021,6 +3124,7 @@ if [[ -n "$TO_FOLDER" ]]; then
   CHANGED_COUNT="$(printf '%s\n' "$_rsync_said" | grep -c '^[<>ch.]f' || true)"
   # After the copy succeeded, never before (#379).
   record_published_pages "$SECTION_DIR_HOST" "$COURSE_CODE" "$SECTION_NUM" "folder"
+  print_what_the_folder_deploy_replaced "$_rsync_said" "$_kept_in"
   echo "✅ Deployed: ${CHANGED_COUNT} file(s) updated."
   echo "   Folder: ${TARGET_DIR}"
   echo "   Upload that folder to your web host however you prefer (e.g. SFTP)."

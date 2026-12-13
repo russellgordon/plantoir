@@ -45,7 +45,7 @@ import contracts  # noqa: E402
 import deploy  # noqa: E402
 import toolchain_paths  # noqa: E402
 from test_deploy_folder_target import (  # noqa: E402
-    HAS_BASH, HAS_RSYNC, _a_working_folder, _physical,
+    HAS_BASH, HAS_RSYNC, _a_working_folder,
 )
 
 MARKER = "PLANTOIR_DEPLOY_REPLACED:"
@@ -358,7 +358,10 @@ class AFolderLeg(unittest.TestCase):
         current = []
         for line in self.calls.read_text(encoding="utf-8").splitlines():
             if line == "--end--":
-                calls.append(current)
+                # openrsync starts itself again as the receiving side
+                # ("--server"); that is rsync's own business, not a call.
+                if not current or current[0] != "--server":
+                    calls.append(current)
                 current = []
             else:
                 current.append(line)
@@ -398,15 +401,15 @@ class AFolderLeg(unittest.TestCase):
         self.assertIn("sub/c.html", line["added"])
         calls = self.rsync_calls()
         self.assertEqual(len(calls), 1, calls)
-        source = _physical(self.folder / "courses" / "ICS4U" / ".merged_output" / "section1" / "public")
         self.assertEqual(calls[0][:3], ["-a", "--delete", "--itemize-changes"])
         self.assertEqual(len(calls[0]), 5, calls[0])
+        self.assertTrue(calls[0][3].endswith("/section1/public/"), calls[0])
+        self.assertEqual(calls[0][4], str(self.target / "section1") + "/")
         # Nothing the deploy replaced or removed is left anywhere.
         for path in Path(self.tmp).rglob("*.html"):
             text = path.read_text(encoding="utf-8", errors="replace")
             self.assertNotIn("the older front page", text, str(path))
             self.assertNotIn("taken down", text, str(path))
-        self.assertTrue(source)
 
 
 class TheLineIsMachinery(unittest.TestCase):
