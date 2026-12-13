@@ -754,6 +754,15 @@ enum CourseRestorer {
         )
     }
 
+    /// What a one-section restore does after its commit, run again by the
+    /// settle of a record it left `done` (#899 u7-6a).
+    static func finishASectionAfterItsCommit(
+        _ record: RestoreSwap.Record,
+        payload: URL,
+        coursesDirectoryURL: URL
+    ) {
+    }
+
     // MARK: - Putting ONE section back, from Restore from Backup… (#897 C)
 
     /// Where a restore puts things while it works: `courses/.internal/
@@ -903,6 +912,10 @@ enum CourseRestorer {
         /// backup's has moved in: the moment the old code had an EMPTY
         /// section folder.
         case setAside
+        /// Every move is made and the record says `done`; the section's
+        /// per-section keys are not yet written (#899 u7-6a). Observed only:
+        /// a throw here is ignored.
+        case committed
         /// Every file is moved in and the section's per-section keys are
         /// written into the shared pages, still inside the list's lock
         /// (#899, review 2, L4). Observed only: a throw here is ignored.

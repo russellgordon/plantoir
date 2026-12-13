@@ -111,6 +111,15 @@ nonisolated enum RestoreSwap {
         /// `zipTimeRoundingSeconds` when that is later. Kept when the record
         /// goes on to `stopped`, whose `writtenAt` is later.
         var writtenAfter: String? = nil
+        /// For `kind` "section" (#899 u7-6a): the section restored. Nil for
+        /// a whole course.
+        var section: Int? = nil
+        /// For `kind` "section": which restore wrote it, `menu` (Restore
+        /// from Backup…'s Restore Section N, which brings back the files
+        /// outside the folder and keeps the website marker) or `assistant`
+        /// (the assistant window's), so a settle that finds `done` finishes
+        /// it as that restore would have.
+        var route: String? = nil
     }
 
     /// How the engine moves, flushes and reaches each step. `real`

@@ -177,6 +177,15 @@ nonisolated enum RestoreSettle {
         let afterPuttingBack: (String) -> Void
 
         let hooks: RestoreSwap.Hooks
+
+        /// For a one-section restore's record found `done` (#899 u7-6a):
+        /// the work that restore does after its commit, handed the record
+        /// and the unpacked course still in staging. It writes the
+        /// section's per-section keys into the shared pages from the backup
+        /// and discards the section's built site (keeping its website
+        /// marker for the menu's route), each safe to run twice.
+        var afterASectionCommit: (_ record: RestoreSwap.Record, _ payload: URL) -> Void = { (_: RestoreSwap.Record, _: URL) in
+        }
     }
 
     /// What was done with one staging folder.
@@ -217,6 +226,11 @@ nonisolated enum RestoreSettle {
         /// could be told, or when the record names the course. Kept apart
         /// from `course`, which the trail line reads (#873 R2m).
         var keptUnderCourse: String? = nil
+
+        /// The section a one-section restore's record names (#899 u7-6a),
+        /// so what is said and written names the section; nil for a whole
+        /// course and for a folder with no record.
+        var section: Int? = nil
     }
 
     // MARK: - Functions
