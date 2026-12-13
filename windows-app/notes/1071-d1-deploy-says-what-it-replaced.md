@@ -66,7 +66,7 @@ Both calls do what the design rests on. Notes: (1) the Netlify roll back restore
 
 - `python3 scripts/test_deploy_says_what_it_replaced.py`: at 5ea099fa4, 9 failures and 2 errors (every success test "AssertionError: 0 != 1 : exactly one line per successful leg"; `AttributeError` for `deploy.DEPLOY_REPLACED_MARKER` and `deploy_to_cloudflare` returning nothing); the two failed-upload tests and the contract-row test pass at red by nature. At head: 14 of 14 OK.
 - Neighbours, all OK at head: every `scripts/test_deploy*.py`, `test_launcher*.py` and every test naming `deploy.sh`/`deploy.py` (`test_coverage_tab.py` exit 77, not run: no frontmatter on this Mac's Python). `python3 scripts/test_make_undo_traces.py`: 39 OK.
-- Mac: `CoverageMapsBuiltTests` (replays `machineLines.cases` through `BuildMarkerLine.isMachineLine` and `ScriptRunner`'s transcript) and `SharedRulesContractTests`: see "Self-check".
+- Mac: `CoverageMapsBuiltTests` (replays `machineLines.cases` through `BuildMarkerLine.isMachineLine` and `ScriptRunner`'s transcript) and `SharedRulesContractTests`: 73 of 73 passed at c15a63c90's contract (run through `xlock.sh`).
 - Windows pre-check (VM A): at 3171fff50 `PRECHECK FAIL 2`: `test_coverage_tab.py` (`test_a_folder_publish_copies_public_alone`: every `rsync -a` line in `deploy.sh` must name `"${PUBLIC_DIR_HOST}/" "${TARGET_DIR}/"`; the dry run named its function's arguments; skipped on this Mac, exit 77, no frontmatter) and the known VM-only `test_deploy_sh_destination.py`. Fixed in 80c7fe176 (the dry run names the globals). At 80c7fe176: `PRECHECK FAIL 1`, only `test_deploy_sh_destination.py` (`test_a_cloudflare_course_with_no_target_deploys_to_cloudflare`), which fails in a VM on `dev` too (STANDING-PROCESS 2).
 
 ## Must-fail lines
