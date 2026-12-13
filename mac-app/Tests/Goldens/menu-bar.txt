@@ -63,7 +63,7 @@ menus: Plantoir · File · Edit · View · Course · Section · Classes · Windo
   New Terminal at Folder
   ----
   Delete Backup
-  Delete Archive…
+  Delete Archive
   Remove Course…
 == Section
   Preview  [⌘Y]

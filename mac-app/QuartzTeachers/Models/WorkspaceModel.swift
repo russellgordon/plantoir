@@ -407,6 +407,9 @@ class WorkspaceModel {
     /// The archived item a DELETE confirmation is being shown for, if any.
     var archiveDeleteRequest: ArchivedItem?
 
+    /// The archive a drive with no Trash asks about (#899 U5c).
+    var archiveDeleteForGoodRequest: ArchivedItem?
+
     /// Why a restore could not go ahead, shown as an alert.
     var restoreProblem: String?
 
@@ -4235,6 +4238,11 @@ class WorkspaceModel {
             selection = nil
         }
         reloadCourses()
+    }
+
+    /// Deletes an archive for good, with no Undo step (#899 U5c).
+    func deleteArchiveForGood(_ item: ArchivedItem) {
+        deleteArchive(item)
     }
 
     /// Finds the teacher's saved backups, newest first.

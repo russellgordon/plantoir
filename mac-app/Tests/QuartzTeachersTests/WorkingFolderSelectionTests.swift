@@ -156,7 +156,7 @@ final class WorkingFolderSelectionTests: XCTestCase {
         )
         workspace.renamingCourseCode = "EXC2O"
         workspace.restoreRequest = archive
-        workspace.archiveDeleteRequest = archive
+        workspace.archiveDeleteForGoodRequest = archive
         workspace.backupRestoreRequest = backup
         workspace.backupDeleteForGoodRequest = backup
         workspace.obsidianRenameRequest = CourseRenamer.ObsidianRequest(
@@ -173,7 +173,7 @@ final class WorkingFolderSelectionTests: XCTestCase {
 
         XCTAssertNil(workspace.renamingCourseCode)
         XCTAssertNil(workspace.restoreRequest)
-        XCTAssertNil(workspace.archiveDeleteRequest)
+        XCTAssertNil(workspace.archiveDeleteForGoodRequest)
         XCTAssertNil(workspace.backupRestoreRequest)
         XCTAssertNil(workspace.backupDeleteForGoodRequest)
         XCTAssertNil(workspace.obsidianRenameRequest)
