@@ -23,6 +23,9 @@ public sealed class NewCourseCreator
     /// <summary>The code the course was made under, read by the wizard after the run.</summary>
     public string CourseCode => _courseCode;
 
+    /// <summary>The code the course landed under, or null when no course landed (a failed, stopped or refused run): the course the wizard selects (#899 Win-6 review LOW).</summary>
+    public string? LandedCourseCode => _courseCode;
+
     private string _courseCode = "";
     private long _respondedVersion = -1;
     private int _responsesSent;

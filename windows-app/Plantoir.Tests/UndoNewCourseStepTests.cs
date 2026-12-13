@@ -148,6 +148,20 @@ public sealed class UndoNewCourseStepTests : IDisposable
     }
 
     [Fact]
+    public async Task AFailedRunLandsNoCourseForTheWindowToSelect()
+    {
+        Setup(1);
+        var failed = Creator();
+        await failed.CreateCourse(Configuration(), Workspace);
+        Assert.Null(failed.LandedCourseCode);
+
+        Setup(0);
+        var made = Creator();
+        await made.CreateCourse(Configuration(), Workspace);
+        Assert.Equal("ICS3U", made.LandedCourseCode);
+    }
+
+    [Fact]
     public async Task SomethingAtThePlaceRefusesWithTheWizardsSentenceAndLeavesNothing()
     {
         // Something comes to stand at courses/ICS3U while setup runs: the
