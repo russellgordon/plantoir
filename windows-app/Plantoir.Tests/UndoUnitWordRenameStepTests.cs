@@ -28,7 +28,7 @@ public sealed class UndoUnitWordRenameStepTests : IDisposable
     private const string DayOne = "---\ntitle: Unit 1, Day 1\npublish: true\n---\n## Agenda\n";
     private const string DayTwo = "---\ntitle: Unit 1, Day 2\npublish: true\n---\nSee [[Unit 1, Day 1]].\n";
     private const string LoopsBefore = "---\ntitle: Loops\n---\nFirst met in [[Unit 1, Day 2]].\n";
-    private const string ConfigBefore = "{\"course_code\":\"ICS3U\",\"course_name\":\"Introduction to Computer Science\",\"section_numbers\":[1],\"num_sections\":1,\"per_section_folders\":[\"All Classes\"],\"per_section_files\":[],\"unit_word\":\"Unit\"}";
+    private const string ConfigBefore = "{\n  \"course_code\" : \"ICS3U\",\n  \"course_name\" : \"Introduction to Computer Science\",\n  \"num_sections\" : 1,\n  \"per_section_files\" : [\n\n  ],\n  \"per_section_folders\" : [\n    \"All Classes\"\n  ],\n  \"section_numbers\" : [\n    1\n  ],\n  \"shared_folders\" : [\n    \"Concepts\"\n  ]\n}";
 
     private readonly string _root = Directory.CreateTempSubdirectory("plantoir-undo-unit-word").FullName;
     private readonly List<UndoTrailLine> _trail = [];
@@ -269,7 +269,7 @@ public sealed class UndoUnitWordRenameStepTests : IDisposable
         Assert.Equal(DayOne, File.ReadAllText(OldDayOne));
         Assert.Equal(DayTwo, File.ReadAllText(OldDayTwo));
         Assert.Equal(LoopsBefore, File.ReadAllText(Loops));
-        Assert.Contains("\"Unit\"", File.ReadAllText(ConfigFile), StringComparison.Ordinal);
+        Assert.Equal(ConfigBefore, File.ReadAllText(ConfigFile));
 
         UndoOutcome redone = list.Door().Redo();
 

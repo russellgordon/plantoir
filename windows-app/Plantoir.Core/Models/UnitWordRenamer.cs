@@ -16,14 +16,14 @@ namespace Plantoir.Core.Models;
 /// </summary>
 /// <remarks>
 /// <para><b>The order is the contract's</b> (<c>renamingTheUnitWord.order</c>):
-/// read every planned page — one that cannot be read refuses everything;
+/// read every planned page (one that cannot be read refuses everything);
 /// back up the whole course; write the record under
-/// <c>courses/.internal/renames/&lt;CODE&gt;.unit-word.json</c>; retitle each
-/// page in place then MOVE it (never copy-then-delete: interrupted between
-/// the two, the plan's own collision rule would refuse the re-run meant to
-/// finish it); rewrite links across every page of the course with a map that
-/// also carries the old names of pages a stopped rename already moved; write
-/// <c>unit_word</c>; clear the record. Disk first, configuration last.</para>
+/// <c>courses/.internal/renames/&lt;CODE&gt;.unit-word.json</c>; then, since
+/// #899 Win-17, ONE Undo step: each class page MOVED (never copy-then-delete)
+/// with its new title and links named at the new name, links rewritten across
+/// every page of the course with a map that also carries the old names of
+/// pages a stopped rename already moved, and <c>unit_word</c>, whole or
+/// absent; clear the record.</para>
 /// <para><b>The trap the issue names:</b> never enumerate through the class
 /// page list mid-rename — it parses with the CONFIGURED word, still the old
 /// one, and cannot see pages already moved. The raw files in the class
