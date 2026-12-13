@@ -810,6 +810,56 @@ final class SharedMediaStoreTests: XCTestCase {
         }
     }
 
+    /// A folder inside Media that cannot be opened refuses the backup with
+    /// the folder's own sentence, never a file's (#912 night-6).
+    func testAFolderThatCannotBeListedRefusesWithTheFoldersOwnEnding() throws {
+        let courses: URL = topURL.appendingPathComponent("courses")
+        let course: URL = courses.appendingPathComponent("ICS3U")
+        try SharedMediaTestFiles.write(Data("{}".utf8), to: course.appendingPathComponent("course_config.json"))
+        try SharedMediaTestFiles.write(
+            SharedMediaTestFiles.randomData(500), to: course.appendingPathComponent("Media/unit 2/graph.png")
+        )
+        let folder: URL = course.appendingPathComponent("Media/unit 2")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: folder.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+        }
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
+        XCTAssertThrowsError(try store.writeSmallBackup(
+            courseFolderURL: course, courseCode: "ICS3U",
+            zipName: "ICS3U_backup_2026-11-13_183800_shared-media.zip",
+            rules: CourseArchiver.archiveRules(forFolderAt: course)
+        )) { (error: Error) in
+            XCTAssertEqual(error as? SharedMediaStore.Problem, .mediaFolderUnreadable("Media/unit 2"))
+        }
+    }
+
+    /// Guard: a file inside Media that cannot be read still says a file's
+    /// sentence (#912 pm-1), unchanged by the folder's own ending.
+    func testAFileThatCannotBeReadStillSaysTheFilesSentence() throws {
+        let courses: URL = topURL.appendingPathComponent("courses")
+        let course: URL = courses.appendingPathComponent("ICS3U")
+        try SharedMediaTestFiles.write(Data("{}".utf8), to: course.appendingPathComponent("course_config.json"))
+        let picture: URL = course.appendingPathComponent("Media/unit 2/graph.png")
+        try SharedMediaTestFiles.write(SharedMediaTestFiles.randomData(500), to: picture)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: picture.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: picture.path)
+        }
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses)
+        XCTAssertThrowsError(try store.writeSmallBackup(
+            courseFolderURL: course, courseCode: "ICS3U",
+            zipName: "ICS3U_backup_2026-11-13_183800_shared-media.zip",
+            rules: CourseArchiver.archiveRules(forFolderAt: course)
+        )) { (error: Error) in
+            XCTAssertEqual(error as? SharedMediaStore.Problem, .mediaUnreadable("Media/unit 2/graph.png"))
+            XCTAssertEqual(
+                error.localizedDescription,
+                SharedMediaWording.withPath(SharedMediaWording.mediaUnreadable, "Media/unit 2/graph.png")
+            )
+        }
+    }
+
     /// A picture that reads but cannot be written into the backup is not
     /// called unreadable (review 1, L3).
     func testAPictureThatCannotBeWrittenIsNotCalledUnreadable() throws {

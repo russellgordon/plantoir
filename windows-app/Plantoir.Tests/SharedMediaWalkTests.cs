@@ -139,8 +139,10 @@ public sealed class SharedMediaWalkTests : IDisposable
         SharedMediaProblem problem = Assert.Throws<SharedMediaProblem>(
             () => SharedMediaWalk.Media(course, refusingNamesTheListCannotCarry: true));
 
-        Assert.Equal(SharedMediaProblemCase.MediaUnreadable, problem.Case);
+        Assert.Equal(SharedMediaProblemCase.MediaFolderUnreadable, problem.Case);
         Assert.Equal("Media/locked", problem.Named);
+        string template = ContractLoader.LoadJson("course-management.json")["backups"]!["sharedMedia"]!["wording"]!["mediaFolderUnreadableOnWindows"]!.GetValue<string>();
+        Assert.Equal(template.Replace("{PATH}", "Media/locked"), problem.Message);
     }
 
     // ---- Helpers -------------------------------------------------------------------

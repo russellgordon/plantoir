@@ -25,6 +25,10 @@ nonisolated enum SharedMediaWording {
         "\"{PATH}\" could not be read, so no backup was saved.\n\n"
         + "Wait for the working folder to finish syncing, then try again. "
         + "If it happens again, open \"{PATH}\" to check that the file is not damaged."
+    static let mediaFolderUnreadable: String =
+        "\"{PATH}\" could not be read, so no backup was saved.\n\n"
+        + "Wait for the working folder to finish syncing, then try again. "
+        + "If it happens again, open the folder \"{PATH}\" in the Finder to check that it can be opened."
     static let mediaNameCannotBeKept: String =
         "\"{PATH}\" has a backslash in its name, so no backup was saved. "
         + "Rename it, then try again."

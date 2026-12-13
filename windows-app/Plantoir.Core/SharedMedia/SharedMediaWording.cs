@@ -31,6 +31,10 @@ public static class SharedMediaWording
         "\"{PATH}\" could not be read, so no backup was saved.\n\n"
         + "Wait for the working folder to finish syncing, then try again. "
         + "If it happens again, open \"{PATH}\" to check that the file is not damaged.";
+    public const string MediaFolderUnreadableOnWindows =
+        "\"{PATH}\" could not be read, so no backup was saved.\n\n"
+        + "Wait for the working folder to finish syncing, then try again. "
+        + "If it happens again, open the folder \"{PATH}\" in File Explorer to check that it can be opened.";
     public const string MediaNameCannotBeKept =
         "\"{PATH}\" has a backslash in its name, so no backup was saved. "
         + "Rename it, then try again.";
@@ -102,6 +106,7 @@ public static class SharedMediaWording
             case "notASmallBackupName": return NotASmallBackupName;
             case "nameAlreadyTaken": return NameAlreadyTaken;
             case "mediaUnreadable": return MediaUnreadable;
+            case "mediaFolderUnreadableOnWindows": return MediaFolderUnreadableOnWindows;
             case "mediaNameCannotBeKept": return MediaNameCannotBeKept;
             case "mediaChangedWhileBeingSaved": return MediaChangedWhileBeingSaved;
             case "copyDidNotMatch": return CopyDidNotMatch;

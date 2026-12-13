@@ -117,7 +117,7 @@ public static class SharedMediaWalk
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            throw SharedMediaProblem.MediaUnreadable(relativePath);
+            throw SharedMediaProblem.MediaFolderUnreadable(relativePath);
         }
         foreach (string file in fileEntries)
         {
