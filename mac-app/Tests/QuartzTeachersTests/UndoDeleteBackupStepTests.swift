@@ -290,53 +290,90 @@ final class UndoDeleteBackupStepTests: XCTestCase {
     }
 
     /// (10) The list cannot take the step: the backup stays, and the
-    /// teacher reads why and how to recover, never "couldn't be saved"
-    /// (#899 U5b review, LOW 1).
+    /// teacher reads Russell's ruled sentence (round 11, 2026-12-13), never
+    /// Plantoir's internals and never "couldn't be saved".
     func testAStepThatCannotBeWrittenDownSaysSoAndHowToRecover() throws {
         let zip: URL = try makeBackup(named: UndoDeleteBackupStepTests.firstName)
         try blockTheUndoList()
         let model: WorkspaceModel = openModel()
         model.requestDeleteBackup(try item(named: UndoDeleteBackupStepTests.firstName, in: model))
         XCTAssertTrue(FileManager.default.fileExists(atPath: zip.path), "left where it was")
-        let words: [String: Any] = try UndoDeleteBackupStepTests.notMovedWords()
-        let expected: String = try XCTUnwrap(words["couldNotRecord"] as? String)
-            .replacingOccurrences(of: "{action}", with: "Delete Backup")
+        let expected: String = try UndoDeleteBackupStepTests.notMovedSentence(
+            "couldNotRecord", count: 1, thing: "backup", action: "Delete Backup"
+        )
+        XCTAssertEqual(
+            expected,
+            "Another change was still being saved, so the backup was left where it was. Try Delete Backup again in a moment."
+        )
         XCTAssertEqual(model.backupProblem, "1 backup could not be deleted: " + expected)
     }
 
-    /// (11) Each reason an item was not moved is the contract's sentence:
-    /// true, and saying how to recover.
+    /// (11) Each reason an item was not moved is the contract's sentence,
+    /// for one and for several, for a backup and for an archive.
     func testEachReasonNotMovedIsTheContractsSentence() throws {
-        let words: [String: Any] = try UndoDeleteBackupStepTests.notMovedWords()
-        func said(_ key: String) throws -> String {
-            return try XCTUnwrap(words[key] as? String).replacingOccurrences(of: "{action}", with: "Delete Backup")
+        func said(_ key: String, _ count: Int, _ thing: String, _ action: String) throws -> String {
+            return try UndoDeleteBackupStepTests.notMovedSentence(key, count: count, thing: thing, action: action)
         }
-        XCTAssertEqual(BackupDeleteWording.notMovedCouldNotRecord(action: "Delete Backup"), try said("couldNotRecord"))
+        for (count, thing, action) in [(1, "backup", "Delete Backup"), (3, "backup", "Delete 3 Backups"), (1, "archive", "Delete Archive")] {
+            XCTAssertEqual(
+                WorkspaceModel.whyNotMoved(outcome: .couldNotRecordTheStep, thing: thing, count: count, action: action),
+                try said("couldNotRecord", count, thing, action)
+            )
+            XCTAssertEqual(
+                WorkspaceModel.whyNotMoved(outcome: .anotherChangeIsUnderWay, thing: thing, count: count, action: action),
+                try said("anotherChangeIsUnderWay", count, thing, action)
+            )
+            XCTAssertNil(WorkspaceModel.whyNotMoved(outcome: .applied(seq: 1), thing: thing, count: count, action: action))
+            XCTAssertEqual(
+                WorkspaceModel.whyNotMoved(refusal: .cannotTellNow(path: "x.zip"), thing: thing, count: count, action: action),
+                try said("couldNotReadIt", count, thing, action)
+            )
+            XCTAssertEqual(
+                WorkspaceModel.whyNotMoved(refusal: .notReadable, thing: thing, count: count, action: action),
+                try said("notAFileUndoCanBringBack", count, thing, action)
+            )
+            XCTAssertEqual(
+                WorkspaceModel.whyNotMoved(
+                    refusal: .changedSince(firstPath: "x.zip", others: 0), thing: thing, count: count, action: action
+                ),
+                CocoaError(.fileNoSuchFile).localizedDescription,
+                "an item no longer there keeps the no-such-file sentence, which is true"
+            )
+        }
         XCTAssertEqual(
-            BackupDeleteWording.notMovedAnotherChangeIsUnderWay(action: "Delete Backup"), try said("anotherChangeIsUnderWay")
+            try said("anotherChangeIsUnderWay", 3, "backup", "Delete 3 Backups"),
+            "Another change was still being saved, so the backups were left where they were. Try Delete 3 Backups again in a moment."
         )
-        XCTAssertEqual(BackupDeleteWording.notMovedCouldNotReadIt(action: "Delete Backup"), try said("couldNotReadIt"))
         XCTAssertEqual(
-            BackupDeleteWording.notMovedNotAFileUndoCanBringBack(action: "Delete Backup"), try said("notAFileUndoCanBringBack")
+            try said("notAFileUndoCanBringBack", 1, "backup", "Delete Backup"),
+            "The Trash on this drive could not take the backup in a way Undo can bring back, so it was left where it was. "
+                + "To remove it, delete it in the Finder."
         )
         XCTAssertEqual(
-            WorkspaceModel.whyNotMoved(outcome: .anotherChangeIsUnderWay, action: "Delete Backup"),
-            try said("anotherChangeIsUnderWay")
+            try said("couldNotReadIt", 1, "archive", "Delete Archive"),
+            "Another change was still being saved, so the archive was left where it was. Try Delete Archive again in a moment."
         )
+    }
+
+    /// (14) Three backups whose step cannot be written down: all three stay,
+    /// and the sentence follows the count and names the command as chosen.
+    func testThreeBackupsNotMovedSayTheBackupsAndDeleteThreeBackups() throws {
+        var names: [String] = [UndoDeleteBackupStepTests.firstName, UndoDeleteBackupStepTests.secondName]
+        names.append(UndoDeleteBackupStepTests.thirdName)
+        for name in names {
+            _ = try makeBackup(named: name)
+        }
+        try blockTheUndoList()
+        let model: WorkspaceModel = openModel()
+        var chosen: [BackupItem] = []
+        for name in names {
+            chosen.append(try item(named: name, in: model))
+        }
+        model.deleteBackups(chosen, following: [])
         XCTAssertEqual(
-            WorkspaceModel.whyNotMoved(outcome: .couldNotRecordTheStep, action: "Delete Backup"), try said("couldNotRecord")
-        )
-        XCTAssertNil(WorkspaceModel.whyNotMoved(outcome: .applied(seq: 1), action: "Delete Backup"))
-        XCTAssertEqual(
-            WorkspaceModel.whyNotMoved(refusal: .cannotTellNow(path: "x.zip"), action: "Delete Backup"), try said("couldNotReadIt")
-        )
-        XCTAssertEqual(
-            WorkspaceModel.whyNotMoved(refusal: .notReadable, action: "Delete Backup"), try said("notAFileUndoCanBringBack")
-        )
-        XCTAssertEqual(
-            WorkspaceModel.whyNotMoved(refusal: .changedSince(firstPath: "x.zip", others: 0), action: "Delete Backup"),
-            CocoaError(.fileNoSuchFile).localizedDescription,
-            "a backup no longer there keeps the no-such-file sentence, which is true"
+            model.backupProblem,
+            "3 backups could not be deleted: Another change was still being saved, so the backups were left where they were. "
+                + "Try Delete 3 Backups again in a moment."
         )
     }
 
@@ -419,6 +456,14 @@ final class UndoDeleteBackupStepTests: XCTestCase {
         return URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
+    }
+
+    /// One reason's sentence from the contract, filled in.
+    static func notMovedSentence(_ key: String, count: Int, thing: String, action: String) throws -> String {
+        let words: [String: Any] = try notMovedWords()
+        let forms: [String: Any] = try XCTUnwrap(words[key] as? [String: Any], key)
+        let form: String = try XCTUnwrap(forms[count == 1 ? "one" : "several"] as? String)
+        return form.replacingOccurrences(of: "{thing}", with: thing).replacingOccurrences(of: "{action}", with: action)
     }
 
     /// The reasons an item was not moved, from the contract.

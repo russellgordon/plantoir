@@ -3457,11 +3457,23 @@
       "why": "The Finder's own words on a drive with no Trash (round 6 Q2, letter for letter). {fileName} is the backup's file name. Delete is a plain button, not the destructive style: HIG, Alerts: \"Use the destructive style to identify a button that performs a destructive action people didn’t deliberately choose.\" The teacher chose Delete Backup, so Delete carries out what they asked for, as the Finder's Empty Trash button does."
     },
     "notMoved": {
-      "couldNotRecord": "Plantoir could not write it down for Undo, so it was left where it was. Try {action} again.",
-      "anotherChangeIsUnderWay": "Another change was still being saved, so it was left where it was. Try {action} again in a moment.",
-      "couldNotReadIt": "Plantoir could not read it just now, so it was left where it was. Try {action} again.",
-      "notAFileUndoCanBringBack": "It could not be moved to the Trash in a way Undo can bring back, so it was left where it was. Try {action} again.",
-      "why": "#899 U5b review, LOW 1: the reason after \"{count} backups could not be deleted: \" when the item was not moved. Each says what happened and how to recover (Russell, 2026-12-12: \"It should tell them in a specific way how to recover or complete their attempted action\"), never Cocoa's \"couldn't be saved\" or \"no such file\" for a file that is still there. {action} is the command's title (Delete Backup). DRAFT, parked for Russell. An item no longer at its place keeps Cocoa's no-such-file sentence, which is true."
+      "couldNotRecord": {
+        "one": "Another change was still being saved, so the {thing} was left where it was. Try {action} again in a moment.",
+        "several": "Another change was still being saved, so the {thing}s were left where they were. Try {action} again in a moment."
+      },
+      "anotherChangeIsUnderWay": {
+        "one": "Another change was still being saved, so the {thing} was left where it was. Try {action} again in a moment.",
+        "several": "Another change was still being saved, so the {thing}s were left where they were. Try {action} again in a moment."
+      },
+      "couldNotReadIt": {
+        "one": "Another change was still being saved, so the {thing} was left where it was. Try {action} again in a moment.",
+        "several": "Another change was still being saved, so the {thing}s were left where they were. Try {action} again in a moment."
+      },
+      "notAFileUndoCanBringBack": {
+        "one": "The Trash on this drive could not take the {thing} in a way Undo can bring back, so it was left where it was. To remove it, delete it in the Finder.",
+        "several": "The Trash on this drive could not take the {thing}s in a way Undo can bring back, so they were left where they were. To remove them, delete them in the Finder."
+      },
+      "why": "#899 U5b review, LOW 1: the reason after \"{count} backups could not be deleted: \" (or in Delete Archive's alert) when the item was not moved. Ruled by Russell, round 11 (2026-12-13): \"Users don't need to know about Plantoir internals.\" The three cases couldNotRecord, anotherChangeIsUnderWay and couldNotReadIt say the same sentence; notAFileUndoCanBringBack says where to remove it instead. {thing} is backup or archive; one or several follows how many were not moved; {action} is the command's title as the teacher chose it (Delete Backup, Delete 3 Backups, Delete Archive). An item no longer at its place keeps Cocoa's no-such-file sentence, which is true."
     },
     "severalOnADriveWithNoTrash": "Not ruled (Set aside, #899 U5b notes): each is named in the failure sentence and nothing is deleted."
   }

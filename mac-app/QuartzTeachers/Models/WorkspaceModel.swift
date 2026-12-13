@@ -3678,7 +3678,7 @@ class WorkspaceModel {
         }
         for refused in each.refused {
             if let item = itemOfPath[refused.path] {
-                let reason: String = WorkspaceModel.whyNotMoved(refusal: refused.refusal, action: "Delete Backup")
+                let reason: String = WorkspaceModel.whyNotMoved(refusal: refused.refusal, thing: "backup", count: 1, action: "Delete Backup")
                 result.failed.append((item: item, error: NotMovedToTheTrash(reason: reason)))
             }
         }
@@ -3688,7 +3688,7 @@ class WorkspaceModel {
         // the list, as a delete.
         switch each.outcome {
         case .couldNotRecordTheStep, .anotherChangeIsUnderWay:
-            let reason: String = WorkspaceModel.whyNotMoved(outcome: each.outcome, action: "Delete Backup") ?? ""
+            let reason: String = WorkspaceModel.whyNotMoved(outcome: each.outcome, thing: "backup", count: 1, action: "Delete Backup") ?? ""
             for path in paths where !WorkspaceModel.contains(path, in: each.failed, each.refused) {
                 if let item = itemOfPath[path] {
                     result.failed.append((item: item, error: NotMovedToTheTrash(reason: reason)))
@@ -3709,7 +3709,7 @@ class WorkspaceModel {
     /// Why an item asked for was refused before its trash call, in words
     /// that say how to recover (#899 U5b review, LOW 1). `action` is the
     /// command's title.
-    static func whyNotMoved(refusal: UndoRefusal, action: String) -> String {
+    static func whyNotMoved(refusal: UndoRefusal, thing: String, count: Int, action: String) -> String {
         switch refusal {
         case .changedSince:
             // No longer at its place: Cocoa's no-such-file sentence is true.
@@ -3723,7 +3723,7 @@ class WorkspaceModel {
 
     /// Why nothing was moved when the step itself could not be made, or nil
     /// for an outcome that moved what it could.
-    static func whyNotMoved(outcome: JournaledWriteOutcome, action: String) -> String? {
+    static func whyNotMoved(outcome: JournaledWriteOutcome, thing: String, count: Int, action: String) -> String? {
         switch outcome {
         case .couldNotRecordTheStep:
             return BackupDeleteWording.notMovedCouldNotRecord(action: action)
