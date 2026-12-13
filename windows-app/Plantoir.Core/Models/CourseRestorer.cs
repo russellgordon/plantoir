@@ -553,6 +553,8 @@ public static class CourseRestorer
         try
         {
             string payload = staging.Unpack(item, hooks);
+            // A backup of a different course is refused before anything moves (#912 n1aw).
+            RefuseADifferentCourse(payload, item.CourseCode);
             string folderName = "section" + sectionNumber;
             if (!Directory.Exists(Path.Combine(payload, folderName)))
                 throw new RestoreException($"The copy of {item.CourseCode} does not hold a Section {sectionNumber}.");
@@ -638,6 +640,8 @@ public static class CourseRestorer
         {
             // Unpack and check BEFORE anything in the course moves.
             string payload = staging.Unpack(item, hooks);
+            // A backup of a different course is refused before anything moves (#912 n1aw).
+            RefuseADifferentCourse(payload, item.CourseCode);
             if (!Directory.Exists(Path.Combine(payload, "section" + sectionNumber)))
                 throw new RestoreException(SectionMissingFromBackup(item.CourseCode, sectionNumber));
             CourseConfiguration backedUpConfiguration;
@@ -1512,11 +1516,42 @@ public static class CourseRestorer
         }
     }
 
-    /// <summary>Stub until #912 n1aw.</summary>
-    public static bool HoldsADifferentCourse(string folderName, string? settingsCode, string courseCode) => false;
+    /// <summary>
+    /// Whether an unpacked backup holds a different course from
+    /// <paramref name="courseCode"/>, the code it is restored as (#912 n1aw,
+    /// Russell's round 8 Q11; the mac's <c>RestoreSwap.holdsADifferentCourse</c>,
+    /// <c>course-management.json → backups.restoreWholeCourse.differentCourseCases</c>).
+    /// A folder named the code is the course, as it always was. Otherwise (the
+    /// single-folder fallback of <see cref="PayloadIn"/>) its settings'
+    /// <c>course_code</c> decides: a different course when that code is not
+    /// empty, is not the code, and the code is not that code and a dash (a
+    /// reference course's folder, ICS3U-2025). A backup made before a Rename
+    /// Course is filed and restored under its old code, so it is never refused.
+    /// </summary>
+    public static bool HoldsADifferentCourse(string folderName, string? settingsCode, string courseCode)
+    {
+        if (string.Equals(folderName, courseCode, StringComparison.Ordinal)) return false;
+        if (string.IsNullOrEmpty(settingsCode)) return false;
+        if (string.Equals(settingsCode, courseCode, StringComparison.Ordinal)) return false;
+        if (courseCode.StartsWith(settingsCode + "-", StringComparison.Ordinal)) return false;
+        return true;
+    }
 
-    /// <summary>Stub until #912 n1aw.</summary>
-    internal static void RefuseADifferentCourse(string payload, string courseCode) { }
+    /// <summary>
+    /// Refuses, before anything of the course moves, an unpacked backup that
+    /// holds a different course (<see cref="HoldsADifferentCourse"/>), with
+    /// <see cref="BackupHoldsNoCopy"/>: the 2a alert at every door. Settings
+    /// that do not read say no code here; the restore's own check of them
+    /// still decides.
+    /// </summary>
+    internal static void RefuseADifferentCourse(string payload, string courseCode)
+    {
+        string folderName = Path.GetFileName(Path.TrimEndingDirectorySeparator(payload));
+        string? settingsCode = null;
+        try { settingsCode = CourseConfiguration.Load(Path.Combine(payload, RestoreSwap.SettingsFileName)).CourseCode; }
+        catch (Exception) { settingsCode = null; }
+        if (HoldsADifferentCourse(folderName, settingsCode, courseCode)) throw new BackupHoldsNoCopy(courseCode);
+    }
 
     /// <summary>The folder the archive's name promised inside <paramref name="staging"/>, or the single folder it holds.</summary>
     internal static string PayloadIn(string staging, string expectedName)
