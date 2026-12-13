@@ -171,6 +171,9 @@ internal static class NamedGapLedger
     /// <summary><c>shared-rules.json</c> → <c>referenceCourses.importing.wording</c>, by key: missing here or said differently (<c>ReferenceImportTests.EverySentenceIsTheContracts</c>).</summary>
     internal const string ImportWording = "shared-rules.json → referenceCourses.importing.wording";
 
+    /// <summary><c>shared-rules.json</c> → <c>referenceCourses.replacing.wording</c>, by key: a sentence of Replace It…, which Windows does not have yet (<c>ContractTests.SharedRules_AlreadyBeingReplaced_IsHeldForReplace</c>).</summary>
+    internal const string ReplaceWording = "shared-rules.json → referenceCourses.replacing.wording";
+
     /// <summary><c>shared-rules.json</c> → <c>startOfYear.wording</c>, by key: a sentence the Get Ready sheet does not say yet (#899's restore offer).</summary>
     internal const string StartOfYearSheetWording = "shared-rules.json → startOfYear.wording";
 
