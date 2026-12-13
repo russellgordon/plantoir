@@ -187,7 +187,7 @@ public sealed class SharedMediaWriterTests : IDisposable
         string courses = Path.Combine(_root, "courses");
         string course = Path.Combine(courses, Code);
         Write(Path.Combine(course, "course_config.json"), "{}");
-        string picture = Path.Combine(course, "Media", "sub", "c.jpg");
+        string picture = Path.Combine(course, "Media", "unit 2", "graph.png");
         Write(picture, RandomNumberGenerator.GetBytes(5000));
         var changing = new SharedMediaStore(courses, hooks: new SharedMediaStore.Hooks
         {
@@ -201,7 +201,62 @@ public sealed class SharedMediaWriterTests : IDisposable
         SharedMediaProblem problem = Assert.Throws<SharedMediaProblem>(() => changing.WriteSmallBackup(course, Code, Name(0)));
 
         Assert.Equal(SharedMediaProblemCase.MediaChangedWhileBeingSaved, problem.Case);
-        Assert.Equal("Media/sub/c.jpg", problem.Named);
+        Assert.Equal("unit 2/graph.png", problem.Named);
+    }
+
+    /// <summary>A store copy that did not match names the picture by its path inside Media (#912 eve-2b).</summary>
+    [Fact]
+    public void ACopyThatDoesNotMatchNamesThePictureByItsPathInsideMedia()
+    {
+        string courses = Path.Combine(_root, "courses");
+        string course = Path.Combine(courses, Code);
+        Write(Path.Combine(course, "course_config.json"), "{}");
+        Write(Path.Combine(course, "Media", "unit 2", "graph.png"), RandomNumberGenerator.GetBytes(500));
+        var damaging = new SharedMediaStore(courses, hooks: new SharedMediaStore.Hooks
+        {
+            CopiedIntoTheStore = (string temporary) => File.WriteAllText(temporary, "damaged"),
+        });
+
+        SharedMediaProblem problem = Assert.Throws<SharedMediaProblem>(() => damaging.WriteSmallBackup(course, Code, Name(0)));
+
+        Assert.Equal(SharedMediaProblemCase.StoreCopyDidNotMatch, problem.Case);
+        Assert.Equal("unit 2/graph.png", problem.Named);
+        Assert.DoesNotContain("Media/", problem.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>A picture held by another program once its copy starts is named by its path inside Media (#912 eve-2b).</summary>
+    [Fact]
+    public void APictureHeldBeforeItsCopyIsNamedByItsPathInsideMedia()
+    {
+        string courses = Path.Combine(_root, "courses");
+        string course = Path.Combine(courses, Code);
+        Write(Path.Combine(course, "course_config.json"), "{}");
+        string picture = Path.Combine(course, "Media", "unit 2", "graph.png");
+        Write(picture, RandomNumberGenerator.GetBytes(500));
+        FileStream? holding = null;
+        var locking = new SharedMediaStore(courses, hooks: new SharedMediaStore.Hooks
+        {
+            Reached = (SharedMediaStore.WritePoint point) =>
+            {
+                if (point == SharedMediaStore.WritePoint.PendingWritten)
+                {
+                    holding = new FileStream(picture, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                }
+            },
+        });
+
+        SharedMediaProblem problem;
+        try
+        {
+            problem = Assert.Throws<SharedMediaProblem>(() => locking.WriteSmallBackup(course, Code, Name(0)));
+        }
+        finally
+        {
+            holding?.Dispose();
+        }
+
+        Assert.Equal(SharedMediaProblemCase.MediaUnreadable, problem.Case);
+        Assert.Equal("unit 2/graph.png", problem.Named);
     }
 
     [Fact]

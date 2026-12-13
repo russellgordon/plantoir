@@ -366,12 +366,22 @@ final class SharedMediaContractTests: XCTestCase {
         XCTAssertEqual(wording["mediaUnreadable"], expectedTemplate)
         XCTAssertEqual(SharedMediaWording.mediaUnreadable, expectedTemplate)
 
-        let path: String = "Media/unit 2/graph.png"
+        let path: String = "unit 2/graph.png"
         let sentence: String = try XCTUnwrap(SharedMediaStore.Problem.mediaUnreadable(path).errorDescription)
         XCTAssertEqual(sentence.components(separatedBy: "\"\(path)\"").count - 1, 2, "the path, quoted, twice")
         XCTAssertEqual(sentence.components(separatedBy: "\n").count - 1, 2, "one blank line, no other break")
         XCTAssertEqual(sentence.components(separatedBy: "\n\n").count - 1, 1, "exactly one blank line")
         XCTAssertTrue(sentence.hasPrefix("\"\(path)\" could not be read, so no backup was saved.\n\nWait"))
+    }
+
+    /// The file's {PATH} is its path inside the Media folder, without
+    /// "Media/" (#912 eve-2b; the morning ruling's words, "unit 2/graph.png"),
+    /// as the folder's is: the contract says so.
+    func testTheFilesPathIsItsPathInsideMedia() throws {
+        let shared: [String: Any] = try SharedMediaContractTests.sharedMedia()
+        let why: String = try XCTUnwrap(shared["wordingWhy"] as? String)
+        XCTAssertTrue(why.contains("(\"unit 2/graph.png\")"), "the wordingWhy names the file's path inside Media")
+        XCTAssertTrue(why.contains("#912 eve-2b"), "the wordingWhy says which piece")
     }
 
     /// A folder inside the Media folder that cannot be opened gets its own
