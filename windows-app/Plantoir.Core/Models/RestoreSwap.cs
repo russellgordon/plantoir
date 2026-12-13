@@ -530,6 +530,8 @@ public static class RestoreSwap
                 hooks.Reached?.Invoke("unpack");
                 string unpacked = Path.Combine(staging, UnpackName);
                 string payload = UnpackBesideTheCourses(zipPath, courseCode, unpacked, hooks.UnpackedAnEntry);
+                // A backup of a different course is refused before anything of the course moves (#912 n1aw).
+                CourseRestorer.RefuseADifferentCourse(payload, courseCode);
                 ReadTheSettings(payload);
                 // A small backup's Media back into the unpacked copy, before anything of the course moves (the
                 // mac's RestoreSwap 1114 to 1115). A whole zip carries no marker: the store is never asked. None
