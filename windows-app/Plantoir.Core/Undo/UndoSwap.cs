@@ -118,6 +118,9 @@ internal sealed class UndoSeams
     /// <summary>Called with each folder a move's last look left out, just before the tidy after every swap removes it if empty (U4b2-10; #899 W8-4): a test sees that a refused swap tidies none.</summary>
     internal Action<string>? RemovingAFolderLeftOut { get; init; }
 
+    /// <summary>A test's: the folder a take-in has just renamed onto its place cannot be read at this full path (#899 W-U4c-1, the mac's U4c-5 LOW 2).</summary>
+    internal Func<string, bool>? CannotReadOnceTakenIn { get; init; }
+
     internal bool Stops(string point, int index = -1) => StopsHere?.Invoke(point, index) == true;
 }
 

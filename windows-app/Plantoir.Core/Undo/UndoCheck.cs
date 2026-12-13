@@ -722,6 +722,13 @@ internal abstract record UndoSwapChange
     /// <summary>A folder whose listing must still be this one, taken out: renamed aside FIRST, checked there, removed once every change has gone in.</summary>
     internal sealed record TakeTree(string ListingSha) : UndoSwapChange;
 
+    /// <summary>
+    /// A folder already made on disk under a staged name (#899 W-U4c-1: a course setup.ps1 has just built) renamed
+    /// from <see cref="FromFull"/> onto its free place, one rename that never replaces, while its listing still hashes
+    /// to <see cref="ListingSha"/>. Refused, it stays at <see cref="FromFull"/>, untouched.
+    /// </summary>
+    internal sealed record TakeInTree(string FromFull, string ListingSha) : UndoSwapChange;
+
     /// <summary>An external target set (null: removed), which must still hold <see cref="Expected"/>.</summary>
     internal sealed record SetExternal(string Target, UndoJson? Expected, UndoJson? Value) : UndoSwapChange;
 

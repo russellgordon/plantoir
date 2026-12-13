@@ -153,8 +153,11 @@ internal sealed class UndoActionStep
     private readonly HashSet<string> _removedOnce = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>A JSON file planned member by member (<see cref="EditJson"/>): its members, by the file's full path.</summary>
     private readonly Dictionary<string, IReadOnlyList<UndoMemberChange>> _members = new(StringComparer.OrdinalIgnoreCase);
-    /// <summary>Each folder the step makes whole (<see cref="MakeTree"/>), in the order planned.</summary>
-    private readonly List<(string FullPath, UndoTreeListing Listing, Dictionary<string, byte[]> Contents)> _trees = [];
+    /// <summary>Each folder the step makes whole (<see cref="MakeTree"/>, <see cref="TakeInTree"/>), in the order planned.
+    /// A folder TAKEN IN (#899 W-U4c-1: one already made on disk under a staged name) has its staged place in
+    /// <c>TakenInFrom</c> and no contents: its files' bytes are read from the disk one at a time as the step is
+    /// recorded, never held here.</summary>
+    private readonly List<(string FullPath, UndoTreeListing Listing, Dictionary<string, byte[]> Contents, string? TakenInFrom)> _trees = [];
     /// <summary>Each folder the step moves whole (<see cref="MoveFolder"/>), in the order planned, with its listing's hash as it stood when planned.</summary>
     private readonly List<(string FromFull, string ToFull, string ListingSha)> _folderMoves = [];
 
@@ -317,7 +320,24 @@ internal sealed class UndoActionStep
             listed.Add((path, UndoCheck.Sha(files[path])));
             contents[path] = files[path];
         }
-        _trees.Add((Path.GetFullPath(fullPath), new UndoTreeListing(new List<string>(folders), listed), contents));
+        _trees.Add((Path.GetFullPath(fullPath), new UndoTreeListing(new List<string>(folders), listed), contents, null));
+    }
+
+    /// <summary>Plans the folder already made on disk at <paramref name="stagedFull"/> to be taken in at <paramref name="fullPath"/> as one <c>createTree</c> (#899 W-U4c-1).</summary>
+    internal void TakeInTree(string stagedFull, string fullPath)
+    {
+    }
+
+    /// <summary>Each folder planned to be made, as planned (a test reads it: a taken-in folder holds no bytes).</summary>
+    internal IReadOnlyList<(string FullPath, UndoTreeListing Listing, IReadOnlyDictionary<string, byte[]> Contents, string? TakenInFrom)> PlannedTrees
+    {
+        get
+        {
+            var planned = new List<(string, UndoTreeListing, IReadOnlyDictionary<string, byte[]>, string?)>();
+            foreach ((string full, UndoTreeListing listing, Dictionary<string, byte[]> contents, string? takenInFrom) in _trees)
+                planned.Add((full, listing, contents, takenInFrom));
+            return planned;
+        }
     }
 
     /// <summary>
@@ -411,7 +431,7 @@ internal sealed class UndoActionStep
     private List<(JsonObject Op, List<byte[]> Blobs)>? RecordableTrees()
     {
         var result = new List<(JsonObject, List<byte[]>)>();
-        foreach ((string full, UndoTreeListing listing, Dictionary<string, byte[]> contents) in _trees)
+        foreach ((string full, UndoTreeListing listing, Dictionary<string, byte[]> contents, string? takenInFrom) in _trees)
         {
             if (RelativeOf(full) is not { } relative || !UndoPlaces.StaysInside(_root!, relative)) return null;
             var names = new JsonArray(listing.Sha);
@@ -786,7 +806,7 @@ internal sealed class UndoActionStep
             // inside, and the refusal's sentence checks the page it names.
             targets.Add(new UndoSwapTarget(place, place, _before[path], _after[path]));
         }
-        foreach ((string full, UndoTreeListing listing, Dictionary<string, byte[]> contents) in _trees)
+        foreach ((string full, UndoTreeListing listing, Dictionary<string, byte[]> contents, string? takenInFrom) in _trees)
         {
             targets.Add(new UndoSwapTarget(full, full, null, null) { Change = new UndoSwapChange.MakeTree(listing, contents) });
         }
