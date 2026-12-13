@@ -673,11 +673,12 @@ internal static class UndoSwap
                 if (aside is null)
                 {
                     if (everyNameTaken) return new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath) { EveryKeptNameTaken = true };
-                    return UndoTreeReading.Read(target.FullPath, takenOutBy).ListingSha == take.ListingSha
+                    return UndoAsMade.IsStillToTakeOut(take, UndoTreeReading.Read(target.FullPath, takenOutBy), target.FullPath, takenOutBy)
                         ? new UndoRefusal(UndoRefusalKind.FileIsInUse, target.RelativePath)
                         : new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
                 }
-                if (UndoTreeReading.Read(aside, takenOutBy).ListingSha != take.ListingSha)
+                // As made counts (#899 Win-13): a course after Obsidian's own first open is still the course made.
+                if (!UndoAsMade.IsStillToTakeOut(take, UndoTreeReading.Read(aside, takenOutBy), aside, takenOutBy))
                 {
                     // Put back as it is: a change since. If its place was taken
                     // in that instant it stays aside, hidden and whole, never
