@@ -49,7 +49,7 @@ internal static class W8Runs
     {
         var ops = new JsonArray
         {
-            new JsonObject { ["kind"] = "move", ["from"] = Media, ["to"] = Renamed, ["listingSha"] = UndoTreeReading.Read(Full(run, Media)).ListingSha },
+            new JsonObject { ["kind"] = "move", ["from"] = Media, ["to"] = Renamed, ["listingSha"] = UndoTreeReading.Read(Full(run, Media), UndoListingRule.EveryItem).ListingSha },
         };
         foreach ((string path, string title) in new[] { (Page1, "first"), (Page2, "second") })
         {

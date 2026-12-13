@@ -482,7 +482,7 @@ public sealed class UndoSwapTests : IDisposable
     private UndoSwapTarget FolderTakenOut(string relative)
     {
         string full = Path.Combine(_root, relative.Replace('/', Path.DirectorySeparatorChar));
-        return new UndoSwapTarget(full, relative, null, null) { Change = new UndoSwapChange.TakeTree(UndoTreeReading.Read(full).ListingSha) };
+        return new UndoSwapTarget(full, relative, null, null) { Change = new UndoSwapChange.TakeTree(UndoTreeReading.Read(full, UndoListingRule.EveryItem).ListingSha) };
     }
 
     /// <summary>

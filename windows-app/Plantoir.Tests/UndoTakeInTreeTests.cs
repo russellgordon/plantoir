@@ -159,7 +159,7 @@ public sealed class UndoTakeInTreeTests : IDisposable
         JsonObject op = Assert.Single(applied["ops"]!.AsArray())!.AsObject();
         Assert.Equal(UndoOp.CreateTree, (string)op["kind"]!);
         Assert.Equal(PlacePath, (string)op["path"]!);
-        string listingSha = UndoTreeReading.Read(Place).ListingSha!;
+        string listingSha = UndoTreeReading.Read(Place, UndoListingRule.EveryItem).ListingSha!;
         Assert.Equal(listingSha, (string)op["listingSha"]!);
         byte[] listingBytes = list.Journal.Blob(listingSha)!;
         UndoTreeListing listing = UndoTreeListing.Parse(listingBytes)!;
@@ -202,7 +202,7 @@ public sealed class UndoTakeInTreeTests : IDisposable
         var tree = Assert.Single(step.PlannedTrees);
         Assert.Empty(tree.Contents);
         Assert.Equal(Path.GetFullPath(Staged), tree.TakenInFrom);
-        Assert.Equal(UndoTreeReading.Read(Staged).ListingSha, tree.Listing.Sha);
+        Assert.Equal(UndoTreeReading.Read(Staged, UndoListingRule.EveryItem).ListingSha, tree.Listing.Sha);
     }
 
     // ---- Refused, the staged folder untouched ------------------------------------------
@@ -239,7 +239,7 @@ public sealed class UndoTakeInTreeTests : IDisposable
     public void TheSwapRechecksThatThePlaceIsFree()
     {
         Dictionary<string, byte[]> files = BuildTheStagedFolder();
-        string listingSha = UndoTreeReading.Read(Staged).ListingSha!;
+        string listingSha = UndoTreeReading.Read(Staged, UndoListingRule.EveryItem).ListingSha!;
         Directory.CreateDirectory(Place);
 
         UndoSwapResult result = UndoSwap.Swap([TakeInTarget(listingSha)], "1-apply", Folder);
@@ -306,7 +306,7 @@ public sealed class UndoTakeInTreeTests : IDisposable
     public void TheSwapRefusesAStagedFolderWhoseListingChanged()
     {
         BuildTheStagedFolder();
-        string listingSha = UndoTreeReading.Read(Staged).ListingSha!;
+        string listingSha = UndoTreeReading.Read(Staged, UndoListingRule.EveryItem).ListingSha!;
         File.WriteAllText(Path.Combine(Staged, "extra.md"), "extra\n");
 
         UndoSwapResult result = UndoSwap.Swap([TakeInTarget(listingSha)], "1-apply", Folder);
@@ -326,7 +326,7 @@ public sealed class UndoTakeInTreeTests : IDisposable
     public void APlaceTakenJustBeforeTheRenameIsNeverReplaced()
     {
         Dictionary<string, byte[]> files = BuildTheStagedFolder();
-        string listingSha = UndoTreeReading.Read(Staged).ListingSha!;
+        string listingSha = UndoTreeReading.Read(Staged, UndoListingRule.EveryItem).ListingSha!;
         var seams = new UndoSeams
         {
             EachRename = (from, onto) =>
@@ -352,7 +352,7 @@ public sealed class UndoTakeInTreeTests : IDisposable
     public void APlacedFolderThatCannotBeReadGoesBackAndCannotTell()
     {
         Dictionary<string, byte[]> files = BuildTheStagedFolder();
-        string listingSha = UndoTreeReading.Read(Staged).ListingSha!;
+        string listingSha = UndoTreeReading.Read(Staged, UndoListingRule.EveryItem).ListingSha!;
         var seams = new UndoSeams { CannotReadOnceTakenIn = path => true };
 
         UndoSwapResult result = UndoSwap.Swap([TakeInTarget(listingSha)], "1-apply", Folder, seams);

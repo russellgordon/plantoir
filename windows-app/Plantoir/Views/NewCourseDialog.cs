@@ -1536,10 +1536,16 @@ public sealed class NewCourseDialog : ContentDialog
         await _creator.CreateCourse(BuildConfiguration(code, name), workspacePath);
         if (_creator.PreparationProblem is { } preparationProblem)
         {
+            // A course refused at its landing (#899 Win-6) comes after the run:
+            // Close is made usable, with nothing created and no course selected.
+            if (_creator.Runner.StartedAt is not null) FinishProgress();
             ShowValidation(preparationProblem);
             return;
         }
-        CreatedCourseCode = code;
+        // The code it landed under: "ICS3U 2" when another window was
+        // making ICS3U (#899 night-5), never the field typed; null after a
+        // failed or stopped run, so no course is selected (#899 Win-6).
+        CreatedCourseCode = _creator.LandedCourseCode;
         FinishProgress();
     }
 
