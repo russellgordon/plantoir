@@ -198,6 +198,7 @@ internal static class WindowsActionsOnTheMacFixture
     /// </summary>
     private static void LayTheCopyCourses(string workingFolder)
     {
+        Directory.CreateDirectory(Path.Combine(workingFolder, "courses"));
         File.WriteAllText(Path.Combine(workingFolder, Workspace.MarkerLauncher), "");
         string source = Path.Combine(workingFolder, "courses", "ICS4U-2025");
         string destination = Path.Combine(workingFolder, "courses", "ICS4U");
