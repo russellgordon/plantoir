@@ -1523,7 +1523,7 @@ public static class CourseRestorer
     /// <c>course-management.json → backups.restoreWholeCourse.differentCourseCases</c>).
     /// A folder named the code is the course, as it always was. Otherwise (the
     /// single-folder fallback of <see cref="PayloadIn"/>) its settings'
-    /// <c>course_code</c> decides: a different course when that code is not
+    /// <c>course_code</c>, trimmed as the mac trims it, decides: a different course when that code is not
     /// empty, is not the code, and the code is not that code and a dash (a
     /// reference course's folder, ICS3U-2025). A backup made before a Rename
     /// Course is filed and restored under its old code, so it is never refused.
@@ -1531,9 +1531,10 @@ public static class CourseRestorer
     public static bool HoldsADifferentCourse(string folderName, string? settingsCode, string courseCode)
     {
         if (string.Equals(folderName, courseCode, StringComparison.Ordinal)) return false;
-        if (string.IsNullOrEmpty(settingsCode)) return false;
-        if (string.Equals(settingsCode, courseCode, StringComparison.Ordinal)) return false;
-        if (courseCode.StartsWith(settingsCode + "-", StringComparison.Ordinal)) return false;
+        string code = (settingsCode ?? "").Trim();
+        if (code.Length == 0) return false;
+        if (string.Equals(code, courseCode, StringComparison.Ordinal)) return false;
+        if (courseCode.StartsWith(code + "-", StringComparison.Ordinal)) return false;
         return true;
     }
 
