@@ -56,6 +56,17 @@ public static class WindowServers
         lock (s_gate) return s_entries.TryGetValue(pid, out var entry) ? entry : null;
     }
 
+    /// <summary>
+    /// The window server with this process id now answers, so it has taken
+    /// its course's assist lease (it does so at start-up, before it answers):
+    /// raises <see cref="Models.CourseActivity.AssistChanged"/> (#1076). A
+    /// process that is not one of this app's window servers raises nothing.
+    /// </summary>
+    public static void Answering(int pid)
+    {
+        if (Find(pid) is not null) Models.CourseActivity.WindowServerHoldChanged();
+    }
+
     /// <summary>For tests: forget every registration.</summary>
     internal static void Reset()
     {
@@ -69,15 +80,19 @@ public static class WindowServers
 
         public void Dispose()
         {
+            bool forgotten = false;
             lock (s_gate)
             {
                 if (_entry is null) return;
+                forgotten = true;
                 // Only if it is still THIS registration: a recycled id may have
                 // been registered again since.
                 if (s_entries.TryGetValue(_entry.Pid, out var now) && ReferenceEquals(now, _entry))
                     s_entries.Remove(_entry.Pid);
                 _entry = null;
             }
+            // Outside the gate, once the server has exited and its lease with it (#1076).
+            if (forgotten) Models.CourseActivity.WindowServerHoldChanged();
         }
     }
 }

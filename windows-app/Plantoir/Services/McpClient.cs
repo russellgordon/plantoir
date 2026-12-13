@@ -139,7 +139,9 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
                 ["capabilities"] = new JsonObject(),
                 ["clientInfo"] = new JsonObject { ["name"] = "plantoir", ["version"] = "1.0" },
             }, cancellation);
+            // Once it answers it has taken its lease (#1076): an open menu reads again.
             await client.Notify("notifications/initialized");
+            Plantoir.Core.Assist.WindowServers.Answering(server.Id);
             return client;
         }
         catch
