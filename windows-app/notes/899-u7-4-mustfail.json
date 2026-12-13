@@ -86,5 +86,27 @@
   ],
   "mustFail": "testRestoreIsOneStepHeldByItsArchive",
   "why": "heldBy dropped from the restore's createTree"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "        if (try? CourseConfiguration(contentsOf: payload.appendingPathComponent(\"course_config.json\"))) == nil {\n            throw Problem.backupSettingsUnreadable(item.courseCode)",
+  "replace": "        if (try? CourseConfiguration(contentsOf: payload.appendingPathComponent(\"course_config.json\"))) == nil && false {\n            throw Problem.backupSettingsUnreadable(item.courseCode)",
+  "classes": [
+   "WholeCourseRestoreDoorTests"
+  ],
+  "mustFail": "testAnArchivedCourseWhoseSettingsCannotBeReadKeepsTheArchivesWords",
+  "why": "an archived course whose settings cannot be read restored without the archive's words"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
+  "find": "        if step.mode != .live {\n            try? FileManager.default.removeItem(at: leftOutZip)",
+  "replace": "        if step.mode != .live && false {\n            try? FileManager.default.removeItem(at: leftOutZip)",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": "testWhatIsHeldGoesAtOnceWhileUndoIsNotLive",
+  "why": "left-out zip kept in the held place while Undo is not live"
  }
 ]

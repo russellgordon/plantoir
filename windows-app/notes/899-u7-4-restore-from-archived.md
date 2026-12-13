@@ -64,3 +64,6 @@ None.
 6. Switch off (shadow keeps today's deletion), nothing offered, no interim state, no link code, no teacher-visible change. Yes.
 7. No contract row new or changed. Yes.
 8. Set aside filled. Yes.
+
+- Fix (16:26 to 16:32): `WholeCourseRestoreDoorTests.testAnArchivedCourseWhoseSettingsCannotBeReadKeepsTheArchivesWords` failed because u7-4 dropped `WholeCourseRestore`'s `checkPayload` (unreadable `course_config.json`) and `RestoreSwap`'s different-course check from Restore from Archived; both now run on the one staged copy before the step, so Archived says its own sentence again. Test unchanged. Sweep items: contract prose for `heldBy.zip` and Redo reading at the move's `from` (`file-formats.json` removeTree, `shared-rules.json` heldByCasesHow; the case row still waits for the trace seam, so no Windows ledger row), `ScheduledDeployCleanup.swift`'s three cancel-first comments reworded, and u7-3's left-out zip now deleted after the step while Undo is not live (`leaveNoLeftOutZipWithoutAList`, test 12b, scan count 9).
+- 26 classes (restore, archive, courses list, Undo, contract readers) 408 of 408 after the scan count; must-fail rows 9 and 10 added, not run.

@@ -396,6 +396,10 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
         let inTheTrash: URL = trash.appendingPathComponent(archive.lastPathComponent)
         try FileManager.default.moveItem(at: archive, to: inTheTrash)
+        // The menu's check greys it for the zip being gone, never only
+        // because the unzip then fails.
+        let workingRoot: URL = root
+        XCTAssertEqual(UndoHeldByZip.answer(in: journal(), direction: .backward, resolveRoot: { _ in workingRoot }), .zipGone)
         XCTAssertEqual(undo(), .notAvailable)
         XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.path), "nothing written")
         try FileManager.default.moveItem(at: inTheTrash, to: archive)
@@ -585,6 +589,20 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertEqual(archives().count, 1, "the archive stays in Archived")
     }
 
+    /// (12b) While Undo is not live no list will release what was held, so
+    /// the left-out zip goes at once, as Restore from Archived's held
+    /// archive does (sweep of integration-20, item 4). Remove Section calls
+    /// the same seam.
+    func testWhatIsHeldGoesAtOnceWhileUndoIsNotLive() async throws {
+        JournaledStep.modeOverride = .shadow
+        let course: Course = try makeCourse()
+        try giveTheCourseWhatArchivesLeaveOut()
+        let result: ScheduledDeployCleanup.RemovalResult = await removeCourse(course)
+        XCTAssertTrue(result.didRemove, result.problem ?? "")
+        XCTAssertEqual(zipsInTheHeldPlace(), [], "nothing held without a list (course)")
+        XCTAssertEqual(archives().count, 1, "the archive stays in Archived")
+    }
+
     // MARK: - Tests: the held zip refused, failed or under way (review of the Round 14 fix)
 
     /// Everything in the hidden held place, zips and anything else.
@@ -629,6 +647,17 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertEqual(result.problem, ScheduledDeployCleanup.couldNotTurnItOff(courseCode: "ICS3U", sections: [1]))
         XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent(".git/HEAD").path), "nothing removed")
         XCTAssertEqual(everythingInTheHeldPlace(), [], "nothing held for a refused removal")
+
+        // Refused before the step reaches the list (the list cannot be
+        // written): no step, so no prune lets go of the held zip; the
+        // removal itself must.
+        try? FileManager.default.removeItem(at: listFolder)
+        try Data("not a folder\n".utf8).write(to: listFolder)
+        let refusedBeforeTheList: ScheduledDeployCleanup.RemovalResult = await removeCourse(course)
+        try FileManager.default.removeItem(at: listFolder)
+        XCTAssertFalse(refusedBeforeTheList.didRemove)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent(".git/HEAD").path), "nothing removed")
+        XCTAssertEqual(everythingInTheHeldPlace(), [], "nothing held for a removal refused before the list")
     }
 
     /// (16) Killed just after the step began: recovery at the next launch

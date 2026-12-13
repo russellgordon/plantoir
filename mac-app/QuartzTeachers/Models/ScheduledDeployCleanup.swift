@@ -27,14 +27,13 @@ import Foundation
 /// schedule on the machine running the suite. So the runner is injected here
 /// and the archiver stays as it is.
 ///
-/// **The order is CANCEL FIRST, then remove**, which is the opposite of the
-/// rename's. A rename that cancelled before a failed move would silently drop a
-/// deploy for a course still sitting there under its old name; a REMOVAL that
-/// archives before a failed cancel leaves the very thing this exists to
-/// prevent — a course that is gone with a live alarm still addressed to it. So
-/// a cancel that fails stops the removal, and the teacher is told plainly.
-/// If the removal then fails, the deploy stays cancelled and the sentence says
-/// so.
+/// **The order is read first, archive, then ONE step** (#899 u7-3;
+/// `contracts/shared-rules.json` → `scheduledDeployCancellation.order`): the
+/// scheduled deploys are read, the course or section is archived, and then
+/// the folder's removal and the deploys' cancellation are made as one Undo
+/// step, all or none. A removal that fails leaves the deploy set, so a course
+/// still there never loses its alarm, and a course that is gone never keeps
+/// one.
 ///
 /// **Everything here is scoped to ONE working folder** by the plist's
 /// `WorkingDirectory` — see `ScheduledDeploy.agents(inWorkingFolder:)` for what
@@ -274,7 +273,7 @@ enum ScheduledDeployCleanup {
         return Outcome(stopped: stopped, unstopped: unstopped)
     }
 
-    /// Removes a whole course: its scheduled deploys first, then the folder.
+    /// Removes a whole course: its scheduled deploys and the folder in one step.
     ///
     /// The ONE function per removal kind that the sidebar calls, so a later
     /// piece adding a step to a removal — unlocking a reference course, say —
@@ -416,7 +415,7 @@ enum ScheduledDeployCleanup {
         )
     }
 
-    /// Removes one section: its scheduled deploy first, then the folder.
+    /// Removes one section: its scheduled deploy and the folder in one step.
     static func removeSection(
         _ sectionNumber: Int,
         from course: Course,
