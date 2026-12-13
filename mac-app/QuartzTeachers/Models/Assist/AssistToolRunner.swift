@@ -3206,6 +3206,19 @@ final class AssistToolRunner {
         // The conversation's way back, if it had none yet: the Restore banner
         // offers the copy from before this conversation changed anything.
         rememberConversationBackup(backupURL, forCourse: course.code)
+
+        // From here a quit waits for this run to finish, exactly as it waits
+        // for the sheet's Go (#912 eve-b; morning round 17 Q4, "Yes, Quit
+        // waits"; pm-7 built it for Go): this run does not go through
+        // `StartOfYearPreparation.carryOut`, so it registers itself. Nothing
+        // is asked, and killed part way it would leave pages in draft. While
+        // the copy was still being saved the quit asked about the copy
+        // instead (Cancel / Quit Anyway), as it does during Go's copy.
+        // Ended on every way out.
+        CourseActivity.beginStartOfYearRun()
+        defer {
+            CourseActivity.endStartOfYearRun()
+        }
         await whenTheStartOfYearCopyIsSaved()
 
         // The copy can take a minute, and the teacher can edit in Obsidian
