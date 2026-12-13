@@ -767,9 +767,9 @@ internal static class NamedGapLedger
              // U4c-9: a reference course made in the New Course wizard, one
              // course step holding the shelf's arrival and the take-in.
              "newCourseForReference",
-             // U4c-7: New Course and Install Example Course, each one course
-             // step holding the take-in.
-             "newCourse", "installExampleCourse",
+             // U4c-7: Install Example Course, one course step holding the
+             // take-in (New Course records its step since Win-6).
+             "installExampleCourse",
              // U4c-10: Keep a Copy for Reference, one course step holding the
              // shelf's arrival and the take-in.
              "keepACopyForReference",
@@ -829,15 +829,15 @@ internal static class NamedGapLedger
         // passes with a file, --report-preflight-changes <file>; preview.ps1
         // does not take it.
         Owed(PreviewLauncherFlags, 899, V200, Reason899U4d, "--report-preflight-changes"),
-        // Every trace of a step this replay does not make yet: New Course and
-        // Install Example Course (action-163 to action-174), the shelf's five
+        // Every trace of a step this replay does not make yet: Install
+        // Example Course (action-169 to action-174; New Course's, action-163
+        // to action-168, are replayed since Win-6), the shelf's five
         // group changes (action-175 to action-204), the wizard's reference
         // course (action-205 to action-210) and Keep a Copy for Reference
         // (action-211 to action-216) and Import for Reference's two courses
         // (action-217 to action-228, U4c-11); positional, re-checked after
         // each make_undo_traces.py (U4c-10).
         Owed(UndoActionTraces, 899, V200, Reason899U4c,
-             "action-163", "action-164", "action-165", "action-166", "action-167", "action-168",
              "action-169", "action-170", "action-171", "action-172", "action-173", "action-174",
              "action-175", "action-176", "action-177", "action-178", "action-179", "action-180",
              "action-181", "action-182", "action-183", "action-184", "action-185", "action-186",
@@ -883,22 +883,15 @@ internal static class NamedGapLedger
         Owed(RestoreWholeCourseWording, 1069, V200, Reason873R5wNoAssistantSafetyCopy,
              "safetyCopyBlockedByAnOpenFileAssistant"),
 
-        // #899 U4c-5 (2026-12-11): a course's own folder leaves out its built site.
+        // #899 U4d-6 (2026-12-12): Rename Course's under-way sentences.
         Owed(UndoWordingHeldHere, 899, V200, Reason899RenameCourseUnderWay,
              "renameCourseUnderWay", "renameCourseUnderWayMenuReason", "renameCourseUnderWaySidebarRow"),
-        Owed(UndoListingCases, 899, V200, Reason899U4c,
-             "a course's own folder (courses/<name>): .merged_output at its top is never listed",
-             "the same name deeper down in a course's own folder is listed",
-             "a tree that is not a course's own folder lists .merged_output at its top",
-             "a course's own folder whose only difference from its recorded listing is a .merged_output: unchanged"),
 
         // #899 U4d-5b3 (2026-12-12): a course's own folder leaves out the links checklist a build writes.
-        // The last two list as Windows lists today, but carry place, which this replay does not check yet.
+        // The replay reads place since #899 W-U4c-5; these two still list the checklist this reader does not leave out yet.
         Owed(UndoListingCases, 899, V200, Reason899U4d,
              "a course's own folder: the links checklist a build writes in .publish_state at its top is never listed",
-             "a course's own folder: the answered links checklist beside it is listed, with its folder",
-             "a links checklist in a .publish_state deeper down in a course's own folder is listed",
-             "a tree that is not a course's own folder lists a links checklist in its .publish_state"),
+             "a course's own folder: the answered links checklist beside it is listed, with its folder"),
 
         // #899 U5a (2026-12-12): a file moved to the Trash as one op; Windows reads the kind at W9.
         Owed(UndoTrashCases, 899, V200, Reason899U5,

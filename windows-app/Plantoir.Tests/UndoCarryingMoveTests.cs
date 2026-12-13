@@ -79,17 +79,17 @@ public sealed class UndoCarryingMoveTests
         scribe.WritePage("A", from + "/a.md", Encoding.UTF8.GetBytes("A\n"));
         scribe.WritePage("A", from + "/sub/b.md", Encoding.UTF8.GetBytes("B\n"));
         UndoTreeListing listing = MediaListing();
-        Assert.Equal(listing.Sha, UndoTreeReading.Read(scribe.FullPath("A", from)).ListingSha);
+        Assert.Equal(listing.Sha, UndoTreeReading.Read(scribe.FullPath("A", from), UndoListingRule.EveryItem).ListingSha);
         var op = new JsonObject { ["kind"] = "move", ["from"] = from, ["to"] = to, ["listingSha"] = listing.Sha };
 
         UndoOutcome made = scribe.Door().Perform(scribe.OpsDraft("A", new JsonArray(op), []));
 
         Assert.Equal(UndoOutcomeKind.Applied, made.Kind);
         Assert.False(scribe.BlobIsThere(listing.Sha));
-        Assert.Equal(listing.Sha, UndoTreeReading.Read(scribe.FullPath("A", to)).ListingSha);
+        Assert.Equal(listing.Sha, UndoTreeReading.Read(scribe.FullPath("A", to), UndoListingRule.EveryItem).ListingSha);
         Assert.Equal("undone", scribe.Undo().Name);
-        Assert.Equal(listing.Sha, UndoTreeReading.Read(scribe.FullPath("A", from)).ListingSha);
-        Assert.IsType<UndoTreeReading.Absent>(UndoTreeReading.Read(scribe.FullPath("A", to)));
+        Assert.Equal(listing.Sha, UndoTreeReading.Read(scribe.FullPath("A", from), UndoListingRule.EveryItem).ListingSha);
+        Assert.IsType<UndoTreeReading.Absent>(UndoTreeReading.Read(scribe.FullPath("A", to), UndoListingRule.EveryItem));
     }
 
     // ---- Readability (opKinds.wholeOps' one exception) --------------------------------
@@ -158,7 +158,7 @@ public sealed class UndoCarryingMoveTests
         var scribe = new UndoScribe();
         scribe.WritePage("A", From + "/a.md", OldA);
         scribe.WritePage("A", From + "/b.md", Encoding.UTF8.GetBytes("B\n"));
-        listing = ((UndoTreeReading.Tree)UndoTreeReading.Read(scribe.FullPath("A", From))).Listing;
+        listing = ((UndoTreeReading.Tree)UndoTreeReading.Read(scribe.FullPath("A", From), UndoListingRule.EveryItem)).Listing;
         return scribe;
     }
 
@@ -364,7 +364,7 @@ public sealed class UndoCarryingMoveTests
         Assert.Equal(OldA, scribe.Page("A", From + "/a.md"));
         Assert.False(Directory.Exists(scribe.FullPath("A", To)));
         Assert.False(Directory.Exists(scribe.FullPath("A", From + "/sub")));
-        Assert.Equal(listing.Sha, UndoTreeReading.Read(scribe.FullPath("A", From)).ListingSha);
+        Assert.Equal(listing.Sha, UndoTreeReading.Read(scribe.FullPath("A", From), UndoListingRule.EveryItem).ListingSha);
         Assert.Empty(scribe.StagedLeftovers("A"));
     }
 

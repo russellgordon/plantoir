@@ -606,7 +606,8 @@ internal static class UndoSwap
             }
             case UndoSwapChange.MakeTree:
             {
-                switch (UndoTreeReading.Read(target.FullPath))
+                // Only "is anything here": every item.
+                switch (UndoTreeReading.Read(target.FullPath, UndoListingRule.EveryItem))
                 {
                     case UndoTreeReading.CannotRead: return new UndoRefusal(UndoRefusalKind.CannotTellNow, target.RelativePath);
                     case UndoTreeReading.Absent: break;
@@ -625,8 +626,10 @@ internal static class UndoSwap
                 // nothing there, then ONE rename that never replaces, then the
                 // listing read ONCE where it now is, where nobody else writes
                 // into it. A folder whose listing differs, or that cannot be
-                // read there, goes back to its staged name as it is.
-                switch (UndoTreeReading.Read(target.FullPath))
+                // read there, goes back to its staged name as it is. The
+                // first read only asks "is anything here" (every item); the
+                // placed folder is read by the op's rule (#899 W-U4c-5).
+                switch (UndoTreeReading.Read(target.FullPath, UndoListingRule.EveryItem))
                 {
                     case UndoTreeReading.CannotRead: return new UndoRefusal(UndoRefusalKind.CannotTellNow, target.RelativePath);
                     case UndoTreeReading.Absent: break;
@@ -634,7 +637,7 @@ internal static class UndoSwap
                 }
                 int renamed = RenameWithRetries(takeIn.FromFull, target.FullPath, replace: false, seams);
                 if (renamed != 0) return new UndoRefusal(Classify(renamed, takeIn.FromFull), target.RelativePath);
-                UndoTreeReading placed = UndoTreeReading.Read(target.FullPath, cannotRead: seams?.CannotReadOnceTakenIn);
+                UndoTreeReading placed = UndoTreeReading.Read(target.FullPath, UndoListingRules.ForPlace(target.RelativePath), cannotRead: seams?.CannotReadOnceTakenIn);
                 if (placed is not UndoTreeReading.CannotRead && placed.ListingSha == takeIn.ListingSha) return null;
                 bool wentBack = RenameWithRetries(target.FullPath, takeIn.FromFull, replace: false, seams) == 0;
                 if (!wentBack || placed is UndoTreeReading.CannotRead) return new UndoRefusal(UndoRefusalKind.CannotTellNow, target.RelativePath);
@@ -654,6 +657,8 @@ internal static class UndoSwap
                 // the take-out is never refused for good because of it (the
                 // mac's U3c, first review, LOW 3; W4c review 1, LOW 1). Every
                 // name taken is could not write, as the mac's freeKeptName.
+                // Read by the op's rule (#899 W-U4c-5): a course's built site goes aside with it, unlisted.
+                UndoListingRule takenOutBy = UndoListingRules.ForPlace(target.RelativePath);
                 string? aside = null;
                 int failure = 0;
                 bool everyNameTaken = true;
@@ -668,11 +673,11 @@ internal static class UndoSwap
                 if (aside is null)
                 {
                     if (everyNameTaken) return new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath) { EveryKeptNameTaken = true };
-                    return UndoTreeReading.Read(target.FullPath).ListingSha == take.ListingSha
+                    return UndoTreeReading.Read(target.FullPath, takenOutBy).ListingSha == take.ListingSha
                         ? new UndoRefusal(UndoRefusalKind.FileIsInUse, target.RelativePath)
                         : new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
                 }
-                if (UndoTreeReading.Read(aside).ListingSha != take.ListingSha)
+                if (UndoTreeReading.Read(aside, takenOutBy).ListingSha != take.ListingSha)
                 {
                     // Put back as it is: a change since. If its place was taken
                     // in that instant it stays aside, hidden and whole, never
@@ -1373,7 +1378,7 @@ internal static class UndoSwap
     /// <param name="keepingCopiesHolding">The hashes of kept originals' bytes the list would not take just now: a kept original
     /// holding one stays even when its page holds the same (the second review of U3c, MEDIUM).</param>
     internal static bool TidyLeftovers(long seq, IEnumerable<string> relativePaths, string root,
-                                       IReadOnlyDictionary<string, string>? asideListings = null, Action<UndoAsideFolder>? onAside = null,
+                                       IReadOnlyDictionary<string, UndoAsideListing>? asideListings = null, Action<UndoAsideFolder>? onAside = null,
                                        bool keepingOnlyCopies = false, Func<string, string, bool>? unlessTheListHolds = null,
                                        IReadOnlySet<string>? keepingCopiesHolding = null)
     {
@@ -1452,13 +1457,13 @@ internal static class UndoSwap
 
     /// <summary>A teacher's folder a stopped swap set aside: renamed back into its place when that is free, else to the first free visible name beside it. True when it went.</summary>
     private static bool PutBackOrKeepVisibly(string aside, string hiddenName, string folder,
-                                             IReadOnlyDictionary<string, string>? asideListings, Action<UndoAsideFolder>? onAside)
+                                             IReadOnlyDictionary<string, UndoAsideListing>? asideListings, Action<UndoAsideFolder>? onAside)
     {
         if (PlaceOfStagedName(hiddenName) is not { } placeName) return false;
         string place = Path.Combine(folder, placeName);
-        string? recorded = null;
-        asideListings?.TryGetValue(Path.GetFullPath(place), out recorded);
-        bool matched = recorded is not null && UndoTreeReading.Read(aside).ListingSha == recorded;
+        UndoAsideListing? recorded = null;
+        if (asideListings is not null && asideListings.TryGetValue(Path.GetFullPath(place), out UndoAsideListing found)) recorded = found;
+        bool matched = recorded is { } listing && UndoTreeReading.Read(aside, listing.Rule).ListingSha == listing.ListingSha;
         UndoLinks.What there = UndoLinks.Look(place);
         if (there == UndoLinks.What.CannotLook) return false;   // not known to be free or taken: a later try
         if (there == UndoLinks.What.Nothing)
@@ -1791,6 +1796,9 @@ internal sealed class UndoStagedFile
 /// name beside its place because something else holds that place. Whether
 /// its listing was the one the step recorded (<see cref="Matched"/>).
 /// </summary>
+/// <summary>The listing a tree op recorded for its folder, and the rule it was read by (#899 W-U4c-5): recovery reads a folder set aside by the same rule.</summary>
+internal readonly record struct UndoAsideListing(string ListingSha, UndoListingRule Rule);
+
 internal sealed record UndoAsideFolder(string Place, string HiddenName, string FoundAt, string? KeptAs, bool Matched)
 {
     internal bool PutBack => KeptAs is null;

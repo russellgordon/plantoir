@@ -129,7 +129,7 @@ public sealed class UndoLockedTreeTests : IDisposable
 
     /// <summary>A take-out of the folder at its place, as an Undo of its <c>createTree</c> makes it.</summary>
     private UndoSwapTarget TakeOutTarget() =>
-        new(Place, PlacePath, null, null) { Change = new UndoSwapChange.TakeTree(UndoTreeReading.Read(Place).ListingSha!) };
+        new(Place, PlacePath, null, null) { Change = new UndoSwapChange.TakeTree(UndoTreeReading.Read(Place, UndoListingRule.EveryItem).ListingSha!) };
 
     // ---- Taken out whole ---------------------------------------------------------------
 

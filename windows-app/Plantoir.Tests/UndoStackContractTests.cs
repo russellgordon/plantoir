@@ -561,7 +561,7 @@ public sealed class UndoStackContractTests
                     return;
                 case "removeTheFolder":
                 {
-                    if (UndoTreeReading.Read(_scribe.FullPath("A", UndoKindsForTheCases.ExtraFolder), keepingContents: true) is not UndoTreeReading.Tree tree)
+                    if (UndoTreeReading.Read(_scribe.FullPath("A", UndoKindsForTheCases.ExtraFolder), UndoListingRule.EveryItem, keepingContents: true) is not UndoTreeReading.Tree tree)
                     {
                         Last = "noFolderToRemove";
                         return;
@@ -669,7 +669,7 @@ public sealed class UndoStackContractTests
                         _scribe.WritePage("A", CaseOnlyOld + "/a.md", "Intro.\nLine one: old.\nEnd.\n"u8.ToArray());
                         _scribe.WritePage("A", CaseOnlyOld + "/b.md", "B\n"u8.ToArray());
                     }
-                    string listingSha = UndoTreeReading.Read(_scribe.FullPath("A", CaseOnlyOld)).ListingSha!;
+                    string listingSha = UndoTreeReading.Read(_scribe.FullPath("A", CaseOnlyOld), UndoListingRule.EveryItem).ListingSha!;
                     var move = new JsonObject { ["kind"] = "move", ["from"] = CaseOnlyOld, ["to"] = MediaFolder, ["listingSha"] = listingSha };
                     Ops(new JsonArray(move, EditInside(MediaFolder + "/a.md")), []);
                     return;

@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using Plantoir.Core.Models;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Scripting;
 
@@ -19,6 +20,12 @@ public sealed class NewCourseCreator
     public string? PreparationProblem { get; private set; }
     public string? InstalledExampleCode { get; private set; }
 
+    /// <summary>The code the course was made under, read by the wizard after the run.</summary>
+    public string CourseCode => _courseCode;
+
+    /// <summary>The code the course landed under, or null when no course landed (a failed, stopped or refused run): the course the wizard selects (#899 Win-6 review LOW).</summary>
+    public string? LandedCourseCode { get; private set; }
+
     private string _courseCode = "";
     private long _respondedVersion = -1;
     private int _responsesSent;
@@ -30,11 +37,38 @@ public sealed class NewCourseCreator
     /// </summary>
     public string? SkeletonsRoot { get; init; }
 
+    /// <summary>The Undo list the course's step is made on: this process's by default, a test's own in a test (#899 Win-6).</summary>
+    internal UndoForThisProcess? Undo { get; init; }
+
+    /// <summary>A test's door over <see cref="Undo"/>; the list's own by default.</summary>
+    internal UndoDoor? UndoDoorOfATest { get; init; }
+
     public NewCourseCreator(ScriptRunner runner) => Runner = runner;
+
+    /// <summary>
+    /// Takes the finished course in at <c>courses/&lt;courseCode&gt;</c> as ONE
+    /// step through the door (#899 Win-6; the mac's <c>NewCourseCreator.land</c>):
+    /// one <c>createTree</c> by Win-1's take-in, made by the wizard, holding
+    /// the whole course, with no section. Forward it is one rename that never
+    /// replaces anything, so a course of that code made meanwhile refuses it.
+    /// Throws, having taken nothing in, when the door refuses; the staged
+    /// folder is then still the caller's.
+    /// </summary>
+    internal static void Land(string stagedFull, string courseCode, string coursesDirectory, string action,
+        UndoForThisProcess? undo = null, UndoDoor? door = null)
+    {
+        string place = Path.Combine(coursesDirectory, courseCode);
+        string workingFolder = Path.GetDirectoryName(Path.GetFullPath(coursesDirectory))!;
+        var step = new UndoActionStep(new UndoStepMaker("wizard", action), workingFolder, courseCode, null,
+            holds: "course", undo: undo, door: door);
+        step.TakeInTree(stagedFull, place);
+        step.Make();
+    }
 
     public async Task CreateCourse(JObject configuration, string workspacePath)
     {
         PreparationProblem = null;
+        LandedCourseCode = null;
         if (configuration["course_code"]?.ToString() is not { Length: > 0 } storedCode)
         {
             PreparationProblem = "The course needs a code.";
@@ -61,12 +95,62 @@ public sealed class NewCourseCreator
             return;
         }
 
+        // An existing folder at the plain name is refused BEFORE anything is
+        // claimed, with the wizard's own sentence: that is last year's course,
+        // not another window making this one.
+        string coursesDirectory = Workspace.CoursesDirectory(workspacePath);
+        string plainFolder = Path.Combine(coursesDirectory, _courseCode);
+        if (Directory.Exists(plainFolder) || File.Exists(plainFolder))
+        {
+            PreparationProblem = CourseCodeValidator.AlreadyExists(_courseCode);
+            return;
+        }
+
+        // Claimed before anything is written (#899 night-5, the mac's
+        // prepareTheStagedCourse): when another window or another copy of
+        // Plantoir is making ICS3U, this one is made as "ICS3U 2", the
+        // Finder's way. Folder AND code both become that name (Russell,
+        // Round 3), and nothing is shown for it.
+        var (claim, claimedName) = ReferenceStaging.ClaimTheNextFreeName(coursesDirectory, _courseCode);
+        if (claim.Outcome != ReferenceStaging.Outcome.Claimed)
+        {
+            PreparationProblem = claim.Reason;
+            return;
+        }
         try
         {
-            string courseDir = Path.Combine(Workspace.CoursesDirectory(workspacePath), _courseCode);
-            Directory.CreateDirectory(courseDir);
+            await MakeTheClaimedCourse(configuration, workspacePath, coursesDirectory, claimedName);
+        }
+        finally
+        {
+            // The staged folder is taken away whenever the course did not land
+            // (a landed course's staged name is already gone), and the claim
+            // is given back last, on every path: landed, failed or refused.
+            ReferenceStaging.Remove(Path.Combine(coursesDirectory, ReferenceStaging.StagingName(claimedName)));
+            ReferenceStaging.GiveBack(coursesDirectory, claimedName);
+        }
+    }
+
+    private async Task MakeTheClaimedCourse(JObject configuration, string workspacePath,
+        string coursesDirectory, string claimedName)
+    {
+        string typedCode = _courseCode;
+        // The course code is the claimed name too, written before setup reads it.
+        if (claimedName != _courseCode)
+        {
+            configuration = (JObject)configuration.DeepClone();
+            configuration["course_code"] = claimedName;
+            _courseCode = claimedName;
+        }
+
+        // Built in the claimed staged folder (#899 Win-6): nothing is written
+        // under courses/<CODE> until the finished course is taken in whole.
+        string staged = Path.Combine(coursesDirectory, ReferenceStaging.StagingName(claimedName));
+        try
+        {
+            Directory.CreateDirectory(staged);
             CourseConfiguration.FromDictionary(configuration)
-                .Write(Path.Combine(courseDir, "course_config.json"));
+                .Write(Path.Combine(staged, "course_config.json"));
         }
         catch (Exception error)
         {
@@ -74,31 +158,56 @@ public sealed class NewCourseCreator
             return;
         }
 
-        // One line per creation, written BEFORE the launcher starts, so a
-        // creation that fails part-way still says what was asked for — read
-        // from the configuration just written, never from the interface.
+        // Read from the configuration just written, never from the interface;
+        // written only once the course has landed. Setup finds the ready-made
+        // pages and the curriculum pages by the exact code, so a course that
+        // landed as "ICS3U 2" got neither and its line never says it did (the
+        // mac's f0c883264, Win-5 review LOW 1); the skeleton is found by the
+        // code's first three letters, so that part stays.
+        bool landsUnderTheTypedCode = _courseCode == typedCode;
         var written = CourseConfiguration.FromDictionary(configuration);
-        ActivityTrail.Note(ActivityTrail.Event.CourseCreated, written.Naming.IsNumbered
+        string line = written.Naming.IsNumbered
             // A club (#274) says so, with its page word and class folder — the
-            // two things "my club's pages are not being seen" needs. Read from
-            // what was just written, never from the interface.
+            // two things "my club's pages are not being seen" needs.
             ? ClubLine(_courseCode, written.Naming, written.ClassFolder)
             : StartingContentLine(
             _courseCode,
-            takesExampleContent: configuration["prepopulate_example_content"]?.Type == JTokenType.Boolean
+            takesExampleContent: landsUnderTheTypedCode
+                                 && configuration["prepopulate_example_content"]?.Type == JTokenType.Boolean
                                  && configuration["prepopulate_example_content"]!.Value<bool>(),
             usesSkeleton: configuration["use_skeleton"]?.Type == JTokenType.Boolean
                           && configuration["use_skeleton"]!.Value<bool>(),
             skeletonSubject: SkeletonsRoot is null ? null : SkeletonSubject(SkeletonsRoot, _courseCode),
-            withCurriculumPages: configuration["include_curriculum_pages"]?.Type == JTokenType.Boolean
-                                 && configuration["include_curriculum_pages"]!.Value<bool>()));
+            withCurriculumPages: landsUnderTheTypedCode
+                                 && configuration["include_curriculum_pages"]?.Type == JTokenType.Boolean
+                                 && configuration["include_curriculum_pages"]!.Value<bool>());
 
         _respondedVersion = -1;
         _responsesSent = 0;
         IsCreating = true;
         Runner.Milestones = TaskMilestones.CourseCreation;
-        Runner.Run("setup.ps1", Array.Empty<string>(), workspacePath);
+        Runner.Run("setup.ps1", new[] { "--", "--staging-folder", ReferenceStaging.StagingName(claimedName) }, workspacePath);
         await PumpAnswers();
+        await Runner.WaitUntilFinished();
+        bool stopped = Runner.WasStoppedByUser || Runner.WasCancelled;
+        if (Runner.LastRunSucceeded && !stopped)
+        {
+            try
+            {
+                Land(staged, _courseCode, coursesDirectory, "newCourse", Undo, UndoDoorOfATest);
+                LandedCourseCode = _courseCode;
+                ActivityTrail.Note(ActivityTrail.Event.CourseCreated, line);
+            }
+            catch (Exception error)
+            {
+                // Refused or not made: the staged folder is still ours, and the
+                // caller's finally takes it away.
+                string place = Path.Combine(coursesDirectory, _courseCode);
+                PreparationProblem = Directory.Exists(place) || File.Exists(place)
+                    ? CourseCodeValidator.AlreadyExists(_courseCode)
+                    : error.Message;
+            }
+        }
         IsCreating = false;
     }
 

@@ -357,7 +357,9 @@ internal sealed class UndoActionStep
     internal void TakeInTree(string stagedFull, string fullPath)
     {
         string staged = Path.GetFullPath(stagedFull);
-        if (UndoTreeReading.Read(staged) is not UndoTreeReading.Tree tree)
+        // The rule is the place's, the op's path (#899 W-U4c-5), never the staged name's.
+        UndoListingRule rule = RelativeOf(Path.GetFullPath(fullPath)) is { } place ? UndoListingRules.ForPlace(place) : UndoListingRule.EveryItem;
+        if (UndoTreeReading.Read(staged, rule) is not UndoTreeReading.Tree tree)
         {
             var refusal = new UndoRefusal(UndoRefusalKind.CannotTellNow, Path.GetFileName(staged));
             throw new UndoStepRefusedException(refusal, Reason(refusal));
@@ -402,7 +404,7 @@ internal sealed class UndoActionStep
         string from = Path.GetFullPath(fromFull);
         string to = Path.GetFullPath(toFull);
         if (UndoLinks.Look(from) is UndoLinks.What.Link or UndoLinks.What.CannotLook
-            || UndoTreeReading.Read(from).ListingSha is not { } listingSha)
+            || UndoTreeReading.Read(from, UndoListingRule.EveryItem).ListingSha is not { } listingSha)
         {
             var refusal = new UndoRefusal(UndoRefusalKind.CannotTellNow, RelativeOf(from) ?? from);
             throw new UndoStepRefusedException(refusal, Reason(refusal));

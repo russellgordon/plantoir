@@ -134,8 +134,8 @@ internal static class W6Runs
         string Of(bool before, bool after) => before ? "before" : after ? "after" : "NEITHER";
         byte[]? Read(string relative) => File.Exists(Full(run, relative)) ? File.ReadAllBytes(Full(run, relative)) : null;
         bool Same(byte[]? a, byte[] b) => a is not null && a.AsSpan().SequenceEqual(b);
-        string? removed = UndoTreeReading.Read(Full(run, Removed)).ListingSha;
-        string? made = UndoTreeReading.Read(Full(run, Made)).ListingSha;
+        string? removed = UndoTreeReading.Read(Full(run, Removed), UndoListingRule.EveryItem).ListingSha;
+        string? made = UndoTreeReading.Read(Full(run, Made), UndoListingRule.EveryItem).ListingSha;
         UndoExternalReading preference = places.Read(Preference);
         return new Dictionary<string, string>(StringComparer.Ordinal)
         {

@@ -127,7 +127,7 @@ public sealed class UndoShadowClosedStepTidyTests
         scribe.WritePage("A", First, Old(First));
         foreach ((string path, string text) in UndoKindsForTheCases.ExtraFiles)
             scribe.WritePage("A", UndoKindsForTheCases.ExtraFolder + "/" + path, System.Text.Encoding.UTF8.GetBytes(text));
-        var tree = (UndoTreeReading.Tree)UndoTreeReading.Read(scribe.FullPath("A", UndoKindsForTheCases.ExtraFolder), keepingContents: true);
+        var tree = (UndoTreeReading.Tree)UndoTreeReading.Read(scribe.FullPath("A", UndoKindsForTheCases.ExtraFolder), UndoListingRule.EveryItem, keepingContents: true);
         (JsonObject treeOp, List<byte[]> treeBlobs) = UndoKindsForTheCases.Tree("removeTree", UndoKindsForTheCases.ExtraFolder, tree.Listing, tree.Contents.Values);
         foreach (byte[] blob in treeBlobs) scribe.PutBlob(blob);
         long seq = scribe.Fold().NextSeq;
