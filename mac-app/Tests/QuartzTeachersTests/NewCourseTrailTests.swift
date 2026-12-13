@@ -45,6 +45,37 @@ final class NewCourseTrailTests: XCTestCase {
         )
     }
 
+    /// #899 night-5 review LOW 1: a course that landed as "ICS3U 2" because
+    /// another window was making ICS3U finds no ready-made pages and no
+    /// curriculum pages under that code, so its line never says it got them.
+    @MainActor
+    func testACourseThatLandedUnderTheNextNameSaysWhatItReallyGot() {
+        let tookThePages: [String: Any] = [
+            "course_code": "ICS3U", "prepopulate_example_content": true, "use_skeleton": false,
+        ]
+        XCTAssertEqual(
+            NewCourseCreator.startingContentLine(configuration: tookThePages, typedCode: "ICS3U", landedCode: "ICS3U 2"),
+            "created ICS3U 2 with empty folders"
+        )
+        XCTAssertEqual(
+            NewCourseCreator.startingContentLine(configuration: tookThePages, typedCode: "ICS3U", landedCode: "ICS3U"),
+            "created ICS3U from the ready-made pages written for it"
+        )
+        let tookTheSkeleton: [String: Any] = [
+            "course_code": "ICS3U", "prepopulate_example_content": false, "use_skeleton": true,
+            "include_curriculum_pages": true,
+        ]
+        let landedLine: String = NewCourseCreator.startingContentLine(
+            configuration: tookTheSkeleton, typedCode: "ICS3U", landedCode: "ICS3U 2"
+        )
+        XCTAssertTrue(landedLine.hasPrefix("created ICS3U 2 from the "), landedLine)
+        XCTAssertFalse(landedLine.contains("curriculum pages"), landedLine)
+        XCTAssertTrue(
+            NewCourseCreator.startingContentLine(configuration: tookTheSkeleton, typedCode: "ICS3U", landedCode: "ICS3U")
+                .hasSuffix(" with the ICS3U curriculum pages")
+        )
+    }
+
     /// A club (#267) says so, in its own words — and every other course's
     /// line is exactly what it was, because the words are read from a
     /// configuration whose pages are numbered and from nothing else.

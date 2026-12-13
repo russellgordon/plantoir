@@ -346,6 +346,21 @@ class NewCourseCreator {
         }
     }
 
+    /// The line for a course the wizard made, read from the configuration
+    /// it wrote, for the code the course LANDED under.
+    static func startingContentLine(configuration: [String: Any], typedCode: String, landedCode: String) -> String {
+        let takesExampleContent: Bool = configuration["prepopulate_example_content"] as? Bool ?? false
+        let withCurriculumPages: Bool = configuration["include_curriculum_pages"] as? Bool ?? false
+        return NewCourseCreator.startingContentLine(
+            courseCode: landedCode,
+            takesExampleContent: takesExampleContent,
+            usesSkeleton: configuration["use_skeleton"] as? Bool ?? false,
+            skeletonSubject: NewCourseCreator.skeletonSubject(forCode: landedCode),
+            withCurriculumPages: withCurriculumPages,
+            asAClub: NewCourseCreator.clubWords(in: configuration)
+        )
+    }
+
     /// The line the trail keeps for a new course: the code, and which of
     /// the three starting points it began from.
     ///

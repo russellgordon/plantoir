@@ -292,6 +292,30 @@ final class ReferenceCreationTests: XCTestCase {
         XCTAssertEqual(configuration.courseCode, "ICS3U", "the course's code changed with its folder name")
     }
 
+    /// Round 6 Q1: a reference course made in the wizard to replace one on
+    /// the shelf, while another window is already replacing that course, is
+    /// refused with the sentence that says so, and nothing is left behind.
+    func testAReplaceThatMeetsAnotherReplaceSaysSo() throws {
+        try prepareWorkingFolder()
+        let shelved: [ReferenceCourseRule.Shelved] = [
+            ReferenceCourseRule.Shelved(displayCode: "ICS3U", schoolYear: 2026, folderName: "ICS3U-2026"),
+        ]
+        XCTAssertEqual(ReferenceStaging.claim("ICS3U-2026", inCoursesDirectory: coursesDirectoryURL), .claimed)
+        defer {
+            ReferenceStaging.giveBack("ICS3U-2026", inCoursesDirectory: coursesDirectoryURL)
+        }
+        XCTAssertThrowsError(try ReferenceCreation.prepare(
+            configuration: ["course_code": "ICS3U"],
+            schoolYear: 2026,
+            coursesDirectoryURL: coursesDirectoryURL,
+            existingFolderNames: ["ICS3U", "ICS3U-2026"],
+            shelved: shelved,
+            replacing: "ICS3U-2026"
+        )) { error in
+            XCTAssertEqual(error.localizedDescription, ReferenceReplaceWording.alreadyBeingReplaced(folder: "ICS3U-2026"))
+        }
+    }
+
     func testTheSettingsWrittenBeforeSetupRuns() throws {
         let rules: [String: Any] = try XCTUnwrap(
             try ReferenceCreationTests.creatingRules()["settingsWritten"] as? [String: Any]

@@ -414,6 +414,42 @@ final class ReferenceCopierTests: XCTestCase {
         }
     }
 
+    /// #899 night-5 review LOW 2: a copy that was claimed as the next free
+    /// name ("ICS3U-2024 2") and then failed names THAT folder on its line.
+    func testAFailedCopyUnderTheNextNameNamesTheFolderItClaimed() throws {
+        try prepare()
+        let live: Course = try makeLiveCourse()
+        try ReferenceCopier.keepACopy(
+            of: live, named: "ICS3U-2025", schoolYear: 2025,
+            coursesDirectoryURL: coursesDirectoryURL
+        )
+        let frozenURL: URL = coursesDirectoryURL.appendingPathComponent("ICS3U-2025")
+        let frozen: Course = Course(
+            code: "ICS3U-2025",
+            directoryURL: frozenURL,
+            configuration: try CourseConfiguration(
+                contentsOf: frozenURL.appendingPathComponent("course_config.json")
+            )
+        )
+        ReferenceLock.unlock(courseDirectory: frozenURL)
+        try FileManager.default.removeItem(at: frozen.configFileURL)
+        ReferenceLock.lock(courseDirectory: frozenURL)
+        XCTAssertEqual(ReferenceStaging.claim("ICS3U-2024", inCoursesDirectory: coursesDirectoryURL), .claimed)
+        defer {
+            ReferenceStaging.giveBack("ICS3U-2024", inCoursesDirectory: coursesDirectoryURL)
+        }
+        XCTAssertThrowsError(
+            try ReferenceCopier.keepACopy(
+                of: frozen, named: "ICS3U-2024", schoolYear: 2024,
+                coursesDirectoryURL: coursesDirectoryURL
+            )
+        )
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        XCTAssertTrue(
+            trail.contains("could not keep a copy of \(frozen.displayCode) for reference as ICS3U-2024 2 — "), trail
+        )
+    }
+
     func testAFolderNameAlreadyTakenIsRefusedBeforeAnythingIsWritten() throws {
         try prepare()
         let live: Course = try makeLiveCourse()

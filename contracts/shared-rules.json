@@ -20837,7 +20837,7 @@
         ]
       },
       "twoAtOnce": {
-        "rule": "Keep a Copy asks the shelf rule again when Replace is pressed, as the wizard's prepare and the import do (implementation review L4): the course in the way must still be the one the teacher was warned about, or nothing is made (wording.notTheCourseInTheWay). A replace claims the OLD folder's staging name for the whole act, so a second replace of the same course (another window, another copy of Plantoir) is refused at its claim with wording.notTheCourseInTheWay (once the other replace is over, this is no longer the course in the way; #899 night-5) or importing.wording.alreadyBeingImported, and makes nothing. A replace never starts while the old course is being copied, and holds it as being copied until the swap is over, so a removal, a restore or a backup of it waits.",
+        "rule": "Keep a Copy asks the shelf rule again when Replace is pressed, as the wizard's prepare and the import do (implementation review L4): the course in the way must still be the one the teacher was warned about, or nothing is made (wording.notTheCourseInTheWay). A replace claims the OLD folder's staging name for the whole act, so a second replace of the same course (another window, another copy of Plantoir) is refused at its claim with wording.alreadyBeingReplaced, two short paragraphs (Russell, 2026-12-12, round 6 Q1: the other replace leaves the new copy in place, so there is nothing more to do), or importing.wording.alreadyBeingImported when an import holds the name, and makes nothing. A replace never starts while the old course is being copied, and holds it as being copied until the swap is over, so a removal, a restore or a backup of it waits.",
         "why": "Two replaces of one course would both back it up, and the second would find its old course gone from under it."
       },
       "sweepCases": {
@@ -20870,6 +20870,7 @@
         "couldNotBackUp": "{course} could not be backed up, so it was not replaced.",
         "backupIsIncomplete": "{course} was not replaced, and it is exactly as it was: some of its files could not go into a backup. The backup that was made is in Backups in the sidebar as {folder}, without those files. Keep {course} and choose another school year for the new one, or delete that backup if you do not need it.",
         "notTheCourseInTheWay": "{folder} is no longer in the way in that school year, so nothing was replaced. Look at the choices again.",
+        "alreadyBeingReplaced": "{folder} is already being replaced in another window, or in another copy of Plantoir, so nothing was made here.\n\nWhen that finishes, {folder} will hold the new copy. There is nothing more to do.",
         "couldNotReplace": "{course} could not be replaced. It is as it was.",
         "couldNotPutBackYet": "{course} could not be replaced, and it could not be put back straight away. Plantoir puts it back the next time this working folder is opened, and its backup is in Backups in the sidebar.",
         "replacedNote": "The {course} in {group} was replaced. Its backup is in Backups in the sidebar as {folder}.",
