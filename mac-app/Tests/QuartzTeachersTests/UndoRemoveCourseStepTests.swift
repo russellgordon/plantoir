@@ -374,9 +374,11 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertFalse(result.didRemove)
         let workingRoot: URL = root
         let recoveryPlaces: UndoAppPlaces = places()
-        try journal().withLock { writer in
+        // Recovery as at the next launch: the process that made the step is gone.
+        try UndoJournal(folderURL: listFolder, processIsAlive: { _ in false }).withLock { writer in
             _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in workingRoot }, places: recoveryPlaces)
         }
+        XCTAssertNotEqual(try steps().first?.phase, .begun, "recovery settled the step")
         let courseIsThere: Bool = FileManager.default.fileExists(atPath: courseURL.path)
         XCTAssertEqual(courseIsThere, isScheduled(label), "the deploy goes with the folder, all or none")
         XCTAssertEqual(archives().count, 1, "the archive stays either way")
@@ -550,9 +552,11 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertFalse(result.didRemove)
         let workingRoot: URL = root
         let recoveryPlaces: UndoAppPlaces = places()
-        try journal().withLock { writer in
+        // Recovery as at the next launch: the process that made the step is gone.
+        try UndoJournal(folderURL: listFolder, processIsAlive: { _ in false }).withLock { writer in
             _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in workingRoot }, places: recoveryPlaces)
         }
+        XCTAssertNotEqual(try steps().first?.phase, .begun, "recovery settled the step")
         if FileManager.default.fileExists(atPath: courseURL.path) {
             XCTAssertEqual(snapshotOfTheCourse(), before, "all back")
         } else {

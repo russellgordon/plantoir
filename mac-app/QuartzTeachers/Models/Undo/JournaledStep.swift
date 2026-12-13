@@ -250,7 +250,8 @@ nonisolated final class JournaledStep {
     /// one `removeTree` carrying `heldBy` (u7-2), in the order planned. The
     /// list keeps only the folder's listing; Undo makes it from the zip.
     private(set) var plannedHeldRemovals: [(
-        url: URL, listing: UndoTreeListing, rule: UndoTreeListing.Rule, zip: URL, identity: UndoFileIdentity, inZip: String
+        url: URL, listing: UndoTreeListing, rule: UndoTreeListing.Rule, zip: URL, identity: UndoFileIdentity, inZip: String,
+        leftOut: (zip: URL, identity: UndoFileIdentity)?, addOns: [String]
     )] = []
 
     // MARK: - Computed properties
@@ -735,7 +736,13 @@ nonisolated final class JournaledStep {
     /// zip and greys when it is gone or replaced. A locked reference course
     /// is taken out whole inside the door (U4c-4). Throws, planning nothing,
     /// when the folder cannot be listed or the zip cannot be read just now.
-    func takeOutTree(at url: URL, heldBy zipURL: URL, inZip: String) throws {
+    ///
+    /// What the zip leaves out (Russell's Round 14, "Back exactly"):
+    /// `leftOutZipURL`, the zip in the held place holding the rest of what
+    /// it leaves out, laid out as the zip is, and `addOns`, Plantoir's own
+    /// figure add-ons, put back from the app's carried copy. The listing is
+    /// the whole folder's, so Undo brings it back exactly.
+    func takeOutTree(at url: URL, heldBy zipURL: URL, inZip: String, leftOut leftOutZipURL: URL? = nil, addOns: [String] = []) throws {
         let rule: UndoTreeListing.Rule = rule(forTreeAt: url)
         guard case .tree(let listing, _) = UndoTreeReading.read(at: url, rule: rule) else {
             let refusal: UndoRefusal = .cannotTellNow(path: url.lastPathComponent)
@@ -745,8 +752,17 @@ nonisolated final class JournaledStep {
             let refusal: UndoRefusal = .cannotTellNow(path: zipURL.lastPathComponent)
             throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
         }
+        var leftOut: (zip: URL, identity: UndoFileIdentity)?
+        if let leftOutZipURL {
+            guard case .file(let leftOutIdentity) = UndoFileIdentity.read(atPath: leftOutZipURL.path) else {
+                let refusal: UndoRefusal = .cannotTellNow(path: leftOutZipURL.lastPathComponent)
+                throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
+            }
+            leftOut = (zip: leftOutZipURL, identity: leftOutIdentity)
+        }
         plannedHeldRemovals.append((
-            url: url, listing: listing, rule: rule, zip: zipURL, identity: identity, inZip: inZip
+            url: url, listing: listing, rule: rule, zip: zipURL, identity: identity, inZip: inZip,
+            leftOut: leftOut, addOns: addOns
         ))
     }
 
@@ -1207,7 +1223,17 @@ nonisolated final class JournaledStep {
             }
             var op: UndoOp = UndoOp.tree(.removeTree, path: path, listing: removal.listing)
             op.blobs = [removal.listing.sha]
-            op.heldBy = UndoHeldBy(zip: zipPath, identity: removal.identity, inZip: removal.inZip)
+            var heldBy: UndoHeldBy = UndoHeldBy(zip: zipPath, identity: removal.identity, inZip: removal.inZip)
+            if let leftOut = removal.leftOut {
+                guard let leftOutPath = UndoFolderPlaces.relativePath(of: leftOut.zip, under: root) else {
+                    return nil
+                }
+                heldBy.leftOut = UndoHeldLeftOut(zip: leftOutPath, identity: leftOut.identity)
+            }
+            if !removal.addOns.isEmpty {
+                heldBy.addOns = removal.addOns
+            }
+            op.heldBy = heldBy
             result.append((op: op, blobs: [removal.listing.data], blobFiles: [], takenInFrom: nil))
         }
         return result

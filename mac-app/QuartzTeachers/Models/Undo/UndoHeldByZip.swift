@@ -20,6 +20,33 @@ nonisolated struct UndoHeldBy: Codable, Equatable, Sendable {
     /// The folder's place inside the zip, forward slashes; empty when the
     /// zip's top is the folder itself.
     var inZip: String
+
+    /// What the zip leaves out (`CourseArchiver.excludedFromArchives`:
+    /// `.git`, `node_modules`, `build` and the rest) that Plantoir holds for
+    /// the step itself, in a zip of its own in the held place, laid out as
+    /// the main zip is (#899 u7-3, Russell's Round 14, "Back exactly").
+    /// Nil when the folder held none.
+    var leftOut: UndoHeldLeftOut? = nil
+
+    /// Plantoir's own figure add-ons the zip leaves out
+    /// (`ObsidianFigureAddOns.backupExclusions`), by id: put back at
+    /// `.obsidian/plugins/<id>` from the app's carried copy, as a pass makes
+    /// them (`ObsidianFigureAddOns.carriedFolder`), never held (#899 u7-3,
+    /// Round 14). Nil when the folder held none.
+    var addOns: [String]? = nil
+}
+
+/// The zip in the held place that keeps what a folder's zip leaves out
+/// (#899 u7-3): its path inside the working folder and which zip it is.
+nonisolated struct UndoHeldLeftOut: Codable, Equatable, Sendable {
+
+    // MARK: - Stored properties
+
+    /// The zip's path inside the working folder, in the held place.
+    var zip: String
+
+    /// Which zip it was, read when the step was made.
+    var identity: UndoFileIdentity
 }
 
 /// What a step whose folder is held by a zip finds now.
@@ -88,6 +115,23 @@ nonisolated enum UndoHeldByZip {
         case .file(let found):
             if found != heldBy.identity {
                 return .zipChanged
+            }
+        }
+        // What the zip leaves out, held for the step (#899 u7-3): the same
+        // rule, that very zip.
+        if let leftOut = heldBy.leftOut {
+            let leftOutPath: String = UndoPlacePath.join(root: root.path, relative: leftOut.zip)
+            switch UndoFileIdentity.read(atPath: leftOutPath) {
+            case .absent:
+                return .zipGone
+            case .notAFile:
+                return .zipChanged
+            case .unreadable:
+                return .cannotTellNow
+            case .file(let found):
+                if found != leftOut.identity {
+                    return .zipChanged
+                }
             }
         }
         return .available
@@ -184,7 +228,21 @@ nonisolated enum UndoHeldByZip {
                 tidy(step, root: root)
                 return ([:], .cannotTellNow)
             }
+            // What the zip leaves out goes in over it (#899 u7-3): the held
+            // zip, laid out as the main zip is, then Plantoir's own add-ons
+            // from the app's carried copy.
+            if let leftOut = heldBy.leftOut {
+                let leftOutPath: String = UndoPlacePath.join(root: root.path, relative: leftOut.zip)
+                if !unzip(zipPath: leftOutPath, into: unzipFolder) {
+                    tidy(step, root: root)
+                    return ([:], .cannotTellNow)
+                }
+            }
             let staged: URL = heldBy.inZip.isEmpty ? unzipFolder : unzipFolder.appendingPathComponent(heldBy.inZip, isDirectory: true)
+            if let addOns = heldBy.addOns, !putBackAddOns(addOns, into: staged) {
+                tidy(step, root: root)
+                return ([:], .cannotTellNow)
+            }
             let reading: UndoTreeReading = UndoTreeReading.read(at: staged, rule: UndoTreeListing.Rule.forPlace(path))
             if reading.listingSha != listingSha {
                 tidy(step, root: root)
@@ -225,6 +283,9 @@ nonisolated enum UndoHeldByZip {
             for op in record.step.ops {
                 if let heldBy = op.heldBy {
                     named.insert(UndoPlacePath.url(root: root, relative: heldBy.zip).standardizedFileURL.path)
+                    if let leftOut = heldBy.leftOut {
+                        named.insert(UndoPlacePath.url(root: root, relative: leftOut.zip).standardizedFileURL.path)
+                    }
                 }
             }
         }
@@ -242,14 +303,59 @@ nonisolated enum UndoHeldByZip {
     /// else is the teacher's and is never deleted here.
     static func releaseZipsInTheHeldPlace(of step: UndoStep, root: URL) {
         for op in step.ops {
-            guard let heldBy = op.heldBy, isInTheHeldPlace(heldBy.zip) else {
+            guard let heldBy = op.heldBy else {
                 continue
             }
-            let zipPath: String = UndoPlacePath.join(root: root.path, relative: heldBy.zip)
-            if UndoFileIdentity.read(atPath: zipPath) == .file(heldBy.identity) {
-                try? FileManager.default.removeItem(atPath: zipPath)
+            var held: [(zip: String, identity: UndoFileIdentity)] = [(zip: heldBy.zip, identity: heldBy.identity)]
+            if let leftOut = heldBy.leftOut {
+                held.append((zip: leftOut.zip, identity: leftOut.identity))
+            }
+            for zip in held where isInTheHeldPlace(zip.zip) {
+                let zipPath: String = UndoPlacePath.join(root: root.path, relative: zip.zip)
+                if UndoFileIdentity.read(atPath: zipPath) == .file(zip.identity) {
+                    try? FileManager.default.removeItem(atPath: zipPath)
+                }
             }
         }
+    }
+
+    /// Where the app carries Plantoir's figure add-ons
+    /// (`Contents/Resources/obsidian-addons`).
+    static var carriedAddOnsURL: URL? {
+        return Bundle.main.resourceURL?.appendingPathComponent(ObsidianFigureAddOns.carriedFolderName, isDirectory: true)
+    }
+
+    /// Puts Plantoir's own figure add-ons back into a folder made from its
+    /// zip (#899 u7-3, Round 14): each at `.obsidian/plugins/<id>`, made as a
+    /// pass makes it (`ObsidianFigureAddOns.carriedFolder`: the carried
+    /// files, checked against their pins, and the marker). False when one is
+    /// not carried or cannot be written.
+    static func putBackAddOns(_ ids: [String], into folder: URL) -> Bool {
+        guard let carriedURL = carriedAddOnsURL else {
+            return false
+        }
+        let pluginsURL: URL = folder
+            .appendingPathComponent(ObsidianAddOns.settingsFolderName, isDirectory: true)
+            .appendingPathComponent("plugins", isDirectory: true)
+        for id in ids {
+            var pinned: ObsidianFigureAddOn?
+            for addOn in ObsidianFigureAddOns.pinned where addOn.id == id {
+                pinned = addOn
+            }
+            guard let addOn = pinned, let made = ObsidianFigureAddOns.carriedFolder(of: addOn, in: carriedURL) else {
+                return false
+            }
+            let addOnURL: URL = pluginsURL.appendingPathComponent(id, isDirectory: true)
+            do {
+                try FileManager.default.createDirectory(at: addOnURL, withIntermediateDirectories: true)
+                for (name, data) in made.files {
+                    try data.write(to: addOnURL.appendingPathComponent(name))
+                }
+            } catch {
+                return false
+            }
+        }
+        return true
     }
 
     /// Unzips with `ditto`, as every restore does.

@@ -36,8 +36,8 @@
   "row": 4,
   "why": "Remove Section not a step (made without a record)",
   "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
-  "find": "        try await Task.detached(priority: .userInitiated) {\n            try handed.step.make()\n        }.value\n        course.configuration.finishRecord",
-  "replace": "        try handed.step.makeWithoutARecord()\n        course.configuration.finishRecord",
+  "find": "            try await Task.detached(priority: .userInitiated) {\n                try handed.step.make()\n            }.value\n            course.configuration.finishRecord",
+  "replace": "            try handed.step.makeWithoutARecord()\n            course.configuration.finishRecord",
   "classes": [
    "UndoRemoveCourseStepTests"
   ],
@@ -69,11 +69,66 @@
   "row": 7,
   "why": "the held removal recorded without heldBy",
   "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
-  "find": "            op.heldBy = UndoHeldBy(zip: zipPath, identity: removal.identity, inZip: removal.inZip)\n",
+  "find": "            op.heldBy = heldBy\n",
   "replace": "",
   "classes": [
    "UndoRemoveCourseStepTests"
   ],
   "mustFail": "testRemoveCourseIsOneStepHeldByItsArchive"
+ },
+ {
+  "row": 8,
+  "why": "what the archive leaves out (.git, node_modules, build) is not put back on Undo (Round 14)",
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+  "find": "                if !unzip(zipPath: leftOutPath, into: unzipFolder) {",
+  "replace": "                if leftOutPath.isEmpty {",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": "testUndoBringsBackTheAddOnsAndWhatArchivesLeaveOut"
+ },
+ {
+  "row": 9,
+  "why": "Plantoir's figure add-ons are not put back on Undo, so Undo is greyed (Round 14)",
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+  "find": "            if let addOns = heldBy.addOns, !putBackAddOns(addOns, into: staged) {",
+  "replace": "            if let addOns = heldBy.addOns, addOns.isEmpty {",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": "testUndoBringsBackTheAddOnsAndWhatArchivesLeaveOut"
+ },
+ {
+  "row": 10,
+  "why": "the held left-out zip is never pruned when its step leaves the list",
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+  "find": "            if let leftOut = heldBy.leftOut {\n                held.append((zip: leftOut.zip, identity: leftOut.identity))\n            }\n",
+  "replace": "",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": "testWhatIsHeldGoesWhenTheStepLeavesTheList"
+ },
+ {
+  "row": 11,
+  "why": "Remove Section holds nothing the archive leaves out",
+  "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
+  "find": "                return try CourseArchiver.takeOut(\n                    sectionURL, heldBy: archiveURL, rule: .everyItem, workingFolderURL: workingFolderURL, into: handed.step\n                )",
+  "replace": "                try handed.step.takeOutTree(at: sectionURL, heldBy: archiveURL, inZip: sectionURL.lastPathComponent)\n                return nil",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": "testUndoRemoveSectionBringsBackWhatArchivesLeaveOut"
+ },
+ {
+  "row": 12,
+  "why": "the held zip deleted once the step is made, so Redo and the next Undo cannot bring the left-out items back",
+  "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
+  "find": "        shelfLock.release()\n        if shelfWillChange {",
+  "replace": "        shelfLock.release()\n        if let leftOutZip {\n            try? FileManager.default.removeItem(at: leftOutZip)\n        }\n        if shelfWillChange {",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": "testUndoBringsBackTheAddOnsAndWhatArchivesLeaveOut"
  }
 ]
