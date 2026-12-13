@@ -34,9 +34,26 @@ public static class ClipboardCopy
     /// <summary>True when <paramref name="text"/> is on the clipboard. Never throws.</summary>
     public static async Task<bool> CopyAsync(IClipboardWriter writer, string text)
     {
-        // STUB (tests first): one try, nothing caught.
-        await Task.CompletedTask;
-        writer.Write(text);
-        return true;
+        int tryNumber = 1;
+        while (true)
+        {
+            try
+            {
+                writer.Write(text);
+                return true;
+            }
+            catch (Exception)
+            {
+                // Any refusal by the clipboard (the one Windows is known to give is another
+                // program holding it open): tried again, and after the last try nothing is said.
+                if (tryNumber >= Tries)
+                {
+                    return false;
+                }
+            }
+            tryNumber += 1;
+            // The ruled, intentional pace between tries (round 7 Q7), not a wait for a race.
+            await Task.Delay(GapBetweenTries);
+        }
     }
 }
