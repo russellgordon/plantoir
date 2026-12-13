@@ -39,30 +39,6 @@ final class BackupSpaceTests: XCTestCase {
 
     // MARK: - Confirming
 
-    /// The confirmation says, BEFORE anything is deleted, that the open
-    /// conversation's backup will be kept.
-    func testTheConfirmationNamesTheKeptBackup() throws {
-        let root: URL = try makeWorkingFolder()
-        _ = try makeBackup(named: "ICS3U_backup_2026-09-01_120000.zip", course: "ICS3U", bytes: 1, in: root)
-        let held: URL = try makeBackup(
-            named: "ICS3U_backup_2026-09-02_120000_assistant-section2.zip", course: "ICS3U", bytes: 1, in: root
-        )
-        let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
-        model.chooseWorkspace(at: root)
-        AssistActivity.begin(folderPath: root.path, courseCode: "ICS3U", sectionNumber: 2)
-        AssistActivity.holdBackups(folderPath: root.path, courseCode: "ICS3U", sectionNumber: 2) {
-            return [held]
-        }
-
-        let message: String = WorkspaceModel.deleteConfirmation(
-            for: model.backupItems,
-            heldPaths: WorkspaceModel.heldBackupPaths(),
-            active: AssistActivity.active
-        )
-
-        XCTAssertTrue(message.contains("One of these is kept: the assistant for ICS3U Section 2 is open"), message)
-    }
-
     /// A selection of held backups ONLY has nothing to delete, so the button
     /// is disabled — never a confirmation saying "deletes them for good" that
     /// then deletes nothing.
@@ -84,7 +60,7 @@ final class BackupSpaceTests: XCTestCase {
         XCTAssertEqual(WorkspaceModel.deletableCount(of: try items(named: [own, held], in: model), heldPaths: heldPaths), 1)
     }
 
-    /// The single "Delete Backup…" on the held backup refuses at once, with the
+    /// The single "Delete Backup" on the held backup refuses at once, with the
     /// multi-delete's own sentence, offers no confirmation, and deletes nothing.
     func testTheSingleDeleteOfAHeldBackupRefusesAsTheMultiDeleteDoes() throws {
         let root: URL = try makeWorkingFolder()
@@ -102,7 +78,6 @@ final class BackupSpaceTests: XCTestCase {
 
         model.requestDeleteBackup(heldItem)
 
-        XCTAssertNil(model.backupDeleteRequest, "a confirmation was offered for a backup that will not be deleted")
         XCTAssertTrue(FileManager.default.fileExists(atPath: held.path))
         let multiSentence: String? = WorkspaceModel.problem(with: WorkspaceModel.BackupDeletion(
             deleted: [], keptForTheAssistant: [heldItem], failed: []
@@ -110,11 +85,12 @@ final class BackupSpaceTests: XCTestCase {
         XCTAssertNotNil(multiSentence)
         XCTAssertEqual(model.backupProblem, multiSentence)
 
-        // Any other backup still gets the usual confirmation.
+        // Any other backup goes to the Trash at once, nothing asked (#899
+        // U5b; the unit suite's Trash is a folder in its throwaway home).
         model.backupProblem = nil
         let ownItem: BackupItem = try items(named: [own], in: model)[0]
         model.requestDeleteBackup(ownItem)
-        XCTAssertEqual(model.backupDeleteRequest, ownItem)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: own.path))
         XCTAssertNil(model.backupProblem)
     }
 
@@ -251,7 +227,7 @@ final class BackupSpaceTests: XCTestCase {
         model.deleteBackups(model.backupItems)
 
         let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
-        XCTAssertTrue(trail.contains("deleted 1 backup of ICS3U: ICS3U_backup_2026-09-01_120000.zip"), trail)
+        XCTAssertTrue(trail.contains("moved 1 backup of ICS3U to the Trash: ICS3U_backup_2026-09-01_120000.zip"), trail)
     }
 
     /// Remembered with the window, like every other selection.

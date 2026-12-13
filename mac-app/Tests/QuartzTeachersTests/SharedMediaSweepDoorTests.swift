@@ -53,7 +53,7 @@ final class SharedMediaSweepDoorTests: XCTestCase {
         model.deleteBackup(try item(named: nameOfA, in: model))
         XCTAssertEqual(aWasThereAtTheStart, [false], "one sweep, started after the zip was gone")
         _ = await SharedMediaSweeping.lastStarted?.value
-        try assertOnlyQIsGone(in: root)
+        try assertOnlyQIsGone(in: root, unlessHeldByTheDeleteStep: true)
         try assertTheOtherBackupsRestoreWhole(in: root)
     }
 
@@ -66,7 +66,7 @@ final class SharedMediaSweepDoorTests: XCTestCase {
         XCTAssertEqual(deletion.deleted.count, 2)
         XCTAssertEqual(SharedMediaSweeping.startCount, countBefore + 1, "one sweep for the whole delete, not one per backup")
         _ = await SharedMediaSweeping.lastStarted?.value
-        try assertOnlyQIsGone(in: root)
+        try assertOnlyQIsGone(in: root, unlessHeldByTheDeleteStep: true)
         try assertTheOtherBackupsRestoreWhole(in: root)
     }
 
@@ -130,9 +130,14 @@ final class SharedMediaSweepDoorTests: XCTestCase {
                 let url: URL = store.fileURL(forChecksum: try XCTUnwrap(checksums[picture]))
                 XCTAssertTrue(FileManager.default.fileExists(atPath: url.path), "\(picture) survives the door \(door)")
             }
-            XCTAssertFalse(
+            // A delete is one Undo step that holds the pictures of the
+            // backups it moved to the Trash (#899 U5b), so q stays while the
+            // step can be undone; every other door lets it go.
+            let isADelete: Bool = door == "one" || door == "several"
+            XCTAssertEqual(
                 FileManager.default.fileExists(atPath: store.fileURL(forChecksum: try XCTUnwrap(checksums["q"])).path),
-                "q, needed by A alone, is gone after the door \(door)"
+                isADelete,
+                "q, needed by A alone, after the door \(door)"
             )
             try? FileManager.default.removeItem(at: root)
             rootURL = nil
@@ -360,10 +365,17 @@ final class SharedMediaSweepDoorTests: XCTestCase {
     }
 
     /// `q`'s store file is gone; `p`, `r` and `s` are there.
-    private func assertOnlyQIsGone(in root: URL, file: StaticString = #filePath, line: UInt = #line) throws {
+    /// q goes with A; after a delete, A's step holds q while it can be
+    /// undone (#899 U5b), so q stays.
+    private func assertOnlyQIsGone(
+        in root: URL, unlessHeldByTheDeleteStep: Bool = false, file: StaticString = #filePath, line: UInt = #line
+    ) throws {
         let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: root.appendingPathComponent("courses"))
         let q: URL = store.fileURL(forChecksum: try XCTUnwrap(checksums["q"]))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: q.path), "q, needed by A alone, is gone", file: file, line: line)
+        XCTAssertEqual(
+            FileManager.default.fileExists(atPath: q.path), unlessHeldByTheDeleteStep,
+            "q, needed by A alone", file: file, line: line
+        )
         for picture in ["p", "r", "s"] {
             let url: URL = store.fileURL(forChecksum: try XCTUnwrap(checksums[picture]))
             XCTAssertEqual(

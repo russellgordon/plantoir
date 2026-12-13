@@ -33,3 +33,67 @@ result: PROVED
 ```
 
 Reading: the control says the listing WAS refused, so the app ran without Full Disk Access; the trash call, the `lstat` identity read at the returned place, the pair judgement (`after`) and the `renamex_np(RENAME_EXCL)` back all succeeded, and the file came back with the same identity. Without Full Disk Access a process may not LIST `~/.Trash`, but it may `lstat` and rename a named item in it. Proof holds for macOS 26.6.2; macOS 15 and 27 were not run.
+
+## Steps 1 to 8 (second writer, 2026-12-12, from 23:30)
+
+### For PROGRESS
+
+U5b on the Mac: Delete Backup (one, or several from All Backups) asks nothing and moves each backup to the Trash as ONE Undo step; only a drive with no Trash asks, in the Finder's words, and then deletes for good with no step.
+
+- Door: `JournaledWrite.perform(trashingEach:draft:in:mode:trashing:)` (`UndoTrashOp.swift`) takes several paths in one step; the single `perform(trashing:)` is now that call with one path (same answers, `UndoTrashOpTests` and `UndoStoreHoldTests` unchanged and green). Each file is judged as late-2 judges one; a failed call leaves that file out and never stops the rest; a step that cannot be recorded puts back every file it moved; the store hold is written once, before the first call, for the union of every small backup's pictures.
+- `UndoTrashLocation.forThisProcess` (`UndoAppSeams.swift`): the system Trash in the app; `UndoFolderTrash` (a `.Trash` folder in the redirected home) under the unit suite and `--state-dir`, so no test, unit or UI, can reach the real Trash.
+- `WorkspaceModel.deleteBackups` -> `moveToTheTrash` -> the door; `finishBackupDeletion` (sweep once, trail, problem, selection, reload, `followBackupDeletion`) shared with `deleteBackupForGood`.
+- Removed: `backupDeleteRequest`, `backupsDeleteRequest`, `singleBackupDeleteMessage`, `deleteConfirmation`, both confirmation alerts. Added: `backupDeleteForGoodRequest` and its alert in `SidebarView` (title, message, Delete destructive, Cancel with Esc, words from `BackupDeleteWording`, pinned by the contract).
+- Titles: "Delete Backup", "Delete 1 Backup", "Delete 3 Backups", "Delete Backups" (menu, sidebar, pane, All Backups button and context menu, `menu-bar.txt` golden). The several-button stays greyed when nothing could go.
+- Trail (rule 5): "moved 1 backup of ICS3U to the Trash: ..." ("moved 3 backups of ..."); the no-Trash delete keeps "deleted 1 backup of ICS3U: ...". `activityTrail.mustRecord` "backups deleted" says which.
+
+How the no-Trash error was chosen: Apple documents `trashItem(at:resultingItemURL:)` failing on a volume with no Trash with Cocoa's `NSFeatureUnsupportedError`; a test cannot make such a drive safely, so `WorkspaceModel.isNoTrashOnThatDrive` is pinned on that domain and code alone, and test 7 proves a permission error is not taken for it.
+
+`.inTheTrashWithoutAStep`: late-2's notes give no caller-facing sentence for it, so a backup left in the Trash without a step is treated as deleted (it is gone from the list and from its place); no new words. Parked below.
+
+### HIG read live (2026-12-12, 23:44)
+
+- Menus: "Append an ellipsis to a menu item's label when the action requires more information before it can complete." Delete Backup needs none: the ellipsis goes.
+- Alerts: "Avoid displaying alerts for common, undoable actions, even when they're destructive." and "For example, you don't need to alert people about data loss every time they delete an email or file because they do so with the intention of discarding data, and they can undo the action." Both confirmations go. "If there's a destructive action, include a Cancel button to give people a clear, safe way to avoid the action." The no-Trash question has Cancel (Esc).
+- Undo and redo: "Place undo and redo commands in the Edit menu and support the standard keyboard shortcuts." and "Briefly and precisely describe the operation to be undone or redone." The step's action key `deleteBackup` is what U7g titles.
+
+### For documentation 12
+
+Windows must: make Delete Backup (one, or several) send each backup to the Recycle Bin as one step of `trash` ops (one per backup) with the store hold for small backups, asking nothing; a backup whose call fails is named in the failure sentence and the rest still go; only on a drive with no Recycle Bin ask once in `course-management.json` -> `deleteBackup.noTrashQuestion`'s words, then delete for good with no step; titles without the ellipsis (`deleteBackup.titles`); the trail line "moved N backup(s) of X to the Trash" (Windows may say Recycle Bin in its own row; ask before changing the shared words). A fact to check, not a design: `FileSystem.DeleteFile(..., RecycleOption.SendToRecycleBin)` gives back no place, so W9 must find the item in the Recycle Bin by its `$I` record to fill the op's `resultingPath`.
+
+Contract keys added: `course-management.json` -> `deleteBackup` (`rule`, `why`, `titles`, `noTrashQuestion`, `severalOnADriveWithNoTrash`); changed: `shared-rules.json` -> `activityTrail.mustRecord` "backups deleted" `carries`, and `laterPieces.U5`. No Windows test reads `course-management.json` top-level keys by enumeration or the `carries` text of that row, so none turns red and no ledger row was needed; W9 owes the behaviour.
+
+### For U7
+
+- After Undo or Redo of a `deleteBackup` step the Backups list must re-read (and other windows follow): U4 leaves the windows' re-read after an Undo to U7's menu (no app code calls `undoNewest` today), so nothing is built here.
+- The Undo menu title for `deleteBackup` is U7g's.
+
+### Runs
+
+- Tests-first commit c1206f200: `UndoDeleteBackupStepTests` 8 of 9 red (guard 5 green), e.g. `UndoDeleteBackupStepTests.swift:111 ... XCTAssertTrue failed - the backup is in the Trash, not deleted for good`, `:116 XCTAssertEqual failed: ("0") is not equal to ("1")`, `:127 ("nothingToUndo") is not equal to ("undone(seq: 1 ...")`, `:146 ("0") is not equal to ("1") - one step for the whole delete`, `:205 ("nil") is not equal to ("Optional(...BackupItem...")`; `UndoTrashOpTests` 14 and `UndoStoreHoldTests` 11 green on the refactored door.
+- Head: UndoDeleteBackupStepTests, UndoTrashOpTests, UndoStoreHoldTests, UndoWriterScanTests, BackupSpaceTests, DoorCourseHoldTests, SharedMediaSweepDoorTests, NoBackupShowsASizeTests, CourseManagementContractTests, WorkingFolderSelectionTests, SubjectMenusHIGTests, UndoRealTrashProofSeamTests, MenuBarTreeTests, ActivityTrailTests: 127 tests, 125 green and 2 pins fixed (scan count, contract row phrase), then UndoWriterScanTests and NoBackupShowsASizeTests rerun green (14 of 14). `help/tests` 9 of 9 green. `scripts/test_make_undo_traces.py` OK.
+- Tests changed because the behaviour changed: `BackupSpaceTests` and `NoBackupShowsASizeTests` (the confirmation-message tests removed; trail line), `DoorCourseHoldTests` (the confirmation's before-sentence removed; the after-alert pins stay), `SharedMediaSweepDoorTests` (q is held by the delete step while it can be undone), `WorkingFolderSelectionTests` (the request that is let go), `menu-bar.txt`.
+- UI case: not written (budget). For the director: one case in the backups UI class, under `runs/SCREEN.lock`; the UI target runs with `--state-dir`, so its Trash is the folder trash, never the real one.
+
+### Must-fail lines
+
+`windows-app/notes/899-u5b-mustfail.json`, 6 rows, each `find` exactly once at head (checked by script): confirmation back (1), removeItem instead of the door (2), one step per backup (3), a failed call stops the rest (4), question for a permission error (7), hold left out (8).
+
+### Set aside
+
+- A file whose trash call succeeded but whose op cannot be judged `after`, and cannot be renamed back, while others in the same delete went: it is left in the Trash outside the step; reached only by a Trash that moves a file and then hides it at once; the teacher would not get it back by Undo.
+- Several backups on a drive with no Trash: reached only with a working folder outside the home folder (rule 7 refuses those for building); each is named in the failure sentence and nothing is deleted.
+
+### Parked
+
+- The no-Trash question's Delete is destructive, as the brief says; the HIG (Alerts) says "Use the destructive style to identify a button that performs a destructive action people didn't deliberately choose", and the teacher did choose Delete Backup. Keep it red, or plain as the HIG reads?
+- `.inTheTrashWithoutAStep` for a backup: treated as deleted, no words; should the teacher be told it is in the Trash but Undo cannot bring it back?
+
+### For the director
+
+- `AssistWording.backupsKeptForASession` now has no product caller (only `AssistContract`'s two keys and `DoorCourseHoldTests`); removing it and its keys `backupKeptForAClaudeSession` / `backupsKeptForAClaudeSession` needs `--write-contracts` and Windows holds: left for a follow-up, not done.
+- Left: the UI case; Windows copy (W9).
+
+### Self-check
+
+1. One invariant; files outside the brief: the five tests that pinned removed confirmations or the old trail line, `UndoAppSeams.swift`, `BackupDeleteWording.swift` (new), notes, documentation 09. 2. Tests-first c1206f200 compiles, seen red (above). 3. Own and source-reading classes only, no gate, no UI class. 4. Six rows, every `find` unique, none run. 5. House style: no GCD, map, filter, reduce or `$0` in my lines; MARK sections in new types. 6. Switch untouched; no link code; the teacher-visible changes are the ruled ones. 7. New contract words pinned by `UndoDeleteBackupStepTests` test 6; no Windows test reads them. 8. Set aside filled.

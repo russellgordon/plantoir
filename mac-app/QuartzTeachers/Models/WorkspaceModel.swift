@@ -413,9 +413,6 @@ class WorkspaceModel {
     /// Saved copies of whole courses, newest first.
     var backupItems: [BackupItem] = []
 
-    /// The backups a delete-several confirmation is being shown for, if any.
-    var backupsDeleteRequest: [BackupItem]?
-
     /// Whether the sidebar's Backups group is open.
     var isShowingBackups: Bool = false
 
@@ -522,9 +519,6 @@ class WorkspaceModel {
     /// one section (#897 C), by the zip's path. Read once per backup, off
     /// observation: the alert asks while it is drawn.
     @ObservationIgnored private var backupFactsByPath: [String: OneSectionRestore.BackupFacts] = [:]
-
-    /// The backup a delete confirmation is being shown for, if any.
-    var backupDeleteRequest: BackupItem?
 
     /// The backup on a drive with no Trash that the teacher is being asked
     /// about deleting for good (#899 U5b, round 6 Q2); nil otherwise.
@@ -1357,8 +1351,7 @@ class WorkspaceModel {
         restoreRequest = nil
         archiveDeleteRequest = nil
         backupRestoreRequest = nil
-        backupDeleteRequest = nil
-        backupsDeleteRequest = nil
+        backupDeleteForGoodRequest = nil
         obsidianRenameRequest = nil
         // Alerts about what just happened in the folder being left. A
         // sentence naming a course this window no longer shows is worse
@@ -3568,8 +3561,153 @@ class WorkspaceModel {
         deleteBackups([item])
     }
 
-    func deleteBackupForGood(_ item: BackupItem) {
-        deleteBackups([item])
+    /// Deletes one backup for good, with no Undo step (#899 U5b): only after
+    /// the teacher chose Delete in the question a drive with no Trash asks.
+    /// Refused as `deleteBackups` refuses, recorded on the trail as a
+    /// delete, and followed by the sweep and the other windows the same way.
+    @discardableResult
+    func deleteBackupForGood(
+        _ item: BackupItem,
+        following otherWindows: [WorkspaceModel] = WorkspaceModel.windowModels
+    ) -> BackupDeletion {
+        backupDeleteForGoodRequest = nil
+        var deleted: [BackupItem] = []
+        var failed: [(item: BackupItem, reason: String)] = []
+        do {
+            try FileManager.default.removeItem(at: item.fileURL)
+            deleted.append(item)
+        } catch {
+            failed.append((item: item, reason: error.localizedDescription))
+        }
+        var deletion: BackupDeletion = BackupDeletion(deleted: deleted, keptForTheAssistant: [], failed: failed)
+        deletion.deletedForGood = true
+        finishBackupDeletion(deletion, askedFor: 1, following: otherWindows)
+        return deletion
+    }
+
+    /// What one move of backups to the Trash did.
+    struct BackupsToTheTrash {
+
+        // MARK: - Stored properties
+
+        var moved: [BackupItem] = []
+
+        var failed: [(item: BackupItem, error: Error)] = []
+    }
+
+    /// Moves `items` to the Trash through the door, as ONE step (#899 U5b).
+    func moveToTheTrash(_ items: [BackupItem]) -> BackupsToTheTrash {
+        var result: BackupsToTheTrash = BackupsToTheTrash()
+        guard let root = workspaceURL?.standardizedFileURL else {
+            for item in items {
+                result.failed.append((item: item, error: CocoaError(.fileNoSuchFile)))
+            }
+            return result
+        }
+        var paths: [String] = []
+        var itemOfPath: [String: BackupItem] = [:]
+        var courses: [String] = []
+        var pictures: Set<String> = []
+        for item in items {
+            guard let path = UndoFolderPlaces.relativePath(of: item.fileURL, under: root) else {
+                result.failed.append((item: item, error: CocoaError(.fileNoSuchFile)))
+                continue
+            }
+            paths.append(path)
+            itemOfPath[path] = item
+            if !courses.contains(item.courseCode) {
+                courses.append(item.courseCode)
+            }
+            if item.isSmall, let coursesDirectoryURL {
+                let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: coursesDirectoryURL)
+                if let list = try? store.list(ofBackupNamed: item.fileURL.lastPathComponent, zipURL: item.fileURL) {
+                    for checksum in list.checksums {
+                        pictures.insert(checksum)
+                    }
+                }
+            }
+        }
+        if paths.isEmpty {
+            return result
+        }
+        let course: String? = courses.count == 1 ? courses[0] : nil
+        var draft: UndoOpsDraft = UndoOpsDraft(
+            action: UndoAction(key: "deleteBackup", arguments: ["backupCount": String(paths.count)]),
+            madeBy: "menu",
+            workingFolderURL: root,
+            workingFolderPath: FolderIdentity.canonicalPath(root.path),
+            course: course,
+            section: nil,
+            actionClass: "A",
+            holds: course == nil ? nil : "course",
+            ops: [],
+            blobs: []
+        )
+        draft.picturesToHold = pictures
+        let mode: UndoMode = JournaledStep.modeOverride ?? UndoSwitch.currentMode
+        let each: UndoTrashEachOutcome = JournaledWrite.perform(
+            trashingEach: paths, draft: draft, in: UndoJournalLocation.standardJournal(), mode: mode,
+            trashing: UndoTrashLocation.forThisProcess
+        )
+        for path in each.moved {
+            if let item = itemOfPath[path] {
+                result.moved.append(item)
+            }
+        }
+        for failure in each.failed {
+            if let item = itemOfPath[failure.path] {
+                result.failed.append((item: item, error: failure.error))
+            }
+        }
+        for refused in each.refused {
+            if let item = itemOfPath[refused.path] {
+                result.failed.append((item: item, error: CocoaError(.fileNoSuchFile)))
+            }
+        }
+        // A step that could not be recorded put back what it moved: every
+        // backup it would have held is reported as not deleted. One left in
+        // the Trash without a step is gone from the list, as a delete.
+        switch each.outcome {
+        case .couldNotRecordTheStep, .anotherChangeIsUnderWay:
+            for path in paths where !WorkspaceModel.contains(path, in: each.failed, each.refused) {
+                if let item = itemOfPath[path] {
+                    result.failed.append((item: item, error: CocoaError(.fileWriteUnknown)))
+                }
+            }
+        case .inTheTrashWithoutAStep:
+            for path in paths where !WorkspaceModel.contains(path, in: each.failed, each.refused) {
+                if let item = itemOfPath[path], !FileManager.default.fileExists(atPath: item.fileURL.path) {
+                    result.moved.append(item)
+                }
+            }
+        default:
+            break
+        }
+        return result
+    }
+
+    /// Whether `path` is among the failed or refused paths.
+    static func contains(
+        _ path: String, in failed: [(path: String, error: Error)], _ refused: [(path: String, refusal: UndoRefusal)]
+    ) -> Bool {
+        for failure in failed where failure.path == path {
+            return true
+        }
+        for each in refused where each.path == path {
+            return true
+        }
+        return false
+    }
+
+    /// Whether a trash call failed because the drive has no Trash. The
+    /// error FileManager's `trashItem` gives there is Cocoa's
+    /// `NSFeatureUnsupportedError` (Apple documents it for a volume with no
+    /// Trash); a test cannot make such a drive safely, so this is pinned on
+    /// that error alone. Any other error (no permission, a file in use) is
+    /// a plain failure.
+    static func isNoTrashOnThatDrive(_ error: Error) -> Bool {
+        let nsError: NSError = error as NSError
+        return nsError.domain == NSCocoaErrorDomain && nsError.code == NSFeatureUnsupportedError
     }
 
     /// What deleting several backups did.
@@ -3638,6 +3776,7 @@ class WorkspaceModel {
         var kept: [BackupItem] = []
         var keptForASession: [BackupItem] = []
         var failed: [(item: BackupItem, reason: String)] = []
+        var toTrash: [BackupItem] = []
         for item in items {
             if heldPaths.contains(WorkspaceModel.comparablePath(of: item)) {
                 kept.append(item)
@@ -3647,45 +3786,62 @@ class WorkspaceModel {
                 keptForASession.append(item)
                 continue
             }
-            do {
-                // Only the zip leaves here; its pictures and its list in the
-                // store are the sweep's, started once after this loop
-                // (785b-8). U5 inserts, BEFORE this removal,
-                // `SharedMediaStore.keepForUndo(stepID:checksums:writtenAt:)`
-                // with `list(ofBackupNamed:zipURL:).checksums`, so the sweep
-                // keeps the pictures while the step is on the Undo list.
-                try FileManager.default.removeItem(at: item.fileURL)
-                deleted.append(item)
-            } catch {
-                failed.append((item: item, reason: error.localizedDescription))
-            }
+            toTrash.append(item)
         }
-
-        // ONE sweep for the whole delete, after every zip is gone (785b-8):
-        // the only way a picture a deleted small backup listed leaves the disk.
-        if !deleted.isEmpty, let coursesDirectoryURL {
-            SharedMediaSweeping.start(coursesDirectoryURL: coursesDirectoryURL)
+        // Every backup that may go goes to the Trash through the door, as
+        // ONE step (#899 U5b): one `trash` op per backup, the store's
+        // pictures of each small backup held under the step's id so the
+        // sweep below keeps them while the step can be undone. Only the zip
+        // leaves; its pictures and its list are the sweep's (785b-8).
+        if !toTrash.isEmpty {
+            let moving: WorkspaceModel.BackupsToTheTrash = moveToTheTrash(toTrash)
+            for item in moving.moved {
+                deleted.append(item)
+            }
+            for failure in moving.failed {
+                // One backup on a drive with no Trash is asked about, in the
+                // Finder's words (round 6 Q2); nothing else is.
+                if items.count == 1 && WorkspaceModel.isNoTrashOnThatDrive(failure.error) {
+                    backupDeleteForGoodRequest = failure.item
+                    continue
+                }
+                failed.append((item: failure.item, reason: failure.error.localizedDescription))
+            }
         }
 
         let deletion: BackupDeletion = BackupDeletion(
             deleted: deleted, keptForTheAssistant: kept, failed: failed,
             keptForAClaudeSession: keptForASession, sessionAssistants: sessionAssistants
         )
-        if !deleted.isEmpty {
+        finishBackupDeletion(deletion, askedFor: items.count, following: otherWindows)
+        return deletion
+    }
+
+    /// What every delete of backups does after the files went: ONE sweep,
+    /// the trail line, the problem sentence, the selection let go, one
+    /// reload, and every other window on this folder brought up to date.
+    func finishBackupDeletion(_ deletion: BackupDeletion, askedFor count: Int, following otherWindows: [WorkspaceModel]) {
+        // ONE sweep for the whole delete, after every zip is gone (785b-8):
+        // the only way a picture a deleted small backup listed leaves the
+        // disk. A picture the step holds (#899 U5b) is kept by its hold.
+        if !deletion.deleted.isEmpty, let coursesDirectoryURL {
+            SharedMediaSweeping.start(coursesDirectoryURL: coursesDirectoryURL)
+        }
+        if !deletion.deleted.isEmpty {
             ActivityTrail.note(
                 .backupsDeleted,
                 WorkspaceModel.trailLine(for: deletion)
             )
         }
-        backupProblemTitle = BackupProblemTitle.deletingBackups(count: items.count)
+        backupProblemTitle = BackupProblemTitle.deletingBackups(count: count)
         backupProblem = WorkspaceModel.problem(with: deletion)
 
-        for item in deleted {
+        for item in deletion.deleted {
             if selection == SidebarSelection.backup(item.id) {
                 selection = nil
             }
         }
-        if !deleted.isEmpty {
+        if !deletion.deleted.isEmpty {
             reloadCourses()
             if let coursesDirectoryURL {
                 WorkspaceModel.followBackupDeletion(
@@ -3693,7 +3849,6 @@ class WorkspaceModel {
                 )
             }
         }
-        return deletion
     }
 
     /// Brings every OTHER window on the same folder up to date after backups
@@ -3743,13 +3898,8 @@ class WorkspaceModel {
         if let request = backupRestoreRequest, !listed.contains(request.id) {
             backupRestoreRequest = nil
         }
-        if let request = backupDeleteRequest, !listed.contains(request.id) {
-            backupDeleteRequest = nil
-        }
-        if let requested = backupsDeleteRequest {
-            for item in requested where !listed.contains(item.id) {
-                backupsDeleteRequest = nil
-            }
+        if let request = backupDeleteForGoodRequest, !listed.contains(request.id) {
+            backupDeleteForGoodRequest = nil
         }
     }
 
@@ -3822,9 +3972,8 @@ class WorkspaceModel {
 
     /// How many of `items` a delete would actually remove — every one but the
     /// backups an open assistant conversation holds. Zero disables the
-    /// delete-several button: a confirmation that deletes nothing, while
-    /// saying "this deletes them for good", is a sentence that contradicts
-    /// itself.
+    /// delete-several button: nothing to delete, nothing to press (#899 U5b:
+    /// the delete asks nothing, so the greying is the whole answer).
     static func deletableCount(of items: [BackupItem], heldPaths: Set<String>) -> Int {
         var count: Int = 0
         for item in items {
@@ -3835,13 +3984,12 @@ class WorkspaceModel {
         return count
     }
 
-    /// "Delete Backup…" on one backup, from the sidebar or its pane.
+    /// "Delete Backup" on one backup, from the sidebar or its pane: to the
+    /// Trash at once, as one Undo step, nothing asked (#899 U5b).
     ///
     /// A backup the open assistant conversation holds is refused AT ONCE, with
     /// the sentence the delete-several gives, and nothing is deleted — rather
-    /// than a confirmation promising "this deletes the backup for good" and an
-    /// alert afterwards saying it was kept. Any other backup gets the usual
-    /// confirmation.
+    /// than moving it and then saying it was kept. Any other backup goes.
     func requestDeleteBackup(_ item: BackupItem) {
         if WorkspaceModel.heldBackupPaths().contains(WorkspaceModel.comparablePath(of: item)) {
             backupProblemTitle = BackupProblemTitle.deletingBackups(count: 1)
@@ -3861,69 +4009,12 @@ class WorkspaceModel {
             ))
             return
         }
-        backupDeleteRequest = item
+        deleteBackups([item])
     }
 
     /// A backup's path in the form `heldBackupPaths` uses.
     static func comparablePath(of item: BackupItem) -> String {
         return FolderIdentity.canonicalPath(item.fileURL.standardizedFileURL.path)
-    }
-
-    /// The delete-several confirmation's message (the plan review's L3).
-    ///
-    /// Said BEFORE anything is deleted, so it tells the truth about what will
-    /// happen: a backup the open assistant conversation holds is named as
-    /// kept. The same honesty as the single delete — for good, nothing kept,
-    /// the courses untouched — otherwise.
-    static func deleteConfirmation(
-        for items: [BackupItem],
-        heldPaths: Set<String>,
-        active: AssistActivity.Session?,
-        heldByOtherSessions: Set<String> = [],
-        sessionAssistants: [String: String] = [:]
-    ) -> String {
-        var going: [BackupItem] = []
-        var keptCount: Int = 0
-        // Kept for a Claude, Codex or GitHub Copilot session elsewhere (#458), counted per course so
-        // the sentence names the course whose session made them.
-        var keptForASessionByCourse: [String: Int] = [:]
-        var sessionCourses: [String] = []
-        var keptItemsByCourse: [String: [BackupItem]] = [:]
-        for item in items {
-            let path: String = WorkspaceModel.comparablePath(of: item)
-            if heldPaths.contains(path) {
-                keptCount += 1
-            } else if heldByOtherSessions.contains(path) {
-                if keptForASessionByCourse[item.courseCode] == nil {
-                    sessionCourses.append(item.courseCode)
-                }
-                keptForASessionByCourse[item.courseCode, default: 0] += 1
-                keptItemsByCourse[item.courseCode, default: []].append(item)
-            } else {
-                going.append(item)
-            }
-        }
-
-        var message: String = going.count == 1
-            ? "This deletes the backup for good — unlike removing a course, nothing is kept."
-            : "This deletes them for good — unlike removing a course, nothing is kept."
-        if keptCount > 0, let active {
-            let which: String = keptCount == 1 ? "One of these is" : "\(keptCount) of these are"
-            message += "\n\n" + which + " kept: the assistant for \(active.courseCode) Section "
-                + "\(active.sectionNumber) is open and can still put the section back from "
-                + (keptCount == 1 ? "it." : "them.")
-        }
-        for courseCode in sessionCourses {
-            let count: Int = keptForASessionByCourse[courseCode] ?? 0
-            let assistant: String = WorkspaceModel.assistantNamed(
-                for: keptItemsByCourse[courseCode] ?? [], from: sessionAssistants
-            )
-            message += "\n\n" + AssistWording.backupsKeptForASession(
-                course: courseCode, count: count, assistant: assistant
-            )
-        }
-        message += "\n\nThe courses themselves are not touched."
-        return message
     }
 
     /// What the teacher is told when a delete did not do everything asked,
@@ -3984,8 +4075,10 @@ class WorkspaceModel {
             names.append(item.fileURL.lastPathComponent)
         }
         let count: Int = deletion.deleted.count
-        var line: String = "deleted \(count) " + (count == 1 ? "backup" : "backups")
-            + " of " + courseCodes.joined(separator: ", ")
+        let backups: String = (count == 1 ? "backup" : "backups")
+        var line: String = deletion.deletedForGood
+            ? "deleted \(count) " + backups + " of " + courseCodes.joined(separator: ", ")
+            : "moved \(count) " + backups + " of " + courseCodes.joined(separator: ", ") + " to the Trash"
         line += ": " + names.joined(separator: ", ")
         if !deletion.keptForTheAssistant.isEmpty {
             var keptNames: [String] = []

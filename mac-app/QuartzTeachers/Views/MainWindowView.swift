@@ -213,7 +213,7 @@ struct MainWindowView: View {
                     // The accent only while it can be pressed (#457).
                     .prominentButton(isEnabled: !workspace.restoreOfABackupWaits(item.courseCode))
                     .accessibilityIdentifier("restoreBackupButton")
-                    Button("Delete Backup…") {
+                    Button("Delete Backup") {
                         workspace.requestDeleteBackup(item)
                     }
                     .accessibilityIdentifier("deleteBackupButton")

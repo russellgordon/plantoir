@@ -1,0 +1,62 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "            return\n        }\n        deleteBackups([item])\n    }",
+  "replace": "            return\n        }\n        backupDeleteForGoodRequest = item\n    }",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testOneBackupIsOneStepAndGoesToTheTrash"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "            let moving: WorkspaceModel.BackupsToTheTrash = moveToTheTrash(toTrash)",
+  "replace": "            var moving: WorkspaceModel.BackupsToTheTrash = WorkspaceModel.BackupsToTheTrash()\n            for gone in toTrash {\n                try? FileManager.default.removeItem(at: gone.fileURL)\n                moving.moved.append(gone)\n            }",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testUndoPutsTheBackupBackByteForByte"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "        let each: UndoTrashEachOutcome = JournaledWrite.perform(\n            trashingEach: paths, draft: draft, in: UndoJournalLocation.standardJournal(), mode: mode,\n            trashing: UndoTrashLocation.forThisProcess\n        )",
+  "replace": "        var each: UndoTrashEachOutcome = UndoTrashEachOutcome(outcome: .changedNothing)\n        for onePath in paths {\n            let one: UndoTrashEachOutcome = JournaledWrite.perform(\n                trashingEach: [onePath], draft: draft, in: UndoJournalLocation.standardJournal(), mode: mode,\n                trashing: UndoTrashLocation.forThisProcess\n            )\n            each.outcome = one.outcome\n            for movedPath in one.moved {\n                each.moved.append(movedPath)\n            }\n        }",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testThreeBackupsAreOneStepOfThreeTrashOps"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoTrashOp.swift",
+  "find": "                        failed.append((path: path, error: error))\n                        continue",
+  "replace": "                        failed.append((path: path, error: error))\n                        break",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testAFailedTrashCallLeavesItOutAndTheRestStillGo"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "        return nsError.domain == NSCocoaErrorDomain && nsError.code == NSFeatureUnsupportedError",
+  "replace": "        return nsError.domain == NSCocoaErrorDomain",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testAPermissionErrorAsksNothing"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "        draft.picturesToHold = pictures\n",
+  "replace": "        draft.picturesToHold = []\n",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testASmallBackupsPicturesAreHeldAndSurviveTheSweep"
+ }
+]
