@@ -377,6 +377,48 @@ final class UndoDeleteBackupStepTests: XCTestCase {
         )
     }
 
+    /// (15) Some of a delete are not moved and some are not there at all:
+    /// the sentence names the command for what was LEFT, never the count
+    /// chosen (the am6 review, A LOW 1): "Delete 3 Backups" can no longer
+    /// be chosen once one of the three is gone.
+    func testTheCommandNamedIsForWhatWasLeft() throws {
+        func reasonLeft(choosing count: Int) throws -> String {
+            var names: [String] = [UndoDeleteBackupStepTests.firstName, UndoDeleteBackupStepTests.secondName]
+            names.append(UndoDeleteBackupStepTests.thirdName)
+            var zips: [URL] = []
+            for name in names.prefix(count) {
+                zips.append(try makeBackup(named: name))
+            }
+            let model: WorkspaceModel = openModel()
+            var chosen: [BackupItem] = []
+            for name in names.prefix(count) {
+                chosen.append(try item(named: name, in: model))
+            }
+            // One of those chosen is gone before the delete runs; the rest
+            // stay, because the list cannot take the step.
+            try FileManager.default.removeItem(at: zips[0])
+            try blockTheUndoList()
+            let deletion: WorkspaceModel.BackupDeletion = model.deleteBackups(chosen, following: [])
+            var found: String = ""
+            for failure in deletion.failed where failure.reason.hasPrefix("Another change") {
+                found = failure.reason
+            }
+            for zip in zips.dropFirst() {
+                XCTAssertTrue(FileManager.default.fileExists(atPath: zip.path), "left where it was")
+                try FileManager.default.removeItem(at: zip)
+            }
+            return found
+        }
+        XCTAssertEqual(
+            try reasonLeft(choosing: 2),
+            "Another change was still being saved, so the backup was left where it was. Try Delete Backup again in a moment."
+        )
+        XCTAssertEqual(
+            try reasonLeft(choosing: 3),
+            "Another change was still being saved, so the backups were left where they were. Try Delete 2 Backups again in a moment."
+        )
+    }
+
     /// (12) Shadow mode: a list that cannot take the step never makes the
     /// delete fail (`UndoMode.shadow`'s promise, #899 U5b review, LOW 2).
     func testInShadowAListThatCannotTakeTheStepNeverStopsTheDelete() throws {

@@ -646,6 +646,21 @@ nonisolated enum UndoCheck {
                   let listing = UndoTreeListing.parse(listingData), listing.sha == listingSha else {
                 return nil
             }
+            if op.heldBy != nil {
+                // Held by a zip (#899 u7-2): the list holds the listing
+                // alone. Made by ONE rename of the folder the zip gave,
+                // unzipped and checked beside the place
+                // (`UndoHeldByZip.unpack`), never unzipped in place; taken
+                // out as any folder is, judged by its listing.
+                if makes {
+                    guard let stagedFolder = takingIn[path] else {
+                        return nil
+                    }
+                    return UndoSwapTarget(url: url, place: place, relativePath: path, change: .takeInTree(from: stagedFolder, listingSha: listingSha, rule: rule))
+                }
+                let heldMade: UndoMadeTree = UndoMadeTree.picking(listing, from: [:])
+                return UndoSwapTarget(url: url, place: place, relativePath: path, change: .takeTree(listingSha: listingSha, rule: rule, made: heldMade))
+            }
             if makes && direction == .forward, let stagedFolder = takingIn[path] {
                 for file in listing.files where !FileManager.default.fileExists(atPath: journal.blobURL(sha: file.sha).path) {
                     return nil
@@ -2362,6 +2377,24 @@ nonisolated extension UndoJournal {
             return .notAvailable
         }
 
+        // 1b. A folder held by a zip (#899 u7-2) is unzipped beside its
+        // place and checked against its listing first: a zip gone, replaced
+        // or holding another folder leaves the step greyed, with nothing
+        // written and the list kept, never refused. What the unzip leaves
+        // beside the place is removed however this ends.
+        let unpacked: (takingIn: [String: URL], answer: UndoHeldByAnswer) = UndoHeldByZip.unpack(
+            record.step, direction: direction, root: root
+        )
+        if unpacked.answer != .available {
+            return .notAvailable
+        }
+        if UndoKillPoints.stopsHere(.afterTheUnzip) {
+            return .stoppedByATest
+        }
+        defer {
+            UndoHeldByZip.tidy(record.step, root: root)
+        }
+
         // 2. Check every op, writing nothing. Content the list no longer
         // holds is taken from a kept original of the step's own whose hash
         // matches, as recovery does (`undo.rule.recovery`).
@@ -2383,7 +2416,8 @@ nonisolated extension UndoJournal {
             keptOriginal: keptOriginal,
             keptOriginalUsed: { use in uses.append(use) },
             leavesApart: true,
-            ownSeq: record.step.seq
+            ownSeq: record.step.seq,
+            takingIn: unpacked.takingIn
         )
         if UndoKillPoints.stopsHere(.afterTheCheck) {
             return .stoppedByATest

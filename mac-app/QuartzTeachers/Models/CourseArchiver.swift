@@ -68,7 +68,16 @@ enum CourseArchiver {
     /// deleting one of those would throw away the only copy of something a
     /// teacher deliberately put away. `BackupItem.from` accepts nothing but
     /// this convention's own names, so asking it is the whole safeguard.
-    static func pruneBackups(forCourseCode courseCode: String, coursesDirectoryURL: URL) {
+    static func pruneBackups(
+        forCourseCode courseCode: String,
+        coursesDirectoryURL: URL,
+        undoJournal: UndoJournal = UndoJournalLocation.standardJournal()
+    ) {
+        // A zip a step on the Undo list names (#899 u7-2, `heldBy`) holds
+        // that step's folder: never pruned while the step is on the list.
+        let heldByTheList: Set<String> = UndoHeldByZip.zipsNamedOnTheList(
+            undoJournal, root: coursesDirectoryURL.deletingLastPathComponent()
+        )
         let backupsURL: URL = coursesDirectoryURL
             .appendingPathComponent("_backups")
             .appendingPathComponent(courseCode)
@@ -103,6 +112,9 @@ enum CourseArchiver {
         var menuBackups: [BackupItem] = []
         for fileURL in contents {
             guard let backup = BackupItem.from(fileURL: fileURL, courseCode: courseCode) else {
+                continue
+            }
+            if heldByTheList.contains(fileURL.standardizedFileURL.path) {
                 continue
             }
             if case .menu = backup.maker {
