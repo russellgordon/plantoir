@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
 using Plantoir.Core.Undo;
 using Xunit;
 
