@@ -265,6 +265,41 @@ public sealed class MenuSectionRestoreTests : IDisposable
     /// click; Restore Section N says Russell's title and message, is not finished, and leaves
     /// the course's files as they were (the safety copy made first is a copy).
     /// </summary>
+    /// <summary>
+    /// #912 night 1w (the mac's <c>OneSectionRestoreOrderTests.testABackupWhoseSettingsCannotBeReadSaysSo</c>):
+    /// a backup whose course settings are not JSON is refused at the click with Russell's 2b
+    /// under "This backup could not be opened.", and nothing of the course changes.
+    /// </summary>
+    [Fact]
+    public void RestoreSectionNOfABackupWhoseSettingsCannotBeReadSaysSo()
+    {
+        var backup = BackupThenChange();
+        using (var archive = System.IO.Compression.ZipFile.Open(backup.FilePath, System.IO.Compression.ZipArchiveMode.Update))
+        {
+            var settings = new List<string>();
+            foreach (var entry in archive.Entries)
+            {
+                if (entry.Name == "course_config.json") settings.Add(entry.FullName);
+            }
+            Assert.NotEmpty(settings);
+            foreach (string fullName in settings)
+            {
+                archive.GetEntry(fullName)!.Delete();
+                using var writer = new StreamWriter(archive.CreateEntry(fullName).Open());
+                writer.Write("not json at all");
+            }
+        }
+        var facts = OneSectionRestore.ReadFacts(backup.FilePath);
+        var before = SectionSwapFixture.Snapshot(_fixture.CourseDir);
+
+        var result = MenuSectionRestore.Run(2, backup, _fixture.Course(), facts, _fixture.CoursesDir, () => null);
+
+        Assert.Equal(RestoreWholeCourseWording.BackupCouldNotBeOpenedTitle, result.Title);
+        Assert.Equal(RestoreWholeCourseWording.BackupSettingsUnreadable(backup.CourseCode), result.Message);
+        Assert.False(result.Finished);
+        Assert.Equal(before, SectionSwapFixture.Snapshot(_fixture.CourseDir));
+    }
+
     [Fact]
     public void RestoreSectionNOfABackupThatWillNotUnpackSaysItCouldNotBeOpened()
     {

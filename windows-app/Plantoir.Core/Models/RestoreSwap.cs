@@ -1253,7 +1253,7 @@ public static class RestoreSwap
     private static void ReadTheSettings(string payload)
     {
         try { CourseConfiguration.Load(Path.Combine(payload, SettingsFileName)); }
-        catch (Exception) { throw new Failure.Unreadable("its course settings could not be read"); }
+        catch (Exception) { throw new Failure.Unreadable(CourseRestorer.SettingsCouldNotBeRead); }
     }
 
     /// <summary>Removes a staging folder's <c>backup\</c> and <c>as-it-was\</c>, then its record, then the folder, <c>restoring</c> and <c>.internal</c>, each only when empty.</summary>

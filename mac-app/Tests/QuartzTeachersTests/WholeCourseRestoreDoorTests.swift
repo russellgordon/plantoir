@@ -770,7 +770,158 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
         XCTAssertTrue(leftLine.contains("ditto"), "the unpacker's words are on the trail: \(fixture.trailText())")
     }
 
+    // MARK: - Functions: three backups that cannot be read (#785 night-1, pm round 2)
+
+    /// (a) A backup holding two other courses and no copy of ICS3U: Russell's
+    /// title and his message for it; the course is as it was.
+    func testABackupHoldingNoCopyOfTheCourseSaysSo() async throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let other: URL = fixture.rootURL.appendingPathComponent("other")
+        try WholeCourseFixture.writeCourse(at: other.appendingPathComponent("HIST2O"), tag: "OTHER")
+        try WholeCourseFixture.writeCourse(at: other.appendingPathComponent("MPM2D"), tag: "OTHER")
+        try FileManager.default.removeItem(at: fixture.zipURL)
+        try WholeCourseRestoreDoorTests.runZip(["-r", "-q", "-X", fixture.zipURL.path, "HIST2O", "MPM2D"], in: other)
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let before: [String: Data] = try WholeCourseFixture.snapshot(of: fixture.courseURL)
+
+        await workspace.restoreBackup(try WholeCourseRestoreDoorTests.backup(fixture))
+
+        XCTAssertEqual(workspace.backupProblemTitle, RestoreWholeCourseWording.backupCouldNotBeOpenedTitle)
+        XCTAssertEqual(workspace.backupProblem, RestoreWholeCourseWording.backupHoldsNoCopy(course: "ICS3U"))
+        XCTAssertEqual(try WholeCourseFixture.snapshot(of: fixture.courseURL), before, "the course is byte for byte as it was")
+    }
+
+    /// (b) A backup whose course settings are not JSON.
+    func testABackupWhoseSettingsCannotBeReadSaysSo() async throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture(backupSettingsUnreadable: true)
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let before: [String: Data] = try WholeCourseFixture.snapshot(of: fixture.courseURL)
+
+        await workspace.restoreBackup(try WholeCourseRestoreDoorTests.backup(fixture))
+
+        XCTAssertEqual(workspace.backupProblemTitle, RestoreWholeCourseWording.backupCouldNotBeOpenedTitle)
+        XCTAssertEqual(workspace.backupProblem, RestoreWholeCourseWording.backupSettingsUnreadable(course: "ICS3U"))
+        XCTAssertEqual(try WholeCourseFixture.snapshot(of: fixture.courseURL), before, "the course is byte for byte as it was")
+    }
+
+    /// (c) A small backup whose list of pictures is not JSON.
+    func testASmallBackupWhosePictureListCannotBeReadSaysSo() async throws {
+        let small: SmallBackupFixture = try SmallBackupFixture()
+        defer { small.fixture.tearDown() }
+        try WholeCourseRestoreDoorTests.replaceInsideZip(small.zipURL, entry: SharedMediaList.nameInsideTheZip, with: "not a list")
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: small.fixture)
+        let before: [String: Data] = try WholeCourseFixture.snapshot(of: small.fixture.courseURL)
+
+        await workspace.restoreBackup(try small.item())
+
+        XCTAssertEqual(workspace.backupProblemTitle, RestoreWholeCourseWording.backupCouldNotBeOpenedTitle)
+        XCTAssertEqual(workspace.backupProblem, RestoreWholeCourseWording.backupPictureListUnreadable(course: "ICS3U"))
+        XCTAssertEqual(try WholeCourseFixture.snapshot(of: small.fixture.courseURL), before, "the course is byte for byte as it was")
+    }
+
+    /// Guard: Import for Reference from a small backup whose list cannot be
+    /// read keeps today's sentence; the ruling is for restores only.
+    func testTheReferenceDoorKeepsItsOwnListSentence() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let opened: URL = fixture.rootURL.appendingPathComponent("opened")
+        try WholeCourseFixture.writeCourse(at: opened.appendingPathComponent("ICS3U"), tag: "OPENED")
+        try Data("not a list".utf8).write(to: opened.appendingPathComponent(SharedMediaList.nameInsideTheZip))
+        let zipURL: URL = fixture.rootURL.appendingPathComponent(SmallBackupFixture.zipName)
+
+        let said: String? = ReferenceZipSource.putPicturesBack(
+            from: zipURL, openedInto: opened, courseFolderURL: opened.appendingPathComponent("ICS3U")
+        )
+
+        XCTAssertEqual(said, SharedMediaStore.Problem.listUnreadable(SmallBackupFixture.zipName).localizedDescription)
+    }
+
+    // MARK: - Functions: Restore from Archived keeps its own words (#785 night-1, review M1)
+
+    /// An archived section whose zip holds no folder for it: Archived says
+    /// what it said before night-1, never a backup's words.
+    func testAnArchivedSectionWithNoFolderKeepsTheArchivesWords() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let archiveURL: URL = try WholeCourseRestoreDoorTests.zipOfTwoOtherCourses(
+            fixture, named: "ICS3U-section2_" + ArchiveStamp.text(for: Date()) + ".zip"
+        )
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let archived: ArchivedItem = try XCTUnwrap(ArchivedItem.from(fileURL: archiveURL, courseCode: "ICS3U"))
+        XCTAssertEqual(archived.sectionNumber, 2)
+
+        workspace.restore(archived)
+
+        XCTAssertEqual(workspace.restoreProblem, "The archive could not be opened: it does not contain section2")
+    }
+
+    /// An archived course whose zip holds no copy of it.
+    func testAnArchivedCourseWithNoCopyKeepsTheArchivesWords() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        try FileManager.default.removeItem(at: fixture.courseURL)
+        let archiveURL: URL = try WholeCourseRestoreDoorTests.zipOfTwoOtherCourses(
+            fixture, named: "ICS3U_" + ArchiveStamp.text(for: Date()) + ".zip"
+        )
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let archived: ArchivedItem = try XCTUnwrap(ArchivedItem.from(fileURL: archiveURL, courseCode: "ICS3U"))
+
+        workspace.restore(archived)
+
+        XCTAssertEqual(workspace.restoreProblem, "The archive could not be opened: it does not contain ICS3U")
+    }
+
+    /// An archived course whose settings inside cannot be read.
+    func testAnArchivedCourseWhoseSettingsCannotBeReadKeepsTheArchivesWords() async throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let course: Course = try XCTUnwrap(WholeCourseRestoreDoorTests.course("ICS3U", in: workspace))
+        let archiveURL: URL = try await CourseArchiver.archiveCourse(course, coursesDirectoryURL: fixture.coursesDirectoryURL)
+        try FileManager.default.removeItem(at: fixture.courseURL)
+        workspace.reloadCourses()
+        try WholeCourseRestoreDoorTests.replaceInsideZip(archiveURL, entry: "ICS3U/course_config.json", with: "not settings")
+        let archived: ArchivedItem = try XCTUnwrap(ArchivedItem.from(fileURL: archiveURL, courseCode: "ICS3U"))
+
+        workspace.restore(archived)
+
+        XCTAssertEqual(workspace.restoreProblem, "The archive could not be opened: its course settings could not be read")
+    }
+
     // MARK: - Helpers
+
+    /// A zip in the fixture's root holding HIST2O and MPM2D and nothing else.
+    static func zipOfTwoOtherCourses(_ fixture: WholeCourseFixture, named name: String) throws -> URL {
+        let other: URL = fixture.rootURL.appendingPathComponent("other-\(UUID().uuidString)")
+        try WholeCourseFixture.writeCourse(at: other.appendingPathComponent("HIST2O"), tag: "OTHER")
+        try WholeCourseFixture.writeCourse(at: other.appendingPathComponent("MPM2D"), tag: "OTHER")
+        let zipURL: URL = fixture.rootURL.appendingPathComponent(name)
+        try runZip(["-r", "-q", "-X", zipURL.path, "HIST2O", "MPM2D"], in: other)
+        return zipURL
+    }
+
+    /// Runs /usr/bin/zip with `arguments` from `folder`.
+    static func runZip(_ arguments: [String], in folder: URL) throws {
+        let zip: Process = Process()
+        zip.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
+        zip.arguments = arguments
+        zip.currentDirectoryURL = folder
+        try zip.run()
+        zip.waitUntilExit()
+        XCTAssertEqual(zip.terminationStatus, 0, "zip \(arguments)")
+    }
+
+    /// Replaces the file at `entry` inside the zip with `text`.
+    static func replaceInsideZip(_ zipURL: URL, entry: String, with text: String) throws {
+        let folder: URL = FileManager.default.temporaryDirectory.appendingPathComponent("n1-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file: URL = folder.appendingPathComponent(entry)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: file)
+        try runZip(["-q", "-X", zipURL.path, entry], in: folder)
+    }
 
     /// A window's model on the fixture's working folder.
     static func openWorkspace(on fixture: WholeCourseFixture) throws -> WorkspaceModel {

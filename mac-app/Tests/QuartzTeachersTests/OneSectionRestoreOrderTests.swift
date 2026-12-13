@@ -248,4 +248,23 @@ final class OneSectionRestoreOrderTests: XCTestCase {
         XCTAssertEqual(try WholeCourseFixture.snapshot(of: course.directoryURL), before, "the course is byte for byte as it was")
         XCTAssertEqual(try String(contentsOf: page, encoding: .utf8), "Changed since.")
     }
+
+    /// A backup whose course settings cannot be read, from Restore Section 1
+    /// (#785 night-1, pm round 2, 2b): Russell's title and his message for
+    /// it, and nothing in the course has changed. The file was replaced
+    /// after the alert opened, as a sync service can leave it.
+    func testABackupWhoseSettingsCannotBeReadSaysSo() async throws {
+        let (root, workspace, course, page) = try makeWorkspace()
+        let item: BackupItem = try await menuBackup(of: course, root: root)
+        try "Changed since.".write(to: page, atomically: true, encoding: .utf8)
+        XCTAssertEqual(workspace.oneSectionRestoreOffer(for: item), 1, "the alert offers Restore Section 1")
+        try WholeCourseRestoreDoorTests.replaceInsideZip(item.fileURL, entry: "ICS3U/course_config.json", with: "not settings")
+        let before: [String: Data] = try WholeCourseFixture.snapshot(of: course.directoryURL)
+
+        await workspace.restoreOneSection(1, from: item)
+
+        XCTAssertEqual(workspace.backupProblemTitle, RestoreWholeCourseWording.backupCouldNotBeOpenedTitle)
+        XCTAssertEqual(workspace.backupProblem, RestoreWholeCourseWording.backupSettingsUnreadable(course: "ICS3U"))
+        XCTAssertEqual(try WholeCourseFixture.snapshot(of: course.directoryURL), before, "the course is byte for byte as it was")
+    }
 }

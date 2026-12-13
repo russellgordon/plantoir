@@ -2465,6 +2465,10 @@ class WorkspaceModel {
         }
         do {
             try CourseRestorer.restore(item, coursesDirectoryURL: coursesDirectoryURL, courses: courses)
+        } catch let problem as CourseRestorer.Problem {
+            // Archived keeps the archive's own words (#785 night-1, review M1).
+            restoreProblem = problem.wordsForRestoreFromArchived
+            return
         } catch {
             restoreProblem = error.localizedDescription
             return
@@ -3131,9 +3135,9 @@ class WorkspaceModel {
                 backupProblem = kept
             }
         } catch {
-            if WorkspaceModel.saysTheBackupWillNotUnpack(error) {
+            if let unreadable = WorkspaceModel.backupCouldNotBeOpenedMessage(error, courseCode: item.courseCode) {
                 backupProblemTitle = RestoreWholeCourseWording.backupCouldNotBeOpenedTitle
-                backupProblem = RestoreWholeCourseWording.backupCouldNotBeOpened
+                backupProblem = unreadable
             } else {
                 backupProblemTitle = BackupProblemTitle.restoring(item.courseCode)
                 backupProblem = error.localizedDescription
@@ -3360,7 +3364,23 @@ class WorkspaceModel {
         // The cheap questions BEFORE the archive, which can take ten seconds
         // and half a gigabyte: a refused click should leave nothing in
         // Archived (the implementation review, MINORs 2 and 7).
-        if let refusal = oneSectionRestoreRefusal(sectionNumber, from: item) {
+        let refusal: String?
+        do {
+            refusal = try oneSectionRestoreRefusal(sectionNumber, from: item)
+        } catch {
+            // The backup's settings did not read when the click asked
+            // (#785 night-1): told by the problem's case, the same alert as
+            // the restore's own refusal.
+            if let unreadable = WorkspaceModel.backupCouldNotBeOpenedMessage(error, courseCode: item.courseCode) {
+                backupProblemTitle = RestoreWholeCourseWording.backupCouldNotBeOpenedTitle
+                backupProblem = unreadable
+            } else {
+                backupProblemTitle = BackupProblemTitle.restoring(item.courseCode)
+                backupProblem = error.localizedDescription
+            }
+            return
+        }
+        if let refusal {
             backupProblemTitle = BackupProblemTitle.restoring(item.courseCode)
             backupProblem = refusal
             return
@@ -3419,9 +3439,9 @@ class WorkspaceModel {
                 section: sectionNumber, when: item.whenDescription, outcome: outcome
             )
         } catch {
-            if WorkspaceModel.saysTheBackupWillNotUnpack(error) {
+            if let unreadable = WorkspaceModel.backupCouldNotBeOpenedMessage(error, courseCode: item.courseCode) {
                 backupProblemTitle = RestoreWholeCourseWording.backupCouldNotBeOpenedTitle
-                backupProblem = RestoreWholeCourseWording.backupCouldNotBeOpened
+                backupProblem = unreadable
             } else {
                 backupProblemTitle = BackupProblemTitle.restoring(item.courseCode)
                 backupProblem = error.localizedDescription
@@ -3434,25 +3454,42 @@ class WorkspaceModel {
         selection = SidebarSelection.section(item.courseCode, sectionNumber)
     }
 
-    /// Whether a restore was refused because the backup file itself would
-    /// not unpack (#785 MP2): Restore and Restore Section N then say
-    /// Russell's title and message of ruling 9 (2026-12-07) in the backup
-    /// alert. Told by the problem's case, never by its words.
-    static func saysTheBackupWillNotUnpack(_ error: Error) -> Bool {
-        guard let problem = error as? CourseRestorer.Problem else {
-            return false
+    /// The message under `backupCouldNotBeOpenedTitle` when a restore was
+    /// refused because the backup cannot be read, or nil for any other
+    /// refusal, which keeps "Could not restore {CODE}". Restore and Restore
+    /// Section N say it alike: the file will not unpack (#785 MP2, ruling 9
+    /// of 2026-12-07), or (#785 night-1, Russell's pm round 2) it holds no
+    /// copy of the course, its course settings cannot be read, or its list
+    /// of pictures cannot be read. Told by the problem's case, never by its
+    /// words. Import for Reference never comes here: it keeps
+    /// `SharedMediaWording.listUnreadable`.
+    static func backupCouldNotBeOpenedMessage(_ error: Error, courseCode: String) -> String? {
+        if let problem = error as? CourseRestorer.Problem {
+            switch problem {
+            case .backupWillNotUnpack:
+                return RestoreWholeCourseWording.backupCouldNotBeOpened
+            case .backupHoldsNoCopy(let code):
+                return RestoreWholeCourseWording.backupHoldsNoCopy(course: code)
+            case .backupSettingsUnreadable(let code):
+                return RestoreWholeCourseWording.backupSettingsUnreadable(course: code)
+            default:
+                return nil
+            }
         }
-        if case .backupWillNotUnpack = problem {
-            return true
+        if let problem = error as? SharedMediaStore.Problem, case .listUnreadable = problem {
+            return RestoreWholeCourseWording.backupPictureListUnreadable(course: courseCode)
         }
-        return false
+        return nil
     }
 
     /// Why this section may not be put back on its own from this backup,
     /// asked again at the click (the alert's answer was worked out when it
     /// opened), or nil when it may. Each reason is the one
     /// `OneSectionRestore.offeredSection` would have withheld the offer for.
-    func oneSectionRestoreRefusal(_ sectionNumber: Int, from item: BackupItem) -> String? {
+    /// A backup whose course settings cannot be read is thrown as
+    /// `CourseRestorer.Problem.backupSettingsUnreadable`, so the caller tells
+    /// it by its case (#785 night-1).
+    func oneSectionRestoreRefusal(_ sectionNumber: Int, from item: BackupItem) throws -> String? {
         var madeFor: Int?
         switch item.maker {
         case .teacher:
@@ -3491,7 +3528,7 @@ class WorkspaceModel {
                 return CourseRestorer.Problem.sectionMissingFromBackup(item.courseCode, sectionNumber).localizedDescription
             }
             guard let backedUpNaming = facts.naming else {
-                return CourseRestorer.Problem.archiveUnreadable("its course settings could not be read").localizedDescription
+                throw CourseRestorer.Problem.backupSettingsUnreadable(item.courseCode)
             }
             let savedCourse: Course = (try? course.asSavedNow()) ?? course
             switch OneSectionRestore.Naming(configuration: savedCourse.configuration).difference(fromBackup: backedUpNaming) {
