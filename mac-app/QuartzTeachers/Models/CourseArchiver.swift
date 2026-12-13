@@ -192,33 +192,94 @@ enum CourseArchiver {
         )
     }
 
+    /// The action keys of the two removals' steps (`undoJournal.stepKeys`).
+    static let removeCourseAction: String = "removeCourse"
+
+    static let removeSectionAction: String = "removeSection"
+
+    /// A deploy set for later that a removal turns off, planned as one
+    /// `external` op of its step (#899 u7-3): its target
+    /// (`scheduledDeploy:<label>`), what it holds now, and its section.
+    nonisolated struct DeployToTurnOff: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        let target: String
+
+        let value: UndoJSON
+
+        let section: Int
+    }
+
     /// Archives and removes an entire course folder.
     /// Returns the archive that was written.
     ///
-    /// `beforeRemoving` runs after the zip and before the folder is deleted:
-    /// a reference course is unlocked THERE (#351) — unlocked before the zip,
-    /// a folder read during it could lock it again and the delete would fail
-    /// after the archive was made — and a removal refuses there, by throwing,
-    /// when the course became busy during the zip. The archive stays.
+    /// **One step** (#899 u7-3): the archive is made first, as it always
+    /// was, and stays in Archived whatever happens next; then the folder is
+    /// taken out as a `removeTree` held by that archive (`heldBy`), with
+    /// each deploy set for later in `deploysToTurnOff` as an `external` op
+    /// to nothing and the reference shelf's record of the course
+    /// (`ReferenceShelfStore.forgetRemoved`), all or none. Undo puts the
+    /// course back from the archive; Redo removes it again.
+    ///
+    /// `beforeRemoving` runs after the zip and before the step: a removal
+    /// refuses there, by throwing, when the course became busy during the
+    /// zip. The archive stays. A locked reference course needs nothing
+    /// here: the door lifts the locks only once the folder is out of its
+    /// place (U4c-4), so a refused step leaves it locked as it was.
     @discardableResult
     static func archiveAndRemoveCourse(
         _ course: Course,
         coursesDirectoryURL: URL,
+        deploysToTurnOff: [DeployToTurnOff] = [],
+        places: UndoExternalPlaces = UndoAppPreferences(),
         beforeRemoving: () throws -> Void = {}
     ) async throws -> URL {
         let archiveURL: URL = try await archiveCourse(course, coursesDirectoryURL: coursesDirectoryURL)
         try beforeRemoving()
-        try FileManager.default.removeItem(at: course.directoryURL)
-        // Its folder name is free now, and the next course of that code and
-        // year is given it: the group it was in on the reference shelf goes
-        // with it, so the stranger is not filed there (#572 plan review H2).
-        ReferenceShelfStore.forgetRemoved(course.code, coursesDirectoryURL: coursesDirectoryURL)
+        let courseURL: URL = course.directoryURL
+        let step: JournaledStep = JournaledStep(
+            course: course, section: nil,
+            maker: UndoStepMaker(madeBy: "menu", action: removeCourseAction), holds: "course"
+        )
+        step.places = places
+        let handed: StepHandedOver = StepHandedOver(step: step)
+        // The folder's listing, read and hashed off the main actor.
+        try await Task.detached(priority: .userInitiated) {
+            try handed.step.takeOutTree(at: courseURL, heldBy: archiveURL, inZip: courseURL.lastPathComponent)
+        }.value
+        for deploy in deploysToTurnOff {
+            step.setExternal(deploy.target, from: deploy.value, to: nil)
+        }
+        // Its folder name is free once the step is made, and the next course
+        // of that code and year is given it: the group it was in on the
+        // reference shelf goes with it, so the stranger is not filed there
+        // (#572 plan review H2). The shelf's lock, then the list's.
+        let shelfLock: ReferenceShelfStore.HeldLock = ReferenceShelfStore.HeldLock(
+            on: coursesDirectoryURL.appendingPathComponent(".internal")
+        )
+        let shelfWillChange: Bool = ReferenceShelfStore.forgetRemoved(
+            course.code, coursesDirectoryURL: coursesDirectoryURL, into: step
+        )
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                try handed.step.make()
+            }.value
+        } catch {
+            shelfLock.release()
+            throw error
+        }
+        shelfLock.release()
+        if shelfWillChange {
+            ReferenceShelfStore.announceChange(inCoursesDirectory: coursesDirectoryURL)
+        }
         // The built website lives OUTSIDE the working folder now, so removing
         // the course folder no longer removes it — see `BuildOutputLocation`.
         // Two reasons it has to go with the course: it is otherwise invisible
         // litter in Application Support that nothing will ever name again, and
         // a course of the same code restored later would find a built site
-        // older than its own pages and be told it was up to date.
+        // older than its own pages and be told it was up to date. Not a step:
+        // a build is made again from the pages (an Undo brings the pages).
         BuildOutputLocation.discardBuild(
             forWorkingFolder: coursesDirectoryURL.deletingLastPathComponent(),
             courseCode: course.code
@@ -230,19 +291,61 @@ enum CourseArchiver {
     /// out of the course's saved settings so it stops being listed.
     /// `beforeRemoving` runs after the zip and before anything is deleted, as
     /// for a whole course.
+    ///
+    /// **One step** (#899 u7-3), as for a whole course: the section's
+    /// folder a `removeTree` held by the section's archive, the settings'
+    /// `section_numbers` and `num_sections` as `editJSON` ops, and the
+    /// section's deploys set for later as `external` ops, all or none.
     @discardableResult
     static func archiveAndRemoveSection(
         _ sectionNumber: Int,
         from course: Course,
         coursesDirectoryURL: URL,
+        deploysToTurnOff: [DeployToTurnOff] = [],
+        places: UndoExternalPlaces = UndoAppPreferences(),
         beforeRemoving: () throws -> Void = {}
     ) async throws -> URL {
         let sectionURL: URL = course.sectionDirectoryURL(forSection: sectionNumber)
         let archiveURL: URL = try await archivingSection(sectionNumber, of: course, coursesDirectoryURL: coursesDirectoryURL)
         try beforeRemoving()
+        let step: JournaledStep = JournaledStep(
+            course: course, section: sectionNumber,
+            maker: UndoStepMaker(madeBy: "menu", action: removeSectionAction), holds: "course"
+        )
+        step.places = places
+        let handed: StepHandedOver = StepHandedOver(step: step)
+        // A section whose folder is already gone has only its settings to
+        // change.
         if FileManager.default.fileExists(atPath: sectionURL.path) {
-            try FileManager.default.removeItem(at: sectionURL)
+            try await Task.detached(priority: .userInitiated) {
+                try handed.step.takeOutTree(at: sectionURL, heldBy: archiveURL, inZip: sectionURL.lastPathComponent)
+            }.value
         }
+
+        var remainingSections: [Int] = []
+        for existingSection in course.sectionNumbers {
+            if existingSection != sectionNumber {
+                remainingSections.append(existingSection)
+            }
+        }
+        remainingSections.sort()
+        let leaveTheSectionOut: ([String: Any]) -> [String: Any] = { values in
+            var changed: [String: Any] = values
+            changed["section_numbers"] = remainingSections
+            changed["num_sections"] = remainingSections.count
+            return changed
+        }
+        let plannedSettings: CourseConfiguration.PlannedWrite = try course.configuration.planRecordOnDisk(
+            leaveTheSectionOut, at: course.configFileURL, into: step
+        )
+        for deploy in deploysToTurnOff {
+            step.setExternal(deploy.target, from: deploy.value, to: nil)
+        }
+        try await Task.detached(priority: .userInitiated) {
+            try handed.step.make()
+        }.value
+        course.configuration.finishRecord(plannedSettings, leaveTheSectionOut)
+
         // This section's built website goes with it, for the same reason the
         // whole course's does: a section restored later carries the timestamps
         // it had when it was archived, which can be OLDER than the site built
@@ -253,16 +356,6 @@ enum CourseArchiver {
             courseCode: course.code,
             sectionNumber: sectionNumber
         )
-
-        var remainingSections: [Int] = []
-        for existingSection in course.sectionNumbers {
-            if existingSection != sectionNumber {
-                remainingSections.append(existingSection)
-            }
-        }
-        course.configuration.setSectionNumbers(remainingSections)
-        try course.configuration.write(to: course.configFileURL)
-
         return archiveURL
     }
 

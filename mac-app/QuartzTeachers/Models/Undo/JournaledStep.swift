@@ -245,6 +245,14 @@ nonisolated final class JournaledStep {
     /// the file is now, under `from`, and its op goes after the move.
     private(set) var plannedFolderMoves: [(from: URL, to: URL, listingSha: String)] = []
 
+    /// Each folder planned to be TAKEN OUT whose content a zip Plantoir has
+    /// just made holds (#899 u7-3: Remove Course… and Remove Section), as
+    /// one `removeTree` carrying `heldBy` (u7-2), in the order planned. The
+    /// list keeps only the folder's listing; Undo makes it from the zip.
+    private(set) var plannedHeldRemovals: [(
+        url: URL, listing: UndoTreeListing, rule: UndoTreeListing.Rule, zip: URL, identity: UndoFileIdentity, inZip: String
+    )] = []
+
     // MARK: - Computed properties
 
     /// The mode the step is made in.
@@ -264,7 +272,7 @@ nonisolated final class JournaledStep {
     /// Whether nothing has been planned.
     var isEmpty: Bool {
         return plannedOrder.isEmpty && plannedMoves.isEmpty && plannedExternals.isEmpty && plannedTrees.isEmpty
-            && plannedFolderMoves.isEmpty
+            && plannedFolderMoves.isEmpty && plannedHeldRemovals.isEmpty
     }
 
     /// Whether the step holds a move, an external op, a JSON file planned
@@ -272,7 +280,7 @@ nonisolated final class JournaledStep {
     /// (`JournaledWrite.perform(ops:)`) rather than as files.
     var isMixed: Bool {
         return !plannedMoves.isEmpty || !plannedExternals.isEmpty || !plannedMembers.isEmpty || !plannedTrees.isEmpty
-            || !plannedFolderMoves.isEmpty
+            || !plannedFolderMoves.isEmpty || !plannedHeldRemovals.isEmpty
     }
 
     /// Whether anything planned names a path: a file, a move, a folder to
@@ -280,7 +288,7 @@ nonisolated final class JournaledStep {
     /// `external` op does.
     var plansAnythingThatNamesAPath: Bool {
         return !plannedOrder.isEmpty || !plannedMoves.isEmpty || !plannedTrees.isEmpty
-            || !plannedFolderMoves.isEmpty || !recomputeURLs.isEmpty
+            || !plannedFolderMoves.isEmpty || !recomputeURLs.isEmpty || !plannedHeldRemovals.isEmpty
     }
 
     /// The working folder: the one a step with no course was given, else
@@ -715,6 +723,31 @@ nonisolated final class JournaledStep {
             throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
         }
         plannedTrees.append((url: url, listing: listing, contents: [:], takenInFrom: stagedURL, rule: rule))
+    }
+
+    /// Plans the folder at `url` to be TAKEN OUT as one `removeTree` whose
+    /// content the zip at `zipURL` holds, at `inZip` inside it (#899 u7-3,
+    /// u7-2's `heldBy`): Remove Course… and Remove Section, whose archive
+    /// is made first and stays in Archived. The listing is read now, by the
+    /// rule for `url`'s path, and it is the listing the step records, so a
+    /// file changed between now and `make()` refuses the step; the zip's
+    /// identity is read now too, so Undo makes the folder from that very
+    /// zip and greys when it is gone or replaced. A locked reference course
+    /// is taken out whole inside the door (U4c-4). Throws, planning nothing,
+    /// when the folder cannot be listed or the zip cannot be read just now.
+    func takeOutTree(at url: URL, heldBy zipURL: URL, inZip: String) throws {
+        let rule: UndoTreeListing.Rule = rule(forTreeAt: url)
+        guard case .tree(let listing, _) = UndoTreeReading.read(at: url, rule: rule) else {
+            let refusal: UndoRefusal = .cannotTellNow(path: url.lastPathComponent)
+            throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
+        }
+        guard case .file(let identity) = UndoFileIdentity.read(atPath: zipURL.path) else {
+            let refusal: UndoRefusal = .cannotTellNow(path: zipURL.lastPathComponent)
+            throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
+        }
+        plannedHeldRemovals.append((
+            url: url, listing: listing, rule: rule, zip: zipURL, identity: identity, inZip: inZip
+        ))
     }
 
     /// How a folder made at `url` is listed (#899 U4c-5): by the rule for
@@ -1164,6 +1197,19 @@ nonisolated final class JournaledStep {
                 blobs: blobs, blobFiles: blobFiles, takenInFrom: tree.takenInFrom
             ))
         }
+        // A folder taken out whose content its zip holds (#899 u7-3): the
+        // listing alone is kept, its files are the zip's.
+        for removal in plannedHeldRemovals {
+            guard let path = UndoFolderPlaces.relativePath(of: removal.url, under: root),
+                  UndoTreeListing.Rule.forPlace(path) == removal.rule,
+                  let zipPath = UndoFolderPlaces.relativePath(of: removal.zip, under: root) else {
+                return nil
+            }
+            var op: UndoOp = UndoOp.tree(.removeTree, path: path, listing: removal.listing)
+            op.blobs = [removal.listing.sha]
+            op.heldBy = UndoHeldBy(zip: zipPath, identity: removal.identity, inZip: removal.inZip)
+            result.append((op: op, blobs: [removal.listing.data], blobFiles: [], takenInFrom: nil))
+        }
         return result
     }
 
@@ -1253,6 +1299,14 @@ nonisolated final class JournaledStep {
             targets.append(UndoSwapTarget(
                 url: tree.url, relativePath: tree.url.lastPathComponent,
                 change: .makeTree(tree.listing, contents: tree.contents)
+            ))
+        }
+        // A folder taken out (#899 u7-3): renamed aside while its listing is
+        // as planned, removed once every change has gone in.
+        for removal in plannedHeldRemovals {
+            targets.append(UndoSwapTarget(
+                url: removal.url, relativePath: removal.url.lastPathComponent,
+                change: .takeTree(listingSha: removal.listing.sha, rule: removal.rule)
             ))
         }
         for op in plannedExternals {

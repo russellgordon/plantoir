@@ -300,50 +300,120 @@ enum ScheduledDeployCleanup {
             sectionNumber: nil,
             inWorkingFolder: workingFolderURL
         )
-        let outcome: Outcome = cancel(agents: agents, because: .courseWasRemoved, runner: runner)
-        if !outcome.unstopped.isEmpty {
+        // Each deploy set for later is turned off IN the removal's step
+        // (#899 u7-3), so Undo sets it again with the course. One whose
+        // files cannot be read now refuses the removal before anything is
+        // zipped, as a cancel that failed always did.
+        let places: UndoAppPlaces = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: runner))
+        let planned: PlannedDeploys = planTurningOff(agents, places: places)
+        if !planned.unreadableSections.isEmpty {
             return RemovalResult(
-                stoppedSections: outcome.stopped,
+                stoppedSections: [],
                 didRemove: false,
-                problem: couldNotTurnItOff(courseCode: course.code, sections: outcome.unstopped)
+                problem: couldNotTurnItOff(courseCode: course.code, sections: planned.unreadableSections)
             )
         }
-        // A reference course's pages are locked, and `FileManager.removeItem`
-        // refuses a locked tree outright ("Operation not permitted"). Unlocked
-        // AFTER the zip and immediately before the delete (#351): the zip
-        // reads a locked tree perfectly well, and it is off the main actor
-        // now, so a folder read during it — which locks a reference course
-        // again — would have re-locked a course unlocked before it, and the
-        // delete would fail after the archive was made. A zip that fails
-        // leaves the course locked, which is where it started.
+        // A reference course's pages are locked: the door takes the folder
+        // out whole and lifts the locks only once it is out of its place
+        // (#899 U4c-4), so a removal refused part way leaves the course
+        // locked, where it started, and nothing is unlocked here (#351's
+        // unlock between the zip and the delete is the door's now).
         //
         // The teacher is told nothing about this. A delete confirmation that
         // mentioned the lock would be the app talking about its own plumbing.
         do {
             try await CourseArchiver.archiveAndRemoveCourse(
-                course, coursesDirectoryURL: coursesDirectoryURL
+                course, coursesDirectoryURL: coursesDirectoryURL,
+                deploysToTurnOff: planned.deploys, places: places
             ) {
-                // Asked again after the zip: the archive is made, the delete
+                // Asked again after the zip: the archive is made, the step
                 // is not (#351's second review).
                 if isBusy(course, workingFolderURL: workingFolderURL) {
                     throw BecameBusy(sentence: removalWaitsWhileBusy(course: course.displayCode))
                 }
-                if course.isKeptForReference {
-                    ReferenceLock.unlock(courseDirectory: course.directoryURL)
-                }
             }
         } catch {
-            return RemovalResult(
-                stoppedSections: outcome.stopped,
-                didRemove: false,
-                problem: removalProblemSentence(
-                    courseCode: course.code,
-                    stopped: outcome.stopped,
-                    reason: error.localizedDescription
-                )
+            return failedRemoval(courseCode: course.code, planned: planned, error: error)
+        }
+        let stopped: [Int] = noteTurnedOff(planned, because: .courseWasRemoved, courseCode: course.code)
+        return RemovalResult(stoppedSections: stopped, didRemove: true, problem: nil)
+    }
+
+    /// The deploys set for later a removal turns off, each planned as an
+    /// `external` op of its step (#899 u7-3), and the sections whose
+    /// deploy's files cannot be read now.
+    struct PlannedDeploys {
+
+        // MARK: - Stored properties
+
+        let deploys: [CourseArchiver.DeployToTurnOff]
+
+        let unreadableSections: [Int]
+    }
+
+    /// Reads each agent's files by its OWN label, as the rename and the
+    /// rollover plan theirs (`CourseRenamer.planScheduledPublishesOff`).
+    static func planTurningOff(_ agents: [ScheduledDeploy.Agent], places: UndoExternalPlaces) -> PlannedDeploys {
+        var deploys: [CourseArchiver.DeployToTurnOff] = []
+        var unreadable: [Int] = []
+        for agent in agents {
+            let target: String = UndoScheduledDeploys.target(label: agent.label)
+            switch places.read(target) {
+            case .value(let value):
+                deploys.append(CourseArchiver.DeployToTurnOff(target: target, value: value, section: agent.sectionNumber))
+            case .notSet:
+                continue
+            case .cannotTell:
+                if !unreadable.contains(agent.sectionNumber) {
+                    unreadable.append(agent.sectionNumber)
+                }
+            }
+        }
+        return PlannedDeploys(deploys: deploys, unreadableSections: unreadable)
+    }
+
+    /// The sections turned off by a removal's step, each told once, and a
+    /// trail line for each.
+    static func noteTurnedOff(_ planned: PlannedDeploys, because reason: Reason, courseCode: String) -> [Int] {
+        var stopped: [Int] = []
+        for deploy in planned.deploys {
+            // One section can hold two jobs in one folder; the teacher is
+            // told about the SECTION once.
+            if stopped.contains(deploy.section) {
+                continue
+            }
+            stopped.append(deploy.section)
+            ActivityTrail.note(
+                .scheduledDeployTurnedOff,
+                "turned off a scheduled deploy " + reason.trailPhrase,
+                course: courseCode,
+                section: deploy.section
             )
         }
-        return RemovalResult(stoppedSections: outcome.stopped, didRemove: true, problem: nil)
+        return stopped
+    }
+
+    /// What a removal whose step did not go in says: nothing was removed
+    /// and nothing turned off (all or none). launchd refusing to let a
+    /// deploy go says so in today's words.
+    static func failedRemoval(courseCode: String, planned: PlannedDeploys, error: Error) -> RemovalResult {
+        if case JournaledStepError.refused(.couldNotWrite(let path), _) = error,
+           path.hasPrefix(UndoOp.scheduledDeployFamily + ":") {
+            var sections: [Int] = []
+            for deploy in planned.deploys where deploy.target == path && !sections.contains(deploy.section) {
+                sections.append(deploy.section)
+            }
+            return RemovalResult(
+                stoppedSections: [],
+                didRemove: false,
+                problem: couldNotTurnItOff(courseCode: courseCode, sections: sections)
+            )
+        }
+        return RemovalResult(
+            stoppedSections: [],
+            didRemove: false,
+            problem: removalProblemSentence(courseCode: courseCode, stopped: [], reason: error.localizedDescription)
+        )
     }
 
     /// Removes one section: its scheduled deploy first, then the folder.
@@ -384,34 +454,30 @@ enum ScheduledDeployCleanup {
             sectionNumber: sectionNumber,
             inWorkingFolder: workingFolderURL
         )
-        let outcome: Outcome = cancel(agents: agents, because: .sectionWasRemoved, runner: runner)
-        if !outcome.unstopped.isEmpty {
+        // In the removal's step, as for a whole course (#899 u7-3).
+        let places: UndoAppPlaces = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: runner))
+        let planned: PlannedDeploys = planTurningOff(agents, places: places)
+        if !planned.unreadableSections.isEmpty {
             return RemovalResult(
-                stoppedSections: outcome.stopped,
+                stoppedSections: [],
                 didRemove: false,
-                problem: couldNotTurnItOff(courseCode: course.code, sections: outcome.unstopped)
+                problem: couldNotTurnItOff(courseCode: course.code, sections: planned.unreadableSections)
             )
         }
         do {
             try await CourseArchiver.archiveAndRemoveSection(
-                sectionNumber, from: course, coursesDirectoryURL: coursesDirectoryURL
+                sectionNumber, from: course, coursesDirectoryURL: coursesDirectoryURL,
+                deploysToTurnOff: planned.deploys, places: places
             ) {
                 if isBusy(course, workingFolderURL: workingFolderURL) {
                     throw BecameBusy(sentence: removalWaitsWhileBusy(course: course.displayCode))
                 }
             }
         } catch {
-            return RemovalResult(
-                stoppedSections: outcome.stopped,
-                didRemove: false,
-                problem: removalProblemSentence(
-                    courseCode: course.code,
-                    stopped: outcome.stopped,
-                    reason: error.localizedDescription
-                )
-            )
+            return failedRemoval(courseCode: course.code, planned: planned, error: error)
         }
-        return RemovalResult(stoppedSections: outcome.stopped, didRemove: true, problem: nil)
+        let stopped: [Int] = noteTurnedOff(planned, because: .sectionWasRemoved, courseCode: course.code)
+        return RemovalResult(stoppedSections: stopped, didRemove: true, problem: nil)
     }
 
     /// Clears this working folder's scheduled deploys whose moment has gone by

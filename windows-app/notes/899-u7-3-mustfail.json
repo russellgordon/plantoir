@@ -1,0 +1,79 @@
+[
+ {
+  "row": 1,
+  "why": "deploys not in the step",
+  "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
+  "find": "        for deploy in deploysToTurnOff {\n            step.setExternal(deploy.target, from: deploy.value, to: nil)\n        }\n        // Its folder name is free",
+  "replace": "        // Its folder name is free",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": "testRemoveCourseIsOneStepHeldByItsArchive"
+ },
+ {
+  "row": 2,
+  "why": "the archive deleted once the course is removed, so Undo cannot bring it back",
+  "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
+  "find": "        shelfLock.release()\n        if shelfWillChange {",
+  "replace": "        shelfLock.release()\n        try? FileManager.default.removeItem(at: archiveURL)\n        if shelfWillChange {",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": "testUndoBringsTheCourseBackAndTheDeploy"
+ },
+ {
+  "row": 3,
+  "why": "the folder deleted before the zip has finished and been judged",
+  "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
+  "find": "        let archiveURL: URL = try await archiveCourse(course, coursesDirectoryURL: coursesDirectoryURL)\n        try beforeRemoving()",
+  "replace": "        try? FileManager.default.removeItem(at: course.directoryURL)\n        let archiveURL: URL = try await archiveCourse(course, coursesDirectoryURL: coursesDirectoryURL)\n        try beforeRemoving()",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": "testStoppedAfterTheZipRemovesNothing"
+ },
+ {
+  "row": 4,
+  "why": "Remove Section not a step (made without a record)",
+  "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
+  "find": "        try await Task.detached(priority: .userInitiated) {\n            try handed.step.make()\n        }.value\n        course.configuration.finishRecord",
+  "replace": "        try handed.step.makeWithoutARecord()\n        course.configuration.finishRecord",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": "testRemoveSectionIsOneStepAndUndoesAndRedoes"
+ },
+ {
+  "row": 5,
+  "why": "Undo Remove Course offered while its archive is in the Trash",
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+  "find": "        case .absent:\n            return .zipGone\n        case .notAFile:\n            return .zipChanged\n        case .unreadable:\n            return .cannotTellNow\n        case .file(let found):\n            if found != heldBy.identity {",
+  "replace": "        case .absent:\n            return .available\n        case .notAFile:\n            return .zipChanged\n        case .unreadable:\n            return .cannotTellNow\n        case .file(let found):\n            if found != heldBy.identity {",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": "testUndoIsGreyedWhileTheArchiveIsInTheTrash"
+ },
+ {
+  "row": 6,
+  "why": "the shelf's record not in the step",
+  "file": "mac-app/QuartzTeachers/Models/ReferenceShelfStore.swift",
+  "find": "            ReferenceShelfStore.planWrite(newData, over: oldData, at: fileURL, into: step)\n            return true",
+  "replace": "            return false",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": "testRemoveCourseIsOneStepHeldByItsArchive"
+ },
+ {
+  "row": 7,
+  "why": "the held removal recorded without heldBy",
+  "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+  "find": "            op.heldBy = UndoHeldBy(zip: zipPath, identity: removal.identity, inZip: removal.inZip)\n",
+  "replace": "",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": "testRemoveCourseIsOneStepHeldByItsArchive"
+ }
+]

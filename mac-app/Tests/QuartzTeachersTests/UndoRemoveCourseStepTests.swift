@@ -136,7 +136,7 @@ final class UndoRemoveCourseStepTests: XCTestCase {
     /// Every file of the course, by its path inside the course, with its bytes.
     func snapshotOfTheCourse() -> [String: Data] {
         var files: [String: Data] = [:]
-        let base: String = courseURL.path + "/"
+        let base: String = "/courses/ICS3U/"
         guard let walker = FileManager.default.enumerator(at: courseURL, includingPropertiesForKeys: nil) else {
             return files
         }
@@ -144,8 +144,11 @@ final class UndoRemoveCourseStepTests: XCTestCase {
             if url.lastPathComponent == ".DS_Store" {
                 continue
             }
-            if let data = try? Data(contentsOf: url), !url.hasDirectoryPath {
-                files[String(url.path.dropFirst(base.count))] = data
+            // The path inside the course, whichever spelling of the
+            // temporary folder (`/var` or `/private/var`) the walk gives.
+            if let data = try? Data(contentsOf: url), !url.hasDirectoryPath,
+               let inside = url.path.components(separatedBy: base).last {
+                files[inside] = data
             }
         }
         return files
@@ -173,6 +176,13 @@ final class UndoRemoveCourseStepTests: XCTestCase {
             kinds.append(op.kind)
         }
         return kinds
+    }
+
+    func removalOp(in record: UndoStepRecord) -> UndoOp? {
+        for op in record.step.ops where op.kind == "removeTree" {
+            return op
+        }
+        return nil
     }
 
     func removeCourse(_ course: Course) async -> ScheduledDeployCleanup.RemovalResult {
@@ -217,8 +227,12 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertEqual(record.phase, .done)
         XCTAssertEqual(record.step.action?.key, "removeCourse")
         XCTAssertEqual(record.step.course, "ICS3U")
-        XCTAssertEqual(kinds(of: record).first, "removeTree")
-        let removal: UndoOp = record.step.ops[0]
+        var removals: Int = 0
+        for kind in kinds(of: record) where kind == "removeTree" {
+            removals += 1
+        }
+        XCTAssertEqual(removals, 1)
+        let removal: UndoOp = try XCTUnwrap(removalOp(in: record))
         XCTAssertEqual(removal.path, "courses/ICS3U")
         XCTAssertEqual(removal.heldBy?.zip, "courses/_backups/ICS3U/" + (made.first ?? ""))
         XCTAssertEqual(removal.heldBy?.inZip, "ICS3U")
@@ -287,8 +301,7 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         let record: UndoStepRecord = try XCTUnwrap(records.first)
         XCTAssertEqual(record.step.action?.key, "removeSection")
         XCTAssertEqual(record.step.section, 2)
-        let removal: UndoOp = try XCTUnwrap(record.step.ops.first)
-        XCTAssertEqual(removal.kind, "removeTree")
+        let removal: UndoOp = try XCTUnwrap(removalOp(in: record))
         XCTAssertEqual(removal.path, "courses/ICS3U/section2")
         XCTAssertEqual(removal.heldBy?.inZip, "section2")
         XCTAssertTrue(kinds(of: record).contains("editJSON"), "the section list is in the step")
@@ -297,7 +310,16 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertTrue(archive.hasPrefix("ICS3U-section2_"))
 
         XCTAssertEqual(undo(), .undone(seq: 1))
-        XCTAssertEqual(snapshotOfTheCourse(), before, "the section and the settings are back byte for byte")
+        var after: [String: Data] = snapshotOfTheCourse()
+        var expected: [String: Data] = before
+        // The settings are moved back member by member (`editJSON`): the
+        // same values, the section list as it was.
+        let settingsAfter: Data? = after.removeValue(forKey: "course_config.json")
+        let settingsBefore: Data? = expected.removeValue(forKey: "course_config.json")
+        XCTAssertEqual(after, expected, "the section is back byte for byte")
+        let valuesAfter: NSDictionary? = try JSONSerialization.jsonObject(with: try XCTUnwrap(settingsAfter)) as? NSDictionary
+        let valuesBefore: NSDictionary? = try JSONSerialization.jsonObject(with: try XCTUnwrap(settingsBefore)) as? NSDictionary
+        XCTAssertEqual(valuesAfter, valuesBefore, "the settings hold section 2 again")
         XCTAssertTrue(isScheduled(label))
         XCTAssertEqual(redo(), .redone(seq: 1))
         XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent("section2").path))
