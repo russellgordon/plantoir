@@ -705,11 +705,39 @@ internal static class UndoSwap
     internal static bool RemoveAFolderTakenOut(string aside, UndoSeams? seams)
     {
         string gone = GonePath(aside);
-        if (UndoLinks.Look(gone) != UndoLinks.What.Nothing) UndoLinks.RemoveFolder(gone);   // an earlier delete cut short
+        if (UndoLinks.Look(gone) != UndoLinks.What.Nothing)
+        {
+            // An earlier delete cut short: its lock lifted inside the -gone folder only, then deleted (W-U4c-4).
+            LiftTheLockInside(gone);
+            UndoLinks.RemoveFolder(gone);
+        }
         if (RenameWithRetries(aside, gone, replace: false, seams) != 0) return false;
         if (seams?.Stops("whileDeletingAFolder") == true) return true;
+        // Only now, under its -gone name, does it lose its lock (W-U4c-4).
+        LiftTheLockInside(gone);
         UndoLinks.RemoveFolder(gone);
         return false;
+    }
+
+    /// <summary>
+    /// Lifts a reference course's lock (<see cref="Plantoir.Core.Models.ReferenceLock"/>'s
+    /// deny entries) from everything inside a folder taken out, so its delete
+    /// can go through (#899 W-U4c-4; the mac's U4c-4). Called ONLY on a
+    /// <c>-gone</c> folder, never on a folder at its place or under its
+    /// <c>-orig</c> name, which a refused or set-back step renames back and
+    /// which must come back with every lock as it was. <c>Unlock</c>, never
+    /// <c>Clear</c>: the read-only attribute does not stop the delete
+    /// (<see cref="UndoLinks.RemoveFolder"/> ignores it by handle), and a file
+    /// inside may be a hard link to a page elsewhere whose attribute must not
+    /// change. A lock that will not lift leaves the delete to fail and the
+    /// <c>-gone</c> folder for a later tidy; nothing is said, nothing retried.
+    /// </summary>
+    internal static void LiftTheLockInside(string gone)
+    {
+        if (!Path.GetFileName(gone).EndsWith("-gone", StringComparison.Ordinal)) return;
+        try { Plantoir.Core.Models.ReferenceLock.Unlock(gone); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException
+                                          or System.Security.SecurityException) { }
     }
 
     /// <summary>Whether a staged item is a folder kept aside as an original (<c>-orig</c>): a folder a tree op took out, which holds the teacher's files.</summary>
@@ -1338,9 +1366,11 @@ internal static class UndoSwap
                     {
                         if (!PutBackOrKeepVisibly(entry, name, folder, asideListings, onAside)) allGone = false;
                     }
-                    else if (!UndoLinks.RemoveFolder(entry))
+                    else
                     {
-                        allGone = false;
+                        // A delete cut short finished here: its lock lifted first (W-U4c-4). A -new folder never held one.
+                        if (name.EndsWith("-gone", StringComparison.Ordinal)) LiftTheLockInside(entry);
+                        if (!UndoLinks.RemoveFolder(entry)) allGone = false;
                     }
                     continue;
                 }
