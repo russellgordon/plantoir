@@ -169,7 +169,13 @@ public static class UnitWordRenamer
         var step = new UndoActionStep(new UndoStepMaker("sheet", RenameUnitWordActionKey),
             HowITeachSettingsRow.WorkingFolderOf(course.DirectoryPath), course.Code,
             section: null, holds: "course", undo: undo, door: door);
-        Func<JObject, JObject> change = values => { values["unit_word"] = plan.To; return values; };
+        // A copy changed, never the values read: the planner compares the two.
+        Func<JObject, JObject> change = values =>
+        {
+            var changed = (JObject)values.DeepClone();
+            changed["unit_word"] = plan.To;
+            return changed;
+        };
         int linksRewritten;
         CourseConfiguration.PlannedRecord plannedSettings;
         try
@@ -247,7 +253,7 @@ public static class UnitWordRenamer
                 if (relinked != updated) links += here;
                 updated = relinked;
             }
-            step.MoveFile(rename.FromPath, rename.ToPath);
+            step.MoveAFile(rename.FromPath, rename.ToPath);
             if (updated != text) step.WriteBytes(rename.ToPath, SectionAdder.BytesOf(updated), plannedFrom: read[index]);
         }
         if (plan.LinkMap.Count == 0) return links;

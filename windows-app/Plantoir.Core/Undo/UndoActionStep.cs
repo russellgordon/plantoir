@@ -161,7 +161,7 @@ internal sealed class UndoActionStep
     /// <summary>Each folder the step moves whole (<see cref="MoveFolder"/>), in the order planned, with its listing's hash as it stood when planned.</summary>
     private readonly List<(string FromFull, string ToFull, string ListingSha)> _folderMoves = [];
 
-    /// <summary>Each file the step moves (<see cref="MoveFile"/>), in the order planned, with its bytes' hash as they stood when planned.</summary>
+    /// <summary>Each file the step moves (<see cref="MoveAFile"/>), in the order planned, with its bytes' hash as they stood when planned.</summary>
     private readonly List<(string FromFull, string ToFull, string Sha)> _fileMoves = [];
 
     // ---- Initializer ---------------------------------------------------------------
@@ -410,7 +410,7 @@ internal sealed class UndoActionStep
     /// the new spelling. A file that is a link, or cannot be read now,
     /// refuses the action, <c>cannotTellNow</c>, before anything changes.
     /// </summary>
-    internal void MoveFile(string fromFull, string toFull)
+    internal void MoveAFile(string fromFull, string toFull)
     {
         string from = Path.GetFullPath(fromFull);
         string to = Path.GetFullPath(toFull);
