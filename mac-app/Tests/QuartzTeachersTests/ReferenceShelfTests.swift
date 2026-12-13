@@ -845,9 +845,15 @@ final class ReferenceShelfTests: XCTestCase {
             case "noPlacement":
                 // Written plainly (`recordArrival`), or planned into the
                 // course's own landing step (`landAsOneStep`, #899 U4c-9),
-                // which places an arrival by the same rule.
+                // or into a restore's own step by the same rule: Restore
+                // from Archived's (`planArrival`, u7-4) and an arrival from
+                // Backups' (`UndoRestoreBackupStep` with no safety archive,
+                // which plans `placeArrival` with no group, u7-5c).
+                let plansAnArrivalFromBackups: Bool = source.contains("undoStep = UndoRestoreBackupStep(")
+                    && source.contains("archiveURL: nil")
                 XCTAssertTrue(
-                    source.contains("ReferenceShelfStore.recordArrival(") || source.contains("ReferenceShelfStore.landAsOneStep("),
+                    source.contains("ReferenceShelfStore.recordArrival(") || source.contains("ReferenceShelfStore.landAsOneStep(")
+                        || source.contains("ReferenceShelfStore.planArrival(") || plansAnArrivalFromBackups,
                     door
                 )
             case "forgotten":
