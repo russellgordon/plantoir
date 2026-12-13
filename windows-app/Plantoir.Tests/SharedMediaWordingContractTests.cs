@@ -122,8 +122,8 @@ public sealed class SharedMediaWordingContractTests
         Assert.Equal(expectedTemplate, Wording["mediaFolderUnreadableOnWindows"]!.GetValue<string>());
         Assert.Equal(expectedTemplate, SharedMediaWording.MediaFolderUnreadableOnWindows);
 
-        string sentence = SharedMediaProblem.MediaFolderUnreadable("Media/unit 2").Message;
-        string quotedPath = "\"Media/unit 2\"";
+        string sentence = SharedMediaProblem.MediaFolderUnreadable("unit 2").Message;
+        string quotedPath = "\"unit 2\"";
         Assert.Equal(2, sentence.Split(quotedPath).Length - 1);
         Assert.Equal(1, sentence.Split("in File Explorer").Length - 1);
         Assert.Equal(1, sentence.Split("\n\n").Length - 1);
@@ -362,7 +362,7 @@ public sealed class SharedMediaWordingContractTests
             (SharedMediaProblem.NotASmallBackupName("ICS3U 2026-11-13.zip"), none),
             (SharedMediaProblem.NameAlreadyTaken(SmallSample), shown),
             (SharedMediaProblem.MediaUnreadable(PathSample), path),
-            (SharedMediaProblem.MediaFolderUnreadable("Media/unit 2"), new Dictionary<string, string> { ["{PATH}"] = "Media/unit 2" }),
+            (SharedMediaProblem.MediaFolderUnreadable("unit 2"), new Dictionary<string, string> { ["{PATH}"] = "unit 2" }),
             (SharedMediaProblem.MediaNameCannotBeKept(PathSample), path),
             (SharedMediaProblem.MediaChangedWhileBeingSaved(PathSample), path),
             (SharedMediaProblem.StoreCopyDidNotMatch(PathSample), path),

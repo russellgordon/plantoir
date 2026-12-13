@@ -140,9 +140,28 @@ public sealed class SharedMediaWalkTests : IDisposable
             () => SharedMediaWalk.Media(course, refusingNamesTheListCannotCarry: true));
 
         Assert.Equal(SharedMediaProblemCase.MediaFolderUnreadable, problem.Case);
-        Assert.Equal("Media/locked", problem.Named);
+        Assert.Equal("locked", problem.Named);
         string template = ContractLoader.LoadJson("course-management.json")["backups"]!["sharedMedia"]!["wording"]!["mediaFolderUnreadableOnWindows"]!.GetValue<string>();
-        Assert.Equal(template.Replace("{PATH}", "Media/locked"), problem.Message);
+        Assert.Equal(template.Replace("{PATH}", "locked"), problem.Message);
+    }
+
+    /// <summary>A folder deeper inside Media is named by its whole path inside Media, "unit 2/week 1", never with "Media/" (#912 eve-2, the mac's twin).</summary>
+    [ListDenyBitesFact]
+    public void AFolderDeeperInsideMediaIsNamedByItsPathInsideMedia()
+    {
+        string course = Path.Combine(_root, "ICS3U");
+        Write(Path.Combine(course, "Media", "a.png"), "aaa");
+        string locked = Path.Combine(course, "Media", "unit 2", "week 1");
+        Write(Path.Combine(locked, "graph.png"), "in");
+        _deniedFolders.Add(locked);
+        ListDenyBitesFactAttribute.Deny(locked);
+
+        SharedMediaProblem problem = Assert.Throws<SharedMediaProblem>(
+            () => SharedMediaWalk.Media(course, refusingNamesTheListCannotCarry: true));
+
+        Assert.Equal(SharedMediaProblemCase.MediaFolderUnreadable, problem.Case);
+        Assert.Equal("unit 2/week 1", problem.Named);
+        Assert.DoesNotContain("Media/", problem.Message, StringComparison.Ordinal);
     }
 
     // ---- Helpers -------------------------------------------------------------------

@@ -160,7 +160,7 @@ public sealed class BackupDoorTests : IDisposable
 
         Assert.Equal(SharedMediaProblemCase.MediaFolderUnreadable, problem.Case);
         string template = ContractLoader.LoadJson("course-management.json")["backups"]!["sharedMedia"]!["wording"]!["mediaFolderUnreadableOnWindows"]!.GetValue<string>();
-        Assert.Equal(template.Replace("{PATH}", "Media/locked"), problem.Message);
+        Assert.Equal(template.Replace("{PATH}", "locked"), problem.Message);
         Assert.Empty(ZipNamesOf(BackupsOfTheCourse));
         Assert.Empty(FilesInTheStore());
         Assert.DoesNotContain("could not save", _fixture.Trail(), StringComparison.Ordinal);
