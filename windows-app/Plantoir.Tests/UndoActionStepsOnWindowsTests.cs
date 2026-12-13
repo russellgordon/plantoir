@@ -37,8 +37,12 @@ internal static class WindowsActionsOnTheMacFixture
         "showTodaysClassOnTheFrontPage", "notTodayOnTheFrontPage", "keepClassesDatedLater", "answerTheLinksChecklist",
         "makeRoomForClasses", "duplicateClass", "duplicateAsTheNextClass", "setSchoolYear", "saveCourseSettings",
         "addFolder", "renameFolder", "renameFolderPerSection",
-        "newCourse",
+        "newCourse", "installExampleCourse",
     ];
+
+    /// <summary>The example course's code in the recorded step, and the claim its staged folder is laid under (#899 Win-12).</summary>
+    internal const string ExampleCourse = "EXC2O";
+    internal const string ExampleClaim = "example_0123abcd";
 
     /// <summary>
     /// A converted step whose Windows step holds one file more than the
@@ -145,7 +149,12 @@ internal static class WindowsActionsOnTheMacFixture
         }
         if (recorded.GetProperty("name").GetString() == "newCourse")
         {
-            LayTheStagedCourse(workingFolder, recorded);
+            LayTheStagedCourse(workingFolder, recorded, ReferenceStaging.StagingName(Course));
+            return;
+        }
+        if (recorded.GetProperty("name").GetString() == "installExampleCourse")
+        {
+            LayTheStagedCourse(workingFolder, recorded, ReferenceStaging.StagingName(ExampleClaim));
             return;
         }
         if (recorded.GetProperty("name").GetString() == "addFolder")
@@ -182,12 +191,12 @@ internal static class WindowsActionsOnTheMacFixture
     /// <c>courses/ICS3U</c>, and the recorded tree's folders and files under
     /// the claim's staged name.
     /// </summary>
-    private static void LayTheStagedCourse(string workingFolder, JsonElement recorded)
+    private static void LayTheStagedCourse(string workingFolder, JsonElement recorded, string stagingName)
     {
         string courses = Path.Combine(workingFolder, "courses");
         Directory.CreateDirectory(courses);
         File.WriteAllText(Path.Combine(workingFolder, Workspace.MarkerLauncher), "");
-        string staged = Path.Combine(courses, ReferenceStaging.StagingName(Course));
+        string staged = Path.Combine(courses, stagingName);
         JsonElement tree = recorded.GetProperty("trees")[0];
         Directory.CreateDirectory(staged);
         foreach (JsonElement folder in tree.GetProperty("folders").EnumerateArray())
@@ -352,6 +361,16 @@ internal static class WindowsActionsOnTheMacFixture
             string courses = Path.Combine(workspace.FolderPath, "courses");
             Plantoir.Core.Scripting.NewCourseCreator.Land(Path.Combine(courses, Plantoir.Core.Models.ReferenceStaging.StagingName(Course)),
                 Course, courses, "newCourse", workspace.UndoList, workspace.UndoDoorOfATest);
+            return "landed";
+        }
+        // Install Example Course lands the example its setup copied into the
+        // example claim's staged folder under the code the run named (#899
+        // Win-12), the mac's installExampleCourse.
+        if (stepName == "installExampleCourse")
+        {
+            string courses = Path.Combine(workspace.FolderPath, "courses");
+            Plantoir.Core.Scripting.NewCourseCreator.Land(Path.Combine(courses, Plantoir.Core.Models.ReferenceStaging.StagingName(ExampleClaim)),
+                ExampleCourse, courses, "installExampleCourse", workspace.UndoList, workspace.UndoDoorOfATest);
             return "landed";
         }
         if (stepName == "startHowITeachPage")
