@@ -97,5 +97,38 @@
     ],
     "mustFail": "testTheSidebarsCancelIsAStep",
     "why": "the sidebar's Cancel Scheduled Deploy is not a step (the review's MEDIUM 1)"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/Tests/QuartzTeachersTests/UndoActionStepsTests.swift",
+    "find": "                    && !UndoActionStepsTests.isOnlyExternal(step),\n",
+    "replace": ",\n",
+    "classes": [
+      "UndoActionStepsTests"
+    ],
+    "mustFail": "testEveryDailyActionIsOneStepThroughTheDoor",
+    "why": "a step of one external op and no file is refused by the \"every step has a file\" check again"
+  },
+  {
+    "row": 11,
+    "file": "mac-app/Tests/QuartzTeachersTests/UndoActionStepsDeployLater.swift",
+    "find": "            replacements.append((program, \"/Applications/Plantoir.app/Contents/MacOS/Plantoir\"))\n",
+    "replace": "            _ = program\n",
+    "classes": [
+      "UndoActionStepsTests"
+    ],
+    "mustFail": "testEveryDailyActionIsOneStepThroughTheDoor",
+    "why": "the test host's own program path left in the recorded plist: the contract is not what the actions record now"
+  },
+  {
+    "row": 12,
+    "file": "mac-app/QuartzTeachers/Models/ScheduledDeploy.swift",
+    "find": "            jobBefore = value\n",
+    "replace": "            jobBefore = nil\n",
+    "classes": [
+      "UndoDeployLaterStepTests"
+    ],
+    "mustFail": "testTheContractsDeployLaterStepCases",
+    "why": "a replace keeps no earlier job: the contract's replace case finds the earlier job not back"
   }
 ]

@@ -6248,6 +6248,341 @@
       ],
       "afterUndoingAll": {"courses/ICS4U/course_config.json": "2d1039b130f59bac39eb6867a3874ad20fbb1950661b49c3ace94eea8b84865b", "courses/ICS3U": null, "courses/ICS4U": "b868a4ca2a489b9ce4376ac00518e15a3200fa815bab105e54e113b8c480f99a", "courses/ICS3U/course_config.json": null, "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md": null, "courses/ICS4U/section1/All Classes/Unit 1, Day 1.md": "822c8b70e4d26abf2ea9332cd8ac41c93970bfa493c7cb9adf9ef49164b81d13", "courses/ICS3U/section1/index.md": null, "courses/ICS4U/section1/index.md": "43e5c72715d9a5eeaa2a18ad4f35333feeb50e7a93a7a472d0eb874535539272"},
       "final": {"courses/ICS4U/course_config.json": "2d1039b130f59bac39eb6867a3874ad20fbb1950661b49c3ace94eea8b84865b", "courses/ICS3U": null, "courses/ICS4U": "b868a4ca2a489b9ce4376ac00518e15a3200fa815bab105e54e113b8c480f99a", "courses/ICS3U/course_config.json": null, "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md": null, "courses/ICS4U/section1/All Classes/Unit 1, Day 1.md": "822c8b70e4d26abf2ea9332cd8ac41c93970bfa493c7cb9adf9ef49164b81d13", "courses/ICS3U/section1/index.md": null, "courses/ICS4U/section1/index.md": "43e5c72715d9a5eeaa2a18ad4f35333feeb50e7a93a7a472d0eb874535539272"}
+    },
+    {
+      "name": "action-283",
+      "step": "scheduleDeploy",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "scheduleDeploy", "expect": "applied", "seq": 1, "ops": ["external"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {},
+      "final": {}
+    },
+    {
+      "name": "action-284",
+      "step": "scheduleDeploy",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "scheduleDeploy", "expect": "applied", "seq": 1, "ops": ["external"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {},
+      "final": {}
+    },
+    {
+      "name": "action-285",
+      "step": "scheduleDeploy",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "scheduleDeploy", "expect": "applied", "seq": 1, "ops": ["external"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {},
+      "final": {}
+    },
+    {
+      "name": "action-286",
+      "step": "scheduleDeploy",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "scheduleDeploy", "expect": "applied", "seq": 1, "ops": ["external"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {},
+      "final": {}
+    },
+    {
+      "name": "action-287",
+      "step": "scheduleDeploy",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "scheduleDeploy", "expect": "applied", "seq": 1, "ops": ["external"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {},
+      "final": {}
+    },
+    {
+      "name": "action-288",
+      "step": "scheduleDeploy",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "scheduleDeploy", "expect": "applied", "seq": 1, "ops": ["external"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {},
+      "final": {}
+    },
+    {
+      "name": "action-289",
+      "step": "scheduleDeployReplacing",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "scheduleDeployReplacing", "expect": "applied", "seq": 1, "ops": ["external"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {},
+      "final": {}
+    },
+    {
+      "name": "action-290",
+      "step": "scheduleDeployReplacing",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "scheduleDeployReplacing", "expect": "applied", "seq": 1, "ops": ["external"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {},
+      "final": {}
+    },
+    {
+      "name": "action-291",
+      "step": "scheduleDeployReplacing",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "scheduleDeployReplacing", "expect": "applied", "seq": 1, "ops": ["external"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {},
+      "final": {}
+    },
+    {
+      "name": "action-292",
+      "step": "scheduleDeployReplacing",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "scheduleDeployReplacing", "expect": "applied", "seq": 1, "ops": ["external"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {},
+      "final": {}
+    },
+    {
+      "name": "action-293",
+      "step": "scheduleDeployReplacing",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "scheduleDeployReplacing", "expect": "applied", "seq": 1, "ops": ["external"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {},
+      "final": {}
+    },
+    {
+      "name": "action-294",
+      "step": "scheduleDeployReplacing",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "scheduleDeployReplacing", "expect": "applied", "seq": 1, "ops": ["external"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {},
+      "final": {}
+    },
+    {
+      "name": "action-295",
+      "step": "cancelScheduledDeploy",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "cancelScheduledDeploy", "expect": "applied", "seq": 1, "ops": ["external"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {},
+      "final": {}
+    },
+    {
+      "name": "action-296",
+      "step": "cancelScheduledDeploy",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "cancelScheduledDeploy", "expect": "applied", "seq": 1, "ops": ["external"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {},
+      "final": {}
+    },
+    {
+      "name": "action-297",
+      "step": "cancelScheduledDeploy",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "cancelScheduledDeploy", "expect": "applied", "seq": 1, "ops": ["external"], "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {},
+      "final": {}
+    },
+    {
+      "name": "action-298",
+      "step": "cancelScheduledDeploy",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "cancelScheduledDeploy", "expect": "applied", "seq": 1, "ops": ["external"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {},
+      "final": {}
+    },
+    {
+      "name": "action-299",
+      "step": "cancelScheduledDeploy",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "cancelScheduledDeploy", "expect": "applied", "seq": 1, "ops": ["external"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {},
+      "final": {}
+    },
+    {
+      "name": "action-300",
+      "step": "cancelScheduledDeploy",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "cancelScheduledDeploy", "expect": "applied", "seq": 1, "ops": ["external"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {},
+      "final": {}
     }
   ]
 }

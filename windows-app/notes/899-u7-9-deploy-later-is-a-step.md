@@ -17,7 +17,7 @@ What Windows must do (its copy of U7, held under `Reason899U7` when its tests co
 - A write that fails before the job file leaves an earlier job's file as it was, so the existing "still stands" trail line stays true.
 - Not a step: the tidy of jobs whose moment has passed (`cancel_scheduled_deploy` when nothing is ahead), the cleanups of #236, and the deploy when it fires (#1071 D6).
 
-No contract key added or changed (see "Left for the next piece"), so no Windows test turns red and no ledger row is needed in this piece.
+The second writer added the contract rows (three recorded steps, their 18 traces, five `undo.stepCases`), each held on Windows under `Reason899U7` until its copy of U7 makes them; a step of external ops alone names no file, so its traces have no hashed path and no hand edit.
 
 ## Runs
 
@@ -35,9 +35,18 @@ No contract key added or changed (see "Left for the next piece"), so no Windows 
 
 `windows-app/notes/899-u7-9-mustfail.json`, 8 rows, each `find` exactly once at the head (checked by script). Not run by the writer.
 
+## Second writer (review fixes and the contract part)
+
+Started 15:37, hard stop 17:07. Writer: Opus.
+
+- Review fixes (d1afe6151): MEDIUM 1, the sidebar's cancel pinned by a source-text test (`UndoDeployLaterStepTests.testTheSidebarsCancelIsAStep`, must-fail row 9); a default step was rejected as the larger change (every test caller and the assistant's tidy would need an explicit "not a step"). LOW 1: `bootedOutLabels == [label, label]`. LOW 2: `LaunchControl`'s comment back above its struct. LOW 3: the assistant test runs `.local` as well as `.mcp`. 9 classes, 133 tests, 0 failures.
+- Contract: `undo-action-steps.json` gains `scheduleDeploy`, `scheduleDeployReplacing` and `cancelScheduledDeploy`, recorded from the real code (`UndoActionStepsDeployLater.swift`): a fixed working folder (`/private/tmp/plantoir-undo-action-steps-deploy-later`, label `...section1.8d1b0b73`), moments in 2099, the calendar's zone fixed to America/Toronto while the jobs are made, and the test host's program and the suite's home put in fixed words (`/Applications/Plantoir.app/Contents/MacOS/Plantoir`, `/Users/teacher`) before the value is written. "Every step has a file" accepts a step whose every op is external. `make_undo_traces.py` makes an external-only step as its op alone and gives its traces no hand edit (no path); traces action-283 to action-300, earlier traces unchanged. `undo.stepCases` gains five rows (set, cancel, replace, Undo after the moment, launchd refusing at make), run on the mac by `UndoScheduleStepCases` from `UndoDeployLaterStepTests.testTheContractsDeployLaterStepCases`; the page replay passes over them.
+- Windows: `Reason899U7` ("the Windows copy of U7") holds the three steps (`UndoActionStepsOnWindows`), their 18 traces (`UndoActionTraces`) and the five step cases (a new list, `UndoStepCases`, checked in `UndoStepContractTests.EveryStepCase`); `WhatThisReplayDoesNotMake` stops an unconverted step with `externals` by name.
+- Must-fail rows 10 to 12 added (12 in the file).
+
 ## Left for the next piece
 
-- `contracts/undo-action-steps.json` traces for set, cancel and replace, and `undo.stepCases` rows. Past the stop figure. The plist names the test host's own executable (a DerivedData path), so the recording needs a masked or fixed program path first, as Rename Course fixed its folder; `testEveryDailyActionIsOneStepThroughTheDoor` also asserts every step has a file, which an external-only step does not. Windows' `Reason899U7` held rows come with those rows.
+- Done by the second writer (above). Nothing else.
 
 ## Set aside
 
@@ -56,7 +65,7 @@ None beyond the menu titles for `scheduleDeploy` and `cancelScheduledDeploy` (u7
 
 ## For the director
 
-- Gates: no `contracts/` change in this piece, so the Mac gate only; the contract rows above, when built, need both.
+- Gates: BOTH (the second writer changed `contracts/` and `scripts/`).
 - Sibling u7-3 not built on or contradicted: its removal cancels jobs as `scheduledDeploy:` ops inside its own step; this piece leaves `ScheduledDeployCleanup` untouched and uses the same family and the same refusal for a pre-#237 label.
 
 ## Self-check
@@ -67,5 +76,5 @@ None beyond the menu titles for `scheduleDeploy` and `cancelScheduledDeploy` (u7
 4. 8 must-fail rows, every `find` unique; none run. Yes.
 5. House style: the grep for GCD, `map`/`filter`/`reduce`, `$0` on added lines is empty; MARK sections in the new types (`LaunchdRefusalNoting`, the test class). Yes.
 6. Switch off, nothing offered; no interim state; no link code; no teacher-visible change (every sentence said is one said today). Yes.
-7. No contract row added; nothing to hold. Yes.
+7. (Second writer) contract rows added and every one held under `Reason899U7`. Yes.
 8. Set aside filled. Yes.

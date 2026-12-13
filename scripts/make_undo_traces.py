@@ -2607,9 +2607,24 @@ def make_recorded_step(model, recorded):
         if recorded.get("moves") or recorded.get("trees"):
             raise ValueError(recorded["name"] + ": folderMoves beside moves or trees are not made yet")
         return model.folder_moves_step(changes, recomputes, folder_moves, members, externals, recorded.get("ops", []))
+    if externals and only_externals(recorded):
+        # u7-9: a deploy set for later, set again or cancelled is one step of
+        # its external op alone, no file (Model.folder_moves_step with no
+        # folder: the op where the recorded op kinds put it).
+        return model.folder_moves_step(changes, recomputes, [], members, externals, recorded.get("ops", []))
     if externals:
-        raise ValueError(recorded["name"] + ": externals are read only in a step with a folder move (Rename Course)")
+        raise ValueError(recorded["name"] + ": externals are read only in a step with a folder move (Rename Course) or alone")
     return model.files_step(changes, recomputes, recorded.get("moves", []), members, recorded.get("trees", []))
+
+
+def only_externals(recorded):
+    """u7-9: a step whose every op is an external one: no file, no move, no
+    tree, no member, no recompute."""
+    ops = recorded.get("ops", [])
+    if not ops or any(kind != "external" for kind in ops):
+        return False
+    return not (recorded["files"] or recorded.get("moves") or recorded.get("trees")
+                or recorded.get("members") or recorded.get("recomputes"))
 
 
 def action_trace(rng, recorded, number):
@@ -2669,6 +2684,10 @@ def action_trace(rng, recorded, number):
                 call["others"] = outcome[2]
                 call["droppedTheRedo"] = True
         elif roll < 0.90:
+            if not paths:
+                # u7-9: a step of external ops alone names no file, so there
+                # is nothing to edit by hand (no hand edit names a target).
+                continue
             kind = rng.choice(["body", "body", "otherKey", "sameLine", "deletePage"])
             path = rng.choice(paths)
             if kind == "deletePage" and empties_a_moved_folder(model.pages, path, folder_moves):
