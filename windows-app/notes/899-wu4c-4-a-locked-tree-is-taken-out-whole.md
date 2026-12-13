@@ -18,7 +18,10 @@ No contract key added or changed; no ledger row moves.
 
 ## Runs
 
-VM A, `vm-tools/guest/899-wu4c-4-classes.ps1` (own classes plus every source-scan class, one `dotnet test` filter). Results are filled in below.
+VM B, `vm-tools/guest/899-wu4c-4-classes.ps1` (own classes plus every source-scan class, one `dotnet test` filter: 92 classes).
+
+- Tests first (6545d4d7c), `UndoLockedTreeTests`: 4 of 5 RED, the guard (`ARefusedStepLeavesEveryLockAsItWas`) green as briefed: `RecoveryFinishesTheDeleteOfALockedTree` line 205 (TidyLeftovers false), `UndoTakesOutALockedTreeWhole` line 149, `AnEarlierLockedLeftoverIsDeletedFirst` line 228 and `RedoMakesTheFolderAgainUnlocked` line 247 (a staged `-gone` folder left).
+- 44cb6905b: 1,252 of 1,252 passed, once (7 min 28 s). `UndoWriterScanTests` unchanged: `ReferenceLock.Unlock` is not a writing call by its rules.
 
 ## Must-fail
 
