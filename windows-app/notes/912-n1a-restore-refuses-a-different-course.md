@@ -29,7 +29,7 @@ Windows must do the same (twin `night2-1aw`): after unpacking a backup for a who
 ## Runs
 
 - Tests first, commit c93519bb5, compiled and RED (`run-red.log`): `testRestoringICS3UFromABackupOfHIST2OIsRefused` ("Could not do that" is not equal to "This backup could not be opened."; backupProblem nil; ICS3U's bytes changed: "ICS3U is byte for byte as it was"; "nothing staged is left"), `testRestoringSectionOneOfICS3UFromABackupOfHIST2OIsRefused` ("XCTUnwrap failed: expected non-nil value of type "Error" - Restore Section 1 is refused"). The two guards passed.
-- At the head: see "Self-check" for classes passed of total.
+- At the head: 19 classes (own, WholeCourseRestoreDoorTests, RestoreWholeCourseContractTests, the restore and section-restore classes, and every class that reads RestoreSwap.swift, CourseRestorer.swift or course-management.json as source text): 307 of 308 passed; the one failure was this piece's own test helper counting `.internal` as staging (it holds other things), narrowed to `.internal/restoring` and `.plantoir-*`; own class then 5 of 5 (`run-own.log`). `origin/dev` is still 731944ff4, so nothing to merge.
 
 ## Must-fail lines
 
@@ -43,6 +43,10 @@ Windows must do the same (twin `night2-1aw`): after unpacking a backup for a who
 ## Parked
 
 None.
+
+## Self-check
+
+1. One invariant; only RestoreSwap.swift, CourseRestorer.swift, the contract, the new test class and notes changed. 2. Tests-first c93519bb5 compiled and was red (lines above). 3. Own and source-reader classes only, no gate, no UI class. 4. Three must-fail rows, each `find` once (script). 5. House-style grep on the Swift diff empty; MARK sections in the new class. 6. No new words, control or interim state; no link code. 7. New contract rows replayed on the Mac by name; no Windows reader yet, so no ledger row. 8. Set aside: two lines above.
 
 ## For the director
 

@@ -29,15 +29,12 @@ final class RestoreRefusesADifferentCourseTests: XCTestCase {
     static func somethingIsStaged(_ fixture: WholeCourseFixture) -> Bool {
         let fileManager: FileManager = FileManager.default
         let names: [String] = (try? fileManager.contentsOfDirectory(atPath: fixture.coursesDirectoryURL.path)) ?? []
-        for name in names where name != "ICS3U" && name != "_backups" {
-            let inside: [String] = (try? fileManager.contentsOfDirectory(
-                atPath: fixture.coursesDirectoryURL.appendingPathComponent(name).path
-            )) ?? []
-            if !inside.isEmpty {
-                return true
-            }
+        for name in names where name.hasPrefix(".plantoir-") {
+            return true
         }
-        return false
+        let restoring: URL = RestoreSwap.restoringFolder(fixture.coursesDirectoryURL)
+        let inside: [String] = (try? fileManager.contentsOfDirectory(atPath: restoring.path)) ?? []
+        return !inside.isEmpty
     }
 
     // MARK: - Functions: refused
