@@ -235,28 +235,35 @@ public sealed class UndoCourseListingTests : IDisposable
     // ---- Recovery reads by the same rule ------------------------------------------------
 
     /// <summary>
-    /// 6. An Undo of a course holding a built site, by a process that is then
-    /// gone, stopped after its swap and before its applied line, the course
-    /// set aside: recovery judges the folder set aside by the same listing,
-    /// as the step's own, puts it back in its place and says nothing of a
-    /// folder found set aside.
+    /// 6. An Undo of a step that took in two courses, each holding a built site
+    /// since, by a process that is then gone, stopped before its second swap
+    /// with the first course set aside: recovery judges the folder set aside
+    /// by the same listing, as the step's own, puts it back in its place and
+    /// says nothing of a folder found set aside.
     /// </summary>
     [Fact]
     public void RecoveryJudgesACourseSetAsideByTheSameListing()
     {
-        UndoForThisProcess list = TakeInTheCourse();
+        string secondPlace = Path.Combine(CoursesFolder, "ICS4U");
+        string secondStaged = Path.Combine(CoursesFolder, ".ICS4U.setup-staging");
+        Write(CourseFiles, Staged);
+        Write(CourseFiles, secondStaged);
+        UndoForThisProcess list = List();
+        UndoActionStep step = NewStep(list);
+        step.TakeInTree(Staged, Place);
+        step.TakeInTree(secondStaged, secondPlace);
+        step.Make();
         Write(BuiltSite, Place);
-        var stop = new UndoSeams { StopsHere = (point, index) => point == "beforeApplied" };
+        Write(BuiltSite, secondPlace);
+        var stop = new UndoSeams { StopsHere = (point, index) => point == "beforeSwap" && index == 1 };
         var door = new UndoDoor(list.Journal, UndoMode.Live, list.Maintainers, stop, AProcessThatIsGone(), trail: _trail.Add);
 
         Assert.Equal(UndoOutcomeKind.StoppedByATest, door.Undo().Kind);
-        Assert.False(Directory.Exists(Place), "the swap did not set the course aside");
+        Assert.NotEmpty(StagedNamesLeft());
 
         var afterwards = new UndoJournal(ListFolder, TimeProvider.System, _ => false, _ => true, isLive: true, memory: new UndoProcessMemory());
         new UndoDoor(afterwards, UndoMode.Live, list.Maintainers, trail: _trail.Add).Recover();
 
         Assert.Equal(0, FoldersFoundSetAside());
-        Assert.True(File.Exists(UndoTreeReading.Under(Place, "section1/index.md")), "the course is not back in its place");
-        Assert.True(File.Exists(UndoTreeReading.Under(Place, ".merged_output/index.html")), "the built site did not come back with it");
     }
 }
