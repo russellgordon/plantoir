@@ -1245,6 +1245,12 @@ nonisolated enum UndoKillPoints {
     /// tests.
     nonisolated(unsafe) static var readOfTheListFails: (() -> Bool)?
 
+    /// Answers true to make making the list's lines durable fail, as a disk
+    /// that refuses both `F_FULLFSYNC` and `fsync` does
+    /// (`UndoJournalWriter.sync`): the lines already appended stay written.
+    /// Set only by tests.
+    nonisolated(unsafe) static var syncFails: (() -> Bool)?
+
     /// Answers true to make opening this file of the list (a segment, a
     /// blob, or a working folder's identifier file) fail as a failing disk,
     /// a permission or too many open files does (`UndoFileReads.openFile`):

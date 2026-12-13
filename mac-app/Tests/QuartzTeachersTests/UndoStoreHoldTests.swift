@@ -45,6 +45,7 @@ final class UndoStoreHoldTests: XCTestCase {
 
     override func tearDownWithError() throws {
         UndoKillPoints.hook = nil
+        UndoKillPoints.syncFails = nil
         try? FileManager.default.removeItem(at: scratchURL)
     }
 
@@ -193,6 +194,24 @@ final class UndoStoreHoldTests: XCTestCase {
         XCTAssertEqual(UndoContractKinds.text(at: UndoStoreHoldTests.pagePath, in: root), "page\n")
         XCTAssertFalse(FileManager.default.fileExists(atPath: try holdURL(forStep: 1).path))
         XCTAssertEqual(journal.undoNewest(), .nothingToUndo)
+    }
+
+    /// (12b) The begin line is written but cannot be made durable, and the
+    /// file cannot be put back (late-3 review LOW): the begin is on the
+    /// list, so recovery will complete the step, and its hold stays. The
+    /// new file comes to the path at the failed sync, after the trash call.
+    func testABeginWrittenButNotSyncedKeepsItsHold() throws {
+        let pageURL: URL = root.appendingPathComponent(UndoStoreHoldTests.pagePath)
+        UndoKillPoints.syncFails = { () -> Bool in
+            try? Data("a new page\n".utf8).write(to: pageURL)
+            return true
+        }
+        let outcome: JournaledWriteOutcome = try trashThePage(holding: [UndoStoreHoldTests.heldChecksum])
+        UndoKillPoints.syncFails = nil
+        let trashedPath: String = trashFolder.appendingPathComponent("Day 1.md").path
+        XCTAssertEqual(outcome, .inTheTrashWithoutAStep(resultingPath: trashedPath))
+        XCTAssertNotNil(try journal.read().records[1], "the begin line is on the list")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: try holdURL(forStep: 1).path), "the step on the list keeps its hold")
     }
 
     /// (3) Undo and Redo leave the hold; the step is undone and redone.
