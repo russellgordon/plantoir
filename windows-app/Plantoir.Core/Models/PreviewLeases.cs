@@ -25,6 +25,7 @@ public static class PreviewLeases
 
     public static Lease Take(string folderPath, string courseCode, int sectionNumber, object? owner = null)
     {
+        Lease? taken = null;
         lock (_gate)
         {
             // Two builds of one section would race over the same output
@@ -40,17 +41,22 @@ public static class PreviewLeases
 
             // Ports are per-container, one container per folder — only
             // same-folder previews contend.
-            var taken = _active.Where(l => WorkingFolder.IsTheSame(l.FolderPath, folderPath)).Select(l => l.Port).ToHashSet();
+            var portsTaken = _active.Where(l => WorkingFolder.IsTheSame(l.FolderPath, folderPath)).Select(l => l.Port).ToHashSet();
             foreach (int port in AvailablePorts)
             {
-                if (taken.Contains(port)) continue;
+                if (portsTaken.Contains(port)) continue;
                 var lease = new Lease(port, folderPath, courseCode, sectionNumber, owner);
                 _active.Add(lease);
-                return lease;
+                taken = lease;
+                break;
             }
+        }
+        if (taken is null)
             throw new LeaseRefusedException(
                 "Four previews of this folder are already running, which is the most that can run at once. Stop one, then try again.");
-        }
+        // Outside the gate (#1076): an open menu reads the leases again.
+        CourseActivity.PreviewLeasesChanged();
+        return taken;
     }
 
     /// <summary>
@@ -61,11 +67,17 @@ public static class PreviewLeases
     /// </summary>
     public static void Release(Lease lease)
     {
+        bool released = false;
         lock (_gate)
         {
             int at = _active.FindIndex(held => ReferenceEquals(held, lease));
-            if (at >= 0) _active.RemoveAt(at);
+            if (at >= 0)
+            {
+                _active.RemoveAt(at);
+                released = true;
+            }
         }
+        if (released) CourseActivity.PreviewLeasesChanged();
     }
 
     /// <summary>
@@ -75,13 +87,15 @@ public static class PreviewLeases
     /// </summary>
     public static void ReleaseLeftBehind(object owner, string folderPath, string courseCode, int sectionNumber)
     {
+        int released;
         lock (_gate)
         {
-            _active.RemoveAll(l => ReferenceEquals(l.Owner, owner) &&
+            released = _active.RemoveAll(l => ReferenceEquals(l.Owner, owner) &&
                                   WorkingFolder.IsTheSame(l.FolderPath, folderPath) &&
                                   string.Equals(l.CourseCode, courseCode, StringComparison.OrdinalIgnoreCase) &&
                                   l.SectionNumber == sectionNumber);
         }
+        if (released > 0) CourseActivity.PreviewLeasesChanged();
     }
 
     /// <summary>
@@ -97,12 +111,14 @@ public static class PreviewLeases
 
     public static void Release(string folderPath, string courseCode, int sectionNumber)
     {
+        int released;
         lock (_gate)
         {
-            _active.RemoveAll(l => WorkingFolder.IsTheSame(l.FolderPath, folderPath) &&
+            released = _active.RemoveAll(l => WorkingFolder.IsTheSame(l.FolderPath, folderPath) &&
                                   string.Equals(l.CourseCode, courseCode, StringComparison.OrdinalIgnoreCase) &&
                                   l.SectionNumber == sectionNumber);
         }
+        if (released > 0) CourseActivity.PreviewLeasesChanged();
     }
 
     public static void Reset()

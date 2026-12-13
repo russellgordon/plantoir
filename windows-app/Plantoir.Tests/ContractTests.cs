@@ -1661,4 +1661,37 @@ public class ContractTests
         var held = NamedGapLedger.OutsideDoorsHeld(agents.Select(a => a!["key"]!.ToString()));
         Assert.Equal(2, agents.Count - held.Count);
     }
+
+    /// <summary>
+    /// #912 night-5w (rulings round 3, pm round 3): a name another window is
+    /// making is no longer refused, so "A copy called … is already being made"
+    /// is retired from the contract and is said nowhere here.
+    /// </summary>
+    [Fact]
+    public void SharedRules_CopyAlreadyBeingMade_IsRetired()
+    {
+        var wording = ContractLoader.LoadJson("shared-rules.json")["referenceCourses"]!["wording"]!.AsObject();
+        Assert.False(wording.ContainsKey("copyAlreadyBeingMade"), "the contract still names copyAlreadyBeingMade");
+        Assert.False(ReferenceCourse.Wording.ContainsKey("copyAlreadyBeingMade"), "Windows still says copyAlreadyBeingMade");
+    }
+
+    /// <summary>
+    /// #912 night-5w rider (pm round 6 Q1): the mac's second-Replace sentence,
+    /// <c>referenceCourses.replacing.wording.alreadyBeingReplaced</c>, has no
+    /// Windows door (Windows has no Replace It… yet), so it is held by name
+    /// under Replace It…'s own issue, #826, while the contract still names it.
+    /// </summary>
+    [Fact]
+    public void SharedRules_AlreadyBeingReplaced_IsHeldForReplace()
+    {
+        var replacing = ContractLoader.LoadJson("shared-rules.json")["referenceCourses"]!["replacing"]!["wording"]!.AsObject();
+        Assert.True(replacing.ContainsKey("alreadyBeingReplaced"));
+        var held = NamedGapLedger.Holding(NamedGapLedger.ReplaceWording, "alreadyBeingReplaced");
+        Assert.NotNull(held);
+        Assert.Equal(826, held!.Issue);
+        var keys = new List<string>();
+        foreach (var pair in replacing)
+            keys.Add(pair.Key);
+        NamedGapLedger.StillNamed(NamedGapLedger.ReplaceWording, keys);
+    }
 }

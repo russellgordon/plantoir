@@ -436,8 +436,8 @@ struct CourseSettingsView: View {
                 } else if course.isRenamingAFolder && course.configuration.hasUnsavedChanges {
                     // Save is disabled while a Rename folder of this course
                     // runs, in any window (#899 U4b): said beside it, as a
-                    // destination problem is.
-                    Text(CourseActivity.availableOnceTheFolderIsRenamed)
+                    // destination problem is, in the menus' words (pm-5).
+                    Text(CourseSettingsView.whySaveWaitsForTheRename(folderPath: course.workingFolderPath, courseCode: course.code))
                         .foregroundStyle(.secondary)
                         .font(.callout)
                         .accessibilityIdentifier("saveWaitsForTheRename")
@@ -900,6 +900,15 @@ struct CourseSettingsView: View {
             }
             ActivityTrail.note(.settingsCouldNotBeSaved, "could not save the settings for " + course.code + " — " + error.localizedDescription)
         }
+    }
+
+    /// The line beside the greyed Save while a rename holds the course: the
+    /// course's own line while the course itself is being renamed, the
+    /// folder's otherwise, by the rule the menus use (#899 pm-5;
+    /// Russell, 2026-12-12, round 6 Q4: "the same words everywhere").
+    static func whySaveWaitsForTheRename(folderPath: String, courseCode: String) -> String {
+        let renamingTheCourse: Bool = CourseActivity.courseRenameTarget(folderPath: folderPath, courseCode: courseCode) != nil
+        return SidebarView.renameMenuReason(renamingTheCourse: renamingTheCourse)
     }
 
     /// The offer for a Save that stopped part way: one setting by its own

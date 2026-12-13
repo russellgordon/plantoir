@@ -440,6 +440,10 @@ enum CourseRestorer {
         // Unpack and check BEFORE touching the course, so an unreadable zip
         // can never leave an emptied section folder behind.
         let payload: URL = try unpack(item.fileURL, named: item.courseCode, into: staging)
+        if RestoreSwap.backupHoldsADifferentCourse(payload, expectedCode: item.courseCode) {
+            // A backup of a different course (#912 n1a): refused before anything moves.
+            throw Problem.backupHoldsNoCopy(item.courseCode)
+        }
         let folderName: String = "section\(sectionNumber)"
         let backedUpSectionURL: URL = payload.appendingPathComponent(folderName)
         var backedUpSectionIsFolder: ObjCBool = false
@@ -757,6 +761,10 @@ enum CourseRestorer {
         let unpacked: URL = staging.appendingPathComponent("backup")
         try fileManager.createDirectory(at: unpacked, withIntermediateDirectories: true)
         let payload: URL = try unpack(item.fileURL, named: item.courseCode, into: unpacked)
+        if RestoreSwap.backupHoldsADifferentCourse(payload, expectedCode: item.courseCode) {
+            // Restore Section N from the menu: the same refusal (#912 n1a).
+            throw Problem.backupHoldsNoCopy(item.courseCode)
+        }
         let backedUpSectionURL: URL = payload.appendingPathComponent("section\(sectionNumber)")
         var backedUpSectionIsFolder: ObjCBool = false
         let backedUpSectionExists: Bool = fileManager.fileExists(

@@ -172,7 +172,19 @@ enum StartOfYearPreparation {
             ))
         }
 
-        // 2. A backup, or nothing.
+        // 2. From here a quit waits for the whole of this Go, its copy
+        // included (#912 pm-7; Russell, 2026-12-12, round 7 Q8), as it waits
+        // for a Rename folder's swap: nothing is asked, not even about the
+        // copy (`CourseActivity.copiesAQuitAsksAbout`), and the sheet's
+        // wheel keeps turning. Ended on every way out.
+        let run: CourseActivity.StartOfYearRunRecord = CourseActivity.beginStartOfYearRun(
+            folderPath: course.workingFolderPath, courseCode: course.code
+        )
+        defer {
+            CourseActivity.endStartOfYearRun(run)
+        }
+
+        // 2b. A backup, or nothing.
         let coursesDirectoryURL: URL = workspaceURL.appendingPathComponent("courses", isDirectory: true)
         let backupURL: URL
         do {
@@ -180,15 +192,6 @@ enum StartOfYearPreparation {
         } catch {
             noteNotDone("backupFailed", course: course, section: sectionNumber)
             return .refused(StartOfYearWording.backupFailed(course: course.displayCode))
-        }
-        // 2b. From here a quit waits for this Go to finish (#912 pm-7), as
-        // it waits for a Rename folder's swap: nothing is asked, and the
-        // sheet's wheel keeps turning. While the copy is still being saved,
-        // the quit asks about the copy instead, as it does for every copy.
-        // Ended on every way out.
-        CourseActivity.beginStartOfYearRun()
-        defer {
-            CourseActivity.endStartOfYearRun()
         }
         await whenTheCopyIsSaved()
 

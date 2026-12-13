@@ -171,11 +171,17 @@ internal static class NamedGapLedger
     /// <summary><c>shared-rules.json</c> → <c>referenceCourses.importing.wording</c>, by key: missing here or said differently (<c>ReferenceImportTests.EverySentenceIsTheContracts</c>).</summary>
     internal const string ImportWording = "shared-rules.json → referenceCourses.importing.wording";
 
+    /// <summary><c>shared-rules.json</c> → <c>referenceCourses.replacing.wording</c>, by key: a sentence of Replace It…, which Windows does not have yet (<c>ContractTests.SharedRules_AlreadyBeingReplaced_IsHeldForReplace</c>).</summary>
+    internal const string ReplaceWording = "shared-rules.json → referenceCourses.replacing.wording";
+
     /// <summary><c>shared-rules.json</c> → <c>startOfYear.wording</c>, by key: a sentence the Get Ready sheet does not say yet (#899's restore offer).</summary>
     internal const string StartOfYearSheetWording = "shared-rules.json → startOfYear.wording";
 
     /// <summary><c>shared-rules.json</c> → <c>linksChecklist.wording</c>, by key: a sentence the links checklist does not say yet (<c>LinksChecklistWordingContractTests.EveryKeyIsAMemberWithTheContractsWords</c>).</summary>
     internal const string LinksChecklistSheetWording = "shared-rules.json → linksChecklist.wording";
+
+    /// <summary>shared-rules.json → undo.wording: a sentence Windows does not say yet (read by <c>UndoWordingHeldHereTests</c>).</summary>
+    internal const string UndoWordingHeldHere = "shared-rules.json → undo.wording";
 
     /// <summary><c>shared-rules.json</c> → <c>subjectMenus.items</c>, by item name (both facts of <c>SubjectMenusContractTests</c>).</summary>
     internal const string SubjectMenuItems = "shared-rules.json → subjectMenus.items";
@@ -536,8 +542,8 @@ internal static class NamedGapLedger
     private const string Reason899W4cWithW7 = "the merge of the mac's U3b and U3c for #899 (2026-11-20): a rollover's Undo needs no content from the list, so no kept original is looked for for a moveApart or a setAside, and a rollover's Undo that leaves its record apart never touches another step's kept original, which is still used by its hash; Windows runs these once both W4c (kept-original recovery) and W7 (the rollover as a step) have landed, whichever is later; until then this replay does not know the calls and keys those cases use";
     private const string Reason899W7U3b = "the mac's U3b for #899 (2026-11-20): the rollover as one step, whose site markers are the op kind moveApart (judged as move, but an Undo or Redo that finds it changed since leaves it and goes on with the rest: Russell's ruling of 2026-11-19 on Q3, #959), and a step's moveApart ops move as a group, all left apart when any one is changed since (the director's decision of 2026-11-20), as is a deploy set for later the swap cannot set at an Undo or Redo (the U3b review's LOW 3); a leftover no deploy reads is the op kind setAside, judged as move and standing apart ON ITS OWN, never one of that group, and a deploy set for later put back whose job will start only at the next login is named in startsAtTheNextLogin with its own sentence, undoScheduleStartsAtTheNextLogin (U3b's fix round three, 2026-11-20; which record a deploy reads is undo.netlifyRecordCases, which W7 runs as well); Windows' W7 for #899 builds it (documentation 12, the W7 row); until it lands this app's reader takes moveApart for a kind it does not know, which the contract makes a barrier that is never acted on and never a reason to clear, so nothing it reads is guessed at";
     // the Windows copy of U4c
-    // The Windows copy of #912 pm-8: Windows G speaks the links checklist's wheel.
-    private const string Reason912LinksChecklistWheel = "the links checklist saves a safety copy before Publish changes any page, and while it is saved a small spinning wheel beside Publish speaks linksChecklist.wording.wheel to a screen reader, with Publish and Not Now greyed (the mac's #912 pm-8, 2026-12-12); issue #1079 builds it on Windows (no piece has yet); until it lands Windows has no such wheel";
+    // The Windows copy of the mac's #899 pm-5: a course rename seen under way.
+    private const string Reason899RenameCourseUnderWay = "the mac's pm-5 for #899 (2026-12-12): Rename Course runs off the main actor and claims the course, so while it works the course's line in the sidebar shows a small wheel named renameCourseUnderWaySidebarRow, the items that would reach the course are greyed with renameCourseUnderWayMenuReason beneath them, and anything that still reaches the course is refused with renameCourseUnderWay; Windows' Rename Course (SidebarPane's CourseRenamer.Rename) runs on the UI thread in one go, so no rename can be seen under way here and none of the three sentences can be met; the Windows copy of Rename Course as an Undo step (U4d) owes them once it can";
     private const string Reason899U4c = "the mac's U4c for #899 (2026-12-11): New Course and the reference courses as Undo steps; a course's own folder (a createTree at courses/<name>, read from the op's path alone) is listed without .merged_output at its top, the site a build makes there, which goes with the folder when it is taken out; a change to a file of the working folder that belongs to no course (courses/.internal/reference-shelf.json, the Reference Courses shelf's arrangement) is one step with no course, no section and no holds, recorded, read back, undone and redone like any other (file-formats.json -> undoJournal.stepKeys.holds), and New Group, Rename Group, Move to Group, Remove Group and Start the Groups Again are each one such step, the last a moves step; a reference course made in the New Course wizard lands as one course step holding the take-in and the shelf's arrival together (U4c-9); New Course and Install Example Course land as one course step holding the take-in (U4c-7), and Keep a Copy for Reference as one course step holding the take-in and the shelf's arrival together (U4c-10), and Import for Reference lands each course it brings in as its own such step, in the order they landed (U4c-11); Windows' copy of U4c builds them and teaches this replay the call changeTheShelfWithNoCourse and the keys place, recordedTree, theShelfAfterEachCall and theShelfStepCarries (documentation 12); until it lands this replay does not know them";
     // the Windows copy of U5
     // the Windows copy of U5c
@@ -619,6 +625,9 @@ internal static class NamedGapLedger
              "the same code in two made groups"),
         Owed(ShelfWording, 827, V200, Reason827, "codeAlreadyInThatGroup"),
         Owed(SubjectMenuItems, 827, V200, Reason827, "moveToGroup"),
+        // #912 night-5w rider (pm round 6 Q1): the mac's second-Replace
+        // sentence; Windows has no Replace It… yet.
+        Owed(ReplaceWording, 826, V200, Reason826, "alreadyBeingReplaced"),
         Owed(ImportWording, 823, V200, Reason823,
              "explanation", "zipCouldNotBeOpened", "zipIsNotSafeToOpen", "zipHoldsNoCourse", "zipHoldsSeveralCourses",
              "zipIsFarLargerThanACourse", "zipNeedsMoreRoom", "chooserMessage", "importForReferenceMenuItem"),
@@ -863,7 +872,8 @@ internal static class NamedGapLedger
              "safetyCopyBlockedByAnOpenFileAssistant"),
 
         // #899 U4c-5 (2026-12-11): a course's own folder leaves out its built site.
-        Owed(LinksChecklistSheetWording, 1079, V200, Reason912LinksChecklistWheel, "wheel"),
+        Owed(UndoWordingHeldHere, 899, V200, Reason899RenameCourseUnderWay,
+             "renameCourseUnderWay", "renameCourseUnderWayMenuReason", "renameCourseUnderWaySidebarRow"),
         Owed(UndoListingCases, 899, V200, Reason899U4c,
              "a course's own folder (courses/<name>): .merged_output at its top is never listed",
              "the same name deeper down in a course's own folder is listed",

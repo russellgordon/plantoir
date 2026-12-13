@@ -114,7 +114,7 @@ Runs: tests-first 8a82177d0 compiles and is red in `UndoDeleteBackupStepTests` (
 
 ### Parked (fix round)
 
-- The four `notMoved` sentences are DRAFTS (no approved words fitted; no new alert, they ride in the existing failure sentence): "Plantoir could not write it down for Undo, so it was left where it was. Try Delete Backup again." / "Another change was still being saved, so it was left where it was. Try Delete Backup again in a moment." / "Plantoir could not read it just now, so it was left where it was. Try Delete Backup again." / "It could not be moved to the Trash in a way Undo can bring back, so it was left where it was. Try Delete Backup again." All rare paths.
+- The four `notMoved` sentences were DRAFTS; RULED in round 11 (2026-12-13, `2026-12-12-RULINGS-pm.md`), see "Round 11 wording" below.
 
 ### Set aside (fix round)
 
@@ -123,3 +123,11 @@ Runs: tests-first 8a82177d0 compiles and is red in `UndoDeleteBackupStepTests` (
 ### For documentation 12 (fix round)
 
 Contract keys added: `deleteBackup.notMoved` (four sentences with `{action}`, and `why`); changed: `deleteBackup.noTrashQuestion.deleteIsDestructive` true to false. No Windows test reads them; W9 owes the behaviour: the same reasons in the failure sentence, a plain (not accent-styled destructive) Delete, and in shadow a delete that never fails for the list.
+
+### Round 11 wording (2026-12-13, morning 4)
+
+- Russell: "Users don't need to know about Plantoir internals." couldNotRecord, anotherChangeIsUnderWay and couldNotReadIt all say "Another change was still being saved, so the backup was left where it was. Try Delete Backup again in a moment."; notAFileUndoCanBringBack says "The Trash on this drive could not take the backup in a way Undo can bring back, so it was left where it was. To remove it, delete it in the Finder." Several: "the backups were left where they were. Try Delete 3 Backups again in a moment." / "they were left where they were. To remove them, delete them in the Finder." U5c: "the archive", "Delete Archive".
+- Contract `course-management.json` -> `deleteBackup.notMoved`: each of the four keys is now an object `{one, several}` with `{thing}` (backup or archive) and `{action}`; one or several follows how many were not moved; `{action}` is the title as chosen ("Delete Backup" for one, "Delete N Backups" for several, "Delete Archive"). No Windows test reads the keys (W9 owes the behaviour).
+- Mac: `BackupDeleteWording.notMovedForAMoment(thing:count:action:)` and `notMovedTrashCannotTakeIt(thing:count:)`; `WorkspaceModel.whyNotMoved(refusal:thing:count:action:)` and `(outcome:thing:count:action:)`; `moveToTheTrash(_:action:)`. Count is every item not moved (refused but still there, plus those a failed step put back); a mix of reasons in one delete is set aside (the failure sentence shows the first reason only, as before).
+- Tripwire: `UndoRealTrashProof.swift` asked `NSHomeDirectory`; it now asks `RealHome.forFiles` (the proof runs only from its launch flag, outside the suite, so that is the real home there). The seam stays, Debug only, as step 0 says.
+- Must-fail rows 11 to 15 in `899-u5b-mustfail.json`.

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Plantoir ▸ Settings ▸ Deploying: the Cloudflare Account ID, the one
@@ -43,6 +44,10 @@ struct DeployingSettingsView: View {
 
     /// The Cloudflare token's part of the pane (#696).
     @State var cloudflareToken: DeployTokenPanel = DeployTokenPanel(destination: .cloudflare)
+
+    /// The Settings window this pane is in, so its closing commits what was
+    /// typed (#899 eve-a) and no other window's closing does.
+    @State var paneWindow: NSWindow?
 
     // MARK: - Computed properties
 
@@ -126,6 +131,19 @@ struct DeployingSettingsView: View {
         .onDisappear {
             commitTheAccountID()
         }
+        // The Settings window closing counts as leaving the box (#899
+        // eve-a): its own close is the event, whatever the pane's view does
+        // as the window goes. A commit that finds nothing typed changes
+        // nothing, so the pane disappearing as well makes no second step.
+        .background(WindowAccessor { window in
+            paneWindow = window
+        })
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { notification in
+            let closingWindow: NSWindow? = notification.object as? NSWindow
+            if closingWindow === paneWindow {
+                commitTheAccountID()
+            }
+        }
         // `.contain` BEFORE the identifier (#353): without it SwiftUI puts
         // the container's identifier on every element inside it.
         .accessibilityElement(children: .contain)
@@ -163,30 +181,38 @@ struct DeployingSettingsView: View {
     }
 
     /// Commits the Account ID typed since the last commit as ONE step on
-    /// the undo list (#899 U4d-7b), then writes the trail line for what
-    /// that commit changed. Called at Return, at leaving the box, at the
-    /// pane closing and at "Use This ID"; never while typing.
-    ///
-    /// The line comes only from the commit's own change (#899 U4d-78fix):
-    /// a visit changes nothing, and an Undo or a Redo of the ID with the
-    /// pane open is shown in the box by `AppSettings` without being a
-    /// change the teacher made here, so it is never credited to Settings.
+    /// the undo list (#899 U4d-7b), writes its trail line, and asks about
+    /// the token again. Called at Return, at leaving the box, at the pane
+    /// closing, at the Settings window closing (#899 eve-a) and at "Use
+    /// This ID"; never while typing.
     func commitTheAccountID() {
-        let settings: AppSettings = AppSettings.shared
-        if let change = settings.commitCloudflareAccountID() {
-            noteTheChange(change)
-        }
-    }
-
-    /// Writes the trail line for a change the teacher made in the box.
-    func noteTheChange(_ change: AppSettings.AccountIDChange) {
-        if let line = DeployingSettingsView.trailLine(before: change.before, after: change.after) {
-            ActivityTrail.note(.cloudflareAccountIDChangedInSettings, line)
+        if DeployingSettingsView.commitTheTypedAccountID(in: AppSettings.shared) {
             // The token's check asks about the account, so it is asked again.
             Task { @MainActor in
                 await cloudflareToken.check()
             }
         }
+    }
+
+    /// The one commit of a typed Account ID, for the pane and for a quit
+    /// going ahead (`AppDelegate.storeWhatSettingsStillHolds`, #899 eve-a):
+    /// ONE step from the value at the last commit, then the trail line for
+    /// what that commit changed. True when a line was written.
+    ///
+    /// The line comes only from the commit's own change (#899 U4d-78fix):
+    /// a visit changes nothing, and an Undo or a Redo of the ID with the
+    /// pane open is shown in the box by `AppSettings` without being a
+    /// change the teacher made here, so it is never credited to Settings.
+    @MainActor
+    @discardableResult
+    static func commitTheTypedAccountID(in settings: AppSettings) -> Bool {
+        if let change = settings.commitCloudflareAccountID() {
+            if let line = DeployingSettingsView.trailLine(before: change.before, after: change.after) {
+                ActivityTrail.note(.cloudflareAccountIDChangedInSettings, line)
+                return true
+            }
+        }
+        return false
     }
 
     /// Opens the instructions for finding an Account ID — recorded, as it
