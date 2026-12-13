@@ -127,7 +127,7 @@ nonisolated enum UndoCheck {
             return UndoJSONMember.state(of: op, in: item)
         case .recompute:
             return .after
-        case .move, .moveApart, .setAside, .createTree, .removeTree, .external, .trash, .storeHeld, .none:
+        case .move, .moveApart, .setAside, .createTree, .removeTree, .external, .trash, .storeHeld, .replaceContents, .none:
             return .neither
         }
     }
@@ -601,7 +601,7 @@ nonisolated enum UndoCheck {
             return UndoHunk.moved(op, from: item, direction: direction)
         case .editJSON:
             return UndoJSONMember.moved(op, from: item, direction: direction)
-        case .recompute, .move, .moveApart, .setAside, .createTree, .removeTree, .external, .trash, .storeHeld, .none:
+        case .recompute, .move, .moveApart, .setAside, .createTree, .removeTree, .external, .trash, .storeHeld, .replaceContents, .none:
             return item
         }
     }

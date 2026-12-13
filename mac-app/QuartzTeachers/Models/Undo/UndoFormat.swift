@@ -584,6 +584,22 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
     /// folder's content in place of the list's blobs (`UndoHeldBy`).
     var heldBy: UndoHeldBy?
 
+    /// `replaceContents` (#899 u7-5a): the zip and listing of the course's
+    /// contents before the step, written under `before`.
+    var contentsBefore: UndoContentsSide?
+
+    /// `replaceContents`: the zip and listing of the contents after it,
+    /// written under `after`.
+    var contentsAfter: UndoContentsSide?
+
+    /// `replaceContents`: what the safety archive leaves out, held in a zip
+    /// in the held place (u7-3's `heldBy.leftOut`, on the before side).
+    var leftOut: UndoHeldLeftOut?
+
+    /// `replaceContents`: Plantoir's add-ons the safety archive leaves out,
+    /// by id (u7-3's `heldBy.addOns`, on the before side).
+    var addOns: [String]?
+
     /// `storeHeld` (#899 U5d): the 785 store's folder, relative to the
     /// working folder (`SharedMediaStore.storeRelativePath`).
     var store: String?
@@ -635,6 +651,8 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         case store
         case listName
         case heldBy
+        case leftOut
+        case addOns
         // Read only to say the op cannot be read: a later piece's meaning.
         case element
     }
@@ -1113,7 +1131,7 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
             return blobs.contains(listingSha)
         case .trash:
             return true
-        case .move, .moveApart, .setAside, .external, .storeHeld:
+        case .move, .moveApart, .setAside, .external, .storeHeld, .replaceContents:
             return false
         }
     }
@@ -1315,6 +1333,10 @@ nonisolated enum UndoOpKind: String, Sendable {
     /// released when the prune deletes the step's content. It changes no
     /// file on Undo or Redo and is never in the way.
     case storeHeld
+    /// u7-5a: a course folder's CONTENTS replaced in place from one zip by
+    /// another, the folder itself never moved (it is Obsidian's vault);
+    /// moved only by `RestoreSwap.restore` (`UndoReplaceContents`).
+    case replaceContents
 }
 
 /// Reading a field without throwing: absent and null are nil; a value of

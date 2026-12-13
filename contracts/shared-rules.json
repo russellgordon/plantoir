@@ -48482,6 +48482,24 @@
       {"name": "a zip in the held place stays while its step is on the list", "kind": "removeTree", "zip": "inTheHeldPlace", "then": ["undo"], "expect": "kept", "folderEndsAt": "there"},
       {"name": "a removeTree without heldBy is unchanged: undo makes the folder from the list", "kind": "removeTree", "zip": "none", "then": ["undo"], "expect": "undone", "folderEndsAt": "there"}
     ],
+    "replaceContentsCasesHow": "#899 u7-5a: file-formats.json -> undoJournal.opKinds.replaceContents, judged. Each row gives the direction asked (undo or redo); listing, what the course folder's listing hashes to now (after: after.listingSha; before: before.listingSha; other: neither); beforeZip and afterZip, what each side's zip is now by identity alone (same: that very zip; gone: nothing at its path; changed: another file there, a copy included); leftOutZip (none: the op has no leftOut; same, gone, changed as above); unsettled (true: a restore record of the course's own is still unsettled). expect: undo or redo (that direction is offered and runs) or greyed (not available, nothing written, the list kept, never refused). Only the zip the direction opens is checked (before's and leftOut's for an undo, after's for a redo); the other side's zip, when gone, is only not used as the restore's archive, so the restore keeps the whole copy it replaces in Backups.",
+    "replaceContentsCases": [
+      {"name": "undo: the course as the restore left it, both zips that very zip", "direction": "undo", "listing": "after", "beforeZip": "same", "afterZip": "same", "leftOutZip": "none", "unsettled": false, "expect": "undo"},
+      {"name": "undo with a leftOut zip that is that very zip", "direction": "undo", "listing": "after", "beforeZip": "same", "afterZip": "same", "leftOutZip": "same", "unsettled": false, "expect": "undo"},
+      {"name": "undo: a page edited since, greyed", "direction": "undo", "listing": "other", "beforeZip": "same", "afterZip": "same", "leftOutZip": "none", "unsettled": false, "expect": "greyed"},
+      {"name": "undo: the safety archive gone, greyed", "direction": "undo", "listing": "after", "beforeZip": "gone", "afterZip": "same", "leftOutZip": "none", "unsettled": false, "expect": "greyed"},
+      {"name": "undo: the safety archive replaced by a copy, greyed", "direction": "undo", "listing": "after", "beforeZip": "changed", "afterZip": "same", "leftOutZip": "none", "unsettled": false, "expect": "greyed"},
+      {"name": "undo: the leftOut zip gone, greyed", "direction": "undo", "listing": "after", "beforeZip": "same", "afterZip": "same", "leftOutZip": "gone", "unsettled": false, "expect": "greyed"},
+      {"name": "undo with the backup gone still runs: only the safety archive is opened, and Redo is then greyed", "direction": "undo", "listing": "after", "beforeZip": "same", "afterZip": "gone", "leftOutZip": "none", "unsettled": false, "expect": "undo"},
+      {"name": "undo: an unsettled restore of the course, greyed", "direction": "undo", "listing": "after", "beforeZip": "same", "afterZip": "same", "leftOutZip": "none", "unsettled": true, "expect": "greyed"},
+      {"name": "undo: the course already as it was, greyed", "direction": "undo", "listing": "before", "beforeZip": "same", "afterZip": "same", "leftOutZip": "none", "unsettled": false, "expect": "greyed"},
+      {"name": "redo: the course as the undo left it, both zips that very zip", "direction": "redo", "listing": "before", "beforeZip": "same", "afterZip": "same", "leftOutZip": "none", "unsettled": false, "expect": "redo"},
+      {"name": "redo: the backup trashed, greyed", "direction": "redo", "listing": "before", "beforeZip": "same", "afterZip": "gone", "leftOutZip": "none", "unsettled": false, "expect": "greyed"},
+      {"name": "redo: the backup replaced by a copy, greyed", "direction": "redo", "listing": "before", "beforeZip": "same", "afterZip": "changed", "leftOutZip": "none", "unsettled": false, "expect": "greyed"},
+      {"name": "redo with the safety archive gone still runs: only the backup is opened", "direction": "redo", "listing": "before", "beforeZip": "gone", "afterZip": "same", "leftOutZip": "none", "unsettled": false, "expect": "redo"},
+      {"name": "redo: a file added since, greyed", "direction": "redo", "listing": "other", "beforeZip": "same", "afterZip": "same", "leftOutZip": "none", "unsettled": false, "expect": "greyed"},
+      {"name": "redo: an unsettled restore of the course, greyed", "direction": "redo", "listing": "before", "beforeZip": "same", "afterZip": "same", "leftOutZip": "none", "unsettled": true, "expect": "greyed"}
+    ],
     "checkCases": [
       {
         "name": "the line as the step left it",

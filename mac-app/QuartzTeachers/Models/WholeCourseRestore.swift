@@ -106,7 +106,7 @@ enum WholeCourseRestore {
     /// neither the backup nor the archive made first, so a restore that
     /// removed them destroyed them for good (measured: `.git` gone after a
     /// clean restore, the plan's 1.2). False puts back today's behaviour.
-    static let leavesWhatBackupsLeaveOut: Bool = true
+    nonisolated static let leavesWhatBackupsLeaveOut: Bool = true
 
     /// Russell's held question M13: a locked or read-only item at the top
     /// of the course means nothing changes, and the item is named. False
@@ -129,7 +129,7 @@ enum WholeCourseRestore {
     /// built site's link, which is derived and is thrown away with the old
     /// copy as before (the restore discards the built site anyway, and a
     /// legacy `.merged_output` FOLDER kept in place would be a stale site).
-    static var keptInPlace: [String] {
+    nonisolated static var keptInPlace: [String] {
         if !leavesWhatBackupsLeaveOut {
             return []
         }
