@@ -211,7 +211,8 @@ public sealed partial class SharedMediaStore
                 string? checksum = SharedMediaFiles.Checksum(file.SourcePath);
                 if (checksum is null)
                 {
-                    throw SharedMediaProblem.MediaUnreadable(file.Path);
+                    // Named by its path inside Media ("unit 2/graph.png"), as ruled (#912 eve-2b).
+                    throw SharedMediaProblem.MediaUnreadable(RestoreWholeCourseWording.PathInsideMedia(file.Path));
                 }
                 listedFiles.Add(new SharedMediaList.MediaFile(file.Path, checksum, file.Size, file.Modified));
                 if (!sourceForChecksum.ContainsKey(checksum))
@@ -367,7 +368,7 @@ public sealed partial class SharedMediaStore
             // A picture that still reads was not the fault: the write into the store was.
             if (SharedMediaFiles.Checksum(sourcePath) is null)
             {
-                throw SharedMediaProblem.MediaUnreadable(pathForWords);
+                throw SharedMediaProblem.MediaUnreadable(RestoreWholeCourseWording.PathInsideMedia(pathForWords));
             }
             throw SharedMediaProblem.CouldNotSave(error.Message);
         }
@@ -376,9 +377,9 @@ public sealed partial class SharedMediaStore
             // Either the copy is damaged or the picture changed after it was read: read it again to say which.
             if (!string.Equals(SharedMediaFiles.Checksum(sourcePath), checksum, StringComparison.Ordinal))
             {
-                throw SharedMediaProblem.MediaChangedWhileBeingSaved(pathForWords);
+                throw SharedMediaProblem.MediaChangedWhileBeingSaved(RestoreWholeCourseWording.PathInsideMedia(pathForWords));
             }
-            throw SharedMediaProblem.StoreCopyDidNotMatch(pathForWords);
+            throw SharedMediaProblem.StoreCopyDidNotMatch(RestoreWholeCourseWording.PathInsideMedia(pathForWords));
         }
         return new FileInfo(destination).Length;
     }
