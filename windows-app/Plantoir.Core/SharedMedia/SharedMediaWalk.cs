@@ -138,7 +138,8 @@ public static class SharedMediaWalk
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                throw SharedMediaProblem.MediaUnreadable(childPath);
+                // Named by its path inside Media ("unit 2/graph.png"), as ruled (#912 eve-2b).
+                throw SharedMediaProblem.MediaUnreadable(RestoreWholeCourseWording.PathInsideMedia(childPath));
             }
         }
         foreach (string sub in folderEntries)

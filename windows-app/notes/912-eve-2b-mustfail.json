@@ -1,0 +1,22 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/SharedMedia/SharedMediaStore.swift",
+  "find": "throw Problem.mediaUnreadable(RestoreWholeCourseWording.pathInsideMedia(file.path))",
+  "replace": "throw Problem.mediaUnreadable(file.path)",
+  "classes": [
+   "SharedMediaStoreTests"
+  ],
+  "mustFail": "testAFileThatCannotBeReadStillSaysTheFilesSentence"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/SharedMedia/SharedMediaStore.swift",
+  "find": "throw Problem.mediaUnreadable(RestoreWholeCourseWording.pathInsideMedia(pathForWords))",
+  "replace": "throw Problem.mediaUnreadable(pathForWords)",
+  "classes": [
+   "SharedMediaStoreTests"
+  ],
+  "mustFail": "testAFileThatStopsReadingBeforeItsCopyIsNamedByItsPathInsideMedia"
+ }
+]

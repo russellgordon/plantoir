@@ -26,7 +26,7 @@ public sealed class SharedMediaWordingContractTests
 
     private const string WholeSample = "ICS3U_backup_2026-11-13_183800_assistant-section1.zip";
 
-    private const string PathSample = "Media/unit 2/graph.png";
+    private const string PathSample = "unit 2/graph.png";
 
     private const int CountSample = 200000;
 

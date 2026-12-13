@@ -496,7 +496,9 @@ nonisolated struct SharedMediaStore: Sendable {
             folders = walked.folders
             for file in walked.files {
                 guard let checksum = SharedMediaFiles.checksum(in: walked.parent, at: file.sourcePath) else {
-                    throw Problem.mediaUnreadable(file.path)
+                    // Named by its path inside Media ("unit 2/graph.png"), as
+                    // ruled (#912 eve-2b), as the folder is.
+                    throw Problem.mediaUnreadable(RestoreWholeCourseWording.pathInsideMedia(file.path))
                 }
                 listedFiles.append(SharedMediaList.MediaFile(
                     path: file.path, sha256: checksum, size: file.size, modified: file.modified, mode: file.mode
@@ -654,7 +656,7 @@ nonisolated struct SharedMediaStore: Sendable {
                 // A picture that still reads was not the fault: the write
                 // into the backup was (785b-3 review 1, L3).
                 if SharedMediaFiles.checksum(in: parent, at: sourcePath) == nil {
-                    throw Problem.mediaUnreadable(pathForWords)
+                    throw Problem.mediaUnreadable(RestoreWholeCourseWording.pathInsideMedia(pathForWords))
                 }
                 throw Problem.couldNotSave(failure)
             }
@@ -664,9 +666,9 @@ nonisolated struct SharedMediaStore: Sendable {
                 // Either the copy is damaged or the picture changed after it
                 // was read. Read the original again to say which.
                 if SharedMediaFiles.checksum(in: parent, at: sourcePath) != checksum {
-                    throw Problem.mediaChangedWhileBeingSaved(pathForWords)
+                    throw Problem.mediaChangedWhileBeingSaved(RestoreWholeCourseWording.pathInsideMedia(pathForWords))
                 }
-                throw Problem.storeCopyDidNotMatch(pathForWords)
+                throw Problem.storeCopyDidNotMatch(RestoreWholeCourseWording.pathInsideMedia(pathForWords))
             }
             SharedMediaFiles.flush(in: group, at: temporaryName)
             if !SharedMediaFiles.rename(in: group, from: temporaryName, to: checksum) {

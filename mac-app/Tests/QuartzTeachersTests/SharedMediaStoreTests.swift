@@ -241,7 +241,7 @@ final class SharedMediaStoreTests: XCTestCase {
         let courses: URL = topURL.appendingPathComponent("courses")
         let course: URL = courses.appendingPathComponent("ICS3U")
         try SharedMediaTestFiles.write(Data("{}".utf8), to: course.appendingPathComponent("course_config.json"))
-        let picture: URL = course.appendingPathComponent("Media/sub/c.jpg")
+        let picture: URL = course.appendingPathComponent("Media/unit 2/graph.png")
         try SharedMediaTestFiles.write(SharedMediaTestFiles.randomData(5000), to: picture)
         let changing: SharedMediaStore = SharedMediaStore(
             coursesDirectoryURL: courses,
@@ -259,7 +259,7 @@ final class SharedMediaStoreTests: XCTestCase {
             zipName: "ICS3U_backup_2026-11-13_183800_menu-section1_shared-media.zip",
             rules: CourseArchiver.archiveRules(forFolderAt: course)
         )) { (error: Error) in
-            XCTAssertEqual(error as? SharedMediaStore.Problem, .mediaChangedWhileBeingSaved("Media/sub/c.jpg"))
+            XCTAssertEqual(error as? SharedMediaStore.Problem, .mediaChangedWhileBeingSaved("unit 2/graph.png"))
         }
     }
 
@@ -882,10 +882,77 @@ final class SharedMediaStoreTests: XCTestCase {
             zipName: "ICS3U_backup_2026-11-13_183800_shared-media.zip",
             rules: CourseArchiver.archiveRules(forFolderAt: course)
         )) { (error: Error) in
-            XCTAssertEqual(error as? SharedMediaStore.Problem, .mediaUnreadable("Media/unit 2/graph.png"))
+            // Named by its path inside Media, as the ruling's words name it
+            // (#912 eve-2b; morning ruling of 2026-12-12).
+            XCTAssertEqual(error as? SharedMediaStore.Problem, .mediaUnreadable("unit 2/graph.png"))
             XCTAssertEqual(
                 error.localizedDescription,
-                SharedMediaWording.withPath(SharedMediaWording.mediaUnreadable, "Media/unit 2/graph.png")
+                SharedMediaWording.withPath(SharedMediaWording.mediaUnreadable, "unit 2/graph.png")
+            )
+            XCTAssertFalse(error.localizedDescription.contains("Media/"), error.localizedDescription)
+        }
+    }
+
+    /// A picture that read when the backup began and cannot be read once its
+    /// copy is made is named by its path inside Media too (#912 eve-2b).
+    func testAFileThatStopsReadingBeforeItsCopyIsNamedByItsPathInsideMedia() throws {
+        let courses: URL = topURL.appendingPathComponent("courses")
+        let course: URL = courses.appendingPathComponent("ICS3U")
+        try SharedMediaTestFiles.write(Data("{}".utf8), to: course.appendingPathComponent("course_config.json"))
+        let picture: URL = course.appendingPathComponent("Media/unit 2/graph.png")
+        try SharedMediaTestFiles.write(SharedMediaTestFiles.randomData(500), to: picture)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: picture.path)
+        }
+        let locking: SharedMediaStore = SharedMediaStore(
+            coursesDirectoryURL: courses,
+            hooks: SharedMediaStore.Hooks(
+                reached: { (point: SharedMediaStore.WritePoint) throws in
+                    if point == .pendingWritten {
+                        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: picture.path)
+                    }
+                },
+                copiedIntoTheStore: { (temporary: URL) in },
+                tidiesUpAfterAFailure: true
+            )
+        )
+        XCTAssertThrowsError(try locking.writeSmallBackup(
+            courseFolderURL: course, courseCode: "ICS3U",
+            zipName: "ICS3U_backup_2026-11-13_183800_shared-media.zip",
+            rules: CourseArchiver.archiveRules(forFolderAt: course)
+        )) { (error: Error) in
+            XCTAssertEqual(error as? SharedMediaStore.Problem, .mediaUnreadable("unit 2/graph.png"))
+        }
+    }
+
+    /// A store copy that did not match the original names the picture by
+    /// its path inside Media (#912 eve-2b).
+    func testACopyThatDoesNotMatchNamesThePictureByItsPathInsideMedia() throws {
+        let courses: URL = topURL.appendingPathComponent("courses")
+        let course: URL = courses.appendingPathComponent("ICS3U")
+        try SharedMediaTestFiles.write(Data("{}".utf8), to: course.appendingPathComponent("course_config.json"))
+        try SharedMediaTestFiles.write(
+            SharedMediaTestFiles.randomData(500), to: course.appendingPathComponent("Media/unit 2/graph.png")
+        )
+        let damaging: SharedMediaStore = SharedMediaStore(
+            coursesDirectoryURL: courses,
+            hooks: SharedMediaStore.Hooks(
+                reached: { (_: SharedMediaStore.WritePoint) throws in },
+                copiedIntoTheStore: { (temporary: URL) in
+                    try? Data("damaged".utf8).write(to: temporary)
+                },
+                tidiesUpAfterAFailure: true
+            )
+        )
+        XCTAssertThrowsError(try damaging.writeSmallBackup(
+            courseFolderURL: course, courseCode: "ICS3U",
+            zipName: "ICS3U_backup_2026-11-13_183800_shared-media.zip",
+            rules: CourseArchiver.archiveRules(forFolderAt: course)
+        )) { (error: Error) in
+            XCTAssertEqual(error as? SharedMediaStore.Problem, .storeCopyDidNotMatch("unit 2/graph.png"))
+            XCTAssertEqual(
+                error.localizedDescription,
+                SharedMediaWording.withPath(SharedMediaWording.copyDidNotMatch, "unit 2/graph.png")
             )
         }
     }

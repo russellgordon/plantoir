@@ -180,7 +180,10 @@ public sealed class BackupDoorTests : IDisposable
 
         Assert.Equal(SharedMediaProblemCase.MediaUnreadable, problem.Case);
         string template = ContractLoader.LoadJson("course-management.json")["backups"]!["sharedMedia"]!["wording"]!["mediaUnreadable"]!.GetValue<string>();
-        Assert.Equal(template.Replace("{PATH}", "Media/diagram.png"), problem.Message);
+        // Named by its path inside Media, as the morning ruling's words name it (#912 eve-2b).
+        Assert.Equal("diagram.png", problem.Named);
+        Assert.Equal(template.Replace("{PATH}", "diagram.png"), problem.Message);
+        Assert.DoesNotContain("Media/", problem.Message, StringComparison.Ordinal);
         Assert.Empty(ZipNamesOf(BackupsOfTheCourse));
     }
 

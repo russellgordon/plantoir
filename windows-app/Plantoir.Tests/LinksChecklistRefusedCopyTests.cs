@@ -164,7 +164,7 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
 
         AssistRefusal refusal = Assert.Throws<AssistRefusal>(() => workspace.PublishAndRemember(sheet));
 
-        string sentence = Wording["mediaUnreadable"]!.GetValue<string>().Replace("{PATH}", "Media/graph.png", StringComparison.Ordinal);
+        string sentence = Wording["mediaUnreadable"]!.GetValue<string>().Replace("{PATH}", "graph.png", StringComparison.Ordinal); // its path inside Media (#912 eve-2b)
         Assert.Contains("\n\n", sentence, StringComparison.Ordinal);
         Assert.Equal(Prefix + sentence, refusal.ForTheTeacher);
     }
