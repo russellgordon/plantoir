@@ -273,7 +273,10 @@ public sealed class LauncherRunner : ILauncherRunner
         private Plantoir.Core.Assist.LinksChecklistMarker? _linksChecklist;
         private string? _preflightChangesLine;
 
-        internal OutputCapture(IProgress<string>? progress) => _progress = progress;
+        internal OutputCapture(IProgress<string>? progress, bool holdsTheStepsTrailLines = false) => _progress = progress;
+
+        /// <summary>The dated-pages and repair lines held for the preview's step, in the order printed (#899 Win-20).</summary>
+        internal IReadOnlyList<string> HeldStepTrailLines => Array.Empty<string>();
 
         internal void Take(string? line)
         {

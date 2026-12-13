@@ -5445,11 +5445,15 @@ public readonly record struct LaunchOutcome(
     IReadOnlyList<Models.SiteHealthFinding>? Findings = null,
     int? ExitCode = null,
     LinksChecklistMarker? LinksChecklist = null,
-    string? PreflightChangesLine = null)
+    string? PreflightChangesLine = null,
+    IReadOnlyList<string>? HeldStepTrailLines = null)
 {
     // PreflightChangesLine: the run's one PLANTOIR_PREFLIGHT_CHANGES: line
     // (#899 Win-19), for the caller that named the report file to hand over
     // once the run has ended; null when the build printed none.
+    // HeldStepTrailLines: the run's PLANTOIR_DATED: and PLANTOIR_REPAIRED:
+    // lines, in the order printed, held for the preview's step (#899 Win-20):
+    // the caller writes them on the trail only when the step was made.
 
     /// <summary>
     /// deploy.py's NEEDS_AN_ANSWER, which preview.ps1 and deploy.ps1 pass
