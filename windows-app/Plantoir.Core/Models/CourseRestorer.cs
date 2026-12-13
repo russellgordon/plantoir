@@ -900,10 +900,12 @@ public static class CourseRestorer
         /// Unpacks the backup into <c>backup\</c>, one entry at a time so the
         /// kill harness can stop part way through (<see cref="SectionSwapHooks.UnpackedAnEntry"/>),
         /// with <c>ZipFile.ExtractToDirectory</c>'s own guard: an entry whose
-        /// path would land outside the folder refuses the whole backup.
+        /// path would land outside the folder refuses the whole backup. Only the
+        /// section is swapped in, so no picture reaches the course.
         /// </summary>
         public string Unpack(BackupItem item, SectionSwapHooks hooks) =>
-            RestoreSwap.UnpackBesideTheCourses(item.FilePath, item.CourseCode, _unpacked, hooks.UnpackedAnEntry);
+            RestoreSwap.UnpackBesideTheCourses(item.FilePath, item.CourseCode, _unpacked, hooks.UnpackedAnEntry,
+                picturesReachTheCourse: false);
 
         /// <summary>
         /// The unpacked backup always goes. The aside folder goes unless it

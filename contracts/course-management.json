@@ -1282,6 +1282,12 @@
         }
       ]
     },
+    "picturesWindowsDoesNotAllow": {
+      "note": "Windows only (#912 night-4w, Russell's ruling of 2026-12-12, pm round 3; macOS allows every one of these names). Every file a restore on Windows puts into a course's Media folder lands under a name Windows allows, and the rule applies to each folder name inside Media on the path too (a folder 'unit: 2' becomes 'unit- 2'): each disallowed character (\\ / : * ? \" < > | and control characters) becomes a hyphen ('graph: unit 2.png' to 'graph- unit 2.png'); a full stop or space at the very end is dropped; a reserved name (CON, PRN, AUX, NUL, COM1 to COM9, LPT1 to LPT9, compared without the extension, case ignored) gains '-picture' before the extension ('con.png' to 'con-picture.png'); a name already taken goes the Finder's way ('graph- unit 2 2.png'). Every link to the picture or folder in the course's pages is changed to the new name in the same restore, before the swap, so the restore stays whole or absent. Nothing is shown; one activity record line per restore that renamed (shared-rules.json → activityTrail.mustRecord, 'pictures renamed for Windows'). Names in a small backup's list and in the store are never changed; only the landed file and the links. Both doors: the unpack (whole-course restore, Restore Section N, Import for Reference) and putting a small backup's pictures back from the store.",
+      "appliesOn": [
+        "windows"
+      ]
+    },
     "backUpNow": {
       "note": "Windows only: macOS does not refuse a read because another program has a file open (#912 F, Russell's ruling of 2026-12-12). When Back Up Now is refused because another program holds a file of the course open, the alert is titled with sharedMedia.wording.backupCouldNotBeSavedTitle, says wording.heldByAnotherProgram as three paragraphs with a blank line between, and offers restoreWholeCourse.wording.tryAgainButton (the default, Enter; it backs up again at once with no question) and Cancel (Escape). {NAME} is the held file's own name, never its folder or path; {CODE} is the course. Every other failure of Back Up Now is said as sharedMedia.wording gives it.",
       "wording": {
