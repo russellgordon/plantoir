@@ -20,6 +20,7 @@ final class StartOfYearTests: XCTestCase {
             .appendingPathComponent("start-of-year-trail-\(UUID().uuidString)")
         ActivityTrail.store = ProblemReportStore(folderURL: trailFolder)
         StartOfYearUndoRegistry.shared.forgetAll()
+        CourseActivity.reset()
     }
 
     override func tearDown() async throws {
@@ -28,6 +29,10 @@ final class StartOfYearTests: XCTestCase {
         StartOfYearUndoRegistry.shared.forgetAll()
         FakePreview.shared.forget()
         SectionWindowControllers.shared.forgetAll()
+        // A run a test left counted (a break that never ends it) is let go
+        // here, with whatever still waits for it, so it fails only its own
+        // test and never the next one (#912 eve-b).
+        CourseActivity.reset()
     }
 
     // MARK: - The contract: startOfYear.cases
@@ -662,6 +667,39 @@ final class StartOfYearTests: XCTestCase {
 
     // MARK: - A quit during Go (#912 pm-7)
 
+    /// What a waited-for task gave back, once it has finished.
+    @MainActor
+    final class FinishedValue<Value> {
+
+        // MARK: - Stored properties
+
+        var value: Value? = nil
+    }
+
+    /// The value of `task`, waited for at most 30 seconds: a run that is
+    /// never ended fails the test, which then finishes, rather than holding
+    /// the whole run for ever (#912 eve-b). Nil if it did not finish.
+    func valueWithin<Value>(_ task: Task<Value, Never>, _ what: String) async -> Value? {
+        let finished: XCTestExpectation = XCTestExpectation(description: what)
+        let box: FinishedValue<Value> = FinishedValue<Value>()
+        Task { @MainActor in
+            box.value = await task.value
+            finished.fulfill()
+        }
+        await fulfillment(of: [finished], timeout: 30)
+        return box.value
+    }
+
+    /// Waits, for at most 30 seconds, until no start-of-year run is counted,
+    /// as the quit does: fails, and finishes, if one is never ended.
+    func everyStartOfYearRunEndsWithin(_ what: String) async {
+        let waiting: Task<Bool, Never> = Task { @MainActor in
+            await CourseActivity.waitForEveryStartOfYearRun()
+            return true
+        }
+        _ = await valueWithin(waiting, what)
+    }
+
     /// Holds a Go once its copy is saved, until the test lets it go on.
     @MainActor
     final class GoHold {
@@ -779,7 +817,8 @@ final class StartOfYearTests: XCTestCase {
         }
         XCTAssertEqual(CourseActivity.store.startOfYearWaiters.count, 1, "the quit is not waiting for Go")
         hold.open()
-        let seenAtTheQuit: PageVisibilityAnswer? = await quit.value
+        let waitEnded: PageVisibilityAnswer?? = await valueWithin(quit, "the quit's wait ended")
+        let seenAtTheQuit: PageVisibilityAnswer? = waitEnded ?? nil
         _ = await go.value
         XCTAssertEqual(seenAtTheQuit, .hidden, "the quit went on before Go had written")
     }
@@ -792,7 +831,11 @@ final class StartOfYearTests: XCTestCase {
         }
         XCTAssertFalse(CourseActivity.anyStartOfYearRunIsUnderWay)
         XCTAssertFalse(AppDelegate.quitWaitsAfterHaltingWhatOnlyPlans())
-        await AppDelegate.waitForWorkUnderWay()
+        let quit: Task<Bool, Never> = Task { @MainActor in
+            await AppDelegate.waitForWorkUnderWay()
+            return true
+        }
+        _ = await valueWithin(quit, "the quit's wait ended")
     }
 
     /// A Go refused after its copy is saved (the course changed while the
@@ -815,7 +858,7 @@ final class StartOfYearTests: XCTestCase {
             return XCTFail("not refused: \(outcome)")
         }
         XCTAssertFalse(CourseActivity.anyStartOfYearRunIsUnderWay, "a refused Go is still counted")
-        await CourseActivity.waitForEveryStartOfYearRun()
+        await everyStartOfYearRunEndsWithin("the refused Go's run ended")
     }
 
     // MARK: - A quit during the assistant's start-of-year run (#912 eve-b)
@@ -897,7 +940,8 @@ final class StartOfYearTests: XCTestCase {
         }
         XCTAssertEqual(CourseActivity.store.startOfYearWaiters.count, 1, "the quit is not waiting for the assistant")
         hold.open()
-        let seenAtTheQuit: PageVisibilityAnswer? = await quit.value
+        let waitEnded: PageVisibilityAnswer?? = await valueWithin(quit, "the quit's wait ended")
+        let seenAtTheQuit: PageVisibilityAnswer? = waitEnded ?? nil
         _ = await run.value
         XCTAssertEqual(seenAtTheQuit, .hidden, "the quit went on before the assistant had written")
     }
@@ -942,7 +986,7 @@ final class StartOfYearTests: XCTestCase {
         let outcome: AssistToolOutcome = await run.value
         XCTAssertEqual(outcome.summary, AssistWording.startOfYearPlanHasChanged(course: "ICS3U", section: "1"))
         XCTAssertFalse(CourseActivity.anyStartOfYearRunIsUnderWay, "a refused run is still counted")
-        await CourseActivity.waitForEveryStartOfYearRun()
+        await everyStartOfYearRunEndsWithin("the refused run ended")
     }
 
     /// Once the assistant has written the start-of-year changes and put them
