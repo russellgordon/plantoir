@@ -274,7 +274,7 @@ internal static class UndoCheck
             case UndoOp.RemoveTree:
             {
                 bool present;
-                switch (UndoTreeReading.Read(UndoTreeReading.Under(root, op.Path!), cannotRead: cannotRead))
+                switch (UndoTreeReading.Read(UndoTreeReading.Under(root, op.Path!), UndoListingRules.ForPlace(op.Path!), cannotRead: cannotRead))
                 {
                     case UndoTreeReading.Absent: present = false; break;
                     case UndoTreeReading.CannotRead: return UndoOpState.CannotTell;

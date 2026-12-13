@@ -440,7 +440,7 @@ public sealed class UndoActionTraceContractTests
             // A folder is hashed by its listing (undo-traces.json, U4b2-12).
             if (Directory.Exists(scribe.FullPath("A", path)))
             {
-                hashes[path] = UndoTreeReading.Read(scribe.FullPath("A", path)).ListingSha;
+                hashes[path] = UndoTreeReading.Read(scribe.FullPath("A", path), UndoListingRule.EveryItem).ListingSha;
                 continue;
             }
             byte[]? bytes = scribe.Page("A", path);

@@ -528,14 +528,14 @@ internal static class UndoRecovery
         return step.WorkingFolder?.PathAtTheTime is { Length: > 0 } path && journal.CanReach(step) ? path : null;
     }
 
-    /// <summary>The listing each tree op of a step recorded, by its folder's full path: what a folder set aside must still be for recovery to put it back as the step's.</summary>
-    internal static IReadOnlyDictionary<string, string> AsideListings(UndoStep step, string root)
+    /// <summary>The listing each tree op of a step recorded, with the rule it was read by (#899 W-U4c-5), by its folder's full path: what a folder set aside must still be for recovery to put it back as the step's.</summary>
+    internal static IReadOnlyDictionary<string, UndoAsideListing> AsideListings(UndoStep step, string root)
     {
-        var listings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var listings = new Dictionary<string, UndoAsideListing>(StringComparer.OrdinalIgnoreCase);
         foreach (UndoOp op in step.Ops)
         {
             if (op.Kind is UndoOp.CreateTree or UndoOp.RemoveTree && op.Path is { } path && op.ListingSha is { } sha)
-                listings[Path.GetFullPath(UndoDoor.FullPath(root, path))] = sha;
+                listings[Path.GetFullPath(UndoDoor.FullPath(root, path))] = new UndoAsideListing(sha, UndoListingRules.ForPlace(path));
         }
         return listings;
     }
@@ -611,7 +611,7 @@ internal static class UndoRecovery
             if (journal is not null && recordedSha is not null && journal.Blob(recordedSha) is { } bytes) recorded = UndoTreeListing.Parse(bytes);
         }
         catch (UndoListUnreadableException) { }
-        if (recorded is null || UndoTreeReading.Read(folder) is not UndoTreeReading.Tree now) return "changed";
+        if (recorded is null || UndoTreeReading.Read(folder, UndoListingRules.ForPlace(place)) is not UndoTreeReading.Tree now) return "changed";
         var before = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach ((string path, string sha) in recorded.Files) before[path] = sha;
         int added = 0, changed = 0;

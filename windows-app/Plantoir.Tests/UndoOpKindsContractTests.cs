@@ -122,7 +122,7 @@ public sealed class UndoOpKindsContractTests : IDisposable
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllBytes(path, Encoding.UTF8.GetBytes(file.Value.GetString()!));
         }
-        string? read = UndoTreeReading.Read(at).ListingSha;
+        string? read = UndoTreeReading.Read(at, place is null ? UndoListingRule.EveryItem : UndoListingRules.ForPlace(place)).ListingSha;
         Assert.True(row.GetProperty("listingSha").GetString() == read, TheListingThisReaderMakes + " (on the disk)");
     }
 
@@ -415,7 +415,7 @@ public sealed class UndoOpKindsContractTests : IDisposable
         Directory.CreateDirectory(copy);
         File.WriteAllText(Path.Combine(copy, "20261101T080000Z-netlify.json"), "{\"places\": []}\n");
         UndoTreeListing listing = new([], [("20261101T080000Z-netlify.json", UndoCheck.Sha("{\"places\": []}\n"u8.ToArray()))]);
-        Assert.Equal(listing.Sha, UndoTreeReading.Read(copy).ListingSha);
+        Assert.Equal(listing.Sha, UndoTreeReading.Read(copy, UndoListingRule.EveryItem).ListingSha);
         string to = UndoTreeReading.Under(root, "courses/TST1O/record.previous");
         UndoKindsForTheCases.MakeAJunction(to, copy);
         var op = new JsonObject { ["kind"] = "move", ["from"] = "courses/TST1O/record", ["to"] = "courses/TST1O/record.previous", ["listingSha"] = listing.Sha };

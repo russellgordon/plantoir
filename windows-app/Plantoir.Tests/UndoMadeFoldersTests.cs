@@ -36,7 +36,7 @@ public sealed class UndoMadeFoldersTests
     /// <summary>ONE step: media's move to renamed, a.md's edit, and a new file X at each of <paramref name="made"/> inside renamed.</summary>
     private static UndoOutcome StepMaking(UndoScribe scribe, params string[] made)
     {
-        string listingSha = UndoTreeReading.Read(scribe.FullPath("A", From)).ListingSha!;
+        string listingSha = UndoTreeReading.Read(scribe.FullPath("A", From), UndoListingRule.EveryItem).ListingSha!;
         var ops = new JsonArray(
             new JsonObject { ["kind"] = "move", ["from"] = From, ["to"] = To, ["listingSha"] = listingSha },
             new JsonObject
@@ -186,8 +186,8 @@ public sealed class UndoMadeFoldersTests
         const string other = "courses/TST1O/other";
         const string otherMoved = "courses/TST1O/other2";
         scribe.WritePage("A", other + "/o.md", X);
-        string otherSha = UndoTreeReading.Read(scribe.FullPath("A", other)).ListingSha!;
-        string listingSha = UndoTreeReading.Read(scribe.FullPath("A", From)).ListingSha!;
+        string otherSha = UndoTreeReading.Read(scribe.FullPath("A", other), UndoListingRule.EveryItem).ListingSha!;
+        string listingSha = UndoTreeReading.Read(scribe.FullPath("A", From), UndoListingRule.EveryItem).ListingSha!;
         // Taken back in the other order: the media folder's move first, then the other's.
         var ops = new JsonArray(
             new JsonObject { ["kind"] = "move", ["from"] = other, ["to"] = otherMoved, ["listingSha"] = otherSha },

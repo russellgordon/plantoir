@@ -512,7 +512,7 @@ internal static class UndoKindsForTheCases
     internal static JsonObject MoveTheMediaFolder(UndoScribe scribe)
     {
         string folder = Directory.Exists(scribe.FullPath("A", MediaFolder)) ? MediaFolder : RenamedFolder;
-        string listingSha = UndoTreeReading.Read(scribe.FullPath("A", folder)).ListingSha ?? new UndoTreeListing([], []).Sha;
+        string listingSha = UndoTreeReading.Read(scribe.FullPath("A", folder), UndoListingRule.EveryItem).ListingSha ?? new UndoTreeListing([], []).Sha;
         return new JsonObject { ["kind"] = "move", ["from"] = MediaFolder, ["to"] = RenamedFolder, ["listingSha"] = listingSha };
     }
 
@@ -570,7 +570,7 @@ internal static class UndoKindsForTheCases
 
     /// <summary>Whether the folder makeAFolder makes is there, as a folder.</summary>
     internal static bool FolderIsThere(UndoScribe scribe, string folder = "A") =>
-        UndoTreeReading.Read(scribe.FullPath(folder, ExtraFolder)) is UndoTreeReading.Tree;
+        UndoTreeReading.Read(scribe.FullPath(folder, ExtraFolder), UndoListingRule.EveryItem) is UndoTreeReading.Tree;
 
     /// <summary>The listing of the extra folder as the cases make it, and its contents.</summary>
     internal static (UndoTreeListing Listing, List<byte[]> Contents) ExtraListing()

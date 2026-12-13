@@ -838,7 +838,7 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
             foreach (JsonElement tree in madeTrees.EnumerateArray())
             {
                 string path = tree.GetProperty("path").GetString()!;
-                var reading = UndoTreeReading.Read(UndoDoor.FullPath(Folder, path), keepingContents: true);
+                var reading = UndoTreeReading.Read(UndoDoor.FullPath(Folder, path), UndoListingRule.EveryItem, keepingContents: true);
                 Assert.True(reading is UndoTreeReading.Tree, $"{name}: {path} is not a folder made: {reading}");
                 var made = (UndoTreeReading.Tree)reading;
                 var folders = tree.GetProperty("folders").EnumerateArray().Select(folder => folder.GetString()!).ToList();

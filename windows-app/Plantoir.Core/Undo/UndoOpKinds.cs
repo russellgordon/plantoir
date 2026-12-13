@@ -516,6 +516,51 @@ internal sealed class UndoTreeListing(IReadOnlyList<string> folders, IReadOnlyLi
     }
 }
 
+/// <summary>
+/// What a reading of a folder leaves out besides <c>.DS_Store</c> (#899
+/// W-U4c-5; the mac's <c>UndoTreeListing.Rule</c>, U4c-5), decided once from
+/// the tree op's path (<see cref="UndoListingRules.ForPlace"/>), so every
+/// reader of one op's listing (planning, the take-in, the plan's check, the
+/// swap, recovery) lists the folder the same way. There is no default: a
+/// reader names the rule it reads by.
+/// </summary>
+internal enum UndoListingRule
+{
+    /// <summary>Every item, as any folder that is not a course's own is listed.</summary>
+    EveryItem,
+
+    /// <summary>
+    /// A course's own folder, <c>courses/&lt;name&gt;</c>: the built site at its
+    /// top (<see cref="UndoListingRules.BuiltSiteName"/>) is never walked,
+    /// never hashed and holds no blob; it goes with the folder when the folder
+    /// is taken out, as <c>.DS_Store</c> does. Deeper down the same name is listed.
+    /// </summary>
+    CourseFolder,
+}
+
+/// <summary>The rule for a place, and what it leaves out (#899 W-U4c-5).</summary>
+internal static class UndoListingRules
+{
+    /// <summary>The site a preview or deploy build makes at a course's top.</summary>
+    internal const string BuiltSiteName = ".merged_output";
+
+    /// <summary>
+    /// The rule for a tree op at this path inside the working folder: a
+    /// course's own folder is exactly two parts, the first <c>courses</c>,
+    /// the second not empty (the mac's <c>forPlace</c>).
+    /// </summary>
+    internal static UndoListingRule ForPlace(string relativePath)
+    {
+        string[] parts = relativePath.Split('/');
+        if (parts.Length == 2 && parts[0] == "courses" && parts[1].Length > 0) return UndoListingRule.CourseFolder;
+        return UndoListingRule.EveryItem;
+    }
+
+    /// <summary>Whether an item named <paramref name="name"/>, inside the folder at <paramref name="prefix"/> ("" its top), is left out.</summary>
+    internal static bool LeavesOut(UndoListingRule rule, string name, string prefix) =>
+        rule == UndoListingRule.CourseFolder && prefix.Length == 0 && name == BuiltSiteName;
+}
+
 /// <summary>What is at a folder's place now (the mac's <c>UndoTreeReading</c>).</summary>
 internal abstract record UndoTreeReading
 {
@@ -541,9 +586,11 @@ internal abstract record UndoTreeReading
     /// hashed as it is read, a megabyte at a time, and nothing is held, unless
     /// <paramref name="keepingContents"/> (a caller that stores them).
     /// <paramref name="cannotRead"/> is a test's seam: a full path it names
-    /// cannot be read or listed just now.
+    /// cannot be read or listed just now. <paramref name="rule"/> is the
+    /// op's (<see cref="UndoListingRules.ForPlace"/>), never defaulted: what
+    /// it leaves out is passed over before it is looked at (#899 W-U4c-5).
     /// </summary>
-    internal static UndoTreeReading Read(string fullPath, bool keepingContents = false, Func<string, bool>? cannotRead = null)
+    internal static UndoTreeReading Read(string fullPath, UndoListingRule rule, bool keepingContents = false, Func<string, bool>? cannotRead = null)
     {
         switch (UndoLinks.Look(fullPath))
         {
@@ -557,12 +604,12 @@ internal abstract record UndoTreeReading
         var files = new List<(string, string)>();
         var contents = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         bool couldNotRead = false;
-        if (!Walk(fullPath, "", keepingContents, cannotRead, folders, files, contents, ref couldNotRead))
+        if (!Walk(fullPath, "", rule, keepingContents, cannotRead, folders, files, contents, ref couldNotRead))
             return couldNotRead ? new CannotRead() : new NotATree();
         return new Tree(new UndoTreeListing(folders, files), contents);
     }
 
-    private static bool Walk(string folder, string prefix, bool keepingContents, Func<string, bool>? cannotRead,
+    private static bool Walk(string folder, string prefix, UndoListingRule rule, bool keepingContents, Func<string, bool>? cannotRead,
                              List<string> folders, List<(string, string)> files, Dictionary<string, byte[]> contents, ref bool couldNotRead)
     {
         List<string> entries;
@@ -577,13 +624,15 @@ internal abstract record UndoTreeReading
             string name = System.IO.Path.GetFileName(entry);
             // The Finder's own record of a window is not the teacher's work.
             if (name == UndoTreeListing.IgnoredName) continue;
+            // A course's built site: never walked, never hashed, no blob (#899 W-U4c-5).
+            if (UndoListingRules.LeavesOut(rule, name, prefix)) continue;
             string path = prefix.Length == 0 ? name : prefix + "/" + name;
             switch (UndoLinks.Look(entry))
             {
                 case UndoLinks.What.Folder:
                     if (cannotRead?.Invoke(entry) == true) { couldNotRead = true; return false; }
                     folders.Add(path);
-                    if (!Walk(entry, path, keepingContents, cannotRead, folders, files, contents, ref couldNotRead)) return false;
+                    if (!Walk(entry, path, rule, keepingContents, cannotRead, folders, files, contents, ref couldNotRead)) return false;
                     break;
                 case UndoLinks.What.File:
                 {
@@ -902,7 +951,8 @@ internal static class UndoMoveSides
         UndoOp op, string fullPath, Func<string, bool>? cannotRead = null, IReadOnlyDictionary<string, UndoCurrent>? overriding = null)
     {
         if (op.Sha is not null) return (ReadAFile(op, fullPath, cannotRead, overriding), []);
-        switch (UndoTreeReading.Read(fullPath, cannotRead: cannotRead))
+        // A folder's move lists every item (a course folder's move is #899 W-U4d-6x's).
+        switch (UndoTreeReading.Read(fullPath, UndoListingRule.EveryItem, cannotRead: cannotRead))
         {
             case UndoTreeReading.Absent: return (UndoMoveSide.Free, []);
             case UndoTreeReading.CannotRead: return (UndoMoveSide.CannotRead, []);
