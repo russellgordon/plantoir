@@ -24480,6 +24480,10 @@ true: a course that landed as "ICS3U 2" is recorded with what it really got
 neither; `startingContentLine(configuration:typedCode:landedCode:)`), and a
 reference copy that failed after its claim names the folder it claimed.
 
+### n2b: same-rename-words-everywhere
+
+During a course rename the two greyed places that are not menu items say the course's line too, "Available once the course rename has finished" (Russell, 2026-12-12, round 6 Q4): the hover tip on a section's greyed Preview and Deploy (`SectionDetailView.greyedReason`, now given `renamingTheCourse` from `workspace.courseRenameTarget`) and the line beside the greyed Save in Course Settings (`CourseSettingsView.whySaveWaitsForTheRename(folderPath:courseCode:)`, read from `CourseActivity.courseRenameTarget`). During a Rename folder both keep the folder's line. Both take the reason from the rule the menus use, `SidebarView.renameMenuReason(renamingTheCourse:)` (pm-5), so the words cannot drift apart. The folder's tools getting ready still wins on Preview and Deploy.
+
 ## Settings ▸ Other Assistants: setting up Claude Code, Codex or GitHub Copilot (#855)
 
 A fifth Settings pane (`OtherAssistantsSettingsView`, `SettingsPane.otherAssistants`),
