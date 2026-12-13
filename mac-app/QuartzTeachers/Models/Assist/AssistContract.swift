@@ -177,6 +177,7 @@ enum AssistContract {
             "rolloverCouldNotStartANewWebsite": AssistWording.rolloverCouldNotStartANewWebsite(
                 stillPinned: ".netlify_sites/section1.json"
             ),
+            "rolloverCouldNotTell": AssistWording.rolloverCouldNotTell,
             "rolloverCouldNotTurnOffTheScheduledPublish":
                 AssistWording.rolloverCouldNotTurnOffTheScheduledPublish,
             "rolloverStartedANewWebsite": AssistWording.rolloverStartedANewWebsite(
@@ -949,6 +950,7 @@ enum AssistContract {
             "rolloverCouldNotStartANewWebsiteFromTheMenu": AssistWording.rolloverCouldNotStartANewWebsiteFromTheMenu(
                 stillPinned: ".netlify_sites/section1.json"
             ),
+            "rolloverCouldNotTellFromTheMenu": AssistWording.rolloverCouldNotTellFromTheMenu,
             "rolloverDeploysToAFolderFromTheMenu": AssistWording.rolloverDeploysToAFolderFromTheMenu,
             "rolloverStartedANewWebsiteFromTheMenu": AssistWording.rolloverStartedANewWebsiteFromTheMenu(
                 keptAs: ".netlify_sites/section1.previous-2026-09-08_071500.json"

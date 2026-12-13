@@ -75,6 +75,12 @@ public static partial class AssistWording
         $"This section could not be moved off {stillPinned}, so deploying it will still replace last year's website there. " +
         "Try again, or check whether that file is locked or open somewhere else.";
 
+    /// <summary><see cref="RolloverCouldNotTell"/> without the first person (Russell, 2026-12-12, round 2).</summary>
+    public const string RolloverCouldNotTellFromTheMenu =
+        "Plantoir could not read the file that records which website this section deploys to, so it could not tell " +
+        "whether the section is still tied to last year's website. Nothing about its website was changed.\n\n" +
+        "Wait for the working folder to finish syncing, then roll the section over again and choose Start a new website.";
+
     /// <summary>The finished line for a section that deploys only to a folder.</summary>
     public const string RolloverDeploysToAFolderFromTheMenu =
         "This section deploys to a folder, so where it deploys is unchanged. Nothing goes out until you deploy.";

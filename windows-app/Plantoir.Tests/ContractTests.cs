@@ -93,6 +93,7 @@ public class ContractTests
                          ".netlify_sites/section1.previous-2026-09-08_071500.json"));
         Assert.Equal(wording["rolloverCouldNotStartANewWebsite"]!.ToString(),
                      AssistWording.RolloverCouldNotStartANewWebsite(".netlify_sites/section1.json"));
+        Assert.Equal(wording["rolloverCouldNotTell"]!.ToString(), AssistWording.RolloverCouldNotTell);
 
         // The class-planning sentences hoisted on 2026-09-30, with the
         // generator's own examples.
@@ -435,6 +436,7 @@ public class ContractTests
         Pair("menuRollOverDatesAreOld", AssistWording.MenuRollOverDatesAreOld, AssistWording.MenuRollOverDatesAreOldForAMeeting);
         Assert.Equal(wording["rolloverCouldNotStartANewWebsiteFromTheMenu"]!.ToString(),
                      AssistWording.RolloverCouldNotStartANewWebsiteFromTheMenu(".netlify_sites/section1.json"));
+        Assert.Equal(wording["rolloverCouldNotTellFromTheMenu"]!.ToString(), AssistWording.RolloverCouldNotTellFromTheMenu);
         Assert.Equal(wording["rolloverStartedANewWebsiteFromTheMenu"]!.ToString(),
                      AssistWording.RolloverStartedANewWebsiteFromTheMenu(".netlify_sites/section1.previous-2026-09-08_071500.json"));
         Assert.Equal(wording["rolloverStartedANewWebsiteFromTheMenuDeployingToAFolder"]!.ToString(),

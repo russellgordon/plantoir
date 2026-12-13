@@ -1595,6 +1595,29 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             : "Keep deploying this section to the same website as last year.";
 
     /// <summary>
+    /// What a roll-over says about the records it could not release (#899
+    /// night-2w, the mac's <c>whatTheUnreleasedRecordsSay</c>): a record that
+    /// exists and could not be READ says it could not tell
+    /// (<c>rolloverCouldNotTell</c>, Russell's words of 2026-12-12); a record
+    /// that was read and could not be moved says today's sentence. Both, the
+    /// unread one first.
+    /// </summary>
+    internal static string WhatTheUnreleasedRecordsSay(AssistWorkspace.SiteRelease released, bool fromTheMenu)
+    {
+        var paragraphs = new List<string>();
+        if (released.ARecordCouldNotBeRead)
+            paragraphs.Add(fromTheMenu ? AssistWording.RolloverCouldNotTellFromTheMenu
+                                       : AssistWording.RolloverCouldNotTell);
+        if (released.SomethingIsStillPinned)
+        {
+            string stillPinned = string.Join(", ", released.StillPinned);
+            paragraphs.Add(fromTheMenu ? AssistWording.RolloverCouldNotStartANewWebsiteFromTheMenu(stillPinned)
+                                       : AssistWording.RolloverCouldNotStartANewWebsite(stillPinned));
+        }
+        return string.Join("\n\n", paragraphs);
+    }
+
+    /// <summary>
     /// The question, the two sentences that answer it, and the plain statement
     /// that nothing about the website has changed.
     /// </summary>
@@ -1669,9 +1692,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // Still pinned is NOT the same as never published, and telling a
             // teacher the wrong one of those is telling them the opposite of
             // the truth about the only fact this feature turns on.
-            if (released.SomethingIsStillPinned)
-                return AssistWording.RolloverCouldNotStartANewWebsite(
-                    string.Join(", ", released.StillPinned));
+            if (released.SomethingIsStillPinned || released.ARecordCouldNotBeRead)
+                return WhatTheUnreleasedRecordsSay(released, fromTheMenu: false);
 
             NoteTheWebsiteOnTheTrail(released, course.Code, sectionNumber);
             return AssistWording.RolloverHadNoWebsiteYet;
@@ -1680,9 +1702,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         string said = AssistWording.RolloverStartedANewWebsite(string.Join(", ", released.KeptFiles));
         // Some destinations released and others not: say so, rather than
         // letting the success sentence stand for the whole section.
-        if (released.SomethingIsStillPinned)
-            said += "\n\n" + AssistWording.RolloverCouldNotStartANewWebsite(
-                string.Join(", ", released.StillPinned));
+        if (released.SomethingIsStillPinned || released.ARecordCouldNotBeRead)
+            said += "\n\n" + WhatTheUnreleasedRecordsSay(released, fromTheMenu: false);
 
         switch (TurnOffAnyScheduledPublish(workspace.FolderPath, course.Code, sectionNumber))
         {
@@ -1763,8 +1784,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         var released = workspace.ReleaseSite(course, sectionNumber);
         if (!released.ReleasedAnything)
         {
-            if (released.SomethingIsStillPinned)
-                return AssistWording.RolloverCouldNotStartANewWebsiteFromTheMenu(string.Join(", ", released.StillPinned));
+            if (released.SomethingIsStillPinned || released.ARecordCouldNotBeRead)
+                return WhatTheUnreleasedRecordsSay(released, fromTheMenu: true);
             ActivityTrail.Note(ActivityTrail.Event.SectionStartedANewWebsite,
                 "rolled the section over onto a new website — it was not on a website at the moment",
                 course.Code, sectionNumber);
@@ -1773,8 +1794,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
         string started = RollOverWords.StartedANewWebsite(string.Join(", ", released.KeptFiles),
                                                           RollOverFromTheMenu.DeploysOnlyToAFolder(course));
-        if (released.SomethingIsStillPinned)
-            started += "\n\n" + AssistWording.RolloverCouldNotStartANewWebsiteFromTheMenu(string.Join(", ", released.StillPinned));
+        if (released.SomethingIsStillPinned || released.ARecordCouldNotBeRead)
+            started += "\n\n" + WhatTheUnreleasedRecordsSay(released, fromTheMenu: true);
         switch (TurnOffAnyScheduledPublish(workspace.FolderPath, course.Code, sectionNumber))
         {
             case ScheduledPublishOutcome.NoneWasSet: break;

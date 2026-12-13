@@ -29805,6 +29805,7 @@
           "rolloverKeptTheSameWebsite": "wording.rolloverDeploysToAFolderFromTheMenu, for a course that deploys only to a folder; wording.menuRollOverANewWebsiteWouldReuseItsAddress, where a new website would reuse the address",
           "rolloverHadNoWebsiteYet": "wording.menuRollOverNotDeployedYet, which is true of Cloudflare (no name is asked) and of a course that also deploys to a folder",
           "rolloverCouldNotStartANewWebsite": "wording.rolloverCouldNotStartANewWebsiteFromTheMenu",
+          "rolloverCouldNotTell": "wording.rolloverCouldNotTellFromTheMenu, when a website record exists but cannot be read; a record that was read and could not be moved still says wording.rolloverCouldNotStartANewWebsiteFromTheMenu",
           "rolloverStartedANewWebsite": "wording.rolloverStartedANewWebsiteFromTheMenu, whose last sentence (wording.rolloverANewWebsiteIsMadeAtTheNextDeploy) is true on Cloudflare, which asks for no name (the Fable sweep's T1); for a course that deploys only to a folder it ends on wording.menuRollOverDeploysToAFolder instead (wording.rolloverStartedANewWebsiteFromTheMenuDeployingToAFolder)"
         }
       },
