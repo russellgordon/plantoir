@@ -71,10 +71,9 @@ nonisolated enum UndoHeldByZip {
     }
 
     /// What one op's zip is now, by identity alone (cheap: the menu's
-    /// check). `readingTheListing` also opens the zip and lists the folder
-    /// in it (Undo and Redo time only), into a throwaway folder that is
-    /// removed before this returns.
-    static func answer(for op: UndoOp, root: URL, readingTheListing: Bool = false) -> UndoHeldByAnswer {
+    /// check; the zip is never opened here). The listing inside it is read
+    /// at Undo and Redo time only, by `unpack`.
+    static func answer(for op: UndoOp, root: URL) -> UndoHeldByAnswer {
         guard let heldBy = op.heldBy else {
             return .available
         }
@@ -91,26 +90,7 @@ nonisolated enum UndoHeldByZip {
                 return .zipChanged
             }
         }
-        if !readingTheListing {
-            return .available
-        }
-        guard let listingSha = op.listingSha, let path = op.path else {
-            return .listingDiffers
-        }
-        let scratch: URL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("plantoir-undo-zip-\(UUID().uuidString)", isDirectory: true)
-        defer {
-            try? FileManager.default.removeItem(at: scratch)
-        }
-        guard unzip(zipPath: zipPath, into: scratch) else {
-            return .cannotTellNow
-        }
-        let folder: URL = heldBy.inZip.isEmpty ? scratch : scratch.appendingPathComponent(heldBy.inZip, isDirectory: true)
-        let reading: UndoTreeReading = UndoTreeReading.read(at: folder, rule: UndoTreeListing.Rule.forPlace(path))
-        if reading == .cannotRead {
-            return .cannotTellNow
-        }
-        return reading.listingSha == listingSha ? .available : .listingDiffers
+        return .available
     }
 
     /// For the step `direction` would take next, the first answer that is
@@ -132,21 +112,25 @@ nonisolated enum UndoHeldByZip {
         return answer(for: record.step, direction: direction, resolveRoot: resolveRoot)
     }
 
-    /// The same answer for one step.
+    /// The same answer for one step. Every op held by a zip is checked, in
+    /// BOTH directions: making the folder needs that very zip, and taking
+    /// it out does too, since the zip is the list's content and a folder
+    /// is never taken out unless the list can put it back (the hard review
+    /// of U2b, HIGH 2; the am6 review of u7-2, MEDIUM 1).
     static func answer(
         for step: UndoStep, direction: UndoDirection, resolveRoot: (UndoWorkingFolder) -> URL?
     ) -> UndoHeldByAnswer {
-        var madeFromAZip: [UndoOp] = []
-        for op in step.ops where makesFromTheZip(op, direction: direction) {
-            madeFromAZip.append(op)
+        var heldByAZip: [UndoOp] = []
+        for op in step.ops where op.heldBy != nil {
+            heldByAZip.append(op)
         }
-        if madeFromAZip.isEmpty {
+        if heldByAZip.isEmpty {
             return .available
         }
         guard let root = UndoCheck.root(of: step, resolveRoot: resolveRoot) else {
             return .cannotTellNow
         }
-        for op in madeFromAZip {
+        for op in heldByAZip {
             let found: UndoHeldByAnswer = answer(for: op, root: root)
             if found != .available {
                 return found
@@ -164,7 +148,8 @@ nonisolated enum UndoHeldByZip {
         return UndoSwap.besideURL(for: place, label: "\(seq)", role: unzipRole)
     }
 
-    /// Unzips every op of `step` made from its zip going `direction` into
+    /// Checks that every op of `step` held by a zip still names that very
+    /// zip, then unzips every op made from its zip going `direction` into
     /// its own unzip folder beside its place, and checks the folder there
     /// against the op's `listingSha`. Gives back, by op path, the staged
     /// folder the swap takes in by one rename (`takeInTree`), or the first
@@ -174,6 +159,15 @@ nonisolated enum UndoHeldByZip {
         _ step: UndoStep, direction: UndoDirection, root: URL
     ) -> (takingIn: [String: URL], answer: UndoHeldByAnswer) {
         var takingIn: [String: URL] = [:]
+        // A folder taken out is checked too: its zip must still be that very
+        // zip, or the folder could never be made again (the am6 review of
+        // u7-2, MEDIUM 1). Identity only; nothing is unzipped for it.
+        for op in step.ops where op.heldBy != nil && !makesFromTheZip(op, direction: direction) {
+            let identityNow: UndoHeldByAnswer = answer(for: op, root: root)
+            if identityNow != .available {
+                return ([:], identityNow)
+            }
+        }
         for op in step.ops where makesFromTheZip(op, direction: direction) {
             guard let heldBy = op.heldBy, let path = op.path, let listingSha = op.listingSha,
                   let unzipFolder = unzipFolder(for: op, seq: step.seq, root: root) else {

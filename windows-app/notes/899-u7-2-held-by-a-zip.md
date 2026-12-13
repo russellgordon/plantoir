@@ -52,3 +52,10 @@ Based on the U5c branch because U5b/U5c were not on `origin/dev` yet; merge U5c 
 6. Switch off; nothing offered; no link code; no teacher-visible change.
 7. Every new contract row is replayed on the Mac (`testEveryHeldByCaseReplays`) and held on Windows by exact name (checked by script).
 8. Set aside filled.
+
+## Fix round, 2026-12-13 morning 8 (review am6)
+
+- **B MEDIUM 1, fixed.** Taking a held folder out (Redo of a `removeTree`, Undo of a restore's `createTree`) now checks the zip's identity too, in `UndoHeldByZip.answer(for step:)` (the menu's answer, greyed beforehand) and again in `unpack` before the swap; nothing is unzipped for it. Rows: "redo with the zip gone is greyed, the folder kept" and "a folder made from a zip: undo with the zip gone is greyed, the folder kept"; the createTree redo row's zip is now `goneBeforeTheLast` (its undo would otherwise be greyed). Windows holds both new rows by exact name. Contract text: "and the zip is still that very zip", greyed "in either direction". Must-fail rows 7 and 8. For documentation 12: Windows checks the NTFS file ID in both directions too.
+- **B LOW 1, removed.** `answer(for:root:readingTheListing:)`'s listing branch had no caller and was never meant to: the menu reads identity only (the brief: "Reopening the zip is needed only at Undo time"), and `unpack` reads the listing at Undo and Redo. One way to read a zip's listing remains.
+- **A LOW 1 (U5b), fixed here** after merging `origin/issue/899-u5c-delete-archive-to-the-trash` (37705a3c8) into this branch, since the round-11 wording was not in it: the not-moved sentence names the command for how many were LEFT (`WorkspaceModel.deleteBackupsCommand(count:)`). `UndoDeleteBackupStepTests` (15), u5b must-fail row 19.
+- **A LOW 2, fixed.** `documentation/09-mac-app.md` says Round 11's sentences for Delete Backup and Delete Archive.

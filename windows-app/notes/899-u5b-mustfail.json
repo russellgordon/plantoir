@@ -12,7 +12,7 @@
  {
   "row": 2,
   "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
-  "find": "            let moving: WorkspaceModel.BackupsToTheTrash = moveToTheTrash(toTrash, action: action)",
+  "find": "            let moving: WorkspaceModel.BackupsToTheTrash = moveToTheTrash(toTrash)",
   "replace": "            var moving: WorkspaceModel.BackupsToTheTrash = WorkspaceModel.BackupsToTheTrash()\n            for gone in toTrash {\n                try? FileManager.default.removeItem(at: gone.fileURL)\n                moving.moved.append(gone)\n            }",
   "classes": [
    "UndoDeleteBackupStepTests"
@@ -142,8 +142,8 @@
  {
   "row": 15,
   "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
-  "find": "let action: String = items.count == 1 ? \"Delete Backup\" : \"Delete \\(items.count) Backups\"",
-  "replace": "let action: String = \"Delete Backup\"",
+  "find": "        return \"Delete \\(count) Backups\"",
+  "replace": "        return \"Delete Backup\"",
   "classes": [
    "UndoDeleteBackupStepTests"
   ],
@@ -178,5 +178,15 @@
    "UndoDeleteBackupStepTests"
   ],
   "mustFail": "testEachReasonNotMovedIsTheContractsSentence"
+ },
+ {
+  "row": 19,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "        let action: String = WorkspaceModel.deleteBackupsCommand(count: notMovedCount)",
+  "replace": "        let action: String = WorkspaceModel.deleteBackupsCommand(count: paths.count)",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "testTheCommandNamedIsForWhatWasLeft"
  }
 ]

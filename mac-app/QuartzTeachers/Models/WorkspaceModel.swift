@@ -3613,9 +3613,11 @@ class WorkspaceModel {
     }
 
     /// Moves `items` to the Trash through the door, as ONE step (#899 U5b).
-    /// `action` is the command's title as the teacher chose it ("Delete
-    /// Backup", "Delete 3 Backups"), for the sentence of any not moved.
-    func moveToTheTrash(_ items: [BackupItem], action: String) -> BackupsToTheTrash {
+    /// The sentence of any not moved names the command for how many were
+    /// LEFT ("Delete Backup", "Delete 2 Backups"), never the count chosen,
+    /// which can no longer be chosen once some have gone (the am6 review of
+    /// U5b, LOW 1).
+    func moveToTheTrash(_ items: [BackupItem]) -> BackupsToTheTrash {
         var result: BackupsToTheTrash = BackupsToTheTrash()
         guard let root = workspaceURL?.standardizedFileURL else {
             for item in items {
@@ -3688,11 +3690,12 @@ class WorkspaceModel {
             }
             notMovedCount += 1
         }
-        if WorkspaceModel.whyNotMoved(outcome: each.outcome, thing: "backup", count: 1, action: action) != nil {
+        if WorkspaceModel.whyNotMoved(outcome: each.outcome, thing: "backup", count: 1, action: "") != nil {
             for path in paths where !WorkspaceModel.contains(path, in: each.failed, each.refused) {
                 notMovedCount += 1
             }
         }
+        let action: String = WorkspaceModel.deleteBackupsCommand(count: notMovedCount)
         for refused in each.refused {
             if let item = itemOfPath[refused.path] {
                 let reason: String = WorkspaceModel.whyNotMoved(
@@ -3725,6 +3728,14 @@ class WorkspaceModel {
             break
         }
         return result
+    }
+
+    /// The command that deletes `count` backups, as its menu names it.
+    static func deleteBackupsCommand(count: Int) -> String {
+        if count == 1 {
+            return "Delete Backup"
+        }
+        return "Delete \(count) Backups"
     }
 
     /// Why an item asked for was refused before its trash call, in the
@@ -3864,8 +3875,7 @@ class WorkspaceModel {
         // sweep below keeps them while the step can be undone. Only the zip
         // leaves; its pictures and its list are the sweep's (785b-8).
         if !toTrash.isEmpty {
-            let action: String = items.count == 1 ? "Delete Backup" : "Delete \(items.count) Backups"
-            let moving: WorkspaceModel.BackupsToTheTrash = moveToTheTrash(toTrash, action: action)
+            let moving: WorkspaceModel.BackupsToTheTrash = moveToTheTrash(toTrash)
             for item in moving.moved {
                 deleted.append(item)
             }
