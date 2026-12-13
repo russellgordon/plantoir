@@ -524,7 +524,7 @@ struct SectionDetailView: View {
     }
 
     /// The rule of `greyedReason`, as a test can run it.
-    static func greyedReason(folderReadinessReason: String?, renamingAFolder: Bool) -> String? {
+    static func greyedReason(folderReadinessReason: String?, renamingAFolder: Bool, renamingTheCourse: Bool = false) -> String? {
         if let folderReadinessReason {
             return folderReadinessReason
         }

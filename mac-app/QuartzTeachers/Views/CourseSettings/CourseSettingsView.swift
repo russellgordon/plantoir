@@ -902,6 +902,11 @@ struct CourseSettingsView: View {
         }
     }
 
+    /// The line beside the greyed Save while a rename holds the course.
+    static func whySaveWaitsForTheRename(folderPath: String, courseCode: String) -> String {
+        return CourseActivity.availableOnceTheFolderIsRenamed
+    }
+
     /// The offer for a Save that stopped part way: one setting by its own
     /// name and old value when exactly one changed and it is named in
     /// `CourseConfiguration.settingsNamedOneAtATime` with a value a teacher can read; otherwise
