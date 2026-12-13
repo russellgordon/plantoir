@@ -217,6 +217,48 @@ final class UndoDeployOfferTests: XCTestCase {
         XCTAssertEqual(pressed.lines, ["Sections 1 and 2 of ICS3U no longer match their websites after an undo; nothing was offered"])
     }
 
+    // MARK: - (9b) A page inside one section's folder is asked of that section only
+
+    /// The review's probe (2026-12-13): the teacher hides "Day 1" in section
+    /// 1 after the last deploy, then presses Undo. Section 1's website still
+    /// shows the page; section 2's website never shows a section-1 page, so
+    /// nothing is offered for either.
+    func testAnUndoOfALaterUnpublishInSectionOneOffersNothingWhenSectionTwoIsDeployedToo() {
+        let decision: UndoDeployOffer.Decision = UndoDeployOffer.decide(
+            step: UndoDeployOfferTests.step(path: UndoDeployOfferTests.dayOne),
+            pages: [UndoDeployOffer.PageText(
+                path: UndoDeployOfferTests.dayOne,
+                textBeforeTheMove: UndoDeployOfferTests.hiddenText,
+                textAfterTheMove: UndoDeployOfferTests.visibleText
+            )],
+            sections: [
+                UndoDeployOfferTests.section(1, UndoDeployOfferTests.record(showing: ["section1/Day 1"])),
+                UndoDeployOfferTests.section(2, UndoDeployOfferTests.record(showing: ["section2/Day 1"])),
+            ],
+            journalIsLive: true
+        )
+        XCTAssertEqual(decision, .nothing)
+    }
+
+    /// An Undo that hides a section-1 page section 1's website shows offers
+    /// section 1 alone, whatever section 2's website shows.
+    func testASectionOnePageIsAskedOfSectionOneOnly() {
+        let decision: UndoDeployOffer.Decision = UndoDeployOffer.decide(
+            step: UndoDeployOfferTests.step(path: UndoDeployOfferTests.dayOne),
+            pages: [UndoDeployOffer.PageText(
+                path: UndoDeployOfferTests.dayOne,
+                textBeforeTheMove: UndoDeployOfferTests.hiddenText,
+                textAfterTheMove: UndoDeployOfferTests.visibleText
+            )],
+            sections: [
+                UndoDeployOfferTests.section(1, UndoDeployOfferTests.record(showing: [])),
+                UndoDeployOfferTests.section(2, UndoDeployOfferTests.record(showing: ["section2/Day 1"])),
+            ],
+            journalIsLive: true
+        )
+        XCTAssertEqual(decision, .offer(section: 1))
+    }
+
     // MARK: - (10) The contract
 
     /// Every `shared-rules.json` → `undo.deployOfferCases` row, replayed.
