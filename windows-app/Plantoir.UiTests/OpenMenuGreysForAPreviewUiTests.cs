@@ -74,6 +74,17 @@ public sealed class OpenMenuGreysForAPreviewUiTests : IDisposable
         catch (System.Runtime.InteropServices.COMException) { return "closed"; }
     }
 
+    /// <summary>The app's own diagnostic lines about a preview, for a failing line.</summary>
+    private string WhatTheAppSaidOfPreviews()
+    {
+        string log = Path.Combine(_app!.StateDirectory, "startup.log");
+        if (!File.Exists(log)) return "(no startup.log)";
+        var lines = new List<string>();
+        foreach (string line in File.ReadAllLines(log))
+            if (line.Contains("preview", StringComparison.OrdinalIgnoreCase) || line.Contains("Preview", StringComparison.Ordinal)) lines.Add(line);
+        return lines.Count == 0 ? "(nothing about a preview)" : string.Join(" | ", lines);
+    }
+
     [UiFact]
     public void AnOpenCourseMenuGreysAddSectionWhenAPreviewStarts_AndItComesBackWhenThePreviewEnds()
     {
@@ -104,7 +115,7 @@ public sealed class OpenMenuGreysForAPreviewUiTests : IDisposable
         File.WriteAllText(ReleaseFile, "");
         string after = "never read";
         bool back = Retry.WhileFalse(() => { after = AddSectionState(); return after != "grey"; }, Patience).Result;
-        Assert.True(back, "Add Section… stayed greyed in the open menu after the preview ended");
+        Assert.True(back, "Add Section… stayed greyed in the open menu after the preview ended; the app said: " + WhatTheAppSaidOfPreviews());
         Assert.True(after == "live", $"the menu did not stay open while the preview ended: Add Section… is {after}");
 
         Keyboard.Type(VirtualKeyShort.ESCAPE);

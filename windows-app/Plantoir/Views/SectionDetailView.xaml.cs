@@ -2053,8 +2053,10 @@ public sealed partial class SectionDetailView : UserControl
             // exists, then the preview ends as a stop does. A Debug build only.
             if (PreviewHoldsItsLeaseForTestsUntil is { } release)
             {
+                App.LogDiagnostic($"a preview of {_course.Code} Section {_sectionNumber} held for a test until {release}");
                 await HoldThePreviewForTests(release);
                 StopPreview();
+                App.LogDiagnostic($"the held preview of {_course.Code} Section {_sectionNumber} ended for a test; still previewing: {PreviewLeases.Active.Count}");
                 return;
             }
 #endif
