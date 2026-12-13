@@ -482,6 +482,10 @@ final class StubSiteWork: AssistSiteWork {
     /// path's sentence, as `AssistToolchainWork.rebuildPreview` returns it.
     var rebuildMeetsAQuestion: Bool = false
 
+    /// Run as a rebuild starts, before it answers: a test holds the rebuild
+    /// here (#912 eve-b). Does nothing unless a test sets it.
+    var whenARebuildStarts: @MainActor () async -> Void = {}
+
     // MARK: - Functions
 
     // The REAL sentences, not a stub's own words. A fixture that answers
@@ -490,6 +494,7 @@ final class StubSiteWork: AssistSiteWork {
     // the scenario suite failed, correctly.
     func rebuildPreview(course: Course, sectionNumber: Int, maker: UndoStepMaker) async -> AssistSiteWorkResult {
         previewRebuilds += 1
+        await whenARebuildStarts()
         if rebuildMeetsAQuestion {
             return AssistSiteWorkResult(
                 succeeded: false,

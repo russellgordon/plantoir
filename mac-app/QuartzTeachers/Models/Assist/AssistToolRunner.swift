@@ -174,6 +174,12 @@ final class AssistToolRunner {
         return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
     }
 
+    /// What getting a section ready for the start of the year does once its
+    /// copy is saved (#912 eve-b): nothing in the app; a test holds the run
+    /// there, as `StartOfYearPreparation.carryOut`'s `whenTheCopyIsSaved`
+    /// holds Go.
+    @ObservationIgnored var whenTheStartOfYearCopyIsSaved: @MainActor () async -> Void = {}
+
     /// Whether a change is followed by bringing the section's preview up to
     /// date — true everywhere but one call: the classes a teacher ticks to
     /// hide at Deploy (#475), where the deploy builds the site anyway and a
@@ -3180,6 +3186,47 @@ final class AssistToolRunner {
             return AssistToolOutcome.wrote(nothing, detail: nothing)
         }
 
+        // The copy, the write and its trail line are the run a quit waits
+        // for; the preview is brought up to date after it has ended, as Go
+        // starts its preview without waiting (#912 eve-b review, M1).
+        let carriedOut: (outcome: AssistToolOutcome, wasWritten: Bool) = await carryingOutTheStartOfYear(
+            plan, arguments: arguments, in: course, sectionNumber: sectionNumber, source: source
+        )
+        if !carriedOut.wasWritten {
+            return carriedOut.outcome
+        }
+        let preview: String = await bringThePreviewUpToDate(for: course, sectionNumber: sectionNumber)
+        return AssistToolOutcome.wrote(
+            carriedOut.outcome.summary, detail: carriedOut.outcome.detail + "\n\n" + preview
+        )
+    }
+
+    /// Saves the copy, writes the start-of-year plan and puts it on the
+    /// trail: the span a quit waits for, the copy included, as it waits for
+    /// the sheet's Go (#912 eve-b; Russell, 2026-12-12, round 7 Q8). Its own
+    /// `defer` ends the run on every way out, before the caller brings the
+    /// preview up to date, so a quit never waits for a site build or for a
+    /// window to open. `wasWritten` is false for a refusal, whose outcome is
+    /// the whole answer.
+    private func carryingOutTheStartOfYear(
+        _ plan: StartOfYearPlan, arguments: [String: Any], in course: Course,
+        sectionNumber: Int, source: String
+    ) async -> (outcome: AssistToolOutcome, wasWritten: Bool) {
+        // From here a quit waits for this run to finish, its copy included,
+        // exactly as it waits for the sheet's Go (#912 eve-b; round 7 Q8,
+        // "Quit waits for the whole of Go, the copy included, asking
+        // nothing"): this run does not go through
+        // `StartOfYearPreparation.carryOut`, so it registers itself. Its copy
+        // is not asked about (`CourseActivity.copiesAQuitAsksAbout`), and
+        // killed part way the run would leave a half-written copy or pages
+        // in draft. Ended on every way out.
+        let run: CourseActivity.StartOfYearRunRecord = CourseActivity.beginStartOfYearRun(
+            folderPath: course.workingFolderPath, courseCode: course.code
+        )
+        defer {
+            CourseActivity.endStartOfYearRun(run)
+        }
+
         // A copy of its OWN, always, through the assistant's one door
         // (`savingACopy`, #351): off the main actor, with the window's line
         // while it runs and "assistant backed up a course" on the trail.
@@ -3195,11 +3242,12 @@ final class AssistToolRunner {
                 ActivityTrail.startOfYearNotDoneLine(source: source, reason: "backupFailed"),
                 course: course.code, section: sectionNumber
             )
-            return AssistToolOutcome.refused(AssistWording.startOfYearNeedsABackup(course: course.code))
+            return (AssistToolOutcome.refused(AssistWording.startOfYearNeedsABackup(course: course.code)), false)
         }
         // The conversation's way back, if it had none yet: the Restore banner
         // offers the copy from before this conversation changed anything.
         rememberConversationBackup(backupURL, forCourse: course.code)
+        await whenTheStartOfYearCopyIsSaved()
 
         // The copy can take a minute, and the teacher can edit in Obsidian
         // meanwhile: held again to the plan the call was given (the rule in
@@ -3214,7 +3262,7 @@ final class AssistToolRunner {
                 ActivityTrail.startOfYearNotDoneLine(source: source, reason: problem.reason),
                 course: course.code, section: sectionNumber
             )
-            return AssistToolOutcome.refused(problem.message)
+            return (AssistToolOutcome.refused(problem.message), false)
         }
         if case .success(let afterTheBackup) = replanned,
            afterTheBackup.plan.fingerprint != plan.fingerprint {
@@ -3224,9 +3272,10 @@ final class AssistToolRunner {
                 course: course.code, section: sectionNumber
             )
             let said: String = AssistWording.startOfYearPlanHasChanged(course: course.code, section: String(sectionNumber))
-            return AssistToolOutcome(
+            let refusal: AssistToolOutcome = AssistToolOutcome(
                 summary: said, detail: said + "\n\n" + afterTheBackup.plan.describe(), shouldContinue: false
             )
+            return (refusal, false)
         }
 
         let previewCanBeRebuilt: Bool = whatBlocksABuild(of: course) == nil
@@ -3246,9 +3295,10 @@ final class AssistToolRunner {
                 ActivityTrail.startOfYearNotDoneLine(source: source, reason: "writeFailed"),
                 course: course.code, section: sectionNumber
             )
-            return AssistToolOutcome.refused(
+            let refusal: AssistToolOutcome = AssistToolOutcome.refused(
                 StartOfYearWording.writeFailed(backup: backupURL.lastPathComponent)
             )
+            return (refusal, false)
         }
         history.record(change)
 
@@ -3274,8 +3324,7 @@ final class AssistToolRunner {
         detail += "\n\n" + StartOfYearWording.publishingFromNowOn(noun: plan.noun.singular)
         detail += "\n\nundo_last_change takes this back while this session lasts. The course was backed up "
                 + "first, as “\(BackupItem.nameAsShown(backupURL.lastPathComponent))”, which is the way back after that."
-        detail += "\n\n" + (await bringThePreviewUpToDate(for: course, sectionNumber: sectionNumber))
-        return AssistToolOutcome.wrote(said, detail: detail)
+        return (AssistToolOutcome.wrote(said, detail: detail), true)
     }
 
     /// What to call the pages a class-page add created, for the sentence an

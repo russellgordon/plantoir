@@ -61,6 +61,15 @@ enum CourseActivity {
     /// take, and nothing must change the course under it — no second Back
     /// Up, Restore or Remove of the same course, no preview started, and ⌘Q
     /// asks first.
+    /// One run of Get Ready for the Start of the Year, by the course it
+    /// changes (#912 n2c): the quit waits for it, and its copy is not asked
+    /// about.
+    struct StartOfYearRunRecord: Equatable {
+        let folderPath: String
+        let courseCode: String
+        let owner: UUID
+    }
+
     struct CopyRecord: Equatable {
         let folderPath: String
         let courseCode: String
@@ -146,9 +155,10 @@ enum CourseActivity {
         var activeFolderRenames: [FolderRenameRecord] = []
         /// Whoever waits for every rename's swap to end: the quit (#899 U4b).
         @ObservationIgnored var folderRenameWaiters: [CheckedContinuation<Void, Never>] = []
-        /// How many Go runs of Get Ready for the Start of the Year have
-        /// saved their copy and are carrying out the changes (#912 pm-7).
-        @ObservationIgnored var startOfYearRunsUnderWay: Int = 0
+        /// Every run of Get Ready for the Start of the Year under way, the
+        /// sheet's Go or the assistant's, from its copy to its trail line
+        /// (#912 pm-7, eve-b; round 7 Q8).
+        @ObservationIgnored var startOfYearRuns: [StartOfYearRunRecord] = []
         /// Whoever waits for every such Go run to end: the quit (#912 pm-7).
         @ObservationIgnored var startOfYearWaiters: [CheckedContinuation<Void, Never>] = []
     }
@@ -245,7 +255,28 @@ enum CourseActivity {
     /// its changes, in any window (#912 pm-7): asked at quit, which waits
     /// for it, as it waits for a Rename folder's swap.
     static var anyStartOfYearRunIsUnderWay: Bool {
-        return store.startOfYearRunsUnderWay > 0
+        return !store.startOfYearRuns.isEmpty
+    }
+
+    /// The copies a quit asks about ("saving a copy of …", Cancel / Quit
+    /// Anyway): every copy being zipped except one of a course whose start-
+    /// of-year run is under way. That copy is part of the run, which the
+    /// quit waits for whole, asking nothing (Russell, 2026-12-12, round 7
+    /// Q8: "Quit waits for the whole of Go, the copy included").
+    static var copiesAQuitAsksAbout: [CopyRecord] {
+        var asked: [CopyRecord] = []
+        for copy in store.activeCopies {
+            var partOfARun: Bool = false
+            for run in store.startOfYearRuns {
+                if run.courseCode == copy.courseCode && FolderIdentity.isSameFolder(run.folderPath, copy.folderPath) {
+                    partOfARun = true
+                }
+            }
+            if !partOfARun {
+                asked.append(copy)
+            }
+        }
+        return asked
     }
 
     /// The menu-length reason while a Rename folder of the course is under
@@ -415,20 +446,26 @@ enum CourseActivity {
         }
     }
 
-    /// Records that a Go has saved its copy and begun carrying out the
-    /// start-of-year changes (#912 pm-7). Ended by `endStartOfYearRun`, on
-    /// every way out.
-    static func beginStartOfYearRun() {
-        store.startOfYearRunsUnderWay += 1
+    /// Records that a run of Get Ready for the Start of the Year has begun,
+    /// before its copy is saved (#912 pm-7, eve-b; round 7 Q8). Ended by
+    /// `endStartOfYearRun`, on every way out.
+    static func beginStartOfYearRun(folderPath: String, courseCode: String) -> StartOfYearRunRecord {
+        let run: StartOfYearRunRecord = StartOfYearRunRecord(folderPath: folderPath, courseCode: courseCode, owner: UUID())
+        store.startOfYearRuns.append(run)
+        return run
     }
 
-    /// Records that one Go has ended, however it ended; once none is left,
+    /// Records that one run has ended, however it ended; once none is left,
     /// whoever waits (the quit) goes on.
-    static func endStartOfYearRun() {
-        if store.startOfYearRunsUnderWay > 0 {
-            store.startOfYearRunsUnderWay -= 1
+    static func endStartOfYearRun(_ run: StartOfYearRunRecord) {
+        var remaining: [StartOfYearRunRecord] = []
+        for existing in store.startOfYearRuns {
+            if existing != run {
+                remaining.append(existing)
+            }
         }
-        if store.startOfYearRunsUnderWay == 0 {
+        store.startOfYearRuns = remaining
+        if store.startOfYearRuns.isEmpty {
             let waiters: [CheckedContinuation<Void, Never>] = store.startOfYearWaiters
             store.startOfYearWaiters = []
             for waiter in waiters {
@@ -441,7 +478,7 @@ enum CourseActivity {
     /// path (#912 pm-7), as `waitForEveryFolderRenameSwap` is for a rename.
     /// A Go killed part way leaves pages in draft and the undo unheld.
     static func waitForEveryStartOfYearRun() async {
-        if store.startOfYearRunsUnderWay == 0 {
+        if store.startOfYearRuns.isEmpty {
             return
         }
         await withCheckedContinuation { (waiter: CheckedContinuation<Void, Never>) in
@@ -912,7 +949,7 @@ enum CourseActivity {
         for waiter in waiters {
             waiter.resume()
         }
-        store.startOfYearRunsUnderWay = 0
+        store.startOfYearRuns = []
         let startOfYearWaiters: [CheckedContinuation<Void, Never>] = store.startOfYearWaiters
         store.startOfYearWaiters = []
         for waiter in startOfYearWaiters {
