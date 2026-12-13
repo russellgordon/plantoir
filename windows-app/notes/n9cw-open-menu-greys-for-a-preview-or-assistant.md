@@ -69,3 +69,10 @@ Nothing a teacher reads changes: no new words, no new control.
 ## Self-check
 
 One invariant; events only, no poll or timer; subscribe and unsubscribe at exactly the existing two events' places; no `rm` with a wildcard; no `git stash`.
+
+## Review fix round (night-9cw review)
+
+- MEDIUM 1: `SectionDetailView.HoldThePreviewForTests` keeps its watcher in the static `HeldPreviewReleaseWatchers` while it waits, as `CourseRestorer.HeldReleaseWatchers` does, and removes and disposes it after (`#if DEBUG`). A must-fail row is not practical (it needs a forced collection).
+- LOW 1: `ReadsAgainWhileOpen` subscribes on Opening, before it reads (once per opening, guarded by `listening`), and drops the Opened handler; queued reads run only while listening. Tests first at 1d133c4eb: `TheHelperListensOnlyWhileTheMenuIsOpen` and `TheHelperAlsoListensToAPreviewAndTheAssistant` (red: Opened, read before listening). A behaviour test needs a live WinUI flyout and a raise timed between Opening and Opened, so it cannot be deterministic; the source-scan order check stands in. Must-fail R6 (read moved ahead of the subscription), vm-tools 3190176; all six finds once at 17ee1e7dd.
+- VM A, `win-proof.sh vma n9cw-1076-d 17ee1e7dd --red 1d133c4eb`: RED-CHECK 2 failed of 9, exactly the two; CLASSES 1190 passed of 1190.
+- UI, after `912-w8a-full-fetch.ps1` (BUILD-APP-EXIT 0), under `runs/SCREEN.lock`: `OpenMenuGreysForAPreviewUiTests` passed five runs in a row at 17ee1e7dd (36 s, 18 s, 23 s, 20 s, 14 s).
