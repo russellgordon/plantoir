@@ -915,11 +915,18 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
         var paths = new List<string>();
         var recomputes = new List<string>();
         var folderMoves = new List<string>();
+        var fileMoves = new List<string>();
         foreach (JsonNode? op in step["ops"]!.AsArray())
         {
             string kind = (string)op!["kind"]!;
             kinds.Add(kind);
             // A folder moved whole names no file: its from, to and listing's hash (#899 W8b-15b).
+            // A file's own move names its from, to and its bytes' hash (#899 Win-17).
+            if (kind == UndoOp.Move && op["sha"] is not null)
+            {
+                fileMoves.Add((string)op["from"]! + " -> " + (string)op["to"]! + " " + (string)op["sha"]!);
+                continue;
+            }
             if (kind == UndoOp.Move)
             {
                 folderMoves.Add((string)op["from"]! + " -> " + (string)op["to"]! + " " + (string?)op["listingSha"]);
@@ -951,6 +958,17 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
                                         + " " + moved.GetProperty("listingSha").GetString());
         }
         Assert.True(recordedFolderMoves.SequenceEqual(folderMoves), $"{name}: folders moved {string.Join(" | ", folderMoves)}");
+        var recordedFileMoves = new List<string>();
+        if (recorded.TryGetProperty("moves", out JsonElement recordedFileMoveList))
+        {
+            foreach (JsonElement moved in recordedFileMoveList.EnumerateArray())
+            {
+                if (moved.TryGetProperty("standsApart", out JsonElement apart) && apart.ValueKind == JsonValueKind.True) continue;
+                recordedFileMoves.Add(moved.GetProperty("from").GetString() + " -> " + moved.GetProperty("to").GetString()
+                                      + " " + UndoCheck.Sha(new UTF8Encoding(false).GetBytes(moved.GetProperty("content").GetString()!)));
+            }
+        }
+        Assert.True(recordedFileMoves.SequenceEqual(fileMoves), $"{name}: files moved {string.Join(" | ", fileMoves)}");
         var recordedKinds = recorded.GetProperty("ops").EnumerateArray().Select(op => op.GetString()!).ToList();
         if (holdsOneMore)
         {

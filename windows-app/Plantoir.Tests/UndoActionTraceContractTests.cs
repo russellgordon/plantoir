@@ -446,7 +446,9 @@ public sealed class UndoActionTraceContractTests
         {
             foreach (JsonNode? op in ops)
             {
-                if ((string?)op!["kind"] != UndoOp.Move) continue;
+                // A file's own move (the unit-word rename's, #899 Win-17) is
+                // judged by the step's op kinds and the hashes, not here.
+                if ((string?)op!["kind"] != UndoOp.Move || op["sha"] is not null) continue;
                 moves.Add((string)op["from"]! + " -> " + (string)op["to"]! + " " + (string?)op["listingSha"]);
             }
         }
