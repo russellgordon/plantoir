@@ -161,6 +161,9 @@ internal sealed class UndoActionStep
     /// <summary>Each folder the step moves whole (<see cref="MoveFolder"/>), in the order planned, with its listing's hash as it stood when planned.</summary>
     private readonly List<(string FromFull, string ToFull, string ListingSha)> _folderMoves = [];
 
+    /// <summary>Each file the step moves (<see cref="MoveFile"/>), in the order planned, with its bytes' hash as they stood when planned.</summary>
+    private readonly List<(string FromFull, string ToFull, string Sha)> _fileMoves = [];
+
     // ---- Initializer ---------------------------------------------------------------
 
     /// <param name="workingFolder">The folder holding <c>courses\</c>, or null when the course is not inside one.</param>
@@ -200,7 +203,7 @@ internal sealed class UndoActionStep
     {
         get
         {
-            if (_trees.Count > 0 || _folderMoves.Count > 0) return true;
+            if (_trees.Count > 0 || _folderMoves.Count > 0 || _fileMoves.Count > 0) return true;
             foreach (string path in _order)
             {
                 if (!Same(_before[path], _after[path])) return true;
@@ -395,6 +398,73 @@ internal sealed class UndoActionStep
     }
 
     /// <summary>
+    /// Plans the file at <paramref name="fromFull"/> moved to
+    /// <paramref name="toFull"/> as ONE <c>move</c> op <c>{from, to, sha}</c>
+    /// (#899 Win-17; the mac's file move in <c>JournaledStep</c>, U4d-3): one
+    /// rename that never replaces, judged by the hash of the bytes read NOW.
+    /// Plan the file's new text AFTER this, at its NEW place: it is read
+    /// from the old place (<see cref="PlaceOnDiskNow"/>) and named at the new
+    /// one, and the move goes before the files' ops (<c>opKinds.wholeOps</c>:
+    /// "the same order serves a folder move and a file move alike"). The new
+    /// place is named as given, so a change of capitalisation alone keeps
+    /// the new spelling. A file that is a link, or cannot be read now,
+    /// refuses the action, <c>cannotTellNow</c>, before anything changes.
+    /// </summary>
+    internal void MoveFile(string fromFull, string toFull)
+    {
+        string from = Path.GetFullPath(fromFull);
+        string to = Path.GetFullPath(toFull);
+        byte[]? bytes = null;
+        if (UndoLinks.Look(from) is not (UndoLinks.What.Link or UndoLinks.What.CannotLook))
+        {
+            try { bytes = File.ReadAllBytes(from); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { bytes = null; }
+        }
+        if (bytes is null)
+        {
+            var refusal = new UndoRefusal(UndoRefusalKind.CannotTellNow, RelativeOf(from) ?? from);
+            throw new UndoStepRefusedException(refusal, Reason(refusal));
+        }
+        _fileMoves.Add((from, to, UndoCheck.Sha(bytes)));
+    }
+
+    /// <summary>Whether a planned file move's <c>to</c> is this place exactly (case ignored, as the volume compares).</summary>
+    private bool IsAFileMovesTo(string fullPath)
+    {
+        string place = Path.GetFullPath(fullPath);
+        foreach ((_, string to, _) in _fileMoves)
+        {
+            if (string.Equals(to, place, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Whether something planned with content changes at a file move's <c>to</c>: the move carries it, and goes first.</summary>
+    private bool FileMoveCarriesAChange(string toFull)
+    {
+        foreach (string path in _order)
+        {
+            if (Same(_before[path], _after[path])) continue;
+            if (string.Equals(path, toFull, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Each planned file move's <c>move</c> op, carrying ones or the others, or null when one cannot be named in a step.</summary>
+    private List<JsonObject>? RecordableFileMoves(bool carrying)
+    {
+        var result = new List<JsonObject>();
+        foreach ((string fromFull, string toFull, string sha) in _fileMoves)
+        {
+            if (RelativeOf(fromFull) is not { } from || RelativeOf(toFull) is not { } to) return null;
+            var move = new JsonObject { ["kind"] = UndoOp.Move, ["from"] = from, ["to"] = to, ["sha"] = sha };
+            if (UndoPlaces.FirstPlaceLeadingOut(_root!, UndoLineOps.Read(move)) is not null) return null;
+            if (FileMoveCarriesAChange(toFull) == carrying) result.Add(move);
+        }
+        return result;
+    }
+
+    /// <summary>
     /// Where a place is on the disk while the step is planned (the mac's
     /// <c>placeOnDiskNow</c>): under a planned folder move's <c>from</c> when
     /// the place is at or inside its <c>to</c>, by the one comparison
@@ -403,6 +473,10 @@ internal sealed class UndoActionStep
     private string PlaceOnDiskNow(string fullPath)
     {
         string place = Path.GetFullPath(fullPath);
+        foreach ((string fileFrom, string fileTo, _) in _fileMoves)
+        {
+            if (UndoOp.PartInside(Slashed(fileTo), Slashed(place)) is "") return fileFrom;
+        }
         foreach ((string from, string to, _) in _folderMoves)
         {
             if (UndoOp.PartInside(Slashed(to), Slashed(place)) is not { } inside) continue;
@@ -576,7 +650,8 @@ internal sealed class UndoActionStep
             return;
         }
         if (RecordableChanges() is not { } changes || (_trees.Count > 0 && RecordableTrees() is null)
-            || (_folderMoves.Count > 0 && RecordableFolderMoves() is null))
+            || (_folderMoves.Count > 0 && RecordableFolderMoves() is null)
+            || (_fileMoves.Count > 0 && RecordableFileMoves(carrying: true) is null))
         {
             if (_mode == UndoMode.Live)
             {
@@ -596,7 +671,7 @@ internal sealed class UndoActionStep
                 ["path"] = RelativeOf(full)!, ["section"] = section,
             });
         }
-        if (_members.Count > 0 || _trees.Count > 0 || _folderMoves.Count > 0)
+        if (_members.Count > 0 || _trees.Count > 0 || _folderMoves.Count > 0 || _fileMoves.Count > 0)
         {
             MakeAsOps(changes, recomputes);
             return;
@@ -648,6 +723,9 @@ internal sealed class UndoActionStep
         // place, comes after it and is carried by it (W8b-15a; the mac's
         // makeAsOps, opKinds.wholeOps' order).
         foreach (JsonObject move in RecordableFolderMoves()!) ops.Add(move);
+        // A file's own move that carries an edit goes first too (Win-17, the
+        // mac's U4d-3); one that carries none keeps its place after the files.
+        foreach (JsonObject move in RecordableFileMoves(carrying: true)!) ops.Add(move);
         foreach ((string path, UndoFileChange change) in InTheStepsOrder(changes))
         {
             if (_members.TryGetValue(path, out IReadOnlyList<UndoMemberChange>? members))
@@ -663,6 +741,7 @@ internal sealed class UndoActionStep
                 if (change.After is { } after) blobs.Add(after);
             }
         }
+        foreach (JsonObject move in RecordableFileMoves(carrying: false)!) ops.Add(move);
         // Each folder made whole after the files, as the mac's makeAsOps
         // orders them, counted in pageCount as the mac counts it (W8-13).
         // A folder taken in (W-U4c-1) gives its files' blobs to be copied from
@@ -680,7 +759,7 @@ internal sealed class UndoActionStep
         var draft = new UndoOpsDraft
         {
             ActionKey = _maker.ActionKey,
-            ActionArguments = new Dictionary<string, string>(StringComparer.Ordinal) { ["pageCount"] = (changes.Count + _trees.Count + _folderMoves.Count).ToString(System.Globalization.CultureInfo.InvariantCulture) },
+            ActionArguments = new Dictionary<string, string>(StringComparer.Ordinal) { ["pageCount"] = (changes.Count + _trees.Count + _folderMoves.Count + _fileMoves.Count).ToString(System.Globalization.CultureInfo.InvariantCulture) },
             MadeBy = _maker.MadeBy,
             WorkingFolder = _root!,
             Course = _course,
@@ -822,12 +901,20 @@ internal sealed class UndoActionStep
             UndoOp move = UndoLineOps.Read(FolderMoveOp(from, to, listingSha));
             targets.Add(new UndoSwapTarget(toFull, to, null, null) { Change = new UndoSwapChange.MoveHere(fromFull, from, move) });
         }
+        // Each file moved by the same rename, before the files (Win-17).
+        foreach ((string fromFull, string toFull, string sha) in _fileMoves)
+        {
+            string from = Slashed(fromFull);
+            string to = Slashed(toFull);
+            UndoOp move = UndoLineOps.Read(new JsonObject { ["kind"] = UndoOp.Move, ["from"] = from, ["to"] = to, ["sha"] = sha });
+            targets.Add(new UndoSwapTarget(toFull, to, null, null) { Change = new UndoSwapChange.MoveHere(fromFull, from, move) });
+        }
         foreach (string path in _order)
         {
             if (Same(_before[path], _after[path])) continue;
             // A file inside a moved folder is written at its new place,
             // staged only once the move has made it there (#899 W8-2).
-            if (!string.Equals(PlaceOnDiskNow(path), path, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(PlaceOnDiskNow(path), path, StringComparison.OrdinalIgnoreCase) || IsAFileMovesTo(path))
             {
                 targets.Add(new UndoSwapTarget(path, Slashed(path), _before[path], _after[path]) { StagesAtItsTurn = true });
                 continue;

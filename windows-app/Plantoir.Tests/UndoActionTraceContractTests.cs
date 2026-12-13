@@ -66,7 +66,11 @@ public sealed class UndoActionTraceContractTests
     /// </summary>
     internal static string? WhatThisReplayDoesNotMake(JsonElement recorded, bool byTheWindowsAction)
     {
-        if (recorded.TryGetProperty("moves", out _)) return "moves";
+        // A file's own move is made only by the unit-word rename's Windows
+        // action (#899 Win-17); every other recorded move (the rollover's,
+        // W7c) stops here by name.
+        bool movesByTheRename = byTheWindowsAction && recorded.GetProperty("name").GetString() == "renameUnitWord";
+        if (recorded.TryGetProperty("moves", out _) && !movesByTheRename) return "moves";
         // A step with folderMoves, members or trees is made only by its
         // Windows action (#899 W8-11 to 13, W8b-16; W8-11 to 13 review 1,
         // LOW 4): the recorded-step draft writes whole files, moves no folder
@@ -96,7 +100,7 @@ public sealed class UndoActionTraceContractTests
             string stepName = recorded.GetProperty("name").GetString()!;
             if (recorded.TryGetProperty("moves", out _))
             {
-                Assert.Equal("moves", WhatThisReplayDoesNotMake(recorded, byTheWindowsAction: true));
+                if (stepName != "renameUnitWord") Assert.Equal("moves", WhatThisReplayDoesNotMake(recorded, byTheWindowsAction: true));
                 continue;
             }
             if (!recorded.TryGetProperty("folderMoves", out _)) continue;
@@ -149,6 +153,23 @@ public sealed class UndoActionTraceContractTests
                     paths.Add(from + "/" + page.Name);
                     paths.Add(to + "/" + page.Name);
                 }
+            }
+        }
+        // Each file a step moves (the unit-word rename, #899 Win-17, as the
+        // mac's make_undo_traces.py files_step and carried_by_a_file_move):
+        // laid only at its from, as the move holds it, and hashed at both
+        // places; a recorded file at a move's to is carried, never laid there.
+        if (recorded.TryGetProperty("moves", out JsonElement layFileMoves))
+        {
+            foreach (JsonElement moved in layFileMoves.EnumerateArray())
+            {
+                if (moved.TryGetProperty("standsApart", out JsonElement apart) && apart.ValueKind == JsonValueKind.True) continue;
+                string from = moved.GetProperty("from").GetString()!;
+                string to = moved.GetProperty("to").GetString()!;
+                movedTo.Add(to);
+                scribe.WritePage("A", from, Bytes(moved.GetProperty("content")));
+                paths.Add(from);
+                paths.Add(to);
             }
         }
         foreach (JsonElement file in files)

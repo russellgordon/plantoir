@@ -133,7 +133,7 @@ public sealed class UndoWriterScanTests
         ["Plantoir.Core/Models/SpecialFolderRenamer.cs"] = (3, W8 + " (Rename folder's interrupted-rename record, owned by RenameRecordClaim since W8b-17 and kept while the switch is off: written with all five keys (from, to, scope, moved, mayHaveMoved) since W8b-18a, and U7 drops the record. The folder itself, its pages' links and its settings go through the door as one step since W8b-15b, and Add folder as one step of createTree ops since W8-13, FolderScaffold.PlanPages, which holds no writing call)"),
         ["Plantoir.Core/Models/ToolchainMirror.cs"] = (19, "notAStep: the toolchain mirror, its index and the launchers it copies into a working folder"),
         ["Plantoir.Core/Models/ToolchainReadiness.cs"] = (6, "notAStep: the toolchain mirror's copy markers"),
-        ["Plantoir.Core/Models/UnitWordRenamer.cs"] = (6, W8),
+        ["Plantoir.Core/Models/UnitWordRenamer.cs"] = (4, "waitsFor: U7 (the unit-word rename's record, written before its one step and removed, put back or kept after it since Win-17, the mac's UnitWordRenameRecordClaim; U7 drops the record. Its pages and unit_word go through the door as one renameUnitWord step since Win-17)"),
         ["Plantoir.Core/Models/Workspace.cs"] = (1, "notAStep: names preview.ps1 as the marker of a working folder; runs nothing"),
         ["Plantoir.Core/Scripting/ActivityTrail.cs"] = (2, "notAStep: the activity trail"),
         ["Plantoir.Core/Scripting/MultiDestinationDeployRunner.cs"] = (2, W8 + " (the build before a deploy is preview.ps1, whose preflight rewrites course_config.json; the deploy it runs by DeployCommand.ScriptName is not counted, rulings 17 and 18)"),

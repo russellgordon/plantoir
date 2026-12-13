@@ -37,7 +37,7 @@ internal static class WindowsActionsOnTheMacFixture
         "showTodaysClassOnTheFrontPage", "notTodayOnTheFrontPage", "keepClassesDatedLater", "answerTheLinksChecklist",
         "makeRoomForClasses", "duplicateClass", "duplicateAsTheNextClass", "setSchoolYear", "saveCourseSettings",
         "addFolder", "renameFolder", "renameFolderPerSection",
-        "newCourse", "installExampleCourse", "copyAPage", "addSection",
+        "newCourse", "installExampleCourse", "copyAPage", "addSection", "renameUnitWord",
     ];
 
     /// <summary>The example course's code in the recorded step, and the claim its staged folder is laid under (#899 Win-12).</summary>
@@ -172,6 +172,11 @@ internal static class WindowsActionsOnTheMacFixture
             LayTheAddSectionCourse(workingFolder, recorded);
             return;
         }
+        if (recorded.GetProperty("name").GetString() == "renameUnitWord")
+        {
+            LayTheUnitWordCourse(workingFolder, recorded);
+            return;
+        }
         if (recorded.GetProperty("name").GetString() is "renameFolder" or "renameFolderPerSection")
         {
             LayTheRenameCourse(workingFolder);
@@ -235,6 +240,29 @@ internal static class WindowsActionsOnTheMacFixture
             "---\ntitle: Unit 1, Day 1\npublish: true\n---\n## Agenda\n"));
         foreach (JsonElement file in recorded.GetProperty("files").EnumerateArray())
             WriteAt(workingFolder, file.GetProperty("path").GetString()!, Bytes(file.GetProperty("before")));
+    }
+
+    /// <summary>
+    /// The mac's <c>recordTheUnitWordRenameActions</c> (#899 Win-17): each
+    /// moved class page at its move's <c>from</c> as the move holds it, and
+    /// every other recorded file's before; a file at a move's <c>to</c> is
+    /// carried by the move, never laid at the new name.
+    /// </summary>
+    private static void LayTheUnitWordCourse(string workingFolder, JsonElement recorded)
+    {
+        Directory.CreateDirectory(Path.Combine(workingFolder, "courses", Course));
+        File.WriteAllText(Path.Combine(workingFolder, Workspace.MarkerLauncher), "");
+        var carried = new List<string>();
+        foreach (JsonElement move in recorded.GetProperty("moves").EnumerateArray())
+        {
+            carried.Add(move.GetProperty("to").GetString()!);
+            WriteAt(workingFolder, move.GetProperty("from").GetString()!, Bytes(move.GetProperty("content")));
+        }
+        foreach (JsonElement file in recorded.GetProperty("files").EnumerateArray())
+        {
+            string path = file.GetProperty("path").GetString()!;
+            if (!carried.Contains(path)) WriteAt(workingFolder, path, Bytes(file.GetProperty("before")));
+        }
     }
 
     /// <summary>
@@ -448,6 +476,17 @@ internal static class WindowsActionsOnTheMacFixture
             var course = new Course(Course, folder, CourseConfiguration.Load(Path.Combine(folder, "course_config.json")));
             SectionAdder.AddSection(2, course, "2026-09-08T07:00:00.000-0400", workspace.UndoList, workspace.UndoDoorOfATest);
             return "added";
+        }
+        // The unit-word rename is the sheet's Rename, Unit to Module, on the
+        // workspace's list and door (#899 Win-17).
+        if (stepName == "renameUnitWord")
+        {
+            string courses = Path.Combine(workspace.FolderPath, "courses");
+            string folder = Path.Combine(courses, Course);
+            var course = new Course(Course, folder, CourseConfiguration.Load(Path.Combine(folder, "course_config.json")));
+            UnitWordRenamePlan plan = UnitWordRenamer.Plan("Unit", "Module", UnitWordRenamer.Facts(course));
+            UnitWordRenameOutcome outcome = UnitWordRenamer.Rename(plan, course, courses, workspace.UndoList, workspace.UndoDoorOfATest);
+            return $"pages {outcome.PagesRenamed}, links {outcome.LinksRewritten}";
         }
         if (stepName == "startHowITeachPage")
         {
