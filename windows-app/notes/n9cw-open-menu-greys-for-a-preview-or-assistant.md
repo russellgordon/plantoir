@@ -12,6 +12,12 @@
   - End: the registration's `Dispose`, which `McpClient.DisposeAsync` calls only once the server has exited (and its lease with it). A second dispose raises nothing.
 - `ReadsAgainWhileOpen` subscribes to both on Opened and lets go of both in `StopListening` (Closed, and the window's Closed through `LetGoOfOpenMenusAsTheWindowCloses`), beside the rename and deploy events. Only events: no poll, no timer.
 
+## Built by the second writer (menu bar, UI case)
+
+- Base merged: `origin/dev` 4a1ba8f16 into fa2770888 (7690a67c3).
+- **The menu bar follows a preview and this app's assistant** (pm round 4; "grey out before refusing"): every window's `ActivityChanged` (`MainWindow.xaml.cs`) now also listens to `CourseActivity.PreviewChanged` and `AssistChanged`, beside the rename's and the deploy's subscriptions, and the window's Closed lets go of both. Same events, same rule; no poll, no timer. Tests first at 0791410d8: `OpenMenuFollowsTheCourseTests.EveryWindowsMenuBarFollowsAPreviewAndTheAssistant` (red: no subscription); fixed at a4781f526.
+- **The UI case** `OpenMenuGreysForAPreviewUiTests` (pattern of `RenameFolderGreysTheMenuBarUiTests`): one window, the section shown, the course row's right-click menu open with Add Section… live; Preview pressed through its Invoke pattern (no click, so the menu stays open); Add Section… greys in that same menu; the release file ends the preview and Add Section… comes back in it, never reopened; Escape closes it. A preview in a test needs no website builder: the Debug build's `--preview-holds-its-lease-for-tests <file>` (`App.xaml.cs`, `#if DEBUG`) makes Preview hold once its lease is taken, waiting on the file's creation (a FileSystemWatcher, awaited, never a sleep or poll, the window's thread free), then end as a stop does (`StopPreview`). Written after the code it proves, so it was not seen red; must-fail R2 is the row that would turn it red.
+
 ## Tests first, red
 
 Commit f67459778 (`OpenMenuFollowsTheCourseTests`, the two events and `WindowServers.Answering` declared but not raised or listened to):
@@ -26,6 +32,10 @@ The UI case `OpenMenuGreysForAPreviewUiTests` is not written: see Parked.
 
 VM A, `win-proof.sh vma n9cw-1076` at ce61a041b (writer's own run; the clerk's proof stands): RED-CHECK 3 failed of 8 at f67459778, exactly the three new tests; CLASSES 1176 passed of 1176 across 85 classes (the five named plus every source-scan class). The proof's BUILD-APP-EXIT 1 is the VM's runtime manifest check (#965, no `nodeVcRuntime` in the parked runtime), not this change: `dotnet msbuild Plantoir/Plantoir.csproj -t:Compile` at ce61a041b in VM A compiled the app with no errors.
 
+## Must-fail rows (second writer)
+
+R4 the menu bar not subscribed to `PreviewChanged`, R5 the window's Closed leaves `AssistChanged` subscribed; both turn `EveryWindowsMenuBarFollowsAPreviewAndTheAssistant` red. All five rows' `old` found exactly once at a4781f526 (checked by script). vm-tools 6b111e1.
+
 ## Must-fail rows
 
 `vm-tools/guest/n9cw-mustfail.json`, three rows, each `old` found exactly once at the branch head (checked by script): R1 the lease release raises nothing (test 1), R2 the menu not subscribed to `PreviewChanged` (test 3), R3 `StopListening` leaves `AssistChanged` subscribed (test 3).
@@ -33,6 +43,8 @@ VM A, `win-proof.sh vma n9cw-1076` at ce61a041b (writer's own run; the clerk's p
 ## HIG
 
 Menus (read live, 2026-12-12): "Show people when a menu item is unavailable." "An unavailable menu item often appears dimmed and doesn't respond to interactions." The open menu's items now dim the moment a preview or this app's assistant takes the course, rather than only when the menu is next opened. No new control, nothing invisible.
+
+The menu bar (read live again, 2026-12-12, Menus): "Show people when a menu item is unavailable." "An unavailable menu item often appears dimmed and doesn't respond to interactions." The menu bar's items now dim when a preview or this app's assistant takes the course, in every window, as they already did for a rename or a deploy.
 
 ## For documentation 12
 
@@ -45,7 +57,7 @@ Nothing a teacher reads changes: no new words, no new control.
 ## Parked
 
 - The UI case (a course menu open, a preview of it starts, Add Section greys) was not written inside the 50-minute budget: a preview in the VM needs the container toolchain, and holding a menu open while the preview starts needs a UI-test hook the harness does not have. Ask: write it as its own piece, or rest on tests 1 to 3?
-- Every window's menu bar listens to the rename and deploy events but not to these two; outside this invariant (right-click menus only). Ask: should the menu bar follow a preview and the assistant too?
+- (Settled: the menu bar now follows both; built by the second writer, above.) The UI case was written by the second writer, above.
 
 ## Self-check
 
