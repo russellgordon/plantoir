@@ -1,0 +1,233 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "        if step.mode != .live {\n            try? FileManager.default.removeItem(at: heldZipURL)",
+  "replace": "        if step.mode == .live || step.mode != .live {\n            try? FileManager.default.removeItem(at: heldZipURL)",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testUndoTakesTheCourseOutAndPutsTheArchiveBack",
+  "why": "archive deleted at restore again"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+  "find": "static let heldPlace: String = \"courses/_backups/.plantoir-undo-held\"",
+  "replace": "static let heldPlace: String = \"courses/_backups/ICS3U\"",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testRestoreIsOneStepHeldByItsArchive",
+  "why": "held archive listed in Archived"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+  "find": "        if direction == .forward {\n            for other in step.ops where other.knownKind == .move",
+  "replace": "        if direction == .backward {\n            for other in step.ops where other.knownKind == .move",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testUndoTakesTheCourseOutAndPutsTheArchiveBack",
+  "why": "Undo leaves the folder (reads the zip where it is not, greyed)"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "return record.phase.isOnTheList",
+  "replace": "return false",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testTheHeldArchiveGoesOnlyWhenTheStepLeavesTheList",
+  "why": "prune too early"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoMadeFolderCheck.swift",
+  "find": "            if UndoTreeListing.isAsMade(made: madeTree, now: now, folderURL: folderURL, rule: rule) {",
+  "replace": "            if UndoTreeListing.isAsMade(made: madeTree, now: now, folderURL: folderURL, rule: rule) || true {",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testAPageEditedSinceGreysUndo",
+  "why": "edited course not greyed"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+  "find": "                if let from = other.from {\n                    return from\n                }",
+  "replace": "                if let from = other.from, from.isEmpty {\n                    return from\n                }",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testRedoRestoresItAgain",
+  "why": "Redo reads the zip in the held place, where it is not"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/ReferenceShelfStore.swift",
+  "find": "        return ReferenceShelfStore.forgetRemoved(folderName, coursesDirectoryURL: coursesDirectoryURL, into: step)",
+  "replace": "        return false",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testRestoreIsOneStepHeldByItsArchive",
+  "why": "the shelf's record not in the step"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+  "find": "            op.heldBy = UndoHeldBy(zip: zipPath, identity: takeIn.identity, inZip: takeIn.inZip)",
+  "replace": "            op.heldBy = nil",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testRestoreIsOneStepHeldByItsArchive",
+  "why": "heldBy dropped from the restore's createTree"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "            if (try? CourseConfiguration(contentsOf: payload.appendingPathComponent(\"course_config.json\"))) == nil {\n                throw Problem.backupSettingsUnreadable(item.courseCode)",
+  "replace": "            if (try? CourseConfiguration(contentsOf: payload.appendingPathComponent(\"course_config.json\"))) == nil && false {\n                throw Problem.backupSettingsUnreadable(item.courseCode)",
+  "classes": [
+   "WholeCourseRestoreDoorTests"
+  ],
+  "mustFail": "testAnArchivedCourseWhoseSettingsCannotBeReadKeepsTheArchivesWords",
+  "why": "an archived course whose settings cannot be read restored without the archive's words"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
+  "find": "        if step.mode != .live {\n            try? FileManager.default.removeItem(at: leftOutZip)",
+  "replace": "        if step.mode != .live && false {\n            try? FileManager.default.removeItem(at: leftOutZip)",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": "testWhatIsHeldGoesAtOnceWhileUndoIsNotLive",
+  "why": "left-out zip kept in the held place while Undo is not live"
+ },
+ {
+  "row": 11,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "            noteArchivedCourseLeftAsItWas(\n                error, unpackerSaid: unpackerSaid, courseCode: item.courseCode, archiveName: archiveName\n            )\n            throw error",
+  "replace": "            throw error",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testUnreadableSettingsLeaveTheLineAndEverythingAsItWas",
+  "why": "no `course restore left as it was` line for a whole course from Archived that did not go ahead"
+ },
+ {
+  "row": 12,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "            if RestoreSwap.backupHoldsADifferentCourse(payload, expectedCode: item.courseCode) {",
+  "replace": "            if RestoreSwap.backupHoldsADifferentCourse(payload, expectedCode: item.courseCode) && false {",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testAnArchiveOfAnotherCourseIsRefused",
+  "why": "the different-course check dropped from the Archived path"
+ },
+ {
+  "row": 13,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "            BuildOutputLocation.discardBuiltSites(forWorkingFolder: workingFolderURL, courseCode: item.courseCode)\n",
+  "replace": "",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testTheCoursesBuiltSitesAreThrownAway",
+  "why": "the course's built sites left behind"
+ },
+ {
+  "row": 14,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "            WholeCourseRestore.afterTheCommit(courseURL: courseURL)\n",
+  "replace": "",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testTheRenameRecordIsCleared",
+  "why": "the rename record not cleared"
+ },
+ {
+  "row": 15,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "        if hold == .heldByAnotherRestore {\n            WholeCourseRestore.noteDidNotGoAhead(",
+  "replace": "        if hold == .heldByAnotherRestore && false {\n            WholeCourseRestore.noteDidNotGoAhead(",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testAnotherRestoreOfTheCourseRefusesThisOne",
+  "why": "no course hold against a second restore"
+ },
+ {
+  "row": 16,
+  "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
+  "find": "            throw error\n        }\n        CourseArchiver.leaveNoLeftOutZipWithoutAList(step, leftOutZip: leftOutZip)\n\n        // This section's built website",
+  "replace": "            throw error\n        }\n\n        // This section's built website",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": "testWhatIsHeldForASectionGoesAtOnceWhileUndoIsNotLive",
+  "why": "Remove Section's call of the seam dropped: its left-out zip kept while Undo is not live"
+ },
+ {
+  "row": 17,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "                if theListWasBusy(error) {\n                    // Nothing moved, as when the list was busy before u7-4",
+  "replace": "                if theListWasBusy(error) && false {\n                    // Nothing moved, as when the list was busy before u7-4",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testABusyListLeavesTheCourseAsItWasInTheOldSentence",
+  "why": "a busy list shows Cocoa's 'couldn't be saved' for a whole course again"
+ },
+ {
+  "row": 18,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "                if theListWasBusy(error) {\n                    throw Problem.sectionLeftAsItWas(sectionNumber, RestoreSwap.listBusyReason)",
+  "replace": "                if theListWasBusy(error) && false {\n                    throw Problem.sectionLeftAsItWas(sectionNumber, RestoreSwap.listBusyReason)",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testABusyListLeavesTheSectionAsItWasInTheOldSentence",
+  "why": "a busy list shows Cocoa's 'couldn't be saved' for a section again"
+ },
+ {
+  "row": 19,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "                WholeCourseRestore.noteDidNotGoAhead(.aMoveFailed, courseCode: courseCode, backupFileName: archiveName)",
+  "replace": "                WholeCourseRestore.noteDidNotGoAhead(.otherProblem, courseCode: courseCode, backupFileName: archiveName)",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testABusyListLeavesTheCourseAsItWasInTheOldSentence",
+  "why": "the busy list's trail line not the old path's"
+ },
+ {
+  "row": 20,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "            try RestoreSwap.writeRecord(record, in: staging, hooks: RestoreSwap.Hooks.real)",
+  "replace": "            _ = record",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testAKilledUnpackIsSweptAndALiveOneIsNot",
+  "why": "no record in the staging: the settle cannot tell a killed unpack from a live one"
+ },
+ {
+  "row": 21,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "        let staging: URL = RestoreSwap.restoringFolder(coursesDirectoryURL)\n            .appendingPathComponent(UUID().uuidString, isDirectory: true)",
+  "replace": "        let staging: URL = coursesDirectoryURL\n            .appendingPathComponent(\".\\(courseCode).plantoir-restore-\" + UUID().uuidString, isDirectory: true)",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testASectionsUnpackIsStagedWhereItIsSwept",
+  "why": "staged back beside the courses, where nothing sweeps"
+ }
+]

@@ -28,6 +28,17 @@ public sealed class UndoStepContractTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
+    /// <summary>Every step case held open by name is one the contract still has.</summary>
+    [Fact]
+    public void EveryHeldStepCaseIsStillInTheContract() =>
+        NamedGapLedger.StillNamed(NamedGapLedger.UndoStepCases, Cases().Select(row => (string)row[0]));
+
+    private static void CheckTheKeys(JsonElement stepCase)
+    {
+        foreach (JsonProperty key in stepCase.EnumerateObject())
+            Assert.True(KeysChecked.Contains(key.Name), "a key this replay does not check: " + key.Name);
+    }
+
     public static IEnumerable<object[]> Cases() =>
         UndoContract.Undo.GetProperty("stepCases").EnumerateArray()
             .Select(stepCase => new object[] { stepCase.GetProperty("name").GetString()! });
@@ -45,8 +56,12 @@ public sealed class UndoStepContractTests : IDisposable
     {
         JsonElement stepCase = UndoContract.Undo.GetProperty("stepCases").EnumerateArray()
             .Single(candidate => candidate.GetProperty("name").GetString() == name);
-        foreach (JsonProperty key in stepCase.EnumerateObject())
-            Assert.True(KeysChecked.Contains(key.Name), "a key this replay does not check: " + key.Name);
+        if (NamedGapLedger.Holding(NamedGapLedger.UndoStepCases, name) is { } held)
+        {
+            NamedGapLedger.HeldCaseStillStopsAtItsGap(held, () => CheckTheKeys(stepCase), "a key this replay does not check");
+            return;
+        }
+        CheckTheKeys(stepCase);
 
         string folder = Path.Combine(_root, "wf");
         string journalFolder = Path.Combine(_root, "undo");

@@ -1,0 +1,134 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/ScheduledDeploy.swift",
+    "find": "            step.setExternal(target, from: jobBefore, to: jobAfter)\n            try step.make()\n",
+    "replace": "            try data.write(to: destinationURL, options: [.atomic])\n            _ = jobBefore\n            _ = jobAfter\n            _ = step\n",
+    "classes": [
+      "UndoWriterScanTests"
+    ],
+    "mustFail": "testEveryWriterIsTheDoorOrNamedWithAReason",
+    "why": "setting a deploy for later written outside the door again: the scan sees a writer it does not list"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoScheduledDeploys.swift",
+    "find": "            runner.bootOut(label: label)\n            try? FileManager.default.removeItem(at: scriptURL)\n            return .written\n",
+    "replace": "            return .written\n",
+    "classes": [
+      "UndoDeployLaterStepTests"
+    ],
+    "mustFail": "testSettingADeployForLaterIsOneStepThatUndoCancelsAndRedoSetsAgain",
+    "why": "Undo of a set leaves the job loaded and its script on disk"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/ScheduledDeploy.swift",
+    "find": "        case .value(let value):\n            jobBefore = value\n",
+    "replace": "        case .value:\n            jobBefore = nil\n",
+    "classes": [
+      "UndoDeployLaterStepTests"
+    ],
+    "mustFail": "testUndoOfAReplaceRestoresTheEarlierJob",
+    "why": "a replace that keeps no earlier job as its before"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoScheduledDeploys.swift",
+    "find": "        if aJobMayBeLoaded {\n            runner.bootOut(label: label)\n        }\n",
+    "replace": "",
+    "classes": [
+      "UndoDeployLaterStepTests"
+    ],
+    "mustFail": "testUndoOfAReplaceRestoresTheEarlierJob",
+    "why": "Undo of a replace hands the earlier job to launchd while the newer one is still loaded"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoScheduledDeploys.swift",
+    "find": "        return moment > now()\n",
+    "replace": "        return true\n",
+    "classes": [
+      "UndoDeployLaterStepTests"
+    ],
+    "mustFail": "testUndoAfterTheMomentLeavesTheJobApartAndSaysSo",
+    "why": "a job whose moment has gone by is set again"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+    "find": "            maker: undoMaker(ScheduledDeploy.cancelActionKey),\n",
+    "replace": "            maker: nil,\n",
+    "classes": [
+      "UndoDeployLaterStepTests"
+    ],
+    "mustFail": "testTheAssistantsSetAndCancelAreTheSameSteps",
+    "why": "the assistant's cancel is not a step"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+    "find": "            maker: undoMaker(ScheduledDeploy.setActionKey),\n",
+    "replace": "            maker: UndoStepMaker.sheet(ScheduledDeploy.setActionKey),\n",
+    "classes": [
+      "UndoDeployLaterStepTests"
+    ],
+    "mustFail": "testTheAssistantsSetAndCancelAreTheSameSteps",
+    "why": "the assistant's set is not made by the assistant"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Models/ScheduledDeploy.swift",
+    "find": "        if let failure = launchd.refusal {\n",
+    "replace": "        if let failure = Optional<String>.none {\n",
+    "classes": [
+      "UndoDeployLaterStepTests"
+    ],
+    "mustFail": "testALaunchdRefusalRecordsNothingAndChangesNothing",
+    "why": "launchd's refusal said as success"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+    "find": "            maker: UndoStepMaker(madeBy: \"menu\", action: ScheduledDeploy.cancelActionKey)\n",
+    "replace": "            maker: nil\n",
+    "classes": [
+      "UndoDeployLaterStepTests"
+    ],
+    "mustFail": "testTheSidebarsCancelIsAStep",
+    "why": "the sidebar's Cancel Scheduled Deploy is not a step (the review's MEDIUM 1)"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/Tests/QuartzTeachersTests/UndoActionStepsTests.swift",
+    "find": "                    && !UndoActionStepsTests.isOnlyExternal(step),\n",
+    "replace": ",\n",
+    "classes": [
+      "UndoActionStepsTests"
+    ],
+    "mustFail": "testEveryDailyActionIsOneStepThroughTheDoor",
+    "why": "a step of one external op and no file is refused by the \"every step has a file\" check again"
+  },
+  {
+    "row": 11,
+    "file": "mac-app/Tests/QuartzTeachersTests/UndoActionStepsDeployLater.swift",
+    "find": "            replacements.append((program, \"/Applications/Plantoir.app/Contents/MacOS/Plantoir\"))\n",
+    "replace": "            _ = program\n",
+    "classes": [
+      "UndoActionStepsTests"
+    ],
+    "mustFail": "testEveryDailyActionIsOneStepThroughTheDoor",
+    "why": "the test host's own program path left in the recorded plist: the contract is not what the actions record now"
+  },
+  {
+    "row": 12,
+    "file": "mac-app/QuartzTeachers/Models/ScheduledDeploy.swift",
+    "find": "            jobBefore = value\n",
+    "replace": "            jobBefore = nil\n",
+    "classes": [
+      "UndoDeployLaterStepTests"
+    ],
+    "mustFail": "testTheContractsDeployLaterStepCases",
+    "why": "a replace keeps no earlier job: the contract's replace case finds the earlier job not back"
+  }
+]

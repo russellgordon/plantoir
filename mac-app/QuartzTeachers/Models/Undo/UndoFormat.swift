@@ -1097,6 +1097,18 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
                 if !heldBy.inZip.isEmpty && !UndoOp.isAPlainRelativePath(heldBy.inZip) {
                     return false
                 }
+                // What the zip leaves out (#899 u7-3): held in the held
+                // place alone; an add-on is one name under `plugins`.
+                if let leftOut = heldBy.leftOut {
+                    if !UndoOp.isAPlainRelativePath(leftOut.zip) || !UndoHeldByZip.isInTheHeldPlace(leftOut.zip) {
+                        return false
+                    }
+                }
+                for id in heldBy.addOns ?? [] {
+                    if !UndoOp.isAPlainRelativePath(id) || id.contains("/") {
+                        return false
+                    }
+                }
             }
             return blobs.contains(listingSha)
         case .trash:

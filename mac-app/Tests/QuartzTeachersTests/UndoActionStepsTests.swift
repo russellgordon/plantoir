@@ -101,6 +101,19 @@ final class UndoActionStepsTests: XCTestCase {
         var externals: [(target: String, before: UndoJSON?, after: UndoJSON?)] = []
     }
 
+    /// True when every op of the step is an `external` one, and it has one.
+    static func isOnlyExternal(_ step: Recorded) -> Bool {
+        if step.opKinds.isEmpty || step.externals.isEmpty {
+            return false
+        }
+        for kind in step.opKinds {
+            if kind != UndoOpKind.external.rawValue {
+                return false
+            }
+        }
+        return true
+    }
+
     /// Points the list at a folder of its own, snapshots the working folder,
     /// runs the action, and reads back the ONE step it left.
     func record(_ name: String, root: URL, run: () async throws -> Void) async throws -> Recorded {
@@ -572,6 +585,10 @@ final class UndoActionStepsTests: XCTestCase {
         // the code, and with a schedule that publish turned off.
         recorded.append(contentsOf: try await recordTheRenameCourseActions())
 
+        // u7-9: setting a deploy for later, setting it again (a replace) and
+        // cancelling it, each one step of one external op and no file.
+        recorded.append(contentsOf: try await recordTheDeployLaterActions())
+
         return recorded
     }
 
@@ -600,7 +617,7 @@ final class UndoActionStepsTests: XCTestCase {
     /// `undo-action-steps.json` (written from here, never by hand).
     func testEveryDailyActionIsOneStepThroughTheDoor() async throws {
         let recorded: [Recorded] = try await recordEveryAction()
-        XCTAssertEqual(recorded.count, 47)
+        XCTAssertEqual(recorded.count, 50)
         let expectedMakers: [String: String] = [
             "publishPages": "menu", "hidePages": "builtInAssistant:", "publishPagesAWholeUnit": "menu",
             "publishClassForADate": "builtInAssistant:", "addNextClass": "builtInAssistant:",
@@ -621,19 +638,25 @@ final class UndoActionStepsTests: XCTestCase {
             "newCourseForReference": "wizard", "keepACopyForReference": "sheet",
             "importForReference": "sheet", "importForReferenceSecondCourse": "sheet",
             "renameCourse": "menu", "renameCourseWithASchedule": "menu",
+            "scheduleDeploy": "sheet", "scheduleDeployReplacing": "sheet", "cancelScheduledDeploy": "menu",
         ]
         let expectedKeys: [String: String] = [
             "publishPagesAWholeUnit": "publishPages", "renameFolderPerSection": "renameFolder",
             "rollOverOntoANewWebsite": "rollOver", "rollOverKeepingTheWebsite": "rollOver",
             "newCourseForReference": "newCourse", "importForReferenceSecondCourse": "importForReference",
             "previewDatedAndQuoted": "preview", "renameCourseWithASchedule": "renameCourse",
+            "scheduleDeployReplacing": "scheduleDeploy",
         ]
         for step in recorded {
             XCTAssertEqual(step.phase, .done, "\(step.name): the step was not closed applied")
             XCTAssertEqual(step.action, expectedKeys[step.name] ?? step.name, "\(step.name): action key")
             XCTAssertTrue(step.madeBy.hasPrefix(expectedMakers[step.name] ?? "?"), "\(step.name): made by \(step.madeBy)")
+            // Every step has a file, but for a step whose every op is an
+            // external one (u7-9: a deploy set for later or cancelled
+            // changes the job, not the working folder).
             XCTAssertFalse(
-                step.files.isEmpty && step.trees.isEmpty && step.folderMoves.isEmpty && step.moves.isEmpty,
+                step.files.isEmpty && step.trees.isEmpty && step.folderMoves.isEmpty && step.moves.isEmpty
+                    && !UndoActionStepsTests.isOnlyExternal(step),
                 "\(step.name): no file"
             )
             for file in step.files {

@@ -888,6 +888,10 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
         workspace.restore(archived)
 
         XCTAssertEqual(workspace.restoreProblem, "The archive could not be opened: its course settings could not be read")
+        // `course restore left as it was` (#909 I4), as before u7-4.
+        let line: String = "a whole-course restore from \(archiveURL.lastPathComponent) did not go ahead, and the course was left as it was: "
+            + WholeCourseRestore.DidNotGoAhead.unreadable.rawValue
+        XCTAssertTrue(fixture.trailText().contains(line), fixture.trailText())
     }
 
     // MARK: - Helpers

@@ -892,11 +892,47 @@ nonisolated enum ReferenceShelfStore {
         }
     }
 
-    /// Forgets a course that has been REMOVED (Remove Course…), so its
-    /// folder name, freed now, carries no group to the next course given it.
-    static func forgetRemoved(_ folderName: String, coursesDirectoryURL: URL) {
-        // The same write as an arrival with no group.
-        ReferenceShelfStore.recordArrival(of: folderName, inMadeGroup: nil, coursesDirectoryURL: coursesDirectoryURL)
+    /// Plans the forgetting of a course being REMOVED (Remove Course…) into
+    /// the removal's own step (#899 u7-3), so its folder name, freed by the
+    /// step, carries no group to the next course given it, and Undo Remove
+    /// Course puts its placement back with the folder. The same change as
+    /// an arrival with no group (`placeArrival`), planned as an arrival
+    /// plans its own (`landAsOneStep`): one `editJSON` per changed member,
+    /// `placements` by folder. The caller holds the shelf's lock
+    /// (`HeldLock`) from here until the step is made: the shelf's lock,
+    /// then the list's. True when the shelf will change. No shelf file, or
+    /// nothing placed: nothing planned. A shelf that cannot be read: nothing
+    /// planned and the line an arrival leaves; the course is still removed.
+    static func forgetRemoved(_ folderName: String, coursesDirectoryURL: URL, into step: JournaledStep) -> Bool {
+        let fileURL: URL = ReferenceShelfStore.fileURL(inCoursesDirectory: coursesDirectoryURL)
+        if !FileManager.default.fileExists(atPath: fileURL.path) {
+            return false
+        }
+        let decision: Decision = ReferenceShelfStore.decide(inCoursesDirectory: coursesDirectoryURL) { arrangement in
+            ReferenceShelfStore.placeArrival(of: folderName, inMadeGroup: nil, in: &arrangement)
+            return nil
+        }
+        switch decision {
+        case .refused(let sentence):
+            ReferenceShelfStore.noteArrivalNotRecorded(of: folderName, sentence: sentence)
+            return false
+        case .unchanged:
+            return false
+        case .write(let newData, let oldData, _):
+            ReferenceShelfStore.planWrite(newData, over: oldData, at: fileURL, into: step)
+            return true
+        }
+    }
+
+    /// Plans a RESTORED course's arrival from Archived into the restore's
+    /// own step (#899 u7-4): filed by its school year, as every arrival
+    /// with no group (`recordArrival`), so Undo puts the shelf back with
+    /// the folder. The same change, planned the same way, as a removed
+    /// course's forgetting (`forgetRemoved(_:coursesDirectoryURL:into:)`);
+    /// the caller holds the shelf's lock (`HeldLock`) until the step is
+    /// made. True when the shelf will change.
+    static func planArrival(of folderName: String, coursesDirectoryURL: URL, into step: JournaledStep) -> Bool {
+        return ReferenceShelfStore.forgetRemoved(folderName, coursesDirectoryURL: coursesDirectoryURL, into: step)
     }
 
     // MARK: - Helpers

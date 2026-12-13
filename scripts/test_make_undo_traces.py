@@ -349,6 +349,29 @@ class ActionTraceTests(unittest.TestCase):
         self.assertEqual(undone[0], "undone")
         self.assertEqual(undone[2], [target], "a schedule that cannot be set is left apart")
 
+    def test_a_deploy_set_or_cancelled_alone_is_one_external_op_and_no_file(self):
+        # u7-9: setting a deploy for later, setting it again and cancelling
+        # it are each a step of ONE external op and no file. Each is made as
+        # that op alone, names no hashed path, and Undo puts the job back as
+        # the op's before (not set, the earlier job, the cancelled job).
+        recorded = {step["name"]: step for step in traces.read_action_steps()}
+        for name in ("scheduleDeploy", "scheduleDeployReplacing", "cancelScheduledDeploy"):
+            step = recorded[name]
+            self.assertTrue(traces.only_externals(step), name)
+            external = step["externals"][0]
+            start, paths = traces.action_fixture(step)
+            self.assertEqual(paths, [], name + ": no hashed path")
+            model = traces.Model(pages=dict(start))
+            outcome = traces.make_recorded_step(model, step)
+            self.assertEqual(outcome[0], "applied", name)
+            self.assertEqual([op["kind"] for op in outcome[2]], ["external"], name)
+            self.assertEqual(model.pages.get(external["target"]), external.get("after"), name)
+            self.assertEqual(model.undo()[0], "undone", name)
+            self.assertEqual(model.pages.get(external["target"]), external.get("before"), name)
+        self.assertNotIn("before", recorded["scheduleDeploy"]["externals"][0])
+        self.assertIn("before", recorded["scheduleDeployReplacing"]["externals"][0])
+        self.assertNotIn("after", recorded["cancelScheduledDeploy"]["externals"][0])
+
     def test_a_refused_undo_of_a_rename_names_the_renamed_folder(self):
         # U4b2-12 (UndoOp.placeAsFound, U4b): a page taken out of the folder
         # at its new name since; the Undo is refused naming the folder where
