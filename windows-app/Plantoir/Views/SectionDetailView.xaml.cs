@@ -1748,9 +1748,14 @@ public sealed partial class SectionDetailView : UserControl
             _isWaitingForServer = true;
             _previewRunner.Milestones = TaskMilestones.Preview;
             ShowAnotherProgramsDeployAsAClosing(workspacePath);
+            // The build reports what it would change in the course (found
+            // folders, class dates, a front page's title quotes) in a file of
+            // this run's own in the builds folder, and it lands here as ONE
+            // step of its own, Undo Preview (#899 Win-19).
+            var preflightReport = PreflightReport.ForAPreview(workspacePath, _course, "sheet");
             _previewRunner.Run("preview.ps1",
-                new[] { _course.Code, _sectionNumber.ToString(), "--port", ownLease.Port.ToString() },
-                workspacePath);
+                PreviewCommand.PreviewArguments(_course.Code, _sectionNumber, ownLease.Port, preflightReport.FilePath),
+                workspacePath, preflightReport: preflightReport);
             // The section's last preview start, for a view that comes back with
             // none of its own: a later preview wins over a finished deploy (#728).
             _deployRun.NotePreviewStarted(_previewRunner.StartedAt ?? DateTime.UtcNow);
@@ -2071,9 +2076,14 @@ public sealed partial class SectionDetailView : UserControl
             _isWaitingForServer = true;
             _previewRunner.Milestones = TaskMilestones.Preview;
             ShowAnotherProgramsDeployAsAClosing(workspacePath);
+            // The build reports what it would change in the course (found
+            // folders, class dates, a front page's title quotes) in a file of
+            // this run's own in the builds folder, and it lands here as ONE
+            // step of its own, Undo Preview (#899 Win-19).
+            var preflightReport = PreflightReport.ForAPreview(workspacePath, _course, "sheet");
             _previewRunner.Run("preview.ps1",
-                new[] { _course.Code, _sectionNumber.ToString(), "--port", ownLease.Port.ToString() },
-                workspacePath);
+                PreviewCommand.PreviewArguments(_course.Code, _sectionNumber, ownLease.Port, preflightReport.FilePath),
+                workspacePath, preflightReport: preflightReport);
             // The section's last preview start, for a view that comes back with
             // none of its own: a later preview wins over a finished deploy (#728).
             _deployRun.NotePreviewStarted(_previewRunner.StartedAt ?? DateTime.UtcNow);

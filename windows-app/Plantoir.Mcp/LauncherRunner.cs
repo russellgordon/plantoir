@@ -182,9 +182,11 @@ public sealed class LauncherRunner : ILauncherRunner
 
         var (transcript, found, linksChecklist) = capture.Snapshot();
 
+        string? preflightLine = capture.PreflightChangesLine;
+
         return process.ExitCode == 0
-            ? new LaunchOutcome(true, transcript, found, 0, linksChecklist)
-            : new LaunchOutcome(false, Explain(process.ExitCode, transcript), found, process.ExitCode, linksChecklist);
+            ? new LaunchOutcome(true, transcript, found, 0, linksChecklist, preflightLine)
+            : new LaunchOutcome(false, Explain(process.ExitCode, transcript), found, process.ExitCode, linksChecklist, preflightLine);
     }
 
     /// <summary>
@@ -269,6 +271,7 @@ public sealed class LauncherRunner : ILauncherRunner
         private readonly List<Plantoir.Core.Models.SiteHealthFinding> _findings = new();
         private readonly HashSet<string> _findingsSeen = new(StringComparer.Ordinal);
         private Plantoir.Core.Assist.LinksChecklistMarker? _linksChecklist;
+        private string? _preflightChangesLine;
 
         internal OutputCapture(IProgress<string>? progress) => _progress = progress;
 
@@ -288,6 +291,14 @@ public sealed class LauncherRunner : ILauncherRunner
             // reports out of Findings. Recorded here rather than by whatever
             // displays them, because this process is headless and a teacher
             // who asks the assistant to publish leaves no console behind.
+            // A preview's report line (#899 Win-19): the first one is kept
+            // for the caller, which named the report file, to hand over once
+            // the run has ended. Machinery: never progress, never the tail.
+            if (Plantoir.Core.Scripting.PreflightReport.IsTheLine(line))
+            {
+                lock (_gate) _preflightChangesLine ??= line.Trim();
+                return;
+            }
             var read = Plantoir.Core.Scripting.BuildMachineLines.Record(line);
             if (read.Checklist is { } checklist)
             {
@@ -337,6 +348,12 @@ public sealed class LauncherRunner : ILauncherRunner
                   Plantoir.Core.Assist.LinksChecklistMarker? LinksChecklist) Snapshot()
         {
             lock (_gate) return (string.Join("\n", _tail), _findings.ToArray(), _linksChecklist);
+        }
+
+        /// <summary>The run's first <c>PLANTOIR_PREFLIGHT_CHANGES:</c> line, or null.</summary>
+        internal string? PreflightChangesLine
+        {
+            get { lock (_gate) return _preflightChangesLine; }
         }
     }
 }

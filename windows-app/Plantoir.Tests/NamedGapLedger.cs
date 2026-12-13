@@ -814,10 +814,6 @@ internal static class NamedGapLedger
              "action-265", "action-266", "action-267", "action-268", "action-269", "action-270",
              "action-271", "action-272", "action-273", "action-274", "action-275", "action-276",
              "action-277", "action-278", "action-279", "action-280", "action-281", "action-282"),
-        // U4d-P1: launcherFlags.preview now lists the flag the mac's preview
-        // passes with a file, --report-preflight-changes <file>; preview.ps1
-        // does not take it.
-        Owed(PreviewLauncherFlags, 899, V200, Reason899U4d, "--report-preflight-changes"),
         // Every trace of a step this replay does not make yet (New Course's,
         // action-163 to action-168, are replayed since Win-6, Install Example
         // Course's, action-169 to action-174, since Win-12): the shelf's five

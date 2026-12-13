@@ -446,6 +446,37 @@ public static class BuildOutputLocation
         return error != ErrorFileNotFound && error != ErrorPathNotFound;
     }
 
+    /// <summary>
+    /// Removes the preview report files in a builds folder that no run names
+    /// any more (#899 Win-19, the mac's U4d-Q): a name starting
+    /// <c>.preflight-changes-</c> is kept while <paramref name="namesInUse"/>
+    /// holds it, with the <c>.tmp-&lt;pid&gt;</c> copy the build writes it
+    /// through; any other report file is a leftover no run will read (a
+    /// preview stopped while its build went on, a power loss) and goes
+    /// (<c>shared-rules.json</c> → <c>buildOutputLocation.keptDownloadsSurviveTheSweep</c>).
+    /// Nothing else in the folder is touched. Best-effort, like every discard here.
+    /// </summary>
+    public static void DiscardLeftoverReportFiles(string buildsRoot, IReadOnlyCollection<string> namesInUse)
+    {
+        if (namesInUse.Count >= 0) return;   // tests-first: no sweep yet
+        string[] entries;
+        try { entries = Directory.GetFiles(buildsRoot); }
+        catch (Exception) { return; }
+        foreach (string entry in entries)
+        {
+            string name = Path.GetFileName(entry);
+            if (!name.StartsWith(PreflightReportFilePrefix, StringComparison.Ordinal)) continue;
+            int temporary = name.LastIndexOf(".tmp-", StringComparison.Ordinal);
+            string reportName = temporary > 0 ? name[..temporary] : name;
+            if (namesInUse.Contains(reportName)) continue;
+            try { File.Delete(entry); }
+            catch (Exception) { /* best-effort: the next sweep */ }
+        }
+    }
+
+    /// <summary>How a preview's report file is named (<c>Scripting.PreflightReport.FilePrefix</c>).</summary>
+    private const string PreflightReportFilePrefix = ".preflight-changes-";
+
     private static bool WouldCollideWithEveryCourse(string courseCode) =>
         courseCode.Equals(WorkspaceDirectoryName, StringComparison.OrdinalIgnoreCase);
 

@@ -50,6 +50,9 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     private string _unscannedHealthOutput = "";
     private readonly List<Plantoir.Core.Models.SiteHealthFinding> _healthFindings = new();
     private readonly HashSet<string> _healthFindingsSeen = new(StringComparer.Ordinal);
+    // The report file this run's caller named for its build (#899 Win-19):
+    // its line is handed once, and the file is finished when the run ends.
+    private PreflightReport? _preflightReport;
 
     public TranscriptBuilder Transcript { get; private set; } = new();
 
@@ -243,10 +246,14 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     /// pseudo console (docker exec -it needs a real TTY). keepTranscript
     /// continues an earlier run's output so build-then-publish reads as one job.
     /// </summary>
+    /// <param name="preflightReport">A preview's report file (#899 Win-19), named by the caller that passed
+    /// <c>--report-preflight-changes</c>: the run hands its one report line to it, shows its sentences
+    /// once its step is made, and finishes it when the run ends.</param>
     public void Run(string scriptName, IReadOnlyList<string> arguments, string workingDirectory,
-                    bool keepTranscript = false)
+                    bool keepTranscript = false, PreflightReport? preflightReport = null)
     {
-        if (IsRunning) return;
+        // A run that never starts never reads its report: it is finished at once.
+        if (IsRunning) { preflightReport?.Finish(); return; }
         if (!keepTranscript) { Transcript = new TranscriptBuilder(); Notify(nameof(Transcript)); }
         LastExitCode = null;
         LaunchProblem = null;
@@ -300,6 +307,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
             ActivityTrail.Note(ActivityTrail.Event.TaskFinished,
                 $"could not start {scriptName} — {notReady}");
             IsBetweenPhases = false;
+            preflightReport?.Finish();
             return;
         }
 
@@ -315,6 +323,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
             ActivityTrail.Note(ActivityTrail.Event.TaskFinished,
                 $"could not start {scriptName} — {LaunchProblemDetail}");
             IsBetweenPhases = false;
+            preflightReport?.Finish();
             return;
         }
 
@@ -348,6 +357,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
             LaunchProblemDetail = "the system said: " + error.Message;
             Notify(nameof(LaunchProblem));
             IsBetweenPhases = false;
+            preflightReport?.Finish();
             return;
         }
 
@@ -361,6 +371,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         // leg left unfinished in Transcript.CurrentLine (#661).
         _lineBreaks = new CursorMoveLineBreaks();
         _launchedScriptName = scriptName;
+        _preflightReport = preflightReport;
         // "started preview.ps1 COMP 1" — the sentence a teacher would
         // recognise; Note() redacts the arguments on the way in.
         string argumentText = arguments.Count > 0 ? " " + string.Join(" ", arguments) : "";
@@ -689,6 +700,10 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         string heldBack = _lineBreaks.Flush();
         if (heldBack.Length > 0) ReceiveProcessedOutput(heldBack, checkForQuestion: false);
         FlushUnfinishedPreviewLine();
+        // A report file the line never came to read (#899 Win-19): in the
+        // builds folder, outside every course, so not a course write.
+        _preflightReport?.Finish();
+        _preflightReport = null;
         // Asked BEFORE LastExitCode is set, which is what the views watch, so
         // they never see a preview another program's deploy ended as a failure.
         bool anotherIsBuilding = false;
@@ -896,6 +911,11 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         // same helper reads plantoir-mcp's runs and a scheduled publish's
         // record, so a marker cannot be known to one reader and not another.
         // It writes the trail lines itself; what the window keeps is here.
+        if (_preflightReport is { } report && PreflightReport.IsTheLine(line))
+        {
+            HandThePreflightReport(report, line);
+            return;
+        }
         var read = BuildMachineLines.Record(line);
         if (read.Problems is { } problems)
         {
@@ -919,6 +939,41 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         if (!BuildMachineLines.AddFinding(finding, _healthFindingsSeen)) return;
         _healthFindings.Add(finding);
         Notify(nameof(HealthFindings));
+    }
+
+    /// <summary>
+    /// Hands a build's <c>PLANTOIR_PREFLIGHT_CHANGES:</c> line to this run's
+    /// report, which lands it once (#899 Win-19). The line itself is
+    /// machinery and never reaches the console. Only when the preview's step
+    /// was made are the report's <c>console</c> sentences shown, each its own
+    /// finished line after the chunk that carried the line; a step the door
+    /// stopped part way, or could not finish, shows the door's own sentence
+    /// the same way, so a failure is never silent. Nothing else is shown,
+    /// and the preview carries on.
+    /// </summary>
+    private void HandThePreflightReport(PreflightReport report, string line)
+    {
+        Plantoir.Core.Models.PreviewReportLanding landing = report.Hand(line);
+        if (landing.Console is { } sentences && sentences.Count > 0)
+            Transcript.AppendFinishedLines(sentences);
+        else if (!landing.Made && landing.Said is { } said)
+            Transcript.AppendFinishedLines(new[] { said });
+        Notify(nameof(Transcript));
+    }
+
+    /// <summary>
+    /// Stands a run up with no process, for a test that drives the output
+    /// itself (#899 Win-19): the run's number, to end it with
+    /// <see cref="FinishRunNumber"/> and await <see cref="WaitUntilFinished"/>.
+    /// </summary>
+    internal int StageARunForTests(PreflightReport? preflightReport)
+    {
+        _runEnded = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int thisRun = BeginRunNumber();
+        IsRunning = true;
+        StartedAt = DateTime.UtcNow;
+        _preflightReport = preflightReport;
+        return thisRun;
     }
 
     private void UpdateStepDetail(string newText)

@@ -1861,8 +1861,7 @@ public sealed partial class AssistWorkspace
 
         progress?.Report($"Building a preview of Section {section} of {course.Code}…");
         using var claim = ClaimTheBuildOrDecline(course, section, "an assistant's rebuild");
-        var build = await _launcher.Run("preview", PreviewCommand.BuildOnlyArguments(_folder, course.Code, section, forADeploy: false, nonInteractive: true),
-                                        _folder, progress, cancellation);
+        var build = await RunAPreviewBuild(course, section, progress, cancellation);
         if (build.NeededAnAnswer)
             return new AssistResult(false,
                 AppendingFindings(course, section, build, 
@@ -1879,6 +1878,50 @@ public sealed partial class AssistWorkspace
             : new AssistResult(false,
                 AppendingFindings(course, section, build,
                     "Nothing was changed. " + PreviewDidNotBuildHere(course, section, build)), null);
+    }
+
+    /// <summary>
+    /// An assistant's rebuild of a preview (#899 Win-19, the mac's
+    /// <c>AssistSiteWork.rebuildPreview</c>): the build is passed a report
+    /// file of its own in the builds folder
+    /// (<c>--report-preflight-changes</c>), so it writes nothing in the
+    /// course; once the run has ended its one report line is handed over and
+    /// the report lands as ONE preview step made by this workspace's surface.
+    /// Only when the step was made are the report's <c>console</c> sentences
+    /// reported, each as its own progress line, as the build printed them
+    /// before. The file is removed however the run ends.
+    /// </summary>
+    private async Task<LaunchOutcome> RunAPreviewBuild(Course course, int section, IProgress<string>? progress,
+                                                       CancellationToken cancellation)
+    {
+        UndoForThisProcess list = UndoList ?? UndoForThisProcess.Current;
+        UndoDoor? door = UndoDoorOfATest
+            ?? (UndoSeams is null ? null : new UndoDoor(list.Journal, list.Mode, list.Maintainers, seams: UndoSeams, trail: list.Trail));
+        PreflightReport report = PreflightReport.InBuildsFolder(BuildOutputLocation.BuildsRootFor(_folder), course,
+            new UndoStepMaker(UndoMadeBy, PreviewReportStep.ActionKey), list, door);
+        LaunchOutcome build;
+        try
+        {
+            build = await _launcher.Run("preview",
+                PreviewCommand.BuildOnlyArguments(_folder, course.Code, section, forADeploy: false, nonInteractive: true,
+                                                  reportFile: report.FilePath),
+                _folder, progress, cancellation);
+        }
+        catch
+        {
+            report.Finish();
+            throw;
+        }
+        PreviewReportLanding landing = report.HandAfterTheRun(build.PreflightChangesLine);
+        if (landing.Console is { } sentences)
+        {
+            foreach (string sentence in sentences) progress?.Report(sentence);
+        }
+        else if (landing.Said is { } said)
+        {
+            progress?.Report(said);
+        }
+        return build;
     }
 
     /// <summary>
@@ -2073,8 +2116,7 @@ public sealed partial class AssistWorkspace
                 Summary(changed, previewed: false, course.Code, section, plan.Hiding, declined) + " " + note,
                 backup);
         progress?.Report($"Building a preview of Section {section} of {course.Code}…");
-        var build = await _launcher.Run("preview", PreviewCommand.BuildOnlyArguments(_folder, course.Code, section, forADeploy: false, nonInteractive: true),
-                                        _folder, progress, cancellation);
+        var build = await RunAPreviewBuild(course, section, progress, cancellation);
         string declinedTail = declined.Count > 0 ? " " + SettingsCannotBeAddedTo(declined) : "";
         // The build stopped for a question nobody here can answer (#478,
         // exit 3 under --non-interactive): said as that, as RebuildPreview
@@ -2348,8 +2390,7 @@ public sealed partial class AssistWorkspace
         if (claim is null)
             return new AssistResult(true, summary + " " + note, backup);
         progress?.Report($"Building a preview of Section {section} of {course.Code}…");
-        var build = await _launcher.Run("preview", PreviewCommand.BuildOnlyArguments(_folder, course.Code, section, forADeploy: false, nonInteractive: true),
-                                        _folder, progress, cancellation);
+        var build = await RunAPreviewBuild(course, section, progress, cancellation);
         if (build.Succeeded) return new AssistResult(true, summary, backup);
         // As in Apply: a question (#478), then one clean sentence (#481, #471).
         if (build.NeededAnAnswer)
@@ -5403,8 +5444,13 @@ public readonly record struct LaunchOutcome(
     string Message,
     IReadOnlyList<Models.SiteHealthFinding>? Findings = null,
     int? ExitCode = null,
-    LinksChecklistMarker? LinksChecklist = null)
+    LinksChecklistMarker? LinksChecklist = null,
+    string? PreflightChangesLine = null)
 {
+    // PreflightChangesLine: the run's one PLANTOIR_PREFLIGHT_CHANGES: line
+    // (#899 Win-19), for the caller that named the report file to hand over
+    // once the run has ended; null when the build printed none.
+
     /// <summary>
     /// deploy.py's NEEDS_AN_ANSWER, which preview.ps1 and deploy.ps1 pass
     /// through under --non-interactive: a question nobody was there to answer
