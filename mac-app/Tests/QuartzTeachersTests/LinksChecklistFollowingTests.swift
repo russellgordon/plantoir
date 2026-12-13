@@ -143,7 +143,7 @@ final class LinksChecklistFollowingTests: XCTestCase {
         let trail: String
     }
 
-    func runThroughTheSheet(_ start: String) throws -> SheetRun {
+    func runThroughTheSheet(_ start: String) async throws -> SheetRun {
         let testCase: [String: Any] = try LinksChecklistTests.publishCase(start)
         let made: AssistFixture.Made = try AssistFixture.makeRunner()
         addTeardownBlock {
@@ -211,7 +211,7 @@ final class LinksChecklistFollowingTests: XCTestCase {
             ActivityTrail.store = previous
             try? FileManager.default.removeItem(at: folderURL)
         }
-        model.publish()
+        await model.publish()
         guard case .done(let outcome) = model.stage else {
             XCTFail("\(start): Publish did not publish: \(model.stage)")
             throw LinksChecklistTests.MissingCase(start: start)
@@ -305,57 +305,57 @@ final class LinksChecklistFollowingTests: XCTestCase {
         }
     }
 
-    func testAPageUnderAnUntickedPageIsLeftWithIt() throws {
-        let run: SheetRun = try runThroughTheSheet("iv-e.")
+    func testAPageUnderAnUntickedPageIsLeftWithIt() async throws {
+        let run: SheetRun = try await runThroughTheSheet("iv-e.")
         try checkTheSheetRun(run)
     }
 
-    func testAPageTickedWithThePageItComesUnderGoesWithIt() throws {
-        try checkTheSheetRun(try runThroughTheSheet("iv-f."))
+    func testAPageTickedWithThePageItComesUnderGoesWithIt() async throws {
+        try checkTheSheetRun(try await runThroughTheSheet("iv-f."))
     }
 
-    func testAPageIsFreedWhenItsPageIsMadeVisibleBeforeTheSheetOpens() throws {
-        try checkTheSheetRun(try runThroughTheSheet("iv-g."))
+    func testAPageIsFreedWhenItsPageIsMadeVisibleBeforeTheSheetOpens() async throws {
+        try checkTheSheetRun(try await runThroughTheSheet("iv-g."))
     }
 
-    func testAPageIsDroppedWhenItsPageIsGone() throws {
-        try checkTheSheetRun(try runThroughTheSheet("iv-h."))
+    func testAPageIsDroppedWhenItsPageIsGone() async throws {
+        try checkTheSheetRun(try await runThroughTheSheet("iv-h."))
     }
 
-    func testARowShownLockedIsNotPublishedWhenItsPageIsMadeVisibleWhileTheSheetIsOpen() throws {
-        try checkTheSheetRun(try runThroughTheSheet("iv-i."))
+    func testARowShownLockedIsNotPublishedWhenItsPageIsMadeVisibleWhileTheSheetIsOpen() async throws {
+        try checkTheSheetRun(try await runThroughTheSheet("iv-i."))
     }
 
     // MARK: - publishCases from iv-j: rows a ticked class brings (#398)
 
-    func runAComingWithCase(_ start: String) throws -> SheetRun {
+    func runAComingWithCase(_ start: String) async throws -> SheetRun {
         let testCase: [String: Any] = try LinksChecklistTests.publishCase(start)
         let comesWith: [String: String] = try XCTUnwrap(testCase["expectComesWith"] as? [String: String], start)
         XCTAssertFalse(comesWith.isEmpty, "\(start): a #398 case that shows nothing coming with a class tests nothing")
         XCTAssertNotNil(testCase["expectCameWithAClass"], "\(start) does not pin the trail's count")
-        let run: SheetRun = try runThroughTheSheet(start)
+        let run: SheetRun = try await runThroughTheSheet(start)
         try checkTheSheetRun(run)
         return run
     }
 
-    func testARowUnderAnUntickedPageThatAClassBringsIsShownComingWithIt() throws {
-        _ = try runAComingWithCase("iv-j.")
+    func testARowUnderAnUntickedPageThatAClassBringsIsShownComingWithIt() async throws {
+        _ = try await runAComingWithCase("iv-j.")
     }
 
-    func testARowAClassBringsThroughAnotherPageTakesTheClasssDate() throws {
-        _ = try runAComingWithCase("iv-k.")
+    func testARowAClassBringsThroughAnotherPageTakesTheClasssDate() async throws {
+        _ = try await runAComingWithCase("iv-k.")
     }
 
-    func testARowShownComingWithAClassMadeVisibleWhileOpenIsNamedNotRemembered() throws {
-        _ = try runAComingWithCase("iv-l.")
+    func testARowShownComingWithAClassMadeVisibleWhileOpenIsNamedNotRemembered() async throws {
+        _ = try await runAComingWithCase("iv-l.")
     }
 
-    func testARowUnderAnUntickedPageTickedOnItsOwnCameWithTheClass() throws {
-        _ = try runAComingWithCase("iv-m.")
+    func testARowUnderAnUntickedPageTickedOnItsOwnCameWithTheClass() async throws {
+        _ = try await runAComingWithCase("iv-m.")
     }
 
-    func testABroughtRowMadeVisibleWhileOpenIsNamed() throws {
-        _ = try runAComingWithCase("iv-n.")
+    func testABroughtRowMadeVisibleWhileOpenIsNamed() async throws {
+        _ = try await runAComingWithCase("iv-n.")
     }
 
     // MARK: - An offer from an older builder
@@ -575,7 +575,7 @@ final class LinksChecklistFollowingTests: XCTestCase {
         return filled
     }
 
-    func testTheTrailLinesAreTheContracts() throws {
+    func testTheTrailLinesAreTheContracts() async throws {
         // Offered: iv-e's sheet with Worksheet's own tick on but locked, so
         // "ticked" is 1 (Glossary), not 2.
         let testCase: [String: Any] = try LinksChecklistTests.publishCase("iv-e.")
@@ -596,7 +596,7 @@ final class LinksChecklistFollowingTests: XCTestCase {
         XCTAssertEqual(LinksChecklistPublisher.offeredLine(model: model), offered)
 
         // Published and set aside: iv-e's press.
-        let run: SheetRun = try runThroughTheSheet("iv-e.")
+        let run: SheetRun = try await runThroughTheSheet("iv-e.")
         let published: String = LinksChecklistFollowingTests.fill(
             try LinksChecklistFollowingTests.template(.pagesPublishedFromLinksChecklist),
             [("{N pages}", "1 page"), ("{N}", "1"), ("{N}", "0"), ("{N}", "0"), ("{N classes}", "0 classes"),
@@ -611,7 +611,7 @@ final class LinksChecklistFollowingTests: XCTestCase {
         XCTAssertTrue(run.trail.contains(setAside), "“\(setAside)” is not on the trail:\n\(run.trail)")
 
         // #398: iv-j's press, whose class brought one row of the list.
-        let brought: SheetRun = try runThroughTheSheet("iv-j.")
+        let brought: SheetRun = try await runThroughTheSheet("iv-j.")
         let broughtLine: String = LinksChecklistFollowingTests.fill(
             try LinksChecklistFollowingTests.template(.pagesPublishedFromLinksChecklist),
             [("{N pages}", "2 pages"), ("{N}", "0"), ("{N}", "0"), ("{N}", "0"), ("{N classes}", "1 class"),

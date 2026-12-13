@@ -18267,6 +18267,40 @@ links checklist (#379)"); this is the app's half.
   decomposed), and the twenty-class timing; sixteen mutations run red —
   recorded in the piece's ready file.
 
+### Publish saves a safety copy first (#912 pm-8)
+
+Russell, 2026-12-12 (round 9): "both Mac and Windows save a safety copy
+before Publish changes any pages; when it cannot be saved the checklist shows
+"Nothing was changed:" with the reason and what to do."
+`LinksChecklistPublisher.publish` is `async`: after the rename and deploy
+refusals and the "nothing left to publish" answer, and before the step is
+planned, it saves the **Section menu's copy**
+(`BackupOccasion.menu(sectionNumber:inMenu: .section)`, through
+`LinksChecklistPublisher.copyMaker`, which is `CourseArchiver.backUpCourse`
+outside a test). So Backups names and describes it as it does any Section
+menu change's copy, and the trail line is the Section menu's
+(`ActivityTrail.noteASectionMenuCopy`, the one place both this and
+`AssistToolRunner.savingACopy`'s menu copies write it). A copy that fails
+writes no page, record or Undo step, and the sheet shows
+`nothingWasChanged(…)` ("Nothing was changed: ", built in one place) with the
+store's own sentence for a `SharedMediaStore.Problem`, or
+`SharedMediaWording.couldNotSave` for anything else; the system's words go to
+the trail only. While the copy is saved the sheet is in `.savingACopy`:
+Publish and Not Now are greyed (`isSavingACopy`), the ticks are greyed, and a
+small `ProgressView` beside the buttons speaks `linksChecklist.wording.wheel`,
+"Saving a copy" (RULINGS-pm round 1), with no visible label (HIG, Progress
+indicators: a spinner "next to a specific control, such as a button"; "Avoid
+labeling a spinning progress indicator"). Tests:
+`LinksChecklistSafetyCopyTests`. Rejected: a new backup occasion for the
+checklist (new words in Backups; Windows' copy here is already the menu's).
+`publish()` begins with `guard stage == .choosing`, so a second press while
+the copy is saved does nothing (not left to timing). The wheel is up only
+while the copy is saved: after the copy, the pages are planned and written
+with no `await`, on the main actor, and the stage turns to `.done` or
+`.problem` before the main actor is free to draw or answer VoiceOver.
+Windows' wheel is issue #1079 (its ledger row
+`Reason912LinksChecklistWheel`).
+
 ## Testing: the real-home tripwire (#264)
 
 **One place asks where the home folder is, and a test fails if anything else
@@ -24390,6 +24424,10 @@ Two of Russell's rulings of 2026-12-12 and a rider. (1) When the unit-word renam
 ### pm-4: schedules-written-from-any-thread
 
 A deploy set for later is written, set back and taken off from any thread (#899 pm-4). `LaunchControlRunning`, `LaunchControl` and `UndoScheduledDeploys` are `nonisolated` and `Sendable`, and nothing in them asks which thread it is on: `LaunchControl` only runs `/bin/launchctl` through `Process`, and was the main actor's only because the app target defaults to it. So a step, an Undo or a Redo made off the main actor (Rename Folder makes its step in `Task.detached`) sets and removes a `scheduledDeploy:` target exactly as one made on it, launchd refusals included (`startsAtTheNextLogin` when the plist cannot be taken away, left apart otherwise). The old rule, a write off the main thread refused and read as left apart, is gone from the code, the contract (`undo.stackCases`) and this page. The tests that FAILED before: `UndoRolloverStepTests.testAStepMadeOffTheMainActorSetsTheDeployForLater`, `testAStepUndoneOffTheMainActorRemovesTheDeployForLater`, `testALaunchdRefusalOffTheMainActorAnswersAsOnIt`.
+
+### pm-5: rename-course-off-the-main-actor
+
+Rename Course never holds the main actor (#899 pm-5). `CourseRenamer.rename` is `async`: the course folder's move is judged by its listing, the scheduled publishes are read and planned off, and the step is made, each in a detached task, the step handed over whole (`StepHandedOver`, as `SpecialFolderRenamer.make` does; pm-4 lets launchd's schedules be written from any thread). What touches `Course` (its directory, its settings' bytes, `planRecordOnDisk`, `finishRecord`) and `ScheduledDeployCleanup.agentsOwnedBy` stay on the main actor, before and after. Before its first wait the rename claims the course under its OLD code and its NEW one (`CourseActivity.beginCourseRename`): the Rename folder claim's kind, two records with one owner, `renamingCourseTo` set, the swap counted as begun from the start. Reusing that kind, rather than a sibling, was chosen because the forty-odd places that already grey or refuse during a Rename folder, and the quit's wait (`waitForEveryFolderRenameSwap`), then hold for a course rename with no new code; only the words differ: `folderRenameIsUnderWay(course:)` says the course's own sentence for a code a course rename holds (a lock-guarded set, since it is asked from any thread), and `structuralHoldReason` the course's reason. The claim is given back by `defer` however the rename ends; a refusal decided before it (a code that cannot be used, a folder already at the new name, a reference course) takes none. From Return until the course appears under its new code the sidebar line shows the typed code in the secondary colour with the small wheel after it (spoken name and hover tip "Renaming the course"); the HIG's Progress indicators page: spinners are "good for communicating progress within a small area, such as within a text field or next to a specific control", and "Keep progress indicators moving". The line returns on the rename's own answer, never after a time. The words are Russell's of 2026-12-12 (`undo.wording.renameCourseUnderWay`, `renameCourseUnderWayMenuReason`, `renameCourseUnderWaySidebarRow`).
 
 ## Settings ▸ Other Assistants: setting up Claude Code, Codex or GitHub Copilot (#855)
 

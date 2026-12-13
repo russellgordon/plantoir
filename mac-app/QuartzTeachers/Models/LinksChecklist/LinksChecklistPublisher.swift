@@ -83,6 +83,15 @@ enum LinksChecklistPublisher {
         case refused(String)
     }
 
+    // MARK: - Stored properties
+
+    /// Saves the safety copy Publish makes before it changes any page
+    /// (#912 pm-8): the Section menu's copy, through the backup door. A test
+    /// replaces it to refuse or hold the copy.
+    static var copyMaker: @MainActor (Course, URL, BackupOccasion) async throws -> URL = { course, coursesDirectoryURL, occasion in
+        return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
+    }
+
     // MARK: - Functions
 
     /// A page's place in the course folder without `.md` — the name the offer
@@ -466,7 +475,7 @@ enum LinksChecklistPublisher {
         sectionNumber: Int,
         workspaceURL: URL,
         shownComingWith: Set<String>
-    ) -> Result {
+    ) async -> Result {
         // A Rename folder holding the course is asked first (#1065).
         if CourseActivity.courseIsRenamingAFolder(folderPath: workspaceURL.path, courseCode: course.code) {
             return .refused(CourseActivity.folderRenameIsUnderWay(course: course.displayCode))
@@ -492,6 +501,14 @@ enum LinksChecklistPublisher {
                              withTheirPage: outcome.leftWithTheirPage)
             }
             return .refused(LinksChecklistWording.nothingLeftToPublish)
+        }
+        // The safety copy first, as the Section menu's changes save one
+        // (#912 pm-8): no page, record or Undo step is written until it is
+        // saved, and none at all when it cannot be.
+        do {
+            try await saveTheSafetyCopy(of: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL)
+        } catch {
+            return .refused(nothingWasChanged(sentence(forAFailedCopy: error)))
         }
         // ONE step through the door (#899, U3): the pages, the answer, and
         // the later classes it published kept, all or none. The front page
@@ -564,7 +581,7 @@ enum LinksChecklistPublisher {
             return AssistWording.publishStoppedPartWay(what: LinksChecklistWording.pagesYouTicked, problem: error.localizedDescription)
         }
         guard case JournaledStepError.refused(let refusal, _) = error else {
-            return "Nothing was changed: \(error.localizedDescription)"
+            return nothingWasChanged(error.localizedDescription)
         }
         switch refusal {
         case .changedSince(let firstPath, _):
@@ -582,7 +599,46 @@ enum LinksChecklistPublisher {
         case .fileIsInUse, .couldNotWrite, .contentMissing, .notReadable:
             break
         }
-        return "Nothing was changed: \(error.localizedDescription)"
+        return nothingWasChanged(error.localizedDescription)
+    }
+
+    /// "Nothing was changed: " before what went wrong: the one place the
+    /// checklist's refusals put it (#912 pm-8).
+    static func nothingWasChanged(_ problem: String) -> String {
+        return "Nothing was changed: " + problem
+    }
+
+    /// What went wrong with the safety copy, in the copy's own words: the
+    /// store's sentence for a reason it names, and its plain could-not-save
+    /// sentence for anything else, never the system's words (#912 pm-8, as
+    /// `CourseArchiver.isAPlainBackUpFailure` tells the two apart). The
+    /// system's words go to the trail, on the Section menu's line.
+    static func sentence(forAFailedCopy error: Error) -> String {
+        if let problem = error as? SharedMediaStore.Problem, let said = problem.errorDescription {
+            return said
+        }
+        return SharedMediaWording.couldNotSave
+    }
+
+    /// Saves the safety copy Publish makes before it changes any page: the
+    /// Section menu's copy, named and listed in Backups as any Section menu
+    /// change's is, with the Section menu's trail line (#912 pm-8).
+    static func saveTheSafetyCopy(of course: Course, sectionNumber: Int, workspaceURL: URL) async throws {
+        let coursesDirectoryURL: URL = workspaceURL.appendingPathComponent("courses")
+        let started: Date = Date()
+        do {
+            let backupURL: URL = try await copyMaker(
+                course, coursesDirectoryURL, .menu(sectionNumber: sectionNumber, inMenu: .section)
+            )
+            ActivityTrail.noteASectionMenuCopy(
+                course: course, section: sectionNumber, inMenu: .section, started: started, saved: .success(backupURL)
+            )
+        } catch {
+            ActivityTrail.noteASectionMenuCopy(
+                course: course, section: sectionNumber, inMenu: .section, started: started, saved: .failure(error)
+            )
+            throw error
+        }
     }
 
     /// The page at a path the door named (inside the working folder, or the

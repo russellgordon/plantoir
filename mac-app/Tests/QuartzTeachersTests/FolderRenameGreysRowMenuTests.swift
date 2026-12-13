@@ -84,6 +84,21 @@ final class FolderRenameGreysRowMenuTests: XCTestCase {
         let body: String = try FolderRenameGreysRowMenuTests.copyAPageItemBody()
         XCTAssertTrue(body.contains("let renaming: Bool = workspace.isRenamingAFolder(course.code)"), body)
         XCTAssertTrue(body.contains(".disabled(renaming)"), body)
+        XCTAssertTrue(body.contains("let renamingTheCourse: Bool = workspace.courseRenameTarget(course.code) != nil"), body)
+    }
+
+    /// While the COURSE is being renamed (#899 pm-5, Russell's words of
+    /// 2026-12-12), the greyed items of the section's menu say the course's
+    /// line, not the folder's. MUST FAIL with the folder's line kept.
+    func testACourseRenameGivesTheMenuTheCoursesLine() throws {
+        XCTAssertEqual(SidebarView.renameMenuReason(renamingTheCourse: true), "Available once the course rename has finished")
+        XCTAssertEqual(SidebarView.renameMenuReason(renamingTheCourse: false), CourseActivity.availableOnceTheFolderIsRenamed)
+        XCTAssertEqual(
+            SidebarView.whyTheStartOfYearGroupWaits(renaming: true, renamingTheCourse: true, deploying: true),
+            CourseActivity.availableOnceTheCourseIsRenamed
+        )
+        let body: String = try FolderRenameGreysRowMenuTests.startOfYearItemsBody()
+        XCTAssertTrue(body.contains("renamingTheCourse: workspace.courseRenameTarget(course.code) != nil"), body)
     }
 
     /// Russell, 2026-12-11 ("Yes"): the line "Available once the folder
@@ -95,7 +110,7 @@ final class FolderRenameGreysRowMenuTests: XCTestCase {
         XCTAssertTrue(
             collapsed.contains(
                 ".accessibilityIdentifier(\"copyAPage-\\(course.code)\") "
-                + "if renaming { Text(CourseActivity.availableOnceTheFolderIsRenamed) }"
+                + "if renaming { Text(SidebarView.renameMenuReason(renamingTheCourse: renamingTheCourse)) }"
             ),
             body
         )
