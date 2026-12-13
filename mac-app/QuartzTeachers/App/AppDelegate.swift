@@ -182,6 +182,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // which writes the line. A quit called off above leaves nothing.
             AppDelegate.closingReason = closing
 
+            // An Account ID typed in Settings and not yet committed is
+            // stored now (#899 eve-a), before anything waits: the quit counts
+            // as leaving the box, so a scheduled deploy's own run, which
+            // reads the store, finds the ID the teacher gave.
+            AppDelegate.storeWhatSettingsStillHolds(AppSettings.shared)
+
             // A copy of a folder's tools still running (#476) is waited
             // for, never cut short: the copy used to hold the main thread,
             // so a quit could not land in the middle of it; off the main
@@ -302,11 +308,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Stores what Settings still holds and has not committed (#899 eve-a).
+    /// Stores what Settings still holds and has not committed (#899 eve-a):
+    /// a Cloudflare Account ID typed or pasted and never committed by Return
+    /// or by leaving the box. A quit going ahead counts as leaving the box,
+    /// so the ID is ONE step and one trail line, exactly as at Return; the
+    /// box stores only at a commit (U4d-7b), and every other choice Settings
+    /// shows is stored the moment it changes. True when a change was stored
+    /// and noted; false when there was nothing left to store.
     @MainActor
     @discardableResult
     static func storeWhatSettingsStillHolds(_ settings: AppSettings) -> Bool {
-        return false
+        return DeployingSettingsView.commitTheTypedAccountID(in: settings)
     }
 
     /// Why the quit under way is happening — set by

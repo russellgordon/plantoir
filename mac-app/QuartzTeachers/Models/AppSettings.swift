@@ -42,7 +42,8 @@ class AppSettings {
     ///
     /// Written into the store only by `commitCloudflareAccountID()`, as one
     /// step (#899 U4d-7b): the field changes this as the teacher types, and
-    /// Return, leaving the box, closing the pane or "Use This ID" commits it.
+    /// Return, leaving the box, closing the pane or the Settings window,
+    /// "Use This ID", or a quit going ahead (#899 eve-a) commits it.
     var cloudflareAccountID: String
 
     /// The Account ID as the store held it at the last commit, or as the
@@ -293,8 +294,9 @@ class AppSettings {
     /// step from the value at the last commit to the value now, or nothing
     /// when it has not changed (#899 U4d-7b, Russell's ruling of 2026-12-12:
     /// "one step on leaving the box or pressing Return"). Called by the
-    /// Deploying pane at Return, at leaving the box, at the pane closing and
-    /// at "Use This ID".
+    /// Deploying pane at Return, at leaving the box, at the pane or the
+    /// Settings window closing and at "Use This ID", and by a quit going
+    /// ahead (#899 eve-a), which counts as leaving the box.
     ///
     /// Returns what this commit changed in the store, from the value at the
     /// last commit to the value now, or nil when it changed nothing (#899
