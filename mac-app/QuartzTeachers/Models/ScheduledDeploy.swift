@@ -1410,6 +1410,7 @@ enum ScheduledDeploy {
         when: Date,
         workspaceURL: URL,
         cloudflareAccountID: String,
+        maker: UndoStepMaker = UndoStepMaker.sheet("scheduleDeploy"),
         runner: LaunchControlRunning = LaunchControl()
     ) -> String? {
         // The BACKSTOP on the act, not on the advice. `problem()` is
@@ -3231,6 +3232,7 @@ enum ScheduledDeploy {
         courseCode: String,
         sectionNumber: Int,
         inWorkingFolder workingFolderURL: URL,
+        maker: UndoStepMaker? = nil,
         runner: LaunchControlRunning = LaunchControl()
     ) -> String? {
         let ours: [Agent] = agents(
