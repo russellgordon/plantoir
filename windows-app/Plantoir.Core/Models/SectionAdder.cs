@@ -1,5 +1,6 @@
 using System.Globalization;
 using Plantoir.Core.Scripting;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
 
@@ -16,7 +17,17 @@ public static class SectionAdder
 
     public sealed class SectionAddException(string message) : Exception(message);
 
-    public static void AddSection(int number, Course course)
+    /// <summary>A test's seam: called once every page and setting of the add is read, before the step is made (the mac's <c>afterThePlanIsRead</c>).</summary>
+    internal static Action? AfterThePlanIsRead;
+
+    /// <summary>The Add Section sheet's Add, on this process's Undo list.</summary>
+    public static void AddSection(int number, Course course) =>
+        AddSection(number, course, Timestamp(DateTimeOffset.Now), null, null);
+
+    /// <param name="created">The moment written into every page the add makes or gives keys (a test pins it).</param>
+    /// <param name="undo">The list, mode and trail: this process's by default, a test's own in a test.</param>
+    /// <param name="door">A test's door over <paramref name="undo"/>; the list's own by default.</param>
+    internal static void AddSection(int number, Course course, string created, UndoForThisProcess? undo, UndoDoor? door)
     {
         var config = course.Configuration;
         if (config.SectionNumbers.Contains(number))
@@ -26,7 +37,6 @@ public static class SectionAdder
             throw new SectionAddException(
                 $"A folder for section {number} of {course.Code} is already on disk. Move it aside first — it may hold work you want to keep.");
 
-        string created = Timestamp(DateTimeOffset.Now);
         Directory.CreateDirectory(sectionDir);
 
         string? siblingDir = LowestExistingSiblingSectionDirectory(course);
@@ -80,6 +90,7 @@ public static class SectionAdder
         }
 
         var (givenKeys, heldBack) = ExtendCourseLevelPagesCounting(course, number, created);
+        AfterThePlanIsRead?.Invoke();
 
         // Only after the folder is safely written does the config learn about
         // it — a mid-way failure never leaves settings pointing at nothing.

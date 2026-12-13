@@ -37,7 +37,7 @@ internal static class WindowsActionsOnTheMacFixture
         "showTodaysClassOnTheFrontPage", "notTodayOnTheFrontPage", "keepClassesDatedLater", "answerTheLinksChecklist",
         "makeRoomForClasses", "duplicateClass", "duplicateAsTheNextClass", "setSchoolYear", "saveCourseSettings",
         "addFolder", "renameFolder", "renameFolderPerSection",
-        "newCourse", "installExampleCourse", "copyAPage",
+        "newCourse", "installExampleCourse", "copyAPage", "addSection",
     ];
 
     /// <summary>The example course's code in the recorded step, and the claim its staged folder is laid under (#899 Win-12).</summary>
@@ -167,6 +167,11 @@ internal static class WindowsActionsOnTheMacFixture
             LayTheCopyCourses(workingFolder);
             return;
         }
+        if (recorded.GetProperty("name").GetString() == "addSection")
+        {
+            LayTheAddSectionCourse(workingFolder, recorded);
+            return;
+        }
         if (recorded.GetProperty("name").GetString() is "renameFolder" or "renameFolderPerSection")
         {
             LayTheRenameCourse(workingFolder);
@@ -213,6 +218,23 @@ internal static class WindowsActionsOnTheMacFixture
         WriteAt(workingFolder, "courses/ICS4U-2025/Concepts/Recursion.md", new UTF8Encoding(false).GetBytes("# Recursion\n![[Loops]]\n![[one.png]]\n"));
         WriteAt(workingFolder, "courses/ICS4U-2025/Concepts/Loops.md", new UTF8Encoding(false).GetBytes("Loops repeat work.\n"));
         WriteAt(workingFolder, "courses/ICS4U-2025/Media/one.png", new UTF8Encoding(false).GetBytes("PICTURE"));
+    }
+
+    /// <summary>
+    /// The mac's <c>recordTheAddSectionActions</c> (#899 Win-16): section 1
+    /// (its landing page and one class page), one course-level page carrying
+    /// section 1's keys, and the settings as the recorded step's before.
+    /// </summary>
+    private static void LayTheAddSectionCourse(string workingFolder, JsonElement recorded)
+    {
+        Directory.CreateDirectory(Path.Combine(workingFolder, "courses", Course));
+        File.WriteAllText(Path.Combine(workingFolder, Workspace.MarkerLauncher), "");
+        WriteAt(workingFolder, "courses/ICS3U/section1/index.md", new UTF8Encoding(false).GetBytes(
+            "---\ntitle: Grade 11 Introduction to Computer Science, Section 1\ncreated: 2026-08-10T14:30:00.000-0400\npublish: true\n---\n# Most Recent Class\n"));
+        WriteAt(workingFolder, "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md", new UTF8Encoding(false).GetBytes(
+            "---\ntitle: Unit 1, Day 1\npublish: true\n---\n## Agenda\n"));
+        foreach (JsonElement file in recorded.GetProperty("files").EnumerateArray())
+            WriteAt(workingFolder, file.GetProperty("path").GetString()!, Bytes(file.GetProperty("before")));
     }
 
     /// <summary>
@@ -417,6 +439,15 @@ internal static class WindowsActionsOnTheMacFixture
             var outcome = CoursePageCopy.Copy(CoursePageCopy.MakePlan(request), request, new CoursePageCopy.Session(_ => "B.zip"),
                 null, workspace.UndoList, workspace.UndoDoorOfATest);
             return $"pages {outcome.PagesCreated.Count}, pictures {outcome.MediaCreated.Count}";
+        }
+        // Add Section is the sheet's Add, section 2 at the mac's recorded
+        // moment, on the workspace's list and door (#899 Win-16).
+        if (stepName == "addSection")
+        {
+            string folder = Path.Combine(workspace.FolderPath, "courses", Course);
+            var course = new Course(Course, folder, CourseConfiguration.Load(Path.Combine(folder, "course_config.json")));
+            SectionAdder.AddSection(2, course, "2026-09-08T07:00:00.000-0400", workspace.UndoList, workspace.UndoDoorOfATest);
+            return "added";
         }
         if (stepName == "startHowITeachPage")
         {
