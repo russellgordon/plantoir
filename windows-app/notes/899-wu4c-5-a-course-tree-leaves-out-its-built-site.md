@@ -38,8 +38,11 @@ Switch off; nothing a teacher sees changes; no word changes.
 `UndoCourseListingTests` (six): the built site not listed nor stored; a built
 site made since does not stop the Undo; a page beside it is still a change;
 the same name deeper is listed; another tree lists it; recovery judges a course
-set aside (Undo stopped before its applied line by a gone process) by the same
-listing and says nothing of a folder found set aside. The Mac's tests 7 and 8
+set aside by the same listing and says nothing of a folder found set aside
+(a step taking in two courses, its Undo stopped by a gone process before the
+second swap: an Undo of ONE tree removes the folder inside the swap, so no
+stop point leaves it aside; the test was reshaped after the red run, commit
+4e9f69c6f). The Mac's tests 7 and 8
 are row 1's LOWs, which Win-1 built.
 
 `UndoOpKindsContractTests.EveryListingCase` now reads `place` (the tree is made
@@ -61,9 +64,18 @@ replay does not check" or "the listing this reader makes differs".
 - The comment that sat above Rename Course's held sentences ("U4c-5 ...") now
   names them.
 
-## Runs
+## Runs (VM B, writer's own; the proof is the clerk's)
 
-(filled below)
+- Tests first b13497830, `UndoCourseListingTests` + `UndoOpKindsContractTests`:
+  5 of 93 red, as meant (tests 1, 2, 6 and contract rows 1 and 4).
+- Fix f840ef81c, my eight classes plus all 88 source-scan classes, two halves
+  (one filter is over the 4,000-character command line): 758 of 758, and 872
+  of 873 (the recovery test, reshaped); then 4e9f69c6f `UndoCourseListingTests`
+  6 of 6. The first half's first try returned `PrlJob_GetResult: Invalid
+  argument` and ran nothing; it was run again.
+- A run with an empty filter (my script's fault) started the whole unit suite
+  for about a minute; it was stopped on the Mac and in the guest before any
+  result.
 
 ## Must-fail rows
 
