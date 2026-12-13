@@ -1,0 +1,381 @@
+import XCTest
+@testable import QuartzTeachers
+
+/// u7-3 of #899: Remove Course… and Remove Section are each ONE step. The
+/// archive is made first, as before; then the folder is taken out as a
+/// `removeTree` held by that archive (u7-2's `heldBy`), with each deploy
+/// set for later that the removal cancels as an `external` op and the
+/// reference shelf's record as its own op, all or none. Undo puts the
+/// folder back from the archive and sets the deploys again while their
+/// moment is ahead; Redo removes it again; the archive stays in Archived
+/// either way.
+///
+/// Every test runs the door LIVE (`JournaledStep.modeOverride`), as U7
+/// will, with the list in a folder of its own, launchd a fake and the
+/// deploys set for later in folders of the test's own.
+@MainActor
+final class UndoRemoveCourseStepTests: XCTestCase {
+
+    // MARK: - Stored properties
+
+    var root: URL = FileManager.default.temporaryDirectory
+
+    var listFolder: URL = FileManager.default.temporaryDirectory
+
+    static let settingsText: String = "{\n    \"course_name\": \"A Course\",\n    \"course_code\": \"ICS3U\",\n"
+        + "    \"section_numbers\": [1, 2],\n    \"num_sections\": 2\n}\n"
+
+    // MARK: - Computed properties
+
+    var coursesURL: URL {
+        return root.appendingPathComponent("courses", isDirectory: true)
+    }
+
+    var courseURL: URL {
+        return coursesURL.appendingPathComponent("ICS3U", isDirectory: true)
+    }
+
+    var backupsURL: URL {
+        return coursesURL.appendingPathComponent("_backups/ICS3U", isDirectory: true)
+    }
+
+    // MARK: - Setting up
+
+    override func setUp() async throws {
+        root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("undo-remove-course-\(UUID().uuidString)", isDirectory: true)
+        listFolder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("undo-remove-course-list-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: coursesURL, withIntermediateDirectories: true)
+        UndoJournalLocation.folderOverride = listFolder
+        JournaledStep.modeOverride = .live
+        BuildOutputLocation.buildsRootOverride = root.appendingPathComponent("builds")
+        ScheduledDeploy.launchAgentsDirectoryOverride = root.appendingPathComponent("LaunchAgents")
+        ScheduledDeploy.scheduledScriptsDirectoryOverride = root.appendingPathComponent("scheduled")
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("LaunchAgents"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("scheduled"), withIntermediateDirectories: true)
+    }
+
+    override func tearDown() async throws {
+        UndoKillPoints.hook = nil
+        CourseActivity.reset()
+        UndoJournalLocation.folderOverride = nil
+        JournaledStep.modeOverride = nil
+        BuildOutputLocation.buildsRootOverride = nil
+        ScheduledDeploy.launchAgentsDirectoryOverride = nil
+        ScheduledDeploy.scheduledScriptsDirectoryOverride = nil
+        try? FileManager.default.removeItem(at: listFolder)
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    // MARK: - The fixture
+
+    func journal() -> UndoJournal {
+        return UndoJournal(folderURL: listFolder)
+    }
+
+    func places(now: Date = Date()) -> UndoAppPlaces {
+        return UndoAppPlaces(schedules: UndoScheduledDeploys(runner: FakeLaunchControl(), now: { now }))
+    }
+
+    /// ICS3U with two sections, a page in each, and the teacher's settings.
+    func makeCourse() throws -> Course {
+        for section in [1, 2] {
+            let folder: URL = courseURL.appendingPathComponent("section\(section)/All Classes")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data("---\ntitle: Unit 1, Day \(section)\n---\nBody \(section).\n".utf8)
+                .write(to: folder.appendingPathComponent("Unit 1, Day \(section).md"))
+        }
+        let configURL: URL = courseURL.appendingPathComponent("course_config.json")
+        try Data(UndoRemoveCourseStepTests.settingsText.utf8).write(to: configURL)
+        return Course(code: "ICS3U", directoryURL: courseURL, configuration: try CourseConfiguration(contentsOf: configURL))
+    }
+
+    /// The shelf holding one made group with ICS3U placed in it.
+    func shelveTheCourse() throws {
+        let arrangement: ReferenceShelf.Arrangement = ReferenceShelf.Arrangement(
+            groups: [ReferenceShelf.MadeGroup(id: "g-0000abcd", name: "Last year")],
+            placements: ["ICS3U": "g-0000abcd"]
+        )
+        let fileURL: URL = ReferenceShelfStore.fileURL(inCoursesDirectory: coursesURL)
+        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try ReferenceShelf.encoded(arrangement).write(to: fileURL)
+    }
+
+    func placementOfTheCourse() -> String? {
+        return ReferenceShelfStore.read(inCoursesDirectory: coursesURL).arrangement.placements["ICS3U"]
+    }
+
+    /// A deploy set for later for `section`, at `moment`: its label.
+    func scheduleADeploy(section: Int, at moment: Date) throws -> String {
+        let label: String = ScheduledDeploy.agentLabel(courseCode: "ICS3U", sectionNumber: section, workingFolder: root)
+        let plist: [String: Any] = [
+            "Label": label,
+            "WorkingDirectory": root.path,
+            "ProgramArguments": [
+                "/Applications/Plantoir.app/Contents/MacOS/Plantoir",
+                ScheduledDeploy.runFlag,
+                ScheduledDeploy.scriptURL(label: label).path,
+                ScheduledDeploy.sectionFlag,
+                root.path,
+                "ICS3U",
+                "\(section)",
+            ],
+            "EnvironmentVariables": [ScheduledDeploy.scheduledForKey: ISO8601DateFormatter().string(from: moment)],
+        ]
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+            .write(to: ScheduledDeploy.plistURL(label: label))
+        try "#!/bin/bash\necho deploy\n".write(to: ScheduledDeploy.scriptURL(label: label), atomically: true, encoding: .utf8)
+        return label
+    }
+
+    func isScheduled(_ label: String) -> Bool {
+        return FileManager.default.fileExists(atPath: ScheduledDeploy.plistURL(label: label).path)
+    }
+
+    /// Every file of the course, by its path inside the course, with its bytes.
+    func snapshotOfTheCourse() -> [String: Data] {
+        var files: [String: Data] = [:]
+        let base: String = courseURL.path + "/"
+        guard let walker = FileManager.default.enumerator(at: courseURL, includingPropertiesForKeys: nil) else {
+            return files
+        }
+        for case let url as URL in walker {
+            if url.lastPathComponent == ".DS_Store" {
+                continue
+            }
+            if let data = try? Data(contentsOf: url), !url.hasDirectoryPath {
+                files[String(url.path.dropFirst(base.count))] = data
+            }
+        }
+        return files
+    }
+
+    func archives() -> [String] {
+        var names: [String] = []
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: backupsURL.path)) ?? [] where name.hasSuffix(".zip") {
+            names.append(name)
+        }
+        return names
+    }
+
+    func steps() throws -> [UndoStepRecord] {
+        var records: [UndoStepRecord] = []
+        for (_, record) in try journal().read().records {
+            records.append(record)
+        }
+        return records
+    }
+
+    func kinds(of record: UndoStepRecord) -> [String] {
+        var kinds: [String] = []
+        for op in record.step.ops {
+            kinds.append(op.kind)
+        }
+        return kinds
+    }
+
+    func removeCourse(_ course: Course) async -> ScheduledDeployCleanup.RemovalResult {
+        return await ScheduledDeployCleanup.removeCourse(course, coursesDirectoryURL: coursesURL, runner: FakeLaunchControl())
+    }
+
+    func removeSection(_ section: Int, of course: Course) async -> ScheduledDeployCleanup.RemovalResult {
+        return await ScheduledDeployCleanup.removeSection(section, from: course, coursesDirectoryURL: coursesURL, runner: FakeLaunchControl())
+    }
+
+    func undo(now: Date = Date()) -> UndoOutcome {
+        let workingRoot: URL = root
+        return journal().undoNewest(resolveRoot: { _ in workingRoot }, places: places(now: now))
+    }
+
+    func redo() -> UndoOutcome {
+        let workingRoot: URL = root
+        return journal().redoNewest(resolveRoot: { _ in workingRoot }, places: places())
+    }
+
+    // MARK: - Tests: Remove Course
+
+    /// (1) ONE step: the folder a `removeTree` held by the new archive, the
+    /// shelf's record its `editJSON`, and the deploy set for later an
+    /// `external` op to nothing.
+    func testRemoveCourseIsOneStepHeldByItsArchive() async throws {
+        let course: Course = try makeCourse()
+        try shelveTheCourse()
+        let label: String = try scheduleADeploy(section: 1, at: Date().addingTimeInterval(7 * 86_400))
+        let result: ScheduledDeployCleanup.RemovalResult = await removeCourse(course)
+        XCTAssertTrue(result.didRemove, result.problem ?? "")
+        XCTAssertEqual(result.stoppedSections, [1])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.path))
+        XCTAssertFalse(isScheduled(label))
+        XCTAssertNil(placementOfTheCourse())
+        let made: [String] = archives()
+        XCTAssertEqual(made.count, 1, "the archive is made, as before")
+
+        let records: [UndoStepRecord] = try steps()
+        XCTAssertEqual(records.count, 1, "one step for the whole removal")
+        let record: UndoStepRecord = try XCTUnwrap(records.first)
+        XCTAssertEqual(record.phase, .done)
+        XCTAssertEqual(record.step.action?.key, "removeCourse")
+        XCTAssertEqual(record.step.course, "ICS3U")
+        XCTAssertEqual(kinds(of: record).first, "removeTree")
+        let removal: UndoOp = record.step.ops[0]
+        XCTAssertEqual(removal.path, "courses/ICS3U")
+        XCTAssertEqual(removal.heldBy?.zip, "courses/_backups/ICS3U/" + (made.first ?? ""))
+        XCTAssertEqual(removal.heldBy?.inZip, "ICS3U")
+        var shelfOps: Int = 0
+        var externalTargets: [String] = []
+        for op in record.step.ops {
+            if op.path == "courses/.internal/reference-shelf.json" {
+                shelfOps += 1
+            }
+            if op.knownKind == .external {
+                externalTargets.append(op.target ?? "")
+                XCTAssertNil(op.valueAfter)
+            }
+        }
+        XCTAssertGreaterThan(shelfOps, 0, "the shelf's record is in the step")
+        XCTAssertEqual(externalTargets, [UndoScheduledDeploys.target(label: label)])
+    }
+
+    /// (2) Undo brings the course back byte for byte from the archive, the
+    /// shelf's placement and the deploy set for later with it; the archive
+    /// stays in Archived.
+    func testUndoBringsTheCourseBackAndTheDeploy() async throws {
+        let course: Course = try makeCourse()
+        try shelveTheCourse()
+        let label: String = try scheduleADeploy(section: 1, at: Date().addingTimeInterval(7 * 86_400))
+        let before: [String: Data] = snapshotOfTheCourse()
+        let result: ScheduledDeployCleanup.RemovalResult = await removeCourse(course)
+        XCTAssertTrue(result.didRemove, result.problem ?? "")
+        XCTAssertEqual(undo(), .undone(seq: 1))
+        XCTAssertEqual(snapshotOfTheCourse(), before, "the course is back byte for byte")
+        XCTAssertTrue(isScheduled(label), "the deploy set for later is set again")
+        XCTAssertEqual(placementOfTheCourse(), "g-0000abcd")
+        XCTAssertEqual(archives().count, 1, "the archive stays in Archived")
+    }
+
+    /// (3) Redo removes it again; the archive still stays.
+    func testRedoRemovesTheCourseAgain() async throws {
+        let course: Course = try makeCourse()
+        let label: String = try scheduleADeploy(section: 2, at: Date().addingTimeInterval(7 * 86_400))
+        let result: ScheduledDeployCleanup.RemovalResult = await removeCourse(course)
+        XCTAssertTrue(result.didRemove, result.problem ?? "")
+        XCTAssertEqual(undo(), .undone(seq: 1))
+        XCTAssertEqual(redo(), .redone(seq: 1))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.path))
+        XCTAssertFalse(isScheduled(label))
+        XCTAssertEqual(archives().count, 1)
+    }
+
+    // MARK: - Tests: Remove Section
+
+    /// (4) Remove Section: ONE step, the section's folder held by its
+    /// archive, the settings' section list an `editJSON`, the section's
+    /// deploy an `external` op; Undo puts all three back, Redo removes
+    /// them again, the archive stays.
+    func testRemoveSectionIsOneStepAndUndoesAndRedoes() async throws {
+        let course: Course = try makeCourse()
+        let label: String = try scheduleADeploy(section: 2, at: Date().addingTimeInterval(7 * 86_400))
+        let before: [String: Data] = snapshotOfTheCourse()
+        let result: ScheduledDeployCleanup.RemovalResult = await removeSection(2, of: course)
+        XCTAssertTrue(result.didRemove, result.problem ?? "")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent("section2").path))
+        XCTAssertFalse(isScheduled(label))
+
+        let records: [UndoStepRecord] = try steps()
+        XCTAssertEqual(records.count, 1, "one step for the whole removal")
+        let record: UndoStepRecord = try XCTUnwrap(records.first)
+        XCTAssertEqual(record.step.action?.key, "removeSection")
+        XCTAssertEqual(record.step.section, 2)
+        let removal: UndoOp = try XCTUnwrap(record.step.ops.first)
+        XCTAssertEqual(removal.kind, "removeTree")
+        XCTAssertEqual(removal.path, "courses/ICS3U/section2")
+        XCTAssertEqual(removal.heldBy?.inZip, "section2")
+        XCTAssertTrue(kinds(of: record).contains("editJSON"), "the section list is in the step")
+        XCTAssertTrue(kinds(of: record).contains("external"), "the deploy is in the step")
+        let archive: String = try XCTUnwrap(archives().first)
+        XCTAssertTrue(archive.hasPrefix("ICS3U-section2_"))
+
+        XCTAssertEqual(undo(), .undone(seq: 1))
+        XCTAssertEqual(snapshotOfTheCourse(), before, "the section and the settings are back byte for byte")
+        XCTAssertTrue(isScheduled(label))
+        XCTAssertEqual(redo(), .redone(seq: 1))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent("section2").path))
+        XCTAssertFalse(isScheduled(label))
+        XCTAssertEqual(archives().count, 1)
+    }
+
+    // MARK: - Tests: a moment gone by, a kill, the archive in the Trash
+
+    /// (5) A deploy whose moment has passed by the Undo is left apart and
+    /// reported; the course still comes back.
+    func testADeployWhoseMomentPassedIsLeftApart() async throws {
+        let course: Course = try makeCourse()
+        let label: String = try scheduleADeploy(section: 1, at: Date().addingTimeInterval(3_600))
+        let result: ScheduledDeployCleanup.RemovalResult = await removeCourse(course)
+        XCTAssertTrue(result.didRemove, result.problem ?? "")
+        let later: Date = Date().addingTimeInterval(2 * 3_600)
+        XCTAssertEqual(undo(now: later), .undone(seq: 1, leftApart: [UndoScheduledDeploys.target(label: label)]))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.path))
+        XCTAssertFalse(isScheduled(label))
+    }
+
+    /// (6) Stopped after the zip and before the delete: nothing removed,
+    /// the archive stays, and recovery writes no step.
+    func testStoppedAfterTheZipRemovesNothing() async throws {
+        let course: Course = try makeCourse()
+        let before: [String: Data] = snapshotOfTheCourse()
+        do {
+            try await CourseArchiver.archiveAndRemoveCourse(course, coursesDirectoryURL: coursesURL) {
+                throw CocoaError(.userCancelled)
+            }
+            XCTFail("the removal went ahead")
+        } catch {
+        }
+        XCTAssertEqual(snapshotOfTheCourse(), before, "nothing removed")
+        XCTAssertEqual(archives().count, 1, "the archive stays")
+        let workingRoot: URL = root
+        try journal().withLock { writer in
+            _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in workingRoot })
+        }
+        XCTAssertEqual(try steps().count, 0, "no step")
+    }
+
+    /// (7) Killed part way through the step: recovery puts it all back or
+    /// all forward, the deploy with the folder.
+    func testKilledMidStepRecoveryIsAllOrNone() async throws {
+        let course: Course = try makeCourse()
+        let label: String = try scheduleADeploy(section: 1, at: Date().addingTimeInterval(7 * 86_400))
+        UndoKillPoints.hook = { point in point == .beforeApplied }
+        let result: ScheduledDeployCleanup.RemovalResult = await removeCourse(course)
+        UndoKillPoints.hook = nil
+        XCTAssertFalse(result.didRemove)
+        let workingRoot: URL = root
+        let recoveryPlaces: UndoAppPlaces = places()
+        try journal().withLock { writer in
+            _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in workingRoot }, places: recoveryPlaces)
+        }
+        let courseIsThere: Bool = FileManager.default.fileExists(atPath: courseURL.path)
+        XCTAssertEqual(courseIsThere, isScheduled(label), "the deploy goes with the folder, all or none")
+        XCTAssertEqual(archives().count, 1, "the archive stays either way")
+    }
+
+    /// (8) The archive moved to the Trash by Delete Archive: Undo Remove
+    /// Course is greyed, nothing written; with the archive back (Undo
+    /// Delete Archive) it is offered again.
+    func testUndoIsGreyedWhileTheArchiveIsInTheTrash() async throws {
+        let course: Course = try makeCourse()
+        let result: ScheduledDeployCleanup.RemovalResult = await removeCourse(course)
+        XCTAssertTrue(result.didRemove, result.problem ?? "")
+        let archive: URL = backupsURL.appendingPathComponent(try XCTUnwrap(archives().first))
+        let trash: URL = root.appendingPathComponent("Trash", isDirectory: true)
+        try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+        let inTheTrash: URL = trash.appendingPathComponent(archive.lastPathComponent)
+        try FileManager.default.moveItem(at: archive, to: inTheTrash)
+        XCTAssertEqual(undo(), .notAvailable)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.path), "nothing written")
+        try FileManager.default.moveItem(at: inTheTrash, to: archive)
+        XCTAssertEqual(undo(), .undone(seq: 1))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.path))
+    }
+}
