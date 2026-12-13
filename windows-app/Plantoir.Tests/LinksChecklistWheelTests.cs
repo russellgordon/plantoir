@@ -37,23 +37,26 @@ public sealed class LinksChecklistWheelTests
         Assert.Contains("SavingACopyAutomationId = \"linksChecklistSavingACopy\"", code, StringComparison.Ordinal);
     }
 
-    /// <summary>The words are written once, in <c>LinksChecklistWording.cs</c>; no other Windows file spells them.</summary>
+    /// <summary>
+    /// The words are written in <c>LinksChecklistWording.cs</c> and spelled by no view: the
+    /// drawing reads the member. (The same words are also <c>CourseActivity.SavingACopySidebarRow</c>,
+    /// another contract key's own member, which is not a view.)
+    /// </summary>
     [Fact]
-    public void TheWheelsWordsAreWrittenOnlyInTheWordingFile()
+    public void TheWheelsWordsAreWrittenInTheWordingFileAndInNoView()
     {
         string quoted = "\"" + WheelWords + "\"";
         string root = Path.Combine(ContractLoader.RepositoryRoot, "windows-app");
+        Assert.Contains("public const string Wheel = @" + quoted + ";",
+            File.ReadAllText(Path.Combine(root, "Plantoir.Core", "Assist", "LinksChecklistWording.cs")), StringComparison.Ordinal);
         var spelledIn = new List<string>();
-        foreach (string project in new[] { "Plantoir", "Plantoir.Core" })
+        foreach (string file in Directory.EnumerateFiles(Path.Combine(root, "Plantoir"), "*.cs", SearchOption.AllDirectories))
         {
-            foreach (string file in Directory.EnumerateFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories))
-            {
-                string relative = Path.GetRelativePath(root, file).Replace('\\', '/');
-                if (relative.Contains("/bin/", StringComparison.Ordinal) || relative.Contains("/obj/", StringComparison.Ordinal)) continue;
-                if (File.ReadAllText(file).Contains(quoted, StringComparison.Ordinal)) spelledIn.Add(relative);
-            }
+            string relative = Path.GetRelativePath(root, file).Replace('\\', '/');
+            if (relative.Contains("/bin/", StringComparison.Ordinal) || relative.Contains("/obj/", StringComparison.Ordinal)) continue;
+            if (UndoWriterScanTests.WithoutComments(File.ReadAllText(file), relative).Contains(quoted, StringComparison.Ordinal)) spelledIn.Add(relative);
         }
-        Assert.Equal(new[] { "Plantoir.Core/Assist/LinksChecklistWording.cs" }, spelledIn);
+        Assert.Empty(spelledIn);
     }
 
     /// <summary>
