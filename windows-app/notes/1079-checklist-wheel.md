@@ -49,3 +49,8 @@ The checklist's copy on Windows is the Section menu's (`MenuBackup`), matching t
 
 - Publish pressed while another window shows a dialog: WinUI allows one ContentDialog per window, so nothing new; the press keeps no deferral, so the Rename sheet's crash cannot happen here.
 - The window closed (title bar) while the copy is saved: the sheet is hidden with the window; the press still finishes and publishes, and its sentence has nowhere to show. A teacher reaches it by closing Plantoir's window in the second or so the copy takes; nothing is lost, only the sentence is not seen.
+
+## Fix round (2026-12-12 night, the PC suite on integration-13)
+
+- `SmallBackupSentenceTests.TheTrailKeepsTheRealName`: the pin followed the code. The trail still keeps the real name: the Section menu's copy line is now `MenuBackedUpLine(menu, course.Configuration.ClassNoun, Path.GetFileName(made), …)` (the menu is a parameter since the checklist's Publish names the Section menu), so the site's marker is that call; it occurs once, and its line and the two after give no `NameAsShown(`.
+- `SectionRestoreTests.OneConversationSavesOneCopyHoweverManyChangesItMakes`: not this branch. The refusal is `UndoRestoreSetAside.TheListIsBusy` (the Undo list held by another change), on a path (`PlanPublish`/`Apply`, then `AssistSectionRestore.Restore`) this branch does not touch; the class passed on the branch (VM A, 6bc7610f8, 82 of 82 with the branch's own classes) and on `origin/dev` (VM B, 731944ff4, 21 of 21). Read as the PC's known Undo-list flake (#1077's family); nothing changed.
