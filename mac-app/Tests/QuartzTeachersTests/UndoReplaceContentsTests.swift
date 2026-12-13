@@ -19,6 +19,12 @@ final class UndoReplaceContentsTests: XCTestCase {
 
     var listFolder: URL = FileManager.default.temporaryDirectory
 
+    /// The backup the step's after side names (a small one in the pictures
+    /// test).
+    var backupRelative: String = UndoReplaceContentsTests.wholeBackupRelative
+
+    static let wholeBackupRelative: String = "courses/_backups/TST1O/TST1O_backup_2026-11-01_090000_assistant-section1.zip"
+
     var root: URL = FileManager.default.temporaryDirectory
 
     var previousTrail: ProblemReportStore = ActivityTrail.store
@@ -58,8 +64,27 @@ final class UndoReplaceContentsTests: XCTestCase {
         return "courses/_backups/TST1O/TST1O_archive_2026-12-13_090000.zip"
     }
 
-    var backupRelative: String {
-        return "courses/_backups/TST1O/TST1O_backup_2026-11-01_090000_assistant-section1.zip"
+    /// The page of the step's second op, outside the course.
+    static let otherPagePath: String = "courses/OTHER/page.md"
+
+    static let otherPageBefore: String = "# Page\n\nBefore.\n"
+
+    static let otherPageAfter: String = "# Page\n\nAfter.\n"
+
+    /// A picture the small backup's store holds.
+    static let picturePath: String = "Media/diagram.png"
+
+    static let pictureText: String = "BACKUP diagram bytes\n"
+
+    var otherPage: URL {
+        return root.appendingPathComponent(UndoReplaceContentsTests.otherPagePath)
+    }
+
+    func otherPageText() -> String? {
+        guard let data = try? Data(contentsOf: otherPage) else {
+            return nil
+        }
+        return String(decoding: data, as: UTF8.self)
     }
 
     // MARK: - Setting up
@@ -80,6 +105,7 @@ final class UndoReplaceContentsTests: XCTestCase {
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
         JournaledStep.modeOverride = nil
+        UndoKillPoints.fileInUseAtSwap = nil
         ActivityTrail.store = previousTrail
         try? FileManager.default.removeItem(at: listFolder)
         try? FileManager.default.removeItem(at: root)
@@ -160,7 +186,16 @@ final class UndoReplaceContentsTests: XCTestCase {
     /// leftOut zip), the backup holds `contentsAfter`; the step is begun,
     /// the contents replaced by the op's own forward move, and applied.
     @discardableResult
-    func makeTheStep(withLeftOut: Bool = false, archiveListsDifferently: Bool = false) throws -> (seq: Int, op: UndoOp) {
+    func makeTheStep(
+        withLeftOut: Bool = false,
+        archiveListsDifferently: Bool = false,
+        withAnotherPage: Bool = false,
+        smallBackup: Bool = false
+    ) throws -> (seq: Int, op: UndoOp) {
+        backupRelative = UndoReplaceContentsTests.wholeBackupRelative
+        if withAnotherPage {
+            try write([UndoReplaceContentsTests.otherPagePath: UndoReplaceContentsTests.otherPageBefore], into: root)
+        }
         var before: [String: String] = UndoReplaceContentsTests.contentsBefore
         try write(before, into: place)
         // The safety archive: the course without what archives leave out.
@@ -185,7 +220,23 @@ final class UndoReplaceContentsTests: XCTestCase {
         // The backup.
         let backupSource: URL = root.appendingPathComponent("backup-source/TST1O", isDirectory: true)
         try write(UndoReplaceContentsTests.contentsAfter, into: backupSource)
-        try zip(backupSource, to: root.appendingPathComponent(backupRelative))
+        if smallBackup {
+            // A small backup (#912): its pictures are in the shared store,
+            // not in the zip.
+            try write([UndoReplaceContentsTests.picturePath: UndoReplaceContentsTests.pictureText], into: backupSource)
+            let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: coursesFolder)
+            let written: SharedMediaStore.Written = try store.writeSmallBackup(
+                courseFolderURL: backupSource, courseCode: "TST1O",
+                zipName: "TST1O_backup_2026-11-01_090000_shared-media.zip",
+                rules: CourseArchiver.archiveRules(forFolderAt: backupSource)
+            )
+            let rootPrefix: String = root.standardizedFileURL.resolvingSymlinksInPath().path + "/"
+            let zipPath: String = written.zipURL.standardizedFileURL.resolvingSymlinksInPath().path
+            XCTAssertTrue(zipPath.hasPrefix(rootPrefix), "the small backup is in the working folder")
+            backupRelative = String(zipPath.dropFirst(rootPrefix.count))
+        } else {
+            try zip(backupSource, to: root.appendingPathComponent(backupRelative))
+        }
         let listingAfter: UndoTreeListing = try XCTUnwrap(UndoReplaceContents.listing(ofCourseAt: backupSource))
 
         let beforeSide: UndoContentsSide = UndoContentsSide(
@@ -199,14 +250,29 @@ final class UndoReplaceContentsTests: XCTestCase {
         let op: UndoOp = UndoOp.replaceContents(
             path: UndoReplaceContentsTests.placePath, before: beforeSide, after: afterSide, leftOut: leftOut, addOns: nil
         )
-        let draft: UndoOpsDraft = UndoContractKinds.draft(
-            ops: [op], blobs: [listingBefore.data, listingAfter.data], root: root, action: "restoreBackup"
-        )
+        var ops: [UndoOp] = [op]
+        var blobs: [Data] = [listingBefore.data, listingAfter.data]
+        if withAnotherPage {
+            // A second op beside it, elsewhere in the working folder, as
+            // u7-5b's step will hold (the review of u7-5a, HIGH).
+            let pageBefore: Data = Data(UndoReplaceContentsTests.otherPageBefore.utf8)
+            let pageAfter: Data = Data(UndoReplaceContentsTests.otherPageAfter.utf8)
+            ops.append(UndoOp.writeFile(
+                path: UndoReplaceContentsTests.otherPagePath,
+                beforeSha: UndoHash.sha256(of: pageBefore), afterSha: UndoHash.sha256(of: pageAfter)
+            ))
+            blobs.append(pageBefore)
+            blobs.append(pageAfter)
+        }
+        let draft: UndoOpsDraft = UndoContractKinds.draft(ops: ops, blobs: blobs, root: root, action: "restoreBackup")
         let seq: Int = try JournaledWrite.beginOps(draft, in: journal(), mode: .live)
         let stepID: String = "\(try journal().computerID())-\(seq)"
         try UndoReplaceContents.perform(op, direction: .forward, root: root, journalStep: stepID)
+        if withAnotherPage {
+            try write([UndoReplaceContentsTests.otherPagePath: UndoReplaceContentsTests.otherPageAfter], into: root)
+        }
         JournaledWrite.finish(seq: seq, with: .applied, phase: nil, reason: nil, in: journal(), mode: .live)
-        XCTAssertEqual(contentsOfThePlace().keys.sorted(), expected(UndoReplaceContentsTests.contentsAfter, withLeftOut: false).keys.sorted(),
+        XCTAssertEqual(contentsOfThePlace().keys.sorted(), expected(contentsAfterFor(smallBackup: smallBackup), withLeftOut: false).keys.sorted(),
                        "the step's own forward move put the backup in")
         return (seq: seq, op: op)
     }
@@ -379,6 +445,90 @@ final class UndoReplaceContentsTests: XCTestCase {
             }
             k += 1
         }
+    }
+
+    // MARK: - Tests: a step with another op beside it (the review of u7-5a, HIGH)
+
+    /// An Undo of a step that holds the `replaceContents` and one page
+    /// elsewhere, killed before anything moved, between the course and the
+    /// page, and after both: recovery leaves the course and the page both
+    /// as they were or both as the step left them, and the list says which.
+    func testATwoOpStepKilledAtEachPointIsAllOrNone() async throws {
+        let points: [String] = ["before the course", "between the course and the page", "after the page"]
+        for point in points {
+            try await setUpAgain()
+            let made: (seq: Int, op: UndoOp) = try makeTheStep(withAnotherPage: true)
+            let dying: UndoJournal = UndoJournal(
+                folderURL: listFolder, process: UndoReplaceContentsTests.goneProcess, processIsAlive: { _ in false }
+            )
+            try dying.withLock { writer in
+                try writer.append(UndoEventLine(seq: made.seq, event: .undoing, process: UndoReplaceContentsTests.goneProcess))
+                try writer.sync()
+            }
+            if point != "before the course" {
+                let stepID: String = "\(try journal().computerID())-\(made.seq)"
+                try UndoReplaceContents.perform(made.op, direction: .backward, root: root, journalStep: stepID)
+            }
+            if point == "after the page" {
+                try write([UndoReplaceContentsTests.otherPagePath: UndoReplaceContentsTests.otherPageBefore], into: root)
+            }
+            try journal().withLock { writer in
+                _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in self.root })
+            }
+            if point == "after the page" {
+                XCTAssertEqual(contentsOfThePlace(), UndoReplaceContentsTests.contentsBefore, point)
+                XCTAssertEqual(otherPageText(), UndoReplaceContentsTests.otherPageBefore, point)
+                XCTAssertEqual(word(journal().redoNewest(resolveRoot: resolve())), "redone", "judged undone: \(point)")
+                XCTAssertEqual(contentsOfThePlace(), UndoReplaceContentsTests.contentsAfter, point)
+                XCTAssertEqual(otherPageText(), UndoReplaceContentsTests.otherPageAfter, point)
+            } else {
+                XCTAssertEqual(contentsOfThePlace(), UndoReplaceContentsTests.contentsAfter, "whole as the step left it: \(point)")
+                XCTAssertEqual(otherPageText(), UndoReplaceContentsTests.otherPageAfter, point)
+                XCTAssertEqual(word(journal().undoNewest(resolveRoot: resolve())), "undone", "judged not undone: \(point)")
+                XCTAssertEqual(contentsOfThePlace(), UndoReplaceContentsTests.contentsBefore, point)
+                XCTAssertEqual(otherPageText(), UndoReplaceContentsTests.otherPageBefore, point)
+            }
+        }
+    }
+
+    /// The page refused at the swap after the course's contents went in:
+    /// the course is put back by the same restore the other way, so nothing
+    /// is left half done, and the list is closed failed only then.
+    func testTheOtherPartRefusedAtTheSwapLeavesNothingHalfDone() throws {
+        try makeTheStep(withAnotherPage: true)
+        UndoKillPoints.fileInUseAtSwap = { (index: Int) -> Bool in
+            return index == 0
+        }
+        let refused: String = word(journal().undoNewest(resolveRoot: resolve()))
+        UndoKillPoints.fileInUseAtSwap = nil
+        XCTAssertNotEqual(refused, "undone")
+        XCTAssertEqual(contentsOfThePlace(), UndoReplaceContentsTests.contentsAfter, "the course put back as the step left it")
+        XCTAssertEqual(otherPageText(), UndoReplaceContentsTests.otherPageAfter)
+        XCTAssertFalse(RestoreSettle.unsettledRecordExists(forCourse: "TST1O", coursesDirectoryURL: coursesFolder), "no restore left unsettled")
+        XCTAssertEqual(word(journal().undoNewest(resolveRoot: resolve())), "undone", "the step is still offered")
+        XCTAssertEqual(contentsOfThePlace(), UndoReplaceContentsTests.contentsBefore)
+        XCTAssertEqual(otherPageText(), UndoReplaceContentsTests.otherPageBefore)
+    }
+
+    // MARK: - Tests: a small backup (the review of u7-5a, MEDIUM)
+
+    /// A restore from a small backup (its pictures in the shared store):
+    /// Undo, then Redo, and the pictures are in the course again.
+    func testRedoOfASmallBackupPutsItsPicturesBack() throws {
+        try makeTheStep(smallBackup: true)
+        XCTAssertEqual(contentsOfThePlace(), contentsAfterFor(smallBackup: true), "the step's own move put the pictures in")
+        XCTAssertEqual(word(journal().undoNewest(resolveRoot: resolve())), "undone")
+        XCTAssertEqual(contentsOfThePlace(), UndoReplaceContentsTests.contentsBefore)
+        XCTAssertEqual(word(journal().redoNewest(resolveRoot: resolve())), "redone")
+        XCTAssertEqual(contentsOfThePlace(), contentsAfterFor(smallBackup: true), "the pictures are back")
+    }
+
+    func contentsAfterFor(smallBackup: Bool) -> [String: String] {
+        var result: [String: String] = UndoReplaceContentsTests.contentsAfter
+        if smallBackup {
+            result[UndoReplaceContentsTests.picturePath] = UndoReplaceContentsTests.pictureText
+        }
+        return result
     }
 
     // MARK: - Tests: pruning
