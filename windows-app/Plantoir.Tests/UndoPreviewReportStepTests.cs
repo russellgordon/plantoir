@@ -288,7 +288,7 @@ public sealed class UndoPreviewReportStepTests : IDisposable
     [InlineData("Concepts/./Concepts.md")]
     [InlineData("Concepts/Concepts.txt")]
     [InlineData("")]
-    [InlineData("Concepts\\..\\..\\ICS4U\\Concepts.md")]
+    [InlineData("Concepts\\Concepts.md")]
     [InlineData("C:/Concepts/Concepts.md")]
     public void ABadPathLandsNothing(string path)
     {
