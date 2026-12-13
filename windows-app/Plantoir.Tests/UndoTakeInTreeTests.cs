@@ -117,6 +117,21 @@ public sealed class UndoTakeInTreeTests : IDisposable
         return steps;
     }
 
+    /// <summary>Every begin line on the list, applied or not.</summary>
+    private int BeginLines()
+    {
+        int count = 0;
+        if (!Directory.Exists(ListFolder)) return count;
+        foreach (string segment in Directory.EnumerateFiles(ListFolder, "journal-*.jsonl"))
+        {
+            foreach (string line in File.ReadAllLines(segment))
+            {
+                if (JsonNode.Parse(line) is JsonObject read && (string?)read["event"] == "begin") count++;
+            }
+        }
+        return count;
+    }
+
     private UndoSwapTarget TakeInTarget(string listingSha) =>
         new(Place, PlacePath, null, null) { Change = new UndoSwapChange.TakeInTree(Staged, listingSha) };
 
@@ -257,6 +272,7 @@ public sealed class UndoTakeInTreeTests : IDisposable
         Assert.False(Directory.Exists(Place), "the place was taken");
         SameFiles(stagedNow, FilesInside(Staged));
         Assert.Empty(AppliedSteps());
+        Assert.Equal(0, BeginLines());
     }
 
     /// <summary>
@@ -299,6 +315,32 @@ public sealed class UndoTakeInTreeTests : IDisposable
         Assert.Equal(UndoRefusalKind.ChangedSince, refused.Refusal.Kind);
         Assert.False(Directory.Exists(Place));
         Assert.True(File.Exists(Path.Combine(Staged, "extra.md")));
+    }
+
+    /// <summary>
+    /// 4c. Something put at the place in the instant between the re-check and
+    /// the rename: the one rename never replaces it. Refused, what is at the
+    /// place is as it was and the staged folder stays where it is.
+    /// </summary>
+    [Fact]
+    public void APlaceTakenJustBeforeTheRenameIsNeverReplaced()
+    {
+        Dictionary<string, byte[]> files = BuildTheStagedFolder();
+        string listingSha = UndoTreeReading.Read(Staged).ListingSha!;
+        var seams = new UndoSeams
+        {
+            EachRename = (from, onto) =>
+            {
+                if (string.Equals(onto, Place, StringComparison.OrdinalIgnoreCase) && !File.Exists(Place)) File.WriteAllText(Place, "theirs\n");
+            },
+        };
+
+        UndoSwapResult result = UndoSwap.Swap([TakeInTarget(listingSha)], "1-apply", Folder, seams);
+
+        Assert.IsType<UndoSwapResult.Refused>(result);
+        Assert.True(File.Exists(Place), "what was put at the place was replaced");
+        Assert.Equal("theirs\n", File.ReadAllText(Place));
+        SameFiles(files, FilesInside(Staged));
     }
 
     /// <summary>
