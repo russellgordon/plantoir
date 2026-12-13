@@ -75,7 +75,7 @@ enum CourseArchiver {
     ) {
         // A zip a step on the Undo list names (#899 u7-2, `heldBy`) holds
         // that step's folder: never pruned while the step is on the list.
-        _ = UndoHeldByZip.zipsNamedOnTheList(
+        let heldByTheList: Set<String> = UndoHeldByZip.zipsNamedOnTheList(
             undoJournal, root: coursesDirectoryURL.deletingLastPathComponent()
         )
         let backupsURL: URL = coursesDirectoryURL
@@ -112,6 +112,9 @@ enum CourseArchiver {
         var menuBackups: [BackupItem] = []
         for fileURL in contents {
             guard let backup = BackupItem.from(fileURL: fileURL, courseCode: courseCode) else {
+                continue
+            }
+            if heldByTheList.contains(fileURL.standardizedFileURL.path) {
                 continue
             }
             if case .menu = backup.maker {

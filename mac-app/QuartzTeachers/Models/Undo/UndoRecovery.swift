@@ -79,6 +79,20 @@ nonisolated enum UndoRecovery {
         writer.recoveredInThisHold = true
         var results: [UndoRecoveryResult] = []
         let now: Date = writer.journal.now()
+        // A folder held by a zip (#899 u7-2), unzipped beside its place by an
+        // Undo or a Redo killed before its rename: the unzip folder goes,
+        // the place is never touched. Live only.
+        if mode == .live {
+            for record in writer.fold.stepsOnTheList where record.isReadable {
+                var holdsAZip: Bool = false
+                for op in record.step.ops where op.heldBy != nil {
+                    holdsAZip = true
+                }
+                if holdsAZip, let root = UndoCheck.root(of: record.step, resolveRoot: resolveRoot) {
+                    UndoHeldByZip.tidy(record.step, root: root)
+                }
+            }
+        }
         for record in writer.fold.inFlight {
             guard let process = record.process else {
                 continue
@@ -1449,6 +1463,11 @@ nonisolated enum UndoPruning {
                     coursesDirectoryURL: root.appendingPathComponent("courses", isDirectory: true)
                 )
                 store.releaseForUndo(stepID: stepID)
+            }
+            // A zip a step moved to the held place (#899 u7-2) goes with
+            // the step's content, by the same rule.
+            if let folder = record.step.workingFolder, let root = resolveRoot(folder) {
+                UndoHeldByZip.releaseZipsInTheHeldPlace(of: record.step, root: root)
             }
         }
     }

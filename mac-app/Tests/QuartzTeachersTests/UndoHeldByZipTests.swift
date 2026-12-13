@@ -376,8 +376,17 @@ final class UndoHeldByZipTests: XCTestCase {
         let all: [[String: Any]] = try rows()
         XCTAssertGreaterThanOrEqual(all.count, 13)
         for candidate in all {
+            // A fresh list and working folder for each row: the list is read
+            // on from where this process last stopped, so it is never
+            // deleted under a reader.
             try? FileManager.default.removeItem(at: listFolder)
             try? FileManager.default.removeItem(at: root)
+            let unique: String = UUID().uuidString
+            listFolder = FileManager.default.temporaryDirectory
+                .appendingPathComponent("undo-held-by-zip-list-\(unique)", isDirectory: true)
+            root = FileManager.default.temporaryDirectory
+                .appendingPathComponent("undo-held-by-zip-\(unique)", isDirectory: true)
+            UndoJournalLocation.folderOverride = listFolder
             try FileManager.default.createDirectory(at: coursesFolder, withIntermediateDirectories: true)
             try replay(candidate)
         }
@@ -386,7 +395,7 @@ final class UndoHeldByZipTests: XCTestCase {
     /// The op reads and writes `heldBy`; on another kind it is unreadable.
     func testHeldByIsReadOnATreeAndUnreadableElsewhere() throws {
         let held: String = """
-        {"kind": "removeTree", "path": "courses/TST1O", "listingSha": "aa", "blobs": ["aa"], \
+        {"kind": "removeTree", "path": "courses/TST1O", "listingSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "blobs": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"], \
         "heldBy": {"zip": "courses/_backups/TST1O/x.zip", "identity": {"size": 1, "fileNumber": 2, "modified": 3}, "inZip": "TST1O"}}
         """
         let op: UndoOp = try JSONDecoder().decode(UndoOp.self, from: Data(held.utf8))
@@ -395,12 +404,12 @@ final class UndoHeldByZipTests: XCTestCase {
         let again: UndoOp = try JSONDecoder().decode(UndoOp.self, from: try JSONEncoder().encode(op))
         XCTAssertEqual(again, op)
         let onAMove: String = """
-        {"kind": "writeFile", "path": "a.md", "afterSha": "aa", "blobs": ["aa"], \
+        {"kind": "writeFile", "path": "a.md", "afterSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "blobs": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"], \
         "heldBy": {"zip": "x.zip", "identity": {"size": 1, "fileNumber": 2, "modified": 3}, "inZip": ""}}
         """
         XCTAssertFalse(try JSONDecoder().decode(UndoOp.self, from: Data(onAMove.utf8)).isReadable)
         let leaving: String = """
-        {"kind": "removeTree", "path": "courses/TST1O", "listingSha": "aa", "blobs": ["aa"], \
+        {"kind": "removeTree", "path": "courses/TST1O", "listingSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "blobs": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"], \
         "heldBy": {"zip": "../x.zip", "identity": {"size": 1, "fileNumber": 2, "modified": 3}, "inZip": "TST1O"}}
         """
         XCTAssertFalse(try JSONDecoder().decode(UndoOp.self, from: Data(leaving.utf8)).isReadable)
