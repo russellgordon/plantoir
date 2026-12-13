@@ -3613,7 +3613,9 @@ class WorkspaceModel {
     }
 
     /// Moves `items` to the Trash through the door, as ONE step (#899 U5b).
-    func moveToTheTrash(_ items: [BackupItem]) -> BackupsToTheTrash {
+    /// `action` is the command's title as the teacher chose it ("Delete
+    /// Backup", "Delete 3 Backups"), for the sentence of any not moved.
+    func moveToTheTrash(_ items: [BackupItem], action: String) -> BackupsToTheTrash {
         var result: BackupsToTheTrash = BackupsToTheTrash()
         guard let root = workspaceURL?.standardizedFileURL else {
             for item in items {
@@ -3676,9 +3678,26 @@ class WorkspaceModel {
                 result.failed.append((item: item, error: failure.error))
             }
         }
+        // How many stay where they were, so the sentence follows the count
+        // (Russell, round 11): every refused one still at its place, and
+        // every one a step that could not be made put back.
+        var notMovedCount: Int = 0
+        for refused in each.refused {
+            if case .changedSince = refused.refusal {
+                continue
+            }
+            notMovedCount += 1
+        }
+        if WorkspaceModel.whyNotMoved(outcome: each.outcome, thing: "backup", count: 1, action: action) != nil {
+            for path in paths where !WorkspaceModel.contains(path, in: each.failed, each.refused) {
+                notMovedCount += 1
+            }
+        }
         for refused in each.refused {
             if let item = itemOfPath[refused.path] {
-                let reason: String = WorkspaceModel.whyNotMoved(refusal: refused.refusal, action: "Delete Backup")
+                let reason: String = WorkspaceModel.whyNotMoved(
+                    refusal: refused.refusal, thing: "backup", count: notMovedCount, action: action
+                )
                 result.failed.append((item: item, error: NotMovedToTheTrash(reason: reason)))
             }
         }
@@ -3688,7 +3707,9 @@ class WorkspaceModel {
         // the list, as a delete.
         switch each.outcome {
         case .couldNotRecordTheStep, .anotherChangeIsUnderWay:
-            let reason: String = WorkspaceModel.whyNotMoved(outcome: each.outcome, action: "Delete Backup") ?? ""
+            let reason: String = WorkspaceModel.whyNotMoved(
+                outcome: each.outcome, thing: "backup", count: notMovedCount, action: action
+            ) ?? ""
             for path in paths where !WorkspaceModel.contains(path, in: each.failed, each.refused) {
                 if let item = itemOfPath[path] {
                     result.failed.append((item: item, error: NotMovedToTheTrash(reason: reason)))
@@ -3706,29 +3727,30 @@ class WorkspaceModel {
         return result
     }
 
-    /// Why an item asked for was refused before its trash call, in words
-    /// that say how to recover (#899 U5b review, LOW 1). `action` is the
-    /// command's title.
-    static func whyNotMoved(refusal: UndoRefusal, action: String) -> String {
+    /// Why an item asked for was refused before its trash call, in the
+    /// words Russell ruled (round 11, 2026-12-13): nothing about Plantoir's
+    /// internals, and how to recover. `thing` is "backup" or "archive",
+    /// `count` how many were not moved, `action` the command's title.
+    static func whyNotMoved(refusal: UndoRefusal, thing: String, count: Int, action: String) -> String {
         switch refusal {
         case .changedSince:
             // No longer at its place: Cocoa's no-such-file sentence is true.
             return CocoaError(.fileNoSuchFile).localizedDescription
         case .notReadable:
-            return BackupDeleteWording.notMovedNotAFileUndoCanBringBack(action: action)
+            return BackupDeleteWording.notMovedTrashCannotTakeIt(thing: thing, count: count)
         default:
-            return BackupDeleteWording.notMovedCouldNotReadIt(action: action)
+            return BackupDeleteWording.notMovedForAMoment(thing: thing, count: count, action: action)
         }
     }
 
     /// Why nothing was moved when the step itself could not be made, or nil
     /// for an outcome that moved what it could.
-    static func whyNotMoved(outcome: JournaledWriteOutcome, action: String) -> String? {
+    static func whyNotMoved(outcome: JournaledWriteOutcome, thing: String, count: Int, action: String) -> String? {
         switch outcome {
         case .couldNotRecordTheStep:
-            return BackupDeleteWording.notMovedCouldNotRecord(action: action)
+            return BackupDeleteWording.notMovedForAMoment(thing: thing, count: count, action: action)
         case .anotherChangeIsUnderWay:
-            return BackupDeleteWording.notMovedAnotherChangeIsUnderWay(action: action)
+            return BackupDeleteWording.notMovedForAMoment(thing: thing, count: count, action: action)
         default:
             return nil
         }
@@ -3842,7 +3864,8 @@ class WorkspaceModel {
         // sweep below keeps them while the step can be undone. Only the zip
         // leaves; its pictures and its list are the sweep's (785b-8).
         if !toTrash.isEmpty {
-            let moving: WorkspaceModel.BackupsToTheTrash = moveToTheTrash(toTrash)
+            let action: String = items.count == 1 ? "Delete Backup" : "Delete \(items.count) Backups"
+            let moving: WorkspaceModel.BackupsToTheTrash = moveToTheTrash(toTrash, action: action)
             for item in moving.moved {
                 deleted.append(item)
             }
@@ -4210,10 +4233,10 @@ class WorkspaceModel {
             return
         }
         for refused in each.refused {
-            showArchiveProblem(WorkspaceModel.whyNotMoved(refusal: refused.refusal, action: action))
+            showArchiveProblem(WorkspaceModel.whyNotMoved(refusal: refused.refusal, thing: "archive", count: 1, action: action))
             return
         }
-        if let reason = WorkspaceModel.whyNotMoved(outcome: each.outcome, action: action) {
+        if let reason = WorkspaceModel.whyNotMoved(outcome: each.outcome, thing: "archive", count: 1, action: action) {
             showArchiveProblem(reason)
             return
         }

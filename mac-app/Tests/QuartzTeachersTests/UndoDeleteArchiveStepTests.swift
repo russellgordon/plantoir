@@ -196,7 +196,7 @@ final class UndoDeleteArchiveStepTests: XCTestCase {
     }
 
     /// (7) The step cannot be written down: the archive stays, and the
-    /// alert says why and how to recover.
+    /// alert says Russell's ruled sentence (round 11, 2026-12-13).
     func testAStepThatCannotBeWrittenDownSaysSoAndHowToRecover() throws {
         let zip: URL = try makeArchive()
         let blocker: URL = scratchURL.appendingPathComponent("blocker")
@@ -205,7 +205,24 @@ final class UndoDeleteArchiveStepTests: XCTestCase {
         let model: WorkspaceModel = openModel()
         model.deleteArchive(try archive(in: model))
         XCTAssertTrue(FileManager.default.fileExists(atPath: zip.path))
-        XCTAssertEqual(model.backupProblem, BackupDeleteWording.notMovedCouldNotRecord(action: "Delete Archive"))
+        let expected: String = try UndoDeleteBackupStepTests.notMovedSentence(
+            "couldNotRecord", count: 1, thing: "archive", action: "Delete Archive"
+        )
+        XCTAssertEqual(
+            expected,
+            "Another change was still being saved, so the archive was left where it was. Try Delete Archive again in a moment."
+        )
+        XCTAssertEqual(model.backupProblem, expected)
+        // The refused-before-the-trash path names the archive too (a refusal
+        // a test cannot make without a damaged list; read from the source).
+        let source: String = try String(
+            contentsOf: UndoDeleteBackupStepTests.repositoryRoot()
+                .appendingPathComponent("mac-app/QuartzTeachers/Models/WorkspaceModel.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(source.contains(
+            "showArchiveProblem(WorkspaceModel.whyNotMoved(refusal: refused.refusal, thing: \"archive\", count: 1, action: action))"
+        ))
     }
 
     /// (8) No confirmation is left in the views, and the titles have no

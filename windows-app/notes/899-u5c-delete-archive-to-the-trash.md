@@ -48,3 +48,9 @@ Contract keys added: `course-management.json` -> `deleteArchive` (`rule`, `why`,
 ## Self-check
 
 1. One invariant; files outside the brief: the help pages that described the removed questions (archive.md, backups.md, controls.json), `ArchivedItemTests` (its `archiveStanding` test went with the function), the ledger hold, notes, documentation 09. 2. Tests-first 61a9a0c38 compiles, seen red (above). 3. Own and source-reading classes only, no gate, no whole suite, no UI class. 4. Six rows, every `find` unique, none run. 5. House style: no GCD, map, filter, reduce or `$0` in my lines; MARK sections unchanged in touched types (no new type). 6. Switch untouched; no interim state; no link code; the teacher-visible changes are the ruled ones. 7. New contract row `archive deleted` held on Windows by exact name. 8. Set aside filled.
+
+### Round 11 wording (2026-12-13, morning 4)
+
+- Merged U5b's head (d5edde413) in. The alert "Could not delete the archive" now carries Russell's ruled not-moved sentences with {thing} archive, one form: "Another change was still being saved, so the archive was left where it was. Try Delete Archive again in a moment." (couldNotRecord, anotherChangeIsUnderWay, couldNotReadIt) and "The Trash on this drive could not take the archive in a way Undo can bring back, so it was left where it was. To remove it, delete it in the Finder." (notAFileUndoCanBringBack). Contract: `course-management.json` -> `deleteArchive.rule` names `{thing}`; the words are `deleteBackup.notMoved`'s `one` forms.
+- `deleteArchive` calls `WorkspaceModel.whyNotMoved(refusal:thing:count:action:)` and `(outcome:thing:count:action:)` with "archive", 1, "Delete Archive". Test (7) pins the outcome path; a source check in it pins the refusal path's "archive".
+- Must-fail rows 7 and 8 in `899-u5c-mustfail.json`.

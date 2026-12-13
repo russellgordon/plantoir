@@ -59,5 +59,25 @@
    "MenuBarTreeTests"
   ],
   "mustFail": "testNoConfirmationAndNoEllipsis"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "if let reason = WorkspaceModel.whyNotMoved(outcome: each.outcome, thing: \"archive\", count: 1, action: action) {",
+  "replace": "if let reason = WorkspaceModel.whyNotMoved(outcome: each.outcome, thing: \"backup\", count: 1, action: action) {",
+  "classes": [
+   "UndoDeleteArchiveStepTests"
+  ],
+  "mustFail": "testAStepThatCannotBeWrittenDownSaysSoAndHowToRecover"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "showArchiveProblem(WorkspaceModel.whyNotMoved(refusal: refused.refusal, thing: \"archive\", count: 1, action: action))",
+  "replace": "showArchiveProblem(WorkspaceModel.whyNotMoved(refusal: refused.refusal, thing: \"backup\", count: 1, action: action))",
+  "classes": [
+   "UndoDeleteArchiveStepTests"
+  ],
+  "mustFail": "testAStepThatCannotBeWrittenDownSaysSoAndHowToRecover"
  }
 ]
