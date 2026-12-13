@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using Plantoir.Core.Models;
 
 namespace Plantoir.Services;
 
@@ -207,6 +208,10 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         Action<string>? progress = null,
         CancellationToken cancellation = default)
     {
+        // The built-in assistant's start-of-year run is marked for its whole
+        // call, its copy included, so the last window's close waits for it and
+        // asks nothing, as for the sheet's Go (#912 n9w, round 7 Q8).
+        using IDisposable? assistantsRun = StartOfYearGoing.BeginForTool(name);
         JsonNode? result;
         try
         {

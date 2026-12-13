@@ -59,6 +59,27 @@ public static class StartOfYearGoing
     }
 
     /// <summary>
+    /// The tool the built-in assistant gets a section ready with (#912 n9w,
+    /// round 7 Q8: "Quit waits for the whole of Go, the copy included, asking
+    /// nothing. (The "still saving a copy" question on Quit goes for Go and
+    /// for the assistant's run.)"). Its call is marked like the sheet's Go.
+    /// </summary>
+    public const string AssistantsRunTool = "prepare_for_start_of_year";
+
+    /// <summary>
+    /// The mark for one of the built-in assistant's tool calls: a run of
+    /// <see cref="AssistantsRunTool"/> is marked as a Go for exactly the time
+    /// of its call, from before it is sent (so before its copy) until its
+    /// answer is back (its write and trail line done; the tool rebuilds no
+    /// preview); any other tool, its plan included, is not marked (null).
+    /// </summary>
+    public static IDisposable? BeginForTool(string toolName)
+    {
+        if (toolName != AssistantsRunTool) return null;
+        return Begin();
+    }
+
+    /// <summary>
     /// Completes once no Go runs: already complete when none runs, otherwise
     /// completed by the end of the last Go running (the copy of
     /// <c>CourseActivity.WhenEveryFolderRenameSwapEnds</c>).
