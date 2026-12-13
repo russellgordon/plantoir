@@ -20,6 +20,9 @@ public sealed class PictureNamesWindowsAllowsTests : IDisposable
     private const string Code = "ICS3U";
     private const string Page = "Concepts/Unit 1/Concept 1.md";
 
+    /// <summary>The part every form of the renaming line holds, one picture or many.</summary>
+    private const string LineMark = "Windows does not allow while restoring";
+
     private readonly string _root = RunOwnedTempFolders.Create("plantoir-912-n4w-");
 
     // MARK: - Computed properties
@@ -169,7 +172,7 @@ public sealed class PictureNamesWindowsAllowsTests : IDisposable
         CourseRestorer.RestoreSection(1, new BackupItem(Code, DateTime.Now, zip), Courses);
 
         Assert.Equal("BACKUP class\n", File.ReadAllText(Path.Combine(CourseFolder, "section1", "All Classes", "Unit 1, Day 1.md")));
-        Assert.Empty(TrailLinesContaining("renamed pictures whose names Windows does not allow"));
+        Assert.Empty(TrailLinesContaining(LineMark));
     }
 
     [Fact]
@@ -200,8 +203,92 @@ public sealed class PictureNamesWindowsAllowsTests : IDisposable
         Assert.Equal("Media/graph: unit 2.png", list.Media[0].Path);
     }
 
+    /// <summary>
+    /// #912 night2-6w: the record line gives how many, never a name (Russell, round 7
+    /// Q5: a picture can be named after a student, and the record goes with problem
+    /// reports). Two renamed pictures: his two-picture line, letter for letter.
+    /// </summary>
     [Fact]
-    public void OneActivityRecordLineNamesTheRenaming()
+    public void TwoRenamedPicturesWriteTheCountLine()
+    {
+        string zip = WholeZip(new Dictionary<string, string>
+        {
+            ["Media/graph: unit 2.png"] = "BACKUP graph\n",
+            ["Media/chart?.png"] = "BACKUP chart\n",
+            [Page] = "![[graph: unit 2.png]]\n![[chart?.png]]\n",
+        });
+
+        CourseRestorer.RestoreWholeCourseFrom(zip, Code, Courses, RestoreSwap.Hooks.Real);
+
+        string expected = "renamed 2 pictures whose names Windows does not allow while restoring ICS3U; "
+            + "the pages that show them were changed to match";
+        Assert.Single(TrailLinesContaining(expected));
+        Assert.Single(TrailLinesContaining(LineMark));
+    }
+
+    /// <summary>One renamed picture: the singular of his line ("show it" completes his ellipsis).</summary>
+    [Fact]
+    public void OneRenamedPictureWritesTheOnePictureLine()
+    {
+        string zip = WholeZip(new Dictionary<string, string>
+        {
+            ["Media/graph: unit 2.png"] = "BACKUP graph\n",
+            [Page] = "![[graph: unit 2.png]]\n",
+        });
+
+        CourseRestorer.RestoreWholeCourseFrom(zip, Code, Courses, RestoreSwap.Hooks.Real);
+
+        string expected = "renamed 1 picture whose name Windows does not allow while restoring ICS3U; "
+            + "the pages that show it were changed to match";
+        Assert.Single(TrailLinesContaining(expected));
+        Assert.Single(TrailLinesContaining(LineMark));
+    }
+
+    /// <summary>
+    /// The count is of pictures, never of folders (round 7 Q5 names pictures only):
+    /// a renamed folder holding three pictures Windows allows moves three pictures, so
+    /// the line says three; the folder itself is not counted.
+    /// </summary>
+    [Fact]
+    public void ARenamedFolderCountsThePicturesItHolds()
+    {
+        string zip = WholeZip(new Dictionary<string, string>
+        {
+            ["Media/unit: 2/one.png"] = "BACKUP one\n",
+            ["Media/unit: 2/two.png"] = "BACKUP two\n",
+            ["Media/unit: 2/three.png"] = "BACKUP three\n",
+            [Page] = "![[Media/unit: 2/one.png]]\n",
+        });
+
+        CourseRestorer.RestoreWholeCourseFrom(zip, Code, Courses, RestoreSwap.Hooks.Real);
+
+        string expected = "renamed 3 pictures whose names Windows does not allow while restoring ICS3U; "
+            + "the pages that show them were changed to match";
+        Assert.Single(TrailLinesContaining(expected));
+        Assert.Single(TrailLinesContaining(LineMark));
+    }
+
+    /// <summary>A renamed picture inside a renamed folder is one picture, counted once.</summary>
+    [Fact]
+    public void ARenamedPictureInARenamedFolderCountsOnce()
+    {
+        string zip = WholeZip(new Dictionary<string, string>
+        {
+            ["Media/unit: 2/table?.png"] = "BACKUP table\n",
+            [Page] = "![[Media/unit: 2/table?.png]]\n",
+        });
+
+        CourseRestorer.RestoreWholeCourseFrom(zip, Code, Courses, RestoreSwap.Hooks.Real);
+
+        string expected = "renamed 1 picture whose name Windows does not allow while restoring ICS3U; "
+            + "the pages that show it were changed to match";
+        Assert.Single(TrailLinesContaining(expected));
+        Assert.Single(TrailLinesContaining(LineMark));
+    }
+
+    /// <summary>No old name and no new name reaches the record.</summary>
+    [Fact]
+    public void TheRecordLineNamesNoPicture()
     {
         string zip = WholeZip(new Dictionary<string, string>
         {
@@ -211,10 +298,13 @@ public sealed class PictureNamesWindowsAllowsTests : IDisposable
 
         CourseRestorer.RestoreWholeCourseFrom(zip, Code, Courses, RestoreSwap.Hooks.Real);
 
-        string expected = "renamed pictures whose names Windows does not allow while restoring ICS3U — "
-            + "“graph: unit 2.png” is now “graph- unit 2.png”; the pages that show them were changed to match";
-        Assert.Single(TrailLinesContaining(expected));
-        Assert.Single(TrailLinesContaining("renamed pictures whose names Windows does not allow"));
+        List<string> lines = TrailLinesContaining(LineMark);
+        Assert.Single(lines);
+        string[] names = ["graph: unit 2", "graph- unit 2", "table?", "table-", "unit: 2", "unit- 2"];
+        foreach (string name in names)
+        {
+            Assert.DoesNotContain(name, lines[0]);
+        }
     }
 
     [Fact]
@@ -234,7 +324,7 @@ public sealed class PictureNamesWindowsAllowsTests : IDisposable
         {
             Assert.Equal(file.Value, File.ReadAllText(Path.Combine(CourseFolder, file.Key.Replace('/', Path.DirectorySeparatorChar))));
         }
-        Assert.Empty(TrailLinesContaining("renamed pictures"));
+        Assert.Empty(TrailLinesContaining(LineMark));
     }
 
     // MARK: - Functions: helpers

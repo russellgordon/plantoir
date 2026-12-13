@@ -45,6 +45,14 @@ public sealed class PictureNamesWindowsAllows
     /// <summary>Every rename made, in the order made: the old name and the new, one part of a path each.</summary>
     private readonly List<(string OldName, string NewName, bool IsFolder)> _renames = [];
 
+    /// <summary>
+    /// Every picture (a file, never a folder) whose landed path differs from the
+    /// backup's: renamed itself or inside a renamed folder, each once, by course folder
+    /// and path as the backup spells it. The record line counts these (round 7 Q5
+    /// names pictures only).
+    /// </summary>
+    private readonly HashSet<string> _picturesMoved = new(StringComparer.Ordinal);
+
     // ---- Computed properties -------------------------------------------------------
 
     /// <summary>Whether this restore renamed anything.</summary>
@@ -180,6 +188,10 @@ public sealed class PictureNamesWindowsAllows
                 _landedFolders[spelled] = landed;
             }
         }
+        if (!isFolder && !landed.Equals(pathInCourse, StringComparison.Ordinal))
+        {
+            _picturesMoved.Add(courseFolder + "\n" + pathInCourse);
+        }
         return landed;
     }
 
@@ -233,7 +245,8 @@ public sealed class PictureNamesWindowsAllows
                 File.WriteAllText(page, changed);
             }
         }
-        if (picturesReachTheCourse)
+        // A renamed folder holding no picture moves none, so there is nothing to count.
+        if (picturesReachTheCourse && _picturesMoved.Count > 0)
         {
             ActivityTrail.Note(ActivityTrail.Event.PicturesRenamedForWindows,
                 RenamedLine(courseCode), courseCode, 0);
@@ -241,23 +254,24 @@ public sealed class PictureNamesWindowsAllows
     }
 
     /// <summary>
-    /// The activity record line, Russell's words (pm round 5, Q-N3), every renamed
-    /// picture listed: "renamed pictures whose names Windows does not allow while
-    /// restoring ICS3U — “graph: unit 2.png” is now “graph- unit 2.png”; the pages
-    /// that show them were changed to match".
+    /// The activity record line, Russell's words (round 7 Q5): a count, never a name,
+    /// since a picture can be named after a student and the record goes with problem
+    /// reports. "renamed 2 pictures whose names Windows does not allow while restoring
+    /// ICS3U; the pages that show them were changed to match"; for one, "renamed 1
+    /// picture whose name Windows does not allow while restoring ICS3U; the pages that
+    /// show it were changed to match". The count is of pictures whose path changed (a
+    /// picture renamed, or one inside a renamed folder, each once); a folder itself is
+    /// never counted.
     /// </summary>
     public string RenamedLine(string courseCode)
     {
-        StringBuilder listed = new();
-        foreach (var (oldName, newName, _) in _renames)
+        int renamedCount = _picturesMoved.Count;
+        if (renamedCount == 1)
         {
-            if (listed.Length > 0)
-            {
-                listed.Append(", ");
-            }
-            listed.Append('“').Append(oldName).Append("” is now “").Append(newName).Append('”');
+            return "renamed 1 picture whose name Windows does not allow while restoring " + courseCode
+                + "; the pages that show it were changed to match";
         }
-        return "renamed pictures whose names Windows does not allow while restoring " + courseCode
-            + " — " + listed + "; the pages that show them were changed to match";
+        return "renamed " + renamedCount + " pictures whose names Windows does not allow while restoring "
+            + courseCode + "; the pages that show them were changed to match";
     }
 }
