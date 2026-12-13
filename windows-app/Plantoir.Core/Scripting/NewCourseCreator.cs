@@ -64,9 +64,54 @@ public sealed class NewCourseCreator
             return;
         }
 
+        // An existing folder at the plain name is refused BEFORE anything is
+        // claimed, with the wizard's own sentence: that is last year's course,
+        // not another window making this one.
+        string coursesDirectory = Workspace.CoursesDirectory(workspacePath);
+        string plainFolder = Path.Combine(coursesDirectory, _courseCode);
+        if (Directory.Exists(plainFolder) || File.Exists(plainFolder))
+        {
+            PreparationProblem = CourseCodeValidator.AlreadyExists(_courseCode);
+            return;
+        }
+
+        // Claimed before anything is written (#899 night-5, the mac's
+        // prepareTheStagedCourse): when another window or another copy of
+        // Plantoir is making ICS3U, this one is made as "ICS3U 2", the
+        // Finder's way. Folder AND code both become that name (Russell,
+        // Round 3), and nothing is shown for it.
+        var (claim, claimedName) = ReferenceStaging.ClaimTheNextFreeName(coursesDirectory, _courseCode);
+        if (claim.Outcome != ReferenceStaging.Outcome.Claimed)
+        {
+            PreparationProblem = claim.Reason;
+            return;
+        }
         try
         {
-            string courseDir = Path.Combine(Workspace.CoursesDirectory(workspacePath), _courseCode);
+            await MakeTheClaimedCourse(configuration, workspacePath, coursesDirectory, claimedName);
+        }
+        finally
+        {
+            // Given back last, on every path: made, failed or refused.
+            ReferenceStaging.Remove(Path.Combine(coursesDirectory, ReferenceStaging.StagingName(claimedName)));
+            ReferenceStaging.GiveBack(coursesDirectory, claimedName);
+        }
+    }
+
+    private async Task MakeTheClaimedCourse(JObject configuration, string workspacePath,
+        string coursesDirectory, string claimedName)
+    {
+        // The course code is the claimed name too, written before setup reads it.
+        if (claimedName != _courseCode)
+        {
+            configuration = (JObject)configuration.DeepClone();
+            configuration["course_code"] = claimedName;
+            _courseCode = claimedName;
+        }
+
+        try
+        {
+            string courseDir = Path.Combine(coursesDirectory, _courseCode);
             Directory.CreateDirectory(courseDir);
             CourseConfiguration.FromDictionary(configuration)
                 .Write(Path.Combine(courseDir, "course_config.json"));
