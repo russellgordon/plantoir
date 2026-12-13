@@ -326,6 +326,9 @@ internal static class WindowsActionsOnTheMacFixture
         // A sheet's step is made by the sheet, never by the workspace's
         // surface; the workspace only lends it its list and door.
         "sheet" => AssistSurface.Menu,
+        // The New Course wizard's step is made by the wizard; as a sheet's,
+        // the workspace only lends it its list and door (#899 Win-6).
+        "wizard" => AssistSurface.Menu,
         "builtInAssistant" => AssistSurface.LocalWindow,
         "outsideAssistant" => AssistSurface.Outside,
         _ => throw new InvalidOperationException($"No Windows surface makes a step as “{madeBy}”."),

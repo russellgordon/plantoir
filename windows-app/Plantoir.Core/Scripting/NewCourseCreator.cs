@@ -130,6 +130,7 @@ public sealed class NewCourseCreator
     private async Task MakeTheClaimedCourse(JObject configuration, string workspacePath,
         string coursesDirectory, string claimedName)
     {
+        string typedCode = _courseCode;
         // The course code is the claimed name too, written before setup reads it.
         if (claimedName != _courseCode)
         {
@@ -154,7 +155,12 @@ public sealed class NewCourseCreator
         }
 
         // Read from the configuration just written, never from the interface;
-        // written only once the course has landed.
+        // written only once the course has landed. Setup finds the ready-made
+        // pages and the curriculum pages by the exact code, so a course that
+        // landed as "ICS3U 2" got neither and its line never says it did (the
+        // mac's f0c883264, Win-5 review LOW 1); the skeleton is found by the
+        // code's first three letters, so that part stays.
+        bool landsUnderTheTypedCode = _courseCode == typedCode;
         var written = CourseConfiguration.FromDictionary(configuration);
         string line = written.Naming.IsNumbered
             // A club (#274) says so, with its page word and class folder — the
@@ -162,12 +168,14 @@ public sealed class NewCourseCreator
             ? ClubLine(_courseCode, written.Naming, written.ClassFolder)
             : StartingContentLine(
             _courseCode,
-            takesExampleContent: configuration["prepopulate_example_content"]?.Type == JTokenType.Boolean
+            takesExampleContent: landsUnderTheTypedCode
+                                 && configuration["prepopulate_example_content"]?.Type == JTokenType.Boolean
                                  && configuration["prepopulate_example_content"]!.Value<bool>(),
             usesSkeleton: configuration["use_skeleton"]?.Type == JTokenType.Boolean
                           && configuration["use_skeleton"]!.Value<bool>(),
             skeletonSubject: SkeletonsRoot is null ? null : SkeletonSubject(SkeletonsRoot, _courseCode),
-            withCurriculumPages: configuration["include_curriculum_pages"]?.Type == JTokenType.Boolean
+            withCurriculumPages: landsUnderTheTypedCode
+                                 && configuration["include_curriculum_pages"]?.Type == JTokenType.Boolean
                                  && configuration["include_curriculum_pages"]!.Value<bool>());
 
         _respondedVersion = -1;

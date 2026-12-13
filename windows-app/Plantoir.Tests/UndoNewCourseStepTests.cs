@@ -185,6 +185,33 @@ public sealed class UndoNewCourseStepTests : IDisposable
     }
 
     [Fact]
+    public async Task ACourseLandingAsICS3U2NeverSaysItGotTheReadyMadePages()
+    {
+        // Win-5 review LOW 1 (the mac's f0c883264): setup finds the ready-made
+        // pages by the exact code, so "ICS3U 2" got none.
+        Setup(0);
+        ReferenceStaging.ClaimInThisAppForTesting(Courses, "ICS3U");
+        try
+        {
+            var creator = Creator();
+            var configuration = Configuration();
+            configuration["prepopulate_example_content"] = true;
+            configuration["include_curriculum_pages"] = true;
+
+            await creator.CreateCourse(configuration, Workspace);
+
+            Assert.Equal("ICS3U 2", creator.CourseCode);
+            Assert.Contains("created ICS3U 2 with empty folders", Trail(), StringComparison.Ordinal);
+            Assert.DoesNotContain("ready-made", Trail(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            ReferenceStaging.Remove(Staged);
+            ReferenceStaging.GiveBack(Courses, "ICS3U");
+        }
+    }
+
+    [Fact]
     public async Task TheCourseCreatedLineIsWrittenOnlyOnceTheCourseLanded()
     {
         Setup(0);
