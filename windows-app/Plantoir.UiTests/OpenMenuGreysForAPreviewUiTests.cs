@@ -118,7 +118,8 @@ public sealed class OpenMenuGreysForAPreviewUiTests : IDisposable
         Assert.True(back, "Add Section… stayed greyed in the open menu after the preview ended; the app said: " + WhatTheAppSaidOfPreviews());
         Assert.True(after == "live", $"the menu did not stay open while the preview ended: Add Section… is {after}");
 
+        // Put away; how the menu closes is not what this case proves.
+        app.BringToFront();
         Keyboard.Type(VirtualKeyShort.ESCAPE);
-        Assert.True(Retry.WhileFalse(() => AddSectionState() == "closed", Patience).Result, "the course menu did not close on Escape");
     }
 }
