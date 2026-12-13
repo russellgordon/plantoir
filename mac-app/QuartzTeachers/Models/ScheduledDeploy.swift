@@ -1447,6 +1447,29 @@ enum ScheduledDeploy {
         )
         let destinationURL: URL = plistURL(label: label)
 
+        // ONE step (#899 u7-9, ruling 23): the job's plist and script set
+        // from what is there now (nil: none; an earlier job's bytes when
+        // this replaces it) to the new job's, made through the door, so
+        // Undo takes it back and Redo sets it again. launchd is reached
+        // through the runner the caller gave, noting what it says when it
+        // refuses, so the refusal is said in its own words.
+        let launchd: LaunchdRefusalNoting = LaunchdRefusalNoting(runner: runner)
+        let step: JournaledStep = JournaledStep(
+            course: course, section: sectionNumber, maker: maker.making(ScheduledDeploy.setActionKey)
+        )
+        step.places = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: launchd))
+        let target: String = UndoScheduledDeploys.target(label: label)
+        var jobBefore: UndoJSON? = nil
+        var jobBeforeCannotBeRead: Bool = false
+        switch step.places.read(target) {
+        case .value(let value):
+            jobBefore = value
+        case .notSet:
+            jobBefore = nil
+        case .cannotTell:
+            jobBeforeCannotBeRead = true
+        }
+
         // What is about to be replaced, read BEFORE it goes (issue #195): once
         // the old agent is booted out and its plist overwritten, nothing
         // anywhere remembers it was ever set. Read here, in the one function
@@ -1513,14 +1536,11 @@ enum ScheduledDeploy {
         )
 
         do {
-            // The script the app will run, written beside nothing else and
+            // The script the app will run, beside nothing else and
             // executable, so launchd's job is only "start Plantoir with this
-            // file" and every decision stays in one place.
-            let commandURL: URL = ScheduledDeploy.scriptURL(label: label)
-            try FileManager.default.createDirectory(
-                at: commandURL.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
+            // file" and every decision stays in one place; then the job's
+            // plist. Both are written, and the job handed to launchd, by the
+            // step (`UndoScheduledDeploys.writeSaying`).
             let command: String = "#!/bin/bash\n" + oneShotCommand(
                 courseCode: course.code,
                 sectionNumber: sectionNumber,
@@ -1529,22 +1549,21 @@ enum ScheduledDeploy {
                 destinationTypes: deploying.types,
                 destinationDescriptions: deploying.descriptions
             ) + "\n"
-            try command.write(to: commandURL, atomically: true, encoding: .utf8)
-            try FileManager.default.setAttributes(
-                [.posixPermissions: 0o755], ofItemAtPath: commandURL.path
-            )
-
-            try FileManager.default.createDirectory(
-                at: launchAgentsDirectoryURL(),
-                withIntermediateDirectories: true
-            )
             let data: Data = try PropertyListSerialization.data(
                 fromPropertyList: plist,
                 format: .xml,
                 options: 0
             )
-            try data.write(to: destinationURL, options: [.atomic])
-        } catch {
+            if jobBeforeCannotBeRead {
+                throw CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: destinationURL.lastPathComponent])
+            }
+            let jobAfter: UndoJSON = .object([
+                "plist": .string(data.base64EncodedString()),
+                "script": .string(Data(command.utf8).base64EncodedString()),
+            ])
+            step.setExternal(target, from: jobBefore, to: jobAfter)
+            try step.make()
+        } catch where launchd.refusal == nil {
             // Every step that can throw comes before, or IS, the atomic plist
             // write — so every OLD plist is still on disk, only booted out.
             // Put them back in front of macOS, so that "it still stands" is
@@ -1555,10 +1574,12 @@ enum ScheduledDeploy {
             )
             noteTheEarlierDeployGoesOn(anEarlierDeployWasLeftWorking, course: course, sectionNumber: sectionNumber)
             return "The scheduled deploy could not be written: \(error.localizedDescription)"
+        } catch {
+            // launchd refused the new job: the step took its plist and
+            // script away again and recorded nothing.
         }
 
-        if let failure = runner.bootstrap(plistURL: destinationURL) {
-            try? FileManager.default.removeItem(at: destinationURL)
+        if let failure = launchd.refusal {
             ActivityTrail.note(
                 .scheduledDeployCouldNotBeSet,
                 "could not set a scheduled deploy for \(dayAndTimeText(when)): macOS would not accept it",
@@ -3250,10 +3271,61 @@ enum ScheduledDeploy {
             try? FileManager.default.removeItem(at: scriptURL(label: label))
             return nil
         }
+        if let maker {
+            return cancelAsAStep(
+                ours, courseCode: courseCode, sectionNumber: sectionNumber,
+                inWorkingFolder: workingFolderURL, maker: maker, runner: runner
+            )
+        }
         for agent in ours {
             if let problem = cancel(agent: agent, runner: runner) {
                 return problem
             }
+        }
+        return nil
+    }
+
+    /// The action keys of the two steps (#899 u7-9, ruling 23).
+    static let setActionKey: String = "scheduleDeploy"
+
+    static let cancelActionKey: String = "cancelScheduledDeploy"
+
+    /// A teacher's cancel as ONE step (#899 u7-9, ruling 23): each of this
+    /// folder's jobs for the section, by the label it really has, from its
+    /// plist and script to not set, made through the door, so Undo sets it
+    /// again while its moment is ahead and Redo cancels it again.
+    private static func cancelAsAStep(
+        _ ours: [Agent],
+        courseCode: String,
+        sectionNumber: Int,
+        inWorkingFolder workingFolderURL: URL,
+        maker: UndoStepMaker,
+        runner: LaunchControlRunning
+    ) -> String? {
+        let courseDirectory: URL = workingFolderURL
+            .appendingPathComponent("courses", isDirectory: true)
+            .appendingPathComponent(courseCode, isDirectory: true)
+        let step: JournaledStep = JournaledStep(
+            courseCode: courseCode, courseDirectory: courseDirectory, section: sectionNumber,
+            maker: maker.making(ScheduledDeploy.cancelActionKey)
+        )
+        step.places = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: runner))
+        for agent in ours {
+            let target: String = UndoScheduledDeploys.target(label: agent.label)
+            switch step.places.read(target) {
+            case .value(let value):
+                step.setExternal(target, from: value, to: nil)
+            case .notSet:
+                continue
+            case .cannotTell:
+                let error: CocoaError = CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: agent.plistURL.lastPathComponent])
+                return "The scheduled deploy could not be removed: \(error.localizedDescription)"
+            }
+        }
+        do {
+            try step.make()
+        } catch {
+            return "The scheduled deploy could not be removed: \(error.localizedDescription)"
         }
         return nil
     }
@@ -3764,6 +3836,52 @@ nonisolated protocol LaunchControlRunning: Sendable {
 /// the modern pair names the domain explicitly (`gui/<uid>`, the logged-in
 /// user's session), reports real errors, and is what launchd's own
 /// documentation has told people to use for years.
+/// A runner that passes every call on and notes what launchd said when it
+/// refused a job (#899 u7-9): setting a deploy for later goes through the
+/// step, whose op says only that the job was not set, and the teacher is
+/// told launchd's own words.
+nonisolated final class LaunchdRefusalNoting: LaunchControlRunning, @unchecked Sendable {
+
+    // MARK: - Stored properties
+
+    let runner: LaunchControlRunning
+
+    private let lock: NSLock = NSLock()
+
+    private var noted: String? = nil
+
+    // MARK: - Computed properties
+
+    /// What launchd said when it last refused a job, or nil.
+    var refusal: String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return noted
+    }
+
+    // MARK: - Initializer
+
+    init(runner: LaunchControlRunning) {
+        self.runner = runner
+    }
+
+    // MARK: - Functions
+
+    func bootstrap(plistURL: URL) -> String? {
+        let said: String? = runner.bootstrap(plistURL: plistURL)
+        if let said {
+            lock.lock()
+            noted = said
+            lock.unlock()
+        }
+        return said
+    }
+
+    func bootOut(label: String) {
+        runner.bootOut(label: label)
+    }
+}
+
 nonisolated struct LaunchControl: LaunchControlRunning {
 
     // MARK: - Computed properties

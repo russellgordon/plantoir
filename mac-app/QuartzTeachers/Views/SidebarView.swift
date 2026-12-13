@@ -1140,7 +1140,8 @@ struct SidebarView: View {
         if let problem = ScheduledDeploy.cancelScheduledDeploy(
             courseCode: request.course.code,
             sectionNumber: request.sectionNumber,
-            inWorkingFolder: workspaceURL
+            inWorkingFolder: workspaceURL,
+            maker: UndoStepMaker(madeBy: "menu", action: ScheduledDeploy.cancelActionKey)
         ) {
             scheduleProblem = problem
         }

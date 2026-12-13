@@ -287,6 +287,7 @@ struct ScheduleDeploySheet: View {
             when: when,
             workspaceURL: workspaceURL,
             cloudflareAccountID: cloudflareAccountID,
+            maker: UndoStepMaker.sheet(ScheduledDeploy.setActionKey),
             runner: runner
         ) {
             return problem

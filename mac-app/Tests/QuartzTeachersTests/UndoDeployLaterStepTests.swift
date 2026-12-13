@@ -314,6 +314,14 @@ final class UndoDeployLaterStepTests: XCTestCase {
         XCTAssertEqual(said, "macOS would not accept the scheduled deploy: Bootstrap failed: 5: Input/output error")
         XCTAssertFalse(FileManager.default.fileExists(atPath: plistURL.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: scriptURL.path))
-        XCTAssertEqual(try steps().count, 0, "nothing recorded")
+        // A refused step is written ahead and closed rolled back, never
+        // applied: nothing for Undo to take back.
+        let fold: UndoFold = try journal().read()
+        var seq: Int = 1
+        while let record = fold.records[seq] {
+            XCTAssertNotEqual(record.phase, .done, "no step went in")
+            seq += 1
+        }
+        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }, places: places(FakeLaunchControl())), .nothingToUndo)
     }
 }
