@@ -401,6 +401,25 @@ struct SidebarView: View {
         } message: { request in
             Text(request.message)
         }
+        // #899 U6a: after an Undo that left one section's website showing
+        // what was undone (Russell's words, 2026-12-12, round 6 Q3). Deploy
+        // is the default (Return), Cancel answers Esc (HIG Alerts).
+        .alert(
+            workspace.deployOfferAfterAnUndo?.title ?? "",
+            isPresented: deployOfferIsPresented,
+            presenting: workspace.deployOfferAfterAnUndo
+        ) { offer in
+            Button(UndoDeployOffer.deployButton) {
+                workspace.answerTheDeployOffer(deploy: true)
+            }
+            .keyboardShortcut(.defaultAction)
+            Button(UndoDeployOffer.cancelButton, role: .cancel) {
+                workspace.answerTheDeployOffer(deploy: false)
+            }
+            .keyboardShortcut(.cancelAction)
+        } message: { offer in
+            Text(offer.message)
+        }
         .alert(
             "Restore \(workspace.restoreRequest?.title ?? "")?",
             isPresented: restoreRequestIsPresented,
@@ -916,6 +935,19 @@ struct SidebarView: View {
             set: { isPresented in
                 if !isPresented {
                     removalRequest = nil
+                }
+            }
+        )
+    }
+
+    /// The offer to deploy after an Undo (#899 U6a): dismissed any way
+    /// but Deploy, it is the teacher's Cancel.
+    var deployOfferIsPresented: Binding<Bool> {
+        return Binding(
+            get: { workspace.deployOfferAfterAnUndo != nil },
+            set: { isPresented in
+                if !isPresented {
+                    workspace.answerTheDeployOffer(deploy: false)
                 }
             }
         )

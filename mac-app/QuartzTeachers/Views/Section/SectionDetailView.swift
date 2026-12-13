@@ -1030,7 +1030,11 @@ struct SectionDetailView: View {
                             await workspace.openInObsidianAndWait(course: course, sectionNumber: sectionNumber)
                         },
                         // #793: the Coverage tab's own button.
-                        makeTheCoverageMapAgain: { makeTheCoverageMapAgain() }
+                        makeTheCoverageMapAgain: { makeTheCoverageMapAgain() },
+                        // #899 U6a: the offer to deploy after an Undo presses
+                        // this window's own Deploy, as the button does. Handed
+                        // over, never called here (SectionRunsTests).
+                        pressDeploy: startDeploy
                     )
                 )
                 // A function asked for from this row's context menu before this
