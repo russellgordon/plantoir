@@ -4233,10 +4233,10 @@ class WorkspaceModel {
             return
         }
         for refused in each.refused {
-            showArchiveProblem(WorkspaceModel.whyNotMoved(refusal: refused.refusal, thing: "backup", count: 1, action: action))
+            showArchiveProblem(WorkspaceModel.whyNotMoved(refusal: refused.refusal, thing: "archive", count: 1, action: action))
             return
         }
-        if let reason = WorkspaceModel.whyNotMoved(outcome: each.outcome, thing: "backup", count: 1, action: action) {
+        if let reason = WorkspaceModel.whyNotMoved(outcome: each.outcome, thing: "archive", count: 1, action: action) {
             showArchiveProblem(reason)
             return
         }

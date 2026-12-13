@@ -213,6 +213,16 @@ final class UndoDeleteArchiveStepTests: XCTestCase {
             "Another change was still being saved, so the archive was left where it was. Try Delete Archive again in a moment."
         )
         XCTAssertEqual(model.backupProblem, expected)
+        // The refused-before-the-trash path names the archive too (a refusal
+        // a test cannot make without a damaged list; read from the source).
+        let source: String = try String(
+            contentsOf: UndoDeleteBackupStepTests.repositoryRoot()
+                .appendingPathComponent("mac-app/QuartzTeachers/Models/WorkspaceModel.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(source.contains(
+            "showArchiveProblem(WorkspaceModel.whyNotMoved(refusal: refused.refusal, thing: \"archive\", count: 1, action: action))"
+        ))
     }
 
     /// (8) No confirmation is left in the views, and the titles have no
