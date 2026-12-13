@@ -410,11 +410,11 @@ struct SidebarView: View {
             presenting: workspace.deployOfferAfterAnUndo
         ) { offer in
             Button(UndoDeployOffer.deployButton) {
-                workspace.answerTheDeployOffer(deploy: true)
+                workspace.answerTheDeployOffer(offer, deploy: true)
             }
             .keyboardShortcut(.defaultAction)
             Button(UndoDeployOffer.cancelButton, role: .cancel) {
-                workspace.answerTheDeployOffer(deploy: false)
+                workspace.answerTheDeployOffer(offer, deploy: false)
             }
             .keyboardShortcut(.cancelAction)
         } message: { offer in
@@ -940,14 +940,16 @@ struct SidebarView: View {
         )
     }
 
-    /// The offer to deploy after an Undo (#899 U6a): dismissed any way
-    /// but Deploy, it is the teacher's Cancel.
+    /// The offer to deploy after an Undo (#899 U6a). The alert closes only
+    /// through its two buttons, each of which answers the offer it was
+    /// shown with; closing it clears the model and answers nothing, so the
+    /// order of the two can never turn Deploy into Cancel.
     var deployOfferIsPresented: Binding<Bool> {
         return Binding(
             get: { workspace.deployOfferAfterAnUndo != nil },
             set: { isPresented in
                 if !isPresented {
-                    workspace.answerTheDeployOffer(deploy: false)
+                    workspace.deployOfferAfterAnUndo = nil
                 }
             }
         )

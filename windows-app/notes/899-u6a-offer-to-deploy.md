@@ -8,8 +8,8 @@ After a live Undo that leaves ONE section's website showing what was undone, the
 
 ## For documentation 12
 
-- Contract: `shared-rules.json` → `undo.deployOffer` (words; `{number}` the section), `undo.deployOfferCasesHow`, `undo.deployOfferCases` (9 rows), `activityTrail.mustRecord` → `undo offered to deploy`, and `undo.laterPieces.U6` rewritten (what U6a landed, what #1071 owes).
-- The rule, for Windows to copy: after a live Undo or Redo, for each section of the step's course, build `UndoWebsite.answer` inputs (each page the step's ops name, `.md` under `courses/<CODE>/`; visibility before and after for THAT section by the hide rule, from the page text taken before the move and read after it; `changesMoreThanVisibility` = any op that is not a `recompute` or an `editLine` on a visibility key; the section's published-pages record, destinations of the course's `allDeployDestinations`, site markers). Keep the sections answered `offerToDeploy`. Shadow (switch off): nothing. Step action key `deploySection`: nothing.
+- Contract: `shared-rules.json` → `undo.deployOffer` (words; `{number}` the section), `undo.deployOfferCasesHow`, `undo.deployOfferCases` (10 rows), `activityTrail.mustRecord` → `undo offered to deploy`, and `undo.laterPieces.U6` rewritten (what U6a landed, what #1071 owes).
+- The rule, for Windows to copy: after a live Undo or Redo, for each section whose website the step's pages are on (a page inside `section<N>/` is on section N's website alone; any other page of the course, `shared/` included, on every section's; a section none of the pages is on is not asked), build `UndoWebsite.answer` inputs (each page the step's ops name, `.md` under `courses/<CODE>/`; visibility before and after for THAT section by the hide rule, from the page text taken before the move and read after it; `changesMoreThanVisibility` = any op that is not a `recompute` or an `editLine` on a visibility key; the section's published-pages record, destinations of the course's `allDeployDestinations`, site markers). Keep the sections answered `offerToDeploy`. Shadow (switch off): nothing. Step action key `deploySection`: nothing.
 - One section after an Undo: a ContentDialog, title and message from the contract, Deploy the primary (default) button, Cancel the close button. Deploy presses the section's own Deploy (its questions and refusals as today); Cancel nothing. Trail: `offered to deploy Section 1 of ICS3U after an undo; the teacher chose Deploy` (or `Cancel`); with no window showing that section on the Mac, `; no window shows that section, so nothing was deployed` is added.
 - A Redo with one section, or any move with two or more: no dialog, one trail line (`Section 1 of ICS3U no longer matches its website after a redo; nothing was offered`; `Sections 1 and 2 of ICS3U no longer match their websites after an undo; nothing was offered`, at the course, no section).
 - Held in `NamedGapLedger.cs` under `Reason899U6` (new; comment "the Windows copy of U6"): every `undo.deployOfferCases` row by name (`UndoDeployOfferCases`) and the trail event `undo offered to deploy` (`ActivityTrailEvents`).
@@ -30,7 +30,7 @@ After a live Undo that leaves ONE section's website showing what was undone, the
 
 ## Must-fail lines
 
-`windows-app/notes/899-u6a-mustfail.json`, 6 rows, each `find` once at the head (checked by script): cannotTell offers; shadow offers; a deploy's step offers; Cancel deploys; the title's words changed; a Redo shows the alert. Not run by the writer.
+`windows-app/notes/899-u6a-mustfail.json`, 8 rows, each `find` once at the head (checked by script): cannotTell offers; shadow offers; a deploy's step offers; Cancel deploys; the title's words changed; a Redo shows the alert; (fix round) a section-1 page asked of every section; Deploy ignoring the presented offer once the model is cleared. Not run by the writer.
 
 ## Set aside
 
@@ -63,3 +63,11 @@ For U7g: before each live move take `UndoDeployOffer.pageTexts(of: step, working
 6. Switch off: `afterUndoMove` offers nothing in shadow; nothing calls it until U7g. Yes.
 7. Every new contract row replayed on the Mac and held by exact name on Windows. Yes.
 8. "Set aside" filled. Yes.
+
+## Fix round (2026-12-13, review `2026-12-13-u6a-review.md`)
+
+- HIGH 1: `UndoDeployOffer.decide` now asks each section only about the pages on its website (`UndoDeployOffer.isOnTheWebsite(ofSection:place:)`: a place whose first folder is `section<N>` belongs to section N alone; any other place to every section); a section none of the step's pages is on is skipped. New contract row "a page inside section 1's folder is asked of section 1 only: an undo of a later unpublish offers nothing though section 2 is deployed", held on Windows by exact name under `Reason899U6` (whose text now says the rule).
+- LOW: `answerTheDeployOffer(_ offer:deploy:)` acts on the offer the alert was shown with (as `removalRequest`, `restoreRequest`, `backupRestoreRequest` do); the alert's binding setter only clears the model, so dismissal order can never turn Deploy into Cancel. No new sentence, no change to what a teacher sees; HIG Alerts unchanged from the quotes above ("Always use the title “Cancel” for a button that cancels an alert’s action.").
+- Tests first (114b94169), red: `testAnUndoOfALaterUnpublishInSectionOneOffersNothingWhenSectionTwoIsDeployedToo` `("offer(section: 2)") is not equal to ("nothing")`; `testASectionOnePageIsAskedOfSectionOneOnly` `("severalSections([1, 2])") is not equal to ("offer(section: 1)")`; `testEveryDeployOfferCaseReplays` `("[2]") is not equal to ("[]")` on the new row. Executed 13 tests, 4 failures.
+- Green: `UndoDeployOfferTests`, `SharedRulesContractTests` and every class that reads `SidebarView.swift` as source (14 classes, 195 tests, 0 failures). `python3 scripts/test_make_undo_traces.py`: OK.
+- Parked 1 to 3 unchanged: nothing built for them (they wait for Russell).

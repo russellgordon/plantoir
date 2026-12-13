@@ -58,5 +58,25 @@
    "UndoDeployOfferTests"
   ],
   "mustFail": "testARedoIsJudgedByTheSameRuleAndItsWordsAreNotRuledSoNoAlertIsShown"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployOffer.swift",
+  "find": "        return number == section\n",
+  "replace": "        return true\n",
+  "classes": [
+   "UndoDeployOfferTests"
+  ],
+  "mustFail": "testAnUndoOfALaterUnpublishInSectionOneOffersNothingWhenSectionTwoIsDeployedToo"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel+UndoDeployOffer.swift",
+  "find": "        if deployOfferAfterAnUndo?.id == offer.id {\n            deployOfferAfterAnUndo = nil\n        }\n",
+  "replace": "        guard deployOfferAfterAnUndo?.id == offer.id else {\n            return\n        }\n        deployOfferAfterAnUndo = nil\n",
+  "classes": [
+   "UndoDeployOfferTests"
+  ],
+  "mustFail": "testDeployActsOnTheOfferShownEvenWhenTheAlertWasClearedFirst"
  }
 ]

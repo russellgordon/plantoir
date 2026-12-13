@@ -153,11 +153,12 @@ final class UndoDeployOfferTests: XCTestCase {
 
     // MARK: - (7) Deploy and Cancel
 
-    func testDeployPressesTheSectionsDeployOnceAndCancelPressesNothing() {
+    func testDeployPressesTheSectionsDeployOnceAndCancelPressesNothing() throws {
         let pressed: Pressed = Pressed()
         let workspace: WorkspaceModel = model(pressed)
         workspace.showTheDeployOffer(.offer(section: 1), direction: .undo, courseCode: "ICS3U")
-        workspace.answerTheDeployOffer(deploy: true)
+        let shown: UndoDeployOffer.Offer = try XCTUnwrap(workspace.deployOfferAfterAnUndo)
+        workspace.answerTheDeployOffer(shown, deploy: true)
         XCTAssertEqual(pressed.sections, [1])
         XCTAssertNil(workspace.deployOfferAfterAnUndo)
         XCTAssertEqual(pressed.lines.last, "offered to deploy Section 1 of ICS3U after an undo; the teacher chose Deploy")
@@ -165,10 +166,24 @@ final class UndoDeployOfferTests: XCTestCase {
         let declined: Pressed = Pressed()
         let other: WorkspaceModel = model(declined)
         other.showTheDeployOffer(.offer(section: 1), direction: .undo, courseCode: "ICS3U")
-        other.answerTheDeployOffer(deploy: false)
+        let shownToo: UndoDeployOffer.Offer = try XCTUnwrap(other.deployOfferAfterAnUndo)
+        other.answerTheDeployOffer(shownToo, deploy: false)
         XCTAssertEqual(declined.sections, [])
         XCTAssertNil(other.deployOfferAfterAnUndo)
         XCTAssertEqual(declined.lines.last, "offered to deploy Section 1 of ICS3U after an undo; the teacher chose Cancel")
+    }
+
+    /// Deploy acts on the offer the alert was shown with, even when the
+    /// alert's closing cleared the model first (the review's LOW, 2026-12-13).
+    func testDeployActsOnTheOfferShownEvenWhenTheAlertWasClearedFirst() throws {
+        let pressed: Pressed = Pressed()
+        let workspace: WorkspaceModel = model(pressed)
+        workspace.showTheDeployOffer(.offer(section: 1), direction: .undo, courseCode: "ICS3U")
+        let shown: UndoDeployOffer.Offer = try XCTUnwrap(workspace.deployOfferAfterAnUndo)
+        workspace.deployOfferAfterAnUndo = nil
+        workspace.answerTheDeployOffer(shown, deploy: true)
+        XCTAssertEqual(pressed.sections, [1])
+        XCTAssertEqual(pressed.lines, ["offered to deploy Section 1 of ICS3U after an undo; the teacher chose Deploy"])
     }
 
     // MARK: - (8) Redo
@@ -313,8 +328,8 @@ final class UndoDeployOfferTests: XCTestCase {
             workspace.showTheDeployOffer(decision, direction: direction, courseCode: "ICS3U")
             let alertExpected: Bool = testCase["alert"] as? Bool ?? (offers.count == 1)
             XCTAssertEqual(workspace.deployOfferAfterAnUndo != nil, alertExpected, name)
-            if let chooses = testCase["chooses"] as? String {
-                workspace.answerTheDeployOffer(deploy: chooses == "deploy")
+            if let chooses = testCase["chooses"] as? String, let shown = workspace.deployOfferAfterAnUndo {
+                workspace.answerTheDeployOffer(shown, deploy: chooses == "deploy")
                 XCTAssertEqual(pressed.sections, testCase["deploys"] as? [Int] ?? [], name)
             }
         }

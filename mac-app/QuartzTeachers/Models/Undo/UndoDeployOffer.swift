@@ -6,9 +6,11 @@ import Foundation
 /// `shared-rules.json` → `undo.deployOffer`).
 ///
 /// **Asked of the published-pages record after the move** (`UndoWebsite.
-/// answer`, `rule.deployed`), once for each section of the step's course,
-/// with each page's visibility worked out for that section by the build's
-/// own hide rule. Only `offerToDeploy` offers: `noOffer` and `cannotTell`
+/// answer`, `rule.deployed`), once for each section whose website the
+/// step's pages are on (a page inside `section<N>/` is asked of section N
+/// alone; a page elsewhere in the course, of every section), with each
+/// page's visibility worked out for that section by the build's own hide
+/// rule. Only `offerToDeploy` offers: `noOffer` and `cannotTell`
 /// say nothing, and the section's own Deploy button stays the truth (D3).
 /// A step recorded in shadow never offers (`rule.shadow`), nor does a step
 /// whose action is a deploy (`deploySection`, #1071, whatever its Undo comes
@@ -114,11 +116,18 @@ nonisolated enum UndoDeployOffer {
                 guard let place = UndoWebsite.place(ofPath: page.path) else {
                     continue
                 }
+                if !UndoDeployOffer.isOnTheWebsite(ofSection: section.section, place: place) {
+                    continue
+                }
                 moves.append(UndoWebsite.PageMove(
                     place: place,
                     visibleBeforeTheMove: UndoDeployOffer.isVisible(page.textBeforeTheMove, inSection: section.section),
                     visibleAfterTheMove: UndoDeployOffer.isVisible(page.textAfterTheMove, inSection: section.section)
                 ))
+            }
+            if moves.isEmpty {
+                // None of the step's pages is on this section's website.
+                continue
             }
             let answer: UndoWebsite.Answer = UndoWebsite.answer(
                 moves: moves,
@@ -138,6 +147,27 @@ nonisolated enum UndoDeployOffer {
             return .offer(section: outOfStep[0])
         }
         return .severalSections(outOfStep)
+    }
+
+    /// Whether a page at this place (as the record names it) is on the
+    /// section's website: a page inside a `section<N>/` folder is on section
+    /// N's website alone; any other page of the course (its `shared/`
+    /// folder, its top level) is on every section's.
+    static func isOnTheWebsite(ofSection section: Int, place: String) -> Bool {
+        let parts: [Substring] = place.split(separator: "/", omittingEmptySubsequences: false)
+        if parts.count < 2 {
+            return true
+        }
+        let folder: String = String(parts[0]).lowercased()
+        let prefix: String = "section"
+        if !folder.hasPrefix(prefix) {
+            return true
+        }
+        let digits: String = String(folder.dropFirst(prefix.count))
+        guard let number = Int(digits), String(number) == digits else {
+            return true
+        }
+        return number == section
     }
 
     /// Whether students of this section meet the page, by the build's hide

@@ -94,13 +94,14 @@ extension WorkspaceModel {
         }
     }
 
-    /// The teacher's answer: Deploy presses the section's own Deploy, so its
-    /// refusals are said as they are today; Cancel changes nothing.
-    func answerTheDeployOffer(deploy: Bool) {
-        guard let offer = deployOfferAfterAnUndo else {
-            return
+    /// The teacher's answer to the offer the alert was shown with: Deploy
+    /// presses that section's own Deploy, so its refusals are said as they
+    /// are today; Cancel changes nothing. Acts on `offer` as presented, so
+    /// the order in which the alert is dismissed cannot change the answer.
+    func answerTheDeployOffer(_ offer: UndoDeployOffer.Offer, deploy: Bool) {
+        if deployOfferAfterAnUndo?.id == offer.id {
+            deployOfferAfterAnUndo = nil
         }
-        deployOfferAfterAnUndo = nil
         let chose: String = deploy ? UndoDeployOffer.deployButton : UndoDeployOffer.cancelButton
         var line: String = "offered to deploy Section \(offer.section) of \(offer.courseCode) after an undo; the teacher chose \(chose)"
         if deploy {
