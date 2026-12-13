@@ -620,6 +620,9 @@ internal static class NamedGapLedger
              "the same code in two made groups"),
         Owed(ShelfWording, 827, V200, Reason827, "codeAlreadyInThatGroup"),
         Owed(SubjectMenuItems, 827, V200, Reason827, "moveToGroup"),
+        // #912 night-5w rider (pm round 6 Q1): the mac's second-Replace
+        // sentence; Windows has no Replace It… yet.
+        Owed(ReplaceWording, 826, V200, Reason826, "alreadyBeingReplaced"),
         Owed(ImportWording, 823, V200, Reason823,
              "explanation", "zipCouldNotBeOpened", "zipIsNotSafeToOpen", "zipHoldsNoCourse", "zipHoldsSeveralCourses",
              "zipIsFarLargerThanACourse", "zipNeedsMoreRoom", "chooserMessage", "importForReferenceMenuItem"),
