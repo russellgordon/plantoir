@@ -450,4 +450,73 @@ public sealed class UndoNewCourseStepTests : IDisposable
         Assert.Contains("created EXC2O from the ready-made pages written for it", Trail(), StringComparison.Ordinal);
         Assert.Single(AppliedSteps());
     }
+    // ---- A stopped run (#899 Win-12 review, LOW 1; the mac's testAStoppedRunLeavesNothing) ----
+
+    private string Go => Path.Combine(_root, "go.txt");
+
+    /// <summary>
+    /// Makes the stand-in already written a run the teacher stops that still
+    /// exits 0: it treats Control-C as input, and waits for <see cref="Go"/>
+    /// before its <c>exit 0</c>, so the run ends succeeded AND stopped.
+    /// </summary>
+    private void MakeTheRunWaitToBeStopped()
+    {
+        string path = Path.Combine(Workspace, "setup.ps1");
+        string body = File.ReadAllText(path);
+        Assert.EndsWith("exit 0\n", body, StringComparison.Ordinal);
+        string go = Go.Replace("'", "''");
+        body = "[Console]::TreatControlCAsInput = $true\n" + body[..^"exit 0\n".Length] +
+               $"$waited = 0\nwhile (-not (Test-Path -LiteralPath '{go}') -and $waited -lt 1200) {{ Start-Sleep -Milliseconds 50; $waited++ }}\n" +
+               "exit 0\n";
+        File.WriteAllText(path, body);
+    }
+
+    /// <summary>Starts <paramref name="run"/>, stops it once the stand-in is running, lets it exit 0, and waits for both.</summary>
+    private async Task StopOnceRunning(NewCourseCreator creator, Task run)
+    {
+        for (int tries = 0; tries < 1200 && !File.Exists(SeenBySetup); tries++) await Task.Delay(50);
+        Assert.True(File.Exists(SeenBySetup), "the stand-in never ran");
+        Task fallback = creator.Runner.CancelByUser();
+        File.WriteAllText(Go, "go");
+        await run;
+        await fallback;
+        Assert.True(creator.Runner.WasStoppedByUser, "the run was not stopped");
+        Assert.True(creator.Runner.LastRunSucceeded, "the stopped run did not exit 0, so it proves nothing about the stop");
+    }
+
+    /// <summary>A New Course run the teacher stopped, even one that exits 0: nothing lands, no staged folder, no step, the claim given back, no created line.</summary>
+    [Fact]
+    public async Task AStoppedRunLeavesNothing()
+    {
+        Setup(0);
+        MakeTheRunWaitToBeStopped();
+        var creator = Creator();
+
+        await StopOnceRunning(creator, creator.CreateCourse(Configuration(), Workspace));
+
+        Assert.Null(creator.LandedCourseCode);
+        Assert.False(Directory.Exists(Path.Combine(Courses, "ICS3U")));
+        Assert.False(Directory.Exists(Staged));
+        Assert.Empty(AppliedSteps());
+        Assert.True(NameIsFree("ICS3U"));
+        Assert.DoesNotContain("created ICS3U", Trail(), StringComparison.Ordinal);
+    }
+
+    /// <summary>An Install Example Course run the teacher stopped, even one that exits 0 and names its code: the same.</summary>
+    [Fact]
+    public async Task AStoppedExampleRunLeavesNothing()
+    {
+        ExampleSetup(0, "EXC2O");
+        MakeTheRunWaitToBeStopped();
+        var creator = Creator();
+
+        await StopOnceRunning(creator, creator.InstallExampleCourse(Workspace));
+
+        Assert.Null(creator.InstalledExampleCode);
+        Assert.False(Directory.Exists(Path.Combine(Courses, "EXC2O")));
+        Assert.Empty(StagedExampleFolders());
+        Assert.Empty(ExampleLeases());
+        Assert.Empty(AppliedSteps());
+        Assert.DoesNotContain("created EXC2O", Trail(), StringComparison.Ordinal);
+    }
 }
