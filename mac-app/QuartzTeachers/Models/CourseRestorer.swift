@@ -225,6 +225,11 @@ enum CourseRestorer {
     /// The action key of Restore from Archived's step (`undoJournal.stepKeys`).
     static let restoreArchivedAction: String = "restoreFromArchive"
 
+    /// Tests only: called with the staging folder once Restore from
+    /// Archived has unpacked into it and before its step, the moment a
+    /// kill would leave it behind. Nil everywhere else.
+    nonisolated(unsafe) static var whileStaged: ((URL) -> Void)? = nil
+
     /// Restores one archived item. The content is live again, and the list
     /// of archived things does not include it.
     ///
