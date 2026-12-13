@@ -76,7 +76,10 @@ public sealed class LauncherRunner : ILauncherRunner
         lock (RunningGate) { RunningNow.Add(running); }
         try
         {
-            return await RunStarted(process, script, task, progress, cancellation);
+            // A run that names a preview's report file holds its dated-pages
+            // and repair lines for the step (#899 Win-20).
+            bool namesAReport = arguments.Contains(Plantoir.Core.Scripting.PreflightReport.Flag);
+            return await RunStarted(process, script, task, progress, cancellation, namesAReport);
         }
         finally
         {
@@ -153,9 +156,10 @@ public sealed class LauncherRunner : ILauncherRunner
     }
 
     private async Task<LaunchOutcome> RunStarted(Process process, string script, TrailedTask task,
-                                                 IProgress<string>? progress, CancellationToken cancellation)
+                                                 IProgress<string>? progress, CancellationToken cancellation,
+                                                 bool namesAReport = false)
     {
-        var capture = new OutputCapture(progress);
+        var capture = new OutputCapture(progress, holdsTheStepsTrailLines: namesAReport);
 
         process.OutputDataReceived += (_, e) => capture.Take(e.Data);
         process.ErrorDataReceived += (_, e) => capture.Take(e.Data);
@@ -184,9 +188,11 @@ public sealed class LauncherRunner : ILauncherRunner
 
         string? preflightLine = capture.PreflightChangesLine;
 
+        IReadOnlyList<string> held = capture.HeldStepTrailLines;
+
         return process.ExitCode == 0
-            ? new LaunchOutcome(true, transcript, found, 0, linksChecklist, preflightLine)
-            : new LaunchOutcome(false, Explain(process.ExitCode, transcript), found, process.ExitCode, linksChecklist, preflightLine);
+            ? new LaunchOutcome(true, transcript, found, 0, linksChecklist, preflightLine, held)
+            : new LaunchOutcome(false, Explain(process.ExitCode, transcript), found, process.ExitCode, linksChecklist, preflightLine, held);
     }
 
     /// <summary>
@@ -273,10 +279,23 @@ public sealed class LauncherRunner : ILauncherRunner
         private Plantoir.Core.Assist.LinksChecklistMarker? _linksChecklist;
         private string? _preflightChangesLine;
 
-        internal OutputCapture(IProgress<string>? progress, bool holdsTheStepsTrailLines = false) => _progress = progress;
+        private readonly bool _holdsTheStepsTrailLines;
+        private readonly List<string> _heldStepTrailLines = new();
+
+        /// <param name="holdsTheStepsTrailLines">The run names a preview's report
+        /// file (#899 Win-20): its dated-pages and repair lines are held for the
+        /// caller, which writes them only when the step was made.</param>
+        internal OutputCapture(IProgress<string>? progress, bool holdsTheStepsTrailLines = false)
+        {
+            _progress = progress;
+            _holdsTheStepsTrailLines = holdsTheStepsTrailLines;
+        }
 
         /// <summary>The dated-pages and repair lines held for the preview's step, in the order printed (#899 Win-20).</summary>
-        internal IReadOnlyList<string> HeldStepTrailLines => Array.Empty<string>();
+        internal IReadOnlyList<string> HeldStepTrailLines
+        {
+            get { lock (_gate) return _heldStepTrailLines.ToArray(); }
+        }
 
         internal void Take(string? line)
         {
@@ -300,6 +319,13 @@ public sealed class LauncherRunner : ILauncherRunner
             if (Plantoir.Core.Scripting.PreflightReport.IsTheLine(line))
             {
                 lock (_gate) _preflightChangesLine ??= line.Trim();
+                return;
+            }
+            // Held for the step, never written here (#899 Win-20): the caller
+            // that names the report writes them once the step is made.
+            if (_holdsTheStepsTrailLines && Plantoir.Core.Scripting.BuildMachineLines.IsAStepsTrailLine(line))
+            {
+                lock (_gate) _heldStepTrailLines.Add(line);
                 return;
             }
             var read = Plantoir.Core.Scripting.BuildMachineLines.Record(line);

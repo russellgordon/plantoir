@@ -1913,6 +1913,13 @@ public sealed partial class AssistWorkspace
             throw;
         }
         PreviewReportLanding landing = report.HandAfterTheRun(build.PreflightChangesLine);
+        // The dated-pages and repair lines the run held for the step (#899
+        // Win-20), whole and in the order printed, through today's reader,
+        // only when the step was made; dropped silently otherwise.
+        if (landing.Made && build.HeldStepTrailLines is { } held)
+        {
+            foreach (string line in held) BuildMachineLines.Record(line);
+        }
         if (landing.Console is { } sentences)
         {
             foreach (string sentence in sentences) progress?.Report(sentence);

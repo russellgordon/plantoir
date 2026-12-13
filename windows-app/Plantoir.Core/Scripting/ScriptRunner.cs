@@ -53,6 +53,11 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     // The report file this run's caller named for its build (#899 Win-19):
     // its line is handed once, and the file is finished when the run ends.
     private PreflightReport? _preflightReport;
+    // The run's PLANTOIR_DATED: and PLANTOIR_REPAIRED: lines, in the order
+    // printed, held while its report goes to the preview step (#899 Win-20,
+    // the mac's heldStepTrailLines): written once the step is made, dropped
+    // otherwise, forgotten when the next run begins.
+    private readonly List<string> _heldStepTrailLines = new();
 
     public TranscriptBuilder Transcript { get; private set; } = new();
 
@@ -424,6 +429,9 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     /// <summary>Makes the next run the current one and returns its number.</summary>
     private int BeginRunNumber()
     {
+        // What the previous run held for its step is never this run's
+        // (#899 Win-20, the mac's forgetWhatThePreviousRunSaid).
+        _heldStepTrailLines.Clear();
         int number = Interlocked.Increment(ref _runNumber);
         Volatile.Write(ref _unfinishedRun, number);
         return number;
@@ -916,6 +924,15 @@ public sealed class ScriptRunner : INotifyPropertyChanged
             HandThePreflightReport(report, line);
             return;
         }
+        // On a preview whose report lands as a step, the dated pages and the
+        // front page's quotes are in that step: their trail lines wait for it
+        // (#899 Win-20) and are written by HandThePreflightReport. Every
+        // other run records them at once, as before.
+        if (_preflightReport is not null && BuildMachineLines.IsAStepsTrailLine(line))
+        {
+            _heldStepTrailLines.Add(line);
+            return;
+        }
         var read = BuildMachineLines.Record(line);
         if (read.Problems is { } problems)
         {
@@ -954,6 +971,16 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     private void HandThePreflightReport(PreflightReport report, string line)
     {
         Plantoir.Core.Models.PreviewReportLanding landing = report.Hand(line);
+        // The held lines, whole and in the order printed, through the same
+        // reader a run without a step uses, only when the step was made; a
+        // step not made drops them silently (the next preview reports the
+        // same pages again).
+        List<string> held = new(_heldStepTrailLines);
+        _heldStepTrailLines.Clear();
+        if (landing.Made)
+        {
+            foreach (string heldLine in held) BuildMachineLines.Record(heldLine);
+        }
         if (landing.Console is { } sentences && sentences.Count > 0)
             Transcript.AppendFinishedLines(sentences);
         else if (!landing.Made && landing.Said is { } said)
