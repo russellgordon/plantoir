@@ -55,7 +55,10 @@ public static class CopyPageFrontmatter
 
         text = PageFrontmatter.WithoutPerSectionKeys(text);                    // step 1
         text = WithoutTopLevelKeys(text, PlainKeysStripped);                   // step 2
-        foreach (int section in sections.Distinct().OrderBy(n => n))           // step 3
+        // Highest section first: each key goes in at the top of the block, so
+        // the copy lists publishForSection1 first, as the mac's copy does
+        // (#899 Win-15: the recorded copyAPage step holds the mac's bytes).
+        foreach (int section in sections.Distinct().OrderByDescending(n => n)) // step 3
         {
             var (written, edit) = PageFrontmatter.SetDraft(
                 text, PageFrontmatter.PublishKeyFor(section, isSectionLocal: false), draft: true, section);
