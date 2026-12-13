@@ -82,8 +82,8 @@
  {
   "row": 9,
   "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
-  "find": "            Button(BackupDeleteWording.noTrashDelete) {",
-  "replace": "            Button(BackupDeleteWording.noTrashDelete, role: .destructive) {",
+  "find": "            Button(BackupDeleteWording.noTrashDelete) {\n                workspace.deleteBackupForGood(item)",
+  "replace": "            Button(BackupDeleteWording.noTrashDelete, role: .destructive) {\n                workspace.deleteBackupForGood(item)",
   "classes": [
    "UndoDeleteBackupStepTests"
   ],

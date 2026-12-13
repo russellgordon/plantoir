@@ -113,7 +113,7 @@ struct CourseMenu: Commands {
 
             // Destructive items last, behind a divider (#457 item 4).
             item("Delete Backup", .deleteBackup, enabled)
-            item("Delete Archive…", .deleteArchive, enabled)
+            item("Delete Archive", .deleteArchive, enabled)
             item("Remove Course…", .removeCourse, enabled)
         }
     }

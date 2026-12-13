@@ -36,11 +36,13 @@ alt: The sidebar with the Archived group, and a removed course listed in it.
 
 Right-click the archived course and choose {{control:sidebarRowImportForReferenceMenuItem}}. The course goes onto the {{control:referenceCourses}} shelf, where you can read it and copy pages from it. See [Bring in last year's courses](page:import-for-reference).
 
-## Delete it for good
+## Delete an archive
 
 1. Select the row under {{control:sidebarArchived}}.
-2. Choose {{menu:courseDeleteArchive}}. A question says that this deletes the archive for good and that nothing is kept.
-3. Press {{control:sidebarDeleteQuestionDeleteButton}}, or {{control:cancel}} to keep it.
+2. Choose {{menu:courseDeleteArchive}}. Nothing is asked: the archive moves to the Trash.
+3. To bring it back, choose Undo from the Edit menu while it is still in the Trash.
+
+On a drive with no Trash, a question asks first. Pressing Delete there deletes the archive for good.
 
 ## What else is under Archived
 

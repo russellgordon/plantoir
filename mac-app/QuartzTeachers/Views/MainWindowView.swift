@@ -192,8 +192,8 @@ struct MainWindowView: View {
                     // waits for a Rename folder of the course (#909).
                     .prominentButton(isEnabled: !workspace.restoreFromArchivedWaits(item.courseCode))
                     .accessibilityIdentifier("restoreArchivedButton")
-                    Button("Delete Archive…") {
-                        workspace.archiveDeleteRequest = item
+                    Button("Delete Archive") {
+                        workspace.deleteArchive(item)
                     }
                     .accessibilityIdentifier("deleteArchivedButton")
                 }

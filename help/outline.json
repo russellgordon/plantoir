@@ -4148,7 +4148,7 @@
       "Select its row under Archived; File > Restore from Archive…",
       "A restore from Archived that a quit or a crash interrupted is put back the next time the folder opens, and the archive is still in Archived",
       "Or right-click > Import for Reference… to put it on the Reference Courses shelf",
-      "Course > Delete Archive… deletes it for good"
+      "Course > Delete Archive moves it to the Trash; Edit > Undo brings it back"
      ],
      "pictures": [
       {

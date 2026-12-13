@@ -404,9 +404,6 @@ class WorkspaceModel {
     /// The archived item a confirmation is being shown for, if any.
     var restoreRequest: ArchivedItem?
 
-    /// The archived item a DELETE confirmation is being shown for, if any.
-    var archiveDeleteRequest: ArchivedItem?
-
     /// The archive a drive with no Trash asks about (#899 U5c).
     var archiveDeleteForGoodRequest: ArchivedItem?
 
@@ -1352,7 +1349,7 @@ class WorkspaceModel {
         // backup or course. Each holds something from the old folder, so
         // answering one after the window has moved would act there.
         restoreRequest = nil
-        archiveDeleteRequest = nil
+        archiveDeleteForGoodRequest = nil
         backupRestoreRequest = nil
         backupDeleteForGoodRequest = nil
         obsidianRenameRequest = nil
@@ -4170,79 +4167,104 @@ class WorkspaceModel {
         return .class
     }
 
-    /// What deleting an archive would leave behind, so the confirmation
-    /// can state a fact instead of an "if".
-    enum ArchiveStanding {
-        /// The archived course or section is still in Courses & Clubs.
-        case liveInCourses
-        /// It is gone from Courses & Clubs, but another archive or a
-        /// backup still covers it.
-        case otherCopiesRemain
-        /// It is gone, and this archive is the only copy left anywhere.
-        case onlyRemainingCopy
-    }
-
-    func archiveStanding(_ item: ArchivedItem) -> ArchiveStanding {
-        return WorkspaceModel.archiveStanding(
-            item, among: courses, archives: archivedItems, backups: backupItems
-        )
-    }
-
-    static func archiveStanding(
-        _ item: ArchivedItem,
-        among courses: [Course],
-        archives: [ArchivedItem],
-        backups: [BackupItem]
-    ) -> ArchiveStanding {
-        for course in courses {
-            if course.code == item.courseCode {
-                guard let sectionNumber = item.sectionNumber else {
-                    return .liveInCourses
-                }
-                if course.sectionNumbers.contains(sectionNumber) {
-                    return .liveInCourses
-                }
-            }
-        }
-        for other in archives {
-            if other.id == item.id || other.courseCode != item.courseCode {
-                continue
-            }
-            // A whole-course archive covers every section; a section
-            // archive covers only its own section. A section archive
-            // never covers a whole-course one.
-            if other.sectionNumber == nil || other.sectionNumber == item.sectionNumber {
-                return .otherCopiesRemain
-            }
-        }
-        for backup in backups {
-            if backup.courseCode == item.courseCode {
-                return .otherCopiesRemain
-            }
-        }
-        return .onlyRemainingCopy
-    }
-
-    /// Deletes an archive for good. The promise made at removal time —
-    /// "nothing is deleted" — was about REMOVING; this is a second,
-    /// deliberate act with its own plain-spoken confirmation.
+    /// Deletes an archive: moves it to the Trash through the door as ONE
+    /// Undo step (#899 U5c, action `deleteArchive`, one `trash` op), with
+    /// nothing asked, and Undo brings it back (Russell's round 6 Q2). Only
+    /// a drive with no Trash asks, in the Finder's words, and Delete there
+    /// removes it for good with no step (`deleteArchiveForGood`). Any other
+    /// failure is today's alert, nothing asked. An archive is never a small
+    /// backup (its name ends in its stamp), so no pictures are held.
     func deleteArchive(_ item: ArchivedItem) {
+        archiveDeleteForGoodRequest = nil
+        let action: String = "Delete Archive"
+        guard let root = workspaceURL?.standardizedFileURL,
+              let path = UndoFolderPlaces.relativePath(of: item.fileURL, under: root) else {
+            showArchiveProblem(CocoaError(.fileNoSuchFile).localizedDescription)
+            return
+        }
+        let draft: UndoOpsDraft = UndoOpsDraft(
+            action: UndoAction(key: "deleteArchive", arguments: [:]),
+            madeBy: "menu",
+            workingFolderURL: root,
+            workingFolderPath: FolderIdentity.canonicalPath(root.path),
+            course: item.courseCode,
+            section: nil,
+            actionClass: "A",
+            holds: "course",
+            ops: [],
+            blobs: []
+        )
+        let mode: UndoMode = JournaledStep.modeOverride ?? UndoSwitch.currentMode
+        let each: UndoTrashEachOutcome = JournaledWrite.perform(
+            trashingEach: [path], draft: draft, in: UndoJournalLocation.standardJournal(), mode: mode,
+            trashing: UndoTrashLocation.forThisProcess
+        )
+        for failure in each.failed {
+            // A drive with no Trash is asked about, in the Finder's words
+            // (round 6 Q2); nothing else is.
+            if WorkspaceModel.isNoTrashOnThatDrive(failure.error) {
+                archiveDeleteForGoodRequest = item
+                return
+            }
+            showArchiveProblem(failure.error.localizedDescription)
+            return
+        }
+        for refused in each.refused {
+            showArchiveProblem(WorkspaceModel.whyNotMoved(refusal: refused.refusal, action: action))
+            return
+        }
+        if let reason = WorkspaceModel.whyNotMoved(outcome: each.outcome, action: action) {
+            showArchiveProblem(reason)
+            return
+        }
+        // Moved, with or without a step (shadow, or left in the Trash when
+        // the step could not be made): gone from its place, as a delete.
+        if FileManager.default.fileExists(atPath: item.fileURL.path) {
+            return
+        }
+        finishArchiveDeletion(item, deletedForGood: false)
+    }
+
+    /// Deletes an archive for good, with no Undo step (#899 U5c): only after
+    /// the teacher chose Delete in the question a drive with no Trash asks.
+    func deleteArchiveForGood(_ item: ArchivedItem) {
+        archiveDeleteForGoodRequest = nil
         do {
             try FileManager.default.removeItem(at: item.fileURL)
         } catch {
-            backupProblemTitle = BackupProblemTitle.deletingArchive
-            backupProblem = error.localizedDescription
+            showArchiveProblem(error.localizedDescription)
             return
         }
+        finishArchiveDeletion(item, deletedForGood: true)
+    }
+
+    /// What every delete of an archive does after the file went: the trail
+    /// line, the selection let go, one reload.
+    private func finishArchiveDeletion(_ item: ArchivedItem, deletedForGood: Bool) {
+        ActivityTrail.note(.archiveDeleted, WorkspaceModel.trailLine(forArchive: item, deletedForGood: deletedForGood))
         if selection == SidebarSelection.archived(item.id) {
             selection = nil
         }
         reloadCourses()
     }
 
-    /// Deletes an archive for good, with no Undo step (#899 U5c).
-    func deleteArchiveForGood(_ item: ArchivedItem) {
-        deleteArchive(item)
+    /// Today's alert for an archive that could not be deleted.
+    private func showArchiveProblem(_ reason: String) {
+        backupProblemTitle = BackupProblemTitle.deletingArchive
+        backupProblem = reason
+    }
+
+    /// The trail's line for a deleted archive: which course or section, and
+    /// the file's NAME (a course code and a moment, never page text).
+    static func trailLine(forArchive item: ArchivedItem, deletedForGood: Bool) -> String {
+        var what: String = "the archive of \(item.courseCode)"
+        if let sectionNumber = item.sectionNumber {
+            what += " Section \(sectionNumber)"
+        }
+        if deletedForGood {
+            return "deleted " + what + ": " + item.fileURL.lastPathComponent
+        }
+        return "moved " + what + " to the Trash: " + item.fileURL.lastPathComponent
     }
 
     /// Finds the teacher's saved backups, newest first.

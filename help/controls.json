@@ -2132,13 +2132,6 @@
    },
    "windows": null
   },
-  "sidebarDeleteQuestionDeleteButton": {
-   "label": "Delete",
-   "mac": {
-    "file": "mac-app/QuartzTeachers/Views/SidebarView.swift"
-   },
-   "windows": null
-  },
   "allBackupsColumnCourse": {
    "label": "Course",
    "mac": {
