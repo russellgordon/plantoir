@@ -559,6 +559,7 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertNotEqual(try steps().first?.phase, .begun, "recovery settled the step")
         if FileManager.default.fileExists(atPath: courseURL.path) {
             XCTAssertEqual(snapshotOfTheCourse(), before, "all back")
+            XCTAssertEqual(everythingInTheHeldPlace(), [], "rolled back: nothing held for the step")
         } else {
             XCTAssertEqual(undo(), .undone(seq: 1), "all forward, and Undo is offered")
             XCTAssertEqual(snapshotOfTheCourse(), before)
@@ -583,4 +584,96 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent(".git/HEAD").path), "the course keeps its own")
         XCTAssertEqual(archives().count, 1, "the archive stays in Archived")
     }
+
+    // MARK: - Tests: the held zip refused, failed or under way (review of the Round 14 fix)
+
+    /// Everything in the hidden held place, zips and anything else.
+    func everythingInTheHeldPlace() -> [String] {
+        let heldURL: URL = root.appendingPathComponent(UndoHeldByZip.heldPlace, isDirectory: true)
+        return (try? FileManager.default.contentsOfDirectory(atPath: heldURL.path)) ?? []
+    }
+
+    /// (13) The held zip cannot be made (a file in `.git` that cannot be
+    /// read): the removal fails as it does when the archive cannot be
+    /// written, with that same sentence and nothing new; nothing is
+    /// removed, no step is made, and the held place holds nothing.
+    func testAHeldZipThatFailsFailsTheRemovalWithTheArchivesSentence() async throws {
+        let course: Course = try makeCourse()
+        try giveTheCourseWhatArchivesLeaveOut()
+        let before: [String: Data] = snapshotOfTheCourse()
+        let unreadable: URL = courseURL.appendingPathComponent(".git/objects/ab/cdef0123")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: unreadable.path)
+        let result: ScheduledDeployCleanup.RemovalResult = await removeCourse(course)
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: unreadable.path)
+        XCTAssertFalse(result.didRemove)
+        let problem: String = result.problem ?? ""
+        XCTAssertTrue(problem.hasPrefix("Could not write the archive: "), problem)
+        XCTAssertGreaterThan(problem.count, "Could not write the archive: ".count, "the zip's own reason follows, as for the archive")
+        XCTAssertFalse(problem.contains("hold"), "nothing new is said: \(problem)")
+        XCTAssertEqual(snapshotOfTheCourse(), before, "nothing removed")
+        XCTAssertEqual(try steps().count, 0, "no step")
+        XCTAssertEqual(everythingInTheHeldPlace(), [], "nothing held for the step")
+    }
+
+    /// (14) A removal the step refuses (a deploy that will not let go):
+    /// nothing removed, and the held place holds nothing for it.
+    func testARefusedRemovalLeavesNothingHeld() async throws {
+        let course: Course = try makeCourse()
+        try giveTheCourseWhatArchivesLeaveOut()
+        _ = try scheduleADeploy(section: 1, at: Date().addingTimeInterval(7 * 86_400))
+        let agents: URL = root.appendingPathComponent("LaunchAgents")
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: agents.path)
+        let result: ScheduledDeployCleanup.RemovalResult = await removeCourse(course)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: agents.path)
+        XCTAssertFalse(result.didRemove)
+        XCTAssertEqual(result.problem, ScheduledDeployCleanup.couldNotTurnItOff(courseCode: "ICS3U", sections: [1]))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent(".git/HEAD").path), "nothing removed")
+        XCTAssertEqual(everythingInTheHeldPlace(), [], "nothing held for a refused removal")
+    }
+
+    /// (15) The held zip is a copy of the course for as long as it runs,
+    /// as the archive is, so Quit waits for it: while anything is in the
+    /// held place being written, the course has a copy under way.
+    func testTheHeldZipIsACopyQuitWaitsFor() async throws {
+        let course: Course = try makeCourse()
+        try giveTheCourseWhatArchivesLeaveOut()
+        // Enough under .git that the held zip takes a moment to write.
+        let randomSource: FileHandle = try XCTUnwrap(FileHandle(forReadingAtPath: "/dev/urandom"))
+        let bytes: Data = randomSource.readData(ofLength: 24 * 1_048_576)
+        try randomSource.close()
+        try write([".git/objects/ff/large": bytes], into: courseURL)
+        let progress: RemovalProgress = RemovalProgress()
+        let removal: Task<ScheduledDeployCleanup.RemovalResult, Never> = Task { @MainActor in
+            let result: ScheduledDeployCleanup.RemovalResult = await self.removeCourse(course)
+            progress.isFinished = true
+            return result
+        }
+        var seenHeldWithoutACopy: Bool = false
+        var seenHeldWithACopy: Bool = false
+        while !progress.isFinished {
+            if !everythingInTheHeldPlace().isEmpty && zipsInTheHeldPlace().isEmpty {
+                // The held zip is being written (zip's own temporary file).
+                if CourseActivity.activeCopies.isEmpty {
+                    seenHeldWithoutACopy = true
+                } else {
+                    seenHeldWithACopy = true
+                }
+            }
+            await Task.yield()
+        }
+        let result: ScheduledDeployCleanup.RemovalResult = await removal.value
+        XCTAssertTrue(result.didRemove, result.problem ?? "")
+        XCTAssertFalse(seenHeldWithoutACopy, "the held zip was written with no copy recorded, so Quit would not wait for it")
+        XCTAssertTrue(seenHeldWithACopy, "the held zip was seen being written")
+        XCTAssertEqual(CourseActivity.activeCopies.count, 0, "the copy ended with the zip")
+    }
+}
+
+/// Whether test 15's removal has finished, read by its loop.
+@MainActor
+final class RemovalProgress {
+
+    // MARK: - Stored properties
+
+    var isFinished: Bool = false
 }
