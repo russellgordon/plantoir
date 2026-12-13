@@ -1,0 +1,22 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/SharedMedia/SharedMediaStore.swift",
+    "find": "            throw Problem.mediaFolderUnreadable(RestoreWholeCourseWording.pathInsideMedia(relativePath))",
+    "replace": "            throw Problem.mediaFolderUnreadable(relativePath)",
+    "classes": [
+      "SharedMediaStoreTests"
+    ],
+    "mustFail": "testAFolderThatCannotBeListedRefusesWithTheFoldersOwnEnding"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/RestoreWholeCourseWording.swift",
+    "find": "        let mediaPrefix: String = \"Media/\"",
+    "replace": "        let mediaPrefix: String = \"Media\"",
+    "classes": [
+      "SharedMediaStoreTests"
+    ],
+    "mustFail": "testAFolderDeeperInsideMediaIsNamedByItsPathInsideMedia"
+  }
+]

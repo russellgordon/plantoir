@@ -12023,10 +12023,12 @@ A refused course is reported with `wording.alreadyBeingImported` and writes
 the "course could not be imported for reference" trail line, and the run
 carries on to the next course. That import sentence says only that the course
 is being imported elsewhere; it does not promise the course will appear,
-because the other import may fail or be stopped. Keep a Copy is refused with
-`referenceCourses.wording.copyAlreadyBeingMade` and writes its OWN line,
-"course could not be kept for reference" (#287 — this paragraph said it wrote
-the import's line, which no failure of Keep a Copy did until then). The cases are `contracts/shared-rules.json` →
+because the other import may fail or be stopped. Keep a Copy is not refused for this (#899 night-5): it claims the next free
+name the Finder's way (`ReferenceStaging.claimTheNextFreeName`) and lands as
+"ICS3U-2025 2", only the folder name changing, nothing shown; a replace that
+meets another replace of the same course is refused with
+`wording.notTheCourseInTheWay`. A Keep a Copy that fails writes its OWN line,
+"course could not be kept for reference" (#287). The cases are `contracts/shared-rules.json` →
 `referenceCourses.importing.oneImportPerCourseAtATime.cases`, run by
 `WorkLeaseLivenessTests.testTheClaimIsTheContracts` through the REAL claim. The sweep
 also skips any staging folder THIS app has claimed, whether or not its lease
@@ -18302,14 +18304,15 @@ small `ProgressView` beside the buttons speaks `linksChecklist.wording.wheel`,
 indicators: a spinner "next to a specific control, such as a button"; "Avoid
 labeling a spinning progress indicator"). Tests:
 `LinksChecklistSafetyCopyTests`. Rejected: a new backup occasion for the
-checklist (new words in Backups; Windows' copy here is already the menu's).
+checklist (new words in Backups; Windows' copy here is the menu's since #1079).
 `publish()` begins with `guard stage == .choosing`, so a second press while
 the copy is saved does nothing (not left to timing). The wheel is up only
 while the copy is saved: after the copy, the pages are planned and written
 with no `await`, on the main actor, and the stage turns to `.done` or
 `.problem` before the main actor is free to draw or answer VoiceOver.
-Windows' wheel is issue #1079 (its ledger row
-`Reason912LinksChecklistWheel`).
+Windows' wheel is built by #1079 (`LinksChecklistDialog.ShowSavingACopy`,
+`windows-app/notes/1079-checklist-wheel.md`), held for the whole press as
+here, with Windows' copy the Section menu's (`MenuBackup`).
 
 ## Testing: the real-home tripwire (#264)
 
@@ -24450,6 +24453,44 @@ Rename Course never holds the main actor (#899 pm-5). `CourseRenamer.rename` is 
 ### n9a: built-site-follows-undo-rename (#1074)
 
 After Undo Rename Course the course's built website moves back to the old code's place, and Redo moves it forward again, exactly as the rename carries it (Russell, 2026-12-12, pm round 4). The site lives outside the working folder and is no op of the step: `UndoJournal`'s Undo and Redo, once the swap has landed, call `BuildOutputLocation.followRenamedCourse(_:direction:workingFolder:)`, which reads the step record (its folder move `courses/<OLD>` to `courses/<NEW>` beside its `course_code` `editJSON`) and calls `moveBuild` with the codes swapped for Undo. A site that is not there is not an error, and nothing is made. The Obsidian alert's title, on the rename's own alert and on the Undo and Redo alerts, is `CourseRenamer.obsidianHoldTitle`, "HIST2O is open in Obsidian.", full stop included (`undo.wording.undoObsidianHoldTitle`).
+### eve-a: account-id-is-never-lost
+
+A Cloudflare Account ID typed or pasted into Settings is stored when the teacher quits Plantoir or closes the Settings window, exactly as at Return or on leaving the box (#899 eve-a; the int-7 sweep found that U4d-7b, by storing only at a commit, had let a quit with Settings open lose the ID, and a scheduled deploy's own run reads the store). A quit going ahead counts as leaving the box: `applicationShouldTerminate`, after the work-under-way question and before any wait, calls `AppDelegate.storeWhatSettingsStillHolds`, which goes through the pane's own `DeployingSettingsView.commitTheTypedAccountID(in:)`, so it is one step ("Undo" plain, as every Settings step) and the same trail line; a quit called off stores nothing. The Deploying pane also follows its own window's `NSWindow.willCloseNotification` (the window read by `WindowAccessor`), not only its own `onDisappear`; a commit with nothing new typed changes nothing, so the two never make two steps. No timer and nothing invisible: the events are the quit and the window's close. The Account ID is the only box in Settings; every other choice there is stored the moment it changes.
+
+### Night-5: a second window's course lands as "ICS3U 2"
+
+When the name a new course or a reference copy would land under is already
+claimed by another window or another copy of Plantoir, it is claimed under the
+next free name the Finder's way, "ICS3U 2" then "ICS3U 3", skipping claimed
+names and existing folders in any case (`ReferenceStaging.claimTheNextFreeName`,
+one helper for both doors). For a new course the course code becomes that name
+too, written into the settings before setup runs and answered at its code
+prompt; for Keep a Copy for Reference and a reference course made in the wizard
+only the folder name changes. Nothing is shown and nothing is refused; the
+"already being made" sentence is retired. A replace still claims the old folder
+name only, and one that meets another replace of the same course is refused
+with `alreadyBeingReplaced`, two short paragraphs in Russell's words (round 6
+Q1): the course is already being replaced elsewhere, so nothing was made here;
+when that finishes it will hold the new copy, so there is nothing more to do.
+`notTheCourseInTheWay` stays for a course moved or removed before Replace.
+The landing is unchanged: a folder made by hand at the claimed name during
+setup still refuses it with the code-taken sentence. The trail says what is
+true: a course that landed as "ICS3U 2" is recorded with what it really got
+(setup finds ready-made and curriculum pages by the exact code, so it got
+neither; `startingContentLine(configuration:typedCode:landedCode:)`), and a
+reference copy that failed after its claim names the folder it claimed.
+
+### n2b: same-rename-words-everywhere
+
+During a course rename the two greyed places that are not menu items say the course's line too, "Available once the course rename has finished" (Russell, 2026-12-12, round 6 Q4): the hover tip on a section's greyed Preview and Deploy (`SectionDetailView.greyedReason`, now given `renamingTheCourse` from `workspace.courseRenameTarget`) and the line beside the greyed Save in Course Settings (`CourseSettingsView.whySaveWaitsForTheRename(folderPath:courseCode:)`, read from `CourseActivity.courseRenameTarget`). During a Rename folder both keep the folder's line. Both take the reason from the rule the menus use, `SidebarView.renameMenuReason(renamingTheCourse:)` (pm-5), so the words cannot drift apart. The folder's tools getting ready still wins on Preview and Deploy.
+
+### eve-b: quit-waits-for-the-assistants-start-of-year
+
+A quit waits for the assistant's start-of-year run exactly as it waits for the sheet's Go (#912 eve-b; morning round 17 Q4, "Yes, Quit waits"; pm-7 built the wait for Go: `CourseActivity.beginStartOfYearRun` / `endStartOfYearRun`, read by `AppDelegate.quitWaitsAfterHaltingWhatOnlyPlans` and awaited by `AppDelegate.waitForWorkUnderWay`). `AssistToolRunner.prepareForStartOfYear`, which the assistant's window and an outside assistant's `prepare_for_start_of_year` both reach, does not go through `StartOfYearPreparation.carryOut`, so it registers itself the same way: from the moment its own copy is saved, ended by `defer` on every way out (a refusal after the copy included). (Since n2c, below, the run is registered before its copy, and the copy is not asked about.) Windows today marks only its dialog's Go (`StartOfYearDialog` → `StartOfYearGoing.Begin`), so a close during the assistant's run does not wait there.
+
+### n2c: quit-waits-for-the-whole-of-go
+
+Quit waits for the whole of a Get Ready for the Start of the Year run, the safety copy included, asking nothing, for the sheet's Go and for the assistant's run alike (#912 n2c; Russell, 2026-12-12, round 7 Q8). Each run now registers before its copy is saved (`CourseActivity.beginStartOfYearRun(folderPath:courseCode:)`, returning a `StartOfYearRunRecord`, ended by `endStartOfYearRun(_:)` in a `defer`, so a copy that fails ends it too); the assistant's copy moved into `AssistToolRunner.carryingOutTheStartOfYear` for that reason. The quit question (`QuitConfirmation.workUnderWay()`, and `onlySettingUpNow`) reads `CourseActivity.copiesAQuitAsksAbout`: every copy being zipped except one of a course whose run is under way, which is part of the run the quit waits for. Before, a quit during the copy asked "saving a copy of …" (Cancel / Quit Anyway), and Quit Anyway stopped the copy with nothing written. The question stays, unchanged, for every OTHER copy: Back Up Course (`CourseArchiver.backUpCourse` from the menus), the assistant's and the Section menu's own copies before any other change (`AssistToolRunner.savingACopy`), the archive before Remove Course or a restore (`CourseArchiver.archiveCourse`) and before a section is archived (`archivingSection`), and the backup a reference-course replace makes (`ReferenceReplacer.replace`). The copy of another course running at the same time is still asked about. Rejected: marking the copy itself (a task-local flag read by `beginCopy`): it would reach into every copy door for one caller, while the course and folder already say which run a copy belongs to.
 
 ### U5b: Delete Backup moves the backup to the Trash
 

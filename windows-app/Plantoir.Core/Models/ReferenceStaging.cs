@@ -103,6 +103,46 @@ public static class ReferenceStaging
         }
     }
 
+    /// <summary>
+    /// Claims <paramref name="folderName"/>, or when another window or another
+    /// copy of Plantoir is already making it, the next free name the Finder's
+    /// way (#912 night-5w, the mac's <c>claimTheNextFreeName</c>; Russell:
+    /// "Treat it like the Finder. The second instance becomes “ICS3U 2”"):
+    /// "ICS3U-2025 2", then "ICS3U-2025 3", passing over a name that is claimed
+    /// or, from 2 on, already a folder in any case. Nothing is refused for a
+    /// clash, so nothing is said. The plain name is never passed over for a
+    /// folder: the caller refuses that before it claims. The loop ends: every
+    /// name it passes is a claim or a folder, and there are only so many of
+    /// either.
+    /// </summary>
+    /// <returns>The claim (Claimed or CouldNotStart, never Refused) and the name it is for.</returns>
+    public static (Claim Claim, string FolderName) ClaimTheNextFreeName(string coursesDirectory, string folderName)
+    {
+        var folderNamesInLowerCase = new HashSet<string>(StringComparer.Ordinal);
+        if (Directory.Exists(coursesDirectory))
+        {
+            foreach (string entry in Directory.EnumerateFileSystemEntries(coursesDirectory))
+                folderNamesInLowerCase.Add(Path.GetFileName(entry).ToLowerInvariant());
+        }
+        int number = 1;
+        while (true)
+        {
+            string candidate = folderName;
+            if (number > 1)
+            {
+                candidate = $"{folderName} {number}";
+                if (folderNamesInLowerCase.Contains(candidate.ToLowerInvariant()))
+                {
+                    number++;
+                    continue;
+                }
+            }
+            var claim = TryClaim(coursesDirectory, candidate, refusalSentence: "");
+            if (claim.Outcome != Outcome.Refused) return (claim, candidate);
+            number++;
+        }
+    }
+
     /// <summary>Gives a claim back: forgets it in this app and removes our lease. Never touches the folder.</summary>
     public static void GiveBack(string coursesDirectory, string folderName)
     {

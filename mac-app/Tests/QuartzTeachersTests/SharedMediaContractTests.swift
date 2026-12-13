@@ -394,7 +394,7 @@ final class SharedMediaContractTests: XCTestCase {
         XCTAssertEqual(wording["mediaFolderUnreadableOnWindows"], expectedOnWindows)
         XCTAssertEqual(SharedMediaWording.mediaFolderUnreadable, expectedTemplate)
 
-        let path: String = "Media/unit 2"
+        let path: String = "unit 2"
         let sentence: String = try XCTUnwrap(
             SharedMediaStore.Problem.mediaFolderUnreadable(path).errorDescription
         )
@@ -816,7 +816,7 @@ final class SharedMediaContractTests: XCTestCase {
             (.notASmallBackupName("ICS3U 2026-12-06.zip"), [:]),
             (.nameAlreadyTaken(name), shown),
             (.mediaUnreadable(path), ["{PATH}": path]),
-            (.mediaFolderUnreadable("Media/Unit 1"), ["{PATH}": "Media/Unit 1"]),
+            (.mediaFolderUnreadable("Unit 1"), ["{PATH}": "Unit 1"]),
             (.mediaNameCannotBeKept(path), ["{PATH}": path]),
             (.mediaChangedWhileBeingSaved(path), ["{PATH}": path]),
             (.storeCopyDidNotMatch(path), ["{PATH}": path]),

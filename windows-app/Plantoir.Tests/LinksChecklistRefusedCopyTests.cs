@@ -185,6 +185,29 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
         Assert.True(File.Exists(Answered), "the second Publish did not publish");
     }
 
+    /// <summary>
+    /// #1079's rider (sweep of integration 9, item 1; the mac's pm-8 saves
+    /// <c>BackupOccasion.menu(sectionNumber:inMenu: .section)</c>): the checklist's Publish
+    /// saves the Section menu's kind of copy, never the assistant's, and the activity record
+    /// says the Section menu backed the course up. Red on the base (an assistant copy).
+    /// </summary>
+    [Fact]
+    public void APublishSavesTheSectionMenusKindOfCopy()
+    {
+        AssistWorkspace workspace = Open(new UndoHistory());
+
+        workspace.PublishAndRemember(Sheet(workspace));
+
+        List<string> zips = ZipsOfTheCourse();
+        Assert.Single(zips);
+        string suffix = new BackupMaker.Menu(1, SubjectMenuLayout.Menu.Section).NameSuffix;
+        Assert.Contains(suffix, zips[0], StringComparison.Ordinal);
+        Assert.DoesNotContain(new BackupMaker.Assistant(1).NameSuffix, zips[0], StringComparison.Ordinal);
+        string trail = File.ReadAllText(Path.Combine(_root, "trail.txt"));
+        Assert.Contains("the Section menu backed up the course as " + zips[0], trail, StringComparison.Ordinal);
+        Assert.DoesNotContain("assistant backed up the course", trail, StringComparison.Ordinal);
+    }
+
     /// <summary>Test 5 (a guard): the checklist's Publish runs inside the <c>try</c> whose <c>catch (AssistRefusal refusal)</c> returns <c>refusal.ForTheTeacher</c>, which the caller shows.</summary>
     [Fact]
     public void TheChecklistShowsTheRefusal()

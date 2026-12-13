@@ -62,6 +62,10 @@ public sealed class FolderRenameRefusalTests : IDisposable
         (LinksFile, LinksOffer, One, "CourseActivity.IsPublishing("),
         (LinksFile, LinksOffer, One, "AssistWorkspace.NoteOffered("),
         (LinksFile, LinksOffer, One, "await show("),
+        // #1079: Publish runs in its own press with the sheet up; the rename is asked
+        // again there, before the deploy check and the publish.
+        (LinksFile, LinksPress, One, "CourseActivity.IsPublishing("),
+        (LinksFile, LinksPress, One, ".PublishAndRemember("),
         (GetReadyFile, GetReadysGo, One, "CourseActivity.IsPublishing("),
         (GetReadyFile, GetReadysGo, One, "workspace.PrepareForStartOfYear("),
         (GetReadyFile, GetReadysUndo, One, "CourseActivity.IsPublishing("),
@@ -70,6 +74,7 @@ public sealed class FolderRenameRefusalTests : IDisposable
 
     private const string LinksFile = "Plantoir/Views/LinksChecklistDialog.cs";
     private const string LinksOffer = "public static async Task<string?> OfferAsync(";
+    private const string LinksPress = "private static async Task<string> PressPublish(";
     private const string GetReadyFile = "Plantoir/Views/StartOfYearDialog.cs";
     private const string GetReadysGo = "private static string? Go(";
     private const string GetReadysUndo = "public static async Task<string?> UndoAsync(";
@@ -367,13 +372,14 @@ public sealed class FolderRenameRefusalTests : IDisposable
 
     [Theory]
     [InlineData(LinksFile, LinksOffer)]
+    [InlineData(LinksFile, LinksPress)]
     [InlineData(GetReadyFile, GetReadysGo)]
     [InlineData(GetReadyFile, GetReadysUndo)]
     public void EachDeployQuestionHasItsOwnRenameQuestionJustBeforeIt(string file, string method)
     {
         // Every place the act asks whether a deploy is under way, the rename
-        // is asked first, at that place: the Links offer asks twice (before
-        // the dialog and after the answer), so it asks the rename twice.
+        // is asked first, at that place: the Links offer asks before the
+        // dialog, and its press (#1079) asks again before it publishes.
         string body = MethodBody(File.ReadAllText(Path.Combine(WindowsApp, file)), method, file);
         int previous = 0;
         int deploy = body.IndexOf("CourseActivity.IsPublishing(", StringComparison.Ordinal);
