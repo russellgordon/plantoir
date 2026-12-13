@@ -196,7 +196,7 @@ final class UndoDeleteArchiveStepTests: XCTestCase {
     }
 
     /// (7) The step cannot be written down: the archive stays, and the
-    /// alert says why and how to recover.
+    /// alert says Russell's ruled sentence (round 11, 2026-12-13).
     func testAStepThatCannotBeWrittenDownSaysSoAndHowToRecover() throws {
         let zip: URL = try makeArchive()
         let blocker: URL = scratchURL.appendingPathComponent("blocker")
@@ -205,7 +205,14 @@ final class UndoDeleteArchiveStepTests: XCTestCase {
         let model: WorkspaceModel = openModel()
         model.deleteArchive(try archive(in: model))
         XCTAssertTrue(FileManager.default.fileExists(atPath: zip.path))
-        XCTAssertEqual(model.backupProblem, BackupDeleteWording.notMovedCouldNotRecord(action: "Delete Archive"))
+        let expected: String = try UndoDeleteBackupStepTests.notMovedSentence(
+            "couldNotRecord", count: 1, thing: "archive", action: "Delete Archive"
+        )
+        XCTAssertEqual(
+            expected,
+            "Another change was still being saved, so the archive was left where it was. Try Delete Archive again in a moment."
+        )
+        XCTAssertEqual(model.backupProblem, expected)
     }
 
     /// (8) No confirmation is left in the views, and the titles have no
