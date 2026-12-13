@@ -273,6 +273,21 @@ public sealed class UndoActionTraceContractTests
                     }
                     Assert.True(recordedFolderMoves.SequenceEqual(LastBeginsFolderMoves(scribe)),
                                 $"{where}: folders moved {string.Join(" | ", LastBeginsFolderMoves(scribe))}");
+                    // Each file moved by its own move (the unit-word rename,
+                    // #899 Win-17; review LOW 4): its from, to and the hash of
+                    // the bytes it carries, in the recorded order.
+                    var recordedFileMoves = new List<string>();
+                    if (recorded.TryGetProperty("moves", out JsonElement madeFileMoves))
+                    {
+                        foreach (JsonElement moved in madeFileMoves.EnumerateArray())
+                        {
+                            if (moved.TryGetProperty("standsApart", out JsonElement apart) && apart.ValueKind == JsonValueKind.True) continue;
+                            recordedFileMoves.Add(moved.GetProperty("from").GetString() + " -> " + moved.GetProperty("to").GetString()
+                                                  + " " + UndoCheck.Sha(Bytes(moved.GetProperty("content"))!));
+                        }
+                    }
+                    Assert.True(recordedFileMoves.SequenceEqual(LastBeginsFileMoves(scribe)),
+                                $"{where}: files moved {string.Join(" | ", LastBeginsFileMoves(scribe))}");
                     break;
                 }
                 case "undo":
@@ -447,9 +462,32 @@ public sealed class UndoActionTraceContractTests
             foreach (JsonNode? op in ops)
             {
                 // A file's own move (the unit-word rename's, #899 Win-17) is
-                // judged by the step's op kinds and the hashes, not here.
+                // compared by LastBeginsFileMoves.
                 if ((string?)op!["kind"] != UndoOp.Move || op["sha"] is not null) continue;
                 moves.Add((string)op["from"]! + " -> " + (string)op["to"]! + " " + (string?)op["listingSha"]);
+            }
+        }
+        return moves;
+    }
+
+    /// <summary>Each file's own move op of the newest begin line (one with a <c>sha</c>), as its from, to and the hash of the bytes it carries, in order.</summary>
+    private static List<string> LastBeginsFileMoves(UndoScribe scribe)
+    {
+        JsonObject? last = null;
+        foreach (string segment in Directory.EnumerateFiles(scribe.JournalFolder, "journal-*.jsonl").Order(StringComparer.Ordinal))
+        {
+            foreach (string line in File.ReadAllLines(segment))
+            {
+                if (JsonNode.Parse(line) is JsonObject read && (string?)read["event"] == "begin") last = read;
+            }
+        }
+        var moves = new List<string>();
+        if (last?["step"]?["ops"] is JsonArray ops)
+        {
+            foreach (JsonNode? op in ops)
+            {
+                if ((string?)op!["kind"] != UndoOp.Move || op["sha"] is null) continue;
+                moves.Add((string)op["from"]! + " -> " + (string)op["to"]! + " " + (string)op["sha"]!);
             }
         }
         return moves;
