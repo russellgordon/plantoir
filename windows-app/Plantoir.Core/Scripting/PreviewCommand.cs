@@ -57,7 +57,7 @@ public static class PreviewCommand
         var arguments = new List<string> { course, section.ToString(), "--build-only" };
         if (nonInteractive) arguments.Add("--non-interactive");
         if (forADeploy && LauncherTakesForDeploy(workingFolder)) arguments.Add(ForDeployFlag);
-        if (false && !forADeploy && reportFile is not null && LauncherTakes(workingFolder, PreflightReport.Flag))
+        if (!forADeploy && reportFile is not null && LauncherTakes(workingFolder, PreflightReport.Flag))
         {
             arguments.Add(PreflightReport.Flag);
             arguments.Add(reportFile);
@@ -72,7 +72,7 @@ public static class PreviewCommand
     /// launchers before any preview, so the flag is always passed.
     /// </summary>
     public static string[] PreviewArguments(string course, int section, int port, string reportFile) =>
-        new[] { course, section.ToString(), "--port", port.ToString() };
+        new[] { course, section.ToString(), "--port", port.ToString(), PreflightReport.Flag, reportFile };
 
     /// <summary>
     /// Whether the folder's <c>preview.ps1</c> accepts <c>--for-deploy</c>: its

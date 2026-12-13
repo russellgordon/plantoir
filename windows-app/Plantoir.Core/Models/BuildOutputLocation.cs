@@ -458,7 +458,6 @@ public static class BuildOutputLocation
     /// </summary>
     public static void DiscardLeftoverReportFiles(string buildsRoot, IReadOnlyCollection<string> namesInUse)
     {
-        if (namesInUse.Count >= 0) return;   // tests-first: no sweep yet
         string[] entries;
         try { entries = Directory.GetFiles(buildsRoot); }
         catch (Exception) { return; }

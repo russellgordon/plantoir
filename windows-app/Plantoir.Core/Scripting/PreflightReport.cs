@@ -103,8 +103,6 @@ public sealed class PreflightReport
     /// </summary>
     internal PreviewReportLanding Hand(string line)
     {
-        return PreviewReportLanding.Nothing;   // tests-first: not handed yet
-#pragma warning disable CS0162
         if (_wasHanded || _isFinished) return PreviewReportLanding.Nothing;
         _wasHanded = true;
         string? sha = PreviewReportStep.Sha256InLine(line.Trim());
@@ -112,7 +110,6 @@ public sealed class PreflightReport
         RemoveTheFile();
         if (sha is null || bytes is null) return PreviewReportLanding.Nothing;
         return PreviewReportStep.Land(bytes, sha, _course, _maker, _undo, _door);
-#pragma warning restore CS0162
     }
 
     /// <summary>
@@ -134,6 +131,7 @@ public sealed class PreflightReport
     {
         if (_isFinished) return;
         _isFinished = true;
+        RemoveTheFile();
         string name = Path.GetFileName(FilePath);
         lock (NamesGate) NamesNamedNow.Remove(name);
     }

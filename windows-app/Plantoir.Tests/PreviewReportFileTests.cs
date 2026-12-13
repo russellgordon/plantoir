@@ -367,6 +367,8 @@ public sealed class PreviewReportFileTests : IDisposable
     public async Task AnAssistantsRebuildLandsTheReportAsOneStep()
     {
         MakeCourse();
+        // A working folder: its launcher, which takes the flag.
+        File.Copy(Path.Combine(ContractLoader.RepositoryRoot, "preview.ps1"), Path.Combine(_root, "preview.ps1"));
         UndoForThisProcess list = List();
         var launcher = new ReportingLauncher(this);
         var workspace = new AssistWorkspace(_root, launcher) { UndoList = list };
