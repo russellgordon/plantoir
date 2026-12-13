@@ -50,7 +50,7 @@ All in VM B, never the PC, never the suite; each run's `commit` line checked aga
 
 ## Parked
 
-- Windows' part-way trail line for this rename still gives a count ("0 of N class pages had moved"); the ruled line (U4d-Q, round 8: "… and may have stopped part way (backup …) — <the door's sentence>") is a separate Windows piece, not in this brief.
+- (Done in the review's fix round, below: the part-way line is now U4d-Q's ruled words.)
 - Director's rider (Win-16 review LOW, Add Section's part-way or not-finished step not reaching the sheet): NOT done here (budget). This piece's own sheet has no such gap: `CourseSettingsView` catches every exception and shows its message in the problem slot.
 
 ## Self-check
@@ -61,3 +61,15 @@ All in VM B, never the PC, never the suite; each run's `commit` line checked aga
 4. Must-fail rows written, each `old` unique; none run by me.
 5. `grep -nE "File\.(Write|Move|Delete)|Directory\.(Create|Move)" UnitWordRenamer.cs`: only the record's own file (`RecordRenameStarting`, `ClearRenameRecord`, `PutTheRecordBack`); no page written or moved directly.
 6. Switch off, nothing offered, no word changes (`halfDone`, `settingsNotWritten`, `doneLinksNotWritten` unreachable, left where they are); no interim state; no timed waits. No byte Windows writes for any other action changes; the bytes of this one are the door's (the Mac's recorded step and traces replay).
+
+## Review fix round (2026-12-13 pm, review `vm-tools/briefs/2026-12-13-pm-review-win-17.md`)
+
+Fix writer's start 18:09, hard stop 19:19. Same branch, stacked as before; VM A only.
+
+- MEDIUM: `UnitWordRenamer.Rename` rethrows `UndoStepStoppedByATestException` before its general catch, so a test's stop (a process that died there, maybe after the swap) keeps the record, as the mac's `stepWasNotMade` does for `.stoppedByATest` and as `SpecialFolderRenamer` does. Tests: `ARunKilledAtTheNewFileMoveKeepsTheRecordAndRecoveryLeavesItWholeOrAbsent` (the mac's 4b at the new file move: killed at `beforeSwap` index 1, the first page's move already in, as a gone process; the record kept; `Recover()` leaves pages, links and word whole or absent, no staged file in the class or Concepts folder, the record still there) and `AStepLeftPartWayKeepsTheRecordAndSaysItMayHaveStoppedPartWay` (the linking page changed at its swap and every put-back failing: the record kept, one trail line after the step).
+- LOW 1 (U4d-Q on Windows): `StoppedTrailLine(courseCode, oldWord, newWord, backupName, sentence)` is the mac's `stoppedLine`, letter for letter: "started renaming the word for a unit in <code> from <old> to <new> and may have stopped part way (backup <name>) — <the door's sentence>", after the trail's place (`ICS3U · `). No count of class pages; its unused "did not rename" form is gone (a refusal writes no line since Win-17). Tests: `TheStoppedLineSaysItMayHaveStoppedPartWay` (the mac's test, same strings) and the part-way test above, which finds the line under the event name read from `shared-rules.json` → `activityTrail.mustRecord`. No ledger row held this line (the clause is only in `Reason899U4d`'s text), so no row comes off. Note: that contract entry's `why` still says a stopped rename records "how many pages had moved"; it is authored text, the mac's too, and is left for the mac's side (not a word a teacher sees).
+- LOW 2: `UndoStepCouldNotFinishException` after a multi-file step is unreachable here (only a one-file settings step reaches it, `UndoActionStep.cs` 72 to 80); the rename's catch-all puts the earlier record back, as the mac's `default: nothingWasChanged()`. No change.
+- LOW 3: the merge of `origin/dev` is the director's, at the merge window. Not done here.
+- LOW 4: `UndoActionTraceContractTests` now compares each file's own move (an op with a `sha`) with the recorded `moves`, by from, to and the hash of the content carried, in the recorded order (`LastBeginsFileMoves`); `standsApart` moves are left out as the lay does.
+
+Must-fail rows 5 to 8 added to `vm-tools/guest/899-wu4d-3-mustfail.json` (8 rows; each `old` found once at the fix head; not run by me).
