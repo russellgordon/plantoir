@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
 
@@ -286,15 +287,30 @@ public static class ObsidianFigureAddOns
     /// <paramref name="defaultsPath"/> is the toolchain's
     /// <c>support\obsidian_defaults\.obsidian</c>.
     /// </summary>
-    public static List<Result> Install(IReadOnlyList<ObsidianFigureAddOn> addOns, string coursePath, string? carriedPath, string? defaultsPath)
+    public static List<Result> Install(IReadOnlyList<ObsidianFigureAddOn> addOns, string coursePath, string? carriedPath, string? defaultsPath) =>
+        Install(addOns, coursePath, carriedPath, defaultsPath, null, null);
+
+    /// <param name="undo">The list, mode and trail: this process's by default, a test's own in a test.</param>
+    /// <param name="door">A test's door over <paramref name="undo"/>; the list's own by default.</param>
+    internal static List<Result> Install(IReadOnlyList<ObsidianFigureAddOn> addOns, string coursePath, string? carriedPath, string? defaultsPath,
+                                         UndoForThisProcess? undo, UndoDoor? door)
     {
         if (addOns.Count == 0) return new();
         lock (PassesLock) { _passesRunning++; if (_passesRunning > _mostPassesSeen) _mostPassesSeen = _passesRunning; }
-        try { return InstallWhileCounted(addOns, coursePath, carriedPath, defaultsPath); }
+        try { return InstallWhileCounted(addOns, coursePath, carriedPath, defaultsPath, undo, door); }
         finally { lock (PassesLock) _passesRunning--; }
     }
 
-    private static List<Result> InstallWhileCounted(IReadOnlyList<ObsidianFigureAddOn> addOns, string coursePath, string? carriedPath, string? defaultsPath)
+    /// <summary>
+    /// A test's seam: called once the pass has read everything it plans from
+    /// (the defaults, the list, each carried file), before the step is made
+    /// (the mac's <c>afterThePassHasRead</c>). Per thread, so a pass another
+    /// test class runs at the same moment never meets it.
+    /// </summary>
+    [ThreadStatic] internal static Action? AfterThePassHasRead;
+
+    private static List<Result> InstallWhileCounted(IReadOnlyList<ObsidianFigureAddOn> addOns, string coursePath, string? carriedPath, string? defaultsPath,
+                                                    UndoForThisProcess? undo, UndoDoor? door)
     {
         string settings = Path.Combine(coursePath, ObsidianAddOns.SettingsFolderName);
         string plugins = Path.Combine(settings, "plugins");
@@ -330,6 +346,7 @@ public static class ObsidianFigureAddOns
             else adding.Add(addOn);
         }
         if (adding.Count == 0) return InPinnedOrder(results);
+        AfterThePassHasRead?.Invoke();
 
         // 6. The list, then the files.
         var after = ListAfterAdding(adding.Select(addOn => addOn.Id).ToList(), listData);
