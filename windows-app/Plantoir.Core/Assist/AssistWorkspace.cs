@@ -3458,7 +3458,10 @@ public sealed partial class AssistWorkspace
     /// course" line per zip, with its name, size and seconds, or why it could
     /// not. Pruned to five of its own, apart from the assistant's.
     /// </summary>
-    private string MenuBackup(Course course, int sectionNumber)
+    private string MenuBackup(Course course, int sectionNumber) => MenuBackup(course, sectionNumber, MenuOfTheChange);
+
+    /// <summary>The same copy, named for <paramref name="menu"/>: the links checklist's Publish names the Section menu, as the mac's does (#1079).</summary>
+    internal string MenuBackup(Course course, int sectionNumber, SubjectMenuLayout.Menu menu)
     {
         using var copying = WorkLease.Take(_folder, course.Code, WorkLease.Copying);
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -3466,16 +3469,16 @@ public sealed partial class AssistWorkspace
         try
         {
             made = CourseArchiver.BackUpCourse(course, Workspace.CoursesDirectory(_folder),
-                                               new BackupOccasion.Menu(sectionNumber, MenuOfTheChange));
+                                               new BackupOccasion.Menu(sectionNumber, menu));
         }
         catch (Exception error)
         {
             ActivityTrail.Note(ActivityTrail.Event.SectionMenuBackedUpACourse,
-                MenuCouldNotBackUpLine(MenuOfTheChange, course.Configuration.ClassNoun, error.Message), course.Code, sectionNumber);
+                MenuCouldNotBackUpLine(menu, course.Configuration.ClassNoun, error.Message), course.Code, sectionNumber);
             throw;
         }
         ActivityTrail.Note(ActivityTrail.Event.SectionMenuBackedUpACourse,
-            MenuBackedUpLine(MenuOfTheChange, course.Configuration.ClassNoun, Path.GetFileName(made), clock.Elapsed.TotalSeconds),
+            MenuBackedUpLine(menu, course.Configuration.ClassNoun, Path.GetFileName(made), clock.Elapsed.TotalSeconds),
             course.Code, sectionNumber);
         return made;
     }

@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
+using Plantoir.Core.SharedMedia;
 using Plantoir.Core.Scripting;
 using Plantoir.Core.Undo;
 
@@ -352,18 +353,34 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
     /// another program with no sharing while the plan reads it) is said
     /// through the press itself as the mac's unreadable-page sentence naming
     /// the course, and nothing is written. The conversation's copy of the
-    /// course is made first, so the held page meets the plan, not the copy.
+    /// course is saved first (the Section menu's, a fresh one each press since #1079), and
+    /// the page is held only once that copy's zip is whole, so the held page meets the plan,
+    /// not the copy.
     /// </summary>
     [Fact]
     public void APageThePlanCannotReadIsSaidThroughThePressAsTheMacSaysIt()
     {
         AssistWorkspace workspace = Open();
         LinksChecklistSheet sheet = Sheet(workspace);
-        workspace.BackUpBeforeARolloverFromTheMenu(Course, 1);
+        FileStream? held = null;
+        var hooks = new SharedMediaStore.Hooks
+        {
+            Reached = (SharedMediaStore.WritePoint point) =>
+            {
+                if (point == SharedMediaStore.WritePoint.ListCopied && held is null)
+                    held = new FileStream(_pages["Worksheet"], FileMode.Open, FileAccess.Read, FileShare.None);
+            },
+        };
+        CourseArchiver.StoreForTesting.Value = (string coursesDirectory) => new SharedMediaStore(coursesDirectory, hooks: hooks);
 
         AssistRefusal refusal;
-        using (new FileStream(_pages["Worksheet"], FileMode.Open, FileAccess.Read, FileShare.None))
-            refusal = Assert.Throws<AssistRefusal>(() => workspace.PublishAndRemember(sheet));
+        try { refusal = Assert.Throws<AssistRefusal>(() => workspace.PublishAndRemember(sheet)); }
+        finally
+        {
+            CourseArchiver.StoreForTesting.Value = null;
+            held?.Dispose();
+        }
+        Assert.NotNull(held);
 
         Assert.Equal($"“{Course}” could not be read, so nothing was changed.", refusal.Message);
         AssertNoPageChanged();

@@ -18302,14 +18302,15 @@ small `ProgressView` beside the buttons speaks `linksChecklist.wording.wheel`,
 indicators: a spinner "next to a specific control, such as a button"; "Avoid
 labeling a spinning progress indicator"). Tests:
 `LinksChecklistSafetyCopyTests`. Rejected: a new backup occasion for the
-checklist (new words in Backups; Windows' copy here is already the menu's).
+checklist (new words in Backups; Windows' copy here is the menu's since #1079).
 `publish()` begins with `guard stage == .choosing`, so a second press while
 the copy is saved does nothing (not left to timing). The wheel is up only
 while the copy is saved: after the copy, the pages are planned and written
 with no `await`, on the main actor, and the stage turns to `.done` or
 `.problem` before the main actor is free to draw or answer VoiceOver.
-Windows' wheel is issue #1079 (its ledger row
-`Reason912LinksChecklistWheel`).
+Windows' wheel is built by #1079 (`LinksChecklistDialog.ShowSavingACopy`,
+`windows-app/notes/1079-checklist-wheel.md`), held for the whole press as
+here, with Windows' copy the Section menu's (`MenuBackup`).
 
 ## Testing: the real-home tripwire (#264)
 

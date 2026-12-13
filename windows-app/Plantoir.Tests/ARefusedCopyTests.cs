@@ -258,8 +258,9 @@ public sealed class ARefusedCopyTests : IDisposable
     /// closed (Escape included), as the mac's sheet shows Cancel <c>.disabled(true)</c> in its
     /// <c>.working</c> stage (<c>StartOfYearSheet.swift</c> 800 to 805). So Go's result, or its
     /// part-way offer, is always shown. A source read: the dialog cannot be shown from a test
-    /// class. The links checklist's Publish runs only after its sheet has closed (the mac's runs
-    /// in the press itself), so no Cancel can be pressed while it runs: the guard half.
+    /// class. The links checklist's Publish runs in the press itself with its sheet still up, as
+    /// the mac's does (#1079): it starts only once the sheet shows it is saving a copy (Not Now
+    /// greyed, <c>LinksChecklistWheelTests</c>), and the sheet comes back in a finally: the guard half.
     /// </summary>
     [Fact]
     public void WhileGoRunsTheSheetsCancelIsGreyedAndTheSheetStaysOpen()
@@ -294,9 +295,15 @@ public sealed class ARefusedCopyTests : IDisposable
 
         string linksFile = Path.Combine(WindowsApp, "Plantoir", "Views", "LinksChecklistDialog.cs");
         string links = UndoWriterScanTests.WithoutComments(File.ReadAllText(linksFile), "Plantoir/Views/LinksChecklistDialog.cs");
-        int shown = links.IndexOf("await show(ui._dialog)", StringComparison.Ordinal);
+        int saving = links.IndexOf("ui.ShowSavingACopy(true);", StringComparison.Ordinal);
+        int press = links.IndexOf("await PressPublish(", StringComparison.Ordinal);
+        int finallyAfterPress = links.IndexOf("finally { ui.ShowSavingACopy(false); }", StringComparison.Ordinal);
+        Assert.True(saving >= 0 && press > saving && finallyAfterPress > press,
+                    "the links checklist's Publish no longer runs between showing that it saves a copy and its finally");
         int publish = links.IndexOf(".PublishAndRemember(", StringComparison.Ordinal);
-        Assert.True(shown >= 0 && publish > shown, "the links checklist's Publish no longer runs after its sheet has closed");
+        int pressPublish = links.IndexOf("private static async Task<string> PressPublish(", StringComparison.Ordinal);
+        Assert.True(pressPublish >= 0 && publish > pressPublish, "the links checklist reaches PublishAndRemember other than through PressPublish");
+        Assert.Equal(publish, links.LastIndexOf(".PublishAndRemember(", StringComparison.Ordinal));
     }
 
     /// <summary>

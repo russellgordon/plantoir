@@ -36,8 +36,24 @@ public sealed class LinksChecklistDialog
     private readonly Dictionary<string, (CheckBox Box, TextBlock Second)> _rows = new(StringComparer.Ordinal);
     private bool _painting;
 
+    /// <summary>The small wheel beside Publish while the safety copy is saved (#1079, the mac's #912 pm-8).</summary>
+    private readonly ProgressRing _wheel;
+
+    /// <summary>Whether Publish was pressed and its answer has not come yet: the copy is being saved.</summary>
+    private bool _saving;
+
+#if DEBUG
+    /// <summary>
+    /// A UI test's (#1079): when set, every Publish holds before anything is saved or
+    /// changed, until this release file exists. Set only by the app's
+    /// <c>--links-checklist-copy-holds-for-tests</c>, in <c>App.xaml.cs</c>'s Debug block.
+    /// </summary>
+    public static string? CopyHoldsForTestsUntil { get; set; }
+#endif
+
     public const string PublishAutomationId = "linksChecklistPublish";
     public const string NotNowAutomationId = "linksChecklistNotNow";
+    public const string SavingACopyAutomationId = "linksChecklistSavingACopy";
     public static string RowAutomationId(string place) => "linksChecklistRow:" + LinksChecklist.Key(place);
 
     private LinksChecklistDialog(LinksChecklistSheet sheet)
@@ -88,10 +104,32 @@ public sealed class LinksChecklistDialog
             list.Children.Add(new TextBlock { Text = LinksChecklistWording.FrontPageStaysPut, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) });
         list.Children.Add(new TextBlock { Text = LinksChecklistWording.NothingChangesUntilYouDeploy, TextWrapping = TextWrapping.Wrap });
 
+        // While Publish saves the safety copy (#1079, the mac's #912 pm-8; Russell's
+        // round 1: spoken "Saving a copy"): a real indeterminate ProgressRing, shown only
+        // then. Apple's HIG, Progress indicators: a spinner "next to a specific control,
+        // such as a button"; "Avoid labeling a spinning progress indicator", so its name
+        // is spoken only. A ContentDialog's button row takes no other control, so it sits
+        // at the foot of the content, on the right, just above Publish: the nearest place
+        // the dialog allows, as the Rename folder sheet's wheel does.
+        _wheel = new ProgressRing
+        {
+            IsActive = false,
+            Visibility = Visibility.Collapsed,
+            Width = 20,
+            Height = 20,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 8, 0, 0),
+        };
+        AutomationProperties.SetAutomationId(_wheel, SavingACopyAutomationId);
+        AutomationProperties.SetName(_wheel, LinksChecklistWording.Wheel);
+        var content = new StackPanel();
+        content.Children.Add(new ScrollViewer { Content = list, MaxHeight = 520 });
+        content.Children.Add(_wheel);
+
         _dialog = new ContentDialog
         {
             Title = LinksChecklistWording.Fill(LinksChecklistWording.SheetTitle, fill),
-            Content = new ScrollViewer { Content = list, MaxHeight = 520 },
+            Content = content,
             CloseButtonText = LinksChecklistWording.NotNow,
             DefaultButton = ContentDialogButton.Primary,
         };
@@ -99,7 +137,40 @@ public sealed class LinksChecklistDialog
         // laid out: a dialog opened beside other layout work was seen with its
         // buttons not yet in the tree at Opened (#734 third review).
         _dialog.Opened += (_, _) => TagButtons(attempt: 1);
+        // Not Now and Escape close with no result: refused while the copy is saved, as
+        // the mac greys Not Now then; the press hides the sheet once it has answered.
+        _dialog.Closing += (_, args) =>
+        {
+            if (_saving) args.Cancel = true;
+        };
         Refresh();
+    }
+
+    /// <summary>
+    /// The wheel turns, Publish and Not Now are in their standard disabled state and the
+    /// ticks are held while the copy is saved (the mac's <c>isSavingACopy</c>); afterwards
+    /// each comes back as it was. Nothing new is said.
+    /// </summary>
+    private void ShowSavingACopy(bool saving)
+    {
+        _saving = saving;
+        _wheel.IsActive = saving;
+        _wheel.Visibility = saving ? Visibility.Visible : Visibility.Collapsed;
+        DialogButtons.EnablePrimary(_dialog, !saving && LinksChecklist.ShownTicked(_sheet.Going, _sheet.ComingWith).Count > 0);
+        if (DialogButtons.TemplatePart(_dialog, "CloseButton") is Control notNow) notNow.IsEnabled = !saving;
+        // The ticks were taken when Publish was pressed (the mac's list is disabled meanwhile);
+        // afterwards Refresh gives each row back the state its rules give it.
+        if (saving)
+        {
+            foreach (var row in _rows.Values)
+            {
+                row.Box.IsEnabled = false;
+            }
+        }
+        else
+        {
+            Refresh();
+        }
     }
 
     /// <summary>The ContentDialog's own buttons are template parts; tag them once it is up.</summary>
@@ -196,31 +267,81 @@ public sealed class LinksChecklistDialog
 
         var ui = new LinksChecklistDialog(sheet);
         AssistWorkspace.NoteOffered(sheet, occasion);
+        // Publish runs in its own press with the sheet still up (#1079, the mac's #912
+        // pm-8), so the wheel turns beside it while the copy is saved; the sheet is hidden
+        // once the press has answered, and what it says is told after. No button-click
+        // deferral is held across the press (the Rename folder sheet's reason, #899
+        // W8b-19a4a: another window's dialog answered meanwhile completes it).
+        bool pressed = false;
+        string? said = null;
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo? failed = null;
+        ui._dialog.PrimaryButtonClick += async (_, args) =>
+        {
+            args.Cancel = true;
+            if (ui._saving || pressed) return;
+            pressed = true;
+            // Answered after the window moved to another folder: act on nothing.
+            if (folderMovedMeanwhile?.Invoke() != true)
+            {
+                ui.ShowSavingACopy(true);
+                // Anything but a refusal reaches the caller as it did before the press kept the
+                // sheet up: thrown once the sheet has closed, never inside the click.
+                try { said = await PressPublish(workspacePath, course, workspace, sheet); }
+                catch (Exception error) { failed = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error); }
+                finally { ui.ShowSavingACopy(false); }
+            }
+            ui._dialog.Hide();
+        };
         var choice = await show(ui._dialog);
+        failed?.Throw();
+        if (pressed) return said;
         if (choice is null) return null;
         // Answered after the window moved to another folder: act on nothing.
         if (folderMovedMeanwhile?.Invoke() == true) return null;
-        if (choice != ContentDialogResult.Primary)
-        {
-            workspace.NotNow(sheet);
-            return null;
-        }
-        // Asked again at the press: a rename may have begun in another window
-        // while the checklist was up. Nothing is published.
+        workspace.NotNow(sheet);
+        return null;
+    }
+
+    /// <summary>
+    /// Publish, pressed: asked again at the press (a rename may have begun in another
+    /// window, or a deploy, while the checklist was up; nothing is published), then the
+    /// safety copy and ONE step, off the UI thread.
+    /// </summary>
+    private static async Task<string> PressPublish(string workspacePath, Course course, AssistWorkspace workspace, LinksChecklistSheet sheet)
+    {
         if (CourseActivity.FolderRenameRefusal(workspacePath, course.Code) is { } renamingNow)
             return renamingNow;
         if (CourseActivity.IsPublishing(workspacePath, course.Code))
             return LinksChecklistWording.Fill(LinksChecklistWording.DeployUnderWay,
                 new Dictionary<string, string> { ["course"] = course.Code });
-
+#if DEBUG
+        await Task.Run(HoldForTests);
+#endif
         // ONE step (#899 W7b2-8): a press that is refused changed nothing and
         // says so ("Nothing was changed: …"); one left part way says the
         // checklist's part-way sentence. Either is told, never dropped.
-        // Off the UI thread (#912 W13b): the press saves the assistant's copy
-        // of the course first, which can take a while.
+        // Off the UI thread (#912 W13b): the press saves the Section menu's copy
+        // of the course first (#1079's rider), which can take a while.
         try { return await Task.Run(() => workspace.PublishAndRemember(sheet).Reply(sheet)); }
         catch (AssistRefusal refusal) { return refusal.ForTheTeacher; }
     }
+
+#if DEBUG
+    /// <summary>The UI test's hold: waits on the release file's creation, never a sleep or a poll.</summary>
+    private static void HoldForTests()
+    {
+        string? release = CopyHoldsForTestsUntil;
+        if (release is null) return;
+        using var released = new ManualResetEventSlim(false);
+        using var watcher = new System.IO.FileSystemWatcher(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(release))!,
+                                                            System.IO.Path.GetFileName(release));
+        watcher.Created += (_, _) => released.Set();
+        watcher.Renamed += (_, _) => released.Set();
+        // Watching first, then looking once: a file made in between is seen by one or the other.
+        watcher.EnableRaisingEvents = true;
+        if (!System.IO.File.Exists(release)) released.Wait();
+    }
+#endif
 
     /// <summary>Publishing pages launches nothing; anything that tries is refused.</summary>
     private sealed class NoLauncher : ILauncherRunner
