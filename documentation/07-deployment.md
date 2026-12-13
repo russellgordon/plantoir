@@ -3770,6 +3770,71 @@ never enters `deploy.py` either) and the rollover release in its own rollover
 (`AssistWorkspace.ReleaseSite` is the wrong hook on both platforms: it runs
 only for a NEW website, finding 12).
 
+## What a deploy replaced: the machine line (#1071 D1)
+
+Undo Deploy (#1071) puts a website back with the host's own roll-back, so
+every deploy leg that succeeds says, on one machine line printed after its
+upload and beside `record_published_pages`, which version the destination
+showed just before and which one it shows now:
+
+```text wrap
+PLANTOIR_DEPLOY_REPLACED: {"destination":"netlify","site":<site id>,"before":<deploy id or null>,"beforeCreated":<ISO 8601 or null>,"after":<new deploy id>}
+PLANTOIR_DEPLOY_REPLACED: {"destination":"cloudflare_pages","project":<name>,"before":<deployment id or null>,"after":<new deployment id>}
+PLANTOIR_DEPLOY_REPLACED: {"destination":"local_folder","before":null,"after":null,"kept":<dir or null>,"added":[<relative paths, folders after their files>]}
+```
+
+- **`before` is read BEFORE the upload** (read after it, it is the new
+  one). Netlify: the Site object's `published_deploy` (`id`, `created_at`),
+  `GET /sites/{site_id}`, a call of its own just before the manifest.
+  Cloudflare: the project's `canonical_deployment.id`,
+  `GET /accounts/{account}/pages/projects/{name}`. Both field names were read
+  live on the test sites on 2026-12-13 (Netlify also has
+  `published_deploy.created_at`; Cloudflare also has `latest_deployment`,
+  which is the newest upload, not what is served, so it is not used).
+- **`before` is null exactly when nothing was live**: a site or project this
+  deploy has just made, or one that shows nothing yet. **`"unknown"`** when
+  the host would not answer that one read: the deploy goes ahead as before,
+  and the later Undo of that leg is refused, never guessed.
+- **`after`**: Netlify's `deploy_id` (the same id printed as " Deploy ID:").
+  Cloudflare's is read from wrangler's own machine-readable output:
+  `deploy.py` sets `WRANGLER_OUTPUT_FILE_PATH` to a temporary file, and
+  `wrangler pages deploy` writes a `pages-deploy-detailed` entry carrying
+  `deployment_id` (read in 4.171.1's own source, and seen on 4.158.0 against
+  the test project); without that entry, the project's
+  `canonical_deployment` after the upload.
+- **A failed upload prints no line.**
+- **Folder leg (`deploy.sh --to-folder`).** With `--keep-replaced-in <dir>`
+  (passed only by the app, D3a, into a hidden place it owns; never a default,
+  so a deploy typed in Terminal keeps nothing) every file the copy will
+  replace or remove is copied into `<dir>` first, and every folder it will
+  remove is made there; `added` lists the files and folders the copy added,
+  read from the itemized output already captured. Keeping that fails leaves
+  the deploy as it was and says `"kept":null`. Without the flag rsync runs
+  exactly as before (`rsync -a --delete --itemize-changes`, once).
+  **Rejected: rsync's own `--backup --backup-dir`.** The rsync on this Mac is
+  openrsync ("rsync version 2.6.9 compatible", macOS 26), and with `--backup`
+  it keeps the replaced files but **does not delete at all**: measured
+  2026-12-13, a removed page and a removed folder stayed in the destination,
+  so a page a teacher took down would have stayed published. So the files
+  are kept from a `--dry-run` read just before the copy. The itemize codes
+  differ too (openrsync `>f+++++++` and `cd+++++++`, nine characters; GNU
+  rsync 3 `>f+++++++++`, eleven; openrsync `*deleting x`, GNU
+  `*deleting   x`), so they are read by shape and both parse.
+- **The console never shows it**: `transcriptStripping.machineLines`, one
+  rule for every `PLANTOIR_…:` line, with a case for this one. Windows runs
+  the same `deploy.py`, and its console drops every such line by the same
+  rule; its folder leg is `deploy.ps1`, which copies this later
+  (`Reason899U7`).
+
+**The roll-back calls were proved by hand once, on the test sites**
+(`ics3u-s1-2026-testing` on both hosts, 2026-12-13): two deploys, then
+Netlify `POST /api/v1/sites/{site_id}/deploys/{before}/restore` and
+Cloudflare `POST /accounts/{account}/pages/projects/{project}/deployments/{before}/rollback`
+made the earlier version live and served it, the same call with `after`
+made the later one live again, and each site was put back to the version it
+showed when the proof began. The commands and results are in
+`windows-app/notes/1071-d1-deploy-says-what-it-replaced.md`.
+
 ## Deploys with several destinations
 
 Take the findings from the FIRST leg only. Every destination publishes the same

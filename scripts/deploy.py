@@ -854,10 +854,22 @@ def deploy_to_cloudflare(public_dir: Path, project_name: str, token: str, accoun
         # ask about the "dirty" working directory.
         "--commit-dirty=true",
     ]
+    # wrangler says which deployment it made in its machine-readable output
+    # file (#1071 D1); the file is read and removed once wrangler is done.
+    output_handle, output_path = tempfile.mkstemp(prefix="wrangler-", suffix=".json")
+    os.close(output_handle)
+    env["WRANGLER_OUTPUT_FILE_PATH"] = output_path
     try:
-        completed = subprocess.run(cmd, env=env)
-    except OSError as e:
-        raise RuntimeError(f"Could not run Cloudflare's deploy tool: {e}") from e
+        try:
+            completed = subprocess.run(cmd, env=env)
+        except OSError as e:
+            raise RuntimeError(f"Could not run Cloudflare's deploy tool: {e}") from e
+        made = deployment_id_wrangler_wrote(output_path)
+    finally:
+        try:
+            os.remove(output_path)
+        except OSError:
+            pass
     if completed.returncode in STATUSES_OF_A_PROGRAM_STOPPED_BY_A_CANCEL:
         # The Cancel reaches wrangler and this program together; usually this
         # program hears it first, as a KeyboardInterrupt. When wrangler is
@@ -871,10 +883,76 @@ def deploy_to_cloudflare(public_dir: Path, project_name: str, token: str, accoun
         sys.exit(130)
     if completed.returncode != 0:
         raise RuntimeError(f"Cloudflare's deploy tool exited with code {completed.returncode}")
+    return made
 
 # The marker the app turns into the trail's "cloudflare project made again"
 # line. Machinery: both apps keep every PLANTOIR_…: line out of the console.
 CLOUDFLARE_REMADE_MARKER = "PLANTOIR_CLOUDFLARE_REMADE:"
+
+# What one deploy leg replaced (#1071 D1): printed once per leg that
+# succeeded, after its upload, so Undo Deploy can put the website back with
+# the host's own roll-back to `before`, and Redo can bring `after` back.
+# `before` is read BEFORE the upload (read after it, it would be the new
+# one); it is null exactly when nothing was live, and BEFORE_UNKNOWN when the
+# host would not answer that one read: the deploy still goes ahead, and the
+# later Undo is refused rather than guessed. Machinery: both apps keep every
+# PLANTOIR_…: line out of the console (transcriptStripping.machineLines).
+DEPLOY_REPLACED_MARKER = "PLANTOIR_DEPLOY_REPLACED:"
+BEFORE_UNKNOWN = "unknown"
+
+def print_what_the_deploy_replaced(details: dict) -> None:
+    print(f"{DEPLOY_REPLACED_MARKER} {json.dumps(details, separators=(',', ':'))}")
+
+def netlify_live_deploy(site_id: str, token: str) -> tuple:
+    """The deploy a Netlify site shows now, as (id, created_at): the Site
+    object's `published_deploy` (api.netlify.com/api/v1, GET /sites/{site_id}).
+    (None, None) when the site shows nothing yet; (BEFORE_UNKNOWN, None) when
+    Netlify would not answer."""
+    try:
+        site = netlify_api("GET", f"/sites/{site_id}", token)
+    except Exception:
+        return BEFORE_UNKNOWN, None
+    published = site.get("published_deploy")
+    if not published or not published.get("id"):
+        return None, None
+    return published.get("id"), published.get("created_at")
+
+def cloudflare_live_deployment(token: str, account_id: str, project_name: str):
+    """The deployment a Pages project shows now: the project's
+    `canonical_deployment` (GET /accounts/{account}/pages/projects/{name}).
+    None when it shows nothing yet; BEFORE_UNKNOWN when Cloudflare would not
+    answer."""
+    try:
+        project = cloudflare_api("GET", f"/accounts/{account_id}/pages/projects/{project_name}", token)
+    except Exception:
+        return BEFORE_UNKNOWN
+    canonical = None
+    if isinstance(project, dict):
+        canonical = project.get("canonical_deployment")
+    if not canonical or not canonical.get("id"):
+        return None
+    return canonical.get("id")
+
+def deployment_id_wrangler_wrote(output_path: str):
+    """The new deployment's id from wrangler's own machine-readable output
+    (WRANGLER_OUTPUT_FILE_PATH: one JSON object per line; `pages deploy`
+    writes a `pages-deploy-detailed` entry carrying `deployment_id`, read in
+    4.171.1's own source). None when there is no such entry."""
+    found = None
+    try:
+        with open(output_path, encoding="utf-8") as written:
+            for line in written:
+                try:
+                    entry = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(entry, dict):
+                    continue
+                if entry.get("type") in ("pages-deploy-detailed", "pages-deploy") and entry.get("deployment_id"):
+                    found = entry.get("deployment_id")
+    except OSError:
+        return None
+    return found
 
 def remake_pages_project_if_gone(token: str, account_id: str, name: str) -> dict | None:
     """
@@ -951,11 +1029,13 @@ def publish_to_cloudflare(public_dir: Path, course_dir: Path, course_code: str,
         account_id = discover_cloudflare_account(token)
 
     marker = load_cloudflare_marker(course_dir, section)
+    remade_now = False
     if marker and marker.get("name"):
         project_name = marker["name"]
         print(f" Using this section's existing Cloudflare project: {project_name}")
         remade = remake_pages_project_if_gone(token, account_id, project_name)
         if remade is not None:
+            remade_now = True
             project_name = remade.get("name") or project_name
             save_cloudflare_marker(course_dir, section, {
                 "name": project_name,
@@ -1007,13 +1087,28 @@ def publish_to_cloudflare(public_dir: Path, course_dir: Path, course_code: str,
     # 100-rule limit (codeRunnerBlocks.isolation.hosts).
     isolation_headers.publish_headers(public_dir, "cloudflare")
 
+    # What the website shows just before this upload (#1071 D1). A project
+    # this deploy has just made again shows nothing.
+    if remade_now:
+        before = None
+    else:
+        before = cloudflare_live_deployment(token, account_id, project_name)
+
     print(" Uploading the built site to Cloudflare…")
-    deploy_to_cloudflare(public_dir, project_name, token, account_id)
+    after = deploy_to_cloudflare(public_dir, project_name, token, account_id)
+    if not after:
+        # No entry in wrangler's output: the project's own record of what it
+        # shows now, which is this upload's.
+        after = cloudflare_live_deployment(token, account_id, project_name)
+        if after == BEFORE_UNKNOWN:
+            after = None
 
     # The marker's subdomain is authoritative when Cloudflare has given one;
     # otherwise the production address is <project>.pages.dev by construction.
     print(f" Live URL: https://{host}")
     print("\n✅ Deploy complete.")
+    return {"destination": "cloudflare_pages", "project": project_name,
+            "before": before, "after": after}
 
 # ---------- Netlify ad-badge suppression ----------
 # Netlify can inject its own "Powered by Netlify" badge (and a matching
@@ -1539,7 +1634,7 @@ def main():
     # Everything above is target-independent: the same built folder is what
     # gets published wherever it goes.
     if args.target == "cloudflare":
-        publish_to_cloudflare(
+        replaced = publish_to_cloudflare(
             public_dir=public_dir,
             course_dir=course_dir,
             course_code=args.course,
@@ -1548,6 +1643,7 @@ def main():
         )
         # Only reached when the upload succeeded: every failure above exits.
         record_published_pages(course_dir, section_dir, args.section, "cloudflare")
+        print_what_the_deploy_replaced(replaced)
         return
 
     # --- Token handling (new, simplified) ---
@@ -1568,6 +1664,8 @@ def main():
     # and "the site was deleted at the other end" both end with no marker, and
     # they are different things to tell a teacher.
     marker_existed = site_marker is not None
+    # A site this deploy makes shows nothing before it (#1071 D1).
+    site_just_made = False
     site_id = None
     site_url = None
     if site_marker:
@@ -1635,6 +1733,7 @@ def main():
                 teacher_last_name=teacher_last_name
             )
             save_netlify_marker(course_dir, args.section, site)
+            site_just_made = True
             site_id = site.get("id")
             site_url = site.get("ssl_url") or site.get("url")
             admin_url = site.get("admin_url")
@@ -1678,6 +1777,13 @@ def main():
     print(f" (That rule also checked the {protected_scripts} script(s) already on this")
     print(" site, so nothing on the page stops working.)")
 
+    # What the website shows just before this upload (#1071 D1): read here,
+    # never after the upload, which would read the new deploy.
+    if site_just_made:
+        before, before_created = None, None
+    else:
+        before, before_created = netlify_live_deploy(site_id, netlify_token)
+
     # Always delta deploy to PRODUCTION (as requested)
     print(" Preparing delta deploy manifest…")
     try:
@@ -1706,6 +1812,8 @@ def main():
     # After the upload succeeded, never before (#379): the record says what
     # has been on a site students could reach.
     record_published_pages(course_dir, section_dir, args.section, "netlify")
+    print_what_the_deploy_replaced({"destination": "netlify", "site": site_id, "before": before,
+                                    "beforeCreated": before_created, "after": deploy_id})
     # A Cloudflare refusal kept in the section's Problems record (#717) goes
     # once the section no longer deploys there: nothing else would ever
     # reach the check that clears it.
