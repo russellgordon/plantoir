@@ -400,4 +400,183 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertEqual(undo(), .undone(seq: 1))
         XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.path))
     }
+
+    // MARK: - Tests: what every archive leaves out (Russell, Round 14, "Back exactly")
+
+    /// The add-ons the app carries (`Contents/Resources/obsidian-addons`).
+    func carriedAddOns() throws -> URL {
+        let resources: URL = try XCTUnwrap(Bundle.main.resourceURL)
+        return resources.appendingPathComponent(ObsidianFigureAddOns.carriedFolderName, isDirectory: true)
+    }
+
+    /// Writes `files` (paths inside `folder`) into `folder`.
+    func write(_ files: [String: Data], into folder: URL) throws {
+        for (path, data) in files {
+            let fileURL: URL = folder.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: fileURL)
+        }
+    }
+
+    /// Gives the course Plantoir's diagram and graph add-ons, as a pass
+    /// leaves them, and a `.git` folder, `node_modules` and a `build`
+    /// folder deeper down: everything a Remove Course archive leaves out.
+    func giveTheCourseWhatArchivesLeaveOut() throws {
+        let carried: URL = try carriedAddOns()
+        let pluginsURL: URL = courseURL.appendingPathComponent(".obsidian/plugins", isDirectory: true)
+        for addOn in ObsidianFigureAddOns.pinned {
+            let folder: ObsidianFigureAddOns.FolderInMemory = try XCTUnwrap(
+                ObsidianFigureAddOns.carriedFolder(of: addOn, in: carried), "the app carries \(addOn.id)"
+            )
+            try write(folder.files, into: pluginsURL.appendingPathComponent(addOn.id, isDirectory: true))
+        }
+        try write([
+            ".obsidian/app.json": Data("{}\n".utf8),
+            ".obsidian/community-plugins.json": Data("[\"obsidian-tikzjax\", \"obsidian-functionplot\"]\n".utf8),
+            ".git/HEAD": Data("ref: refs/heads/main\n".utf8),
+            ".git/objects/ab/cdef0123": Data([0, 1, 2, 3, 254, 255]),
+            "node_modules/left-pad/index.js": Data("module.exports = 1;\n".utf8),
+            "section1/build/site.txt": Data("built\n".utf8),
+        ], into: courseURL)
+        try FileManager.default.createDirectory(
+            at: courseURL.appendingPathComponent(".git/refs/tags", isDirectory: true), withIntermediateDirectories: true
+        )
+    }
+
+    /// Gives section 2 a `.git` folder, `node_modules` and a `build` folder.
+    func giveSectionTwoWhatArchivesLeaveOut() throws {
+        try write([
+            "section2/.git/HEAD": Data("ref: refs/heads/main\n".utf8),
+            "section2/node_modules/left-pad/index.js": Data("module.exports = 2;\n".utf8),
+            "section2/All Classes/build/site.txt": Data("built\n".utf8),
+        ], into: courseURL)
+    }
+
+    /// The names inside a zip, one per line.
+    func namesInside(_ zipURL: URL) throws -> [String] {
+        let lister: Process = Process()
+        lister.executableURL = URL(fileURLWithPath: "/usr/bin/zipinfo")
+        lister.arguments = ["-1", zipURL.path]
+        let output: Pipe = Pipe()
+        lister.standardOutput = output
+        try lister.run()
+        let data: Data = output.fileHandleForReading.readDataToEndOfFile()
+        lister.waitUntilExit()
+        var names: [String] = []
+        for line in String(decoding: data, as: UTF8.self).split(separator: "\n") {
+            names.append(String(line))
+        }
+        return names
+    }
+
+    /// The zips in the hidden held place.
+    func zipsInTheHeldPlace() -> [String] {
+        let heldURL: URL = root.appendingPathComponent(UndoHeldByZip.heldPlace, isDirectory: true)
+        var names: [String] = []
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: heldURL.path)) ?? [] where name.hasSuffix(".zip") {
+            names.append(name)
+        }
+        return names
+    }
+
+    /// (9) A course holding Plantoir's add-ons and a `.git` folder: the
+    /// archive still leaves them out, Undo is offered and brings back every
+    /// byte of both, Redo removes it again, and Undo once more brings it
+    /// all back again.
+    func testUndoBringsBackTheAddOnsAndWhatArchivesLeaveOut() async throws {
+        let course: Course = try makeCourse()
+        try giveTheCourseWhatArchivesLeaveOut()
+        let before: [String: Data] = snapshotOfTheCourse()
+        let result: ScheduledDeployCleanup.RemovalResult = await removeCourse(course)
+        XCTAssertTrue(result.didRemove, result.problem ?? "")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.path))
+
+        let archive: URL = backupsURL.appendingPathComponent(try XCTUnwrap(archives().first))
+        for name in try namesInside(archive) {
+            XCTAssertFalse(name.contains("/.git/"), "the archive still leaves out \(name)")
+            XCTAssertFalse(name.contains("node_modules"), "the archive still leaves out \(name)")
+            XCTAssertFalse(name.contains("obsidian-tikzjax"), "the archive still leaves out \(name)")
+        }
+
+        XCTAssertEqual(UndoHeldByZip.answer(in: journal(), direction: .backward, resolveRoot: { [root] _ in root }), .available)
+        XCTAssertEqual(undo(), .undone(seq: 1), "Undo is offered, not greyed")
+        XCTAssertEqual(snapshotOfTheCourse(), before, "every byte is back, the add-ons and .git included")
+        var isFolder: ObjCBool = false
+        XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent(".git/refs/tags").path, isDirectory: &isFolder))
+        XCTAssertTrue(isFolder.boolValue, "an empty folder comes back too")
+
+        XCTAssertEqual(redo(), .redone(seq: 1))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.path))
+        XCTAssertEqual(undo(), .undone(seq: 1), "Redo held them again")
+        XCTAssertEqual(snapshotOfTheCourse(), before)
+        XCTAssertEqual(archives().count, 1)
+    }
+
+    /// (10) The same for Remove Section.
+    func testUndoRemoveSectionBringsBackWhatArchivesLeaveOut() async throws {
+        let course: Course = try makeCourse()
+        try giveSectionTwoWhatArchivesLeaveOut()
+        let before: [String: Data] = snapshotOfTheCourse()
+        let result: ScheduledDeployCleanup.RemovalResult = await removeSection(2, of: course)
+        XCTAssertTrue(result.didRemove, result.problem ?? "")
+        let archive: URL = backupsURL.appendingPathComponent(try XCTUnwrap(archives().first))
+        for name in try namesInside(archive) {
+            XCTAssertFalse(name.contains("/.git/"), "the archive still leaves out \(name)")
+        }
+        XCTAssertEqual(undo(), .undone(seq: 1), "Undo is offered, not greyed")
+        var after: [String: Data] = snapshotOfTheCourse()
+        var expected: [String: Data] = before
+        after.removeValue(forKey: "course_config.json")
+        expected.removeValue(forKey: "course_config.json")
+        XCTAssertEqual(after, expected, "every byte of the section is back")
+        XCTAssertEqual(redo(), .redone(seq: 1))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent("section2").path))
+        XCTAssertEqual(undo(), .undone(seq: 1), "Redo held them again")
+        var again: [String: Data] = snapshotOfTheCourse()
+        again.removeValue(forKey: "course_config.json")
+        XCTAssertEqual(again, expected)
+    }
+
+    /// (11) Killed part way through the step: recovery puts it all back or
+    /// all forward, and either way the course ends whole (back now, or
+    /// back at the Undo).
+    func testKilledMidStepWithWhatArchivesLeaveOutIsAllOrNone() async throws {
+        let course: Course = try makeCourse()
+        try giveTheCourseWhatArchivesLeaveOut()
+        let before: [String: Data] = snapshotOfTheCourse()
+        UndoKillPoints.hook = { point in point == .beforeApplied }
+        let result: ScheduledDeployCleanup.RemovalResult = await removeCourse(course)
+        UndoKillPoints.hook = nil
+        XCTAssertFalse(result.didRemove)
+        let workingRoot: URL = root
+        let recoveryPlaces: UndoAppPlaces = places()
+        try journal().withLock { writer in
+            _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in workingRoot }, places: recoveryPlaces)
+        }
+        if FileManager.default.fileExists(atPath: courseURL.path) {
+            XCTAssertEqual(snapshotOfTheCourse(), before, "all back")
+        } else {
+            XCTAssertEqual(undo(), .undone(seq: 1), "all forward, and Undo is offered")
+            XCTAssertEqual(snapshotOfTheCourse(), before)
+        }
+    }
+
+    /// (12) What Plantoir holds for the step is in the hidden held place
+    /// while the step is on the list, and goes when the step leaves it.
+    func testWhatIsHeldGoesWhenTheStepLeavesTheList() async throws {
+        let course: Course = try makeCourse()
+        try giveTheCourseWhatArchivesLeaveOut()
+        let result: ScheduledDeployCleanup.RemovalResult = await removeCourse(course)
+        XCTAssertTrue(result.didRemove, result.problem ?? "")
+        XCTAssertEqual(zipsInTheHeldPlace().count, 1, "the left-out items are held while the step is on the list")
+        XCTAssertEqual(undo(), .undone(seq: 1))
+        XCTAssertEqual(zipsInTheHeldPlace().count, 1, "still held: Redo needs them")
+        // A new step: the undone removal leaves the list.
+        _ = try UndoContractKinds.moveAPage(
+            from: "courses/OTHER/a.md", to: "courses/OTHER/b.md", root: root, journal: journal(), places: UndoMemoryPlaces()
+        )
+        XCTAssertEqual(zipsInTheHeldPlace(), [], "pruned with the step")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent(".git/HEAD").path), "the course keeps its own")
+        XCTAssertEqual(archives().count, 1, "the archive stays in Archived")
+    }
 }
