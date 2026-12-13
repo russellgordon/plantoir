@@ -181,6 +181,9 @@ final class ReferenceReplacerTests: XCTestCase {
             ReferenceReplaceWording.notTheCourseInTheWay(folder: "{folder}"), wording["notTheCourseInTheWay"] as? String
         )
         XCTAssertEqual(
+            ReferenceReplaceWording.alreadyBeingReplaced(folder: "{folder}"), wording["alreadyBeingReplaced"] as? String
+        )
+        XCTAssertEqual(
             ReferenceReplaceWording.couldNotPutBackYet(course: "{course}"), wording["couldNotPutBackYet"] as? String
         )
         XCTAssertEqual(
@@ -686,8 +689,21 @@ final class ReferenceReplacerTests: XCTestCase {
             )
             XCTFail("A second replace of the same course went ahead.")
         } catch {
-            XCTAssertEqual(error.localizedDescription, ReferenceWording.copyAlreadyBeingMade(folder: "ICS3U-2025"))
+            // Round 6 Q1: the other replace is still running, so the sentence
+            // says so, in two short paragraphs.
+            XCTAssertEqual(
+                error.localizedDescription,
+                "ICS3U-2025 is already being replaced in another window, or in another copy of Plantoir, "
+                    + "so nothing was made here.\n\nWhen that finishes, ICS3U-2025 will hold the new copy. "
+                    + "There is nothing more to do."
+            )
         }
+        XCTAssertTrue(
+            ActivityTrail.store.activityText(includingPrompts: true).contains(
+                "could not keep a copy of ICS3U for reference as ICS3U-2025 — ICS3U-2025 is already being replaced"
+            ),
+            "The trail line does not say why."
+        )
         XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "old")
         XCTAssertEqual(ReferenceReplacerTests.whatItSays(stagingURL), "new", "The first replace's course was touched.")
         ReferenceStaging.giveBack("ICS3U-2025", inCoursesDirectory: coursesDirectoryURL)

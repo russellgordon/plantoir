@@ -41,11 +41,14 @@ enum ReferenceCopier {
     /// Why a copy could not be made.
     enum Problem: LocalizedError, Equatable {
         case folderAlreadyExists(String)
-        case alreadyBeingMade(String)
         case couldNotCopy(String)
         /// Replace was pressed for a course that is no longer the one in the
         /// way: it was moved to another school year, or removed.
         case notTheCourseInTheWay(String)
+        /// Replace was pressed while the same course is already being
+        /// replaced in another window or another copy of Plantoir (#899
+        /// night-5; Russell's words, round 6 Q1).
+        case alreadyBeingReplaced(String)
 
         // MARK: - Computed properties
 
@@ -53,12 +56,12 @@ enum ReferenceCopier {
             switch self {
             case .folderAlreadyExists(let folderName):
                 return "There is already a course folder called \(folderName). Choose a different name."
-            case .alreadyBeingMade(let folderName):
-                return ReferenceWording.copyAlreadyBeingMade(folder: folderName)
             case .couldNotCopy(let reason):
                 return "The copy could not be made: \(reason)"
             case .notTheCourseInTheWay(let folderName):
                 return ReferenceReplaceWording.notTheCourseInTheWay(folder: folderName)
+            case .alreadyBeingReplaced(let folderName):
+                return ReferenceReplaceWording.alreadyBeingReplaced(folder: folderName)
             }
         }
     }
@@ -117,20 +120,25 @@ enum ReferenceCopier {
         coursesDirectoryURL: URL,
         at moment: Date = Date()
     ) throws -> Made {
+        // The folder the copy was claimed under, "ICS3U-2025 2" when another
+        // window holds the name (#899 night-5): a failure after the claim
+        // names THAT folder on its line (night-5 review, LOW 2).
+        var claimedName: String = folderName
         do {
             return try ReferenceCopier.makeTheCopy(
                 of: course,
                 named: folderName,
                 schoolYear: schoolYear,
                 coursesDirectoryURL: coursesDirectoryURL,
-                at: moment
+                at: moment,
+                claimedName: &claimedName
             )
         } catch {
             ActivityTrail.note(
                 .courseCouldNotBeKeptForReference,
                 ReferenceCopier.failureTrailLine(
                     copiedFrom: course.displayCode,
-                    folderName: folderName,
+                    folderName: claimedName,
                     reason: error.localizedDescription
                 )
             )
@@ -172,7 +180,9 @@ enum ReferenceCopier {
             case .claimed:
                 break
             case .someoneElseIsMakingIt:
-                throw Problem.alreadyBeingMade(folderName)
+                // Another replace of the same course is under way, and will
+                // leave the new copy in place: nothing more to do here.
+                throw Problem.alreadyBeingReplaced(folderName)
             case .couldNotStart(let reason):
                 throw Problem.couldNotCopy(reason)
             }
@@ -230,7 +240,8 @@ enum ReferenceCopier {
         named folderName: String,
         schoolYear: Int?,
         coursesDirectoryURL: URL,
-        at moment: Date
+        at moment: Date,
+        claimedName: inout String
     ) throws -> Made {
         let fileManager: FileManager = FileManager.default
         let destinationURL: URL = coursesDirectoryURL.appendingPathComponent(folderName)
@@ -246,25 +257,28 @@ enum ReferenceCopier {
         // small here (a local clone) and it is the same window the importer
         // had; one answer for both. `ReferenceStaging` says why a dot-folder
         // closes it.
-        let stagingURL: URL = coursesDirectoryURL.appendingPathComponent(
-            ReferenceStaging.stagingName(for: folderName)
-        )
         // CLAIMED as one act, and only a claimer removes a staging folder:
         // an import of the same folder name, or this copy in another window,
         // is refused here rather than having its half-made work cleared away
         // by this one's tidy-up below (#245). `ReferenceStaging.claim` says
         // the order and why.
-        switch ReferenceStaging.claim(folderName, inCoursesDirectory: coursesDirectoryURL) {
-        case .claimed:
-            break
-        case .someoneElseIsMakingIt:
-            throw Problem.alreadyBeingMade(folderName)
+        // A copy of that name being made elsewhere is no refusal (#899
+        // night-5): this one lands as the next free name, "ICS3U-2025 2";
+        // only the folder name changes, the settings keep the real code.
+        let landingName: String
+        switch ReferenceStaging.claimTheNextFreeName(folderName, inCoursesDirectory: coursesDirectoryURL) {
+        case .claimed(let nextFreeName):
+            landingName = nextFreeName
+            claimedName = nextFreeName
         case .couldNotStart(let reason):
             throw Problem.couldNotCopy(reason)
         }
         defer {
-            ReferenceStaging.giveBack(folderName, inCoursesDirectory: coursesDirectoryURL)
+            ReferenceStaging.giveBack(landingName, inCoursesDirectory: coursesDirectoryURL)
         }
+        let stagingURL: URL = coursesDirectoryURL.appendingPathComponent(
+            ReferenceStaging.stagingName(for: landingName)
+        )
 
         let staged: (made: Made, addOnsLeftBehind: ObsidianAddOns.Found) = try ReferenceCopier.stageTheCopy(
             of: course, into: stagingURL, schoolYear: schoolYear, at: moment
@@ -278,7 +292,7 @@ enum ReferenceCopier {
             // read: its site markers were released in the staged copy.
             try ReferenceShelfStore.landAsOneStep(
                 stagedAt: stagingURL,
-                folderName: folderName,
+                folderName: landingName,
                 inMadeGroup: nil,
                 coursesDirectoryURL: coursesDirectoryURL,
                 maker: ReferenceCopier.keepACopyMaker
@@ -291,7 +305,7 @@ enum ReferenceCopier {
         // `staged` was made under the hidden name; everything else in it was
         // read from the settings and is right.
         let made: Made = Made(
-            folderName: folderName,
+            folderName: landingName,
             displayCode: staged.made.displayCode,
             schoolYear: staged.made.schoolYear,
             sectionCount: staged.made.sectionCount

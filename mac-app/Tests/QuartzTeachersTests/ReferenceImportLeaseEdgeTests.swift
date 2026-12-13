@@ -115,7 +115,7 @@ extension ReferenceImportTests {
     }
 
     /// Keep a Copy for Reference… meets another copy of Plantoir making the
-    /// same folder: refused, and the other copy's work is left alone. Its
+    /// same folder: lands as the next free name (#899 night-5), and the other copy's work is left alone. Its
     /// catch removed the staging folder unconditionally before #245.
     func testKeepACopyLeavesAnotherCopysWorkAlone() throws {
         try prepare()
@@ -132,35 +132,17 @@ extension ReferenceImportTests {
             for: "ICS3U-2025", pid: otherCopy.processIdentifier, body: "\(otherCopy.processIdentifier)\nsleep\n"
         )
 
-        var refusal: String? = nil
-        do {
-            _ = try ReferenceCopier.keepACopy(
-                of: course, named: "ICS3U-2025", schoolYear: 2025,
-                coursesDirectoryURL: coursesDirectoryURL
-            )
-            XCTFail("A copy was made over another copy of Plantoir's work in progress.")
-        } catch {
-            refusal = (error as? LocalizedError)?.errorDescription
-        }
-
-        let wording: [String: Any] = try referenceWording()
-        let pattern: String = try XCTUnwrap(wording["copyAlreadyBeingMade"] as? String)
-        XCTAssertEqual(refusal, pattern.replacingOccurrences(of: "{folder}", with: "ICS3U-2025"))
+        // #899 night-5: the Finder's way, nothing refused, the other copy's
+        // work left alone.
+        let made: ReferenceCopier.Made = try ReferenceCopier.keepACopy(
+            of: course, named: "ICS3U-2025", schoolYear: 2025,
+            coursesDirectoryURL: coursesDirectoryURL
+        )
+        XCTAssertEqual(made.folderName, "ICS3U-2025 2")
         XCTAssertTrue(
             FileManager.default.fileExists(atPath: sentinel.path),
             "Keep a Copy's tidy-up removed the other copy's half-made course."
         )
-        // The refusal leaves its own line on the trail (#287) — not the
-        // import's, because nothing was imported.
-        XCTAssertNotNil(refusal)
-        if let refusal = refusal {
-            XCTAssertTrue(
-                ActivityTrail.store.activityText(includingPrompts: true).contains(
-                    "could not keep a copy of \(course.displayCode) for reference as ICS3U-2025 — \(refusal)"
-                ),
-                "Keep a Copy's refusal left no line on the trail."
-            )
-        }
     }
 
     /// The same app, two acts: an import of ICS4U-2025 is under way, and
@@ -197,11 +179,11 @@ extension ReferenceImportTests {
                 }
                 refusal.asked = true
                 do {
-                    _ = try ReferenceCopier.keepACopy(
+                    let copied: ReferenceCopier.Made = try ReferenceCopier.keepACopy(
                         of: course, named: "ICS4U-2025", schoolYear: 2025,
                         coursesDirectoryURL: coursesDirectoryURL
                     )
-                    refusal.sentence = nil
+                    refusal.sentence = "landed as " + copied.folderName
                 } catch {
                     refusal.sentence = (error as? LocalizedError)?.errorDescription
                 }
@@ -209,12 +191,8 @@ extension ReferenceImportTests {
         )
 
         XCTAssertTrue(refusal.asked, "The import never reported progress, so nothing was tried.")
-        let wording: [String: Any] = try referenceWording()
-        let pattern: String = try XCTUnwrap(wording["copyAlreadyBeingMade"] as? String)
-        XCTAssertEqual(
-            refusal.sentence, pattern.replacingOccurrences(of: "{folder}", with: "ICS4U-2025"),
-            "Keep a Copy went ahead in the middle of an import of the same folder."
-        )
+        // #899 night-5: the copy lands beside the import as "ICS4U-2025 2".
+        XCTAssertEqual(refusal.sentence, "landed as ICS4U-2025 2")
         guard case .imported(let made) = outcomes.first, outcomes.count == 1 else {
             return XCTFail("The import did not finish: \(outcomes)")
         }

@@ -424,10 +424,17 @@ final class ReferenceCourseTests: XCTestCase {
             ReferenceWording.copyIsASnapshot(course: "{course}"),
             wording["copyIsASnapshot"] as? String
         )
-        XCTAssertEqual(
-            ReferenceWording.copyAlreadyBeingMade(folder: "{folder}"),
-            wording["copyAlreadyBeingMade"] as? String
+        XCTAssertNil(
+            wording["copyAlreadyBeingMade"],
+            "Retired #899 night-5: a second copy of the same name lands as \"ICS3U-2025 2\", nothing said."
         )
+        let wordingSource: String = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("QuartzTeachers/Models/ReferenceWording.swift"),
+            encoding: .utf8
+        )
+        XCTAssertFalse(wordingSource.contains("is already being made in another window"), "the retired sentence is still said")
         XCTAssertEqual(ReferenceWording.groupTitle, wording["groupTitle"] as? String)
         XCTAssertEqual(ReferenceWording.keepACopyMenuItem, wording["keepACopyMenuItem"] as? String)
         XCTAssertEqual(

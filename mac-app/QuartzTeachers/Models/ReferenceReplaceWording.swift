@@ -116,6 +116,16 @@ nonisolated enum ReferenceReplaceWording {
         return "\(folder) is no longer in the way in that school year, so nothing was replaced. Look at the choices again."
     }
 
+    /// Replace was pressed while the same course is already being replaced
+    /// in another window or another copy of Plantoir (Russell, 2026-12-12,
+    /// round 6 Q1): nothing is made here, and the other replace will leave
+    /// the new copy in place. Two short paragraphs.
+    static func alreadyBeingReplaced(folder: String) -> String {
+        return "\(folder) is already being replaced in another window, or in another copy of Plantoir, "
+             + "so nothing was made here.\n\n"
+             + "When that finishes, \(folder) will hold the new copy. There is nothing more to do."
+    }
+
     /// Something after the backup failed, and the course was put back.
     static func couldNotReplace(course: String) -> String {
         return "\(course) could not be replaced. It is as it was."

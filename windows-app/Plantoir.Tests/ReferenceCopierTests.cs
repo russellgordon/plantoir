@@ -117,16 +117,74 @@ public class ReferenceCopierTests : IDisposable
         Assert.DoesNotContain(ReferenceFixtures.TrailSince(mark), l => l.Contains("kept a copy of"));
     }
 
+    /// <summary>
+    /// #912 night-5w (rulings round 3 and pm round 3): a name another window
+    /// or copy of Plantoir is making lands under the next free name the
+    /// Finder's way, "ICS3U-2025 2"; the copy's code stays "ICS3U"; nothing is
+    /// said; the other window's half-made copy is left alone.
+    /// </summary>
     [Fact]
-    public void KeepACopyLeavesAnotherWindowsCopyAlone()
+    public void ACopyUnderANameAnotherWindowIsMakingLandsAsTheNextName()
     {
         var live = LiveCourse();
         Directory.CreateDirectory(Path.Combine(Courses, ReferenceStaging.StagingName("ICS3U-2025")));
         File.WriteAllText(Path.Combine(Courses, ReferenceStaging.StagingName("ICS3U-2025"), "half.md"), "being made");
         ReferenceStaging.ClaimInThisAppForTesting(Courses, "ICS3U-2025");
-        var refused = Assert.Throws<ReferenceCopier.NotMade>(() => ReferenceCopier.KeepACopy(live, "ICS3U-2025", 2025, Courses));
-        Assert.Equal(ReferenceCourse.CopyAlreadyBeingMade("ICS3U-2025"), refused.Message);
+        long mark = ReferenceFixtures.TrailMark();
+
+        var made = ReferenceCopier.KeepACopy(live, "ICS3U-2025", 2025, Courses);
+
+        Assert.Equal(new ReferenceCopier.Made("ICS3U-2025 2", "ICS3U", 2025, 2), made);
+        var config = CourseConfiguration.Load(Path.Combine(Courses, "ICS3U-2025 2", "course_config.json"));
+        Assert.Equal("ICS3U", config.CourseCode);
+        Assert.True(config.KeptForReference);
+        Assert.False(Directory.Exists(Path.Combine(Courses, "ICS3U-2025")));
         Assert.True(File.Exists(Path.Combine(Courses, ReferenceStaging.StagingName("ICS3U-2025"), "half.md")));
+        Assert.False(Directory.Exists(Path.Combine(Courses, ReferenceStaging.StagingName("ICS3U-2025 2"))));
+        var trail = ReferenceFixtures.TrailSince(mark);
+        Assert.Contains(trail, line => line.EndsWith("kept a copy of ICS3U for reference as ICS3U-2025 2 — shown as ICS3U, 2025–26, 2 sections"));
+        Assert.DoesNotContain(trail, line => line.Contains("could not keep a copy"));
+    }
+
+    /// <summary>Both "ICS3U-2025" and "ICS3U-2025 2" being made elsewhere: the copy lands as "ICS3U-2025 3".</summary>
+    [Fact]
+    public void ACopyWhoseFirstTwoNamesAreBeingMadeLandsAsTheThird()
+    {
+        var live = LiveCourse();
+        ReferenceStaging.ClaimInThisAppForTesting(Courses, "ICS3U-2025");
+        ReferenceStaging.ClaimInThisAppForTesting(Courses, "ICS3U-2025 2");
+
+        var made = ReferenceCopier.KeepACopy(live, "ICS3U-2025", 2025, Courses);
+
+        Assert.Equal("ICS3U-2025 3", made.FolderName);
+        Assert.Equal("ICS3U", CourseConfiguration.Load(Path.Combine(Courses, "ICS3U-2025 3", "course_config.json")).CourseCode);
+    }
+
+    /// <summary>A next name that is already a folder (in any case) is passed over, as the Finder does.</summary>
+    [Fact]
+    public void TheNextNamePassesOverAFolderAlreadyThere()
+    {
+        var live = LiveCourse();
+        ReferenceStaging.ClaimInThisAppForTesting(Courses, "ICS3U-2025");
+        Directory.CreateDirectory(Path.Combine(Courses, "ics3u-2025 2"));
+
+        var made = ReferenceCopier.KeepACopy(live, "ICS3U-2025", 2025, Courses);
+
+        Assert.Equal("ICS3U-2025 3", made.FolderName);
+        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(Courses, "ics3u-2025 2")));
+    }
+
+    /// <summary>No clash: the copy lands under the name typed (the guard on the rule above).</summary>
+    [Fact]
+    public void ACopyWithNoClashLandsAsTyped()
+    {
+        var live = LiveCourse();
+        ReferenceStaging.ClaimInThisAppForTesting(Courses, "ICS3U-2024");
+
+        var made = ReferenceCopier.KeepACopy(live, "ICS3U-2025", 2025, Courses);
+
+        Assert.Equal("ICS3U-2025", made.FolderName);
+        Assert.False(Directory.Exists(Path.Combine(Courses, "ICS3U-2025 2")));
     }
 
     [Fact]

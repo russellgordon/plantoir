@@ -171,6 +171,9 @@ internal static class NamedGapLedger
     /// <summary><c>shared-rules.json</c> → <c>referenceCourses.importing.wording</c>, by key: missing here or said differently (<c>ReferenceImportTests.EverySentenceIsTheContracts</c>).</summary>
     internal const string ImportWording = "shared-rules.json → referenceCourses.importing.wording";
 
+    /// <summary><c>shared-rules.json</c> → <c>referenceCourses.replacing.wording</c>, by key: a sentence of Replace It…, which Windows does not have yet (<c>ContractTests.SharedRules_AlreadyBeingReplaced_IsHeldForReplace</c>).</summary>
+    internal const string ReplaceWording = "shared-rules.json → referenceCourses.replacing.wording";
+
     /// <summary><c>shared-rules.json</c> → <c>startOfYear.wording</c>, by key: a sentence the Get Ready sheet does not say yet (#899's restore offer).</summary>
     internal const string StartOfYearSheetWording = "shared-rules.json → startOfYear.wording";
 
@@ -620,6 +623,9 @@ internal static class NamedGapLedger
              "the same code in two made groups"),
         Owed(ShelfWording, 827, V200, Reason827, "codeAlreadyInThatGroup"),
         Owed(SubjectMenuItems, 827, V200, Reason827, "moveToGroup"),
+        // #912 night-5w rider (pm round 6 Q1): the mac's second-Replace
+        // sentence; Windows has no Replace It… yet.
+        Owed(ReplaceWording, 826, V200, Reason826, "alreadyBeingReplaced"),
         Owed(ImportWording, 823, V200, Reason823,
              "explanation", "zipCouldNotBeOpened", "zipIsNotSafeToOpen", "zipHoldsNoCourse", "zipHoldsSeveralCourses",
              "zipIsFarLargerThanACourse", "zipNeedsMoreRoom", "chooserMessage", "importForReferenceMenuItem"),

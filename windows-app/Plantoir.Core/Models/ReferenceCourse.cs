@@ -164,7 +164,6 @@ public static class ReferenceCourse
         ["obsidianOpensThemForReading"] =
             "Obsidian opens them for reading. If you switch a page to editing and type, Obsidian will say it couldn’t save, and the page stays as it was.",
         ["neverDeployed"] = "{course} is kept for reference. Preview it to read its pages; it is never deployed.",
-        ["copyAlreadyBeingMade"] = "A copy called {folder} is already being made in another window, or in another copy of Plantoir.",
         ["copyIsASnapshot"] =
             "This records {course} as it is today. You can keep teaching it as usual — nothing here changes. To take a fresher copy later, delete this one first, then copy again.",
         ["keepACopyLeavesAddOnsBehind"] =
@@ -194,7 +193,6 @@ public static class ReferenceCourse
     public static string StaysAsItIs(string course) => Say("staysAsItIs", ("course", course));
     public static string CouldNotSetSchoolYear(string course) => Say("couldNotSetSchoolYear", ("course", course));
     public static string NeverDeployed(string course) => Say("neverDeployed", ("course", course));
-    public static string CopyAlreadyBeingMade(string folder) => Say("copyAlreadyBeingMade", ("folder", folder));
     public static string CopyIsASnapshot(string course) => Say("copyIsASnapshot", ("course", course));
     public static string KeepACopyLeavesAddOnsBehind(string course) => Say("keepACopyLeavesAddOnsBehind", ("course", course));
     public static string CodeAlreadyInThatYear(string code, string year) => Say("codeAlreadyInThatYear", ("code", code), ("year", year));
