@@ -1,0 +1,82 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployOffer.swift",
+  "find": "        if answer == .offerToDeploy {\n",
+  "replace": "        if answer == .offerToDeploy || answer == .cannotTell {\n",
+  "classes": [
+   "UndoDeployOfferTests"
+  ],
+  "mustFail": "testNoOfferWhenTheRecordCannotBeRead"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployOffer.swift",
+  "find": "        if !journalIsLive {\n            return .nothing\n        }\n",
+  "replace": "",
+  "classes": [
+   "UndoDeployOfferTests"
+  ],
+  "mustFail": "testNoOfferWhileTheListIsInShadow"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployOffer.swift",
+  "find": "        if let action = step.action, action.key == UndoDeployOffer.deployActionKey {\n            return .nothing\n        }\n",
+  "replace": "",
+  "classes": [
+   "UndoDeployOfferTests"
+  ],
+  "mustFail": "testNoOfferForADeploysOwnStep"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel+UndoDeployOffer.swift",
+  "find": "        if deploy {\n            if let press",
+  "replace": "        if true {\n            if let press",
+  "classes": [
+   "UndoDeployOfferTests"
+  ],
+  "mustFail": "testDeployPressesTheSectionsDeployOnceAndCancelPressesNothing"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployOffer.swift",
+  "find": "still shows what you undid.",
+  "replace": "still shows what you have undone.",
+  "classes": [
+   "UndoDeployOfferTests"
+  ],
+  "mustFail": "testAnUndoThatHidesAPageAWebsiteShowsOffersThatSectionInRussellsWords"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel+UndoDeployOffer.swift",
+  "find": "            if direction == .undo {\n",
+  "replace": "            if direction == .undo || direction == .redo {\n",
+  "classes": [
+   "UndoDeployOfferTests"
+  ],
+  "mustFail": "testARedoIsJudgedByTheSameRuleAndItsWordsAreNotRuledSoNoAlertIsShown"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployOffer.swift",
+  "find": "        return number == section\n",
+  "replace": "        return true\n",
+  "classes": [
+   "UndoDeployOfferTests"
+  ],
+  "mustFail": "testAnUndoOfALaterUnpublishInSectionOneOffersNothingWhenSectionTwoIsDeployedToo"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel+UndoDeployOffer.swift",
+  "find": "        if deployOfferAfterAnUndo?.id == offer.id {\n            deployOfferAfterAnUndo = nil\n        }\n",
+  "replace": "        guard deployOfferAfterAnUndo?.id == offer.id else {\n            return\n        }\n        deployOfferAfterAnUndo = nil\n",
+  "classes": [
+   "UndoDeployOfferTests"
+  ],
+  "mustFail": "testDeployActsOnTheOfferShownEvenWhenTheAlertWasClearedFirst"
+ }
+]

@@ -398,6 +398,22 @@ class WorkspaceModel {
     /// The courses discovered inside `<workspace>/courses/`.
     var courses: [Course] = []
 
+    /// The offer to deploy a section after a live Undo left its website
+    /// showing what was undone (#899 U6a), while its alert is up.
+    var deployOfferAfterAnUndo: UndoDeployOffer.Offer?
+
+    /// Stands in for the section's own Deploy when the offer's Deploy is
+    /// pressed (#899 U6a): a test puts a recorder here, so nothing in a test
+    /// deploys. Nil: the section window's own Deploy is pressed.
+    @ObservationIgnored
+    var pressTheSectionsDeployForTheOffer: (@MainActor (_ courseCode: String, _ section: Int) -> Void)? = nil
+
+    /// Writes the offer's trail line (#899 U6a). A test puts a recorder here.
+    @ObservationIgnored
+    var noteTheDeployOffer: @MainActor (_ course: String, _ section: Int, _ line: String) -> Void = { course, section, line in
+        ActivityTrail.note(.undoOfferedToDeploy, line, course: course, section: section)
+    }
+
     /// Courses and sections the teacher has removed, newest first.
     var archivedItems: [ArchivedItem] = []
 

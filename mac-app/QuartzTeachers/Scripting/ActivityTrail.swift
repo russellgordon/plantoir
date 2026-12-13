@@ -1311,6 +1311,12 @@ nonisolated enum ActivityTrail {
         /// left part way when it stopped (#899): the course and section, which
         /// of the three, and how many files. Never page text.
         case undoRolledBack = "undo rolled back"
+        /// After a live Undo left a section's website showing what was
+        /// undone, Plantoir offered to deploy it, and what the teacher chose;
+        /// or, where the words are not ruled (a Redo, two or more sections),
+        /// which sections no longer match and that nothing was offered
+        /// (#899 U6a). Never page text.
+        case undoOfferedToDeploy = "undo offered to deploy"
         /// Recovery found a teacher's folder a step that died had set aside
         /// (#899, U2b): being put back in its place though it changed while
         /// aside, with what changed, or kept under a visible name beside its

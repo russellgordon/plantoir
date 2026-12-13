@@ -143,6 +143,13 @@ final class SectionWindowControllers {
         var makeTheCoverageMapAgain: () -> Void = {
         }
 
+        /// Press this window's Deploy button, exactly as the teacher would
+        /// (#899 U6a: the offer to deploy after an Undo), so the button's
+        /// own questions and refusals are said in this window as they are
+        /// today. Not awaited: the window shows how it goes.
+        var pressDeploy: () -> Void = {
+        }
+
         // MARK: - Functions
 
         /// Whether there is a preview to stop — building or showing, both

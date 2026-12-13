@@ -401,6 +401,25 @@ struct SidebarView: View {
         } message: { request in
             Text(request.message)
         }
+        // #899 U6a: after an Undo that left one section's website showing
+        // what was undone (Russell's words, 2026-12-12, round 6 Q3). Deploy
+        // is the default (Return), Cancel answers Esc (HIG Alerts).
+        .alert(
+            workspace.deployOfferAfterAnUndo?.title ?? "",
+            isPresented: deployOfferIsPresented,
+            presenting: workspace.deployOfferAfterAnUndo
+        ) { offer in
+            Button(UndoDeployOffer.deployButton) {
+                workspace.answerTheDeployOffer(offer, deploy: true)
+            }
+            .keyboardShortcut(.defaultAction)
+            Button(UndoDeployOffer.cancelButton, role: .cancel) {
+                workspace.answerTheDeployOffer(offer, deploy: false)
+            }
+            .keyboardShortcut(.cancelAction)
+        } message: { offer in
+            Text(offer.message)
+        }
         .alert(
             "Restore \(workspace.restoreRequest?.title ?? "")?",
             isPresented: restoreRequestIsPresented,
@@ -903,6 +922,21 @@ struct SidebarView: View {
             set: { isPresented in
                 if !isPresented {
                     removalRequest = nil
+                }
+            }
+        )
+    }
+
+    /// The offer to deploy after an Undo (#899 U6a). The alert closes only
+    /// through its two buttons, each of which answers the offer it was
+    /// shown with; closing it clears the model and answers nothing, so the
+    /// order of the two can never turn Deploy into Cancel.
+    var deployOfferIsPresented: Binding<Bool> {
+        return Binding(
+            get: { workspace.deployOfferAfterAnUndo != nil },
+            set: { isPresented in
+                if !isPresented {
+                    workspace.deployOfferAfterAnUndo = nil
                 }
             }
         )
