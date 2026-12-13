@@ -158,8 +158,10 @@ public class CopyAPageTests : IDisposable
 
     /// <summary>
     /// A write that fails part way leaves NO page behind (review M1, ruling
-    /// 1): the half-written copy — its settings possibly cut off before the
-    /// keys that hide it — is removed, never left to be published.
+    /// 1): since #899 Win-15 the page is written only by the Undo door, which
+    /// stages it beside its place and puts it in whole or not at all, so a
+    /// full disk at the staging write leaves nothing, and the page is said
+    /// as not written.
     /// </summary>
     [Fact]
     public void AWriteThatFailsPartWayLeavesNoPageBehind()
@@ -168,10 +170,10 @@ public class CopyAPageTests : IDisposable
         var destination = Build(_root, JsonNode.Parse("""{"folder":"ICS4U","sharedFolders":["Concepts"],"pages":[],"media":[]}""")!);
         var request = new CoursePageCopy.Request(source, destination, "Concepts/Recursion.md", "Concepts", false);
         var plan = CoursePageCopy.MakePlan(request);
-        CoursePageCopy.WhileWritingAPage = _ => throw new IOException("There is not enough space on the disk.");
-        CoursePageCopy.Outcome outcome;
-        try { outcome = CoursePageCopy.Copy(plan, request, new CoursePageCopy.Session(_ => "B.zip")); }
-        finally { CoursePageCopy.WhileWritingAPage = null; }
+        var list = new Plantoir.Core.Undo.UndoForThisProcess(Path.Combine(_root, "list"), Plantoir.Core.Undo.UndoMode.Live, null);
+        var door = new Plantoir.Core.Undo.UndoDoor(list.Journal, list.Mode, list.Maintainers,
+            new Plantoir.Core.Undo.UndoSeams { StagingWriteFailsAt = index => true });
+        var outcome = CoursePageCopy.Copy(plan, request, new CoursePageCopy.Session(_ => "B.zip"), null, list, door);
         Assert.False(File.Exists(Path.Combine(destination.DirectoryPath, "Concepts", "Recursion.md")));
         Assert.Empty(outcome.PagesCreated);
         Assert.Empty(outcome.MustBeRemoved);
