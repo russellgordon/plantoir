@@ -95,7 +95,7 @@ public sealed class UndoActionStepFolderMoveTests : IDisposable
     public void AFolderMoveAndAnEditInsideItAreOneStepNamedAtTheNewPlaceAndUndoneAndRedoneByteForByte()
     {
         ACourse();
-        string listingWhenPlanned = UndoTreeReading.Read(Full(Media)).ListingSha!;
+        string listingWhenPlanned = UndoTreeReading.Read(Full(Media), UndoListingRule.EveryItem).ListingSha!;
         SortedDictionary<string, string?> before = Tree();
         UndoForThisProcess list = List();
         UndoActionStep step = Step(list);

@@ -126,7 +126,7 @@ public sealed class UndoCaseOnlyMoveTests : IDisposable
         using var scribe = new UndoScribe();
         scribe.WritePage("A", Old + "/a.md", OldA);
         scribe.WritePage("A", Old + "/b.md", Encoding.UTF8.GetBytes("B\n"));
-        string listingSha = UndoTreeReading.Read(scribe.FullPath("A", Old)).ListingSha!;
+        string listingSha = UndoTreeReading.Read(scribe.FullPath("A", Old), UndoListingRule.EveryItem).ListingSha!;
         var move = new JsonObject { ["kind"] = "move", ["from"] = Old, ["to"] = New, ["listingSha"] = listingSha };
 
         UndoOutcome made = scribe.Door().Perform(scribe.OpsDraft("A", new JsonArray(move, HunkAt("courses/tst1o/media/a.md")), []));

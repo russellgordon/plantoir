@@ -58,33 +58,72 @@ public sealed class UndoOpKindsContractTests : IDisposable
     {
         if (NamedGapLedger.Holding(NamedGapLedger.UndoListingCases, name) is { } held)
         {
-            NamedGapLedger.HeldCaseStillStopsAtItsGap(held, () => CheckListingCase(name), "a key this replay does not check");
+            NamedGapLedger.HeldCaseStillStopsAtItsGap(held, () => CheckListingCase(name),
+                                                      "a key this replay does not check", TheListingThisReaderMakes);
             return;
         }
         CheckListingCase(name);
     }
 
+    /// <summary>The words a listing case that differs from what this reader makes fails with (a held case's gap).</summary>
+    private const string TheListingThisReaderMakes = "the listing this reader makes differs";
+
+    /// <summary>
+    /// The tree a case gives, as this version lists it at <paramref name="place"/>
+    /// (#899 W-U4c-5): in a course's own folder (<c>courses/&lt;name&gt;</c>, exactly
+    /// two parts) <c>.merged_output</c> at its top and everything inside it are
+    /// left out; anywhere else, and deeper down, they are listed.
+    /// </summary>
+    private static JsonNode TreeAsListedAt(JsonNode tree, string? place)
+    {
+        string[] parts = (place ?? "").Split('/');
+        bool aCoursesOwnFolder = parts.Length == 2 && parts[0] == "courses" && parts[1].Length > 0;
+        if (!aCoursesOwnFolder) return tree;
+        var folders = new JsonArray();
+        foreach (JsonNode? folder in tree["folders"]!.AsArray())
+        {
+            string path = folder!.GetValue<string>();
+            if (path != ".merged_output" && !path.StartsWith(".merged_output/", StringComparison.Ordinal)) folders.Add(path);
+        }
+        var files = new JsonObject();
+        foreach ((string path, JsonNode? text) in tree["files"]!.AsObject())
+        {
+            if (!path.StartsWith(".merged_output/", StringComparison.Ordinal)) files[path] = text!.GetValue<string>();
+        }
+        return new JsonObject { ["folders"] = folders, ["files"] = files };
+    }
+
     private void CheckListingCase(string name)
     {
         JsonElement row = Named("listingCases", name);
-        OnlyKeys(row, "name", "tree", "listing", "listingSha", "why");
-        UndoTreeListing made = UndoCheckContractTests.ListingOf(JsonNode.Parse(row.GetProperty("tree").GetRawText())!);
-        Assert.Equal(row.GetProperty("listing").GetString(), made.Text);
+        OnlyKeys(row, "name", "place", "tree", "recordedTree", "listing", "listingSha", "why");
+        string? place = row.TryGetProperty("place", out JsonElement placeGiven) ? placeGiven.GetString() : null;
+        string expected = row.GetProperty("listing").GetString()!;
+        UndoTreeListing made = UndoCheckContractTests.ListingOf(TreeAsListedAt(JsonNode.Parse(row.GetProperty("tree").GetRawText())!, place));
+        Assert.True(expected == made.Text, TheListingThisReaderMakes + ": " + made.Text);
         Assert.Equal(row.GetProperty("listingSha").GetString(), made.Sha);
         Assert.Equal(made.Text, UndoTreeListing.Parse(made.Bytes)!.Text);
+        if (row.TryGetProperty("recordedTree", out JsonElement recordedTree))
+        {
+            // The folder as it was made lists the same: unchanged since.
+            UndoTreeListing recorded = UndoCheckContractTests.ListingOf(TreeAsListedAt(JsonNode.Parse(recordedTree.GetRawText())!, place));
+            Assert.True(expected == recorded.Text, TheListingThisReaderMakes + " (recorded): " + recorded.Text);
+        }
 
-        // On the disk: the folder made from the tree, read back by the reader.
+        // On the disk: the folder made from the tree at its place, read back by the reader with the place's rule.
         string root = Path.Combine(_folder, Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(root);
+        string at = place is null ? root : UndoTreeReading.Under(root, place);
+        Directory.CreateDirectory(at);
         JsonElement tree = row.GetProperty("tree");
-        foreach (JsonElement folder in tree.GetProperty("folders").EnumerateArray()) Directory.CreateDirectory(UndoTreeReading.Under(root, folder.GetString()!));
+        foreach (JsonElement folder in tree.GetProperty("folders").EnumerateArray()) Directory.CreateDirectory(UndoTreeReading.Under(at, folder.GetString()!));
         foreach (JsonProperty file in tree.GetProperty("files").EnumerateObject())
         {
-            string path = UndoTreeReading.Under(root, file.Name);
+            string path = UndoTreeReading.Under(at, file.Name);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllBytes(path, Encoding.UTF8.GetBytes(file.Value.GetString()!));
         }
-        Assert.Equal(row.GetProperty("listingSha").GetString(), UndoTreeReading.Read(root).ListingSha);
+        string? read = UndoTreeReading.Read(at, place is null ? UndoListingRule.EveryItem : UndoListingRules.ForPlace(place)).ListingSha;
+        Assert.True(row.GetProperty("listingSha").GetString() == read, TheListingThisReaderMakes + " (on the disk)");
     }
 
     /// <summary>The file's exact bytes after the move, or a refusal (null) where the case says so.</summary>
@@ -376,7 +415,7 @@ public sealed class UndoOpKindsContractTests : IDisposable
         Directory.CreateDirectory(copy);
         File.WriteAllText(Path.Combine(copy, "20261101T080000Z-netlify.json"), "{\"places\": []}\n");
         UndoTreeListing listing = new([], [("20261101T080000Z-netlify.json", UndoCheck.Sha("{\"places\": []}\n"u8.ToArray()))]);
-        Assert.Equal(listing.Sha, UndoTreeReading.Read(copy).ListingSha);
+        Assert.Equal(listing.Sha, UndoTreeReading.Read(copy, UndoListingRule.EveryItem).ListingSha);
         string to = UndoTreeReading.Under(root, "courses/TST1O/record.previous");
         UndoKindsForTheCases.MakeAJunction(to, copy);
         var op = new JsonObject { ["kind"] = "move", ["from"] = "courses/TST1O/record", ["to"] = "courses/TST1O/record.previous", ["listingSha"] = listing.Sha };
