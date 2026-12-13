@@ -509,9 +509,9 @@ nonisolated struct UndoProcess: Codable, Equatable, Sendable {
 /// pruner that cannot read the op still keeps what it needs. U1 wrote
 /// `writeFile` and `editLine` and recorded `recompute`; U2 defines
 /// `replaceText`, `editJSON`, `move`, `createTree`, `removeTree` and
-/// `external` (`undoJournal.opKinds`). The shapes still reserved for U5
-/// (`trash`, `storeHeld`) are kinds this version does not know. An op this
-/// version cannot read makes its step unreadable; it is never guessed at.
+/// `external`, U5a `trash` and U5d `storeHeld` (`undoJournal.opKinds`).
+/// An op this version cannot read makes its step unreadable; it is never
+/// guessed at.
 nonisolated struct UndoOp: Codable, Equatable, Sendable {
 
     // MARK: - Stored properties
@@ -572,6 +572,22 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
     /// `external`: what outside the working folder it changed.
     var target: String?
 
+    /// `trash` (#899 U5a): where the Trash put the file, an absolute path
+    /// outside the working folder, exactly as the trash call gave it back.
+    var resultingPath: String?
+
+    /// `trash`: which file it was (`UndoFileIdentity`), read just before
+    /// the trash call.
+    var identity: UndoFileIdentity?
+
+    /// `storeHeld` (#899 U5d): the 785 store's folder, relative to the
+    /// working folder (`SharedMediaStore.storeRelativePath`).
+    var store: String?
+
+    /// `storeHeld`: the hold's list in the store's `lists` folder,
+    /// `undo-<computer id>-<seq>.json`.
+    var listName: String?
+
     /// False when this version cannot read the op. Never written.
     var isReadable: Bool = true
 
@@ -610,6 +626,10 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         case sha
         case listingSha
         case target
+        case resultingPath
+        case identity
+        case store
+        case listName
         // Read only to say the op cannot be read: a later piece's meaning.
         case element
         case heldBy
@@ -659,6 +679,10 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         sha = UndoLenient.string(container, .sha, &readable)
         listingSha = UndoLenient.string(container, .listingSha, &readable)
         target = UndoLenient.string(container, .target, &readable)
+        resultingPath = UndoLenient.string(container, .resultingPath, &readable)
+        identity = UndoLenient.value(UndoFileIdentity.self, container, .identity, &readable)
+        store = UndoLenient.string(container, .store, &readable)
+        listName = UndoLenient.string(container, .listName, &readable)
         // `element` (editJSON) and `heldBy` (removeTree) are the reserved
         // shapes' keys for meanings a later piece settles: an op carrying
         // either is one this version cannot undo by its own rule, so it is
@@ -702,6 +726,10 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         try container.encodeIfPresent(sha, forKey: .sha)
         try container.encodeIfPresent(listingSha, forKey: .listingSha)
         try container.encodeIfPresent(target, forKey: .target)
+        try container.encodeIfPresent(resultingPath, forKey: .resultingPath)
+        try container.encodeIfPresent(identity, forKey: .identity)
+        try container.encodeIfPresent(store, forKey: .store)
+        try container.encodeIfPresent(listName, forKey: .listName)
     }
 
     // MARK: - Computed properties
@@ -782,7 +810,8 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         guard let kind = knownKind else {
             return false
         }
-        return kind == .move || kind == .moveApart || kind == .setAside || kind == .createTree || kind == .removeTree || kind == .external
+        return kind == .move || kind == .moveApart || kind == .setAside || kind == .createTree || kind == .removeTree
+            || kind == .external || kind == .trash
     }
 
     /// Whether an undo or a redo that finds this op changed since leaves it
@@ -918,6 +947,25 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         return op
     }
 
+    /// A FILE moved to the Trash (#899 U5a): `path` inside the working
+    /// folder, `resultingPath` where the Trash put it, and the file's
+    /// identity read just before the call.
+    static func trash(path: String, resultingPath: String, identity: UndoFileIdentity) -> UndoOp {
+        var op: UndoOp = UndoOp(kind: UndoOpKind.trash.rawValue, path: path)
+        op.resultingPath = resultingPath
+        op.identity = identity
+        return op
+    }
+
+    /// Pictures of the 785 store held for the step (#899 U5d): the store's
+    /// folder inside the working folder, and the hold's list name.
+    static func storeHeld(store: String, listName: String) -> UndoOp {
+        var op: UndoOp = UndoOp(kind: UndoOpKind.storeHeld.rawValue, path: nil)
+        op.store = store
+        op.listName = listName
+        return op
+    }
+
     static func external(target: String, before: UndoJSON?, after: UndoJSON?) -> UndoOp {
         var op: UndoOp = UndoOp(kind: UndoOpKind.external.rawValue, path: nil)
         op.target = target
@@ -968,6 +1016,24 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
                 return false
             }
             return op.valueBefore != nil || op.valueAfter != nil
+        case .storeHeld:
+            // No path, no blobs (the pictures are the store's), nothing of
+            // another kind's; the store's own folder and an Undo list name.
+            guard op.path == nil, op.blobs == nil, op.from == nil, op.to == nil, op.target == nil,
+                  op.resultingPath == nil, op.store == SharedMediaStore.storeRelativePath,
+                  let listName = op.listName else {
+                return false
+            }
+            return UndoOp.holdStepID(inListName: listName) != nil
+        case .trash:
+            // `path` follows path's rules (below); `resultingPath` is an
+            // absolute path outside every working folder; the identity is
+            // there; no move's places, no target.
+            guard op.from == nil, op.to == nil, op.target == nil, op.identity != nil,
+                  let resultingPath = op.resultingPath, resultingPath.hasPrefix("/"),
+                  !resultingPath.contains("\u{0}") else {
+                return false
+            }
         default:
             break
         }
@@ -1008,9 +1074,26 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
                 return false
             }
             return blobs.contains(listingSha)
-        case .move, .moveApart, .setAside, .external:
+        case .trash:
+            return true
+        case .move, .moveApart, .setAside, .external, .storeHeld:
             return false
         }
+    }
+
+    /// The step id in a `storeHeld` op's list name (`undo-<id>.json`), or
+    /// nil when the name is not one the store's seam takes.
+    static func holdStepID(inListName listName: String) -> String? {
+        let prefix: String = "undo-"
+        let ending: String = ".json"
+        if !listName.hasPrefix(prefix) || !listName.hasSuffix(ending) || listName.count <= prefix.count + ending.count {
+            return nil
+        }
+        let stepID: String = String(listName.dropFirst(prefix.count).dropLast(ending.count))
+        if !SharedMediaStore.isUsableStepID(stepID) {
+            return nil
+        }
+        return stepID
     }
 
     /// Whether `edit` is an edit (a `writeFile`, an `editLine`, a
@@ -1186,6 +1269,15 @@ nonisolated enum UndoOpKind: String, Sendable {
     /// U2: something outside every working folder (one of the app's
     /// preferences in this version).
     case external
+    /// U5a: a FILE moved to the Trash, put back by renaming that very file
+    /// (told by its identity) and returned to the same Trash place the same
+    /// way (ruling 12).
+    case trash
+    /// U5d: pictures of the 785 store a step holds (its list in the store's
+    /// `lists` folder), written before the step changes anything and
+    /// released when the prune deletes the step's content. It changes no
+    /// file on Undo or Redo and is never in the way.
+    case storeHeld
 }
 
 /// Reading a field without throwing: absent and null are nil; a value of

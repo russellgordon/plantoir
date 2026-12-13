@@ -674,6 +674,9 @@ nonisolated final class UndoJournalWriter {
         guard let handle = openSegment?.handle else {
             return
         }
+        if UndoKillPoints.syncFails?() == true {
+            throw UndoJournalError.couldNotSync(EIO)
+        }
         let descriptor: Int32 = handle.fileDescriptor
         if fcntl(descriptor, F_FULLFSYNC) != 0 {
             if fsync(descriptor) != 0 {

@@ -83,6 +83,11 @@ nonisolated struct UndoOpsDraft: Sendable {
     /// already on the disk (its staged place) onto it, rather than by
     /// building it from the blobs (#899 U4c-1). Undo and Redo never read it.
     var takenIn: [String: URL] = [:]
+
+    /// The 785 store's pictures the step holds (#899 U5d), by checksum: a
+    /// `storeHeld` op is recorded for them and their hold written inside
+    /// the begin, before anything changes. Empty: none.
+    var picturesToHold: Set<String> = []
 }
 
 /// A blob stored from a file on the disk (#899 U4c-1): the SHA-256 its
@@ -146,6 +151,12 @@ nonisolated enum JournaledWriteOutcome: Equatable, Sendable {
     /// door's own rule for a file changed by hand: the list cleared, nothing
     /// offered, nothing written over the file (#899, fix round one).
     case notMade(seq: Int)
+
+    /// A `trash` step only (#899 U5a): the trash call moved the file, the
+    /// step could not be recorded, and the file could not be put back where
+    /// it was. It is in the Trash at `resultingPath` with no step for it on
+    /// the list; nothing else was changed.
+    case inTheTrashWithoutAStep(resultingPath: String)
 
     /// Nothing to change.
     case changedNothing
@@ -450,6 +461,11 @@ nonisolated enum JournaledWrite {
         // path stays inside the working folder through its links, and every
         // blob it names is given or already held, with the right hash (the
         // hard review of U2b, HIGH 1).
+        // Pictures are held in the store of a working folder: a step with
+        // none cannot hold any (#899 U5d).
+        if !draft.picturesToHold.isEmpty && draft.workingFolderURL == nil {
+            return .refused(.notReadable)
+        }
         switch JournaledWrite.vet(draft, in: journal) {
         case .acceptable:
             break
@@ -656,9 +672,25 @@ nonisolated enum JournaledWrite {
                 try writer.writeBlob(copying: blobFile)
             }
             let seq: Int = writer.fold.highestSeq + 1
+            let madeAt: Date = journal.now()
+            var ops: [UndoOp] = draft.ops
+            // The store's pictures are held before anything changes, under
+            // the step's own number (#899 U5d); a hold that cannot be
+            // written refuses the step, with nothing changed.
+            var held: SharedMediaStore? = nil
+            var heldStepID: String = ""
+            if !draft.picturesToHold.isEmpty, let root = draft.workingFolderURL {
+                let store: SharedMediaStore = SharedMediaStore(
+                    coursesDirectoryURL: root.appendingPathComponent("courses", isDirectory: true)
+                )
+                heldStepID = "\(try journal.computerID())-\(seq)"
+                try store.keepForUndo(stepID: heldStepID, checksums: draft.picturesToHold, writtenAt: madeAt)
+                held = store
+                ops.append(UndoOp.storeHeld(store: SharedMediaStore.storeRelativePath, listName: "undo-\(heldStepID).json"))
+            }
             let step: UndoStep = UndoStep(
                 seq: seq,
-                madeAt: UndoMoment.text(journal.now()),
+                madeAt: UndoMoment.text(madeAt),
                 action: draft.action,
                 madeBy: draft.madeBy,
                 workingFolder: folder,
@@ -666,10 +698,16 @@ nonisolated enum JournaledWrite {
                 section: draft.section,
                 actionClass: draft.actionClass,
                 holds: draft.holds,
-                ops: draft.ops
+                ops: ops
             )
-            try writer.append(UndoEventLine(seq: seq, event: .begin, step: step, process: journal.process))
-            try writer.sync()
+            do {
+                try writer.append(UndoEventLine(seq: seq, event: .begin, step: step, process: journal.process))
+                try writer.sync()
+            } catch {
+                // No step: no hold of its own left behind.
+                held?.releaseForUndo(stepID: heldStepID)
+                throw error
+            }
             return seq
         }
     }
@@ -1206,6 +1244,12 @@ nonisolated enum UndoKillPoints {
     /// network home that drops mid-read does (`UndoFileReads`). Set only by
     /// tests.
     nonisolated(unsafe) static var readOfTheListFails: (() -> Bool)?
+
+    /// Answers true to make making the list's lines durable fail, as a disk
+    /// that refuses both `F_FULLFSYNC` and `fsync` does
+    /// (`UndoJournalWriter.sync`): the lines already appended stay written.
+    /// Set only by tests.
+    nonisolated(unsafe) static var syncFails: (() -> Bool)?
 
     /// Answers true to make opening this file of the list (a segment, a
     /// blob, or a working folder's identifier file) fail as a failing disk,

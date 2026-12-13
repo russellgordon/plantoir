@@ -280,6 +280,10 @@ nonisolated struct SharedMediaStore: Sendable {
 
     static let storeFolderName: String = ".shared-media"
 
+    /// The store's folder relative to the working folder (the folder that
+    /// holds `courses/`), as Undo's `storeHeld` op names it (#899 U5d).
+    static let storeRelativePath: String = "courses/_backups/" + SharedMediaStore.storeFolderName
+
     /// The most files and folders a small backup's walk of Media takes,
     /// links followed. Two links that each lead back to their own parent
     /// would otherwise double the walk at every level until the system's
