@@ -1217,6 +1217,9 @@ nonisolated enum UndoKillPoint: Equatable, Sendable {
     /// Recovery has tidied what a dead process left (a folder put back or
     /// kept under a visible name) and has written nothing to the list yet.
     case afterRecoveryTidied
+    /// An undo or redo of a folder held by a zip (#899 u7-2) has unzipped
+    /// it beside its place and has not renamed it in.
+    case afterTheUnzip
 }
 
 nonisolated enum UndoKillPoints {

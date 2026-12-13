@@ -442,6 +442,7 @@ internal static class NamedGapLedger
     /// know until its copy (W9), so every row is held.
     /// </summary>
     internal const string UndoStoreHeldCases = "shared-rules.json → undo.storeHeldCases";
+    internal const string UndoHeldByCases = "shared-rules.json → undo.heldByCases";
 
     /// <summary>
     /// The older name each <see cref="SubjectMenuItemsUnderAnOlderName"/> entry
@@ -913,6 +914,22 @@ internal static class NamedGapLedger
              "an undone step whose redo a new step cut off: its hold goes with its content",
              "a trash step holds its pictures before the file goes to the Trash",
              "a trash step whose hold cannot be written is refused with nothing trashed"),
+
+        // #899 u7-2 (2026-12-13): a folder held by a zip (heldBy on removeTree and createTree); the Windows copy of u7-2 reads it at W9.
+        Owed(UndoHeldByCases, 899, V200, Reason899U5,
+             "undo makes the folder again from that very zip",
+             "redo takes it out again",
+             "the zip gone: greyed, nothing written",
+             "the zip replaced by an identical copy: the identity differs, greyed",
+             "the folder in the zip lists differently: greyed",
+             "killed after the unzip, before the rename: recovery leaves the place empty and nothing beside it",
+             "a folder made from a zip (a restore): undo takes it out",
+             "a folder made from a zip: redo makes it again from the zip",
+             "a folder made from a zip: redo with the zip gone is greyed",
+             "the prune of backups keeps a zip a step on the list names",
+             "a zip in the held place goes when its step leaves the list",
+             "a zip in the held place stays while its step is on the list",
+             "a removeTree without heldBy is unchanged: undo makes the folder from the list"),
         // #899 U4d-6x: the move is read here; its two places are listed item by item, not by the course-folder rule.
         Owed(UndoCheckCasesListedEveryItem, 899, V200, Reason899U4d,
              "move of a course's own folder (Rename Course): its built site at the top, made since, is not a change",

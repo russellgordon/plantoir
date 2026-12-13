@@ -580,6 +580,10 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
     /// the trash call.
     var identity: UndoFileIdentity?
 
+    /// `removeTree` and `createTree` (#899 u7-2): the zip that holds the
+    /// folder's content in place of the list's blobs (`UndoHeldBy`).
+    var heldBy: UndoHeldBy?
+
     /// `storeHeld` (#899 U5d): the 785 store's folder, relative to the
     /// working folder (`SharedMediaStore.storeRelativePath`).
     var store: String?
@@ -630,9 +634,9 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         case identity
         case store
         case listName
+        case heldBy
         // Read only to say the op cannot be read: a later piece's meaning.
         case element
-        case heldBy
     }
 
     // MARK: - Initializer
@@ -683,14 +687,24 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         identity = UndoLenient.value(UndoFileIdentity.self, container, .identity, &readable)
         store = UndoLenient.string(container, .store, &readable)
         listName = UndoLenient.string(container, .listName, &readable)
-        // `element` (editJSON) and `heldBy` (removeTree) are the reserved
-        // shapes' keys for meanings a later piece settles: an op carrying
-        // either is one this version cannot undo by its own rule, so it is
-        // one it cannot read (`undoJournal.unknown.keys`).
-        if container.contains(.element) && kind == UndoOpKind.editJSON.rawValue {
-            readable = false
+        // `heldBy` (#899 u7-2): a tree's content held by a zip, read on a
+        // `removeTree` and a `createTree` alone.
+        let treeKind: Bool = kind == UndoOpKind.removeTree.rawValue || kind == UndoOpKind.createTree.rawValue
+        if container.contains(.heldBy) {
+            if treeKind {
+                heldBy = UndoLenient.value(UndoHeldBy.self, container, .heldBy, &readable)
+                if heldBy == nil {
+                    readable = false
+                }
+            } else {
+                readable = false
+            }
         }
-        if container.contains(.heldBy) && kind == UndoOpKind.removeTree.rawValue {
+        // `element` (editJSON) is the reserved shape's key for a meaning a
+        // later piece settles: an op carrying it is one this version cannot
+        // undo by its own rule, so it is one it cannot read
+        // (`undoJournal.unknown.keys`).
+        if container.contains(.element) && kind == UndoOpKind.editJSON.rawValue {
             readable = false
         }
         isReadable = readable && UndoOp.shapeIsKnown(self)
@@ -730,6 +744,7 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         try container.encodeIfPresent(identity, forKey: .identity)
         try container.encodeIfPresent(store, forKey: .store)
         try container.encodeIfPresent(listName, forKey: .listName)
+        try container.encodeIfPresent(heldBy, forKey: .heldBy)
     }
 
     // MARK: - Computed properties
@@ -1072,6 +1087,16 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         case .createTree, .removeTree:
             guard let listingSha = op.listingSha, let blobs = op.blobs else {
                 return false
+            }
+            // A zip that holds the folder (#899 u7-2) is inside the working
+            // folder, and so is the folder's place inside the zip.
+            if let heldBy = op.heldBy {
+                if !UndoOp.isAPlainRelativePath(heldBy.zip) {
+                    return false
+                }
+                if !heldBy.inZip.isEmpty && !UndoOp.isAPlainRelativePath(heldBy.inZip) {
+                    return false
+                }
             }
             return blobs.contains(listingSha)
         case .trash:
