@@ -306,6 +306,16 @@ enum CourseRestorer {
         let staging: URL = try stagingBeside(coursesDirectoryURL, courseCode: item.courseCode)
         defer { try? fileManager.removeItem(at: staging) }
         let payload: URL = try unpack(item.fileURL, named: item.courseCode, into: staging)
+        // The checks the whole-course swap made on the unpacked copy before
+        // u7-4 (`RestoreSwap`'s different-course check and
+        // `WholeCourseRestore`'s `checkPayload`), made on the one staged
+        // copy before anything moves, so Archived keeps its own words.
+        if RestoreSwap.backupHoldsADifferentCourse(payload, expectedCode: item.courseCode) {
+            throw Problem.backupHoldsNoCopy(item.courseCode)
+        }
+        if (try? CourseConfiguration(contentsOf: payload.appendingPathComponent("course_config.json"))) == nil {
+            throw Problem.backupSettingsUnreadable(item.courseCode)
+        }
 
         let step: JournaledStep = JournaledStep(
             courseCode: item.courseCode, courseDirectory: courseURL, section: nil, maker: maker, holds: "course"
