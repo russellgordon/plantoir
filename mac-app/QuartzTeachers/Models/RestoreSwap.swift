@@ -83,8 +83,9 @@ nonisolated enum RestoreSwap {
         var computer: String
         var owner: String
         var writtenAt: String
-        /// Room for Undo (#899, U5): the journal step this restore belongs
-        /// to, filled by U5. Nil until then.
+        /// The Undo step (`<computer id>-<seq>`) whose Undo or Redo this
+        /// restore is (#899 u7-5a, `replaceContents`); nil for a teacher's
+        /// own restore.
         var journalStep: String?
         /// True when the set-aside copy is KEPT in the backups folder after
         /// the commit rather than removed: no archive was made of a course
@@ -226,6 +227,12 @@ nonisolated enum RestoreSwap {
         /// `Record.leftOutOnPurpose`: the folders inside the course the
         /// archive made first left out on purpose, as paths inside it.
         var leftOutOnPurpose: [String] = []
+
+        /// `Record.journalStep`: the Undo step (`<computer id>-<seq>`) whose
+        /// Undo or Redo this restore is (#899 u7-5a, `replaceContents`), so
+        /// recovery settles it before it judges the step. Nil for a
+        /// teacher's own restore.
+        var journalStep: String? = nil
 
         /// Runs the swap (handed in, answering whether the restore has
         /// replaced files of the course: every move made, or stopped part
@@ -1104,6 +1111,7 @@ nonisolated enum RestoreSwap {
         if !context.leftOutOnPurpose.isEmpty {
             record.leftOutOnPurpose = context.leftOutOnPurpose
         }
+        record.journalStep = context.journalStep
         let unpacked: URL = staging.appendingPathComponent(unpackName)
         let payload: URL
         do {

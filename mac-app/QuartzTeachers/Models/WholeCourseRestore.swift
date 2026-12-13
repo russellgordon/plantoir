@@ -112,7 +112,7 @@ enum WholeCourseRestore {
     /// of the course means nothing changes, and the item is named. False
     /// clears Finder's Locked flag on the course's top-level items before
     /// the swap instead.
-    static let aLockedItemAtTheTopChangesNothing: Bool = true
+    nonisolated static let aLockedItemAtTheTopChangesNothing: Bool = true
 
     /// Russell's held question M11: the teacher is told once after an
     /// interrupted restore was put right (`didNotFinish`). False leaves only
@@ -438,7 +438,7 @@ enum WholeCourseRestore {
     /// the next pass puts back. Recorded so the restore and a settle remove
     /// them with the old copy rather than keeping 12.9 MB of them as files
     /// the archive does not hold.
-    static func leftOutOnPurpose(courseURL: URL) -> [String] {
+    nonisolated static func leftOutOnPurpose(courseURL: URL) -> [String] {
         let pluginsURL: URL = courseURL
             .appendingPathComponent(ObsidianAddOns.settingsFolderName)
             .appendingPathComponent("plugins")
@@ -583,7 +583,7 @@ enum WholeCourseRestore {
 
     /// M13's other answer: Finder's Locked flag cleared on the course's
     /// top-level items.
-    static func clearLocksAtTheTop(of courseURL: URL) {
+    nonisolated static func clearLocksAtTheTop(of courseURL: URL) {
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: courseURL.path) else {
             return
         }

@@ -443,6 +443,7 @@ internal static class NamedGapLedger
     /// </summary>
     internal const string UndoStoreHeldCases = "shared-rules.json → undo.storeHeldCases";
     internal const string UndoHeldByCases = "shared-rules.json → undo.heldByCases";
+    internal const string UndoReplaceContentsCases = "shared-rules.json → undo.replaceContentsCases";
 
     /// <summary>
     /// <c>shared-rules.json</c> → <c>undo.deployOfferCases</c>, by case <c>name</c>:
@@ -954,6 +955,23 @@ internal static class NamedGapLedger
              "a zip in the held place goes when its step leaves the list",
              "a zip in the held place stays while its step is on the list",
              "a removeTree without heldBy is unchanged: undo makes the folder from the list"),
+        // #899 u7-5a (2026-12-13): a course's contents replaced in place (replaceContents); the Windows copy of u7-5a reads it at W9.
+        Owed(UndoReplaceContentsCases, 899, V200, Reason899U5,
+             "undo: the course as the restore left it, both zips that very zip",
+             "undo with a leftOut zip that is that very zip",
+             "undo: a page edited since, greyed",
+             "undo: the safety archive gone, greyed",
+             "undo: the safety archive replaced by a copy, greyed",
+             "undo: the leftOut zip gone, greyed",
+             "undo with the backup gone still runs: only the safety archive is opened, and Redo is then greyed",
+             "undo: an unsettled restore of the course, greyed",
+             "undo: the course already as it was, greyed",
+             "redo: the course as the undo left it, both zips that very zip",
+             "redo: the backup trashed, greyed",
+             "redo: the backup replaced by a copy, greyed",
+             "redo with the safety archive gone still runs: only the backup is opened",
+             "redo: a file added since, greyed",
+             "redo: an unsettled restore of the course, greyed"),
         // #899 U4d-6x: the move is read here; its two places are listed item by item, not by the course-folder rule.
         Owed(UndoCheckCasesListedEveryItem, 899, V200, Reason899U4d,
              "move of a course's own folder (Rename Course): its built site at the top, made since, is not a change",

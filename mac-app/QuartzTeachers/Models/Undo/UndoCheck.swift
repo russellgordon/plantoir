@@ -273,6 +273,12 @@ nonisolated enum UndoCheck {
             if kind == .storeHeld {
                 continue
             }
+            // A course's contents replaced in place (#899 u7-5a) are judged
+            // and moved by `UndoReplaceContents` alone, through the one
+            // staged swap of a restore, never as a target here.
+            if kind == .replaceContents {
+                continue
+            }
             // Every place it names still inside the working folder, links
             // resolved: a folder on its path replaced by a link to outside
             // since the step was made is a change since, judged here before
@@ -2395,6 +2401,14 @@ nonisolated extension UndoJournal {
             UndoHeldByZip.tidy(record.step, root: root)
         }
 
+        // 1c. A course's contents replaced in place (#899 u7-5a): judged by
+        // the course's listing and by its zips' identity, never opened here;
+        // anything else greys the step, with nothing written and the list
+        // kept, never refused.
+        if !UndoReplaceContents.isAvailable(record.step, direction: direction, root: root) {
+            return .notAvailable
+        }
+
         // 2. Check every op, writing nothing. Content the list no longer
         // holds is taken from a kept original of the step's own whose hash
         // matches, as recovery does (`undo.rule.recovery`).
@@ -2479,6 +2493,24 @@ nonisolated extension UndoJournal {
         // left apart (a deploy set for later launchd refused).
         var everyPlaceLeftApart: [String] = leftApart
         var everyScheduleStartingAtTheNextLogin: [String] = []
+        // A course's contents replaced in place (#899 u7-5a): moved first,
+        // by `RestoreSwap.restore` with the other zip, its record naming this
+        // step. Stopped part way (the restore could not put every item
+        // back): the step stays in flight, and recovery settles the course
+        // with `RestoreSettle` before it judges the step. Anything else the
+        // restore throws leaves the course as it was: the attempt closes
+        // failed, nothing changed, greyed.
+        for op in record.step.ops where op.knownKind == .replaceContents {
+            do {
+                let stepID: String = "\(try computerID())-\(seq)"
+                try UndoReplaceContents.perform(op, direction: direction, root: root, journalStep: stepID)
+            } catch RestoreSwap.Failure.stoppedPartWay {
+                return .refused(.cannotTellNow(path: op.path ?? ""), clearedTheList: false)
+            } catch {
+                JournaledWrite.finish(seq: seq, with: .failed, phase: phase, reason: "refused", in: self, mode: .live)
+                return .notAvailable
+            }
+        }
         let swapped: UndoSwapResult = UndoSwap.swap(
             targets, label: label, places: places, root: root,
             keepingTheOriginalsOf: Set(notTaken.outgoingOf),

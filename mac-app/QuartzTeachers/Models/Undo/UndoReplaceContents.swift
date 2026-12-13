@@ -26,6 +26,28 @@ nonisolated struct UndoContentsSide: Codable, Equatable, Sendable {
     static let keys: Set<String> = ["zip", "identity", "inZip", "listingSha"]
 }
 
+/// Any key of a JSON object, to list the keys it holds.
+nonisolated struct UndoAnyKey: CodingKey {
+
+    // MARK: - Stored properties
+
+    var stringValue: String
+
+    var intValue: Int?
+
+    // MARK: - Initializer
+
+    init?(stringValue: String) {
+        self.stringValue = stringValue
+        self.intValue = nil
+    }
+
+    init?(intValue: Int) {
+        self.stringValue = String(intValue)
+        self.intValue = intValue
+    }
+}
+
 /// The rules for a course folder whose contents were replaced in place
 /// (#899 u7-5a, ORDER section 13): its listing, the judgement the Edit menu
 /// and the door read, the move in either direction (always
@@ -95,7 +117,11 @@ nonisolated enum UndoReplaceContents {
 
     // MARK: - Functions: the judgement
 
-    /// The contract's judgement (`undo.replaceContentsCases`).
+    /// The contract's judgement (`undo.replaceContentsCases`): undo when the
+    /// course lists as the step left it and the safety archive (and the
+    /// leftOut zip, when there is one) is still that very zip; redo when it
+    /// lists as it was and the backup is still that very zip. An unsettled
+    /// restore of the course greys both. Greyed, never refused.
     static func isAvailable(
         direction: UndoDirection,
         listing: UndoOpState,
@@ -104,12 +130,99 @@ nonisolated enum UndoReplaceContents {
         leftOutZip: UndoHeldByAnswer?,
         unsettled: Bool
     ) -> Bool {
-        return false
+        if unsettled {
+            return false
+        }
+        if direction == .backward {
+            if listing != .after || beforeZip != .available {
+                return false
+            }
+            if let leftOutZip, leftOutZip != .available {
+                return false
+            }
+            return true
+        }
+        return listing == .before && afterZip == .available
+    }
+
+    /// The course's state against the op: `.after` when it lists as the
+    /// step left it, `.before` as it was, `.cannotTell` when it cannot be
+    /// listed now, else `.neither`.
+    static func state(of op: UndoOp, root: URL) -> UndoOpState {
+        guard let path = op.path, let before = op.contentsBefore, let after = op.contentsAfter else {
+            return .neither
+        }
+        let place: URL = UndoPlacePath.url(root: root, relative: path)
+        guard let listing = listing(ofCourseAt: place) else {
+            return .cannotTell
+        }
+        if listing.sha == after.listingSha {
+            return .after
+        }
+        if listing.sha == before.listingSha {
+            return .before
+        }
+        return .neither
+    }
+
+    /// What a zip is now, by identity alone (never opened).
+    static func zipAnswer(_ zip: String, identity: UndoFileIdentity, root: URL) -> UndoHeldByAnswer {
+        let zipPath: String = UndoPlacePath.join(root: root.path, relative: zip)
+        switch UndoFileIdentity.read(atPath: zipPath) {
+        case .absent:
+            return .zipGone
+        case .notAFile:
+            return .zipChanged
+        case .unreadable:
+            return .cannotTellNow
+        case .file(let found):
+            return found == identity ? .available : .zipChanged
+        }
+    }
+
+    /// The judgement read from the disk for one op.
+    static func isAvailable(_ op: UndoOp, direction: UndoDirection, root: URL) -> Bool {
+        guard let path = op.path, let before = op.contentsBefore, let after = op.contentsAfter else {
+            return false
+        }
+        var leftOutZip: UndoHeldByAnswer? = nil
+        if let leftOut = op.leftOut {
+            leftOutZip = zipAnswer(leftOut.zip, identity: leftOut.identity, root: root)
+        }
+        let coursesDirectoryURL: URL = root.appendingPathComponent("courses", isDirectory: true)
+        let unsettled: Bool = RestoreSettle.unsettledRecordExists(
+            forCourse: UndoPlacePath.lastPart(of: path), coursesDirectoryURL: coursesDirectoryURL
+        )
+        return isAvailable(
+            direction: direction,
+            listing: state(of: op, root: root),
+            beforeZip: zipAnswer(before.zip, identity: before.identity, root: root),
+            afterZip: zipAnswer(after.zip, identity: after.identity, root: root),
+            leftOutZip: leftOutZip,
+            unsettled: unsettled
+        )
+    }
+
+    /// Whether every `replaceContents` of a step may go `direction` now.
+    /// True for a step that holds none.
+    static func isAvailable(_ step: UndoStep, direction: UndoDirection, root: URL) -> Bool {
+        for op in step.ops where op.knownKind == .replaceContents {
+            if !isAvailable(op, direction: direction, root: root) {
+                return false
+            }
+        }
+        return true
     }
 
     // MARK: - Functions: the move
 
-    /// Replaces the course's contents with one side's, in place.
+    /// Replaces the course's contents with one side's, in place, by
+    /// `RestoreSwap.restore` alone: Undo from the safety archive, Redo from
+    /// the backup, the other zip as the restore's archive when it is still
+    /// that very zip (so its keeping rule keeps only what neither holds).
+    /// Before the first move, the staged contents get the leftOut zip and
+    /// the add-ons (Undo only) and must list as that side's `listingSha`.
+    /// No new safety archive is made. Throws what the restore throws.
     static func perform(
         _ op: UndoOp,
         direction: UndoDirection,
@@ -117,7 +230,155 @@ nonisolated enum UndoReplaceContents {
         journalStep: String,
         hooks: RestoreSwap.Hooks = RestoreSwap.Hooks.real
     ) throws {
-        throw RestoreSwap.Failure.unreadable("not yet")
+        guard let path = op.path, let before = op.contentsBefore, let after = op.contentsAfter else {
+            throw RestoreSwap.Failure.unreadable("the step cannot be read")
+        }
+        let side: UndoContentsSide = direction == .backward ? before : after
+        let other: UndoContentsSide = direction == .backward ? after : before
+        let courseCode: String = UndoPlacePath.lastPart(of: path)
+        let coursesDirectoryURL: URL = root.appendingPathComponent("courses", isDirectory: true)
+        let courseURL: URL = coursesDirectoryURL.appendingPathComponent(courseCode, isDirectory: true)
+        let zipURL: URL = UndoPlacePath.url(root: root, relative: side.zip)
+        var archiveURL: URL? = nil
+        if zipAnswer(other.zip, identity: other.identity, root: root) == .available {
+            archiveURL = UndoPlacePath.url(root: root, relative: other.zip)
+        }
+        var leftOutURL: URL? = nil
+        var addOns: [String] = []
+        if direction == .backward {
+            if let leftOut = op.leftOut {
+                leftOutURL = UndoPlacePath.url(root: root, relative: leftOut.zip)
+            }
+            addOns = op.addOns ?? []
+        }
+        let workingFolderURL: URL = root
+        var context: RestoreSwap.Context = RestoreSwap.Context(
+            computer: SharedMediaStore.thisComputer,
+            owner: ProcessLiveness.leaseBody(),
+            now: { () -> String in
+                return RestoreSettle.momentText(Date())
+            },
+            stamp: { () -> String in
+                return ArchiveStamp.text(for: Date())
+            },
+            keptInPlace: WholeCourseRestore.keptInPlace,
+            archiveURL: archiveURL,
+            checkPayload: { (payload: URL) throws in
+                try prepare(payload, side: side, leftOutURL: leftOutURL, addOns: addOns)
+            },
+            putMediaBack: { (_: URL, _: URL, _: URL?) throws in
+            },
+            refuseUnlessMediaWasPutBack: { (unpacked: URL) throws in
+                try SharedMediaStore.refuseUnlessItsMediaWasPutBack(unpackedAt: unpacked, backupFileName: zipURL.lastPathComponent)
+            },
+            beforeTheSwap: { (_: URL) throws in
+            },
+            justBeforeTheSwap: { () in
+                if !WholeCourseRestore.aLockedItemAtTheTopChangesNothing {
+                    WholeCourseRestore.clearLocksAtTheTop(of: courseURL)
+                }
+                BuildOutputLocation.discardBuiltSites(forWorkingFolder: workingFolderURL, courseCode: courseCode)
+            },
+            afterCommit: { () in
+            },
+            keepingWhatWasReplaced: nil,
+            leftOutOnPurpose: WholeCourseRestore.leftOutOnPurpose(courseURL: courseURL)
+        )
+        context.journalStep = journalStep
+        _ = try RestoreSwap.restore(
+            fromZipAt: zipURL,
+            courseCode: courseCode,
+            backupFileName: zipURL.lastPathComponent,
+            coursesDirectoryURL: coursesDirectoryURL,
+            context: context,
+            hooks: hooks
+        )
+    }
+
+    /// The staged contents made exactly as the side held them, before the
+    /// first move: what the zip leaves out unzipped over them, Plantoir's
+    /// add-ons made from the app's carried copy, then the listing checked.
+    /// Throws, with nothing moved, when they do not list as the side.
+    static func prepare(_ payload: URL, side: UndoContentsSide, leftOutURL: URL?, addOns: [String]) throws {
+        if let leftOutURL {
+            // Laid out as the main zip is: the course's place inside it at
+            // its top, so it is unzipped beside the payload, over it.
+            let target: URL = side.inZip.isEmpty ? payload : payload.deletingLastPathComponent()
+            if !UndoHeldByZip.unzip(zipPath: leftOutURL.path, into: target) {
+                throw RestoreSwap.Failure.unreadable(RestoreSwap.reasonWhenTheUnpackerFails)
+            }
+        }
+        if !addOns.isEmpty && !UndoHeldByZip.putBackAddOns(addOns, into: payload) {
+            throw RestoreSwap.Failure.unreadable(RestoreSwap.reasonWhenTheUnpackerFails)
+        }
+        if listing(ofCourseAt: payload)?.sha != side.listingSha {
+            throw RestoreSwap.Failure.unreadable(contentsDifferReason)
+        }
+    }
+
+    /// Why the staged contents were refused: they do not list as the step
+    /// recorded them (never shown; the step is greyed before it gets here).
+    static let contentsDifferReason: String = "it no longer holds the course as the step recorded it"
+
+    // MARK: - Functions: recovery
+
+    /// Settles every unfinished restore of the course each `replaceContents`
+    /// of `step` names, by `RestoreSettle` alone, before the step is judged.
+    static func settleTheCourses(of step: UndoStep, root: URL) {
+        let coursesDirectoryURL: URL = root.appendingPathComponent("courses", isDirectory: true)
+        for op in step.ops where op.knownKind == .replaceContents {
+            guard let path = op.path else {
+                continue
+            }
+            _ = RestoreSettle.settle(
+                coursesDirectoryURL: coursesDirectoryURL, onlyCourse: UndoPlacePath.lastPart(of: path), context: settleContext()
+            )
+        }
+    }
+
+    /// The settle's context for an Undo's own restore: the same owner rule
+    /// as the app's reading (`WholeCourseRestore.ownerIsAlive`).
+    static func settleContext() -> RestoreSettle.Context {
+        return RestoreSettle.Context(
+            computer: SharedMediaStore.thisComputer,
+            owner: ProcessLiveness.leaseBody(),
+            processID: getpid(),
+            ownerIsAlive: { (body: String) -> Bool in
+                return WholeCourseRestore.ownerIsAlive(leaseBody: body)
+            },
+            now: Date(),
+            stamp: { () -> String in
+                return ArchiveStamp.text(for: Date())
+            },
+            afterCommit: { (_: String) in
+            },
+            afterPuttingBack: { (_: String) in
+            },
+            hooks: RestoreSwap.Hooks.real
+        )
+    }
+
+    /// Whether a step holds a `replaceContents`.
+    static func holdsOne(_ step: UndoStep) -> Bool {
+        for op in step.ops where op.knownKind == .replaceContents {
+            return true
+        }
+        return false
+    }
+
+    /// Every zip an op names, as paths inside the working folder.
+    static func zipsNamed(by op: UndoOp) -> [String] {
+        var zips: [String] = []
+        if let before = op.contentsBefore {
+            zips.append(before.zip)
+        }
+        if let after = op.contentsAfter {
+            zips.append(after.zip)
+        }
+        if let leftOut = op.leftOut {
+            zips.append(leftOut.zip)
+        }
+        return zips
     }
 }
 
@@ -140,5 +401,45 @@ nonisolated extension UndoOp {
         op.addOns = addOns
         op.blobs = [before.listingSha, after.listingSha]
         return op
+    }
+
+    /// The shape `undoJournal.opKinds.replaceContents` reads: a course's
+    /// own folder (`courses/<CODE>`, exactly two parts), both sides with
+    /// plain relative zips and places inside them, blobs that hold the two
+    /// listings and nothing else, a leftOut zip in the held place alone, and
+    /// each add-on one name.
+    static func replaceContentsShapeIsKnown(_ op: UndoOp) -> Bool {
+        guard let path = op.path, let before = op.contentsBefore, let after = op.contentsAfter, let blobs = op.blobs else {
+            return false
+        }
+        let parts: [Substring] = path.split(separator: "/", omittingEmptySubsequences: false)
+        if parts.count != 2 || parts[0] != "courses" || parts[1].isEmpty || !UndoOp.isAPlainRelativePath(path) {
+            return false
+        }
+        for side in [before, after] {
+            if !UndoOp.isAPlainRelativePath(side.zip) {
+                return false
+            }
+            if !side.inZip.isEmpty && !UndoOp.isAPlainRelativePath(side.inZip) {
+                return false
+            }
+        }
+        if !blobs.contains(before.listingSha) || !blobs.contains(after.listingSha) {
+            return false
+        }
+        for blob in blobs where blob != before.listingSha && blob != after.listingSha {
+            return false
+        }
+        if let leftOut = op.leftOut {
+            if !UndoOp.isAPlainRelativePath(leftOut.zip) || !UndoHeldByZip.isInTheHeldPlace(leftOut.zip) {
+                return false
+            }
+        }
+        for id in op.addOns ?? [] {
+            if !UndoOp.isAPlainRelativePath(id) || id.contains("/") {
+                return false
+            }
+        }
+        return true
     }
 }

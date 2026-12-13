@@ -91,6 +91,12 @@ nonisolated enum UndoRecovery {
                 if holdsAZip, let root = UndoCheck.root(of: record.step, resolveRoot: resolveRoot) {
                     UndoHeldByZip.tidy(record.step, root: root)
                 }
+                // A course whose contents a step replaced in place (#899
+                // u7-5a): an unfinished restore of it is settled by
+                // `RestoreSettle` before anything judges the step.
+                if UndoReplaceContents.holdsOne(record.step), let root = UndoCheck.root(of: record.step, resolveRoot: resolveRoot) {
+                    UndoReplaceContents.settleTheCourses(of: record.step, root: root)
+                }
             }
         }
         for record in writer.fold.inFlight {
@@ -794,6 +800,15 @@ nonisolated enum UndoRecovery {
             carryingMoves.append(carrier)
         }
         for op in step.ops {
+            // A course's contents replaced in place (#899 u7-5a): judged
+            // whole, by the course's listing, after `RestoreSettle`.
+            if op.knownKind == .replaceContents, let path = op.path {
+                if states[path] == nil {
+                    order.append(path)
+                }
+                states[path] = UndoReplaceContents.state(of: op, root: root)
+                continue
+            }
             if op.isWhole {
                 let place: String = op.placeName
                 if states[place] == nil {

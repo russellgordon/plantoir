@@ -160,12 +160,16 @@ final class UndoReplaceContentsTests: XCTestCase {
     /// leftOut zip), the backup holds `contentsAfter`; the step is begun,
     /// the contents replaced by the op's own forward move, and applied.
     @discardableResult
-    func makeTheStep(withLeftOut: Bool = false) throws -> (seq: Int, op: UndoOp) {
+    func makeTheStep(withLeftOut: Bool = false, archiveListsDifferently: Bool = false) throws -> (seq: Int, op: UndoOp) {
         var before: [String: String] = UndoReplaceContentsTests.contentsBefore
         try write(before, into: place)
         // The safety archive: the course without what archives leave out.
         let archiveSource: URL = root.appendingPathComponent("archive-source/TST1O", isDirectory: true)
-        try write(before, into: archiveSource)
+        var archived: [String: String] = before
+        if archiveListsDifferently {
+            archived["shared/Notes.md"] = nil
+        }
+        try write(archived, into: archiveSource)
         try zip(archiveSource, to: root.appendingPathComponent(safetyArchiveRelative))
         var leftOut: UndoHeldLeftOut? = nil
         if withLeftOut {
@@ -226,7 +230,7 @@ final class UndoReplaceContentsTests: XCTestCase {
     /// that is not a course's own folder, a listing missing from blobs, or a
     /// side with an extra key is unreadable.
     func testTheOpReadsAndWritesBackByteForByte() throws {
-        let side: String = "{\"identity\":{\"fileNumber\":7,\"modified\":\"2026-12-13T09:00:00.000000Z\",\"size\":10},\"inZip\":\"TST1O\",\"listingSha\":\"%@\",\"zip\":\"courses/_backups/TST1O/a.zip\"}"
+        let side: String = "{\"identity\":{\"fileNumber\":7,\"modified\":1765616400123456789,\"size\":10},\"inZip\":\"TST1O\",\"listingSha\":\"%@\",\"zip\":\"courses/_backups/TST1O/a.zip\"}"
         let shaBefore: String = String(repeating: "a", count: 64)
         let shaAfter: String = String(repeating: "b", count: 64)
         func opText(path: String, blobs: [String], extraKey: Bool) -> String {
@@ -309,6 +313,19 @@ final class UndoReplaceContentsTests: XCTestCase {
         XCTAssertEqual(word(journal().undoNewest(resolveRoot: resolve())), "greyed")
         try FileManager.default.removeItem(at: place.appendingPathComponent("shared-new.md"))
         XCTAssertEqual(word(journal().undoNewest(resolveRoot: resolve())), "undone", "the list was kept")
+    }
+
+    /// 2. The staged contents are checked before the first move: a safety
+    /// archive that does not hold the course as listed moves nothing, and
+    /// the attempt is greyed.
+    func testContentsThatListDifferentlyMoveNothing() throws {
+        try makeTheStep(archiveListsDifferently: true)
+        let folderNumber: UInt64 = fileNumber(of: place)
+        XCTAssertEqual(word(journal().undoNewest(resolveRoot: resolve())), "greyed")
+        XCTAssertEqual(contentsOfThePlace(), UndoReplaceContentsTests.contentsAfter, "nothing moved")
+        XCTAssertEqual(fileNumber(of: place), folderNumber)
+        let restoringPath: String = RestoreSwap.restoringFolder(coursesFolder).path
+        XCTAssertEqual((try? FileManager.default.contentsOfDirectory(atPath: restoringPath))?.count ?? 0, 0, "no staging left")
     }
 
     /// 6. The backup trashed: Redo greyed; the safety archive changed:

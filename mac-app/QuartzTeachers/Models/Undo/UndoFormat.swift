@@ -376,7 +376,9 @@ nonisolated struct UndoStep: Codable, Equatable, Sendable {
         var index: Int = 0
         while index < ops.count {
             let op: UndoOp = ops[index]
-            if op.isWhole {
+            // A `replaceContents` names its course folder and everything
+            // inside it, as a tree op does (#899 u7-5a).
+            if op.isWhole || op.knownKind == .replaceContents {
                 var other: Int = 0
                 while other < ops.count {
                     if other != index {
@@ -680,7 +682,13 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         afterSha = UndoLenient.string(container, .afterSha, &readable)
         key = UndoLenient.string(container, .key, &readable)
         let valuesAreJSON: Bool = kind == UndoOpKind.editJSON.rawValue || kind == UndoOpKind.external.rawValue
-        if valuesAreJSON {
+        let replacesContents: Bool = kind == UndoOpKind.replaceContents.rawValue
+        if replacesContents {
+            // `replaceContents` (#899 u7-5a): each side an object of exactly
+            // its four keys; anything else makes the op unreadable.
+            contentsBefore = UndoOp.contentsSide(container, .before, &readable)
+            contentsAfter = UndoOp.contentsSide(container, .after, &readable)
+        } else if valuesAreJSON {
             // Any JSON, null included: a member that is there holding null
             // is not a member that is absent.
             valueBefore = UndoLenient.json(container, .before, &readable)
@@ -725,7 +733,40 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         if container.contains(.element) && kind == UndoOpKind.editJSON.rawValue {
             readable = false
         }
+        // `leftOut` and `addOns` (#899 u7-5a): read on a `replaceContents`
+        // alone.
+        if container.contains(.leftOut) || container.contains(.addOns) {
+            if replacesContents {
+                leftOut = UndoLenient.value(UndoHeldLeftOut.self, container, .leftOut, &readable)
+                addOns = UndoLenient.value([String].self, container, .addOns, &readable)
+                if container.contains(.leftOut) && leftOut == nil {
+                    readable = false
+                }
+            } else {
+                readable = false
+            }
+        }
         isReadable = readable && UndoOp.shapeIsKnown(self)
+    }
+
+    /// One side of a `replaceContents`: nil, and the op unreadable, unless
+    /// it is an object of exactly `UndoContentsSide.keys`, each readable.
+    static func contentsSide(
+        _ container: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys, _ readable: inout Bool
+    ) -> UndoContentsSide? {
+        guard let members = try? container.nestedContainer(keyedBy: UndoAnyKey.self, forKey: key) else {
+            readable = false
+            return nil
+        }
+        var names: Set<String> = []
+        for member in members.allKeys {
+            names.insert(member.stringValue)
+        }
+        guard names == UndoContentsSide.keys, let side = try? container.decode(UndoContentsSide.self, forKey: key) else {
+            readable = false
+            return nil
+        }
+        return side
     }
 
     func encode(to encoder: Encoder) throws {
@@ -736,12 +777,16 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         try container.encodeIfPresent(beforeSha, forKey: .beforeSha)
         try container.encodeIfPresent(afterSha, forKey: .afterSha)
         try container.encodeIfPresent(key, forKey: .key)
-        if let valueBefore {
+        if let contentsBefore {
+            try container.encode(contentsBefore, forKey: .before)
+        } else if let valueBefore {
             try container.encode(valueBefore, forKey: .before)
         } else {
             try container.encodeIfPresent(before, forKey: .before)
         }
-        if let valueAfter {
+        if let contentsAfter {
+            try container.encode(contentsAfter, forKey: .after)
+        } else if let valueAfter {
             try container.encode(valueAfter, forKey: .after)
         } else {
             try container.encodeIfPresent(after, forKey: .after)
@@ -763,6 +808,8 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         try container.encodeIfPresent(store, forKey: .store)
         try container.encodeIfPresent(listName, forKey: .listName)
         try container.encodeIfPresent(heldBy, forKey: .heldBy)
+        try container.encodeIfPresent(leftOut, forKey: .leftOut)
+        try container.encodeIfPresent(addOns, forKey: .addOns)
     }
 
     // MARK: - Computed properties
@@ -1131,7 +1178,9 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
             return blobs.contains(listingSha)
         case .trash:
             return true
-        case .move, .moveApart, .setAside, .external, .storeHeld, .replaceContents:
+        case .replaceContents:
+            return UndoOp.replaceContentsShapeIsKnown(op)
+        case .move, .moveApart, .setAside, .external, .storeHeld:
             return false
         }
     }

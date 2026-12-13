@@ -301,6 +301,11 @@ nonisolated enum UndoHeldByZip {
                 continue
             }
             for op in record.step.ops {
+                // A course's contents replaced in place (#899 u7-5a): both
+                // sides' zips and the leftOut zip.
+                for zip in UndoReplaceContents.zipsNamed(by: op) {
+                    named.insert(UndoPlacePath.url(root: root, relative: zip).standardizedFileURL.path)
+                }
                 if let heldBy = op.heldBy {
                     named.insert(UndoPlacePath.url(root: root, relative: heldBy.zip).standardizedFileURL.path)
                     // Where the step's own move takes it from (#899 u7-4):
@@ -329,12 +334,17 @@ nonisolated enum UndoHeldByZip {
     /// else is the teacher's and is never deleted here.
     static func releaseZipsInTheHeldPlace(of step: UndoStep, root: URL) {
         for op in step.ops {
-            guard let heldBy = op.heldBy else {
-                continue
-            }
-            var held: [(zip: String, identity: UndoFileIdentity)] = [(zip: heldBy.zip, identity: heldBy.identity)]
-            if let leftOut = heldBy.leftOut {
+            var held: [(zip: String, identity: UndoFileIdentity)] = []
+            // The leftOut zip of a `replaceContents` (#899 u7-5a), by the same
+            // rule; its two main zips are never in the held place.
+            if let leftOut = op.leftOut {
                 held.append((zip: leftOut.zip, identity: leftOut.identity))
+            }
+            if let heldBy = op.heldBy {
+                held.append((zip: heldBy.zip, identity: heldBy.identity))
+                if let leftOut = heldBy.leftOut {
+                    held.append((zip: leftOut.zip, identity: leftOut.identity))
+                }
             }
             for zip in held where isInTheHeldPlace(zip.zip) {
                 let zipPath: String = UndoPlacePath.join(root: root.path, relative: zip.zip)
