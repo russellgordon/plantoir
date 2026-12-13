@@ -19,6 +19,9 @@ public sealed class NewCourseCreator
     public string? PreparationProblem { get; private set; }
     public string? InstalledExampleCode { get; private set; }
 
+    /// <summary>The code the course was made under, read by the wizard after the run.</summary>
+    public string CourseCode => _courseCode;
+
     private string _courseCode = "";
     private long _respondedVersion = -1;
     private int _responsesSent;
