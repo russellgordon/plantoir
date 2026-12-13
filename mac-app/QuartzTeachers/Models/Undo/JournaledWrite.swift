@@ -83,6 +83,11 @@ nonisolated struct UndoOpsDraft: Sendable {
     /// already on the disk (its staged place) onto it, rather than by
     /// building it from the blobs (#899 U4c-1). Undo and Redo never read it.
     var takenIn: [String: URL] = [:]
+
+    /// The 785 store's pictures the step holds (#899 U5d), by checksum: a
+    /// `storeHeld` op is recorded for them and their hold written inside
+    /// the begin, before anything changes. Empty: none.
+    var picturesToHold: Set<String> = []
 }
 
 /// A blob stored from a file on the disk (#899 U4c-1): the SHA-256 its

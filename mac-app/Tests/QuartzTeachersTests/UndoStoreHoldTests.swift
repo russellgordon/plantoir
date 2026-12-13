@@ -1,0 +1,169 @@
+import XCTest
+@testable import QuartzTeachers
+
+/// A step that holds pictures of the 785 store (#899 U5d, ruling 1 of
+/// 2026-12-11): the hold is written before the step changes anything, and
+/// released only when the prune deletes the step's own content; a hold that
+/// cannot be written refuses the step with nothing changed. Every test uses
+/// a scratch working folder of its own.
+final class UndoStoreHoldTests: XCTestCase {
+
+    // MARK: - Stored properties
+
+    var scratchURL: URL = URL(fileURLWithPath: NSTemporaryDirectory())
+
+    let places: UndoMemoryPlaces = UndoMemoryPlaces()
+
+    static let pagePath: String = "courses/TST1O/section1/Day 1.md"
+
+    static let movedPath: String = "courses/TST1O/section1/Archive/Day 1.md"
+
+    static let heldChecksum: String = String(repeating: "a", count: 64)
+
+    // MARK: - Computed properties
+
+    var root: URL {
+        return scratchURL.appendingPathComponent("folder", isDirectory: true)
+    }
+
+    var journal: UndoJournal {
+        return UndoJournal(folderURL: scratchURL.appendingPathComponent("undo", isDirectory: true))
+    }
+
+    var store: SharedMediaStore {
+        return SharedMediaStore(coursesDirectoryURL: root.appendingPathComponent("courses", isDirectory: true))
+    }
+
+    // MARK: - Functions
+
+    override func setUpWithError() throws {
+        scratchURL = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("UndoStoreHoldTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try UndoContractReplay.write("page\n", to: UndoStoreHoldTests.pagePath, in: root)
+    }
+
+    override func tearDownWithError() throws {
+        UndoKillPoints.hook = nil
+        try? FileManager.default.removeItem(at: scratchURL)
+    }
+
+    /// One step moving the page between its two places, holding `pictures`.
+    func moveThePage(holding pictures: Set<String>) -> JournaledWriteOutcome {
+        var from: String = UndoStoreHoldTests.pagePath
+        var to: String = UndoStoreHoldTests.movedPath
+        if UndoContractKinds.text(at: from, in: root) == nil {
+            from = UndoStoreHoldTests.movedPath
+            to = UndoStoreHoldTests.pagePath
+        }
+        let op: UndoOp = UndoOp.moveFile(from: from, to: to, sha: UndoHash.sha256(of: Data("page\n".utf8)))
+        var draft: UndoOpsDraft = UndoContractKinds.draft(ops: [op], blobs: [], root: root, action: "deleteBackup")
+        draft.picturesToHold = pictures
+        return JournaledWrite.perform(ops: draft, in: journal, mode: .live, places: places)
+    }
+
+    /// The hold's list for step `seq` of this list's computer.
+    func holdURL(forStep seq: Int) throws -> URL {
+        let stepID: String = "\(try journal.computerID())-\(seq)"
+        return store.listsURL.appendingPathComponent("undo-\(stepID).json")
+    }
+
+    /// The storeHeld ops step `seq` carries.
+    func storeHeldOps(ofStep seq: Int) throws -> [UndoOp] {
+        var result: [UndoOp] = []
+        guard let record = try journal.read().records[seq] else {
+            return result
+        }
+        for op in record.step.ops where op.knownKind == .storeHeld {
+            result.append(op)
+        }
+        return result
+    }
+
+    /// (1) The hold names the pictures and is on the disk before the first
+    /// swap; the step records one storeHeld op naming it. RED before.
+    func testTheHoldIsWrittenBeforeTheFirstSwap() throws {
+        UndoKillPoints.hook = { (point: UndoKillPoint) -> Bool in
+            return point == .afterBegin
+        }
+        XCTAssertEqual(moveThePage(holding: [UndoStoreHoldTests.heldChecksum]), .stoppedByATest)
+        XCTAssertEqual(UndoContractKinds.text(at: UndoStoreHoldTests.pagePath, in: root), "page\n", "nothing moved yet")
+        let hold: Data = try Data(contentsOf: try holdURL(forStep: 1))
+        XCTAssertTrue(String(decoding: hold, as: UTF8.self).contains(UndoStoreHoldTests.heldChecksum))
+        let ops: [UndoOp] = try storeHeldOps(ofStep: 1)
+        XCTAssertEqual(ops.count, 1)
+        XCTAssertEqual(ops.first?.store, "courses/_backups/.shared-media")
+        XCTAssertEqual(ops.first?.listName, try holdURL(forStep: 1).lastPathComponent)
+    }
+
+    /// (2) A store that cannot be written refuses the step: nothing
+    /// changed, no list file, nothing on the list.
+    func testAHoldThatCannotBeWrittenRefusesTheStep() throws {
+        try UndoContractReplay.write("not a folder\n", to: "courses/_backups/.shared-media", in: root)
+        XCTAssertEqual(moveThePage(holding: [UndoStoreHoldTests.heldChecksum]), .couldNotRecordTheStep)
+        XCTAssertEqual(UndoContractKinds.text(at: UndoStoreHoldTests.pagePath, in: root), "page\n")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try holdURL(forStep: 1).path))
+        XCTAssertEqual(journal.undoNewest(), .nothingToUndo)
+    }
+
+    /// (3) Undo and Redo leave the hold; the step is undone and redone.
+    func testUndoAndRedoLeaveTheHold() throws {
+        XCTAssertEqual(moveThePage(holding: [UndoStoreHoldTests.heldChecksum]), .applied(seq: 1))
+        XCTAssertEqual(journal.undoNewest(places: places), .undone(seq: 1))
+        XCTAssertEqual(UndoContractKinds.text(at: UndoStoreHoldTests.pagePath, in: root), "page\n")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: try holdURL(forStep: 1).path))
+        XCTAssertEqual(journal.redoNewest(places: places), .redone(seq: 1))
+        XCTAssertEqual(UndoContractKinds.text(at: UndoStoreHoldTests.movedPath, in: root), "page\n")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: try holdURL(forStep: 1).path))
+    }
+
+    /// (4) Pruned past fifty: the hold goes with the step's content.
+    func testPruningTheStepReleasesItsHold() throws {
+        XCTAssertEqual(moveThePage(holding: [UndoStoreHoldTests.heldChecksum]), .applied(seq: 1))
+        for seq in 2...(UndoSwitch.stepsKept + 1) {
+            XCTAssertEqual(moveThePage(holding: []), .applied(seq: seq))
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try holdURL(forStep: 1).path))
+    }
+
+    /// (5) A cleared step's hold goes when its content goes.
+    func testAClearedStepsHoldGoesWithItsContent() throws {
+        XCTAssertEqual(moveThePage(holding: [UndoStoreHoldTests.heldChecksum]), .applied(seq: 1))
+        XCTAssertTrue(try journal.clearTheListAsTheSwitchGoesLive())
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try holdURL(forStep: 1).path))
+    }
+
+    /// (6) A step still on the list keeps its hold through every prune.
+    func testAStepStillOnTheListKeepsItsHold() throws {
+        XCTAssertEqual(moveThePage(holding: [UndoStoreHoldTests.heldChecksum]), .applied(seq: 1))
+        for seq in 2...UndoSwitch.stepsKept {
+            XCTAssertEqual(moveThePage(holding: []), .applied(seq: seq))
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: try holdURL(forStep: 1).path))
+    }
+
+    /// (7) Guard (the store already honours Undo's lists, 785b): the sweep
+    /// after a step's hold keeps the held picture though no backup lists it.
+    func testTheSweepKeepsAHeldPictureNoBackupLists() throws {
+        let courses: URL = root.appendingPathComponent("courses", isDirectory: true)
+        let course: URL = courses.appendingPathComponent("TST1O", isDirectory: true)
+        try SharedMediaTestFiles.write(Data("{}".utf8), to: course.appendingPathComponent("course_config.json"))
+        try SharedMediaTestFiles.write(SharedMediaTestFiles.randomData(500), to: course.appendingPathComponent("Media/a.png"))
+        let clock: SharedMediaTestClock = SharedMediaTestClock()
+        clock.now = Date()
+        let start: Date = clock.now
+        let sweeping: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: courses, clock: { clock.now }, computer: "THIS-MAC")
+        let written: SharedMediaStore.Written = try sweeping.writeSmallBackup(
+            courseFolderURL: course, courseCode: "TST1O",
+            zipName: "TST1O_backup_2026-12-12_190000_assistant-section1_shared-media.zip",
+            rules: CourseArchiver.archiveRules(forFolderAt: course)
+        )
+        XCTAssertEqual(moveThePage(holding: written.list.checksums), .applied(seq: 1))
+        try FileManager.default.removeItem(at: written.zipURL)
+        clock.now = start.addingTimeInterval(2 * 86_400)
+        sweeping.sweep()
+        clock.now = start.addingTimeInterval(3 * 86_400 + 3600)
+        sweeping.sweep()
+        XCTAssertEqual(sweeping.pathsNotHeld(by: written.list), [], "the step's hold keeps its pictures")
+    }
+}
