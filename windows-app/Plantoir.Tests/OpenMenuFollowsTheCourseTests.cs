@@ -154,13 +154,13 @@ public sealed class OpenMenuFollowsTheCourseTests : IDisposable
         }
     }
 
-    /// <summary>#1076: the helper listens to a preview and to this app's assistant as well, from Opened until Closed; the assistant window's server says when it answers.</summary>
+    /// <summary>#1076: the helper listens to a preview and to this app's assistant as well, from Opening until Closed; the assistant window's server says when it answers.</summary>
     [Fact]
     public void TheHelperAlsoListensToAPreviewAndTheAssistant()
     {
         string menus = Source("Plantoir", "Views", "SidebarPane.Menus.cs");
         string helper = Method(menus, "private void ReadsAgainWhileOpen(MenuFlyout menu, Action readState)", "private ");
-        string whenOpened = BodyAt(helper, helper.IndexOf("menu.Opened +=", StringComparison.Ordinal));
+        string whenOpened = BodyAt(helper, helper.IndexOf("menu.Opening +=", StringComparison.Ordinal));
         Assert.Contains("CourseActivity.PreviewChanged += Changed;", whenOpened);
         Assert.Contains("CourseActivity.AssistChanged += Changed;", whenOpened);
 
@@ -228,19 +228,27 @@ public sealed class OpenMenuFollowsTheCourseTests : IDisposable
         }
     }
 
-    /// <summary>B: the helper reads on Opening, listens to both events only from Opened until Closed, and reads through the dispatcher while the menu is open.</summary>
+    /// <summary>
+    /// B: the helper listens from the moment it reads, on Opening (n9cw review LOW 1: listening only from Opened
+    /// missed a change between the two), until Closed, and reads again through the dispatcher only while listening.
+    /// </summary>
     [Fact]
     public void TheHelperListensOnlyWhileTheMenuIsOpen()
     {
         string menus = Source("Plantoir", "Views", "SidebarPane.Menus.cs");
         string helper = Method(menus, "private void ReadsAgainWhileOpen(MenuFlyout menu, Action readState)", "private ");
-        Assert.Contains("menu.Opening += (_, _) => readState();", helper);
-        Assert.Contains("DispatcherQueue.TryEnqueue(() => { if (menu.IsOpen) readState(); });", helper);
+        Assert.Contains("DispatcherQueue.TryEnqueue(() => { if (listening) readState(); });", helper);
+        Assert.DoesNotContain("menu.Opened +=", helper);
 
-        int opened = helper.IndexOf("menu.Opened +=", StringComparison.Ordinal);
+        int opened = helper.IndexOf("menu.Opening +=", StringComparison.Ordinal);
         int closed = helper.IndexOf("menu.Closed +=", StringComparison.Ordinal);
-        Assert.True(opened >= 0 && closed >= 0, "the helper does not handle both Opened and Closed");
+        Assert.True(opened >= 0 && closed >= 0, "the helper does not handle both Opening and Closed");
         string whenOpened = BodyAt(helper, opened);
+        // Subscribed before the state is read, so nothing raised after the read is missed.
+        int subscribed = whenOpened.IndexOf("CourseActivity.PreviewChanged += Changed;", StringComparison.Ordinal);
+        int read = whenOpened.IndexOf("readState();", StringComparison.Ordinal);
+        Assert.True(subscribed >= 0 && read > subscribed, "Opening reads the state before it listens: " + whenOpened);
+        Assert.Contains("listening = true;", whenOpened);
         Assert.Contains("CourseActivity.FolderRenameChanged += Changed;", whenOpened);
         Assert.Contains("CourseActivity.PublishChanged += Changed;", whenOpened);
         Assert.Contains("_openMenusStopListening[menu] = StopListening;", whenOpened);
