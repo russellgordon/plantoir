@@ -92,7 +92,8 @@ public sealed class NewCourseClaimTests : IDisposable
         await creator.CreateCourse(new JObject { ["course_code"] = "ICS3U" }, Workspace);
 
         Assert.False(creator.Runner.LastRunSucceeded);
-        Assert.True(Directory.Exists(Path.Combine(Courses, "ICS3U 2")));
+        // A failed run lands nothing (#899 Win-6): no course, no staged folder.
+        Assert.False(Directory.Exists(Path.Combine(Courses, "ICS3U 2")));
         Assert.False(Directory.Exists(Path.Combine(Courses, ReferenceStaging.StagingName("ICS3U 2"))));
         Assert.True(NameIsFree("ICS3U 2"));
     }

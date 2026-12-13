@@ -33,7 +33,18 @@ public sealed class NewCourseCreator
     /// </summary>
     public string? SkeletonsRoot { get; init; }
 
+    /// <summary>The Undo list the course's step is made on: this process's by default, a test's own in a test (#899 Win-6).</summary>
+    internal Plantoir.Core.Undo.UndoForThisProcess? Undo { get; init; }
+
+    /// <summary>A test's door over <see cref="Undo"/>; the list's own by default.</summary>
+    internal Plantoir.Core.Undo.UndoDoor? UndoDoorOfATest { get; init; }
+
     public NewCourseCreator(ScriptRunner runner) => Runner = runner;
+
+    /// <summary>Tests-first stand-in for the landing (#899 Win-6).</summary>
+    internal static void Land(string stagedFull, string courseCode, string coursesDirectory, string action,
+        Plantoir.Core.Undo.UndoForThisProcess? undo = null, Plantoir.Core.Undo.UndoDoor? door = null) =>
+        throw new NotSupportedException("not landed yet");
 
     public async Task CreateCourse(JObject configuration, string workspacePath)
     {

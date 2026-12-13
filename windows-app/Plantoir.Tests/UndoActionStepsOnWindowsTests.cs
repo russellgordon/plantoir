@@ -37,6 +37,7 @@ internal static class WindowsActionsOnTheMacFixture
         "showTodaysClassOnTheFrontPage", "notTodayOnTheFrontPage", "keepClassesDatedLater", "answerTheLinksChecklist",
         "makeRoomForClasses", "duplicateClass", "duplicateAsTheNextClass", "setSchoolYear", "saveCourseSettings",
         "addFolder", "renameFolder", "renameFolderPerSection",
+        "newCourse",
     ];
 
     /// <summary>
@@ -142,6 +143,11 @@ internal static class WindowsActionsOnTheMacFixture
             LayTheMorning(workingFolder, recorded);
             return;
         }
+        if (recorded.GetProperty("name").GetString() == "newCourse")
+        {
+            LayTheStagedCourse(workingFolder, recorded);
+            return;
+        }
         if (recorded.GetProperty("name").GetString() == "addFolder")
         {
             LayTheSettingsCourse(workingFolder);
@@ -170,6 +176,30 @@ internal static class WindowsActionsOnTheMacFixture
     /// curriculum folder among them and EMPTY, so the page to duplicate has no
     /// curriculum connection, and its settings.
     /// </summary>
+    /// <summary>
+    /// The course New Course's setup built in its staged folder (#899 Win-6):
+    /// the working folder's marker and <c>courses</c>, nothing at
+    /// <c>courses/ICS3U</c>, and the recorded tree's folders and files under
+    /// the claim's staged name.
+    /// </summary>
+    private static void LayTheStagedCourse(string workingFolder, JsonElement recorded)
+    {
+        string courses = Path.Combine(workingFolder, "courses");
+        Directory.CreateDirectory(courses);
+        File.WriteAllText(Path.Combine(workingFolder, Workspace.MarkerLauncher), "");
+        string staged = Path.Combine(courses, ReferenceStaging.StagingName(Course));
+        JsonElement tree = recorded.GetProperty("trees")[0];
+        Directory.CreateDirectory(staged);
+        foreach (JsonElement folder in tree.GetProperty("folders").EnumerateArray())
+            Directory.CreateDirectory(Path.Combine(staged, folder.GetString()!));
+        foreach (JsonProperty file in tree.GetProperty("files").EnumerateObject())
+        {
+            string full = Path.Combine(staged, file.Name.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+            File.WriteAllBytes(full, new UTF8Encoding(false).GetBytes(file.Value.GetString()!));
+        }
+    }
+
     private static void LaySettingsCourseFolders(string course)
     {
         foreach (string folder in new[] { "section1/All Classes", "section1/Tasks", "Concepts", "Curriculum", "Tasks", "Tests", "Portfolios/Tasks" })
@@ -311,6 +341,16 @@ internal static class WindowsActionsOnTheMacFixture
     {
         // Course Settings' How I Teach row is a sheet's action, not a tool: it
         // is pressed as the window presses it, on the workspace's list and door.
+        // New Course lands the course the wizard's setup built in its staged
+        // folder (#899 Win-6), the mac's NewCourseCreator.land, on the
+        // workspace's list and door.
+        if (stepName == "newCourse")
+        {
+            string courses = Path.Combine(workspace.FolderPath, "courses");
+            Plantoir.Core.Scripting.NewCourseCreator.Land(Path.Combine(courses, Plantoir.Core.Models.ReferenceStaging.StagingName(Course)),
+                Course, courses, "newCourse", workspace.UndoList, workspace.UndoDoorOfATest);
+            return "landed";
+        }
         if (stepName == "startHowITeachPage")
         {
             var (outcome, page, problem) = HowITeachSettingsRow.Press(Path.Combine(workspace.FolderPath, "courses", Course), Course,
