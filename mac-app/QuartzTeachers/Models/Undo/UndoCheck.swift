@@ -2498,15 +2498,31 @@ nonisolated extension UndoJournal {
         // step. Stopped part way (the restore could not put every item
         // back): the step stays in flight, and recovery settles the course
         // with `RestoreSettle` before it judges the step. Anything else the
-        // restore throws leaves the course as it was: the attempt closes
-        // failed, nothing changed, greyed.
+        // restore throws leaves that course as it was: what moved before it
+        // is put back by the same restore the other way, and only then does
+        // the attempt close failed, greyed; anything not put back leaves the
+        // step in flight for recovery, never failed while half applied
+        // (the review of u7-5a, HIGH).
+        var contentsMoved: [UndoOp] = []
+        var stepID: String = ""
+        if UndoReplaceContents.holdsOne(record.step) {
+            do {
+                stepID = "\(try computerID())-\(seq)"
+            } catch {
+                JournaledWrite.finish(seq: seq, with: .failed, phase: phase, reason: "refused", in: self, mode: .live)
+                return .notAvailable
+            }
+        }
         for op in record.step.ops where op.knownKind == .replaceContents {
             do {
-                let stepID: String = "\(try computerID())-\(seq)"
                 try UndoReplaceContents.perform(op, direction: direction, root: root, journalStep: stepID)
+                contentsMoved.append(op)
             } catch RestoreSwap.Failure.stoppedPartWay {
                 return .refused(.cannotTellNow(path: op.path ?? ""), clearedTheList: false)
             } catch {
+                if !UndoReplaceContents.putBack(contentsMoved, movedGoing: direction, root: root, journalStep: stepID) {
+                    return .refused(.cannotTellNow(path: op.path ?? ""), clearedTheList: false)
+                }
                 JournaledWrite.finish(seq: seq, with: .failed, phase: phase, reason: "refused", in: self, mode: .live)
                 return .notAvailable
             }
@@ -2523,6 +2539,13 @@ nonisolated extension UndoJournal {
         )
         switch swapped {
         case .refused(let refusal):
+            // The other targets were put back by the swap itself; a course's
+            // contents already moved are put back by the restore the other
+            // way before the attempt closes failed. Not put back: left in
+            // flight for recovery (the review of u7-5a, HIGH).
+            if !UndoReplaceContents.putBack(contentsMoved, movedGoing: direction, root: root, journalStep: stepID) {
+                return .refused(refusal, clearedTheList: false)
+            }
             JournaledWrite.finish(seq: seq, with: .failed, phase: phase, reason: "refused", in: self, mode: .live)
             // Caught at the swap rather than the check: the same hand edit,
             // so the same answer (rulings 13 and 20; the core review's M2).

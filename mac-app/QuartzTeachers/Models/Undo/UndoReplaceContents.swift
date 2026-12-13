@@ -221,8 +221,10 @@ nonisolated enum UndoReplaceContents {
     /// the backup, the other zip as the restore's archive when it is still
     /// that very zip (so its keeping rule keeps only what neither holds).
     /// Before the first move, the staged contents get the leftOut zip and
-    /// the add-ons (Undo only) and must list as that side's `listingSha`.
-    /// No new safety archive is made. Throws what the restore throws.
+    /// the add-ons (Undo only), a small zip's pictures from the shared store
+    /// (as a restore's are, `WholeCourseRestore.restore`), and only then
+    /// must list as that side's `listingSha`. No new safety archive is made.
+    /// Throws what the restore throws.
     static func perform(
         _ op: UndoOp,
         direction: UndoDirection,
@@ -252,6 +254,16 @@ nonisolated enum UndoReplaceContents {
             addOns = op.addOns ?? []
         }
         let workingFolderURL: URL = root
+        // A small zip's pictures (#912): the store's shared lock is taken
+        // when they are searched for and let go here, whether the restore
+        // returns or throws, as `WholeCourseRestore.restore` does.
+        var mediaRestore: SharedMediaRestore? = nil
+        defer {
+            mediaRestore?.end()
+        }
+        // The staged contents, kept from the payload check so the listing
+        // is checked once the pictures are in, still before the first move.
+        var stagedPayload: URL? = nil
         var context: RestoreSwap.Context = RestoreSwap.Context(
             computer: SharedMediaStore.thisComputer,
             owner: ProcessLiveness.leaseBody(),
@@ -264,14 +276,30 @@ nonisolated enum UndoReplaceContents {
             keptInPlace: WholeCourseRestore.keptInPlace,
             archiveURL: archiveURL,
             checkPayload: { (payload: URL) throws in
+                stagedPayload = payload
                 try prepare(payload, side: side, leftOutURL: leftOutURL, addOns: addOns)
             },
-            putMediaBack: { (_: URL, _: URL, _: URL?) throws in
+            putMediaBack: { (unpacked: URL, payload: URL, liveCourse: URL?) throws in
+                // A whole zip carries no list and passes straight on.
+                let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: coursesDirectoryURL)
+                _ = try store.putPicturesBack(
+                    unpackedAt: unpacked,
+                    intoCourseAt: payload,
+                    currentCourseFolderURL: liveCourse,
+                    backupFileName: zipURL.lastPathComponent,
+                    holding: { (restore: SharedMediaRestore) in
+                        mediaRestore = restore
+                    }
+                )
             },
             refuseUnlessMediaWasPutBack: { (unpacked: URL) throws in
                 try SharedMediaStore.refuseUnlessItsMediaWasPutBack(unpackedAt: unpacked, backupFileName: zipURL.lastPathComponent)
             },
             beforeTheSwap: { (_: URL) throws in
+                guard let stagedPayload else {
+                    throw RestoreSwap.Failure.unreadable(contentsDifferReason)
+                }
+                try checkListing(stagedPayload, side: side)
             },
             justBeforeTheSwap: { () in
                 if !WholeCourseRestore.aLockedItemAtTheTopChangesNothing {
@@ -296,9 +324,9 @@ nonisolated enum UndoReplaceContents {
     }
 
     /// The staged contents made exactly as the side held them, before the
-    /// first move: what the zip leaves out unzipped over them, Plantoir's
-    /// add-ons made from the app's carried copy, then the listing checked.
-    /// Throws, with nothing moved, when they do not list as the side.
+    /// first move: what the zip leaves out unzipped over them and Plantoir's
+    /// add-ons made from the app's carried copy. The listing is checked by
+    /// `checkListing` once a small zip's pictures are in too.
     static func prepare(_ payload: URL, side: UndoContentsSide, leftOutURL: URL?, addOns: [String]) throws {
         if let leftOutURL {
             // Laid out as the main zip is: the course's place inside it at
@@ -311,6 +339,11 @@ nonisolated enum UndoReplaceContents {
         if !addOns.isEmpty && !UndoHeldByZip.putBackAddOns(addOns, into: payload) {
             throw RestoreSwap.Failure.unreadable(RestoreSwap.reasonWhenTheUnpackerFails)
         }
+    }
+
+    /// The staged contents, whole (leftOut, add-ons and pictures in), must
+    /// list as the side: throws, with nothing moved, when they do not.
+    static func checkListing(_ payload: URL, side: UndoContentsSide) throws {
         if listing(ofCourseAt: payload)?.sha != side.listingSha {
             throw RestoreSwap.Failure.unreadable(contentsDifferReason)
         }
@@ -319,6 +352,26 @@ nonisolated enum UndoReplaceContents {
     /// Why the staged contents were refused: they do not list as the step
     /// recorded them (never shown; the step is greyed before it gets here).
     static let contentsDifferReason: String = "it no longer holds the course as the step recorded it"
+
+    /// Puts back, newest first, the contents `perform` moved going
+    /// `direction`, by `perform` the other way: the same one staged swap,
+    /// its record naming the step, so a stop part way is settled by
+    /// `RestoreSettle` and nothing else. False when any could not be put
+    /// back now: the step must then stay in flight, never closed (the
+    /// review of u7-5a, HIGH).
+    static func putBack(_ moved: [UndoOp], movedGoing direction: UndoDirection, root: URL, journalStep: String) -> Bool {
+        let back: UndoDirection = direction == .backward ? .forward : .backward
+        var index: Int = moved.count - 1
+        while index >= 0 {
+            do {
+                try perform(moved[index], direction: back, root: root, journalStep: journalStep)
+            } catch {
+                return false
+            }
+            index -= 1
+        }
+        return true
+    }
 
     // MARK: - Functions: recovery
 

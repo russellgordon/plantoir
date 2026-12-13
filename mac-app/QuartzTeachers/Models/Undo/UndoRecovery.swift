@@ -1193,6 +1193,34 @@ nonisolated enum UndoRecovery {
                     keepingTheOriginalsOf = Set(notTaken.outgoingOf)
                     keptNotTaken = notTaken.keptOriginalsHolding
                 }
+                // A course's contents that took effect (#899 u7-5a) are put
+                // back first, and only by the same staged restore the other
+                // way, its record naming this step: never dropped by the plan,
+                // never moved by anything else. Stopped or refused: the step
+                // stays in flight, and the next pass settles the course with
+                // `RestoreSettle` before judging it again (the review of
+                // u7-5a, HIGH).
+                var contentsToPutBack: [UndoOp] = []
+                for op in opsToPutBack where op.knownKind == .replaceContents {
+                    contentsToPutBack.append(op)
+                }
+                if !contentsToPutBack.isEmpty {
+                    guard let computer = try? writer.journal.computerID() else {
+                        swapRefused = true
+                        return nil
+                    }
+                    let stepID: String = "\(computer)-\(step.seq)"
+                    for op in contentsToPutBack {
+                        do {
+                            try UndoReplaceContents.perform(op, direction: back, root: root, journalStep: stepID)
+                        } catch {
+                            swapRefused = true
+                            leftFor = .cannotTellNow(path: op.path ?? "")
+                            return nil
+                        }
+                        putBack += 1
+                    }
+                }
                 switch UndoSwap.swap(
                     targets, label: label + "-recover", places: places, root: root,
                     keepingTheOriginalsOf: keepingTheOriginalsOf
@@ -1208,7 +1236,7 @@ nonisolated enum UndoRecovery {
                     swapRefused = true
                     return nil
                 }
-                putBack = targets.count
+                putBack += targets.count
             }
             if inTheWay.isEmpty && mode == .live {
                 outcome = .rolledBack(files: putBack)
