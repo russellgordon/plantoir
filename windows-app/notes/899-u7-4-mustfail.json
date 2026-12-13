@@ -90,8 +90,8 @@
  {
   "row": 9,
   "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
-  "find": "        if (try? CourseConfiguration(contentsOf: payload.appendingPathComponent(\"course_config.json\"))) == nil {\n            throw Problem.backupSettingsUnreadable(item.courseCode)",
-  "replace": "        if (try? CourseConfiguration(contentsOf: payload.appendingPathComponent(\"course_config.json\"))) == nil && false {\n            throw Problem.backupSettingsUnreadable(item.courseCode)",
+  "find": "            if (try? CourseConfiguration(contentsOf: payload.appendingPathComponent(\"course_config.json\"))) == nil {\n                throw Problem.backupSettingsUnreadable(item.courseCode)",
+  "replace": "            if (try? CourseConfiguration(contentsOf: payload.appendingPathComponent(\"course_config.json\"))) == nil && false {\n                throw Problem.backupSettingsUnreadable(item.courseCode)",
   "classes": [
    "WholeCourseRestoreDoorTests"
   ],
@@ -108,5 +108,71 @@
   ],
   "mustFail": "testWhatIsHeldGoesAtOnceWhileUndoIsNotLive",
   "why": "left-out zip kept in the held place while Undo is not live"
+ },
+ {
+  "row": 11,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "            noteArchivedCourseLeftAsItWas(\n                error, unpackerSaid: unpackerSaid, courseCode: item.courseCode, archiveName: archiveName\n            )\n            throw error",
+  "replace": "            throw error",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testUnreadableSettingsLeaveTheLineAndEverythingAsItWas",
+  "why": "no `course restore left as it was` line for a whole course from Archived that did not go ahead"
+ },
+ {
+  "row": 12,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "            if RestoreSwap.backupHoldsADifferentCourse(payload, expectedCode: item.courseCode) {",
+  "replace": "            if RestoreSwap.backupHoldsADifferentCourse(payload, expectedCode: item.courseCode) && false {",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testAnArchiveOfAnotherCourseIsRefused",
+  "why": "the different-course check dropped from the Archived path"
+ },
+ {
+  "row": 13,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "            BuildOutputLocation.discardBuiltSites(forWorkingFolder: workingFolderURL, courseCode: item.courseCode)\n",
+  "replace": "",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testTheCoursesBuiltSitesAreThrownAway",
+  "why": "the course's built sites left behind"
+ },
+ {
+  "row": 14,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "            WholeCourseRestore.afterTheCommit(courseURL: courseURL)\n",
+  "replace": "",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testTheRenameRecordIsCleared",
+  "why": "the rename record not cleared"
+ },
+ {
+  "row": 15,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "        if hold == .heldByAnotherRestore {\n            WholeCourseRestore.noteDidNotGoAhead(",
+  "replace": "        if hold == .heldByAnotherRestore && false {\n            WholeCourseRestore.noteDidNotGoAhead(",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testAnotherRestoreOfTheCourseRefusesThisOne",
+  "why": "no course hold against a second restore"
+ },
+ {
+  "row": 16,
+  "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
+  "find": "            throw error\n        }\n        CourseArchiver.leaveNoLeftOutZipWithoutAList(step, leftOutZip: leftOutZip)\n\n        // This section's built website",
+  "replace": "            throw error\n        }\n\n        // This section's built website",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": "testWhatIsHeldForASectionGoesAtOnceWhileUndoIsNotLive",
+  "why": "Remove Section's call of the seam dropped: its left-out zip kept while Undo is not live"
  }
 ]
