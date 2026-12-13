@@ -33,7 +33,7 @@ Text only: the path inside a sentence already approved. HIG Writing (read for ni
 
 - Tests first `151d8b7b3`, Mac red, 4 failures as expected (64 run): `SharedMediaStoreTests.swift:834 testAFolderThatCannotBeListedRefusesWithTheFoldersOwnEnding: XCTAssertEqual failed: ("Optional(...mediaFolderUnreadable("Media/unit 2"))") is not equal to ("Optional(...mediaFolderUnreadable("unit 2"))")` (and 835, 839 in the same test); `SharedMediaStoreTests.swift:863 testAFolderDeeperInsideMediaIsNamedByItsPathInsideMedia: ... ("Media/unit 2/week 1") is not equal to ("unit 2/week 1")`.
 - Mac at the code (`SharedMediaStoreTests`, `SharedMediaContractTests`, `UndoWriterScanTests`, the last reads `SharedMediaStore.swift` as source): 64 of 64 passed.
-- Windows: `win-proof.sh vmb eve2-unit2 0be3b2612 SharedMediaWordingContractTests,SharedMediaWalkTests,BackupDoorTests --red 151d8b7b3` (result in `vm-tools/runs/eve2-unit2.proof.txt`).
+- Windows: `win-proof.sh vmb eve2-unit2 0be3b2612 SharedMediaWordingContractTests,SharedMediaWalkTests,BackupDoorTests --red 151d8b7b3` (`vm-tools/runs/eve2-unit2.proof.txt`): red at the tests first, 3 failed (`SharedMediaWalkTests.AFolderDeeperInsideMediaIsNamedByItsPathInsideMedia`, `SharedMediaWalkTests.AFolderThatCannotBeListedIsNamed`, `BackupDoorTests.ARefusedCopyThrowsTheStoresSentenceAndPublishesNothing`); at the code 24 of 24 passed. FETCH-RUNTIME-EXIT 1 / BUILD-APP-EXIT 1 are VM B's known ones; the test build 0.
 - `origin/dev` was already in the base; nothing to merge.
 
 ## Must-fail lines
