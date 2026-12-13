@@ -754,8 +754,10 @@ internal static class NamedGapLedger
         // (2026-11-26), and that constant went with it. The kept-file alert's
         // four keys were held under Reason899W4cKeptAlert until W7b2-9 built
         // the alert (2026-11-25).
-        Owed(UndoStackCases, 899, V200, Reason899U4c,
-             "U4c-2: a step with no course over the Reference Courses shelf's file: no course, no section, no holds, undone and redone like any other"),
+        // The U4c-2 row (a step with no course over the Reference Courses
+        // shelf's file) was held under Reason899U4c until W-U4c-2 taught this
+        // replay changeTheShelfWithNoCourse, theShelfAfterEachCall and
+        // theShelfStepCarries (2026-12-13).
         // U4c-3: the shelf's five group changes, each one step with no course;
         // Windows has no action that makes them through the door yet, and the
         // Start the Groups Again traces hold a `moves` step this replay does
