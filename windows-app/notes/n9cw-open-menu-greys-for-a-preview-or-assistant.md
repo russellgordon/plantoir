@@ -24,7 +24,7 @@ The UI case `OpenMenuGreysForAPreviewUiTests` is not written: see Parked.
 
 ## Runs
 
-See the hand-back; the proof is the clerk's.
+VM A, `win-proof.sh vma n9cw-1076` at ce61a041b (writer's own run; the clerk's proof stands): RED-CHECK 3 failed of 8 at f67459778, exactly the three new tests; CLASSES 1176 passed of 1176 across 85 classes (the five named plus every source-scan class). The proof's BUILD-APP-EXIT 1 is the VM's runtime manifest check (#965, no `nodeVcRuntime` in the parked runtime), not this change: `dotnet msbuild Plantoir/Plantoir.csproj -t:Compile` at ce61a041b in VM A compiled the app with no errors.
 
 ## Must-fail rows
 
