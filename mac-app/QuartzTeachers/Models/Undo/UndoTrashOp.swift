@@ -125,6 +125,9 @@ nonisolated extension JournaledWrite {
     /// refused before anything changes. A file moved whose step cannot be
     /// recorded is put back where it was; if that fails too, the answer is
     /// `.inTheTrashWithoutAStep`, naming where it is. `draft.ops` is not read.
+    /// `draft.picturesToHold` is (#899 U5d): the hold is written inside the
+    /// lock before the trash call, and released on every path that records
+    /// no step.
     static func perform(
         trashing path: String, draft: UndoOpsDraft, in journal: UndoJournal, mode: UndoMode, trashing: UndoTrashing
     ) throws -> JournaledWriteOutcome {
@@ -170,18 +173,39 @@ nonisolated extension JournaledWrite {
                     refusedInside = .changedSince(firstPath: path, others: 0)
                     return nil
                 }
+                let newSeq: Int = writer.fold.highestSeq + 1
+                let madeAt: Date = journal.now()
+                // The store's pictures are held before the trash call, under
+                // the step's own number (#899 U5d, as the begin of the other
+                // door holds them); a hold that cannot be written refuses the
+                // step with nothing trashed (thrown: could not record). Every
+                // path below that records no step releases it.
+                var held: SharedMediaStore? = nil
+                var heldStepID: String = ""
+                if !draft.picturesToHold.isEmpty {
+                    let store: SharedMediaStore = SharedMediaStore(
+                        coursesDirectoryURL: root.appendingPathComponent("courses", isDirectory: true)
+                    )
+                    heldStepID = "\(try journal.computerID())-\(newSeq)"
+                    try store.keepForUndo(stepID: heldStepID, checksums: draft.picturesToHold, writtenAt: madeAt)
+                    held = store
+                }
                 let resulting: URL
                 do {
                     resulting = try trashing.moveToTrash(UndoPlacePath.url(forPath: place))
                 } catch {
+                    held?.releaseForUndo(stepID: heldStepID)
                     callFailed = error
                     return nil
                 }
                 let op: UndoOp = UndoOp.trash(path: path, resultingPath: resulting.path, identity: identity)
-                let newSeq: Int = writer.fold.highestSeq + 1
+                var ops: [UndoOp] = [op]
+                if held != nil {
+                    ops.append(UndoOp.storeHeld(store: SharedMediaStore.storeRelativePath, listName: "undo-\(heldStepID).json"))
+                }
                 let step: UndoStep = UndoStep(
                     seq: newSeq,
-                    madeAt: UndoMoment.text(journal.now()),
+                    madeAt: UndoMoment.text(madeAt),
                     action: draft.action,
                     madeBy: draft.madeBy,
                     workingFolder: folder,
@@ -189,12 +213,13 @@ nonisolated extension JournaledWrite {
                     section: draft.section,
                     actionClass: draft.actionClass,
                     holds: draft.holds,
-                    ops: [op]
+                    ops: ops
                 )
                 // A step no reader could undo is never recorded: the file
                 // goes back where it was (a Trash that gives back a path the
                 // op cannot hold).
                 if !UndoOp.shapeIsKnown(op) || UndoCheck.trashState(of: op, root: root) != .after {
+                    held?.releaseForUndo(stepID: heldStepID)
                     if UndoPlacePath.renameExclusively(resulting.path, onto: place) {
                         refusedInside = .notReadable
                     } else {
@@ -206,6 +231,7 @@ nonisolated extension JournaledWrite {
                     try writer.append(UndoEventLine(seq: newSeq, event: .begin, step: step, process: journal.process))
                     try writer.sync()
                 } catch {
+                    held?.releaseForUndo(stepID: heldStepID)
                     if UndoPlacePath.renameExclusively(resulting.path, onto: place) {
                         throw error
                     }

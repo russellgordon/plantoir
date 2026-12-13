@@ -1430,7 +1430,10 @@ nonisolated enum UndoPruning {
     /// version cannot read keeps its hold (its 61 days are the backstop),
     /// and so does one whose working folder cannot be reached now. Live
     /// only: in shadow the prune writes nothing into a working folder, and
-    /// a hold ends by its own 61 days.
+    /// a hold ends by its own 61 days. It runs at EVERY prune, not once:
+    /// each off-list step still in the list's files is released again
+    /// (removing a list already gone is nothing), so a working folder that
+    /// could not be reached is tried again at the next prune.
     static func releaseUnneededHolds(_ writer: UndoJournalWriter, resolveRoot: (UndoWorkingFolder) -> URL?) {
         for seq in writer.fold.orderedSeqs {
             guard let record = writer.fold.records[seq], !stillNeeds(record), record.isReadable else {
