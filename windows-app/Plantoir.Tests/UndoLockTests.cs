@@ -101,6 +101,65 @@ public sealed class UndoLockTests : IDisposable
         Assert.True(second == waiter && await waiter, "the waiter was not woken by the release");
     }
 
+    /// <summary>
+    /// #1077: a take that may wait, whose request the system refuses at once
+    /// (the PC's fault: <c>ERROR_LOCK_VIOLATION</c> on a request without
+    /// <c>LOCKFILE_FAIL_IMMEDIATELY</c>), asks again and is queued and woken by
+    /// the release, never answered "busy" while its wait runs.
+    /// </summary>
+    [Fact]
+    public async Task AWaitingTakeRefusedAtOnceAsksAgainAndIsWokenByTheRelease()
+    {
+        var memory = new UndoProcessMemory();
+        UndoLock held = UndoLock.Take(LockPath, UndoJournal.LiveWait, false, memory);
+        var queued = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<bool> waiter = Task.Run(() =>
+        {
+            using UndoLock granted = UndoLock.Take(LockPath, TimeSpan.FromSeconds(20), false, memory,
+                                                   whenQueued: queued.SetResult,
+                                                   refuseAtOnce: request => request == 1);
+            return true;
+        });
+        Task first = await Task.WhenAny(queued.Task, waiter);
+        Assert.True(first == queued.Task, "the refused-at-once take was answered without asking again: " + waiter.Exception?.InnerException?.Message);
+        Assert.False(waiter.IsCompleted, "the waiter was answered while the lock was held");
+        held.Dispose();
+        Task second = await Task.WhenAny(waiter, Task.Delay(TimeSpan.FromSeconds(20)));
+        Assert.True(second == waiter && await waiter, "the waiter was not woken by the release");
+    }
+
+    /// <summary>#1077: a waiting take refused at once every time it asks is answered busy only once its wait is over.</summary>
+    [Fact]
+    public void AWaitingTakeRefusedAtOnceEveryTimeIsBusyOnlyAfterItsWait()
+    {
+        var memory = new UndoProcessMemory();
+        TimeSpan wait = TimeSpan.FromMilliseconds(300);
+        var clock = Stopwatch.StartNew();
+        Assert.Equal(UndoJournalFailure.LockBusy,
+            FailureOf(() => UndoLock.Take(LockPath, wait, false, memory, refuseAtOnce: _ => true)));
+        Assert.True(clock.Elapsed >= wait - TimeSpan.FromMilliseconds(20), $"refused after {clock.ElapsedMilliseconds} ms");
+        using (UndoLock.Take(LockPath, UndoJournal.LiveWait, false, memory))
+            Assert.False(memory.ShadowHasGivenUp(_folder));
+    }
+
+    /// <summary>#1077: a try-once is still answered at once: its one request is never asked again.</summary>
+    [Fact]
+    public void ATryOnceRefusedAtOnceIsNotAskedAgain()
+    {
+        var memory = new UndoProcessMemory();
+        UndoLock held = UndoLock.Take(LockPath, UndoJournal.LiveWait, false, new UndoProcessMemory());
+        Assert.Equal(UndoJournalFailure.LockBusy, FailureOf(() => UndoLock.Take(LockPath, UndoJournal.ShadowWait, true, memory)));
+        Assert.True(memory.ShadowHasGivenUp(_folder));
+        held.Dispose();
+
+        int requests = 0;
+        var clock = Stopwatch.StartNew();
+        Assert.Equal(UndoJournalFailure.LockBusy, FailureOf(() => UndoLock.Take(LockPath, TimeSpan.FromSeconds(30), true, memory,
+            refuseAtOnce: request => { requests = request; return true; })));
+        Assert.Equal(1, requests);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(15), $"a try-once waited {clock.ElapsedMilliseconds} ms");
+    }
+
     /// <summary>The lock belongs to the handle, not the thread: let go on another thread, it is free.</summary>
     [Fact]
     public async Task ALockTakenOnOneThreadIsLetGoOnAnother()
