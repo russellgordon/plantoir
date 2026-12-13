@@ -409,7 +409,8 @@ internal static class UndoCheck
                                     Func<string, UndoCurrent> read, Func<string, byte[]?> blob,
                                     Func<bool>? folderIsReachable = null, UndoWholeReads? whole = null,
                                     Func<string, string, byte[]?>? keptOriginal = null, Action<UndoKeptOriginalUse>? keptOriginalUsed = null,
-                                    long? ownSeq = null)
+                                    long? ownSeq = null, IReadOnlyDictionary<string, string>? takingIn = null,
+                                    Func<string, bool>? blobIsHeld = null)
     {
         foreach (UndoOp op in ops)
         {
@@ -504,7 +505,7 @@ internal static class UndoCheck
                     if (!inTheWay.Contains(found, StringComparer.Ordinal)) inTheWay.Add(found);
                     continue;
                 }
-                if (WholeTarget(op, backward, whole.Root, blob) is not { } target) { missing ??= op.PlaceName; continue; }
+                if (WholeTarget(op, backward, whole.Root, blob, takingIn, blobIsHeld) is not { } target) { missing ??= op.PlaceName; continue; }
                 if (carriesEdits && !backward)
                 {
                     movingNow.Add(op.To!);
@@ -657,7 +658,11 @@ internal static class UndoCheck
     /// again (the mac's hard review of U2b, HIGH 2). <paramref name="blob"/>
     /// throws when the list cannot be read, as for any other op.
     /// </summary>
-    private static UndoSwapTarget? WholeTarget(UndoOp op, bool backward, string root, Func<string, byte[]?> blob)
+    /// <param name="takingIn">Each <c>createTree</c> path made going forward by renaming a folder already on the disk
+    /// (its staged place) onto it (#899 W-U4c-1): its files' blobs are checked held by <paramref name="blobIsHeld"/>,
+    /// never read into memory.</param>
+    private static UndoSwapTarget? WholeTarget(UndoOp op, bool backward, string root, Func<string, byte[]?> blob,
+                                               IReadOnlyDictionary<string, string>? takingIn = null, Func<string, bool>? blobIsHeld = null)
     {
         switch (op.Kind)
         {
@@ -677,6 +682,18 @@ internal static class UndoCheck
                 if (blob(op.ListingSha!) is not { } listingBytes || UndoTreeListing.Parse(listingBytes) is not { } listing
                     || !string.Equals(listing.Sha, op.ListingSha, StringComparison.Ordinal))
                     return null;
+                if (makes && !backward && takingIn is not null && blobIsHeld is not null
+                    && takingIn.TryGetValue(op.Path!, out string? stagedFull))
+                {
+                    foreach ((_, string sha) in listing.Files)
+                    {
+                        if (!blobIsHeld(sha)) return null;
+                    }
+                    return new UndoSwapTarget(UndoTreeReading.Under(root, op.Path!), op.Path!, null, null)
+                    {
+                        Change = new UndoSwapChange.TakeInTree(stagedFull, op.ListingSha!),
+                    };
+                }
                 var contents = new Dictionary<string, byte[]>(StringComparer.Ordinal);
                 foreach ((string path, string sha) in listing.Files)
                 {

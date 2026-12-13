@@ -320,6 +320,83 @@ internal sealed class UndoJournalWriter : IDisposable
         return WriteBlob(bytes, triesLeft - 1);
     }
 
+    /// <summary>
+    /// Stores a file's bytes as a blob (#899 W-U4c-1; the mac's
+    /// <c>writeBlob(copying:)</c>), read and written a megabyte at a time and
+    /// hashed as they go, so a large file is never held whole in memory: into
+    /// <c>content\aa\.tmp-&lt;guid&gt;</c>, made durable, compared with the
+    /// name the step gives it, then moved onto that name with a move that
+    /// never replaces. A blob already there that hashes to its name is kept
+    /// (the file must still hash to it). Throws
+    /// <see cref="UndoBlobFileChangedException"/>, storing nothing, when the
+    /// file no longer hashes to <see cref="UndoBlobFile.Sha"/> or is gone
+    /// (U4c-5's LOW 1); <see cref="UndoJournalFailure.CouldNotStoreContent"/>
+    /// when it cannot be stored (room, permission).
+    /// </summary>
+    internal void WriteBlob(UndoBlobFile blobFile)
+    {
+        string final = _journal.BlobPath(blobFile.Sha);
+        if (UndoLinks.HashOf(final) == blobFile.Sha)
+        {
+            // Already held; the file must still hold those bytes.
+            if (UndoLinks.HashOf(blobFile.FullPath) != blobFile.Sha) throw new UndoBlobFileChangedException(blobFile.Place);
+            return;
+        }
+        string folder = Path.GetDirectoryName(final)!;
+        string temporary = Path.Combine(folder, ".tmp-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(folder);
+            if (CopyDurably(blobFile, temporary) != blobFile.Sha)
+            {
+                TryDelete(temporary);
+                throw new UndoBlobFileChangedException(blobFile.Place);
+            }
+            try { File.Move(temporary, final, overwrite: false); }
+            catch (IOException error) when ((error.HResult & 0xFFFF) is 80 or 183)
+            {
+                // A name already taken: kept when it hashes right; a torn copy
+                // is removed and the move tried once more, never replacing.
+                if (UndoLinks.HashOf(final) == blobFile.Sha)
+                {
+                    TryDelete(temporary);
+                    return;
+                }
+                TryDelete(final);
+                File.Move(temporary, final, overwrite: false);
+            }
+        }
+        catch (UndoBlobFileChangedException) { throw; }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException && !File.Exists(blobFile.FullPath))
+        {
+            TryDelete(temporary);
+            throw new UndoBlobFileChangedException(blobFile.Place);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            TryDelete(temporary);
+            throw new UndoJournalException(UndoJournalFailure.CouldNotStoreContent, "Content could not be stored.", error);
+        }
+    }
+
+    /// <summary>Copies a file into a NEW file a megabyte at a time and flushes it to the disk: the SHA-256 of the bytes copied.</summary>
+    private static string CopyDurably(UndoBlobFile blobFile, string path)
+    {
+        using var source = new FileStream(blobFile.FullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0);
+        using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 0);
+        using var hasher = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[1 << 20];
+        while (true)
+        {
+            int read = source.Read(buffer, 0, buffer.Length);
+            if (read == 0) break;
+            hasher.AppendData(buffer, 0, read);
+            stream.Write(buffer, 0, read);
+        }
+        stream.Flush(flushToDisk: true);
+        return Convert.ToHexStringLower(hasher.GetHashAndReset());
+    }
+
     /// <summary>Writes a file that must not be there yet, whole, and flushes it to the disk.</summary>
     private static void WriteDurably(string path, byte[] bytes)
     {

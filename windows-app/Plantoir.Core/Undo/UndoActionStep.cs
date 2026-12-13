@@ -323,9 +323,28 @@ internal sealed class UndoActionStep
         _trees.Add((Path.GetFullPath(fullPath), new UndoTreeListing(new List<string>(folders), listed), contents, null));
     }
 
-    /// <summary>Plans the folder already made on disk at <paramref name="stagedFull"/> to be taken in at <paramref name="fullPath"/> as one <c>createTree</c> (#899 W-U4c-1).</summary>
+    /// <summary>
+    /// Plans the folder already made on disk at <paramref name="stagedFull"/>
+    /// to be taken in at <paramref name="fullPath"/> as one <c>createTree</c>
+    /// (#899 W-U4c-1; the mac's <c>JournaledStep.takeInTree</c>, U4c-1). The
+    /// listing is read NOW, each file hashed as it is read and nothing held
+    /// (<see cref="UndoTreeReading.Read"/>): it is the listing the step
+    /// records, so a file changed between now and <see cref="Make"/> no longer
+    /// hashes to it and refuses the step. Made, the door renames the staged
+    /// folder onto its place, which never replaces anything; refused or not
+    /// recorded, the staged folder stays where it is, untouched, for the
+    /// caller to tidy. A staged folder that cannot be listed just now refuses
+    /// here, planning nothing (<c>cannotTellNow</c>).
+    /// </summary>
     internal void TakeInTree(string stagedFull, string fullPath)
     {
+        string staged = Path.GetFullPath(stagedFull);
+        if (UndoTreeReading.Read(staged) is not UndoTreeReading.Tree tree)
+        {
+            var refusal = new UndoRefusal(UndoRefusalKind.CannotTellNow, Path.GetFileName(staged));
+            throw new UndoStepRefusedException(refusal, Reason(refusal));
+        }
+        _trees.Add((Path.GetFullPath(fullPath), tree.Listing, new Dictionary<string, byte[]>(StringComparer.Ordinal), staged));
     }
 
     /// <summary>Each folder planned to be made, as planned (a test reads it: a taken-in folder holds no bytes).</summary>
@@ -427,22 +446,31 @@ internal sealed class UndoActionStep
     private static JsonObject FolderMoveOp(string from, string to, string listingSha) =>
         new() { ["kind"] = UndoOp.Move, ["from"] = from, ["to"] = to, ["listingSha"] = listingSha };
 
-    /// <summary>Each planned folder's <c>createTree</c> op and the blobs it needs (its listing, then every listed file's bytes), or null when one cannot be named in a step.</summary>
-    private List<(JsonObject Op, List<byte[]> Blobs)>? RecordableTrees()
+    /// <summary>
+    /// Each planned folder's <c>createTree</c> op and the blobs it needs (its
+    /// listing, then every listed file's bytes), or null when one cannot be
+    /// named in a step. A folder taken in (W-U4c-1) gives its files as
+    /// <c>BlobFiles</c> instead, read from the staged folder one at a time as
+    /// the begin is written, and names its staged place.
+    /// </summary>
+    private List<(JsonObject Op, List<byte[]> Blobs, List<UndoBlobFile> BlobFiles, string? TakenInFrom)>? RecordableTrees()
     {
-        var result = new List<(JsonObject, List<byte[]>)>();
+        var result = new List<(JsonObject, List<byte[]>, List<UndoBlobFile>, string?)>();
         foreach ((string full, UndoTreeListing listing, Dictionary<string, byte[]> contents, string? takenInFrom) in _trees)
         {
             if (RelativeOf(full) is not { } relative || !UndoPlaces.StaysInside(_root!, relative)) return null;
             var names = new JsonArray(listing.Sha);
             var blobs = new List<byte[]> { listing.Bytes };
+            var blobFiles = new List<UndoBlobFile>();
             var seen = new HashSet<string>(StringComparer.Ordinal) { listing.Sha };
             foreach ((string path, string sha) in listing.Files)
             {
                 if (seen.Add(sha)) names.Add(sha);
-                blobs.Add(contents[path]);
+                if (takenInFrom is not null) blobFiles.Add(new UndoBlobFile(sha, UndoTreeReading.Under(takenInFrom, path), relative));
+                else blobs.Add(contents[path]);
             }
-            result.Add((new JsonObject { ["kind"] = UndoOp.CreateTree, ["path"] = relative, ["listingSha"] = listing.Sha, ["blobs"] = names }, blobs));
+            result.Add((new JsonObject { ["kind"] = UndoOp.CreateTree, ["path"] = relative, ["listingSha"] = listing.Sha, ["blobs"] = names },
+                        blobs, blobFiles, takenInFrom));
         }
         return result;
     }
@@ -635,10 +663,16 @@ internal sealed class UndoActionStep
         }
         // Each folder made whole after the files, as the mac's makeAsOps
         // orders them, counted in pageCount as the mac counts it (W8-13).
-        foreach ((JsonObject treeOp, List<byte[]> treeBlobs) in RecordableTrees()!)
+        // A folder taken in (W-U4c-1) gives its files' blobs to be copied from
+        // the disk at the begin, and is made by renaming its staged folder in.
+        var blobFiles = new List<UndoBlobFile>();
+        var takenIn = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach ((JsonObject treeOp, List<byte[]> treeBlobs, List<UndoBlobFile> treeBlobFiles, string? takenInFrom) in RecordableTrees()!)
         {
             ops.Add(treeOp);
             blobs.AddRange(treeBlobs);
+            blobFiles.AddRange(treeBlobFiles);
+            if (takenInFrom is not null) takenIn[(string)treeOp["path"]!] = takenInFrom;
         }
         foreach (JsonObject recompute in recomputes) ops.Add(recompute);
         var draft = new UndoOpsDraft
@@ -653,6 +687,8 @@ internal sealed class UndoActionStep
             Holds = _holds,
             Ops = ops,
             Blobs = blobs,
+            BlobFiles = blobFiles,
+            TakenIn = takenIn,
         };
         HashSet<string> keptBefore = KeptOriginalsNow();
         UndoOutcome outcome;
@@ -808,7 +844,11 @@ internal sealed class UndoActionStep
         }
         foreach ((string full, UndoTreeListing listing, Dictionary<string, byte[]> contents, string? takenInFrom) in _trees)
         {
-            targets.Add(new UndoSwapTarget(full, full, null, null) { Change = new UndoSwapChange.MakeTree(listing, contents) });
+            // A folder taken in goes in by the rename alone (W-U4c-1).
+            UndoSwapChange change = takenInFrom is null
+                ? new UndoSwapChange.MakeTree(listing, contents)
+                : new UndoSwapChange.TakeInTree(takenInFrom, listing.Sha);
+            targets.Add(new UndoSwapTarget(full, full, null, null) { Change = change });
         }
         HashSet<string> keptBefore = KeptOriginalsNow();
         switch (UndoSwap.Swap(targets, UndoSwap.PlainLabel(), null, _plainSeams))

@@ -52,6 +52,39 @@ internal sealed record UndoOpsDraft
 
     /// <summary>The content every blob the ops name holds, stored in the same hold as the begin.</summary>
     internal IReadOnlyList<byte[]> Blobs { get; init; } = [];
+
+    /// <summary>
+    /// Every blob the ops name that is read from a file on the disk as the
+    /// begin is written (#899 W-U4c-1: the files of a folder taken in), one at
+    /// a time and never held whole in memory.
+    /// </summary>
+    internal IReadOnlyList<UndoBlobFile> BlobFiles { get; init; } = [];
+
+    /// <summary>
+    /// Each <c>createTree</c> path made going forward by renaming a folder
+    /// already on the disk (its staged place, a full path) onto it, rather
+    /// than by building it from the blobs (#899 W-U4c-1). Undo and Redo never read it.
+    /// </summary>
+    internal IReadOnlyDictionary<string, string> TakenIn { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+}
+
+/// <summary>
+/// A blob stored from a file on the disk (#899 W-U4c-1; the mac's
+/// <c>UndoBlobFile</c>): the SHA-256 its bytes had when the step was planned,
+/// the file, and the place of the op it belongs to, which a refusal names.
+/// </summary>
+internal sealed record UndoBlobFile(string Sha, string FullPath, string Place);
+
+/// <summary>
+/// A file read into the content store no longer hashes to what it held when
+/// the step was planned, or is gone (#899 W-U4c-1; the mac's
+/// <c>UndoBlobFileChanged</c>, and U4c-5's LOW 1): the step is refused
+/// <c>changedSince</c> before its begin, and nothing changes. Judged by
+/// content, never by times.
+/// </summary>
+internal sealed class UndoBlobFileChangedException(string place) : Exception("A file of the step changed since it was planned.")
+{
+    internal string Place { get; } = place;
 }
 
 internal enum UndoOutcomeKind
@@ -326,6 +359,10 @@ internal sealed partial class UndoDoor
         // (W2b's review, LOW 5).
         var given = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         foreach (byte[] blob in draft.Blobs) given[UndoCheck.Sha(blob)] = blob;
+        // Read from the disk at the begin, and checked against these names
+        // there (W-U4c-1).
+        var givenFromFiles = new HashSet<string>(StringComparer.Ordinal);
+        foreach (UndoBlobFile blobFile in draft.BlobFiles) givenFromFiles.Add(blobFile.Sha);
         var held = new List<string>();
         try
         {
@@ -333,7 +370,7 @@ internal sealed partial class UndoDoor
             {
                 foreach (string name in op.Blobs)
                 {
-                    if (given.ContainsKey(name)) continue;
+                    if (given.ContainsKey(name) || givenFromFiles.Contains(name)) continue;
                     if (_journal.Blob(name) is null)
                         return new UndoOutcome(UndoOutcomeKind.Refused, Refusal: new UndoRefusal(UndoRefusalKind.NotReadable));
                     held.Add(name);
@@ -363,10 +400,15 @@ internal sealed partial class UndoDoor
         if (Live) Recover();
         _seams?.BeforeTheBegin?.Invoke();
         long seq;
-        try { seq = Begin(header, draft.WorkingFolder, (JsonArray)draft.Ops.DeepClone(), draft.Blobs, draft.Course, held); }
+        try { seq = Begin(header, draft.WorkingFolder, (JsonArray)draft.Ops.DeepClone(), draft.Blobs, draft.Course, held, draft.BlobFiles); }
         catch (AnotherChangeIsUnderWayException)
         {
             return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
+        }
+        catch (UndoBlobFileChangedException changed)
+        {
+            // In either mode: no begin was written and nothing changed.
+            return new UndoOutcome(UndoOutcomeKind.Refused, Refusal: new UndoRefusal(UndoRefusalKind.ChangedSince, changed.Place));
         }
         catch (BlobGoneException)
         {
@@ -385,7 +427,8 @@ internal sealed partial class UndoDoor
         try
         {
             plan = UndoCheck.Plan(step.Ops, backward: false, relative => UndoCurrent.Read(FullPath(root, relative)), _journal.Blob,
-                                  whole: new UndoWholeReads(root, _places));
+                                  whole: new UndoWholeReads(root, _places), takingIn: draft.TakenIn,
+                                  blobIsHeld: name => File.Exists(_journal.BlobPath(name)));
         }
         catch (UndoListUnreadableException)
         {
@@ -779,8 +822,10 @@ internal sealed partial class UndoDoor
     /// the begin line, made durable. Never prunes (W2a's review, LOW 2): see
     /// the class's remarks.
     /// </summary>
+    /// <param name="blobFiles">Blobs copied from files on the disk, one at a time (W-U4c-1): one that no longer hashes
+    /// to its name, or is gone, throws <see cref="UndoBlobFileChangedException"/> before the begin is written.</param>
     private long Begin(JsonObject header, string? workingFolder, JsonArray ops, IReadOnlyList<byte[]> blobs, string? course,
-                       IReadOnlyList<string>? mustBeHeld = null)
+                       IReadOnlyList<string>? mustBeHeld = null, IReadOnlyList<UndoBlobFile>? blobFiles = null)
     {
         // A step none of whose ops names a path (an external op alone) has no
         // working folder, and names none.
@@ -807,6 +852,10 @@ internal sealed partial class UndoDoor
                 }
             }
             if (blobs.Count > 0) writer.WriteBlobs(blobs, BlobParallelism);
+            if (blobFiles is not null)
+            {
+                foreach (UndoBlobFile blobFile in blobFiles) writer.WriteBlob(blobFile);
+            }
             long seq = writer.Folded.NextSeq;
             writer.Append(BeginLine(seq, header, folder, ops));
             writer.Sync();
