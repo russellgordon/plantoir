@@ -461,6 +461,11 @@ nonisolated enum JournaledWrite {
         // path stays inside the working folder through its links, and every
         // blob it names is given or already held, with the right hash (the
         // hard review of U2b, HIGH 1).
+        // Pictures are held in the store of a working folder: a step with
+        // none cannot hold any (#899 U5d).
+        if !draft.picturesToHold.isEmpty && draft.workingFolderURL == nil {
+            return .refused(.notReadable)
+        }
         switch JournaledWrite.vet(draft, in: journal) {
         case .acceptable:
             break
@@ -667,9 +672,25 @@ nonisolated enum JournaledWrite {
                 try writer.writeBlob(copying: blobFile)
             }
             let seq: Int = writer.fold.highestSeq + 1
+            let madeAt: Date = journal.now()
+            var ops: [UndoOp] = draft.ops
+            // The store's pictures are held before anything changes, under
+            // the step's own number (#899 U5d); a hold that cannot be
+            // written refuses the step, with nothing changed.
+            var held: SharedMediaStore? = nil
+            var heldStepID: String = ""
+            if !draft.picturesToHold.isEmpty, let root = draft.workingFolderURL {
+                let store: SharedMediaStore = SharedMediaStore(
+                    coursesDirectoryURL: root.appendingPathComponent("courses", isDirectory: true)
+                )
+                heldStepID = "\(try journal.computerID())-\(seq)"
+                try store.keepForUndo(stepID: heldStepID, checksums: draft.picturesToHold, writtenAt: madeAt)
+                held = store
+                ops.append(UndoOp.storeHeld(store: SharedMediaStore.storeRelativePath, listName: "undo-\(heldStepID).json"))
+            }
             let step: UndoStep = UndoStep(
                 seq: seq,
-                madeAt: UndoMoment.text(journal.now()),
+                madeAt: UndoMoment.text(madeAt),
                 action: draft.action,
                 madeBy: draft.madeBy,
                 workingFolder: folder,
@@ -677,10 +698,16 @@ nonisolated enum JournaledWrite {
                 section: draft.section,
                 actionClass: draft.actionClass,
                 holds: draft.holds,
-                ops: draft.ops
+                ops: ops
             )
-            try writer.append(UndoEventLine(seq: seq, event: .begin, step: step, process: journal.process))
-            try writer.sync()
+            do {
+                try writer.append(UndoEventLine(seq: seq, event: .begin, step: step, process: journal.process))
+                try writer.sync()
+            } catch {
+                // No step: no hold of its own left behind.
+                held?.releaseForUndo(stepID: heldStepID)
+                throw error
+            }
             return seq
         }
     }

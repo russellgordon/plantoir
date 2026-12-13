@@ -1,0 +1,68 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/JournaledWrite.swift",
+  "find": "                try store.keepForUndo(stepID: heldStepID, checksums: draft.picturesToHold, writtenAt: madeAt)\n",
+  "replace": "                _ = madeAt\n",
+  "classes": [
+   "UndoStoreHoldTests"
+  ],
+  "mustFail": "testTheHoldIsWrittenBeforeTheFirstSwap",
+  "what": "the hold is not written inside the begin, so it is not there before the first swap"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/JournaledWrite.swift",
+  "find": "                try store.keepForUndo(stepID: heldStepID, checksums: draft.picturesToHold, writtenAt: madeAt)\n",
+  "replace": "                try? store.keepForUndo(stepID: heldStepID, checksums: draft.picturesToHold, writtenAt: madeAt)\n",
+  "classes": [
+   "UndoStoreHoldTests"
+  ],
+  "mustFail": "testAHoldThatCannotBeWrittenRefusesTheStep",
+  "what": "a hold that cannot be written still lets the step go ahead"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "            guard let record = writer.fold.records[seq], !stillNeeds(record), record.isReadable else {\n",
+  "replace": "            guard let record = writer.fold.records[seq], record.phase != .done, record.isReadable else {\n",
+  "classes": [
+   "UndoStoreHoldTests"
+  ],
+  "mustFail": "testUndoAndRedoLeaveTheHold",
+  "what": "an undone step's hold is released (Undo releases the hold)"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "            releaseUnneededHolds(writer, resolveRoot: resolveRoot)\n",
+  "replace": "            _ = resolveRoot\n",
+  "classes": [
+   "UndoStoreHoldTests"
+  ],
+  "mustFail": "testPruningTheStepReleasesItsHold",
+  "what": "the prune never releases a hold"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "            guard let record = writer.fold.records[seq], !stillNeeds(record), record.isReadable else {\n",
+  "replace": "            guard let record = writer.fold.records[seq], record.isReadable else {\n",
+  "classes": [
+   "UndoStoreHoldTests"
+  ],
+  "mustFail": "testAStepStillOnTheListKeepsItsHold",
+  "what": "the prune releases the hold of a step still on the list"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "            if kind == .storeHeld {\n                continue\n            }\n",
+  "replace": "",
+  "classes": [
+   "UndoStoreHoldTests"
+  ],
+  "mustFail": "testUndoAndRedoLeaveTheHold",
+  "what": "the storeHeld op is judged as a file op, so Undo of a step holding pictures is refused"
+ }
+]

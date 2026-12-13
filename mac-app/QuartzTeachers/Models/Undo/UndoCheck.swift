@@ -268,6 +268,11 @@ nonisolated enum UndoCheck {
                 recomputes.append(op)
                 continue
             }
+            // The store's pictures stay held whichever way the step goes
+            // (#899 U5d): judged as it is, never in the way, nothing to do.
+            if kind == .storeHeld {
+                continue
+            }
             // Every place it names still inside the working folder, links
             // resolved: a folder on its path replaced by a link to outside
             // since the step was made is a change since, judged here before

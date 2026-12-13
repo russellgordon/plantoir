@@ -68,6 +68,14 @@ final class UndoStoreHoldTests: XCTestCase {
         return store.listsURL.appendingPathComponent("undo-\(stepID).json")
     }
 
+    /// One prune of the list now, as every finished step runs one.
+    func pruneNow() throws {
+        try journal.withLock { (writer: UndoJournalWriter) -> Void in
+            UndoRecovery.run(writer, mode: .live, trySwapsNow: false, resolveRoot: UndoReach.root)
+            UndoPruning.prune(writer)
+        }
+    }
+
     /// The storeHeld ops step `seq` carries.
     func storeHeldOps(ofStep seq: Int) throws -> [UndoOp] {
         var result: [UndoOp] = []
@@ -111,7 +119,8 @@ final class UndoStoreHoldTests: XCTestCase {
         XCTAssertEqual(moveThePage(holding: [UndoStoreHoldTests.heldChecksum]), .applied(seq: 1))
         XCTAssertEqual(journal.undoNewest(places: places), .undone(seq: 1))
         XCTAssertEqual(UndoContractKinds.text(at: UndoStoreHoldTests.pagePath, in: root), "page\n")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: try holdURL(forStep: 1).path))
+        try pruneNow()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: try holdURL(forStep: 1).path), "an undone step is still on the list")
         XCTAssertEqual(journal.redoNewest(places: places), .redone(seq: 1))
         XCTAssertEqual(UndoContractKinds.text(at: UndoStoreHoldTests.movedPath, in: root), "page\n")
         XCTAssertTrue(FileManager.default.fileExists(atPath: try holdURL(forStep: 1).path))
@@ -140,6 +149,78 @@ final class UndoStoreHoldTests: XCTestCase {
             XCTAssertEqual(moveThePage(holding: []), .applied(seq: seq))
         }
         XCTAssertTrue(FileManager.default.fileExists(atPath: try holdURL(forStep: 1).path))
+    }
+
+    /// (8) Every `shared-rules.json` → `undo.storeHeldCases` row, replayed.
+    func testEveryStoreHeldCaseReplays() throws {
+        let cases: [[String: Any]] = try XCTUnwrap(UndoContractReplay.undoBlock()["storeHeldCases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 7)
+        for row in cases {
+            let name: String = row["name"] as? String ?? "?"
+            try tearDownWithError()
+            try setUpWithError()
+            try replay(row, named: name)
+        }
+    }
+
+    func replay(_ row: [String: Any], named name: String) throws {
+        if row["storeWritable"] as? Bool == false {
+            try UndoContractReplay.write("not a folder\n", to: SharedMediaStore.storeRelativePath, in: root)
+        }
+        if row["stopsAfterTheBegin"] as? Bool == true {
+            UndoKillPoints.hook = { (point: UndoKillPoint) -> Bool in
+                return point == .afterBegin
+            }
+        }
+        let made: String
+        switch moveThePage(holding: [UndoStoreHoldTests.heldChecksum]) {
+        case .applied:
+            made = "recorded"
+        case .stoppedByATest:
+            made = "stopped"
+        case .couldNotRecordTheStep:
+            made = "couldNotRecord"
+        default:
+            made = "other"
+        }
+        UndoKillPoints.hook = nil
+        XCTAssertEqual(made, row["made"] as? String, name)
+        let wasWritten: Bool = FileManager.default.fileExists(atPath: try holdURL(forStep: 1).path)
+        let calls: [String] = row["then"] as? [String] ?? []
+        for call in calls {
+            if call == "undo" {
+                XCTAssertEqual(journal.undoNewest(places: places), .undone(seq: 1), name)
+            } else if call == "redo" {
+                XCTAssertEqual(journal.redoNewest(places: places), .redone(seq: 1), name)
+            } else if call == "clearTheList" {
+                XCTAssertTrue(try journal.clearTheListAsTheSwitchGoesLive(), name)
+            } else if call.hasPrefix("stepsAfter:") {
+                let count: Int = try XCTUnwrap(Int(call.dropFirst("stepsAfter:".count)), name)
+                for _ in 0..<count {
+                    if case .applied = moveThePage(holding: []) {
+                        continue
+                    }
+                    XCTFail("\(name): a step after it was not made")
+                }
+            } else {
+                XCTFail("\(name): a call this replay does not know: \(call)")
+            }
+        }
+        let isThere: Bool = FileManager.default.fileExists(atPath: try holdURL(forStep: 1).path)
+        var hold: String = "neverWritten"
+        if isThere {
+            hold = "kept"
+        } else if wasWritten {
+            hold = "released"
+        }
+        XCTAssertEqual(hold, row["hold"] as? String, name)
+        var pageEndsAt: String = "nowhere"
+        if UndoContractKinds.text(at: UndoStoreHoldTests.pagePath, in: root) != nil {
+            pageEndsAt = "before"
+        } else if UndoContractKinds.text(at: UndoStoreHoldTests.movedPath, in: root) != nil {
+            pageEndsAt = "after"
+        }
+        XCTAssertEqual(pageEndsAt, row["pageEndsAt"] as? String, name)
     }
 
     /// (7) Guard (the store already honours Undo's lists, 785b): the sweep

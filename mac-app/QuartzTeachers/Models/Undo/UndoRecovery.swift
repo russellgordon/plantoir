@@ -222,7 +222,7 @@ nonisolated enum UndoRecovery {
     static func changesOnlyFilesAndMoves(_ step: UndoStep) -> Bool {
         for op in step.ops {
             switch op.knownKind {
-            case .writeFile, .editLine, .replaceText, .editJSON, .recompute, .move:
+            case .writeFile, .editLine, .replaceText, .editJSON, .recompute, .storeHeld, .move:
                 continue
             default:
                 return false
@@ -234,7 +234,7 @@ nonisolated enum UndoRecovery {
     static func changesOnlyFiles(_ step: UndoStep) -> Bool {
         for op in step.ops {
             switch op.knownKind {
-            case .writeFile, .editLine, .replaceText, .editJSON, .recompute:
+            case .writeFile, .editLine, .replaceText, .editJSON, .recompute, .storeHeld:
                 continue
             default:
                 return false
@@ -1417,7 +1417,37 @@ nonisolated enum UndoPruning {
             remaining -= 1
         }
         deleteUnneededContent(writer)
+        if mode == .live {
+            releaseUnneededHolds(writer, resolveRoot: resolveRoot)
+        }
         deleteUnneededSegments(writer, now: now, trustTheClock: trustTheClock)
+    }
+
+    /// The store holds (#899 U5d) of every step whose content is no longer
+    /// needed, by the same rule as its blobs (`stillNeeds`): pruned,
+    /// cleared, dropped or failed alike, released together with that
+    /// content, and never while the step is on the list. A step this
+    /// version cannot read keeps its hold (its 61 days are the backstop),
+    /// and so does one whose working folder cannot be reached now. Live
+    /// only: in shadow the prune writes nothing into a working folder, and
+    /// a hold ends by its own 61 days.
+    static func releaseUnneededHolds(_ writer: UndoJournalWriter, resolveRoot: (UndoWorkingFolder) -> URL?) {
+        for seq in writer.fold.orderedSeqs {
+            guard let record = writer.fold.records[seq], !stillNeeds(record), record.isReadable else {
+                continue
+            }
+            for op in record.step.ops where op.knownKind == .storeHeld {
+                guard op.store == SharedMediaStore.storeRelativePath, let listName = op.listName,
+                      let stepID = UndoOp.holdStepID(inListName: listName),
+                      let folder = record.step.workingFolder, let root = resolveRoot(folder) else {
+                    continue
+                }
+                let store: SharedMediaStore = SharedMediaStore(
+                    coursesDirectoryURL: root.appendingPathComponent("courses", isDirectory: true)
+                )
+                store.releaseForUndo(stepID: stepID)
+            }
+        }
     }
 
     /// Whether a step's content is still needed: while it is on the list.
