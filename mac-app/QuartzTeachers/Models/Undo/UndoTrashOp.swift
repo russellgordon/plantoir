@@ -157,12 +157,56 @@ nonisolated struct UndoTrashEachOutcome {
     /// Each path refused before its call (a folder, nothing, or something
     /// unreadable at it).
     var refused: [(path: String, refusal: UndoRefusal)] = []
+
+    /// Why the step could not be written down, when it could not (shadow
+    /// mode then moves the files without a record).
+    var notRecordedBecause: Error? = nil
 }
 
 /// The door's call that moves files to the Trash (#899 U5a, U5b).
 nonisolated extension JournaledWrite {
 
     // MARK: - Functions
+
+    /// Shadow mode only: the step could not be written down, so each
+    /// candidate not already failed or refused goes to the Trash with no
+    /// record, as it would with no list at all, and one trail line says so
+    /// (`UndoMode.shadow`: a failure to write the list "never blocks, slows
+    /// or alters the action"; the U5b review's LOW 2).
+    static func trashWithoutARecord(
+        _ candidates: [String], root: URL, already: UndoTrashEachOutcome, draft: UndoOpsDraft,
+        trashing: UndoTrashing, problem: Error
+    ) -> UndoTrashEachOutcome {
+        var result: UndoTrashEachOutcome = already
+        result.notRecordedBecause = problem
+        var movedAny: Bool = false
+        for path in candidates {
+            var settled: Bool = false
+            for failure in result.failed where failure.path == path {
+                settled = true
+            }
+            for refused in result.refused where refused.path == path {
+                settled = true
+            }
+            if settled {
+                continue
+            }
+            let place: String = UndoPlacePath.join(root: root.path, relative: path)
+            do {
+                _ = try trashing.moveToTrash(UndoPlacePath.url(forPath: place))
+                result.moved.append(path)
+                movedAny = true
+            } catch {
+                result.failed.append((path: path, error: error))
+            }
+        }
+        let change: UndoUnrecordedChange = movedAny ? .wentAhead : .nothingWasChanged
+        UndoTrailHook.couldNotRecordLine?(
+            draft.action.key, draft.course ?? "", draft.section, change, UndoTrailHook.word(for: problem)
+        )
+        result.outcome = movedAny ? .appliedWithoutARecord : .changedNothing
+        return result
+    }
 
     /// Moves the FILE at `path` (inside the draft's working folder) to the
     /// Trash through `trashing`, as ONE step holding one `trash` op
@@ -235,6 +279,9 @@ nonisolated extension JournaledWrite {
             let folderID: String = try FolderIdentityFile.identifier(forWorkingFolder: root)
             folder = UndoWorkingFolder(id: folderID, pathAtTheTime: draft.workingFolderPath ?? root.path)
         } catch {
+            if mode == .shadow {
+                return trashWithoutARecord(candidates, root: root, already: result, draft: draft, trashing: trashing, problem: error)
+            }
             result.outcome = .couldNotRecordTheStep
             return result
         }
@@ -361,9 +408,19 @@ nonisolated extension JournaledWrite {
         } catch {
             if let leftInTheTrashAt {
                 result.outcome = .inTheTrashWithoutAStep(resultingPath: leftInTheTrashAt)
-            } else {
-                result.outcome = .couldNotRecordTheStep
+                return result
             }
+            // Shadow: a list that cannot take the step never blocks the
+            // action (`UndoMode.shadow`). Everything moved was put back, so
+            // each file still to go goes now, with no record.
+            if mode == .shadow {
+                result.failed = failed
+                for refused in refusedInside {
+                    result.refused.append(refused)
+                }
+                return trashWithoutARecord(candidates, root: root, already: result, draft: draft, trashing: trashing, problem: error)
+            }
+            result.outcome = .couldNotRecordTheStep
             return result
         }
         result.failed = failed

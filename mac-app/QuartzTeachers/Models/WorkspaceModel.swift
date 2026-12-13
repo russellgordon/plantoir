@@ -3553,18 +3553,20 @@ class WorkspaceModel {
         return AssistActivity.isWorking(folderPath: folder.path, courseCode: courseCode, sectionNumber: sectionNumber)
     }
 
-    /// Deletes a backup for good — no archive behind it, which is why
-    /// its confirmation says so. One backup is the one-item case of
-    /// `deleteBackups`, so the two cannot differ about what they refuse or
-    /// what they record.
+    /// Deletes a backup: moves it to the Trash as one Undo step (#899 U5b).
+    /// One backup is the one-item case of `deleteBackups`, so the two cannot
+    /// differ about what they refuse or what they record.
     func deleteBackup(_ item: BackupItem) {
         deleteBackups([item])
     }
 
     /// Deletes one backup for good, with no Undo step (#899 U5b): only after
     /// the teacher chose Delete in the question a drive with no Trash asks.
-    /// Refused as `deleteBackups` refuses, recorded on the trail as a
-    /// delete, and followed by the sweep and the other windows the same way.
+    /// It checks nothing again: the backup passed `deleteBackups`' checks
+    /// (an open assistant conversation's backups, a Claude, Codex or
+    /// Copilot session's) before the question was asked. It is recorded on
+    /// the trail as a delete, and followed by the sweep and the other windows
+    /// the same way.
     @discardableResult
     func deleteBackupForGood(
         _ item: BackupItem,
@@ -3583,6 +3585,21 @@ class WorkspaceModel {
         deletion.deletedForGood = true
         finishBackupDeletion(deletion, askedFor: 1, following: otherWindows)
         return deletion
+    }
+
+    /// Why an item was not moved to the Trash, in words that say how to
+    /// recover (#899 U5b review, LOW 1): its description is the sentence.
+    struct NotMovedToTheTrash: LocalizedError {
+
+        // MARK: - Stored properties
+
+        let reason: String
+
+        // MARK: - Computed properties
+
+        var errorDescription: String? {
+            return reason
+        }
     }
 
     /// What one move of backups to the Trash did.
@@ -3661,17 +3678,20 @@ class WorkspaceModel {
         }
         for refused in each.refused {
             if let item = itemOfPath[refused.path] {
-                result.failed.append((item: item, error: CocoaError(.fileNoSuchFile)))
+                let reason: String = WorkspaceModel.whyNotMoved(refusal: refused.refusal, action: "Delete Backup")
+                result.failed.append((item: item, error: NotMovedToTheTrash(reason: reason)))
             }
         }
         // A step that could not be recorded put back what it moved: every
-        // backup it would have held is reported as not deleted. One left in
-        // the Trash without a step is gone from the list, as a delete.
+        // backup it would have held is reported as not deleted, with why and
+        // how to recover. One left in the Trash without a step is gone from
+        // the list, as a delete.
         switch each.outcome {
         case .couldNotRecordTheStep, .anotherChangeIsUnderWay:
+            let reason: String = WorkspaceModel.whyNotMoved(outcome: each.outcome, action: "Delete Backup") ?? ""
             for path in paths where !WorkspaceModel.contains(path, in: each.failed, each.refused) {
                 if let item = itemOfPath[path] {
-                    result.failed.append((item: item, error: CocoaError(.fileWriteUnknown)))
+                    result.failed.append((item: item, error: NotMovedToTheTrash(reason: reason)))
                 }
             }
         case .inTheTrashWithoutAStep:
@@ -3690,13 +3710,28 @@ class WorkspaceModel {
     /// that say how to recover (#899 U5b review, LOW 1). `action` is the
     /// command's title.
     static func whyNotMoved(refusal: UndoRefusal, action: String) -> String {
-        return CocoaError(.fileNoSuchFile).localizedDescription
+        switch refusal {
+        case .changedSince:
+            // No longer at its place: Cocoa's no-such-file sentence is true.
+            return CocoaError(.fileNoSuchFile).localizedDescription
+        case .notReadable:
+            return BackupDeleteWording.notMovedNotAFileUndoCanBringBack(action: action)
+        default:
+            return BackupDeleteWording.notMovedCouldNotReadIt(action: action)
+        }
     }
 
     /// Why nothing was moved when the step itself could not be made, or nil
     /// for an outcome that moved what it could.
     static func whyNotMoved(outcome: JournaledWriteOutcome, action: String) -> String? {
-        return CocoaError(.fileWriteUnknown).localizedDescription
+        switch outcome {
+        case .couldNotRecordTheStep:
+            return BackupDeleteWording.notMovedCouldNotRecord(action: action)
+        case .anotherChangeIsUnderWay:
+            return BackupDeleteWording.notMovedAnotherChangeIsUnderWay(action: action)
+        default:
+            return nil
+        }
     }
 
     /// Whether `path` is among the failed or refused paths.
@@ -3753,8 +3788,8 @@ class WorkspaceModel {
         var deletedForGood: Bool = false
     }
 
-    /// Deletes several backups for good, each permanently, as the single
-    /// delete always has (#242).
+    /// Deletes several backups (#242): every one that may go is moved to the
+    /// Trash as ONE Undo step (#899 U5b), and Undo brings them all back.
     ///
     /// **Never the backup an open assistant conversation restores from.**
     /// Its "Restore Section N…" button is still on screen, and a restore from

@@ -470,7 +470,10 @@ struct SidebarView: View {
             isPresented: backupDeleteForGoodRequestIsPresented,
             presenting: workspace.backupDeleteForGoodRequest
         ) { item in
-            Button(BackupDeleteWording.noTrashDelete, role: .destructive) {
+            // Plain, not destructive: the teacher chose Delete Backup (HIG,
+            // Alerts: the destructive style is for an action people didn't
+            // deliberately choose).
+            Button(BackupDeleteWording.noTrashDelete) {
                 workspace.deleteBackupForGood(item)
             }
             Button(BackupDeleteWording.noTrashCancel, role: .cancel) {

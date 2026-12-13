@@ -97,3 +97,29 @@ Contract keys added: `course-management.json` -> `deleteBackup` (`rule`, `why`, 
 ### Self-check
 
 1. One invariant; files outside the brief: the five tests that pinned removed confirmations or the old trail line, `UndoAppSeams.swift`, `BackupDeleteWording.swift` (new), notes, documentation 09. 2. Tests-first c1206f200 compiles, seen red (above). 3. Own and source-reading classes only, no gate, no UI class. 4. Six rows, every `find` unique, none run. 5. House style: no GCD, map, filter, reduce or `$0` in my lines; MARK sections in new types. 6. Switch untouched; no link code; the teacher-visible changes are the ruled ones. 7. New contract words pinned by `UndoDeleteBackupStepTests` test 6; no Windows test reads them. 8. Set aside filled.
+
+## Fix round (2026-12-13, after the review's four lows)
+
+Merged `origin/issue/899-late-1-no-waits-for-u4` (88c7d23a1) first, merge commit 166a1f39a: `UndoWriterScanTests`' `WorkspaceModel.swift` entry keeps count 25 with one reason true after both (`waitsFor: U5`: `deleteArchive`'s `removeItem` waits for U5c; Delete Backup goes through the door; the `removeItem` in `deleteBackupForGood` is not a step by round 6 Q2); documentation 09's U4d-11 paragraph says the same.
+
+- LOW 1: a backup not moved is named with a reason from `contracts/course-management.json` -> `deleteBackup.notMoved` (`BackupDeleteWording.notMoved...`, `WorkspaceModel.whyNotMoved(refusal:action:)` and `(outcome:action:)`, carried by `WorkspaceModel.NotMovedToTheTrash`): could not be written down for Undo, another change still being saved, could not be read just now, could not be moved in a way Undo can bring back; each ends "Try Delete Backup again" ("... in a moment" for the second). `{action}` lets U5c say "Try Delete Archive again". One no longer at its place keeps Cocoa's no-such-file sentence (true).
+- LOW 2: shadow mode: `JournaledWrite.trashWithoutARecord` (`UndoTrashOp.swift`) moves each file still to go with no record when the list cannot take the step (lock busy, list unwritable, folder identity unreadable), with one `couldNotRecordLine` trail line (`wentAhead` or `nothingWasChanged`); outcome `.appliedWithoutARecord`. Live mode unchanged (refuses, as it must).
+- LOW 3: `deleteBackup`, `deleteBackupForGood` and `deleteBackups` doc comments now say what the code does (`deleteBackupForGood` checks nothing again); the scan reason as above.
+- LOW 4: test 13, three backups in one step with one emptied from the Trash: Undo refused whole, nothing put back (green at the tests-first commit as the review expected: the generic judge already gives it; a pin, with must-fail row 10).
+- Parked point (a): the no-Trash Delete is now a plain button; contract `deleteIsDestructive` false, with the HIG line in its `why`.
+
+HIG read live 2026-12-13 00:20 (Alerts): "Use the destructive style to identify a button that performs a destructive action people didn’t deliberately choose." and "For example, when people deliberately choose a destructive action — such as Empty Trash — the resulting alert doesn’t apply the destructive style to the Empty Trash button because the button performs the person’s original intent." Also "Avoid displaying alerts for common, undoable actions, even when they’re destructive." (unchanged: nothing asked). Menus: "Append an ellipsis to a menu item’s label when the action requires more information before it can complete." Undo and redo: "People expect undo and redo to let them reverse their recent actions, so they’re likely to try undoing — often multiple times — until something changes."
+
+Runs: tests-first 8a82177d0 compiles and is red in `UndoDeleteBackupStepTests` (4 of 14 tests, 16 failures), e.g. `:304 XCTAssertEqual failed: ("Optional("1 backup could not be deleted: The file couldn’t be saved.")") is not equal to ("Optional("1 backup could not be deleted: Plantoir could not write it down for Undo, ...")")`, `:351 XCTAssertFalse failed` (shadow: the zip stayed), `:355 XCTAssertNil failed: "1 backup could not be deleted: The file couldn’t be saved."`, `:401 XCTAssertFalse failed` (destructive Delete); test 13 green there (the pin). Head: UndoDeleteBackupStepTests, UndoWriterScanTests, UndoTrashOpTests, UndoStoreHoldTests and every class that reads WorkspaceModel.swift or SidebarView.swift as source text, plus CourseManagementContractTests: 267 of 267 green. Must-fail rows now 10, each `find` exactly once (checked by script).
+
+### Parked (fix round)
+
+- The four `notMoved` sentences are DRAFTS (no approved words fitted; no new alert, they ride in the existing failure sentence): "Plantoir could not write it down for Undo, so it was left where it was. Try Delete Backup again." / "Another change was still being saved, so it was left where it was. Try Delete Backup again in a moment." / "Plantoir could not read it just now, so it was left where it was. Try Delete Backup again." / "It could not be moved to the Trash in a way Undo can bring back, so it was left where it was. Try Delete Backup again." All rare paths.
+
+### Set aside (fix round)
+
+- An open assistant conversation that starts holding a backup while the no-Trash question is open: Delete removes it for good anyway (`deleteBackupForGood` checks nothing again); reached only on a drive with no Trash, with the question open while the assistant restores; the assistant's Restore button would then fail.
+
+### For documentation 12 (fix round)
+
+Contract keys added: `deleteBackup.notMoved` (four sentences with `{action}`, and `why`); changed: `deleteBackup.noTrashQuestion.deleteIsDestructive` true to false. No Windows test reads them; W9 owes the behaviour: the same reasons in the failure sentence, a plain (not accent-styled destructive) Delete, and in shadow a delete that never fails for the list.

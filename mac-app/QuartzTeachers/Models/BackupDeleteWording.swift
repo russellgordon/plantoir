@@ -2,7 +2,8 @@ import Foundation
 
 /// The words of the one question Delete Backup can ask (#899 U5b, Russell's
 /// round 6 Q2): only on a drive with no Trash, in the Finder's words.
-/// Pinned by `contracts/course-management.json` -> `deleteBackup`.
+/// Pinned by `contracts/course-management.json` -> `deleteBackup`, with
+/// the reasons an item was not moved (`notMoved`, the U5b review's LOW 1).
 nonisolated enum BackupDeleteWording {
 
     // MARK: - Stored properties
@@ -21,21 +22,21 @@ nonisolated enum BackupDeleteWording {
 
     /// Why an item was not moved when its step could not be written down.
     static func notMovedCouldNotRecord(action: String) -> String {
-        return CocoaError(.fileWriteUnknown).localizedDescription
+        return "Plantoir could not write it down for Undo, so it was left where it was. Try \(action) again."
     }
 
     /// Why an item was not moved while another change was being saved.
     static func notMovedAnotherChangeIsUnderWay(action: String) -> String {
-        return CocoaError(.fileWriteUnknown).localizedDescription
+        return "Another change was still being saved, so it was left where it was. Try \(action) again in a moment."
     }
 
     /// Why an item was not moved when it could not be read just now.
     static func notMovedCouldNotReadIt(action: String) -> String {
-        return CocoaError(.fileNoSuchFile).localizedDescription
+        return "Plantoir could not read it just now, so it was left where it was. Try \(action) again."
     }
 
     /// Why an item was not moved when Undo could not bring it back.
     static func notMovedNotAFileUndoCanBringBack(action: String) -> String {
-        return CocoaError(.fileNoSuchFile).localizedDescription
+        return "It could not be moved to the Trash in a way Undo can bring back, so it was left where it was. Try \(action) again."
     }
 }
