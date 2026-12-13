@@ -73,3 +73,7 @@ Fix writer's start 18:09, hard stop 19:19. Same branch, stacked as before; VM A 
 - LOW 4: `UndoActionTraceContractTests` now compares each file's own move (an op with a `sha`) with the recorded `moves`, by from, to and the hash of the content carried, in the recorded order (`LastBeginsFileMoves`); `standsApart` moves are left out as the lay does.
 
 Must-fail rows 5 to 8 added to `vm-tools/guest/899-wu4d-3-mustfail.json` (8 rows; each `old` found once at the fix head; not run by me).
+
+Fix round runs, VM A only, each run's `commit` line checked:
+- Tests first `006000918`, `UndoUnitWordRenameStepTests` alone: 9 passed, the 3 new failed for the reasons meant (the killed run's record removed; the old "stopped part way: 0 of …" line; the formatter's old words).
+- `466b0de64` (the part-way test reads the line by its words; the trail writes no event name, so the event is pinned through `ActivityTrail.KeyFor` against the contract), the whole class filter `899-wu4d-3-classes.ps1 All` (now also `TrailLinesContractTests`, `ActivityTrailWiringTests`): 1729 of 1731. `SmallBackupSentenceTests.TheTrailKeepsTheRealName` lost its marker (the line moved), fixed at `61990810b`; `LauncherRulesContractTests` timed out at 5 minutes, unrelated (no launcher touched), and passed 17 of 17 on the re-run at `61990810b`. `SmallBackupSentenceTests` 4 of 4 at `61990810b`.
