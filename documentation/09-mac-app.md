@@ -11376,14 +11376,17 @@ course in it does no work at all.
 
 ### What removal, restore and copying do about it
 
-- **Removing the whole course unlocks first.** `FileManager.removeItem` and
-  `rm -rf` both refuse a locked tree — the message a teacher would otherwise
-  have read is *"“ICS3U-2025” couldn't be removed because you don't have
-  permission to access it."*, which is the file system's words, not the
-  product's. The unlock sits in `ScheduledDeployCleanup.removeCourse`, after
-  the scheduled-deploy cancel and before the archive, so the one thing that can
-  still stop a removal is the cancel. The confirmation says nothing about the
-  lock: that would be the app talking about its own plumbing.
+- **Removing the whole course takes it out whole.** `FileManager.removeItem`
+  and `rm -rf` both refuse a locked tree — the message a teacher would
+  otherwise have read is *"“ICS3U-2025” couldn't be removed because you don't
+  have permission to access it."*, which is the file system's words, not the
+  product's. Since #899 u7-3 nothing unlocks it first: the zip reads a locked
+  tree perfectly well, and the removal's one step takes the locked folder out
+  through the door (U4c-4), which lifts the locks only once the folder is out
+  of its place, so a removal refused part way leaves the course locked, where
+  it started (`shared-rules.json` → `referenceCourses.frozen.removing.aWholeCourse`).
+  The confirmation says nothing about the lock: that would be the app talking
+  about its own plumbing.
 - **The settings FORM is not shown at all** on a reference course: the row
   opens a short read-only summary instead. The form carried a "Deploying"
   section, and a reference course is deliberately left with no deploy folder —
@@ -11437,7 +11440,7 @@ one, where the move is a rename within the volume).
 What that means in practice: the course leaves the sidebar, Plantoir stops
 seeing it, and **emptying the Trash is where the lock bites** — the Finder
 asks for confirmation to delete locked items. The teacher's own Remove is the
-supported route and unlocks first, so they never meet that; this is written
+supported route and takes the locked course out whole, so they never meet that; this is written
 down because "what happens if I just drag it out" is the first thing somebody
 will try, and an answer of "nobody measured" is worse than either outcome.
 
