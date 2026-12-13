@@ -62,6 +62,29 @@ final class UndoStoreHoldTests: XCTestCase {
         return JournaledWrite.perform(ops: draft, in: journal, mode: .live, places: places)
     }
 
+    /// The fixture Trash the trash door's tests move the page into (never
+    /// the real Trash).
+    var trashFolder: URL {
+        return scratchURL.appendingPathComponent("Trash", isDirectory: true)
+    }
+
+    /// One step moving the page to the fixture Trash through the trash door
+    /// (#899 U5a), holding `pictures`.
+    func trashThePage(holding pictures: Set<String>, through trashing: UndoTrashing? = nil) throws -> JournaledWriteOutcome {
+        try FileManager.default.createDirectory(at: trashFolder, withIntermediateDirectories: true)
+        var draft: UndoOpsDraft = UndoContractKinds.draft(ops: [], blobs: [], root: root, action: "deleteBackup")
+        draft.picturesToHold = pictures
+        return try JournaledWrite.perform(
+            trashing: UndoStoreHoldTests.pagePath, draft: draft, in: journal, mode: .live,
+            trashing: trashing ?? UndoFixtureTrash(folder: trashFolder)
+        )
+    }
+
+    /// Whether the page is in the fixture Trash.
+    var pageIsInTheTrash: Bool {
+        return FileManager.default.fileExists(atPath: trashFolder.appendingPathComponent("Day 1.md").path)
+    }
+
     /// The hold's list for step `seq` of this list's computer.
     func holdURL(forStep seq: Int) throws -> URL {
         let stepID: String = "\(try journal.computerID())-\(seq)"
@@ -114,6 +137,64 @@ final class UndoStoreHoldTests: XCTestCase {
         XCTAssertEqual(journal.undoNewest(), .nothingToUndo)
     }
 
+    /// (2b) The hold is written BEFORE the begin (review LOW 2): a hold that
+    /// cannot be written leaves no begin line at all, through either door.
+    func testAHoldThatCannotBeWrittenLeavesNoBeginLine() throws {
+        try UndoContractReplay.write("not a folder\n", to: SharedMediaStore.storeRelativePath, in: root)
+        XCTAssertEqual(moveThePage(holding: [UndoStoreHoldTests.heldChecksum]), .couldNotRecordTheStep)
+        XCTAssertTrue(try journal.read().records.isEmpty, "no begin through the ops door")
+        XCTAssertEqual(try trashThePage(holding: [UndoStoreHoldTests.heldChecksum]), .couldNotRecordTheStep)
+        XCTAssertTrue(try journal.read().records.isEmpty, "no begin through the trash door")
+    }
+
+    /// (9) The trash door holds the pictures too (review MEDIUM 1): one
+    /// storeHeld op on the step, the hold on the disk before the trash call.
+    func testATrashStepHoldsItsPictures() throws {
+        let holdPath: String = try holdURL(forStep: 1).path
+        let trashing: UndoTrashSeeingTheHold = UndoTrashSeeingTheHold(folder: trashFolder, holdPath: holdPath)
+        XCTAssertEqual(try trashThePage(holding: [UndoStoreHoldTests.heldChecksum], through: trashing), .applied(seq: 1))
+        XCTAssertEqual(trashing.holdWasThere, [true], "the hold is written before the trash call")
+        XCTAssertTrue(pageIsInTheTrash)
+        let hold: Data = try Data(contentsOf: try holdURL(forStep: 1))
+        XCTAssertTrue(String(decoding: hold, as: UTF8.self).contains(UndoStoreHoldTests.heldChecksum))
+        let ops: [UndoOp] = try storeHeldOps(ofStep: 1)
+        XCTAssertEqual(ops.count, 1)
+        XCTAssertEqual(ops.first?.store, SharedMediaStore.storeRelativePath)
+        XCTAssertEqual(ops.first?.listName, try holdURL(forStep: 1).lastPathComponent)
+        XCTAssertEqual(journal.undoNewest(places: places), .undone(seq: 1))
+        XCTAssertEqual(UndoContractKinds.text(at: UndoStoreHoldTests.pagePath, in: root), "page\n")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: holdPath), "Undo leaves the hold")
+    }
+
+    /// (10) A trash step whose hold cannot be written is refused with
+    /// nothing trashed and nothing on the list.
+    func testATrashStepWhoseHoldCannotBeWrittenTrashesNothing() throws {
+        try UndoContractReplay.write("not a folder\n", to: SharedMediaStore.storeRelativePath, in: root)
+        let trashing: UndoCountingTrash = UndoCountingTrash(folder: trashFolder)
+        XCTAssertEqual(try trashThePage(holding: [UndoStoreHoldTests.heldChecksum], through: trashing), .couldNotRecordTheStep)
+        XCTAssertTrue(trashing.calls.isEmpty, "the trash call is never made")
+        XCTAssertEqual(UndoContractKinds.text(at: UndoStoreHoldTests.pagePath, in: root), "page\n")
+        XCTAssertEqual(journal.undoNewest(), .nothingToUndo)
+    }
+
+    /// (11) A trash call that fails records nothing and leaves no hold.
+    func testAFailedTrashCallLeavesNoHold() throws {
+        XCTAssertThrowsError(try trashThePage(holding: [UndoStoreHoldTests.heldChecksum], through: UndoFailingTrash()))
+        XCTAssertEqual(UndoContractKinds.text(at: UndoStoreHoldTests.pagePath, in: root), "page\n")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try holdURL(forStep: 1).path))
+        XCTAssertEqual(journal.undoNewest(), .nothingToUndo)
+    }
+
+    /// (12) A file moved whose step the op cannot hold goes back, and its
+    /// hold goes with it.
+    func testATrashStepThatCannotBeRecordedLeavesNoHold() throws {
+        let trashing: UndoTrashThatTouchesTheFile = UndoTrashThatTouchesTheFile(folder: trashFolder)
+        XCTAssertEqual(try trashThePage(holding: [UndoStoreHoldTests.heldChecksum], through: trashing), .refused(.notReadable))
+        XCTAssertEqual(UndoContractKinds.text(at: UndoStoreHoldTests.pagePath, in: root), "page\n")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try holdURL(forStep: 1).path))
+        XCTAssertEqual(journal.undoNewest(), .nothingToUndo)
+    }
+
     /// (3) Undo and Redo leave the hold; the step is undone and redone.
     func testUndoAndRedoLeaveTheHold() throws {
         XCTAssertEqual(moveThePage(holding: [UndoStoreHoldTests.heldChecksum]), .applied(seq: 1))
@@ -154,7 +235,7 @@ final class UndoStoreHoldTests: XCTestCase {
     /// (8) Every `shared-rules.json` → `undo.storeHeldCases` row, replayed.
     func testEveryStoreHeldCaseReplays() throws {
         let cases: [[String: Any]] = try XCTUnwrap(UndoContractReplay.undoBlock()["storeHeldCases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 7)
+        XCTAssertGreaterThanOrEqual(cases.count, 9)
         for row in cases {
             let name: String = row["name"] as? String ?? "?"
             try tearDownWithError()
@@ -173,7 +254,13 @@ final class UndoStoreHoldTests: XCTestCase {
             }
         }
         let made: String
-        switch moveThePage(holding: [UndoStoreHoldTests.heldChecksum]) {
+        let outcome: JournaledWriteOutcome
+        if row["door"] as? String == "trash" {
+            outcome = try trashThePage(holding: [UndoStoreHoldTests.heldChecksum])
+        } else {
+            outcome = moveThePage(holding: [UndoStoreHoldTests.heldChecksum])
+        }
+        switch outcome {
         case .applied:
             made = "recorded"
         case .stoppedByATest:
@@ -219,6 +306,8 @@ final class UndoStoreHoldTests: XCTestCase {
             pageEndsAt = "before"
         } else if UndoContractKinds.text(at: UndoStoreHoldTests.movedPath, in: root) != nil {
             pageEndsAt = "after"
+        } else if pageIsInTheTrash {
+            pageEndsAt = "inTheTrash"
         }
         XCTAssertEqual(pageEndsAt, row["pageEndsAt"] as? String, name)
     }
@@ -246,5 +335,51 @@ final class UndoStoreHoldTests: XCTestCase {
         clock.now = start.addingTimeInterval(3 * 86_400 + 3600)
         sweeping.sweep()
         XCTAssertEqual(sweeping.pathsNotHeld(by: written.list), [], "the step's hold keeps its pictures")
+    }
+}
+
+/// The fixture Trash, noting at each call whether the step's hold is
+/// already on the disk (#899 U5d, review MEDIUM 1).
+nonisolated final class UndoTrashSeeingTheHold: UndoTrashing, @unchecked Sendable {
+
+    // MARK: - Stored properties
+
+    let fixture: UndoFixtureTrash
+
+    let holdPath: String
+
+    var holdWasThere: [Bool] = []
+
+    // MARK: - Initializer
+
+    init(folder: URL, holdPath: String) {
+        self.fixture = UndoFixtureTrash(folder: folder)
+        self.holdPath = holdPath
+    }
+
+    // MARK: - Functions
+
+    func moveToTrash(_ url: URL) throws -> URL {
+        holdWasThere.append(FileManager.default.fileExists(atPath: holdPath))
+        return try fixture.moveToTrash(url)
+    }
+}
+
+/// The fixture Trash, after which the file in the Trash has another
+/// modification time: the op cannot hold what the call left, so the file
+/// goes back and no step is recorded.
+nonisolated struct UndoTrashThatTouchesTheFile: UndoTrashing {
+
+    // MARK: - Stored properties
+
+    let folder: URL
+
+    // MARK: - Functions
+
+    func moveToTrash(_ url: URL) throws -> URL {
+        let resulting: URL = try UndoFixtureTrash(folder: folder).moveToTrash(url)
+        let longAgo: Date = Date(timeIntervalSince1970: 1_000_000_000)
+        try FileManager.default.setAttributes([.modificationDate: longAgo], ofItemAtPath: resulting.path)
+        return resulting
     }
 }
