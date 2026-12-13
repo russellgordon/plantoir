@@ -324,6 +324,16 @@ final class UndoDeployLaterStepTests: XCTestCase {
         XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }, places: places(FakeLaunchControl())), .nothingToUndo)
     }
 
+    /// (7) The contract's step cases for a deploy set for later, set again
+    /// and cancelled (`shared-rules.json` -> `undo.stepCases`), through the
+    /// real code: five of them, none failing.
+    func testTheContractsDeployLaterStepCases() throws {
+        let parent: URL = listFolder.deletingLastPathComponent().appendingPathComponent("step-cases", isDirectory: true)
+        let result: (cases: Int, failures: [String]) = try UndoScheduleStepCases.run(under: parent)
+        XCTAssertEqual(result.cases, 5)
+        XCTAssertEqual(result.failures, [])
+    }
+
     // MARK: - The assistants
 
     func assertSetAndCancelAreSteps(on surface: AssistToolRunner.Surface, madeByPrefix: String) async throws {

@@ -54164,6 +54164,44 @@
         "files": "unchanged",
         "phase": "cleared",
         "why": "`step` twoLines: each page begins `---`, `title: Page N`, `draft: true`, `---`, `Body.` and the step takes `draft: true` away and adds `publish: false` (two editLine ops). The hand edit leaves page 2 holding only `Body.`. Undoing the `draft` op would put a line back into a block that is gone, so the op cannot be placed: that is a change since (ruling 13), never content missing from the list. A line op that cannot be placed is `changedSince`, and every page found in the way is reported before any content found missing. Measured by the Fable sweep of U1 (F2): it answered contentMissing."
+      },
+      {
+        "name": "a deploy set for later is one step: Undo takes the job away",
+        "step": "scheduleDeploy",
+        "undo": "undone",
+        "jobAfterUndo": "notSet",
+        "why": "u7-9 (#899, ruling 23: \"Setting or cancelling a deploy for later IS a step.\"). The section has no job; the sheet sets one for a moment three days ahead. The step is ONE external op on scheduledDeploy:<label>, from not set to the job (its plist and script, or the platform's own task). Undo takes the job away: launchd (or the Task Scheduler) no longer has it, and neither its plist nor its script is left."
+      },
+      {
+        "name": "a cancelled deploy for later is one step: Undo sets the job again while its moment is ahead",
+        "step": "cancelScheduledDeploy",
+        "undo": "undone",
+        "jobAfterUndo": "set",
+        "why": "u7-9. A job is set three days ahead, then cancelled from the sidebar: one external op from the job to not set. Undo, its moment still ahead, sets the job again, byte for byte as it was before the cancel, and hands it to launchd again."
+      },
+      {
+        "name": "setting the section again replaces its job: Undo brings back the earlier job",
+        "step": "scheduleDeployReplacing",
+        "undo": "undone",
+        "jobAfterUndo": "earlier",
+        "why": "u7-9. A job is set three days ahead, then the section is set again for five days ahead. The second step's op goes from the EARLIER job to the new one, never from not set. Undo takes the newer job down and sets the earlier one again, byte for byte."
+      },
+      {
+        "name": "Undo of a cancel once the job's moment has passed leaves it apart and names it",
+        "step": "cancelScheduledDeploy",
+        "undoAt": "afterTheMoment",
+        "undo": "undone",
+        "leftApart": true,
+        "jobAfterUndo": "notSet",
+        "why": "u7-9. A job is set one day ahead and cancelled; the Undo comes a day after its moment. A job for a moment already past is never set again: the op stands apart, so the Undo goes ahead, leaves the job not set and names its target in leftApart, as the rollover's deploy set for later is (U3b)."
+      },
+      {
+        "name": "launchd refuses the job as it is set: nothing is recorded and nothing is left",
+        "step": "scheduleDeploy",
+        "launchd": "refusesAtMake",
+        "undo": "nothingToUndo",
+        "jobAfterUndo": "notSet",
+        "why": "u7-9. The job is handed to launchd (or the Task Scheduler) as the step is made, and it refuses. The step is rolled back, never applied: no plist and no script are left, and there is nothing to undo. The refusal is said in launchd's own words, as it always was."
       }
     ],
     "recoveryCases": [
