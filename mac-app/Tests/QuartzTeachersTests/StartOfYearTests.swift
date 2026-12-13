@@ -818,6 +818,143 @@ final class StartOfYearTests: XCTestCase {
         await CourseActivity.waitForEveryStartOfYearRun()
     }
 
+    // MARK: - A quit during the assistant's start-of-year run (#912 eve-b)
+
+    /// Starts the assistant's `prepare_for_start_of_year` on section 1 with
+    /// the plan's code, held once its copy is saved; the test waits until it
+    /// is held. `whileHeld` runs at the hold, first.
+    static func aHeldAssistantRun(
+        of made: (root: URL, course: Course, runner: AssistToolRunner, day1: URL, day2: URL, watt: URL),
+        hold: GoHold,
+        whileHeld: @escaping () throws -> Void = {}
+    ) async throws -> Task<AssistToolOutcome, Never> {
+        let planned: AssistToolOutcome = await made.runner.run(call: StartOfYearTests.call(
+            "plan_prepare_for_start_of_year", ["course": "ICS3U", "section": 1]
+        ))
+        let code: String = try XCTUnwrap(StartOfYearPlanner.planCode(in: planned.detail))
+        made.runner.whenTheStartOfYearCopyIsSaved = {
+            try? whileHeld()
+            await hold.arrive()
+        }
+        let runner: AssistToolRunner = made.runner
+        return Task { @MainActor in
+            return await runner.run(call: StartOfYearTests.call(
+                "prepare_for_start_of_year", ["course": "ICS3U", "section": 1, "planCode": code]
+            ))
+        }
+    }
+
+    /// A quit that goes ahead while the assistant writes the start-of-year
+    /// changes waits, as it does for Go: no question, nothing halted. MUST
+    /// FAIL with the assistant's run not registered as a Go run.
+    func testAQuitDuringTheAssistantsRunDecidesToWait() async throws {
+        let made = try StartOfYearTests.aSmallYear()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        addTeardownBlock { @MainActor in
+            FolderRenameRun.quitIsGoingAhead = false
+        }
+        let hold: GoHold = GoHold(reached: XCTestExpectation(description: "the assistant saved its copy"))
+        addTeardownBlock { @MainActor in
+            hold.open()
+        }
+        let run: Task<AssistToolOutcome, Never> = try await StartOfYearTests.aHeldAssistantRun(of: made, hold: hold)
+        await fulfillment(of: [hold.reached], timeout: 60)
+
+        XCTAssertTrue(AppDelegate.quitWaitsAfterHaltingWhatOnlyPlans(), "the quit does not wait for the assistant")
+        hold.open()
+        let outcome: AssistToolOutcome = await run.value
+        XCTAssertEqual(
+            PageVisibilityReader.answer(in: try String(contentsOf: made.day2, encoding: .utf8), forSection: 1),
+            .hidden, outcome.summary
+        )
+        XCTAssertFalse(CourseActivity.anyStartOfYearRunIsUnderWay, "the assistant's run was not ended")
+    }
+
+    /// The quit's own wait does not return until the assistant has written:
+    /// what it reads the moment it returns is the finished page. MUST FAIL
+    /// with the assistant's run not registered.
+    func testAQuitDuringTheAssistantsRunWaitsUntilItHasFinished() async throws {
+        let made = try StartOfYearTests.aSmallYear()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        let hold: GoHold = GoHold(reached: XCTestExpectation(description: "the assistant saved its copy"))
+        addTeardownBlock { @MainActor in
+            hold.open()
+        }
+        let run: Task<AssistToolOutcome, Never> = try await StartOfYearTests.aHeldAssistantRun(of: made, hold: hold)
+        await fulfillment(of: [hold.reached], timeout: 60)
+
+        let day2: URL = made.day2
+        let quit: Task<PageVisibilityAnswer?, Never> = Task { @MainActor in
+            await AppDelegate.waitForWorkUnderWay()
+            let text: String = (try? String(contentsOf: day2, encoding: .utf8)) ?? ""
+            return PageVisibilityReader.answer(in: text, forSection: 1)
+        }
+        // Until the quit's wait is registered: a bound on turns, not a time.
+        var turns: Int = 0
+        while CourseActivity.store.startOfYearWaiters.isEmpty && turns < 10_000 {
+            await Task.yield()
+            turns += 1
+        }
+        XCTAssertEqual(CourseActivity.store.startOfYearWaiters.count, 1, "the quit is not waiting for the assistant")
+        hold.open()
+        let seenAtTheQuit: PageVisibilityAnswer? = await quit.value
+        _ = await run.value
+        XCTAssertEqual(seenAtTheQuit, .hidden, "the quit went on before the assistant had written")
+    }
+
+    /// While the assistant's copy is still being saved its run is not yet
+    /// counted: a quit then asks about the copy (Cancel / Quit Anyway), as
+    /// it does during Go's copy, rather than waiting.
+    func testTheAssistantsRunIsNotCountedWhileItsCopyIsBeingSaved() async throws {
+        let made = try StartOfYearTests.aSmallYear()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        let seen: CountedDuringTheCopy = CountedDuringTheCopy()
+        made.runner.backUpACourse = { course, coursesDirectoryURL, occasion in
+            seen.counted = CourseActivity.anyStartOfYearRunIsUnderWay
+            seen.copies += 1
+            return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
+        }
+        let hold: GoHold = GoHold(reached: XCTestExpectation(description: "the assistant saved its copy"))
+        hold.isOpen = true
+        let run: Task<AssistToolOutcome, Never> = try await StartOfYearTests.aHeldAssistantRun(of: made, hold: hold)
+        _ = await run.value
+        XCTAssertGreaterThan(seen.copies, 0, "no copy was saved")
+        XCTAssertFalse(seen.counted, "the run was counted before its copy was saved")
+        XCTAssertFalse(CourseActivity.anyStartOfYearRunIsUnderWay)
+    }
+
+    /// The assistant's run refused after its copy is saved (the course
+    /// changed while the copy was being made) leaves no run that a quit
+    /// would wait for. MUST FAIL with the run ended only on the way out
+    /// that finishes.
+    func testTheAssistantsRunRefusedAfterItsCopyLeavesNoRunToWaitFor() async throws {
+        let made = try StartOfYearTests.aSmallYear()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        let hold: GoHold = GoHold(reached: XCTestExpectation(description: "the assistant saved its copy"))
+        hold.isOpen = true
+        let course: Course = made.course
+        let run: Task<AssistToolOutcome, Never> = try await StartOfYearTests.aHeldAssistantRun(
+            of: made, hold: hold,
+            whileHeld: {
+                try AssistFixture.write(page: "Unit 1, Day 3", publish: "true", body: "Three.", in: course)
+            }
+        )
+        let outcome: AssistToolOutcome = await run.value
+        XCTAssertEqual(outcome.summary, AssistWording.startOfYearPlanHasChanged(course: "ICS3U", section: "1"))
+        XCTAssertFalse(CourseActivity.anyStartOfYearRunIsUnderWay, "a refused run is still counted")
+        await CourseActivity.waitForEveryStartOfYearRun()
+    }
+
+    /// What a replaced copy closure saw while the copy was being saved.
+    @MainActor
+    final class CountedDuringTheCopy {
+
+        // MARK: - Stored properties
+
+        var counted: Bool = false
+        var copies: Int = 0
+    }
+
     // MARK: - The app's act
 
     func testGoMakesTheTeachersBackupStopsAndStartsThePreviewAndHoldsTheUndo() async throws {

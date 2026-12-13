@@ -174,6 +174,12 @@ final class AssistToolRunner {
         return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
     }
 
+    /// What getting a section ready for the start of the year does once its
+    /// copy is saved (#912 eve-b): nothing in the app; a test holds the run
+    /// there, as `StartOfYearPreparation.carryOut`'s `whenTheCopyIsSaved`
+    /// holds Go.
+    @ObservationIgnored var whenTheStartOfYearCopyIsSaved: @MainActor () async -> Void = {}
+
     /// Whether a change is followed by bringing the section's preview up to
     /// date — true everywhere but one call: the classes a teacher ticks to
     /// hide at Deploy (#475), where the deploy builds the site anyway and a
@@ -3200,6 +3206,7 @@ final class AssistToolRunner {
         // The conversation's way back, if it had none yet: the Restore banner
         // offers the copy from before this conversation changed anything.
         rememberConversationBackup(backupURL, forCourse: course.code)
+        await whenTheStartOfYearCopyIsSaved()
 
         // The copy can take a minute, and the teacher can edit in Obsidian
         // meanwhile: held again to the plan the call was given (the rule in
