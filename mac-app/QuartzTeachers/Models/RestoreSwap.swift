@@ -1110,6 +1110,9 @@ nonisolated enum RestoreSwap {
             try writeRecord(record, in: staging, hooks: hooks)
             try fileManager.createDirectory(at: unpacked, withIntermediateDirectories: true)
             payload = try unpack(zipURL, named: courseCode, into: unpacked)
+            if backupHoldsADifferentCourse(payload, expectedCode: courseCode) {
+                throw Failure.unreadable("it holds a different course, not \(courseCode)")
+            }
             try context.checkPayload(payload)
             try context.putMediaBack(unpacked, payload, itemExists(at: courseURL) ? courseURL : nil)
             try context.refuseUnlessMediaWasPutBack(unpacked)
@@ -1873,6 +1876,54 @@ nonisolated enum RestoreSwap {
             }
         }
         return payload
+    }
+
+    /// Whether the course folder a backup unpacked to holds a DIFFERENT
+    /// course from `expectedCode`, the code the backup is filed under and is
+    /// restored as (#912 n1a, Russell's round 8 Q11 of 2026-12-12): read
+    /// from the folder's name and its `course_config.json`'s `course_code`.
+    static func backupHoldsADifferentCourse(_ payload: URL, expectedCode: String) -> Bool {
+        var settingsCode: String?
+        let settingsURL: URL = payload.appendingPathComponent("course_config.json")
+        if let data = try? Data(contentsOf: settingsURL),
+           let settings = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let code = settings["course_code"] as? String {
+            settingsCode = code
+        }
+        return holdsADifferentCourse(
+            folderName: payload.lastPathComponent, settingsCode: settingsCode, expectedCode: expectedCode
+        )
+    }
+
+    /// The rule behind `backupHoldsADifferentCourse`, the contract's
+    /// `backups.restoreWholeCourse.differentCourseCases`. A folder named
+    /// `expectedCode` is the course, as it always was. Otherwise (the
+    /// single-folder fallback) the settings' code decides: a different
+    /// course when it is not empty, is not `expectedCode`, and
+    /// `expectedCode` is not that code with a dash and a year after it (a
+    /// reference course's folder, ICS3U-2025, whose settings keep the code a
+    /// teacher reads). A backup made before a Rename Course is filed under
+    /// its old code and restored as that code, so it is never refused.
+    /// Settings with no code cannot say which course they are, and restore
+    /// as before.
+    static func holdsADifferentCourse(folderName: String, settingsCode: String?, expectedCode: String) -> Bool {
+        if folderName == expectedCode {
+            return false
+        }
+        guard let settingsCode else {
+            return false
+        }
+        let code: String = settingsCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        if code.isEmpty {
+            return false
+        }
+        if code == expectedCode {
+            return false
+        }
+        if expectedCode.hasPrefix(code + "-") {
+            return false
+        }
+        return true
     }
 
     /// An unpacker's message on one line, for the trail.

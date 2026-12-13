@@ -88,6 +88,27 @@ final class RestoreRefusesADifferentCourseTests: XCTestCase {
         XCTAssertFalse(RestoreRefusesADifferentCourseTests.somethingIsStaged(fixture), "nothing staged is left")
     }
 
+    // MARK: - Functions: the contract's rule
+
+    /// Every `differentCourseCases` row through the one rule, by name.
+    func testEveryDifferentCourseCase() throws {
+        let block: [String: Any] = try RestoreWholeCourseContractTests.block()
+        let cases: [[String: Any]] = try XCTUnwrap(block["differentCourseCases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 7, "differentCourseCases has shrunk")
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let expectedCode: String = try XCTUnwrap(testCase["expectedCode"] as? String)
+            let folderName: String = try XCTUnwrap(testCase["folderName"] as? String)
+            let settingsCode: String? = testCase["settingsCode"] as? String
+            let refused: Bool = try XCTUnwrap(testCase["refused"] as? Bool)
+            XCTAssertEqual(
+                RestoreSwap.holdsADifferentCourse(folderName: folderName, settingsCode: settingsCode, expectedCode: expectedCode),
+                refused,
+                name
+            )
+        }
+    }
+
     // MARK: - Functions: still restores (guards)
 
     /// A backup of ICS3U itself restores, as it always has.

@@ -1,0 +1,32 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/RestoreSwap.swift",
+    "find": "        if expectedCode.hasPrefix(code + \"-\") {\n            return false\n        }\n        return true\n",
+    "replace": "        if expectedCode.hasPrefix(code + \"-\") {\n            return false\n        }\n        return false\n",
+    "classes": [
+      "RestoreRefusesADifferentCourseTests"
+    ],
+    "mustFail": "testRestoringICS3UFromABackupOfHIST2OIsRefused"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+    "find": "            // Restore Section N from the menu: the same refusal (#912 n1a).\n            throw Problem.backupHoldsNoCopy(item.courseCode)\n",
+    "replace": "            // Restore Section N from the menu: the same refusal (#912 n1a).\n            _ = Problem.backupHoldsNoCopy(item.courseCode)\n",
+    "classes": [
+      "RestoreRefusesADifferentCourseTests"
+    ],
+    "mustFail": "testRestoringSectionOneOfICS3UFromABackupOfHIST2OIsRefused"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/RestoreSwap.swift",
+    "find": "            if backupHoldsADifferentCourse(payload, expectedCode: courseCode) {\n",
+    "replace": "            if backupHoldsADifferentCourse(payload, expectedCode: courseCode) || !itemExists(at: courseURL) {\n",
+    "classes": [
+      "RestoreRefusesADifferentCourseTests"
+    ],
+    "mustFail": "testABackupMadeBeforeARenameCourseStillRestores"
+  }
+]
