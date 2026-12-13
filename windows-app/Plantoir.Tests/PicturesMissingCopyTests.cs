@@ -71,7 +71,7 @@ public sealed class PicturesMissingCopyTests
     {
         string source = DialogSource;
         Assert.Contains("SecondaryButtonText = RestoreWholeCourseWording.CopyListButton", source);
-        Assert.Contains("CloseButtonText = AssistWording.MenuDoneButton", source);
+        Assert.Contains("CloseButtonText = \"OK\"", source);
         Assert.Contains("DefaultButton = ContentDialogButton.Close", source);
         Assert.Contains("args.Cancel = true;", source);
         Assert.Contains("ClipboardCopy.CopyAsync(", source);

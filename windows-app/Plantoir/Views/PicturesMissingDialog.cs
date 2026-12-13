@@ -101,7 +101,7 @@ internal static class PicturesMissingDialog
             Content = panel,
             // Copy List is the left button of the row, OK the right one and the default (Enter); Escape is OK.
             SecondaryButtonText = RestoreWholeCourseWording.CopyListButton,
-            CloseButtonText = AssistWording.MenuDoneButton,
+            CloseButtonText = "OK",
             DefaultButton = ContentDialogButton.Close,
         };
         dialog.SecondaryButtonClick += async (sender, args) =>

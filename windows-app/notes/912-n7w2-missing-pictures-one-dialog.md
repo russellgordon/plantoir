@@ -9,7 +9,7 @@ Russell, 2026-12-13, round 11 M4: "Just make this one dialog, custom if necessar
 ## What changed
 
 - `Plantoir.Core/Models/ClipboardCopy.cs` (new; the seam from the stopped 7w): `IClipboardWriter` and `ClipboardCopy.CopyAsync`, which tries 5 times 100 ms apart (round 7 Q7's "retry for a moment", which M4 did not undo) and returns false, never throws.
-- The dialog copies through it, greys Copy List while it tries (so a second press cannot start a second round) and gives the keyboard focus back to Copy List if it had it. Nothing is shown when the copy fails. OK's title is `AssistWording.MenuDoneButton` ("OK"), the Mac's own `menuDoneButton`.
+- The dialog copies through it, greys Copy List while it tries (so a second press cannot start a second round) and gives the keyboard focus back to Copy List if it had it. Nothing is shown when the copy fails. OK keeps its title, "OK", the Mac's `menuDoneButton` (pinned by `PicturesMissingReportTests.OkIsTheDialogsDefaultButton`).
 - No trail line: the Mac's `PicturesMissingSheet.copy` writes none.
 - Dropped from 7w: the TeachingTip, its focus and Escape handling, and its words (`copyListFailedTitleOnWindows`, `copyListFailedOnWindows`, never on `dev`). No contract change.
 
