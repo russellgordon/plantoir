@@ -217,9 +217,9 @@ internal static class PreviewReportStep
             string fullPath = Path.Combine(course.DirectoryPath, page.Path.Replace('/', Path.DirectorySeparatorChar));
             byte[]? read = ReadOnce(fullPath);
             if (read is null || !string.Equals(Sha256Hex(read), page.ReadSha, StringComparison.Ordinal)) return PreviewReportLanding.Nothing;
-            byte[]? planned = page.SplicedInto(read);
-            if (planned is null) return PreviewReportLanding.Nothing;
-            pageReads.Add((fullPath, read, planned));
+            byte[]? spliced = page.SplicedInto(read);
+            if (spliced is null) return PreviewReportLanding.Nothing;
+            pageReads.Add((fullPath, read, spliced));
         }
         byte[]? settingsRead = null;
         if (report.Members.Count > 0)
