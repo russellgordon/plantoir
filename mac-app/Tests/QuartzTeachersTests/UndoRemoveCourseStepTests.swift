@@ -396,6 +396,10 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
         let inTheTrash: URL = trash.appendingPathComponent(archive.lastPathComponent)
         try FileManager.default.moveItem(at: archive, to: inTheTrash)
+        // The menu's check greys it for the zip being gone, never only
+        // because the unzip then fails.
+        let workingRoot: URL = root
+        XCTAssertEqual(UndoHeldByZip.answer(in: journal(), direction: .backward, resolveRoot: { _ in workingRoot }), .zipGone)
         XCTAssertEqual(undo(), .notAvailable)
         XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.path), "nothing written")
         try FileManager.default.moveItem(at: inTheTrash, to: archive)
@@ -629,6 +633,17 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertEqual(result.problem, ScheduledDeployCleanup.couldNotTurnItOff(courseCode: "ICS3U", sections: [1]))
         XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent(".git/HEAD").path), "nothing removed")
         XCTAssertEqual(everythingInTheHeldPlace(), [], "nothing held for a refused removal")
+
+        // Refused before the step reaches the list (the list cannot be
+        // written): no step, so no prune lets go of the held zip; the
+        // removal itself must.
+        try? FileManager.default.removeItem(at: listFolder)
+        try Data("not a folder\n".utf8).write(to: listFolder)
+        let refusedBeforeTheList: ScheduledDeployCleanup.RemovalResult = await removeCourse(course)
+        try FileManager.default.removeItem(at: listFolder)
+        XCTAssertFalse(refusedBeforeTheList.didRemove)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent(".git/HEAD").path), "nothing removed")
+        XCTAssertEqual(everythingInTheHeldPlace(), [], "nothing held for a removal refused before the list")
     }
 
     /// (16) Killed just after the step began: recovery at the next launch
