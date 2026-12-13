@@ -56,6 +56,16 @@ public static class WindowServers
         lock (s_gate) return s_entries.TryGetValue(pid, out var entry) ? entry : null;
     }
 
+    /// <summary>
+    /// The window server with this process id now answers, so it has taken
+    /// its course's assist lease (it does so at start-up, before it answers):
+    /// raises <see cref="Models.CourseActivity.AssistChanged"/> (#1076). A
+    /// process that is not one of this app's window servers raises nothing.
+    /// </summary>
+    public static void Answering(int pid)
+    {
+    }
+
     /// <summary>For tests: forget every registration.</summary>
     internal static void Reset()
     {

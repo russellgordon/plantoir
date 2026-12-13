@@ -41,6 +41,24 @@ public static class CourseActivity
     /// </summary>
     public static event Action? PublishChanged;
 
+    /// <summary>
+    /// Raised, outside every gate, when a preview of a course in this app
+    /// takes its lease and when it lets go (<see cref="PreviewLeases"/>,
+    /// #1076): an open right-click menu greys or ungreys what a preview holds
+    /// the moment it starts or ends. Never raised for a second release.
+    /// Static: a subscriber lets go on close.
+    /// </summary>
+    public static event Action? PreviewChanged;
+
+    /// <summary>
+    /// Raised when this app's assistant window starts holding its course
+    /// (its server has taken its lease and answers) and when it stops (the
+    /// server has exited) (<see cref="Assist.WindowServers"/>, #1076).
+    /// Another program's assistant is read from disk and raises nothing.
+    /// Static: a subscriber lets go on close.
+    /// </summary>
+    public static event Action? AssistChanged;
+
     private sealed class PublishToken(PublishRecord record) : IDisposable
     {
         private PublishRecord? _record = record;

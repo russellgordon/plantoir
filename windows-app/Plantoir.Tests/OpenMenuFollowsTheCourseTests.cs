@@ -96,6 +96,83 @@ public sealed class OpenMenuFollowsTheCourseTests : IDisposable
         }
     }
 
+    /// <summary>#1076: a preview lease taken, then let go, raises the preview event once each, outside the gate; a second release raises nothing.</summary>
+    [Fact]
+    public void StartingOrEndingAPreviewIsAnEvent()
+    {
+        int raised = 0;
+        bool readWhileRaised = false;
+        void Counted()
+        {
+            raised += 1;
+            readWhileRaised = CourseActivity.IsPreviewing(_folder, "ICS3U") || readWhileRaised;
+        }
+        CourseActivity.PreviewChanged += Counted;
+        try
+        {
+            PreviewLeases.Lease lease = PreviewLeases.Take(_folder, "ICS3U", 1);
+            Assert.Equal(1, raised);
+            Assert.True(readWhileRaised, "the subscriber did not see the preview it was told about");
+
+            PreviewLeases.Release(lease);
+            Assert.Equal(2, raised);
+            Assert.False(CourseActivity.IsPreviewing(_folder, "ICS3U"));
+
+            PreviewLeases.Release(lease);
+            Assert.Equal(2, raised);
+        }
+        finally
+        {
+            CourseActivity.PreviewChanged -= Counted;
+        }
+    }
+
+    /// <summary>#1076: this app's assistant window server holding the course once it answers, then letting go once it has exited, raises the assistant event once each.</summary>
+    [Fact]
+    public void TheAssistantStartingOrStoppingHoldingTheCourseIsAnEvent()
+    {
+        int raised = 0;
+        void Counted() => raised += 1;
+        CourseActivity.AssistChanged += Counted;
+        try
+        {
+            IDisposable registration = Plantoir.Core.Assist.WindowServers.Register(424242, "ICS3U", 1);
+            Plantoir.Core.Assist.WindowServers.Answering(424242);
+            Assert.Equal(1, raised);
+
+            registration.Dispose();
+            Assert.Equal(2, raised);
+
+            registration.Dispose();
+            Plantoir.Core.Assist.WindowServers.Answering(424242);
+            Assert.Equal(2, raised);
+        }
+        finally
+        {
+            CourseActivity.AssistChanged -= Counted;
+            Plantoir.Core.Assist.WindowServers.Reset();
+        }
+    }
+
+    /// <summary>#1076: the helper listens to a preview and to this app's assistant as well, from Opened until Closed; the assistant window's server says when it answers.</summary>
+    [Fact]
+    public void TheHelperAlsoListensToAPreviewAndTheAssistant()
+    {
+        string menus = Source("Plantoir", "Views", "SidebarPane.Menus.cs");
+        string helper = Method(menus, "private void ReadsAgainWhileOpen(MenuFlyout menu, Action readState)", "private ");
+        string whenOpened = BodyAt(helper, helper.IndexOf("menu.Opened +=", StringComparison.Ordinal));
+        Assert.Contains("CourseActivity.PreviewChanged += Changed;", whenOpened);
+        Assert.Contains("CourseActivity.AssistChanged += Changed;", whenOpened);
+
+        int stop = helper.IndexOf("void StopListening()", StringComparison.Ordinal);
+        string stopListening = helper.Substring(stop, helper.IndexOf('}', stop) - stop);
+        Assert.Contains("CourseActivity.PreviewChanged -= Changed;", stopListening);
+        Assert.Contains("CourseActivity.AssistChanged -= Changed;", stopListening);
+
+        string client = Source("Plantoir", "Services", "McpClient.cs");
+        Assert.Contains("await client.Notify(\"notifications/initialized\"); Plantoir.Core.Assist.WindowServers.Answering(server.Id); return client;", client);
+    }
+
     /// <summary>The handler's body after <c>=&gt;</c> at <paramref name="start"/>: a braced block, or one statement up to its <c>;</c>.</summary>
     private static string BodyAt(string text, int start)
     {
