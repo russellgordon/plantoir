@@ -136,7 +136,7 @@ final class UndoWriterScanTests: XCTestCase {
     static let allowed: [String: (calls: Int, reason: String)] = [
         "App/ProblemReportCommands.swift": (5, "notAStep: a problem report, built and saved outside every course"),
         "App/QuartzTeachersApp.swift": (2, "notAStep: the app's own state folder for `--state-dir`, and a debug build's test seam writing what Show in Finder was asked to show into a file the test names, only with --state-dir (#899 U3c, Russell's second ruling of 2026-11-20, night)"),
-        "Models/AgentGuidance.swift": (2, "waitsFor: U4"),
+        "Models/AgentGuidance.swift": (2, "notAStep: guidance for an outside assistant, written outside every course, as ClaudeCodeLauncher's and AssistantSetUpCentre's entries say (Russell, 2026-12-12 morning, Q-G: not an Undo step; #899 U4d-11)"),
         "Models/Assist/AppRulesContract.swift": (1, "notAStep: writes the contract files for `--write-contracts`, a developer's command"),
         "Models/Assist/AssistChangeHistory.swift": (2, "waitsFor: U7 (today's undo itself; kept as an adapter when the switch flips)"),
         "Models/Assist/AssistContract.swift": (2, "notAStep: writes the contract files for `--write-contracts`, a developer's command"),
@@ -149,9 +149,9 @@ final class UndoWriterScanTests: XCTestCase {
         "Models/BuildOutputLocation.swift": (26, "notAStep: the built websites' folder and its move out of the working folder, and the sweep's removal of a preview report file no run names (#899 U4d-Q), in the builds folder outside every working folder"),
         "Models/BuilderWarmUp.swift": (10, "notAStep: the builder cache of #836 (class D), and the shell and launchers it warms the builder with"),
         "Models/CourseArchiver.swift": (6, "waitsFor: U5"),
-        "Models/CourseConfiguration.swift": (2, "waitsFor: U4c (`write(to:)`: Add Section), U4d (`write(to:)`: Keep a Copy) and U5 (`write(to:)`: archive and restore); Course Settings' Save and Set School Year plan into a step since U4a (`planWrite(to:into:)`, `writeAsOneStep`), Rename folder since U4b, the unit-word rename since U4d-3 and Rename Course since U4d-6 (`planRecordOnDisk`); `recordOnDisk` has no caller since U4d-3"),
+        "Models/CourseConfiguration.swift": (2, "waitsFor: U5 (`write(to:)`: archive and restore, CourseArchiver and CourseRestorer); `write(to:)` is otherwise called only on a staged folder before its landing step (Keep a Copy for Reference since U4c-10, the wizard's and Import for Reference's settings since U4c-9 and U4c-11), and Add Section is a step since U4d-2 (#899 U4d-11); Course Settings' Save and Set School Year plan into a step since U4a (`planWrite(to:into:)`, `writeAsOneStep`), Rename folder since U4b, the unit-word rename since U4d-3 and Rename Course since U4d-6 (`planRecordOnDisk`); `recordOnDisk` has no caller since U4d-3"),
         "Models/CourseRestorer.swift": (25, "waitsFor: U5 (since #909 its whole-course restores go through WholeCourseRestore and RestoreSwap; what is left is the one-section restores and their swap, with the section's keys rewritten on shared pages outside the section and the section's website marker kept when its built site is thrown away; Restore from Archive of a section, which unpacks it into the course and rewrites course_config.json; removing the archived zip after any restore from Archived; keeping the files a restore set aside; and removing a restore's staging folder)"),
-        "Models/DeployCommand.swift": (3, "waitsFor: U4 (releaseSite's plain moves serve only Keep a Copy for Reference, on the copy it makes, U4's step; the rollover PLANS its markers into its one step, planSiteRelease, U3b; the deploy.sh it names is not counted, rulings 17 and 18)"),
+        "Models/DeployCommand.swift": (3, "notAStep: releaseSite's two plain moves run only inside makeIntoAReferenceCourse, on the staged copy Keep a Copy for Reference, the wizard and Import for Reference make before their landing step (U4c-10, U4c-9, U4c-11), which is not a step; the rollover PLANS its markers into its one step, planSiteRelease, U3b; the deploy.sh it names (scriptName): For #1071 (a deploy is an Undo item, ruling 3 of 2026-12-11; #899 U4d-11)"),
         "Models/DeployTokens/DeployTokenPanel.swift": (1, "notAStep: runs deploy.sh --token through /bin/bash in its mode with no course and no section (#696): the teacher's deploy tokens, which are credentials and not on the list (ruling 8), in the launcher's token store outside every course"),
         "Models/FolderContainers.swift": (2, "notAStep: the website builder's containers, through a shell, outside every course"),
         "Models/LegacyNetlifyRecord.swift": (14, "notAStep: moveTheLegacyMarkerIn brings the legacy Netlify record out of the built output (outside the working folder, where no step can name a place) into .netlify_sites before the rollover's step, as deploy.py's own migration does (load_netlify_marker), moving a current record no deploy can read out of its way first, or brings it in as a leftover no deploy reads, which the step then sets aside; LegacyMarkerBroughtIn.putBack moves it back for a step then refused, and removes the .netlify_sites folder it made when it is empty again (rmdir, counted: Russell's rulings of 2026-11-20; the review of U3b's fixes, round three). Never a step, by ruling"),
@@ -165,12 +165,12 @@ final class UndoWriterScanTests: XCTestCase {
         "Models/ReferenceCopier.swift": (2, "notAStep: makeIntoAReferenceCourse writes the copy's settings, and copyContents removes the copied leases, inside the hidden staged folder Keep a Copy claimed (or the one the wizard or an import claimed), which is not a step (staging is not a step, U4 plan U4e); since #899 U4c-10 Keep a Copy lands the finished copy and its shelf arrival through the door as ONE step (ReferenceShelfStore.landAsOneStep), and Keep a Copy in place of a reference course lands through ReferenceReplacer, whose own entry waits for U4c row 12"),
         "Models/ReferenceCreation.swift": (1, "notAStep: prepare writes the reference course's settings into the hidden staged folder it claimed, which is not a step (staging is not a step, U4 plan U4e); since #899 U4c-9 finish lands the finished course and its shelf arrival through the door as ONE step (ReferenceShelfStore.landAsOneStep), and finishByReplacing lands through ReferenceReplacer, whose own entry waits for U4c row 12"),
         "Models/ReferenceImporter.swift": (3, "notAStep: importOneCourse removes the copied leases, and finishPlacedImport makes an empty Media and writes the settings, inside the hidden staged folder the import claimed, which is not a step (staging is not a step, U4 plan U4e); since #899 U4c-11 land lands each finished course and its shelf arrival through the door as ONE step (ReferenceShelfStore.landAsOneStep), and an import in place of a reference course lands through ReferenceReplacer, whose own entry waits for U4c row 12"),
-        "Models/ReferenceLock.swift": (1, "waitsFor: U4 (a reference course's locks, lifted and put back inside the step that changes it, plan 2.6)"),
-        "Models/ReferenceReadingView.swift": (2, "waitsFor: U4"),
+        "Models/ReferenceLock.swift": (1, "notAStep: the lock flag only, never a file's contents: set on a staged reference copy before its landing step (makeIntoAReferenceCourse), cleared on a staging folder (ReferenceStaging, ReferenceImporter) and inside the door (UndoCheck), and put back on a kept reference course as an assertion that it is what it says (ReferenceCourseUpkeep, the folder's reading, a selected course), which changes nothing a teacher made; the unlock around a restore and a removal is CourseRestorer's and ScheduledDeployCleanup's (U5) (#899 U4d-11)"),
+        "Models/ReferenceReadingView.swift": (2, "notAStep: Obsidian's reading view set in the staged reference copy before its landing step, its only caller makeIntoAReferenceCourse (U4c-9, U4c-10, U4c-11; #899 U4d-11)"),
         "Models/ReferenceReplacer.swift": (3, "waitsFor: U5"),
         "Models/ReferenceShelfStore.swift": (3, "waitsFor: U5 (`recordArrival`, written through `change` with no maker: a restored course's arrival, CourseRestorer, and `forgetRemoved`, a removed course's; the wizard's reference course plans its arrival into its landing step since U4c-9, Keep a Copy since U4c-10 and Import for Reference since U4c-11, `landAsOneStep`); New Group, Rename Group, Move to Group and Remove Group plan into ONE step with no course since U4c-3 (`change(inCoursesDirectory:madeBy:)`), and Start the Groups Again's move aside is one too (`startAgain`); what is left is change's plain write for those two doors, the .internal folder it makes, and startAgain's plain move of a file it cannot read to name in a step"),
         "Models/ReferenceStaging.swift": (6, "notAStep: the claim of a hidden staged folder (made empty, its lease written and removed), its removal, and the sweep of a dead claim's leftovers: staging is not a step (U4 plan U4e, #899 U4c-11); the finished course lands through the door in its door's own step"),
-        "Models/ReferenceTreeCopier.swift": (5, "waitsFor: U4"),
+        "Models/ReferenceTreeCopier.swift": (5, "notAStep: fills only a staging folder a reference course is made in before its landing step (Keep a Copy for Reference, ReferenceCopier.copyContents; Import for Reference, ReferenceImporter), U4c-10 and U4c-11 (#899 U4d-11)"),
         "Models/ReferenceZipSource.swift": (6, "notAStep: a zip opened into a folder of the temporary folder (outside every working folder), its permissions made readable and the folder removed: unpacking is not a step (U4 plan U4e, #899 U4c-11); each course in it lands through Import for Reference's own step"),
         "Models/RestoreSettle.swift": (13, "waitsFor: U5 (#909: the settle at a folder's reading of a whole-course restore that did not finish, its claim, its way back and what it keeps; U5's recovery calls it per course first)"),
         "Models/RestoreSwap.swift": (23, "waitsFor: U5 (#909: the staged whole-course restore, its record, swap, way back and tidying, and what it keeps rather than removes; U5's undo of a restore is a staged restore of the archive through it)"),
@@ -204,8 +204,8 @@ final class UndoWriterScanTests: XCTestCase {
         "Models/WholeCourseRestore.swift": (1, "waitsFor: U5 (#909: `unzip -Zt` reads a zip's directory and writes nothing; the restore it starts is RestoreSwap's)"),
         "Models/WorkLeaseFiles.swift": (3, "notAStep: work leases"),
         "Models/WorkLeaseRegistry.swift": (3, "notAStep: work leases"),
-        "Models/WorkspaceModel.swift": (25, "waitsFor: U4 and U5 (Add Section, New Course, restore, remove, archive, delete, and the launchers it copies into a working folder)"),
-        "Scripting/MultiDestinationDeployRunner.swift": (1, "waitsFor: U4 (the build before a deploy is preview.sh, whose preflight rewrites course_config.json; the deploy itself is not counted, rulings 17 and 18)"),
+        "Models/WorkspaceModel.swift": (25, "waitsFor: U5 (delete: U5b, deleteBackups' removal, and U5c, deleteArchive's; restore, remove and archive are U5's too, written by CourseRestorer and CourseArchiver under their own entries). Add Section is a step since U4d-2 and New Course since U4c-7, with no write left here (#899 U4d-11). The rest is not a step: the toolchain mirror into .toolchain (syncFile, copyModificationDate, removeStrayFile) and the launchers copied into the working folder's root (refreshLaunchersReporting, setUpFolderOnDisk), outside every course; the launcher names in quotes elsewhere (refreshLaunchersIfNeeded, shouldMirrorToolchain, noteProgress, reloadCourses) only name them; renameFromTheField's rename( is Rename Course, a step since U4d-6"),
+        "Scripting/MultiDestinationDeployRunner.swift": (1, "waitsFor: #1071 (For #1071: the build before a deploy is preview.sh with --for-deploy and never --report-preflight-changes, so its preflight still writes course_config.json and the folder notes itself, as documentation 09's U4d-5 says; a deploy is an Undo item, ruling 3 of 2026-12-11, its design goes to Russell first; #899 U4d-11)"),
         "Scripting/NewCourseCreator.swift": (4, "notAStep: New Course, Install Example Course and a reference course made in the wizard write only into the hidden staged folder they claimed, its course_config.json and the setup.sh run into it, which is not a step (staging is not a step, U4 plan U4e); the finished course lands through the door as one createTree since #899 U4c-7 (land), and a reference course with its shelf arrival as one step since U4c-9 (ReferenceCreation.finish, ReferenceShelfStore.landAsOneStep)"),
         "Scripting/PlanShareRunner.swift": (1, "notAStep: sharing unit plans through deploy.sh (ruling 18)"),
         "Scripting/PreviewStopper.swift": (4, "notAStep: stops a preview through preview.sh, which writes no course file when it stops"),
@@ -334,6 +334,21 @@ final class UndoWriterScanTests: XCTestCase {
                 XCTAssertTrue(path.hasPrefix("Models/Undo/"), "\(path) calls itself the door")
             }
         }
+    }
+
+    /// U4 is finished (#899 U4d-11): no entry may still say it waits for U4
+    /// or one of its parts (U4b2, U4c, U4d). Each writer U4 finished is named
+    /// as the step it is part of, as `notAStep` with its reason, or as "For
+    /// #1071" (a deploy's writes).
+    func testNoWriterStillWaitsForU4() {
+        var stillWaiting: [String] = []
+        for (path, entry) in UndoWriterScanTests.allowed {
+            if entry.reason.contains("waitsFor: U4") {
+                stillWaiting.append(path)
+            }
+        }
+        stillWaiting.sort()
+        XCTAssertEqual(stillWaiting, [], "These entries still say they wait for U4, which is finished.")
     }
 
     /// U7 flips the switch only once no writer waits for a piece.

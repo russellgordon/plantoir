@@ -1,0 +1,4 @@
+[
+  {"row": 1, "file": "mac-app/Tests/QuartzTeachersTests/UndoWriterScanTests.swift", "find": "\"Models/AgentGuidance.swift\": (2, \"notAStep: guidance for an outside assistant", "replace": "\"Models/AgentGuidance.swift\": (2, \"waitsFor: U4 guidance for an outside assistant", "classes": ["UndoWriterScanTests"], "mustFail": "testNoWriterStillWaitsForU4"},
+  {"row": 2, "file": "mac-app/Tests/QuartzTeachersTests/UndoWriterScanTests.swift", "find": "\"Models/WorkspaceModel.swift\": (25,", "replace": "\"Models/WorkspaceModel.swift\": (26,", "classes": ["UndoWriterScanTests"], "mustFail": "testEveryWriterIsTheDoorOrNamedWithAReason"}
+]
