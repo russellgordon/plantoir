@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Plantoir.Core.Scripting;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
 
@@ -198,7 +199,14 @@ public static class UnitWordRenamer
     /// that finished AND for one that stopped part way or whose settings could
     /// not be written — the two states somebody will be asked to explain. A
     /// refusal before anything was touched records nothing.</remarks>
-    public static UnitWordRenameOutcome Rename(UnitWordRenamePlan plan, Course course, string coursesDirectory)
+    public static UnitWordRenameOutcome Rename(UnitWordRenamePlan plan, Course course, string coursesDirectory) =>
+        Rename(plan, course, coursesDirectory, null, null);
+
+    /// <summary>A test's seam: once every page is read and the step planned, before it is made.</summary>
+    internal static Action? AfterThePlanIsRead;
+
+    internal static UnitWordRenameOutcome Rename(UnitWordRenamePlan plan, Course course, string coursesDirectory,
+                                                 UndoForThisProcess? undo, UndoDoor? door)
     {
         var texts = ReadEveryPage(plan);
         if (plan.Problems.Count > 0) throw new UnitWordRenameProblem(plan.Problems[0], 0, 0, false);
