@@ -631,6 +631,29 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertEqual(everythingInTheHeldPlace(), [], "nothing held for a refused removal")
     }
 
+    /// (16) Killed just after the step began: recovery at the next launch
+    /// rolls it back, the course is all there, and once the list is pruned
+    /// (in the same hold, as every prune follows recovery) the held place
+    /// holds nothing for the step.
+    func testARolledBackRemovalLeavesNothingHeld() async throws {
+        let course: Course = try makeCourse()
+        try giveTheCourseWhatArchivesLeaveOut()
+        let before: [String: Data] = snapshotOfTheCourse()
+        UndoKillPoints.hook = { point in point == .afterBegin }
+        let result: ScheduledDeployCleanup.RemovalResult = await removeCourse(course)
+        UndoKillPoints.hook = nil
+        XCTAssertFalse(result.didRemove)
+        let workingRoot: URL = root
+        let recoveryPlaces: UndoAppPlaces = places()
+        try UndoJournal(folderURL: listFolder, processIsAlive: { _ in false }).withLock { writer in
+            _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in workingRoot }, places: recoveryPlaces)
+            UndoPruning.prune(writer, mode: .live, resolveRoot: { _ in workingRoot })
+        }
+        XCTAssertEqual(try steps().first?.phase, .failed, "rolled back")
+        XCTAssertEqual(snapshotOfTheCourse(), before, "all back")
+        XCTAssertEqual(everythingInTheHeldPlace(), [], "nothing held for a rolled-back removal")
+    }
+
     /// (15) The held zip is a copy of the course for as long as it runs,
     /// as the archive is, so Quit waits for it: while anything is in the
     /// held place being written, the course has a copy under way.

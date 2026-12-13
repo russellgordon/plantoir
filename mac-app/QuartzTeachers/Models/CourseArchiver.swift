@@ -246,12 +246,10 @@ enum CourseArchiver {
         let handed: StepHandedOver = StepHandedOver(step: step)
         // The folder's listing, read and hashed off the main actor, with
         // what the archive leaves out held for the step (Round 14).
-        let workingFolderURL: URL = coursesDirectoryURL.deletingLastPathComponent()
-        let leftOutZip: URL? = try await Task.detached(priority: .userInitiated) {
-            return try CourseArchiver.takeOut(
-                courseURL, heldBy: archiveURL, rule: .courseFolder, workingFolderURL: workingFolderURL, into: handed.step
-            )
-        }.value
+        let leftOutZip: URL? = try await holdingWhatTheArchiveLeavesOut(
+            of: courseURL, heldBy: archiveURL, rule: .courseFolder, course: course,
+            coursesDirectoryURL: coursesDirectoryURL, into: handed
+        )
         for deploy in deploysToTurnOff {
             step.setExternal(deploy.target, from: deploy.value, to: nil)
         }
@@ -321,14 +319,12 @@ enum CourseArchiver {
         let handed: StepHandedOver = StepHandedOver(step: step)
         // A section whose folder is already gone has only its settings to
         // change. What the archive leaves out is held for the step (Round 14).
-        let workingFolderURL: URL = coursesDirectoryURL.deletingLastPathComponent()
         var leftOutZip: URL?
         if FileManager.default.fileExists(atPath: sectionURL.path) {
-            leftOutZip = try await Task.detached(priority: .userInitiated) {
-                return try CourseArchiver.takeOut(
-                    sectionURL, heldBy: archiveURL, rule: .everyItem, workingFolderURL: workingFolderURL, into: handed.step
-                )
-            }.value
+            leftOutZip = try await holdingWhatTheArchiveLeavesOut(
+                of: sectionURL, heldBy: archiveURL, rule: .everyItem, course: course,
+                coursesDirectoryURL: coursesDirectoryURL, into: handed
+            )
         }
         do {
             var remainingSections: [Int] = []
@@ -478,18 +474,18 @@ enum CourseArchiver {
         let input: Pipe = Pipe()
         zipper.standardInput = input
         zipper.standardOutput = FileHandle.nullDevice
-        zipper.standardError = FileHandle.nullDevice
+        let errors: Pipe = Pipe()
+        zipper.standardError = errors
         try zipper.run()
         input.fileHandleForWriting.write(Data(names.utf8))
         try input.fileHandleForWriting.close()
         zipper.waitUntilExit()
         if zipper.terminationStatus != 0 {
             try? FileManager.default.removeItem(at: zipURL)
-            throw NSError(
-                domain: "CourseArchiver",
-                code: Int(zipper.terminationStatus),
-                userInfo: [NSLocalizedDescriptionKey: "Could not hold what the archive leaves out."]
-            )
+            // The removal fails as it does when the archive itself cannot
+            // be written, in those same words: nothing new is said (Round 14).
+            let data: Data = errors.fileHandleForReading.readDataToEndOfFile()
+            throw couldNotWriteTheArchive(status: zipper.terminationStatus, zipSaid: data)
         }
         return zipURL
     }
@@ -517,6 +513,29 @@ enum CourseArchiver {
             throw error
         }
         return heldZip
+    }
+
+    /// `takeOut` off the main actor, its held zip recorded as a copy of the
+    /// course for exactly as long as it runs, as the archive's zip is, so
+    /// Quit waits for it (#351). Ended before the step is made.
+    private static func holdingWhatTheArchiveLeavesOut(
+        of folderURL: URL,
+        heldBy archiveURL: URL,
+        rule: UndoTreeListing.Rule,
+        course: Course,
+        coursesDirectoryURL: URL,
+        into handed: StepHandedOver
+    ) async throws -> URL? {
+        let workingFolderURL: URL = coursesDirectoryURL.deletingLastPathComponent()
+        CourseActivity.beginCopy(folderPath: workingFolderURL.path, courseCode: course.code, displayCode: course.displayCode)
+        defer {
+            CourseActivity.endCopy(folderPath: workingFolderURL.path, courseCode: course.code)
+        }
+        return try await Task.detached(priority: .userInitiated) {
+            return try CourseArchiver.takeOut(
+                folderURL, heldBy: archiveURL, rule: rule, workingFolderURL: workingFolderURL, into: handed.step
+            )
+        }.value
     }
 
     /// Deletes a held zip whose step was not made (refused, or the list not
@@ -857,14 +876,20 @@ enum CourseArchiver {
         zipper.waitUntilExit()
         if zipper.terminationStatus != 0 {
             let data: Data = errors.fileHandleForReading.readDataToEndOfFile()
-            let reason: String = String(data: data, encoding: .utf8) ?? "unknown error"
-            throw NSError(
-                domain: "CourseArchiver",
-                code: Int(zipper.terminationStatus),
-                userInfo: [NSLocalizedDescriptionKey: "Could not write the archive: \(reason.trimmingCharacters(in: .whitespacesAndNewlines))"]
-            )
+            throw couldNotWriteTheArchive(status: zipper.terminationStatus, zipSaid: data)
         }
         return archiveURL
+    }
+
+    /// A zip of a removal that did not finish: the archive's, or the held
+    /// zip of what it leaves out (#899 u7-3), said in the one sentence.
+    nonisolated static func couldNotWriteTheArchive(status: Int32, zipSaid data: Data) -> NSError {
+        let reason: String = String(data: data, encoding: .utf8) ?? "unknown error"
+        return NSError(
+            domain: "CourseArchiver",
+            code: Int(status),
+            userInfo: [NSLocalizedDescriptionKey: "Could not write the archive: \(reason.trimmingCharacters(in: .whitespacesAndNewlines))"]
+        )
     }
 
     /// "ICS3U_2026-08-09_141530.zip", or with a suffix,

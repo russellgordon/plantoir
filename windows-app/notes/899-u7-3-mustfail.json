@@ -113,8 +113,8 @@
   "row": 11,
   "why": "Remove Section holds nothing the archive leaves out",
   "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
-  "find": "                return try CourseArchiver.takeOut(\n                    sectionURL, heldBy: archiveURL, rule: .everyItem, workingFolderURL: workingFolderURL, into: handed.step\n                )",
-  "replace": "                try handed.step.takeOutTree(at: sectionURL, heldBy: archiveURL, inZip: sectionURL.lastPathComponent)\n                return nil",
+  "find": "            leftOutZip = try await holdingWhatTheArchiveLeavesOut(\n                of: sectionURL, heldBy: archiveURL, rule: .everyItem, course: course,\n                coursesDirectoryURL: coursesDirectoryURL, into: handed\n            )",
+  "replace": "            try handed.step.takeOutTree(at: sectionURL, heldBy: archiveURL, inZip: sectionURL.lastPathComponent)\n            leftOutZip = nil",
   "classes": [
    "UndoRemoveCourseStepTests"
   ],
@@ -130,5 +130,49 @@
    "UndoRemoveCourseStepTests"
   ],
   "mustFail": "testUndoBringsBackTheAddOnsAndWhatArchivesLeaveOut"
+ },
+ {
+  "row": 13,
+  "why": "a held zip that fails says a new sentence instead of the archive's own (Round 14: nothing new is said)",
+  "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
+  "find": "            let data: Data = errors.fileHandleForReading.readDataToEndOfFile()\n            throw couldNotWriteTheArchive(status: zipper.terminationStatus, zipSaid: data)\n        }\n        return zipURL",
+  "replace": "            throw NSError(\n                domain: \"CourseArchiver\",\n                code: Int(zipper.terminationStatus),\n                userInfo: [NSLocalizedDescriptionKey: \"Could not hold what the archive leaves out.\"]\n            )\n        }\n        return zipURL",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": "testAHeldZipThatFailsFailsTheRemovalWithTheArchivesSentence"
+ },
+ {
+  "row": 14,
+  "why": "a refused Remove Course keeps its held zip in the hidden held place",
+  "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
+  "find": "            shelfLock.release()\n            CourseArchiver.letGoOfLeftOut(leftOutZip, after: error)\n            throw error",
+  "replace": "            shelfLock.release()\n            throw error",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": "testARefusedRemovalLeavesNothingHeld"
+ },
+ {
+  "row": 15,
+  "why": "a rolled-back (failed) removal keeps its held zip after the prune",
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "            guard let record = writer.fold.records[seq], !stillNeeds(record), record.isReadable else {",
+  "replace": "            guard let record = writer.fold.records[seq], !stillNeeds(record), record.isReadable, record.phase != .failed else {",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": "testARolledBackRemovalLeavesNothingHeld"
+ },
+ {
+  "row": 16,
+  "why": "the held zip not recorded as a copy, so Quit does not wait for it",
+  "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
+  "find": "        CourseActivity.beginCopy(folderPath: workingFolderURL.path, courseCode: course.code, displayCode: course.displayCode)\n",
+  "replace": "",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": "testTheHeldZipIsACopyQuitWaitsFor"
  }
 ]
