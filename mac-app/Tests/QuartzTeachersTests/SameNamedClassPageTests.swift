@@ -78,7 +78,7 @@ final class SameNamedClassPageTests: XCTestCase {
     /// The links checklist's Publish, with the ticked class sharing its file
     /// name with a Concepts page (contract case iv-b plus the twin). MUST FAIL
     /// with the checklist asking the planner by title.
-    func testTheLinksChecklistPublishesASameNamedTickedClass() throws {
+    func testTheLinksChecklistPublishesASameNamedTickedClass() async throws {
         let testCase: [String: Any] = try LinksChecklistTests.publishCase("iv-b.")
         let made: AssistFixture.Made = try AssistFixture.makeRunner()
         root = made.root
@@ -91,7 +91,7 @@ final class SameNamedClassPageTests: XCTestCase {
         let offer: LinksChecklistOffer = try LinksChecklistTests.offer(
             from: try XCTUnwrap(testCase["offer"] as? [[String: Any]])
         )
-        let result: LinksChecklistPublisher.Result = LinksChecklistPublisher.publish(
+        let result: LinksChecklistPublisher.Result = await LinksChecklistPublisher.publish(
             offer: offer, ticked: ["section1/All Classes/Unit 2, Day 5"], course: made.course,
             sectionNumber: 1, workspaceURL: made.root, shownComingWith: []
         )

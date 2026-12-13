@@ -174,6 +174,9 @@ internal static class NamedGapLedger
     /// <summary><c>shared-rules.json</c> → <c>startOfYear.wording</c>, by key: a sentence the Get Ready sheet does not say yet (#899's restore offer).</summary>
     internal const string StartOfYearSheetWording = "shared-rules.json → startOfYear.wording";
 
+    /// <summary><c>shared-rules.json</c> → <c>linksChecklist.wording</c>, by key: a sentence the links checklist does not say yet (<c>LinksChecklistWordingContractTests.EveryKeyIsAMemberWithTheContractsWords</c>).</summary>
+    internal const string LinksChecklistSheetWording = "shared-rules.json → linksChecklist.wording";
+
     /// <summary><c>shared-rules.json</c> → <c>subjectMenus.items</c>, by item name (both facts of <c>SubjectMenusContractTests</c>).</summary>
     internal const string SubjectMenuItems = "shared-rules.json → subjectMenus.items";
 
@@ -419,6 +422,22 @@ internal static class NamedGapLedger
     internal const string UndoListingCases = "shared-rules.json → undo.listingCases";
 
     /// <summary>
+    /// <c>shared-rules.json</c> → <c>undo.trashCases</c>, by case <c>name</c>:
+    /// the mac's U5a <c>trash</c> op (a file moved to the Trash, put back by
+    /// one rename). Windows' reader treats <c>trash</c> as a kind it does not
+    /// know until its copy (W9), so every row is held.
+    /// </summary>
+    internal const string UndoTrashCases = "shared-rules.json → undo.trashCases";
+
+    /// <summary>
+    /// <c>shared-rules.json</c> → <c>undo.storeHeldCases</c>, by case <c>name</c>:
+    /// the mac's U5d <c>storeHeld</c> op (a step holds pictures of the 785
+    /// store). Windows' reader treats <c>storeHeld</c> as a kind it does not
+    /// know until its copy (W9), so every row is held.
+    /// </summary>
+    internal const string UndoStoreHeldCases = "shared-rules.json → undo.storeHeldCases";
+
+    /// <summary>
     /// The older name each <see cref="SubjectMenuItemsUnderAnOlderName"/> entry
     /// is said under here. Every entry has exactly one, and every name here has
     /// an entry (<c>NamedGapLedgerTests</c>).
@@ -517,9 +536,11 @@ internal static class NamedGapLedger
     private const string Reason899W4cWithW7 = "the merge of the mac's U3b and U3c for #899 (2026-11-20): a rollover's Undo needs no content from the list, so no kept original is looked for for a moveApart or a setAside, and a rollover's Undo that leaves its record apart never touches another step's kept original, which is still used by its hash; Windows runs these once both W4c (kept-original recovery) and W7 (the rollover as a step) have landed, whichever is later; until then this replay does not know the calls and keys those cases use";
     private const string Reason899W7U3b = "the mac's U3b for #899 (2026-11-20): the rollover as one step, whose site markers are the op kind moveApart (judged as move, but an Undo or Redo that finds it changed since leaves it and goes on with the rest: Russell's ruling of 2026-11-19 on Q3, #959), and a step's moveApart ops move as a group, all left apart when any one is changed since (the director's decision of 2026-11-20), as is a deploy set for later the swap cannot set at an Undo or Redo (the U3b review's LOW 3); a leftover no deploy reads is the op kind setAside, judged as move and standing apart ON ITS OWN, never one of that group, and a deploy set for later put back whose job will start only at the next login is named in startsAtTheNextLogin with its own sentence, undoScheduleStartsAtTheNextLogin (U3b's fix round three, 2026-11-20; which record a deploy reads is undo.netlifyRecordCases, which W7 runs as well); Windows' W7 for #899 builds it (documentation 12, the W7 row); until it lands this app's reader takes moveApart for a kind it does not know, which the contract makes a barrier that is never acted on and never a reason to clear, so nothing it reads is guessed at";
     // the Windows copy of U4c
-    // The Windows copy of #912 pm-2: Windows D speaks the wheel's name.
-    private const string Reason912WheelName = "the sheet's spinning wheel speaks startOfYear.wording.wheel to a screen reader while it reads the section and while it carries out Go (the mac's #912 pm-2, 2026-12-12); Windows D for #912 builds it (documentation 12); until it lands Windows' wheel has no spoken name";
+    // The Windows copy of #912 pm-8: Windows G speaks the links checklist's wheel.
+    private const string Reason912LinksChecklistWheel = "the links checklist saves a safety copy before Publish changes any page, and while it is saved a small spinning wheel beside Publish speaks linksChecklist.wording.wheel to a screen reader, with Publish and Not Now greyed (the mac's #912 pm-8, 2026-12-12); issue #1079 builds it on Windows (no piece has yet); until it lands Windows has no such wheel";
     private const string Reason899U4c = "the mac's U4c for #899 (2026-12-11): New Course and the reference courses as Undo steps; a course's own folder (a createTree at courses/<name>, read from the op's path alone) is listed without .merged_output at its top, the site a build makes there, which goes with the folder when it is taken out; a change to a file of the working folder that belongs to no course (courses/.internal/reference-shelf.json, the Reference Courses shelf's arrangement) is one step with no course, no section and no holds, recorded, read back, undone and redone like any other (file-formats.json -> undoJournal.stepKeys.holds), and New Group, Rename Group, Move to Group, Remove Group and Start the Groups Again are each one such step, the last a moves step; a reference course made in the New Course wizard lands as one course step holding the take-in and the shelf's arrival together (U4c-9); New Course and Install Example Course land as one course step holding the take-in (U4c-7), and Keep a Copy for Reference as one course step holding the take-in and the shelf's arrival together (U4c-10), and Import for Reference lands each course it brings in as its own such step, in the order they landed (U4c-11); Windows' copy of U4c builds them and teaches this replay the call changeTheShelfWithNoCourse and the keys place, recordedTree, theShelfAfterEachCall and theShelfStepCarries (documentation 12); until it lands this replay does not know them";
+    // the Windows copy of U5
+    private const string Reason899U5 = "the mac's U5a for #899 (2026-12-12): a file moved to the Trash is one op kind, trash {kind, path, resultingPath, identity} (file-formats.json -> undoJournal.opKinds.trash): Undo renames that very file back from the Recycle Bin place it went to, Redo renames it back to that same place, anything else at either end is changed since, a folder is refused and a failed call records nothing; Windows' copy (W9) reads the kind, takes the identity from the NTFS file ID, size and last-write time, and replays these cases (documentation 12); until then its reader treats trash as unknown; and the mac's U5d (2026-12-12): a step can hold pictures of the 785 store, op kind storeHeld {kind, store, listName} (file-formats.json -> undoJournal.opKinds.storeHeld), the hold written inside the step's begin before anything changes (through the trash door, before the trash call) and released only by the prune that deletes the step's content, a hold that cannot be written refusing the step with nothing changed; Windows' copy (W9) writes and releases it the same way and replays these cases; until then its reader treats storeHeld as unknown";
     // the Windows copy of U4d
     private const string Reason899U4d = "the mac's U4d for #899 (2026-12-12): Copy a Page lands everything it creates as ONE course step (copyAPage, made by the sheet, holds course): each page and picture a writeFile with no before at the exact name bytes the copy uses, or, when the destination has no Media folder, one createTree of Media holding the pictures; a page is judged hidden and read the same way by the builder on the exact bytes the step writes, before the step is planned, and a page that fails is never written; a file at a planned place by the time the step is made refuses the whole copy (documentation 12); and Add Section lands as ONE course step (addSection, made by the sheet, holds course, its section the new number): the new section's folder one createTree holding every folder and file planned in memory (its lowest sibling section's tree with its pages rewritten, then the templates), each course-level page given the new section's keys a change planned from the bytes read at plan time, and section_numbers and num_sections as editJSON; a folder already at the section's place stops it before anything is planned (U4d-2); and the unit-word rename lands as ONE course step (renameUnitWord, made by the sheet, holds course, no section): each class page renamed a file move to its new name FIRST, then its new text named at the new name (opKinds.wholeOps, the order a folder move already had), each page whose links change a change planned from the bytes read, and unit_word as editJSON, whole or absent (U4d-3); and a preview's found folders land as ONE course step (preview): the settings members as editJSON, each folder note a change planned from the bytes read (the line's splice applied to them), every file compared with the build's readSha (U4d-5); and the same preview step lands every page the line carries, a class's date and a front page's title quotes as well as a folder note (any relative .md page path), and the activity record's dated-pages and repair lines are written only after that step lands, never when no step is made (U4d-5b2); and adding Obsidian figure add-ons lands as ONE course step (addFigureAddOns, made by the sheet, holds course, no section): each add-on's folder a createTree from bytes in memory (the carried files, the marker and manifest.json), community-plugins.json a change planned from the bytes read (a new file when there was none), or, with no .obsidian, ONE createTree of .obsidian holding the course defaults, the list and the add-ons; a pass that adds nothing makes no step, and a step that cannot be made writes nothing, not the list (U4d-9); and one press of a Site Health repair lands every repair it makes as ONE course step (repairSiteHealth, made by the sheet, holds course, its section the one whose front page is put back when that is its only repair): a missing Media folder a createTree of an empty folder, a missing front page a writeFile with no before, or one createTree of the section's folder holding it when that folder is missing too; what is already fine, a folder called index.md, an unlisted section and a course kept for reference plan nothing, and a place taken by the time the step is made refuses the whole step, every repair in it failed (U4d-10a); and a reading of a course's own folder (place courses/<name>) never lists the links checklist a build writes, .publish_state/section<N>.links-checklist.json at its top, nor its hidden temporary .section<N>.links-checklist.json.<pid>.tmp, and lists that .publish_state only when something inside it is listed; the answered checklist, any .publish_state deeper down and any other tree are listed as before (U4d-5b3); and a folder move whose from AND to are both a course's own folder (courses/<name>, exactly two parts) is listed at both places by that course-folder rule (its built site .merged_output, the links checklist and its temporary, and an otherwise empty .publish_state at its top left out), decided from the op's two paths alone, by the plan, the pair's judgement with its carried edits, the swap and recovery; a move with only one side a course's own folder, and any move deeper down, lists every item as before (U4d-6x); and Rename Course lands as ONE course step (renameCourse, made by the menu, holds course): the course folder's move, then course_code as editJSON at the new place, then each scheduled publish turned off as an external op standing apart (U4d-6, U4d-6y); and a preview the app starts passes --report-preflight-changes with a file in the builds folder (launcherFlags.preview), to which the build writes its whole report, every page however many, with the console sentences for those pages in its console list, and prints one line naming only the file's SHA-256 (U4d-P1); the app names a new file for each such preview, reads it once when that line arrives, compares its SHA-256 with the line's, removes it, lands every member and page it carries as the one preview step, writes the held activity lines whole only when that step was made, and then shows the file's console sentences, each on its own line; a missing, unreadable or changed file lands nothing and shows nothing, and a file never read is removed when the run ends (U4d-P2, documentation 12); until Windows' Copy a Page, Add Section, unit-word rename, figure add-ons pass and Site Health repair make those steps their actions on the mac's fixtures leave no such step, this replay stops by name at the unit-word rename's moves and the figure add-ons' and the repair's trees, and the vault case whose failed write now writes nothing still finds the list written; and since U4d-Q the figure add-ons pass removes Plantoir's own unfinished copy (the marker, no readable manifest) before its one step, the builds sweep for missing courses keeps a report file only while a run names it and removes any other (keptDownloadsSurviveTheSweep's report-file cases, which no Windows test reads yet), and the unit-word rename's part-way trail line says \"may have stopped part way\", never a count (documentation 12)";
     private const string Reason899MenuCopy = "the menu's copy of a class as the next class (#927, the mac's #897 piece A) is ONE undo entry on the mac's old in-memory list; the night-3 ruling (no new action gets an entry in the old lists, no interim states) leaves it to the journal step the mac's U3a defines, so Windows records no entry for it on the old list, and Undo Last Change does not take the copy back: it takes back the change BEFORE the copy, the menu's last change with an entry (an Add Class… as the next class, say, whose page it removes unless edited since; the course copy saved before the copy is the way back). Since W7b2-3 the copy IS that journal step (duplicateAsTheNextClass, made by the menu); Edit ▸ Undo offering it is W11b's, and until then no Windows control takes it back";
@@ -679,7 +700,7 @@ internal static class NamedGapLedger
              "U3b, records as a group (the director's decision, 2026-11-20, on #899): a rollover onto new websites on two hosts, a deploy that reaches one host only, Undo: BOTH records are left apart, never one back and one not, so the section is never split across two websites; the rest is taken back",
              "U3b, records as a group: with no deploy between, both records go back with the rest and nothing is left apart",
              "U3b, records as a group: Redo after that Undo takes the rest forward and leaves both records where they are",
-             "U3b: a deploy set for later that cannot be set again at Undo (launchd refuses it, or the write is off the main thread) is left as it is and named as left apart, as a record is; the rest is taken back and the Undo is never refused for it",
+             "U3b: a deploy set for later that cannot be set again at Undo (launchd refuses it) is left as it is and named as left apart, as a record is; the rest is taken back and the Undo is never refused for it",
              "U3b, a leftover on its own (the review of U3b's fixes, LOW 3): a rollover that set a leftover aside, its kept copy deleted by hand, Undo: the record and the rest go back, the leftover is left as it is and named, and never keeps the record apart",
              "U3b, a leftover on its own: Redo after that Undo takes the record and the rest forward, and leaves the leftover and names it again",
              "U3b, a leftover is never one of the records: a deploy fills the record's place, Undo: the record stays apart, the leftover goes back with the rest",
@@ -840,7 +861,7 @@ internal static class NamedGapLedger
              "safetyCopyBlockedByAnOpenFileAssistant"),
 
         // #899 U4c-5 (2026-12-11): a course's own folder leaves out its built site.
-        Owed(StartOfYearSheetWording, 912, V200, Reason912WheelName, "wheel"),
+        Owed(LinksChecklistSheetWording, 1079, V200, Reason912LinksChecklistWheel, "wheel"),
         Owed(UndoListingCases, 899, V200, Reason899U4c,
              "a course's own folder (courses/<name>): .merged_output at its top is never listed",
              "the same name deeper down in a course's own folder is listed",
@@ -854,6 +875,29 @@ internal static class NamedGapLedger
              "a course's own folder: the answered links checklist beside it is listed, with its folder",
              "a links checklist in a .publish_state deeper down in a course's own folder is listed",
              "a tree that is not a course's own folder lists a links checklist in its .publish_state"),
+
+        // #899 U5a (2026-12-12): a file moved to the Trash as one op; Windows reads the kind at W9.
+        Owed(UndoTrashCases, 899, V200, Reason899U5,
+             "undo puts the very file back",
+             "the Trash emptied: changed since, nothing moved",
+             "something else now at the path: changed since, both left",
+             "the same name in the Trash, another file: the identity differs, changed since",
+             "redo puts it back in the same Trash place",
+             "redo with the Trash place taken: changed since, nothing moved",
+             "a folder at the path is refused, nothing changed",
+             "a trash call that fails records nothing"),
+
+        // #899 U5d (2026-12-12): a step holds pictures of the 785 store; Windows reads the kind at W9.
+        Owed(UndoStoreHeldCases, 899, V200, Reason899U5,
+             "the hold is there before the step changes anything",
+             "a hold that cannot be written refuses the step with nothing changed",
+             "undo and redo leave the hold",
+             "the prune that drops the step's content drops its hold",
+             "a cleared step's hold goes when its content goes",
+             "a step still on the list keeps its hold through the prune",
+             "an undone step whose redo a new step cut off: its hold goes with its content",
+             "a trash step holds its pictures before the file goes to the Trash",
+             "a trash step whose hold cannot be written is refused with nothing trashed"),
         // #899 U4d-6x: the move is read here; its two places are listed item by item, not by the course-folder rule.
         Owed(UndoCheckCasesListedEveryItem, 899, V200, Reason899U4d,
              "move of a course's own folder (Rename Course): its built site at the top, made since, is not a change",

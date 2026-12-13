@@ -354,7 +354,7 @@ enum WholeCourseRestore {
             archiveURL: archiveURL,
             checkPayload: { (payload: URL) throws in
                 if (try? CourseConfiguration(contentsOf: payload.appendingPathComponent("course_config.json"))) == nil {
-                    throw CourseRestorer.Problem.archiveUnreadable("its course settings could not be read")
+                    throw CourseRestorer.Problem.backupSettingsUnreadable(courseCode)
                 }
             },
             putMediaBack: { (unpacked: URL, payload: URL, liveCourse: URL?) throws in
@@ -528,9 +528,10 @@ enum WholeCourseRestore {
         }
     }
 
-    /// What a restore that worked tells the teacher about what it kept, and
-    /// about the pictures it could not put back (785b-6b), or nil when there
-    /// is neither (the fix review's I-b: nothing said where the folder went).
+    /// What a restore that worked tells the teacher about what it kept, or
+    /// nil when it kept nothing (the fix review's I-b: nothing said where the
+    /// folder went). Pictures it could not put back are never in a sentence:
+    /// they are rows of `PicturesMissingReport`'s dialog (#785 pm-3).
     static func sentenceForWhatWasKept(_ restored: RestoreSwap.Restored, courseCode: String) -> String? {
         var sentences: [String] = []
         if let keptAt = restored.keptWhatWasReplacedAt {
@@ -538,9 +539,6 @@ enum WholeCourseRestore {
         }
         if let keptAt = restored.keptWhatTheArchiveMayNotHoldAt {
             sentences.append(RestoreWholeCourseWording.keptWhatTheArchiveMayNotHold(course: courseCode, keptAt: keptAt))
-        }
-        if !restored.picturesNotPutBack.isEmpty {
-            sentences.append(RestoreWholeCourseWording.picturesNotPutBack(paths: restored.picturesNotPutBack))
         }
         if sentences.isEmpty {
             return nil
@@ -556,7 +554,7 @@ enum WholeCourseRestore {
             switch problem {
             case .refused:
                 return
-            case .archiveUnreadable, .backupWillNotUnpack:
+            case .backupHoldsNoCopy, .backupSettingsUnreadable, .backupWillNotUnpack:
                 noteDidNotGoAhead(.unreadable, courseCode: courseCode, backupFileName: backupFileName)
                 return
             default:
@@ -602,8 +600,9 @@ enum WholeCourseRestore {
         archived: Bool
     ) -> CourseRestorer.Problem {
         switch failure {
-        case .unreadable(let reason):
-            return .archiveUnreadable(reason)
+        case .unreadable:
+            // The engine's one unreadable case: the zip holds no copy of the course.
+            return .backupHoldsNoCopy(courseCode)
         case .unpackerFailed:
             return .backupWillNotUnpack
         case .noSpace:

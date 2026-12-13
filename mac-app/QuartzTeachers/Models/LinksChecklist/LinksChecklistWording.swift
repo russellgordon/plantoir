@@ -120,6 +120,11 @@ nonisolated enum LinksChecklistWording {
 
     static let notNow: String = "Not Now"
 
+    /// What the small wheel beside Publish says to VoiceOver while the
+    /// safety copy is saved (#912 pm-8, RULINGS-pm round 1). Spoken only: a
+    /// spinning wheel carries no visible label (HIG, Progress indicators).
+    static let wheel: String = "Saving a copy"
+
     // MARK: - Refusals and results
 
     static func deployUnderWay(course: String) -> String {

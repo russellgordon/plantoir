@@ -185,24 +185,28 @@ public static class OneSectionRestore
     /// order). Each is a reason <see cref="OfferedSection"/> would have
     /// withheld the offer for, so a click refused here leaves nothing in Archived.
     /// </summary>
-    public static string? RefusalAtTheClick(int section, BackupItem item, Course? course, BackupFacts facts)
+    public static CourseRestorer.RestoreException? RefusalAtTheClick(int section, BackupItem item, Course? course, BackupFacts facts)
     {
-        if (MadeFor(item.Maker) != section) return OneSectionRestoreWording.NotMadeForThisSection(section);
+        if (MadeFor(item.Maker) != section) return Refused(OneSectionRestoreWording.NotMadeForThisSection(section));
         if (course is null)
-            return $"{item.CourseCode} is not in Courses & Clubs. Restore the course first, then restore this section into it.";
-        if (ReferenceCourse.IsKeptForReference(course)) return ReferenceCourse.StaysAsItIs(ReferenceCourse.ShownCode(course));
+            return Refused($"{item.CourseCode} is not in Courses & Clubs. Restore the course first, then restore this section into it.");
+        if (ReferenceCourse.IsKeptForReference(course)) return Refused(ReferenceCourse.StaysAsItIs(ReferenceCourse.ShownCode(course)));
         if (!course.Configuration.SectionNumbers.Contains(section) || !Directory.Exists(course.SectionDirectory(section)))
-            return OneSectionRestoreWording.SectionNotInCourse(section, item.CourseCode);
-        if (RenameIsUnfinished(course.DirectoryPath)) return OneSectionRestoreWording.RenameUnfinished(section, item.CourseCode);
-        if (!facts.SectionsInside.Contains(section)) return CourseRestorer.SectionMissingFromBackup(item.CourseCode, section);
-        if (facts.Naming is not { } backedUp) return CourseRestorer.ArchiveUnreadable("its course settings could not be read");
+            return Refused(OneSectionRestoreWording.SectionNotInCourse(section, item.CourseCode));
+        if (RenameIsUnfinished(course.DirectoryPath)) return Refused(OneSectionRestoreWording.RenameUnfinished(section, item.CourseCode));
+        if (!facts.SectionsInside.Contains(section)) return Refused(CourseRestorer.SectionMissingFromBackup(item.CourseCode, section));
+        if (facts.Naming is not { } backedUp) return new CourseRestorer.BackupSettingsUnreadable();
         return Naming.Of(SavedConfiguration(course)).DifferenceFromBackup(backedUp) switch
         {
-            NamingDifference.Folders => OneSectionRestoreWording.FoldersChanged(section, item.CourseCode),
-            NamingDifference.ClassPages => OneSectionRestoreWording.NamingChanged(section, item.CourseCode),
+            NamingDifference.Folders => Refused(OneSectionRestoreWording.FoldersChanged(section, item.CourseCode)),
+            NamingDifference.ClassPages => Refused(OneSectionRestoreWording.NamingChanged(section, item.CourseCode)),
             _ => null,
         };
     }
+
+    /// <summary>A click-time refusal said in its own sentence, titled "Could not restore {CODE}".</summary>
+    private static CourseRestorer.RestoreException Refused(string sentence) => new(sentence);
+
 
     /// <summary>The course's settings as saved now, or as loaded when the file cannot be read.</summary>
     private static CourseConfiguration SavedConfiguration(Course course)

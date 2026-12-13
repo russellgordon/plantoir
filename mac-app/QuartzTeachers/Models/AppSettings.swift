@@ -180,6 +180,9 @@ class AppSettings {
     var obsidianFigureAddOns: ObsidianFigureAddOnsAnswer {
         didSet {
             if obsidianFigureAddOns != oldValue {
+                if !isFollowingTheStore {
+                    dropTheHeldFigureAddOnsChoice()
+                }
                 rememberTheChoice(AppSettings.obsidianFigureAddOnsKey, as: .string(obsidianFigureAddOns.rawValue))
             }
         }
@@ -395,6 +398,20 @@ class AppSettings {
         followTheStore()
     }
 
+    /// The teacher changed the add-ons switch in Settings while an "Add
+    /// Them" choice was held (#1075, Russell, pm round 4: "the switch
+    /// wins"): the held choice is forgotten, so neither the press's end nor
+    /// a pass it was already handed to writes it back. Store echoes never
+    /// come here (`isFollowingTheStore`).
+    private func dropTheHeldFigureAddOnsChoice() {
+        guard let held = heldFigureAddOnsChoice else {
+            return
+        }
+        held.claim.drop()
+        heldFigureAddOnsChoice = nil
+        heldChoiceIsHandedOver = false
+    }
+
     /// Starts following the store: every change it reports (an Undo or a
     /// Redo of a Settings step, or another `AppSettings` on the same store)
     /// is shown here, without a step. An event from the store, never polling.
@@ -509,4 +526,49 @@ nonisolated struct HeldChoice: Sendable {
     let after: UndoJSON?
 
     let places: UndoAppPreferences
+
+    /// Shared by every copy of this choice, so a pass it was handed to
+    /// learns at its step's making that Settings dropped it (#1075).
+    let claim: HeldChoiceClaim = HeldChoiceClaim()
+}
+
+/// Who has a held choice: the step that carries it, or Settings, which
+/// dropped it (#1075). Whichever comes first wins, under one lock, so the
+/// pass and the Settings change never both write the preference.
+nonisolated final class HeldChoiceClaim: @unchecked Sendable {
+
+    // MARK: - Stored properties
+
+    private let lock: NSLock = NSLock()
+
+    private var isDropped: Bool = false
+
+    private var isTaken: Bool = false
+
+    // MARK: - Functions
+
+    /// Settings changed the switch: the choice is no longer to be carried.
+    func drop() {
+        lock.lock()
+        defer {
+            lock.unlock()
+        }
+        if !isTaken {
+            isDropped = true
+        }
+    }
+
+    /// The pass is making its step: true if it may carry the choice, false
+    /// when Settings dropped it first.
+    func takeForTheStep() -> Bool {
+        lock.lock()
+        defer {
+            lock.unlock()
+        }
+        if isDropped {
+            return false
+        }
+        isTaken = true
+        return true
+    }
 }

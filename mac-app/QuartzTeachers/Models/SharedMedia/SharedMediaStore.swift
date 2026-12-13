@@ -51,6 +51,9 @@ nonisolated struct SharedMediaStore: Sendable {
         case notASmallBackupName(String)
         case nameAlreadyTaken(String)
         case mediaUnreadable(String)
+        /// A folder inside the course's Media folder that cannot be listed:
+        /// its own ending, never a file's (#912 night-6).
+        case mediaFolderUnreadable(String)
         case mediaNameCannotBeKept(String)
         case mediaChangedWhileBeingSaved(String)
         case storeCopyDidNotMatch(String)
@@ -82,6 +85,8 @@ nonisolated struct SharedMediaStore: Sendable {
                 return SharedMediaWording.withBackup(SharedMediaWording.nameAlreadyTaken, name)
             case .mediaUnreadable(let path):
                 return SharedMediaWording.withPath(SharedMediaWording.mediaUnreadable, path)
+            case .mediaFolderUnreadable(let path):
+                return SharedMediaWording.withPath(SharedMediaWording.mediaFolderUnreadable, path)
             case .mediaNameCannotBeKept(let path):
                 return SharedMediaWording.withPath(SharedMediaWording.mediaNameCannotBeKept, path)
             case .mediaChangedWhileBeingSaved(let path):
@@ -274,6 +279,10 @@ nonisolated struct SharedMediaStore: Sendable {
     static let smallBackupEnding: String = "_shared-media"
 
     static let storeFolderName: String = ".shared-media"
+
+    /// The store's folder relative to the working folder (the folder that
+    /// holds `courses/`), as Undo's `storeHeld` op names it (#899 U5d).
+    static let storeRelativePath: String = "courses/_backups/" + SharedMediaStore.storeFolderName
 
     /// The most files and folders a small backup's walk of Media takes,
     /// links followed. Two links that each lead back to their own parent
@@ -1501,7 +1510,7 @@ nonisolated struct SharedMediaStore: Sendable {
         folders: inout [SharedMediaList.MediaFolder]
     ) throws {
         guard let names = SharedMediaFiles.names(in: parent, at: sourcePath) else {
-            throw Problem.mediaUnreadable(relativePath)
+            throw Problem.mediaFolderUnreadable(relativePath)
         }
         for name in names {
             if namesLeftOut.contains(name) {

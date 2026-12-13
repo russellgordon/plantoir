@@ -90,7 +90,8 @@ public static class RollOverFromTheMenu
     {
         foreach (string marker in AssistWorkspace.MarkersTheReleaseWalks(workingFolder, course, section))
         {
-            if (File.Exists(marker)) return true;
+            // A folder in the record's place is an unreadable record, as on the mac (#899 night-2w).
+            if (File.Exists(marker) || Directory.Exists(marker)) return true;
         }
         return false;
     }

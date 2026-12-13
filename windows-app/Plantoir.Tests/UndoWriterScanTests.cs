@@ -118,6 +118,7 @@ public sealed class UndoWriterScanTests
         ["Plantoir.Core/Models/LastViewedPages.cs"] = (1, "notAStep: the app's own record of the pages last viewed, in its state folder"),
         ["Plantoir.Core/Models/ObsidianFigureAddOns.cs"] = (13, W8 + " (the mac's ObsidianFigureAddOns)"),
         ["Plantoir.Core/Models/OutsideTerminal.cs"] = (1, "notAStep: names powershell.exe to open a terminal for the teacher; what is typed there is not the app's"),
+        ["Plantoir.Core/Models/PictureNamesWindowsAllows.cs"] = (1, "notAStep: ChangeThePagesAndNote rewrites the links to a renamed picture or Media folder in the pages of the course unpacked in staging (RestoreSwap.UnpackBesideTheCourses and SharedMediaRestore.Fill), before any door swaps the course in, which is not a step (staging is not a step, U4 plan U4e); the swap that brings it in is the door's step (#912 night-4w)"),
         ["Plantoir.Core/Models/PlanningAssets.cs"] = (5, "notAStep: the Planning tab's assets mirror (#801), made the same as the app's own copy at every look, as the toolchain mirror is"),
         ["Plantoir.Core/Models/ProblemsAcknowledgements.cs"] = (3, "notAStep: folder-problem acknowledgements (plan 7: not steps)"),
         ["Plantoir.Core/Models/ReferenceCopier.cs"] = (6, W8),

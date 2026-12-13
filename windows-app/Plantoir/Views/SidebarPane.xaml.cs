@@ -2102,6 +2102,7 @@ public sealed partial class SidebarPane : UserControl
         if (folder is null || RestoreWaits(item.CourseCode)) return;
         string zipKey = ZipKey(folder, item.CourseCode);
         string? kept;
+        PicturesMissingReport? picturesMissing;
         try
         {
             // Even a restore has an undo: the current version is archived
@@ -2133,6 +2134,7 @@ public sealed partial class SidebarPane : UserControl
             Workspace.Selection = new SidebarSelection.CourseItem(item.CourseCode);
             _window.ApplyState();
             kept = RestoreWholeCourseWording.WhatWasKept(restored, item.CourseCode);
+            picturesMissing = PicturesMissingReport.After(restored, item.CourseCode);
         }
         catch (SafetyCopyBlockedException blocked)
         {
@@ -2155,6 +2157,13 @@ public sealed partial class SidebarPane : UserControl
         // What it kept is said once, where it is (873-9a, the mac's restoreBackup 2967 to 2973: the backup alert
         // titled restoredTitle, one OK). It names a folder Plantoir never deletes, so it waits for a dialog still
         // holding the slot (Get Ready's offer) rather than being dropped. A restore that kept nothing says nothing.
+        // A restore that could not find some pictures shows ONE dialog instead, its rows the pictures and its
+        // kept-files paragraph the same words (#912 night 3w, the mac's #785 pm-3): never a sentence naming one.
+        if (picturesMissing is not null)
+        {
+            await ShowWhenTheSlotIsFree(PicturesMissingDialog.Make(picturesMissing));
+            return;
+        }
         if (kept is not null)
             await ShowError(RestoreWholeCourseWording.RestoredTitle(item.CourseCode), kept, waitForTheSlot: true);
     }
@@ -2874,7 +2883,7 @@ public sealed partial class SidebarPane : UserControl
         {
             var obsidianDialog = new ContentDialog
             {
-                Title = $"{course.Code} is open in Obsidian",
+                Title = CourseRenamer.ObsidianHoldTitle(course.Code),
                 Content = $"Renaming moves the course folder, so Obsidian needs to close and reopen with the new course code {newNormalized}.",
                 PrimaryButtonText = "Close Obsidian and Rename",
                 CloseButtonText = "Cancel",

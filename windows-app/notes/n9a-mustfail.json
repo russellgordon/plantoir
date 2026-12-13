@@ -1,0 +1,5 @@
+[
+  {"row": 1, "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift", "find": "        BuildOutputLocation.followRenamedCourse(record.step, direction: direction, workingFolder: root)\n", "replace": "", "classes": ["UndoRenameCourseStepTests"], "mustFail": "testUndoAndRedoCarryTheBuiltSiteWithTheCourse"},
+  {"row": 2, "file": "mac-app/QuartzTeachers/Models/BuildOutputLocation.swift", "find": "        let fromCode: String = direction == .backward ? newCode : oldCode\n        let toCode: String = direction == .backward ? oldCode : newCode\n", "replace": "        let fromCode: String = oldCode\n        let toCode: String = newCode\n", "classes": ["UndoRenameCourseStepTests"], "mustFail": "testUndoAndRedoCarryTheBuiltSiteWithTheCourse"},
+  {"row": 3, "file": "mac-app/QuartzTeachers/Views/SidebarView.swift", "find": "                CourseRenamer.obsidianHoldTitle(course: workspace.obsidianRenameRequest?.course.code ?? \"\"),\n", "replace": "                \"\\(workspace.obsidianRenameRequest?.course.code ?? \"\") is open in Obsidian\",\n", "classes": ["UndoObsidianHoldTests"], "mustFail": "testTheRenamesOwnAlertIsTitledByTheSameWords"}
+]

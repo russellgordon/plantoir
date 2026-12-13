@@ -178,7 +178,8 @@ struct SidebarView: View {
                                 course: course,
                                 isBeingRenamed: renamingCourseCode == course.code,
                                 isBeingCopied: workspace.isBeingCopied(course.code),
-                                isRenamingAFolder: workspace.isRenamingAFolder(course.code)
+                                isRenamingAFolder: workspace.isRenamingAFolder(course.code),
+                                renamingTo: workspace.courseRenameTarget(course.code)
                             )
                                 .tag(SidebarSelection.course(course.code))
                                 .accessibilityIdentifier("sidebar-\(course.code)")
@@ -549,6 +550,14 @@ struct SidebarView: View {
             }
         } message: {
             Text(workspace.backupProblem ?? "")
+        }
+        // A restore from Backups that could not find some pictures shows
+        // them in a dialog of their own, one row each (#785 pm-3), never in
+        // the backup alert's sentence. OK closes it.
+        .sheet(item: $workspace.picturesMissingAfterARestore) { (report: PicturesMissingReport) in
+            PicturesMissingSheet(report: report, close: {
+                workspace.picturesMissingAfterARestore = nil
+            })
         }
         .alert("Could not restore", isPresented: restoreProblemBinding) {
             Button("OK") {
@@ -1145,6 +1154,7 @@ struct SidebarView: View {
         // so the item comes back the moment the rename ends. The sheet's
         // refusal at Copy stays as the backstop.
         let renaming: Bool = workspace.isRenamingAFolder(course.code)
+        let renamingTheCourse: Bool = workspace.courseRenameTarget(course.code) != nil
         Button(CopyPageWording.menuItem, systemImage: "doc.on.doc") {
             select(row)
             copyPageCourse = course
@@ -1152,7 +1162,7 @@ struct SidebarView: View {
         .disabled(renaming)
         .accessibilityIdentifier("copyAPage-\(course.code)")
         if renaming {
-            Text(CourseActivity.availableOnceTheFolderIsRenamed)
+            Text(SidebarView.renameMenuReason(renamingTheCourse: renamingTheCourse))
         }
     }
 
@@ -1198,14 +1208,24 @@ struct SidebarView: View {
     /// when it is not (#1067). The line shown beneath the greyed group.
     /// The rename is asked first, as the course row's own hold reason asks
     /// it (`CourseActivity.structuralHoldReason`).
-    static func whyTheStartOfYearGroupWaits(renaming: Bool, deploying: Bool) -> String? {
+    static func whyTheStartOfYearGroupWaits(renaming: Bool, renamingTheCourse: Bool = false, deploying: Bool) -> String? {
         if renaming {
-            return CourseActivity.availableOnceTheFolderIsRenamed
+            return renameMenuReason(renamingTheCourse: renamingTheCourse)
         }
         if deploying {
             return CourseActivity.availableOnceDeployCompleted
         }
         return nil
+    }
+
+    /// The line under a menu item a rename greys: the course's own line
+    /// while the course itself is being renamed (#899 pm-5, Russell's words
+    /// of 2026-12-12), the folder's otherwise.
+    static func renameMenuReason(renamingTheCourse: Bool) -> String {
+        if renamingTheCourse {
+            return CourseActivity.availableOnceTheCourseIsRenamed
+        }
+        return CourseActivity.availableOnceTheFolderIsRenamed
     }
 
     /// "Get Ready for the Start of the Year…", and its undo while one is
@@ -1217,6 +1237,7 @@ struct SidebarView: View {
         // rename or a deploy begins or ends (#1067).
         let reason: String? = SidebarView.whyTheStartOfYearGroupWaits(
             renaming: workspace.isRenamingAFolder(course.code),
+            renamingTheCourse: workspace.courseRenameTarget(course.code) != nil,
             deploying: isBeingDeployed(course)
         )
         let row: SidebarSelection = SidebarSelection.section(course.code, sectionNumber)
@@ -2573,16 +2594,42 @@ struct CourseRowLabel: View {
     /// meanwhile, and this row says why, as it does for a copy.
     var isRenamingAFolder: Bool = false
 
+    /// The code typed for the course while it is being renamed (#899 pm-5),
+    /// or nil.
+    var renamingTo: String? = nil
+
     // MARK: - Computed properties
 
     /// What the row's small spinner says the course is busy with, or nil
     /// when it shows none: a copy being zipped first, then a rename.
     var workUnderWay: String? {
-        return CourseRowLabel.workUnderWay(isBeingCopied: isBeingCopied, isRenamingAFolder: isRenamingAFolder)
+        return CourseRowLabel.workUnderWay(
+            isBeingCopied: isBeingCopied, isRenamingAFolder: isRenamingAFolder, isRenamingTheCourse: renamingTo != nil
+        )
     }
 
     var body: some View {
-        if isBeingRenamed {
+        if let renamingTo {
+            // After Return, until the course appears under its new code
+            // (#899 pm-5, Russell's ruling): the code typed stays, greyed
+            // because nothing more can be typed, with the small wheel after
+            // it. The HIG's Progress indicators page: spinners are "good for
+            // communicating progress within a small area, such as within a
+            // text field or next to a specific control", and "Keep progress
+            // indicators moving". The line returns to normal on the
+            // rename's own answer, never after a time.
+            HStack(spacing: 6) {
+                CourseCodeLabel(code: renamingTo)
+                    .foregroundStyle(.secondary)
+                if let workUnderWay {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel(workUnderWay)
+                        .help(workUnderWay)
+                        .accessibilityIdentifier("courseBeingRenamed-\(course.code)")
+                }
+            }
+        } else if isBeingRenamed {
             CourseCodeField(course: course)
         } else {
             // `displayCode`, not `code`: decision (h) — a teacher reads
@@ -2615,9 +2662,12 @@ struct CourseRowLabel: View {
     // MARK: - Functions
 
     /// The spinner's words for what the course is busy with, or nil.
-    static func workUnderWay(isBeingCopied: Bool, isRenamingAFolder: Bool) -> String? {
+    static func workUnderWay(isBeingCopied: Bool, isRenamingAFolder: Bool, isRenamingTheCourse: Bool = false) -> String? {
         if isBeingCopied {
             return "Saving a copy"
+        }
+        if isRenamingTheCourse {
+            return "Renaming the course"
         }
         if isRenamingAFolder {
             return "Renaming a folder"
@@ -2798,6 +2848,12 @@ struct CourseCodeField: View {
         // itself clears that, and focus leaves immediately afterwards, so
         // without this check a successful rename would ask for a second one.
         if workspace.renamingCourseCode != course.code {
+            return
+        }
+        // The rename this field handed on has begun (#899 pm-5): the field
+        // goes because the line now shows the rename under way, not because
+        // the teacher clicked away.
+        if workspace.courseRenameTarget(course.code) != nil {
             return
         }
         if problem != nil {
@@ -3020,7 +3076,7 @@ private struct CourseRenameAlerts: ViewModifier {
             // Obsidian is closed first. Two buttons on purpose: there is no
             // third answer that leaves Obsidian showing the truth.
             .alert(
-                "\(workspace.obsidianRenameRequest?.course.code ?? "") is open in Obsidian",
+                CourseRenamer.obsidianHoldTitle(course: workspace.obsidianRenameRequest?.course.code ?? ""),
                 isPresented: obsidianRenameRequestIsPresented,
                 presenting: workspace.obsidianRenameRequest
             ) { request in

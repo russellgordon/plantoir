@@ -2061,6 +2061,28 @@ nonisolated enum ActivityTrail {
         return "the \(SubjectMenuLayout.title(of: inMenu, noun: noun)) menu could not back up the course: \(reason)"
     }
 
+    /// Writes the line for a copy a menu saved before its change, or could
+    /// not save: the one place both the Section menu's assistant-backed
+    /// items (`AssistToolRunner.savingACopy`) and the links checklist's
+    /// Publish (#912 pm-8) write it, so the two cannot differ.
+    @MainActor
+    static func noteASectionMenuCopy(
+        course: Course, section: Int, inMenu: SubjectMenuLayout.Menu, started: Date, saved: Result<URL, Error>
+    ) {
+        let noun: ClassNoun = course.configuration.classNoun
+        var line: String = ""
+        switch saved {
+        case .success(let backupURL):
+            line = sectionMenuBackedUpLine(
+                fileName: backupURL.lastPathComponent, seconds: Date().timeIntervalSince(started),
+                inMenu: inMenu, noun: noun
+            )
+        case .failure(let error):
+            line = sectionMenuCouldNotBackUpLine(reason: error.localizedDescription, inMenu: inMenu, noun: noun)
+        }
+        note(.sectionMenuBackedUpACourse, line, course: course.code, section: section)
+    }
+
     /// Where a start-of-the-year act was asked from, in the trail's words.
     static func startOfYearSource(_ source: String) -> String {
         switch source {

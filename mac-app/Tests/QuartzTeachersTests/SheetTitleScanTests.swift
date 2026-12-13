@@ -51,16 +51,19 @@ final class SheetTitleScanTests: XCTestCase {
         // #855: the confirmation before an outside assistant is set up, what
         // will happen said under the title.
         ("AssistantSetUpSheet", "Settings/OtherAssistantsSettingsView.swift", true),
+        // #785 pm-3: the pictures a restore could not find, in the plan
+        // sheet's shape.
+        ("PicturesMissingSheet", "Backups/PicturesMissingSheet.swift", false),
     ]
 
     // MARK: - Tests
 
-    /// Twenty-two sheets (#855's set-up confirmation, and before it fifteen, batch B's, #454's, #709's two, #572's
+    /// Twenty-three sheets (#785 pm-3's missing pictures, #855's set-up confirmation, and before it fifteen, batch B's, #454's, #709's two, #572's
     /// New Group and Rename Group sheet, and #834's facts sheet), each titled through `SheetTitle`, in
     /// the shape it is listed with — and no title in those files at `.title2`
     /// or larger.
     func testEverySheetIsTitledByTheOneShape() throws {
-        XCTAssertEqual(SheetTitleScanTests.sheets.count, 22)
+        XCTAssertEqual(SheetTitleScanTests.sheets.count, 23)
         var problems: [String] = []
         for sheet in SheetTitleScanTests.sheets {
             let source: String = try SheetTitleScanTests.source(of: sheet.file)

@@ -107,7 +107,7 @@ final class CourseRenameInterfaceTests: XCTestCase {
         XCTAssertEqual(workspace.renamingCourseCode, originalCode)
 
         let course: Course = try XCTUnwrap(workspace.courseThatCanBeRenamed)
-        workspace.rename(course, to: "exc3o")
+        await workspace.rename(course, to: "exc3o")?.value
         await settle()
 
         XCTAssertNil(workspace.renameProblem, workspace.renameProblem ?? "")
@@ -167,7 +167,7 @@ final class CourseRenameInterfaceTests: XCTestCase {
 
         // And the commit path refuses too, in case a preview starts while
         // the field is already open.
-        workspace.rename(course, to: "EXC3O")
+        await workspace.rename(course, to: "EXC3O")?.value
         await settle()
         XCTAssertEqual(
             workspace.renameProblem,
@@ -275,5 +275,23 @@ final class CourseRenameInterfaceTests: XCTestCase {
             "found however deep it sits"
         )
         XCTAssertNil(SidebarReturnKey.view(in: root, identified: "somethingElse"))
+    }
+
+    // MARK: - While the course renames (#899 pm-5)
+
+    /// After Return the row keeps the typed code, and its small wheel says
+    /// "Renaming the course" (spoken and on hover), whatever else the course
+    /// is marked with but a copy. MUST FAIL with the wheel unlabelled or
+    /// labelled as a folder's rename.
+    @MainActor
+    func testTheRowsWheelSaysTheCourseIsRenaming() throws {
+        let course: Course = Course(code: "ICS3U", directoryURL: URL(fileURLWithPath: "/tmp/ICS3U"), configuration: CourseConfiguration(values: ["course_code": "ICS3U"], lastSavedData: Data()))
+        let row: CourseRowLabel = CourseRowLabel(course: course, isBeingRenamed: false, isRenamingAFolder: true, renamingTo: "ICS4U")
+        XCTAssertEqual(row.workUnderWay, "Renaming the course")
+        XCTAssertEqual(
+            CourseRowLabel.workUnderWay(isBeingCopied: false, isRenamingAFolder: true, isRenamingTheCourse: true),
+            "Renaming the course"
+        )
+        XCTAssertEqual(CourseRowLabel.workUnderWay(isBeingCopied: false, isRenamingAFolder: true), "Renaming a folder")
     }
 }

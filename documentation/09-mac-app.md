@@ -8630,6 +8630,16 @@ amendment 1; the window and an outside assistant are unchanged, and
   folder a website (`rolloverDeploysToAFolderFromTheMenu`, amendment 12, also
   for "same" on a course that deploys only to a folder when an old host's
   marker made the question appear, the review's M2).
+- **A record that cannot be read is not one that could not be moved** (#899
+  night-2). `DeployCommand.SiteRelease` keeps them in two lists:
+  `couldNotRead` (the record exists and its bytes cannot be read, so whether
+  the section is still tied to last year's website cannot be told) and
+  `stillPinned` (read, and the move failed). The first says Russell's words of
+  2026-12-12 (`rolloverCouldNotTellFromTheMenu`, and the assistant's
+  `rolloverCouldNotTell`), with no file's name; the second still says
+  `rolloverCouldNotStartANewWebsite(FromTheMenu)`. With both, both are said,
+  "could not tell" first. Rejected: one sentence for both, which told a
+  teacher a record "could not be moved off" when nothing had been read.
 - **The days are written as the re-date's plan writes them**,
   "2026-09-08 (Tuesday)", so the dates line and the card after it read alike
   (the review's M3).
@@ -13986,11 +13996,21 @@ MODEL line 4).
   which carries the count only. Because the pictures are in the payload
   before the record lists a single move, a settle after a kill (which never
   unpacks) finishes or puts back a small restore exactly as a whole one.
-  The alert titled `restoredTitle` then names them, each by its path inside
-  Media, in `RestoreWholeCourseWording.picturesNotPutBack` (contract
-  `restoreWholeCourse.wording.picturesNotPutBack`, or `onePictureNotPutBack`
-  when exactly one is missing, 785b-5b0; added by
-  `sentenceForWhatWasKept` after the kept-folder sentences), and a backup
+  They are then shown in a dialog of their own, never in a sentence
+  (#785 pm-3, which retired 785b-6b's `picturesNotPutBack` and 785b-5b0's
+  `onePictureNotPutBack`; Russell's ruling 4: "Never show a list of files
+  in a dialog message"): `PicturesMissingSheet`, built from the Section
+  menu's plan sheet's parts (`SectionVerbSheet`'s frame, width, table
+  style, `flexibleTableHeight` and `ListTableMetrics`), with the title
+  `picturesMissingTitle`, the two paragraphs `picturesMissing`, the
+  kept-folder sentences of `sentenceForWhatWasKept` as their own paragraph
+  when files were kept (the backup alert is then not shown: one dialog),
+  a read-only one-column table headed `picturesMissingColumn` with a row
+  per picture by its folder inside Media and its name, Copy List
+  (`copyListButton`, bottom left, every row on the clipboard at once, one
+  per line, `PicturesMissingReport.listToCopy`) and OK, the default,
+  bottom right. `WorkspaceModel.picturesMissingAfterARestore` holds it and
+  `SidebarView` presents it with `.sheet(item:)`. A backup
   `ditto` cannot open is refused with the fixed reason
   `RestoreSwap.reasonWhenTheUnpackerFails` while `ditto`'s own words, which
   begin with the backup's real path, go only to the trail (785b-6b).
@@ -18258,6 +18278,40 @@ links checklist (#379)"); this is the app's half.
   press's own plan writes (with a page the writer declines and a row spelled
   decomposed), and the twenty-class timing; sixteen mutations run red —
   recorded in the piece's ready file.
+
+### Publish saves a safety copy first (#912 pm-8)
+
+Russell, 2026-12-12 (round 9): "both Mac and Windows save a safety copy
+before Publish changes any pages; when it cannot be saved the checklist shows
+"Nothing was changed:" with the reason and what to do."
+`LinksChecklistPublisher.publish` is `async`: after the rename and deploy
+refusals and the "nothing left to publish" answer, and before the step is
+planned, it saves the **Section menu's copy**
+(`BackupOccasion.menu(sectionNumber:inMenu: .section)`, through
+`LinksChecklistPublisher.copyMaker`, which is `CourseArchiver.backUpCourse`
+outside a test). So Backups names and describes it as it does any Section
+menu change's copy, and the trail line is the Section menu's
+(`ActivityTrail.noteASectionMenuCopy`, the one place both this and
+`AssistToolRunner.savingACopy`'s menu copies write it). A copy that fails
+writes no page, record or Undo step, and the sheet shows
+`nothingWasChanged(…)` ("Nothing was changed: ", built in one place) with the
+store's own sentence for a `SharedMediaStore.Problem`, or
+`SharedMediaWording.couldNotSave` for anything else; the system's words go to
+the trail only. While the copy is saved the sheet is in `.savingACopy`:
+Publish and Not Now are greyed (`isSavingACopy`), the ticks are greyed, and a
+small `ProgressView` beside the buttons speaks `linksChecklist.wording.wheel`,
+"Saving a copy" (RULINGS-pm round 1), with no visible label (HIG, Progress
+indicators: a spinner "next to a specific control, such as a button"; "Avoid
+labeling a spinning progress indicator"). Tests:
+`LinksChecklistSafetyCopyTests`. Rejected: a new backup occasion for the
+checklist (new words in Backups; Windows' copy here is already the menu's).
+`publish()` begins with `guard stage == .choosing`, so a second press while
+the copy is saved does nothing (not left to timing). The wheel is up only
+while the copy is saved: after the copy, the pages are planned and written
+with no `await`, on the main actor, and the stage turns to `.done` or
+`.problem` before the main actor is free to draw or answer VoiceOver.
+Windows' wheel is issue #1079 (its ledger row
+`Reason912LinksChecklistWheel`).
 
 ## Testing: the real-home tripwire (#264)
 
@@ -22720,7 +22774,7 @@ already past). A plist with no `PLANTOIR_SCHEDULED_FOR` (older jobs) is
 never set back either: its moment cannot be known to be ahead, and its
 calendar entry has no year, so it would fire on that day next year (the
 review of U3b, LOW 2). A schedule the SWAP cannot set (launchd refuses the
-job, or the write is off the main thread) is left apart the same way and
+job; the write itself is made the same way on any thread, #899 pm-4) is left apart the same way and
 named after what the check left apart, never a refusal of the whole Undo
 (`UndoSwap.swap`'s `leaveApart`, given only by an Undo or a Redo): a label
 that stayed loaded would otherwise block its step, and every step under
@@ -24378,6 +24432,26 @@ P1 and P2 together make one preview land everything its build reports, however m
 ### U4d-Q: two-ruled-riders
 
 Two of Russell's rulings of 2026-12-12 and a rider. (1) When the unit-word rename's step is left part way (`UnitWordRenameProblem.changedTheCourse`), the activity record says "started renaming the word for a unit in <code> from <old> to <new> and may have stopped part way (backup <name>) — <the door's sentence>" (round 8), from `UnitWordRenamer.stoppedLine`, never a count of class pages (it always said 0, since the door cannot know how far it got). `UnitWordRenameProblem.pagesRenamed` stays, read by its tests. (2) The figure add-ons pass clears an older Plantoir's unfinished copy before its one step (round 7, Q-F; see U4d-9). (3) The sweep of a working folder's builds for courses that are gone (`BuildOutputLocation.discardBuildsForMissingCourses`) keeps a preview's report file only while a run in the app names it (`ScriptRunner.reportFileNamesInUse()`, passed by `WorkspaceModel`), with the `.tmp-<pid>` copy the build writes it through, and removes any other: a preview stopped while its build went on inside the container, a quit or a power loss would otherwise leave it there for good (review LOW 1 of P1 and P2; `shared-rules.json` → `buildOutputLocation.keptDownloadsSurviveTheSweep`, two new cases).
+
+### pm-4: schedules-written-from-any-thread
+
+A deploy set for later is written, set back and taken off from any thread (#899 pm-4). `LaunchControlRunning`, `LaunchControl` and `UndoScheduledDeploys` are `nonisolated` and `Sendable`, and nothing in them asks which thread it is on: `LaunchControl` only runs `/bin/launchctl` through `Process`, and was the main actor's only because the app target defaults to it. So a step, an Undo or a Redo made off the main actor (Rename Folder makes its step in `Task.detached`) sets and removes a `scheduledDeploy:` target exactly as one made on it, launchd refusals included (`startsAtTheNextLogin` when the plist cannot be taken away, left apart otherwise). The old rule, a write off the main thread refused and read as left apart, is gone from the code, the contract (`undo.stackCases`) and this page. The tests that FAILED before: `UndoRolloverStepTests.testAStepMadeOffTheMainActorSetsTheDeployForLater`, `testAStepUndoneOffTheMainActorRemovesTheDeployForLater`, `testALaunchdRefusalOffTheMainActorAnswersAsOnIt`.
+
+### U5a: late-2: the-trash-op
+
+A file moved to the Trash is ONE op the list knows (#899 U5a, ruling 12), `trash {kind, path, resultingPath, identity}` (`file-formats.json` → `undoJournal.opKinds.trash`, moved out of `reserved`). `JournaledWrite.perform(trashing:draft:in:mode:trashing:)` (`UndoTrashOp.swift`) reads the file's identity and makes the trash call through the seam `UndoTrashing` (the app's `UndoSystemTrash` is `FileManager.trashItem(at:resultingItemURL:)`; tests pass a Trash folder of their own, and no test touches the real Trash) inside the list's lock, and records the step only once the call has said where the file went: a call that fails records nothing and changes nothing, its error thrown unchanged; a folder or nothing at the path is refused first. The identity is the file's size, inode and content modification time, not a digest as the reserved shape had it: a backup can be gigabytes, and hashing it at every check would make the Edit menu wait; a rename within one volume keeps all three, and a mismatch only ever greys. Undo and Redo judge the PAIR with one function (`UndoCheck.trashPairState`, used by the check and again by the swap just before its rename): Undo renames that very file back from the Trash place, Redo renames it back to the same place, never a new trash call, each one rename that never replaces (`UndoSwapChange.trashRename`); anything else is changed since. Nothing is wired to Delete Backup or Delete Archive yet: that is U5b and U5c, which also own the question and a volume with no Trash. Cases: `shared-rules.json` → `undo.trashCases`, replayed by `UndoTrashOpTests` and held on Windows under `Reason899U5` until its copy. If the step cannot be recorded and the file cannot be put back where it was either (the path taken meanwhile, a Trash on another volume), the door answers `JournaledWriteOutcome.inTheTrashWithoutAStep(resultingPath:)`, never "nothing changed" (the late-2 review's LOW 2); the Finder's Put Back is as before, so Undo passes over the op as already done.
+
+### U5d: late-3: a step holds its pictures in the store
+
+A step can hold pictures of the 785 store (#899 U5d, Russell's ruling 1 of 2026-12-11: the backup comes back with its pictures; Plantoir's own tidying is never a step), `storeHeld {kind, store, listName}` (`file-formats.json` → `undoJournal.opKinds.storeHeld`, out of `reserved`; no `blobs`, the pictures are the store's). A caller sets `UndoOpsDraft.picturesToHold` (checksums); `JournaledWrite.beginOps` writes the hold whole through the store's seam `keepForUndo(stepID:checksums:writtenAt:)` inside the list's lock, once the step's number is known (`<computer id>-<seq>`) and before the begin, with the step's `madeAt`, and records the op in the begin; a hold that cannot be written refuses the step (could not record it) with nothing changed, and a begin that cannot be written removes the hold. The hold MUST be written inside the begin, under the list's lock and before the begin line, never after `beginOps` returns: test 1's stop after the begin cannot tell "before the begin" from "after the begin but before the first swap", so `testAHoldThatCannotBeWrittenLeavesNoBeginLine` is the guard (a hold written after the begin leaves a begin line behind it). The trash door, `JournaledWrite.perform(trashing:…)` (U5a), holds by the same rule (review of late-3, MEDIUM 1): inside its lock, once the step's number is known and BEFORE the trash call, so a hold that cannot be written refuses with nothing trashed, and every path of that door that records no step releases it (the call failed, a place the op cannot hold, a begin not written, the file left in the Trash without a step); Delete Backup is the step Russell's ruling is about, and it goes through that door. Undo and Redo pass over the op (judged as it is). The release sits beside the prune's own decision about content (`UndoPruning.releaseUnneededHolds`, after `deleteUnneededContent`): a step off the list (pruned, cleared, dropped or failed) has its hold released, live only, never while it is on the list, and the release is tried at every prune while the step's record is still in the list's files (not once: removing a list already gone is nothing, and an unreachable working folder is tried again at the next prune, at the cost of resolving that folder at each begin until the record's segment goes); a step this version cannot read keeps its hold, which ends by its own 61 days, as it does in shadow. Why there: a hold then lasts exactly as long as the step's blobs, by one rule. Nothing calls it yet (Delete Backup is U5b). Cases: `shared-rules.json` → `undo.storeHeldCases`, replayed by `UndoStoreHoldTests` and held on Windows under `Reason899U5`.
+
+### pm-5: rename-course-off-the-main-actor
+
+Rename Course never holds the main actor (#899 pm-5). `CourseRenamer.rename` is `async`: the course folder's move is judged by its listing, the scheduled publishes are read and planned off, and the step is made, each in a detached task, the step handed over whole (`StepHandedOver`, as `SpecialFolderRenamer.make` does; pm-4 lets launchd's schedules be written from any thread). What touches `Course` (its directory, its settings' bytes, `planRecordOnDisk`, `finishRecord`) and `ScheduledDeployCleanup.agentsOwnedBy` stay on the main actor, before and after. Before its first wait the rename claims the course under its OLD code and its NEW one (`CourseActivity.beginCourseRename`): the Rename folder claim's kind, two records with one owner, `renamingCourseTo` set, the swap counted as begun from the start. Reusing that kind, rather than a sibling, was chosen because the forty-odd places that already grey or refuse during a Rename folder, and the quit's wait (`waitForEveryFolderRenameSwap`), then hold for a course rename with no new code; only the words differ: `folderRenameIsUnderWay(course:)` says the course's own sentence for a code a course rename holds (a lock-guarded set, since it is asked from any thread), and `structuralHoldReason` the course's reason. The claim is given back by `defer` however the rename ends; a refusal decided before it (a code that cannot be used, a folder already at the new name, a reference course) takes none. From Return until the course appears under its new code the sidebar line shows the typed code in the secondary colour with the small wheel after it (spoken name and hover tip "Renaming the course"); the HIG's Progress indicators page: spinners are "good for communicating progress within a small area, such as within a text field or next to a specific control", and "Keep progress indicators moving". The line returns on the rename's own answer, never after a time. The words are Russell's of 2026-12-12 (`undo.wording.renameCourseUnderWay`, `renameCourseUnderWayMenuReason`, `renameCourseUnderWaySidebarRow`).
+
+### n9a: built-site-follows-undo-rename (#1074)
+
+After Undo Rename Course the course's built website moves back to the old code's place, and Redo moves it forward again, exactly as the rename carries it (Russell, 2026-12-12, pm round 4). The site lives outside the working folder and is no op of the step: `UndoJournal`'s Undo and Redo, once the swap has landed, call `BuildOutputLocation.followRenamedCourse(_:direction:workingFolder:)`, which reads the step record (its folder move `courses/<OLD>` to `courses/<NEW>` beside its `course_code` `editJSON`) and calls `moveBuild` with the codes swapped for Undo. A site that is not there is not an error, and nothing is made. The Obsidian alert's title, on the rename's own alert and on the Undo and Redo alerts, is `CourseRenamer.obsidianHoldTitle`, "HIST2O is open in Obsidian.", full stop included (`undo.wording.undoObsidianHoldTitle`).
 
 ### Night-5: a second window's course lands as "ICS3U 2"
 

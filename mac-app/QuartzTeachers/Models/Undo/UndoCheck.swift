@@ -127,7 +127,7 @@ nonisolated enum UndoCheck {
             return UndoJSONMember.state(of: op, in: item)
         case .recompute:
             return .after
-        case .move, .moveApart, .setAside, .createTree, .removeTree, .external, .none:
+        case .move, .moveApart, .setAside, .createTree, .removeTree, .external, .trash, .storeHeld, .none:
             return .neither
         }
     }
@@ -266,6 +266,11 @@ nonisolated enum UndoCheck {
             }
             if kind == .recompute {
                 recomputes.append(op)
+                continue
+            }
+            // The store's pictures stay held whichever way the step goes
+            // (#899 U5d): judged as it is, never in the way, nothing to do.
+            if kind == .storeHeld {
                 continue
             }
             // Every place it names still inside the working folder, links
@@ -596,7 +601,7 @@ nonisolated enum UndoCheck {
             return UndoHunk.moved(op, from: item, direction: direction)
         case .editJSON:
             return UndoJSONMember.moved(op, from: item, direction: direction)
-        case .recompute, .move, .moveApart, .setAside, .createTree, .removeTree, .external, .none:
+        case .recompute, .move, .moveApart, .setAside, .createTree, .removeTree, .external, .trash, .storeHeld, .none:
             return item
         }
     }
@@ -660,6 +665,21 @@ nonisolated enum UndoCheck {
                 return UndoSwapTarget(url: url, place: place, relativePath: path, change: .takeTree(listingSha: listingSha, rule: rule, made: made))
             }
             return UndoSwapTarget(url: url, place: place, relativePath: path, change: .makeTree(listing, contents: contents))
+        case .trash:
+            // One rename of that very file, between the path and the Trash
+            // place, never a new trash call (#899 U5a).
+            guard let path = op.path, let resultingPath = op.resultingPath else {
+                return nil
+            }
+            let inTheFolder: String = UndoPlacePath.join(root: root.path, relative: path)
+            let source: String = direction == .backward ? resultingPath : inTheFolder
+            let destination: String = direction == .backward ? inTheFolder : resultingPath
+            return UndoSwapTarget(
+                url: UndoPlacePath.url(forPath: destination),
+                place: destination,
+                relativePath: path,
+                change: .trashRename(from: source, op: op, makesItsFolder: direction == .backward)
+            )
         case .external:
             guard let target = op.target else {
                 return nil
@@ -823,6 +843,12 @@ nonisolated enum UndoSwapChange: Equatable, Sendable {
     /// An external target set (nil: removed), which must still hold
     /// `expected`.
     case setExternal(target: String, expected: UndoJSON?, value: UndoJSON?)
+    /// A `trash` op's file renamed from `from` (an absolute path: the Trash
+    /// place or its place in the working folder) onto the target, one
+    /// rename that never replaces, re-checked as a pair first: the file
+    /// with the op's identity at `from`, nothing at the target (#899 U5a).
+    /// `makesItsFolder` only going back into the working folder.
+    case trashRename(from: String, op: UndoOp, makesItsFolder: Bool)
 }
 
 /// How a swap went.
@@ -873,8 +899,7 @@ nonisolated enum UndoSwap {
     /// `leaveApart` is given by an Undo or a Redo only (never by making a
     /// step, nor by recovery): an external target that stands apart (a
     /// deploy set for later) and that cannot be set at the swap, because
-    /// launchd refused it, the write was off the main thread, or it no
-    /// longer holds what the check saw, is then LEFT as it is and handed to
+    /// launchd refused it or it no longer holds what the check saw, is then LEFT as it is and handed to
     /// `leaveApart`, and the rest of the swap goes on, exactly as a marker
     /// is left apart (the review of U3b, LOW 3): one label that stays
     /// loaded must never block its step, and every step under it, for good.
@@ -1127,6 +1152,10 @@ nonisolated enum UndoSwap {
                     if failsHere || !places.write(externalTarget, expected) {
                         everyOnePutBack = false
                     }
+                case .trashRename(let from, _, _):
+                    if failsHere || !UndoPlacePath.renameExclusively(target.place, onto: from) {
+                        everyOnePutBack = false
+                    }
                 }
                 index -= 1
             }
@@ -1371,6 +1400,32 @@ nonisolated enum UndoSwap {
                     leftApartAt.insert(index)
                     refusal = nil
                 }
+            case .trashRename(let from, let op, let makesItsFolder):
+                // The pair once more, just before the rename (#899 U5a): that
+                // very file where it leaves, nothing where it goes.
+                guard let identity = op.identity else {
+                    refusal = .notReadable
+                    break
+                }
+                // Going back into the folder the file leaves the Trash, so
+                // the pair must stand as the step left it; going forward, as
+                // it was before.
+                let pair: UndoOpState = makesItsFolder
+                    ? UndoCheck.trashPairState(atThePath: target.place, inTheTrash: from, identity: identity)
+                    : UndoCheck.trashPairState(atThePath: from, inTheTrash: target.place, identity: identity)
+                let wanted: UndoOpState = makesItsFolder ? .after : .before
+                if pair == .cannotTell {
+                    refusal = .cannotTellNow(path: target.relativePath)
+                } else if pair != wanted {
+                    refusal = .changedSince(firstPath: target.relativePath, others: 0)
+                } else {
+                    if makesItsFolder {
+                        makeTheFolder(for: target.place)
+                    }
+                    if !UndoPlacePath.renameExclusively(from, onto: target.place) {
+                        refusal = .fileIsInUse(path: target.relativePath)
+                    }
+                }
             }
             if let refusal {
                 return refusedAfterSwapping(refusal)
@@ -1460,6 +1515,9 @@ nonisolated enum UndoSwap {
         case .moveHere(_, let fromPath, let op):
             return UndoPlaces.staysInside(root, fromPath, namedBy: op)
                 && UndoPlaces.staysInside(root, target.relativePath, namedBy: op)
+        case .trashRename(_, let op, _):
+            // Only its path is in the working folder; the Trash place never is.
+            return UndoPlaces.staysInside(root, target.relativePath, namedBy: op)
         default:
             return UndoPlaces.staysInside(root, target.relativePath)
         }
@@ -2493,6 +2551,10 @@ nonisolated extension UndoJournal {
         for place in everyScheduleStartingAtTheNextLogin {
             places.noteItStartsAtTheNextLogin(place)
         }
+        // The built site of a renamed course lives outside the working
+        // folder and is no op of the step: it follows the course's folder
+        // here, as the rename itself carries it (#1074).
+        BuildOutputLocation.followRenamedCourse(record.step, direction: direction, workingFolder: root)
         if direction == .backward {
             return .undone(seq: seq, leftApart: everyPlaceLeftApart, startsAtTheNextLogin: everyScheduleStartingAtTheNextLogin)
         }

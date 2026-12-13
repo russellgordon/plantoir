@@ -1459,6 +1459,8 @@ nonisolated extension UndoCheck {
                 return present ? .after : .before
             }
             return present ? .before : .after
+        case .trash:
+            return UndoCheck.trashState(of: op, root: root)
         case .external:
             guard let target = op.target else {
                 return .neither

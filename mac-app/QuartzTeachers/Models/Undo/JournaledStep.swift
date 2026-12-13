@@ -895,6 +895,10 @@ nonisolated final class JournaledStep {
         switch outcome {
         case .applied, .appliedWithoutARecord, .changedNothing:
             return
+        case .inTheTrashWithoutAStep:
+            // Only the door's trash call answers this (a step of moves and
+            // writes never does); it was made, without a record, as above.
+            return
         case .refused(let refusal):
             throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
         case .leftPartWay(let refusal, let keptOriginals):
@@ -1060,6 +1064,10 @@ nonisolated final class JournaledStep {
         let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal, mode: currentMode, places: places)
         switch outcome {
         case .applied, .appliedWithoutARecord, .changedNothing:
+            return
+        case .inTheTrashWithoutAStep:
+            // Only the door's trash call answers this (a step of moves and
+            // writes never does); it was made, without a record, as above.
             return
         case .refused(let refusal):
             throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))

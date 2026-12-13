@@ -44,6 +44,8 @@ final class UndoRenameCourseStepTests: XCTestCase {
 
     override func tearDown() async throws {
         CourseRenamer.stepIsPlanned = nil
+        CourseActivity.reset()
+        FolderRenameRun.quitIsGoingAhead = false
         UndoJournalLocation.folderOverride = nil
         JournaledStep.modeOverride = nil
         BuildOutputLocation.buildsRootOverride = nil
@@ -103,8 +105,8 @@ final class UndoRenameCourseStepTests: XCTestCase {
         return label
     }
 
-    func rename(_ course: Course, to code: String, runner: LaunchControlRunning = FakeLaunchControl()) throws -> CourseRenamer.Outcome {
-        return try CourseRenamer.rename(
+    func rename(_ course: Course, to code: String, runner: LaunchControlRunning = FakeLaunchControl()) async throws -> CourseRenamer.Outcome {
+        return try await CourseRenamer.rename(
             course, to: code, coursesDirectoryURL: coursesURL, existingCodes: [course.code], runner: runner
         )
     }
@@ -147,9 +149,9 @@ final class UndoRenameCourseStepTests: XCTestCase {
     /// new place; the folder at the new name with the new code, every other
     /// member and the teacher's spacing as before. MUST FAIL before U4d-6,
     /// which wrote the settings and moved the folder outside the door.
-    func testARenameIsOneStepOfTheMoveThenTheCode() throws {
+    func testARenameIsOneStepOfTheMoveThenTheCode() async throws {
         let course: Course = try makeCourse()
-        let outcome: CourseRenamer.Outcome = try rename(course, to: "ICS4U")
+        let outcome: CourseRenamer.Outcome = try await rename(course, to: "ICS4U")
         XCTAssertEqual(outcome.newCode, "ICS4U")
         let records: [UndoStepRecord] = try steps()
         XCTAssertEqual(records.count, 1)
@@ -182,11 +184,11 @@ final class UndoRenameCourseStepTests: XCTestCase {
 
     /// Two scheduled sections: the same step holds both schedules'
     /// external ops to nil, standing apart, and the outcome names both.
-    func testTwoScheduledPublishesAreInTheSameStepAndNamedAsTurnedOff() throws {
+    func testTwoScheduledPublishesAreInTheSameStepAndNamedAsTurnedOff() async throws {
         let course: Course = try makeCourse()
         let first: String = try scheduleADeploy(section: 1, at: Date().addingTimeInterval(7 * 86_400))
         let second: String = try scheduleADeploy(section: 2, at: Date().addingTimeInterval(7 * 86_400))
-        let outcome: CourseRenamer.Outcome = try rename(course, to: "ICS4U")
+        let outcome: CourseRenamer.Outcome = try await rename(course, to: "ICS4U")
         XCTAssertEqual(outcome.stoppedScheduledSections.sorted(), [1, 2])
         XCTAssertEqual(outcome.unstoppedScheduledSections, [])
         let records: [UndoStepRecord] = try steps()
@@ -204,13 +206,13 @@ final class UndoRenameCourseStepTests: XCTestCase {
 
     /// A schedule whose files cannot be read now: left out of the step, the
     /// rename lands, and the outcome names it as not turned off.
-    func testAScheduleThatCannotBeReadIsLeftOutAndNamedAsNotTurnedOff() throws {
+    func testAScheduleThatCannotBeReadIsLeftOutAndNamedAsNotTurnedOff() async throws {
         let course: Course = try makeCourse()
         let label: String = try scheduleADeploy(section: 1, at: Date().addingTimeInterval(7 * 86_400))
         let script: URL = ScheduledDeploy.scriptURL(label: label)
         try FileManager.default.removeItem(at: script)
         try FileManager.default.createDirectory(at: script, withIntermediateDirectories: true)
-        let outcome: CourseRenamer.Outcome = try rename(course, to: "ICS4U")
+        let outcome: CourseRenamer.Outcome = try await rename(course, to: "ICS4U")
         XCTAssertEqual(outcome.newCode, "ICS4U")
         XCTAssertEqual(outcome.stoppedScheduledSections, [])
         XCTAssertEqual(outcome.unstoppedScheduledSections, [1])
@@ -225,7 +227,7 @@ final class UndoRenameCourseStepTests: XCTestCase {
     /// made refuses it all. Nothing moved, `course_code` unchanged, no
     /// schedule touched, the built site where it was, and the error is
     /// today's folderCouldNotBeMoved.
-    func testSomethingAtTheNewNameAfterThePlanRefusesTheWholeRename() throws {
+    func testSomethingAtTheNewNameAfterThePlanRefusesTheWholeRename() async throws {
         let course: Course = try makeCourse()
         let label: String = try scheduleADeploy(section: 1, at: Date().addingTimeInterval(7 * 86_400))
         let oldBuild: URL = BuildOutputLocation.buildFolder(forWorkingFolder: root, courseCode: "ICS3U")
@@ -236,7 +238,7 @@ final class UndoRenameCourseStepTests: XCTestCase {
         CourseRenamer.stepIsPlanned = {
             try? FileManager.default.createDirectory(at: inTheWay, withIntermediateDirectories: true)
         }
-        XCTAssertThrowsError(try rename(course, to: "ICS4U")) { error in
+        do { let error: Error = await errorThrown(by: { _ = try await rename(course, to: "ICS4U") })
             guard case .folderCouldNotBeMoved = error as? CourseRenamer.Problem else {
                 return XCTFail("\(error)")
             }
@@ -253,20 +255,20 @@ final class UndoRenameCourseStepTests: XCTestCase {
 
     /// The refusals decided today, before planning: no step, no byte
     /// changed, today's errors.
-    func testTodaysRefusalsMakeNoStepAndChangeNothing() throws {
+    func testTodaysRefusalsMakeNoStepAndChangeNothing() async throws {
         let course: Course = try makeCourse()
         let before: [String: Data] = snapshot()
 
-        XCTAssertThrowsError(try rename(course, to: "ICS4U!")) { error in
+        do { let error: Error = await errorThrown(by: { _ = try await rename(course, to: "ICS4U!") })
             XCTAssertEqual(
                 (error as? CourseRenamer.Problem)?.errorDescription,
                 CourseCodeRule.problem("ICS4U!", existingCodes: ["ICS3U"])
             )
         }
-        let same: CourseRenamer.Outcome = try rename(course, to: "ics3u")
+        let same: CourseRenamer.Outcome = try await rename(course, to: "ics3u")
         XCTAssertEqual(same.newCode, "ICS3U")
         try FileManager.default.createDirectory(at: coursesURL.appendingPathComponent("ICS4U"), withIntermediateDirectories: true)
-        XCTAssertThrowsError(try rename(course, to: "ICS4U")) { error in
+        do { let error: Error = await errorThrown(by: { _ = try await rename(course, to: "ICS4U") })
             XCTAssertEqual(
                 (error as? CourseRenamer.Problem)?.errorDescription,
                 "There is already something called ICS4U in this working folder."
@@ -277,7 +279,7 @@ final class UndoRenameCourseStepTests: XCTestCase {
         let reference: Course = try makeCourse(keptForReference: true)
         XCTAssertTrue(reference.isKeptForReference)
         let withReference: [String: Data] = snapshot()
-        XCTAssertThrowsError(try rename(reference, to: "ICS2O")) { error in
+        do { let error: Error = await errorThrown(by: { _ = try await rename(reference, to: "ICS2O") })
             XCTAssertTrue(error is ReferenceCourseIsFrozen, "\(error)")
         }
         XCTAssertEqual(snapshot(), withReference)
@@ -293,13 +295,13 @@ final class UndoRenameCourseStepTests: XCTestCase {
     /// each schedule again while its moment is ahead (one whose moment has
     /// gone by left apart and named); Redo makes the rename again, byte for
     /// byte.
-    func testUndoThenRedoPutsTheCourseAndItsSchedulesBackAndRedoesItByteForByte() throws {
+    func testUndoThenRedoPutsTheCourseAndItsSchedulesBackAndRedoesItByteForByte() async throws {
         let course: Course = try makeCourse()
         let ahead: String = try scheduleADeploy(section: 1, at: Date().addingTimeInterval(7 * 86_400))
         let goneBy: String = try scheduleADeploy(section: 2, at: Date().addingTimeInterval(86_400))
         let aheadPlist: Data = try Data(contentsOf: ScheduledDeploy.plistURL(label: ahead))
         let before: [String: Data] = snapshot()
-        _ = try rename(course, to: "ICS4U")
+        _ = try await rename(course, to: "ICS4U")
         let after: [String: Data] = snapshot()
 
         let launchd: FakeLaunchControl = FakeLaunchControl()
@@ -322,15 +324,161 @@ final class UndoRenameCourseStepTests: XCTestCase {
 
     /// The built site outside the working folder moves only when the step
     /// landed.
-    func testTheBuiltSiteMovesWhenTheStepLands() throws {
+    func testTheBuiltSiteMovesWhenTheStepLands() async throws {
         let course: Course = try makeCourse()
         let oldBuild: URL = BuildOutputLocation.buildFolder(forWorkingFolder: root, courseCode: "ICS3U")
         try FileManager.default.createDirectory(at: oldBuild, withIntermediateDirectories: true)
         try Data("site".utf8).write(to: oldBuild.appendingPathComponent("index.html"))
-        _ = try rename(course, to: "ICS4U")
+        _ = try await rename(course, to: "ICS4U")
         let newBuild: URL = BuildOutputLocation.buildFolder(forWorkingFolder: root, courseCode: "ICS4U")
         XCTAssertEqual(try Data(contentsOf: newBuild.appendingPathComponent("index.html")), Data("site".utf8))
         XCTAssertFalse(FileManager.default.fileExists(atPath: oldBuild.path))
     }
+
+    /// #1074 (Russell, pm round 4): Undo Rename Course carries the built
+    /// site back to the old code's place, the link in the course folder
+    /// pointing at it; Redo carries it forward again, as the rename does.
+    /// MUST FAIL with the Undo move left out, or with the codes not swapped
+    /// on Undo.
+    func testUndoAndRedoCarryTheBuiltSiteWithTheCourse() async throws {
+        let course: Course = try makeCourse()
+        let oldBuild: URL = BuildOutputLocation.buildFolder(forWorkingFolder: root, courseCode: "ICS3U")
+        let newBuild: URL = BuildOutputLocation.buildFolder(forWorkingFolder: root, courseCode: "ICS3UE")
+        try FileManager.default.createDirectory(at: oldBuild, withIntermediateDirectories: true)
+        try Data("site".utf8).write(to: oldBuild.appendingPathComponent("index.html"))
+        _ = try await rename(course, to: "ICS3UE")
+        let places: UndoAppPlaces = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: FakeLaunchControl(), now: { Date() }))
+
+        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }, places: places), .undone(seq: 1))
+        XCTAssertEqual(try? Data(contentsOf: oldBuild.appendingPathComponent("index.html")), Data("site".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: newBuild.path))
+        let linkBack: URL = BuildOutputLocation.linkURL(courseDirectory: coursesURL.appendingPathComponent("ICS3U"))
+        XCTAssertEqual(try? FileManager.default.destinationOfSymbolicLink(atPath: linkBack.path), oldBuild.path)
+
+        XCTAssertEqual(journal().redoNewest(resolveRoot: { _ in self.root }, places: places), .redone(seq: 1))
+        XCTAssertEqual(try? Data(contentsOf: newBuild.appendingPathComponent("index.html")), Data("site".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: oldBuild.path))
+        let linkForward: URL = BuildOutputLocation.linkURL(courseDirectory: coursesURL.appendingPathComponent("ICS3UE"))
+        XCTAssertEqual(try? FileManager.default.destinationOfSymbolicLink(atPath: linkForward.path), newBuild.path)
+    }
+
+    /// GUARD (#1074): with no built site, Undo and Redo of the rename both
+    /// land and make no site at either code's place.
+    func testWithNoBuiltSiteUndoAndRedoLandAndMakeNoSite() async throws {
+        let course: Course = try makeCourse()
+        _ = try await rename(course, to: "ICS3UE")
+        let oldBuild: URL = BuildOutputLocation.buildFolder(forWorkingFolder: root, courseCode: "ICS3U")
+        let newBuild: URL = BuildOutputLocation.buildFolder(forWorkingFolder: root, courseCode: "ICS3UE")
+        try? FileManager.default.removeItem(at: newBuild)
+        let places: UndoAppPlaces = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: FakeLaunchControl(), now: { Date() }))
+
+        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }, places: places), .undone(seq: 1))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: oldBuild.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: newBuild.path))
+        XCTAssertEqual(journal().redoNewest(resolveRoot: { _ in self.root }, places: places), .redone(seq: 1))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: oldBuild.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: newBuild.path))
+    }
+
+    // MARK: - Off the main actor, and claimed while it works (#899 pm-5)
+
+    /// The window never freezes: while a course with many pages renames, a
+    /// heartbeat on the main actor keeps beating, and the step lands as
+    /// before. MUST FAIL with the step planned or made on the main actor.
+    func testTheMainActorKeepsBeatingWhileACourseRenames() async throws {
+        let course: Course = try makeCourse()
+        let pages: URL = course.directoryURL.appendingPathComponent("section1/All Classes")
+        for number in 1...400 {
+            try Data("Page \(number).\n".utf8).write(to: pages.appendingPathComponent("Page \(number).md"))
+        }
+        let heart: Heartbeat = Heartbeat()
+        let beating: Task<Void, Never> = Task { @MainActor in
+            while !heart.stopped {
+                heart.beats += 1
+                await Task.yield()
+            }
+        }
+        await Task.yield()
+        let before: Int = heart.beats
+        CourseRenamer.stepIsPlanned = {
+            MainActor.assumeIsolated {
+                heart.whenPlanned = heart.beats
+            }
+        }
+
+        let outcome: CourseRenamer.Outcome = try await rename(course, to: "ICS4U")
+
+        let after: Int = heart.beats
+        heart.stopped = true
+        await beating.value
+        XCTAssertGreaterThan(heart.whenPlanned, before, "the main actor was held while the step was planned")
+        XCTAssertGreaterThan(after, heart.whenPlanned, "the main actor was held while the step was made")
+        XCTAssertEqual(outcome.newCode, "ICS4U")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: coursesURL.appendingPathComponent("ICS4U/section1/All Classes/Page 400.md").path))
+        XCTAssertEqual(try steps().count, 1)
+    }
+
+    /// While the step is made, the course is claimed under its old code and
+    /// its new one, and a quit waits; after it, neither claim is left. MUST
+    /// FAIL with the claim under the old code only, or not given back.
+    func testTheCourseIsClaimedUnderBothCodesAndQuitWaitsWhileItRenames() async throws {
+        let course: Course = try makeCourse()
+        let folder: String = root.path
+        var claimedOld: Bool = false
+        var claimedNew: Bool = false
+        var quitWaits: Bool = false
+        CourseRenamer.stepIsPlanned = {
+            MainActor.assumeIsolated {
+                claimedOld = CourseActivity.courseIsRenamingAFolder(folderPath: folder, courseCode: "ICS3U")
+                claimedNew = CourseActivity.courseIsRenamingAFolder(folderPath: folder, courseCode: "ICS4U")
+                quitWaits = AppDelegate.quitWaitsAfterHaltingWhatOnlyPlans()
+                FolderRenameRun.quitIsGoingAhead = false
+            }
+        }
+
+        _ = try await rename(course, to: "ICS4U")
+
+        XCTAssertTrue(claimedOld, "claimed under the old code")
+        XCTAssertTrue(claimedNew, "claimed under the new code")
+        XCTAssertTrue(quitWaits, "a quit waits for the rename")
+        XCTAssertFalse(CourseActivity.courseIsRenamingAFolder(folderPath: folder, courseCode: "ICS3U"))
+        XCTAssertFalse(CourseActivity.courseIsRenamingAFolder(folderPath: folder, courseCode: "ICS4U"))
+        XCTAssertFalse(CourseActivity.anyFolderRenameSwapIsUnderWay)
+    }
+
+    /// A refused rename (the code already taken; a folder that cannot be
+    /// judged) gives the claim back and says today's sentence. Green before
+    /// and after pm-5; MUST FAIL with the claim kept on a refusal.
+    func testARefusedRenameGivesTheClaimBack() async throws {
+        let course: Course = try makeCourse()
+        let folder: String = root.path
+        try FileManager.default.createDirectory(at: coursesURL.appendingPathComponent("ICS4U"), withIntermediateDirectories: true)
+        let taken: Error = await errorThrown(by: { _ = try await rename(course, to: "ICS4U") })
+        XCTAssertEqual((taken as? CourseRenamer.Problem)?.errorDescription, "There is already something called ICS4U in this working folder.")
+        XCTAssertFalse(CourseActivity.courseIsRenamingAFolder(folderPath: folder, courseCode: "ICS3U"))
+        try FileManager.default.removeItem(at: coursesURL.appendingPathComponent("ICS4U"))
+
+        let locked: URL = course.directoryURL.appendingPathComponent("section1")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+        let unjudged: Error = await errorThrown(by: { _ = try await rename(course, to: "ICS4U") })
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+        guard case .folderCouldNotBeMoved = unjudged as? CourseRenamer.Problem else {
+            return XCTFail("\(unjudged)")
+        }
+        XCTAssertFalse(CourseActivity.courseIsRenamingAFolder(folderPath: folder, courseCode: "ICS3U"))
+        XCTAssertFalse(CourseActivity.courseIsRenamingAFolder(folderPath: folder, courseCode: "ICS4U"))
+        XCTAssertFalse(CourseActivity.anyFolderRenameSwapIsUnderWay)
+        XCTAssertEqual(try steps().count, 0)
+    }
 }
 
+/// A count the main actor bumps while it is free (#899 pm-5).
+@MainActor
+final class Heartbeat {
+
+    // MARK: - Stored properties
+
+    var beats: Int = 0
+    var stopped: Bool = false
+    var whenPlanned: Int = 0
+}

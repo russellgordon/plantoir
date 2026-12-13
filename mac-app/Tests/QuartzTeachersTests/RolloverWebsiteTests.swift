@@ -510,6 +510,46 @@ final class RolloverWebsiteTests: XCTestCase {
         XCTAssertFalse(release.releasedAnything)
         XCTAssertTrue(release.somethingIsStillPinned, "The section is still pinned and must say so.")
         XCTAssertEqual(release.stillPinned, [".netlify_sites/section1.json"])
+        XCTAssertEqual(release.couldNotRead, [], "A record that was read is not one that could not be read.")
+    }
+
+    /// A record that exists and cannot be read is kept apart from one that
+    /// could not be moved (#899 night-2): nothing about it can be told.
+    /// MUST FAIL with the read failure appended to `stillPinned` again.
+    @MainActor
+    func testARecordThatCannotBeReadIsNotCalledStillPinned() throws {
+        let (root, course, _, _) = try makeCourseWithMarkers(netlify: true, cloudflare: false)
+        let marker: URL = course.directoryURL.appendingPathComponent(".netlify_sites/section1.json")
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: marker.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: marker.path)
+        let release: DeployCommand.SiteRelease = DeployCommand.releaseSite(forSection: 1, in: course)
+        XCTAssertFalse(release.releasedAnything)
+        XCTAssertEqual(release.couldNotRead, [".netlify_sites/section1.json"])
+        XCTAssertEqual(release.stillPinned, [])
+    }
+
+    /// The assistant's rollover onto a new website, meeting a record it
+    /// cannot read, says it could not tell, in Russell's words of
+    /// 2026-12-12 (round 5, Q-N2), and leaves the record where it is
+    /// (#899 night-2). MUST FAIL with the read failure in `stillPinned`.
+    @MainActor
+    func testARolloverThatCannotReadTheRecordSaysItCouldNotTell() async throws {
+        let (root, course, runner) = try makeSectionNeedingReDating(withMarker: true)
+        let marker: URL = course.directoryURL.appendingPathComponent(".netlify_sites/section1.json")
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: marker.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: marker.path)
+        let said: String = await reDate(
+            runner, course: course, arguments: ["rollover": "yes", "website": "new"]
+        )
+        XCTAssertTrue(said.contains(AssistWording.rolloverCouldNotTell), said)
+        XCTAssertFalse(said.contains("move this section off"), said)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path), "The record must stay where it is.")
     }
 
 

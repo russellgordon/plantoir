@@ -211,4 +211,33 @@ public class StartOfYearSheetTests
         Assert.Equal(5, fit.Rows);
         Assert.Equal(52 + 32 + 52 + 52 + 32 + StartOfYearSheetLayout.TableBorder, fit.TableHeight);
     }
+
+    /// <summary>
+    /// #912 D (the mac's pm-2, Russell's round 9): while Go runs, the sheet's wheel is
+    /// spoken as startOfYear.wording.wheel, read through StartOfYearWording, and the
+    /// words are typed nowhere in the app but StartOfYear.cs.
+    /// </summary>
+    [Fact]
+    public void TheGoWheelIsNamedFromTheContract()
+    {
+        string windowsApp = Path.Combine(ContractLoader.RepositoryRoot, "windows-app");
+        string dialog = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "StartOfYearDialog.cs")).Replace("\r\n", "\n");
+        int start = dialog.IndexOf("private static void ShowThatGoIsWorking(", StringComparison.Ordinal);
+        Assert.True(start >= 0, "StartOfYearDialog.ShowThatGoIsWorking is gone");
+        int end = dialog.IndexOf("\n    }\n", start, StringComparison.Ordinal);
+        Assert.True(end > start, "ShowThatGoIsWorking has no end");
+        Assert.Contains("AutomationProperties.SetName(wheel, StartOfYearWording.Wheel);", dialog[start..end]);
+
+        const string words = "Getting ready for the start of the year";
+        var typedIn = new List<string>();
+        foreach (string project in new[] { "Plantoir", "Plantoir.Core" })
+            foreach (string file in Directory.EnumerateFiles(Path.Combine(windowsApp, project), "*.cs", SearchOption.AllDirectories))
+            {
+                string relative = Path.GetRelativePath(windowsApp, file).Replace('\\', '/');
+                if (relative.Contains("/bin/") || relative.Contains("/obj/")) continue;
+                if (relative == "Plantoir.Core/Assist/StartOfYear.cs") continue;
+                if (File.ReadAllText(file).Contains(words, StringComparison.Ordinal)) typedIn.Add(relative);
+            }
+        Assert.True(typedIn.Count == 0, "the wheel's words are typed outside StartOfYear.cs: " + string.Join(", ", typedIn));
+    }
 }

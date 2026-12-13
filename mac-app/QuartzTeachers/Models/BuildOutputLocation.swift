@@ -383,6 +383,57 @@ nonisolated enum BuildOutputLocation {
         try? fileManager.createSymbolicLink(at: link, withDestinationURL: newTarget)
     }
 
+    /// After an Undo or Redo of Rename Course has landed (#1074, Russell's
+    /// ruling of 2026-12-12, pm round 4): the built site follows the course's
+    /// folder, back to the old code's place on Undo and forward again on
+    /// Redo, exactly as `moveBuild` carries it on the rename. The site is no
+    /// op of the step. The codes are read from the step record: its folder
+    /// move `courses/<OLD>` to `courses/<NEW>`, the folder names the rename
+    /// carried the site between, beside its `course_code` `editJSON`. A site
+    /// that is not there is not an error, and nothing is made in its place.
+    static func followRenamedCourse(_ step: UndoStep, direction: UndoDirection, workingFolder workingFolderURL: URL) {
+        var oldCode: String? = nil
+        var newCode: String? = nil
+        var codeWasChanged: Bool = false
+        for op in step.ops {
+            if op.kind == UndoOpKind.move.rawValue, op.listingSha != nil,
+               let from = op.from, let to = op.to,
+               let fromName = courseFolderName(from), let toName = courseFolderName(to) {
+                oldCode = fromName
+                newCode = toName
+            }
+            if op.kind == UndoOpKind.editJSON.rawValue, op.keyPath == ["course_code"] {
+                codeWasChanged = true
+            }
+        }
+        guard codeWasChanged, let oldCode, let newCode, oldCode != newCode else {
+            return
+        }
+        let fromCode: String = direction == .backward ? newCode : oldCode
+        let toCode: String = direction == .backward ? oldCode : newCode
+        if !directoryExists(buildFolder(forWorkingFolder: workingFolderURL, courseCode: fromCode)) {
+            return
+        }
+        let courseDirectory: URL = workingFolderURL
+            .appendingPathComponent("courses", isDirectory: true)
+            .appendingPathComponent(toCode, isDirectory: true)
+        moveBuild(
+            forWorkingFolder: workingFolderURL,
+            fromCourseCode: fromCode,
+            toCourseCode: toCode,
+            renamedCourseDirectory: courseDirectory
+        )
+    }
+
+    /// `<name>` for a step path `courses/<name>`, nil for any other path.
+    private static func courseFolderName(_ path: String) -> String? {
+        let parts: [String] = path.components(separatedBy: "/")
+        if parts.count == 2 && parts[0] == "courses" && !parts[1].isEmpty {
+            return parts[1]
+        }
+        return nil
+    }
+
     /// Removes builds belonging to courses this working folder no longer has.
     ///
     /// Archiving a course removes its folder and its link in one step, and the

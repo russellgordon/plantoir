@@ -127,12 +127,38 @@ enum CourseRenamer {
     /// The scheduled publishes a rename plans off: each one planned, by its
     /// target and section, and the sections with one whose files cannot be
     /// read now.
-    struct PlannedSchedules {
+    nonisolated struct PlannedSchedules: Sendable {
 
         // MARK: - Stored properties
 
-        let planned: [(target: String, section: Int)]
+        let planned: [PlannedSchedule]
         let unreadableSections: [Int]
+    }
+
+    /// One scheduled publish planned off: its target and its section.
+    nonisolated struct PlannedSchedule: Sendable {
+
+        // MARK: - Stored properties
+
+        let target: String
+        let section: Int
+    }
+
+    /// A scheduled publish of the course, as `agentsOwnedBy` listed it: its
+    /// own label and its section (#899 pm-5).
+    nonisolated struct OwnedSchedule: Sendable {
+
+        // MARK: - Stored properties
+
+        let label: String
+        let section: Int
+    }
+
+    /// How making a rename's step ended (#899 pm-5): made, with each
+    /// schedule launchd would not let go, or refused, with what it said.
+    nonisolated enum MadeStep: Sendable {
+        case made(schedulesNotLetGo: [String])
+        case refused(said: String)
     }
 
     // MARK: - Stored properties
@@ -163,10 +189,18 @@ enum CourseRenamer {
     /// cannot happen: the app reads the code from the folder name and the
     /// site builder from the settings, and the two change together.
     ///
-    /// Made on the main actor, because launchd is reached through the main
-    /// actor's runner and the door refuses a schedule written off it
-    /// (`UndoScheduledDeploys`). The built website outside the working folder
-    /// is moved after the step, and only if it landed: it is not a step.
+    /// Planned and made off the main actor (#899 pm-5), so the window never
+    /// freezes while a course with many pages is judged and moved: the
+    /// folder's listing and the scheduled publishes are planned, and the
+    /// step made, in a detached task, the step handed over whole as
+    /// `SpecialFolderRenamer.make` hands it (pm-4 lets launchd's schedules
+    /// be written from any thread). What touches `Course`, an `@Observable`
+    /// model of the main actor, is read before and finished after, on the
+    /// main actor. From the first claim to the answer the course is claimed
+    /// under its old code and its new one (`CourseActivity.beginCourseRename`),
+    /// so every other act on it greys or is refused and a quit waits. The
+    /// built website outside the working folder is moved after the step,
+    /// and only if it landed: it is not a step.
     @discardableResult
     static func rename(
         _ course: Course,
@@ -174,7 +208,7 @@ enum CourseRenamer {
         coursesDirectoryURL: URL,
         existingCodes: [String],
         runner: LaunchControlRunning = LaunchControl()
-    ) throws -> Outcome {
+    ) async throws -> Outcome {
         // A reference course's folder name carries its school year and its
         // `course_code` is deliberately the real code — the one pair in the
         // product allowed to disagree. Renaming rewrites `course_code` to
@@ -203,6 +237,17 @@ enum CourseRenamer {
 
         let workingFolderURL: URL = coursesDirectoryURL.deletingLastPathComponent()
         let previousCode: String = course.code
+        // Claimed before the first wait, and given back however the rename
+        // ends.
+        guard let claim = CourseActivity.beginCourseRename(
+            folderPath: workingFolderURL.path, from: previousCode, to: newCode
+        ) else {
+            throw Problem.codeCannotBeUsed(CourseActivity.folderRenameIsUnderWay(course: previousCode))
+        }
+        defer {
+            CourseActivity.endFolderRename(claim)
+        }
+
         // Named under the NEW code: the course the sidebar shows once the
         // step has landed, and the one an Undo names.
         let step: JournaledStep = JournaledStep(
@@ -210,13 +255,18 @@ enum CourseRenamer {
             maker: UndoStepMaker(madeBy: "menu", action: renameCourseAction), holds: "course"
         )
         step.places = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: runner))
+        let handed: StepHandedOver = StepHandedOver(step: step)
 
-        // The folder's move, judged by its listing now. A folder whose
-        // content cannot be read cannot be judged as a pair, so nothing is
-        // planned and nothing is changed.
-        if !step.moveFolder(course.directoryURL, to: destinationURL) {
-            let refusal: UndoRefusal = .cannotTellNow(path: course.directoryURL.path)
-            let refused: JournaledStepError = .refused(refusal, fileName: course.directoryURL.lastPathComponent)
+        // The folder's move, judged by its listing, off the main actor. A
+        // folder whose content cannot be read cannot be judged as a pair, so
+        // nothing is planned and nothing is changed.
+        let sourceURL: URL = course.directoryURL
+        let moveIsPlanned: Bool = await Task.detached(priority: .userInitiated) {
+            return handed.step.moveFolder(sourceURL, to: destinationURL)
+        }.value
+        if !moveIsPlanned {
+            let refusal: UndoRefusal = .cannotTellNow(path: sourceURL.path)
+            let refused: JournaledStepError = .refused(refusal, fileName: sourceURL.lastPathComponent)
             throw Problem.folderCouldNotBeMoved(refused.localizedDescription)
         }
 
@@ -241,29 +291,30 @@ enum CourseRenamer {
 
         // Asked BEFORE anything moves: after the move these are addressed by
         // a code no course has any more, and there would be no way to find
-        // them.
-        let schedules: PlannedSchedules = planScheduledPublishesOff(
-            of: course, inWorkingFolder: workingFolderURL, into: step
-        )
+        // them. The alarms are listed here and read off the main actor.
+        var owned: [OwnedSchedule] = []
+        for agent in ScheduledDeployCleanup.agentsOwnedBy(
+            courseCode: previousCode,
+            sectionNumber: nil,
+            inWorkingFolder: workingFolderURL
+        ) {
+            owned.append(OwnedSchedule(label: agent.label, section: agent.sectionNumber))
+        }
+        let schedules: PlannedSchedules = await Task.detached(priority: .userInitiated) {
+            return CourseRenamer.planScheduledPublishesOff(owned, into: handed.step)
+        }.value
 
         stepIsPlanned?()
-        var notTurnedOff: [String] = []
-        var tries: Int = 0
-        while true {
-            tries += 1
-            do {
-                try step.make()
-                break
-            } catch JournaledStepError.refused(.couldNotWrite(let path), _)
-                where path.hasPrefix(UndoOp.scheduledDeployFamily + ":") && tries <= schedules.planned.count {
-                // launchd would not let this one go: the rest of the step is
-                // made without it, and it is named as not turned off, as the
-                // rollover does.
-                step.forgetExternal(path)
-                notTurnedOff.append(path)
-            } catch {
-                throw Problem.folderCouldNotBeMoved(error.localizedDescription)
-            }
+        let plannedCount: Int = schedules.planned.count
+        let made: MadeStep = await Task.detached(priority: .userInitiated) {
+            return CourseRenamer.make(handed.step, lettingGoOfUpTo: plannedCount)
+        }.value
+        let notTurnedOff: [String]
+        switch made {
+        case .made(let schedulesNotLetGo):
+            notTurnedOff = schedulesNotLetGo
+        case .refused(let said):
+            throw Problem.folderCouldNotBeMoved(said)
         }
         course.configuration.finishRecord(plannedCode, changeTheCode)
 
@@ -295,12 +346,36 @@ enum CourseRenamer {
         return Outcome(newCode: newCode, stoppedScheduledSections: stopped, unstoppedScheduledSections: unstopped)
     }
 
+    /// Makes the planned step, off the main actor (#899 pm-5). launchd may
+    /// refuse to let a schedule go: the rest of the step is then made
+    /// without it, and it is named as not turned off, as the rollover does,
+    /// at most once per schedule planned.
+    nonisolated static func make(_ step: JournaledStep, lettingGoOfUpTo plannedCount: Int) -> MadeStep {
+        var notTurnedOff: [String] = []
+        var tries: Int = 0
+        while true {
+            tries += 1
+            do {
+                try step.make()
+                return .made(schedulesNotLetGo: notTurnedOff)
+            } catch JournaledStepError.refused(.couldNotWrite(let path), _)
+                where path.hasPrefix(UndoOp.scheduledDeployFamily + ":") && tries <= plannedCount {
+                step.forgetExternal(path)
+                notTurnedOff.append(path)
+            } catch {
+                return .refused(said: error.localizedDescription)
+            }
+        }
+    }
+
     /// Plans each scheduled publish of the course in THIS working folder
     /// off, one `external` op per job, by its OWN label, read off disk
-    /// (`ScheduledDeployCleanup.agentsOwnedBy`), as the rollover plans them
+    /// (`ScheduledDeployCleanup.agentsOwnedBy`, asked by `rename` on the
+    /// main actor), as the rollover plans them
     /// (`AssistToolRunner.planScheduledPublishesOff`). launchd is reached
     /// through the step's places, given the runner `rename` was given, so
-    /// the suite never reaches the real `launchctl`.
+    /// the suite never reaches the real `launchctl`; off the main actor
+    /// since #899 pm-5.
     ///
     /// Asked of the alarms themselves rather than of a note of ours, the way
     /// the sidebar's clock is: a teacher can take one away without telling
@@ -314,28 +389,24 @@ enum CourseRenamer {
     /// rename in the one cancel the other's live deploy and report success.
     /// Asking the agent list also finds a section whose alarm outlived its
     /// entry in the settings, which a walk over the settings cannot.
-    static func planScheduledPublishesOff(
-        of course: Course, inWorkingFolder workingFolderURL: URL, into step: JournaledStep
+    nonisolated static func planScheduledPublishesOff(
+        _ owned: [OwnedSchedule], into step: JournaledStep
     ) -> PlannedSchedules {
-        var planned: [(target: String, section: Int)] = []
+        var planned: [PlannedSchedule] = []
         var unreadable: [Int] = []
-        for agent in ScheduledDeployCleanup.agentsOwnedBy(
-            courseCode: course.code,
-            sectionNumber: nil,
-            inWorkingFolder: workingFolderURL
-        ) {
-            let target: String = UndoScheduledDeploys.target(label: agent.label)
+        for schedule in owned {
+            let target: String = UndoScheduledDeploys.target(label: schedule.label)
             switch step.places.read(target) {
             case .value(let value):
                 step.setExternal(target, from: value, to: nil)
-                planned.append((target: target, section: agent.sectionNumber))
+                planned.append(PlannedSchedule(target: target, section: schedule.section))
             case .notSet:
                 continue
             case .cannotTell:
                 // Its files cannot be read now: left as it is, and said as
                 // not turned off, which is true.
-                if !unreadable.contains(agent.sectionNumber) {
-                    unreadable.append(agent.sectionNumber)
+                if !unreadable.contains(schedule.section) {
+                    unreadable.append(schedule.section)
                 }
             }
         }
@@ -430,9 +501,11 @@ enum CourseRenamer {
         }
     }
 
-    /// The title of that question's alert: "<course> is open in Obsidian".
+    /// The title of that question's alert, and of the rename's own (#1074):
+    /// "<course> is open in Obsidian.", with its full stop (Russell, pm
+    /// round 4: "Add to both").
     static func obsidianHoldTitle(course: String) -> String {
-        return "\(course) is open in Obsidian"
+        return "\(course) is open in Obsidian."
     }
 
     /// Its button that closes Obsidian and takes the step; the other is

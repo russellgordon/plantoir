@@ -203,6 +203,19 @@ public class RestoreWholeCourseContractTests : IDisposable
             RestoreWholeCourseWording.BackupCouldNotBeOpened);
     }
 
+    /// <summary>
+    /// #912 night 1w (the mac's <c>testThreeUnreadableBackupsAreRussellsWords</c>): the three
+    /// messages under "This backup could not be opened.", by key and byte for byte, {CODE} the
+    /// course being restored (Russell's pm round 2, 2a to 2c, 2026-12-12).
+    /// </summary>
+    [Fact]
+    public void ThreeUnreadableBackupsAreRussellsWords()
+    {
+        Assert.Equal(Wording["backupHoldsNoCopy"]!.GetValue<string>().Replace("{CODE}", Code), RestoreWholeCourseWording.BackupHoldsNoCopy(Code));
+        Assert.Equal(Wording["backupSettingsUnreadable"]!.GetValue<string>().Replace("{CODE}", Code), RestoreWholeCourseWording.BackupSettingsUnreadable(Code));
+        Assert.Equal(Wording["backupPictureListUnreadable"]!.GetValue<string>().Replace("{CODE}", Code), RestoreWholeCourseWording.BackupPictureListUnreadable(Code));
+    }
+
     private const string KeptWhole = "courses\\_backups\\ICS3U\\ICS3U before restoring again 2026-12-07_101500";
     private const string KeptSome = "courses\\_backups\\ICS3U\\ICS3U not in the archive 2026-12-07_101500";
 
@@ -229,37 +242,40 @@ public class RestoreWholeCourseContractTests : IDisposable
         Assert.Equal(Kept("keptWhatWasInTheFolder", KeptWhole) + "\n\n" + Kept("keptWhatTheArchiveMayNotHold", KeptSome),
             RestoreWholeCourseWording.WhatWasKept(new RestoreSwap.Restored(3, false, KeptWhole, KeptSome), Code));
 
-    // ---- The pictures a restore could not put back (#912 W8b, the mac's 785b-6b and 5b0)
+    // ---- The pictures a restore could not find (#912 night 3w, the mac's #785 pm-3): rows of one dialog, never a sentence
 
     private const string DiagramPath = "Media/diagram.png";
     private const string GraphPath = "Media/unit 2/graph.png";
 
-    /// <summary>The mac's <c>RestoreWholeCourseContractTests</c> 565 to 585: one picture in the singular, several joined as a short list is said, each inside Media and quoted.</summary>
+    /// <summary>The dialog's four words are Russell's, letter for letter from the contract (rounds 5 and 6 of 2026-12-12).</summary>
     [Fact]
-    public void ThePicturesNotPutBackAreTheContractsSentences()
+    public void TheMissingPicturesDialogsWordsAreTheContracts()
     {
-        string one = Wording["onePictureNotPutBack"]!.GetValue<string>();
-        string several = Wording["picturesNotPutBack"]!.GetValue<string>();
-        Assert.Equal(one.Replace("{PICTURE}", "\"unit 2/graph.png\""),
-            RestoreWholeCourseWording.PicturesNotPutBack([GraphPath]));
-        Assert.Equal(several.Replace("{PICTURES}", "\"diagram.png\", \"unit 2/graph.png\" and \"c.png\""),
-            RestoreWholeCourseWording.PicturesNotPutBack([DiagramPath, GraphPath, "Media/c.png"]));
-        foreach (string template in new[] { one, several })
-            foreach (string mechanism in new[] { "store", "shared", "checksum", "list", "sweep" })
-                Assert.DoesNotContain(mechanism, template, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(Wording["picturesMissingTitle"]!.GetValue<string>(), RestoreWholeCourseWording.PicturesMissingTitle);
+        Assert.Equal(Wording["picturesMissing"]!.GetValue<string>(), RestoreWholeCourseWording.PicturesMissing);
+        Assert.Equal(Wording["picturesMissingColumn"]!.GetValue<string>(), RestoreWholeCourseWording.PicturesMissingColumn);
+        Assert.Equal(Wording["copyListButton"]!.GetValue<string>(), RestoreWholeCourseWording.CopyListButton);
     }
 
-    /// <summary>The pictures' sentence comes last, after a blank line; alone, it is still said, so the restored alert is shown for it.</summary>
+    /// <summary>The two retired sentences that named a picture are gone from the contract and from the C# (pm-3 retired them).</summary>
     [Fact]
-    public void WhatWasKeptSaysThePicturesLast()
+    public void TheSentencesThatNamedAPictureAreRetired()
+    {
+        Assert.Null(Wording["picturesNotPutBack"]);
+        Assert.Null(Wording["onePictureNotPutBack"]);
+        Assert.Null(typeof(RestoreWholeCourseWording).GetMethod("PicturesNotPutBack"));
+        Assert.Null(typeof(RestoreWholeCourseWording).GetMethod("OnePictureNotPutBack"));
+    }
+
+    /// <summary>What was kept never names a picture: the kept sentences alone, in the contract's order, even when pictures are missing.</summary>
+    [Fact]
+    public void WhatWasKeptNamesNoPicture()
     {
         var both = new RestoreSwap.Restored(3, false, KeptWhole, KeptSome) { PicturesNotPutBack = [DiagramPath, GraphPath] };
-        Assert.Equal(Kept("keptWhatWasInTheFolder", KeptWhole) + "\n\n" + Kept("keptWhatTheArchiveMayNotHold", KeptSome) + "\n\n"
-                + RestoreWholeCourseWording.PicturesNotPutBack([DiagramPath, GraphPath]),
+        Assert.Equal(Kept("keptWhatWasInTheFolder", KeptWhole) + "\n\n" + Kept("keptWhatTheArchiveMayNotHold", KeptSome),
             RestoreWholeCourseWording.WhatWasKept(both, Code));
         var onePicture = new RestoreSwap.Restored(3, false, null, null) { PicturesNotPutBack = [GraphPath] };
-        Assert.Equal(Wording["onePictureNotPutBack"]!.GetValue<string>().Replace("{PICTURE}", "\"unit 2/graph.png\""),
-            RestoreWholeCourseWording.WhatWasKept(onePicture, Code));
+        Assert.Null(RestoreWholeCourseWording.WhatWasKept(onePicture, Code));
     }
 
     /// <summary>A guard, green on the base: every picture put back and nothing kept says nothing (the mac's <c>testAllPicturesPutBackSaysNothingAboutPictures</c>).</summary>
@@ -586,10 +602,12 @@ public class RestoreWholeCourseContractTests : IDisposable
         said.UnionWith(["setAsideFilesKeptCourseUnknown", "setAsideFilesKeptBeforeARestore"]);
         // The title of the alert a restore that worked shows when it kept files (873-9a, RestoredTitleIsTheContracts).
         said.Add("restoredTitle");
-        // The pictures a restore could not put back, last in that alert (#912 W8b, ThePicturesNotPutBackAreTheContractsSentences).
-        said.UnionWith(["picturesNotPutBack", "onePictureNotPutBack"]);
+        // The dialog of a restore that could not find some pictures (#912 night 3w, TheMissingPicturesDialogsWordsAreTheContracts).
+        said.UnionWith(["picturesMissingTitle", "picturesMissing", "picturesMissingColumn", "copyListButton"]);
         // A backup that will not unpack, at Restore… and Restore Section N (#912 W9, BackupCouldNotBeOpenedIsRussellsWords).
         said.UnionWith(["backupCouldNotBeOpenedTitle", "backupCouldNotBeOpened"]);
+        // Three backups that cannot be opened, each saying why (#912 night 1w, ThreeUnreadableBackupsAreRussellsWords).
+        said.UnionWith(["backupHoldsNoCopy", "backupSettingsUnreadable", "backupPictureListUnreadable"]);
         // The likely cause, once at the end of the next reading's alert (#873 R1w, DidNotFinishCauseIsTheContracts).
         said.Add("didNotFinishCause");
         // The title of the alert at the next reading (#873-9c, DidNotFinishTitleIsTheContracts).
@@ -942,8 +960,10 @@ public class RestoreWholeCourseContractTests : IDisposable
         File.Move(fixture.Zip, archived);
         var item = new ArchivedItem(Code, null, DateTime.Now, archived);
 
-        var refused = Assert.Throws<CourseRestorer.RestoreException>(
+        // Restore from Archived keeps the archive's own words letter for letter (#912 night 1w, the mac's review M1).
+        var refused = Assert.ThrowsAny<CourseRestorer.RestoreException>(
             () => CourseRestorer.Restore(item, fixture.Courses, Array.Empty<Course>()));
+        Assert.Equal("The archive could not be opened: its course settings could not be read", refused.Message);
 
         Assert.StartsWith(CourseRestorer.ArchiveUnreadable(""), refused.Message, StringComparison.Ordinal);
         Assert.False(Directory.Exists(Path.Combine(fixture.Courses, Code)), "a course arrived from an archive whose settings do not read");
@@ -1785,7 +1805,7 @@ public class RestoreWholeCourseContractTests : IDisposable
         string? intruder = fault?["intruder"]?.GetValue<string>();
 
         string says = faultCase["says"]?.GetValue<string>() ?? "";
-        if (says is not ("" or "leftAsItWas" or "archiveUnreadable" or "stoppedPartWay+notInTheSidebar" or "leftAsItWas+newcomersKept"
+        if (says is not ("" or "leftAsItWas" or "backupSettingsUnreadable" or "stoppedPartWay+notInTheSidebar" or "leftAsItWas+newcomersKept"
                          or "leftAsItWasLocked" or "leftAsItWasFolderLocked" or "anotherRestoreUnderWay" or "the refusal"
                          or "backups.sharedMedia mediaNotPutBack"))
             throw new InvalidOperationException("a key this replay does not check: says " + says);
@@ -1924,6 +1944,7 @@ public class RestoreWholeCourseContractTests : IDisposable
             };
 
         string? said = null;
+        Exception? refusedWith = null;
         string trailPath = Path.Combine(_root, "trail " + Guid.NewGuid().ToString("N") + ".txt");
         ActivityTrail.SetCustomLogPathForTesting(trailPath);
         try
@@ -1931,8 +1952,8 @@ public class RestoreWholeCourseContractTests : IDisposable
             CourseRestorer.RestoreWholeCourseFrom(fixture.Zip, Code, fixture.Courses, hooks, archivedFirst: archivedFirst,
                 archiveBegan: archivedFirst is null ? null : fixture.ArchiveBegan);
         }
-        catch (CourseRestorer.RestoreException refused) { said = refused.Message; }
-        catch (SharedMediaProblem problem) { said = problem.Message; }   // the pictures' own sentence keeps its kind (#912 W8a)
+        catch (CourseRestorer.RestoreException refused) { said = refused.Message; refusedWith = refused; }
+        catch (SharedMediaProblem problem) { said = problem.Message; refusedWith = problem; }   // the pictures' own sentence keeps its kind (#912 W8a)
         finally { ActivityTrail.SetCustomLogPathForTesting(null); }
 
         // trail (873-7b): exactly one line of the event the case names, and never the other; none when it names none.
@@ -2020,9 +2041,13 @@ public class RestoreWholeCourseContractTests : IDisposable
                 Assert.StartsWith(RestoreWholeCourseWording.LeftAsItWas(Code, ""), said, StringComparison.Ordinal);
                 Assert.False(RestoreSwap.MentionsStaging(said), "the sentence names a staging folder: " + said);
                 break;
-            case "archiveUnreadable":
-                Assert.NotNull(said);
-                Assert.StartsWith(CourseRestorer.ArchiveUnreadable(""), said, StringComparison.Ordinal);
+            case "backupSettingsUnreadable":
+                // What the Backups doors show (#912 night 1w): Russell's 2b under "This backup could not be opened.",
+                // told apart by the failure's kind; the exception keeps the archive's sentence for Restore from Archived.
+                Assert.NotNull(refusedWith);
+                Assert.Equal((RestoreWholeCourseWording.BackupCouldNotBeOpenedTitle, RestoreWholeCourseWording.BackupSettingsUnreadable(Code)),
+                    RestoreWholeCourseWording.AlertForARefusedRestore(Code, refusedWith!));
+                Assert.Equal(CourseRestorer.ArchiveUnreadable(CourseRestorer.SettingsCouldNotBeRead), said);
                 break;
             case "stoppedPartWay+notInTheSidebar":
                 Assert.NotNull(said);
