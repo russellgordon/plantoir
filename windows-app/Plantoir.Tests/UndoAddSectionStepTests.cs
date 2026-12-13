@@ -192,6 +192,27 @@ public sealed class UndoAddSectionStepTests : IDisposable
     }
 
     /// <summary>
+    /// 3b. A course-level page another program changes after it was read (it
+    /// gives the page section 2's keys itself, as another window adding the
+    /// same section would) is never written over: the step is refused, the
+    /// page keeps the other program's text, and nothing lands.
+    /// </summary>
+    [Fact]
+    public void ACourseLevelPageChangedAfterThePlanIsNotWrittenOver()
+    {
+        Course course = MakeCourse();
+        UndoForThisProcess list = List();
+        const string theirs = "---\ntitle: Loops\ncreatedSection1: 2026-09-08T07:00:00.000-0400\npublishForSection1: false\ncreatedSection2: 2026-01-01T07:00:00.000-0400\n---\nTheir body.\n";
+        SectionAdder.AfterThePlanIsRead = () => WriteText(Loops, theirs);
+
+        Assert.Throws<SectionAdder.SectionAddException>(() => Add(course, list));
+
+        Assert.Equal(theirs, File.ReadAllText(Loops));
+        Assert.False(Directory.Exists(SectionTwo), "the section folder was made");
+        Assert.Equal(new[] { 1 }, Numbers(course));
+    }
+
+    /// <summary>
     /// 4. Kept from today's walk (the mac's <c>extendNewSectionPages</c>): a
     /// page in the new section that carries per-section keys gets the new
     /// pair too, counted on the trail with the course-level page.

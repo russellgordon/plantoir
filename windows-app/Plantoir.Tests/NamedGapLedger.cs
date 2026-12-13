@@ -777,12 +777,9 @@ internal static class NamedGapLedger
         // picture). Its traces (action-229 to action-234) are writeFile ops
         // only, which this replay already makes, so they are not held.
         // U4d-2: Add Section, one course step of a made folder, a page's
-        // editLine ops and the settings' editJSON ops. Its traces
-        // (action-235 to action-240) are held: this replay stops by name
-        // ("members", "trees") at any step whose Windows action is not
-        // converted (WhatThisReplayDoesNotMake), whatever its op kinds, and
-        // addSection is not converted yet; positional, re-checked after
-        // each make_undo_traces.py.
+        // editLine ops and the settings' editJSON ops. Converted on Windows
+        // by Win-16 (#899): its step and its traces (action-235 to
+        // action-240) are made by the Windows action, so neither is held.
         // U4d-3: the unit-word rename, one course step of file moves, the
         // pages they carry (named at the new name, after the move), the
         // linking pages and the word. Its traces (action-241 to action-246)
@@ -798,7 +795,7 @@ internal static class NamedGapLedger
         // dated and quoted (previewDatedAndQuoted, pages only); its traces
         // (action-253 to action-258) hold only files, which this replay
         // makes, so they are NOT held.
-        Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4d, "addSection", "renameUnitWord", "preview",
+        Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4d, "renameUnitWord", "preview",
              "previewDatedAndQuoted", "addFigureAddOns", "repairSiteHealth", "renameCourse", "renameCourseWithASchedule"),
         // U4d-9: a read-only plugins folder now writes nothing, not the list;
         // Windows' install still writes the list first. Adding figure
@@ -815,7 +812,6 @@ internal static class NamedGapLedger
         // positional, re-checked after each make_undo_traces.py.
         Owed(ObsidianVaultCases, 899, V200, Reason899U4d, "a write fails: nothing is written, not the list, not the add-ons"),
         Owed(UndoActionTraces, 899, V200, Reason899U4d,
-             "action-235", "action-236", "action-237", "action-238", "action-239", "action-240",
              "action-241", "action-242", "action-243", "action-244", "action-245", "action-246",
              "action-247", "action-248", "action-249", "action-250", "action-251", "action-252",
              "action-259", "action-260", "action-261", "action-262", "action-263", "action-264",

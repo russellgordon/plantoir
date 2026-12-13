@@ -492,6 +492,15 @@ public sealed class CourseConfiguration
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return path; }
     }
 
+    /// <summary>This copy's settings as they are now, a copy to put back when a step that changed them is not made (#899 Win-16; the mac's <c>configuration.values</c>).</summary>
+    internal JObject ValuesForPuttingBack() => (JObject)_values.DeepClone();
+
+    /// <summary>Puts back the settings <see cref="ValuesForPuttingBack"/> gave: nothing landed, so this copy keeps what it had.</summary>
+    internal void PutValuesBack(JObject values) => _values = values;
+
+    /// <summary>Once a step that <see cref="PlanWrite"/> planned into is made, this copy is the file as it is then (the mac's <c>finishWrite</c>).</summary>
+    internal void FinishWrite(string path, PlannedSave planned) => TakeTheFile(path, planned);
+
     /// <summary>
     /// Once a Save's step is made, this copy IS the file as it is then, read
     /// again, not the plan's read (the mac's <c>finishWrite</c>, U4a review 1,
