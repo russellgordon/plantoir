@@ -373,6 +373,10 @@ public static class UnitWordRenamer
               $"{problem.PagesRenamed} of {plan.Renames.Count} class pages had moved — {problem.Message}"
             : $"did not rename the word for a unit from “{plan.From}” to “{plan.To}” — {problem.Message}";
 
+    /// <summary>Tests first: today's part-way words, given its parts.</summary>
+    public static string StoppedTrailLine(string courseCode, string oldWord, string newWord, string backupName, string sentence) =>
+        $"renaming the word for a unit from “{oldWord}” to “{newWord}” stopped part way: 0 of 0 class pages had moved — {sentence}";
+
     // ---- Walking the class folders --------------------------------------
 
     private sealed record ClassFolderPage(int Section, string Title, string Path);
