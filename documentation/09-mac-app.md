@@ -24451,6 +24451,10 @@ Rename Course never holds the main actor (#899 pm-5). `CourseRenamer.rename` is 
 
 After Undo Rename Course the course's built website moves back to the old code's place, and Redo moves it forward again, exactly as the rename carries it (Russell, 2026-12-12, pm round 4). The site lives outside the working folder and is no op of the step: `UndoJournal`'s Undo and Redo, once the swap has landed, call `BuildOutputLocation.followRenamedCourse(_:direction:workingFolder:)`, which reads the step record (its folder move `courses/<OLD>` to `courses/<NEW>` beside its `course_code` `editJSON`) and calls `moveBuild` with the codes swapped for Undo. A site that is not there is not an error, and nothing is made. The Obsidian alert's title, on the rename's own alert and on the Undo and Redo alerts, is `CourseRenamer.obsidianHoldTitle`, "HIST2O is open in Obsidian.", full stop included (`undo.wording.undoObsidianHoldTitle`).
 
+### n2b: same-rename-words-everywhere
+
+During a course rename the two greyed places that are not menu items say the course's line too, "Available once the course rename has finished" (Russell, 2026-12-12, round 6 Q4): the hover tip on a section's greyed Preview and Deploy (`SectionDetailView.greyedReason`, now given `renamingTheCourse` from `workspace.courseRenameTarget`) and the line beside the greyed Save in Course Settings (`CourseSettingsView.whySaveWaitsForTheRename(folderPath:courseCode:)`, read from `CourseActivity.courseRenameTarget`). During a Rename folder both keep the folder's line. Both take the reason from the rule the menus use, `SidebarView.renameMenuReason(renamingTheCourse:)` (pm-5), so the words cannot drift apart. The folder's tools getting ready still wins on Preview and Deploy.
+
 ## Settings ▸ Other Assistants: setting up Claude Code, Codex or GitHub Copilot (#855)
 
 A fifth Settings pane (`OtherAssistantsSettingsView`, `SettingsPane.otherAssistants`),

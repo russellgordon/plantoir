@@ -515,21 +515,25 @@ struct SectionDetailView: View {
     /// Why Preview and Deploy are greyed for the whole folder or course, in
     /// their help tags, or nil: the folder's tools getting ready (#476), else
     /// a Rename folder of the course under way in any window (#899 U4b part
-    /// seven's review, L2), in the menu-reason wording.
+    /// seven's review, L2), in the menu-reason wording: the course's own
+    /// line while the course itself is being renamed (round 6 Q4).
     var greyedReason: String? {
         return SectionDetailView.greyedReason(
             folderReadinessReason: workspace.folderReadinessReason,
-            renamingAFolder: workspace.isRenamingAFolder(course.code)
+            renamingAFolder: workspace.isRenamingAFolder(course.code),
+            renamingTheCourse: workspace.courseRenameTarget(course.code) != nil
         )
     }
 
-    /// The rule of `greyedReason`, as a test can run it.
+    /// The rule of `greyedReason`, as a test can run it. The rename's line
+    /// is the one the menus say (`SidebarView.renameMenuReason`, #899 pm-5),
+    /// so every greyed place says the same words (Russell, 2026-12-12).
     static func greyedReason(folderReadinessReason: String?, renamingAFolder: Bool, renamingTheCourse: Bool = false) -> String? {
         if let folderReadinessReason {
             return folderReadinessReason
         }
         if renamingAFolder {
-            return CourseActivity.availableOnceTheFolderIsRenamed
+            return SidebarView.renameMenuReason(renamingTheCourse: renamingTheCourse)
         }
         return nil
     }
