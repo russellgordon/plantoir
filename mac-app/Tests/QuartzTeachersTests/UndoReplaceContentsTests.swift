@@ -408,9 +408,13 @@ final class UndoReplaceContentsTests: XCTestCase {
     }
 
     func testTheBackupTrashedGreysRedo() throws {
-        try makeTheStep()
+        let made: (seq: Int, op: UndoOp) = try makeTheStep()
         XCTAssertEqual(word(journal().undoNewest(resolveRoot: resolve())), "undone")
+        XCTAssertTrue(UndoReplaceContents.isAvailable(made.op, direction: .forward, root: root), "Redo offered while the backup is there")
         try FileManager.default.removeItem(at: root.appendingPathComponent(backupRelative))
+        // The menu's own check (must-fail row 7 of u7-5a): the backup's
+        // identity, not only the course's listing, decides Redo.
+        XCTAssertFalse(UndoReplaceContents.isAvailable(made.op, direction: .forward, root: root), "Redo greyed by the backup's identity")
         XCTAssertEqual(word(journal().redoNewest(resolveRoot: resolve())), "greyed")
         XCTAssertEqual(contentsOfThePlace(), UndoReplaceContentsTests.contentsBefore, "nothing written")
     }

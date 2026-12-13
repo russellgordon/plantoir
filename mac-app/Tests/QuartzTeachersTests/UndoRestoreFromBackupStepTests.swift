@@ -260,10 +260,22 @@ final class UndoRestoreFromBackupStepTests: XCTestCase {
             let list: URL = listFolder
             let real: RestoreSwap.Hooks = RestoreSwap.Hooks.real
             let point: Int = killPoint
+            // A kill at every record write and removal too (the review of
+            // u7-5b, LOW 2): between the step's start and `swapping`, and
+            // between `done` and the close, as well as at each move.
+            var movedYet: Bool = false
             let hooks: RestoreSwap.Hooks = RestoreSwap.Hooks(
-                step: real.step,
+                step: { (name: String) throws in
+                    if movesSeen == point {
+                        try UndoRestoreFromBackupStepTests.copy(fixture.rootURL, to: killed.appendingPathComponent("root"))
+                        try UndoRestoreFromBackupStepTests.copy(list, to: killed.appendingPathComponent("list"))
+                    }
+                    movesSeen += 1
+                    try real.step(name)
+                },
                 move: { (source: URL, destination: URL) throws in
-                    if movesSeen == 0 {
+                    if !movedYet {
+                        movedYet = true
                         let fold: UndoFold? = try? UndoJournal(folderURL: list).read()
                         for record in fold?.inFlight ?? [] where record.step.action?.key == "restoreFromBackup" {
                             stepInFlightAtTheFirstMove = true
@@ -294,6 +306,7 @@ final class UndoRestoreFromBackupStepTests: XCTestCase {
             )
             movesInTheSwap = movesSeen
             XCTAssertTrue(stepInFlightAtTheFirstMove, "the step's begin is on the list before the first move")
+            XCTAssertGreaterThan(movesInTheSwap, 4, "kills at the records and removals as well as the moves")
             XCTAssertTrue(recordNamedTheStep, "the restore's record carries the step")
 
             // Recovery in the killed copy, the process gone.
@@ -311,7 +324,7 @@ final class UndoRestoreFromBackupStepTests: XCTestCase {
             let onTheList: [UndoStepRecord] = try killedList.read().stepsOnTheList
             let restoredNow: [String: Data] = try WholeCourseFixture.snapshot(of: fixture.courseURL)
             if onTheList.isEmpty {
-                XCTAssertEqual(killedCourse, asItWas, "kill at move \(point): no step, so the course as it was")
+                XCTAssertEqual(killedCourse, asItWas, "kill at point \(point): no step, so the course as it was")
             } else {
                 XCTAssertEqual(onTheList.count, 1, "kill at move \(point)")
                 XCTAssertEqual(killedCourse, restoredNow, "kill at move \(point): the step, so the course restored")
