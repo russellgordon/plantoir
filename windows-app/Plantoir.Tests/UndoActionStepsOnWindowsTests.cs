@@ -38,6 +38,7 @@ internal static class WindowsActionsOnTheMacFixture
         "makeRoomForClasses", "duplicateClass", "duplicateAsTheNextClass", "setSchoolYear", "saveCourseSettings",
         "addFolder", "renameFolder", "renameFolderPerSection",
         "newCourse", "installExampleCourse", "copyAPage", "addSection", "renameUnitWord",
+        "preview", "previewDatedAndQuoted",
     ];
 
     /// <summary>The example course's code in the recorded step, and the claim its staged folder is laid under (#899 Win-12).</summary>
@@ -230,6 +231,42 @@ internal static class WindowsActionsOnTheMacFixture
     /// (its landing page and one class page), one course-level page carrying
     /// section 1's keys, and the settings as the recorded step's before.
     /// </summary>
+    /// <summary>
+    /// The report file the mac's build writes for a recorded preview step
+    /// (#899 Win-18): the settings' recorded members with the readSha of
+    /// their before, and every other recorded file as a page whose splice
+    /// replaces its whole before with its after.
+    /// </summary>
+    private static byte[] PreviewReportFromTheRecording(JsonElement recorded)
+    {
+        const string coursePrefix = "courses/" + Course + "/";
+        var members = new JsonObject();
+        if (recorded.TryGetProperty("members", out JsonElement recordedMembers))
+            foreach (JsonElement member in recordedMembers.EnumerateArray())
+                members[member.GetProperty("keyPath")[0].GetString()!] = new JsonObject { ["after"] = JsonNode.Parse(member.GetProperty("after").GetRawText()) };
+        var report = new JsonObject();
+        var pages = new JsonArray();
+        foreach (JsonElement file in recorded.GetProperty("files").EnumerateArray())
+        {
+            string path = file.GetProperty("path").GetString()!;
+            byte[] before = Bytes(file.GetProperty("before"))!;
+            string sha = Plantoir.Core.Models.PreviewReportStep.Sha256Hex(before);
+            if (path == coursePrefix + "course_config.json")
+            {
+                report["config"] = new JsonObject { ["readSha"] = sha, ["members"] = members };
+                continue;
+            }
+            pages.Add(new JsonObject
+            {
+                ["path"] = path.Substring(coursePrefix.Length), ["readSha"] = sha,
+                ["from"] = 0, ["remove"] = before.Length, ["insert"] = file.GetProperty("after").GetString(),
+            });
+        }
+        report["pages"] = pages;
+        report["console"] = new JsonArray();
+        return new UTF8Encoding(false).GetBytes(report.ToJsonString());
+    }
+
     private static void LayTheAddSectionCourse(string workingFolder, JsonElement recorded)
     {
         Directory.CreateDirectory(Path.Combine(workingFolder, "courses", Course));
@@ -476,6 +513,21 @@ internal static class WindowsActionsOnTheMacFixture
             var course = new Course(Course, folder, CourseConfiguration.Load(Path.Combine(folder, "course_config.json")));
             SectionAdder.AddSection(2, course, "2026-09-08T07:00:00.000-0400", workspace.UndoList, workspace.UndoDoorOfATest);
             return "added";
+        }
+        // A preview's report lands as one step (#899 Win-18): the report the
+        // mac's build would have written for the recorded step, each member's
+        // after and each page's after as a splice of its whole before, landed
+        // by the maker recorded, on the workspace's list and door.
+        if (stepName is "preview" or "previewDatedAndQuoted")
+        {
+            string folder = Path.Combine(workspace.FolderPath, "courses", Course);
+            var course = new Course(Course, folder, CourseConfiguration.Load(Path.Combine(folder, "course_config.json")));
+            JsonElement recorded = Recorded(stepName);
+            byte[] report = PreviewReportFromTheRecording(recorded);
+            PreviewReportLanding landed = PreviewReportStep.Land(report, PreviewReportStep.Sha256Hex(report), course,
+                new Plantoir.Core.Undo.UndoStepMaker(recorded.GetProperty("madeBy").GetString()!, PreviewReportStep.ActionKey),
+                workspace.UndoList, workspace.UndoDoorOfATest);
+            return landed.Made ? "landed" : "not landed " + landed.Said;
         }
         // The unit-word rename is the sheet's Rename, Unit to Module, on the
         // workspace's list and door (#899 Win-17).

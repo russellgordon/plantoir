@@ -788,15 +788,13 @@ internal static class NamedGapLedger
         // its move's from, so neither is held.
         // U4d-5: a preview's found folders, one course step (action key
         // preview since U4d-5b2) of the settings' editJSON ops and a folder
-        // note's page. Its traces (action-247 to action-252) hold members,
-        // at which this replay stops by name for an action not converted, so
-        // they are held; positional, re-checked after each
-        // make_undo_traces.py. U4d-5b2: the same step with a front page
-        // dated and quoted (previewDatedAndQuoted, pages only); its traces
-        // (action-253 to action-258) hold only files, which this replay
-        // makes, so they are NOT held.
-        Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4d, "preview",
-             "previewDatedAndQuoted", "addFigureAddOns", "repairSiteHealth", "renameCourse", "renameCourseWithASchedule"),
+        // note's page; U4d-5b2: the same step with a front page dated and
+        // quoted (previewDatedAndQuoted, pages only). Converted on Windows by
+        // Win-18 (#899): both steps and their traces (action-247 to
+        // action-258) are made by the Windows lander from the report the
+        // recording carries, so neither is held.
+        Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4d,
+             "addFigureAddOns", "repairSiteHealth", "renameCourse", "renameCourseWithASchedule"),
         // U4d-9: a read-only plugins folder now writes nothing, not the list;
         // Windows' install still writes the list first. Adding figure
         // add-ons is one course step of made folders and the list; its traces
@@ -812,7 +810,6 @@ internal static class NamedGapLedger
         // positional, re-checked after each make_undo_traces.py.
         Owed(ObsidianVaultCases, 899, V200, Reason899U4d, "a write fails: nothing is written, not the list, not the add-ons"),
         Owed(UndoActionTraces, 899, V200, Reason899U4d,
-             "action-247", "action-248", "action-249", "action-250", "action-251", "action-252",
              "action-259", "action-260", "action-261", "action-262", "action-263", "action-264",
              "action-265", "action-266", "action-267", "action-268", "action-269", "action-270",
              "action-271", "action-272", "action-273", "action-274", "action-275", "action-276",

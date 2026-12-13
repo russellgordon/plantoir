@@ -101,7 +101,7 @@ public sealed class UndoPreviewReportStepTests : IDisposable
     private static byte[] Bytes(JsonObject report) => Encoding.UTF8.GetBytes(report.ToJsonString());
 
     private static IReadOnlyList<string>? Land(byte[] file, Course course, UndoForThisProcess list) =>
-        PreviewReportStep.Land(file, Sha(file), course, Maker, list, list.Door());
+        PreviewReportStep.Land(file, Sha(file), course, Maker, list, list.Door()).Console;
 
     /// <summary>The two pages' splices: the note gains a line, the class page a date.</summary>
     private JsonObject TwoPagesReport()
@@ -273,7 +273,7 @@ public sealed class UndoPreviewReportStepTests : IDisposable
         AssertNothingLanded(ConfigBefore, Land(Bytes(report), course, list));
     }
 
-    /// <summary>8. A path that is not a relative, '/'-separated .md inside the course: nothing lands.</summary>
+    /// <summary>8. A path that is not a relative, '/'-separated .md inside the course (a backslash or a drive's colon is not '/'-separated on Windows): nothing lands.</summary>
     [Theory]
     [InlineData("../ICS4U/Concepts/Concepts.md")]
     [InlineData("/Concepts/Concepts.md")]
@@ -281,6 +281,8 @@ public sealed class UndoPreviewReportStepTests : IDisposable
     [InlineData("Concepts/./Concepts.md")]
     [InlineData("Concepts/Concepts.txt")]
     [InlineData("")]
+    [InlineData("Concepts\\..\\..\\ICS4U\\Concepts.md")]
+    [InlineData("C:/Concepts/Concepts.md")]
     public void ABadPathLandsNothing(string path)
     {
         Course course = MakeCourse();
@@ -317,7 +319,7 @@ public sealed class UndoPreviewReportStepTests : IDisposable
         byte[] file = Bytes(report);
 
         AssertNothingLanded(ConfigBefore,
-            PreviewReportStep.Land(file, Sha(Encoding.UTF8.GetBytes("another report")), course, Maker, list, list.Door()));
+            PreviewReportStep.Land(file, Sha(Encoding.UTF8.GetBytes("another report")), course, Maker, list, list.Door()).Console);
 
         report["console"] = new JsonArray("fine", 3);
         AssertNothingLanded(ConfigBefore, Land(Bytes(report), course, list));
