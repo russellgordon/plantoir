@@ -1,0 +1,90 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "        if step.mode != .live {\n            try? FileManager.default.removeItem(at: heldZipURL)",
+  "replace": "        if step.mode == .live || step.mode != .live {\n            try? FileManager.default.removeItem(at: heldZipURL)",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testUndoTakesTheCourseOutAndPutsTheArchiveBack",
+  "why": "archive deleted at restore again"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+  "find": "static let heldPlace: String = \"courses/_backups/.plantoir-undo-held\"",
+  "replace": "static let heldPlace: String = \"courses/_backups/ICS3U\"",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testRestoreIsOneStepHeldByItsArchive",
+  "why": "held archive listed in Archived"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+  "find": "        if direction == .forward {\n            for other in step.ops where other.knownKind == .move",
+  "replace": "        if direction == .backward {\n            for other in step.ops where other.knownKind == .move",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testUndoTakesTheCourseOutAndPutsTheArchiveBack",
+  "why": "Undo leaves the folder (reads the zip where it is not, greyed)"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "return record.phase.isOnTheList",
+  "replace": "return false",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testTheHeldArchiveGoesOnlyWhenTheStepLeavesTheList",
+  "why": "prune too early"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoMadeFolderCheck.swift",
+  "find": "            if UndoTreeListing.isAsMade(made: madeTree, now: now, folderURL: folderURL, rule: rule) {",
+  "replace": "            if UndoTreeListing.isAsMade(made: madeTree, now: now, folderURL: folderURL, rule: rule) || true {",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testAPageEditedSinceGreysUndo",
+  "why": "edited course not greyed"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+  "find": "                if let from = other.from {\n                    return from\n                }",
+  "replace": "                if let from = other.from, from.isEmpty {\n                    return from\n                }",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testRedoRestoresItAgain",
+  "why": "Redo reads the zip in the held place, where it is not"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/ReferenceShelfStore.swift",
+  "find": "        return ReferenceShelfStore.forgetRemoved(folderName, coursesDirectoryURL: coursesDirectoryURL, into: step)",
+  "replace": "        return false",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testRestoreIsOneStepHeldByItsArchive",
+  "why": "the shelf's record not in the step"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+  "find": "            op.heldBy = UndoHeldBy(zip: zipPath, identity: takeIn.identity, inZip: takeIn.inZip)",
+  "replace": "            op.heldBy = nil",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testRestoreIsOneStepHeldByItsArchive",
+  "why": "heldBy dropped from the restore's createTree"
+ }
+]

@@ -831,8 +831,13 @@ final class ScheduledDeployCleanupTests: XCTestCase {
         )
     }
 
-    /// A removal that fails AFTER the cancel worked says the deploy stays off.
-    func testARemovalThatFailsAfterTheCancelSaysTheDeployStaysOff() async throws {
+    /// A removal whose archive cannot be written changes nothing (#899
+    /// u7-3: the deploy is turned off IN the removal's step, all or none):
+    /// the deploy stays set, the sentence is the reason alone, and no line
+    /// says it was turned off. Before u7-3 the cancel came first and this
+    /// said the deploy stayed off (`removalFailedAfterTurningItOff`), which
+    /// the Mac no longer reaches.
+    func testARemovalThatFailsLeavesTheDeploySet() async throws {
         try prepare()
         let course: Course = try makeCourse()
         try writeAgent(sectionNumber: 1)
@@ -846,13 +851,11 @@ final class ScheduledDeployCleanupTests: XCTestCase {
         )
 
         XCTAssertFalse(result.didRemove)
-        XCTAssertEqual(result.stoppedSections, [1])
+        XCTAssertEqual(result.stoppedSections, [])
         let problem: String = try XCTUnwrap(result.problem)
-        XCTAssertTrue(
-            problem.hasPrefix("Section 1 of ICS3U will no longer deploy on its own"),
-            "The sentence must say the deploy is off as well as that the removal failed: \(problem)"
-        )
-        XCTAssertFalse(agentExists(sectionNumber: 1))
+        XCTAssertFalse(problem.contains("will no longer deploy"), problem)
+        XCTAssertTrue(agentExists(sectionNumber: 1), "nothing was turned off")
+        XCTAssertFalse(trailText().contains("turned off a scheduled deploy"))
     }
 
     /// A removal that fails with nothing scheduled says only what went wrong,

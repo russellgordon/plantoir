@@ -1,0 +1,390 @@
+import XCTest
+@testable import QuartzTeachers
+
+/// u7-4 of #899: Restore for an archived course or section is ONE step.
+/// The folder made from the archive is a `createTree` held by that archive
+/// (u7-2's `heldBy`), the archive is moved to u7-2's hidden held place
+/// (`UndoHeldByZip.heldPlace`) rather than deleted, and the shelf's record
+/// (a course) or the settings' section list (a section) goes in the same
+/// step, all or none. Undo takes the folder out again and puts the archive
+/// back in Archived, unchanged; Redo restores it again; the held archive is
+/// deleted for good only when the step leaves the list.
+///
+/// Every test runs the door LIVE (`JournaledStep.modeOverride`), as U7
+/// will, with the list in a folder of its own.
+@MainActor
+final class UndoRestoreFromArchivedStepTests: XCTestCase {
+
+    // MARK: - Stored properties
+
+    var root: URL = FileManager.default.temporaryDirectory
+
+    var listFolder: URL = FileManager.default.temporaryDirectory
+
+    static let settingsText: String = "{\n    \"course_name\": \"A Course\",\n    \"course_code\": \"ICS3U\",\n"
+        + "    \"section_numbers\": [1, 2],\n    \"num_sections\": 2\n}\n"
+
+    // MARK: - Computed properties
+
+    var coursesURL: URL {
+        return root.appendingPathComponent("courses", isDirectory: true)
+    }
+
+    var courseURL: URL {
+        return coursesURL.appendingPathComponent("ICS3U", isDirectory: true)
+    }
+
+    var backupsURL: URL {
+        return coursesURL.appendingPathComponent("_backups/ICS3U", isDirectory: true)
+    }
+
+    var heldPlaceURL: URL {
+        return root.appendingPathComponent(UndoHeldByZip.heldPlace, isDirectory: true)
+    }
+
+    // MARK: - Setting up
+
+    override func setUp() async throws {
+        root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("undo-restore-archived-\(UUID().uuidString)", isDirectory: true)
+        listFolder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("undo-restore-archived-list-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: coursesURL, withIntermediateDirectories: true)
+        UndoJournalLocation.folderOverride = listFolder
+        JournaledStep.modeOverride = .live
+        BuildOutputLocation.buildsRootOverride = root.appendingPathComponent("builds")
+        ScheduledDeploy.launchAgentsDirectoryOverride = root.appendingPathComponent("LaunchAgents")
+        ScheduledDeploy.scheduledScriptsDirectoryOverride = root.appendingPathComponent("scheduled")
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("LaunchAgents"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("scheduled"), withIntermediateDirectories: true)
+    }
+
+    override func tearDown() async throws {
+        UndoKillPoints.hook = nil
+        CourseActivity.reset()
+        UndoJournalLocation.folderOverride = nil
+        JournaledStep.modeOverride = nil
+        BuildOutputLocation.buildsRootOverride = nil
+        ScheduledDeploy.launchAgentsDirectoryOverride = nil
+        ScheduledDeploy.scheduledScriptsDirectoryOverride = nil
+        try? FileManager.default.removeItem(at: listFolder)
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    // MARK: - The fixture
+
+    func journal() -> UndoJournal {
+        return UndoJournal(folderURL: listFolder)
+    }
+
+    /// ICS3U with two sections, a page in each, and the teacher's settings.
+    func makeCourse() throws -> Course {
+        for section in [1, 2] {
+            let folder: URL = courseURL.appendingPathComponent("section\(section)/All Classes")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data("---\ntitle: Unit 1, Day \(section)\n---\nBody \(section).\n".utf8)
+                .write(to: folder.appendingPathComponent("Unit 1, Day \(section).md"))
+        }
+        let configURL: URL = courseURL.appendingPathComponent("course_config.json")
+        try Data(UndoRestoreFromArchivedStepTests.settingsText.utf8).write(to: configURL)
+        return loadCourse()
+    }
+
+    func loadCourse() -> Course {
+        let configURL: URL = courseURL.appendingPathComponent("course_config.json")
+        let configuration: CourseConfiguration = (try? CourseConfiguration(contentsOf: configURL))
+            ?? CourseConfiguration(values: [:], lastSavedData: Data())
+        return Course(code: "ICS3U", directoryURL: courseURL, configuration: configuration)
+    }
+
+    /// Forgets every step: the archive the fixture made stays, and the
+    /// restore is the only step on the list.
+    func emptyTheList() throws {
+        try? FileManager.default.removeItem(at: listFolder)
+        listFolder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("undo-restore-archived-list-\(UUID().uuidString)", isDirectory: true)
+        UndoJournalLocation.folderOverride = listFolder
+    }
+
+    /// The course archived and removed, as Remove Course… leaves it; the
+    /// list emptied. Gives the archived item the Archived list shows.
+    func archiveTheCourse() async throws -> ArchivedItem {
+        let course: Course = try makeCourse()
+        try await CourseArchiver.archiveAndRemoveCourse(course, coursesDirectoryURL: coursesURL)
+        try emptyTheList()
+        return try XCTUnwrap(archivedItems().first)
+    }
+
+    /// Section 2 archived and removed, as Remove Section leaves it; the
+    /// list emptied.
+    func archiveSectionTwo() async throws -> ArchivedItem {
+        let course: Course = try makeCourse()
+        try await CourseArchiver.archiveAndRemoveSection(2, from: course, coursesDirectoryURL: coursesURL)
+        try emptyTheList()
+        return try XCTUnwrap(archivedItems().first)
+    }
+
+    /// The shelf still holding ICS3U in a made group: the restore's arrival
+    /// files it by its school year again, in the same step.
+    func shelveTheCourse() throws {
+        let arrangement: ReferenceShelf.Arrangement = ReferenceShelf.Arrangement(
+            groups: [ReferenceShelf.MadeGroup(id: "g-0000abcd", name: "Last year")],
+            placements: ["ICS3U": "g-0000abcd"]
+        )
+        let fileURL: URL = ReferenceShelfStore.fileURL(inCoursesDirectory: coursesURL)
+        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try ReferenceShelf.encoded(arrangement).write(to: fileURL)
+    }
+
+    func placementOfTheCourse() -> String? {
+        return ReferenceShelfStore.read(inCoursesDirectory: coursesURL).arrangement.placements["ICS3U"]
+    }
+
+    func archivedItems() -> [ArchivedItem] {
+        return WorkspaceModel.findArchivedItems(in: coursesURL)
+    }
+
+    func archives() -> [String] {
+        var names: [String] = []
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: backupsURL.path)) ?? [] where name.hasSuffix(".zip") {
+            names.append(name)
+        }
+        return names
+    }
+
+    func heldZips() -> [String] {
+        var names: [String] = []
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: heldPlaceURL.path)) ?? [] where name.hasSuffix(".zip") {
+            names.append(name)
+        }
+        return names
+    }
+
+    /// Every file of the course, by its path inside the course, with its bytes.
+    func snapshotOfTheCourse() -> [String: Data] {
+        var files: [String: Data] = [:]
+        let base: String = "/courses/ICS3U/"
+        guard let walker = FileManager.default.enumerator(at: courseURL, includingPropertiesForKeys: nil) else {
+            return files
+        }
+        for case let url as URL in walker {
+            if url.lastPathComponent == ".DS_Store" {
+                continue
+            }
+            if let data = try? Data(contentsOf: url), !url.hasDirectoryPath,
+               let inside = url.path.components(separatedBy: base).last {
+                files[inside] = data
+            }
+        }
+        return files
+    }
+
+    func steps() throws -> [UndoStepRecord] {
+        var records: [UndoStepRecord] = []
+        for (_, record) in try journal().read().records {
+            records.append(record)
+        }
+        return records
+    }
+
+    func op(ofKind kind: String, in record: UndoStepRecord) -> UndoOp? {
+        for op in record.step.ops where op.kind == kind {
+            return op
+        }
+        return nil
+    }
+
+    func restore(_ item: ArchivedItem) throws {
+        try CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: [loadCourse()])
+    }
+
+    func undo() -> UndoOutcome {
+        let workingRoot: URL = root
+        return journal().undoNewest(resolveRoot: { _ in workingRoot }, places: UndoMemoryPlaces())
+    }
+
+    func redo() -> UndoOutcome {
+        let workingRoot: URL = root
+        return journal().redoNewest(resolveRoot: { _ in workingRoot }, places: UndoMemoryPlaces())
+    }
+
+    func recover() throws {
+        let workingRoot: URL = root
+        try journal().withLock { writer in
+            _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in workingRoot })
+        }
+    }
+
+    func bytes(of url: URL) -> Data? {
+        return try? Data(contentsOf: url)
+    }
+
+    // MARK: - Tests: a whole course
+
+    /// (1) ONE step: the course a `createTree` held by its archive in the
+    /// held place, the archive's move there, and the shelf's record.
+    func testRestoreIsOneStepHeldByItsArchive() async throws {
+        let item: ArchivedItem = try await archiveTheCourse()
+        let archiveName: String = item.fileURL.lastPathComponent
+        try shelveTheCourse()
+        try restore(item)
+        XCTAssertNil(placementOfTheCourse(), "filed by its school year")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent("course_config.json").path))
+        XCTAssertEqual(archives(), [], "the archive is no longer in Archived")
+        XCTAssertEqual(archivedItems().count, 0, "the held archive is not listed")
+        XCTAssertEqual(heldZips(), [archiveName], "the archive is held, not deleted")
+
+        let records: [UndoStepRecord] = try steps()
+        XCTAssertEqual(records.count, 1, "one step for the whole restore")
+        let record: UndoStepRecord = try XCTUnwrap(records.first)
+        XCTAssertEqual(record.phase, .done)
+        XCTAssertEqual(record.step.action?.key, "restoreFromArchive")
+        XCTAssertEqual(record.step.course, "ICS3U")
+        let made: UndoOp = try XCTUnwrap(op(ofKind: "createTree", in: record))
+        XCTAssertEqual(made.path, "courses/ICS3U")
+        XCTAssertEqual(made.heldBy?.zip, UndoHeldByZip.heldPlace + "/" + archiveName)
+        XCTAssertEqual(made.heldBy?.inZip, "ICS3U")
+        let moved: UndoOp = try XCTUnwrap(op(ofKind: "move", in: record))
+        XCTAssertEqual(moved.from, "courses/_backups/ICS3U/" + archiveName)
+        XCTAssertEqual(moved.to, UndoHeldByZip.heldPlace + "/" + archiveName)
+        var shelfOps: Int = 0
+        for op in record.step.ops where op.path == "courses/.internal/reference-shelf.json" {
+            shelfOps += 1
+        }
+        XCTAssertGreaterThan(shelfOps, 0, "the shelf's record is in the step")
+    }
+
+    /// (2) Undo takes the course out and puts the archive back in
+    /// Archived byte for byte, listed again.
+    func testUndoTakesTheCourseOutAndPutsTheArchiveBack() async throws {
+        let item: ArchivedItem = try await archiveTheCourse()
+        let archiveBytes: Data? = bytes(of: item.fileURL)
+        try shelveTheCourse()
+        try restore(item)
+        XCTAssertEqual(undo(), .undone(seq: 1))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.path), "the course is gone")
+        XCTAssertEqual(placementOfTheCourse(), "g-0000abcd", "the shelf as it was")
+        XCTAssertEqual(bytes(of: item.fileURL), archiveBytes, "the archive is back byte for byte")
+        XCTAssertEqual(archivedItems().count, 1, "and listed in Archived")
+        XCTAssertEqual(heldZips(), [])
+    }
+
+    /// (3) Redo restores it again, from the archive it moves back to the
+    /// held place.
+    func testRedoRestoresItAgain() async throws {
+        let item: ArchivedItem = try await archiveTheCourse()
+        try restore(item)
+        let restored: [String: Data] = snapshotOfTheCourse()
+        XCTAssertEqual(undo(), .undone(seq: 1))
+        XCTAssertEqual(redo(), .redone(seq: 1))
+        XCTAssertEqual(snapshotOfTheCourse(), restored, "the course is back byte for byte")
+        XCTAssertEqual(archives(), [])
+        XCTAssertEqual(heldZips(), [item.fileURL.lastPathComponent])
+    }
+
+    // MARK: - Tests: a section
+
+    /// (4) A section's archive the same: the section a `createTree` held by
+    /// its archive, the settings' section list in the step, the archive
+    /// held; Undo and Redo as for a course.
+    func testASectionIsOneStepAndUndoesAndRedoes() async throws {
+        let item: ArchivedItem = try await archiveSectionTwo()
+        let archiveBytes: Data? = bytes(of: item.fileURL)
+        let sectionURL: URL = courseURL.appendingPathComponent("section2")
+        try restore(item)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sectionURL.appendingPathComponent("All Classes").path))
+        XCTAssertEqual(loadCourse().sectionNumbers, [1, 2])
+        XCTAssertEqual(archives(), [])
+
+        let records: [UndoStepRecord] = try steps()
+        XCTAssertEqual(records.count, 1, "one step for the whole restore")
+        let record: UndoStepRecord = try XCTUnwrap(records.first)
+        XCTAssertEqual(record.step.section, 2)
+        let made: UndoOp = try XCTUnwrap(op(ofKind: "createTree", in: record))
+        XCTAssertEqual(made.path, "courses/ICS3U/section2")
+        XCTAssertEqual(made.heldBy?.inZip, "section2")
+        XCTAssertNotNil(op(ofKind: "editJSON", in: record), "the section list is in the step")
+        XCTAssertNotNil(op(ofKind: "move", in: record), "the archive's move is in the step")
+
+        XCTAssertEqual(undo(), .undone(seq: 1))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: sectionURL.path))
+        XCTAssertEqual(loadCourse().sectionNumbers, [1])
+        XCTAssertEqual(bytes(of: item.fileURL), archiveBytes)
+        XCTAssertEqual(redo(), .redone(seq: 1))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sectionURL.path))
+        XCTAssertEqual(loadCourse().sectionNumbers, [1, 2])
+        XCTAssertEqual(archives(), [])
+    }
+
+    // MARK: - Tests: a kill, the prune, a page edited since
+
+    /// (5) Killed part way through the step: the restore's own settle and
+    /// the list's recovery agree, nothing half there: either the course is
+    /// whole and its archive held, or the course is absent and its archive
+    /// in Archived.
+    func testKilledMidStepIsAllOrNone() async throws {
+        let item: ArchivedItem = try await archiveTheCourse()
+        let archiveBytes: Data? = bytes(of: item.fileURL)
+        UndoKillPoints.hook = { point in point == .beforeApplied }
+        XCTAssertThrowsError(try restore(item))
+        UndoKillPoints.hook = nil
+        WholeCourseRestore.settleUnfinishedRestores(in: coursesURL)
+        try recover()
+        let courseIsThere: Bool = FileManager.default.fileExists(atPath: courseURL.path)
+        if courseIsThere {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent("section2/All Classes").path))
+            XCTAssertEqual(heldZips(), [item.fileURL.lastPathComponent])
+            XCTAssertEqual(archives(), [])
+        } else {
+            XCTAssertEqual(bytes(of: item.fileURL), archiveBytes, "the archive is back in Archived")
+            XCTAssertEqual(heldZips(), [])
+        }
+        var leftBeside: [String] = []
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: coursesURL.path)) ?? [] where name.hasPrefix(".ICS3U") {
+            leftBeside.append(name)
+        }
+        XCTAssertEqual(leftBeside, [], "nothing staged is left beside the course")
+    }
+
+    /// (6) The held archive is deleted for good only once the step leaves
+    /// the list, never while it is on it.
+    func testTheHeldArchiveGoesOnlyWhenTheStepLeavesTheList() async throws {
+        let item: ArchivedItem = try await archiveTheCourse()
+        try restore(item)
+        let workingRoot: URL = root
+        try journal().withLock { writer in
+            UndoPruning.releaseUnneededHolds(writer, resolveRoot: { _ in workingRoot })
+        }
+        XCTAssertEqual(heldZips(), [item.fileURL.lastPathComponent], "kept while the step is on the list")
+        try journal().withLock { writer in
+            try writer.append(UndoEventLine(seq: 1, event: .pruned, reason: "tooMany"))
+        }
+        try journal().withLock { writer in
+            UndoPruning.releaseUnneededHolds(writer, resolveRoot: { _ in workingRoot })
+        }
+        XCTAssertEqual(heldZips(), [], "deleted once the step has left the list")
+    }
+
+    /// (7) A page edited in the restored course after the restore: Undo is
+    /// greyed (content made since), by the check the Edit menu reads
+    /// (`UndoMadeFolderCheck`), so it is never chosen; the archive stays
+    /// held.
+    func testAPageEditedSinceGreysUndo() async throws {
+        let item: ArchivedItem = try await archiveTheCourse()
+        try restore(item)
+        let workingRoot: URL = root
+        XCTAssertEqual(
+            UndoMadeFolderCheck.answers(in: journal(), resolveRoot: { _ in workingRoot }),
+            [UndoMadeFolderCheck.OpAnswer(path: "courses/ICS3U", answer: .nothingMadeSince)],
+            "offered while the course is as restored"
+        )
+        let page: URL = courseURL.appendingPathComponent("section1/All Classes/Unit 1, Day 1.md")
+        try Data("---\ntitle: Unit 1, Day 1\n---\nEdited since.\n".utf8).write(to: page)
+        XCTAssertEqual(
+            UndoMadeFolderCheck.answers(in: journal(), resolveRoot: { _ in workingRoot }),
+            [UndoMadeFolderCheck.OpAnswer(path: "courses/ICS3U", answer: .contentMadeSince)],
+            "greyed: Undo would remove the edit"
+        )
+        XCTAssertEqual(heldZips(), [item.fileURL.lastPathComponent], "the archive stays held")
+    }
+}
