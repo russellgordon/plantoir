@@ -155,6 +155,39 @@ public class RestoreWholeCourseContractTests : IDisposable
         Assert.Equal(recoveryCase["action"]!.GetValue<string>(), ContractKey(decided.Action.ToString()));
         Assert.Equal(recoveryCase["says"]?.GetValue<string>(),
             decided.Says is { } says ? ContractKey(says.ToString()) : null);
+
+        // A row marked kind section (#899 u7-6a) also needs the record a section restore writes.
+        if (recoveryCase["kind"]?.GetValue<string>() == "section")
+        {
+            if (NamedGapLedger.Holding(NamedGapLedger.RestoreWholeCourseRecoveryCases, name) is { } held)
+            {
+                NamedGapLedger.HeldCaseStillStopsAtItsGap(held, TheRecordCarriesASection, "a section record key this app does not write");
+                return;
+            }
+            TheRecordCarriesASection();
+        }
+    }
+
+    [Fact]
+    public void EveryHeldRecoveryCaseIsStillInTheContract() =>
+        NamedGapLedger.StillNamed(NamedGapLedger.RestoreWholeCourseRecoveryCases, RecoveryCaseNames().Select(row => (string)row[0]));
+
+    /// <summary>
+    /// The record a section restore writes names its section and its route
+    /// (file-formats.json → restoreRecord.fields.section, route): both keys
+    /// must be properties of <see cref="RestoreRecord"/>.
+    /// </summary>
+    private static void TheRecordCarriesASection()
+    {
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var property in typeof(RestoreRecord).GetProperties())
+        {
+            var attribute = property.GetCustomAttributes(typeof(System.Text.Json.Serialization.JsonPropertyNameAttribute), false);
+            if (attribute.Length == 1)
+                keys.Add(((System.Text.Json.Serialization.JsonPropertyNameAttribute)attribute[0]).Name);
+        }
+        foreach (var key in new[] { "section", "route" })
+            Assert.True(keys.Contains(key), $"a section record key this app does not write: {key}");
     }
 
     [Fact]

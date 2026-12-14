@@ -58,7 +58,7 @@ Tally: kept 21, dropped 0. Added: the record (`swapping` before the first move, 
 
 - Tests first 24b4c49b1 (seams only): `SectionRestoreSettleTests` 5 of 5 RED, 66 failures (no record, kills left unsettled, no section name, no section sentence). Log in the scratchpad, not committed.
 - After the code: `SectionRestoreSettleTests` 5 of 5, `OneSectionRestoreTests` 28 of 28.
-- Wide run after the last code change, one `xlock.sh` hold (18:54 to 18:59): 71 classes, every restore, backup, archive, courses-list, shared-media, shelf and contract-reading class, the section-restore and section-adder classes, every Undo class that reads a restore (`UndoReplaceContents`, `UndoRestoreFrom*`, `UndoArrivalFromBackups`, `UndoRestoreSetAside*`, `UndoHeldByZip`, `UndoStoreHold`, `UndoRemoveCourse`, `UndoDelete*`, `UndoActionSteps*`, `UndoContractReplay`, `JournaledStep`) and the writer scan `UndoWriterScanTests`: 891 of 891. The scan needed no entry or count change. No Windows run (no Windows code; held under `Reason899U5`).
+- Wide run after the last code change, one `xlock.sh` hold (18:54 to 18:59): 71 classes, every restore, backup, archive, courses-list, shared-media, shelf and contract-reading class, the section-restore and section-adder classes, every Undo class that reads a restore (`UndoReplaceContents`, `UndoRestoreFrom*`, `UndoArrivalFromBackups`, `UndoRestoreSetAside*`, `UndoHeldByZip`, `UndoStoreHold`, `UndoRemoveCourse`, `UndoDelete*`, `UndoActionSteps*`, `UndoContractReplay`, `JournaledStep`) and the writer scan `UndoWriterScanTests`: 891 of 891. The scan needed no entry or count change. No Windows run (no Windows code). Fix round: held under `Reason899U5` (its u7-6a clause) by the ledger source `RestoreWholeCourseRecoveryCases`, the four `kind: section` rows by name, checked by `RestoreWholeCourseContractTests.EveryRecoveryCase` (a held row must still stop at the missing `section`/`route` keys of `RestoreRecord`). Windows ledger not run (director runs it in a VM).
 
 ## Must-fail lines
 
@@ -81,7 +81,7 @@ None.
 
 ## What Windows must do
 
-Held under `Reason899U5` until done (the contract rows are new: `restoreRecord.fields.section`/`route`, the four `recoveryCases` rows marked `"kind": "section"`, which the rule passes unchanged).
+Held under `Reason899U5` until done, by `NamedGapLedger.RestoreWholeCourseRecoveryCases` (fix round; the contract rows are new: `restoreRecord.fields.section`/`route`, the four `recoveryCases` rows marked `"kind": "section"`, which the rule passes unchanged).
 - Both one-section restores (Restore from Backup…'s Restore Section N, the assistant window's): one staging folder `courses/.internal/restoring/<id>/` holding `backup/` (the unpack) and `as-it-was/` (`section<N>/` and `outside/<path inside the course>`).
 - Plan every move first: the live section folder's children out (name order), the outside files the restore treats (not `leftAsItIs`) out, the backup's section children in (name order), the backup's `fromTheBackup` outside files in. Write `restore.json` (kind `section`, `section`, `route` `menu`/`assistant`, `from: backups`, every move, computer, owner, writtenAt) by temporary file, flush, rename, flush the folder, BEFORE the first move.
 - After the last move write `done`, then the per-section keys and the built site's discard (menu: marker kept), then the left-out folders, then remove staging. A failed `done` write is a failed move. A way back that cannot finish writes `stopped`, then keeps `as-it-was` as `courses/_backups/<CODE>/Section N before a restore <stamp>`.
@@ -98,3 +98,10 @@ Held under `Reason899U5` until done (the contract rows are new: `restoreRecord.f
 - A settle that finishes a section and keeps left-out folders (`.git`, `node_modules` inside the section) says nothing to the teacher; the trail line is written. No ruled sentence fits ("the copy that moved to Archived" is the whole restore's). Reached only by a kill after `done` on a section holding such folders.
 - A section restore does not hold the course (`holdTheCourse`) nor ask whether another restore of it is unsettled; a whole restore started meanwhile now sees the section's record and refuses (`anotherRestoreUnderWay`), which it did not before. Reached by two restores of one course at the same moment.
 - Another computer's section record (brief): left 14 days, then kept as one folder, as a whole one's.
+- (Review LOW 1, not built, as directed.) A `done` record kept for a left-out folder that could not move to `_backups` is finished at the next launch, maybe hours later: the settle writes the section's keys again from the backup and hides shared pages not in the backup, so anything the teacher changed in between (a `publishForSectionN` set, a shared page made since) is reverted silently. Reached only after a failed move of a left-out folder (`.git`, `node_modules` inside the section).
+
+## Fix round (review of u7-6a)
+
+- MEDIUM: the hold Windows owes is now in `NamedGapLedger.cs` (source `RestoreWholeCourseRecoveryCases`, four `Owed` rows under `Reason899U5`, whose text gains a u7-6a clause) and a Windows test stops at it (`EveryRecoveryCase` for a `kind: section` row; `EveryHeldRecoveryCaseIsStillInTheContract`). Windows ledger not run.
+- LOW 2: `restoreRecord.flush` now says a section record is first written at `swapping` (its unpack is not recorded).
+- LOW 1: set aside (above), not built.
