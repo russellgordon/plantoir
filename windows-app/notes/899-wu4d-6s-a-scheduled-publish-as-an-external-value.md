@@ -54,3 +54,40 @@ None.
 
 - A teacher name with letters outside the console's code page: `schtasks /Query /XML` read through a redirected pipe (the same as `TaskScheduling.Run` reads everything) may change those letters, so the value read would not register again as it was; measured only with an ASCII account.
 - A scheduled publish edited by hand in Task Scheduler between the step and its Undo: read as changed since and left apart (the ORDER's own line).
+
+## Review fixes (2026-12-13-pm-review-win-25), fix writer Opus, started 19:42, hard stop 20:57
+
+### The measurement (VM A, 2026-12-13 19:46, `vm-tools/guest/899-wu4d-6s-encoding-probe.ps1`)
+
+A throwaway WinExe (no console, as the app; .NET 9, the app's runtime) called `TaskScheduling.TaskXml`, `RegisterExactly`, `DefinitionOf` and `RemoveByName` by reflection on the branch head 2fd73efd8, for a probe task "Plantoir probe 899w25 encoding" whose program was `C:\Users\Public\Hélène Côté Łódź Zoë\runner.exe` (the file need not exist). OEM code page 437, ANSI 1252, the app has no console (GetConsoleOutputCP 0).
+
+- schtasks writes the definition to the pipe in the OEM code page: é is 0x82, è 0x8A, ô 0x93, ë 0x89. A letter outside 437 is written as a near letter, not as `?`: Ł as `L`, ź as `z`. (Lines end CR CR LF.)
+- Today's read (2fd73efd8) decodes that as ANSI 1252, silently: the path came back `H‚lŠne C“t‚ L¢dz Zo‰`, no replacement character. Registered again from that value and read once more it changed again (`H,lSne C"t, L›dz Zo%`): not lossless, and not even stable. So M1 is real, and worse than the review guessed: nothing in the text shows the damage.
+- Decoded as the OEM code page, a path with letters inside it (`Hélène Côté Zoë`) reads exactly, and registered again from the read value and read once more gives the same text (whole text equal). A letter outside it cannot be got back from the pipe.
+- After the fix (a93a3b375), the same probe: the in-code-page path reads exactly and is stable across register-again and re-read; the `Łódź` path reads as `Lódz` and `DefinitionCanBeTrusted` answers false (the program it names is not there), so the place answers cannot tell.
+- The probe task was removed through `RemoveByName`; `DefinitionOf` then gave nothing and `schtasks /Query /TN` for it exited 1. None left.
+
+### Fixes
+
+- M1: `DefinitionOf` asks schtasks with its standard output decoded in the console's code page (`GetOEMCP`; UTF-8 where that is 65001; a code page .NET cannot give is read as UTF-8, so its letters become replacement characters). `Read` holds a definition only when `DefinitionCanBeTrusted`: no replacement character, and, when any letter is outside ASCII, its `<Command>` names a file that is there (a near letter makes a path that is not). Otherwise cannot tell. ASCII text cannot be damaged by the decode, so it is held as before.
+- L1: `NameOf` gives a name only when it starts with `TaskScheduling.NamePrefix` ("Plantoir deploy "): any other task is cannot tell to read and refused (`false`) to remove or set, with nothing asked of schtasks.
+- L3: `RunApart` keeps standard error apart; `DefinitionOf` keeps standard output only. `Run` joins them as before for every other caller (their refusal words come on standard error). New seam `SchtasksApartForTests`.
+- L2 (a moment gone by or a malformed value refused with words): NOT built. The only existing words for a past time are "… has already passed. Pick a time still to come." (`ScheduledDeploy.Problem`), whose second sentence invites another time and does not fit an Undo; none exist for a malformed value. See For Russell.
+- L4 (a failed copy aside deletes the old job): set aside, as the prompt says.
+
+Tests first 2c0da1b35: `UndoScheduledDeployPlaceTests` 5 failed, 13 passed of 18 in VM A (the five new reds; `AnAccentedProgramThatIsThereIsRead` passes today, as it guards against refusing too much). Fix a93a3b375: 18 of 18. Twelve classes: see Runs below.
+
+Must-fail rows 5 to 9 added to `vm-tools/guest/899-wu4d-6s-mustfail.json` (written, not run; ASCII; each `old` once; each `new` read to compile): decoded as Latin-1; a replacement character trusted; an accented program not there trusted; a task without the prefix reached; standard error joined into the definition.
+
+### For Russell
+
+- When Undo would set a scheduled publish back but its time has already gone by, or the stored value is damaged, what should it say? The only existing words are "… has already passed. Pick a time still to come.", which invites picking a time. (Win-26 is to leave a gone-by step apart; this is only about words if it ever is refused.)
+
+### Set aside
+
+- A teacher whose profile folder holds a letter outside the console's code page and who also has a folder whose name is that path with near letters, holding a file of the same name: the near path would exist and be trusted. Reached only by such a pair of folders; the task would then start the other program.
+- A failed copy of an existing job aside deletes that job (review L4, as `Schedule` does today).
+
+### Runs (VM A)
+
+- a93a3b375, `899-wu4d-6s-classes.ps1 All` (the twelve classes): 565 passed, 0 failed.
