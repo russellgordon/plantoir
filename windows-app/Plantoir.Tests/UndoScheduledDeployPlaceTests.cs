@@ -27,6 +27,11 @@ public class UndoScheduledDeployPlaceTests : IDisposable
     {
         ActivityTrail.SetCustomLogPathForTesting(Path.Combine(_root, "activity.txt"));
         _scheduler = new FakeScheduler(_root);
+        // A definition is held only when the program it names is there (review M1-r).
+        string runner = Path.Combine(_root, "Program", "Plantoir.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(runner)!);
+        File.WriteAllText(runner, "");
+        TaskScheduling.RunnerExecutableForTests = runner;
         TaskScheduling.ForgetTheList();
         _folder = Path.Combine(_root, "Working");
         Directory.CreateDirectory(_folder);
@@ -258,6 +263,25 @@ public class UndoScheduledDeployPlaceTests : IDisposable
         string runner = Path.Combine(folder, "Plantoir.exe");
         File.WriteAllText(runner, "");
         TaskScheduling.RunnerExecutableForTests = runner;
+        string name = ScheduleOne(DateTime.Now.AddDays(2));
+        var reading = new UndoScheduledDeployPlaces().Read(Target(name));
+        Assert.False(reading.CannotTell);
+        Assert.False(reading.NotSet);
+    }
+
+    [Fact]
+    public void AnAsciiProgramThatIsNotThereIsCannotTell()
+    {
+        // A name all outside the code page comes back as near ASCII letters
+        // (Lukasz for the Polish name), or as ? for other scripts.
+        TaskScheduling.RunnerExecutableForTests = Path.Combine(_root, "Lukasz", "Plantoir.exe");
+        string name = ScheduleOne(DateTime.Now.AddDays(2));
+        Assert.True(new UndoScheduledDeployPlaces().Read(Target(name)).CannotTell);
+    }
+
+    [Fact]
+    public void AnAsciiProgramThatIsThereIsRead()
+    {
         string name = ScheduleOne(DateTime.Now.AddDays(2));
         var reading = new UndoScheduledDeployPlaces().Read(Target(name));
         Assert.False(reading.CannotTell);
