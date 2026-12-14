@@ -308,6 +308,43 @@ public sealed class UndoFigureAddOnsStepTests : IDisposable
         Assert.Equal("Plantoir's copy of obsidian-tikzjax/main.js", File.ReadAllText(Path.Combine(folder, "main.js")));
     }
 
+    /// <summary>
+    /// 9b. An unfinished copy that cannot be removed (a file in it held open)
+    /// makes THAT add-on <c>couldNotWrite</c> with the system's words; the
+    /// other add-on still lands, alone, in the ONE step (U4d-Q; Win-21's
+    /// review, LOW 1).
+    /// </summary>
+    [Fact]
+    public void AnUnfinishedCopyThatCannotBeRemovedFailsOnlyThatAddOn()
+    {
+        MakeSettings(ListBefore, plugins: true);
+        var (addOns, carried) = AddOns();
+        string folder = Path.Combine(Plugins, "obsidian-tikzjax");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, ObsidianFigureAddOns.MarkerName), ObsidianFigureAddOns.MarkerText("0.5.2"));
+        File.WriteAllText(Path.Combine(folder, "main.js"), "half");
+        UndoForThisProcess list = List();
+
+        List<ObsidianFigureAddOns.Result> results;
+        using (new FileStream(Path.Combine(folder, "main.js"), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            results = Install(addOns, carried, null, list);
+        }
+
+        var tikz = results.Single(result => result.AddOn.Id == "obsidian-tikzjax");
+        var functionPlot = results.Single(result => result.AddOn.Id == "obsidian-functionplot");
+        Assert.Equal(ObsidianFigureAddOns.OutcomeKind.CouldNotWrite, tikz.Outcome.Kind);
+        Assert.False(string.IsNullOrWhiteSpace(tikz.Outcome.Reason), "the failure carries no words");
+        Assert.Equal(ObsidianFigureAddOns.OutcomeKind.Added, functionPlot.Outcome.Kind);
+        Assert.Equal(new[] { "addFigureAddOns" }, WindowsActionsOnTheMacFixture.BeginKeys(ListFolder));
+        Assert.Equal(new[]
+        {
+            "createTree courses/MPM2D/.obsidian/plugins/obsidian-functionplot",
+            "writeFile courses/MPM2D/.obsidian/community-plugins.json",
+        }, NewestStepOps());
+        Assert.Equal("[\n  \"dataview\",\n  \"obsidian-functionplot\"\n]", File.ReadAllText(ListFile));
+    }
+
     /// <summary>10. A folder without the marker is never removed: left alone, unreadable, and no step.</summary>
     [Fact]
     public void AFolderWithoutTheMarkerIsNeverRemoved()
