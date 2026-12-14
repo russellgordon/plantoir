@@ -44,6 +44,9 @@ internal sealed class FakeScheduler : IDisposable
     public List<string> Calls { get; } = new();
 
     public bool DeletingFails { get; set; }
+
+    /// <summary>Tasks whose removal is refused, by name (#899 Win-26: one schedule of several the scheduler will not let go).</summary>
+    public HashSet<string> RefusesToDelete { get; } = new(StringComparer.OrdinalIgnoreCase);
     public bool CreatingFails { get; set; }
 
     public string Directory { get; }
@@ -110,7 +113,7 @@ internal sealed class FakeScheduler : IDisposable
         }
         if (arguments.Contains("/Delete"))
         {
-            if (DeletingFails) return (1, "ERROR: Access is denied.");
+            if (DeletingFails || RefusesToDelete.Contains(name)) return (1, "ERROR: Access is denied.");
             Deleted.Add(name);
             Definitions.Remove(name);
             return Tasks.Remove(name) ? (0, "SUCCESS") : (1, "ERROR: The system cannot find the file specified.");

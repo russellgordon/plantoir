@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Plantoir.Core.Assist;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
 
@@ -73,7 +74,16 @@ public static class CourseRenamer
         Course course,
         string requestedCode,
         string coursesDirectory,
-        IEnumerable<string> existingCodes)
+        IEnumerable<string> existingCodes) =>
+        Rename(course, requestedCode, coursesDirectory, existingCodes, undo: null);
+
+    /// <param name="undo">The list the step goes to: this process's by default, a test's own in a test.</param>
+    internal static Outcome Rename(
+        Course course,
+        string requestedCode,
+        string coursesDirectory,
+        IEnumerable<string> existingCodes,
+        UndoForThisProcess? undo)
     {
         string newCode = CourseCodeValidator.Normalize(requestedCode);
         if (CourseCodeValidator.Problem(requestedCode, existingCodes, course.Code) is { } problem)
