@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
+using Newtonsoft.Json.Linq;
 using Plantoir.Core.Scripting;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
 
@@ -14,14 +16,14 @@ namespace Plantoir.Core.Models;
 /// </summary>
 /// <remarks>
 /// <para><b>The order is the contract's</b> (<c>renamingTheUnitWord.order</c>):
-/// read every planned page — one that cannot be read refuses everything;
+/// read every planned page (one that cannot be read refuses everything);
 /// back up the whole course; write the record under
-/// <c>courses/.internal/renames/&lt;CODE&gt;.unit-word.json</c>; retitle each
-/// page in place then MOVE it (never copy-then-delete: interrupted between
-/// the two, the plan's own collision rule would refuse the re-run meant to
-/// finish it); rewrite links across every page of the course with a map that
-/// also carries the old names of pages a stopped rename already moved; write
-/// <c>unit_word</c>; clear the record. Disk first, configuration last.</para>
+/// <c>courses/.internal/renames/&lt;CODE&gt;.unit-word.json</c>; then, since
+/// #899 Win-17, ONE Undo step: each class page MOVED (never copy-then-delete)
+/// with its new title and links named at the new name, links rewritten across
+/// every page of the course with a map that also carries the old names of
+/// pages a stopped rename already moved, and <c>unit_word</c>, whole or
+/// absent; clear the record.</para>
 /// <para><b>The trap the issue names:</b> never enumerate through the class
 /// page list mid-rename — it parses with the CONFIGURED word, still the old
 /// one, and cannot see pages already moved. The raw files in the class
@@ -121,120 +123,174 @@ public static class UnitWordRenamer
         return texts;
     }
 
-    /// <summary>
-    /// Record, retitle-and-move, relink. The backup has been made by the
-    /// caller; the settings are written afterwards by <see cref="Record"/>.
-    /// </summary>
-    public static UnitWordRenameOutcome CarryOut(UnitWordRenamePlan plan, IReadOnlyList<string> texts,
-                                                 UnitWordRenameCourseFacts facts, string backupPath)
-    {
-        if (plan.Problems.Count > 0)
-            throw new UnitWordRenameProblem(plan.Problems[0], 0, 0, false);
+    /// <summary><c>undo-action-steps.json</c> → <c>renameUnitWord</c>'s action key.</summary>
+    internal const string RenameUnitWordActionKey = "renameUnitWord";
 
+    /// <summary>A test's seam: once every page is read and the step planned, before it is made.</summary>
+    internal static Action? AfterThePlanIsRead;
+
+    /// <summary>The whole rename on a course, on this process's Undo list.</summary>
+    public static UnitWordRenameOutcome Rename(UnitWordRenamePlan plan, Course course, string coursesDirectory) =>
+        Rename(plan, course, coursesDirectory, null, null);
+
+    /// <summary>The whole rename on a course: read, back up, write the record, ONE step, clear the record.</summary>
+    /// <remarks>
+    /// <para>#899 Win-17 (the mac's U4d-3): nothing is written until ONE step
+    /// is made (<c>renameUnitWord</c>, made by the sheet, holds the course):
+    /// each class page a file <c>move</c>, first in the step's ops, its new
+    /// text (title set, its own links rewritten) named at the NEW name; each
+    /// other page whose links change a change planned from the bytes read;
+    /// <c>unit_word</c> an <c>editJSON</c> member. Whole or absent.</para>
+    /// <para>The record is written before the step (a failure is
+    /// <c>problemRecordNotWritten</c>, nothing tried), removed after it is
+    /// made, put back byte for byte after a refusal (removed when there was
+    /// none), and kept after a step left part way. Records <c>word for a unit
+    /// renamed</c> (rule 5) after a whole rename and after a step left part
+    /// way; a refusal records nothing, as a refusal before anything was
+    /// touched never did.</para>
+    /// </remarks>
+    /// <param name="undo">The list, mode and trail: this process's by default, a test's own in a test.</param>
+    /// <param name="door">A test's door over <paramref name="undo"/>; the list's own by default.</param>
+    internal static UnitWordRenameOutcome Rename(UnitWordRenamePlan plan, Course course, string coursesDirectory,
+                                                 UndoForThisProcess? undo, UndoDoor? door)
+    {
+        List<byte[]> read = ReadEveryPageAsBytes(plan);
+        if (plan.Problems.Count > 0) throw new UnitWordRenameProblem(plan.Problems[0], 0, 0, false);
+        string backup = CourseArchiver.BackUpCourse(course, coursesDirectory, new BackupOccasion.BeforeAnAction());
+        UnitWordRenameCourseFacts facts = Facts(course);
+
+        byte[]? earlierRecord = ReadRecordBytes(facts.DirectoryPath);
         try { RecordRenameStarting(plan.From, plan.To, facts.DirectoryPath); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             throw new UnitWordRenameProblem(UnitWordRenameWording.ProblemRecordNotWritten(error.Message), 0, 0, false);
         }
 
-        int renamed = 0;
-        bool changedTheCourse = false;
-        for (int index = 0; index < plan.Renames.Count; index++)
+        var step = new UndoActionStep(new UndoStepMaker("sheet", RenameUnitWordActionKey),
+            HowITeachSettingsRow.WorkingFolderOf(course.DirectoryPath), course.Code,
+            section: null, holds: "course", undo: undo, door: door);
+        // A copy changed, never the values read: the planner compares the two.
+        Func<JObject, JObject> change = values =>
         {
-            var rename = plan.Renames[index];
-            try
-            {
-                string retitled = PageFrontmatter.SetTitle(texts[index], rename.To);
-                if (retitled != texts[index])
-                {
-                    File.WriteAllText(rename.FromPath, retitled);
-                    changedTheCourse = true;
-                }
-                // A MOVE, atomic on one volume. A change of capitalisation on
-                // a case-insensitive volume moves the file onto itself, which
-                // File.Move accepts and which renames it.
-                File.Move(rename.FromPath, rename.ToPath);
-                renamed++;
-                changedTheCourse = true;
-            }
+            var changed = (JObject)values.DeepClone();
+            changed["unit_word"] = plan.To;
+            return changed;
+        };
+        int linksRewritten;
+        CourseConfiguration.PlannedRecord plannedSettings;
+        try
+        {
+            linksRewritten = PlanPages(plan, read, facts, step);
+            // Only unit_word is planned, the way a folder rename plans only
+            // the keys it carries: a teacher's other unsaved edits in Course
+            // Settings stay unsaved rather than being saved behind their back.
+            plannedSettings = course.Configuration.PlanRecordOnDisk(change, course.ConfigFilePath, step);
+            AfterThePlanIsRead?.Invoke();
+            step.Make();
+        }
+        catch (UndoStepLeftPartWayException partWay)
+        {
+            // The record is kept: it is how a rename left part way is finished.
+            var problem = new UnitWordRenameProblem(partWay.Message, 0, 0, true);
+            ActivityTrail.Note(ActivityTrail.Event.WordForAUnitRenamed,
+                ActivityTrail.Place(course.Code, 0) + StoppedTrailLine(plan, problem) + $"; backup {Path.GetFileName(backup)}");
+            throw problem;
+        }
+        catch (Exception error)
+        {
+            PutTheRecordBack(facts.DirectoryPath, earlierRecord);
+            // A refused step is said in the door's own sentence, in the
+            // sheet's place for a problem, and nothing was written.
+            if (error is UndoStepRefusedException or UndoStepNotMadeException)
+                throw new UnitWordRenameProblem(error.Message, 0, 0, false);
+            throw;
+        }
+        course.Configuration.FinishRecord(plannedSettings, change, course.ConfigFilePath);
+        ClearRenameRecord(course.DirectoryPath);
+
+        var outcome = new UnitWordRenameOutcome(plan.Renames.Count, linksRewritten, 0, plan.SectionsTouched, backup);
+        ActivityTrail.Note(ActivityTrail.Event.WordForAUnitRenamed, TrailLine(plan, outcome));
+        return outcome;
+    }
+
+    /// <summary>Every planned page's bytes, read BEFORE anything is planned; one that cannot be read refuses everything.</summary>
+    private static List<byte[]> ReadEveryPageAsBytes(UnitWordRenamePlan plan)
+    {
+        var read = new List<byte[]>();
+        foreach (var rename in plan.Renames)
+        {
+            try { read.Add(File.ReadAllBytes(rename.FromPath)); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 throw new UnitWordRenameProblem(
-                    UnitWordRenameWording.HalfDone(renamed, plan.Renames.Count, rename.From, error.Message),
-                    renamed, 0, changedTheCourse);
+                    UnitWordRenameWording.ProblemPageUnreadable(plan.CourseCode, rename.Section, rename.From), 0, 0, false);
             }
         }
+        return read;
+    }
 
-        int linksRewritten = 0, pagesNotWritten = 0;
-        if (plan.LinkMap.Count > 0)
+    /// <summary>
+    /// Plans every page into the step and returns the links it rewrites:
+    /// each class page moved, then its new text at the new name (planned from
+    /// the bytes read); then every other Markdown page of the course whose
+    /// links change, planned from the bytes read now (one that cannot be read
+    /// is left out, as today's walk left it out).
+    /// </summary>
+    private static int PlanPages(UnitWordRenamePlan plan, IReadOnlyList<byte[]> read, UnitWordRenameCourseFacts facts, UndoActionStep step)
+    {
+        int links = 0;
+        var moving = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (int index = 0; index < plan.Renames.Count; index++)
         {
-            foreach (string pagePath in PagePaths.MarkdownPages(facts.DirectoryPath))
+            var rename = plan.Renames[index];
+            moving.Add(Path.GetFullPath(rename.FromPath));
+            string text = SectionAdder.TextOf(read[index]);
+            string updated = PageFrontmatter.SetTitle(text, rename.To);
+            if (plan.LinkMap.Count > 0)
             {
-                string text;
-                try { text = File.ReadAllText(pagePath); }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { continue; }
-                int here = WikiLinks.CountLinksTo(plan.LinkMap.Keys, text);
-                if (here == 0) continue;
-                string updated = WikiLinks.Rewriting(text, plan.LinkMap);
-                if (updated == text) continue;
-                try
-                {
-                    File.WriteAllText(pagePath, updated);
-                    linksRewritten += here;
-                }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-                {
-                    // Skipped rather than stopping: the pages have moved, and
-                    // stopping would leave MORE links broken. Counted and said.
-                    pagesNotWritten++;
-                }
+                int here = WikiLinks.CountLinksTo(plan.LinkMap.Keys, updated);
+                string relinked = WikiLinks.Rewriting(updated, plan.LinkMap);
+                if (relinked != updated) links += here;
+                updated = relinked;
             }
+            step.MoveAFile(rename.FromPath, rename.ToPath);
+            if (updated != text) step.WriteBytes(rename.ToPath, SectionAdder.BytesOf(updated), plannedFrom: read[index]);
         }
-        return new UnitWordRenameOutcome(renamed, linksRewritten, pagesNotWritten, plan.SectionsTouched, backupPath);
+        if (plan.LinkMap.Count == 0) return links;
+        foreach (string pagePath in PagePaths.MarkdownPages(facts.DirectoryPath))
+        {
+            if (moving.Contains(Path.GetFullPath(pagePath))) continue;
+            byte[] bytes;
+            try { bytes = File.ReadAllBytes(pagePath); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { continue; }
+            string text = SectionAdder.TextOf(bytes);
+            int here = WikiLinks.CountLinksTo(plan.LinkMap.Keys, text);
+            if (here == 0) continue;
+            string updated = WikiLinks.Rewriting(text, plan.LinkMap);
+            if (updated == text) continue;
+            step.WriteBytes(pagePath, SectionAdder.BytesOf(updated), plannedFrom: bytes);
+            links += here;
+        }
+        return links;
     }
 
-    /// <summary>The whole rename on a course: read, back up, carry out, write <c>unit_word</c>, clear the record.</summary>
-    /// <remarks>Records <c>word for a unit renamed</c> (rule 5) for a rename
-    /// that finished AND for one that stopped part way or whose settings could
-    /// not be written — the two states somebody will be asked to explain. A
-    /// refusal before anything was touched records nothing.</remarks>
-    public static UnitWordRenameOutcome Rename(UnitWordRenamePlan plan, Course course, string coursesDirectory)
+    /// <summary>The record's bytes as they are now, or null when there is none (or it cannot be read).</summary>
+    private static byte[]? ReadRecordBytes(string courseDirectory)
     {
-        var texts = ReadEveryPage(plan);
-        if (plan.Problems.Count > 0) throw new UnitWordRenameProblem(plan.Problems[0], 0, 0, false);
-        string backup = CourseArchiver.BackUpCourse(course, coursesDirectory, new BackupOccasion.BeforeAnAction());
-        try
-        {
-            var outcome = CarryOut(plan, texts, Facts(course), backup);
-            Record(plan, course);
-            ActivityTrail.Note(ActivityTrail.Event.WordForAUnitRenamed, TrailLine(plan, outcome));
-            return outcome;
-        }
-        catch (UnitWordRenameProblem problem) when (problem.ChangedTheCourse)
-        {
-            ActivityTrail.Note(ActivityTrail.Event.WordForAUnitRenamed,
-                ActivityTrail.Place(course.Code, 0) + StoppedTrailLine(plan, problem) + $"; backup {Path.GetFileName(backup)}");
-            throw;
-        }
+        try { return File.ReadAllBytes(RenameMarkerPath(courseDirectory)); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    /// <summary>Configuration last; then the record is cleared.</summary>
-    public static void Record(UnitWordRenamePlan plan, Course course)
+    /// <summary>After a refused step: the earlier record back byte for byte, or none when there was none. Quiet, as <see cref="ClearRenameRecord"/> always was.</summary>
+    private static void PutTheRecordBack(string courseDirectory, byte[]? earlier)
     {
-        try
+        if (earlier is null)
         {
-            // Only unit_word is written, the way a folder rename writes only
-            // the keys it carries: a teacher's other unsaved edits in Course
-            // Settings stay unsaved rather than being saved behind their back.
-            course.Configuration.RecordOnDisk(values => { values["unit_word"] = plan.To; return values; },
-                                              course.ConfigFilePath);
+            ClearRenameRecord(courseDirectory);
+            return;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            throw new UnitWordRenameProblem(UnitWordRenameWording.SettingsNotWritten(plan.To, error.Message),
-                plan.Renames.Count, plan.LinksToRewrite, true);
-        }
-        ClearRenameRecord(course.DirectoryPath);
+        try { File.WriteAllBytes(RenameMarkerPath(courseDirectory), earlier); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
     public static UnitWordRenameCourseFacts Facts(Course course) => new(

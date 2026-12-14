@@ -556,9 +556,75 @@ internal static class UndoListingRules
         return UndoListingRule.EveryItem;
     }
 
+    /// <summary>
+    /// The rule for a folder move's listing at BOTH its places (#899 Win-24,
+    /// the mac's <c>forMove(from:to:)</c>, U4d-6x): the course-folder rule
+    /// when <paramref name="from"/> and <paramref name="to"/> are both a
+    /// course's own folder (<see cref="ForPlace"/>), otherwise every item.
+    /// Decided from the op's two relative paths alone, never a disk read.
+    /// </summary>
+    internal static UndoListingRule ForMove(string from, string to) =>
+        ForPlace(from) == UndoListingRule.CourseFolder && ForPlace(to) == UndoListingRule.CourseFolder
+            ? UndoListingRule.CourseFolder
+            : UndoListingRule.EveryItem;
+
+    /// <summary>The folder at a course's top a build keeps its publish state in (#899 Win-23, the mac's U4d-5b3).</summary>
+    internal const string PublishStateName = ".publish_state";
+
+    /// <summary>The start and end of the links checklist's name: <c>section</c> + digits + <c>.links-checklist.json</c>.</summary>
+    internal const string LinksChecklistNameStart = "section";
+    internal const string LinksChecklistNameEnd = ".links-checklist.json";
+
     /// <summary>Whether an item named <paramref name="name"/>, inside the folder at <paramref name="prefix"/> ("" its top), is left out.</summary>
-    internal static bool LeavesOut(UndoListingRule rule, string name, string prefix) =>
-        rule == UndoListingRule.CourseFolder && prefix.Length == 0 && name == BuiltSiteName;
+    internal static bool LeavesOut(UndoListingRule rule, string name, string prefix)
+    {
+        if (rule != UndoListingRule.CourseFolder) return false;
+        if (prefix.Length == 0) return name == BuiltSiteName;
+        // The links checklist a build writes, and its temporary, in .publish_state at the top only.
+        return prefix == PublishStateName && IsTheLinksChecklistOrItsTemporary(name);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="folderPath"/> (relative to the place) is listed
+    /// only when something inside it is: <c>.publish_state</c> at a course's
+    /// top, where the build's checklist is left out (the mac's
+    /// <c>listsOnlyWhenSomethingInsideIsListed</c>).
+    /// </summary>
+    internal static bool ListsOnlyWhenSomethingInsideIsListed(UndoListingRule rule, string folderPath) =>
+        rule == UndoListingRule.CourseFolder && folderPath == PublishStateName;
+
+    /// <summary>
+    /// <c>section</c> + digits + <c>.links-checklist.json</c>, or <c>.</c> + that
+    /// name + <c>.</c> + digits + <c>.tmp</c> (the temporary <c>scripts/</c> writes
+    /// with its process id). Digits are ASCII only.
+    /// </summary>
+    internal static bool IsTheLinksChecklistOrItsTemporary(string name)
+    {
+        if (IsTheLinksChecklist(name)) return true;
+        const string temporaryEnd = ".tmp";
+        if (name.Length <= 1 + temporaryEnd.Length || !name.StartsWith('.') || !name.EndsWith(temporaryEnd, StringComparison.Ordinal)) return false;
+        string middle = name[1..^temporaryEnd.Length];
+        int lastDot = middle.LastIndexOf('.');
+        if (lastDot < 0) return false;
+        return IsAsciiDigits(middle[(lastDot + 1)..]) && IsTheLinksChecklist(middle[..lastDot]);
+    }
+
+    private static bool IsTheLinksChecklist(string name)
+    {
+        if (!name.StartsWith(LinksChecklistNameStart, StringComparison.Ordinal) || !name.EndsWith(LinksChecklistNameEnd, StringComparison.Ordinal)) return false;
+        if (name.Length < LinksChecklistNameStart.Length + LinksChecklistNameEnd.Length) return false;
+        return IsAsciiDigits(name[LinksChecklistNameStart.Length..^LinksChecklistNameEnd.Length]);
+    }
+
+    private static bool IsAsciiDigits(string text)
+    {
+        if (text.Length == 0) return false;
+        foreach (char character in text)
+        {
+            if (character < '0' || character > '9') return false;
+        }
+        return true;
+    }
 }
 
 /// <summary>What is at a folder's place now (the mac's <c>UndoTreeReading</c>).</summary>
@@ -630,10 +696,17 @@ internal abstract record UndoTreeReading
             switch (UndoLinks.Look(entry))
             {
                 case UndoLinks.What.Folder:
+                {
                     if (cannotRead?.Invoke(entry) == true) { couldNotRead = true; return false; }
+                    int folderPlace = folders.Count;
+                    int filesBefore = files.Count;
                     folders.Add(path);
                     if (!Walk(entry, path, rule, keepingContents, cannotRead, folders, files, contents, ref couldNotRead)) return false;
+                    // .publish_state at a course's top holding only what is left out: not listed (#899 Win-23).
+                    if (UndoListingRules.ListsOnlyWhenSomethingInsideIsListed(rule, path) && folders.Count == folderPlace + 1 && files.Count == filesBefore)
+                        folders.RemoveAt(folderPlace);
                     break;
+                }
                 case UndoLinks.What.File:
                 {
                     if (cannotRead?.Invoke(entry) == true) { couldNotRead = true; return false; }
@@ -951,8 +1024,9 @@ internal static class UndoMoveSides
         UndoOp op, string fullPath, Func<string, bool>? cannotRead = null, IReadOnlyDictionary<string, UndoCurrent>? overriding = null)
     {
         if (op.Sha is not null) return (ReadAFile(op, fullPath, cannotRead, overriding), []);
-        // A folder's move lists every item (a course folder's move is #899 W-U4d-6x's).
-        switch (UndoTreeReading.Read(fullPath, UndoListingRule.EveryItem, cannotRead: cannotRead))
+        // A folder's move is listed by the move's rule, at either side (#899 Win-24).
+        UndoListingRule rule = UndoListingRules.ForMove(op.From ?? "", op.To ?? "");
+        switch (UndoTreeReading.Read(fullPath, rule, cannotRead: cannotRead))
         {
             case UndoTreeReading.Absent: return (UndoMoveSide.Free, []);
             case UndoTreeReading.CannotRead: return (UndoMoveSide.CannotRead, []);

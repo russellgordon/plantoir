@@ -464,6 +464,30 @@ public sealed class CourseConfiguration
     }
 
     /// <summary>
+    /// <see cref="PlanRecordOnDisk(Func{JObject, JObject}, string, UndoActionStep)"/>
+    /// planned from bytes the caller has ALREADY read and compared (#899
+    /// Win-18, a preview's report; the mac's <c>planRecordOnDisk(_:at:read:into:)</c>):
+    /// the file is not read again here, so what the caller compared is what
+    /// the step's write is planned from, and a file saved since is refused by
+    /// the door at the make, never written over.
+    /// </summary>
+    internal PlannedRecord PlanRecordOnDisk(Func<JObject, JObject> change, string path, byte[] read, UndoActionStep step)
+    {
+        string place = FileALinkLeadsTo(path);
+        JObject onDisk = ParseObject(read);
+        JObject wanted = change(onDisk);
+        if (JToken.DeepEquals(onDisk, wanted)) return new PlannedRecord(read);
+        if (MembersMoved(read, onDisk, wanted) is { } moved)
+        {
+            step.EditJson(place, read, moved.Changes, moved.Bytes);
+            return new PlannedRecord(moved.Bytes);
+        }
+        byte[] whole = Serialize(wanted);
+        step.EditJson(place, read, [], whole);
+        return new PlannedRecord(whole);
+    }
+
+    /// <summary>
     /// Once the step <see cref="PlanRecordOnDisk"/> planned into is made, the
     /// change is applied to this copy too, and the file as it is now becomes
     /// its last-saved state (the plan's bytes when it cannot be read back), so

@@ -46,13 +46,33 @@ public static class PreviewCommand
     /// <param name="workingFolder">The folder whose <c>preview.ps1</c> will run; read only to learn whether it takes <c>--for-deploy</c>.</param>
     /// <param name="forADeploy">True ONLY for a deploy's build leg (the window's Deploy, an assistant's deploy). Never for a rebuild of the preview, nor the scheduled wrapper's build (which counts as 'later' already).</param>
     /// <param name="nonInteractive">Adds <c>--non-interactive</c> (#391): nobody can answer a question.</param>
-    public static string[] BuildOnlyArguments(string workingFolder, string course, int section, bool forADeploy, bool nonInteractive)
+    /// <param name="reportFile">A preview's report file (#899 Win-19): added as
+    /// <c>--report-preflight-changes &lt;file&gt;</c>, two arguments, to a
+    /// rebuild only, and only when the folder's <c>preview.ps1</c> takes it
+    /// (the reason <c>--for-deploy</c> is asked about, above). A deploy's
+    /// build never carries it: its arguments are what they were.</param>
+    public static string[] BuildOnlyArguments(string workingFolder, string course, int section, bool forADeploy, bool nonInteractive,
+                                              string? reportFile = null)
     {
         var arguments = new List<string> { course, section.ToString(), "--build-only" };
         if (nonInteractive) arguments.Add("--non-interactive");
         if (forADeploy && LauncherTakesForDeploy(workingFolder)) arguments.Add(ForDeployFlag);
+        if (!forADeploy && reportFile is not null && LauncherTakes(workingFolder, PreflightReport.Flag))
+        {
+            arguments.Add(PreflightReport.Flag);
+            arguments.Add(reportFile);
+        }
         return arguments.ToArray();
     }
+
+    /// <summary>
+    /// The section window's serving preview (#899 Win-19):
+    /// <c>COURSE SECTION --port PORT --report-preflight-changes FILE</c>, the
+    /// arguments after the script's name. The window refreshes its folder's
+    /// launchers before any preview, so the flag is always passed.
+    /// </summary>
+    public static string[] PreviewArguments(string course, int section, int port, string reportFile) =>
+        new[] { course, section.ToString(), "--port", port.ToString(), PreflightReport.Flag, reportFile };
 
     /// <summary>
     /// Whether the folder's <c>preview.ps1</c> accepts <c>--for-deploy</c>: its
@@ -60,7 +80,10 @@ public static class PreviewCommand
     /// launcher, or one that cannot be read, answers false, so nothing is
     /// passed that could be refused as unknown.
     /// </summary>
-    public static bool LauncherTakesForDeploy(string workingFolder)
+    public static bool LauncherTakesForDeploy(string workingFolder) => LauncherTakes(workingFolder, ForDeployFlag);
+
+    /// <summary>Whether the folder's <c>preview.ps1</c> names <paramref name="flag"/> as a case of its flag parser.</summary>
+    public static bool LauncherTakes(string workingFolder, string flag)
     {
         try
         {
@@ -68,7 +91,7 @@ public static class PreviewCommand
             if (!File.Exists(launcher)) return false;
             using var stream = new FileStream(launcher, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var reader = new StreamReader(stream);
-            return reader.ReadToEnd().Contains("'" + ForDeployFlag + "'", StringComparison.Ordinal);
+            return reader.ReadToEnd().Contains("'" + flag + "'", StringComparison.Ordinal);
         }
         catch
         {

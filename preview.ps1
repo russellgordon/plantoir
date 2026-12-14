@@ -134,6 +134,14 @@ $OVERRIDE_IMAGE    = $null
 # where it is true of the launcher it describes.)
 $NON_INTERACTIVE   = $false
 
+# --report-preflight-changes <file> (#899 Win-19, the mac's U4d-P1;
+# contracts/app-rules.json -> launcherFlags.preview): a preview the app starts
+# names a file in the builds folder, and build_site.py writes nothing inside
+# the course: it writes its whole report to that file and prints one
+# PLANTOIR_PREFLIGHT_CHANGES: line. Two words handed on, since the path holds
+# spaces. Without a value it is refused, as preview.sh refuses it.
+$REPORT_PREFLIGHT_CHANGES = $null
+
 if ($Flags) {
     $i = 0
     while ($i -lt $Flags.Count) {
@@ -149,6 +157,11 @@ if ($Flags) {
                 if ($i + 1 -ge $Flags.Count) { Write-Host "--port requires a value"; exit 1 }
                 $PREVIEW_PORT = [int]$Flags[$i + 1]
                 if ($PREVIEW_PORT -lt 8081 -or $PREVIEW_PORT -gt 8084) { Write-Host "--port must be between 8081 and 8084."; exit 1 }
+                $i += 2; continue
+            }
+            '--report-preflight-changes'      {
+                if ($i + 1 -ge $Flags.Count) { Write-Host ("{0} --report-preflight-changes requires a value" -f [char]::ConvertFromUtf32(0x274C)); exit 1 }
+                $REPORT_PREFLIGHT_CHANGES = $Flags[$i + 1]
                 $i += 2; continue
             }
             '--image'                         {
@@ -940,6 +953,7 @@ if ($INCLUDE_SOCIAL)    { $argList += "--include-social-media-previews" }
 if ($FORCE_NPM_INSTALL) { $argList += "--force-npm-install" }
 if ($FULL_REBUILD)      { $argList += "--full-rebuild" }
 if ($BUILD_ONLY)        { $argList += "--build-only" }
+if ($null -ne $REPORT_PREFLIGHT_CHANGES) { $argList += @("--report-preflight-changes", $REPORT_PREFLIGHT_CHANGES) }
 $argList += "--port=$PREVIEW_PORT"
 
 # ---- Announce the reachable address ----

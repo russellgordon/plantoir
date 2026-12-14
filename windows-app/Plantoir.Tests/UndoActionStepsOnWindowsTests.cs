@@ -37,7 +37,8 @@ internal static class WindowsActionsOnTheMacFixture
         "showTodaysClassOnTheFrontPage", "notTodayOnTheFrontPage", "keepClassesDatedLater", "answerTheLinksChecklist",
         "makeRoomForClasses", "duplicateClass", "duplicateAsTheNextClass", "setSchoolYear", "saveCourseSettings",
         "addFolder", "renameFolder", "renameFolderPerSection",
-        "newCourse", "installExampleCourse", "copyAPage", "addSection",
+        "newCourse", "installExampleCourse", "copyAPage", "addSection", "renameUnitWord",
+        "preview", "previewDatedAndQuoted", "addFigureAddOns", "repairSiteHealth",
     ];
 
     /// <summary>The example course's code in the recorded step, and the claim its staged folder is laid under (#899 Win-12).</summary>
@@ -172,6 +173,16 @@ internal static class WindowsActionsOnTheMacFixture
             LayTheAddSectionCourse(workingFolder, recorded);
             return;
         }
+        if (recorded.GetProperty("name").GetString() == "addFigureAddOns")
+        {
+            LayTheFigureAddOnsCourse(workingFolder);
+            return;
+        }
+        if (recorded.GetProperty("name").GetString() == "renameUnitWord")
+        {
+            LayTheUnitWordCourse(workingFolder, recorded);
+            return;
+        }
         if (recorded.GetProperty("name").GetString() is "renameFolder" or "renameFolderPerSection")
         {
             LayTheRenameCourse(workingFolder);
@@ -187,6 +198,20 @@ internal static class WindowsActionsOnTheMacFixture
         foreach ((string path, string text) in MacSection()) WriteAt(workingFolder, path, new UTF8Encoding(false).GetBytes(text));
         foreach (JsonElement file in recorded.GetProperty("files").EnumerateArray())
             WriteAt(workingFolder, file.GetProperty("path").GetString()!, Bytes(file.GetProperty("before")));
+    }
+
+    /// <summary>
+    /// The mac's <c>recordTheFigureAddOnsActions</c> (#899 Win-21): MPM2D with
+    /// <c>.obsidian</c>, its <c>plugins</c> folder, an <c>app.json</c> and a
+    /// list naming one add-on of the teacher's.
+    /// </summary>
+    private static void LayTheFigureAddOnsCourse(string workingFolder)
+    {
+        string settings = Path.Combine(workingFolder, "courses", "MPM2D", ".obsidian");
+        Directory.CreateDirectory(Path.Combine(settings, "plugins"));
+        File.WriteAllText(Path.Combine(settings, "app.json"), "{}");
+        File.WriteAllBytes(Path.Combine(settings, ObsidianFigureAddOns.ListName), new UTF8Encoding(false).GetBytes("[\n  \"dataview\"\n]"));
+        File.WriteAllText(Path.Combine(workingFolder, Workspace.MarkerLauncher), "");
     }
 
     /// <summary>
@@ -225,6 +250,42 @@ internal static class WindowsActionsOnTheMacFixture
     /// (its landing page and one class page), one course-level page carrying
     /// section 1's keys, and the settings as the recorded step's before.
     /// </summary>
+    /// <summary>
+    /// The report file the mac's build writes for a recorded preview step
+    /// (#899 Win-18): the settings' recorded members with the readSha of
+    /// their before, and every other recorded file as a page whose splice
+    /// replaces its whole before with its after.
+    /// </summary>
+    private static byte[] PreviewReportFromTheRecording(JsonElement recorded)
+    {
+        const string coursePrefix = "courses/" + Course + "/";
+        var members = new JsonObject();
+        if (recorded.TryGetProperty("members", out JsonElement recordedMembers))
+            foreach (JsonElement member in recordedMembers.EnumerateArray())
+                members[member.GetProperty("keyPath")[0].GetString()!] = new JsonObject { ["after"] = JsonNode.Parse(member.GetProperty("after").GetRawText()) };
+        var report = new JsonObject();
+        var pages = new JsonArray();
+        foreach (JsonElement file in recorded.GetProperty("files").EnumerateArray())
+        {
+            string path = file.GetProperty("path").GetString()!;
+            byte[] before = Bytes(file.GetProperty("before"))!;
+            string sha = Plantoir.Core.Models.PreviewReportStep.Sha256Hex(before);
+            if (path == coursePrefix + "course_config.json")
+            {
+                report["config"] = new JsonObject { ["readSha"] = sha, ["members"] = members };
+                continue;
+            }
+            pages.Add(new JsonObject
+            {
+                ["path"] = path.Substring(coursePrefix.Length), ["readSha"] = sha,
+                ["from"] = 0, ["remove"] = before.Length, ["insert"] = file.GetProperty("after").GetString(),
+            });
+        }
+        report["pages"] = pages;
+        report["console"] = new JsonArray();
+        return new UTF8Encoding(false).GetBytes(report.ToJsonString());
+    }
+
     private static void LayTheAddSectionCourse(string workingFolder, JsonElement recorded)
     {
         Directory.CreateDirectory(Path.Combine(workingFolder, "courses", Course));
@@ -235,6 +296,29 @@ internal static class WindowsActionsOnTheMacFixture
             "---\ntitle: Unit 1, Day 1\npublish: true\n---\n## Agenda\n"));
         foreach (JsonElement file in recorded.GetProperty("files").EnumerateArray())
             WriteAt(workingFolder, file.GetProperty("path").GetString()!, Bytes(file.GetProperty("before")));
+    }
+
+    /// <summary>
+    /// The mac's <c>recordTheUnitWordRenameActions</c> (#899 Win-17): each
+    /// moved class page at its move's <c>from</c> as the move holds it, and
+    /// every other recorded file's before; a file at a move's <c>to</c> is
+    /// carried by the move, never laid at the new name.
+    /// </summary>
+    private static void LayTheUnitWordCourse(string workingFolder, JsonElement recorded)
+    {
+        Directory.CreateDirectory(Path.Combine(workingFolder, "courses", Course));
+        File.WriteAllText(Path.Combine(workingFolder, Workspace.MarkerLauncher), "");
+        var carried = new List<string>();
+        foreach (JsonElement move in recorded.GetProperty("moves").EnumerateArray())
+        {
+            carried.Add(move.GetProperty("to").GetString()!);
+            WriteAt(workingFolder, move.GetProperty("from").GetString()!, Bytes(move.GetProperty("content")));
+        }
+        foreach (JsonElement file in recorded.GetProperty("files").EnumerateArray())
+        {
+            string path = file.GetProperty("path").GetString()!;
+            if (!carried.Contains(path)) WriteAt(workingFolder, path, Bytes(file.GetProperty("before")));
+        }
     }
 
     /// <summary>
@@ -448,6 +532,61 @@ internal static class WindowsActionsOnTheMacFixture
             var course = new Course(Course, folder, CourseConfiguration.Load(Path.Combine(folder, "course_config.json")));
             SectionAdder.AddSection(2, course, "2026-09-08T07:00:00.000-0400", workspace.UndoList, workspace.UndoDoorOfATest);
             return "added";
+        }
+        // Adding the figure add-ons is the pass every trigger runs, with
+        // stand-ins for the carried add-ons pinned to their own bytes, as the
+        // mac's recordTheFigureAddOnsActions gave its own (#899 Win-21).
+        if (stepName == "addFigureAddOns")
+        {
+            var (addOns, carried) = ObsidianFigureAddOnsTests.FakeAddOns(Path.Combine(workspace.FolderPath, "figure-add-ons"), mismatched: false);
+            var results = ObsidianFigureAddOns.Install(addOns, Path.Combine(workspace.FolderPath, "courses", "MPM2D"), carried, null,
+                workspace.UndoList, workspace.UndoDoorOfATest);
+            var said = new List<string>();
+            foreach (var result in results) said.Add(result.AddOn.Id + " " + result.Outcome.ContractName);
+            return string.Join(", ", said);
+        }
+        // One press of the Site Health sheet's repair, the Media folder and
+        // section 1's front page both missing, as the mac's
+        // recordTheSiteHealthActions pressed it (#899 Win-22).
+        if (stepName == "repairSiteHealth")
+        {
+            string folder = Path.Combine(workspace.FolderPath, "courses", Course);
+            var course = new Course(Course, folder, CourseConfiguration.Load(Path.Combine(folder, "course_config.json")));
+            var findings = new[]
+            {
+                new SiteHealthFinding("mediaFolderMissing", "", "", true, Course, 1),
+                new SiteHealthFinding("sectionIndexMissing", "", "", true, Course, 1),
+            };
+            var said = new List<string>();
+            foreach (var (_, result) in SiteHealthRepair.Repair(findings, course, workspace.UndoList, workspace.UndoDoorOfATest))
+                said.Add(result.ToString());
+            return string.Join(", ", said);
+        }
+        // A preview's report lands as one step (#899 Win-18): the report the
+        // mac's build would have written for the recorded step, each member's
+        // after and each page's after as a splice of its whole before, landed
+        // by the maker recorded, on the workspace's list and door.
+        if (stepName is "preview" or "previewDatedAndQuoted")
+        {
+            string folder = Path.Combine(workspace.FolderPath, "courses", Course);
+            var course = new Course(Course, folder, CourseConfiguration.Load(Path.Combine(folder, "course_config.json")));
+            JsonElement recorded = Recorded(stepName);
+            byte[] report = PreviewReportFromTheRecording(recorded);
+            PreviewReportLanding landed = PreviewReportStep.Land(report, PreviewReportStep.Sha256Hex(report), course,
+                new Plantoir.Core.Undo.UndoStepMaker(recorded.GetProperty("madeBy").GetString()!, PreviewReportStep.ActionKey),
+                workspace.UndoList, workspace.UndoDoorOfATest);
+            return landed.Made ? "landed" : "not landed " + landed.Said;
+        }
+        // The unit-word rename is the sheet's Rename, Unit to Module, on the
+        // workspace's list and door (#899 Win-17).
+        if (stepName == "renameUnitWord")
+        {
+            string courses = Path.Combine(workspace.FolderPath, "courses");
+            string folder = Path.Combine(courses, Course);
+            var course = new Course(Course, folder, CourseConfiguration.Load(Path.Combine(folder, "course_config.json")));
+            UnitWordRenamePlan plan = UnitWordRenamer.Plan("Unit", "Module", UnitWordRenamer.Facts(course));
+            UnitWordRenameOutcome outcome = UnitWordRenamer.Rename(plan, course, courses, workspace.UndoList, workspace.UndoDoorOfATest);
+            return $"pages {outcome.PagesRenamed}, links {outcome.LinksRewritten}";
         }
         if (stepName == "startHowITeachPage")
         {
@@ -876,11 +1015,18 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
         var paths = new List<string>();
         var recomputes = new List<string>();
         var folderMoves = new List<string>();
+        var fileMoves = new List<string>();
         foreach (JsonNode? op in step["ops"]!.AsArray())
         {
             string kind = (string)op!["kind"]!;
             kinds.Add(kind);
             // A folder moved whole names no file: its from, to and listing's hash (#899 W8b-15b).
+            // A file's own move names its from, to and its bytes' hash (#899 Win-17).
+            if (kind == UndoOp.Move && op["sha"] is not null)
+            {
+                fileMoves.Add((string)op["from"]! + " -> " + (string)op["to"]! + " " + (string)op["sha"]!);
+                continue;
+            }
             if (kind == UndoOp.Move)
             {
                 folderMoves.Add((string)op["from"]! + " -> " + (string)op["to"]! + " " + (string?)op["listingSha"]);
@@ -912,6 +1058,17 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
                                         + " " + moved.GetProperty("listingSha").GetString());
         }
         Assert.True(recordedFolderMoves.SequenceEqual(folderMoves), $"{name}: folders moved {string.Join(" | ", folderMoves)}");
+        var recordedFileMoves = new List<string>();
+        if (recorded.TryGetProperty("moves", out JsonElement recordedFileMoveList))
+        {
+            foreach (JsonElement moved in recordedFileMoveList.EnumerateArray())
+            {
+                if (moved.TryGetProperty("standsApart", out JsonElement apart) && apart.ValueKind == JsonValueKind.True) continue;
+                recordedFileMoves.Add(moved.GetProperty("from").GetString() + " -> " + moved.GetProperty("to").GetString()
+                                      + " " + UndoCheck.Sha(new UTF8Encoding(false).GetBytes(moved.GetProperty("content").GetString()!)));
+            }
+        }
+        Assert.True(recordedFileMoves.SequenceEqual(fileMoves), $"{name}: files moved {string.Join(" | ", fileMoves)}");
         var recordedKinds = recorded.GetProperty("ops").EnumerateArray().Select(op => op.GetString()!).ToList();
         if (holdsOneMore)
         {

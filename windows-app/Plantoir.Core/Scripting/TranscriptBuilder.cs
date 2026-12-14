@@ -110,6 +110,24 @@ public sealed class TranscriptBuilder
         }
     }
 
+    /// <summary>
+    /// Adds whole lines the app itself has to say (#899 Win-19: a preview
+    /// report's <c>console</c> sentences, once its step is made), each its own
+    /// finished line, after the lines already finished and never inside the
+    /// line still arriving, which is left as it is.
+    /// </summary>
+    public void AppendFinishedLines(IEnumerable<string> lines)
+    {
+        _cachedDisplayText = null;
+        _version++;
+        foreach (string line in lines)
+        {
+            _lines.Add(line);
+        }
+        if (_lines.Count > MaximumRetainedLines)
+            _lines.RemoveRange(0, _lines.Count - MaximumRetainedLines);
+    }
+
     private void PushLine()
     {
         string line = _currentLine.ToString();

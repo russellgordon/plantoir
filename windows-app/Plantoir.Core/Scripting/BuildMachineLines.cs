@@ -137,6 +137,16 @@ public static class BuildMachineLines
     }
 
     /// <summary>
+    /// Whether a line is one a preview's step holds until it is made (#899
+    /// Win-20, the mac's U4d-5b2): the pages the build dated
+    /// (<c>PLANTOIR_DATED:</c>) and a repair it made (<c>PLANTOIR_REPAIRED:</c>),
+    /// both of which the step now writes. Written later through
+    /// <see cref="Record"/>, so the words are today's.
+    /// </summary>
+    public static bool IsAStepsTrailLine(string line) =>
+        PagesDatedByTheBuild.IsMarkerLine(line) || BuildRepairReport.IsMarkerLine(line);
+
+    /// <summary>
     /// Keeps a folder problem once per run - the same section rebuilt in one
     /// task reports the same problem twice, and that is one problem - keyed
     /// by the record's own <see cref="SiteHealthFinding.Identity"/>, and notes
