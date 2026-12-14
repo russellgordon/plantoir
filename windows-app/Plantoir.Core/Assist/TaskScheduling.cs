@@ -1181,9 +1181,15 @@ public static class TaskScheduling
     /// </summary>
     internal static (bool Given, string Text) DefinitionOf(string taskName)
     {
-        var (exitCode, output) = Run(["/Query", "/TN", taskName, "/XML"]);
+        var (exitCode, output, _) = RunApart(["/Query", "/TN", taskName, "/XML"], ConsoleCodePage());
         return (exitCode == 0, output);
     }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern uint GetOEMCP();
+
+    /// <summary>The code page of the console schtasks is given when it is started with no window: Windows' OEM code page.</summary>
+    private static int ConsoleCodePage() => OperatingSystem.IsWindows() ? (int)GetOEMCP() : 65001;
 
     /// <summary>
     /// The encoding schtasks writes a definition in when its output goes to a
@@ -1193,7 +1199,16 @@ public static class TaskScheduling
     /// </summary>
     internal static System.Text.Encoding DefinitionEncoding(int codePage)
     {
-        return System.Text.Encoding.Latin1;
+        if (codePage == 65001) return new System.Text.UTF8Encoding(false);
+        try
+        {
+            System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+            return System.Text.Encoding.GetEncoding(codePage);
+        }
+        catch (Exception error) when (error is ArgumentException or NotSupportedException)
+        {
+            return new System.Text.UTF8Encoding(false);
+        }
     }
 
     /// <summary>
@@ -1205,7 +1220,17 @@ public static class TaskScheduling
     /// </summary>
     internal static bool DefinitionCanBeTrusted(string definition)
     {
-        return true;
+        bool onlyAscii = true;
+        foreach (char letter in definition)
+        {
+            if (letter == '\uFFFD') return false;
+            if (letter > 127) onlyAscii = false;
+        }
+        if (onlyAscii) return true;
+        Match command = Regex.Match(definition, "<Command>([^<]*)</Command>");
+        if (!command.Success) return false;
+        string program = System.Net.WebUtility.HtmlDecode(command.Groups[1].Value).Trim().Trim('"');
+        return program.Length > 0 && File.Exists(program);
     }
 
     /// <summary>

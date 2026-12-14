@@ -44,8 +44,13 @@ internal sealed class UndoScheduledDeployPlaces : IUndoExternalPlaces
     /// <summary>Task Scheduler's words for the last refusal by this place, or null.</summary>
     internal string? LastRefusal { get; private set; }
 
-    private static string? NameOf(string target) =>
-        target.StartsWith(Family, StringComparison.Ordinal) && target.Length > Family.Length ? target[Family.Length..] : null;
+    /// <summary>The task's name, only when it is one of Plantoir's own (<see cref="TaskScheduling.NamePrefix"/>); else null.</summary>
+    private static string? NameOf(string target)
+    {
+        if (!target.StartsWith(Family, StringComparison.Ordinal)) return null;
+        string name = target[Family.Length..];
+        return name.StartsWith(TaskScheduling.NamePrefix, StringComparison.Ordinal) ? name : null;
+    }
 
     public UndoExternalReading Read(string target)
     {
@@ -59,6 +64,8 @@ internal sealed class UndoScheduledDeployPlaces : IUndoExternalPlaces
                 _ => UndoExternalReading.Unknown,
             };
         }
+        // Read through schtasks' pipe: text it may have changed is never held (review M1).
+        if (!TaskScheduling.DefinitionCanBeTrusted(text)) return UndoExternalReading.Unknown;
         byte[] definition = AsAFile(text);
         var members = new Dictionary<string, UndoJson>(StringComparer.Ordinal)
         {
