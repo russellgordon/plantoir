@@ -594,6 +594,11 @@ nonisolated enum RestoreSwap {
     /// `Record.route` for the assistant window's Restore Section N….
     static let sectionRouteAssistant: String = "assistant"
 
+    /// `Record.route` for the Undo door's swap of a section (#899 u7-6b-1):
+    /// no per-section keys and no built site after its commit, by the swap
+    /// or by a settle of its `done` record.
+    static let sectionRouteUndo: String = "undo"
+
     /// The names a backup leaves out (`CourseArchiver.excludedFromArchives`)
     /// that are kept when they are found DEEPER in the set-aside copy than
     /// its top (`section1/Unit 2/My App/.git`): they are in neither the

@@ -773,6 +773,12 @@ enum CourseRestorer {
             return
         }
         let courseURL: URL = coursesDirectoryURL.appendingPathComponent(record.course)
+        // The Undo door's swap (#899 u7-6b-1): the step's own `editLine`s
+        // move the shared pages' lines, so nothing is written here, and no
+        // built site is discarded.
+        if record.route == RestoreSwap.sectionRouteUndo {
+            return
+        }
         if record.route == RestoreSwap.sectionRouteAssistant {
             _ = restorePerSectionKeys(sectionNumber, inCourseAt: courseURL, from: payload, fromTheMenu: false)
             discardBuiltSite(forSection: sectionNumber, courseCode: record.course, coursesDirectoryURL: coursesDirectoryURL)
@@ -794,7 +800,7 @@ enum CourseRestorer {
     /// a rename and the way back is a rename too (the #897 plan review,
     /// amendment 21). The system temporary folder can be another volume,
     /// where a move becomes a copy and a rollback a second copy.
-    static func stagingFolderBesideTheCourses(_ coursesDirectoryURL: URL) -> URL {
+    nonisolated static func stagingFolderBesideTheCourses(_ coursesDirectoryURL: URL) -> URL {
         return coursesDirectoryURL
             .appendingPathComponent(".internal")
             .appendingPathComponent("restoring")
@@ -804,7 +810,7 @@ enum CourseRestorer {
     /// Removes a restore's staging folder, and `courses/.internal/restoring`
     /// and `courses/.internal` after it when each is left empty, so a
     /// restore that worked leaves the courses folder as it found it.
-    private static func removeStaging(_ staging: URL) {
+    nonisolated private static func removeStaging(_ staging: URL) {
         let fileManager: FileManager = FileManager.default
         try? fileManager.removeItem(at: staging)
         // `restoring`, then `.internal`, each only when it is empty. `rmdir`
@@ -824,7 +830,7 @@ enum CourseRestorer {
     /// Thrown by `swapSectionInPlace` when a move failed AND a move back
     /// failed too, so the aside folder holds files the section no longer
     /// has.
-    struct WayBackDidNotFinish: Error {
+    nonisolated struct WayBackDidNotFinish: Error {
     }
 
     /// Moves the files a stopped restore set aside to where a teacher can
@@ -838,7 +844,7 @@ enum CourseRestorer {
     ///
     /// Writes `section restore stopped part way` on the trail: the course,
     /// the section and that path, never a page.
-    static func keepTheSetAsideFiles(
+    nonisolated static func keepTheSetAsideFiles(
         _ aside: URL,
         sectionNumber: Int,
         courseCode: String,
@@ -877,7 +883,7 @@ enum CourseRestorer {
 
     /// Where a stopped restore kept what it set aside, and whether a teacher
     /// would find anything there.
-    struct SetAsideFiles {
+    nonisolated struct SetAsideFiles {
 
         // MARK: - Stored properties
 
@@ -905,7 +911,7 @@ enum CourseRestorer {
 
     /// Whether a folder holds a file whose path inside it has no part
     /// starting with a dot.
-    private static func holdsAFileFinderShows(_ folder: URL) -> Bool {
+    nonisolated private static func holdsAFileFinderShows(_ folder: URL) -> Bool {
         let rootPath: String = folder.standardizedFileURL.path + "/"
         guard let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isDirectoryKey]) else {
             return false
@@ -928,7 +934,7 @@ enum CourseRestorer {
     }
 
     /// Points a test can stop a restore at, to prove what is left behind.
-    enum SwapPoint {
+    nonisolated enum SwapPoint {
         /// The backup is unpacked and checked, and nothing in the course has
         /// moved yet.
         case staged
@@ -949,7 +955,7 @@ enum CourseRestorer {
     /// How a one-section restore moves a file, and what it does at each
     /// `SwapPoint`. `real` everywhere but the tests, which make a move fail
     /// part way, or stop the restore between staging and the swap.
-    struct SectionSwapHooks {
+    nonisolated struct SectionSwapHooks {
 
         // MARK: - Stored properties
 
@@ -970,7 +976,7 @@ enum CourseRestorer {
     }
 
     /// One move a swap has made, so it can be made backwards.
-    private struct SwapStep {
+    nonisolated private struct SwapStep {
 
         // MARK: - Stored properties
 
@@ -1250,7 +1256,7 @@ enum CourseRestorer {
     /// `WayBackDidNotFinish` when a move back failed too (files of the
     /// section replaced and not all put back), `Problem.sectionLeftAsItWas`
     /// when every file went back.
-    private static func swapTheSectionsFiles(
+    nonisolated private static func swapTheSectionsFiles(
         _ sectionNumber: Int,
         inCourseAt courseURL: URL,
         from payload: URL,
@@ -1330,6 +1336,7 @@ enum CourseRestorer {
             )
             swapping.section = sectionNumber
             swapping.route = recordInto.route
+            swapping.journalStep = recordInto.journalStep
             try RestoreSwap.writeRecord(
                 swapping, to: recordInto.staging.appendingPathComponent(RestoreSwap.recordName), flushes: true
             )
@@ -1383,20 +1390,95 @@ enum CourseRestorer {
         }
     }
 
+    /// The Undo door's swap of one section (#899 u7-6b-1): the section's
+    /// folder contents and its files outside the folder swapped for the
+    /// staged course's at `payload`, by the same moves and the same record
+    /// as Restore Section N (`swapTheSectionsFiles`), with the route `undo`
+    /// and the step's id, and NOTHING after the commit: no per-section keys
+    /// (the step's `editLine`s move the shared lines) and no built site
+    /// discarded. The caller holds the list's lock (the door's). The folders
+    /// backups leave out that were inside the section are kept beside the
+    /// backups as a restore keeps them; staging is removed when every one
+    /// moved, else kept with its `done` record for the next settle. Throws
+    /// `RestoreSwap.Failure.stoppedPartWay` when a way back could not
+    /// finish (the set-aside copy kept), anything else with the section as
+    /// it was.
+    nonisolated static func swapASectionForUndo(
+        _ sectionNumber: Int,
+        inCourseAt courseURL: URL,
+        from payload: URL,
+        staging: URL,
+        backupName: String,
+        journalStep: String,
+        hooks: SectionSwapHooks
+    ) throws {
+        let fileManager: FileManager = FileManager.default
+        let folderName: String = "section\(sectionNumber)"
+        let liveSectionURL: URL = courseURL.appendingPathComponent(folderName)
+        let asideURL: URL = staging.appendingPathComponent(RestoreSwap.asideName)
+        let asideSectionURL: URL = asideURL.appendingPathComponent(folderName)
+        let asideOutsideURL: URL = asideURL.appendingPathComponent("outside")
+        try fileManager.createDirectory(at: liveSectionURL, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: asideSectionURL, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: asideOutsideURL, withIntermediateDirectories: true)
+        var record: SectionRecord = SectionRecord(staging: staging, backupName: backupName, route: RestoreSwap.sectionRouteUndo)
+        record.journalStep = journalStep
+        let coursesDirectoryURL: URL = courseURL.deletingLastPathComponent()
+        do {
+            try swapTheSectionsFiles(
+                sectionNumber, inCourseAt: courseURL, from: payload,
+                outsideFiles: OneSectionRestore.filesOutsideTheSection,
+                liveSectionURL: liveSectionURL, backedUpSectionURL: payload.appendingPathComponent(folderName),
+                asideSectionURL: asideSectionURL, asideOutsideURL: asideOutsideURL,
+                record: record, hooks: hooks
+            )
+        } catch is WayBackDidNotFinish {
+            let kept: SetAsideFiles = keepTheSetAsideFiles(
+                asideURL, sectionNumber: sectionNumber, courseCode: courseURL.lastPathComponent,
+                coursesDirectoryURL: coursesDirectoryURL
+            )
+            if !kept.isStillInStaging {
+                removeStaging(staging)
+            }
+            throw RestoreSwap.Failure.stoppedPartWay(keptAt: kept.pathToSay ?? "", holdsSomethingToOpen: kept.pathToSay != nil)
+        } catch {
+            removeStaging(staging)
+            throw error
+        }
+        try? hooks.reached(.committed)
+        let kept: (keptAt: String?, everythingMoved: Bool, moved: [String]) = RestoreSwap.keepInANotInTheArchiveFolderSayingWhich(
+            RestoreSwap.leftOutItemsKeptAtAnyDepth(in: asideSectionURL, insideTheCopyAt: asideURL),
+            from: asideURL,
+            courseCode: courseURL.lastPathComponent,
+            coursesDirectoryURL: coursesDirectoryURL,
+            stamp: ArchiveStamp.text(for: Date())
+        )
+        if let keptAt = kept.keptAt {
+            UndoTrailHook.restoreKeptFilesLine?(courseURL.lastPathComponent, keptAt, false)
+        }
+        if kept.everythingMoved {
+            removeStaging(staging)
+        }
+    }
+
     /// Where a one-section restore writes its record, and what it says
     /// (#899 u7-6a): the staging folder that holds `backup/` and
     /// `as-it-was/`, the backup's file name, and the route.
-    struct SectionRecord {
+    nonisolated struct SectionRecord {
 
         // MARK: - Stored properties
 
         let staging: URL
         let backupName: String
         let route: String
+
+        /// The Undo step whose door made this swap (#899 u7-6b-1), written
+        /// as the record's `journalStep`; nil for a restore.
+        var journalStep: String? = nil
     }
 
     /// URLs in name order, so the plan is the same on every run.
-    private static func sortedByName(_ urls: [URL]) -> [URL] {
+    nonisolated private static func sortedByName(_ urls: [URL]) -> [URL] {
         var names: [String] = []
         var byName: [String: URL] = [:]
         for url in urls {
