@@ -556,6 +556,18 @@ internal static class UndoListingRules
         return UndoListingRule.EveryItem;
     }
 
+    /// <summary>
+    /// The rule for a folder move's listing at BOTH its places (#899 Win-24,
+    /// the mac's <c>forMove(from:to:)</c>, U4d-6x): the course-folder rule
+    /// when <paramref name="from"/> and <paramref name="to"/> are both a
+    /// course's own folder (<see cref="ForPlace"/>), otherwise every item.
+    /// Decided from the op's two relative paths alone, never a disk read.
+    /// </summary>
+    internal static UndoListingRule ForMove(string from, string to) =>
+        ForPlace(from) == UndoListingRule.CourseFolder && ForPlace(to) == UndoListingRule.CourseFolder
+            ? UndoListingRule.CourseFolder
+            : UndoListingRule.EveryItem;
+
     /// <summary>The folder at a course's top a build keeps its publish state in (#899 Win-23, the mac's U4d-5b3).</summary>
     internal const string PublishStateName = ".publish_state";
 
@@ -1012,8 +1024,9 @@ internal static class UndoMoveSides
         UndoOp op, string fullPath, Func<string, bool>? cannotRead = null, IReadOnlyDictionary<string, UndoCurrent>? overriding = null)
     {
         if (op.Sha is not null) return (ReadAFile(op, fullPath, cannotRead, overriding), []);
-        // A folder's move lists every item (a course folder's move is #899 W-U4d-6x's).
-        switch (UndoTreeReading.Read(fullPath, UndoListingRule.EveryItem, cannotRead: cannotRead))
+        // A folder's move is listed by the move's rule, at either side (#899 Win-24).
+        UndoListingRule rule = UndoListingRules.ForMove(op.From ?? "", op.To ?? "");
+        switch (UndoTreeReading.Read(fullPath, rule, cannotRead: cannotRead))
         {
             case UndoTreeReading.Absent: return (UndoMoveSide.Free, []);
             case UndoTreeReading.CannotRead: return (UndoMoveSide.CannotRead, []);

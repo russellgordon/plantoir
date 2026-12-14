@@ -396,8 +396,10 @@ internal sealed class UndoActionStep
     {
         string from = Path.GetFullPath(fromFull);
         string to = Path.GetFullPath(toFull);
+        // Listed by the move's rule, from the two places the op will name (#899 Win-24).
+        UndoListingRule rule = MovePaths(from, to) is var (fromPath, toPath) ? UndoListingRules.ForMove(fromPath, toPath) : UndoListingRule.EveryItem;
         if (UndoLinks.Look(from) is UndoLinks.What.Link or UndoLinks.What.CannotLook
-            || UndoTreeReading.Read(from, UndoListingRule.EveryItem).ListingSha is not { } listingSha)
+            || UndoTreeReading.Read(from, rule).ListingSha is not { } listingSha)
         {
             var refusal = new UndoRefusal(UndoRefusalKind.CannotTellNow, RelativeOf(from) ?? from);
             throw new UndoStepRefusedException(refusal, Reason(refusal));
@@ -906,7 +908,10 @@ internal sealed class UndoActionStep
         {
             string from = Slashed(fromFull);
             string to = Slashed(toFull);
-            UndoOp move = UndoLineOps.Read(FolderMoveOp(from, to, listingSha));
+            // The op names the places the plan listed by (#899 Win-24), so the
+            // swap's re-check reads by the same rule; the target stays full.
+            (string From, string To) named = MovePaths(fromFull, toFull) ?? (from, to);
+            UndoOp move = UndoLineOps.Read(FolderMoveOp(named.From, named.To, listingSha));
             targets.Add(new UndoSwapTarget(toFull, to, null, null) { Change = new UndoSwapChange.MoveHere(fromFull, from, move) });
         }
         // Each file moved by the same rename, before the files (Win-17).
@@ -1089,6 +1094,14 @@ internal sealed class UndoActionStep
         }
         return found;
     }
+
+    /// <summary>
+    /// A folder move's two places as its op names them, inside the working
+    /// folder, or null when either is not inside it (#899 Win-24): the plan
+    /// and an unrecorded move's swap read by the same rule from them.
+    /// </summary>
+    private (string From, string To)? MovePaths(string fromFull, string toFull) =>
+        RelativeOf(fromFull) is { } from && RelativeOf(toFull) is { } to ? (from, to) : null;
 
     private string? RelativeOf(string fullPath)
     {
