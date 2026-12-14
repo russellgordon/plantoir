@@ -213,6 +213,98 @@ public class UndoScheduledDeployPlaceTests : IDisposable
         Assert.True(places.Read("unknownFamily:x").CannotTell);
     }
 
+    // ---- Review fixes (2026-12-13-pm-review-win-25) -------------------------------
+
+    [Fact]
+    public void AnAccentedPathIsDecodedInTheCodePageSchtasksWrites()
+    {
+        // The bytes schtasks wrote to the app's pipe in VM A (OEM code page 437),
+        // for C:\Users\Public\H(e acute)l(e grave)ne C(o circumflex)t(e acute)\runner.exe.
+        byte[] measured =
+        [
+            0x43, 0x3A, 0x5C, 0x55, 0x73, 0x65, 0x72, 0x73, 0x5C, 0x50, 0x75, 0x62, 0x6C, 0x69, 0x63, 0x5C,
+            0x48, 0x82, 0x6C, 0x8A, 0x6E, 0x65, 0x20, 0x43, 0x93, 0x74, 0x82,
+            0x5C, 0x72, 0x75, 0x6E, 0x6E, 0x65, 0x72, 0x2E, 0x65, 0x78, 0x65,
+        ];
+        Assert.Equal("C:\\Users\\Public\\H\u00e9l\u00e8ne C\u00f4t\u00e9\\runner.exe",
+            TaskScheduling.DefinitionEncoding(437).GetString(measured));
+        // A code page that is UTF-8 is read as UTF-8.
+        Assert.Equal("H\u00e9l\u00e8ne", TaskScheduling.DefinitionEncoding(65001).GetString(System.Text.Encoding.UTF8.GetBytes("H\u00e9l\u00e8ne")));
+    }
+
+    [Fact]
+    public void ADefinitionHoldingAReplacementCharacterIsCannotTell()
+    {
+        string name = ScheduleOne(DateTime.Now.AddDays(2));
+        _scheduler.Definitions[name] = _scheduler.Definitions[name].Replace("<Command>", "<Command>\ufffd", StringComparison.Ordinal);
+        Assert.True(new UndoScheduledDeployPlaces().Read(Target(name)).CannotTell);
+    }
+
+    [Fact]
+    public void AnAccentedProgramThatIsNotThereIsCannotTell()
+    {
+        // schtasks writes a letter outside its code page as a near letter, so the
+        // path read is not the one registered and names no file.
+        TaskScheduling.RunnerExecutableForTests = Path.Combine(_root, "L\u00f3dz Zo\u00eb", "Plantoir.exe");
+        string name = ScheduleOne(DateTime.Now.AddDays(2));
+        Assert.True(new UndoScheduledDeployPlaces().Read(Target(name)).CannotTell);
+    }
+
+    [Fact]
+    public void AnAccentedProgramThatIsThereIsRead()
+    {
+        string folder = Path.Combine(_root, "H\u00e9l\u00e8ne C\u00f4t\u00e9");
+        Directory.CreateDirectory(folder);
+        string runner = Path.Combine(folder, "Plantoir.exe");
+        File.WriteAllText(runner, "");
+        TaskScheduling.RunnerExecutableForTests = runner;
+        string name = ScheduleOne(DateTime.Now.AddDays(2));
+        var reading = new UndoScheduledDeployPlaces().Read(Target(name));
+        Assert.False(reading.CannotTell);
+        Assert.False(reading.NotSet);
+    }
+
+    [Fact]
+    public void OnlyPlantoirsOwnTasksAreReadRemovedOrSet()
+    {
+        string name = ScheduleOne(DateTime.Now.AddDays(2));
+        var place = new UndoScheduledDeployPlaces();
+        UndoJson value = place.Read(Target(name)).Value!;
+        string other = "Backup every night";
+        _scheduler.Tasks[other] = "10/1/2026 6:30:00 AM";
+
+        Assert.True(place.Read(Target(other)).CannotTell);
+        Assert.False(place.Write(Target(other), null));
+        Assert.True(_scheduler.Tasks.ContainsKey(other));
+        int created = _scheduler.Created.Count;
+        Assert.False(place.Write(Target(other), value));
+        Assert.Equal(created, _scheduler.Created.Count);
+        Assert.Empty(LastCallsNaming(other, "/Delete"));
+    }
+
+    [Fact]
+    public void StandardErrorIsNotPartOfTheDefinition()
+    {
+        string name = ScheduleOne(DateTime.Now.AddDays(2));
+        var inner = TaskScheduling.SchtasksForTests!;
+        TaskScheduling.SchtasksApartForTests = arguments =>
+        {
+            var (code, output) = inner(arguments);
+            bool definition = arguments.Contains("/Query") && arguments.Contains("/XML");
+            return (code, output, definition ? "WARNING: a note on standard error." : "");
+        };
+        try
+        {
+            var reading = new UndoScheduledDeployPlaces().Read(Target(name));
+            byte[] expected = System.Text.Encoding.Unicode.GetPreamble().Concat(System.Text.Encoding.Unicode.GetBytes(_scheduler.Definitions[name])).ToArray();
+            Assert.Equal(expected, Member(reading.Value, "xml"));
+        }
+        finally
+        {
+            TaskScheduling.SchtasksApartForTests = null;
+        }
+    }
+
     private List<string> LastCallsNaming(string name, string verb)
     {
         var calls = new List<string>();
