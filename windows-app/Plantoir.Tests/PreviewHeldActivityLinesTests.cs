@@ -254,6 +254,22 @@ public sealed class PreviewHeldActivityLinesTests : IDisposable
         Assert.True(repairedAt < datedAt, "written out of the order printed");
     }
 
+    /// <summary>8. plantoir-mcp's real launcher run, given the report flag, holds a printed dated line and hands it back instead of writing it.</summary>
+    [Fact]
+    public async Task TheMcpLauncherRunHoldsTheLinesWhenItNamesAReport()
+    {
+        File.WriteAllText(Path.Combine(_root, "preview.ps1"), $"Write-Output '{Dated}'\r\nexit 0\r\n");
+        string reportFile = Path.Combine(_root, "report.json");
+        string[] arguments = ["ICS3U", "1", "--build-only", PreflightReport.Flag, reportFile];
+
+        LaunchOutcome outcome = await new Plantoir.Mcp.LauncherRunner().Run("preview", arguments, _root, null, CancellationToken.None);
+
+        Assert.True(outcome.Succeeded, outcome.Message);
+        Assert.DoesNotContain(DatedSentence, Trail());
+        Assert.NotNull(outcome.HeldStepTrailLines);
+        Assert.Equal(new[] { Dated }, outcome.HeldStepTrailLines!.ToArray());
+    }
+
     private static int CountOf(string text, string part)
     {
         int count = 0;

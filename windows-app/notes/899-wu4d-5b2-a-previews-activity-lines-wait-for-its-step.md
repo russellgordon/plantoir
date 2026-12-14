@@ -31,7 +31,7 @@ Not covered by a row: `LauncherRunner.Run` passing `namesAReport` to the capture
 
 ## Set aside
 
-- A dated or repair line printed AFTER the report line on a stepped run: held and dropped at the next run, as the mac does. The build prints both before its report line (the preflight runs first), so a teacher does not reach it.
+- A dated or repair line printed AFTER the report line on a stepped run: held and dropped at the next run, as the mac does. The build prints both before its report line: `build_site.py` prints `PLANTOIR_REPAIRED:` (front page repair) and `PLANTOIR_DATED:` (the date pass) earlier in the run, and its `PLANTOIR_PREFLIGHT_CHANGES:` line comes after the date pass (build_site.py :11598), so a teacher does not reach it. Not checked: a serving preview's watch rebuild printing the markers again later in the same run.
 
 ## Parked
 
