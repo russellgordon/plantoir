@@ -1868,6 +1868,22 @@ nonisolated final class SharedMediaRestore: @unchecked Sendable {
 /// folder reached by two spellings (a symbolic link, another case) is one
 /// lock. It is local to this computer: between two computers sharing a
 /// synced folder the guards are the lists' own moments and the sweep's wait.
+///
+/// **Its order with the Undo list's lock (#899, the review of u7-5a's fix,
+/// L1).** Both orders exist, and both are safe only because of two rules
+/// together. In a restore it is this lock, then the list's: a restore holds
+/// the store shared from the moment its pictures are put back
+/// (`WholeCourseRestore.restore`'s `putMediaBack`) and then takes the
+/// list's lock for its step's begin (u7-5b) and across its swap. In
+/// recovery it is the list's, then this one: recovery runs under the
+/// list's lock and an Undo or Redo of a restore it puts back takes the
+/// store shared (`UndoReplaceContents.perform`), as `JournaledWrite`'s
+/// `keepForUndo` already did. The two rules: this lock is only ever taken
+/// SHARED outside a sweep, and a sweep takes it exclusive, never waits for
+/// it, and never takes the list's; the list's lock is always taken with a
+/// bounded wait (`UndoLock.take(waitingAtMost:)`). Break either (an
+/// exclusive taker that waits, or a list wait with no bound) and the two
+/// orders can deadlock.
 nonisolated final class SharedMediaLock: @unchecked Sendable {
 
     // MARK: - Stored properties

@@ -127,7 +127,7 @@ nonisolated enum UndoCheck {
             return UndoJSONMember.state(of: op, in: item)
         case .recompute:
             return .after
-        case .move, .moveApart, .setAside, .createTree, .removeTree, .external, .trash, .storeHeld, .none:
+        case .move, .moveApart, .setAside, .createTree, .removeTree, .external, .trash, .storeHeld, .replaceContents, .none:
             return .neither
         }
     }
@@ -271,6 +271,12 @@ nonisolated enum UndoCheck {
             // The store's pictures stay held whichever way the step goes
             // (#899 U5d): judged as it is, never in the way, nothing to do.
             if kind == .storeHeld {
+                continue
+            }
+            // A course's contents replaced in place (#899 u7-5a) are judged
+            // and moved by `UndoReplaceContents` alone, through the one
+            // staged swap of a restore, never as a target here.
+            if kind == .replaceContents {
                 continue
             }
             // Every place it names still inside the working folder, links
@@ -601,7 +607,7 @@ nonisolated enum UndoCheck {
             return UndoHunk.moved(op, from: item, direction: direction)
         case .editJSON:
             return UndoJSONMember.moved(op, from: item, direction: direction)
-        case .recompute, .move, .moveApart, .setAside, .createTree, .removeTree, .external, .trash, .storeHeld, .none:
+        case .recompute, .move, .moveApart, .setAside, .createTree, .removeTree, .external, .trash, .storeHeld, .replaceContents, .none:
             return item
         }
     }
@@ -2395,6 +2401,14 @@ nonisolated extension UndoJournal {
             UndoHeldByZip.tidy(record.step, root: root)
         }
 
+        // 1c. A course's contents replaced in place (#899 u7-5a): judged by
+        // the course's listing and by its zips' identity, never opened here;
+        // anything else greys the step, with nothing written and the list
+        // kept, never refused.
+        if !UndoReplaceContents.isAvailable(record.step, direction: direction, root: root) {
+            return .notAvailable
+        }
+
         // 2. Check every op, writing nothing. Content the list no longer
         // holds is taken from a kept original of the step's own whose hash
         // matches, as recovery does (`undo.rule.recovery`).
@@ -2479,6 +2493,40 @@ nonisolated extension UndoJournal {
         // left apart (a deploy set for later launchd refused).
         var everyPlaceLeftApart: [String] = leftApart
         var everyScheduleStartingAtTheNextLogin: [String] = []
+        // A course's contents replaced in place (#899 u7-5a): moved first,
+        // by `RestoreSwap.restore` with the other zip, its record naming this
+        // step. Stopped part way (the restore could not put every item
+        // back): the step stays in flight, and recovery settles the course
+        // with `RestoreSettle` before it judges the step. Anything else the
+        // restore throws leaves that course as it was: what moved before it
+        // is put back by the same restore the other way, and only then does
+        // the attempt close failed, greyed; anything not put back leaves the
+        // step in flight for recovery, never failed while half applied
+        // (the review of u7-5a, HIGH).
+        var contentsMoved: [UndoOp] = []
+        var stepID: String = ""
+        if UndoReplaceContents.holdsOne(record.step) {
+            do {
+                stepID = "\(try computerID())-\(seq)"
+            } catch {
+                JournaledWrite.finish(seq: seq, with: .failed, phase: phase, reason: "refused", in: self, mode: .live)
+                return .notAvailable
+            }
+        }
+        for op in record.step.ops where op.knownKind == .replaceContents {
+            do {
+                try UndoReplaceContents.perform(op, direction: direction, root: root, journalStep: stepID)
+                contentsMoved.append(op)
+            } catch RestoreSwap.Failure.stoppedPartWay {
+                return .refused(.cannotTellNow(path: op.path ?? ""), clearedTheList: false)
+            } catch {
+                if !UndoReplaceContents.putBack(contentsMoved, movedGoing: direction, root: root, journalStep: stepID) {
+                    return .refused(.cannotTellNow(path: op.path ?? ""), clearedTheList: false)
+                }
+                JournaledWrite.finish(seq: seq, with: .failed, phase: phase, reason: "refused", in: self, mode: .live)
+                return .notAvailable
+            }
+        }
         let swapped: UndoSwapResult = UndoSwap.swap(
             targets, label: label, places: places, root: root,
             keepingTheOriginalsOf: Set(notTaken.outgoingOf),
@@ -2491,6 +2539,13 @@ nonisolated extension UndoJournal {
         )
         switch swapped {
         case .refused(let refusal):
+            // The other targets were put back by the swap itself; a course's
+            // contents already moved are put back by the restore the other
+            // way before the attempt closes failed. Not put back: left in
+            // flight for recovery (the review of u7-5a, HIGH).
+            if !UndoReplaceContents.putBack(contentsMoved, movedGoing: direction, root: root, journalStep: stepID) {
+                return .refused(refusal, clearedTheList: false)
+            }
             JournaledWrite.finish(seq: seq, with: .failed, phase: phase, reason: "refused", in: self, mode: .live)
             // Caught at the swap rather than the check: the same hand edit,
             // so the same answer (rulings 13 and 20; the core review's M2).

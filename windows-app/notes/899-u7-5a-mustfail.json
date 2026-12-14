@@ -1,0 +1,134 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoReplaceContents.swift",
+  "find": "        _ = try RestoreSwap.restore(\n            fromZipAt: zipURL,",
+  "replace": "        try? FileManager.default.removeItem(at: courseURL)\n        _ = try RestoreSwap.restore(\n            fromZipAt: zipURL,",
+  "classes": [
+   "UndoReplaceContentsTests"
+  ],
+  "mustFail": "testUndoPutsTheContentsBeforeBackInTheSameFolder",
+  "why": "the folder replaced (a new folder, an arrival) instead of its contents swapped in place"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoReplaceContents.swift",
+  "find": "        if listing(ofCourseAt: payload)?.sha != side.listingSha {",
+  "replace": "        if listing(ofCourseAt: payload) == nil {",
+  "classes": [
+   "UndoReplaceContentsTests"
+  ],
+  "mustFail": "testContentsThatListDifferentlyMoveNothing",
+  "why": "the staged contents not checked against the side's listing before the first move"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "                    UndoReplaceContents.settleTheCourses(of: record.step, root: root)",
+  "replace": "                    _ = root",
+  "classes": [
+   "UndoReplaceContentsTests"
+  ],
+  "mustFail": "testAStoppedUndoIsSettledFirstThenJudged",
+  "why": "recovery judges the step without settling the course's restore first"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoReplaceContents.swift",
+  "find": "            if listing != .after || beforeZip != .available {",
+  "replace": "            if listing != .after {",
+  "classes": [
+   "UndoReplaceContentsTests"
+  ],
+  "mustFail": "testAZipGoneOrChangedGreysItsDirection",
+  "why": "the safety archive's identity not checked for an Undo"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoReplaceContents.swift",
+  "find": "            if !UndoHeldByZip.unzip(zipPath: leftOutURL.path, into: target) {",
+  "replace": "            if leftOutURL.path.isEmpty && !UndoHeldByZip.unzip(zipPath: leftOutURL.path, into: target) {",
+  "classes": [
+   "UndoReplaceContentsTests"
+  ],
+  "mustFail": "testUndoPutsBackWhatTheArchiveLeftOut",
+  "why": "what the archive left out (the leftOut zip) not put back"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+  "find": "                for zip in UndoReplaceContents.zipsNamed(by: op) {",
+  "replace": "                for zip in [String]() where !UndoReplaceContents.zipsNamed(by: op).isEmpty {",
+  "classes": [
+   "UndoReplaceContentsTests"
+  ],
+  "mustFail": "testTheZipsAreNamedWhileOnTheListAndLeftOutGoesAfter",
+  "why": "a zip the step names not held from the prunes"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoReplaceContents.swift",
+  "find": "        return listing == .before && afterZip == .available",
+  "replace": "        return listing == .before",
+  "classes": [
+   "UndoReplaceContentsTests"
+  ],
+  "mustFail": "testTheBackupTrashedGreysRedo",
+  "why": "the backup's identity not checked for a Redo"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoReplaceContents.swift",
+  "find": "        if parts.count != 2 || parts[0] != \"courses\" || parts[1].isEmpty || !UndoOp.isAPlainRelativePath(path) {",
+  "replace": "        if parts[0] != \"courses\" || parts[1].isEmpty || !UndoOp.isAPlainRelativePath(path) {",
+  "classes": [
+   "UndoReplaceContentsTests"
+  ],
+  "mustFail": "testTheOpReadsAndWritesBackByteForByte",
+  "why": "a path that is not a course's own folder read as one"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "                            try UndoReplaceContents.perform(op, direction: back, root: root, journalStep: stepID)",
+  "replace": "                            _ = (op, back, stepID)",
+  "classes": [
+   "UndoReplaceContentsTests"
+  ],
+  "mustFail": "testATwoOpStepKilledAtEachPointIsAllOrNone",
+  "why": "recovery of a two-op step killed between the course and the page does not put the course back (the plan passes the op over), yet says rolled back"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "            if !UndoReplaceContents.putBack(contentsMoved, movedGoing: direction, root: root, journalStep: stepID) {\n                return .refused(refusal, clearedTheList: false)",
+  "replace": "            if contentsMoved.isEmpty && !UndoReplaceContents.putBack(contentsMoved, movedGoing: direction, root: root, journalStep: stepID) {\n                return .refused(refusal, clearedTheList: false)",
+  "classes": [
+   "UndoReplaceContentsTests"
+  ],
+  "mustFail": "testTheOtherPartRefusedAtTheSwapLeavesNothingHalfDone",
+  "why": "the other part refused at the swap after the contents moved: the course left half done and the attempt closed failed"
+ },
+ {
+  "row": 11,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoReplaceContents.swift",
+  "find": "                let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: coursesDirectoryURL)\n                _ = try store.putPicturesBack(",
+  "replace": "                let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: coursesDirectoryURL.appendingPathComponent(\"nowhere\"))\n                _ = try store.putPicturesBack(",
+  "classes": [
+   "UndoReplaceContentsTests"
+  ],
+  "mustFail": "testRedoOfASmallBackupPutsItsPicturesBack",
+  "why": "a small backup's pictures not put back from the store: its restore (and so Redo) refused"
+ },
+ {
+  "row": 12,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoReplaceContents.swift",
+  "find": "                try prepare(payload, side: side, leftOutURL: leftOutURL, addOns: addOns)",
+  "replace": "                try prepare(payload, side: side, leftOutURL: leftOutURL, addOns: addOns)\n                try checkListing(payload, side: side)",
+  "classes": [
+   "UndoReplaceContentsTests"
+  ],
+  "mustFail": "testRedoOfASmallBackupPutsItsPicturesBack",
+  "why": "the listing checked before a small zip's pictures are in: the step's own Redo refused by its listing"
+ }
+]

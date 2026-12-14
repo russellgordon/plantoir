@@ -263,6 +263,13 @@ nonisolated enum UndoHeldByZip {
                 tidy(step, root: root)
                 return ([:], .cannotTellNow)
             }
+            // A small backup's pictures (#899 u7-5c, an arrival from
+            // Backups): put back from the shared store, which the step holds
+            // them in, as the restore put them in; a whole zip passes on.
+            if !putBackPictures(unzippedAt: unzipFolder, into: staged, zipName: (zipRelative as NSString).lastPathComponent, root: root) {
+                tidy(step, root: root)
+                return ([:], .cannotTellNow)
+            }
             let reading: UndoTreeReading = UndoTreeReading.read(at: staged, rule: UndoTreeListing.Rule.forPlace(path))
             if reading.listingSha != listingSha {
                 tidy(step, root: root)
@@ -301,6 +308,11 @@ nonisolated enum UndoHeldByZip {
                 continue
             }
             for op in record.step.ops {
+                // A course's contents replaced in place (#899 u7-5a): both
+                // sides' zips and the leftOut zip.
+                for zip in UndoReplaceContents.zipsNamed(by: op) {
+                    named.insert(UndoPlacePath.url(root: root, relative: zip).standardizedFileURL.path)
+                }
                 if let heldBy = op.heldBy {
                     named.insert(UndoPlacePath.url(root: root, relative: heldBy.zip).standardizedFileURL.path)
                     // Where the step's own move takes it from (#899 u7-4):
@@ -329,12 +341,17 @@ nonisolated enum UndoHeldByZip {
     /// else is the teacher's and is never deleted here.
     static func releaseZipsInTheHeldPlace(of step: UndoStep, root: URL) {
         for op in step.ops {
-            guard let heldBy = op.heldBy else {
-                continue
-            }
-            var held: [(zip: String, identity: UndoFileIdentity)] = [(zip: heldBy.zip, identity: heldBy.identity)]
-            if let leftOut = heldBy.leftOut {
+            var held: [(zip: String, identity: UndoFileIdentity)] = []
+            // The leftOut zip of a `replaceContents` (#899 u7-5a), by the same
+            // rule; its two main zips are never in the held place.
+            if let leftOut = op.leftOut {
                 held.append((zip: leftOut.zip, identity: leftOut.identity))
+            }
+            if let heldBy = op.heldBy {
+                held.append((zip: heldBy.zip, identity: heldBy.identity))
+                if let leftOut = heldBy.leftOut {
+                    held.append((zip: leftOut.zip, identity: leftOut.identity))
+                }
             }
             for zip in held where isInTheHeldPlace(zip.zip) {
                 let zipPath: String = UndoPlacePath.join(root: root.path, relative: zip.zip)
@@ -380,6 +397,34 @@ nonisolated enum UndoHeldByZip {
             } catch {
                 return false
             }
+        }
+        return true
+    }
+
+    /// Fills a folder made from a small backup with the pictures its list
+    /// names, from the shared store (`SharedMediaStore.putPicturesBack`, as
+    /// `WholeCourseRestore.restore` does), the store's lock let go once they
+    /// are in. True for a zip that carries no list. False when none can be
+    /// found or the store cannot be read, so the step is greyed.
+    static func putBackPictures(unzippedAt unzipFolder: URL, into staged: URL, zipName: String, root: URL) -> Bool {
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: root.appendingPathComponent("courses", isDirectory: true))
+        var mediaRestore: SharedMediaRestore? = nil
+        defer {
+            mediaRestore?.end()
+        }
+        do {
+            _ = try store.putPicturesBack(
+                unpackedAt: unzipFolder,
+                intoCourseAt: staged,
+                currentCourseFolderURL: nil,
+                backupFileName: zipName,
+                holding: { (restore: SharedMediaRestore) in
+                    mediaRestore = restore
+                }
+            )
+            try SharedMediaStore.refuseUnlessItsMediaWasPutBack(unpackedAt: unzipFolder, backupFileName: zipName)
+        } catch {
+            return false
         }
         return true
     }

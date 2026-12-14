@@ -149,6 +149,9 @@ nonisolated enum UndoRestoreSetAside {
         course: String,
         journal: UndoJournal,
         mode: UndoMode = UndoSwitch.currentMode,
+        keeping ownStep: () -> Int? = { () -> Int? in
+            return nil
+        },
         _ swap: () -> Bool
     ) throws -> [Int] {
         guard let workingFolderID = FolderIdentityFile.existingIdentifier(forWorkingFolder: workingFolderRoot) else {
@@ -166,7 +169,7 @@ nonisolated enum UndoRestoreSetAside {
                 if replacedFiles {
                     setAside = try setAsideSteps(
                         inside: replaced, workingFolderID: workingFolderID, root: workingFolderRoot,
-                        course: course, mode: mode, writer: writer
+                        course: course, mode: mode, writer: writer, except: ownStep()
                     )
                 }
             }
@@ -229,11 +232,17 @@ nonisolated enum UndoRestoreSetAside {
         root: URL,
         course: String,
         mode: UndoMode,
-        writer: UndoJournalWriter
+        writer: UndoJournalWriter,
+        except ownStep: Int? = nil
     ) throws -> [Int] {
         var touched: [Int] = []
         for record in writer.fold.inFlight {
             if !isMade(record.step, inWorkingFolder: workingFolderID) {
+                continue
+            }
+            // The restore's own step (#899 u7-5b) is the restore, not a
+            // change it replaced: it is closed by the restore itself.
+            if let ownStep, record.step.seq == ownStep {
                 continue
             }
             guard let ended = UndoRecovery.endedPhase(of: record) else {

@@ -83,8 +83,9 @@ nonisolated enum RestoreSwap {
         var computer: String
         var owner: String
         var writtenAt: String
-        /// Room for Undo (#899, U5): the journal step this restore belongs
-        /// to, filled by U5. Nil until then.
+        /// The Undo step (`<computer id>-<seq>`) whose Undo or Redo this
+        /// restore is (#899 u7-5a, `replaceContents`); nil for a teacher's
+        /// own restore.
         var journalStep: String?
         /// True when the set-aside copy is KEPT in the backups folder after
         /// the commit rather than removed: no archive was made of a course
@@ -110,6 +111,15 @@ nonisolated enum RestoreSwap {
         /// `zipTimeRoundingSeconds` when that is later. Kept when the record
         /// goes on to `stopped`, whose `writtenAt` is later.
         var writtenAfter: String? = nil
+        /// For `kind` "section" (#899 u7-6a): the section restored. Nil for
+        /// a whole course.
+        var section: Int? = nil
+        /// For `kind` "section": which restore wrote it, `menu` (Restore
+        /// from Backup…'s Restore Section N, which brings back the files
+        /// outside the folder and keeps the website marker) or `assistant`
+        /// (the assistant window's), so a settle that finds `done` finishes
+        /// it as that restore would have.
+        var route: String? = nil
     }
 
     /// How the engine moves, flushes and reaches each step. `real`
@@ -226,6 +236,21 @@ nonisolated enum RestoreSwap {
         /// `Record.leftOutOnPurpose`: the folders inside the course the
         /// archive made first left out on purpose, as paths inside it.
         var leftOutOnPurpose: [String] = []
+
+        /// `Record.journalStep`: the Undo step (`<computer id>-<seq>`) whose
+        /// Undo or Redo this restore is (#899 u7-5a, `replaceContents`), so
+        /// recovery settles it before it judges the step. Nil for a
+        /// teacher's own restore.
+        var journalStep: String? = nil
+
+        /// The Undo step a teacher's own restore makes of itself (#899
+        /// u7-5b, Restore from Backup), asked once the step's begin is
+        /// written (in `beforeTheSwap`) and before the record goes
+        /// `swapping`, so the record names it before the first move. Nil:
+        /// none (or `journalStep` already names one).
+        var journalStepAtTheSwap: () -> String? = { () -> String? in
+            return nil
+        }
 
         /// Runs the swap (handed in, answering whether the restore has
         /// replaced files of the course: every move made, or stopped part
@@ -558,6 +583,17 @@ nonisolated enum RestoreSwap {
     static let asideName: String = "as-it-was"
     static let newcomersName: String = "made while the restore was unfinished"
 
+    /// `Record.kind` for a one-section restore (#899 u7-6a): the section
+    /// folder's contents and its files outside the folder, swapped under the
+    /// same record and settled by the same `RestoreSettle`.
+    static let sectionKind: String = "section"
+
+    /// `Record.route` for Restore from Backup…'s Restore Section N.
+    static let sectionRouteMenu: String = "menu"
+
+    /// `Record.route` for the assistant window's Restore Section N….
+    static let sectionRouteAssistant: String = "assistant"
+
     /// The names a backup leaves out (`CourseArchiver.excludedFromArchives`)
     /// that are kept when they are found DEEPER in the set-aside copy than
     /// its top (`section1/Unit 2/My App/.git`): they are in neither the
@@ -613,6 +649,16 @@ nonisolated enum RestoreSwap {
     /// A stop's kept folder.
     static func stoppedRestoreName(_ courseCode: String) -> String {
         return "\(courseCode) before a restore"
+    }
+
+    /// A stop's kept folder for the restore a record describes: a
+    /// one-section restore's is named for its section, as the restore
+    /// itself names it (`CourseRestorer.keepTheSetAsideFiles`).
+    static func stoppedRestoreName(for record: Record) -> String {
+        if record.kind == sectionKind, let section = record.section {
+            return "Section \(section) before a restore"
+        }
+        return stoppedRestoreName(record.course)
     }
 
     /// The newcomers' kept folder.
@@ -1104,6 +1150,7 @@ nonisolated enum RestoreSwap {
         if !context.leftOutOnPurpose.isEmpty {
             record.leftOutOnPurpose = context.leftOutOnPurpose
         }
+        record.journalStep = context.journalStep
         let unpacked: URL = staging.appendingPathComponent(unpackName)
         let payload: URL
         do {
@@ -1156,6 +1203,9 @@ nonisolated enum RestoreSwap {
             }
             record.phase = .swapping
             record.moves = moves
+            if let stepNow = context.journalStepAtTheSwap() {
+                record.journalStep = stepNow
+            }
             record.writtenAt = context.now()
             record.writtenAfter = writtenAfterMoment(swapping: record.writtenAt, zipURL: zipURL)
             try writeRecord(record, in: staging, hooks: hooks)
@@ -2028,7 +2078,8 @@ nonisolated enum RestoreSwap {
         courseCode: String,
         coursesDirectoryURL: URL,
         context: Context,
-        mayRemoveWhatIsLeft: Bool = true
+        mayRemoveWhatIsLeft: Bool = true,
+        keptName: String? = nil
     ) -> (path: String, holdsSomethingToOpen: Bool) {
         let aside: URL = staging.appendingPathComponent(asideName)
         let newcomers: URL = staging.appendingPathComponent(newcomersName)
@@ -2036,7 +2087,7 @@ nonisolated enum RestoreSwap {
         var everythingMoved: Bool = mayRemoveWhatIsLeft
         if itemExists(at: aside) {
             keptAside = moveToTheBackupsFolder(
-                aside, courseCode: courseCode, name: stoppedRestoreName(courseCode),
+                aside, courseCode: courseCode, name: keptName ?? stoppedRestoreName(courseCode),
                 coursesDirectoryURL: coursesDirectoryURL, context: context
             )
             if keptAside == nil {

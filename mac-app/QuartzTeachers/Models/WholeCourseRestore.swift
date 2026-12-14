@@ -106,13 +106,13 @@ enum WholeCourseRestore {
     /// neither the backup nor the archive made first, so a restore that
     /// removed them destroyed them for good (measured: `.git` gone after a
     /// clean restore, the plan's 1.2). False puts back today's behaviour.
-    static let leavesWhatBackupsLeaveOut: Bool = true
+    nonisolated static let leavesWhatBackupsLeaveOut: Bool = true
 
     /// Russell's held question M13: a locked or read-only item at the top
     /// of the course means nothing changes, and the item is named. False
     /// clears Finder's Locked flag on the course's top-level items before
     /// the swap instead.
-    static let aLockedItemAtTheTopChangesNothing: Bool = true
+    nonisolated static let aLockedItemAtTheTopChangesNothing: Bool = true
 
     /// Russell's held question M11: the teacher is told once after an
     /// interrupted restore was put right (`didNotFinish`). False leaves only
@@ -129,7 +129,7 @@ enum WholeCourseRestore {
     /// built site's link, which is derived and is thrown away with the old
     /// copy as before (the restore discards the built site anyway, and a
     /// legacy `.merged_output` FOLDER kept in place would be a stale site).
-    static var keptInPlace: [String] {
+    nonisolated static var keptInPlace: [String] {
         if !leavesWhatBackupsLeaveOut {
             return []
         }
@@ -327,7 +327,8 @@ enum WholeCourseRestore {
         archiveBegan: Date? = nil,
         beforeTheSwap: @escaping (URL) throws -> Void = { (_: URL) throws in },
         hooks: RestoreSwap.Hooks = RestoreSwap.Hooks.real,
-        keepingWhatWasReplaced: ((URL) -> Void)? = nil
+        keepingWhatWasReplaced: ((URL) -> Void)? = nil,
+        undoStep: UndoRestoreBackupStep? = nil
     ) throws -> RestoreSwap.Restored {
         let courseURL: URL = coursesDirectoryURL.appendingPathComponent(courseCode)
         let backupFileName: String = zipURL.lastPathComponent
@@ -358,6 +359,8 @@ enum WholeCourseRestore {
                 }
             },
             putMediaBack: { (unpacked: URL, payload: URL, liveCourse: URL?) throws in
+                undoStep?.unpacked = unpacked
+                undoStep?.payload = payload
                 // A whole zip carries no list and passes straight on. A small
                 // backup none of whose pictures can be found is not filled:
                 // its marker stays, and the guard below refuses it with
@@ -377,7 +380,12 @@ enum WholeCourseRestore {
             refuseUnlessMediaWasPutBack: { (unpacked: URL) throws in
                 try SharedMediaStore.refuseUnlessItsMediaWasPutBack(unpackedAt: unpacked, backupFileName: backupFileName)
             },
-            beforeTheSwap: beforeTheSwap,
+            beforeTheSwap: { (ownStaging: URL) throws in
+                try beforeTheSwap(ownStaging)
+                // The restore's Undo step (#899 u7-5b): written once the
+                // refusals have let it go ahead, before the first move.
+                try undoStep?.begin()
+            },
             justBeforeTheSwap: { () in
                 CourseRestorer.unlockForARestore(courseAt: courseURL)
                 if !aLockedItemAtTheTopChangesNothing {
@@ -403,8 +411,15 @@ enum WholeCourseRestore {
         context.holdingTheListAcrossTheSwap = { (swap: () -> Bool) throws in
             try UndoRestoreSetAside.swapHoldingTheList(
                 inside: ["courses/" + courseCode], workingFolderRoot: workingFolderURL,
-                course: courseCode, journal: UndoJournalLocation.standardJournal(), swap
+                course: courseCode, journal: UndoJournalLocation.standardJournal(),
+                keeping: { () -> Int? in
+                    return undoStep?.seq
+                },
+                swap
             )
+        }
+        context.journalStepAtTheSwap = { () -> String? in
+            return undoStep?.stepID
         }
         do {
             var restored: RestoreSwap.Restored = try RestoreSwap.restore(
@@ -417,15 +432,22 @@ enum WholeCourseRestore {
                 hooks: hooks
             )
             restored.picturesNotPutBack = picturesNotPutBack
+            undoStep?.finish(restored: true, stoppedPartWay: false)
             noteWhatWasKept(restored, courseCode: courseCode)
             return restored
         } catch let failure as RestoreSwap.Failure {
+            var stoppedPartWay: Bool = false
+            if case .stoppedPartWay = failure {
+                stoppedPartWay = true
+            }
+            undoStep?.finish(restored: false, stoppedPartWay: stoppedPartWay)
             // Locked again whatever happened: a reference course left as it
             // was is still a reference course.
             CourseRestorer.lockAfterARestore(courseAt: courseURL)
             noteLeftAsItWas(failure, courseCode: courseCode, backupFileName: backupFileName)
             throw problem(for: failure, courseCode: courseCode, courseURL: courseURL, archived: archiveURL != nil)
         } catch {
+            undoStep?.finish(restored: false, stoppedPartWay: false)
             CourseRestorer.lockAfterARestore(courseAt: courseURL)
             noteLeftAsItWas(error, courseCode: courseCode, backupFileName: backupFileName)
             throw error
@@ -438,7 +460,7 @@ enum WholeCourseRestore {
     /// the next pass puts back. Recorded so the restore and a settle remove
     /// them with the old copy rather than keeping 12.9 MB of them as files
     /// the archive does not hold.
-    static func leftOutOnPurpose(courseURL: URL) -> [String] {
+    nonisolated static func leftOutOnPurpose(courseURL: URL) -> [String] {
         let pluginsURL: URL = courseURL
             .appendingPathComponent(ObsidianAddOns.settingsFolderName)
             .appendingPathComponent("plugins")
@@ -583,7 +605,7 @@ enum WholeCourseRestore {
 
     /// M13's other answer: Finder's Locked flag cleared on the course's
     /// top-level items.
-    static func clearLocksAtTheTop(of courseURL: URL) {
+    nonisolated static func clearLocksAtTheTop(of courseURL: URL) {
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: courseURL.path) else {
             return
         }
@@ -670,7 +692,12 @@ enum WholeCourseRestore {
             afterPuttingBack: { (courseCode: String) in
                 CourseRestorer.lockAfterARestore(courseAt: coursesDirectoryURL.appendingPathComponent(courseCode))
             },
-            hooks: RestoreSwap.Hooks.real
+            hooks: RestoreSwap.Hooks.real,
+            afterASectionCommit: { (record: RestoreSwap.Record, payload: URL) in
+                CourseRestorer.finishASectionAfterItsCommit(
+                    record, payload: payload, coursesDirectoryURL: coursesDirectoryURL
+                )
+            }
         )
         let settled: [RestoreSettle.Settled] = RestoreSettle.settle(
             coursesDirectoryURL: coursesDirectoryURL, onlyCourse: onlyCourse, context: context
@@ -679,7 +706,15 @@ enum WholeCourseRestore {
         var setAsideFolders: [URL] = []
         for outcome in settled {
             ActivityTrail.note(.unfinishedRestoreSettled, ActivityTrail.unfinishedRestoreSettledLine(outcome))
-            if outcome.says == .stoppedPartWay, let keptAt = outcome.keptAt {
+            if outcome.says == .stoppedPartWay, let keptAt = outcome.keptAt, let section = outcome.section {
+                // A one-section restore's own line (#899 u7-6a).
+                ActivityTrail.note(
+                    .sectionRestoreStoppedPartWay,
+                    ActivityTrail.sectionRestoreStoppedPartWayLine(keptAt: keptAt),
+                    course: outcome.course ?? "",
+                    section: section
+                )
+            } else if outcome.says == .stoppedPartWay, let keptAt = outcome.keptAt {
                 ActivityTrail.note(
                     .courseRestoreStoppedPartWay,
                     ActivityTrail.courseRestoreStoppedPartWayLine(keptAt: keptAt, atTheNextReading: true),
@@ -763,6 +798,14 @@ enum WholeCourseRestore {
                 sentence = RestoreWholeCourseWording.didNotFinish(course: course)
             }
         case .stoppedPartWay:
+            if let section = outcome.section {
+                // A one-section restore's (#899 u7-6a): the section's own
+                // sentence; its course's settings never moved.
+                if let keptAt = outcome.keptAt, outcome.holdsSomethingToOpen {
+                    return OneSectionRestoreWording.stoppedPartWay(section: section, keptAt: keptAt)
+                }
+                return OneSectionRestoreWording.stoppedPartWayNothingToOpen(section: section)
+            }
             if let keptAt = outcome.keptAt, outcome.holdsSomethingToOpen {
                 sentence = RestoreWholeCourseWording.stoppedPartWay(course: course, keptAt: keptAt)
             } else {

@@ -85,6 +85,23 @@ nonisolated enum UndoTrail {
                 UndoTrail.keptAPageLine(course: course, section: section, place: place, keptAs: keptAs)
             )
         }
+        UndoTrailHook.restoreKeptFilesLine = { course, keptAt, noArchive in
+            var why: ActivityTrail.KeptBecause = ActivityTrail.KeptBecause.notInTheArchive
+            if noArchive {
+                why = ActivityTrail.KeptBecause.noArchive
+            }
+            ActivityTrail.note(
+                .courseRestoreKeptFiles, ActivityTrail.courseRestoreKeptFilesLine(keptAt: keptAt, why: why),
+                course: course, section: 0
+            )
+        }
+        UndoTrailHook.restoreStoppedPartWayLine = { course, keptAt, atTheNextReading in
+            ActivityTrail.note(
+                .courseRestoreStoppedPartWay,
+                ActivityTrail.courseRestoreStoppedPartWayLine(keptAt: keptAt, atTheNextReading: atTheNextReading),
+                course: course, section: 0
+            )
+        }
         UndoTrailHook.setAsideByARestoreLine = { course, section, phase, files, stillJudged, closed in
             ActivityTrail.note(
                 .undoSetAsideByARestore,

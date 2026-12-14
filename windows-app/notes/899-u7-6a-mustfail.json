@@ -1,0 +1,90 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "            record = swapping\n\n            index = 0\n            for step in planned {\n                if index == movesOut {\n                    try hooks.reached(.setAside)\n                }\n                try fileManager.createDirectory(\n                    at: step.to.deletingLastPathComponent(), withIntermediateDirectories: true\n                )\n                try hooks.move(step.from, step.to)\n                done.append(step)\n                index += 1\n            }",
+  "replace": "            record = swapping\n\n            index = 0\n            for step in planned {\n                if index == movesOut {\n                    try hooks.reached(.setAside)\n                }\n                try fileManager.createDirectory(\n                    at: step.to.deletingLastPathComponent(), withIntermediateDirectories: true\n                )\n                try hooks.move(step.from, step.to)\n                if index == 0 {\n                    try? FileManager.default.removeItem(at: recordInto.staging.appendingPathComponent(RestoreSwap.recordName))\n                }\n                done.append(step)\n                index += 1\n            }",
+  "classes": [
+   "SectionRestoreSettleTests"
+  ],
+  "mustFail": "testTheRecordIsWrittenBeforeTheFirstMove",
+  "why": "the record is not on the disk when the first move is made (written after it)"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "            try RestoreSwap.writeRecord(\n                swapping, to: recordInto.staging.appendingPathComponent(RestoreSwap.recordName), flushes: true\n            )\n            record = swapping",
+  "replace": "            record = swapping",
+  "classes": [
+   "SectionRestoreSettleTests"
+  ],
+  "mustFail": "testAKillAtEveryPointIsSettledWhole",
+  "why": "no swapping record at all: a kill mid-swap is left unsettled, a mix"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/RestoreSettle.swift",
+  "find": "            if record.kind == RestoreSwap.sectionKind {\n                return finishASection(",
+  "replace": "            if record.kind == \"never\" {\n                return finishASection(",
+  "classes": [
+   "SectionRestoreSettleTests"
+  ],
+  "mustFail": "testAKillAtEveryPointIsSettledWhole",
+  "why": "the settle ignores kind section at done: finished as a whole course, the section's keys never written"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/RestoreSettle.swift",
+  "find": "    static func finishASection(\n        _ record: RestoreSwap.Record,\n        staging claimed: URL,\n        claimedRecord: URL?,\n        original staging: URL,\n        coursesDirectoryURL: URL,\n        context: Context\n    ) -> Settled {\n        if let courseName",
+  "replace": "    static func finishASection(\n        _ record: RestoreSwap.Record,\n        staging claimed: URL,\n        claimedRecord: URL?,\n        original staging: URL,\n        coursesDirectoryURL: URL,\n        context: Context\n    ) -> Settled {\n        if let courseName = Optional<String>.none, record.section == -1",
+  "classes": [
+   "SectionRestoreSettleTests"
+  ],
+  "mustFail": "testAKillAtEveryPointIsSettledWhole",
+  "why": "a section's done settled without its after-commit work: the per-section keys stay as they were"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/RestoreSwap.swift",
+  "find": "                aside, courseCode: courseCode, name: keptName ?? stoppedRestoreName(courseCode),",
+  "replace": "                aside, courseCode: courseCode, name: stoppedRestoreName(courseCode),",
+  "classes": [
+   "SectionRestoreSettleTests"
+  ],
+  "mustFail": "testAWayBackThatFailsKeepsTheSetAsideCopy",
+  "why": "the settle keeps a section's set-aside copy under the course's name, not the section's"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/RestoreSwap.swift",
+  "find": "            keptAside = moveToTheBackupsFolder(\n                aside, courseCode: courseCode, name: keptName ?? stoppedRestoreName(courseCode),\n                coursesDirectoryURL: coursesDirectoryURL, context: context\n            )",
+  "replace": "            keptAside = nil\n            try? FileManager.default.removeItem(at: aside)",
+  "classes": [
+   "SectionRestoreSettleTests"
+  ],
+  "mustFail": "testAWayBackThatFailsKeepsTheSetAsideCopy",
+  "why": "a way back that cannot finish removes the set-aside copy"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "            for file in outsideFiles where file.treatment != .leftAsItIs {\n                let relative: String = file.path(forSection: sectionNumber)\n                let liveFile: URL = courseURL.appendingPathComponent(relative)\n                if !fileManager.fileExists(atPath: liveFile.path) {\n                    continue\n                }\n                planned.append(",
+  "replace": "            for file in outsideFiles where file.treatment != .leftAsItIs && false {\n                let relative: String = file.path(forSection: sectionNumber)\n                let liveFile: URL = courseURL.appendingPathComponent(relative)\n                if !fileManager.fileExists(atPath: liveFile.path) {\n                    continue\n                }\n                planned.append(",
+  "classes": [
+   "SectionRestoreSettleTests"
+  ],
+  "mustFail": "testTheRecordIsWrittenBeforeTheFirstMove",
+  "why": "the files outside the section are not in the record (nor moved out)"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "            for file in outsideFiles where file.treatment == .fromTheBackup {\n                let relative: String = file.path(forSection: sectionNumber)\n                let backedUpFile: URL = payload.appendingPathComponent(relative)\n                if !fileManager.fileExists(atPath: backedUpFile.path) {\n                    continue\n                }\n                planned.append(SwapStep(from: backedUpFile, to: courseURL.appendingPathComponent(relative)))\n            }",
+  "replace": "            var outsideIn: [SwapStep] = []\n            for file in outsideFiles where file.treatment == .fromTheBackup {\n                let relative: String = file.path(forSection: sectionNumber)\n                let backedUpFile: URL = payload.appendingPathComponent(relative)\n                if !fileManager.fileExists(atPath: backedUpFile.path) {\n                    continue\n                }\n                outsideIn.append(SwapStep(from: backedUpFile, to: courseURL.appendingPathComponent(relative)))\n            }",
+  "classes": [
+   "SectionRestoreSettleTests"
+  ],
+  "mustFail": "testTheRecordIsWrittenBeforeTheFirstMove",
+  "why": "the backup's outside files left out of the record and the swap (their moves not listed)"
+ }
+]
