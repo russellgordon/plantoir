@@ -320,4 +320,127 @@ public sealed class UndoUnitWordRenameStepTests : IDisposable
         Assert.Equal(new[] { "unit 1, Day 1.md", "unit 1, Day 2.md" }, NamesIn(ClassFolder));
         Assert.Equal("---\ntitle: unit 1, Day 1\npublish: true\n---\n## Agenda\n", File.ReadAllText(Path.Combine(ClassFolder, "unit 1, Day 1.md")));
     }
+
+    // ---- The record and the trail line after a kill and a step left part way (review of Win-17) ----
+
+    /// <summary>A door over the test's list with a test's seams, as the process <paramref name="pid"/> (one that is gone, so recovery settles what it left).</summary>
+    private static UndoDoor DoorWith(UndoForThisProcess list, UndoSeams seams, long pid) =>
+        new(list.Journal, list.Mode, list.Maintainers, seams,
+            new JsonObject { ["host"] = Environment.MachineName, ["pid"] = pid, ["name"] = "plantoir-mcp", ["started"] = "1.000000" },
+            trail: list.Trail);
+
+    private UnitWordRenameOutcome RenameThrough(Course course, UndoForThisProcess list, UndoDoor door)
+    {
+        UnitWordRenamePlan plan = UnitWordRenamer.Plan("Unit", "Module", UnitWordRenamer.Facts(course));
+        return UnitWordRenamer.Rename(plan, course, CoursesFolder, list, door);
+    }
+
+    /// <summary>The event's name as <c>shared-rules.json</c> → <c>activityTrail.mustRecord</c> gives it.</summary>
+    private static string WordForAUnitRenamedEvent()
+    {
+        foreach (JsonNode? entry in ContractLoader.LoadJson("shared-rules.json")["activityTrail"]!["mustRecord"]!.AsArray())
+        {
+            string name = (string)entry!["event"]!;
+            if (name == "word for a unit renamed") return name;
+        }
+        throw new InvalidOperationException("the contract has no \"word for a unit renamed\" event");
+    }
+
+    /// <summary>
+    /// 9. The mac's 4b, at the new file move: a run killed as the second
+    /// class page's move is about to swap in (the first moved already) keeps
+    /// its record, as a process that died there would; recovery then leaves
+    /// the pages, the links and the word whole or absent, with no staged file
+    /// left beside them. MUST FAIL with the record put back (removed) after a
+    /// test's stop.
+    /// </summary>
+    [Fact]
+    public void ARunKilledAtTheNewFileMoveKeepsTheRecordAndRecoveryLeavesItWholeOrAbsent()
+    {
+        Course course = MakeCourse();
+        UndoForThisProcess list = List();
+        var kill = new UndoSeams { StopsHere = (point, index) => point == "beforeSwap" && index == 1 };
+
+        Assert.ThrowsAny<InvalidOperationException>(() => RenameThrough(course, list, DoorWith(list, kill, 4_000_002)));
+        Assert.True(File.Exists(RecordFile), "a killed run's record was not kept");
+
+        UndoRecoveryRun run = List().Door().Recover();
+
+        Assert.Null(run.NotRun);
+        List<string> names = NamesIn(ClassFolder);
+        string config = File.ReadAllText(ConfigFile);
+        if (names.Contains("Unit 1, Day 1.md"))
+        {
+            Assert.Equal(new[] { "Unit 1, Day 1.md", "Unit 1, Day 2.md" }, names);
+            Assert.Equal(DayOne, File.ReadAllText(OldDayOne));
+            Assert.Equal(DayTwo, File.ReadAllText(OldDayTwo));
+            Assert.Equal(LoopsBefore, File.ReadAllText(Loops));
+            Assert.Equal(ConfigBefore, config);
+        }
+        else
+        {
+            Assert.Equal(new[] { "Module 1, Day 1.md", "Module 1, Day 2.md" }, names);
+            Assert.Equal("---\ntitle: Module 1, Day 2\npublish: true\n---\nSee [[Module 1, Day 1]].\n", File.ReadAllText(Path.Combine(ClassFolder, "Module 1, Day 2.md")));
+            Assert.Equal("---\ntitle: Loops\n---\nFirst met in [[Module 1, Day 2]].\n", File.ReadAllText(Loops));
+            Assert.Contains("\"Module\"", config, StringComparison.Ordinal);
+        }
+        Assert.Equal(new[] { "Loops.md" }, NamesIn(Path.GetDirectoryName(Loops)!));
+        Assert.True(File.Exists(RecordFile), "recovery took the killed run's record");
+    }
+
+    /// <summary>
+    /// 10. A step left part way (the linking page changed as it is swapped in,
+    /// and putting the pages back fails): the record is kept, and after the
+    /// step the trail holds ONE line, the ruled words (U4d-Q, round 8) under
+    /// the contract's event, "may have stopped part way" with the backup and
+    /// the door's sentence, never a count of class pages. MUST FAIL with the
+    /// record removed, or with the old "0 of N class pages had moved" line.
+    /// </summary>
+    [Fact]
+    public void AStepLeftPartWayKeepsTheRecordAndSaysItMayHaveStoppedPartWay()
+    {
+        Course course = MakeCourse();
+        UndoForThisProcess list = List();
+        var partWay = new UndoSeams
+        {
+            BeforeEachSwap = (_, fullPath) =>
+            {
+                if (fullPath.EndsWith("Loops.md", StringComparison.Ordinal))
+                    WriteText(fullPath, "---\ntitle: Loops\n---\nFirst met in [[Unit 1, Day 2]], changed by hand.\n");
+            },
+            PutBackFailsAt = _ => true,
+        };
+
+        UnitWordRenameProblem problem = Assert.Throws<UnitWordRenameProblem>(
+            () => RenameThrough(course, list, DoorWith(list, partWay, Environment.ProcessId)));
+
+        Assert.True(problem.ChangedTheCourse, "the step was not left part way: " + problem.Message);
+        Assert.True(File.Exists(RecordFile), "the record was not kept after a step left part way");
+        // The line is noted under the contract's event (the trail writes no event name in the line itself).
+        Assert.Equal(WordForAUnitRenamedEvent(), ActivityTrail.KeyFor(ActivityTrail.Event.WordForAUnitRenamed));
+        var lines = new List<string>();
+        foreach (string line in File.ReadAllLines(TrailPath))
+        {
+            if (line.Contains("the word for a unit", StringComparison.Ordinal)) lines.Add(line);
+        }
+        string only = Assert.Single(lines);
+        string opening = "ICS3U · started renaming the word for a unit in ICS3U from Unit to Module and may have stopped part way (backup ";
+        Assert.Contains(opening, only, StringComparison.Ordinal);
+        Assert.EndsWith(") — " + problem.Message, only, StringComparison.Ordinal);
+        Assert.DoesNotContain("class pages had moved", only, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// 11. The part-way line itself, letter for letter as ruled (U4d-Q, round
+    /// 8; the mac's <c>testTheStoppedLineSaysItMayHaveStoppedPartWay</c>).
+    /// MUST FAIL with any count of class pages in it.
+    /// </summary>
+    [Fact]
+    public void TheStoppedLineSaysItMayHaveStoppedPartWay()
+    {
+        string line = UnitWordRenamer.StoppedTrailLine("ICS3U", "Unit", "Module", "ICS3U 2026-12-12 10.30.zip", "The disk is full.");
+
+        Assert.Equal("started renaming the word for a unit in ICS3U from Unit to Module and may have stopped part way"
+                     + " (backup ICS3U 2026-12-12 10.30.zip) — The disk is full.", line);
+    }
 }

@@ -193,8 +193,15 @@ public static class UnitWordRenamer
             // The record is kept: it is how a rename left part way is finished.
             var problem = new UnitWordRenameProblem(partWay.Message, 0, 0, true);
             ActivityTrail.Note(ActivityTrail.Event.WordForAUnitRenamed,
-                ActivityTrail.Place(course.Code, 0) + StoppedTrailLine(plan, problem) + $"; backup {Path.GetFileName(backup)}");
+                ActivityTrail.Place(course.Code, 0) + StoppedTrailLine(course.Code, plan.From, plan.To, Path.GetFileName(backup), problem.Message));
             throw problem;
+        }
+        catch (UndoStepStoppedByATestException)
+        {
+            // A test's stop is a process that died there, possibly after the
+            // swap: its record stays, as the mac's stepWasNotMade keeps it for
+            // stoppedByATest (Rename folder's record does the same).
+            throw;
         }
         catch (Exception error)
         {
@@ -366,12 +373,15 @@ public static class UnitWordRenamer
         (outcome.PagesNotWritten > 0 ? $", {outcome.PagesNotWritten} {(outcome.PagesNotWritten == 1 ? "page" : "pages")} not written" : "") +
         $"; backup {Path.GetFileName(outcome.BackupPath)}";
 
-    /// <summary>The trail line for a rename that stopped part way, or whose settings could not be written.</summary>
-    public static string StoppedTrailLine(UnitWordRenamePlan plan, UnitWordRenameProblem problem) =>
-        problem.ChangedTheCourse
-            ? $"renaming the word for a unit from “{plan.From}” to “{plan.To}” stopped part way: " +
-              $"{problem.PagesRenamed} of {plan.Renames.Count} class pages had moved — {problem.Message}"
-            : $"did not rename the word for a unit from “{plan.From}” to “{plan.To}” — {problem.Message}";
+    /// <summary>
+    /// The trail line for a rename whose step the door left part way
+    /// (<see cref="UnitWordRenameProblem.ChangedTheCourse"/>), the mac's
+    /// <c>stoppedLine</c>: no count of class pages, since the door cannot say
+    /// how far it got (ruled 2026-12-12, round 8, U4d-Q).
+    /// </summary>
+    public static string StoppedTrailLine(string courseCode, string oldWord, string newWord, string backupName, string sentence) =>
+        "started renaming the word for a unit in " + courseCode + " from " + oldWord
+        + " to " + newWord + " and may have stopped part way (backup " + backupName + ") — " + sentence;
 
     // ---- Walking the class folders --------------------------------------
 
