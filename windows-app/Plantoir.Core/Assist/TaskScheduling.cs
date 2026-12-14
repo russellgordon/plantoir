@@ -1173,6 +1173,88 @@ public static class TaskScheduling
     /// <summary>Whether a task by this exact name is registered.</summary>
     public static bool Exists(string taskName) => Run(["/Query", "/TN", taskName]).ExitCode == 0;
 
+    // ---- For Undo (#899 Win-25): one task, read and written as it stands -------------
+
+    /// <summary>
+    /// The task's definition as Task Scheduler gives it now (<c>/Query /TN /XML</c>),
+    /// or its words when it would not. Never the remembered list.
+    /// </summary>
+    internal static (bool Given, string Text) DefinitionOf(string taskName)
+    {
+        var (exitCode, output) = Run(["/Query", "/TN", taskName, "/XML"]);
+        return (exitCode == 0, output);
+    }
+
+    /// <summary>
+    /// Whether a task by this exact name is in Task Scheduler's list as it is
+    /// now (asked afresh, never the two-second list), or null when the list
+    /// could not be read.
+    /// </summary>
+    internal static bool? IsListedNow(string taskName)
+    {
+        var (exitCode, output) = Run(["/Query", "/FO", "CSV", "/NH"]);
+        if (exitCode != 0) return null;
+        foreach (string line in output.Split('\n'))
+        {
+            var fields = CsvFields(line.Trim());
+            if (fields.Count < 1) continue;
+            if (string.Equals(fields[0].TrimStart('\\'), taskName, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Registers a task from these exact bytes, as <see cref="Schedule"/> does
+    /// (a temporary XML file, <c>/Create /F /TN /XML</c>, the file deleted).
+    /// Null on success, or Task Scheduler's own words.
+    /// </summary>
+    internal static string? RegisterExactly(string taskName, byte[] definitionFile)
+    {
+        string xmlPath = Path.Combine(Path.GetTempPath(), $"plantoir-task-{Guid.NewGuid():N}.xml");
+        var (exitCode, output) = (1, "");
+        try
+        {
+            File.WriteAllBytes(xmlPath, definitionFile);
+            (exitCode, output) = Run(["/Create", "/F", "/TN", taskName, "/XML", xmlPath]);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { output = error.Message; }
+        finally { try { File.Delete(xmlPath); } catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { } }
+        ForgetTheList();
+        return exitCode == 0 ? null : output.Trim();
+    }
+
+    /// <summary>
+    /// <see cref="Cancel"/>'s removal, by name: the task first (null on
+    /// success, or Task Scheduler's own words, nothing else touched), then its
+    /// wrapper and its job, under the same guard. Writes no trail line.
+    /// </summary>
+    internal static string? RemoveByName(string taskName) => CancelByName(taskName);
+
+    /// <summary>
+    /// Writes a job file's exact bytes for <see cref="RegisterExactly"/>,
+    /// keeping any job already there aside (the <c>.kept</c> copy <see cref="Schedule"/> keeps).
+    /// </summary>
+    internal static void WriteJobExactly(string taskName, byte[] job)
+    {
+        string jobPath = JobPath(taskName);
+        Directory.CreateDirectory(ScheduledScriptsDirectory());
+        if (File.Exists(jobPath)) File.Copy(jobPath, jobPath + ".kept", overwrite: true);
+        File.WriteAllBytes(jobPath, job);
+    }
+
+    /// <summary>After a refused registration: the job written for it goes, and any job kept aside comes back.</summary>
+    internal static void TakeTheJobBack(string taskName)
+    {
+        string jobPath = JobPath(taskName);
+        PutBack(jobPath, jobPath + ".kept");
+    }
+
+    /// <summary>After an accepted registration: the job kept aside is no longer needed.</summary>
+    internal static void ForgetTheKeptJob(string taskName)
+    {
+        try { File.Delete(JobPath(taskName) + ".kept"); } catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { }
+    }
+
     /// <summary>
     /// Stands in for <c>schtasks.exe</c>, so a test can drive scheduling
     /// without a real scheduled task.
