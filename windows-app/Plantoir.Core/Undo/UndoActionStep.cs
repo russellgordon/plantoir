@@ -164,6 +164,9 @@ internal sealed class UndoActionStep
     /// <summary>Each file the step moves (<see cref="MoveAFile"/>), in the order planned, with its bytes' hash as they stood when planned.</summary>
     private readonly List<(string FromFull, string ToFull, string Sha)> _fileMoves = [];
 
+    /// <summary>Each value outside every working folder the step sets (<see cref="SetExternal"/>), in the order planned (#899 Win-26).</summary>
+    private readonly List<(string Target, UndoJson? Before, UndoJson? After)> _externals = [];
+
     // ---- Initializer ---------------------------------------------------------------
 
     /// <param name="workingFolder">The folder holding <c>courses\</c>, or null when the course is not inside one.</param>
@@ -203,7 +206,7 @@ internal sealed class UndoActionStep
     {
         get
         {
-            if (_trees.Count > 0 || _folderMoves.Count > 0 || _fileMoves.Count > 0) return true;
+            if (_trees.Count > 0 || _folderMoves.Count > 0 || _fileMoves.Count > 0 || _externals.Count > 0) return true;
             foreach (string path in _order)
             {
                 if (!Same(_before[path], _after[path])) return true;
@@ -420,6 +423,34 @@ internal sealed class UndoActionStep
     /// the new spelling. A file that is a link, or cannot be read now,
     /// refuses the action, <c>cannotTellNow</c>, before anything changes.
     /// </summary>
+    /// <summary>
+    /// Plans one <c>external</c> op (#899 Win-26; the mac's
+    /// <c>JournaledStep.setExternal</c>): <paramref name="target"/> from
+    /// <paramref name="before"/>, the value read now, to
+    /// <paramref name="after"/> (null: not set). Made by the door in the
+    /// step's one swap, after its files and folders, all or none.
+    /// </summary>
+    internal void SetExternal(string target, UndoJson? before, UndoJson? after) => _externals.Add((target, before, after));
+
+    /// <summary>Takes a planned external op out of the step (the mac's <c>forgetExternal</c>): one the place refused at the make, so the rest can be made without it.</summary>
+    internal void ForgetExternal(string target)
+    {
+        for (int index = _externals.Count - 1; index >= 0; index--)
+        {
+            if (string.Equals(_externals[index].Target, target, StringComparison.Ordinal)) _externals.RemoveAt(index);
+        }
+    }
+
+    /// <summary>Whether <paramref name="target"/> is one of the step's planned external ops.</summary>
+    internal bool PlansExternal(string target)
+    {
+        foreach ((string planned, _, _) in _externals)
+        {
+            if (string.Equals(planned, target, StringComparison.Ordinal)) return true;
+        }
+        return false;
+    }
+
     internal void MoveAFile(string fromFull, string toFull)
     {
         string from = Path.GetFullPath(fromFull);
@@ -681,7 +712,7 @@ internal sealed class UndoActionStep
                 ["path"] = RelativeOf(full)!, ["section"] = section,
             });
         }
-        if (_members.Count > 0 || _trees.Count > 0 || _folderMoves.Count > 0 || _fileMoves.Count > 0)
+        if (_members.Count > 0 || _trees.Count > 0 || _folderMoves.Count > 0 || _fileMoves.Count > 0 || _externals.Count > 0)
         {
             MakeAsOps(changes, recomputes);
             return;
@@ -765,6 +796,9 @@ internal sealed class UndoActionStep
             blobFiles.AddRange(treeBlobFiles);
             if (takenInFrom is not null) takenIn[(string)treeOp["path"]!] = takenInFrom;
         }
+        // Each external op after the trees, as the mac's makeAsOps orders
+        // them, never counted in pageCount (#899 Win-26).
+        foreach ((string target, UndoJson? before, UndoJson? after) in _externals) ops.Add(ExternalOp(target, before, after));
         foreach (JsonObject recompute in recomputes) ops.Add(recompute);
         var draft = new UndoOpsDraft
         {
@@ -952,8 +986,11 @@ internal sealed class UndoActionStep
                 : new UndoSwapChange.TakeInTree(takenInFrom, listing.Sha);
             targets.Add(new UndoSwapTarget(full, full, null, null) { Change = change });
         }
+        foreach ((string target, UndoJson? before, UndoJson? after) in _externals)
+            targets.Add(new UndoSwapTarget("", target, null, null) { Change = new UndoSwapChange.SetExternal(target, before, after) });
         HashSet<string> keptBefore = KeptOriginalsNow();
-        switch (UndoSwap.Swap(targets, UndoSwap.PlainLabel(), null, _plainSeams))
+        IUndoExternalPlaces? places = _externals.Count > 0 ? new UndoAppExternalPlaces() : null;
+        switch (UndoSwap.Swap(targets, UndoSwap.PlainLabel(), null, _plainSeams, places))
         {
             case UndoSwapResult.Refused { LeftPartWay: true } partWay:
                 throw LeftPartWay(partWay.Refusal, keptBefore);
@@ -1002,13 +1039,27 @@ internal sealed class UndoActionStep
         }
     }
 
+    /// <summary>An <c>external</c> op as the list records it: its target, and its before and after when set.</summary>
+    private static JsonObject ExternalOp(string target, UndoJson? before, UndoJson? after)
+    {
+        var op = new JsonObject { ["kind"] = UndoOp.External, ["target"] = target };
+        if (before is not null) op["before"] = JsonNode.Parse(before.Spelled()!);
+        if (after is not null) op["after"] = JsonNode.Parse(after.Spelled()!);
+        return op;
+    }
+
+    /// <summary>Whether a refusal names an external op's target rather than a place in the working folder.</summary>
+    internal static bool NamesAnExternal(UndoRefusal refusal) =>
+        refusal.Path is { } named && named.IndexOf(':') > 1 && !Path.IsPathRooted(named);
+
     /// <summary>The refusal as a teacher reads it after "Nothing was changed: ".</summary>
     private string Reason(UndoRefusal refusal)
     {
         string file = refusal.Path is { } path ? "“" + Path.GetFileName(path.Replace('/', Path.DirectorySeparatorChar)) + "”" : "a page";
         // A page marked read-only refuses its rename: said as a permission,
         // which is what it is, never as a full disk.
-        string? refusedPage = refusal.Path is not { } named ? null
+        // An external op's target names no page (#899 Win-26): never looked for on the disk.
+        string? refusedPage = refusal.Path is not { } named || NamesAnExternal(refusal) ? null
             : Path.IsPathRooted(named) ? named
             : _root is not null ? UndoDoor.FullPath(_root, named) : null;
         if (refusal.Kind == UndoRefusalKind.CouldNotWrite && refusedPage is not null
