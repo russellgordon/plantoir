@@ -79,7 +79,7 @@ public sealed class UndoCourseFolderMoveListingTests : IDisposable
     /// <summary>The only step's ops, as recorded.</summary>
     private JsonArray RecordedOps()
     {
-        JsonObject begin = Assert.Single(UndoActionStepsOnWindowsTests.AppliedBegins(ListFolder));
+        JsonObject begin = Assert.Single(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
         return begin["step"]!["ops"]!.AsArray();
     }
 
