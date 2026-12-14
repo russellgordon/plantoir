@@ -91,3 +91,7 @@ Must-fail rows 5 to 9 added to `vm-tools/guest/899-wu4d-6s-mustfail.json` (writt
 ### Runs (VM A)
 
 - a93a3b375, `899-wu4d-6s-classes.ps1 All` (the twelve classes): 565 passed, 0 failed.
+
+### Fix round 2 (re-review M1-r)
+
+`DefinitionCanBeTrusted` no longer trusts all-ASCII text without the program file: a name all outside the code page comes back as an ASCII path (Lukasz) or as `?`, so the `<Command>` file must be there whatever the letters. The place tests now make a real runner file in their fixture (no existing test relied on a missing runner reading as a value outside this class). Tests first 39ae1635d: 1 failed of 20 in VM A (`AnAsciiProgramThatIsNotThereIsCannotTell`). Fix 395d94bf7: twelve classes 567 passed, 0 failed. Must-fail row 10 added (an all-ASCII definition trusted without its program).
