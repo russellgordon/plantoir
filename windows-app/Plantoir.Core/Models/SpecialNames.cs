@@ -256,13 +256,13 @@ public static class SpecialNames
     /// the mac's pm-5; Russell's words, 2026-12-12 round 1). Pinned by key
     /// (<c>CourseRenameUnderWayTests</c>).
     /// </summary>
-    public const string RenameCourseUnderWay = "";
+    public const string RenameCourseUnderWay = "{course} is being renamed right now. Try again once the rename has finished.";
 
     /// <summary><c>undo.wording.renameCourseUnderWayMenuReason</c>: the reason under every item a Rename Course greys.</summary>
-    public const string RenameCourseUnderWayMenuReason = "";
+    public const string RenameCourseUnderWayMenuReason = "Available once the course rename has finished";
 
     /// <summary><c>undo.wording.renameCourseUnderWaySidebarRow</c>: the spoken name and tooltip of the course row's ring while Rename Course is under way.</summary>
-    public const string RenameCourseUnderWaySidebarRow = "";
+    public const string RenameCourseUnderWaySidebarRow = "Renaming the course";
 
     /// <summary>
     /// <c>undo.wording.renameFolderUnderWaySpinner</c>: the accessible name of

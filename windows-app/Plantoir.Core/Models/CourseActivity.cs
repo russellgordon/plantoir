@@ -181,7 +181,7 @@ public static class CourseActivity
     /// </summary>
     public static string? StartOfYearGroupWaits(string folderPath, string courseCode)
     {
-        if (CourseIsRenamingAFolder(folderPath, courseCode)) return SpecialNames.RenameFolderUnderWayMenuReason;
+        if (RenameMenuReason(folderPath, courseCode) is { } renaming) return renaming;
         if (IsPublishing(folderPath, courseCode)) return AvailableOnceDeployCompleted;
         return null;
     }
@@ -195,7 +195,7 @@ public static class CourseActivity
     /// the source course.
     /// </summary>
     public static string? CopyAPageWaits(string folderPath, string courseCode) =>
-        CourseIsRenamingAFolder(folderPath, courseCode) ? SpecialNames.RenameFolderUnderWayMenuReason : null;
+        RenameMenuReason(folderPath, courseCode);
 
     /// <summary>
     /// The short line naming what stands in the way of structural work on
@@ -205,7 +205,7 @@ public static class CourseActivity
     {
         // A Rename folder of the course is said FIRST, as the mac's
         // structuralHoldReason does (#899 W8b-19b1).
-        if (CourseIsRenamingAFolder(folderPath, courseCode)) return SpecialNames.RenameFolderUnderWayMenuReason;
+        if (RenameMenuReason(folderPath, courseCode) is { } renaming) return renaming;
         bool previewing = IsPreviewing(folderPath, courseCode);
         bool publishing = IsPublishing(folderPath, courseCode);
         if (previewing && publishing) return "Available once preview and deploy complete";
@@ -321,20 +321,96 @@ public static class CourseActivity
         public string FolderPath { get; }
         public string CourseCode { get; }
         internal bool IsSwapping { get; set; }
+        /// <summary>Half of a Rename Course's claim (#899 Win-27), not a Rename folder's: chooses the words only.</summary>
+        internal bool IsCourseRename { get; init; }
 
         public void Dispose() => EndFolderRename(this);
     }
 
     /// <summary>
-    /// A Rename Course's claim on its course (#899 Win-27, the mac's pm-5).
+    /// A Rename Course's claim on its course (#899 Win-27, the mac's pm-5):
+    /// TWO Rename folder claims, one under the old code and one under the
+    /// new, taken and given back together, both marked swapping from the
+    /// start. Reusing the Rename folder's store makes every act that greys
+    /// or refuses during a Rename folder do so during a Rename Course, and a
+    /// quit wait for it (<see cref="WhenEveryFolderRenameSwapEnds"/>); only
+    /// the words are chosen by kind. Disposing gives the course back; twice
+    /// is harmless.
     /// </summary>
     public sealed class CourseRenameClaim : IDisposable
     {
-        public void Dispose() { }
+        internal CourseRenameClaim(FolderRenameClaim underTheOldCode, FolderRenameClaim underTheNewCode)
+        {
+            UnderTheOldCode = underTheOldCode;
+            UnderTheNewCode = underTheNewCode;
+        }
+
+        internal FolderRenameClaim UnderTheOldCode { get; }
+        internal FolderRenameClaim UnderTheNewCode { get; }
+
+        public void Dispose() => EndCourseRename(this);
     }
 
-    /// <summary>Records that a Rename Course has begun (tests-first stub).</summary>
-    public static CourseRenameClaim? BeginCourseRename(string folderPath, string oldCode, string newCode) => new CourseRenameClaim();
+    /// <summary>
+    /// Records that a Rename Course has begun, claiming the course under its
+    /// old code and its new one in one turn of the gate, and returns the
+    /// claim; null, taking nothing, when either code is already claimed by a
+    /// rename or a whole-course restore holds either, or once the close has
+    /// gone ahead. The mac's <c>beginCourseRename</c> (pm-5).
+    /// </summary>
+    public static CourseRenameClaim? BeginCourseRename(string folderPath, string oldCode, string newCode)
+    {
+        CourseRenameClaim claim;
+        lock (_gate)
+        {
+            if (QuitGoingAhead.Shared.HasGoneAhead) return null;
+            if (CourseIsRenamingAFolderLocked(folderPath, oldCode) || CourseIsRenamingAFolderLocked(folderPath, newCode)) return null;
+            if (CourseIsBeingRestoredLocked(folderPath, oldCode) || CourseIsBeingRestoredLocked(folderPath, newCode)) return null;
+            var underTheOldCode = new FolderRenameClaim(folderPath, oldCode) { IsCourseRename = true, IsSwapping = true };
+            var underTheNewCode = new FolderRenameClaim(folderPath, newCode) { IsCourseRename = true, IsSwapping = true };
+            _folderRenames.Add(underTheOldCode);
+            _folderRenames.Add(underTheNewCode);
+            claim = new CourseRenameClaim(underTheOldCode, underTheNewCode);
+        }
+        FolderRenameChanged?.Invoke();
+        return claim;
+    }
+
+    /// <summary>Gives a Rename Course's claim back under both codes, however the rename ended. Safe to call twice.</summary>
+    public static void EndCourseRename(CourseRenameClaim claim)
+    {
+        bool ended;
+        List<TaskCompletionSource> swapsEnded;
+        lock (_gate)
+        {
+            bool endedOld = _folderRenames.Remove(claim.UnderTheOldCode);
+            bool endedNew = _folderRenames.Remove(claim.UnderTheNewCode);
+            ended = endedOld || endedNew;
+            swapsEnded = TakeSwapWaitersIfNoneSwapsLocked();
+        }
+        CompleteSwapWaiters(swapsEnded);
+        if (ended) FolderRenameChanged?.Invoke();
+    }
+
+    /// <summary>True while the course, under this code, is held by a Rename Course (not a Rename folder).</summary>
+    public static bool CourseIsBeingRenamed(string folderPath, string courseCode)
+    {
+        lock (_gate)
+            return _folderRenames.Any(r => r.IsCourseRename && r.CourseCode == courseCode && WorkingFolder.IsTheSame(r.FolderPath, folderPath));
+    }
+
+    /// <summary>
+    /// The reason under an item a rename of the course greys, or null when
+    /// none holds it: <c>renameCourseUnderWayMenuReason</c> while Rename
+    /// Course holds it, else <c>renameFolderUnderWayMenuReason</c>.
+    /// </summary>
+    public static string? RenameMenuReason(string folderPath, string courseCode)
+    {
+        if (!CourseIsRenamingAFolder(folderPath, courseCode)) return null;
+        return CourseIsBeingRenamed(folderPath, courseCode)
+            ? SpecialNames.RenameCourseUnderWayMenuReason
+            : SpecialNames.RenameFolderUnderWayMenuReason;
+    }
 
     private static readonly List<FolderRenameClaim> _folderRenames = new();
 
@@ -565,8 +641,14 @@ public static class CourseActivity
     /// when no rename holds it. Every act asks this one function, never
     /// <see cref="CourseIsRenamingAFolder"/> itself.
     /// </summary>
-    public static string? FolderRenameRefusal(string folderPath, string courseCode) =>
-        CourseIsRenamingAFolder(folderPath, courseCode) ? FolderRenameIsUnderWay(courseCode) : null;
+    public static string? FolderRenameRefusal(string folderPath, string courseCode)
+    {
+        if (!CourseIsRenamingAFolder(folderPath, courseCode)) return null;
+        // A Rename Course says the course's own sentence (#899 Win-27):
+        // undo.wording.renameCourseUnderWay, {course} the code asked under.
+        if (CourseIsBeingRenamed(folderPath, courseCode)) return SpecialNames.RenameCourseUnderWay.Replace("{course}", courseCode);
+        return FolderRenameIsUnderWay(courseCode);
+    }
 
     /// <summary>
     /// What a course's sidebar row says is under way, as its spinner's
@@ -583,7 +665,10 @@ public static class CourseActivity
     public static string? WorkUnderWay(string folderPath, string courseCode, bool zippingHere)
     {
         if (zippingHere || Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Copying)) return SavingACopySidebarRow;
-        return CourseIsRenamingAFolder(folderPath, courseCode) ? SpecialNames.RenameFolderUnderWaySidebarRow : null;
+        if (!CourseIsRenamingAFolder(folderPath, courseCode)) return null;
+        return CourseIsBeingRenamed(folderPath, courseCode)
+            ? SpecialNames.RenameCourseUnderWaySidebarRow
+            : SpecialNames.RenameFolderUnderWaySidebarRow;
     }
 
     /// <summary>

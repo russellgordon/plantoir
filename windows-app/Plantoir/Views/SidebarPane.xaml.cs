@@ -2932,10 +2932,20 @@ public sealed partial class SidebarPane : UserControl
             }
         }
 
+        // Off the UI thread (#899 Win-27, the mac's pm-5): the step is planned
+        // and made on a worker while the course is claimed under its old code
+        // and its new one, so the course's row shows its ring with the
+        // course's words (FolderRenameChanged refreshes it), everything that
+        // would reach the course is greyed or refused, a quit waits, and the
+        // rest of the window keeps working. The model is touched only before
+        // the wait and after it; the claim goes back once the course shows
+        // under its new code, or before a failure is shown.
+        CourseRenamer.UnderWay? run = null;
         try
         {
             string coursesDir = Path.Combine(folder, "courses");
-            var outcome = CourseRenamer.Rename(course, requestedCode, coursesDir, Workspace.Courses.Select(c => c.Code));
+            run = await CourseRenamer.RenameUnderWayAsync(course, requestedCode, coursesDir, Workspace.Courses.Select(c => c.Code).ToList());
+            var outcome = run.Outcome;
 
             if (FolderActions.ObsidianIsInstalled)
             {
@@ -2947,6 +2957,8 @@ public sealed partial class SidebarPane : UserControl
             _window.ApplyState();
             Workspace.Selection = new SidebarSelection.CourseItem(outcome.NewCode);
             Refresh();
+            // The course shows under its new code: the claim goes back.
+            run.Dispose();
 
             if (CourseRenamer.NoticeAfterRenaming(outcome) is { } notice)
             {
@@ -2961,7 +2973,14 @@ public sealed partial class SidebarPane : UserControl
         }
         catch (Exception ex)
         {
+            // Given back BEFORE the failure is shown (a refusal or a failed
+            // step has given it back already; twice is harmless).
+            run?.Dispose();
             await ShowError("Could not rename course", ex.Message);
+        }
+        finally
+        {
+            run?.Dispose();
         }
     }
 }

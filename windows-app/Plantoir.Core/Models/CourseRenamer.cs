@@ -87,22 +87,76 @@ public static class CourseRenamer
     /// <summary>A test's look at the plan as it begins, given the courses folder: null in the app.</summary>
     internal static Action<string>? WhilePlanning;
 
-    /// <summary>Rename Course off the UI thread (tests-first stub).</summary>
+    /// <summary>
+    /// Rename Course off the UI thread (#899 Win-27, the mac's pm-5). The
+    /// refusals decided before planning (a code that cannot be used, the same
+    /// code, something already at the new name) are made here, on the
+    /// caller's thread, and take no claim. Otherwise the course is claimed
+    /// under BOTH codes before the first wait
+    /// (<see cref="CourseActivity.BeginCourseRename"/>), and the step is
+    /// planned and made on a worker by <see cref="Rename(Course, string, string, IEnumerable{string})"/>,
+    /// unchanged. A failure gives the claim back before it reaches the
+    /// caller; a success hands the claim to the caller inside
+    /// <see cref="UnderWay"/>, which gives it back (disposes) once the course
+    /// shows under its new code. The course model is touched by the caller
+    /// only before this and after it.
+    /// </summary>
     public static Task<UnderWay> RenameUnderWayAsync(Course course, string requestedCode, string coursesDirectory, IEnumerable<string> existingCodes) =>
         RenameUnderWayAsync(course, requestedCode, coursesDirectory, existingCodes, undo: null);
 
-    internal static Task<UnderWay> RenameUnderWayAsync(Course course, string requestedCode, string coursesDirectory,
+    internal static async Task<UnderWay> RenameUnderWayAsync(Course course, string requestedCode, string coursesDirectory,
         IEnumerable<string> existingCodes, UndoForThisProcess? undo)
     {
+        // Read once, on the caller's thread: the worker never reads the live list.
+        var codes = new List<string>(existingCodes);
+        string newCode = RefuseBeforePlanning(course, requestedCode, coursesDirectory, codes);
+        if (string.IsNullOrEmpty(newCode) || newCode == course.Code)
+        {
+            return new UnderWay(new Outcome(course.Code, Array.Empty<int>(), Array.Empty<int>()), null);
+        }
+
+        string workingFolder = WorkingFolderOf(coursesDirectory);
+        CourseActivity.CourseRenameClaim claim = CourseActivity.BeginCourseRename(workingFolder, course.Code, newCode)
+            ?? throw new InvalidOperationException(CourseActivity.FolderRenameRefusal(workingFolder, course.Code)
+                                                   ?? CourseActivity.FolderRenameRefusal(workingFolder, newCode)
+                                                   ?? SpecialNames.RenameCourseUnderWay.Replace("{course}", course.Code));
         try
         {
-            return Task.FromResult(new UnderWay(Rename(course, requestedCode, coursesDirectory, existingCodes, undo), null));
+            Outcome outcome = await Task.Run(() => Rename(course, requestedCode, coursesDirectory, codes, undo));
+            return new UnderWay(outcome, claim);
         }
-        catch (Exception ex)
+        catch
         {
-            return Task.FromException<UnderWay>(ex);
+            claim.Dispose();
+            throw;
         }
     }
+
+    /// <summary>
+    /// The refusals decided before anything is planned, in today's order and
+    /// words: the code's own problem, then something already at the new name.
+    /// Returns the normalised new code (empty or the same code: nothing to do).
+    /// </summary>
+    private static string RefuseBeforePlanning(Course course, string requestedCode, string coursesDirectory, IEnumerable<string> existingCodes)
+    {
+        string newCode = CourseCodeValidator.Normalize(requestedCode);
+        if (CourseCodeValidator.Problem(requestedCode, existingCodes, course.Code) is { } problem)
+        {
+            throw new InvalidOperationException(problem);
+        }
+
+        if (string.IsNullOrEmpty(newCode) || newCode == course.Code) return newCode;
+
+        string destinationDir = Path.Combine(coursesDirectory, newCode);
+        if (Directory.Exists(destinationDir) || File.Exists(destinationDir))
+        {
+            throw new InvalidOperationException($"There is already something called {newCode} in this working folder.");
+        }
+        return newCode;
+    }
+
+    private static string WorkingFolderOf(string coursesDirectory) =>
+        Path.GetDirectoryName(coursesDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) ?? coursesDirectory;
 
     public static Outcome Rename(
         Course course,
@@ -121,30 +175,20 @@ public static class CourseRenamer
         UndoForThisProcess? undo,
         UndoDoor? door = null)
     {
-        string newCode = CourseCodeValidator.Normalize(requestedCode);
-        if (CourseCodeValidator.Problem(requestedCode, existingCodes, course.Code) is { } problem)
-        {
-            throw new InvalidOperationException(problem);
-        }
-
+        string newCode = RefuseBeforePlanning(course, requestedCode, coursesDirectory, existingCodes);
         if (string.IsNullOrEmpty(newCode) || newCode == course.Code)
         {
             return new Outcome(course.Code, Array.Empty<int>(), Array.Empty<int>());
         }
 
         string destinationDir = Path.Combine(coursesDirectory, newCode);
-        if (Directory.Exists(destinationDir) || File.Exists(destinationDir))
-        {
-            throw new InvalidOperationException($"There is already something called {newCode} in this working folder.");
-        }
 
         WhilePlanning?.Invoke(coursesDirectory);
 
         // Asked of the SCHEDULER, and of this working folder's deploys only
         // (#239, #309): a section removed earlier can have left one behind that
         // the settings no longer list, and another folder's ICS3U is not ours.
-        string workingFolder = Path.GetDirectoryName(coursesDirectory.TrimEnd(
-            Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) ?? coursesDirectory;
+        string workingFolder = WorkingFolderOf(coursesDirectory);
         var scheduled = TaskScheduling.InFolder(workingFolder)
             .Where(task => TaskScheduling.SameCode(task.CourseCode, course.Code))
             .ToList();
