@@ -2,13 +2,14 @@
  {
   "row": 1,
   "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
-  "find": "        if let archiveURL, FileManager.default.fileExists(atPath: destination.path) {",
-  "replace": "        if let archiveURL, !FileManager.default.fileExists(atPath: destination.path) {",
+  "find": "        } else if let archiveURL {",
+  "replace": "        } else if let archiveURL, archiveURL.path.isEmpty {",
   "classes": [
    "UndoRestoreFromBackupStepTests"
   ],
   "mustFail": "testRestoreIsOneStep",
-  "why": "no step for a restore in place (two steps or none)"
+  "why": "no step for a restore in place (two steps or none)",
+  "note": "Rewritten 2026-12-13 (u7-6b-1 rider) against 5f85d4914: u7-5c moved the in-place test into an else-if branch; the mutation makes the in-place branch never run, so a restore in place makes no step."
  },
  {
   "row": 2,
