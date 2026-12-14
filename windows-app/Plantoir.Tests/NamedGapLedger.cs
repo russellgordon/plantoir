@@ -799,8 +799,15 @@ internal static class NamedGapLedger
         // not the list, not the add-ons" are met by the Windows pass, so
         // none is held. U4d-6: Rename Course, converted on Windows by
         // Win-26 (#899), so renameCourse is not held; renameCourseWithASchedule
-        // stays held: its external value is the mac's {plist, script}, which
-        // is only replayed on the mac (6y), never Windows' {xml, job}.
+        // stays held for TWO things owed, and is dropped only when both are
+        // met: (1) its external value is the mac's {plist, script}, which is
+        // only replayed on the mac (6y), never Windows' {xml, job}; (2) the
+        // stand-apart rule at Undo and Redo is not built on Windows: a
+        // scheduledDeploy op found changed since, whose moment has gone by,
+        // or that Task Scheduler refuses, must be left apart (leftApart) and
+        // named, as W7 owes for a deploy set for later (Reason899W7U3b);
+        // today Windows refuses such an Undo whole. Teaching the replay to
+        // skip the external by name meets (1) only.
         Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4d,
              "renameCourseWithASchedule"),
         // U4d-10a: one press of a Site Health repair, one course step of the
