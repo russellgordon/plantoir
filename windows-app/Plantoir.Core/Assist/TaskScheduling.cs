@@ -1214,19 +1214,17 @@ public static class TaskScheduling
     /// <summary>
     /// Whether a definition read through schtasks' pipe can be held as the
     /// task's value (#899 Win-25): schtasks writes a letter outside its code
-    /// page as a near letter (measured: an L for a barred L), so text with any
-    /// letter outside ASCII is trusted only when its program names a file that
-    /// is there, and text holding a replacement character never is.
+    /// page as a near letter (measured: an L for a barred L), which can leave
+    /// a path all in ASCII letters, so text is trusted only when its program
+    /// names a file that is there, and text holding a replacement character
+    /// never is.
     /// </summary>
     internal static bool DefinitionCanBeTrusted(string definition)
     {
-        bool onlyAscii = true;
         foreach (char letter in definition)
         {
             if (letter == '\uFFFD') return false;
-            if (letter > 127) onlyAscii = false;
         }
-        if (onlyAscii) return true;
         Match command = Regex.Match(definition, "<Command>([^<]*)</Command>");
         if (!command.Success) return false;
         string program = System.Net.WebUtility.HtmlDecode(command.Groups[1].Value).Trim().Trim('"');
