@@ -924,11 +924,6 @@ internal static class NamedGapLedger
              "a zip in the held place goes when its step leaves the list",
              "a zip in the held place stays while its step is on the list",
              "a removeTree without heldBy is unchanged: undo makes the folder from the list"),
-        // #899 U4d-6x: the move is read here; its two places are listed item by item, not by the course-folder rule.
-        Owed(UndoCheckCasesListedEveryItem, 899, V200, Reason899U4d,
-             "move of a course's own folder (Rename Course): its built site at the top, made since, is not a change",
-             "move of a course's own folder (Rename Course): its built site and a links checklist at the top, made since, are not a change",
-             "move of a course's own folder (Rename Course), after an Undo: its built site back at the old name is not a change"),
 
         // ---- activityTrail.mustRecord. #514's two events ("preview started
         // at the page last viewed", "preview start page chosen in Settings")
