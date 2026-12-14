@@ -540,13 +540,21 @@ public static class CoursePageCopy
 
     /// <summary>
     /// Writes the plan: the destination's settings re-read for its sections,
-    /// the backup once per session, the pictures, then each page — composed
-    /// hidden, guarded, created exclusively, the index updated, read back, and
-    /// DELETED (the delete checked) if it is not certainly hidden. Writes ONE
-    /// trail line at the end in every outcome but a refusal.
+    /// the backup once per session, then each page composed hidden and judged
+    /// on its exact bytes (hidden for every section, read the same way by the
+    /// builder) before anything is written; a page that fails is never
+    /// written. The pages that pass and their pictures land as ONE Undo step
+    /// (<c>copyAPage</c>, #899 Win-15), all or none. Writes ONE trail line at
+    /// the end in every outcome but a refusal.
     /// </summary>
     /// <param name="isDeploying">Asked immediately before the first write; a deploy of the destination refuses.</param>
-    public static Outcome Copy(Plan plan, Request request, Session session, Func<bool>? isDeploying = null)
+    public static Outcome Copy(Plan plan, Request request, Session session, Func<bool>? isDeploying = null) =>
+        Copy(plan, request, session, isDeploying, undo: null, door: null);
+
+    /// <param name="undo">The list the step is made on: this process's by default, a test's own in a test.</param>
+    /// <param name="door">A test's door over <paramref name="undo"/>; the list's own by default.</param>
+    internal static Outcome Copy(Plan plan, Request request, Session session, Func<bool>? isDeploying,
+                                 Plantoir.Core.Undo.UndoForThisProcess? undo, Plantoir.Core.Undo.UndoDoor? door)
     {
         var outcome = new Outcome();
         var destination = request.Destination;
@@ -572,44 +580,12 @@ public static class CoursePageCopy
         outcome.LinksLeadingNowhere.AddRange(plan.LinksLeadingNowhere);
         var pageIndex = PageIndex(destination.DirectoryPath);
         string mediaFolder = Path.Combine(destination.DirectoryPath, MediaFolder);
-        var mediaIndex = SafeFiles(mediaFolder, "*").Select(f => Fold(Path.GetFileName(f))).ToHashSet(StringComparer.Ordinal);
-        var failedMedia = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var file in plan.Media)
-        {
-            if (file.Kind == MediaKind.Reused) { outcome.MediaReused.Add(file.DestinationName); continue; }
-            string target = Path.Combine(mediaFolder, file.DestinationName);
-            if (mediaIndex.Contains(Fold(file.DestinationName)))
-            {
-                // A twin spelled another way, or one that appeared since the
-                // plan: never a second file, never an overwrite.
-                outcome.MediaLeftAlone.Add(file.DestinationName);
-                outcome.Skipped.Add(new Skip(file.DestinationName, "aPictureCouldNotBeCopied"));
-                failedMedia.Add(file.SourcePath);
-                continue;
-            }
-            try
-            {
-                Directory.CreateDirectory(mediaFolder);
-                CreateExclusively(file.SourcePath, target);
-                ReferenceLock.Clear(target);
-                mediaIndex.Add(Fold(file.DestinationName));                       // after EACH write (ruling 5)
-                if (file.Kind == MediaKind.Renamed) outcome.MediaRenamed[file.SourceName] = file.DestinationName;
-                outcome.MediaCreated.Add(file.DestinationName);
-            }
-            catch (IOException e) when (e.HResult is ErrorFileExists or ErrorAlreadyExists)
-            {
-                outcome.MediaLeftAlone.Add(file.DestinationName);
-                outcome.Skipped.Add(new Skip(file.DestinationName, "aPictureCouldNotBeCopied"));
-                failedMedia.Add(file.SourcePath);
-            }
-            catch
-            {
-                outcome.Skipped.Add(new Skip(file.DestinationName, "aPictureCouldNotBeCopied"));
-                failedMedia.Add(file.SourcePath);
-            }
-        }
-
+        // Each page judged on the EXACT bytes the step would write, before
+        // anything is written (#899 Win-15; the mac's U4d-1): hidden for
+        // every section AND read the same way by the builder. A page that
+        // fails is never written: no write, read back and delete any more.
+        var pagesToWrite = new List<(PlannedPage Page, string Target, byte[] Bytes, bool Unreadable)>();
         foreach (var page in plan.Pages)
         {
             string fileName = page.DestinationRelative.Split('/')[^1];
@@ -639,65 +615,124 @@ public static class CoursePageCopy
                 outcome.Skipped.Add(new Skip(page.Name, "theCopyCouldNotBeMadeHidden"));
                 continue;
             }
-            if (!CopyPageFrontmatter.IsCertainlyHidden(composed, sections))
+            byte[] bytes = new UTF8Encoding(false).GetBytes(composed);
+            string judged = new UTF8Encoding(false).GetString(bytes);
+            if (!CopyPageFrontmatter.IsCertainlyHidden(judged, sections))
             {
                 outcome.Skipped.Add(new Skip(page.Name,
-                    CopyPageFrontmatter.BuilderAgrees(composed) ? "theCopyCouldNotBeMadeHidden" : "thePageIsWrittenInAWayPlantoirCannotBeSureOf"));
+                    CopyPageFrontmatter.BuilderAgrees(judged) ? "theCopyCouldNotBeMadeHidden" : "thePageIsWrittenInAWayPlantoirCannotBeSureOf"));
                 continue;
             }
-            BeforeWritingAPage?.Invoke(target);
-            try
+            if (!CopyPageFrontmatter.BuilderAgrees(judged))
             {
-                using (var stream = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
-                {
-                    writer.Write(composed);
-                    writer.Flush();
-                    WhileWritingAPage?.Invoke(target);
-                }
-            }
-            catch (IOException e) when (e.HResult is ErrorFileExists or ErrorAlreadyExists)
-            {
-                // Appeared between the plan and the write: the ordinary skip, in the index's words.
-                outcome.Skipped.Add(new Skip(page.Name, "aPageOfThatNameIsAlreadyHere"));
+                outcome.Skipped.Add(new Skip(page.Name, "thePageIsWrittenInAWayPlantoirCannotBeSureOf"));
                 continue;
             }
+            pageIndex.Add(PageKey(fileName));                                    // after EACH page planned (ruling 5)
+            pagesToWrite.Add((page, target, bytes, unreadableBlock));
+        }
+
+        // A copy that plans no page makes no step, and brings no picture.
+        if (pagesToWrite.Count == 0)
+        {
+            ActivityTrail.Note(ActivityTrail.Event.PagesCopiedFromAnotherCourse, TrailLine(request, outcome));
+            return outcome;
+        }
+
+        // The pictures, read now by their exact names, only because a page passed.
+        var mediaIndex = SafeFiles(mediaFolder, "*").Select(f => Fold(Path.GetFileName(f))).ToHashSet(StringComparer.Ordinal);
+        var picturesToWrite = new List<(PlannedMedia File, byte[] Bytes)>();
+        foreach (var file in plan.Media)
+        {
+            if (file.Kind == MediaKind.Reused) { outcome.MediaReused.Add(file.DestinationName); continue; }
+            if (mediaIndex.Contains(Fold(file.DestinationName)))
+            {
+                // A twin spelled another way, or one that appeared since the
+                // plan: never a second file, never an overwrite.
+                outcome.MediaLeftAlone.Add(file.DestinationName);
+                outcome.Skipped.Add(new Skip(file.DestinationName, "aPictureCouldNotBeCopied"));
+                continue;
+            }
+            byte[] pictureBytes;
+            try { pictureBytes = ReadShared(file.SourcePath); }
             catch
             {
-                // OUR file exists now, maybe empty, maybe cut off inside its
-                // settings — never a page left behind half-written (review M1,
-                // ruling 1). It never reached the read-back, so it goes here,
-                // and one that will not go is said as must-be-removed.
-                ReferenceLock.Clear(target);
-                try { File.Delete(target); } catch { }
-                if (File.Exists(target))
-                {
-                    outcome.MustBeRemoved.Add(target);
-                    outcome.Skipped.Add(new Skip(page.Name, "theCopyIsStillThereAndMustBeRemoved"));
-                }
-                else outcome.Skipped.Add(new Skip(page.Name, "thePageCouldNotBeWritten"));
+                outcome.Skipped.Add(new Skip(file.DestinationName, "aPictureCouldNotBeCopied"));
                 continue;
             }
-            pageIndex.Add(PageKey(fileName));                                    // after EACH write (ruling 5)
+            mediaIndex.Add(Fold(file.DestinationName));                           // after EACH picture planned (ruling 5)
+            picturesToWrite.Add((file, pictureBytes));
+        }
 
-            // Cleared BEFORE the read-back: a locked file could not be deleted,
-            // and deleting it is what the guard has to be able to do.
-            ReferenceLock.Clear(target);
-            string back;
-            try { back = File.ReadAllText(target); } catch { back = ""; }
-            if (!CopyPageFrontmatter.IsCertainlyHidden(back, sections))
+        // ONE step (#899 Win-15): each page a new file, then each picture a
+        // new file in Media, or ONE createTree of Media when there is none.
+        // The destination's files are written only by the door: fresh files
+        // carry no lock, so nothing is cleared after the write.
+        string courseDirectory = Path.GetFullPath(destination.DirectoryPath);
+        var step = new Plantoir.Core.Undo.UndoActionStep(new Plantoir.Core.Undo.UndoStepMaker("sheet", CopyAPageActionKey),
+            HowITeachSettingsRow.WorkingFolderOf(courseDirectory),
+            Path.GetFileName(Path.TrimEndingDirectorySeparator(courseDirectory)),
+            section: null, holds: "course", undo: undo, door: door);
+        bool somethingThereWhenPlanned = false;
+        try
+        {
+            foreach (var (_, target, bytes, _) in pagesToWrite)
             {
-                try { File.Delete(target); } catch { }
-                if (File.Exists(target))
-                {
-                    outcome.MustBeRemoved.Add(target);
-                    outcome.Skipped.Add(new Skip(page.Name, "theCopyIsStillThereAndMustBeRemoved"));
-                }
-                else outcome.Skipped.Add(new Skip(page.Name, "theCopyCouldNotBeMadeHidden"));
-                continue;
+                step.WriteBytes(target, bytes);
+                if (step.WasThereWhenPlanned(target)) somethingThereWhenPlanned = true;
             }
-            if (unreadableBlock) outcome.CopiedHiddenBecauseUnreadable++;
+            if (picturesToWrite.Count > 0)
+            {
+                if (Directory.Exists(mediaFolder))
+                {
+                    foreach (var (file, bytes) in picturesToWrite)
+                    {
+                        string target = Path.Combine(mediaFolder, file.DestinationName);
+                        step.WriteBytes(target, bytes);
+                        if (step.WasThereWhenPlanned(target)) somethingThereWhenPlanned = true;
+                    }
+                }
+                else
+                {
+                    var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+                    foreach (var (file, bytes) in picturesToWrite) files[file.DestinationName] = bytes;
+                    step.MakeTree(mediaFolder, [], files);
+                }
+            }
+            if (!somethingThereWhenPlanned)
+            {
+                foreach (var (_, target, _, _) in pagesToWrite) BeforeWritingAPage?.Invoke(target);
+                step.Make();
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            somethingThereWhenPlanned = true;
+        }
+        if (somethingThereWhenPlanned)
+        {
+            // Refused: nothing created. Each page is said by what is at its
+            // place now, each picture as not copied; no counts, no renames.
+            foreach (var (page, target, _, _) in pagesToWrite)
+            {
+                bool somethingHere = File.Exists(target) || Directory.Exists(target);
+                outcome.Skipped.Add(new Skip(page.Name, somethingHere ? "aPageOfThatNameIsAlreadyHere" : "thePageCouldNotBeWritten"));
+            }
+            foreach (var (file, _) in picturesToWrite)
+                outcome.Skipped.Add(new Skip(file.DestinationName, "aPictureCouldNotBeCopied"));
+            ActivityTrail.Note(ActivityTrail.Event.PagesCopiedFromAnotherCourse, TrailLine(request, outcome));
+            return outcome;
+        }
+
+        foreach (var (page, _, _, unreadable) in pagesToWrite)
+        {
+            if (unreadable) outcome.CopiedHiddenBecauseUnreadable++;
             outcome.PagesCreated.Add(page.DestinationRelative);
+        }
+        foreach (var (file, _) in picturesToWrite)
+        {
+            if (file.Kind == MediaKind.Renamed) outcome.MediaRenamed[file.SourceName] = file.DestinationName;
+            outcome.MediaCreated.Add(file.DestinationName);
         }
 
         ActivityTrail.Note(ActivityTrail.Event.PagesCopiedFromAnotherCourse, TrailLine(request, outcome));
@@ -712,18 +747,19 @@ public static class CoursePageCopy
         _ => string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:0.#} GB", bytes / 1073741824.0),
     };
 
-    /// <summary>A test's racing creator: called with a page's path after every check and before its write.</summary>
+    /// <summary>A test's racing creator: called with each planned page's path after every check and planning, just before the step is made.</summary>
     internal static Action<string>? BeforeWritingAPage { get; set; }
 
-    /// <summary>For tests: called with the page's path after its text is written and before it is closed — a test throws here to fail a write mid-way.</summary>
-    internal static Action<string>? WhileWritingAPage { get; set; }
+    /// <summary><c>undo-action-steps.json</c> → <c>copyAPage</c>'s action key.</summary>
+    internal const string CopyAPageActionKey = "copyAPage";
 
-    /// <summary>Copies a file to a name that must not exist yet, by stream: no attribute and no access entry travels.</summary>
-    private static void CreateExclusively(string from, string to)
+    /// <summary>A picture's bytes, read with every kind of sharing, so a locked or open source still reads: no attribute and no access entry travels.</summary>
+    private static byte[] ReadShared(string path)
     {
-        using var input = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        using var output = new FileStream(to, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        input.CopyTo(output, 1 << 20);
+        using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var bytes = new MemoryStream();
+        input.CopyTo(bytes, 1 << 20);
+        return bytes.ToArray();
     }
 
     /// <summary>

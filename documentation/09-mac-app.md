@@ -17074,10 +17074,15 @@ stayed invisible for five weeks: a teacher declined the ready-made pages for
 a code that had some, got empty folders rather than the subject's skeleton,
 and nothing written down said which of those two things the app had done.
 **An event list can only pin the events somebody thought of; what a line
-CARRIES is the half that has to be read.** From the WIZARD the line is
-written before the launcher starts, so a creation that fails part-way still
-says what was asked for. From **Add Example Course** it is written AFTER the
-run, and only when the run reported the code it installed under — the example
+CARRIES is the half that has to be read.** It is one line per course made,
+written AFTER the course has landed as its one Undo step (#899, U4c-7 on the
+mac, Win-6 on Windows: setup builds it in a hidden staged folder and the
+folder is taken in at `courses/<CODE>` by one rename), never before the
+launcher starts and never for a run that failed, was stopped or could not be
+put in place; what was asked for still reaches the trail on a failure through
+the launcher's own lines. (Until U4c-7 the wizard wrote it before the launcher
+started.) From **Add Example Course** it is written only when the run reported
+the code it installed under — the example
 arrives as EXC2O unless that code is taken, so a line written up front would
 name a course that may not exist, and a failed run writes nothing. Windows
 creates courses too, so the contract entry carries no `appliesOn`.

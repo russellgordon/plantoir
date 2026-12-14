@@ -243,7 +243,8 @@ internal static class UndoCheck
     /// <param name="overridingFrom">For a move that carries edits: the step's own staged and kept files inside its <c>from</c>, as absent (the mac's <c>overridingFrom</c>, U4b's M1; #899 W8-3).</param>
     internal static UndoOpState WholeStateOf(UndoOp op, string root, IUndoExternalPlaces places, Func<string, bool>? cannotRead = null,
                                              IReadOnlyDictionary<string, UndoCurrent>? overridingTo = null,
-                                             IReadOnlyDictionary<string, UndoCurrent>? overridingFrom = null)
+                                             IReadOnlyDictionary<string, UndoCurrent>? overridingFrom = null,
+                                             Func<string, byte[]?>? blob = null)
     {
         if (!op.Readable) return UndoOpState.NotReadable;
         switch (op.Kind)
@@ -274,12 +275,19 @@ internal static class UndoCheck
             case UndoOp.RemoveTree:
             {
                 bool present;
-                switch (UndoTreeReading.Read(UndoTreeReading.Under(root, op.Path!), UndoListingRules.ForPlace(op.Path!), cannotRead: cannotRead))
+                string placeFull = UndoTreeReading.Under(root, op.Path!);
+                UndoListingRule rule = UndoListingRules.ForPlace(op.Path!);
+                switch (UndoTreeReading.Read(placeFull, rule, cannotRead: cannotRead))
                 {
                     case UndoTreeReading.Absent: present = false; break;
                     case UndoTreeReading.CannotRead: return UndoOpState.CannotTell;
                     case UndoTreeReading.Tree tree:
-                        if (!string.Equals(tree.Listing.Sha, op.ListingSha, StringComparison.Ordinal)) return UndoOpState.Neither;
+                        // A take-out's question (#899 Win-13): with the list at
+                        // hand, a course's own folder as made after Obsidian's
+                        // first open is the folder made (UndoAsMade).
+                        if (!string.Equals(tree.Listing.Sha, op.ListingSha, StringComparison.Ordinal)
+                            && (blob is null || !UndoAsMade.IsAsMadeFromTheList(op.ListingSha!, blob, tree, placeFull, rule)))
+                            return UndoOpState.Neither;
                         present = true;
                         break;
                     default: return UndoOpState.Neither;
@@ -493,7 +501,7 @@ internal static class UndoCheck
                     overridingTo = both;
                     overridingFrom = both;
                 }
-                UndoOpState wholeState = WholeStateOf(op, whole.Root, whole.Places, whole.CannotRead, overridingTo, overridingFrom);
+                UndoOpState wholeState = WholeStateOf(op, whole.Root, whole.Places, whole.CannotRead, overridingTo, overridingFrom, blob);
                 UndoVerdict verdict = backward ? UndoVerdictOf(wholeState) : RedoVerdictOf(wholeState);
                 if (verdict is UndoVerdict.AlreadyBack or UndoVerdict.AlreadyRedone) continue;
                 // A moved item is named where a teacher finds it now: its to
@@ -703,7 +711,7 @@ internal static class UndoCheck
                 var target = new UndoSwapTarget(UndoTreeReading.Under(root, op.Path!), op.Path!, null, null);
                 return makes
                     ? target with { Change = new UndoSwapChange.MakeTree(listing, contents) }
-                    : target with { Change = new UndoSwapChange.TakeTree(op.ListingSha!) };
+                    : target with { Change = new UndoSwapChange.TakeTree(op.ListingSha!, listing, contents) };
             }
             case UndoOp.External:
                 return new UndoSwapTarget("", op.Target!, null, null)
@@ -736,8 +744,13 @@ internal abstract record UndoSwapChange
     /// <summary>A folder made with every file in it: built beside its place under a staged name, then renamed in, never over anything.</summary>
     internal sealed record MakeTree(UndoTreeListing Listing, IReadOnlyDictionary<string, byte[]> Contents) : UndoSwapChange;
 
-    /// <summary>A folder whose listing must still be this one, taken out: renamed aside FIRST, checked there, removed once every change has gone in.</summary>
-    internal sealed record TakeTree(string ListingSha) : UndoSwapChange;
+    /// <summary>
+    /// A folder whose listing must still be this one, taken out: renamed aside FIRST, checked there, removed once every
+    /// change has gone in. With the made side carried (<see cref="Made"/>, <see cref="MadeBytes"/>; the mac's
+    /// <c>.takeTree(made:)</c>), a folder as made counts (<see cref="UndoAsMade.IsStillToTakeOut"/>, #899 Win-13);
+    /// without it the check is exact.
+    /// </summary>
+    internal sealed record TakeTree(string ListingSha, UndoTreeListing? Made = null, IReadOnlyDictionary<string, byte[]>? MadeBytes = null) : UndoSwapChange;
 
     /// <summary>
     /// A folder already made on disk under a staged name (#899 W-U4c-1: a course setup.ps1 has just built) renamed

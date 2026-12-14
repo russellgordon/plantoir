@@ -148,11 +148,13 @@ public class NewCourseWizardUiTests
     /// Create, and a course exists on disk and in the sidebar.
     ///
     /// <para>Note WHICH file proves what. <c>course_config.json</c> is written
-    /// by the APP before the launcher is started
-    /// (<c>NewCourseCreator.CreateCourse</c>), so its presence proves only that
-    /// the app wrote a file. What proves <c>setup.ps1</c> ran to the end is the
-    /// content it makes and the app does not: the section folder with its
-    /// front page, and every shared folder the configuration named.</para>
+    /// by the APP into the hidden staged folder before the launcher is started
+    /// (<c>NewCourseCreator.CreateCourse</c>), and the folder is taken in at
+    /// <c>courses/&lt;CODE&gt;</c> by one rename only once the run has finished
+    /// (#899 Win-6), so its presence there proves the course landed. The
+    /// content <c>setup.ps1</c> makes and the app does not (the section folder
+    /// with its front page, and every shared folder the configuration named)
+    /// proves it ran to the end.</para>
     /// </summary>
     [UiFact]
     public void TheCreateButtonReallyMakesACourse()

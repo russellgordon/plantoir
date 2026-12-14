@@ -37,8 +37,12 @@ internal static class WindowsActionsOnTheMacFixture
         "showTodaysClassOnTheFrontPage", "notTodayOnTheFrontPage", "keepClassesDatedLater", "answerTheLinksChecklist",
         "makeRoomForClasses", "duplicateClass", "duplicateAsTheNextClass", "setSchoolYear", "saveCourseSettings",
         "addFolder", "renameFolder", "renameFolderPerSection",
-        "newCourse",
+        "newCourse", "installExampleCourse", "copyAPage", "addSection",
     ];
+
+    /// <summary>The example course's code in the recorded step, and the claim its staged folder is laid under (#899 Win-12).</summary>
+    internal const string ExampleCourse = "EXC2O";
+    internal const string ExampleClaim = "example_0123abcd";
 
     /// <summary>
     /// A converted step whose Windows step holds one file more than the
@@ -145,12 +149,27 @@ internal static class WindowsActionsOnTheMacFixture
         }
         if (recorded.GetProperty("name").GetString() == "newCourse")
         {
-            LayTheStagedCourse(workingFolder, recorded);
+            LayTheStagedCourse(workingFolder, recorded, ReferenceStaging.StagingName(Course));
+            return;
+        }
+        if (recorded.GetProperty("name").GetString() == "installExampleCourse")
+        {
+            LayTheStagedCourse(workingFolder, recorded, ReferenceStaging.StagingName(ExampleClaim));
             return;
         }
         if (recorded.GetProperty("name").GetString() == "addFolder")
         {
             LayTheSettingsCourse(workingFolder);
+            return;
+        }
+        if (recorded.GetProperty("name").GetString() == "copyAPage")
+        {
+            LayTheCopyCourses(workingFolder);
+            return;
+        }
+        if (recorded.GetProperty("name").GetString() == "addSection")
+        {
+            LayTheAddSectionCourse(workingFolder, recorded);
             return;
         }
         if (recorded.GetProperty("name").GetString() is "renameFolder" or "renameFolderPerSection")
@@ -177,17 +196,59 @@ internal static class WindowsActionsOnTheMacFixture
     /// curriculum connection, and its settings.
     /// </summary>
     /// <summary>
+    /// The mac's <c>recordTheCopyAPageActions</c> (#899 Win-15): last year's
+    /// <c>ICS4U-2025</c>, whose <c>Recursion</c> shows <c>Loops</c> and embeds
+    /// <c>one.png</c>, and this year's two-section <c>ICS4U</c> with an empty
+    /// <c>Concepts</c> and an empty Media folder.
+    /// </summary>
+    private static void LayTheCopyCourses(string workingFolder)
+    {
+        Directory.CreateDirectory(Path.Combine(workingFolder, "courses"));
+        File.WriteAllText(Path.Combine(workingFolder, Workspace.MarkerLauncher), "");
+        string source = Path.Combine(workingFolder, "courses", "ICS4U-2025");
+        string destination = Path.Combine(workingFolder, "courses", "ICS4U");
+        Directory.CreateDirectory(Path.Combine(source, "Concepts"));
+        Directory.CreateDirectory(Path.Combine(source, "Media"));
+        Directory.CreateDirectory(Path.Combine(destination, "Concepts"));
+        Directory.CreateDirectory(Path.Combine(destination, "Media"));
+        File.WriteAllText(Path.Combine(source, "course_config.json"),
+            "{\"course_code\":\"ICS4U-2025\",\"section_numbers\":[1],\"shared_folders\":[\"Concepts\"],\"per_section_folders\":[\"All Classes\"]}");
+        File.WriteAllText(Path.Combine(destination, "course_config.json"),
+            "{\"course_code\":\"ICS4U\",\"section_numbers\":[1,2],\"shared_folders\":[\"Concepts\"],\"per_section_folders\":[\"All Classes\"]}");
+        WriteAt(workingFolder, "courses/ICS4U-2025/Concepts/Recursion.md", new UTF8Encoding(false).GetBytes("# Recursion\n![[Loops]]\n![[one.png]]\n"));
+        WriteAt(workingFolder, "courses/ICS4U-2025/Concepts/Loops.md", new UTF8Encoding(false).GetBytes("Loops repeat work.\n"));
+        WriteAt(workingFolder, "courses/ICS4U-2025/Media/one.png", new UTF8Encoding(false).GetBytes("PICTURE"));
+    }
+
+    /// <summary>
+    /// The mac's <c>recordTheAddSectionActions</c> (#899 Win-16): section 1
+    /// (its landing page and one class page), one course-level page carrying
+    /// section 1's keys, and the settings as the recorded step's before.
+    /// </summary>
+    private static void LayTheAddSectionCourse(string workingFolder, JsonElement recorded)
+    {
+        Directory.CreateDirectory(Path.Combine(workingFolder, "courses", Course));
+        File.WriteAllText(Path.Combine(workingFolder, Workspace.MarkerLauncher), "");
+        WriteAt(workingFolder, "courses/ICS3U/section1/index.md", new UTF8Encoding(false).GetBytes(
+            "---\ntitle: Grade 11 Introduction to Computer Science, Section 1\ncreated: 2026-08-10T14:30:00.000-0400\npublish: true\n---\n# Most Recent Class\n"));
+        WriteAt(workingFolder, "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md", new UTF8Encoding(false).GetBytes(
+            "---\ntitle: Unit 1, Day 1\npublish: true\n---\n## Agenda\n"));
+        foreach (JsonElement file in recorded.GetProperty("files").EnumerateArray())
+            WriteAt(workingFolder, file.GetProperty("path").GetString()!, Bytes(file.GetProperty("before")));
+    }
+
+    /// <summary>
     /// The course New Course's setup built in its staged folder (#899 Win-6):
     /// the working folder's marker and <c>courses</c>, nothing at
     /// <c>courses/ICS3U</c>, and the recorded tree's folders and files under
     /// the claim's staged name.
     /// </summary>
-    private static void LayTheStagedCourse(string workingFolder, JsonElement recorded)
+    private static void LayTheStagedCourse(string workingFolder, JsonElement recorded, string stagingName)
     {
         string courses = Path.Combine(workingFolder, "courses");
         Directory.CreateDirectory(courses);
         File.WriteAllText(Path.Combine(workingFolder, Workspace.MarkerLauncher), "");
-        string staged = Path.Combine(courses, ReferenceStaging.StagingName(Course));
+        string staged = Path.Combine(courses, stagingName);
         JsonElement tree = recorded.GetProperty("trees")[0];
         Directory.CreateDirectory(staged);
         foreach (JsonElement folder in tree.GetProperty("folders").EnumerateArray())
@@ -353,6 +414,40 @@ internal static class WindowsActionsOnTheMacFixture
             Plantoir.Core.Scripting.NewCourseCreator.Land(Path.Combine(courses, Plantoir.Core.Models.ReferenceStaging.StagingName(Course)),
                 Course, courses, "newCourse", workspace.UndoList, workspace.UndoDoorOfATest);
             return "landed";
+        }
+        // Install Example Course lands the example its setup copied into the
+        // example claim's staged folder under the code the run named (#899
+        // Win-12), the mac's installExampleCourse.
+        if (stepName == "installExampleCourse")
+        {
+            string courses = Path.Combine(workspace.FolderPath, "courses");
+            Plantoir.Core.Scripting.NewCourseCreator.Land(Path.Combine(courses, Plantoir.Core.Models.ReferenceStaging.StagingName(ExampleClaim)),
+                ExampleCourse, courses, "installExampleCourse", workspace.UndoList, workspace.UndoDoorOfATest);
+            return "landed";
+        }
+        // Copy a Page is the sheet's Copy, given the page, the folder and the
+        // linked pages the mac's recordTheCopyAPageActions was given, on the
+        // workspace's list and door (#899 Win-15).
+        if (stepName == "copyAPage")
+        {
+            string courses = Path.Combine(workspace.FolderPath, "courses");
+            var source = new Course("ICS4U-2025", Path.Combine(courses, "ICS4U-2025"),
+                CourseConfiguration.Load(Path.Combine(courses, "ICS4U-2025", "course_config.json")));
+            var destination = new Course("ICS4U", Path.Combine(courses, "ICS4U"),
+                CourseConfiguration.Load(Path.Combine(courses, "ICS4U", "course_config.json")));
+            var request = new CoursePageCopy.Request(source, destination, "Concepts/Recursion.md", "Concepts", true);
+            var outcome = CoursePageCopy.Copy(CoursePageCopy.MakePlan(request), request, new CoursePageCopy.Session(_ => "B.zip"),
+                null, workspace.UndoList, workspace.UndoDoorOfATest);
+            return $"pages {outcome.PagesCreated.Count}, pictures {outcome.MediaCreated.Count}";
+        }
+        // Add Section is the sheet's Add, section 2 at the mac's recorded
+        // moment, on the workspace's list and door (#899 Win-16).
+        if (stepName == "addSection")
+        {
+            string folder = Path.Combine(workspace.FolderPath, "courses", Course);
+            var course = new Course(Course, folder, CourseConfiguration.Load(Path.Combine(folder, "course_config.json")));
+            SectionAdder.AddSection(2, course, "2026-09-08T07:00:00.000-0400", workspace.UndoList, workspace.UndoDoorOfATest);
+            return "added";
         }
         if (stepName == "startHowITeachPage")
         {

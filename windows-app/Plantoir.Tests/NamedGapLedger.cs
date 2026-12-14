@@ -782,9 +782,8 @@ internal static class NamedGapLedger
              // U4c-9: a reference course made in the New Course wizard, one
              // course step holding the shelf's arrival and the take-in.
              "newCourseForReference",
-             // U4c-7: Install Example Course, one course step holding the
-             // take-in (New Course records its step since Win-6).
-             "installExampleCourse",
+             // (U4c-7: New Course records its step since Win-6, Install
+             // Example Course since Win-12.)
              // U4c-10: Keep a Copy for Reference, one course step holding the
              // shelf's arrival and the take-in.
              "keepACopyForReference",
@@ -795,12 +794,9 @@ internal static class NamedGapLedger
         // picture). Its traces (action-229 to action-234) are writeFile ops
         // only, which this replay already makes, so they are not held.
         // U4d-2: Add Section, one course step of a made folder, a page's
-        // editLine ops and the settings' editJSON ops. Its traces
-        // (action-235 to action-240) are held: this replay stops by name
-        // ("members", "trees") at any step whose Windows action is not
-        // converted (WhatThisReplayDoesNotMake), whatever its op kinds, and
-        // addSection is not converted yet; positional, re-checked after
-        // each make_undo_traces.py.
+        // editLine ops and the settings' editJSON ops. Converted on Windows
+        // by Win-16 (#899): its step and its traces (action-235 to
+        // action-240) are made by the Windows action, so neither is held.
         // U4d-3: the unit-word rename, one course step of file moves, the
         // pages they carry (named at the new name, after the move), the
         // linking pages and the word. Its traces (action-241 to action-246)
@@ -816,7 +812,7 @@ internal static class NamedGapLedger
         // dated and quoted (previewDatedAndQuoted, pages only); its traces
         // (action-253 to action-258) hold only files, which this replay
         // makes, so they are NOT held.
-        Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4d, "copyAPage", "addSection", "renameUnitWord", "preview",
+        Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4d, "renameUnitWord", "preview",
              "previewDatedAndQuoted", "addFigureAddOns", "repairSiteHealth", "renameCourse", "renameCourseWithASchedule"),
         // U4d-9: a read-only plugins folder now writes nothing, not the list;
         // Windows' install still writes the list first. Adding figure
@@ -833,7 +829,6 @@ internal static class NamedGapLedger
         // positional, re-checked after each make_undo_traces.py.
         Owed(ObsidianVaultCases, 899, V200, Reason899U4d, "a write fails: nothing is written, not the list, not the add-ons"),
         Owed(UndoActionTraces, 899, V200, Reason899U4d,
-             "action-235", "action-236", "action-237", "action-238", "action-239", "action-240",
              "action-241", "action-242", "action-243", "action-244", "action-245", "action-246",
              "action-247", "action-248", "action-249", "action-250", "action-251", "action-252",
              "action-259", "action-260", "action-261", "action-262", "action-263", "action-264",
@@ -859,16 +854,15 @@ internal static class NamedGapLedger
              "action-283", "action-284", "action-285", "action-286", "action-287", "action-288",
              "action-289", "action-290", "action-291", "action-292", "action-293", "action-294",
              "action-295", "action-296", "action-297", "action-298", "action-299", "action-300"),
-        // Every trace of a step this replay does not make yet: Install
-        // Example Course (action-169 to action-174; New Course's, action-163
-        // to action-168, are replayed since Win-6), the shelf's five
+        // Every trace of a step this replay does not make yet (New Course's,
+        // action-163 to action-168, are replayed since Win-6, Install Example
+        // Course's, action-169 to action-174, since Win-12): the shelf's five
         // group changes (action-175 to action-204), the wizard's reference
         // course (action-205 to action-210) and Keep a Copy for Reference
         // (action-211 to action-216) and Import for Reference's two courses
         // (action-217 to action-228, U4c-11); positional, re-checked after
         // each make_undo_traces.py (U4c-10).
         Owed(UndoActionTraces, 899, V200, Reason899U4c,
-             "action-169", "action-170", "action-171", "action-172", "action-173", "action-174",
              "action-175", "action-176", "action-177", "action-178", "action-179", "action-180",
              "action-181", "action-182", "action-183", "action-184", "action-185", "action-186",
              "action-187", "action-188", "action-189", "action-190", "action-191", "action-192",

@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Text;
 using Plantoir.Core.Scripting;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
 
@@ -16,7 +18,17 @@ public static class SectionAdder
 
     public sealed class SectionAddException(string message) : Exception(message);
 
-    public static void AddSection(int number, Course course)
+    /// <summary>A test's seam: called once every page and setting of the add is read, before the step is made (the mac's <c>afterThePlanIsRead</c>).</summary>
+    internal static Action? AfterThePlanIsRead;
+
+    /// <summary>The Add Section sheet's Add, on this process's Undo list.</summary>
+    public static void AddSection(int number, Course course) =>
+        AddSection(number, course, Timestamp(DateTimeOffset.Now), null, null);
+
+    /// <param name="created">The moment written into every page the add makes or gives keys (a test pins it).</param>
+    /// <param name="undo">The list, mode and trail: this process's by default, a test's own in a test.</param>
+    /// <param name="door">A test's door over <paramref name="undo"/>; the list's own by default.</param>
+    internal static void AddSection(int number, Course course, string created, UndoForThisProcess? undo, UndoDoor? door)
     {
         var config = course.Configuration;
         if (config.SectionNumbers.Contains(number))
@@ -26,45 +38,158 @@ public static class SectionAdder
             throw new SectionAddException(
                 $"A folder for section {number} of {course.Code} is already on disk. Move it aside first — it may hold work you want to keep.");
 
-        string created = Timestamp(DateTimeOffset.Now);
-        Directory.CreateDirectory(sectionDir);
+        // The new section's folder, every byte in memory (#899 Win-16, the
+        // mac's U4d-2): its sibling's tree where there is one, then the
+        // templates for what is missing. Nothing is written until the step.
+        var tree = new PlannedTree();
 
+        // A new section behaves like the sections beside it: the lowest
+        // existing sibling's folders and files, its pages rewritten as today.
         string? siblingDir = LowestExistingSiblingSectionDirectory(course);
         if (siblingDir != null)
         {
-            ReplicateSiblingSection(siblingDir, sectionDir, course, number, created);
+            ReplicateSiblingSection(siblingDir, tree, course, number, created);
         }
 
-        string indexFile = Path.Combine(sectionDir, "index.md");
-        if (!File.Exists(indexFile))
+        // The landing page and each per-section folder and file, from the
+        // templates, only where the tree has none at that path.
+        AddTemplates(tree, course, number, created);
+
+        // Today's walk of course pages ran after the new folder was on disk,
+        // and did not pass over it: a page in the new section that carries
+        // per-section keys gets the new pair too, counted on the trail (the
+        // mac's extendNewSectionPages). Kept.
+        var (ownGiven, ownHeldBack) = ExtendNewSectionPages(tree, number, created);
+        CourseLevelPlan courseLevel = PlanCourseLevelPages(course, number, created);
+
+        AfterThePlanIsRead?.Invoke();
+
+        var step = new UndoActionStep(new UndoStepMaker("sheet", AddSectionActionKey),
+            HowITeachSettingsRow.WorkingFolderOf(course.DirectoryPath), course.Code,
+            section: number, holds: "course", undo: undo, door: door);
+        step.MakeTree(sectionDir, tree.Folders, tree.Files);
+        foreach (CourseLevelPage page in courseLevel.Pages)
+            step.WriteBytes(page.FullPath, page.After, plannedFrom: page.Read);
+
+        // The section joins the course's settings in the same step as its
+        // folder, so the settings never point at a section that is not
+        // there; a step not made puts this copy's settings back.
+        var previousValues = config.ValuesForPuttingBack();
+        var numbers = config.SectionNumbers;
+        numbers.Add(number);
+        numbers.Sort();
+        config.SetSectionNumbers(numbers);
+        CourseConfiguration.PlannedSave planned;
+        try
+        {
+            planned = config.PlanWrite(course.ConfigFilePath, step);
+            step.Make();
+        }
+        catch (Exception error)
+        {
+            config.PutValuesBack(previousValues);
+            // A refused step is said in the door's own sentence, in the
+            // sheet's place for an error, and nothing was written.
+            if (error is UndoStepRefusedException or UndoStepNotMadeException)
+                throw new SectionAddException(error.Message);
+            throw;
+        }
+        config.FinishWrite(course.ConfigFilePath, planned);
+
+        // Rule 5: this writes into pages the teacher never opened, so the
+        // trail says it happened and how many - never which (#282, mac #175).
+        // Written after the step, only for a section that landed.
+        ActivityTrail.Note(ActivityTrail.Event.SectionAdded,
+            TrailLine(number, ownGiven + courseLevel.GivenKeys, ownHeldBack + courseLevel.HeldBack), course.Code, number);
+    }
+
+    /// <summary><c>undo-action-steps.json</c> → <c>addSection</c>'s action key.</summary>
+    internal const string AddSectionActionKey = "addSection";
+
+    /// <summary>
+    /// The new section's folder as planned: its folders and its files by
+    /// their path inside the section (<c>/</c>-separated), with their bytes.
+    /// Paths are matched as Windows matches them, case ignored, as today's
+    /// <c>File.Exists</c> on the written folder did.
+    /// </summary>
+    internal sealed class PlannedTree
+    {
+        // ---- Stored properties ----
+        internal List<string> Folders { get; } = [];
+        internal Dictionary<string, byte[]> Files { get; } = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _folderSet = new(StringComparer.OrdinalIgnoreCase);
+
+        // ---- Functions ----
+        /// <summary>Adds the folder and every folder above it, as <c>Directory.CreateDirectory</c> made them.</summary>
+        internal void AddFolder(string relative)
+        {
+            string path = relative.Replace('\\', '/').Trim('/');
+            if (path.Length == 0 || path == ".") return;
+            int slash = path.LastIndexOf('/');
+            if (slash > 0) AddFolder(path[..slash]);
+            if (_folderSet.Add(path)) Folders.Add(path);
+        }
+
+        internal bool HasFolder(string relative) => _folderSet.Contains(relative.Replace('\\', '/').Trim('/'));
+    }
+
+    /// <summary>One course-level page given keys: its place, the bytes read when planned, and the bytes it will hold.</summary>
+    internal sealed record CourseLevelPage(string FullPath, byte[] Read, byte[] After, PageOutcome Outcome);
+
+    /// <summary>The course-level pages given keys, and the two counts the trail's line carries.</summary>
+    internal sealed record CourseLevelPlan(List<CourseLevelPage> Pages, int GivenKeys, int HeldBack);
+
+    /// <summary>Text as <c>File.ReadAllText</c> reads it (UTF-8 by default, a byte-order mark detected and dropped).</summary>
+    internal static string TextOf(byte[] bytes)
+    {
+        using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return reader.ReadToEnd();
+    }
+
+    /// <summary>Bytes as <c>File.WriteAllText</c> writes text (UTF-8, no byte-order mark).</summary>
+    internal static byte[] BytesOf(string text) => new UTF8Encoding(false).GetBytes(text);
+
+    /// <summary>
+    /// The landing page and each per-section folder and file from the
+    /// templates, where the tree has none at that path (today's
+    /// <c>File.Exists</c> checks on the written folder, in today's order).
+    /// </summary>
+    private static void AddTemplates(PlannedTree tree, Course course, int number, string created)
+    {
+        var config = course.Configuration;
+        if (!tree.Files.ContainsKey("index.md"))
         {
             string indexFrontmatter = ScaffoldFrontmatter(
                 SiblingFile("index.md", course),
                 newTitle: SectionTitle(course, number),
                 fallbackTitle: null, fallbackIsDraft: false, created: created);
-            File.WriteAllText(indexFile, $"---\n{indexFrontmatter}\n---");
+            tree.Files["index.md"] = BytesOf($"---\n{indexFrontmatter}\n---");
         }
 
         foreach (string folder in config.PerSectionFolders)
         {
-            string folderPath = Path.Combine(sectionDir, folder);
-            Directory.CreateDirectory(folderPath);
-            string folderIndex = Path.Combine(folderPath, "index.md");
-            if (!File.Exists(folderIndex))
+            tree.AddFolder(folder);
+            string folderIndex = folder.Replace('\\', '/').Trim('/') + "/index.md";
+            if (!tree.Files.ContainsKey(folderIndex))
             {
                 string fm = ScaffoldFrontmatter(
                     SiblingFile(folder + "/index.md", course),
                     newTitle: null, fallbackTitle: folder, fallbackIsDraft: false, created: created);
-                File.WriteAllText(folderIndex,
-                    $"---\n{fm}\n---\nThis is the **{folder}** folder. Add Markdown files to this folder to build out your site.");
+                tree.Files[folderIndex] =
+                    BytesOf($"---\n{fm}\n---\nThis is the **{folder}** folder. Add Markdown files to this folder to build out your site.");
             }
         }
 
         foreach (string fileName in config.PerSectionFiles)
         {
-            string filePath = Path.Combine(sectionDir, fileName);
-            if (!File.Exists(filePath))
+            string filePath = fileName.Replace('\\', '/').Trim('/');
+            if (!tree.Files.ContainsKey(filePath))
             {
+                // Today's File.WriteAllText refused a file whose folder was
+                // not there; refused now before anything is written.
+                int slash = filePath.LastIndexOf('/');
+                if (slash > 0 && !tree.HasFolder(filePath[..slash]))
+                    throw new DirectoryNotFoundException($"Could not find a part of the path '{Path.Combine(course.SectionDirectory(number), fileName)}'.");
                 bool isUnpublished = UnpublishedFileNames.Contains(fileName);
                 string fm = ScaffoldFrontmatter(
                     SiblingFile(fileName, course),
@@ -75,24 +200,31 @@ public static class SectionAdder
                 string note = isUnpublished
                     ? $"This is the per-section file **{fileName}**. It is marked `publish: false`, so it stays out of the built site — a private place for your own notes."
                     : $"This is the per-section file **{fileName}**.";
-                File.WriteAllText(filePath, $"---\n{fm}\n---\n{note}");
+                tree.Files[filePath] = BytesOf($"---\n{fm}\n---\n{note}");
             }
         }
+    }
 
-        var (givenKeys, heldBack) = ExtendCourseLevelPagesCounting(course, number, created);
-
-        // Only after the folder is safely written does the config learn about
-        // it — a mid-way failure never leaves settings pointing at nothing.
-        var numbers = config.SectionNumbers;
-        numbers.Add(number);
-        numbers.Sort();
-        config.SetSectionNumbers(numbers);
-        config.Write(course.ConfigFilePath);
-
-        // Rule 5: this writes into pages the teacher never opened, so the
-        // trail says it happened and how many - never which (#282, mac #175).
-        ActivityTrail.Note(ActivityTrail.Event.SectionAdded,
-            TrailLine(number, givenKeys, heldBack), course.Code, number);
+    /// <summary>
+    /// Today's walk over the new section's own pages (it ran after the folder
+    /// was written): each Markdown page in the planned tree with per-section
+    /// keys given the new section's pair, in memory, and the two counts.
+    /// </summary>
+    private static (int GivenKeys, int HeldBack) ExtendNewSectionPages(PlannedTree tree, int number, string created)
+    {
+        var paths = new List<string>(tree.Files.Keys);
+        paths.Sort(StringComparer.Ordinal);
+        int given = 0, heldBack = 0;
+        foreach (string path in paths)
+        {
+            if (!Path.GetExtension(path).Equals(".md", StringComparison.OrdinalIgnoreCase)) continue;
+            var (rewritten, outcome) = ExtendFrontmatter(TextOf(tree.Files[path]), number, created);
+            if (outcome == PageOutcome.Untouched) continue;
+            tree.Files[path] = BytesOf(rewritten);
+            given++;
+            if (outcome == PageOutcome.GivenKeysAndKeptHiddenBecauseUnreadable) heldBack++;
+        }
+        return (given, heldBack);
     }
 
     /// <summary>The trail's line for a section added, word for word the mac's <c>SectionAdder.trailLine</c>.</summary>
@@ -119,49 +251,54 @@ public static class SectionAdder
         return null;
     }
 
-    private static void ReplicateSiblingSection(string siblingDir, string destinationDir, Course course, int sectionNumber, string created)
+    /// <summary>
+    /// Reads every folder and file of the sibling section into the new
+    /// section's planned tree, as today's copy laid them down: every folder,
+    /// each Markdown page rewritten (title for <c>index.md</c>, a fresh
+    /// <c>created</c> for the landing page and top-level per-section files),
+    /// any other file by its bytes. Writes nothing (#899 Win-16).
+    /// </summary>
+    private static void ReplicateSiblingSection(string siblingDir, PlannedTree tree, Course course, int sectionNumber, string created)
     {
         foreach (string dirPath in Directory.GetDirectories(siblingDir, "*", SearchOption.AllDirectories))
         {
-            string relative = Path.GetRelativePath(siblingDir, dirPath);
-            Directory.CreateDirectory(Path.Combine(destinationDir, relative));
+            tree.AddFolder(Path.GetRelativePath(siblingDir, dirPath));
         }
 
         foreach (string filePath in Directory.GetFiles(siblingDir, "*", SearchOption.AllDirectories))
         {
             string relative = Path.GetRelativePath(siblingDir, filePath);
-            string targetPath = Path.Combine(destinationDir, relative);
-            string? dir = Path.GetDirectoryName(targetPath);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            string normalizedRelative = relative.Replace('\\', '/');
+            int slash = normalizedRelative.LastIndexOf('/');
+            if (slash > 0) tree.AddFolder(normalizedRelative[..slash]);
 
             if (Path.GetExtension(filePath).Equals(".md", StringComparison.OrdinalIgnoreCase))
             {
-                ReplicateMarkdownFile(filePath, targetPath, relative, course, sectionNumber, created);
+                tree.Files[normalizedRelative] = ReplicatedMarkdown(filePath, normalizedRelative, course, sectionNumber, created);
             }
             else
             {
-                File.Copy(filePath, targetPath, overwrite: true);
+                tree.Files[normalizedRelative] = File.ReadAllBytes(filePath);
             }
         }
     }
 
-    private static void ReplicateMarkdownFile(string sourcePath, string destinationPath, string relativePath, Course course, int sectionNumber, string created)
+    /// <summary>The page's bytes in the new section: rewritten as text, or its own bytes when it cannot be read as text (today's fallback copy).</summary>
+    private static byte[] ReplicatedMarkdown(string sourcePath, string normalizedRelative, Course course, int sectionNumber, string created)
     {
         string text;
         try { text = File.ReadAllText(sourcePath); }
         catch
         {
-            File.Copy(sourcePath, destinationPath, overwrite: true);
-            return;
+            return File.ReadAllBytes(sourcePath);
         }
 
-        string normalizedRelative = relativePath.Replace('\\', '/');
         bool isRootIndex = normalizedRelative == "index.md";
         bool isTopLevelPerSectionFile = course.Configuration.PerSectionFiles.Contains(normalizedRelative);
         string? newTitle = isRootIndex ? SectionTitle(course, sectionNumber) : null;
         string? newCreated = isRootIndex || isTopLevelPerSectionFile ? created : null;
 
-        File.WriteAllText(destinationPath, ReplaceTitleAndCreated(text, newTitle, newCreated));
+        return BytesOf(ReplaceTitleAndCreated(text, newTitle, newCreated));
     }
 
     /// <summary>
@@ -197,19 +334,21 @@ public static class SectionAdder
         return string.Join("\n", lines);
     }
 
-    internal static void ExtendCourseLevelPages(Course course, int sectionNumber, string created) =>
-        ExtendCourseLevelPagesCounting(course, sectionNumber, created);
-
     /// <summary>
-    /// Give every course-level page with per-section keys a pair for the new
-    /// section, and say how many were given keys and how many of those were
-    /// held back because the setting they copy could not be read — the two
-    /// numbers the trail's <c>section added</c> line carries.
+    /// Every course-level page with per-section keys given a pair for the new
+    /// section, PLANNED from the bytes read now (never written here), and how
+    /// many were given keys and how many of those were held back because the
+    /// setting they copy could not be read: the two numbers the trail's
+    /// <c>section added</c> line carries. Today's walk, its decisions kept: a
+    /// page in a listed section's folder is passed over, a page that cannot
+    /// be read is skipped, and a page today's write would have refused for
+    /// being read-only is skipped and not counted, as it was.
     /// </summary>
-    internal static (int GivenKeys, int HeldBack) ExtendCourseLevelPagesCounting(Course course, int sectionNumber, string created)
+    internal static CourseLevelPlan PlanCourseLevelPages(Course course, int sectionNumber, string created)
     {
+        var pages = new List<CourseLevelPage>();
         var sectionFolderNames = new HashSet<string>(course.Configuration.SectionNumbers.Select(n => $"section{n}"));
-        if (!Directory.Exists(course.DirectoryPath)) return (0, 0);
+        if (!Directory.Exists(course.DirectoryPath)) return new CourseLevelPlan(pages, 0, 0);
 
         int given = 0, heldBack = 0;
         foreach (string file in Directory.GetFiles(course.DirectoryPath, "*.md", SearchOption.AllDirectories))
@@ -219,17 +358,21 @@ public static class SectionAdder
             if (sectionFolderNames.Contains(firstSegment))
                 continue;
 
-            string text;
-            try { text = File.ReadAllText(file); }
+            byte[] read;
+            try { read = File.ReadAllBytes(file); }
             catch { continue; }
-            var (rewritten, outcome) = ExtendFrontmatter(text, sectionNumber, created);
+            var (rewritten, outcome) = ExtendFrontmatter(TextOf(read), sectionNumber, created);
             if (outcome == PageOutcome.Untouched) continue;
-            try { File.WriteAllText(file, rewritten); }
+            try
+            {
+                if ((File.GetAttributes(file) & FileAttributes.ReadOnly) != 0) continue;
+            }
             catch { continue; }
+            pages.Add(new CourseLevelPage(file, read, BytesOf(rewritten), outcome));
             given++;
             if (outcome == PageOutcome.GivenKeysAndKeptHiddenBecauseUnreadable) heldBack++;
         }
-        return (given, heldBack);
+        return new CourseLevelPlan(pages, given, heldBack);
     }
 
     /// <summary>What adding a section did to one course-level page.</summary>

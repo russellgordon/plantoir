@@ -425,4 +425,106 @@ public sealed class UndoOpKindsContractTests : IDisposable
         Assert.Equal(UndoLinks.What.Link, UndoLinks.Look(to));
         Assert.Equal(UndoOpState.Neither, UndoCheck.WholeStateOf(read, root, new UndoMemoryPlaces()));
     }
+
+    // ---- #899 Win-13: undo.asMadeCases ----------------------------------------------
+
+    public static IEnumerable<object[]> AsMadeCases() =>
+        UndoContract.Undo.GetProperty("asMadeCases").EnumerateArray().Select(row => new object[] { row.GetProperty("name").GetString()! });
+
+    [Fact]
+    public void TheContractHoldsTheAsMadeCases() =>
+        Assert.True(UndoContract.Undo.GetProperty("asMadeCases").GetArrayLength() >= 17);
+
+    /// <summary>
+    /// #899 Win-13 (<c>undo.asMadeCasesHow</c>): the made tree
+    /// (<c>undo.asMadeCasesTree</c>) is made on the disk at the case's place
+    /// and read there with its contents, the made side; the case's
+    /// <c>changed</c> files are written (or removed, for null); then
+    /// <see cref="UndoAsMade.IsAsMade"/>, with the place's rule, is the case's <c>asMade</c>.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(AsMadeCases))]
+    public void EveryAsMadeCase(string name)
+    {
+        JsonElement row = Named("asMadeCases", name);
+        OnlyKeys(row, "name", "place", "changed", "asMade", "why");
+        string place = row.GetProperty("place").GetString()!;
+        UndoListingRule rule = UndoListingRules.ForPlace(place);
+        string at = UndoTreeReading.Under(Path.Combine(_folder, Guid.NewGuid().ToString("N")), place);
+        Directory.CreateDirectory(at);
+        JsonElement tree = UndoContract.Undo.GetProperty("asMadeCasesTree");
+        foreach (JsonElement folder in tree.GetProperty("folders").EnumerateArray()) Directory.CreateDirectory(UndoTreeReading.Under(at, folder.GetString()!));
+        foreach (JsonProperty file in tree.GetProperty("files").EnumerateObject())
+            File.WriteAllBytes(UndoTreeReading.Under(at, file.Name), Encoding.UTF8.GetBytes(file.Value.GetString()!));
+        UndoTreeReading.Tree made = Assert.IsType<UndoTreeReading.Tree>(UndoTreeReading.Read(at, rule, keepingContents: true));
+
+        foreach (JsonProperty change in row.GetProperty("changed").EnumerateObject())
+        {
+            string full = UndoTreeReading.Under(at, change.Name);
+            if (change.Value.ValueKind == JsonValueKind.Null) { File.Delete(full); continue; }
+            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+            File.WriteAllBytes(full, Encoding.UTF8.GetBytes(change.Value.GetString()!));
+        }
+
+        bool asMade = UndoAsMade.IsAsMade(made.Listing, made.Contents, UndoTreeReading.Read(at, rule), at, rule);
+        Assert.True(row.GetProperty("asMade").GetBoolean() == asMade, name + ": as made " + asMade);
+    }
+
+    // ---- #899 Win-14: undo.madeFolderChangedCases --------------------------------------
+
+    public static IEnumerable<object[]> MadeFolderChangedCases() =>
+        UndoContract.Undo.GetProperty("madeFolderChangedCases").EnumerateArray().Select(row => new object[] { row.GetProperty("name").GetString()! });
+
+    [Fact]
+    public void TheContractHoldsTheMadeFolderChangedCases() =>
+        Assert.True(UndoContract.Undo.GetProperty("madeFolderChangedCases").GetArrayLength() >= 12);
+
+    /// <summary>
+    /// #899 Win-14 (<c>undo.madeFolderChangedCasesHow</c>): the made tree
+    /// (<c>undo.asMadeCasesTree</c>) is made at the case's place and read there
+    /// with its contents, the made side; <c>changed</c> is written (null
+    /// removes); <c>placeNow</c> then replaces the whole folder (absent: none
+    /// there; file: a file at its place); <see cref="UndoMadeFolderCheck.Decide"/>,
+    /// with the place's rule, is the case's <c>answer</c>.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(MadeFolderChangedCases))]
+    public void EveryMadeFolderChangedCase(string name)
+    {
+        JsonElement row = Named("madeFolderChangedCases", name);
+        OnlyKeys(row, "name", "place", "changed", "placeNow", "answer", "why");
+        string place = row.GetProperty("place").GetString()!;
+        UndoListingRule rule = UndoListingRules.ForPlace(place);
+        string at = UndoTreeReading.Under(Path.Combine(_folder, Guid.NewGuid().ToString("N")), place);
+        Directory.CreateDirectory(at);
+        JsonElement tree = UndoContract.Undo.GetProperty("asMadeCasesTree");
+        foreach (JsonElement folder in tree.GetProperty("folders").EnumerateArray()) Directory.CreateDirectory(UndoTreeReading.Under(at, folder.GetString()!));
+        foreach (JsonProperty file in tree.GetProperty("files").EnumerateObject())
+            File.WriteAllBytes(UndoTreeReading.Under(at, file.Name), Encoding.UTF8.GetBytes(file.Value.GetString()!));
+        UndoTreeReading.Tree made = Assert.IsType<UndoTreeReading.Tree>(UndoTreeReading.Read(at, rule, keepingContents: true));
+
+        foreach (JsonProperty change in row.GetProperty("changed").EnumerateObject())
+        {
+            string full = UndoTreeReading.Under(at, change.Name);
+            if (change.Value.ValueKind == JsonValueKind.Null) { File.Delete(full); continue; }
+            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+            File.WriteAllBytes(full, Encoding.UTF8.GetBytes(change.Value.GetString()!));
+        }
+        if (row.TryGetProperty("placeNow", out JsonElement placeNow))
+        {
+            Directory.Delete(at, recursive: true);
+            string kind = placeNow.GetString()!;
+            if (kind == "file") File.WriteAllText(at, "a file\n");
+            else Assert.Equal("absent", kind);
+        }
+
+        UndoMadeFolderCheck.Answer answer = UndoMadeFolderCheck.Decide(made.Listing, made.Contents, UndoTreeReading.Read(at, rule), at, rule);
+        string said = answer switch
+        {
+            UndoMadeFolderCheck.Answer.NothingMadeSince => "nothingMadeSince",
+            UndoMadeFolderCheck.Answer.ContentMadeSince => "contentMadeSince",
+            _ => "cannotTellNow",
+        };
+        Assert.True(row.GetProperty("answer").GetString() == said, name + ": " + said);
+    }
 }

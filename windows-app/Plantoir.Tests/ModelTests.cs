@@ -241,6 +241,18 @@ public class SectionAdderTests
         finally { try { Directory.Delete(root, recursive: true); } catch { } }
     }
 
+    /// <summary>
+    /// Gives every course-level page its new section's keys and writes it, as
+    /// a test's shortcut: the plan is <see cref="SectionAdder.PlanCourseLevelPages"/>
+    /// (pure since #899 Win-16, which lands it through the step), then each
+    /// planned page written here.
+    /// </summary>
+    internal static void ExtendCourseLevelPages(Course course, int sectionNumber, string created)
+    {
+        foreach (SectionAdder.CourseLevelPage page in SectionAdder.PlanCourseLevelPages(course, sectionNumber, created).Pages)
+            File.WriteAllBytes(page.FullPath, page.After);
+    }
+
     internal static Course MakeCourse(string root, string code, string configJson)
     {
         string courseDir = Path.Combine(root, "courses", code);

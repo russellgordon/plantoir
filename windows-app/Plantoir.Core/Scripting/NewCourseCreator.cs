@@ -221,17 +221,71 @@ public sealed class NewCourseCreator
             PreparationProblem = notReady;
             return;
         }
+        // The example is copied into an EMPTY staged folder claimed for it
+        // (#899 Win-12, the mac's claimForTheExample), under a name no course
+        // code can have (an underscore, which the code rule refuses), so it
+        // never meets the claim of a course being made with the wizard. The
+        // code is not known until the run says it. Another window installing
+        // the example meanwhile is no refusal: the next free name is taken,
+        // as New Course's claim does.
+        string coursesDirectory = Workspace.CoursesDirectory(workspacePath);
+        var (claim, claimedName) = ReferenceStaging.ClaimTheNextFreeName(coursesDirectory, ExampleClaimName());
+        if (claim.Outcome != ReferenceStaging.Outcome.Claimed)
+        {
+            PreparationProblem = claim.Reason;
+            return;
+        }
+        try
+        {
+            await InstallTheClaimedExample(workspacePath, coursesDirectory, claimedName);
+        }
+        finally
+        {
+            // As CreateCourse: the staged folder is taken away whenever the
+            // course did not land, and the claim is given back last.
+            ReferenceStaging.Remove(Path.Combine(coursesDirectory, ReferenceStaging.StagingName(claimedName)));
+            ReferenceStaging.GiveBack(coursesDirectory, claimedName);
+        }
+    }
+
+    /// <summary>How the example course's claim begins (the mac's <c>exampleClaimPrefix</c>).</summary>
+    internal const string ExampleClaimPrefix = "example_";
+
+    /// <summary>The example course's claim: <c>example_</c> and eight lowercase hex digits, never a course code.</summary>
+    internal static string ExampleClaimName() =>
+        ExampleClaimPrefix + Guid.NewGuid().ToString("N").Substring(0, 8).ToLowerInvariant();
+
+    private async Task InstallTheClaimedExample(string workspacePath, string coursesDirectory, string claimedName)
+    {
+        string stagingName = ReferenceStaging.StagingName(claimedName);
         IsCreating = true;
         Runner.Milestones = TaskMilestones.ExampleCourse;
-        Runner.Run("setup.ps1", new[] { "--install-example" }, workspacePath);
+        Runner.Run("setup.ps1", new[] { "--", "--install-example", "--staging-folder", stagingName }, workspacePath);
         await Runner.WaitUntilFinished();
-        InstalledExampleCode = OutputParsers.ExampleCourseCode(Runner.Transcript.DisplayText);
-        // AFTER the run, and only when it reported the code: the example
-        // installs under another code when EXC2O is taken.
-        if (InstalledExampleCode is { Length: > 0 } installed)
+        bool stopped = Runner.WasStoppedByUser || Runner.WasCancelled;
+        // The code is read from the run's own output, never guessed: the
+        // example installs under another code when EXC2O is taken.
+        string? namedCode = OutputParsers.ExampleCourseCode(Runner.Transcript.DisplayText);
+        if (Runner.LastRunSucceeded && !stopped && namedCode is { Length: > 0 } installed)
         {
-            ActivityTrail.Note(ActivityTrail.Event.CourseCreated, StartingContentLine(
-                installed, takesExampleContent: true, usesSkeleton: false, skeletonSubject: null));
+            try
+            {
+                Land(Path.Combine(coursesDirectory, stagingName), installed, coursesDirectory,
+                    "installExampleCourse", Undo, UndoDoorOfATest);
+                InstalledExampleCode = installed;
+                // Written only once the course has landed.
+                ActivityTrail.Note(ActivityTrail.Event.CourseCreated, StartingContentLine(
+                    installed, takesExampleContent: true, usesSkeleton: false, skeletonSubject: null));
+            }
+            catch (Exception error)
+            {
+                // Refused or not made: the staged folder is still ours, and the
+                // caller's finally takes it away.
+                string place = Path.Combine(coursesDirectory, installed);
+                PreparationProblem = Directory.Exists(place) || File.Exists(place)
+                    ? CourseCodeValidator.AlreadyExists(installed)
+                    : error.Message;
+            }
         }
         IsCreating = false;
     }

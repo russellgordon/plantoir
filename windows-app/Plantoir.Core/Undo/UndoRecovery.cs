@@ -1080,7 +1080,7 @@ internal static class UndoRecovery
                     ? UndoOpState.Neither
                     : carriers.Values.Any(carrier => ReferenceEquals(carrier, op))
                         ? CarryingMoveState(op, step, carriers, root, where, blob)
-                        : UndoCheck.WholeStateOf(op, root, where);
+                        : UndoCheck.WholeStateOf(op, root, where, blob: blob);
                 continue;
             }
             if (op.Kind == UndoOp.Recompute || op.Path is not { } path) continue;

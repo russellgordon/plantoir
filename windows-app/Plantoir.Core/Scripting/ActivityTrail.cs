@@ -148,10 +148,13 @@ public static class ActivityTrail
         /// </summary>
         FolderCreated,
         /// <summary>
-        /// A course was made — by the New Course wizard (written BEFORE the
-        /// launcher starts, so a creation that fails part-way still says what
-        /// was asked for) or by Add Example Course (written AFTER, from the
-        /// code the run reported). Carries the code and which of the three
+        /// A course was made — by the New Course wizard or by Add Example
+        /// Course. One line per course made, written AFTER the course has
+        /// landed as its one Undo step (#899, U4c-7 and Win-6: setup builds it
+        /// in a hidden staged folder, taken in at courses/&lt;CODE&gt; by one
+        /// rename), never before the launcher starts and never for a run that
+        /// failed, was stopped or could not be put in place; Add Example
+        /// Course names the code the run reported. Carries the code and which of the three
         /// starting points it began from; never the name the teacher typed.
         /// Before this a creation left only "started setup.ps1" with empty
         /// arguments, which is how mac #248 stayed invisible for five weeks.

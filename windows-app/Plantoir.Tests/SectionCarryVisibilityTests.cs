@@ -198,7 +198,7 @@ public class SectionCarryVisibilityTests
                 "---\ntitle: Ohm's Law\ncreatedSection1: 2026-09-08T07:00:00.000-0400\n" +
                 "publishForSection1:\n---\nThe lesson.\n");
 
-            SectionAdder.ExtendCourseLevelPages(course, 2, "2026-09-09T07:00:00.000-0400");
+            SectionAdderTests.ExtendCourseLevelPages(course, 2, "2026-09-09T07:00:00.000-0400");
 
             string generated = File.ReadAllText(page);
             Assert.Contains("publishForSection2:\n", generated, StringComparison.Ordinal);
