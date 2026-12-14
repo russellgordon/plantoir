@@ -250,6 +250,21 @@ public static class SpecialNames
     public const string RenameFolderUnderWaySidebarRow = "Renaming a folder";
 
     /// <summary>
+    /// <c>undo.wording.renameCourseUnderWay</c>: said by anything that still
+    /// reaches a course under its old code or its new one while Rename Course
+    /// is under way, <c>{course}</c> the code it is asked under (#899 Win-27,
+    /// the mac's pm-5; Russell's words, 2026-12-12 round 1). Pinned by key
+    /// (<c>CourseRenameUnderWayTests</c>).
+    /// </summary>
+    public const string RenameCourseUnderWay = "";
+
+    /// <summary><c>undo.wording.renameCourseUnderWayMenuReason</c>: the reason under every item a Rename Course greys.</summary>
+    public const string RenameCourseUnderWayMenuReason = "";
+
+    /// <summary><c>undo.wording.renameCourseUnderWaySidebarRow</c>: the spoken name and tooltip of the course row's ring while Rename Course is under way.</summary>
+    public const string RenameCourseUnderWaySidebarRow = "";
+
+    /// <summary>
     /// <c>undo.wording.renameFolderUnderWaySpinner</c>: the accessible name of
     /// the Rename sheet's spinner while the rename runs (the mac's
     /// <c>CourseActivity.renamingSpinnerLabel</c>). Pinned by key, beside the

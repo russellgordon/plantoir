@@ -325,6 +325,17 @@ public static class CourseActivity
         public void Dispose() => EndFolderRename(this);
     }
 
+    /// <summary>
+    /// A Rename Course's claim on its course (#899 Win-27, the mac's pm-5).
+    /// </summary>
+    public sealed class CourseRenameClaim : IDisposable
+    {
+        public void Dispose() { }
+    }
+
+    /// <summary>Records that a Rename Course has begun (tests-first stub).</summary>
+    public static CourseRenameClaim? BeginCourseRename(string folderPath, string oldCode, string newCode) => new CourseRenameClaim();
+
     private static readonly List<FolderRenameClaim> _folderRenames = new();
 
     /// <summary>

@@ -74,6 +74,36 @@ public static class CourseRenamer
         return $"Sections {string.Join(", ", leading)} and {last}";
     }
 
+    /// <summary>
+    /// A Rename Course that has made its step, with the claim it still holds
+    /// on the course: given back (disposed) once the course shows under its
+    /// new code (#899 Win-27).
+    /// </summary>
+    public sealed record UnderWay(Outcome Outcome, CourseActivity.CourseRenameClaim? Claim) : IDisposable
+    {
+        public void Dispose() => Claim?.Dispose();
+    }
+
+    /// <summary>A test's look at the plan as it begins, given the courses folder: null in the app.</summary>
+    internal static Action<string>? WhilePlanning;
+
+    /// <summary>Rename Course off the UI thread (tests-first stub).</summary>
+    public static Task<UnderWay> RenameUnderWayAsync(Course course, string requestedCode, string coursesDirectory, IEnumerable<string> existingCodes) =>
+        RenameUnderWayAsync(course, requestedCode, coursesDirectory, existingCodes, undo: null);
+
+    internal static Task<UnderWay> RenameUnderWayAsync(Course course, string requestedCode, string coursesDirectory,
+        IEnumerable<string> existingCodes, UndoForThisProcess? undo)
+    {
+        try
+        {
+            return Task.FromResult(new UnderWay(Rename(course, requestedCode, coursesDirectory, existingCodes, undo), null));
+        }
+        catch (Exception ex)
+        {
+            return Task.FromException<UnderWay>(ex);
+        }
+    }
+
     public static Outcome Rename(
         Course course,
         string requestedCode,
@@ -107,6 +137,8 @@ public static class CourseRenamer
         {
             throw new InvalidOperationException($"There is already something called {newCode} in this working folder.");
         }
+
+        WhilePlanning?.Invoke(coursesDirectory);
 
         // Asked of the SCHEDULER, and of this working folder's deploys only
         // (#239, #309): a section removed earlier can have left one behind that
