@@ -79,18 +79,44 @@ public sealed class UndoOpKindsContractTests : IDisposable
         string[] parts = (place ?? "").Split('/');
         bool aCoursesOwnFolder = parts.Length == 2 && parts[0] == "courses" && parts[1].Length > 0;
         if (!aCoursesOwnFolder) return tree;
+        var files = new JsonObject();
+        foreach ((string path, JsonNode? text) in tree["files"]!.AsObject())
+        {
+            if (path.StartsWith(".merged_output/", StringComparison.Ordinal)) continue;
+            if (path.StartsWith(".publish_state/", StringComparison.Ordinal) && IsTheBuildsLinksChecklist(path[".publish_state/".Length..])) continue;
+            files[path] = text!.GetValue<string>();
+        }
         var folders = new JsonArray();
         foreach (JsonNode? folder in tree["folders"]!.AsArray())
         {
             string path = folder!.GetValue<string>();
-            if (path != ".merged_output" && !path.StartsWith(".merged_output/", StringComparison.Ordinal)) folders.Add(path);
-        }
-        var files = new JsonObject();
-        foreach ((string path, JsonNode? text) in tree["files"]!.AsObject())
-        {
-            if (!path.StartsWith(".merged_output/", StringComparison.Ordinal)) files[path] = text!.GetValue<string>();
+            if (path == ".merged_output" || path.StartsWith(".merged_output/", StringComparison.Ordinal)) continue;
+            if (path == ".publish_state" && !AnythingListedUnder(".publish_state/", tree["folders"]!.AsArray(), files)) continue;
+            folders.Add(path);
         }
         return new JsonObject { ["folders"] = folders, ["files"] = files };
+    }
+
+    /// <summary>
+    /// #899 Win-23 (the mac's U4d-5b3): the links checklist a build writes,
+    /// <c>section</c> + digits + <c>.links-checklist.json</c>, or its temporary,
+    /// <c>.</c> + that name + <c>.</c> + digits + <c>.tmp</c>. This test's own
+    /// reading of the contract's sentence, apart from the reader's.
+    /// </summary>
+    private static bool IsTheBuildsLinksChecklist(string name) =>
+        System.Text.RegularExpressions.Regex.IsMatch(name, @"^(section[0-9]+\.links-checklist\.json|\.section[0-9]+\.links-checklist\.json\.[0-9]+\.tmp)$");
+
+    private static bool AnythingListedUnder(string prefix, JsonArray allFolders, JsonObject filesKept)
+    {
+        foreach (JsonNode? folder in allFolders)
+        {
+            if (folder!.GetValue<string>().StartsWith(prefix, StringComparison.Ordinal)) return true;
+        }
+        foreach ((string path, JsonNode? _) in filesKept)
+        {
+            if (path.StartsWith(prefix, StringComparison.Ordinal)) return true;
+        }
+        return false;
     }
 
     private void CheckListingCase(string name)

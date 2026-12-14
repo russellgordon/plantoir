@@ -868,12 +868,6 @@ internal static class NamedGapLedger
         Owed(UndoWordingHeldHere, 899, V200, Reason899RenameCourseUnderWay,
              "renameCourseUnderWay", "renameCourseUnderWayMenuReason", "renameCourseUnderWaySidebarRow"),
 
-        // #899 U4d-5b3 (2026-12-12): a course's own folder leaves out the links checklist a build writes.
-        // The replay reads place since #899 W-U4c-5; these two still list the checklist this reader does not leave out yet.
-        Owed(UndoListingCases, 899, V200, Reason899U4d,
-             "a course's own folder: the links checklist a build writes in .publish_state at its top is never listed",
-             "a course's own folder: the answered links checklist beside it is listed, with its folder"),
-
         // #899 U5a (2026-12-12): a file moved to the Trash as one op; Windows reads the kind at W9.
         Owed(UndoTrashCases, 899, V200, Reason899U5,
              "undo puts the very file back",
