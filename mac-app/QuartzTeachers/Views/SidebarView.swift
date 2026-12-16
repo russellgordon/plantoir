@@ -1170,14 +1170,19 @@ struct SidebarView: View {
         // refusal at Copy stays as the backstop.
         let renaming: Bool = workspace.isRenamingAFolder(course.code)
         let renamingTheCourse: Bool = workspace.courseRenameTarget(course.code) != nil
+        // And while the course is being restored (#899 u7-23).
+        let restoring: Bool = workspace.isBeingRestored(course.code)
         Button(CopyPageWording.menuItem, systemImage: "doc.on.doc") {
             select(row)
             copyPageCourse = course
         }
-        .disabled(renaming)
+        .disabled(renaming || restoring)
         .accessibilityIdentifier("copyAPage-\(course.code)")
         if renaming {
             Text(SidebarView.renameMenuReason(renamingTheCourse: renamingTheCourse))
+        }
+        if restoring {
+            Text(CourseActivity.availableOnceTheCourseIsRestored)
         }
     }
 
@@ -1229,6 +1234,9 @@ struct SidebarView: View {
         if renaming {
             return renameMenuReason(renamingTheCourse: renamingTheCourse)
         }
+        if restoring {
+            return CourseActivity.availableOnceTheCourseIsRestored
+        }
         if deploying {
             return CourseActivity.availableOnceDeployCompleted
         }
@@ -1255,6 +1263,7 @@ struct SidebarView: View {
         let reason: String? = SidebarView.whyTheStartOfYearGroupWaits(
             renaming: workspace.isRenamingAFolder(course.code),
             renamingTheCourse: workspace.courseRenameTarget(course.code) != nil,
+            restoring: workspace.isBeingRestored(course.code),
             deploying: isBeingDeployed(course)
         )
         let row: SidebarSelection = SidebarSelection.section(course.code, sectionNumber)
@@ -2209,7 +2218,8 @@ struct SidebarView: View {
             // wait for a Rename Folder of the course (#1067). Read off the
             // rename's own claim, which `CourseActivity.store` publishes, so
             // the menu bar follows it the moment the rename begins or ends.
-            situation.folderRenameUnderWay = workspace.isRenamingAFolder(course.code)
+            // And while the course is being restored (#899 u7-23).
+            situation.folderRenameUnderWay = workspace.longChangeIsUnderWay(course.code)
             var blocked: Set<SubjectMenuRules.ReviseTarget> = []
             if reviseReason(.claude, course: course, sectionNumber: nil) != nil {
                 blocked.insert(.claude)

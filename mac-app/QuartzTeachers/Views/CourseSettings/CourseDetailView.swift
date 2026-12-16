@@ -246,10 +246,11 @@ enum CourseDetailTabs {
     ) -> CourseSettingsCommands {
         let form: CourseSettingsView = CourseSettingsView(course: course, session: session)
         return CourseSettingsCommands(
-            maySave: course.configuration.hasUnsavedChanges && !course.isRenamingAFolder,
+            maySave: course.configuration.hasUnsavedChanges && !(course.isRenamingAFolder || course.isBeingRestored),
             mayRevert: false,
             perform: { (item: SubjectMenuRules.Item) in
-                if item != .saveCourseSettings || !course.configuration.hasUnsavedChanges || course.isRenamingAFolder {
+                if item != .saveCourseSettings || !course.configuration.hasUnsavedChanges
+                    || (course.isRenamingAFolder || course.isBeingRestored) {
                     return
                 }
                 form.save()

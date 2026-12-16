@@ -873,6 +873,13 @@ enum CourseActivity {
         if courseIsRenamingAFolder(folderPath: folderPath, courseCode: courseCode) {
             return renameUnderWayMenuReason(folderPath: folderPath, courseCode: courseCode)
         }
+        // A restore of the whole course from a backup, in any window (#899
+        // u7-23, Round 16 ruling 1): it greys what a rename greys. A rename
+        // and a restore never both hold one course: each refuses the other
+        // (`FolderRenameRun`, `WholeCourseRestore.refusal`).
+        if courseIsBeingRestored(folderPath: folderPath, courseCode: courseCode) {
+            return availableOnceTheCourseIsRestored
+        }
         if let busy = busyDescription(folderPath: folderPath, courseCode: courseCode) {
             return busy
         }

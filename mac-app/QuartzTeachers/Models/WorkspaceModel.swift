@@ -2472,7 +2472,7 @@ class WorkspaceModel {
         // Never while a Rename folder of the course is under way, in any
         // window (#909, the review after the merge of `dev`, HIGH 1): a
         // section put back from Archived moves folders the rename is moving.
-        if restoreFromArchivedWaits(item.courseCode) {
+        if isRenamingAFolder(item.courseCode) {
             restoreProblem = CourseActivity.folderRenameIsUnderWay(course: item.courseCode)
             return
         }
@@ -2536,14 +2536,14 @@ class WorkspaceModel {
     /// while it is true, and Course ▸ Restore from Backup… through the
     /// backup row's `structuralHold`; each restore also refuses at the click.
     func restoreOfABackupWaits(_ courseCode: String) -> Bool {
-        return isBeingCopied(courseCode) || isRenamingAFolder(courseCode)
+        return isBeingCopied(courseCode) || longChangeIsUnderWay(courseCode)
     }
 
     /// Whether Restore… for an archive of this course waits: a Rename
     /// folder of the course is under way in any window (#909). A section's
     /// archive goes back into the course the rename is changing.
     func restoreFromArchivedWaits(_ courseCode: String) -> Bool {
-        return isRenamingAFolder(courseCode)
+        return longChangeIsUnderWay(courseCode)
     }
 
     /// Whether a Rename folder of this course is under way, in any window
@@ -2570,7 +2570,7 @@ class WorkspaceModel {
     /// Rename Course of it, or a restore of it from a backup. Everything a
     /// rename greys is greyed while it is true.
     func longChangeIsUnderWay(_ courseCode: String) -> Bool {
-        return isRenamingAFolder(courseCode)
+        return isRenamingAFolder(courseCode) || isBeingRestored(courseCode)
     }
 
     /// The code a course is being renamed to, while its Rename Course is

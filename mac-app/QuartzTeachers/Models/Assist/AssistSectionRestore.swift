@@ -209,7 +209,12 @@ enum AssistSectionRestore {
     /// greyed meanwhile, as for a rename.
     @MainActor
     static func waitsForAWholeCourseRestore(courseCode: String, coursesDirectoryURL: URL?) -> Bool {
-        return false
+        guard let coursesDirectoryURL else {
+            return false
+        }
+        return CourseActivity.courseIsBeingRestored(
+            folderPath: coursesDirectoryURL.deletingLastPathComponent().path, courseCode: courseCode
+        )
     }
 
     /// Do it — or refuse, when there is nothing saved to go back to, or while a
