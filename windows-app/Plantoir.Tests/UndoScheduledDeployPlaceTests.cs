@@ -353,6 +353,51 @@ public class UndoScheduledDeployPlaceTests : IDisposable
     public void AProgramWhoseFolderHoldsChineseLettersIsReadWithThem() =>
         ARealTaskIsReadWithEveryLetter("\u738b\u82b3");
 
+    /// <summary>
+    /// (5) An ASCII task (rule 4, step 0 item 3): the value is COM's text as the
+    /// file that registers it, every line ending CR LF (schtasks' pipe gave CR
+    /// CR LF), the same at a second read, and registered again from it the
+    /// task reads back byte for byte.
+    /// </summary>
+    [Fact]
+    public void AnAsciiTaskIsHeldAsComGivesItAndSetsBackByteForByte()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        string program = Path.Combine(_root, "Users", "Ordinary", "Plantoir.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(program)!);
+        File.WriteAllText(program, "");
+        string name = TaskScheduling.NamePrefix + "W30TEST " + Guid.NewGuid().ToString("N")[..8];
+        string registered = TaskScheduling.TaskXml(program, name, DateTime.Now.AddDays(2));
+        byte[] file = System.Text.Encoding.Unicode.GetPreamble().Concat(System.Text.Encoding.Unicode.GetBytes(registered)).ToArray();
+        var fake = TaskScheduling.SchtasksForTests;
+        var guard = TaskScheduling.RealSchtasksGuardForTests;
+        TaskScheduling.SchtasksForTests = null;
+        TaskScheduling.RealSchtasksGuardForTests = null;
+        try
+        {
+            Assert.Null(TaskScheduling.RegisterExactly(name, file));
+            var place = new UndoScheduledDeployPlaces();
+            UndoJson value = place.Read(Target(name)).Value!;
+            byte[] held = Member(value, "xml");
+            Assert.Equal(System.Text.Encoding.Unicode.GetPreamble(), held.Take(2).ToArray());
+            string text = System.Text.Encoding.Unicode.GetString(held, 2, held.Length - 2);
+            Assert.DoesNotContain("\r\r\n", text);
+            Assert.Contains("\r\n", text);
+            Assert.Equal(held, Member(place.Read(Target(name)).Value, "xml"));
+
+            Assert.True(place.Write(Target(name), null), place.LastRefusal);
+            Assert.True(place.Write(Target(name), value), place.LastRefusal);
+            Assert.Equal(held, Member(place.Read(Target(name)).Value, "xml"));
+        }
+        finally
+        {
+            TaskScheduling.RemoveByName(name);
+            TaskScheduling.SchtasksForTests = fake;
+            TaskScheduling.RealSchtasksGuardForTests = guard;
+            TaskScheduling.ForgetTheList();
+        }
+    }
+
     /// <summary>(3) Task Scheduler's COM interface not there: the schtasks route and its guard answer as before.</summary>
     [Fact]
     public void WithNoComTheSchtasksRouteAndItsGuardAnswer()
