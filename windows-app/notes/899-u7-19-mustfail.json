@@ -1,0 +1,57 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/SpecialFolderRenamer.swift",
+    "find": "    mutating func renameIsStarting(moving moves: [FolderRenamePlan.Move], sectionNumbers: [Int]) {\n        if !writesTheRecord {\n            return\n        }\n",
+    "replace": "    mutating func renameIsStarting(moving moves: [FolderRenamePlan.Move], sectionNumbers: [Int]) {\n",
+    "classes": [
+      "UndoRenameFolderStepTests"
+    ],
+    "mustFail": "testLiveARenameWritesNoRenameRecordWhileItIsMade",
+    "what": "record written live (folder)"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/UnitWordRenamer.swift",
+    "find": "    mutating func renameIsStarting() throws {\n        if !writesTheRecord {\n            return\n        }\n",
+    "replace": "    mutating func renameIsStarting() throws {\n",
+    "classes": [
+      "UndoUnitWordRenameStepTests"
+    ],
+    "mustFail": "testLiveTheRenameWritesNoRecord",
+    "what": "record written live (unit word)"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+    "find": "            if mode == .live && !endPaths.isEmpty {\n",
+    "replace": "            if mode == .shadow && !endPaths.isEmpty {\n",
+    "classes": [
+      "UndoRenameFolderStepTests"
+    ],
+    "mustFail": "testLiveARenameKilledBetweenItsSectionsIsSettledByTheListAlone",
+    "what": "live recovery skips a rename (puts nothing back)"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/SpecialFolderRenamer.swift",
+    "find": "    var writesTheRecord: Bool {\n        return mode == .shadow\n    }\n\n    // MARK: - Initializer\n\n    /// Read once, before the record is written for the first time.\n",
+    "replace": "    var writesTheRecord: Bool {\n        return mode == .live\n    }\n\n    // MARK: - Initializer\n\n    /// Read once, before the record is written for the first time.\n",
+    "classes": [
+      "UndoRenameFolderStepTests"
+    ],
+    "mustFail": "testWithTheSwitchOffARenameKilledPartWayIsFinishedFromItsRecord",
+    "what": "shadow record path changed"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/SpecialFolderRenamer.swift",
+    "find": "        for place in oldPlaces where fileManager.fileExists(atPath: place.path) {\n            return false\n        }\n",
+    "replace": "        for place in oldPlaces where fileManager.fileExists(atPath: place.path) {\n            return true\n        }\n",
+    "classes": [
+      "UndoRenameFolderStepTests"
+    ],
+    "mustFail": "testWithTheSwitchOffARenameKilledBetweenItsSectionsIsLeftAsTodaysRecordLeavesIt",
+    "what": "between-sections result differs (shadow record's reading)"
+  }
+]

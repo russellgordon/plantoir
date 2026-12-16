@@ -876,7 +876,9 @@ nonisolated struct UnitWordLinkPage {
 ///   earlier record of this course's word is stale from then on (its `from`
 ///   is no longer the course's word).
 ///
-/// U7 drops the record altogether (`waitsFor: U7`).
+/// Live, no record is written (#899 u7-19): the list's recovery settles a
+/// stopped rename all or none. The record is shadow's only, and goes with
+/// shadow mode.
 nonisolated struct UnitWordRenameRecordClaim {
 
     // MARK: - Stored properties
@@ -892,10 +894,22 @@ nonisolated struct UnitWordRenameRecordClaim {
     /// Whether the record on disk is this run's own.
     private(set) var thisRunWroteTheRecord: Bool = false
 
+    /// The mode the rename's step is made in, read once with the record.
+    let mode: UndoMode
+
+    // MARK: - Computed properties
+
+    /// Live, the list's recovery settles a rename stopped part way, all or
+    /// none, so no rename record is written (#899 u7-19).
+    var writesTheRecord: Bool {
+        return mode == .shadow
+    }
+
     // MARK: - Initializer
 
     /// Read once, before the record is written.
     init(from oldWord: String, to newWord: String, courseDirectory: URL) {
+        self.mode = JournaledStep.modeOverride ?? UndoSwitch.currentMode
         self.oldWord = oldWord
         self.newWord = newWord
         self.courseDirectory = courseDirectory
@@ -907,6 +921,9 @@ nonisolated struct UnitWordRenameRecordClaim {
 
     /// Written BEFORE the step is made. Throws when it cannot be written.
     mutating func renameIsStarting() throws {
+        if !writesTheRecord {
+            return
+        }
         try UnitWordRenamer.recordRenameStarting(from: oldWord, to: newWord, courseDirectory: courseDirectory)
         thisRunWroteTheRecord = true
     }
