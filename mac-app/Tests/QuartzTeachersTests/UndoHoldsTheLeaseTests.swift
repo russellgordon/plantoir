@@ -48,6 +48,7 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
 
     override func tearDown() async throws {
         UndoKillPoints.hook = nil
+        UndoLeaseTaking.afterTheJudging = nil
         for lease in previews {
             PreviewLeases.release(lease)
         }
@@ -144,6 +145,8 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
                 XCTAssertNotNil(CourseActivity.beginCourseRename(folderPath: root.path, from: "TST1O", to: "TST2O"))
             } else if what == "restoreCourse" {
                 CourseActivity.beginRestore(folderPath: root.path, courseCode: "TST1O")
+            } else if what == "backup" {
+                CourseActivity.beginCopy(folderPath: root.path, courseCode: "TST1O")
             } else {
                 XCTFail("no holder '" + what + "'")
             }
@@ -243,7 +246,19 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
             if testCase["changedByHand"] as? Bool ?? false {
                 try UndoContractReplay.write("Line one: changed by hand.\n", to: "courses/TST1O/notes.md", in: root)
             }
-            try hold(testCase["held"] as? [[String: Any]] ?? [], root: root)
+            let holders: [[String: Any]] = testCase["held"] as? [[String: Any]] ?? []
+            if testCase["heldAfterTheJudging"] as? Bool ?? false {
+                // Taken in the gap between the judging and the take (u7-12b).
+                UndoLeaseTaking.afterTheJudging = {
+                    do {
+                        try self.hold(holders, root: root)
+                    } catch {
+                        XCTFail("could not hold: " + String(describing: error))
+                    }
+                }
+            } else {
+                try hold(holders, root: root)
+            }
             let seen: UndoLeaseSeen = UndoLeaseSeen()
             let courses: URL = root.appendingPathComponent("courses", isDirectory: true)
             UndoKillPoints.hook = { point in
@@ -260,13 +275,15 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
             let direction: UndoDirection = testCase["move"] as? String == "redo" ? .forward : .backward
             let outcome: UndoOutcome = await UndoLeaseTaking.move(direction, in: made.journal, resolveRoot: { _ in root }, places: UndoMemoryPlaces())
             UndoKillPoints.hook = nil
+            UndoLeaseTaking.afterTheJudging = nil
             if word(outcome) != testCase["ends"] as? String {
                 failures.append("'" + name + "': ended " + word(outcome))
             }
             if testCase["whileItRuns"] as? String == "held" && seen.all != [true] {
                 failures.append("'" + name + "': while it ran another program saw " + String(describing: seen.all))
             }
-            if testCase["heldOnlyAfterTheMenu"] as? Bool ?? false && !seen.all.isEmpty {
+            let heldLate: Bool = (testCase["heldOnlyAfterTheMenu"] as? Bool ?? false) || (testCase["heldAfterTheJudging"] as? Bool ?? false)
+            if heldLate && !seen.all.isEmpty {
                 failures.append("'" + name + "': the move ran")
             }
             if thisProcessHoldsALease(root: root) || !UndoHoldsInThisCopy.now().held.isEmpty {

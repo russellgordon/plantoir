@@ -578,7 +578,7 @@ internal static class NamedGapLedger
     private const string Reason899U7_22 = "the mac's u7-22 for #899 (2026-12-15; Win-36 copies it): an action refused because the Undo list is held by another change to the course (the list's lock held, or a step left part way to settle first) says its own first paragraph from undo.wording.refusedForAnotherChange, names filled in, ending with endingForTheCourse when a step of the same course is left part way and with endingWhenTheListIsBusy when the list's lock is held (it covers every course, so no course is named; whenTheListIsBusy), then waitAMoment as a second short paragraph (Round 15 rulings 2 and 3, Round 18), and a restore refused for that reason writes restoreCourseTrailLine or restoreSectionTrailLine, or their WhenTheListIsBusy forms, to the activity trail; Windows still says the door's own refusal, so the member is held whole until Win-36 says every sentence";
     // The Windows copy of the mac's #899 u7-23: the items greyed while a course is restored from a backup.
     // the Windows copy of u7-12
-    private const string Reason899U7_12 = "the mac's u7-12 for #899 (2026-12-16): an Undo or Redo of a step takes, for as long as it runs, the work lease its step's holds names (section: that section's, written as a build lease naming the section; course: course-wide; a step with no course: none) and lets it go however it ends; while another program's lease of any kind holding that section (or naming no sections), or this copy's preview, preview build, deploy, working in-app assistant, whole-course restore, rename, or another Undo of it, holds it, the step's availability is heldElsewhere (greyed, its title still naming the step), and a lease taken between the menu and the choice is refused as anotherChangeIsUnderWay; Windows takes no lease for an Undo until its copy";
+    private const string Reason899U7_12 = "the mac's u7-12 for #899 (2026-12-16): an Undo or Redo of a step takes, for as long as it runs, the work lease its step's holds names (section: that section's, written as a build lease naming the section; course: course-wide; a step with no course: none) and lets it go however it ends; while another program's lease of any kind holding that section (or naming no sections), or this copy's preview, preview build, deploy, working in-app assistant, whole-course restore, a copy of the course into a backup (u7-12b), rename, or another Undo of it, holds it, the step's availability is heldElsewhere (greyed, its title still naming the step), and a lease taken between the menu and the choice is refused as anotherChangeIsUnderWay; Windows takes no lease for an Undo until its copy";
 
     // the Windows copy of u7-18
     private const string Reason899U7_18 = "the mac's u7-18 for #899 (2026-12-16): a step's working folder is found first at the path the step was made at, taken only when the folder there carries the step's id (courses/.internal/folder-id), and otherwise at the ONE folder in the recent list (each entry where it leads now: its bookmark first, its path second, never into a Recycle Bin or onto a drive not connected) that carries the id; none, or two or more (a duplicated folder), is not reached and Undo is greyed plain (ruling 10); Windows looks only at the step's own path until its copy reads its recent list by this rule";
@@ -990,12 +990,14 @@ internal static class NamedGapLedger
              "a course step of a section while one other section is held is not available",
              "a step while its course is being renamed is not available",
              "a step while its course is being restored is not available",
+             "a section step while this copy backs up its course is not available",
              "a step with no course is available whatever is held",
              "nothing held is available",
              "an undo holds its section while it runs and lets it go when done",
              "an undo refused at the move lets its lease go",
              "a redo holds its section by the same rule",
-             "a lease taken between the menu and the choice is refused as another change, and let go"),
+             "a lease taken between the menu and the choice is refused as another change, and let go",
+             "a lease taken between the judging and the take is refused as another change, and let go"),
         // #899 u7-18 (2026-12-16): Open Recent is the second place a step's folder is looked for; the Windows copy of u7-18 reads its recent list.
         Owed(UndoReachCases, 899, V200, Reason899U7_18,
              "the folder at the step's own path is reached there",

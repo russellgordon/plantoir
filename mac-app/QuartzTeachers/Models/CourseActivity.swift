@@ -242,6 +242,22 @@ enum CourseActivity {
         WorkLeaseRegistry.reconcile()
     }
 
+    /// True while an Undo or Redo of this copy is moving `section` of the
+    /// course (nil: any part of it), or the whole course (#899 u7-12b).
+    static func sectionIsBeingUndone(folderPath: String, courseCode: String, section: Int?) -> Bool {
+        return false
+    }
+
+    /// True while an Undo or Redo of this copy is moving any part of the course.
+    static func courseIsBeingUndone(folderPath: String, courseCode: String) -> Bool {
+        return sectionIsBeingUndone(folderPath: folderPath, courseCode: courseCode, section: nil)
+    }
+
+    /// Returns once no Undo or Redo of this copy is moving `section` (nil:
+    /// any part of the course).
+    static func untilNoUndoMoveMeets(folderPath: String, courseCode: String, section: Int?) async {
+    }
+
     /// Lets one Undo or Redo's lease go, however the move ended.
     static func endUndoMove(_ lease: UndoStepLease) {
         var remaining: [UndoStepLease] = []

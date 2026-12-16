@@ -144,6 +144,12 @@ nonisolated enum UndoLeaseCheck {
 @MainActor
 enum UndoLeaseTaking {
 
+    // MARK: - Stored properties
+
+    /// A test's seam between the judging and the take (#899 u7-12b): what
+    /// it does lands in the gap the look after taking exists for.
+    static var afterTheJudging: (() -> Void)? = nil
+
     // MARK: - Functions
 
     static func move(
