@@ -128,12 +128,13 @@ final class UndoNothingStartsWhileUndoingTests: XCTestCase {
         let greyed: [(function: String, file: String)] = [
             ("verbMayRunNow", "Views/Section/SectionDetailVerbs.swift"),
             ("courseRowMenu", "Views/SidebarView.swift"),
-            ("longChangeIsUnderWay", "Models/WorkspaceModel.swift"),
+            ("restoreOfABackupWaits", "Models/WorkspaceModel.swift"),
         ]
         var missing: [String] = []
         for place in greyed {
             let text: String = try body(of: place.function, in: place.file)
-            if !text.contains("BeingUndone") {
+            // The row's menu is handed what its row read (`undoing`).
+            if !text.contains("BeingUndone") && !text.contains("|| undoing") {
                 missing.append(place.function)
             }
         }

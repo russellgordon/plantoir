@@ -64,7 +64,8 @@ nonisolated struct UndoHoldsInThisCopy: Equatable, Sendable {
 
     // MARK: - Functions
 
-    /// Every preview, preview build, deploy, whole-course restore, rename,
+    /// Every preview, preview build, deploy, whole-course restore, copy of a
+    /// course being zipped, rename,
     /// working in-app assistant and Undo or Redo of this copy, now.
     /// `excluding` is the lease an Undo has just taken, left out once, so
     /// the look after taking does not find the Undo itself.
@@ -81,6 +82,12 @@ nonisolated struct UndoHoldsInThisCopy: Equatable, Sendable {
         }
         for restore in CourseActivity.activeRestores {
             found.add(restore.folderPath, restore.courseCode, nil)
+        }
+        // A course being copied into a backup, or zipped before a restore or
+        // a removal, holds the whole course (#351: busy for every reader), so
+        // the copy never catches a half-moved section (#899 u7-12b).
+        for copy in CourseActivity.activeCopies {
+            found.add(copy.folderPath, copy.courseCode, nil)
         }
         // A Rename Course holds a record for each code, old and new; a
         // Rename folder one for its course.
@@ -163,6 +170,9 @@ enum UndoLeaseTaking {
         let answer: UndoAvailability = await judge(
             direction, in: journal, inThisCopy: UndoHoldsInThisCopy.now(), ownPID: ownPID, resolveRoot: resolveRoot
         )
+        if let afterTheJudging {
+            afterTheJudging()
+        }
         var lease: UndoStepLease? = nil
         switch answer {
         case .heldElsewhere:

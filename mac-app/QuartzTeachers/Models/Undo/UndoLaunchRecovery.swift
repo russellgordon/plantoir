@@ -64,6 +64,10 @@ enum UndoLaunchRecovery {
         if isRunningTests {
             return
         }
+        // Open Recent's list first, so recovery finds a folder moved since
+        // its step was made (#899 u7-18's LOW): `UndoReach` reads the list
+        // `RecentWorkingFolders.shared` publishes once it is built.
+        _ = RecentWorkingFolders.shared
         UndoLaunchRecovery.start(
             journal: UndoJournalLocation.standardJournal(),
             mode: UndoSwitch.currentMode,

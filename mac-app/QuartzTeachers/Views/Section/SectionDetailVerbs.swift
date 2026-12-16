@@ -99,6 +99,10 @@ extension SectionDetailView {
         if verbIsRunningHere || workspace.isBeingCopied(course.code) || workspace.longChangeIsUnderWay(course.code) {
             return false
         }
+        // Nor while an Undo or Redo is moving this section (#899 u7-12b).
+        if workspace.isBeingUndone(course.code, section: sectionNumber) {
+            return false
+        }
         if verbSheet != nil || linksChecklist != nil || previewAlertIsUp || healthDialog != nil || deployRefusal != nil {
             return false
         }

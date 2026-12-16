@@ -152,6 +152,9 @@ final class AssistToolchainWork: AssistSiteWork {
                 succeeded: false, message: AssistToolRefusal.noWorkingFolder.message
             )
         }
+        // Not while an Undo or Redo of this copy is moving the section
+        // (#899 u7-12b): it waits the moment that lasts, then goes on.
+        await CourseActivity.untilNoUndoMoveMeets(folderPath: workspaceURL.path, courseCode: course.code, section: sectionNumber)
         // Not while a copy of the course is being zipped (#351): a removal
         // waiting on that zip deletes the folder this would build from.
         if CourseActivity.courseIsBeingCopied(folderPath: workspaceURL.path, courseCode: course.code) {
@@ -282,6 +285,9 @@ final class AssistToolchainWork: AssistSiteWork {
                 succeeded: false, message: AssistToolRefusal.noWorkingFolder.message
             )
         }
+        // Not while an Undo or Redo of this copy is moving the section
+        // (#899 u7-12b): it waits the moment that lasts, then goes on.
+        await CourseActivity.untilNoUndoMoveMeets(folderPath: workspaceURL.path, courseCode: course.code, section: sectionNumber)
         if CourseActivity.courseIsBeingCopied(folderPath: workspaceURL.path, courseCode: course.code) {
             return AssistSiteWorkResult(
                 succeeded: false,

@@ -2590,14 +2590,25 @@ class WorkspaceModel {
     /// while it is true, and Course ▸ Restore from Backup… through the
     /// backup row's `structuralHold`; each restore also refuses at the click.
     func restoreOfABackupWaits(_ courseCode: String) -> Bool {
-        return isBeingCopied(courseCode) || longChangeIsUnderWay(courseCode)
+        return isBeingCopied(courseCode) || longChangeIsUnderWay(courseCode) || isBeingUndone(courseCode)
     }
 
     /// Whether Restore… for an archive of this course waits: a Rename
     /// folder of the course is under way in any window (#909). A section's
     /// archive goes back into the course the rename is changing.
     func restoreFromArchivedWaits(_ courseCode: String) -> Bool {
-        return longChangeIsUnderWay(courseCode)
+        return longChangeIsUnderWay(courseCode) || isBeingUndone(courseCode)
+    }
+
+    /// Whether an Undo or Redo of this copy is moving `section` of the course
+    /// (nil: any part of it), in any window (#899 u7-12b). What would start
+    /// work there is greyed meanwhile, with no line of its own: the move
+    /// lasts a moment, and no sentence names it.
+    func isBeingUndone(_ courseCode: String, section: Int? = nil) -> Bool {
+        guard let workspacePath = workspaceURL?.path else {
+            return false
+        }
+        return CourseActivity.sectionIsBeingUndone(folderPath: workspacePath, courseCode: courseCode, section: section)
     }
 
     /// Whether a Rename folder of this course is under way, in any window
@@ -2649,6 +2660,15 @@ class WorkspaceModel {
         // One at a time: a second press while the first copy is zipping would
         // make a second full copy (#351). The menu item is greyed then too;
         // this is what catches every other way in.
+        if isBeingCopied(course.code) {
+            return
+        }
+        // Not while an Undo or Redo is moving any part of the course (#899
+        // u7-12b): the copy would catch a half-moved section. It waits the
+        // moment that lasts, then goes on.
+        await CourseActivity.untilNoUndoMoveMeets(
+            folderPath: coursesDirectoryURL.deletingLastPathComponent().path, courseCode: course.code, section: nil
+        )
         if isBeingCopied(course.code) {
             return
         }

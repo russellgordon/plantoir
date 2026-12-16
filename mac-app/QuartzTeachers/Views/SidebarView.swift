@@ -174,6 +174,9 @@ struct SidebarView: View {
                             // Codex session open on the course as well (#458);
                             // Keep a Copy only reads it, so it does not.
                             let structuralReason: String? = structuralHoldReason(for: course)
+                            // An Undo or Redo moving any part of the course
+                            // (#899 u7-12b), read here for the same reason.
+                            let undoing: Bool = workspace.isBeingUndone(course.code)
                             CourseRowLabel(
                                 course: course,
                                 isBeingRenamed: renamingCourseCode == course.code,
@@ -184,7 +187,7 @@ struct SidebarView: View {
                                 .tag(SidebarSelection.course(course.code))
                                 .accessibilityIdentifier("sidebar-\(course.code)")
                                 .contextMenu {
-                                    courseRowMenu(course: course, busyReason: busyReason, structuralReason: structuralReason)
+                                    courseRowMenu(course: course, busyReason: busyReason, structuralReason: structuralReason, undoing: undoing)
                                 }
                         }
                     }
@@ -2025,7 +2028,10 @@ struct SidebarView: View {
 
     /// A live course row's context menu.
     @ViewBuilder
-    func courseRowMenu(course: Course, busyReason: String?, structuralReason: String?) -> some View {
+    /// `undoing`: an Undo or Redo is moving part of the course (#899
+    /// u7-12b); what would change or copy it is greyed for that moment,
+    /// with no line of its own.
+    func courseRowMenu(course: Course, busyReason: String?, structuralReason: String?, undoing: Bool = false) -> some View {
         let row: SidebarSelection = SidebarSelection.course(course.code)
         reviseWithSubmenu(course: course, sectionNumber: nil, row: row)
         if course.isKeptForReference {
@@ -2061,7 +2067,7 @@ struct SidebarView: View {
                 select(row)
                 keepACopyCourse = course
             }
-            .disabled(busyReason != nil)
+            .disabled(busyReason != nil || undoing)
             .accessibilityIdentifier("keepACopy-\(course.code)")
             Divider()
             // The one item here that does NOT select its row
@@ -2073,7 +2079,7 @@ struct SidebarView: View {
             Button("Rename", systemImage: "pencil") {
                 workspace.renamingCourseCode = course.code
             }
-            .disabled(structuralReason != nil)
+            .disabled(structuralReason != nil || undoing)
             .accessibilityIdentifier("renameCourse-\(course.code)")
             Divider()
             // Adding a section re-runs the course
@@ -2084,7 +2090,7 @@ struct SidebarView: View {
                 select(row)
                 addSection(to: course)
             }
-            .disabled(structuralReason != nil)
+            .disabled(structuralReason != nil || undoing)
             if let structuralReason {
                 Text(structuralReason)
             }
@@ -2103,7 +2109,7 @@ struct SidebarView: View {
         // One copy at a time (#351): the zip runs
         // off the main actor now, so a second press
         // is possible while the first is saving.
-        .disabled(workspace.isBeingCopied(course.code))
+        .disabled(workspace.isBeingCopied(course.code) || undoing)
         Divider()
         folderMenuItems(for: course.directoryURL, row: row)
         Divider()
@@ -2122,7 +2128,8 @@ struct SidebarView: View {
             select(row)
             prepareRemoval()
         }
-        .disabled(workspace.isBeingCopied(course.code))
+        // And while an Undo or Redo moves part of the course (#899 u7-12b).
+        .disabled(workspace.isBeingCopied(course.code) || workspace.isBeingUndone(course.code))
     }
 
     // MARK: - The menu bar's Course and Section menus (#457)
@@ -2210,8 +2217,11 @@ struct SidebarView: View {
         }
         if let course = workspace.selectedCourse {
             situation.keptForReference = course.isKeptForReference
-            situation.structuralHold = structuralHoldReason(for: course) != nil
-            situation.busy = busyReason(for: course) != nil
+            // An Undo or Redo moving part of the course (#899 u7-12b) holds
+            // what a rename or a busy course holds, for that moment.
+            let undoing: Bool = workspace.isBeingUndone(course.code)
+            situation.structuralHold = structuralHoldReason(for: course) != nil || undoing
+            situation.busy = busyReason(for: course) != nil || undoing
             situation.copying = workspace.isBeingCopied(course.code)
             situation.deploying = isBeingDeployed(course)
             // Get Ready, its Undo, the Links checklist item and Copy a Page
@@ -2219,7 +2229,7 @@ struct SidebarView: View {
             // rename's own claim, which `CourseActivity.store` publishes, so
             // the menu bar follows it the moment the rename begins or ends.
             // And while the course is being restored (#899 u7-23).
-            situation.folderRenameUnderWay = workspace.longChangeIsUnderWay(course.code)
+            situation.folderRenameUnderWay = workspace.longChangeIsUnderWay(course.code) || undoing
             var blocked: Set<SubjectMenuRules.ReviseTarget> = []
             if reviseReason(.claude, course: course, sectionNumber: nil) != nil {
                 blocked.insert(.claude)
