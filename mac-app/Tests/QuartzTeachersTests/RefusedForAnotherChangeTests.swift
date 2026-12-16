@@ -115,35 +115,84 @@ final class RefusedForAnotherChangeTests: XCTestCase {
         }
         let ours: [String: String] = [
             "waitAMoment": RefusedForAnotherChange.waitAMoment,
-            "addSection": RefusedForAnotherChange.addSection(section: 0, course: "{CODE}")
+            "addSection": RefusedForAnotherChange.addSection(section: 0, course: "{CODE}", listIsBusy: false)
                 .replacingOccurrences(of: "Section 0", with: "Section {N}"),
-            "unitWord": RefusedForAnotherChange.unitWord(course: "{CODE}"),
-            "restoreSection": RefusedForAnotherChange.restoreSection(section: 0, course: "{CODE}")
+            "unitWord": RefusedForAnotherChange.unitWord(course: "{CODE}", listIsBusy: false),
+            "restoreSection": RefusedForAnotherChange.restoreSection(section: 0, course: "{CODE}", listIsBusy: false)
                 .replacingOccurrences(of: "Section 0", with: "Section {N}"),
-            "restoreCourse": RefusedForAnotherChange.restoreCourse(course: "{CODE}"),
-            "renameCourse": RefusedForAnotherChange.renameCourse(course: "{CODE}"),
-            "removeCourse": RefusedForAnotherChange.removeCourse(course: "{CODE}"),
-            "removeSection": RefusedForAnotherChange.removeSection(section: 0, course: "{CODE}")
+            "restoreCourse": RefusedForAnotherChange.restoreCourse(course: "{CODE}", listIsBusy: false),
+            "renameCourse": RefusedForAnotherChange.renameCourse(course: "{CODE}", listIsBusy: false),
+            "removeCourse": RefusedForAnotherChange.removeCourse(course: "{CODE}", listIsBusy: false),
+            "removeSection": RefusedForAnotherChange.removeSection(section: 0, course: "{CODE}", listIsBusy: false)
                 .replacingOccurrences(of: "Section 0", with: "Section {N}"),
-            "copyPage": RefusedForAnotherChange.copyPage(page: "{page}", course: "{CODE}"),
+            "copyPage": RefusedForAnotherChange.copyPage(page: "{page}", course: "{CODE}", listIsBusy: false),
             "newCourse": RefusedForAnotherChange.newCourse(course: "{CODE}"),
-            "deployLaterSet": RefusedForAnotherChange.deployLaterSet(section: 0, course: "{CODE}")
+            "deployLaterSet": RefusedForAnotherChange.deployLaterSet(section: 0, course: "{CODE}", listIsBusy: false)
                 .replacingOccurrences(of: "Section 0", with: "Section {N}"),
-            "deployLaterCancelled": RefusedForAnotherChange.deployLaterCancelled(section: 0, course: "{CODE}")
+            "deployLaterCancelled": RefusedForAnotherChange.deployLaterCancelled(section: 0, course: "{CODE}", listIsBusy: false)
                 .replacingOccurrences(of: "Section 0", with: "Section {N}"),
-            "timetable": RefusedForAnotherChange.timetable(section: 0, course: "{CODE}")
+            "timetable": RefusedForAnotherChange.timetable(section: 0, course: "{CODE}", listIsBusy: false)
                 .replacingOccurrences(of: "Section 0", with: "Section {N}"),
-            "restoreCourseTrailLine": RefusedForAnotherChange.restoreCourseTrailLine(course: "{CODE}"),
-            "restoreSectionTrailLine": RefusedForAnotherChange.restoreSectionTrailLine(section: 0, course: "{CODE}")
+            "restoreCourseTrailLine": RefusedForAnotherChange.restoreCourseTrailLine(course: "{CODE}", listIsBusy: false),
+            "restoreSectionTrailLine": RefusedForAnotherChange.restoreSectionTrailLine(section: 0, course: "{CODE}", listIsBusy: false)
                 .replacingOccurrences(of: "Section 0", with: "Section {N}"),
+            "restoreCourseTrailLineWhenTheListIsBusy": RefusedForAnotherChange.restoreCourseTrailLine(
+                course: "{CODE}", listIsBusy: true
+            ),
+            "restoreSectionTrailLineWhenTheListIsBusy": RefusedForAnotherChange.restoreSectionTrailLine(
+                section: 0, course: "{CODE}", listIsBusy: true
+            ).replacingOccurrences(of: "Section 0", with: "Section {N}"),
+            "endingForTheCourse": RefusedForAnotherChange.ending(course: "{CODE}", listIsBusy: false),
+            "endingWhenTheListIsBusy": RefusedForAnotherChange.ending(course: "{CODE}", listIsBusy: true),
         ]
         XCTAssertEqual(ours, contract)
+    }
+
+    /// When the list is busy, the sentence never names a course: the lock
+    /// is held for every course and working folder, so Plantoir cannot tell
+    /// which course the other change is to. It ends as New Course's does.
+    /// MUST FAIL with the course named.
+    func testABusyListNamesNoCourse() {
+        XCTAssertEqual(
+            RefusedForAnotherChange.said(RefusedForAnotherChange.addSection(section: 3, course: "ICS3U", listIsBusy: true)),
+            "Section 3 could not be added because another change is still being made.\n\n"
+                + "Wait a moment for it to finish, then try again."
+        )
+        XCTAssertEqual(
+            RefusedForAnotherChange.restoreCourseTrailLine(course: "ICS3U", listIsBusy: true),
+            "Restore of ICS3U not started: another change was still being made."
+        )
+        XCTAssertEqual(
+            RefusedForAnotherChange.restoreSectionTrailLine(section: 3, course: "ICS3U", listIsBusy: true),
+            "Restore of ICS3U Section 3 not started: another change was still being made."
+        )
+        XCTAssertEqual(
+            RefusedForAnotherChange.restoreCourseTrailLine(course: "ICS3U", listIsBusy: false),
+            "Restore of ICS3U not started: another change to this course was still being made."
+        )
+    }
+
+    /// Which ending: a held list is told from a step of the same course
+    /// left part way, by type.
+    func testTheBusyListIsToldFromTheCourseByItsType() {
+        XCTAssertTrue(RefusedForAnotherChange.listIsBusy(JournaledStepError.theListIsBusy))
+        XCTAssertTrue(RefusedForAnotherChange.listIsBusy(UndoRestoreSetAside.TheListIsBusy()))
+        XCTAssertFalse(RefusedForAnotherChange.listIsBusy(JournaledStepError.anotherChangeIsUnderWay))
+        XCTAssertTrue(RefusedForAnotherChange.isAnotherChangeUnderWay(JournaledStepError.theListIsBusy))
+        let course: Error = RefusedForAnotherChange.or(
+            JournaledStepError.anotherChangeIsUnderWay,
+            saying: { listIsBusy in RefusedForAnotherChange.addSection(section: 3, course: "ICS3U", listIsBusy: listIsBusy) }
+        )
+        XCTAssertEqual(
+            course.localizedDescription,
+            RefusedForAnotherChange.said(RefusedForAnotherChange.addSection(section: 3, course: "ICS3U", listIsBusy: false))
+        )
     }
 
     /// Ruling 2's own example, letter for letter, as two short paragraphs
     /// with a blank line between them. MUST FAIL as one paragraph.
     func testRulingTwosExampleIsTwoParagraphs() {
-        let said: String = RefusedForAnotherChange.said(RefusedForAnotherChange.addSection(section: 3, course: "ICS3U"))
+        let said: String = RefusedForAnotherChange.said(RefusedForAnotherChange.addSection(section: 3, course: "ICS3U", listIsBusy: false))
         XCTAssertEqual(
             said,
             "Section 3 could not be added because another change to ICS3U is still being made.\n\n"
@@ -159,7 +208,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
         XCTAssertFalse(RefusedForAnotherChange.isAnotherChangeUnderWay(JournaledStepError.notMade))
         let lookalike: NSError = NSError(
             domain: "test", code: 1,
-            userInfo: [NSLocalizedDescriptionKey: RefusedForAnotherChange.restoreCourse(course: "ICS3U")]
+            userInfo: [NSLocalizedDescriptionKey: RefusedForAnotherChange.restoreCourse(course: "ICS3U", listIsBusy: false)]
         )
         XCTAssertFalse(RefusedForAnotherChange.isAnotherChangeUnderWay(lookalike))
     }
@@ -182,7 +231,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
         XCTAssertThrowsError(try SectionAdder.addSection(3, to: course)) { error in
             XCTAssertEqual(
                 error.localizedDescription,
-                RefusedForAnotherChange.said(RefusedForAnotherChange.addSection(section: 3, course: "ICS3U"))
+                RefusedForAnotherChange.said(RefusedForAnotherChange.addSection(section: 3, course: "ICS3U", listIsBusy: true))
             )
         }
         XCTAssertEqual(loadCourse().sectionNumbers, [1, 2])
@@ -204,7 +253,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
         } catch {
             XCTAssertEqual(
                 error.localizedDescription,
-                RefusedForAnotherChange.said(RefusedForAnotherChange.renameCourse(course: "ICS3U"))
+                RefusedForAnotherChange.said(RefusedForAnotherChange.renameCourse(course: "ICS3U", listIsBusy: true))
             )
         }
         XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.path))
@@ -220,7 +269,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
             course, coursesDirectoryURL: coursesURL, runner: SilentLaunchControl()
         )
         XCTAssertFalse(result.didRemove)
-        XCTAssertEqual(result.problem, RefusedForAnotherChange.said(RefusedForAnotherChange.removeCourse(course: "ICS3U")))
+        XCTAssertEqual(result.problem, RefusedForAnotherChange.said(RefusedForAnotherChange.removeCourse(course: "ICS3U", listIsBusy: true)))
         XCTAssertEqual(pageNames(inSection: 1), ["Unit 1, Day 1.md"])
     }
 
@@ -235,7 +284,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
         XCTAssertFalse(result.didRemove)
         XCTAssertEqual(
             result.problem,
-            RefusedForAnotherChange.said(RefusedForAnotherChange.removeSection(section: 2, course: "ICS3U"))
+            RefusedForAnotherChange.said(RefusedForAnotherChange.removeSection(section: 2, course: "ICS3U", listIsBusy: true))
         )
         XCTAssertEqual(pageNames(inSection: 2), ["Unit 1, Day 2.md"])
         XCTAssertEqual(loadCourse().sectionNumbers, [1, 2])
@@ -254,7 +303,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
         } catch let problem as UnitWordRenameProblem {
             XCTAssertEqual(
                 problem.sentence,
-                RefusedForAnotherChange.said(RefusedForAnotherChange.unitWord(course: "ICS3U"))
+                RefusedForAnotherChange.said(RefusedForAnotherChange.unitWord(course: "ICS3U", listIsBusy: true))
             )
         }
         XCTAssertEqual(pageNames(inSection: 1), ["Unit 1, Day 1.md"])
@@ -263,10 +312,10 @@ final class RefusedForAnotherChangeTests: XCTestCase {
     /// The timetable sheet says Round 18's sentence for this problem, and
     /// every other surface reads it as the old "could not be saved".
     func testTheTimetableSheetSaysItsSentence() {
-        let problem: SectionTimetableStore.Problem = .refusedForAnotherChange("ICS3U", 2, "said")
+        let problem: SectionTimetableStore.Problem = .refusedForAnotherChange("ICS3U", 2, "said", listIsBusy: true)
         XCTAssertEqual(
             SectionScheduleSheet.sentence(for: problem, noun: .class),
-            RefusedForAnotherChange.said(RefusedForAnotherChange.timetable(section: 2, course: "ICS3U"))
+            RefusedForAnotherChange.said(RefusedForAnotherChange.timetable(section: 2, course: "ICS3U", listIsBusy: true))
         )
         XCTAssertEqual(
             problem.localizedDescription,
@@ -283,13 +332,13 @@ final class RefusedForAnotherChangeTests: XCTestCase {
         )
         XCTAssertEqual(
             problem.localizedDescription,
-            RefusedForAnotherChange.said(RefusedForAnotherChange.restoreCourse(course: "ICS3U"))
+            RefusedForAnotherChange.said(RefusedForAnotherChange.restoreCourse(course: "ICS3U", listIsBusy: true))
         )
         WholeCourseRestore.noteLeftAsItWas(
             RestoreSwap.Failure.anotherChangeIsUnderWay, courseCode: "ICS3U", backupFileName: "ICS3U backup.zip"
         )
         let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
-        XCTAssertTrue(trail.contains(RefusedForAnotherChange.restoreCourseTrailLine(course: "ICS3U")), trail)
+        XCTAssertTrue(trail.contains(RefusedForAnotherChange.restoreCourseTrailLine(course: "ICS3U", listIsBusy: true)), trail)
         XCTAssertFalse(trail.contains(WholeCourseRestore.DidNotGoAhead.aMoveFailed.rawValue), trail)
         WholeCourseRestore.noteLeftAsItWas(
             RestoreSwap.Failure.leftAsItWas(reason: "x", lockedItem: nil, courseFolderIsLocked: false, newcomersKeptAt: nil),
@@ -302,10 +351,127 @@ final class RefusedForAnotherChangeTests: XCTestCase {
     /// Copy a Page: the result list's line for a page not copied for this
     /// reason.
     func testCopyAPageSaysItsSentence() {
-        let skip: CopySkip = CopySkip(name: "Unit 1, Day 2", reason: .anotherChangeIsStillBeingMade, courseCode: "ICS3U")
+        let skip: CopySkip = CopySkip(name: "Unit 1, Day 2", reason: .anotherChangeIsStillBeingMade, courseCode: "ICS3U", listIsBusy: true)
         XCTAssertEqual(
             CopyPageSheet.plainSentence(for: skip),
-            RefusedForAnotherChange.said(RefusedForAnotherChange.copyPage(page: "Unit 1, Day 2", course: "ICS3U"))
+            RefusedForAnotherChange.said(RefusedForAnotherChange.copyPage(page: "Unit 1, Day 2", course: "ICS3U", listIsBusy: true))
+        )
+    }
+
+    /// The timetable, saved with the list held: a step of one file, made
+    /// through the files door (`JournaledWrite.perform(_:in:mode:)`), so a
+    /// held lock there is read as the busy list too. MUST FAIL with that
+    /// door's lockBusy read as could-not-record.
+    func testTheTimetableSavedWithTheListHeldSaysItsSentence() throws {
+        let course: Course = try makeCourse()
+        let plan: RememberTimetablePlan = try SectionTimetableStore.planRememberTimetable(
+            dates: ["2026-09-08"], source: "", forSection: 2, in: course,
+            today: try XCTUnwrap(CalendarDay(text: "2026-09-01"))
+        )
+        let descriptor: Int32 = try holdTheListsLock()
+        defer { close(descriptor) }
+        XCTAssertThrowsError(try SectionTimetableStore.applyRememberTimetable(plan)) { error in
+            XCTAssertEqual(
+                SectionScheduleSheet.sentence(for: error, noun: .class),
+                RefusedForAnotherChange.said(RefusedForAnotherChange.timetable(section: 2, course: "ICS3U", listIsBusy: true))
+            )
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: plan.fileURL.path))
+    }
+
+    /// Restore Section from a backup with the list held: the window's
+    /// sentence and Round 18's trail line, both naming no other course.
+    func testRestoreSectionFromABackupSaysItsSentence() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let backup: BackupItem = try XCTUnwrap(BackupItem.from(fileURL: fixture.zipURL, courseCode: "ICS3U"))
+        let descriptor: Int32 = try holdTheListsLock()
+        defer { close(descriptor) }
+        XCTAssertThrowsError(
+            try CourseRestorer.restoreSection(1, from: backup, coursesDirectoryURL: fixture.coursesDirectoryURL)
+        ) { error in
+            XCTAssertEqual(
+                error.localizedDescription,
+                RefusedForAnotherChange.said(RefusedForAnotherChange.restoreSection(section: 1, course: "ICS3U", listIsBusy: true))
+            )
+        }
+        let trail: String = fixture.trailText()
+        XCTAssertTrue(
+            trail.contains(RefusedForAnotherChange.restoreSectionTrailLine(section: 1, course: "ICS3U", listIsBusy: true)), trail
+        )
+    }
+
+    /// A one-section restore refused for another reason (the backup holds
+    /// no such section) keeps its own words and writes no "not started" line.
+    func testASectionRestoreRefusedForAnotherReasonKeepsItsLine() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let backup: BackupItem = try XCTUnwrap(BackupItem.from(fileURL: fixture.zipURL, courseCode: "ICS3U"))
+        XCTAssertThrowsError(
+            try CourseRestorer.restoreSection(9, from: backup, coursesDirectoryURL: fixture.coursesDirectoryURL)
+        ) { error in
+            XCTAssertFalse(error.localizedDescription.contains("another change"), error.localizedDescription)
+        }
+        XCTAssertFalse(fixture.trailText().contains("not started"), fixture.trailText())
+    }
+
+    /// New Course with the list held: Round 18's sentence, which names no
+    /// course's other change.
+    func testNewCourseSaysItsSentence() throws {
+        let preparation: NewCourseCreator.Preparation = NewCourseCreator.prepareTheStagedCourse(
+            configuration: UndoNewCourseStepTests.configuration, courseCode: "ICS3U", coursesDirectoryURL: coursesURL
+        )
+        guard case .ready(let run) = preparation else {
+            XCTFail("not prepared: \(preparation)")
+            return
+        }
+        for (path, data) in UndoNewCourseStepTests.setUpFiles {
+            let url: URL = run.stagingURL.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: url)
+        }
+        let descriptor: Int32 = try holdTheListsLock()
+        defer { close(descriptor) }
+        let finished: NewCourseCreator.Finished = NewCourseCreator.finishTheRun(
+            run, setupSucceeded: true, wasStopped: false, landsAs: "ICS3U", action: "newCourse",
+            trailLine: { (code: String) -> String in
+                return "made " + code
+            }
+        )
+        XCTAssertEqual(finished, .refused(RefusedForAnotherChange.said(RefusedForAnotherChange.newCourse(course: "ICS3U"))))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.path))
+    }
+
+    /// Deploy Later set, then cancelled, each with the list held.
+    func testDeployLaterSetAndCancelledSayTheirSentences() throws {
+        try "#!/usr/bin/env bash\nexit 0\n".write(
+            to: root.appendingPathComponent(DeployCommand.scriptName), atomically: true, encoding: .utf8
+        )
+        let course: Course = try UndoActionStepsTests.courseToDeployLater(in: root)
+        let when: Date = try XCTUnwrap(ISO8601DateFormatter().date(from: "2099-09-08T10:30:00Z"))
+        let descriptor: Int32 = try holdTheListsLock()
+        let setSaid: String? = ScheduledDeploy.scheduleDeploy(
+            course: course, sectionNumber: 1, when: when, workspaceURL: root,
+            cloudflareAccountID: "", maker: UndoStepMaker.sheet(ScheduledDeploy.setActionKey), runner: FakeLaunchControl()
+        )
+        XCTAssertEqual(
+            setSaid,
+            RefusedForAnotherChange.said(RefusedForAnotherChange.deployLaterSet(section: 1, course: "ICS3U", listIsBusy: true))
+        )
+        close(descriptor)
+        XCTAssertNil(ScheduledDeploy.scheduleDeploy(
+            course: course, sectionNumber: 1, when: when, workspaceURL: root,
+            cloudflareAccountID: "", maker: UndoStepMaker.sheet(ScheduledDeploy.setActionKey), runner: FakeLaunchControl()
+        ))
+        let heldAgain: Int32 = try holdTheListsLock()
+        defer { close(heldAgain) }
+        let cancelSaid: String? = ScheduledDeploy.cancelScheduledDeploy(
+            courseCode: "ICS3U", sectionNumber: 1, inWorkingFolder: root,
+            maker: UndoStepMaker(madeBy: "menu", action: ScheduledDeploy.cancelActionKey), runner: FakeLaunchControl()
+        )
+        XCTAssertEqual(
+            cancelSaid,
+            RefusedForAnotherChange.said(RefusedForAnotherChange.deployLaterCancelled(section: 1, course: "ICS3U", listIsBusy: true))
         )
     }
 }

@@ -534,12 +534,12 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
         let descriptor: Int32 = try holdTheListsLock()
         defer { close(descriptor) }
         XCTAssertThrowsError(try restore(item)) { error in
-            let expected: String = RefusedForAnotherChange.said(RefusedForAnotherChange.restoreCourse(course: "ICS3U"))
+            let expected: String = RefusedForAnotherChange.said(RefusedForAnotherChange.restoreCourse(course: "ICS3U", listIsBusy: true))
             XCTAssertEqual((error as? CourseRestorer.Problem)?.wordsForRestoreFromArchived, expected)
             XCTAssertEqual(error.localizedDescription, expected)
         }
         try assertLeftAsItWas(archiveName)
-        XCTAssertTrue(trailText().contains(RefusedForAnotherChange.restoreCourseTrailLine(course: "ICS3U")), trailText())
+        XCTAssertTrue(trailText().contains(RefusedForAnotherChange.restoreCourseTrailLine(course: "ICS3U", listIsBusy: true)), trailText())
         XCTAssertFalse(trailText().contains(leftAsItWasLine(archiveName, .aMoveFailed)), trailText())
     }
 
@@ -552,11 +552,11 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
         let descriptor: Int32 = try holdTheListsLock()
         defer { close(descriptor) }
         XCTAssertThrowsError(try restore(item)) { error in
-            let expected: String = RefusedForAnotherChange.said(RefusedForAnotherChange.restoreSection(section: 2, course: "ICS3U"))
+            let expected: String = RefusedForAnotherChange.said(RefusedForAnotherChange.restoreSection(section: 2, course: "ICS3U", listIsBusy: true))
             XCTAssertEqual((error as? CourseRestorer.Problem)?.wordsForRestoreFromArchived, expected)
         }
         XCTAssertTrue(
-            trailText().contains(RefusedForAnotherChange.restoreSectionTrailLine(section: 2, course: "ICS3U")), trailText()
+            trailText().contains(RefusedForAnotherChange.restoreSectionTrailLine(section: 2, course: "ICS3U", listIsBusy: true)), trailText()
         )
         XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent("section2").path))
         XCTAssertEqual(loadCourse().sectionNumbers, [1])
