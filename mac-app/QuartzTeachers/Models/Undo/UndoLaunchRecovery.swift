@@ -44,6 +44,13 @@ enum UndoLaunchRecovery {
         if isRunningTests {
             return
         }
+        UndoLaunchRecovery.start(
+            journal: UndoJournalLocation.standardJournal(),
+            mode: UndoSwitch.currentMode,
+            resolveRoot: { folder in
+                return UndoReach.root(for: folder)
+            }
+        )
     }
 
     /// Starts recovery over `journal` in `mode`, once: a second call hands
@@ -84,7 +91,13 @@ enum UndoLaunchRecovery {
         mode: UndoMode,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
     ) async {
-        // Tests first: not yet.
+        if mode == .live {
+            await UndoRecovery.recoverAndRederive(journal, resolveRoot: resolveRoot)
+            return
+        }
+        _ = try? journal.withLock { writer -> [UndoRecoveryResult] in
+            return UndoRecovery.run(writer, mode: .shadow, resolveRoot: resolveRoot)
+        }
     }
 
     /// For tests: forgets this launch's recovery, so the next `start` runs

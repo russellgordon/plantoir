@@ -59,6 +59,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Opens the trail for this launch.
     func applicationDidFinishLaunching(_ notification: Notification) {
         ActivityTrail.noteLaunch()
+        // Before the Edit menu can offer anything, the Undo list's recovery
+        // runs once over the whole list, in the switch's mode, off the main
+        // actor: every step a process that is gone left in flight is
+        // settled (#899 u7-10). Not under the test host.
+        UndoLaunchRecovery.startAtLaunch()
         OutsideAssistantPresence.shared.refresh()
         // The Preview button's title follows Option while it is held (#504).
         OptionKeyWatcher.shared.start()
