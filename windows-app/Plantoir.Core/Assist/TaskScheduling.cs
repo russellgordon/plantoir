@@ -1176,13 +1176,60 @@ public static class TaskScheduling
     // ---- For Undo (#899 Win-25): one task, read and written as it stands -------------
 
     /// <summary>
-    /// The task's definition as Task Scheduler gives it now (<c>/Query /TN /XML</c>),
-    /// or its words when it would not. Never the remembered list.
+    /// The task's definition as Task Scheduler gives it now, or its words when
+    /// it would not. Never the remembered list. One of Plantoir's own tasks
+    /// (<see cref="NamePrefix"/>) is read first through Task Scheduler's COM
+    /// interface, which hands back the UTF-16 text with no console between, so
+    /// every letter is kept (#899 Win-30; <c>Lossless</c> true). When COM is
+    /// not available the read is <c>/Query /TN /XML</c> through schtasks'
+    /// pipe, which can change a letter (<c>Lossless</c> false: the caller
+    /// checks it with <see cref="DefinitionCanBeTrusted"/>).
     /// </summary>
-    internal static (bool Given, string Text) DefinitionOf(string taskName)
+    internal static (bool Given, string Text, bool Lossless) DefinitionOf(string taskName)
     {
+        if (taskName.StartsWith(NamePrefix, StringComparison.Ordinal) && DefinitionThroughCom(taskName) is { } lossless)
+            return (true, lossless, true);
         var (exitCode, output, _) = RunApart(["/Query", "/TN", taskName, "/XML"], ConsoleCodePage());
-        return (exitCode == 0, output);
+        // The pipe ends each line CR CR LF where COM gives CR LF (step 0 item
+        // 3): folded here, so a task read by either route compares the same.
+        return (exitCode == 0, output.Replace("\r\r\n", "\r\n", StringComparison.Ordinal), false);
+    }
+
+    /// <summary>
+    /// Task Scheduler's COM interface, late bound (<c>Schedule.Service</c>:
+    /// <c>Connect()</c>, <c>GetFolder("\")</c>, <c>GetTask(name).Xml</c>), or
+    /// null when it cannot give the task: not Windows, no such interface, the
+    /// service not answering, no such task. Every COM object taken is released.
+    /// </summary>
+    private static string? DefinitionThroughCom(string taskName)
+    {
+        if (ComDefinitionForTests is { } stand_in) return stand_in(taskName);
+        if (SchtasksApartForTests is not null || SchtasksForTests is not null) return null;
+        if (!OperatingSystem.IsWindows()) return null;
+        object? service = null;
+        object? folder = null;
+        object? task = null;
+        try
+        {
+            if (Type.GetTypeFromProgID("Schedule.Service") is not { } type) return null;
+            service = Activator.CreateInstance(type);
+            if (service is null) return null;
+            type.InvokeMember("Connect", System.Reflection.BindingFlags.InvokeMethod, null, service, []);
+            folder = type.InvokeMember("GetFolder", System.Reflection.BindingFlags.InvokeMethod, null, service, ["\\"]);
+            if (folder is null) return null;
+            task = folder.GetType().InvokeMember("GetTask", System.Reflection.BindingFlags.InvokeMethod, null, folder, [taskName]);
+            if (task is null) return null;
+            return task.GetType().InvokeMember("Xml", System.Reflection.BindingFlags.GetProperty, null, task, null) as string;
+        }
+        catch (Exception) { return null; }   // any failure falls to the schtasks route
+        finally
+        {
+            foreach (object? held in new[] { task, folder, service })
+            {
+                if (held is not null && System.Runtime.InteropServices.Marshal.IsComObject(held))
+                    System.Runtime.InteropServices.Marshal.ReleaseComObject(held);
+            }
+        }
     }
 
     [System.Runtime.InteropServices.DllImport("kernel32.dll")]
@@ -1334,6 +1381,13 @@ public static class TaskScheduling
     /// Scheduler. The source-scan tripwire cannot see a registration; this can.
     /// </summary>
     internal static Action<IReadOnlyList<string>>? RealSchtasksGuardForTests;
+
+    /// <summary>
+    /// For tests (#899 Win-30): stands in for Task Scheduler's COM read of one
+    /// task's definition; null text is COM not available. While a schtasks
+    /// stand-in is set and this is not, COM is not asked.
+    /// </summary>
+    internal static Func<string, string?>? ComDefinitionForTests;
 
     /// <summary>
     /// Stands in for <c>schtasks.exe</c> with its standard error apart (#899

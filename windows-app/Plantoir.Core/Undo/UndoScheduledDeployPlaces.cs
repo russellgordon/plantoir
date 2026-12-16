@@ -11,7 +11,7 @@ namespace Plantoir.Core.Undo;
 /// <c>scheduledDeploy:&lt;task name&gt;</c> (contract
 /// <c>undoJournal.opKinds.external</c>: "Windows defines its own value for its
 /// own job"). Its value is <c>{"xml": base64, "job": base64}</c>: <c>xml</c> the
-/// task's definition as Task Scheduler gives it (<c>schtasks /Query /TN /XML</c>),
+/// task's definition as Task Scheduler gives it (its COM interface, else <c>schtasks /Query /TN /XML</c>),
 /// held as the file that registers it again (UTF-16 with its byte-order mark,
 /// the form <see cref="TaskScheduling.Schedule"/> writes), and <c>job</c> its job
 /// file's exact bytes (<see cref="TaskScheduling.JobPath"/>), left out when there
@@ -55,7 +55,7 @@ internal sealed class UndoScheduledDeployPlaces : IUndoExternalPlaces
     public UndoExternalReading Read(string target)
     {
         if (NameOf(target) is not { } name) return UndoExternalReading.Unknown;
-        var (given, text) = TaskScheduling.DefinitionOf(name);
+        var (given, text, lossless) = TaskScheduling.DefinitionOf(name);
         if (!given)
         {
             return TaskScheduling.IsListedNow(name) switch
@@ -64,8 +64,8 @@ internal sealed class UndoScheduledDeployPlaces : IUndoExternalPlaces
                 _ => UndoExternalReading.Unknown,
             };
         }
-        // Read through schtasks' pipe: text it may have changed is never held (review M1).
-        if (!TaskScheduling.DefinitionCanBeTrusted(text)) return UndoExternalReading.Unknown;
+        // Read through schtasks' pipe (COM not available): text it may have changed is never held (review M1).
+        if (!lossless && !TaskScheduling.DefinitionCanBeTrusted(text)) return UndoExternalReading.Unknown;
         byte[] definition = AsAFile(text);
         var members = new Dictionary<string, UndoJson>(StringComparer.Ordinal)
         {

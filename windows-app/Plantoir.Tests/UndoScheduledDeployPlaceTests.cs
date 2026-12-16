@@ -306,6 +306,188 @@ public class UndoScheduledDeployPlaceTests : IDisposable
         Assert.Empty(LastCallsNaming(other, "/Delete"));
     }
 
+    // ---- #899 Win-30: the definition is read through Task Scheduler's COM interface ----
+
+    /// <summary>
+    /// Registers a REAL task (Windows only, in a VM) whose program sits in a
+    /// folder named <paramref name="folderName"/>, reads it through the place,
+    /// and removes it: the held definition names the program with every letter.
+    /// </summary>
+    private void ARealTaskIsReadWithEveryLetter(string folderName)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        string program = Path.Combine(_root, "Users", folderName, "AppData", "Local", "Programs", "Plantoir", "Plantoir.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(program)!);
+        File.WriteAllText(program, "");
+        string name = TaskScheduling.NamePrefix + "W30TEST " + Guid.NewGuid().ToString("N")[..8];
+        string registered = TaskScheduling.TaskXml(program, name, DateTime.Now.AddDays(2));
+        byte[] file = System.Text.Encoding.Unicode.GetPreamble().Concat(System.Text.Encoding.Unicode.GetBytes(registered)).ToArray();
+        var fake = TaskScheduling.SchtasksForTests;
+        var guard = TaskScheduling.RealSchtasksGuardForTests;
+        TaskScheduling.SchtasksForTests = null;
+        TaskScheduling.RealSchtasksGuardForTests = null;
+        try
+        {
+            Assert.Null(TaskScheduling.RegisterExactly(name, file));
+            var reading = new UndoScheduledDeployPlaces().Read(Target(name));
+            Assert.False(reading.CannotTell, "a task whose program holds letters outside the code page was cannot tell");
+            string held = System.Text.Encoding.Unicode.GetString(Member(reading.Value, "xml")).TrimStart('\uFEFF');
+            Assert.Contains("<Command>" + program + "</Command>", held);
+        }
+        finally
+        {
+            TaskScheduling.RemoveByName(name);
+            TaskScheduling.SchtasksForTests = fake;
+            TaskScheduling.RealSchtasksGuardForTests = guard;
+            TaskScheduling.ForgetTheList();
+        }
+    }
+
+    /// <summary>(1) A barred L and a z with an acute, which schtasks' pipe writes as L and z.</summary>
+    [Fact]
+    public void AProgramWhoseFolderHoldsPolishLettersIsReadWithThem() =>
+        ARealTaskIsReadWithEveryLetter("\u0141ukasz Wo\u017aniak");
+
+    /// <summary>(2) A Chinese name, which schtasks' pipe writes as question marks.</summary>
+    [Fact]
+    public void AProgramWhoseFolderHoldsChineseLettersIsReadWithThem() =>
+        ARealTaskIsReadWithEveryLetter("\u738b\u82b3");
+
+    /// <summary>
+    /// (5) An ASCII task (rule 4, step 0 item 3): the value is COM's text as the
+    /// file that registers it, every line ending CR LF (schtasks' pipe gave CR
+    /// CR LF), the same at a second read, and registered again from it the
+    /// task reads back byte for byte.
+    /// </summary>
+    [Fact]
+    public void AnAsciiTaskIsHeldAsComGivesItAndSetsBackByteForByte()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        string program = Path.Combine(_root, "Users", "Ordinary", "Plantoir.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(program)!);
+        File.WriteAllText(program, "");
+        string name = TaskScheduling.NamePrefix + "W30TEST " + Guid.NewGuid().ToString("N")[..8];
+        string registered = TaskScheduling.TaskXml(program, name, DateTime.Now.AddDays(2));
+        byte[] file = System.Text.Encoding.Unicode.GetPreamble().Concat(System.Text.Encoding.Unicode.GetBytes(registered)).ToArray();
+        var fake = TaskScheduling.SchtasksForTests;
+        var guard = TaskScheduling.RealSchtasksGuardForTests;
+        TaskScheduling.SchtasksForTests = null;
+        TaskScheduling.RealSchtasksGuardForTests = null;
+        try
+        {
+            Assert.Null(TaskScheduling.RegisterExactly(name, file));
+            var place = new UndoScheduledDeployPlaces();
+            UndoJson value = place.Read(Target(name)).Value!;
+            byte[] held = Member(value, "xml");
+            Assert.Equal(System.Text.Encoding.Unicode.GetPreamble(), held.Take(2).ToArray());
+            string text = System.Text.Encoding.Unicode.GetString(held, 2, held.Length - 2);
+            Assert.DoesNotContain("\r\r\n", text);
+            Assert.Contains("\r\n", text);
+            Assert.Equal(held, Member(place.Read(Target(name)).Value, "xml"));
+
+            Assert.True(place.Write(Target(name), null), place.LastRefusal);
+            Assert.True(place.Write(Target(name), value), place.LastRefusal);
+            Assert.Equal(held, Member(place.Read(Target(name)).Value, "xml"));
+        }
+        finally
+        {
+            TaskScheduling.RemoveByName(name);
+            TaskScheduling.SchtasksForTests = fake;
+            TaskScheduling.RealSchtasksGuardForTests = guard;
+            TaskScheduling.ForgetTheList();
+        }
+    }
+
+    /// <summary>(3) Task Scheduler's COM interface not there: the schtasks route and its guard answer as before.</summary>
+    [Fact]
+    public void WithNoComTheSchtasksRouteAndItsGuardAnswer()
+    {
+        TaskScheduling.ComDefinitionForTests = _ => null;
+        try
+        {
+            string there = ScheduleOne(DateTime.Now.AddDays(2));
+            var read = new UndoScheduledDeployPlaces().Read(Target(there));
+            Assert.False(read.CannotTell);
+            byte[] expected = System.Text.Encoding.Unicode.GetPreamble().Concat(System.Text.Encoding.Unicode.GetBytes(_scheduler.Definitions[there])).ToArray();
+            Assert.Equal(expected, Member(read.Value, "xml"));
+
+            TaskScheduling.RunnerExecutableForTests = Path.Combine(_root, "Lukasz", "Plantoir.exe");
+            string gone = ScheduleOne(DateTime.Now.AddDays(3));
+            Assert.True(new UndoScheduledDeployPlaces().Read(Target(gone)).CannotTell);
+        }
+        finally
+        {
+            TaskScheduling.ComDefinitionForTests = null;
+        }
+    }
+
+    /// <summary>(4) A task that is not Plantoir's own is never asked of COM; one of Plantoir's own is, and its text is held as COM gives it.</summary>
+    [Fact]
+    public void OnlyPlantoirsOwnTasksAreAskedOfCom()
+    {
+        var asked = new List<string>();
+        string name = ScheduleOne(DateTime.Now.AddDays(2));
+        string fromCom = "<Task><Actions><Exec><Command>" + Path.Combine(_root, "Not there", "Plantoir.exe") + "</Command></Exec></Actions></Task>";
+        TaskScheduling.ComDefinitionForTests = taskName =>
+        {
+            asked.Add(taskName);
+            return fromCom;
+        };
+        try
+        {
+            TaskScheduling.DefinitionOf("Backup every night");
+            Assert.True(new UndoScheduledDeployPlaces().Read(Target("Backup every night")).CannotTell);
+            Assert.Empty(asked);
+
+            var reading = new UndoScheduledDeployPlaces().Read(Target(name));
+            Assert.Equal(new[] { name }, asked);
+            byte[] expected = System.Text.Encoding.Unicode.GetPreamble().Concat(System.Text.Encoding.Unicode.GetBytes(fromCom)).ToArray();
+            Assert.Equal(expected, Member(reading.Value, "xml"));
+        }
+        finally
+        {
+            TaskScheduling.ComDefinitionForTests = null;
+        }
+    }
+
+    /// <summary>
+    /// (6) A step recorded while COM answered (CR LF line ends), then read at
+    /// Undo when only schtasks answers (its pipe gives CR CR LF): the two
+    /// routes read the same value, so the check Undo makes passes and Undo
+    /// takes the task out, never refused as changed since.
+    /// </summary>
+    [Fact]
+    public void RecordedThroughComReadThroughSchtasksIsTheSameValue()
+    {
+        string name = ScheduleOne(DateTime.Now.AddDays(2));
+        string crLf = _scheduler.Definitions[name].Replace("\r\n", "\n").Replace("\n", "\r\n");
+        _scheduler.Definitions[name] = crLf.Replace("\r\n", "\r\r\n");
+        TaskScheduling.ComDefinitionForTests = _ => crLf;
+        UndoJson recorded;
+        try
+        {
+            recorded = new UndoScheduledDeployPlaces().Read(Target(name)).Value!;
+        }
+        finally
+        {
+            TaskScheduling.ComDefinitionForTests = null;
+        }
+        TaskScheduling.ComDefinitionForTests = _ => null;
+        try
+        {
+            var place = new UndoScheduledDeployPlaces();
+            var atUndo = place.Read(Target(name));
+            Assert.False(atUndo.CannotTell);
+            Assert.True(atUndo.Matches(recorded), "the schtasks route read the task COM recorded as changed since");
+            Assert.True(place.Write(Target(name), null), place.LastRefusal);
+            Assert.True(place.Read(Target(name)).NotSet);
+        }
+        finally
+        {
+            TaskScheduling.ComDefinitionForTests = null;
+        }
+    }
+
     [Fact]
     public void StandardErrorIsNotPartOfTheDefinition()
     {
