@@ -205,7 +205,9 @@ public sealed class UndoActionTraceContractTests
         string? schedulerRoot = byTheWindowsAction && recorded.TryGetProperty("externals", out _)
             ? RunOwnedTempFolders.Create("plantoir-trace-scheduler-") : null;
         using FakeScheduler? scheduler = schedulerRoot is null ? null : new FakeScheduler(schedulerRoot);
-        if (scheduler is not null) WindowsActionsOnTheMacFixture.LayTheSchedules(scheduler, scribe.FullPath("A", ""), recorded);
+        Dictionary<string, string> laid = scheduler is not null
+            ? WindowsActionsOnTheMacFixture.LayTheSchedules(scheduler, scribe.FullPath("A", ""), recorded)
+            : new Dictionary<string, string>();
         // A step whose bytes are Windows' own, measured (#899 W7b2-10, review 1
         // L2), keyed by the dictionaries so that every entry a later piece adds
         // is covered: each state the trace names by the mac's hash is judged on
@@ -250,7 +252,7 @@ public sealed class UndoActionTraceContractTests
                         List<JsonObject> externalOps = LastBeginsExternals(scribe);
                         Assert.True(recordedExternals.Count == externalOps.Count, $"{where}: {externalOps.Count} external ops");
                         for (int external = 0; external < externalOps.Count; external++)
-                            WindowsActionsOnTheMacFixture.MatchTheExternal(where, recordedExternals[external], externalOps[external], scribe.FullPath("A", ""));
+                            WindowsActionsOnTheMacFixture.MatchTheExternal(where, recordedExternals[external], externalOps[external], scribe.FullPath("A", ""), laid);
                     }
                     else
                     {
@@ -318,6 +320,10 @@ public sealed class UndoActionTraceContractTests
                     bool undo = call.GetProperty("call").GetString() == "undo";
                     UndoOutcome outcome = undo ? Door().Undo() : Door().Redo();
                     measured.AfterUndoOrRedo(outcome.Word);
+                    // The schedules the step removed: back as laid, byte for
+                    // byte, after its Undo; gone again after its Redo (review M1).
+                    if (outcome.Kind == UndoOutcomeKind.Undone || outcome.Kind == UndoOutcomeKind.Redone)
+                        WindowsActionsOnTheMacFixture.TheSchedulesAre(where, laid, heldAsLaid: outcome.Kind == UndoOutcomeKind.Undone);
                     Assert.True(call.GetProperty("expect").GetString() == outcome.Word, $"{where}: came to {outcome.Word}");
                     if (call.TryGetProperty("seq", out JsonElement seq)) Assert.True(seq.GetInt64() == outcome.Seq, where);
                     if (outcome.Word == "changedSince")

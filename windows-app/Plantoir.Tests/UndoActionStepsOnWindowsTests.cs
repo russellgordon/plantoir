@@ -469,6 +469,10 @@ internal static class WindowsActionsOnTheMacFixture
         }
         if (sectionArgument < 0 || sectionArgument + 3 >= strings.Count || moment is null)
             throw new InvalidOperationException($"{target}: the recorded plist names no section or no moment");
+        // The mac's order is `--scheduled-section <folder> <CODE> <N>`: a
+        // folder that is not one says the order changed (review LOW 1).
+        if (!strings[sectionArgument + 1].StartsWith('/'))
+            throw new InvalidOperationException($"{target}: the recorded plist's --scheduled-section is not followed by a folder: {strings[sectionArgument + 1]}");
         return new MacSchedule(strings[sectionArgument + 2], int.Parse(strings[sectionArgument + 3], System.Globalization.CultureInfo.InvariantCulture),
             DateTimeOffset.Parse(moment, System.Globalization.CultureInfo.InvariantCulture));
     }
@@ -478,10 +482,14 @@ internal static class WindowsActionsOnTheMacFixture
     /// externals name in the mac's form, as Windows holds it: a task by the
     /// working folder's own name, its job, and a definition from Windows' own
     /// builder whose program is there (Task Scheduler's reader trusts only that).
+    /// Returns, by its target, each value as laid, read whole through Windows'
+    /// own place (token and user included): what Windows must record as the
+    /// op's before, and what Undo must put back (review M1).
     /// </summary>
-    internal static void LayTheSchedules(FakeScheduler scheduler, string workingFolder, JsonElement recorded)
+    internal static Dictionary<string, string> LayTheSchedules(FakeScheduler scheduler, string workingFolder, JsonElement recorded)
     {
-        if (!recorded.TryGetProperty("externals", out JsonElement externals)) return;
+        var laid = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!recorded.TryGetProperty("externals", out JsonElement externals)) return laid;
         string program = Path.Combine(scheduler.Directory, "Plantoir.exe");
         File.WriteAllBytes(program, []);
         foreach (JsonElement external in externals.EnumerateArray())
@@ -489,6 +497,31 @@ internal static class WindowsActionsOnTheMacFixture
             if (MacScheduleOf(external) is not { } schedule) continue;
             string name = scheduler.AddNew(workingFolder, schedule.Course, schedule.Section, schedule.When);
             scheduler.Definitions[name] = TaskScheduling.TaskXml(program, name, schedule.When.LocalDateTime);
+            string target = UndoScheduledDeployPlaces.Family + name;
+            UndoExternalReading reading = new UndoScheduledDeployPlaces().Read(target);
+            if (reading.Value?.Spelled() is not { } spelled)
+                throw new InvalidOperationException($"{target}: the schedule laid cannot be read back");
+            laid[target] = spelled;
+        }
+        return laid;
+    }
+
+    /// <summary>
+    /// After an Undo of the step, each schedule laid is held again on the
+    /// stand-in byte for byte as laid; after a Redo, none is (review M1).
+    /// </summary>
+    internal static void TheSchedulesAre(string where, IReadOnlyDictionary<string, string> laid, bool heldAsLaid)
+    {
+        foreach (var (target, spelled) in laid)
+        {
+            UndoExternalReading reading = new UndoScheduledDeployPlaces().Read(target);
+            if (!heldAsLaid)
+            {
+                Assert.True(reading.NotSet, $"{where}: {target} is still set after the Redo");
+                continue;
+            }
+            byte[]? have = reading.Value?.Spelled() is { } now ? Encoding.UTF8.GetBytes(now) : null;
+            SameBytes(where, target, "schedule after the Undo", Encoding.UTF8.GetBytes(spelled), have);
         }
     }
 
@@ -497,11 +530,14 @@ internal static class WindowsActionsOnTheMacFixture
     /// (#899 Win-29), used by the step replay and the trace replay. One whose
     /// recorded before is the mac's <c>{plist, script}</c> must be Windows'
     /// task for the same course and section in this working folder, its after
-    /// compared byte for byte, its before skipped by name: the returned
+    /// compared byte for byte, its before byte for byte with the value
+    /// <see cref="LayTheSchedules"/> laid (<paramref name="laid"/>); only the
+    /// comparison with the mac's own bytes is skipped, by name: the returned
     /// sentence says which and why. Any other external is compared whole, its
     /// target and both sides byte for byte, and null is returned.
     /// </summary>
-    internal static string? MatchTheExternal(string stepName, JsonElement recorded, JsonObject windows, string workingFolder)
+    internal static string? MatchTheExternal(string stepName, JsonElement recorded, JsonObject windows, string workingFolder,
+                                             IReadOnlyDictionary<string, string> laid)
     {
         string recordedTarget = recorded.GetProperty("target").GetString()!;
         string windowsTarget = (string)windows["target"]!;
@@ -515,6 +551,11 @@ internal static class WindowsActionsOnTheMacFixture
             if (schedule is not null && side == "before")
             {
                 Assert.True(windows[side] is JsonObject, $"{stepName}: {recordedTarget}: Windows' op holds no before");
+                if (!laid.TryGetValue(wantTarget, out string? asLaid))
+                    throw new InvalidOperationException($"{stepName}: {recordedTarget}: no schedule was laid for {wantTarget}");
+                // Both spelled by the same serializer, as the op is written.
+                SameBytes(stepName, recordedTarget, side, Encoding.UTF8.GetBytes(JsonNode.Parse(asLaid)!.ToJsonString()),
+                          Encoding.UTF8.GetBytes(windows[side]!.ToJsonString()));
                 continue;
             }
             // Both sides spelled by the same serializer, so only the values
@@ -1123,7 +1164,7 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
 
         Directory.CreateDirectory(Folder);
         using var scheduler = new FakeScheduler(_root);
-        WindowsActionsOnTheMacFixture.LayTheSchedules(scheduler, Folder, step);
+        Dictionary<string, string> laid = WindowsActionsOnTheMacFixture.LayTheSchedules(scheduler, Folder, step);
         string name = TaskScheduling.NameFor("ICS3U", 2, Folder);
         UndoExternalReading reading = new UndoScheduledDeployPlaces().Read(UndoScheduledDeployPlaces.Family + name);
         Assert.False(reading.CannotTell);
@@ -1135,11 +1176,11 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
             ["before"] = JsonNode.Parse(reading.Value!.Spelled()!),
         };
 
-        string? skipped = WindowsActionsOnTheMacFixture.MatchTheExternal("section 2", recorded, windows, Folder);
+        string? skipped = WindowsActionsOnTheMacFixture.MatchTheExternal("section 2", recorded, windows, Folder, laid);
         Assert.Equal(recorded.GetProperty("target").GetString() + ": " + WindowsActionsOnTheMacFixture.MacScheduleValueSkipped, skipped);
 
         windows["target"] = UndoScheduledDeployPlaces.Family + TaskScheduling.NameFor("ICS3U", 1, Folder);
-        var refused = Assert.Throws<InvalidOperationException>(() => WindowsActionsOnTheMacFixture.MatchTheExternal("section 2", recorded, windows, Folder));
+        var refused = Assert.Throws<InvalidOperationException>(() => WindowsActionsOnTheMacFixture.MatchTheExternal("section 2", recorded, windows, Folder, laid));
         Assert.Contains(recorded.GetProperty("target").GetString()! + "'s target differs at byte", refused.Message, StringComparison.Ordinal);
     }
 
@@ -1160,10 +1201,10 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
                 ["before"] = new JsonObject { ["xml"] = "<Task/>\n", ["job"] = "{}" },
             }.ToJsonString()).RootElement;
             var same = new JsonObject { ["kind"] = UndoOp.External, ["target"] = target, ["before"] = new JsonObject { ["xml"] = "<Task/>\n", ["job"] = "{}" } };
-            Assert.Null(WindowsActionsOnTheMacFixture.MatchTheExternal("whole", recorded, same, Folder));
+            Assert.Null(WindowsActionsOnTheMacFixture.MatchTheExternal("whole", recorded, same, Folder, new Dictionary<string, string>()));
 
             var trimmed = new JsonObject { ["kind"] = UndoOp.External, ["target"] = target, ["before"] = new JsonObject { ["xml"] = "<Task/>", ["job"] = "{}" } };
-            var refused = Assert.Throws<InvalidOperationException>(() => WindowsActionsOnTheMacFixture.MatchTheExternal("whole", recorded, trimmed, Folder));
+            var refused = Assert.Throws<InvalidOperationException>(() => WindowsActionsOnTheMacFixture.MatchTheExternal("whole", recorded, trimmed, Folder, new Dictionary<string, string>()));
             Assert.Contains(target + "'s before differs at byte ", refused.Message, StringComparison.Ordinal);
             Assert.EndsWith(": recorded 0x5C, Windows 0x22", refused.Message, StringComparison.Ordinal);
         }
@@ -1230,7 +1271,9 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
         // A step with externals: its schedules on the stand-in scheduler, in
         // Windows' own form (#899 Win-29).
         using FakeScheduler? scheduler = recorded.TryGetProperty("externals", out _) ? new FakeScheduler(_root) : null;
-        if (scheduler is not null) WindowsActionsOnTheMacFixture.LayTheSchedules(scheduler, Folder, recorded);
+        Dictionary<string, string> laid = scheduler is not null
+            ? WindowsActionsOnTheMacFixture.LayTheSchedules(scheduler, Folder, recorded)
+            : new Dictionary<string, string>();
         string madeBy = recorded.GetProperty("madeBy").GetString()!;
         var workspace = new AssistWorkspace(Folder, new FakeLauncher())
         {
@@ -1337,7 +1380,7 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
         Assert.True(recordedExternals.Count == externalOps.Count, $"{name}: {externalOps.Count} external ops");
         for (int index = 0; index < externalOps.Count; index++)
         {
-            string? skipped = WindowsActionsOnTheMacFixture.MatchTheExternal(name, recordedExternals[index], externalOps[index], Folder);
+            string? skipped = WindowsActionsOnTheMacFixture.MatchTheExternal(name, recordedExternals[index], externalOps[index], Folder, laid);
             bool macForm = WindowsActionsOnTheMacFixture.MacScheduleOf(recordedExternals[index]) is not null;
             Assert.True(macForm == (skipped is not null), $"{name}: external {index + 1}: {skipped ?? "compared whole"}");
         }
