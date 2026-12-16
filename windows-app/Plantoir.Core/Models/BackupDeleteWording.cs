@@ -1,0 +1,97 @@
+using System;
+using System.Collections.Generic;
+
+namespace Plantoir.Core.Models;
+
+/// <summary>
+/// Every word Delete Backup shows (#899 W9d; the mac's
+/// <c>BackupDeleteWording</c> and <c>WorkspaceModel.deleteBackupsCommand</c>),
+/// held as <c>contracts/course-management.json → deleteBackup</c> words them
+/// and turned into Windows' words in ONE place, <see cref="ForWindows"/>:
+/// Russell's round 13, "Recycle Bin" for "Trash" and "File Explorer" for "the
+/// Finder", every other word the mac's. <c>UndoDeleteBackupStepTests</c> reads
+/// every word key of <c>deleteBackup</c> by enumeration against
+/// <see cref="ForKey"/>, so a key added to the contract turns it red.
+/// </summary>
+public static class BackupDeleteWording
+{
+    // ---- Stored properties ---------------------------------------------------------
+
+    /// <summary>The contract's words, by key under <c>deleteBackup</c>, before round 13's substitutions.</summary>
+    private static readonly Dictionary<string, string> s_contractWords = new(StringComparer.Ordinal)
+    {
+        ["titles.one"] = "Delete Backup",
+        ["titles.several"] = "Delete {count} Backups",
+        ["titles.severalOne"] = "Delete 1 Backup",
+        ["titles.severalNoneChosen"] = "Delete Backups",
+        ["noTrashQuestion.title"] = "Are you sure you want to delete “{fileName}”?",
+        ["noTrashQuestion.message"] = "This item will be deleted immediately. You can’t undo this action.",
+        ["noTrashQuestion.delete"] = "Delete",
+        ["noTrashQuestion.cancel"] = "Cancel",
+        ["notMoved.couldNotRecord.one"] = ForAMomentOne,
+        ["notMoved.couldNotRecord.several"] = ForAMomentSeveral,
+        ["notMoved.anotherChangeIsUnderWay.one"] = ForAMomentOne,
+        ["notMoved.anotherChangeIsUnderWay.several"] = ForAMomentSeveral,
+        ["notMoved.couldNotReadIt.one"] = ForAMomentOne,
+        ["notMoved.couldNotReadIt.several"] = ForAMomentSeveral,
+        ["notMoved.notAFileUndoCanBringBack.one"] =
+            "The Trash on this drive could not take the {thing} in a way Undo can bring back, so it was left where it was. To remove it, delete it in the Finder.",
+        ["notMoved.notAFileUndoCanBringBack.several"] =
+            "The Trash on this drive could not take the {thing}s in a way Undo can bring back, so they were left where they were. To remove them, delete them in the Finder.",
+    };
+
+    private const string ForAMomentOne =
+        "Another change was still being saved, so the {thing} was left where it was. Try {action} again in a moment.";
+
+    private const string ForAMomentSeveral =
+        "Another change was still being saved, so the {thing}s were left where they were. Try {action} again in a moment.";
+
+    // ---- Computed properties -------------------------------------------------------
+
+    /// <summary>The no-Recycle-Bin question's message (<c>noTrashQuestion.message</c>).</summary>
+    public static string NoRecycleBinMessage => Word("noTrashQuestion.message");
+
+    /// <summary>The question's Delete button: plain, never the destructive style (<c>deleteIsDestructive</c> false).</summary>
+    public static string NoRecycleBinDelete => Word("noTrashQuestion.delete");
+
+    /// <summary>The question's Cancel button (Esc).</summary>
+    public static string NoRecycleBinCancel => Word("noTrashQuestion.cancel");
+
+    // ---- Functions -----------------------------------------------------------------
+
+    /// <summary>Round 13's two substitutions, the only place they are made.</summary>
+    internal static string ForWindows(string contractWords) =>
+        contractWords.Replace("the Finder", "File Explorer", StringComparison.Ordinal)
+                     .Replace("Trash", "Recycle Bin", StringComparison.Ordinal);
+
+    /// <summary>Windows' words for a word key of <c>deleteBackup</c> (placeholders unfilled); null for a key it does not hold.</summary>
+    internal static string? ForKey(string key) =>
+        s_contractWords.TryGetValue(key, out string? words) ? ForWindows(words) : null;
+
+    private static string Word(string key) => ForKey(key)!;
+
+    /// <summary>The command that deletes <paramref name="count"/> backups, as its menu names it (the mac's <c>deleteBackupsCommand</c>).</summary>
+    public static string DeleteBackupsCommand(int count) =>
+        count == 1 ? Word("titles.one") : Word("titles.several").Replace("{count}", count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>All Backups' one button: "Delete Backups" (greyed) for none, "Delete 1 Backup", "Delete 3 Backups".</summary>
+    public static string AllBackupsButton(int count)
+    {
+        if (count == 0) return Word("titles.severalNoneChosen");
+        if (count == 1) return Word("titles.severalOne");
+        return Word("titles.several").Replace("{count}", count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>The no-Recycle-Bin question's title, naming the backup's file.</summary>
+    public static string NoRecycleBinTitle(string fileName) => Word("noTrashQuestion.title").Replace("{fileName}", fileName);
+
+    /// <summary>Why <paramref name="count"/> backups were left where they were while another change was saved (three cases, one sentence; round 11).</summary>
+    public static string NotMovedForAMoment(string thing, int count, string action) =>
+        Word(count == 1 ? "notMoved.couldNotRecord.one" : "notMoved.couldNotRecord.several")
+            .Replace("{thing}", thing).Replace("{action}", action);
+
+    /// <summary>Why <paramref name="count"/> backups were left where they were when the Recycle Bin could not take them in a way Undo can bring back.</summary>
+    public static string NotMovedRecycleBinCannotTakeIt(string thing, int count) =>
+        Word(count == 1 ? "notMoved.notAFileUndoCanBringBack.one" : "notMoved.notAFileUndoCanBringBack.several")
+            .Replace("{thing}", thing);
+}

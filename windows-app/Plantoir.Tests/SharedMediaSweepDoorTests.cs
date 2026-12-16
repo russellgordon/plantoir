@@ -79,7 +79,7 @@ public sealed class SharedMediaSweepDoorTests : IDisposable
         var aWasThereAtTheStart = new List<bool>();
         _watch.WhenStarting = (string _) => aWasThereAtTheStart.Add(File.Exists(zipOfA));
 
-        BackupDeleter.Outcome outcome = BackupDeleter.Delete([Item(NameOfA)], new HashSet<string>(), Courses);
+        BackupDeleter.Outcome outcome = TestBackupDeleter.Delete([Item(NameOfA)], new HashSet<string>(), Courses);
 
         Assert.Single(outcome.Deleted);
         Assert.Equal(new[] { false }, aWasThereAtTheStart);
@@ -94,7 +94,7 @@ public sealed class SharedMediaSweepDoorTests : IDisposable
     {
         MakeFixture("several");
 
-        BackupDeleter.Outcome outcome = BackupDeleter.Delete([Item(NameOfA), Item(NameOfAWholeBackup)], new HashSet<string>(), Courses);
+        BackupDeleter.Outcome outcome = TestBackupDeleter.Delete([Item(NameOfA), Item(NameOfAWholeBackup)], new HashSet<string>(), Courses);
 
         Assert.Equal(2, outcome.Deleted.Count);
         Assert.Equal(1, _watch.StartCount);
@@ -155,11 +155,11 @@ public sealed class SharedMediaSweepDoorTests : IDisposable
             MakeFixture("survives-" + door);
             if (door == "one")
             {
-                BackupDeleter.Delete([Item(NameOfA)], new HashSet<string>(), Courses);
+                TestBackupDeleter.Delete([Item(NameOfA)], new HashSet<string>(), Courses);
             }
             else if (door == "several")
             {
-                BackupDeleter.Delete([Item(NameOfA), Item(NameOfAWholeBackup)], new HashSet<string>(), Courses);
+                TestBackupDeleter.Delete([Item(NameOfA), Item(NameOfAWholeBackup)], new HashSet<string>(), Courses);
             }
             else if (door == "prune")
             {
@@ -190,14 +190,14 @@ public sealed class SharedMediaSweepDoorTests : IDisposable
         File.WriteAllBytes(Path.Combine(BackupsOfTheCourse, NameOfB), [1, 2, 3]);
         List<string> filesBefore = FilesIn(store.FilesFolder);
 
-        BackupDeleter.Delete([Item(NameOfA)], new HashSet<string>(), Courses);
+        TestBackupDeleter.Delete([Item(NameOfA)], new HashSet<string>(), Courses);
         SharedMediaStore.SweepResult first = await TheStartedSweep();
 
         Assert.Equal(SharedMediaSweepRule.KeptEverythingReason.ABackupCouldNotBeRead, first.KeptEverything?.Reason);
         Assert.Equal(filesBefore, FilesIn(store.FilesFolder));
         Assert.Equal(new[] { "removed no pictures: " + NameOfB + " could not be read" }, KeptLines());
 
-        BackupDeleter.Delete([Item(NameOfAWholeBackup)], new HashSet<string>(), Courses);
+        TestBackupDeleter.Delete([Item(NameOfAWholeBackup)], new HashSet<string>(), Courses);
         await TheStartedSweep();
         Assert.Single(KeptLines());
     }
@@ -209,7 +209,7 @@ public sealed class SharedMediaSweepDoorTests : IDisposable
         var store = new SharedMediaStore(Courses);
         _held.Add(SharedMediaLock.Shared(store.LockPath));
 
-        BackupDeleter.Delete([Item(NameOfA)], new HashSet<string>(), Courses);
+        TestBackupDeleter.Delete([Item(NameOfA)], new HashSet<string>(), Courses);
         Assert.NotNull(_watch.LastStarted);
         SharedMediaStore.SweepResult result = await _watch.LastStarted!;
 
@@ -233,7 +233,7 @@ public sealed class SharedMediaSweepDoorTests : IDisposable
             return make(courses);
         };
 
-        BackupDeleter.Delete([Item(NameOfA)], new HashSet<string>(), Courses);
+        TestBackupDeleter.Delete([Item(NameOfA)], new HashSet<string>(), Courses);
         await TheStartedSweep();
 
         Assert.True(onThePool, "the sweep ran on a thread-pool thread");
@@ -265,7 +265,7 @@ public sealed class SharedMediaSweepDoorTests : IDisposable
         Assert.Equal(SharedMediaSweepRule.KeptEverythingReason.TheStoreIsBusy, opening.KeptEverything?.Reason);
         held.Dispose();
 
-        BackupDeleter.Delete([Item(NameOfC)], new HashSet<string>(), Courses);
+        TestBackupDeleter.Delete([Item(NameOfC)], new HashSet<string>(), Courses);
         SharedMediaStore.SweepResult deletes = await TheStartedSweep();
 
         Assert.Null(deletes.KeptEverything);
@@ -274,10 +274,9 @@ public sealed class SharedMediaSweepDoorTests : IDisposable
 
     /// <summary>
     /// Russell, 2026-12-11: a deleted backup brought back by Undo comes back complete with its
-    /// pictures, and the tidying never removes a picture an Undo could still need. The test's
-    /// <c>KeepForUndo</c> stands for #899's Windows W9, which calls it at the place marked in
-    /// <c>BackupDeleter.Delete</c>, and its copy of A's zip for the Recycle Bin. Red on the base
-    /// at the door's sweep; the keeping half (the store's) is green there.
+    /// pictures, and the tidying never removes a picture an Undo could still need. Since #899
+    /// W9d the delete's own step holds A's pictures (the door's <c>KeepForUndo</c>, before the
+    /// zip leaves); the test's copy of A's zip stands for the one in the Recycle Bin.
     /// </summary>
     [Fact]
     public async Task ADeletedBackupComesBackWithItsPicturesWhileAnUndoStepNamesThem()
@@ -286,11 +285,13 @@ public sealed class SharedMediaSweepDoorTests : IDisposable
         DateTimeOffset deletedAt = DateTimeOffset.UtcNow;
         var store = new SharedMediaStore(Courses, () => deletedAt, ThisPc, processIsRunning: (int pid) => false);
         string zipOfA = Path.Combine(BackupsOfTheCourse, NameOfA);
-        store.KeepForUndo("THIS-PC-7", store.ListOfBackupNamed(NameOfA, zipOfA).Checksums, deletedAt);
         string recycled = Path.Combine(_root, "recycled-" + NameOfA);
         File.Copy(zipOfA, recycled);
 
-        BackupDeleter.Delete([Item(NameOfA)], new HashSet<string>(), Courses);
+        TestBackupDeleter.Delete([Item(NameOfA)], new HashSet<string>(), Courses);
+        string hold = Assert.Single(Directory.GetFiles(Path.Combine(store.StoreFolder, "lists"), "undo-*.json"));
+        string stepId = Path.GetFileNameWithoutExtension(hold)["undo-".Length..];
+        Assert.Contains(_checksums["q"], File.ReadAllText(hold));
         Assert.NotNull(_watch.LastStarted);
         await TheStartedSweep();
         Assert.True(File.Exists(StorePathOf("q")), "q is kept by the step's list at the delete's sweep");
@@ -310,7 +311,7 @@ public sealed class SharedMediaSweepDoorTests : IDisposable
         Assert.Equal(_pictures["p"], File.ReadAllBytes(Path.Combine(CourseFolder, "Media", "p.png")));
 
         File.Delete(zipOfA);
-        store.ReleaseForUndo("THIS-PC-7");
+        store.ReleaseForUndo(stepId);
         StoreAt(deletedAt.AddDays(61), ThisPc).Sweep();
         Assert.True(File.Exists(StorePathOf("q")), "q starts its wait when the step leaves the list");
         StoreAt(deletedAt.AddDays(76), ThisPc).Sweep();

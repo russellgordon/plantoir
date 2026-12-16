@@ -90,7 +90,7 @@ public class BackupsContractTests : IDisposable
                 .Select(x => HeldBackups.HoldWhileOpen(items[x!.ToString()].FilePath)).ToList();
 
             var held = HeldBackups.For(Path.GetDirectoryName(courses)!, items.Values, _ => Array.Empty<int>());
-            var outcome = BackupDeleter.Delete(c["delete"]!.AsArray().Select(x => items[x!.ToString()]), held, null);
+            var outcome = TestBackupDeleter.Delete(c["delete"]!.AsArray().Select(x => items[x!.ToString()]), held, null);
             holds.ForEach(h => h.Dispose());
 
             Assert.Equal(c["expectDeleted"]!.AsArray().Select(x => x!.ToString()).Order(),
@@ -177,7 +177,7 @@ public class BackupsContractTests : IDisposable
                 .Select(x => HeldBackups.HoldWhileOpen(items[x!.ToString()].FilePath)).ToList();
 
             var held = HeldBackups.For(Path.GetDirectoryName(courses)!, items.Values, _ => Array.Empty<int>());
-            var outcome = BackupDeleter.Delete(c["delete"]!.AsArray().Select(x => items[x!.ToString()]), held, null);
+            var outcome = TestBackupDeleter.Delete(c["delete"]!.AsArray().Select(x => items[x!.ToString()]), held, null);
             holds.ForEach(h => h.Dispose());
 
             Assert.Equal(c["expectDeleted"]!.AsArray().Select(x => x!.ToString()).Order(),
@@ -199,7 +199,7 @@ public class BackupsContractTests : IDisposable
         var outcome = new BackupDeleter.Outcome(new[] { deleted }, new[] { kept }, Array.Empty<BackupDeleter.Failure>());
         string line = BackupDeleter.TrailLine(outcome);
         string beforeKept = line.Split("; kept")[0];
-        Assert.Equal("deleted 1 backup of ICS3U: ICS3U_backup_2026-09-01_120000.zip", beforeKept);
+        Assert.Equal("moved 1 backup of ICS3U to the Recycle Bin: ICS3U_backup_2026-09-01_120000.zip", beforeKept);
     }
 }
 
@@ -211,15 +211,25 @@ public class BackupDeleterTests
     [Fact]
     public void OneFileThatWillNotDeleteIsReportedAndTheOthersStillGo()
     {
-        var a = Item("ICS3U_backup_2026-09-01_120000.zip");
-        var b = Item("ICS3U_backup_2026-09-02_120000.zip");
-        var c = Item("ICS3U_backup_2026-09-03_120000.zip");
-        var gone = new List<BackupItem>();
-        var outcome = BackupDeleter.Delete(new[] { a, b, c }, new HashSet<string>(), null,
-            item => { if (item == b) throw new IOException("in use"); gone.Add(item); });
-        Assert.Equal(new[] { a, c }, outcome.Deleted);
-        Assert.Single(outcome.Failed);
-        Assert.Equal(b, outcome.Failed[0].Item);
+        string work = Path.Combine(Path.GetTempPath(), $"plantoir-deleteone-{Guid.NewGuid():N}");
+        try
+        {
+            string dir = CourseArchiver.BackupsDirectory(Path.Combine(work, "wf", "courses"), "ICS3U");
+            Directory.CreateDirectory(dir);
+            var names = new[] { "ICS3U_backup_2026-09-01_120000.zip", "ICS3U_backup_2026-09-02_120000.zip", "ICS3U_backup_2026-09-03_120000.zip" };
+            foreach (string name in names) File.WriteAllText(Path.Combine(dir, name), "z");
+            var a = BackupItem.From(Path.Combine(dir, names[0]), "ICS3U")!;
+            var b = BackupItem.From(Path.Combine(dir, names[1]), "ICS3U")!;
+            var c = BackupItem.From(Path.Combine(dir, names[2]), "ICS3U")!;
+            var bin = new UndoBinForSeveral(new UndoStandInRecycleBin(Path.Combine(work, "Recycle Bin")));
+            bin.FailsFor[names[1]] = new IOException("in use");
+            var outcome = TestBackupDeleter.Delete(new[] { a, b, c }, new HashSet<string>(), null, bin);
+            Assert.Equal(new[] { a, c }, outcome.Deleted);
+            Assert.Single(outcome.Failed);
+            Assert.Equal(b, outcome.Failed[0].Item);
+            Assert.Equal("in use", outcome.Failed[0].Problem);
+        }
+        finally { try { Directory.Delete(work, recursive: true); } catch { } }
     }
 
     /// <summary>
@@ -270,7 +280,7 @@ public class BackupDeleterTests
         var k = Item("ICS3U_backup_2026-09-02_120000_assistant-section2.zip");
         var outcome = new BackupDeleter.Outcome(new[] { a }, new[] { k }, Array.Empty<BackupDeleter.Failure>());
         string line = BackupDeleter.TrailLine(outcome);
-        Assert.Contains("deleted 1 backup of ICS3U: ICS3U_backup_2026-09-01_120000.zip", line);
+        Assert.Contains("moved 1 backup of ICS3U to the Recycle Bin: ICS3U_backup_2026-09-01_120000.zip", line);
         Assert.Contains("kept because an open assistant conversation can restore from it: ICS3U_backup_2026-09-02_120000_assistant-section2.zip", line);
     }
 

@@ -98,6 +98,13 @@ internal static class NamedGapLedger
     /// <summary><c>shared-rules.json</c> → <c>activityTrail.mustRecord</c>, by event name.</summary>
     internal const string ActivityTrailEvents = "shared-rules.json → activityTrail.mustRecord";
 
+    /// <summary>
+    /// <c>course-management.json</c> → the word keys of <c>deleteBackup</c> and
+    /// <c>deleteArchive</c>, dotted (<c>deleteArchive.title</c>), read by
+    /// enumeration in <c>UndoDeleteBackupStepTests</c> (#899 W9d, sweep item 1).
+    /// </summary>
+    internal const string DeleteWordKeys = "course-management.json → deleteBackup and deleteArchive word keys";
+
     /// <summary><c>shared-rules.json</c> → <c>specialNames.platformWording.keys</c>, by key.</summary>
     internal const string PlatformWordedKeys = "shared-rules.json → specialNames.platformWording.keys";
 
@@ -907,6 +914,8 @@ internal static class NamedGapLedger
 
         // #899 U5c (2026-12-13): Delete Archive's trail line; Windows writes it at W9.
         Owed(ActivityTrailEvents, 899, V200, Reason899U5c, "archive deleted"),
+        // Delete Archive's title (no ellipsis), Windows' at W9e; Delete Backup's words are all read since W9d.
+        Owed(DeleteWordKeys, 899, V200, Reason899U5c, "deleteArchive.title"),
         // #899 U6a (2026-12-12): the offer to deploy after an Undo; Windows copies U6 later.
         Owed(UndoDeployOfferCases, 899, V200, Reason899U6,
              "an undo that hides a page a website shows offers to deploy that section",
