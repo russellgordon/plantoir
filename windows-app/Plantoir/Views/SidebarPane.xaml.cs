@@ -2937,9 +2937,11 @@ public sealed partial class SidebarPane : UserControl
         // and its new one, so the course's row shows its ring with the
         // course's words (FolderRenameChanged refreshes it), everything that
         // would reach the course is greyed or refused, a quit waits, and the
-        // rest of the window keeps working. The model is touched only before
-        // the wait and after it; the claim goes back once the course shows
-        // under its new code, or before a failure is shown.
+        // rest of the window keeps working. This pane touches the model only
+        // before the wait and after it (the worker sets only the course's
+        // settings record, FinishRecord, while the claim greys those
+        // settings; the reload follows); the claim goes back once the course
+        // shows under its new code, or before a failure is shown.
         CourseRenamer.UnderWay? run = null;
         try
         {

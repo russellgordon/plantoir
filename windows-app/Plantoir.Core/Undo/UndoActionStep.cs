@@ -429,19 +429,6 @@ internal sealed class UndoActionStep
     }
 
     /// <summary>
-    /// Plans the file at <paramref name="fromFull"/> moved to
-    /// <paramref name="toFull"/> as ONE <c>move</c> op <c>{from, to, sha}</c>
-    /// (#899 Win-17; the mac's file move in <c>JournaledStep</c>, U4d-3): one
-    /// rename that never replaces, judged by the hash of the bytes read NOW.
-    /// Plan the file's new text AFTER this, at its NEW place: it is read
-    /// from the old place (<see cref="PlaceOnDiskNow"/>) and named at the new
-    /// one, and the move goes before the files' ops (<c>opKinds.wholeOps</c>:
-    /// "the same order serves a folder move and a file move alike"). The new
-    /// place is named as given, so a change of capitalisation alone keeps
-    /// the new spelling. A file that is a link, or cannot be read now,
-    /// refuses the action, <c>cannotTellNow</c>, before anything changes.
-    /// </summary>
-    /// <summary>
     /// Plans one <c>external</c> op (#899 Win-26; the mac's
     /// <c>JournaledStep.setExternal</c>): <paramref name="target"/> from
     /// <paramref name="before"/>, the value read now, to
@@ -469,6 +456,19 @@ internal sealed class UndoActionStep
         return false;
     }
 
+    /// <summary>
+    /// Plans the file at <paramref name="fromFull"/> moved to
+    /// <paramref name="toFull"/> as ONE <c>move</c> op <c>{from, to, sha}</c>
+    /// (#899 Win-17; the mac's file move in <c>JournaledStep</c>, U4d-3): one
+    /// rename that never replaces, judged by the hash of the bytes read NOW.
+    /// Plan the file's new text AFTER this, at its NEW place: it is read
+    /// from the old place (<see cref="PlaceOnDiskNow"/>) and named at the new
+    /// one, and the move goes before the files' ops (<c>opKinds.wholeOps</c>:
+    /// "the same order serves a folder move and a file move alike"). The new
+    /// place is named as given, so a change of capitalisation alone keeps
+    /// the new spelling. A file that is a link, or cannot be read now,
+    /// refuses the action, <c>cannotTellNow</c>, before anything changes.
+    /// </summary>
     internal void MoveAFile(string fromFull, string toFull)
     {
         string from = Path.GetFullPath(fromFull);
