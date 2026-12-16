@@ -136,9 +136,11 @@ enum SectionAdder {
             // Nothing landed, so the course's own copy keeps the sections
             // it had.
             course.configuration.values = previousValues
-            throw RefusedForAnotherChange.or(
-                error, saying: RefusedForAnotherChange.addSection(section: sectionNumber, course: course.displayCode)
-            )
+            throw RefusedForAnotherChange.or(error) { (listIsBusy: Bool) -> String in
+                return RefusedForAnotherChange.addSection(
+                    section: sectionNumber, course: course.displayCode, listIsBusy: listIsBusy
+                )
+            }
         }
         course.configuration.finishWrite(planned)
 

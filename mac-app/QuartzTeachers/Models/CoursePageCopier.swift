@@ -1175,7 +1175,8 @@ nonisolated enum CoursePageCopier {
                     // Round 18: the page's own sentence, never "could not be copied." alone.
                     skipped.append(CopySkip(
                         name: page.name, reason: .anotherChangeIsStillBeingMade,
-                        courseCode: request.destination.displayCode
+                        courseCode: request.destination.displayCode,
+                        listIsBusy: RefusedForAnotherChange.listIsBusy(error)
                     ))
                 } else {
                     skipped.append(CopySkip(name: page.name, reason: .thePageCouldNotBeWritten))

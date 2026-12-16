@@ -1575,7 +1575,10 @@ enum ScheduledDeploy {
             noteTheEarlierDeployGoesOn(anEarlierDeployWasLeftWorking, course: course, sectionNumber: sectionNumber)
             if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
                 return RefusedForAnotherChange.said(
-                    RefusedForAnotherChange.deployLaterSet(section: sectionNumber, course: course.displayCode)
+                    RefusedForAnotherChange.deployLaterSet(
+                        section: sectionNumber, course: course.displayCode,
+                        listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                    )
                 )
             }
             return "The scheduled deploy could not be written: \(error.localizedDescription)"
@@ -3332,7 +3335,9 @@ enum ScheduledDeploy {
         } catch {
             if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
                 return RefusedForAnotherChange.said(
-                    RefusedForAnotherChange.deployLaterCancelled(section: sectionNumber, course: courseCode)
+                    RefusedForAnotherChange.deployLaterCancelled(
+                        section: sectionNumber, course: courseCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                    )
                 )
             }
             return "The scheduled deploy could not be removed: \(error.localizedDescription)"

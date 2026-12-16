@@ -309,7 +309,10 @@ enum CourseRestorer {
                 try step.make()
             } catch {
                 if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
-                    throw refusedForAnotherChange(sectionNumber, courseCode: item.courseCode)
+                    throw refusedForAnotherChange(
+                        sectionNumber, courseCode: item.courseCode,
+                        listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                    )
                 }
                 if theListWasBusy(error) {
                     throw Problem.sectionLeftAsItWas(sectionNumber, RestoreSwap.listBusyReason)
@@ -395,7 +398,17 @@ enum CourseRestorer {
             } catch {
                 shelfLock.release()
                 if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
-                    throw Problem.refusedForAnotherChange(RefusedForAnotherChange.restoreCourse(course: item.courseCode))
+                    let listIsBusy: Bool = RefusedForAnotherChange.listIsBusy(error)
+                    // Round 15 ruling 3: never "a file could not be moved".
+                    ActivityTrail.note(
+                        .courseRestoreLeftAsItWas,
+                        RefusedForAnotherChange.restoreCourseTrailLine(course: item.courseCode, listIsBusy: listIsBusy),
+                        course: item.courseCode,
+                        section: 0
+                    )
+                    throw Problem.refusedForAnotherChange(
+                        RefusedForAnotherChange.restoreCourse(course: item.courseCode, listIsBusy: listIsBusy)
+                    )
                 }
                 if theListWasBusy(error) {
                     // Nothing moved, as when the list was busy before u7-4
@@ -432,13 +445,8 @@ enum CourseRestorer {
                 return
             }
             if case .refusedForAnotherChange = problem {
-                // Round 15 ruling 3: never "a file could not be moved".
-                ActivityTrail.note(
-                    .courseRestoreLeftAsItWas,
-                    RefusedForAnotherChange.restoreCourseTrailLine(course: courseCode),
-                    course: courseCode,
-                    section: 0
-                )
+                // Its line was written where the case was told, with the
+                // ending it needs.
                 return
             }
             if case .courseLeftAsItWas = problem {
@@ -469,15 +477,15 @@ enum CourseRestorer {
     /// A one-section restore refused because the list is held by another
     /// change: the support log's line (Round 18 item 5), then the problem
     /// the alert says (Round 15 ruling 2). Nothing moved.
-    private static func refusedForAnotherChange(_ sectionNumber: Int, courseCode: String) -> Problem {
+    private static func refusedForAnotherChange(_ sectionNumber: Int, courseCode: String, listIsBusy: Bool) -> Problem {
         ActivityTrail.note(
             .courseRestoreLeftAsItWas,
-            RefusedForAnotherChange.restoreSectionTrailLine(section: sectionNumber, course: courseCode),
+            RefusedForAnotherChange.restoreSectionTrailLine(section: sectionNumber, course: courseCode, listIsBusy: listIsBusy),
             course: courseCode,
             section: sectionNumber
         )
         return Problem.refusedForAnotherChange(
-            RefusedForAnotherChange.restoreSection(section: sectionNumber, course: courseCode)
+            RefusedForAnotherChange.restoreSection(section: sectionNumber, course: courseCode, listIsBusy: listIsBusy)
         )
     }
 
@@ -488,6 +496,7 @@ enum CourseRestorer {
             return false
         }
         return stepError == .couldNotRecordTheStep || stepError == .anotherChangeIsUnderWay
+            || stepError == .theListIsBusy
     }
 
     /// Where Restore from Archived unpacks (#899 u7-4; the fix-2 review's
@@ -1254,7 +1263,7 @@ enum CourseRestorer {
         } catch is UndoRestoreSetAside.TheListIsBusy {
             // Nothing moved: the section is as it was (review 2, L3), and the
             // teacher is told another change is still being made (#899 u7-22).
-            throw refusedForAnotherChange(sectionNumber, courseCode: courseURL.lastPathComponent)
+            throw refusedForAnotherChange(sectionNumber, courseCode: courseURL.lastPathComponent, listIsBusy: true)
         }
         if let swapError {
             throw swapError

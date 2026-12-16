@@ -110,7 +110,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
         let wording: [String: Any] = try XCTUnwrap(undo["wording"] as? [String: Any])
         let refused: [String: Any] = try XCTUnwrap(wording["refusedForAnotherChange"] as? [String: Any])
         var contract: [String: String] = [:]
-        for (key, value) in refused where key != "note" {
+        for (key, value) in refused where key != "note" && key != "whenTheListIsBusy" {
             contract[key] = value as? String
         }
         let ours: [String: String] = [
@@ -384,6 +384,8 @@ final class RefusedForAnotherChangeTests: XCTestCase {
     func testRestoreSectionFromABackupSaysItsSentence() throws {
         let fixture: WholeCourseFixture = try WholeCourseFixture()
         defer { fixture.tearDown() }
+        // A working folder that has had a step made in it, as any teacher's.
+        _ = try FolderIdentityFile.identifier(forWorkingFolder: fixture.rootURL)
         let backup: BackupItem = try XCTUnwrap(BackupItem.from(fileURL: fixture.zipURL, courseCode: "ICS3U"))
         let descriptor: Int32 = try holdTheListsLock()
         defer { close(descriptor) }

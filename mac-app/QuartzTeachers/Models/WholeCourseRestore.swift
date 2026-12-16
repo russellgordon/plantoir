@@ -529,7 +529,7 @@ enum WholeCourseRestore {
             // Round 15 ruling 3: never "a file could not be moved".
             ActivityTrail.note(
                 .courseRestoreLeftAsItWas,
-                RefusedForAnotherChange.restoreCourseTrailLine(course: courseCode),
+                RefusedForAnotherChange.restoreCourseTrailLine(course: courseCode, listIsBusy: true),
                 course: courseCode,
                 section: 0
             )
@@ -648,7 +648,7 @@ enum WholeCourseRestore {
         case .anotherRestoreHoldsTheCourse:
             return .refused(RestoreWholeCourseWording.anotherRestoreUnderWay(course: courseCode))
         case .anotherChangeIsUnderWay:
-            return .refusedForAnotherChange(RefusedForAnotherChange.restoreCourse(course: courseCode))
+            return .refusedForAnotherChange(RefusedForAnotherChange.restoreCourse(course: courseCode, listIsBusy: true))
         case .stoppedPartWay(let keptAt, let holdsSomethingToOpen):
             let settingsAreBack: Bool = RestoreSwap.itemExists(at: courseURL.appendingPathComponent("course_config.json"))
             ActivityTrail.note(

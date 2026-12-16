@@ -3725,7 +3725,7 @@ class WorkspaceModel {
         // how to recover. One left in the Trash without a step is gone from
         // the list, as a delete.
         switch each.outcome {
-        case .couldNotRecordTheStep, .anotherChangeIsUnderWay:
+        case .couldNotRecordTheStep, .anotherChangeIsUnderWay, .theListIsBusy:
             let reason: String = WorkspaceModel.whyNotMoved(
                 outcome: each.outcome, thing: "backup", count: notMovedCount, action: action
             ) ?? ""
@@ -3776,7 +3776,7 @@ class WorkspaceModel {
         switch outcome {
         case .couldNotRecordTheStep:
             return BackupDeleteWording.notMovedForAMoment(thing: thing, count: count, action: action)
-        case .anotherChangeIsUnderWay:
+        case .anotherChangeIsUnderWay, .theListIsBusy:
             return BackupDeleteWording.notMovedForAMoment(thing: thing, count: count, action: action)
         default:
             return nil

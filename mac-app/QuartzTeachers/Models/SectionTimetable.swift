@@ -131,7 +131,7 @@ enum SectionTimetableStore {
         /// course (#899 u7-22, Round 18). The sheet says the ruled two
         /// paragraphs (`SectionScheduleSheet.sentence(for:noun:)`); anything
         /// else reads it as `couldNotWrite`, the assistant included.
-        case refusedForAnotherChange(String, Int, String)
+        case refusedForAnotherChange(String, Int, String, listIsBusy: Bool)
         /// The dates went in, but what the file held just before could not
         /// be put back over them after a check, so it is kept beside it
         /// under each hidden name (`JournaledStepError.leftPartWay`; the
@@ -165,7 +165,7 @@ enum SectionTimetableStore {
                     offenders: SectionTimetableStore.list(offenders), count: offenders.count,
                     place: "\(code) Section \(number)", noun: noun
                 )
-            case .couldNotWrite(let code, let number, let reason), .refusedForAnotherChange(let code, let number, let reason):
+            case .couldNotWrite(let code, let number, let reason), .refusedForAnotherChange(let code, let number, let reason, _):
                 return AssistWording.classDatesCouldNotBeSaved(
                     place: "\(code) Section \(number)", reason: reason, noun: noun
                 )
@@ -482,7 +482,10 @@ enum SectionTimetableStore {
             throw JournaledStepError.leftPartWay(refusal, fileName: fileName, keptOriginals: keptOriginals)
         } catch {
             if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
-                throw Problem.refusedForAnotherChange(plan.courseCode, plan.sectionNumber, error.localizedDescription)
+                throw Problem.refusedForAnotherChange(
+                    plan.courseCode, plan.sectionNumber, error.localizedDescription,
+                    listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                )
             }
             throw Problem.couldNotWrite(plan.courseCode, plan.sectionNumber, error.localizedDescription)
         }

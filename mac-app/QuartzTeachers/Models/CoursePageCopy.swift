@@ -420,6 +420,9 @@ nonisolated struct CopySkip: Sendable, Equatable {
     /// The destination course's code as the sidebar shows it, for
     /// `anotherChangeIsStillBeingMade`; empty for every other reason.
     var courseCode: String = ""
+    /// For `anotherChangeIsStillBeingMade`: the list was busy, so the line
+    /// names no course's other change.
+    var listIsBusy: Bool = false
 }
 
 /// Everything one press of Copy will do.

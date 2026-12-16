@@ -132,6 +132,10 @@ nonisolated enum JournaledWriteOutcome: Equatable, Sendable {
     /// so this door changes nothing (the third hard review of U2b, LOW 1).
     case anotherChangeIsUnderWay
 
+    /// Live mode, and the list's lock is held by another change still being
+    /// made, to any course or working folder (#899 u7-22): nothing changed.
+    case theListIsBusy
+
     /// Something was in the way, and nothing was changed.
     case refused(UndoRefusal)
 
@@ -292,7 +296,7 @@ nonisolated enum JournaledWrite {
                 if UndoTrailHook.listWasHeldByAnotherChange(error) {
                     // The list's lock is held by another change still being
                     // made: the teacher is told so (#899 u7-22, Round 15).
-                    return .anotherChangeIsUnderWay
+                    return .theListIsBusy
                 }
                 return .couldNotRecordTheStep
             }
@@ -488,7 +492,7 @@ nonisolated enum JournaledWrite {
             return .refused(.changedSince(firstPath: changed.place, others: 0))
         } catch {
             if mode == .live && UndoTrailHook.listWasHeldByAnotherChange(error) {
-                return .anotherChangeIsUnderWay
+                return .theListIsBusy
             }
             return .couldNotRecordTheStep
         }

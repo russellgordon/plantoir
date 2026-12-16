@@ -333,7 +333,9 @@ enum ScheduledDeployCleanup {
             }
         } catch {
             if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
-                return refusedForAnotherChange(RefusedForAnotherChange.removeCourse(course: course.displayCode))
+                return refusedForAnotherChange(RefusedForAnotherChange.removeCourse(
+                    course: course.displayCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                ))
             }
             return failedRemoval(courseCode: course.code, planned: planned, error: error)
         }
@@ -398,8 +400,7 @@ enum ScheduledDeployCleanup {
     /// What a removal whose step did not go in says: nothing was removed
     /// and nothing turned off (all or none). launchd refusing to let a
     /// deploy go says so in today's words.
-    /// A removal refused because the Undo list is held by another change to
-    /// the course (#899 u7-22, Round 15): the removal's own two paragraphs,
+    /// A removal refused because the Undo list is held by another change (#899 u7-22, Round 15): the removal's own two paragraphs,
     /// never the removal sentence with "The file couldn’t be saved.".
     static func refusedForAnotherChange(_ firstParagraph: String) -> RemovalResult {
         return RemovalResult(
@@ -489,7 +490,10 @@ enum ScheduledDeployCleanup {
         } catch {
             if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
                 return refusedForAnotherChange(
-                    RefusedForAnotherChange.removeSection(section: sectionNumber, course: course.displayCode)
+                    RefusedForAnotherChange.removeSection(
+                        section: sectionNumber, course: course.displayCode,
+                        listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                    )
                 )
             }
             return failedRemoval(courseCode: course.code, planned: planned, error: error)
