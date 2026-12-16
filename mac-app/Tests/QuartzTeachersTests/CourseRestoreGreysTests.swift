@@ -89,6 +89,15 @@ final class CourseRestoreGreysTests: XCTestCase {
             let form: CourseSettingsView = CourseSettingsView(course: course, session: CourseSettingsSession())
             let sheet: String? = form.folderRenameProblem("Concepts", to: "Ideas", scope: FolderScope.shared)
             lines.append("Rename folder sheet: " + (sheet ?? "free"))
+
+            // The open Copy a Page sheet's Copy, with the course as where the
+            // page comes from and as where it goes (review M1).
+            let source: String? = CopyPageSheet.whyTheSourceWaits(workspacePath: folderPath, source: course)
+            lines.append("Copy a Page sheet, from the course: " + (source ?? "free"))
+            let destination: String? = CopyPageSheet.whyTheDestinationWaits(
+                workspacePath: folderPath, destination: course
+            )
+            lines.append("Copy a Page sheet, into the course: " + (destination ?? "free"))
         }
         return lines
     }
@@ -116,6 +125,8 @@ final class CourseRestoreGreysTests: XCTestCase {
             "Restore… of an archive: greyed",
             "assistant's Restore Section: greyed",
             "Rename folder sheet: " + restore,
+            "Copy a Page sheet, from the course: " + restore,
+            "Copy a Page sheet, into the course: " + restore,
         ]
     }
 
