@@ -126,7 +126,11 @@ class WorkspaceModel {
             isResolvingRestoredFolder = true
             return
         case .requested(let path), .sameAsOpenWindow(let path):
+            // A new window on the folder opens it, as `chooseWorkspace`
+            // does (#899 u7-10b's review, MEDIUM 1).
+            opensTheFolderAtThisReading = true
             adoptRestoredPath(path)
+            opensTheFolderAtThisReading = false
         case .lastWorkingFolder:
             if let lastFolder {
                 reopen(lastFolder, occasion: .lastWorkingFolder)
@@ -1227,7 +1231,11 @@ class WorkspaceModel {
             if let currentPath = workspaceURL?.path, FolderIdentity.isSameFolder(currentPath, path) {
                 return true
             }
+            // A window reopening the folder opens it (#899 u7-10b's review,
+            // MEDIUM 1): only windows come here.
+            opensTheFolderAtThisReading = true
             pointAtFolder(URL(fileURLWithPath: path))
+            opensTheFolderAtThisReading = false
             noticeCloudSync(folderWasChosen: false)
             if isWindow {
                 var line: String = "reopened the working folder " + LogRedactor.redacting(path) + " as " + occasion.rawValue
@@ -2415,7 +2423,13 @@ class WorkspaceModel {
         for line in ReferenceStaging.trailLines(for: swept) {
             ActivityTrail.note(.unfinishedImportForReferenceTidiedAway, line)
         }
-        placeBuiltSitesOutsideTheFolder(for: loadedCourses, everythingIn: entryURLs)
+        // Not while this reading leaves its settles to a recovery (#899
+        // u7-10b's review, L3): a course mid-restore may be absent from this
+        // listing, and its built website would be cleared. The reading after
+        // the recovery places them.
+        if readingAfterRecovery == nil {
+            placeBuiltSitesOutsideTheFolder(for: loadedCourses, everythingIn: entryURLs)
+        }
         archivedItems = WorkspaceModel.findArchivedItems(in: coursesDirectoryURL)
         backupItems = WorkspaceModel.findBackupItems(in: coursesDirectoryURL)
     }

@@ -51,3 +51,13 @@ Both (the contracts' explanations change).
 Parked: none.
 
 Set aside: a restore record settled by an action's own recovery (a step's begin, off the main actor since u7-11) at the same moment as a later reading's settle in the same process. The claim still does not keep two threads of one process apart. A teacher would need a restore killed by another process, then this process's reading and its next action at the same instant after launch recovery ran, which settles every dead process's record first.
+
+## Review fixes (2026-12-16, on u7-12b's branch; review `2026-12-16-review-u7-10b.md`)
+
+- MEDIUM 1: a new window that opens the folder is an opening, as `chooseWorkspace` is: `reopen`'s `.reopen` case (File > New Window or the Dock icon after the last window closed, a restored window, a scheduled deploy's notification) and `adoptFolderForNewWindow`'s `.requested` and `.sameAsOpenWindow` (a window beside one already on the folder) set `opensTheFolderAtThisReading` around their reading. So `ReferenceReplaceWording.couldNotPutBackYet`'s "the next time this working folder is opened" holds there too. The assistant's, the MCP server's and the Section menu's models call `adoptRestoredPath` directly and are not openings.
+- L1: `recoveryAReadingWaitsFor` answers a settle already under way before it asks `opening`, so an ordinary reading in a second window waits for it.
+- L2: `testTheWindowReadsBeforeRecoveryStarts` (the app's order: the reading, then `start`); green by reading, as the review said. `UndoLaunchRecovery.oweARecoveryForATest()` makes the launch owe one.
+- L3 (two lines): a reading that leaves its settles to a recovery does not place or clear built websites; the reading after the recovery does.
+- Tests first (9bc60fdb9), RED: `testANewWindowReopeningTheFolderPutsItBack`, `testANewWindowBesideOneOnTheFolderPutsItBack` ("nothing" is not "old"; not in the sidebar), `testAnOrdinaryReadingWaitsForTheOpeningsSettle` (nil is not the settle). Head: UndoLaunchRecoveryTests 13, UndoReplaceReferenceStepTests 12, ReopeningTheLastWorkingFolderTests, AdoptRestoredPathCallersTests and the reading's and scanners' classes: 51 classes, 796 tests, 0 failures.
+- Must-fail: `windows-app/notes/899-u7-10b-review-mustfail.json`, 3 rows, each `find` once, not run.
+- Set aside: the writer's case stays set aside; nothing built for it.

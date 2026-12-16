@@ -138,11 +138,14 @@ enum UndoLaunchRecovery {
                 await UndoLaunchRecovery.untilItHasRun()
             }
         }
-        if !opening {
-            return nil
-        }
+        // Any reading, an opening or not, waits for a settle already under
+        // way, so a second window never settles beside it (u7-10b's
+        // review, L1).
         if let settlingStepsLeftHere {
             return settlingStepsLeftHere
+        }
+        if !opening {
+            return nil
         }
         let journal: UndoJournal = UndoJournalLocation.standardJournal()
         guard let folderID = FolderIdentityFile.existingIdentifier(forWorkingFolder: root) else {
