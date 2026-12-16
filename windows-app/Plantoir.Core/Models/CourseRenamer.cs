@@ -84,6 +84,28 @@ public static class CourseRenamer
         public void Dispose() => Claim?.Dispose();
     }
 
+    /// <summary>
+    /// A UI test's (#899 Win-27): when set, every Rename Course holds on its
+    /// worker after its claim is taken and before its plan reads anything,
+    /// until this release file exists. Set only by the app's own test
+    /// argument, in <c>App.xaml.cs</c>'s Debug block; a Debug build only.
+    /// </summary>
+    public static string? HoldsItsPlanForTestsUntil { get; set; }
+
+    /// <summary>The hold itself: waits on the release file's creation, never a sleep or a poll.</summary>
+    private static void HoldThePlanForTests()
+    {
+        string? release = HoldsItsPlanForTestsUntil;
+        if (release is null) return;
+        using var released = new System.Threading.ManualResetEventSlim(false);
+        using var watcher = new FileSystemWatcher(Path.GetDirectoryName(Path.GetFullPath(release))!, Path.GetFileName(release));
+        watcher.Created += (_, _) => released.Set();
+        watcher.Renamed += (_, _) => released.Set();
+        // Watching first, then looking once: a file made in between is seen by one or the other.
+        watcher.EnableRaisingEvents = true;
+        if (!File.Exists(release)) released.Wait();
+    }
+
     /// <summary>A test's look at the plan as it begins, given the courses folder: null in the app.</summary>
     internal static Action<string>? WhilePlanning;
 
@@ -122,7 +144,11 @@ public static class CourseRenamer
                                                    ?? SpecialNames.RenameCourseUnderWay.Replace("{course}", course.Code));
         try
         {
-            Outcome outcome = await Task.Run(() => Rename(course, requestedCode, coursesDirectory, codes, undo));
+            Outcome outcome = await Task.Run(() =>
+            {
+                HoldThePlanForTests();
+                return Rename(course, requestedCode, coursesDirectory, codes, undo);
+            });
             return new UnderWay(outcome, claim);
         }
         catch
