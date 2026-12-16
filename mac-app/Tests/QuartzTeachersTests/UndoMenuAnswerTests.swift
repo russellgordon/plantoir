@@ -378,3 +378,39 @@ extension UndoMenuAnswerTests {
     }
 }
 
+/// The review of u7-13, LOW 4 and LOW 5: the last window closed leaves
+/// nothing stale, and another window coming to the front is a refresh point.
+extension UndoMenuAnswerTests {
+
+    // MARK: - Functions: tests
+
+    /// The last Plantoir window closed: no window is in front, so the step's
+    /// course is named at once, with no refresh (the contract's "no Plantoir
+    /// window in front: the course named"). MUST FAIL with the closed
+    /// window kept as the front window until the next refresh.
+    func testClosingTheLastWindowNamesTheStepsCourseAtOnce() async throws {
+        let made = try await aStateAnsweredWithTheStepsCourseInFront(named: "last-window")
+        made.front.folder = nil
+        made.front.course = nil
+        XCTAssertEqual(made.state.answers.undo, UndoMenuAnswer(isEnabled: true, title: "Undo Add Section (TST1O)"))
+    }
+
+    /// Another window coming to the front is a refresh point: a page edited
+    /// outside Plantoir since greys the item, its title still naming the
+    /// step. MUST FAIL with the window-change refresh point taken out.
+    func testAnotherWindowComingToTheFrontRefreshes() async throws {
+        let made = try await aStateAnsweredWithTheStepsCourseInFront(named: "window-front")
+        try UndoContractReplay.write("Line one: changed in Obsidian.\n", to: "courses/TST1O/notes.md", in: made.root)
+        let answered: XCTestExpectation = expectation(description: "answered again")
+        made.state.answered = {
+            answered.fulfill()
+        }
+        made.state.startListening()
+        defer {
+            made.state.stopListening()
+        }
+        NotificationCenter.default.post(name: NSWindow.didBecomeMainNotification, object: nil)
+        await fulfillment(of: [answered], timeout: 30)
+        XCTAssertEqual(made.state.answers.undo, UndoMenuAnswer(isEnabled: false, title: "Undo Add Section"))
+    }
+}
