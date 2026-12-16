@@ -131,7 +131,7 @@ internal sealed record UndoOp
     /// what is there now, on its own, never folded into another op's file
     /// (<c>opKinds.wholeOps</c>).
     /// </summary>
-    internal bool IsWhole => Readable && Kind is Move or CreateTree or RemoveTree or External;
+    internal bool IsWhole => Readable && Kind is Move or CreateTree or RemoveTree or External or Trash;
 
     /// <summary>
     /// An op that stands apart from its step (contract <c>opKinds.external</c>;
@@ -179,11 +179,12 @@ internal sealed record UndoOp
     internal const string CreateTree = "createTree";
     internal const string RemoveTree = "removeTree";
     internal const string External = "external";
+    internal const string Trash = "trash";
 
-    /// <summary>The kinds this version reads (U1's three and U2's six); every other kind, U5's reserved two included, is one it does not know.</summary>
+    /// <summary>The kinds this version reads (U1's three, U2's six and U5a's <c>trash</c>, #899 W9a); every other kind is one it does not know.</summary>
     internal static readonly IReadOnlySet<string> KindsThisVersionKnows = new HashSet<string>(StringComparer.Ordinal)
     {
-        WriteFile, EditLine, Recompute, ReplaceText, EditJson, Move, CreateTree, RemoveTree, External,
+        WriteFile, EditLine, Recompute, ReplaceText, EditJson, Move, CreateTree, RemoveTree, External, Trash,
     };
 
     /// <summary>The <c>external</c> families this version reads and writes, by the part before the first colon.</summary>
@@ -778,6 +779,13 @@ internal static class UndoFormat
         if (!OptionalString(element, "sha", out string? sha)) readable = false;
         if (!OptionalString(element, "listingSha", out string? listingSha)) readable = false;
         if (!OptionalString(element, "target", out string? target)) readable = false;
+        if (!OptionalString(element, "resultingPath", out string? resultingPath)) readable = false;
+        UndoTrashIdentity? identity = null;
+        if (element.TryGetProperty("identity", out JsonElement identityElement) && identityElement.ValueKind != JsonValueKind.Null)
+        {
+            identity = ReadIdentity(identityElement);
+            if (identity is null) readable = false;
+        }
         List<string>? keyPath = null;
         if (element.TryGetProperty("keyPath", out JsonElement keyPathElement) && keyPathElement.ValueKind != JsonValueKind.Null)
         {
@@ -856,6 +864,8 @@ internal static class UndoFormat
             Sha = sha,
             ListingSha = listingSha,
             Target = target,
+            ResultingPath = resultingPath,
+            Identity = identity,
             Blobs = blobs.Distinct(StringComparer.Ordinal).ToList(),
         };
         return readable && ShapeIsKnown(op, listedBlobs) ? op : op with { Readable = false };
@@ -885,6 +895,14 @@ internal static class UndoFormat
                 if (!UndoPath.IsWithinTheRules(op.From) || !UndoPath.IsWithinTheRules(op.To)) return false;
                 if (UndoOp.PlacesOverlap(op.From, op.To) && !op.IsCaseOnlyMove) return false;
                 return (op.Sha is not null) != (op.ListingSha is not null);
+            case UndoOp.Trash:
+                // {kind, path, resultingPath, identity} (opKinds.trash): path's
+                // rules, an absolute resultingPath, an identity, no from, to or
+                // target, and no blob: the file itself is what moves.
+                if (op.From is not null || op.To is not null || op.Target is not null) return false;
+                if (op.Blobs.Count > 0 || op.Sha is not null || op.ListingSha is not null) return false;
+                if (op.Identity is null || op.ResultingPath is not { } resulting || !Path.IsPathFullyQualified(resulting)) return false;
+                return UndoPath.IsWithinTheRules(op.Path);
             case UndoOp.External:
             {
                 if (op.Path is not null || op.Target is not { } target) return false;
@@ -912,6 +930,21 @@ internal static class UndoFormat
                 return op.ListingSha is not null && listedBlobs is not null && listedBlobs.Contains(op.ListingSha, StringComparer.Ordinal);
         }
         return true;
+    }
+
+    /// <summary>A trash op's <c>identity</c>: <c>{size, fileNumber, modified}</c>, each a whole number, or null.</summary>
+    private static UndoTrashIdentity? ReadIdentity(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object || HasDuplicateKeys(element)) return null;
+        if (WholeNumber(element, "size") is not { } size || size < 0) return null;
+        if (WholeNumber(element, "modified") is not { } modified) return null;
+        if (!element.TryGetProperty("fileNumber", out JsonElement number) || number.ValueKind != JsonValueKind.Number
+            || !number.TryGetUInt64(out ulong fileNumber)) return null;
+        foreach (JsonProperty property in element.EnumerateObject())
+        {
+            if (property.Name is not ("size" or "fileNumber" or "modified")) return null;
+        }
+        return new UndoTrashIdentity(size, fileNumber, modified);
     }
 
     private static UndoProcess? ReadProcess(JsonElement element)

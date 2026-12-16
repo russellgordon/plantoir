@@ -219,7 +219,7 @@ internal static class UndoCheck
             case UndoOp.EditJson:
                 return UndoJsonMember.StateOf(op, current);
 
-            case UndoOp.Move or UndoOp.CreateTree or UndoOp.RemoveTree or UndoOp.External:
+            case UndoOp.Move or UndoOp.CreateTree or UndoOp.RemoveTree or UndoOp.External or UndoOp.Trash:
                 // Judged on the disk as a whole (WholeStateOf), never by one file.
                 return UndoOpState.Neither;
 
@@ -295,6 +295,8 @@ internal static class UndoCheck
                 if (op.Kind == UndoOp.CreateTree) return present ? UndoOpState.After : UndoOpState.Before;
                 return present ? UndoOpState.Before : UndoOpState.After;
             }
+            case UndoOp.Trash:
+                return TrashPairState(UndoTreeReading.Under(root, op.Path!), op.ResultingPath!, op.Identity!);
             case UndoOp.External:
             {
                 UndoExternalReading found = places.Read(op.Target!);
@@ -305,6 +307,25 @@ internal static class UndoCheck
             default:
                 return UndoOpState.Neither;
         }
+    }
+
+    /// <summary>
+    /// Where a <c>trash</c> op stands, read now at its two full places: the ONE
+    /// judgement the plan's check and the swap's re-check just before the
+    /// rename both make (#899 W9a; the mac's <c>trashPairState</c>). The path
+    /// free and the file with that identity at the Recycle Bin place is as the
+    /// step left it; that very file at the path and the Recycle Bin place free
+    /// is as before (File Explorer's Restore included); either end unreadable
+    /// is cannot tell; anything else is changed since, never guessed at.
+    /// </summary>
+    internal static UndoOpState TrashPairState(string placeInTheFolder, string placeInTheRecycleBin, UndoTrashIdentity identity)
+    {
+        UndoIdentityReading atThePath = UndoFileIdentity.ReadingAt(placeInTheFolder);
+        UndoIdentityReading inTheBin = UndoFileIdentity.ReadingAt(placeInTheRecycleBin);
+        if (atThePath.Kind == UndoIdentityReadingKind.Unreadable || inTheBin.Kind == UndoIdentityReadingKind.Unreadable) return UndoOpState.CannotTell;
+        if (atThePath.Kind == UndoIdentityReadingKind.Absent && inTheBin.IsTheFile(identity)) return UndoOpState.After;
+        if (atThePath.IsTheFile(identity) && inTheBin.Kind == UndoIdentityReadingKind.Absent) return UndoOpState.Before;
+        return UndoOpState.Neither;
     }
 
     internal static UndoVerdict UndoVerdictOf(UndoOpState state) => state switch
@@ -728,6 +749,18 @@ internal static class UndoCheck
                     ? target with { Change = new UndoSwapChange.MakeTree(listing, contents) }
                     : target with { Change = new UndoSwapChange.TakeTree(op.ListingSha!, listing, contents) };
             }
+            case UndoOp.Trash:
+            {
+                // Undo: the Recycle Bin place onto the path; Redo: the path
+                // back onto the same Recycle Bin place, never a new call.
+                string placeFull = UndoTreeReading.Under(root, op.Path!);
+                string fromFull = backward ? op.ResultingPath! : placeFull;
+                string ontoFull = backward ? placeFull : op.ResultingPath!;
+                return new UndoSwapTarget(ontoFull, op.Path!, null, null)
+                {
+                    Change = new UndoSwapChange.RenameTrashed(fromFull, placeFull, op, backward),
+                };
+            }
             case UndoOp.External:
                 return new UndoSwapTarget("", op.Target!, null, null)
                 {
@@ -773,6 +806,13 @@ internal abstract record UndoSwapChange
     /// to <see cref="ListingSha"/>. Refused, it stays at <see cref="FromFull"/>, untouched.
     /// </summary>
     internal sealed record TakeInTree(string FromFull, string ListingSha) : UndoSwapChange;
+
+    /// <summary>
+    /// A <c>trash</c> op's file renamed from <see cref="FromFull"/> onto the target (#899 W9a): one rename that never
+    /// replaces, the pair re-checked just before it by <see cref="UndoCheck.TrashPairState"/>; going back, the path's
+    /// missing parent folder is made. <see cref="PlaceFull"/> is the path inside the working folder.
+    /// </summary>
+    internal sealed record RenameTrashed(string FromFull, string PlaceFull, UndoOp Op, bool Backward) : UndoSwapChange;
 
     /// <summary>An external target set (null: removed), which must still hold <see cref="Expected"/>.</summary>
     internal sealed record SetExternal(string Target, UndoJson? Expected, UndoJson? Value) : UndoSwapChange;
