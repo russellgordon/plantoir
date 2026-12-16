@@ -406,10 +406,14 @@ struct CopyPageSheet: View {
 
     /// Why the course a page would be copied INTO cannot take it right now,
     /// or nil: while a Rename folder holds it (#1065, asked first, as
-    /// `CourseActivity.structuralHoldReason` asks it), then while it deploys.
+    /// `CourseActivity.structuralHoldReason` asks it), then while it is being
+    /// restored (#899 u7-23), then while it deploys.
     static func whyTheDestinationWaits(workspacePath: String, destination: Course) -> String? {
         if CourseActivity.courseIsRenamingAFolder(folderPath: workspacePath, courseCode: destination.code) {
             return CourseActivity.folderRenameIsUnderWay(course: destination.displayCode)
+        }
+        if CourseActivity.courseIsBeingRestored(folderPath: workspacePath, courseCode: destination.code) {
+            return CourseActivity.availableOnceTheCourseIsRestored
         }
         if CourseActivity.coursePublishIsRunning(folderPath: workspacePath, courseCode: destination.code) {
             return CopyPageWording.thatCourseIsDeployingRightNow(course: destination.displayCode)
@@ -419,11 +423,14 @@ struct CopyPageSheet: View {
 
     /// Why the course a page would be copied OUT OF cannot give it right now,
     /// or nil: while a Rename folder holds it (#1067), because its folders
-    /// are being moved. No deploy question: a deploy only reads the course,
+    /// are being moved, then while it is being restored (#899 u7-23). No deploy question: a deploy only reads the course,
     /// and so does Copy a Page.
     static func whyTheSourceWaits(workspacePath: String, source: Course) -> String? {
         if CourseActivity.courseIsRenamingAFolder(folderPath: workspacePath, courseCode: source.code) {
             return CourseActivity.folderRenameIsUnderWay(course: source.displayCode)
+        }
+        if CourseActivity.courseIsBeingRestored(folderPath: workspacePath, courseCode: source.code) {
+            return CourseActivity.availableOnceTheCourseIsRestored
         }
         return nil
     }

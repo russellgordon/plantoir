@@ -23,6 +23,13 @@ appears dimmed and doesn’t respond to interactions." The reason line follows p
 - Restore… of a backup (sidebar, window, All Backups) and of an archive (sidebar, window): `restoreOfABackupWaits`, `restoreFromArchivedWaits`.
 - Assistant window's Restore Section N…: `AssistSectionRestore.waitsForAWholeCourseRestore`.
 - Course Settings: Save (button, ⌘S, menu bar), its line beside Save, the Rename folder sheet's Rename (`folderRenameProblem`).
+- The open Copy a Page sheet's Copy, with the course as its source or its destination (`CopyPageSheet.whyTheSourceWaits`, `whyTheDestinationWaits`; the review's M1), with the line beneath it.
+
+## Review fix (2026-12-15, 23:54, hard stop 02:14 for this and u7-7a)
+
+- M1: the open Copy a Page sheet greyed Copy for a rename of its source or destination course, not for a restore. Both checks now ask `courseIsBeingRestored` after the rename, with `availableOnceTheCourseIsRestored`. Two lines in `CourseRestoreGreysTests`' item list, seen red in a real build (six mismatches per test, the three restore tests), then green; must-fail rows 6 and 7.
+- L1: the test seam moved above `restoreBackup`'s doc comment.
+- Sweep (`git grep` of every rename check in the app): no other open sheet or window greys for a rename and not for a restore. The Unit word sheet greys for neither (a click-time refusal for a rename only); Get Ready's sheet, the links checklist, the assistant's doors refuse at the click, and their openers grey for both.
 
 ## Premise check
 

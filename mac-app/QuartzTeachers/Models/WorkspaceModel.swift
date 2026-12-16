@@ -3026,6 +3026,11 @@ class WorkspaceModel {
         }
     }
 
+    /// The tests' seam (#899 u7-23): run once the restore's record is
+    /// written, so a test reads every window's greyed items while the
+    /// restore is under way, without a wait. Nil in the app.
+    static var whileAWholeCourseRestoreIsUnderWayForTests: ((String) -> Void)? = nil
+
     /// Puts a backed-up course back in place of the current one. The
     /// current version is ARCHIVED first — even a restore has an undo —
     /// and the backup itself stays until the teacher deletes it.
@@ -3040,11 +3045,6 @@ class WorkspaceModel {
     /// refusals asked before the archive, after it, and immediately before
     /// the swap (`wholeCourseRestoreRefusal`); and the free space asked
     /// before the archive, which is written to the same disk.
-    /// The tests' seam (#899 u7-23): run once the restore's record is
-    /// written, so a test reads every window's greyed items while the
-    /// restore is under way, without a wait. Nil in the app.
-    static var whileAWholeCourseRestoreIsUnderWayForTests: ((String) -> Void)? = nil
-
     func restoreBackup(_ item: BackupItem) async {
         guard let coursesDirectoryURL, let workspacePath = workspaceURL?.path else {
             return

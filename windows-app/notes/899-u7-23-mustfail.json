@@ -53,5 +53,27 @@
     ],
     "mustFail": "testEveryViewThatGreysForARenameGreysForTheRestore",
     "why": "one listed item not greyed: Copy a Page… stays free during a restore"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Views/CopyPage/CopyPageSheet.swift",
+    "find": "        if CourseActivity.courseIsBeingRestored(folderPath: workspacePath, courseCode: destination.code) {\n            return CourseActivity.availableOnceTheCourseIsRestored\n        }\n",
+    "replace": "",
+    "classes": [
+      "CourseRestoreGreysTests"
+    ],
+    "mustFail": "testARestoreGreysEveryItemInBothWindowsAndASuccessGivesThemBack",
+    "why": "the open Copy a Page sheet's Copy stays live while the course it copies into is being restored (review M1)"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Views/CopyPage/CopyPageSheet.swift",
+    "find": "        if CourseActivity.courseIsBeingRestored(folderPath: workspacePath, courseCode: source.code) {\n            return CourseActivity.availableOnceTheCourseIsRestored\n        }\n",
+    "replace": "",
+    "classes": [
+      "CourseRestoreGreysTests"
+    ],
+    "mustFail": "testARestoreGreysEveryItemInBothWindowsAndASuccessGivesThemBack",
+    "why": "the open Copy a Page sheet's Copy stays live while the course it copies from is being restored (review M1)"
   }
 ]
