@@ -469,12 +469,16 @@ final class UndoReplaceReferenceStepTests: XCTestCase {
 
     // MARK: - Functions: 8 and 9, the two sentences that rest on recovery
 
-    /// 8. (The review's L2.) The new course cannot be taken in, and the old
-    /// one cannot be put back either: the teacher reads `couldNotPutBackYet`
-    /// ("Plantoir puts it back the next time this working folder is
-    /// opened"), and the next opening does: the old course back whole,
-    /// locked, nothing beside it. MUST FAIL with that case said as an
-    /// ordinary `couldNotReplace`.
+    /// 8. (The review's L2; u7-10b, MEDIUM 2.) The new course cannot be
+    /// taken in, and the old one cannot be put back either: the teacher
+    /// reads `couldNotPutBackYet` ("Plantoir puts it back the next time
+    /// this working folder is opened"), and the next opening does, in the
+    /// app's own order and in this same Plantoir: a window reads the
+    /// folder, the step left part way here is settled off the main actor,
+    /// and the window reads again: the old course back whole, locked,
+    /// nothing beside it, and in the sidebar. MUST FAIL with that case said
+    /// as an ordinary `couldNotReplace`, or with the opening leaving the
+    /// step to a later launch because its process is this one.
     func testNotPutBackIsSaidAndTheNextOpeningPutsItBack() async throws {
         UndoKillPoints.fileInUseAtSwap = { index in index == 1 }
         UndoKillPoints.putBackFailsAt = { index in index == 0 }
@@ -488,12 +492,87 @@ final class UndoReplaceReferenceStepTests: XCTestCase {
         UndoKillPoints.putBackFailsAt = nil
         XCTAssertNotEqual(whatThePlaceHolds(), "old", "the put-back failed, so the old course is not at its place yet")
 
-        try await openTheFolderAgain()
+        let workspace: WorkspaceModel = try await aWindowOpensTheFolder()
 
         XCTAssertEqual(whatThePlaceHolds(), "old", "the next opening puts the old course back")
         XCTAssertTrue(everyPageIsLocked(oldURL), "the old course is locked again")
         XCTAssertEqual(coursesFolderNames(), ["ICS3U", "ICS3U-2025"], "nothing beside the place")
         XCTAssertEqual(backups().count, 1)
+        XCTAssertTrue(theWindowLists("ICS3U-2025", workspace), "the course put back is in the sidebar")
+    }
+
+    /// Opens a window on the working folder in this process, as a teacher
+    /// does, and returns once its reading, and any reading again after a
+    /// recovery, has ended (the finish of a `-gone` folder included).
+    func aWindowOpensTheFolder() async throws -> WorkspaceModel {
+        ReferenceReplacer.finishingFoldersTakenOut = nil
+        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace.chooseWorkspace(at: workingFolderURL)
+        await workspace.readingAfterRecovery?.value
+        _ = await ReferenceReplacer.finishingFoldersTakenOut?.value
+        lockAsTheReadingDoes()
+        return workspace
+    }
+
+    /// The reading's upkeep locks every reference course it lists, in the
+    /// background (`ReferenceCourseUpkeep.bringUpToDateInBackground`, which
+    /// hands back nothing to wait on): the same walk, waited for here.
+    func lockAsTheReadingDoes() {
+        if let course = ReferenceReplacer.courseOnTheShelf(folderName: "ICS3U-2025", coursesDirectoryURL: coursesDirectoryURL) {
+            ReferenceCourseUpkeep.bringUpToDate([course], inWorkingFolder: workingFolderURL)
+        }
+    }
+
+    /// Whether the window lists a course in the folder `folderName`.
+    func theWindowLists(_ folderName: String, _ workspace: WorkspaceModel) -> Bool {
+        for course in workspace.courses where course.directoryURL.lastPathComponent == folderName {
+            return true
+        }
+        return false
+    }
+
+    /// 11. (u7-10b, MEDIUM 2.) Replace killed between the take-out and the
+    /// take-in, and Plantoir opened again with that folder open: the window
+    /// reads while launch recovery is under way, recovery puts the old
+    /// course back, and the window reads the folder again, so the course
+    /// is in the sidebar. MUST FAIL with no reading after recovery.
+    func testAReplaceKilledThenALaunchWithTheFolderOpenShowsTheCourse() async throws {
+        UndoLaunchRecovery.forgetForATest()
+        defer {
+            UndoLaunchRecovery.forgetForATest()
+        }
+        UndoKillPoints.hook = { point in point == .beforeSwap(1) }
+        do {
+            try await replace()
+            XCTFail("Replace went ahead past the stop")
+        } catch {
+        }
+        UndoKillPoints.hook = nil
+        XCTAssertEqual(whatThePlaceHolds(), "nothing", "the old course is out and the new one not in")
+        let root: URL = workingFolderURL
+        let recovery: Task<Void, Never> = UndoLaunchRecovery.start(
+            journal: UndoJournal(folderURL: listFolder, processIsAlive: { _ in false }),
+            mode: .live,
+            resolveRoot: { _ in root }
+        )
+
+        let workspace: WorkspaceModel = try await aWindowOpensTheFolderDuring(recovery)
+
+        XCTAssertEqual(whatThePlaceHolds(), "old", "recovery puts the old course back")
+        XCTAssertTrue(theWindowLists("ICS3U-2025", workspace), "the course put back is in the sidebar")
+    }
+
+    /// Opens a window while `recovery` is under way, then waits for it and
+    /// for the window's reading after it.
+    func aWindowOpensTheFolderDuring(_ recovery: Task<Void, Never>) async throws -> WorkspaceModel {
+        ReferenceReplacer.finishingFoldersTakenOut = nil
+        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace.chooseWorkspace(at: workingFolderURL)
+        await recovery.value
+        await workspace.readingAfterRecovery?.value
+        _ = await ReferenceReplacer.finishingFoldersTakenOut?.value
+        lockAsTheReadingDoes()
+        return workspace
     }
 
     /// 9. (The review's L2.) The swap is made, and the old course's folder

@@ -357,6 +357,11 @@ class WorkspaceModel {
     /// True once this window's folder is decided (`settleItsFolder`).
     @ObservationIgnored var hasSettledItsFolder: Bool = false
 
+    /// The reading of this window's folder that waits for a recovery the
+    /// reading left a settle to (#899 u7-10b), while one is owed; nil when
+    /// the last reading waited for none.
+    @ObservationIgnored var readingAfterRecovery: Task<Void, Never>? = nil
+
     /// A plain bookmark of the folder, made when it was adopted, so the
     /// window list written at quit does not bookmark every window again.
     @ObservationIgnored var rememberedBookmark: Data?
