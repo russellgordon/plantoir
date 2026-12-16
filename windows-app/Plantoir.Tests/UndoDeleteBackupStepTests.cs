@@ -26,6 +26,7 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
 
     private readonly string _root = RunOwnedTempFolders.Create("plantoir-899-w9d-");
     private readonly List<UndoTrailLine> _trail = [];
+    private readonly UndoProcessMemory _memory = new();
 
     // ---- Computed properties -------------------------------------------------------
 
@@ -53,7 +54,7 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
 
     private UndoJournal Journal(bool isLive = true) =>
         new(Path.Combine(_root, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: isLive, readRetry: TimeSpan.Zero);
+            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: isLive, memory: _memory, readRetry: TimeSpan.Zero);
 
     private UndoDoor Door(UndoJournal journal, UndoMode mode = UndoMode.Live) => new(journal, mode, trail: line => _trail.Add(line));
 
