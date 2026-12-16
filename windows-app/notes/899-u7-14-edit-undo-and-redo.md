@@ -44,3 +44,15 @@ Ctrl+Z / Ctrl+Y on Windows (Ctrl+Shift+Z too where the platform offers it); a fo
 ## Set aside
 
 - None. (Checked: no editable web content in the app, `git grep contenteditable` finds nothing; the one `TextEditor`, the footer editor, is an `NSTextView`. Which fields really have focus in the main window and the sheets is still to be measured in a real window, with the UI class.)
+
+## Owed (u7-14b)
+
+- `EditUndoMenuUiTests`, not written: a DEBUG launch seam beside `UndoUITestSeam` (`--ui-test-undo-live`, with `--state-dir`: `EditUndoMode.isLiveForATest = true`, `JournaledStep.modeOverride = .live`, and the app's `editUndo` model made in `init` AFTER the seam, not as the property's initial value, which runs before it); then Publish Pages and Edit ▸ "Undo Publish Pages" puts the page back; ⌘Z in a sheet's text field undoes typing and leaves the step; the course's folder unreachable, "Undo" greyed plain; and the real-window measurement of which fields have focus in the main window and the sheets. Under `vm-tools/runs/SCREEN.lock`.
+- LOW 1's test (above) and the activation-cost measurement (above).
+
+## Runs
+
+- Rider 2: 13 classes (UndoMenuAnswerTests and the source readers of the files changed, BackupTests among them) passed; UndoLaunchRecoveryTests failed only on the LOW 1 test, since removed.
+- Tests first: EditUndoCommandsTests red in a real build, 6 of 8 tests, 12 failures, each for the missing behaviour.
+- After: 20 of 20 classes passed (EditUndoCommandsTests, UndoMenuAnswerTests, MenuBarTreeTests, SubjectMenusHIGTests and the source-scanning classes). Debug app rebuilt, `Plantoir.debug.dylib` 04:33, not launched.
+- Gates owed: both (contracts/ changed: text only).
