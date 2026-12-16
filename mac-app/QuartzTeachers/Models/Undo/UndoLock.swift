@@ -36,6 +36,10 @@ nonisolated final class UndoLock {
 
     private static let guardLock: NSLock = NSLock()
 
+    /// For tests: called on the waiting thread as a blocking wait for the
+    /// lock begins (`UndoMainActorNeverWaitsTests`).
+    nonisolated(unsafe) static var aWaitBegins: (@Sendable () -> Void)? = nil
+
     // MARK: - Initializer
 
     private init(descriptor: Int32) {
@@ -73,6 +77,7 @@ nonisolated final class UndoLock {
             request.blockUntilGranted()
         }
         thread.start()
+        UndoLock.aWaitBegins?()
         if request.waitForGrant(until: Date().addingTimeInterval(wait)) {
             UndoLock.noteTaken(key)
             return UndoLock(descriptor: descriptor)

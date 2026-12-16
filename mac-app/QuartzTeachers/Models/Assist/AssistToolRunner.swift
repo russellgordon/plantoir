@@ -1545,7 +1545,7 @@ final class AssistToolRunner {
                 at: SectionIndexPointer.indexURL(forSection: located.sectionNumber, in: located.course)
             )
             do {
-                try unitStep.make()
+                try await unitStep.makeOffTheMainActor()
             } catch {
                 // The door writes every class of the unit or none
                 // (`undo.rule.stagedThenSwapped`): a refusal wrote nothing.
@@ -4392,7 +4392,7 @@ final class AssistToolRunner {
             // The room alone, made or said as not made: never a reply about
             // classes that moved when none did (the U3 sweep, finding 4).
             do {
-                try duplicateStep.make()
+                try await duplicateStep.makeOffTheMainActor()
             } catch {
                 return AssistToolOutcome.refused(
                     saidWhenTheStepStopped(error, what: "the classes", sectionNumber: request.located.sectionNumber)
@@ -4493,7 +4493,7 @@ final class AssistToolRunner {
             // "a blank class page is waiting" when none is (the U3 sweep,
             // finding 4).
             do {
-                try duplicateStep.make()
+                try await duplicateStep.makeOffTheMainActor()
             } catch {
                 return AssistToolOutcome.refused(
                     saidWhenTheStepStopped(error, what: "the classes", sectionNumber: request.located.sectionNumber)
@@ -4528,7 +4528,7 @@ final class AssistToolRunner {
         let before: String? = nil
         duplicateStep.write(copied, to: request.newURL)
         do {
-            try duplicateStep.make()
+            try await duplicateStep.makeOffTheMainActor()
         } catch {
             return AssistToolOutcome.refused(
                 saidWhenTheStepStopped(error, what: "the classes and the copy", sectionNumber: request.located.sectionNumber)
@@ -4958,7 +4958,7 @@ final class AssistToolRunner {
         )
         copyStep.writeNew(Data(request.copyText.utf8), to: target)
         do {
-            try copyStep.make()
+            try await copyStep.makeOffTheMainActor()
         } catch JournaledStepError.refused(.changedSince, _) {
             return AssistToolOutcome.refused(AssistWording.menuTheNextPageIsAlreadyThere(page: request.newPage.title))
         } catch let error as CocoaError where error.code == .fileWriteFileExists {
@@ -7114,7 +7114,7 @@ final class AssistToolRunner {
         )
         howITeachStep.write(newText, to: pageURL)
         do {
-            try howITeachStep.make()
+            try await howITeachStep.makeOffTheMainActor()
         } catch {
             return AssistToolOutcome.refused(saidWhenTheStepStopped(error, nothing: "Nothing was saved", what: "the How I Teach page", sectionNumber: standInSection, aSectionsCopyPutsItBack: false))
         }

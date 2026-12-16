@@ -970,10 +970,11 @@ nonisolated final class JournaledStep {
     /// sheet that makes a step while the teacher reads it (the links
     /// checklist, today's class and Not Today, the classes dated later, the
     /// class dates, Course Settings for How I Teach), unawaited, so the
-    /// order of effects is unchanged. What is left on the main actor is the
+    /// order of effects is unchanged. Nothing of the step waits on the main
+    /// actor: a main-actor caller awaits `makeOffTheMainActor()`, and the
     /// lock (at most 50 ms to begin and 50 ms to finish in shadow; live up to
-    /// 2 s and 10 s, for U7 to settle) and one flush (4 ms on the M4 Pro),
-    /// measured in documentation 09. Also tidies what a shadow swap without
+    /// 2 s and 10 s) is waited for on the step's own thread (#899 u7-11;
+    /// documentation 09). Also tidies what a shadow swap without
     /// the list left when its process died (`UndoShadowStaging`).
     @concurrent
     static func readTheListAhead() async {
@@ -983,9 +984,43 @@ nonisolated final class JournaledStep {
         UndoShadowStaging.tidyLeftovers(of: journal)
     }
 
+    /// `make()` for a caller on the main actor (#899 u7-11): the step is
+    /// made on a thread of its own and the caller awaits its answer, which
+    /// that thread gives through a continuation, exactly once. The list's
+    /// lock is asked for as `make()` asks for it (the same kernel-queued
+    /// `UndoLock` request, at most `lockWaitSeconds` to begin and
+    /// `finishWaitSeconds` to finish live), so the window stays responsive
+    /// for the whole of a live wait, and the caller's next effect comes after
+    /// the step, as with `make()`. A thread, not a task: the waits never hold
+    /// a thread of the cooperative pool. No caller on the main actor uses
+    /// `make()` itself.
+    ///
+    /// The step is handed over whole: the caller plans it, then touches it no
+    /// more until this returns.
+    func makeOffTheMainActor() async throws {
+        if isEmpty {
+            return
+        }
+        let handed: StepHandedOver = StepHandedOver(step: self)
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            let thread: Thread = Thread {
+                do {
+                    try handed.step.make()
+                    continuation.resume()
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+            thread.name = "Plantoir: a step through the door"
+            thread.start()
+        }
+    }
+
     /// Makes the step through the door: written down first (in shadow, when
     /// the list can take it), then every planned file staged and swapped in
     /// together. Throws, having written nothing, when the door refuses.
+    /// Off the main actor only: a main-actor caller awaits
+    /// `makeOffTheMainActor()`.
     func make() throws {
         if isEmpty {
             return

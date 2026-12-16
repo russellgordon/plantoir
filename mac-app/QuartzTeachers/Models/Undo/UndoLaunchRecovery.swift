@@ -95,7 +95,10 @@ enum UndoLaunchRecovery {
             await UndoRecovery.recoverAndRederive(journal, resolveRoot: resolveRoot)
             return
         }
-        _ = try? journal.withLock { writer -> [UndoRecoveryResult] in
+        // Remembered as every shadow caller's is, so a lock shadow gave up
+        // on costs the next shadow attempt no wait (the review of u7-8 to
+        // u7-10, C-L2).
+        _ = try? journal.withLock(inShadow: true) { writer -> [UndoRecoveryResult] in
             return UndoRecovery.run(writer, mode: .shadow, resolveRoot: resolveRoot)
         }
     }

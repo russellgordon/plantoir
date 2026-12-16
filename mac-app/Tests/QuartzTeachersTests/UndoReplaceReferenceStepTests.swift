@@ -104,13 +104,20 @@ final class UndoReplaceReferenceStepTests: XCTestCase {
     /// launch), then the reading's own tidies, then the reading's upkeep
     /// that locks every reference course (`WorkspaceModel` reads the folder
     /// in this order).
-    func openTheFolderAgain() throws {
+    func openTheFolderAgain() async throws {
         let survivor: UndoJournal = UndoJournal(folderURL: listFolder, processIsAlive: { _ in false })
         let root: URL = workingFolderURL
         try survivor.withLock { writer in
             _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in root })
         }
+        ReferenceReplacer.finishingFoldersTakenOut = nil
         ReferenceReplacer.sweepLeftovers(inCoursesDirectory: coursesDirectoryURL)
+        // The finish of a `-gone` folder runs off the main actor (A-L1 of
+        // the review of u7-8 to u7-10): the reading starts it, and the
+        // opening is done once it is.
+        let finishing: Task<Int, Never>? = ReferenceReplacer.finishingFoldersTakenOut
+        XCTAssertNotNil(finishing, "the reading starts the finish of a -gone folder off the main actor")
+        _ = await finishing?.value
         ReferenceStaging.sweepLeftovers(inCoursesDirectory: coursesDirectoryURL)
         if let course = ReferenceReplacer.courseOnTheShelf(folderName: "ICS3U-2025", coursesDirectoryURL: coursesDirectoryURL) {
             ReferenceCourseUpkeep.bringUpToDate([course], inWorkingFolder: workingFolderURL)
@@ -317,6 +324,30 @@ final class UndoReplaceReferenceStepTests: XCTestCase {
         XCTAssertEqual(coursesFolderNames(), ["ICS3U", "ICS3U-2025"], "nothing beside the place")
     }
 
+    /// 1b. In shadow, with a list that cannot take the step (its lock held
+    /// elsewhere), Replace still happens, all or none, with no record: the
+    /// old course is taken out before the new one is renamed into the place
+    /// it leaves free, so the place ends holding the new course whole and
+    /// nothing is left beside it (#899 u7-11's rider: must-fail row 7 of
+    /// u7-7b's lows, re-aimed here). MUST FAIL with the take-in before the
+    /// take-out in the swap made without a record.
+    func testReplaceWithoutARecordInShadowLeavesTheNewCourseWhole() async throws {
+        JournaledStep.modeOverride = .shadow
+        try FileManager.default.createDirectory(at: listFolder, withIntermediateDirectories: true)
+        let holder: UndoLock = try UndoLock.take(at: journal().lockFileURL, waitingAtMost: 1)
+        do {
+            try await replace()
+        } catch {
+            holder.release()
+            throw error
+        }
+        holder.release()
+
+        XCTAssertEqual(try steps().count, 0, "no record: the list could not take the step")
+        XCTAssertEqual(whatThePlaceHolds(), "new", "the new course is at the place, whole")
+        XCTAssertEqual(coursesFolderNames(), ["ICS3U", "ICS3U-2025"], "nothing beside the place")
+    }
+
     // MARK: - Functions: 2 to 4, Undo and Redo
 
     /// 2 and 4. Undo takes the new course away and puts the old one back,
@@ -400,7 +431,7 @@ final class UndoReplaceReferenceStepTests: XCTestCase {
                 "\(stop.name): the staged course is not as a process that died there leaves it"
             )
 
-            try openTheFolderAgain()
+            try await openTheFolderAgain()
 
             let holds: String = whatThePlaceHolds()
             XCTAssertTrue(holds == "old" || holds == "new", "\(stop.name): the place holds \(holds)")
@@ -457,7 +488,7 @@ final class UndoReplaceReferenceStepTests: XCTestCase {
         UndoKillPoints.putBackFailsAt = nil
         XCTAssertNotEqual(whatThePlaceHolds(), "old", "the put-back failed, so the old course is not at its place yet")
 
-        try openTheFolderAgain()
+        try await openTheFolderAgain()
 
         XCTAssertEqual(whatThePlaceHolds(), "old", "the next opening puts the old course back")
         XCTAssertTrue(everyPageIsLocked(oldURL), "the old course is locked again")
@@ -492,7 +523,7 @@ final class UndoReplaceReferenceStepTests: XCTestCase {
         XCTAssertTrue(leftBeside, "the old course's folder is still beside the place")
         UndoReplaceReferenceStepTests.letEverythingBeWritten(in: coursesDirectoryURL)
 
-        try openTheFolderAgain()
+        try await openTheFolderAgain()
 
         XCTAssertEqual(coursesFolderNames(), ["ICS3U", "ICS3U-2025"], "nothing left beside the place")
         XCTAssertEqual(whatThePlaceHolds(), "new")

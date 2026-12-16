@@ -46,13 +46,13 @@
   {
     "row": 5,
     "file": "mac-app/QuartzTeachers/Models/ReferenceReplacer.swift",
-    "find": "        ReferenceReplacer.finishDeletingFoldersTakenOut(inCoursesDirectory: coursesDirectoryURL)\n",
+    "find": "        ReferenceReplacer.finishingFoldersTakenOut = Task.detached {\n            return ReferenceReplacer.finishDeletingFoldersTakenOut(inCoursesDirectory: coursesDirectoryURL)\n        }\n",
     "replace": "",
     "classes": [
       "UndoReplaceReferenceStepTests"
     ],
     "mustFail": "testAnOldFolderNotDeletedYetIsSaidAndTheNextOpeningFinishesIt",
-    "why": "the next opening does not finish a -gone folder, so the trail line's promise is false (review L2; the fault this rider found)"
+    "why": "the next opening does not finish a -gone folder, so the trail line's promise is false (review L2; the fault this rider found) Re-aimed by u7-11's rider (A-L1): the finish now runs detached; the test also reads that the reading started it."
   },
   {
     "row": 6,
@@ -73,7 +73,7 @@
     "classes": [
       "UndoReplaceReferenceStepTests"
     ],
-    "mustFail": "testReplaceIsOneStepHoldingTheReplacementPair",
-    "why": "the new course taken in before the old one is out (review L4): the exclusive rename refuses it, so Replace never happens; never neither"
+    "mustFail": "testReplaceWithoutARecordInShadowLeavesTheNewCourseWhole",
+    "why": "the new course taken in before the old one is out, in the swap made WITHOUT a record (UndoShadowStaging, shadow with a list that cannot take the step; review L4): the exclusive rename refuses it, so Replace never happens; never neither. Re-aimed by u7-11's rider: this target list is never reached live, where the swap follows the record's ops (UndoCheck), so testReplaceIsOneStepHoldingTheReplacementPair (live) stayed green."
   }
 ]

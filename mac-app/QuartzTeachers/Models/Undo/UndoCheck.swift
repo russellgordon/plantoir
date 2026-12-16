@@ -2402,7 +2402,7 @@ nonisolated extension UndoJournal {
         // written and the list kept, never refused. What the unzip leaves
         // beside the place is removed however this ends.
         let unpacked: (takingIn: [String: URL], answer: UndoHeldByAnswer) = UndoHeldByZip.unpack(
-            record.step, direction: direction, root: root
+            record.step, direction: direction, root: root, owner: process
         )
         if unpacked.answer != .available {
             return .notAvailable
