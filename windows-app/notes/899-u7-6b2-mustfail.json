@@ -1,0 +1,90 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "coursesDirectoryURL: coursesDirectoryURL, safetyArchive: safetyArchive",
+  "replace": "coursesDirectoryURL: coursesDirectoryURL, safetyArchive: nil",
+  "classes": [
+   "UndoRestoreSectionStepTests"
+  ],
+  "mustFail": "testTheMenusArchiveIsTheStepsBeforeSide",
+  "why": "the menu's restore makes no step: the archive it made first is not passed"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "                return keepingStep\n",
+  "replace": "                return nil\n",
+  "classes": [
+   "UndoRestoreSectionStepTests"
+  ],
+  "mustFail": "testTheStepIsNotSetAsideByItsOwnRestore",
+  "why": "the restore sets aside its own step"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "        record.journalStep = undoStep?.stepID\n",
+  "replace": "        record.journalStep = nil\n",
+  "classes": [
+   "UndoRestoreSectionStepTests"
+  ],
+  "mustFail": "testAKillAtEveryMomentIsAllOrNone",
+  "why": "the restore's record does not name its step"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoReplaceContents.swift",
+  "find": "            if (op.outside ?? []) != outsidePaths(courseCode: courseCode(ofPlace: path), section: section) {",
+  "replace": "            if false && (op.outside ?? []) != outsidePaths(courseCode: courseCode(ofPlace: path), section: section) {",
+  "classes": [
+   "UndoRestoreSectionStepTests"
+  ],
+  "mustFail": "testAStepNamingAnotherOutsideListCannotBeTold",
+  "why": "a section's op is judged on a list other than the one the swap moves (u7-6b-1 review, LOW 1)"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "                madeSinceHidden += 1\n",
+  "replace": "                madeSinceHidden += 0\n",
+  "classes": [
+   "UndoRestoreSectionStepTests"
+  ],
+  "mustFail": "testRestoreSectionIsOneStepWithItsOpsInOrder",
+  "why": "the count told to the teacher is not the plan's"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRestoreSectionStep.swift",
+  "find": "            JournaledWrite.finish(seq: seq, with: .applied, phase: nil, reason: nil, in: journal, mode: mode)",
+  "replace": "            JournaledWrite.finish(seq: seq, with: .failed, phase: .begin, reason: \"actionStopped\", in: journal, mode: mode)",
+  "classes": [
+   "UndoRestoreSectionStepTests"
+  ],
+  "mustFail": "testUndoAndRedoAreByteForByte",
+  "why": "a restore that went ahead closes its step failed, so it is not on the list"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRestoreSectionStep.swift",
+  "find": "                    ops.append(op)\n",
+  "replace": "                    _ = op\n",
+  "classes": [
+   "UndoRestoreSectionStepTests"
+  ],
+  "mustFail": "testUndoAndRedoAreByteForByte",
+  "why": "the shared pages' lines are left out of the step, so Undo leaves them as the restore wrote them"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRestoreSectionStep.swift",
+  "find": "            heldLeftOut = UndoHeldLeftOut(zip: leftOutRelative, identity: leftOutIdentity)",
+  "replace": "            heldLeftOut = nil\n            _ = leftOutIdentity",
+  "classes": [
+   "UndoRestoreSectionStepTests"
+  ],
+  "mustFail": "testUndoAndRedoAreByteForByte",
+  "why": "what the safety archive leaves out inside the section is not held, so Undo cannot bring the left-out folder back"
+ }
+]

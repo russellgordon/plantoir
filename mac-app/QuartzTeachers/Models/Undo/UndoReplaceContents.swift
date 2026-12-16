@@ -460,6 +460,12 @@ nonisolated enum UndoReplaceContents {
             return nil
         }
         if let section = sectionNumber(ofPlace: path) {
+            // Judged on the list the swap moves (the review of u7-6b-1,
+            // LOW 1): a step naming another list, an older release's or
+            // another app's, cannot be told, so it greys.
+            if (op.outside ?? []) != outsidePaths(courseCode: courseCode(ofPlace: path), section: section) {
+                return nil
+            }
             let courseURL: URL = UndoPlacePath.url(root: root, relative: "courses/" + courseCode(ofPlace: path))
             return sectionListing(courseURL: courseURL, section: section, outside: op.outside ?? [])
         }

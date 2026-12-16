@@ -3400,11 +3400,13 @@ class WorkspaceModel {
         }
         do {
             var archiveFileName: String?
+            var safetyArchive: URL?
             for course in courses where course.code == item.courseCode {
                 let archiveURL: URL = try await CourseArchiver.archiveCourse(
                     course, coursesDirectoryURL: coursesDirectoryURL
                 )
                 archiveFileName = archiveURL.lastPathComponent
+                safetyArchive = archiveURL
             }
             // Asked AGAIN after the zip, for the reason `restoreBackup` gives.
             if let refusal = structuralRefusal(courseCode: item.courseCode, act: "restore", whenBusy: busyRefusal) {
@@ -3419,8 +3421,10 @@ class WorkspaceModel {
                 reloadCourses()
                 return
             }
+            // The archive just made is the before side of the restore's one
+            // Undo step (#899 u7-6b-2).
             let outcome: OneSectionRestore.Outcome = try CourseRestorer.restoreSectionFromTheMenu(
-                sectionNumber, from: item, coursesDirectoryURL: coursesDirectoryURL
+                sectionNumber, from: item, coursesDirectoryURL: coursesDirectoryURL, safetyArchive: safetyArchive
             )
             ActivityTrail.note(
                 .sectionRestored,

@@ -996,6 +996,12 @@ enum CourseRestorer {
         /// written into the shared pages, still inside the list's lock
         /// (#899, review 2, L4). Observed only: a throw here is ignored.
         case perSectionKeysPutBack
+        /// Restore Section N from the menu (#899 u7-6b-2): its Undo step's
+        /// begin is on the list, and nothing has moved. Observed only.
+        case stepBegun
+        /// One shared page of the plan written, inside the list's lock
+        /// (#899 u7-6b-2). Observed only.
+        case aSharedPageWritten
     }
 
     /// How a one-section restore moves a file, and what it does at each
@@ -1061,10 +1067,19 @@ enum CourseRestorer {
     /// the folder holding everything the swap moved aside, before that
     /// folder is deleted, so a journal can take the section as it was
     /// instead of the restore throwing it away.
+    ///
+    /// `safetyArchive` is the archive the menu made of the course first
+    /// (#899 u7-6b-2): given, the restore is ONE Undo step
+    /// (`UndoRestoreSectionStep`) whose before side it is, begun after
+    /// every refusal and the unpack and before the swap takes the list's
+    /// lock. The shared pages are planned before the swap and written
+    /// inside the lock exactly as planned, so the step's lines are the
+    /// restore's bytes.
     static func restoreSectionFromTheMenu(
         _ sectionNumber: Int,
         from item: BackupItem,
         coursesDirectoryURL: URL,
+        safetyArchive: URL? = nil,
         hooks: SectionSwapHooks = SectionSwapHooks.real,
         keepingWhatWasReplaced: ((URL) -> Void)? = nil
     ) throws -> OneSectionRestore.Outcome {
@@ -1129,8 +1144,43 @@ enum CourseRestorer {
 
         try hooks.reached(.staged)
 
+        // The shared pages, planned on the bytes read now: the swap never
+        // touches them, and the plan is what the step records and what is
+        // written inside the lock (#899 u7-6b-2).
+        let plan: SectionKeysPlan = planPerSectionKeys(
+            sectionNumber, inCourseAt: courseURL, from: payload, fromTheMenu: true
+        )
+        var undoStep: UndoRestoreSectionStep? = nil
+        if let safetyArchive {
+            let step: UndoRestoreSectionStep = UndoRestoreSectionStep(
+                courseCode: item.courseCode,
+                sectionNumber: sectionNumber,
+                coursesDirectoryURL: coursesDirectoryURL,
+                backupURL: item.fileURL,
+                archiveURL: safetyArchive,
+                mode: JournaledStep.modeOverride ?? UndoSwitch.currentMode
+            )
+            do {
+                try step.begin(payload: payload, unpacked: unpacked, plan: plan)
+            } catch {
+                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                    throw refusedForAnotherChange(sectionNumber, courseCode: item.courseCode)
+                }
+                if theListWasBusy(error) {
+                    throw Problem.sectionLeftAsItWas(sectionNumber, RestoreSwap.listBusyReason)
+                }
+                throw error
+            }
+            undoStep = step
+        }
+        try? hooks.reached(.stepBegun)
+
         let aside: URL = staging.appendingPathComponent("as-it-was")
         var keys: (pagesNotPutBack: Int, pagesNotSaved: Int, pagesMadeSinceHidden: Int) = (0, 0, 0)
+        var record: SectionRecord = SectionRecord(
+            staging: staging, backupName: item.fileURL.lastPathComponent, route: RestoreSwap.sectionRouteMenu
+        )
+        record.journalStep = undoStep?.stepID
         let leftOutKept: LeftOutFoldersKept
         do {
             leftOutKept = try swapSectionInPlace(
@@ -1139,16 +1189,18 @@ enum CourseRestorer {
                 from: payload,
                 outsideFiles: OneSectionRestore.filesOutsideTheSection,
                 asideURL: aside,
-                record: SectionRecord(staging: staging, backupName: item.fileURL.lastPathComponent, route: RestoreSwap.sectionRouteMenu),
+                record: record,
                 hooks: hooks,
+                keepingStep: undoStep?.seq,
                 keepingWhatWasReplaced: keepingWhatWasReplaced,
                 thenInsideTheLock: { () in
-                    keys = restorePerSectionKeys(
-                        sectionNumber, inCourseAt: courseURL, from: payload, fromTheMenu: true
-                    )
+                    keys = writePlannedKeys(plan, fromTheMenu: true, afterEachPage: { () in
+                        try? hooks.reached(.aSharedPageWritten)
+                    })
                 }
             )
         } catch is WayBackDidNotFinish {
+            undoStep?.finish(restored: false, stoppedPartWay: true)
             // What the section held is in `aside`, and is kept where a
             // teacher can open it.
             let kept: SetAsideFiles = keepTheSetAsideFiles(
@@ -1157,7 +1209,11 @@ enum CourseRestorer {
             )
             keepStaging = kept.isStillInStaging
             throw Problem.sectionRestoreStoppedPartWay(sectionNumber, keptAt: kept.pathToSay, archived: true)
+        } catch {
+            undoStep?.finish(restored: false, stoppedPartWay: false)
+            throw error
         }
+        undoStep?.finish(restored: true, stoppedPartWay: false)
         if !leftOutKept.everythingMoved {
             keepStaging = true
         }
@@ -1210,6 +1266,7 @@ enum CourseRestorer {
         asideURL: URL,
         record: SectionRecord,
         hooks: SectionSwapHooks,
+        keepingStep: Int? = nil,
         keepingWhatWasReplaced: ((URL) -> Void)?,
         thenInsideTheLock: () -> Void
     ) throws -> LeftOutFoldersKept {
@@ -1237,7 +1294,12 @@ enum CourseRestorer {
         do {
         try UndoRestoreSetAside.swapHoldingTheList(
             inside: replacedPlaces, workingFolderRoot: courseURL.deletingLastPathComponent().deletingLastPathComponent(),
-            course: courseCode, journal: UndoJournalLocation.standardJournal()
+            course: courseCode, journal: UndoJournalLocation.standardJournal(),
+            keeping: { () -> Int? in
+                // The menu's own step (#899 u7-6b-2) is never set aside by
+                // its own restore; the assistant's window passes none.
+                return keepingStep
+            }
         ) { () -> Bool in
             do {
                 try swapTheSectionsFiles(
@@ -1663,12 +1725,60 @@ enum CourseRestorer {
         from payload: URL,
         fromTheMenu: Bool
     ) -> (pagesNotPutBack: Int, pagesNotSaved: Int, pagesMadeSinceHidden: Int) {
-        var notPutBack: Int = 0
-        var notSaved: Int = 0
-        var madeSinceHidden: Int = 0
+        let plan: SectionKeysPlan = planPerSectionKeys(
+            sectionNumber, inCourseAt: courseURL, from: payload, fromTheMenu: fromTheMenu
+        )
+        return writePlannedKeys(plan, fromTheMenu: fromTheMenu, afterEachPage: { () in
+        })
+    }
+
+    /// The shared pages a one-section restore rewrites, planned and not
+    /// yet written (#899 u7-6b-2): each page's bytes as read and as they
+    /// will be, and the pages whose setting has nowhere to go.
+    nonisolated struct SectionKeysPlan {
+
+        // MARK: - Stored properties
+
+        var pages: [PlannedPage] = []
+
+        var pagesNotPutBack: Int = 0
+    }
+
+    /// One shared page of a `SectionKeysPlan`.
+    nonisolated struct PlannedPage {
+
+        // MARK: - Stored properties
+
+        let url: URL
+
+        let before: Data
+
+        let after: Data
+
+        /// A page made since the backup, hidden from the section.
+        let hidesAPageMadeSince: Bool
+    }
+
+    /// The walk `restorePerSectionKeys` makes, written nowhere: what each
+    /// shared page would become. For the menu (#899 u7-6b-2) the section's
+    /// files outside its folder are left out of the walk, since the swap
+    /// replaces them whole.
+    nonisolated static func planPerSectionKeys(
+        _ sectionNumber: Int,
+        inCourseAt courseURL: URL,
+        from payload: URL,
+        fromTheMenu: Bool
+    ) -> SectionKeysPlan {
+        var plan: SectionKeysPlan = SectionKeysPlan()
         let fileManager: FileManager = FileManager.default
         guard let walker = fileManager.enumerator(at: courseURL, includingPropertiesForKeys: nil) else {
-            return (notPutBack, notSaved, madeSinceHidden)
+            return plan
+        }
+        var swappedWhole: [String] = []
+        if fromTheMenu {
+            for file in OneSectionRestore.filesOutsideTheSection where file.treatment != .leftAsItIs {
+                swappedWhole.append(file.path(forSection: sectionNumber))
+            }
         }
         var spellings: PlaceSpellings = PlaceSpellings()
         while let entry = walker.nextObject() as? URL {
@@ -1683,52 +1793,79 @@ enum CourseRestorer {
             guard let relativePath = relativePath(of: entry, under: courseURL, remembering: &spellings) else {
                 continue
             }
+            var isSwappedWhole: Bool = false
+            for place in swappedWhole where relativePath == place || relativePath.hasPrefix(place + "/") {
+                isSwappedWhole = true
+            }
+            if isSwappedWhole {
+                continue
+            }
             let backedUpPageURL: URL = payload.appendingPathComponent(relativePath)
             if fromTheMenu && !fileManager.fileExists(atPath: backedUpPageURL.path) {
                 if !OneSectionRestore.isPublishable(relativePath: relativePath) {
                     continue
                 }
-                guard let liveText = try? String(contentsOf: entry, encoding: .utf8) else {
+                guard let liveData = try? Data(contentsOf: entry),
+                      let liveText = String(data: liveData, encoding: .utf8) else {
                     continue
                 }
                 switch hidingAPageMadeSinceTheBackup(sectionNumber, in: liveText) {
                 case .alreadyHidden:
                     break
                 case .noRoomForAKey:
-                    notPutBack += 1
+                    plan.pagesNotPutBack += 1
                 case .hidden(let text):
-                    do {
-                        try text.write(to: entry, atomically: true, encoding: .utf8)
-                        madeSinceHidden += 1
-                    } catch {
-                        notSaved += 1
-                    }
+                    plan.pages.append(PlannedPage(url: entry, before: liveData, after: Data(text.utf8), hidesAPageMadeSince: true))
                 }
                 continue
             }
             guard let backedUpText = try? String(contentsOf: backedUpPageURL, encoding: .utf8),
-                  let liveText = try? String(contentsOf: entry, encoding: .utf8) else {
+                  let liveData = try? Data(contentsOf: entry),
+                  let liveText = String(data: liveData, encoding: .utf8) else {
                 continue
             }
             let rewritten: (text: String, couldNotBePutBack: Bool) = settingPerSectionKeys(
                 sectionNumber, in: liveText, asIn: backedUpText
             )
             if rewritten.couldNotBePutBack {
-                notPutBack += 1
+                plan.pagesNotPutBack += 1
             }
             if rewritten.text != liveText {
-                if fromTheMenu {
-                    do {
-                        try rewritten.text.write(to: entry, atomically: true, encoding: .utf8)
-                    } catch {
-                        notSaved += 1
-                    }
-                } else {
-                    try? rewritten.text.write(to: entry, atomically: true, encoding: .utf8)
-                }
+                plan.pages.append(PlannedPage(url: entry, before: liveData, after: Data(rewritten.text.utf8), hidesAPageMadeSince: false))
             }
         }
-        return (notPutBack, notSaved, madeSinceHidden)
+        return plan
+    }
+
+    /// Writes a plan's pages, each only where it still reads as planned,
+    /// and counts what the teacher is told: for the menu, a page that could
+    /// not be written (or changed since the plan) is not saved; the
+    /// assistant's window writes as it always did, saying nothing of it.
+    nonisolated static func writePlannedKeys(
+        _ plan: SectionKeysPlan,
+        fromTheMenu: Bool,
+        afterEachPage: () -> Void
+    ) -> (pagesNotPutBack: Int, pagesNotSaved: Int, pagesMadeSinceHidden: Int) {
+        var notSaved: Int = 0
+        var madeSinceHidden: Int = 0
+        for page in plan.pages {
+            var written: Bool = false
+            if (try? Data(contentsOf: page.url)) == page.before {
+                do {
+                    try page.after.write(to: page.url, options: [.atomic])
+                    written = true
+                } catch {
+                    written = false
+                }
+            }
+            if written && page.hidesAPageMadeSince {
+                madeSinceHidden += 1
+            } else if !written && fromTheMenu {
+                notSaved += 1
+            }
+            afterEachPage()
+        }
+        return (plan.pagesNotPutBack, notSaved, madeSinceHidden)
     }
 
     /// What hiding a shared page made since the backup comes to.
