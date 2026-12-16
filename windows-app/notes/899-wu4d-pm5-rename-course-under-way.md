@@ -49,6 +49,8 @@ HIG, Progress indicators, read LIVE on 2026-12-15 at 22:10 (developer.apple.com,
 
 - d8282216d: app project (`899-wu4d-pm5-build-app.ps1`): Build succeeded, 0 errors. `SidebarPane.xaml.cs` compile-proven.
 - UI class `RenameCourseUnderWayUiTests` (new; Debug-only `--rename-course-holds-its-plan-for-tests`, `CourseRenamer.HoldsItsPlanForTestsUntil`, held on the worker after the claim, released by a file's creation, never a sleep): 1 passed of 1 in VM B. It checks the row's ring is named `renameCourseUnderWaySidebarRow` (not the folder's), the row's help text says it, the row's menu opens while the step is held with Rename greyed and `renameCourseUnderWayMenuReason` beneath, another course's Rename stays enabled, and afterwards the course shows under its new code with no ring and Rename back.
+- db5b43c68, `899-wu4d-pm5-classes.ps1 All` (the 21 classes): 424 passed, 0 failed.
+- Proof line at this head: `vm-tools/win-proof.sh vma wu4d-pm5 db5b43c68 CourseRenameUnderWayTests,FolderRenameClaimTests,FolderRenameGreysTests,FolderRenameShownTests,AssistantRefusesDuringARenameTests,CopyAPageRenameGreysTests,UndoRenameCourseStepTests,UndoWriterScanTests,UndoOpKindsContractTests --red b657350a0 --red-classes CourseRenameUnderWayTests --mustfail vm-tools/guest/899-wu4d-pm5-mustfail.json`
 - Must-fail row 1's `old` moved with the hold (the `Task.Run` lambda now holds first); corrected, once in the file.
 
 ## Must-fail rows (written, not run)
