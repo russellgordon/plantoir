@@ -1,32 +1,35 @@
 [
-  {
-    "row": 1,
-    "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
-    "find": "        .disabled(renaming)\n        .accessibilityIdentifier(\"copyAPage-",
-    "replace": "        .accessibilityIdentifier(\"copyAPage-",
-    "classes": [
-      "FolderRenameGreysRowMenuTests"
-    ],
-    "mustFail": "testCopyAPageIsGreyedByTheRename"
-  },
-  {
-    "row": 2,
-    "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
-    "find": "        .disabled(renaming)\n        .accessibilityIdentifier(\"copyAPage-",
-    "replace": "        .disabled(isBeingDeployed(course))\n        .accessibilityIdentifier(\"copyAPage-",
-    "classes": [
-      "FolderRenameGreysRowMenuTests"
-    ],
-    "mustFail": "testCopyAPageIsGreyedByTheRename"
-  },
-  {
-    "row": 3,
-    "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
-    "find": "        if renaming {\n            Text(CourseActivity.availableOnceTheFolderIsRenamed)\n        }\n    }\n\n    /// Opens the links checklist",
-    "replace": "    }\n\n    /// Opens the links checklist",
-    "classes": [
-      "FolderRenameGreysRowMenuTests"
-    ],
-    "mustFail": "testCopyAPageHasTheRenameLineDirectlyBeneathIt"
-  }
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+  "find": "        .disabled(renaming || restoring)\n        .accessibilityIdentifier(\"copyAPage-",
+  "replace": "        .accessibilityIdentifier(\"copyAPage-",
+  "classes": [
+   "FolderRenameGreysRowMenuTests"
+  ],
+  "mustFail": "testCopyAPageIsGreyedByTheRename",
+  "why": " (re-aimed by the int26 sweep fix: u7-23 added the restore to the greying)"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+  "find": "        .disabled(renaming || restoring)\n        .accessibilityIdentifier(\"copyAPage-",
+  "replace": "        .disabled(isBeingDeployed(course))\n        .accessibilityIdentifier(\"copyAPage-",
+  "classes": [
+   "FolderRenameGreysRowMenuTests"
+  ],
+  "mustFail": "testCopyAPageIsGreyedByTheRename",
+  "why": " (re-aimed by the int26 sweep fix: u7-23 added the restore to the greying)"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+  "find": "        if renaming {\n            Text(SidebarView.renameMenuReason(renamingTheCourse: renamingTheCourse))\n        }\n        if restoring {\n            Text(CourseActivity.availableOnceTheCourseIsRestored)",
+  "replace": "        if restoring {\n            Text(CourseActivity.availableOnceTheCourseIsRestored)",
+  "classes": [
+   "FolderRenameGreysRowMenuTests"
+  ],
+  "mustFail": "testCopyAPageHasTheRenameLineDirectlyBeneathIt",
+  "why": "the rename's line is not under Copy a Page… (re-aimed by the int26 sweep fix: pm-5 and u7-23 changed the item)"
+ }
 ]

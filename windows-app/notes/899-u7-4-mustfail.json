@@ -178,24 +178,24 @@
  {
   "row": 17,
   "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
-  "find": "                if theListWasBusy(error) {\n                    // Nothing moved, as when the list was busy before u7-4",
-  "replace": "                if theListWasBusy(error) && false {\n                    // Nothing moved, as when the list was busy before u7-4",
+  "find": "                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {\n                    let listIsBusy: Bool = RefusedForAnotherChange.listIsBusy(error)\n                    // Round 15 ruling 3: never \"a file could not be moved\".",
+  "replace": "                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) && false {\n                    let listIsBusy: Bool = RefusedForAnotherChange.listIsBusy(error)\n                    // Round 15 ruling 3: never \"a file could not be moved\".",
   "classes": [
    "UndoRestoreFromArchivedStepTests"
   ],
-  "mustFail": "testABusyListLeavesTheCourseAsItWasInTheOldSentence",
-  "why": "a busy list shows Cocoa's 'couldn't be saved' for a whole course again"
+  "mustFail": "testABusyListLeavesTheCourseAsItWasInRoundFifteensSentence",
+  "why": "a busy list shows the list's raw error for a whole course again (re-aimed by the int26 sweep fix: u7-22 replaced theListWasBusy)"
  },
  {
   "row": 18,
   "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
-  "find": "                if theListWasBusy(error) {\n                    throw Problem.sectionLeftAsItWas(sectionNumber, RestoreSwap.listBusyReason)",
-  "replace": "                if theListWasBusy(error) && false {\n                    throw Problem.sectionLeftAsItWas(sectionNumber, RestoreSwap.listBusyReason)",
+  "find": "                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {\n                    throw refusedForAnotherChange(\n                        sectionNumber, courseCode: item.courseCode,\n                        listIsBusy: RefusedForAnotherChange.listIsBusy(error)\n                    )",
+  "replace": "                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) && false {\n                    throw refusedForAnotherChange(\n                        sectionNumber, courseCode: item.courseCode,\n                        listIsBusy: RefusedForAnotherChange.listIsBusy(error)\n                    )",
   "classes": [
    "UndoRestoreFromArchivedStepTests"
   ],
-  "mustFail": "testABusyListLeavesTheSectionAsItWasInTheOldSentence",
-  "why": "a busy list shows Cocoa's 'couldn't be saved' for a section again"
+  "mustFail": "testABusyListLeavesTheSectionAsItWasInRoundFifteensSentence",
+  "why": "a busy list shows the list's raw error for a section again (re-aimed by the int26 sweep fix: u7-22 replaced theListWasBusy)"
  },
  {
   "row": 19,
