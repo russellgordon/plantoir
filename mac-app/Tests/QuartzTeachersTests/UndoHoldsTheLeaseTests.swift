@@ -318,6 +318,19 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
         XCTAssertFalse(thisProcessHoldsALease(root: root))
     }
 
+    /// A move told to act on a step that is no longer the newest moves
+    /// nothing, and the step the list has is still there to move (#899
+    /// u7-14c, MEDIUM 4). MUST FAIL with the newest step undone.
+    func testAMoveNamedForAnotherStepMovesNothing() async throws {
+        let made = try makeStep(["course": "TST1O", "section": 1, "holds": "section"], named: "named")
+        let root: URL = made.root
+        let stale: UndoOutcome = await UndoLeaseTaking.move(.backward, in: made.journal, named: UndoJudgedStep.numbered(7), resolveRoot: { _ in root }, places: UndoMemoryPlaces())
+        XCTAssertEqual(stale, UndoOutcome.anotherChangeIsUnderWay)
+        XCTAssertFalse(thisProcessHoldsALease(root: root))
+        let named: UndoOutcome = await UndoLeaseTaking.move(.backward, in: made.journal, named: UndoJudgedStep.numbered(1), resolveRoot: { _ in root }, places: UndoMemoryPlaces())
+        XCTAssertEqual(named, UndoOutcome.undone(seq: 1))
+    }
+
     /// A course step's Undo holds every section while it runs.
     func testACourseStepsUndoHoldsTheWholeCourse() async throws {
         let made = try makeStep(["course": "TST1O", "holds": "course"], named: "course")

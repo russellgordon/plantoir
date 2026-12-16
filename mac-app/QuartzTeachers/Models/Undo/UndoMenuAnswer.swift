@@ -79,13 +79,17 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
     /// Where that folder is now (`UndoReach`), found off the main actor.
     let workingFolderPath: String?
 
+    /// The number of the step judged, nil when there is none: the one step
+    /// the move may act on (#899 u7-14c, MEDIUM 4).
+    let seq: Int?
+
     // MARK: - Computed properties
 
     /// Greyed and plain.
     static func greyedPlain(_ direction: UndoDirection) -> UndoMenuJudgedAnswer {
         return UndoMenuJudgedAnswer(
             isEnabled: false, title: UndoMenuTitles.word(direction), course: nil,
-            hasWorkingFolder: false, workingFolderID: nil, workingFolderPath: nil
+            hasWorkingFolder: false, workingFolderID: nil, workingFolderPath: nil, seq: nil
         )
     }
 
@@ -101,7 +105,7 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
         guard let name = UndoMenuTitles.name(of: step) else {
             return UndoMenuJudgedAnswer(
                 isEnabled: isEnabled, title: UndoMenuTitles.word(direction), course: nil,
-                hasWorkingFolder: false, workingFolderID: nil, workingFolderPath: nil
+                hasWorkingFolder: false, workingFolderID: nil, workingFolderPath: nil, seq: step.seq
             )
         }
         var path: String? = nil
@@ -114,7 +118,8 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
             course: step.course,
             hasWorkingFolder: step.workingFolder != nil,
             workingFolderID: step.workingFolder?.id,
-            workingFolderPath: path
+            workingFolderPath: path,
+            seq: step.seq
         )
     }
 

@@ -1,0 +1,35 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoStepLease.swift",
+  "find": "        if case .numbered(let namedSeq) = named, case .step(let record) = answer, record.step.seq != namedSeq {\n",
+  "replace": "        if false, case .numbered(let namedSeq) = named, case .step(let record) = answer, record.step.seq != namedSeq {\n",
+  "classes": [
+   "UndoHoldsTheLeaseTests"
+  ],
+  "mustFail": "testAMoveNamedForAnotherStepMovesNothing",
+  "why": "a stale menu's Undo moves a step other than the one it named (u7-14c MEDIUM 4)"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "        let outcome: UndoOutcome = await move(direction, named)\n",
+  "replace": "        let outcome: UndoOutcome = await move(direction, UndoJudgedStep.notJudged)\n",
+  "classes": [
+   "EditUndoCommandsTests"
+  ],
+  "mustFail": "testTheMoveIsToldTheStepTheItemNamed",
+  "why": "the menu's judged step never reaches the move (u7-14c MEDIUM 4)"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "        if movedSeq != judged.seq {\n",
+  "replace": "        if false && movedSeq != judged.seq {\n",
+  "classes": [
+   "EditUndoCommandsTests"
+  ],
+  "mustFail": "testAMoveOfAnotherStepShowsNoCourse",
+  "why": "the named step's course is shown after another step moved (u7-14c MEDIUM 4)"
+ }
+]

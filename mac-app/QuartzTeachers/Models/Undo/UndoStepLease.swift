@@ -162,6 +162,7 @@ enum UndoLeaseTaking {
     static func move(
         _ direction: UndoDirection,
         in journal: UndoJournal,
+        named: UndoJudgedStep = .notJudged,
         ownPID: Int32 = getpid(),
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
         places: UndoExternalPlaces = UndoAppPreferences()
@@ -177,6 +178,12 @@ enum UndoLeaseTaking {
         )
         if let afterTheJudging {
             afterTheJudging()
+        }
+        // The step the menu named alone (#899 u7-14c, MEDIUM 4): when the
+        // newest step is another, nothing moves and the menu is read again,
+        // so the teacher chooses from a true title.
+        if case .numbered(let namedSeq) = named, case .step(let record) = answer, record.step.seq != namedSeq {
+            return .anotherChangeIsUnderWay
         }
         var lease: UndoStepLease? = nil
         var judged: UndoJudgedStep = .noStep

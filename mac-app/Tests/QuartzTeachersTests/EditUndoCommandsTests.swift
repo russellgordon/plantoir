@@ -11,6 +11,9 @@ final class EditUndoSeen {
 
     var moves: [UndoDirection] = []
 
+    /// The step each move was told it may act on (#899 u7-14c).
+    var namedSteps: [UndoJudgedStep] = []
+
     var typing: [UndoDirection] = []
 
     var coursesShown: [String] = []
@@ -85,9 +88,10 @@ final class EditUndoCommandsTests: XCTestCase {
         let model: EditUndoCommandsModel = EditUndoCommandsModel(
             menuState: state,
             focus: { seen.focus },
-            move: { (direction: UndoDirection) async -> UndoOutcome in
+            move: { (direction: UndoDirection, named: UndoJudgedStep) async -> UndoOutcome in
                 return await MainActor.run {
                     seen.moves.append(direction)
+                    seen.namedSteps.append(named)
                     return seen.outcome
                 }
             },
@@ -123,6 +127,26 @@ final class EditUndoCommandsTests: XCTestCase {
         XCTAssertEqual(seen.moves, [.backward])
         XCTAssertEqual(seen.coursesShown, ["TST1O"])
         XCTAssertEqual(seen.said, [])
+    }
+
+    /// The step the menu named goes to the move as the one it may act on
+    /// (#899 u7-14c, MEDIUM 4). MUST FAIL with the move told nothing.
+    func testTheMoveIsToldTheStepTheItemNamed() async throws {
+        let seen: EditUndoSeen = EditUndoSeen()
+        let model: EditUndoCommandsModel = try await aModel(named: "named", seen: seen)
+        await model.choose(.backward)
+        XCTAssertEqual(seen.namedSteps, [UndoJudgedStep.numbered(1)])
+    }
+
+    /// A move that answers a step other than the one the item named shows
+    /// no course: the course shown is the moved step's (#899 u7-14c,
+    /// MEDIUM 4). MUST FAIL with the named step's course shown.
+    func testAMoveOfAnotherStepShowsNoCourse() async throws {
+        let seen: EditUndoSeen = EditUndoSeen()
+        seen.outcome = UndoOutcome.undone(seq: 2)
+        let model: EditUndoCommandsModel = try await aModel(named: "another", seen: seen)
+        await model.choose(.backward)
+        XCTAssertEqual(seen.coursesShown, [])
     }
 
     /// A deploy set for later that starts only at the next login is said

@@ -168,8 +168,9 @@ final class EditUndoCommandsModel {
 
     @ObservationIgnored let focus: @MainActor () -> EditUndoFocus
 
-    /// The list's move, run off the main actor.
-    @ObservationIgnored let move: @Sendable (UndoDirection) async -> UndoOutcome
+    /// The list's move, run off the main actor, of the step the item named
+    /// alone (#899 u7-14c, MEDIUM 4).
+    @ObservationIgnored let move: @Sendable (UndoDirection, UndoJudgedStep) async -> UndoOutcome
 
     /// The focused text field's own undo or redo.
     @ObservationIgnored let typing: @MainActor (UndoDirection) -> Void
@@ -187,7 +188,7 @@ final class EditUndoCommandsModel {
     init(
         menuState: UndoMenuState,
         focus: @escaping @MainActor () -> EditUndoFocus,
-        move: @escaping @Sendable (UndoDirection) async -> UndoOutcome,
+        move: @escaping @Sendable (UndoDirection, UndoJudgedStep) async -> UndoOutcome,
         typing: @escaping @MainActor (UndoDirection) -> Void,
         showCourse: @escaping @MainActor (_ course: String, _ folderPath: String?) -> Void,
         say: @escaping @MainActor (String) -> Void
@@ -213,11 +214,12 @@ final class EditUndoCommandsModel {
         let model: EditUndoCommandsModel = EditUndoCommandsModel(
             menuState: state,
             focus: { EditUndoFocus.now() },
-            move: { (direction: UndoDirection) async -> UndoOutcome in
+            move: { (direction: UndoDirection, named: UndoJudgedStep) async -> UndoOutcome in
                 // Judged, leased and moved by the one path (u7-12, u7-10c):
                 // the list's `undoNewestAndRederive` or
-                // `redoNewestAndRederive`, off the main actor.
-                return await UndoLeaseTaking.move(direction, in: journal)
+                // `redoNewestAndRederive`, off the main actor, of the step
+                // the item named alone (u7-14c).
+                return await UndoLeaseTaking.move(direction, in: journal, named: named)
             },
             typing: { (direction: UndoDirection) in
                 EditUndoCommandsModel.sendToTheFocusedField(direction)
@@ -325,21 +327,34 @@ final class EditUndoCommandsModel {
         if direction == .backward {
             judged = menuState.judged.undo
         }
-        let outcome: UndoOutcome = await move(direction)
+        // The step the item named is the one the move may act on (u7-14c).
+        var named: UndoJudgedStep = UndoJudgedStep.noStep
+        if let judgedSeq = judged.seq {
+            named = UndoJudgedStep.numbered(judgedSeq)
+        }
+        let outcome: UndoOutcome = await move(direction, named)
         var startsAtTheNextLogin: [String] = []
         var moved: Bool = false
+        var movedSeq: Int? = nil
         switch outcome {
-        case .undone(_, _, let starts):
+        case .undone(let seq, _, let starts):
             moved = true
+            movedSeq = seq
             startsAtTheNextLogin = starts
-        case .redone(_, _, let starts):
+        case .redone(let seq, _, let starts):
             moved = true
+            movedSeq = seq
             startsAtTheNextLogin = starts
         default:
             // A refusal, another change under way, the list unavailable, a
             // what is left apart: the contract has no words for Plantoir to
             // say yet (parked in the notes); not available and nothing to
             // undo say nothing (ruling 10).
+            moved = false
+        }
+        if movedSeq != judged.seq {
+            // The course shown is the moved step's (u7-14c): a step other
+            // than the one the item named shows none.
             moved = false
         }
         if moved, let course = judged.course {

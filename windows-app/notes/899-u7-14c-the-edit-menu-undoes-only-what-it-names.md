@@ -1,0 +1,22 @@
+# #899 u7-14c (Mac): Edit ▸ Undo moves only the step it names
+
+Brief: `vm-tools/briefs/2026-12-16-u7-14c-the-edit-menu-undoes-only-what-it-names.md`.
+Base: `issue/899-u7-19b-unit-word-rename-known-everywhere` (aa9a86772). Hard stop 05:25 (director's prompt).
+HIG "Undo and redo" read live: "Help people predict the results of undo and redo", "Show the results of an undo or redo".
+
+## Item 4 (MEDIUM 4): the judged step goes to the move — DONE
+
+- `UndoMenuJudgedAnswer.seq`: the number of the step the item was titled for (nil for greyed plain).
+- `EditUndoCommandsModel.move` takes `(UndoDirection, UndoJudgedStep)`; `choose` passes `.numbered(judged.seq)` (or `.noStep`).
+- `UndoLeaseTaking.move(_:in:named:)`: when the newest step judged now is not the named one, it returns
+  `.anotherChangeIsUnderWay` before any lease is taken; `choose` says nothing for it (as today) and
+  `menuState.refresh()` reads the menu again, so the teacher chooses from a true title. Repaired silently,
+  no new sentence.
+- The course shown is the moved step's: `choose` shows it only when the outcome's `seq` is the judged one.
+- Tests (red first, in a real build, for the right reason): `EditUndoCommandsTests.testTheMoveIsToldTheStepTheItemNamed`
+  (move told `.notJudged`), `testAMoveOfAnotherStepShowsNoCourse` (TST1O shown), `UndoHoldsTheLeaseTests.testAMoveNamedForAnotherStepMovesNothing`
+  (step 1 undone under a move named for step 7). Rows: `899-u7-14c-mustfail.json` 1 to 3.
+
+## Left for a later writer
+
+Items 1 (web views), 2 (Obsidian asked first), 3 (a sheet in any window), LOWs 6, 7, 8, 5's comment: not started.
