@@ -24,8 +24,8 @@
  {
   "row": 3,
   "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
-  "find": "            title += \" (\" + course + \")\"",
-  "replace": "            title += \"\"",
+  "find": "        return UndoMenuAnswer(isEnabled: isEnabled, title: title + \" (\" + course + \")\")\n",
+  "replace": "        return UndoMenuAnswer(isEnabled: isEnabled, title: title)\n",
   "classes": [
    "UndoMenuAnswerTests"
   ],
@@ -68,8 +68,8 @@
  {
   "row": 7,
   "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
-  "find": "        case .heldElsewhere(let record):\n            return UndoMenuAnswer(isEnabled: false",
-  "replace": "        case .heldElsewhere(let record):\n            return UndoMenuAnswer(isEnabled: true",
+  "find": "        case .heldElsewhere(let record):\n            return UndoMenuJudgedAnswer.titled(direction, of: record.step, isEnabled: false",
+  "replace": "        case .heldElsewhere(let record):\n            return UndoMenuJudgedAnswer.titled(direction, of: record.step, isEnabled: true",
   "classes": [
    "UndoMenuAnswerTests"
   ],

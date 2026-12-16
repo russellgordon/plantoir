@@ -10,15 +10,18 @@ import Observation
 /// and Redo: `UndoMenuReading.listChanged`, posted when the list's lock is
 /// given back after a line was written), when Plantoir becomes the active
 /// app (a page edited in Obsidian or the Finder since), and when another
-/// window comes to the front. The menu itself is wired by u7-14.
+/// window comes to the front. Which course the front window shows is read
+/// when the menu reads `answers`, never at a refresh. The menu itself is
+/// wired by u7-14.
 @MainActor
 @Observable
 final class UndoMenuState {
 
     // MARK: - Stored properties
 
-    /// Undo's and Redo's titles and whether each can be chosen.
-    private(set) var answers: UndoMenuAnswers = UndoMenuAnswers.nothingYet
+    /// Undo's and Redo's answers as last judged, the course not yet put in
+    /// brackets.
+    private(set) var judged: UndoMenuJudgedAnswers = UndoMenuJudgedAnswers.nothingYet
 
     /// The newest refresh asked for: an older answer that finishes later is
     /// never shown over a newer one.
@@ -41,6 +44,17 @@ final class UndoMenuState {
     @ObservationIgnored var answered: (@MainActor () -> Void)?
 
     // MARK: - Computed properties
+
+    /// Undo's and Redo's titles and whether each can be chosen, as the menu
+    /// reads them now: the course is put in brackets here, on the main actor,
+    /// from the front window as it is at this moment (the review of u7-13,
+    /// MEDIUM 1), so choosing another course, opening another working folder
+    /// in the window or closing the last window needs no refresh point. It
+    /// reads no files.
+    var answers: UndoMenuAnswers {
+        let front: (folder: URL?, course: String?) = frontWindow()
+        return judged.shown(frontFolder: front.folder, frontCourse: front.course)
+    }
 
     /// Every refresh point that arrives as a notification.
     nonisolated static var refreshPoints: [Notification.Name] {
@@ -72,13 +86,12 @@ final class UndoMenuState {
     func refresh() async {
         newestAsked += 1
         let asked: Int = newestAsked
-        let front: (folder: URL?, course: String?) = frontWindow()
         let holds: UndoHoldsInThisCopy = holdsInThisCopy()
-        let fresh: UndoMenuAnswers = await UndoMenuReading.answers(
-            journal: journal, inThisCopy: holds, frontFolder: front.folder, frontCourse: front.course, resolveRoot: resolveRoot
+        let fresh: UndoMenuJudgedAnswers = await UndoMenuReading.judgedAnswers(
+            journal: journal, inThisCopy: holds, resolveRoot: resolveRoot
         )
         if asked == newestAsked {
-            answers = fresh
+            judged = fresh
             answered?()
         }
     }

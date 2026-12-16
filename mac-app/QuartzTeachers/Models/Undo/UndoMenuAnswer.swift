@@ -51,6 +51,146 @@ nonisolated struct UndoMenuAnswers: Equatable, Sendable {
     }
 }
 
+/// One direction's answer as judged off the main actor, before the course
+/// is put in brackets (the review of u7-13, MEDIUM 1): the step's course and
+/// working folder are kept, and whether to name the course is decided on the
+/// main actor when the menu reads it, from the front window as it is then
+/// (`shown(frontFolder:frontCourse:)`), so choosing another course, opening
+/// another working folder or closing the last window is right at once. That
+/// reads no files.
+nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
+
+    // MARK: - Stored properties
+
+    let isEnabled: Bool
+
+    /// "Undo " or "Redo " and the step's name, or plain.
+    let title: String
+
+    /// The step's course, when the title names the step; nil otherwise.
+    let course: String?
+
+    /// Whether the step names a working folder at all.
+    let hasWorkingFolder: Bool
+
+    /// The step's working folder's id.
+    let workingFolderID: String?
+
+    /// Where that folder is now (`UndoReach`), found off the main actor.
+    let workingFolderPath: String?
+
+    // MARK: - Computed properties
+
+    /// Greyed and plain.
+    static func greyedPlain(_ direction: UndoDirection) -> UndoMenuJudgedAnswer {
+        return UndoMenuJudgedAnswer(
+            isEnabled: false, title: UndoMenuTitles.word(direction), course: nil,
+            hasWorkingFolder: false, workingFolderID: nil, workingFolderPath: nil
+        )
+    }
+
+    // MARK: - Functions
+
+    /// Greyed or enabled, titled for `step`.
+    static func titled(
+        _ direction: UndoDirection,
+        of step: UndoStep,
+        isEnabled: Bool,
+        resolveRoot: (UndoWorkingFolder) -> URL?
+    ) -> UndoMenuJudgedAnswer {
+        guard let name = UndoMenuTitles.name(of: step) else {
+            return UndoMenuJudgedAnswer(
+                isEnabled: isEnabled, title: UndoMenuTitles.word(direction), course: nil,
+                hasWorkingFolder: false, workingFolderID: nil, workingFolderPath: nil
+            )
+        }
+        var path: String? = nil
+        if let folder = step.workingFolder, let root = resolveRoot(folder) {
+            path = root.standardizedFileURL.path
+        }
+        return UndoMenuJudgedAnswer(
+            isEnabled: isEnabled,
+            title: UndoMenuTitles.word(direction) + " " + name,
+            course: step.course,
+            hasWorkingFolder: step.workingFolder != nil,
+            workingFolderID: step.workingFolder?.id,
+            workingFolderPath: path
+        )
+    }
+
+    /// As the menu shows it with `front` in front, its folder known by id.
+    func shown(front: UndoMenuFront) -> UndoMenuAnswer {
+        var inFront: Bool = isTheCourse(front.courseCode)
+        if inFront && hasWorkingFolder {
+            if let frontID = front.workingFolderID, let workingFolderID {
+                inFront = frontID.lowercased() == workingFolderID.lowercased()
+            } else {
+                inFront = false
+            }
+        }
+        return withTheCourse(namedWhen: !inFront)
+    }
+
+    /// As the menu shows it, on the main actor, with the front window's
+    /// folder and selected course as they are now: the folder is the step's
+    /// when it is where the step's folder was found.
+    func shown(frontFolder: URL?, frontCourse: String?) -> UndoMenuAnswer {
+        var inFront: Bool = isTheCourse(frontCourse)
+        if inFront && hasWorkingFolder {
+            if let frontFolder, let workingFolderPath {
+                inFront = frontFolder.standardizedFileURL.path == workingFolderPath
+            } else {
+                inFront = false
+            }
+        }
+        return withTheCourse(namedWhen: !inFront)
+    }
+
+    func isTheCourse(_ frontCourse: String?) -> Bool {
+        guard let course, let frontCourse else {
+            return false
+        }
+        return course.uppercased() == frontCourse.uppercased()
+    }
+
+    /// " (ICS3U)" after the title when `named` and the title names a course.
+    func withTheCourse(namedWhen named: Bool) -> UndoMenuAnswer {
+        guard named, let course else {
+            return UndoMenuAnswer(isEnabled: isEnabled, title: title)
+        }
+        return UndoMenuAnswer(isEnabled: isEnabled, title: title + " (" + course + ")")
+    }
+}
+
+/// Undo's and Redo's judged answers.
+nonisolated struct UndoMenuJudgedAnswers: Equatable, Sendable {
+
+    // MARK: - Stored properties
+
+    let undo: UndoMenuJudgedAnswer
+
+    let redo: UndoMenuJudgedAnswer
+
+    // MARK: - Computed properties
+
+    static var nothingYet: UndoMenuJudgedAnswers {
+        return UndoMenuJudgedAnswers(undo: UndoMenuJudgedAnswer.greyedPlain(.backward), redo: UndoMenuJudgedAnswer.greyedPlain(.forward))
+    }
+
+    // MARK: - Functions
+
+    func shown(front: UndoMenuFront) -> UndoMenuAnswers {
+        return UndoMenuAnswers(undo: undo.shown(front: front), redo: redo.shown(front: front))
+    }
+
+    func shown(frontFolder: URL?, frontCourse: String?) -> UndoMenuAnswers {
+        return UndoMenuAnswers(
+            undo: undo.shown(frontFolder: frontFolder, frontCourse: frontCourse),
+            redo: redo.shown(frontFolder: frontFolder, frontCourse: frontCourse)
+        )
+    }
+}
+
 /// What the front window shows, read on the main actor: its working folder's
 /// id and the course selected in it (a section's course when a section is
 /// selected). Both nil with no Plantoir window in front.
@@ -176,34 +316,13 @@ nonisolated enum UndoMenuTitles {
 
     /// The step's title as the front window's menu shows it: "Undo " and its
     /// name, then " (ICS3U)" when the step is in another course or window
-    /// (ruling 11); plain "Undo" for a step with no name.
+    /// (ruling 11); plain "Undo" for a step with no name. The one rule is
+    /// `UndoMenuJudgedAnswer`'s.
     static func title(_ direction: UndoDirection, of step: UndoStep, front: UndoMenuFront) -> String {
-        guard let name = name(of: step) else {
-            return word(direction)
-        }
-        var title: String = word(direction) + " " + name
-        if let course = step.course, !isInFront(step, front: front) {
-            title += " (" + course + ")"
-        }
-        return title
-    }
-
-    /// Whether the front window shows the step's course in the step's own
-    /// working folder.
-    static func isInFront(_ step: UndoStep, front: UndoMenuFront) -> Bool {
-        guard let course = step.course, let frontCourse = front.courseCode else {
-            return false
-        }
-        if course.uppercased() != frontCourse.uppercased() {
-            return false
-        }
-        guard let folder = step.workingFolder else {
-            return true
-        }
-        guard let frontFolderID = front.workingFolderID else {
-            return false
-        }
-        return folder.id.lowercased() == frontFolderID.lowercased()
+        let judged: UndoMenuJudgedAnswer = UndoMenuJudgedAnswer.titled(
+            direction, of: step, isEnabled: true, resolveRoot: { (_: UndoWorkingFolder) -> URL? in nil }
+        )
+        return judged.shown(front: front).title
     }
 }
 
@@ -248,7 +367,19 @@ nonisolated enum UndoMenuReading {
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
         places: UndoExternalPlaces = UndoAppPreferences()
     ) async -> UndoMenuAnswers {
-        return judgeBoth(journal: journal, inThisCopy: inThisCopy, front: front, resolveRoot: resolveRoot, places: places)
+        return judgeBoth(journal: journal, inThisCopy: inThisCopy, resolveRoot: resolveRoot, places: places).shown(front: front)
+    }
+
+    /// Both answers judged, the course not yet put in brackets: the menu
+    /// decides that when it reads them (`UndoMenuState.answers`).
+    @concurrent
+    static func judgedAnswers(
+        journal: UndoJournal,
+        inThisCopy: UndoHoldsInThisCopy,
+        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
+        places: UndoExternalPlaces = UndoAppPreferences()
+    ) async -> UndoMenuJudgedAnswers {
+        return judgeBoth(journal: journal, inThisCopy: inThisCopy, resolveRoot: resolveRoot, places: places)
     }
 
     /// Both answers for the front window as the main actor saw it: its
@@ -267,46 +398,44 @@ nonisolated enum UndoMenuReading {
             frontFolderID = FolderIdentityFile.existingIdentifier(forWorkingFolder: frontFolder)
         }
         let front: UndoMenuFront = UndoMenuFront(workingFolderID: frontFolderID, courseCode: frontCourse)
-        return judgeBoth(journal: journal, inThisCopy: inThisCopy, front: front, resolveRoot: resolveRoot, places: places)
+        return judgeBoth(journal: journal, inThisCopy: inThisCopy, resolveRoot: resolveRoot, places: places).shown(front: front)
     }
 
     private static func judgeBoth(
         journal: UndoJournal,
         inThisCopy: UndoHoldsInThisCopy,
-        front: UndoMenuFront,
         resolveRoot: (UndoWorkingFolder) -> URL?,
         places: UndoExternalPlaces
-    ) -> UndoMenuAnswers {
+    ) -> UndoMenuJudgedAnswers {
         computedHook?(Thread.isMainThread)
-        let undo: UndoMenuAnswer = answer(.backward, journal: journal, inThisCopy: inThisCopy, front: front, resolveRoot: resolveRoot, places: places)
-        let redo: UndoMenuAnswer = answer(.forward, journal: journal, inThisCopy: inThisCopy, front: front, resolveRoot: resolveRoot, places: places)
-        return UndoMenuAnswers(undo: undo, redo: redo)
+        let undo: UndoMenuJudgedAnswer = answer(.backward, journal: journal, inThisCopy: inThisCopy, resolveRoot: resolveRoot, places: places)
+        let redo: UndoMenuJudgedAnswer = answer(.forward, journal: journal, inThisCopy: inThisCopy, resolveRoot: resolveRoot, places: places)
+        return UndoMenuJudgedAnswers(undo: undo, redo: redo)
     }
 
-    /// One direction's answer.
+    /// One direction's answer, the course not yet put in brackets.
     static func answer(
         _ direction: UndoDirection,
         journal: UndoJournal,
         inThisCopy: UndoHoldsInThisCopy,
-        front: UndoMenuFront,
         resolveRoot: (UndoWorkingFolder) -> URL?,
         places: UndoExternalPlaces
-    ) -> UndoMenuAnswer {
+    ) -> UndoMenuJudgedAnswer {
         let availability: UndoAvailability = journal.availability(direction, inThisCopy: inThisCopy, resolveRoot: resolveRoot)
         switch availability {
         case .nothing, .notReadable, .anotherChangeIsUnderWay:
-            return UndoMenuAnswer.greyedPlain(direction)
+            return UndoMenuJudgedAnswer.greyedPlain(direction)
         case .heldElsewhere(let record):
-            return UndoMenuAnswer(isEnabled: false, title: UndoMenuTitles.title(direction, of: record.step, front: front))
+            return UndoMenuJudgedAnswer.titled(direction, of: record.step, isEnabled: false, resolveRoot: resolveRoot)
         case .step(let record):
             let judged: Judged = judge(record.step, direction: direction, journal: journal, resolveRoot: resolveRoot, places: places)
             switch judged {
             case .notAvailable:
-                return UndoMenuAnswer.greyedPlain(direction)
+                return UndoMenuJudgedAnswer.greyedPlain(direction)
             case .changedSince:
-                return UndoMenuAnswer(isEnabled: false, title: UndoMenuTitles.title(direction, of: record.step, front: front))
+                return UndoMenuJudgedAnswer.titled(direction, of: record.step, isEnabled: false, resolveRoot: resolveRoot)
             case .goesAhead:
-                return UndoMenuAnswer(isEnabled: true, title: UndoMenuTitles.title(direction, of: record.step, front: front))
+                return UndoMenuJudgedAnswer.titled(direction, of: record.step, isEnabled: true, resolveRoot: resolveRoot)
             }
         }
     }

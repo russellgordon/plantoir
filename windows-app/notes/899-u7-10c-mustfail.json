@@ -64,5 +64,16 @@
     ],
     "mustFail": "testAStepMadeAfterTheJudgingIsNotUndone",
     "why": "the move undoes a step other than the one judged, without its lease (LOW 1)"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+    "find": "                inFront = frontFolder.standardizedFileURL.path == workingFolderPath\n",
+    "replace": "                inFront = true\n",
+    "classes": [
+      "UndoMenuAnswerTests"
+    ],
+    "mustFail": "testOpeningAnotherWorkingFolderNamesTheStepsCourseAtOnce",
+    "why": "another working folder opened in the window is taken for the step's (u7-13 review, MEDIUM 1)"
   }
 ]
