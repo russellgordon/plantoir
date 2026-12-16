@@ -1001,7 +1001,19 @@ nonisolated final class JournaledStep {
         if isEmpty {
             return
         }
-        try make()
+        let handed: StepHandedOver = StepHandedOver(step: self)
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            let thread: Thread = Thread {
+                do {
+                    try handed.step.make()
+                    continuation.resume()
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+            thread.name = "Plantoir: a step through the door"
+            thread.start()
+        }
     }
 
     /// Makes the step through the door: written down first (in shadow, when

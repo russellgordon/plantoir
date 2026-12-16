@@ -21945,10 +21945,35 @@ In shadow the main actor waits at most 0.05 s for the lock to begin a step
 up to 2 s to begin (`lockWaitSeconds`) and up to 10 s to finish
 (`finishWaitSeconds`), per action, so a busy list (another window, an
 outside assistant, a scheduled deploy holding the lock) could hold the
-window for 12 s. U7 must either move the step's `make()` off the main
-actor (the planners would become async) or bound the live waits on the
-main actor to what the HIG allows a window to stall, and say which, before
-`undoJournalIsLive` is turned on. Also in `undo.laterPieces.U7`.
+window for 12 s.
+
+*Settled by u7-11 (#899, the director's technical call): the window never
+waits for the list's lock.* A main-actor caller awaits
+`JournaledStep.makeOffTheMainActor()`: the step is made on a `Thread` of its
+own, which asks for the lock exactly as `make()` does (the same
+kernel-queued `UndoLock` request, 2 s to begin and 10 s to finish live, a
+tenth of that in shadow), and answers the caller through a checked
+continuation, resumed once. The caller's next effect still comes after the
+step, so each action keeps its order of effects; only the window is free
+meanwhile. A thread rather than a task, so a wait never holds a thread of
+the cooperative pool; no GCD, no polling, no timed sleep. Both modes take
+the same form, so nothing differs at the switch.
+`UndoMainActorNeverWaitsTests` holds the lock elsewhere, waits for the
+step's wait to begin (`UndoLock.aWaitBegins`), and has a main-actor probe
+run before the grant, live and in shadow.
+*Rejected:* bounding the live waits on the main actor to a few tens of
+milliseconds. A teacher's action would then fail whenever an outside
+assistant or another window held the lock a little longer (a recovery
+repair runs inside the lock: `rule.oneLock`), and live a step that cannot be
+written refuses the action. Awaiting keeps the 2 s and 10 s the contract
+names and never stalls the window. HIG: the "Undo and redo" page says
+nothing about waiting; "Loading" says "Let people do other things in your
+app or game while they wait", which this follows.
+*Where it stands:* the async form and every main-actor caller already in an
+`async` context (the runner's six tools) are done; the synchronous
+main-actor callers (about 30 planners, sheets and doors) are u7-11b, listed
+in `windows-app/notes/899-u7-11-no-lock-wait.md`. Also in
+`undo.laterPieces.U7`.
 
 #### The actions, their keys and makers
 
