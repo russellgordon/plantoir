@@ -1,6 +1,6 @@
 # #899 u7-7a (Mac): one folder replaced by another at one place (a replacement pair)
 
-Started 23:54 on 2026-12-15 (with the u7-23 fix first), hard stop 02:14 (140 minutes, the prompt's). Base: `issue/899-u7-23-greyed-while-the-course-is-restored` ed2fdb572 with `origin/day15/mac-stack` 40a33695d merged (e52abab2a). Brief: `vm-tools/briefs/2026-12-13-u7-7a-one-folder-replaced-by-another-at-one-place.md`.
+Started 23:54 on 2026-12-15 (with the u7-23 fix first), hard stop 02:14 (140 minutes, the prompt's). Merges of `origin/day15/mac-stack`: e52abab2a (40a33695d), a98b32203 (ababd46b7). Base: `issue/899-u7-23-greyed-while-the-course-is-restored` ed2fdb572 with `origin/day15/mac-stack` 40a33695d merged (e52abab2a). Brief: `vm-tools/briefs/2026-12-13-u7-7a-one-folder-replaced-by-another-at-one-place.md`.
 
 ## Step 0: premise check (what changed since 2026-12-13)
 
@@ -30,7 +30,7 @@ u7-7a: a replacement pair (removeTree then createTree at one path) is read, judg
 
 - Tests first, 774da68e0 (the test class, the contract rows, and two compile stubs: the kill point case and `replacementPairState` answering the createTree's state alone). Red in a real build, 00:07: `testAPairReadsAndNoOtherTwoOpsAtOnePlaceDo` ("XCTAssertTrue failed - a pair", "a pair after another op"), `testEveryReplacementPairCaseReplays` (readable false for the two pair rows; changedSince/alreadyBack verdicts), and every step test at "the pair was not made: refused(...)", the pair read as unreadable.
 - Fixture corrections after red (no assertion changed): the left-out zip moved into the held place (a `leftOut` outside it is unreadable, u7-3); the stopped work and recovery made through a journal of a gone process (`UndoContractReplay.goneProcess`), as the recovery cases do, since recovery settles only a dead process's steps; `.internal` and the held place left out of the "nothing beside" checks; a Redo stops at `afterTheUnzip` too (the point is passed with or without an unzip).
-- Green: see the hand-back for the classes passed of total.
+- Green at c3663a067: UndoReplacementPairTests 8 of 8, and 14 of 14 classes (183 tests). After merging `origin/day15/mac-stack` ababd46b7 (a98b32203): 15 of 15 classes, 194 tests, 0 failures (the 14 plus UndoRestoreSectionStepTests). `python3 scripts/test_make_undo_traces.py`: 40 OK, no traces owed.
 
 ## Must-fail lines
 
