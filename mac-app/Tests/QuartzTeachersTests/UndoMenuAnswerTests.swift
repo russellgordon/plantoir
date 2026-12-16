@@ -311,3 +311,70 @@ final class UndoMenuAnswerTests: XCTestCase {
         XCTAssertEqual(state.answers.undo, UndoMenuAnswer(isEnabled: false, title: "Undo"))
     }
 }
+
+/// The front window as a test moves it: the folder and course the menu
+/// reads at the moment it reads them.
+@MainActor
+final class UndoMenuFrontSeen {
+
+    // MARK: - Stored properties
+
+    var folder: URL?
+
+    var course: String?
+
+    // MARK: - Initializer
+
+    init(folder: URL?, course: String?) {
+        self.folder = folder
+        self.course = course
+    }
+}
+
+/// The review of u7-13, MEDIUM 1: the course in brackets is decided on the
+/// main actor when the menu reads it, from the front window as it is then,
+/// so choosing another course or opening another working folder in the
+/// window is right at once, with no refresh.
+extension UndoMenuAnswerTests {
+
+    // MARK: - Functions: helpers
+
+    /// An Add Section step of TST1O, answered once with TST1O in front.
+    func aStateAnsweredWithTheStepsCourseInFront(named name: String) async throws -> (state: UndoMenuState, front: UndoMenuFrontSeen, root: URL) {
+        let places: UndoMemoryPlaces = UndoMemoryPlaces()
+        let made = try makeStep(action: "addSection", course: "TST1O", holds: "section", named: name, places: places)
+        let root: URL = made.root
+        let front: UndoMenuFrontSeen = UndoMenuFrontSeen(folder: root, course: "TST1O")
+        let state: UndoMenuState = UndoMenuState(
+            journal: made.journal,
+            frontWindow: { (front.folder, front.course) },
+            holdsInThisCopy: { UndoHoldsInThisCopy.nothing },
+            resolveRoot: { _ in root }
+        )
+        await state.refresh()
+        XCTAssertEqual(state.answers.undo, UndoMenuAnswer(isEnabled: true, title: "Undo Add Section"))
+        return (state, front, root)
+    }
+
+    // MARK: - Functions: tests
+
+    /// Another course chosen in the sidebar of the same window: the step's
+    /// course is named at once. MUST FAIL with the suffix decided when the
+    /// answer was computed.
+    func testChoosingAnotherCourseNamesTheStepsCourseAtOnce() async throws {
+        let made = try await aStateAnsweredWithTheStepsCourseInFront(named: "another-course")
+        made.front.course = "MPM2D"
+        XCTAssertEqual(made.state.answers.undo, UndoMenuAnswer(isEnabled: true, title: "Undo Add Section (TST1O)"))
+        made.front.course = "TST1O"
+        XCTAssertEqual(made.state.answers.undo, UndoMenuAnswer(isEnabled: true, title: "Undo Add Section"))
+    }
+
+    /// Another working folder opened in the same window, with a course of
+    /// the same code selected: the step's course is named at once.
+    func testOpeningAnotherWorkingFolderNamesTheStepsCourseAtOnce() async throws {
+        let made = try await aStateAnsweredWithTheStepsCourseInFront(named: "another-folder")
+        made.front.folder = scratch.appendingPathComponent("another-working-folder", isDirectory: true)
+        XCTAssertEqual(made.state.answers.undo, UndoMenuAnswer(isEnabled: true, title: "Undo Add Section (TST1O)"))
+    }
+}
+
