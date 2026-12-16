@@ -305,37 +305,106 @@ public sealed class UndoTrashOpTests : IDisposable
     };
 
     /// <summary>
-    /// (16) A Group Policy that turns the Recycle Bin off (<c>NoRecycleFiles</c>)
-    /// or sets its size (<c>RecycleBinSize</c>), for the user or the machine,
-    /// overrides the drive's own size: no limit is trusted, <c>NoRecycleBin</c>.
+    /// (16) The Group Policy "Do not move deleted files to the Recycle Bin"
+    /// (<c>NoRecycleFiles</c>) turns the Recycle Bin off when its value is not
+    /// 0 (measured in VM A, 2026-12-16: 1 and 2 under the user, and 1 under
+    /// the machine, each made the shell offer only a delete for good): no limit,
+    /// <c>NoRecycleBin</c>. The machine's value, when present, is the one the
+    /// shell went by (the machine's 1 with the user's 0: off).
     /// </summary>
     [Theory]
-    [InlineData("user", "NoRecycleFiles")]
-    [InlineData("user", "RecycleBinSize")]
-    [InlineData("machine", "NoRecycleFiles")]
-    [InlineData("machine", "RecycleBinSize")]
-    public void APolicyOnTheRecycleBinMeansNoLimitIsTrusted(string where, string policy)
+    [InlineData("1", null)]
+    [InlineData("2", null)]
+    [InlineData(null, "1")]
+    [InlineData("0", "1")]
+    public void TheRecycleBinTurnedOffByPolicyMeansNoRecycleBin(string? user, string? machine)
     {
         UndoStandInRecycleBinSettings settings = RoomyDrive();
         Assert.Equal(15073L * 1048576, UndoRecycleBinLimit.For(@"C:\wf\backups\a.zip", settings));
-        Dictionary<string, object> hive = where == "user" ? settings.User : settings.Machine;
-        hive[UndoRecycleBinLimit.Policies + "|" + policy] = policy == "RecycleBinSize" ? 10 : 1;
+        if (user is not null) settings.User[UndoRecycleBinLimit.Policies + "|NoRecycleFiles"] = int.Parse(user);
+        if (machine is not null) settings.Machine[UndoRecycleBinLimit.Policies + "|NoRecycleFiles"] = int.Parse(machine);
         Assert.Null(UndoRecycleBinLimit.For(@"C:\wf\backups\a.zip", settings));
     }
 
-    /// <summary>(16b) Through the door: a policy on the Recycle Bin, the file never handed to the call.</summary>
+    /// <summary>
+    /// (16a) <c>NoRecycleFiles</c> at 0 leaves the Recycle Bin on (measured:
+    /// the shell recycled the file), and the machine's 0 wins over the user's 1
+    /// (measured: recycled): the drive's own limit stands, and a teacher is not
+    /// asked the "deleted immediately" question.
+    /// </summary>
+    [Theory]
+    [InlineData("0", null)]
+    [InlineData(null, "0")]
+    [InlineData("1", "0")]
+    public void TheRecycleBinLeftOnByPolicyKeepsTheDrivesOwnLimit(string? user, string? machine)
+    {
+        UndoStandInRecycleBinSettings settings = RoomyDrive();
+        if (user is not null) settings.User[UndoRecycleBinLimit.Policies + "|NoRecycleFiles"] = int.Parse(user);
+        if (machine is not null) settings.Machine[UndoRecycleBinLimit.Policies + "|NoRecycleFiles"] = int.Parse(machine);
+        Assert.Equal(15073L * 1048576, UndoRecycleBinLimit.For(@"C:\wf\backups\a.zip", settings));
+    }
+
+    /// <summary>
+    /// (16b) A <c>NoRecycleFiles</c> value that is not a whole number was never
+    /// measured: no limit is trusted, <c>NoRecycleBin</c>.
+    /// </summary>
+    [Fact]
+    public void ARecycleBinPolicyValueNeverMeasuredMeansNoRecycleBin()
+    {
+        UndoStandInRecycleBinSettings settings = RoomyDrive();
+        settings.User[UndoRecycleBinLimit.Policies + "|NoRecycleFiles"] = "0";
+        Assert.Null(UndoRecycleBinLimit.For(@"C:\wf\backups\a.zip", settings));
+    }
+
+    /// <summary>
+    /// (16c) The Group Policy "Maximum allowed Recycle Bin size"
+    /// (<c>RecycleBinSize</c>) did not move the shell's limit at all (measured
+    /// in VM A, 2026-12-16, on a 200 MB drive and on C:, at 0, 1, 10 and 100
+    /// percent under the user and 1 under the machine, with a smaller and a
+    /// larger <c>MaxCapacity</c>, Explorer restarted: the boundary was
+    /// <c>MaxCapacity</c> each time): the drive's own limit stands.
+    /// </summary>
+    [Theory]
+    [InlineData("user", 1)]
+    [InlineData("user", 10)]
+    [InlineData("user", 100)]
+    [InlineData("user", 0)]
+    [InlineData("machine", 1)]
+    public void TheSizePolicyLeavesTheDrivesOwnLimit(string where, int percent)
+    {
+        UndoStandInRecycleBinSettings settings = RoomyDrive();
+        Dictionary<string, object> hive = where == "user" ? settings.User : settings.Machine;
+        hive[UndoRecycleBinLimit.Policies + "|RecycleBinSize"] = percent;
+        Assert.Equal(15073L * 1048576, UndoRecycleBinLimit.For(@"C:\wf\backups\a.zip", settings));
+    }
+
+    /// <summary>(16d) Through the door: the Recycle Bin turned off by policy, the file never handed to the call.</summary>
     [Fact]
     public void APolicyOnTheRecycleBinIsNeverHandedToTheCall()
     {
         MakeTheBackup();
         UndoJournal journal = Journal();
         UndoStandInRecycleBinSettings settings = RoomyDrive();
-        settings.User[UndoRecycleBinLimit.Policies + "|RecycleBinSize"] = 10;
+        settings.User[UndoRecycleBinLimit.Policies + "|NoRecycleFiles"] = 1;
         var bin = new UndoStandInRecycleBin(BinFolder) { Settings = settings };
         Assert.Equal(UndoOutcomeKind.NoRecycleBin, TrashTheBackup(journal, bin).Kind);
         Assert.Equal(0, bin.Calls);
         Assert.Equal(BackupBytes, BytesAt(Backup));
         Assert.Empty(journal.Read().Folded.Steps);
+    }
+
+    /// <summary>(16e) Through the door: a size policy, the file goes to the Recycle Bin as one step, as Windows would put it there.</summary>
+    [Fact]
+    public void ASizePolicyStillSendsTheFileToTheRecycleBin()
+    {
+        MakeTheBackup();
+        UndoJournal journal = Journal();
+        UndoStandInRecycleBinSettings settings = RoomyDrive();
+        settings.Machine[UndoRecycleBinLimit.Policies + "|RecycleBinSize"] = 1;
+        var bin = new UndoStandInRecycleBin(BinFolder) { Settings = settings };
+        Assert.Equal(UndoOutcomeKind.Applied, TrashTheBackup(journal, bin).Kind);
+        Assert.Equal(1, bin.Calls);
+        Assert.Equal(BackupBytes, BytesAt(Trashed));
     }
 
     /// <summary>(17) The limit is the one of the volume that holds the file, as the settings name it, never another drive's.</summary>
