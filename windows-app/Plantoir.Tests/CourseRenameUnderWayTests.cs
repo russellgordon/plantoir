@@ -239,4 +239,30 @@ public sealed class CourseRenameUnderWayTests : IDisposable
         Assert.Contains("await CourseRenamer.RenameUnderWayAsync(", pane);
         Assert.DoesNotContain("CourseRenamer.Rename(", pane);
     }
+
+    /// <summary>
+    /// 8. A working folder chosen while the course renames (File > Open
+    /// Working Folder, Ctrl+O: the window is live during the step) is never
+    /// reloaded, selected in or refreshed by this rename: the folder is asked
+    /// again straight after the await, the claim is given back on that path
+    /// too, and what happened (the notice, or a failure) is still told, as
+    /// Get Ready and the links checklist tell what their press did.
+    /// </summary>
+    [Fact]
+    public void AFolderChosenWhileTheCourseRenamesIsNotTouchedByIt()
+    {
+        string pane = WindowsSource("Plantoir", "Views", "SidebarPane.xaml.cs");
+
+        int step = pane.IndexOf("await CourseRenamer.RenameUnderWayAsync(", StringComparison.Ordinal);
+        Assert.True(step >= 0);
+        string after = pane.Substring(step);
+        int guard = after.IndexOf("bool folderMoved = TheFolderMovedUnderThisConfirmation(askedIn);", StringComparison.Ordinal);
+        int reload = after.IndexOf("Workspace.Reload();", StringComparison.Ordinal);
+        Assert.True(guard >= 0 && guard < reload, "the folder is asked again after the step and before the reload");
+        Assert.Contains("if (!folderMoved)\n            {\n                Workspace.Reload();", after.Replace("\r\n", "\n"));
+        int shown = after.IndexOf("NoticeAfterRenaming(outcome)", StringComparison.Ordinal);
+        int giveBack = after.IndexOf("run.Dispose();", StringComparison.Ordinal);
+        Assert.True(giveBack >= 0 && giveBack < shown, "the claim goes back before the notice on both paths");
+        Assert.Contains("await ShowError(\"Could not rename course\", ex.Message);", after);
+    }
 }
