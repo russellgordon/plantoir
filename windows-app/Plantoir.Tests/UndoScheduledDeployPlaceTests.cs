@@ -450,6 +450,44 @@ public class UndoScheduledDeployPlaceTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// (6) A step recorded while COM answered (CR LF line ends), then read at
+    /// Undo when only schtasks answers (its pipe gives CR CR LF): the two
+    /// routes read the same value, so the check Undo makes passes and Undo
+    /// takes the task out, never refused as changed since.
+    /// </summary>
+    [Fact]
+    public void RecordedThroughComReadThroughSchtasksIsTheSameValue()
+    {
+        string name = ScheduleOne(DateTime.Now.AddDays(2));
+        string crLf = _scheduler.Definitions[name].Replace("\r\n", "\n").Replace("\n", "\r\n");
+        _scheduler.Definitions[name] = crLf.Replace("\r\n", "\r\r\n");
+        TaskScheduling.ComDefinitionForTests = _ => crLf;
+        UndoJson recorded;
+        try
+        {
+            recorded = new UndoScheduledDeployPlaces().Read(Target(name)).Value!;
+        }
+        finally
+        {
+            TaskScheduling.ComDefinitionForTests = null;
+        }
+        TaskScheduling.ComDefinitionForTests = _ => null;
+        try
+        {
+            var place = new UndoScheduledDeployPlaces();
+            var atUndo = place.Read(Target(name));
+            Assert.False(atUndo.CannotTell);
+            Assert.True(atUndo.Matches(recorded), "the schtasks route read the task COM recorded as changed since");
+            Assert.True(place.Write(Target(name), null), place.LastRefusal);
+            Assert.True(place.Read(Target(name)).NotSet);
+        }
+        finally
+        {
+            TaskScheduling.ComDefinitionForTests = null;
+        }
+    }
+
     [Fact]
     public void StandardErrorIsNotPartOfTheDefinition()
     {
