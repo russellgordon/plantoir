@@ -325,6 +325,79 @@ final class UndoRestoreSectionStepTests: XCTestCase {
         XCTAssertTrue(before.hasSuffix("/" + (archived.first?.fileURL.lastPathComponent ?? "-")), before)
     }
 
+    /// Restore Section from Restore from Backup… while another change holds
+    /// the Undo list's lock, through the workspace as the menu calls it: the
+    /// sentence that names no course, then "Wait a moment…", and Round 18's
+    /// trail line; nothing in the course moved and no step was made. MUST
+    /// FAIL with the step's begin rethrowing the list's raw answer (the
+    /// teacher would read a Cocoa "error 0." sentence).
+    func testRestoreSectionWithTheListHeldSaysTheSentenceThatNamesNoCourse() async throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        let previousTrail: ProblemReportStore = ActivityTrail.store
+        ActivityTrail.store = ProblemReportStore(folderURL: made.root.appendingPathComponent("trail"))
+        defer {
+            ActivityTrail.store = previousTrail
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        try AssistFixture.write(page: "Unit 1, Day 1", publish: "false", body: "Original.", in: made.course)
+        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace.chooseWorkspace(at: made.root)
+        var found: Course? = nil
+        for candidate in workspace.courses where candidate.code == "ICS3U" {
+            found = candidate
+        }
+        let course: Course = try XCTUnwrap(found)
+        let coursesURL: URL = made.root.appendingPathComponent("courses")
+        let backupURL: URL = try await CourseArchiver.backUpCourse(
+            course, coursesDirectoryURL: coursesURL, for: .menu(sectionNumber: 1, inMenu: .section)
+        )
+        let item: BackupItem = try XCTUnwrap(BackupItem.from(fileURL: backupURL, courseCode: "ICS3U"))
+        let pageURL: URL = AssistFixture.pageURL(of: "Unit 1, Day 1", in: course)
+        try "Changed since.".write(to: pageURL, atomically: true, encoding: .utf8)
+
+        // Another change holds the list, as a restore of another course or a
+        // second window holds it: through a second open of its lock file.
+        try FileManager.default.createDirectory(at: listFolder, withIntermediateDirectories: true)
+        let lockURL: URL = journal().lockFileURL
+        let descriptor: Int32 = open(lockURL.path, O_RDWR | O_CREAT | O_CLOEXEC, 0o644)
+        XCTAssertGreaterThanOrEqual(descriptor, 0)
+        XCTAssertEqual(flock(descriptor, LOCK_EX | LOCK_NB), 0, "the test holds the list's lock")
+        await workspace.restoreOneSection(1, from: item)
+        close(descriptor)
+
+        XCTAssertEqual(
+            workspace.backupProblem,
+            RefusedForAnotherChange.said(RefusedForAnotherChange.restoreSection(section: 1, course: "ICS3U", listIsBusy: true))
+        )
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        XCTAssertTrue(
+            trail.contains(RefusedForAnotherChange.restoreSectionTrailLine(section: 1, course: "ICS3U", listIsBusy: true)), trail
+        )
+        XCTAssertEqual(try String(contentsOf: pageURL, encoding: .utf8), "Changed since.", "nothing moved")
+        XCTAssertEqual(try stepsOnTheList().count, 0, "no step")
+    }
+
+    /// The step's begin answers as the other ops doors do (#899 u7-22): a
+    /// held list is the case that names no course; a step of the same
+    /// course left part way names the course; any other answer of the list
+    /// is "could not record"; anything else keeps its own line.
+    func testTheBeginsRefusalsAreTheOtherDoorsOwn() {
+        let busy: Error = UndoRestoreSectionStep.refusal(for: UndoJournalError.lockBusy)
+        XCTAssertTrue(RefusedForAnotherChange.isAnotherChangeUnderWay(busy))
+        XCTAssertTrue(RefusedForAnotherChange.listIsBusy(busy))
+
+        let partWay: Error = UndoRestoreSectionStep.refusal(for: UndoJournalError.notTheNewestStep(7))
+        XCTAssertTrue(RefusedForAnotherChange.isAnotherChangeUnderWay(partWay))
+        XCTAssertFalse(RefusedForAnotherChange.listIsBusy(partWay), "a step of this course: the sentence names the course")
+
+        let unwritable: Error = UndoRestoreSectionStep.refusal(for: UndoJournalError.couldNotSync(5))
+        XCTAssertEqual(unwritable as? JournaledStepError, JournaledStepError.couldNotRecordTheStep)
+        XCTAssertFalse(RefusedForAnotherChange.isAnotherChangeUnderWay(unwritable))
+
+        let other: Error = UndoRestoreSectionStep.refusal(for: CocoaError(.fileWriteOutOfSpace))
+        XCTAssertEqual((other as? CocoaError)?.code, CocoaError.Code.fileWriteOutOfSpace, "kept as it was")
+    }
+
     // MARK: - Tests: a kill
 
     /// A kill at every moment of the restore (the step begun, each move,

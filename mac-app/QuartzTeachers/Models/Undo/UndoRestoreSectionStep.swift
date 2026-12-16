@@ -123,12 +123,31 @@ nonisolated final class UndoRestoreSectionStep {
         } catch {
             letGoOfLeftOut()
             if mode == .live {
-                throw error
+                throw UndoRestoreSectionStep.refusal(for: error)
             }
             UndoTrailHook.couldNotRecordLine?(
                 UndoRestoreSectionStep.actionKey, courseCode, sectionNumber, .wentAhead, UndoTrailHook.word(for: error)
             )
         }
+    }
+
+    /// The list's raw answer as the other ops doors give it (#899 u7-22):
+    /// its lock held by another change is `theListIsBusy` (the sentence
+    /// names no course); a step of this course left part way is
+    /// `anotherChangeIsUnderWay` (the sentence names the course); any other
+    /// answer of the list is `couldNotRecordTheStep`. Anything else is
+    /// passed on as it was, so it keeps its own line.
+    static func refusal(for error: Error) -> Error {
+        if UndoTrailHook.listWasHeldByAnotherChange(error) {
+            return JournaledStepError.theListIsBusy
+        }
+        guard let journalError = error as? UndoJournalError else {
+            return error
+        }
+        if case .notTheNewestStep = journalError {
+            return JournaledStepError.anotherChangeIsUnderWay
+        }
+        return JournaledStepError.couldNotRecordTheStep
     }
 
     /// The section's `replaceContents`, its two listings, and the leftOut

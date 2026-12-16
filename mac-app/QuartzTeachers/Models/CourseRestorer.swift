@@ -1164,7 +1164,9 @@ enum CourseRestorer {
                 try step.begin(payload: payload, unpacked: unpacked, plan: plan)
             } catch {
                 if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
-                    throw refusedForAnotherChange(sectionNumber, courseCode: item.courseCode)
+                    throw refusedForAnotherChange(
+                        sectionNumber, courseCode: item.courseCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                    )
                 }
                 if theListWasBusy(error) {
                     throw Problem.sectionLeftAsItWas(sectionNumber, RestoreSwap.listBusyReason)
