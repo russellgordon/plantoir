@@ -120,12 +120,7 @@ public static class BackupDeleter
                     Ops = [],
                     PicturesToHold = pictures,
                 };
-                // Tests first (#899 W9d): the delete is still the file's removal.
-                foreach (var item in going)
-                {
-                    try { CourseRestorer.DeleteBackup(item); deleted.Add(item); }
-                    catch (Exception error) { failed.Add(new Failure(item, error.Message)); }
-                }
+                each = door.PerformTrashingEach(paths, draft, bin);
             }
             if (each is not null)
             {
@@ -241,7 +236,9 @@ public static class BackupDeleter
         // "moved ... to the Recycle Bin" for a step; "deleted" after the
         // no-Recycle-Bin question (activityTrail.mustRecord, with round 13).
         string what = $"{outcome.Deleted.Count} backup{(outcome.Deleted.Count == 1 ? "" : "s")} of {string.Join(", ", codes)}";
-        string line = "deleted " + what;
+        string line = outcome.DeletedForGood
+            ? "deleted " + what
+            : "moved " + what + " " + BackupDeleteWording.ForWindows("to the Trash");
         if (outcome.Deleted.Count > 0)
             line += ": " + string.Join(", ", outcome.Deleted.Select(b => Path.GetFileName(b.FilePath)));
         var bySession = outcome.Kept.Where(b => madeByOtherSessions?.Contains(Path.GetFullPath(b.FilePath)) == true).ToList();

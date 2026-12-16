@@ -1570,7 +1570,7 @@ public sealed partial class MainWindow : Window
             $"{backup.SubtitleFor(Workspace.ClassNounOf(backup.CourseCode))}. Restoring puts {backup.CourseCode} back to exactly this " +
             "moment — the current version is archived first, and the backup is kept.",
             "Restore…", () => Sidebar.ConfirmRestoreBackup(backup),
-            "Delete Backup…", () => Sidebar.ConfirmDeleteBackup(backup),
+            BackupDeleteWording.DeleteBackupsCommand(1), () => Sidebar.DeleteBackup(backup),
             actionEnabled: enabled,
             actionMade: made));
     }

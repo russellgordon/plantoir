@@ -697,7 +697,7 @@ public sealed partial class SidebarPane : UserControl
             CloseButtonText = "Done",
             DefaultButton = ContentDialogButton.Close,
         };
-        // Delete… is destructive and never the default: Done keeps Enter.
+        // Delete is never the default: Done keeps Enter.
         DialogButtons.EnablePrimary(dialog, false, PrimaryKind.NotTheDefault);
         list.SelectionChanged += (_, _) =>
         {
@@ -718,7 +718,7 @@ public sealed partial class SidebarPane : UserControl
         void DeleteChosen()
         {
             var chosen = Chosen();
-            if (chosen.Count > 0) AskAfterClosing(() => ConfirmDeleteBackups(chosen, askedIn));
+            if (chosen.Count > 0) AskAfterClosing(() => DeleteBackups(chosen, askedIn));
         }
 
         var restoreItem = new MenuFlyoutItem { Text = "Restore…", Icon = new FontIcon { Glyph = RestoreGlyph } };
@@ -733,7 +733,7 @@ public sealed partial class SidebarPane : UserControl
             foreach (var inFolder in Chosen().GroupBy(b => Path.GetDirectoryName(b.FilePath), StringComparer.OrdinalIgnoreCase))
                 FolderActions.ShowInFileExplorer(inFolder.First().FilePath);
         };
-        var deleteItem = new MenuFlyoutItem { Text = "Delete…", Icon = new FontIcon { Glyph = Glyphs.Remove } };
+        var deleteItem = new MenuFlyoutItem { Text = "Delete", Icon = new FontIcon { Glyph = Glyphs.Remove } };
         deleteItem.Click += (_, _) => DeleteChosen();
         menu.Items.Add(restoreItem);
         menu.Items.Add(showItem);
@@ -770,79 +770,82 @@ public sealed partial class SidebarPane : UserControl
 
         var result = await ShowDialogSafelyAsync(dialog);
         if (pending is null && result == ContentDialogResult.Primary && Chosen() is { Count: > 0 } pressed)
-            pending = () => ConfirmDeleteBackups(pressed, askedIn);
+            pending = () => DeleteBackups(pressed, askedIn);
         if (pending is not { } ask) return;
         if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
         await ask();
     }
 
-    /// <summary>"Delete 2 Backups…" — the one button, carrying the count. With
-    /// nothing selected it is greyed and says "Delete Backups…", never "Delete 0
-    /// Backups…", which offers to delete nothing — the mac's own wording
-    /// (<c>AllBackupsView.deleteButtonTitle</c>); bundle 11, rulings U9 and V4.</summary>
-    internal static string DeleteBackupsLabel(int count) =>
-        count == 0 ? "Delete Backups…" : count == 1 ? "Delete 1 Backup…" : $"Delete {count} Backups…";
+    /// <summary>"Delete 2 Backups" — the one button, carrying the count. With
+    /// nothing selected it is greyed and says "Delete Backups", never "Delete 0
+    /// Backups", which offers to delete nothing — the mac's own wording
+    /// (<c>AllBackupsView.deleteButtonTitle</c>); bundle 11, rulings U9 and V4.
+    /// No ellipsis: the command asks nothing (#899 W9d, <c>deleteBackup.titles</c>).</summary>
+    internal static string DeleteBackupsLabel(int count) => BackupDeleteWording.AllBackupsButton(count);
 
-    private async Task ConfirmDeleteBackups(IReadOnlyList<BackupItem> chosen, string askedIn)
+    /// <summary>
+    /// Delete Backup for several, from All Backups (#899 W9d, the mac's
+    /// <c>deleteBackups</c>): asks nothing; every backup that may go is sent to
+    /// the Recycle Bin as ONE Undo step. What was kept, and what could not go,
+    /// is told after.
+    /// </summary>
+    private async Task DeleteBackups(IReadOnlyList<BackupItem> chosen, string askedIn)
     {
         if (chosen.Count == 0) return;
-        var held = HeldBackups.For(askedIn, Workspace.BackupItems);
-        var going = chosen.Where(b => !held.Contains(Path.GetFullPath(b.FilePath))).ToList();
-        var kept = chosen.Except(going).ToList();
-        // Told by SOURCE (#468, mac #458): a Claude or Codex session's backups,
-        // grouped per course, apart from the ones this app's window holds.
-        var bySessions = HeldBackups.ByOtherSessions(askedIn);
-        var keptBySession = kept.Where(k => bySessions.Contains(Path.GetFullPath(k.FilePath))).ToList();
-        var keptByWindow = kept.Except(keptBySession).ToList();
-        string content = going.Count == 0
-            ? ""
-            : $"{going.Count} backup{(going.Count == 1 ? " is" : "s are")} deleted for good. " +
-              "The courses themselves stay put.";
-        var keptLines = keptByWindow.Select(k =>
-                $"The backup of {k.CourseCode} made {k.WhenDescription} is kept: an open assistant conversation can still " +
-                $"restore from it. {KeptBackupAdvice(k)}")
-            .Concat(SessionKeptLines(keptBySession, nothingGoes: going.Count == 0))
-            .ToList();
-        if (keptLines.Count > 0)
-            content += (content.Length > 0 ? "\n\n" : "") + string.Join("\n", keptLines);
-        var dialog = new ContentDialog
-        {
-            Title = going.Count == 0 ? "These backups are kept" : $"Delete {going.Count} backup{(going.Count == 1 ? "" : "s")}?",
-            Content = new TextBlock { Text = content, TextWrapping = TextWrapping.Wrap },
-            PrimaryButtonText = going.Count == 0 ? "" : "Delete",
-            CloseButtonText = going.Count == 0 ? "OK" : "Cancel",
-            DefaultButton = ContentDialogButton.Close,
-        };
-        // A delete that cannot be undone: no default, the focus on Cancel (#979; the mac's destructive alert).
-        if (going.Count > 0) DialogButtons.AskWithNoDefault(dialog);
-        if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return;
         if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+        // The hold is read at the moment of deleting: a conversation that made
+        // its backup a moment ago must not lose it.
+        var outcome = BackupDeleter.Delete(chosen, HeldBackups.For(askedIn, Workspace.BackupItems),
+                                           Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn), askedIn);
+        await FinishBackupDeletion(outcome, askedIn, chosen.Count);
+    }
 
-        // Re-read the hold at the moment of deleting: a conversation that made
-        // its backup while the confirmation was up must not lose it.
-        var outcome = BackupDeleter.Delete(chosen, HeldBackups.For(askedIn, Workspace.BackupItems), Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn));
+    /// <summary>
+    /// What every delete of backups does after the files went (the mac's
+    /// <c>finishBackupDeletion</c>): the trail line, the selection let go, one
+    /// reload, every other window on this folder brought up to date, then
+    /// what could not be deleted and what was kept, in their own words.
+    /// </summary>
+    private async Task FinishBackupDeletion(BackupDeleter.Outcome outcome, string askedIn, int askedFor)
+    {
         var madeBySessions = HeldBackups.ByOtherSessions(askedIn);
         if (BackupDeleter.WritesATrailLine(outcome))
-            ActivityTrail.Note(ActivityTrail.Event.BackupsDeleted, BackupDeleter.TrailLine(outcome, madeBySessions));
-        if (Workspace.Selection is SidebarSelection.BackupEntry(var id) && outcome.Deleted.Any(b => b.Id == id))
-            Workspace.Selection = null;
-        Workspace.Reload();
-        _window.ApplyState();
-        // Every other window on this folder re-reads its Backups list ONLY.
-        foreach (var other in App.OpenWindows.Where(w => !ReferenceEquals(w, _window)
-                     && w.Workspace.WorkspacePath is { } path
-                     && string.Equals(Path.GetFullPath(path), Path.GetFullPath(askedIn), StringComparison.OrdinalIgnoreCase)))
         {
-            other.Workspace.ReloadBackupsOnly();
-            other.SidebarPane.Refresh();
+            ActivityTrail.Note(ActivityTrail.Event.BackupsDeleted, BackupDeleter.TrailLine(outcome, madeBySessions));
+            if (Workspace.Selection is SidebarSelection.BackupEntry(var id) && outcome.Deleted.Any(b => b.Id == id))
+                Workspace.Selection = null;
+            Workspace.Reload();
+            _window.ApplyState();
+            // Every other window on this folder re-reads its Backups list ONLY.
+            foreach (var other in App.OpenWindows.Where(w => !ReferenceEquals(w, _window)
+                         && w.Workspace.WorkspacePath is { } path
+                         && string.Equals(Path.GetFullPath(path), Path.GetFullPath(askedIn), StringComparison.OrdinalIgnoreCase)))
+            {
+                other.Workspace.ReloadBackupsOnly();
+                other.SidebarPane.Refresh();
+            }
         }
         if (outcome.Failed.Count > 0)
             await ShowError(BackupProblemTitle.DeletingBackups(outcome.Failed.Count),
-                string.Join("\n", outcome.Failed.Select(f => $"{f.Item.CourseCode}, {f.Item.WhenDescription}: {f.Problem}")));
-        // After the delete, what a Claude or Codex session kept, and how to let it go.
-        var sessionKept = outcome.Kept.Where(k => madeBySessions.Contains(Path.GetFullPath(k.FilePath))).ToList();
-        if (sessionKept.Count > 0)
-            await ShowError("These backups are kept", string.Join("\n", SessionKeptLines(sessionKept, nothingGoes: true)));
+                askedFor == 1
+                    ? outcome.Failed[0].Problem
+                    : string.Join("\n", outcome.Failed.Select(f => $"{f.Item.CourseCode}, {f.Item.WhenDescription}: {f.Problem}")));
+        // After the delete, what was kept, and how to let it go: a Claude or
+        // Codex session's apart from this app's window's (#468, mac #458).
+        var keptBySession = outcome.Kept.Where(k => madeBySessions.Contains(Path.GetFullPath(k.FilePath))).ToList();
+        var keptByWindow = outcome.Kept.Except(keptBySession).ToList();
+        if (askedFor == 1 && outcome.Kept.Count == 1 && KeptSentence(outcome.Kept[0], askedIn) is { } keptNow)
+        {
+            await ShowError("This backup is kept", keptNow);
+            return;
+        }
+        var keptLines = keptByWindow.Select(k =>
+                $"The backup of {k.CourseCode} made {k.WhenDescription} is kept: an open assistant conversation can still " +
+                $"restore from it. {KeptBackupAdvice(k)}")
+            .Concat(SessionKeptLines(keptBySession, nothingGoes: true))
+            .ToList();
+        if (keptLines.Count > 0)
+            await ShowError("These backups are kept", string.Join("\n", keptLines));
     }
 
     /// <summary>
@@ -1183,7 +1186,7 @@ public sealed partial class SidebarPane : UserControl
         ReadsAgainWhileOpen(menu, () => restoreItem.IsEnabled = !RestoreWaits(item.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, item.CourseCode));
         menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(item.FilePath))));
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(MenuItem("Delete Backup…", Glyphs.Remove, Selecting(row, () => ConfirmDeleteBackup(item))));
+        menu.Items.Add(MenuItem(BackupDeleteWording.DeleteBackupsCommand(1), Glyphs.Remove, Selecting(row, () => DeleteBackup(item))));
         return menu;
     }
 
@@ -2178,51 +2181,39 @@ public sealed partial class SidebarPane : UserControl
         && !Workspace.ArchivedItems.Any(a => a.CourseCode == courseCode && a.SectionNumber is null && a.FilePath != zipPath)
         && !Workspace.BackupItems.Any(b => b.CourseCode == courseCode && b.FilePath != zipPath);
 
-    public async void ConfirmDeleteBackup(BackupItem item)
+    /// <summary>
+    /// Delete Backup for one backup, from the sidebar, the Course menu or the
+    /// pane (#899 W9d, the mac's <c>deleteBackup</c>): the one-item case of
+    /// <see cref="DeleteBackups"/>, asking nothing. Only when the backup's
+    /// drive keeps no Recycle Bin (off, or the backup over its limit) is the
+    /// teacher asked, once, in the Finder's words (<c>deleteBackup.noTrashQuestion</c>);
+    /// Delete then removes it for good with no Undo step, Cancel leaves it.
+    /// </summary>
+    public async void DeleteBackup(BackupItem item)
     {
-        // Which folder this confirmation belongs to, taken BEFORE it goes up.
+        // Which folder this delete belongs to, taken before anything is asked.
         string? askedIn = Workspace.WorkspacePath;
-        // A backup an assistant can still restore from is KEPT, said at once
-        // (#468; doorCourseHold.holds.backups names this path). Until #468 the
-        // single delete went straight to the file, held or not.
-        if (askedIn is not null && KeptSentence(item, askedIn) is { } keptAtOnce)
-        {
-            await ShowError("This backup is kept", keptAtOnce);
-            return;
-        }
-        string consequence = IsOnlyRemainingCopy(item.CourseCode, item.FilePath)
-            ? $"This backup is the only remaining copy of {item.CourseCode} — the course is no longer " +
-              $"in Courses & Clubs. Deleting it removes {item.CourseCode} for good."
-            : $"The backup made {item.WhenDescription} is deleted for good. " +
-              $"{item.CourseCode} itself, and every other copy of it, stays put.";
-        var dialog = new ContentDialog
-        {
-            Title = $"Delete this backup of {item.CourseCode}?",
-            Content = consequence,
-            PrimaryButtonText = "Delete",
-            CloseButtonText = "Cancel",
-        };
-        DialogButtons.AskWithNoDefault(dialog);   // deleted for good: no default, the focus on Cancel (#979)
-        if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return;
-        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
         if (askedIn is null) return;
-        // The one-item case of the delete-several: re-read the hold at the
-        // moment of deleting, and leave the same trail line ("backups deleted":
-        // "written by the single delete and the delete-several alike").
-        var outcome = BackupDeleter.Delete(new[] { item }, HeldBackups.For(askedIn, Workspace.BackupItems), Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn));
-        if (BackupDeleter.WritesATrailLine(outcome))
+        var outcome = BackupDeleter.Delete(new[] { item }, HeldBackups.For(askedIn, Workspace.BackupItems),
+                                           Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn), askedIn);
+        if (outcome.AskAboutDeletingForGood is { } noRecycleBin)
         {
-            ActivityTrail.Note(ActivityTrail.Event.BackupsDeleted,
-                BackupDeleter.TrailLine(outcome, HeldBackups.ByOtherSessions(askedIn)));
-            if (Workspace.Selection is SidebarSelection.BackupEntry(var id) && id == item.Id)
-                Workspace.Selection = null;
-            Workspace.Reload();
-            _window.ApplyState();
+            var dialog = new ContentDialog
+            {
+                Title = BackupDeleteWording.NoRecycleBinTitle(Path.GetFileName(noRecycleBin.FilePath)),
+                Content = new TextBlock { Text = BackupDeleteWording.NoRecycleBinMessage, TextWrapping = TextWrapping.Wrap },
+                PrimaryButtonText = BackupDeleteWording.NoRecycleBinDelete,
+                CloseButtonText = BackupDeleteWording.NoRecycleBinCancel,
+            };
+            // Delete is plain, never the accent (deleteIsDestructive false: the
+            // teacher chose Delete Backup); no default, the focus on Cancel,
+            // which Esc presses (#979).
+            DialogButtons.AskWithNoDefault(dialog);
+            if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return;
+            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+            outcome = BackupDeleter.DeleteForGood(noRecycleBin, Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn));
         }
-        else if (outcome.Kept.Count > 0 && KeptSentence(item, askedIn) is { } keptNow)
-            await ShowError("This backup is kept", keptNow);
-        if (outcome.Failed.Count > 0)
-            await ShowError(BackupProblemTitle.DeletingBackups(1), outcome.Failed[0].Problem);
+        await FinishBackupDeletion(outcome, askedIn, 1);
     }
 
     /// <summary>

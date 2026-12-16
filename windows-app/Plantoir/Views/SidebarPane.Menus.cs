@@ -319,7 +319,7 @@ public sealed partial class SidebarPane
                 if (Workspace.SelectedBackupItem is { } backup) ConfirmRestoreBackup(backup);
                 return true;
             case Item.DeleteBackup:
-                if (Workspace.SelectedBackupItem is { } toDelete) ConfirmDeleteBackup(toDelete);
+                if (Workspace.SelectedBackupItem is { } toDelete) DeleteBackup(toDelete);
                 return true;
             case Item.DeleteArchive:
                 if (Workspace.SelectedArchivedItem is { } archiveToDelete) ConfirmDeleteArchive(archiveToDelete);
