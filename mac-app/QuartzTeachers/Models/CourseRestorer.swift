@@ -444,8 +444,9 @@ enum CourseRestorer {
                 return
             }
             if case .courseLeftAsItWas = problem {
-                // The line the old path wrote for a busy list (`RestoreSwap`'s
-                // `TheListIsBusy` as `Failure.leftAsItWas`): no new phrase.
+                // A file that could not be moved, every file back
+                // (`Failure.leftAsItWas`): the swap's own line. No busy list
+                // arrives here since u7-22 (`refusedForAnotherChange`, above).
                 WholeCourseRestore.noteDidNotGoAhead(.aMoveFailed, courseCode: courseCode, backupFileName: archiveName)
                 return
             }

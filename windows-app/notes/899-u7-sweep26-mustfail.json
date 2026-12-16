@@ -1,0 +1,35 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRestoreBackupStep.swift",
+  "find": "                let refusal: Error = UndoRestoreSectionStep.refusal(for: error)\n                if let stepError = refusal as? JournaledStepError, stepError == .couldNotRecordTheStep {\n                    // As the other doors' trail says it (JournaledWrite.perform).\n                    UndoTrailHook.couldNotRecordLine?(\n                        UndoRestoreBackupStep.actionKey,",
+  "replace": "                let refusal: Error = error\n                if let stepError = refusal as? JournaledStepError, stepError == .couldNotRecordTheStep {\n                    // As the other doors' trail says it (JournaledWrite.perform).\n                    UndoTrailHook.couldNotRecordLine?(\n                        UndoRestoreBackupStep.actionKey,",
+  "classes": [
+   "RefusedForAnotherChangeTests"
+  ],
+  "mustFail": "testAWholeCourseRestoreInPlaceWithTheListHeldSaysItsSentence",
+  "why": "the whole-course step's begin rethrows the list's raw error: the teacher reads Cocoa's 'UndoJournalError error 5'"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/WholeCourseRestore.swift",
+  "find": "            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {\n                // The step's begin met the list held by another change,",
+  "replace": "            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) && false {\n                // The step's begin met the list held by another change,",
+  "classes": [
+   "RefusedForAnotherChangeTests"
+  ],
+  "mustFail": "testAWholeCourseArrivalWithTheListHeldSaysItsSentence",
+  "why": "the restore's last catch passes the busy list on unsaid: no ruled sentence, no ruling 3 line"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRestoreBackupStep.swift",
+  "find": "                if !askedTheList {\n                    throw error\n                }",
+  "replace": "                if askedTheList {\n                    throw error\n                }",
+  "classes": [
+   "RefusedForAnotherChangeTests"
+  ],
+  "mustFail": "testAWholeCourseRestoreWithAnUnwritableListSaysTheListsOwnLine",
+  "why": "a list that cannot be written shows Cocoa's file sentence and leaves no 'nothing was changed' line"
+ }
+]

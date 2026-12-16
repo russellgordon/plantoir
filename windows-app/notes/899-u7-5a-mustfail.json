@@ -2,13 +2,13 @@
  {
   "row": 1,
   "file": "mac-app/QuartzTeachers/Models/Undo/UndoReplaceContents.swift",
-  "find": "        _ = try RestoreSwap.restore(\n            fromZipAt: zipURL,",
-  "replace": "        try? FileManager.default.removeItem(at: courseURL)\n        _ = try RestoreSwap.restore(\n            fromZipAt: zipURL,",
+  "find": "            restored = try RestoreSwap.restore(\n                fromZipAt: zipURL,\n                courseCode: courseCode,\n                backupFileName: zipURL.lastPathComponent,",
+  "replace": "            try? FileManager.default.removeItem(at: courseURL)\n            restored = try RestoreSwap.restore(\n                fromZipAt: zipURL,\n                courseCode: courseCode,\n                backupFileName: zipURL.lastPathComponent,",
   "classes": [
    "UndoReplaceContentsTests"
   ],
   "mustFail": "testUndoPutsTheContentsBeforeBackInTheSameFolder",
-  "why": "the folder replaced (a new folder, an arrival) instead of its contents swapped in place"
+  "why": "the folder replaced (a new folder, an arrival) instead of its contents swapped in place (re-aimed by the int26 sweep fix: the call now assigns `restored`)"
  },
  {
   "row": 2,
@@ -79,13 +79,13 @@
  {
   "row": 8,
   "file": "mac-app/QuartzTeachers/Models/Undo/UndoReplaceContents.swift",
-  "find": "        if parts.count != 2 || parts[0] != \"courses\" || parts[1].isEmpty || !UndoOp.isAPlainRelativePath(path) {",
-  "replace": "        if parts[0] != \"courses\" || parts[1].isEmpty || !UndoOp.isAPlainRelativePath(path) {",
+  "find": "        } else if parts.count != 2 || op.outside != nil {",
+  "replace": "        } else if parts.count < 2 {",
   "classes": [
-   "UndoReplaceContentsTests"
+   "UndoSectionContentsTests"
   ],
-  "mustFail": "testTheOpReadsAndWritesBackByteForByte",
-  "why": "a path that is not a course's own folder read as one"
+  "mustFail": "testTheContractNamesTheSectionShape",
+  "why": "a path that is not a course's or a section's own folder, or outside on a course's own folder, read as one (re-aimed by the int26 sweep fix: u7-6b-1 rewrote the path check)"
  },
  {
   "row": 9,

@@ -114,6 +114,9 @@ nonisolated final class UndoRestoreBackupStep {
         defer {
             letGoOfTheShelf()
         }
+        // Set once the list is asked: before it, the step's own planning
+        // keeps its own words.
+        var askedTheList: Bool = false
         do {
             var ops: [UndoOp] = []
             var blobs: [Data] = []
@@ -138,6 +141,7 @@ nonisolated final class UndoRestoreBackupStep {
             )
             draft.picturesToHold = picturesOfASmallBackup()
             let journal: UndoJournal = UndoJournalLocation.standardJournal()
+            askedTheList = true
             let begun: Int = try JournaledWrite.beginOps(draft, in: journal, mode: mode)
             seq = begun
             stepID = "\(try journal.computerID())-\(begun)"
@@ -150,7 +154,22 @@ nonisolated final class UndoRestoreBackupStep {
                 throw error
             }
             if mode == .live {
-                throw error
+                if !askedTheList {
+                    throw error
+                }
+                // The list's raw answer as the section's step maps it (the
+                // int26 sweep, MEDIUM 1): its lock held is `theListIsBusy`,
+                // a step of this course left part way
+                // `anotherChangeIsUnderWay`, anything else
+                // `couldNotRecordTheStep`, never Cocoa's "error 5".
+                let refusal: Error = UndoRestoreSectionStep.refusal(for: error)
+                if let stepError = refusal as? JournaledStepError, stepError == .couldNotRecordTheStep {
+                    // As the other doors' trail says it (JournaledWrite.perform).
+                    UndoTrailHook.couldNotRecordLine?(
+                        UndoRestoreBackupStep.actionKey, courseCode, nil, .nothingWasChanged, UndoTrailHook.word(for: error)
+                    )
+                }
+                throw refusal
             }
             if isAnArrival {
                 // Unrecorded in shadow: the arrival is filed as before.
