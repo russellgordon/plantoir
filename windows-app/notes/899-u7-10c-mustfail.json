@@ -1,112 +1,112 @@
 [
-  {
-    "row": 1,
-    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
-    "find": "            loadedCourses = WorkspaceModel.keepingUnsavedEdits(of: earlierCourses, in: loadedCourses)\n",
-    "replace": "            loadedCourses = loadedCourses\n",
-    "classes": [
-      "UndoLaunchRecoveryTests"
-    ],
-    "mustFail": "testAnEditMadeWhileRecoveryIsHeldIsStillThereAndUnsaved",
-    "why": "the reading after recovery replaces every course, the unsaved edit with it (MEDIUM 1)"
-  },
-  {
-    "row": 2,
-    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
-    "find": "            let readsAgain: Bool = recoverySettledAStep || self.aReadingLeftARestoreToRecovery\n",
-    "replace": "            let readsAgain: Bool = true\n",
-    "classes": [
-      "UndoLaunchRecoveryTests"
-    ],
-    "mustFail": "testWithTheSwitchOffTheFolderIsReadOnce",
-    "why": "a second reading at every launch, with the switch off too (LOW 3)"
-  },
-  {
-    "row": 3,
-    "file": "mac-app/QuartzTeachers/Models/Undo/UndoLaunchRecovery.swift",
-    "find": "            UndoLaunchRecovery.settledSoFar += settled\n            UndoLaunchRecovery.hasRun = true\n",
-    "replace": "            UndoLaunchRecovery.hasRun = true\n",
-    "classes": [
-      "UndoLaunchRecoveryTests"
-    ],
-    "mustFail": "testALiveRecoveryThatSettlesAStepReadsTheFolderAgain",
-    "why": "launch recovery's settles never counted, so no reading after a recovery that put a step back (LOW 3)"
-  },
-  {
-    "row": 4,
-    "file": "mac-app/QuartzTeachers/Models/Undo/UndoLaunchRecovery.swift",
-    "find": "        for lease in leases {\n            CourseActivity.beginUndoMove(lease)\n        }\n",
-    "replace": "",
-    "classes": [
-      "UndoLaunchRecoveryTests"
-    ],
-    "mustFail": "testRecoveryHoldsTheSectionItMoves",
-    "why": "recovery takes no lease, so a deploy, preview or backup of the section it moves starts beside it (LOW 2)"
-  },
-  {
-    "row": 5,
-    "file": "mac-app/QuartzTeachers/Models/Undo/UndoStepLease.swift",
-    "find": "        await UndoRecoveryLeases.recoverHolding(journal, resolveRoot: resolveRoot, places: places)\n",
-    "replace": "",
-    "classes": [
-      "UndoHoldsTheLeaseTests"
-    ],
-    "mustFail": "testAnUndoAfterADeadProcesssStepHoldsItsSection",
-    "why": "recovery left to the move, after a judging that took no lease (LOW 1)"
-  },
-  {
-    "row": 6,
-    "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
-    "find": "        if case .numbered(let judgedSeq) = judged, judgedSeq != record.step.seq {\n",
-    "replace": "        if case .numbered(let judgedSeq) = judged, judgedSeq == -1 {\n",
-    "classes": [
-      "UndoHoldsTheLeaseTests"
-    ],
-    "mustFail": "testAStepMadeAfterTheJudgingIsNotUndone",
-    "why": "the move undoes a step other than the one judged, without its lease (LOW 1)"
-  },
-  {
-    "row": 7,
-    "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
-    "find": "                inFront = frontFolder.standardizedFileURL.path == workingFolderPath\n",
-    "replace": "                inFront = true\n",
-    "classes": [
-      "UndoMenuAnswerTests"
-    ],
-    "mustFail": "testOpeningAnotherWorkingFolderNamesTheStepsCourseAtOnce",
-    "why": "another working folder opened in the window is taken for the step's (u7-13 review, MEDIUM 1)"
-  },
-  {
-    "row": 8,
-    "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
-    "find": "        guard let course, let frontCourse else {\n            return false\n        }\n",
-    "replace": "        guard let course, let frontCourse else {\n            return true\n        }\n",
-    "classes": [
-      "UndoMenuAnswerTests"
-    ],
-    "mustFail": "testClosingTheLastWindowNamesTheStepsCourseAtOnce",
-    "why": "with no window in front the course is not named (u7-13 review, LOW 4)"
-  },
-  {
-    "row": 9,
-    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
-    "find": "            NSWindow.didBecomeMainNotification\n",
-    "replace": "            UndoMenuReading.listChanged\n",
-    "classes": [
-      "UndoMenuAnswerTests"
-    ],
-    "mustFail": "testAnotherWindowComingToTheFrontRefreshes",
-    "why": "another window coming to the front is not a refresh point (u7-13 review, LOW 5)"
-  },
-  {
-    "row": 10,
-    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift",
-    "find": "maker: UndoStepMaker.sheet(\"addFolder\"), holds: \"course\"",
-    "replace": "maker: UndoStepMaker.sheet(\"aNewKeyWithNoTitle\"), holds: \"course\"",
-    "classes": [
-      "UndoMenuAnswerTests"
-    ],
-    "mustFail": "testEveryActionKeyHasATitle",
-    "why": "a new action key made in the source with no title row passes a guard that reads only the contract and a hand-kept list (u7-13 review, LOW 2)"
-  }
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "            loadedCourses = WorkspaceModel.keepingUnsavedEdits(of: earlierCourses, in: loadedCourses)\n",
+  "replace": "            loadedCourses = WorkspaceModel.keepingUnsavedEdits(of: [], in: loadedCourses)\n",
+  "classes": [
+   "UndoLaunchRecoveryTests"
+  ],
+  "mustFail": "testAnEditMadeWhileRecoveryIsHeldIsStillThereAndUnsaved",
+  "why": "the reading after recovery replaces every course, the unsaved edit with it (MEDIUM 1)"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "            let readsAgain: Bool = recoverySettledAStep || self.aReadingLeftARestoreToRecovery\n",
+  "replace": "            let readsAgain: Bool = true\n",
+  "classes": [
+   "UndoLaunchRecoveryTests"
+  ],
+  "mustFail": "testWithTheSwitchOffTheFolderIsReadOnce",
+  "why": "a second reading at every launch, with the switch off too (LOW 3)"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoLaunchRecovery.swift",
+  "find": "            UndoLaunchRecovery.settledSoFar += settled\n            UndoLaunchRecovery.hasRun = true\n",
+  "replace": "            UndoLaunchRecovery.hasRun = true\n",
+  "classes": [
+   "UndoLaunchRecoveryTests"
+  ],
+  "mustFail": "testALiveRecoveryThatSettlesAStepReadsTheFolderAgain",
+  "why": "launch recovery's settles never counted, so no reading after a recovery that put a step back (LOW 3)"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoLaunchRecovery.swift",
+  "find": "        for lease in leases {\n            CourseActivity.beginUndoMove(lease)\n        }\n",
+  "replace": "",
+  "classes": [
+   "UndoLaunchRecoveryTests"
+  ],
+  "mustFail": "testRecoveryHoldsTheSectionItMoves",
+  "why": "recovery takes no lease, so a deploy, preview or backup of the section it moves starts beside it (LOW 2)"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoStepLease.swift",
+  "find": "        await UndoRecoveryLeases.recoverHolding(journal, resolveRoot: resolveRoot, places: places)\n",
+  "replace": "",
+  "classes": [
+   "UndoHoldsTheLeaseTests"
+  ],
+  "mustFail": "testAnUndoAfterADeadProcesssStepHoldsItsSection",
+  "why": "recovery left to the move, after a judging that took no lease (LOW 1)"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "        if case .numbered(let judgedSeq) = judged, judgedSeq != record.step.seq {\n",
+  "replace": "        if case .numbered(let judgedSeq) = judged, judgedSeq == -1 {\n",
+  "classes": [
+   "UndoHoldsTheLeaseTests"
+  ],
+  "mustFail": "testAStepMadeAfterTheJudgingIsNotUndone",
+  "why": "the move undoes a step other than the one judged, without its lease (LOW 1)"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+  "find": "                inFront = frontFolder.standardizedFileURL.path == workingFolderPath\n",
+  "replace": "                inFront = true\n",
+  "classes": [
+   "UndoMenuAnswerTests"
+  ],
+  "mustFail": "testOpeningAnotherWorkingFolderNamesTheStepsCourseAtOnce",
+  "why": "another working folder opened in the window is taken for the step's (u7-13 review, MEDIUM 1)"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+  "find": "        var inFront: Bool = isTheCourse(frontCourse)\n",
+  "replace": "        if frontFolder == nil {\n            return withTheCourse(namedWhen: false)\n        }\n        var inFront: Bool = isTheCourse(frontCourse)\n",
+  "classes": [
+   "UndoMenuAnswerTests"
+  ],
+  "mustFail": "testClosingTheLastWindowNamesTheStepsCourseAtOnce",
+  "why": "with no window in front the course is not named (u7-13 review, LOW 4)"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+  "find": "            NSWindow.didBecomeMainNotification\n",
+  "replace": "            UndoMenuReading.listChanged\n",
+  "classes": [
+   "UndoMenuAnswerTests"
+  ],
+  "mustFail": "testAnotherWindowComingToTheFrontRefreshes",
+  "why": "another window coming to the front is not a refresh point (u7-13 review, LOW 5)"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift",
+  "find": "maker: UndoStepMaker.sheet(\"addFolder\"), holds: \"course\"",
+  "replace": "maker: UndoStepMaker.sheet(\"aNewKeyWithNoTitle\"), holds: \"course\"",
+  "classes": [
+   "UndoMenuAnswerTests"
+  ],
+  "mustFail": "testEveryActionKeyHasATitle",
+  "why": "a new action key made in the source with no title row passes a guard that reads only the contract and a hand-kept list (u7-13 review, LOW 2)"
+ }
 ]
