@@ -20,7 +20,7 @@ rows are correct about their own day. What is true NOW lives in
 [`contracts/`](contracts/README.md): `assist-wording.json` for what the
 assistant says, `assist-cases.json` for what must happen. Write tests against
 those; read this for why things are the way they are. See "Where the truth
-lives" in [`CLAUDE.md`](CLAUDE.md).
+lives" in [`documentation/working-on-plantoir/06-where-truth-and-work-live.md`](documentation/working-on-plantoir/06-where-truth-and-work-live.md).
 
 **CLOSED TO NEW ENTRIES as of 2026-10-08 (Russell, GitHub #480).** Rows 1
 to 748 stay exactly as they are, frozen, append-only history the way

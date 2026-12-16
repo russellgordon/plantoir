@@ -174,7 +174,7 @@ In a working copy of the director's own, never one an agent is using:
    pieces in flight collide in the contract lists and in document counts,
    and nearly always both sides are kept.
 2. **Gate the merged tree before pushing**, with everything the change owes
-   from the table in `CLAUDE.md` → "Testing — what gates what". The full
+   from the table in `documentation/working-on-plantoir/05-testing-and-gates.md` → "Testing — what gates what". The full
    suite passes in ONE run; a test that passes only when run alone has not
    passed (Russell, 2026-11-13).
    **A test that is red because the other platform merged a contract case
@@ -261,7 +261,7 @@ changing them.
   the piece, a real fault found elsewhere, or a decision that is his, each
   with its own specific title.
 - End only processes the run started; his other sessions are his. The one
-  exception is in `CLAUDE.md` → "Setting up on a new machine": on Windows a
+  exception is in `documentation/working-on-plantoir/02-setting-up.md` → "Setting up on a new machine": on Windows a
   running Plantoir may be closed before a build. Say that you closed it,
   never close it under a build, preview or deploy he is watching, and then
   remove the lease files you orphaned and any stray `plantoir-mcp`.

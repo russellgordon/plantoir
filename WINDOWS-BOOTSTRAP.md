@@ -304,13 +304,13 @@ teacher selected rather than going stale. Run it when you change any of those
 things about a view. It needs a desktop session and the foreground, takes a
 few minutes, and CLOSES a running Plantoir (saying so, and not reopening it).
 It touches nothing of the teacher's: `--state-dir` moves the whole state
-folder for the run. See the testing table in `CLAUDE.md` and "Driving the real
+folder for the run. See the testing table in `documentation/working-on-plantoir/05-testing-and-gates.md` and "Driving the real
 interface" in `documentation/12-windows-app.md`.
 
 **Quit any running copy of Plantoir first**, or the build fails with
 `MSB3027 … locked by "Plantoir"`, which reads like a corrupt build rather than
 an open app. **You may do that without asking** — standing instruction, see
-`CLAUDE.md` § "Setting up on a new machine":
+`documentation/working-on-plantoir/02-setting-up.md` § "Setting up on a new machine":
 
 ```powershell
 Get-Process -Name Plantoir -ErrorAction SilentlyContinue | Stop-Process -Force
@@ -354,7 +354,7 @@ Remove-Item "<working folder>\courses\.internal\activity\*.lease"
 Get-Process -Name plantoir-mcp -ErrorAction SilentlyContinue | Stop-Process -Force
 ```
 
-Say what you cleaned up. `CLAUDE.md` has the reasoning.
+Say what you cleaned up. `documentation/working-on-plantoir/02-setting-up.md` has the reasoning.
 
 Tests touching **preview leases or the publish registry** belong in the
 `SharedActivityState` serialized collection: they are process-wide statics and

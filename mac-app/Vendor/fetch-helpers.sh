@@ -31,7 +31,7 @@
 # NOT committed, for the same reason llama.cpp is not (see fetch-llama.sh).
 # Run it once before `xcodegen generate` — project.yml names Vendor/helpers as a
 # resource folder, so generating without it fails — and run `xcodegen generate`
-# again after it replaces the folder (Trap 1 in CLAUDE.md).
+# again after it replaces the folder (Trap 1 in documentation/working-on-plantoir/03-toolchain-and-its-traps.md).
 #
 # `fetch-helpers.sh --pins-line` prints the pins line setup.sh gives.
 # `fetch-helpers.sh --manifest-only <helpers folder>` writes that folder's

@@ -9843,7 +9843,7 @@ safe as well. Remove is unavailable while a set-up runs, and Set Up and Try
 Again wait until the launch's settle of cut-short set-ups has run, so the two
 settles cannot race (fix review 6). **Both this rule and the record's lock
 hold within ONE running copy of Plantoir**: a second copy running at once
-(CLAUDE.md Trap 2) can still overlap a set-up or lose a write. Rejected for
+(working-on-plantoir/03-toolchain-and-its-traps.md, Trap 2) can still overlap a set-up or lose a write. Rejected for
 now: an advisory `flock` on the set-up folder, which would cover two copies;
 a second copy is a developer's situation, not a teacher's.
 
