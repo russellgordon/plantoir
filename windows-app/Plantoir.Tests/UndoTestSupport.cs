@@ -245,9 +245,10 @@ internal sealed class UndoScribe : IDisposable
     internal List<UndoTrailLine> TrailLines { get; } = [];
 
     /// <summary>The real door on this scribe's journal, live, as this process (or as the process <paramref name="pid"/> names).</summary>
-    internal UndoDoor Door(UndoSeams? seams = null, long? pid = null, UndoMode mode = UndoMode.Live, IUndoMaintainers? maintainers = null) =>
+    internal UndoDoor Door(UndoSeams? seams = null, long? pid = null, UndoMode mode = UndoMode.Live, IUndoMaintainers? maintainers = null,
+                           IUndoExternalPlaces? places = null) =>
         new(Journal, mode, maintainers ?? Maintainers, seams, Process(pid ?? Environment.ProcessId), trail: line => { lock (TrailLines) TrailLines.Add(line); },
-            places: Places);
+            places: places ?? Places);
 
     /// <summary>The draft of a step given as its ops (U2's kinds, through <c>Perform(UndoOpsDraft)</c>), in a working folder or in none.</summary>
     internal UndoOpsDraft OpsDraft(string? folder, JsonArray ops, IReadOnlyList<byte[]> blobs, string action = "rollOver") => new()

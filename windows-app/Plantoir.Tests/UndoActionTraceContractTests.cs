@@ -27,6 +27,7 @@ namespace Plantoir.Tests;
 /// hashed at both places (#899 W8b-16); one with <c>moves</c> is held by name
 /// in the ledger.
 /// </summary>
+[Collection(SharedActivityState.Name)]
 public sealed class UndoActionTraceContractTests
 {
     // ---- Functions -----------------------------------------------------------------
@@ -199,6 +200,14 @@ public sealed class UndoActionTraceContractTests
         // fixture (#899 W7b1), so each trace judges what Windows wrote; the
         // rest still make the recorded step's draft through the door.
         if (byTheWindowsAction) WindowsActionsOnTheMacFixture.Lay(scribe.FullPath("A", ""), recorded);
+        // A step with externals: its schedules on the stand-in scheduler, in
+        // Windows' own form, outside the working folder (#899 Win-29).
+        string? schedulerRoot = byTheWindowsAction && recorded.TryGetProperty("externals", out _)
+            ? RunOwnedTempFolders.Create("plantoir-trace-scheduler-") : null;
+        using FakeScheduler? scheduler = schedulerRoot is null ? null : new FakeScheduler(schedulerRoot);
+        Dictionary<string, string> laid = scheduler is not null
+            ? WindowsActionsOnTheMacFixture.LayTheSchedules(scheduler, scribe.FullPath("A", ""), recorded)
+            : new Dictionary<string, string>();
         // A step whose bytes are Windows' own, measured (#899 W7b2-10, review 1
         // L2), keyed by the dictionaries so that every entry a later piece adds
         // is covered: each state the trace names by the mac's hash is judged on
@@ -209,7 +218,10 @@ public sealed class UndoActionTraceContractTests
         for (int index = calls.Count - 1; index >= 0 && calls[index].GetProperty("call").GetString() == "redo"; index--) closingRedos++;
         int lastUndoOfTheClosingRun = calls.Count - closingRedos - 1;
         Dictionary<string, string?>? afterUndoingAll = null;
-        UndoDoor Door() => scribe.Door(maintainers: new UndoSectionFrontPage());
+        // A step with schedules is undone and redone on the stand-in
+        // scheduler itself, through Windows' own places (review M1).
+        IUndoExternalPlaces? externalPlaces = scheduler is null ? null : new UndoAppExternalPlaces();
+        UndoDoor Door() => scribe.Door(maintainers: new UndoSectionFrontPage(), places: externalPlaces);
 
         for (int index = 0; index < calls.Count; index++)
         {
@@ -233,6 +245,19 @@ public sealed class UndoActionTraceContractTests
                         made = NewestClosing(scribe);
                         Assert.True(made.Word != "", $"{where}: the Windows action made no step: {answered}");
                         measured.AfterTheAction(where);
+                        // Each external op through the one helper the step
+                        // replay uses too (#899 Win-29).
+                        var recordedExternals = new List<JsonElement>();
+                        if (recorded.TryGetProperty("externals", out JsonElement externals))
+                        {
+                            foreach (JsonElement external in externals.EnumerateArray()) recordedExternals.Add(external);
+                        }
+                        List<JsonObject> externalOps = LastBeginsExternals(scribe);
+                        Assert.True(recordedExternals.Count == externalOps.Count, $"{where}: {externalOps.Count} external ops");
+                        for (int external = 0; external < externalOps.Count; external++)
+                            WindowsActionsOnTheMacFixture.MatchTheExternal(where, recordedExternals[external], externalOps[external], scribe.FullPath("A", ""), laid);
+                        // The action removed each schedule it records (review M1).
+                        WindowsActionsOnTheMacFixture.TheSchedulesAre(where, laid, heldAsLaid: false);
                     }
                     else
                     {
@@ -300,6 +325,10 @@ public sealed class UndoActionTraceContractTests
                     bool undo = call.GetProperty("call").GetString() == "undo";
                     UndoOutcome outcome = undo ? Door().Undo() : Door().Redo();
                     measured.AfterUndoOrRedo(outcome.Word);
+                    // The schedules the step removed: back as laid, byte for
+                    // byte, after its Undo; gone again after its Redo (review M1).
+                    if (outcome.Kind == UndoOutcomeKind.Undone || outcome.Kind == UndoOutcomeKind.Redone)
+                        WindowsActionsOnTheMacFixture.TheSchedulesAre(where, laid, heldAsLaid: outcome.Kind == UndoOutcomeKind.Undone);
                     Assert.True(call.GetProperty("expect").GetString() == outcome.Word, $"{where}: came to {outcome.Word}");
                     if (call.TryGetProperty("seq", out JsonElement seq)) Assert.True(seq.GetInt64() == outcome.Seq, where);
                     if (outcome.Word == "changedSince")
@@ -404,6 +433,28 @@ public sealed class UndoActionTraceContractTests
         return last is null ? ("", null) : ((string?)last["event"] ?? "", (long?)last["seq"]);
     }
 
+    /// <summary>The external ops of the newest begin line on the list, in order (#899 Win-29).</summary>
+    private static List<JsonObject> LastBeginsExternals(UndoScribe scribe)
+    {
+        JsonObject? last = null;
+        foreach (string segment in Directory.EnumerateFiles(scribe.JournalFolder, "journal-*.jsonl").Order(StringComparer.Ordinal))
+        {
+            foreach (string line in File.ReadAllLines(segment))
+            {
+                if (JsonNode.Parse(line) is JsonObject read && (string?)read["event"] == "begin") last = read;
+            }
+        }
+        var externals = new List<JsonObject>();
+        if (last?["step"]?["ops"] is JsonArray ops)
+        {
+            foreach (JsonNode? op in ops)
+            {
+                if ((string?)op!["kind"] == UndoOp.External) externals.Add(op.AsObject());
+            }
+        }
+        return externals;
+    }
+
     /// <summary>The op kinds of the newest begin line on the list, in order.</summary>
     private static List<string> LastBeginsOpKinds(UndoScribe scribe)
     {
@@ -441,7 +492,7 @@ public sealed class UndoActionTraceContractTests
             {
                 // A recompute names no file; a move names its from and to
                 // (LastBeginsFolderMoves).
-                if ((string?)op!["kind"] is UndoOp.Recompute or UndoOp.Move) continue;
+                if ((string?)op!["kind"] is UndoOp.Recompute or UndoOp.Move or UndoOp.External) continue;
                 string path = (string)op["path"]!;
                 if (!paths.Contains(path)) paths.Add(path);
             }

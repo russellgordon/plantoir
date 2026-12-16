@@ -167,6 +167,12 @@ public class ScheduledDeployCancellationTests : IDisposable
     {
         string folder = Folder("renaming", 1);
         string old = _scheduler.AddOld(folder, "ICS3U", 1);
+        // Rename reads each task's definition before it plans the removal, and
+        // Win-25's fix round 2 makes one whose program is not there cannot
+        // tell; the fake's bare <Task/> names none, so give the old task the
+        // program a real one names (its wrapper, which AddOld lays down).
+        _scheduler.Definitions[old] = "<Task><Actions><Exec><Command>" +
+            TaskScheduling.WrapperScriptPath(old) + "</Command></Exec></Actions></Task>";
         string other = _scheduler.AddNew(Folder("elsewhere", 1), "ICS3U", 1);
 
         var outcome = CourseRenamer.Rename(CourseIn(folder), "ICS3X", Courses(folder), new[] { "ICS3U" });

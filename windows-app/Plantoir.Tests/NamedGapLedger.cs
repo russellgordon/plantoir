@@ -567,10 +567,10 @@ internal static class NamedGapLedger
     private const string Reason921NetlifyStep = "the Netlify token's TTL step now says that the next deploy names a saved token that no longer works and that Settings shows whether it still works (the mac's #696, corrected by #952); Windows' Settings shows neither until #921 lands, so its older words for that step are the true ones here";
     private const string Reason899Measured = "Windows refuses these editJSON cases until its key order and number reading are measured to match the mac's Foundation (#899 W6 review 2): the mac sorts keys beyond ASCII by Unicode collation, takes canonically equivalent keys (an accent written two ways, the Kelvin sign and K) and a key or text with a byte-order mark in front for one, and reads a number with an exponent and more than 17 digits, or more than 38 without, as a decimal number or not at all; Windows answers cannot tell, or refuses to write, rather than guess";
     private const string Reason899W4cWithW7 = "the merge of the mac's U3b and U3c for #899 (2026-11-20): a rollover's Undo needs no content from the list, so no kept original is looked for for a moveApart or a setAside, and a rollover's Undo that leaves its record apart never touches another step's kept original, which is still used by its hash; Windows runs these once both W4c (kept-original recovery) and W7 (the rollover as a step) have landed, whichever is later; until then this replay does not know the calls and keys those cases use";
+    private const string Reason899W28Rollover = "the mac's U3b for #899: the step is the rollover (rollOverTurningOffASchedule), whose site markers are the op kind moveApart, which Windows' replay makes only with W7c; the scheduled publish left apart at Undo and Redo is built on Windows by Win-28";
     private const string Reason899W7U3b = "the mac's U3b for #899 (2026-11-20): the rollover as one step, whose site markers are the op kind moveApart (judged as move, but an Undo or Redo that finds it changed since leaves it and goes on with the rest: Russell's ruling of 2026-11-19 on Q3, #959), and a step's moveApart ops move as a group, all left apart when any one is changed since (the director's decision of 2026-11-20), as is a deploy set for later the swap cannot set at an Undo or Redo (the U3b review's LOW 3); a leftover no deploy reads is the op kind setAside, judged as move and standing apart ON ITS OWN, never one of that group, and a deploy set for later put back whose job will start only at the next login is named in startsAtTheNextLogin with its own sentence, undoScheduleStartsAtTheNextLogin (U3b's fix round three, 2026-11-20; which record a deploy reads is undo.netlifyRecordCases, which W7 runs as well); Windows' W7 for #899 builds it (documentation 12, the W7 row); until it lands this app's reader takes moveApart for a kind it does not know, which the contract makes a barrier that is never acted on and never a reason to clear, so nothing it reads is guessed at";
     // the Windows copy of U4c
     // The Windows copy of the mac's #899 pm-5: a course rename seen under way.
-    private const string Reason899RenameCourseUnderWay = "the mac's pm-5 for #899 (2026-12-12): Rename Course runs off the main actor and claims the course, so while it works the course's line in the sidebar shows a small wheel named renameCourseUnderWaySidebarRow, the items that would reach the course are greyed with renameCourseUnderWayMenuReason beneath them, and anything that still reaches the course is refused with renameCourseUnderWay; Windows' Rename Course (SidebarPane's CourseRenamer.Rename) runs on the UI thread in one go, so no rename can be seen under way here and none of the three sentences can be met; the Windows copy of Rename Course as an Undo step (U4d) owes them once it can";
     private const string Reason899U7_22 = "the mac's u7-22 for #899 (2026-12-15; Win-36 copies it): an action refused because the Undo list is held by another change to the course (the list's lock held, or a step left part way to settle first) says its own first paragraph from undo.wording.refusedForAnotherChange, names filled in, ending with endingForTheCourse when a step of the same course is left part way and with endingWhenTheListIsBusy when the list's lock is held (it covers every course, so no course is named; whenTheListIsBusy), then waitAMoment as a second short paragraph (Round 15 rulings 2 and 3, Round 18), and a restore refused for that reason writes restoreCourseTrailLine or restoreSectionTrailLine, or their WhenTheListIsBusy forms, to the activity trail; Windows still says the door's own refusal, so the member is held whole until Win-36 says every sentence";
     private const string Reason899U4c = "the mac's U4c for #899 (2026-12-11): New Course and the reference courses as Undo steps; a course's own folder (a createTree at courses/<name>, read from the op's path alone) is listed without .merged_output at its top, the site a build makes there, which goes with the folder when it is taken out; a change to a file of the working folder that belongs to no course (courses/.internal/reference-shelf.json, the Reference Courses shelf's arrangement) is one step with no course, no section and no holds, recorded, read back, undone and redone like any other (file-formats.json -> undoJournal.stepKeys.holds), and New Group, Rename Group, Move to Group, Remove Group and Start the Groups Again are each one such step, the last a moves step; a reference course made in the New Course wizard lands as one course step holding the take-in and the shelf's arrival together (U4c-9); New Course and Install Example Course land as one course step holding the take-in (U4c-7), and Keep a Copy for Reference as one course step holding the take-in and the shelf's arrival together (U4c-10), and Import for Reference lands each course it brings in as its own such step, in the order they landed (U4c-11); Windows' copy of U4c builds them and teaches this replay the call changeTheShelfWithNoCourse and the keys place, recordedTree, theShelfAfterEachCall and theShelfStepCarries (documentation 12); until it lands this replay does not know them; and the mac's u7-7a (2026-12-15): a REPLACEMENT PAIR, a removeTree immediately followed by a createTree at the very same path, is one place judged and moved as one (file-formats.json -> undoJournal.opKinds.wholeOps, the second exception; undo.replacementPairCases): after when the place holds the createTree's folder, before when it holds the removeTree's, changed since otherwise; undone by taking the folder there out first and renaming the other in, redone the mirror, the folder taken out deleted only once both are in; recovery puts a folder set aside back into a free place, and deletes it when the place already holds the folder the work was moving to; Windows' copy reads the pair, judges, moves and recovers it the same way and replays these rows; until then its reader treats two ops at one path as an unreadable step";
     // the Windows copy of U5
@@ -743,13 +743,18 @@ internal static class NamedGapLedger
              "U3b, records as a group (the director's decision, 2026-11-20, on #899): a rollover onto new websites on two hosts, a deploy that reaches one host only, Undo: BOTH records are left apart, never one back and one not, so the section is never split across two websites; the rest is taken back",
              "U3b, records as a group: with no deploy between, both records go back with the rest and nothing is left apart",
              "U3b, records as a group: Redo after that Undo takes the rest forward and leaves both records where they are",
-             "U3b: a deploy set for later that cannot be set again at Undo (launchd refuses it) is left as it is and named as left apart, as a record is; the rest is taken back and the Undo is never refused for it",
              "U3b, a leftover on its own (the review of U3b's fixes, LOW 3): a rollover that set a leftover aside, its kept copy deleted by hand, Undo: the record and the rest go back, the leftover is left as it is and named, and never keeps the record apart",
              "U3b, a leftover on its own: Redo after that Undo takes the record and the rest forward, and leaves the leftover and names it again",
              "U3b, a leftover is never one of the records: a deploy fills the record's place, Undo: the record stays apart, the leftover goes back with the rest",
              "U3b, a leftover: with nothing changed between, Undo puts the record and the leftover back with the rest and leaves nothing apart",
              "U3b: a deploy set for later put back at Undo whose job the computer will not start now, and which cannot be taken away again, starts at the next login: named as such, never as left apart and never as simply back (the re-review of U3b's fixes, LOW 2); the rest is taken back"),
         Owed(AssistWordingKeys, 899, V200, Reason899W7U3b, "undoScheduleStartsAtTheNextLogin"),
+        // Win-28 (#899) builds the stand-apart rule for a scheduled publish at
+        // Undo and Redo (UndoLeftApartTests); this row's step is the
+        // rollover, whose marker ops are moveApart, which the replay does not
+        // make until W7c: held for the rollover alone.
+        Owed(UndoStackCases, 899, V200, Reason899W28Rollover,
+             "U3b: a deploy set for later that cannot be set again at Undo (launchd refuses it) is left as it is and named as left apart, as a record is; the rest is taken back and the Undo is never refused for it"),
         // The rollover's traces (moves) below fail by the replay's own guard,
         // which names the part of the step it does not make yet, before any
         // door is asked (part three, review 1, LOW 2): they can pass only once
@@ -821,20 +826,22 @@ internal static class NamedGapLedger
         // on Windows by Win-21 (#899): its step, its traces (action-259 to
         // action-264) and the vault case "a write fails: nothing is written,
         // not the list, not the add-ons" are met by the Windows pass, so
-        // none is held.
-        Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4d,
-             "renameCourse", "renameCourseWithASchedule"),
+        // none is held. U4d-6: Rename Course, converted on Windows by
+        // Win-26 (#899), so renameCourse is not held; renameCourseWithASchedule
+        // is not held either (Win-29): its external at scheduledDeploy is
+        // matched by WindowsActionsOnTheMacFixture.MatchTheExternal, which
+        // skips only the mac's {plist, script} value, by its target, and why.
         // U4d-10a: one press of a Site Health repair, one course step of the
         // Media folder made and a new front page. Converted on Windows by
         // Win-22 (#899): its step and its traces (action-265 to action-270)
         // are made by the Windows repair, so neither is held. U4d-6y: Rename Course is one course
         // step of the course folder's move and course_code, with a schedule
         // also that publish turned off (externals); its traces (action-271
-        // to action-282) hold a folder move and members, so they are held;
-        // positional, re-checked after each make_undo_traces.py.
-        Owed(UndoActionTraces, 899, V200, Reason899U4d,
-             "action-271", "action-272", "action-273", "action-274", "action-275", "action-276",
-             "action-277", "action-278", "action-279", "action-280", "action-281", "action-282"),
+        // to action-282) hold a folder move and members. Converted on Windows
+        // by Win-26 (#899): action-271 to action-276 are made by the Windows
+        // rename, so they are not held; action-277 to action-282 are made by
+        // the Windows rename too, its schedule laid in Windows' {xml, job}
+        // form, and are not held either (Win-29).
         // u7-9: a deploy set for later, set again and cancelled, each one
         // section step of one external op and no file. Not converted here, so
         // held by name, and their traces (action-283 to action-300) too;
@@ -909,9 +916,8 @@ internal static class NamedGapLedger
         // #899 u7-22 (2026-12-15): a change refused for another says so; Win-36.
         Owed(UndoWordingHeldHere, 899, V200, Reason899U7_22, "refusedForAnotherChange"),
 
-        // #899 U4d-6 (2026-12-12): Rename Course's under-way sentences.
-        Owed(UndoWordingHeldHere, 899, V200, Reason899RenameCourseUnderWay,
-             "renameCourseUnderWay", "renameCourseUnderWayMenuReason", "renameCourseUnderWaySidebarRow"),
+        // #899 U4d-6 (2026-12-12): Rename Course's under-way sentences are read
+        // by name on Windows since Win-27 (CourseRenameUnderWayTests): none is held.
 
         // #899 U5a (2026-12-12): a file moved to the Trash as one op; Windows reads the kind at W9.
         Owed(UndoTrashCases, 899, V200, Reason899U5,

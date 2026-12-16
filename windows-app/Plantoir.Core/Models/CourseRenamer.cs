@@ -3,11 +3,16 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Plantoir.Core.Assist;
+using Newtonsoft.Json.Linq;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
 
 public static class CourseRenamer
 {
+    /// <summary>The action key of Rename Course's one step (<c>renameCourse</c>, #899 Win-26).</summary>
+    internal const string RenameCourseActionKey = "renameCourse";
+
     public sealed record Outcome(
         string NewCode,
         IReadOnlyList<int> StoppedScheduledSections,
@@ -69,11 +74,96 @@ public static class CourseRenamer
         return $"Sections {string.Join(", ", leading)} and {last}";
     }
 
-    public static Outcome Rename(
-        Course course,
-        string requestedCode,
-        string coursesDirectory,
-        IEnumerable<string> existingCodes)
+    /// <summary>
+    /// A Rename Course that has made its step, with the claim it still holds
+    /// on the course: given back (disposed) once the course shows under its
+    /// new code (#899 Win-27).
+    /// </summary>
+    public sealed record UnderWay(Outcome Outcome, CourseActivity.CourseRenameClaim? Claim) : IDisposable
+    {
+        public void Dispose() => Claim?.Dispose();
+    }
+
+    /// <summary>
+    /// A UI test's (#899 Win-27): when set, every Rename Course holds on its
+    /// worker after its claim is taken and before its plan reads anything,
+    /// until this release file exists. Set only by the app's own test
+    /// argument, in <c>App.xaml.cs</c>'s Debug block; a Debug build only.
+    /// </summary>
+    public static string? HoldsItsPlanForTestsUntil { get; set; }
+
+    /// <summary>The hold itself: waits on the release file's creation, never a sleep or a poll.</summary>
+    private static void HoldThePlanForTests()
+    {
+        string? release = HoldsItsPlanForTestsUntil;
+        if (release is null) return;
+        using var released = new System.Threading.ManualResetEventSlim(false);
+        using var watcher = new FileSystemWatcher(Path.GetDirectoryName(Path.GetFullPath(release))!, Path.GetFileName(release));
+        watcher.Created += (_, _) => released.Set();
+        watcher.Renamed += (_, _) => released.Set();
+        // Watching first, then looking once: a file made in between is seen by one or the other.
+        watcher.EnableRaisingEvents = true;
+        if (!File.Exists(release)) released.Wait();
+    }
+
+    /// <summary>A test's look at the plan as it begins, given the courses folder: null in the app.</summary>
+    internal static Action<string>? WhilePlanning;
+
+    /// <summary>
+    /// Rename Course off the UI thread (#899 Win-27, the mac's pm-5). The
+    /// refusals decided before planning (a code that cannot be used, the same
+    /// code, something already at the new name) are made here, on the
+    /// caller's thread, and take no claim. Otherwise the course is claimed
+    /// under BOTH codes before the first wait
+    /// (<see cref="CourseActivity.BeginCourseRename"/>), and the step is
+    /// planned and made on a worker by <see cref="Rename(Course, string, string, IEnumerable{string})"/>,
+    /// unchanged. A failure gives the claim back before it reaches the
+    /// caller; a success hands the claim to the caller inside
+    /// <see cref="UnderWay"/>, which gives it back (disposes) once the course
+    /// shows under its new code. The course model is touched by the caller
+    /// only before this and after it.
+    /// </summary>
+    public static Task<UnderWay> RenameUnderWayAsync(Course course, string requestedCode, string coursesDirectory, IEnumerable<string> existingCodes) =>
+        RenameUnderWayAsync(course, requestedCode, coursesDirectory, existingCodes, undo: null);
+
+    internal static async Task<UnderWay> RenameUnderWayAsync(Course course, string requestedCode, string coursesDirectory,
+        IEnumerable<string> existingCodes, UndoForThisProcess? undo)
+    {
+        // Read once, on the caller's thread: the worker never reads the live list.
+        var codes = new List<string>(existingCodes);
+        string newCode = RefuseBeforePlanning(course, requestedCode, coursesDirectory, codes);
+        if (string.IsNullOrEmpty(newCode) || newCode == course.Code)
+        {
+            return new UnderWay(new Outcome(course.Code, Array.Empty<int>(), Array.Empty<int>()), null);
+        }
+
+        string workingFolder = WorkingFolderOf(coursesDirectory);
+        CourseActivity.CourseRenameClaim claim = CourseActivity.BeginCourseRename(workingFolder, course.Code, newCode)
+            ?? throw new InvalidOperationException(CourseActivity.FolderRenameRefusal(workingFolder, course.Code)
+                                                   ?? CourseActivity.FolderRenameRefusal(workingFolder, newCode)
+                                                   ?? SpecialNames.RenameCourseUnderWay.Replace("{course}", course.Code));
+        try
+        {
+            Outcome outcome = await Task.Run(() =>
+            {
+                HoldThePlanForTests();
+                return Rename(course, requestedCode, coursesDirectory, codes, undo);
+            });
+            return new UnderWay(outcome, claim);
+        }
+        catch
+        {
+            claim.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// The refusals decided before anything is planned, in today's order and
+    /// words: the code's own problem, then something already at the new name.
+    /// Returns the normalised new code (empty or the same code: nothing to do).
+    /// </summary>
+    private static string RefuseBeforePlanning(Course course, string requestedCode, string coursesDirectory, IEnumerable<string> existingCodes)
     {
         string newCode = CourseCodeValidator.Normalize(requestedCode);
         if (CourseCodeValidator.Problem(requestedCode, existingCodes, course.Code) is { } problem)
@@ -81,73 +171,166 @@ public static class CourseRenamer
             throw new InvalidOperationException(problem);
         }
 
-        if (string.IsNullOrEmpty(newCode) || newCode == course.Code)
-        {
-            return new Outcome(course.Code, Array.Empty<int>(), Array.Empty<int>());
-        }
+        if (string.IsNullOrEmpty(newCode) || newCode == course.Code) return newCode;
 
         string destinationDir = Path.Combine(coursesDirectory, newCode);
         if (Directory.Exists(destinationDir) || File.Exists(destinationDir))
         {
             throw new InvalidOperationException($"There is already something called {newCode} in this working folder.");
         }
+        return newCode;
+    }
+
+    private static string WorkingFolderOf(string coursesDirectory) =>
+        Path.GetDirectoryName(coursesDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) ?? coursesDirectory;
+
+    public static Outcome Rename(
+        Course course,
+        string requestedCode,
+        string coursesDirectory,
+        IEnumerable<string> existingCodes) =>
+        Rename(course, requestedCode, coursesDirectory, existingCodes, undo: null);
+
+    /// <param name="undo">The list the step goes to: this process's by default, a test's own in a test.</param>
+    /// <param name="door">A test's door over <paramref name="undo"/>; the list's own by default.</param>
+    internal static Outcome Rename(
+        Course course,
+        string requestedCode,
+        string coursesDirectory,
+        IEnumerable<string> existingCodes,
+        UndoForThisProcess? undo,
+        UndoDoor? door = null)
+    {
+        string newCode = RefuseBeforePlanning(course, requestedCode, coursesDirectory, existingCodes);
+        if (string.IsNullOrEmpty(newCode) || newCode == course.Code)
+        {
+            return new Outcome(course.Code, Array.Empty<int>(), Array.Empty<int>());
+        }
+
+        string destinationDir = Path.Combine(coursesDirectory, newCode);
+
+        WhilePlanning?.Invoke(coursesDirectory);
 
         // Asked of the SCHEDULER, and of this working folder's deploys only
         // (#239, #309): a section removed earlier can have left one behind that
         // the settings no longer list, and another folder's ICS3U is not ours.
-        string workingFolder = Path.GetDirectoryName(coursesDirectory.TrimEnd(
-            Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) ?? coursesDirectory;
+        string workingFolder = WorkingFolderOf(coursesDirectory);
         var scheduled = TaskScheduling.InFolder(workingFolder)
             .Where(task => TaskScheduling.SameCode(task.CourseCode, course.Code))
             .ToList();
 
         string previousCode = course.Code;
-        course.Configuration.SetCourseCode(newCode);
+
+        // ONE step (#899 Win-26; the mac's U4d-6 and U4d-6y): the folder's
+        // move, then `course_code` named at the new place, then each
+        // scheduled publish turned off, made whole or not at all. The course
+        // is named by its NEW code, the one the sidebar shows once it lands.
+        var step = new UndoActionStep(new UndoStepMaker("menu", RenameCourseActionKey), workingFolder, newCode,
+                                      section: null, holds: "course", undo: undo, door: door);
+
+        // The folder's move, judged by its listing read now. A folder whose
+        // listing cannot be read refuses the rename before anything changes.
         try
         {
-            course.Configuration.Write(course.ConfigFilePath);
+            step.MoveFolder(course.DirectoryPath, destinationDir);
         }
-        catch (Exception ex)
+        catch (UndoStepRefusedException refused)
         {
-            course.Configuration.SetCourseCode(previousCode);
+            throw new InvalidOperationException($"The course's folder could not be renamed: {refused.Message}", refused);
+        }
+
+        // `course_code` from the bytes read now, named at its NEW place (the
+        // move carries it there), every other member and the spacing kept.
+        Func<JObject, JObject> changeTheCode = values =>
+        {
+            var changed = (JObject)values.DeepClone();
+            changed["course_code"] = newCode;
+            return changed;
+        };
+        string newConfigPath = Path.Combine(destinationDir, Path.GetFileName(course.ConfigFilePath));
+        CourseConfiguration.PlannedRecord plannedCode;
+        try
+        {
+            HeldFiles.FileBytes settings = CourseConfiguration.ReadBytes(course.ConfigFilePath);
+            if (settings.Outcome == HeldFiles.ReadOutcome.NotThere) throw new FileNotFoundException(null, course.ConfigFilePath);
+            if (settings.Outcome != HeldFiles.ReadOutcome.Read) throw HeldFiles.Refusal(course.ConfigFilePath, settings);
+            byte[] read = settings.Data!;
+            plannedCode = course.Configuration.PlanRecordOnDisk(changeTheCode, newConfigPath, read, step);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException)
+        {
             throw new InvalidOperationException($"The course's settings could not be saved: {ex.Message}", ex);
         }
 
-        try
+        // Each scheduled publish one external op from its value now to
+        // nothing. One whose value cannot be read is not planned, and is
+        // named as not turned off, which is true.
+        var places = new UndoScheduledDeployPlaces();
+        var planned = new List<(string Target, TaskScheduling.ScheduledTask Task)>();
+        var unstopped = new List<int>();
+        foreach (var task in scheduled)
         {
-            Directory.Move(course.DirectoryPath, destinationDir);
+            // By the name it REALLY has: one set before #309 has the
+            // folder-less one, and a rebuilt name would miss it.
+            string target = UndoScheduledDeployPlaces.Family + task.Name;
+            UndoExternalReading reading = places.Read(target);
+            if (reading.NotSet) continue;
+            if (reading.CannotTell || reading.Value is null)
+            {
+                if (!unstopped.Contains(task.Section)) unstopped.Add(task.Section);
+                continue;
+            }
+            step.SetExternal(target, reading.Value, null);
+            planned.Add((target, task));
         }
-        catch (Exception ex)
+
+        // Made: a schedule the scheduler will not let go is dropped from the
+        // step and the rest made without it, at most once per schedule
+        // planned (the mac's make(lettingGoOfUpTo:)).
+        var notTurnedOff = new List<string>();
+        int tries = 0;
+        while (true)
         {
-            course.Configuration.SetCourseCode(previousCode);
-            try { course.Configuration.Write(course.ConfigFilePath); } catch { }
-            throw new InvalidOperationException($"The course's folder could not be renamed: {ex.Message}", ex);
+            tries++;
+            try
+            {
+                step.Make();
+                break;
+            }
+            catch (UndoStepRefusedException refused)
+                when (refused.Refusal.Kind == UndoRefusalKind.CouldNotWrite && refused.Refusal.Path is { } target
+                      && step.PlansExternal(target) && tries <= planned.Count)
+            {
+                step.ForgetExternal(target);
+                notTurnedOff.Add(target);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                throw new InvalidOperationException($"The course's folder could not be renamed: {ex.Message}", ex);
+            }
         }
+        course.Configuration.FinishRecord(plannedCode, changeTheCode, newConfigPath);
 
         // The builds folder follows the course (#805, the mac's moveBuild):
         // its built sites and its kept copies of geogebra.org sketches, which
         // were otherwise orphaned under the old code while the new code began
         // with none, so the first build offline made every sketch a folder
-        // problem. Best-effort and silent, after the rename has succeeded, as
-        // the mac's is (its moves are `try?` and nothing is said).
+        // problem. Best-effort and silent, ONLY after the step has landed, as
+        // the mac's is; it is not a step.
         if (CourseArchiver.BuildsRootOf(coursesDirectory) is { } buildsRoot)
             BuildOutputLocation.MoveBuild(buildsRoot, previousCode, newCode);
 
         var stopped = new List<int>();
-        var unstopped = new List<int>();
-        foreach (var task in scheduled)
+        foreach ((string target, var task) in planned)
         {
-            // Cancelled by the name it REALLY has — one set before #309 has
-            // the folder-less one, and a rebuilt name would miss it.
-            string? cancelError = TaskScheduling.Cancel(task);
-            if (cancelError is null)
+            if (notTurnedOff.Contains(target))
             {
-                if (!stopped.Contains(task.Section)) stopped.Add(task.Section);
-                Plantoir.Core.Scripting.ActivityTrail.Note(Plantoir.Core.Scripting.ActivityTrail.Event.ScheduledDeployTurnedOff,
-                    $"turned off: the course was renamed to {newCode}", previousCode, task.Section);
+                if (!unstopped.Contains(task.Section)) unstopped.Add(task.Section);
+                continue;
             }
-            else if (!unstopped.Contains(task.Section))
-                unstopped.Add(task.Section);
+            if (!stopped.Contains(task.Section)) stopped.Add(task.Section);
+            Plantoir.Core.Scripting.ActivityTrail.Note(Plantoir.Core.Scripting.ActivityTrail.Event.ScheduledDeployTurnedOff,
+                $"turned off: the course was renamed to {newCode}", previousCode, task.Section);
         }
         stopped.Sort();
         unstopped.Sort();

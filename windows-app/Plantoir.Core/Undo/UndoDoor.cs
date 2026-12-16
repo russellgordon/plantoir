@@ -108,6 +108,14 @@ internal sealed record UndoOutcome(UndoOutcomeKind Kind, long? Seq = null, UndoR
     /// </summary>
     internal bool LeftPartWay { get; init; }
 
+    /// <summary>
+    /// An Undo's or a Redo's places left as they are (#899 Win-28; the mac's
+    /// <c>undone(seq:leftApart:)</c>): each <c>scheduledDeploy:</c> op found
+    /// changed since, whose moment has gone by, or that Task Scheduler refused,
+    /// by its target, in the order judged. Empty otherwise.
+    /// </summary>
+    internal IReadOnlyList<string> LeftApart { get; init; } = [];
+
     /// <summary>The word the contract spells it with: a refusal's own word, otherwise the outcome's.</summary>
     internal string Word => Kind == UndoOutcomeKind.Refused
         ? Refusal!.Word
@@ -195,12 +203,12 @@ internal sealed partial class UndoDoor
     /// <param name="finishWait">How long a closing waits for the lock live (<see cref="FinishWait"/>; a test's seam).</param>
     /// <param name="trail">Where recovery's trail lines go (<c>undo rolled back</c>): the app's start-up (W4) passes
     /// <see cref="UndoTrail.ToTheActivityTrail"/>; none by default, so a test never writes the real trail.</param>
-    /// <param name="places">Where an external op's target is read and set (W6): the app's own settings by default, a test's own in a test.</param>
+    /// <param name="places">Where an external op's target is read and set (W6): the app's own settings and Task Scheduler by default (Win-25), a test's own in a test.</param>
     internal UndoDoor(UndoJournal journal, UndoMode mode, IUndoMaintainers? maintainers = null, UndoSeams? seams = null,
                       JsonObject? process = null, TimeSpan? finishWait = null, Action<UndoTrailLine>? trail = null,
                       IUndoExternalPlaces? places = null)
     {
-        _places = places ?? new UndoAppSettingsPlaces();
+        _places = places ?? new UndoAppExternalPlaces();
         _finishWait = finishWait ?? FinishWait;
         _trail = trail;
         _journal = journal;
@@ -558,7 +566,7 @@ internal sealed partial class UndoDoor
             plan = UndoCheck.Plan(record.Step.Ops, backward, relative => UndoCurrent.Read(FullPath(root, relative)),
                                   _journal.Blob, () => _journal.CanReach(record.Step), new UndoWholeReads(root, _places),
                                   keptOriginal: UndoRecovery.KeptOriginal(record.Step, root, path => keptOriginalNotRead ??= path),
-                                  keptOriginalUsed: uses.Add, ownSeq: record.Step.Seq);
+                                  keptOriginalUsed: uses.Add, ownSeq: record.Step.Seq, leavesApart: true);
         }
         catch (UndoListUnreadableException) { return new UndoOutcome(UndoOutcomeKind.ListUnavailable); }
         _seams?.AfterTheCheck?.Invoke();
@@ -619,7 +627,10 @@ internal sealed partial class UndoDoor
 
         // 4. Swap.
         string label = $"{seq}-" + (backward ? "undo" : "redo");
-        switch (UndoSwap.Swap(TargetsOf(ready, root), label, RootOrNull(root), _seams, _places, notTaken.OutgoingOf))
+        // Each place left apart, the plan's then the swap's (#899 Win-28).
+        var everyPlaceLeftApart = new List<string>(ready.LeftApart);
+        switch (UndoSwap.Swap(TargetsOf(ready, root), label, RootOrNull(root), _seams, _places, notTaken.OutgoingOf,
+                              leaveApart: everyPlaceLeftApart.Add))
         {
             case UndoSwapResult.StoppedByATest:
                 return new UndoOutcome(UndoOutcomeKind.StoppedByATest);
@@ -656,7 +667,7 @@ internal sealed partial class UndoDoor
             UndoRecovery.RemoveSupersededKeptCopies(record.Step, root, notTaken.OutgoingOf, label);
         if (!notTaken.IsEmpty && root.Length > 0) SayWhatItKept(record.Step, root, label, notTaken, backward, uses);
         Rederive(record.Step.Ops, root);
-        return new UndoOutcome(backward ? UndoOutcomeKind.Undone : UndoOutcomeKind.Redone, seq);
+        return new UndoOutcome(backward ? UndoOutcomeKind.Undone : UndoOutcomeKind.Redone, seq) { LeftApart = everyPlaceLeftApart };
     }
 
     /// <summary>

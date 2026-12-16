@@ -31,7 +31,22 @@ internal sealed class FakeScheduler : IDisposable
     /// <summary>What the task's job file said at the moment each /Create was called.</summary>
     public List<string?> JobAtCreate { get; } = new();
 
+    /// <summary>
+    /// The definition each registered task holds, as <c>/Query /XML</c> gives
+    /// it back (#899 Win-25): the text of the last <c>/Create /XML</c> file.
+    /// </summary>
+    public Dictionary<string, string> Definitions { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The exact bytes of each <c>/Create /XML</c> file, read at the moment of the call.</summary>
+    public List<byte[]> CreatedXmlBytes { get; } = new();
+
+    /// <summary>Every call, in order, as its first argument and the task it names (<c>/Query</c> of the whole list names none).</summary>
+    public List<string> Calls { get; } = new();
+
     public bool DeletingFails { get; set; }
+
+    /// <summary>Tasks whose removal is refused, by name (#899 Win-26: one schedule of several the scheduler will not let go).</summary>
+    public HashSet<string> RefusesToDelete { get; } = new(StringComparer.OrdinalIgnoreCase);
     public bool CreatingFails { get; set; }
 
     public string Directory { get; }
@@ -77,22 +92,36 @@ internal sealed class FakeScheduler : IDisposable
     private (int ExitCode, string Output) Answer(IReadOnlyList<string> arguments)
     {
         string name = Named(arguments);
+        Calls.Add(arguments.Count > 0 ? $"{arguments[0]} {name}".TrimEnd() : "");
         if (arguments.Contains("/Create"))
         {
             Created.Add(arguments);
             int xml = arguments.ToList().IndexOf("/XML");
-            if (xml >= 0) CreatedXml.Add(File.ReadAllText(arguments[xml + 1]));
+            string? definition = null;
+            if (xml >= 0)
+            {
+                definition = File.ReadAllText(arguments[xml + 1]);
+                CreatedXml.Add(definition);
+                CreatedXmlBytes.Add(File.ReadAllBytes(arguments[xml + 1]));
+            }
             string job = TaskScheduling.JobPath(name);
             JobAtCreate.Add(File.Exists(job) ? File.ReadAllText(job) : null);
             if (CreatingFails) return (1, "ERROR: Access is denied.");
             Tasks[name] = "10/1/2026 6:30:00 AM";
+            if (definition is not null) Definitions[name] = definition;
             return (0, "SUCCESS");
         }
         if (arguments.Contains("/Delete"))
         {
-            if (DeletingFails) return (1, "ERROR: Access is denied.");
+            if (DeletingFails || RefusesToDelete.Contains(name)) return (1, "ERROR: Access is denied.");
             Deleted.Add(name);
+            Definitions.Remove(name);
             return Tasks.Remove(name) ? (0, "SUCCESS") : (1, "ERROR: The system cannot find the file specified.");
+        }
+        if (arguments.Contains("/Query") && arguments.Contains("/XML"))
+        {
+            if (!Tasks.ContainsKey(name)) return (1, "ERROR: The system cannot find the file specified.");
+            return Definitions.TryGetValue(name, out string? held) ? (0, held) : (0, "<Task/>");
         }
         if (arguments.Contains("/Query") && arguments.Contains("CSV"))
         {

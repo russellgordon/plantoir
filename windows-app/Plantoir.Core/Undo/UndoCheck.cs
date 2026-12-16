@@ -350,6 +350,9 @@ internal static class UndoCheck
             /// <summary>The whole ops' changes (a move, a tree made or taken out, an external target set), in the order the check met them, after every file's (<c>opKinds.external</c>: "after every file's content has been swapped in").</summary>
             internal IReadOnlyList<UndoSwapTarget> Whole { get; init; } = [];
 
+            /// <summary>The places of ops that stand apart and are left where they are (<c>leavesApart</c>), in the order judged (#899 Win-28).</summary>
+            internal IReadOnlyList<string> LeftApart { get; init; } = [];
+
             /// <summary>
             /// The same changes in the order the check MET their files (an undo
             /// meets its ops in reverse), each with what the file held when it
@@ -418,7 +421,7 @@ internal static class UndoCheck
                                     Func<bool>? folderIsReachable = null, UndoWholeReads? whole = null,
                                     Func<string, string, byte[]?>? keptOriginal = null, Action<UndoKeptOriginalUse>? keptOriginalUsed = null,
                                     long? ownSeq = null, IReadOnlyDictionary<string, string>? takingIn = null,
-                                    Func<string, bool>? blobIsHeld = null)
+                                    Func<string, bool>? blobIsHeld = null, bool leavesApart = false)
     {
         foreach (UndoOp op in ops)
         {
@@ -435,6 +438,7 @@ internal static class UndoCheck
         string? cannotTell = null;
 
         var wholeChanges = new List<UndoSwapTarget>();
+        var leftApart = new List<string>();
         // U4b (opKinds.wholeOps' order; #899 W8-2): each edit named inside a
         // move's new place, after the move in the step, is carried by it.
         // Going forward it is judged where its file is before the move and
@@ -507,6 +511,17 @@ internal static class UndoCheck
                 // A moved item is named where a teacher finds it now: its to
                 // before an Undo, its from before a Redo (placeAsFound).
                 if (verdict == UndoVerdict.CannotTell) { cannotTell ??= op.PlaceAsFound(backward); continue; }
+                // An op that stands apart, found changed since or set to a job
+                // whose moment has gone by (never registered again), is left
+                // where it is and named, the rest going ahead: an Undo or a
+                // Redo only (the mac's plan, leavesApart; #899 Win-28).
+                if (leavesApart && op.StandsApart
+                    && (verdict == UndoVerdict.ChangedSince
+                        || (backward ? op.ValueBefore : op.ValueAfter) is { } wanted && UndoScheduledDeployPlaces.MomentHasGoneBy(wanted, DateTimeOffset.Now)))
+                {
+                    leftApart.Add(op.PlaceName);
+                    continue;
+                }
                 if (verdict == UndoVerdict.ChangedSince)
                 {
                     string found = op.PlaceAsFound(backward);
@@ -635,7 +650,7 @@ internal static class UndoCheck
             changes[path] = replacement;
             inOrder.Add((path, was is UndoCurrent.Bytes before ? before.Content : null, replacement));
         }
-        return new PlanResult.Ready(changes) { InOrder = inOrder, Whole = wholeChanges, Leading = leading, StagedAtItsTurn = stagedAtItsTurn };
+        return new PlanResult.Ready(changes) { InOrder = inOrder, Whole = wholeChanges, Leading = leading, StagedAtItsTurn = stagedAtItsTurn, LeftApart = leftApart };
     }
 
     /// <summary>Each edit's path a move of the step carries (<see cref="UndoOp.MoveCarries"/>, the edit after the move), with that move (the mac's <c>UndoCheck.carriers</c>).</summary>

@@ -210,6 +210,9 @@ public partial class App : Application
         // #899 W8b-19a4a: every Rename folder holds after its claim, before its plan, until this file exists.
         string renameRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--rename-folder-holds-its-plan-for-tests");
         if (renameRelease.Length > 0) Plantoir.Core.Models.SpecialFolderRenamer.HoldsItsPlanForTestsUntil = renameRelease;
+        // #899 Win-27: every Rename Course holds on its worker after its claim, before its plan, until this file exists.
+        string courseRenameRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--rename-course-holds-its-plan-for-tests");
+        if (courseRenameRelease.Length > 0) Plantoir.Core.Models.CourseRenamer.HoldsItsPlanForTestsUntil = courseRenameRelease;
         // #899 W8b-20b2: every Rename folder holds once its swap has begun, before the door's swap, until this file exists.
         string swapRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--rename-folder-holds-its-swap-for-tests");
         if (swapRelease.Length > 0) Plantoir.Core.Models.SpecialFolderRenamer.HoldsItsSwapForTestsUntil = swapRelease;
