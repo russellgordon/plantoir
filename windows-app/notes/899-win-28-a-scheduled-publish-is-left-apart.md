@@ -18,6 +18,11 @@ Undo or Redo of a step holding a `scheduledDeploy:` op, in order: (1) unreadable
 - Kept: the u7-9 step cases under `Reason899U7`; `undoScheduleStartsAtTheNextLogin` under `Reason899W7U3b`.
 - Win-26 review LOW 1: at this base the `renameCourseWithASchedule` comment already names only the `{plist, script}` value; unchanged.
 
+## Runs (VM B)
+- Tests first 34d929a7e: `UndoLeftApartTests` 7 of 7 red. (Five of the seven were red for a reason at the base, not this piece's: see the next point; fixed by 7ef63a641.)
+- Found at the base: `UndoRenameCourseStepTests` 4 of 7 failed at b2ba544a9's stack, since Win-25's fix round 2 makes a definition whose program is not there cannot tell, and the fake scheduler's bare `<Task/>` is such a one: no schedule was ever removed. Test-only fix, 226d20fa3: each test's task carries a definition naming a program that is there.
+- Head 01a0c056a, every class of the brief plus all 90 source-scan classes: 2223 of 2236; besides the above, `CourseSettingsHeldFileTests.EveryReaderOfTheSettingsGoesThroughTheOneReader` (a product file reads course_config.json directly; this piece adds no file read) and `LauncherRulesContractTests` (this piece touches no launcher) failed, both outside this diff.
+
 ## Must-fail
 `vm-tools/guest/899-win-28-mustfail.json`, 5 rows, each find once at the head (checked by script).
 
