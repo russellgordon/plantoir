@@ -140,6 +140,19 @@ enum CourseActivity {
         var renamingCourseTo: String? = nil
     }
 
+    /// A Rename Unit Word under way on one course (#899 u7-19b), from any
+    /// window: the one signal every window, the assistant and another
+    /// program read while the word is renamed, live or shadow, as
+    /// `FolderRenameRecord` is for a Rename folder. Taken before the
+    /// rename's plan and let go on every way out of it. It writes a
+    /// course-wide `build` lease (`WorkLeaseRegistry.reconcile`), so another
+    /// program's build of the course declines meanwhile.
+    struct UnitWordRenameClaim: Equatable {
+        let folderPath: String
+        let courseCode: String
+        let owner: UUID
+    }
+
     /// The backing store is observable for the same reason as
     /// `PreviewLeases.Store`: views reading `courseIsBusy` must
     /// re-render the moment a publish begins or ends.
@@ -153,6 +166,8 @@ enum CourseActivity {
         var activePlanWork: [PlanWorkRecord] = []
         var activeRestores: [RestoreRecord] = []
         var activeFolderRenames: [FolderRenameRecord] = []
+        /// Every Rename Unit Word under way (#899 u7-19b).
+        var activeUnitWordRenames: [UnitWordRenameClaim] = []
         /// The lease each Undo or Redo running now holds (#899 u7-12).
         var activeUndoMoves: [UndoStepLease] = []
         /// Whoever waits for an Undo or Redo of their section to end (#899 u7-12b).
@@ -229,6 +244,30 @@ enum CourseActivity {
                 return true
             }
         }
+        return false
+    }
+
+    /// The Rename Unit Words under way now, in any window (#899 u7-19b).
+    static var activeUnitWordRenames: [UnitWordRenameClaim] {
+        return store.activeUnitWordRenames
+    }
+
+    /// Records that a Rename Unit Word of the course has begun, and returns
+    /// its claim, or nil when one is already under way for the course, in
+    /// any window: one rename of the word at a time per course.
+    static func beginUnitWordRename(folderPath: String, courseCode: String) -> UnitWordRenameClaim? {
+        let claim: UnitWordRenameClaim = UnitWordRenameClaim(folderPath: folderPath, courseCode: courseCode, owner: UUID())
+        return claim
+    }
+
+    /// Records that a Rename Unit Word has ended, however it ended. Safe to
+    /// call twice.
+    static func endUnitWordRename(_ claim: UnitWordRenameClaim) {
+    }
+
+    /// Whether a Rename Unit Word of this course is under way, in any window
+    /// (#899 u7-19b).
+    static func courseIsRenamingItsUnitWord(folderPath: String, courseCode: String) -> Bool {
         return false
     }
 

@@ -82,6 +82,13 @@ nonisolated struct RefusedForAnotherChange: Error, LocalizedError, Equatable {
         return "Section \(section) could not be added " + ending(course: course, listIsBusy: listIsBusy)
     }
 
+    /// Add Class…, in a new unit or as a copy, while the course's unit word
+    /// is being renamed (#899 u7-19b; Round 15's pattern for an action not
+    /// named in the ruling).
+    static func addClass(noun: ClassNoun, course: String, listIsBusy: Bool) -> String {
+        return "The \(noun.singular) could not be added " + ending(course: course, listIsBusy: listIsBusy)
+    }
+
     static func unitWord(course: String, listIsBusy: Bool) -> String {
         return "The unit word could not be changed " + ending(course: course, listIsBusy: listIsBusy)
     }

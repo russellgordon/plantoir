@@ -511,6 +511,16 @@ final class UndoRenameFolderStepTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(index, 4, "two moves, two pages and the settings: at least four swaps")
     }
 
+    /// Live, a rename killed just after its begin line, nothing swapped,
+    /// is whole after recovery with no record (#899 u7-19b; the u7-19
+    /// review's LOW 2), and its claim is let go.
+    func testLiveARenameKilledAfterItsBeginIsWholeAfterRecovery() async throws {
+        let reachedIt: Bool = try await killARename(at: .afterBegin)
+
+        XCTAssertTrue(reachedIt, "the kill after begin was never reached")
+        XCTAssertFalse(CourseActivity.courseIsRenamingAFolder(folderPath: root.path, courseCode: "ICS3U"), "a killed rename kept its claim")
+    }
+
     /// Returns whether the kill point was reached (and so tested).
     @discardableResult
     func killARename(at point: UndoKillPoint) async throws -> Bool {

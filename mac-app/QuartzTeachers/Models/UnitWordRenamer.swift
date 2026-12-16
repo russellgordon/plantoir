@@ -469,6 +469,18 @@ nonisolated enum UnitWordRenamer {
         return try await carryOut(plan, in: course, backupURL: backupURL)
     }
 
+    /// Why Add Class…, in a new unit or as a copy, waits now, or nil
+    /// (#897, #899 u7-19b): a Rename Unit Word under way in any window (its
+    /// `CourseActivity` claim), or one that stopped part way (its record, as
+    /// the rename judges it, without clearing). Asked by the menu's runner.
+    @MainActor
+    static func addClassWaits(in course: Course) -> String? {
+        if interruptedRenameTarget(in: course, clearingAStaleRecord: false) != nil {
+            return AssistWording.menuUnitWordRenameUnfinished(noun: course.configuration.classNoun)
+        }
+        return nil
+    }
+
     @MainActor
     static func interruptedRenameTarget(in course: Course, clearingAStaleRecord: Bool = true) -> String? {
         return interruptedRenameTarget(facts: facts(for: course), clearingAStaleRecord: clearingAStaleRecord)

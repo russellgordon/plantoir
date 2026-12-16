@@ -505,6 +505,118 @@ final class UndoUnitWordRenameStepTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: record.path))
     }
 
+    // MARK: - 4d: every window knows (#899 u7-19b)
+
+    /// The second window's copy of the course: its own `Course`, read from
+    /// the same disk.
+    func anotherWindowsCopy() throws -> Course {
+        let loaded: CourseConfiguration = try CourseConfiguration(contentsOf: configURL)
+        return Course(code: "ICS3U", directoryURL: courseURL, configuration: loaded)
+    }
+
+    /// This process's course-wide build lease on ICS3U: what another program
+    /// (the outside assistant's server) reads.
+    var buildLeaseURL: URL {
+        let activity: URL = WorkLeaseFiles.activityDirectory(coursesDirectory: coursesURL)
+        let name: String = WorkLeaseFiles.fileName(courseCode: "ICS3U", kind: WorkLeaseFiles.buildKind, pid: getpid())
+        return activity.appendingPathComponent(name)
+    }
+
+    /// 4d. Live, with the rename held part way through its swap, another
+    /// window and the assistant know from the one claim, with no record on
+    /// disk: the second window's Rename is refused, Add Class… in a new unit
+    /// or as a copy waits, Restore Section N is withdrawn and refused, and
+    /// another program sees a course-wide build lease. Once the rename is
+    /// whole, all of it is let go. MUST FAIL with the claim dropped.
+    func testLiveWhileTheWordIsRenamedEveryWindowAndTheAssistantKnow() async throws {
+        let course: Course = try buildCourse()
+        let other: Course = try anotherWindowsCopy()
+        let reached: XCTestExpectation = XCTestExpectation(description: "the swap reached its first page")
+        let gate: RenameHold = RenameHold(reached: reached)
+        UndoKillPoints.beforeTheRename = { @Sendable (index: Int, place: URL) in
+            gate.arrive()
+        }
+        let first: Task<Bool, Never> = Task { @MainActor in
+            do {
+                try await self.renameTheWord("Unit", to: "Module", in: course)
+                return true
+            } catch {
+                return false
+            }
+        }
+        await fulfillment(of: [reached])
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: recordURL.path), "a live rename wrote a record")
+        XCTAssertTrue(
+            CourseActivity.courseIsRenamingItsUnitWord(folderPath: root.path, courseCode: "ICS3U"),
+            "no claim while the word is renamed"
+        )
+        let refusal: String = RefusedForAnotherChange.said(RefusedForAnotherChange.unitWord(course: "ICS3U", listIsBusy: false))
+        XCTAssertEqual(
+            UnitWordRenameSheet.busyProblem(courseCode: "ICS3U", displayCode: "ICS3U", workingFolderPath: root.path),
+            refusal, "the other window's Rename does not know"
+        )
+        XCTAssertEqual(
+            UnitWordRenamer.addClassWaits(in: other),
+            RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(noun: .class, course: "ICS3U", listIsBusy: false)),
+            "the other window's Add Class does not wait"
+        )
+        XCTAssertTrue(OneSectionRestore.renameHoldsTheSections(of: other), "the other window's Restore Section N is offered")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: buildLeaseURL.path), "another program sees no lease")
+
+        gate.open()
+        let renamed: Bool = await first.value
+
+        XCTAssertTrue(renamed, "the held rename did not finish")
+        XCTAssertFalse(CourseActivity.courseIsRenamingItsUnitWord(folderPath: root.path, courseCode: "ICS3U"), "the claim outlived the rename")
+        XCTAssertNil(UnitWordRenamer.addClassWaits(in: other))
+        XCTAssertFalse(OneSectionRestore.renameHoldsTheSections(of: other))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: buildLeaseURL.path), "the lease outlived the rename")
+    }
+
+    /// 4e. A second Rename Unit Word of the course while the first's claim
+    /// is held is refused, changes nothing, and leaves the first's claim
+    /// held. MUST FAIL with a second claim allowed.
+    func testASecondRenameWhileTheFirstIsHeldIsRefused() async throws {
+        let course: Course = try buildCourse()
+        guard let held = CourseActivity.beginUnitWordRename(folderPath: root.path, courseCode: "ICS3U") else {
+            XCTFail("the first claim was refused")
+            return
+        }
+        let configBefore: Data = try Data(contentsOf: configURL)
+        var sentence: String? = nil
+        do {
+            try await renameTheWord("Unit", to: "Module", in: course)
+        } catch {
+            sentence = error.localizedDescription
+        }
+        let stillHeld: Bool = CourseActivity.courseIsRenamingItsUnitWord(folderPath: root.path, courseCode: "ICS3U")
+        CourseActivity.endUnitWordRename(held)
+
+        XCTAssertEqual(sentence, RefusedForAnotherChange.said(RefusedForAnotherChange.unitWord(course: "ICS3U", listIsBusy: false)))
+        XCTAssertTrue(stillHeld, "the refused rename let go of the first's claim")
+        XCTAssertEqual(try Data(contentsOf: configURL), configBefore)
+        XCTAssertTrue(exists("section1/All Classes/Unit 1, Day 1.md"))
+    }
+
+    /// 4f. Live, a rename killed just after its begin line (nothing swapped)
+    /// is whole before after recovery, with no record, and its claim is let
+    /// go (#899 u7-19b; the u7-19 review's LOW 2).
+    func testLiveARenameKilledAfterItsBeginIsWholeBeforeAndLetsGo() async throws {
+        let reference: Course = try buildCourse()
+        try await renameTheWord("Unit", to: "Module", in: reference)
+        var whole: [String: Data] = files(at: courseURL)
+        let wholeSettings: NSDictionary? = try settingsValues(in: &whole)
+        try freshStart()
+
+        let reachedIt: Bool = try await killTheRename(at: .afterBegin, whole: whole, wholeSettings: wholeSettings)
+
+        XCTAssertTrue(reachedIt, "the kill after begin was never reached")
+        XCTAssertTrue(exists("section1/All Classes/Unit 1, Day 1.md"), "a rename killed after its begin line is not whole before")
+        XCTAssertFalse(exists("section1/All Classes/Module 1, Day 1.md"), "a rename killed after its begin line moved a page")
+        XCTAssertFalse(CourseActivity.courseIsRenamingItsUnitWord(folderPath: root.path, courseCode: "ICS3U"), "a killed rename kept its claim")
+    }
+
     // MARK: - 5: Undo and Redo
 
     /// 5. Undo leaves the course exactly as before (names, titles, links,
