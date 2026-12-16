@@ -703,6 +703,97 @@ class ACourseCodeWithASpaceReachesDeployPyWhole(unittest.TestCase):
                     self.assertNotIn("--target", words, words)
 
 
+def run_token_mode_on_a_terminal(folder: Path, arguments: list, typed: bytes = b"\n"):
+    """Runs the copied launcher's `--token` mode with a pseudo-terminal as
+    its stdin, the one place token mode asks a question (#1034).
+
+    `typed` is written to the terminal once the question is on the screen,
+    not before: `read -s` turns the terminal's echo off as it starts, and a
+    line typed earlier was lost there (measured: the run waited 60 s). Returns
+    the exit code and everything the run wrote to stdout and stderr together.
+    Never a real token: the tests here type a line break alone, which the
+    paste rule refuses before any check is made.
+    """
+    import pty
+    environment = the_network_refused(folder, dict(os.environ, USER=NOBODY))
+    controller, terminal = pty.openpty()
+    written = bytearray()
+    asked = threading.Event()
+
+    def keep_what_is_written(stream):
+        for chunk in iter(lambda: stream.read1(4096), b""):
+            written.extend(chunk)
+            if b"Paste the token: " in written:
+                asked.set()
+
+    try:
+        process = subprocess.Popen(
+            ["bash", str(folder / "deploy.sh"), "--token"] + arguments,
+            stdin=terminal, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            cwd=str(folder), env=environment,
+        )
+        reader = threading.Thread(target=keep_what_is_written, args=(process.stdout,), daemon=True)
+        reader.start()
+        waited = 0.0
+        while not asked.is_set() and process.poll() is None and waited < 60:
+            asked.wait(0.1)
+            waited += 0.1
+        if asked.is_set():
+            os.write(controller, typed)
+        process.wait(timeout=60)
+        reader.join(timeout=10)
+    finally:
+        os.close(terminal)
+        os.close(controller)
+    no_request_was_made(folder)
+    return process.returncode, bytes(written).decode("utf-8", "replace")
+
+
+@unittest.skipUnless(HAS_BASH, "no bash here that can reach a scratch folder")
+@unittest.skipUnless(ON_A_MAC, "deploy.sh's --token mode stops at 'This script targets macOS' first")
+class TheTokenModesQuestionRefusesUnderTheFlag(unittest.TestCase):
+    """#1034: `deploy.sh --token save` asks "Paste the token: " on a
+    terminal, and the rule for every question this launcher asks holds for it
+    too: under `--non-interactive` it refuses, exits 3 and names the question,
+    rather than waiting for a paste nobody will make. MUST-FAIL before #1034,
+    when token mode called `--non-interactive` an unknown option (exit 1).
+
+    A piped token is not a question and is still read under the flag; the
+    terminal question without the flag is still asked. `--token status` and
+    `--token remove` ask nothing, and test_deploy_tokens.py runs them.
+    """
+
+    def test_the_terminal_question_refuses_under_the_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = a_working_folder(tmp)
+            code, said = run_token_mode_on_a_terminal(
+                folder, ["save", "--target", "netlify", "--non-interactive"])
+            self.assertEqual(NEEDS_AN_ANSWER, code, said)
+            self.assertIn(REFUSAL_HEADLINE, said)
+            self.assertIn("Paste the token", said, "The refusal names the question it could not ask")
+            self.assertNotIn("Paste the token: ", said, "The question itself was put to nobody")
+            self.assertNotIn('"answer"', said, "A refused run gives no answer for Settings to read")
+
+    def test_the_terminal_question_is_still_asked_without_the_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = a_working_folder(tmp)
+            code, said = run_token_mode_on_a_terminal(folder, ["save", "--target", "netlify"])
+            self.assertEqual(0, code, said)
+            self.assertIn("Paste the token: ", said)
+            self.assertNotIn(REFUSAL_HEADLINE, said)
+            # A line break alone is nothing pasted: the paste rule's answer.
+            self.assertIn('"problem":"tokenEmpty"', said)
+
+    def test_a_piped_token_is_still_read_under_the_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = a_working_folder(tmp)
+            result = run_launcher(folder, ["--token", "save", "--target", "netlify",
+                                           "--non-interactive"], answer="")
+            self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+            self.assertNotIn(REFUSAL_HEADLINE, result.stdout + result.stderr)
+            self.assertIn('"problem":"tokenEmpty"', result.stdout)
+
+
 # Deliberately NOT gated on bash: this one reads JSON and deploy.sh as text.
 # A live check on whether the contract and this file have come apart should not
 # quietly disappear on a machine that merely lacks a usable shell.

@@ -1399,10 +1399,26 @@ token_mode_answer() {
     "$1" "$2" "$ends" "$problem" "${5:-}"
 }
 
+# The one question token mode asks, on a terminal only (a piped token is
+# read whole, below). Guarded at its own top and called directly, never in a
+# $( ), so under --non-interactive the refusal reaches the screen and its
+# exit 3 is the script's (#1034). The answer is left in
+# TOKEN_TYPED_ON_THE_TERMINAL, which the caller takes and clears.
+ask_for_the_token_on_the_terminal() {
+  assert_can_ask "Paste the token" "Save the token with Change Token… in Plantoir ▸ Settings ▸ Deploying."
+  read -rsp "Paste the token: " TOKEN_TYPED_ON_THE_TERMINAL; echo >&2
+}
+
 run_token_mode() {
   local action="" target="" account="" use_anyway="false"
+  # Token mode is dispatched before the deploy's own flags are read, so it
+  # reads --non-interactive itself: the paste question on a terminal then
+  # refuses rather than waiting (#1034). status, remove and a piped token ask
+  # nothing, and the flag changes nothing for them.
+  NON_INTERACTIVE="false"
   while [[ $# -gt 0 ]]; do
     case "$1" in
+      --non-interactive) NON_INTERACTIVE="true" ;;
       status|save|remove) [[ -z "$action" ]] || { echo "❌ --token takes one of status, save or remove."; exit 1; }; action="$1" ;;
       --target) [[ $# -ge 2 ]] || { echo "❌ Missing value for --target"; exit 1; }; target="$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')"; shift ;;
       --target=*) target="$(printf '%s' "${1#*=}" | tr '[:upper:]' '[:lower:]')" ;;
@@ -1469,7 +1485,9 @@ run_token_mode() {
     exit 0
   fi
   if [[ -t 0 ]]; then
-    read -rsp "Paste the token: " pasted; echo >&2
+    ask_for_the_token_on_the_terminal
+    pasted="$TOKEN_TYPED_ON_THE_TERMINAL"
+    TOKEN_TYPED_ON_THE_TERMINAL=""
   else
     # All of it, so a paste with a line break inside is refused by the
     # paste rule rather than cut at the break.
@@ -1584,6 +1602,24 @@ say_token_end() {
   echo "PLANTOIR_TOKEN_ENDS: cloudflare ${ends}"
 }
 
+# Called immediately before every question this script asks. Under
+# --non-interactive there is nobody to answer it — the publish was set to
+# happen on its own, at half six, with the app closed — so it REFUSES and says
+# which question it could not ask, rather than waiting for an answer that will
+# never come or quietly taking a default.
+#
+# Exit code 3 means that and nothing else, matching deploy.py's
+# NEEDS_AN_ANSWER. Every other exit in this script is 0 or 1.
+assert_can_ask() {
+  [[ "$NON_INTERACTIVE" == "true" ]] || return 0
+  echo ""
+  echo "This deploy was set to happen on its own, so nobody is here to answer:"
+  echo "   $1"
+  echo " $2"
+  echo " Nothing was deployed."
+  exit 3
+}
+
 # >>> TOKEN MODE DISPATCH >>>
 if [[ "${1:-}" == "--token" ]]; then
   shift
@@ -1637,23 +1673,8 @@ for _early_arg in "$@"; do
   if [[ "$_early_arg" == "--non-interactive" ]]; then NON_INTERACTIVE="true"; fi
 done
 
-# Called immediately before every question this script asks. Under
-# --non-interactive there is nobody to answer it — the publish was set to
-# happen on its own, at half six, with the app closed — so it REFUSES and says
-# which question it could not ask, rather than waiting for an answer that will
-# never come or quietly taking a default.
-#
-# Exit code 3 means that and nothing else, matching deploy.py's
-# NEEDS_AN_ANSWER. Every other exit in this script is 0 or 1.
-assert_can_ask() {
-  [[ "$NON_INTERACTIVE" == "true" ]] || return 0
-  echo ""
-  echo "This deploy was set to happen on its own, so nobody is here to answer:"
-  echo "   $1"
-  echo " $2"
-  echo " Nothing was deployed."
-  exit 3
-}
+# assert_can_ask is defined above the --token dispatch, which asks a
+# question of its own (#1034).
 
 # Friendly guard: 'Open' course code ended with zero
 if [[ "$COURSE_CODE" =~ ^[A-Z]{3}[0-9]0$ ]]; then
@@ -2011,8 +2032,12 @@ the_saved_destinations() {
     return 0
   fi
   # Elsewhere (a bash on Windows, Linux) a Python reads it, the same way.
+  # A name that is found but cannot run is passed over: on a Windows machine
+  # with no Python 3 installed under that name, Git Bash finds `python3` as
+  # the Microsoft Store's stand-in, which says "Python was not found" and
+  # exits 49, and every settings file read as unreadable (#1034).
   for reader in python3 python; do
-    if command -v "$reader" >/dev/null 2>&1; then
+    if command -v "$reader" >/dev/null 2>&1 && "$reader" -c "" >/dev/null 2>&1; then
       "$reader" - "$config" <<'PY' && return 0
 import json, sys
 with open(sys.argv[1], encoding="utf-8") as handle:

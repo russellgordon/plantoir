@@ -55,10 +55,10 @@ class DeployShReadsTheSavedDestination(unittest.TestCase):
         if self.shell is None:
             self.skipTest("no bash on this machine that can run a launcher from a native path")
         probe = subprocess.run(
-            self.shell + ["-c", "command -v python3 || command -v python"],
+            self.shell + ["-c", 'python3 -c "" 2>/dev/null || python -c "" 2>/dev/null'],
             capture_output=True, timeout=60, encoding="utf-8", errors="replace",
         )
-        if probe.returncode != 0 or not probe.stdout.strip():
+        if probe.returncode != 0:
             self.skipTest("the bash that runs the launcher has no python to read the settings with")
 
     def run_deploy(self, settings, *flags, every_leg_reads_stdin=False, path=None):
@@ -266,10 +266,10 @@ class TheSavedDestinationsAreTheContracts(unittest.TestCase):
             # The class above's rule: off a Mac the Python reader is the only
             # one, and a bash that has no Python cannot read the settings.
             probe = subprocess.run(
-                self.shell + ["-c", "command -v python3 || command -v python"],
+                self.shell + ["-c", 'python3 -c "" 2>/dev/null || python -c "" 2>/dev/null'],
                 capture_output=True, timeout=60, encoding="utf-8", errors="replace",
             )
-            if probe.returncode != 0 or not probe.stdout.strip():
+            if probe.returncode != 0:
                 self.skipTest("the bash that runs the launcher has no python to read the settings with")
         self.rule = contracts.section("app-rules", "savedDestinations")
 
@@ -341,6 +341,27 @@ class TheSavedDestinationsAreTheContracts(unittest.TestCase):
             self.skipTest("no python3 to read the settings with")
         with tempfile.TemporaryDirectory() as tools:
             os.symlink(python, os.path.join(tools, "python3"))
+            os.symlink(shutil.which("tr"), os.path.join(tools, "tr"))
+            self._run_every_case(path=tools)
+
+    @unittest.skipIf(os.name == "nt", "the stand-in below is a shell script, which Windows cannot run by name")
+    def test_every_case_when_python3_is_a_stand_in_that_cannot_run(self):
+        """#1034: on a Windows machine with no Python 3 installed under that
+        name, Git Bash finds `python3` as the Microsoft Store's stand-in
+        (WindowsApps), which prints "Python was not found" and exits 49. The
+        reader took the first name `command -v` found and read every settings
+        file as unreadable, though `python` was a real Python. MUST-FAIL
+        before #1034: every case answered UNREADABLE (22 failures in both
+        Windows VMs). Here the stand-in is made the same way: found, and
+        exiting 49."""
+        python = shutil.which("python3")
+        if python is None:
+            self.skipTest("no python3 to read the settings with")
+        with tempfile.TemporaryDirectory() as tools:
+            stand_in = Path(tools) / "python3"
+            stand_in.write_text("#!/bin/sh\necho 'Python was not found' >&2\nexit 49\n", encoding="utf-8")
+            stand_in.chmod(0o755)
+            os.symlink(python, os.path.join(tools, "python"))
             os.symlink(shutil.which("tr"), os.path.join(tools, "tr"))
             self._run_every_case(path=tools)
 
