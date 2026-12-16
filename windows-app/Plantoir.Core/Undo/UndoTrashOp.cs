@@ -54,6 +54,9 @@ internal interface IUndoRecycleBinSettings
     /// <summary>The <c>{GUID}</c> of the volume that holds the file at <paramref name="fullPath"/> (junctions on the way followed); null when it cannot be read.</summary>
     string? VolumeOf(string fullPath);
 
+    /// <summary>The size in bytes of the volume that holds the file at <paramref name="fullPath"/>; null when it cannot be read.</summary>
+    long? CapacityOf(string fullPath);
+
     /// <summary>The value <paramref name="name"/> under <c>HKEY_CURRENT_USER\<paramref name="key"/></c>; null when absent.</summary>
     object? UserValue(string key, string name);
 
@@ -659,6 +662,18 @@ internal sealed class UndoSystemRecycleBinSettings : IUndoRecycleBinSettings
         return GuidIn(name.ToString());
     }
 
+    public long? CapacityOf(string fullPath)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        // The folder that holds the file: the size of the volume it is on
+        // (mount points on the way followed by the call).
+        string? folder = Path.GetDirectoryName(fullPath);
+        if (folder is null) return null;
+        if (!GetDiskFreeSpaceExW(UndoLock.LongPath(folder) + @"\", out _, out ulong total, out _)) return null;
+        if (total == 0 || total > long.MaxValue) return null;
+        return (long)total;
+    }
+
     public object? UserValue(string key, string name)
     {
         if (!OperatingSystem.IsWindows()) return null;
@@ -689,6 +704,10 @@ internal sealed class UndoSystemRecycleBinSettings : IUndoRecycleBinSettings
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetDiskFreeSpaceExW(string directory, out ulong freeToCaller, out ulong total, out ulong free);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern uint GetFinalPathNameByHandleW(SafeFileHandle file, StringBuilder path, uint length, uint flags);

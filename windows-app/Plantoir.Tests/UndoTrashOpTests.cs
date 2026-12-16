@@ -358,24 +358,50 @@ public sealed class UndoTrashOpTests : IDisposable
 
     /// <summary>
     /// (16c) The Group Policy "Maximum allowed Recycle Bin size"
-    /// (<c>RecycleBinSize</c>) did not move the shell's limit at all (measured
-    /// in VM A, 2026-12-16, on a 200 MB drive and on C:, at 0, 1, 10 and 100
-    /// percent under the user and 1 under the machine, with a smaller and a
-    /// larger <c>MaxCapacity</c>, Explorer restarted: the boundary was
-    /// <c>MaxCapacity</c> each time): the drive's own limit stands.
+    /// (<c>RecycleBinSize</c>, a percentage of the drive): measured not to move
+    /// the shell's limit in one session (W9c), never after a sign-out or a
+    /// restart. A file must never be deleted for good without the question
+    /// (director's rider, 2026-12-16), so the limit is the SMALLER of
+    /// <c>MaxCapacity</c> and that share of the drive, under the user or the
+    /// machine (both present: the smallest).
     /// </summary>
     [Theory]
-    [InlineData("user", 1)]
-    [InlineData("user", 10)]
-    [InlineData("user", 100)]
-    [InlineData("user", 0)]
-    [InlineData("machine", 1)]
-    public void TheSizePolicyLeavesTheDrivesOwnLimit(string where, int percent)
+    [InlineData("user", 1, 200L, 2L * 1048576)]
+    [InlineData("machine", 1, 200L, 2L * 1048576)]
+    [InlineData("user", 10, 204800L, 15073L * 1048576)]
+    [InlineData("user", 100, 1000L, 1000L * 1048576)]
+    [InlineData("user", 0, 1000L, 0L)]
+    [InlineData("both", 10, 1000L, 10L * 1048576)]
+    public void TheSizePolicyLimitsTheBinToTheSmallerOfItsShareAndTheDrivesOwnLimit(string where, int percent, long driveMegabytes, long expected)
+    {
+        UndoStandInRecycleBinSettings settings = RoomyDrive() with { Capacity = driveMegabytes * 1048576 };
+        if (where is "user" or "both") settings.User[UndoRecycleBinLimit.Policies + "|RecycleBinSize"] = percent;
+        if (where is "machine") settings.Machine[UndoRecycleBinLimit.Policies + "|RecycleBinSize"] = percent;
+        if (where is "both") settings.Machine[UndoRecycleBinLimit.Policies + "|RecycleBinSize"] = 1;
+        Assert.Equal(expected, UndoRecycleBinLimit.For(@"C:\wf\backups\a.zip", settings));
+    }
+
+    /// <summary>(16c2) A size policy that is not a whole number from 0 to 100 counts as no Recycle Bin: the question is asked.</summary>
+    [Theory]
+    [InlineData("user", 101)]
+    [InlineData("user", -1)]
+    [InlineData("machine", 1000)]
+    [InlineData("user", "10")]
+    public void ASizePolicyOutsideZeroToAHundredMeansNoRecycleBin(string where, object value)
+    {
+        UndoStandInRecycleBinSettings settings = RoomyDrive() with { Capacity = 1000L * 1048576 };
+        Dictionary<string, object> hive = where == "user" ? settings.User : settings.Machine;
+        hive[UndoRecycleBinLimit.Policies + "|RecycleBinSize"] = value;
+        Assert.Null(UndoRecycleBinLimit.For(@"C:\wf\backups\a.zip", settings));
+    }
+
+    /// <summary>(16c3) A size policy on a drive whose size cannot be read: no limit is trusted, no Recycle Bin.</summary>
+    [Fact]
+    public void ASizePolicyOnADriveOfUnknownSizeMeansNoRecycleBin()
     {
         UndoStandInRecycleBinSettings settings = RoomyDrive();
-        Dictionary<string, object> hive = where == "user" ? settings.User : settings.Machine;
-        hive[UndoRecycleBinLimit.Policies + "|RecycleBinSize"] = percent;
-        Assert.Equal(15073L * 1048576, UndoRecycleBinLimit.For(@"C:\wf\backups\a.zip", settings));
+        settings.User[UndoRecycleBinLimit.Policies + "|RecycleBinSize"] = 10;
+        Assert.Null(UndoRecycleBinLimit.For(@"C:\wf\backups\a.zip", settings));
     }
 
     /// <summary>(16d) Through the door: the Recycle Bin turned off by policy, the file never handed to the call.</summary>
@@ -399,12 +425,28 @@ public sealed class UndoTrashOpTests : IDisposable
     {
         MakeTheBackup();
         UndoJournal journal = Journal();
-        UndoStandInRecycleBinSettings settings = RoomyDrive();
+        UndoStandInRecycleBinSettings settings = RoomyDrive() with { Capacity = 1000L * 1048576 };
         settings.Machine[UndoRecycleBinLimit.Policies + "|RecycleBinSize"] = 1;
         var bin = new UndoStandInRecycleBin(BinFolder) { Settings = settings };
         Assert.Equal(UndoOutcomeKind.Applied, TrashTheBackup(journal, bin).Kind);
         Assert.Equal(1, bin.Calls);
         Assert.Equal(BackupBytes, BytesAt(Trashed));
+    }
+
+    /// <summary>(16f) Through the door: a size policy whose share of the drive is smaller than the backup, the file never handed to the call.</summary>
+    [Fact]
+    public void ABackupOverTheSizePolicysShareIsNeverHandedToTheCall()
+    {
+        MakeTheBackup();
+        UndoJournal journal = Journal();
+        // 1 percent of a 1,000-byte drive is 10 bytes; the backup is 16.
+        UndoStandInRecycleBinSettings settings = RoomyDrive() with { Capacity = 1000 };
+        settings.User[UndoRecycleBinLimit.Policies + "|RecycleBinSize"] = 1;
+        var bin = new UndoStandInRecycleBin(BinFolder) { Settings = settings };
+        Assert.Equal(UndoOutcomeKind.NoRecycleBin, TrashTheBackup(journal, bin).Kind);
+        Assert.Equal(0, bin.Calls);
+        Assert.Equal(BackupBytes, BytesAt(Backup));
+        Assert.Empty(journal.Read().Folded.Steps);
     }
 
     /// <summary>(17) The limit is the one of the volume that holds the file, as the settings name it, never another drive's.</summary>
@@ -558,7 +600,12 @@ internal sealed record UndoStandInRecycleBinSettings(string? Volume) : IUndoRecy
 
     internal Dictionary<string, object> Machine { get; init; } = new();
 
+    /// <summary>The size of the drive, in bytes; null when it cannot be read.</summary>
+    internal long? Capacity { get; init; }
+
     public string? VolumeOf(string fullPath) => Volume;
+
+    public long? CapacityOf(string fullPath) => Capacity;
 
     public object? UserValue(string key, string name) => User.TryGetValue(key + "|" + name, out object? value) ? value : null;
 
