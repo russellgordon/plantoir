@@ -364,7 +364,7 @@ internal sealed partial class UndoDoor
         {
             ["id"] = "00000000-0000-0000-0000-000000000000", ["pathAtTheTime"] = draft.WorkingFolder,
         };
-        JsonObject trial = BeginLine(1, header, trialFolder, (JsonArray)draft.Ops.DeepClone());
+        JsonObject trial = BeginLine(1, header, trialFolder, (JsonArray)draft.Ops.DeepClone(), _journal.Now);
         UndoLine readBack = UndoFormat.Parse(UndoJournalWriter.Encode(Stamped(trial)));
         if (!readBack.Readable || readBack.Step is not { Readable: true } step)
             return new UndoOutcome(UndoOutcomeKind.Refused, Refusal: new UndoRefusal(UndoRefusalKind.NotReadable));
@@ -891,12 +891,14 @@ internal sealed partial class UndoDoor
                 foreach (UndoBlobFile blobFile in blobFiles) writer.WriteBlob(blobFile);
             }
             long seq = writer.Folded.NextSeq;
+            // One clock read: the hold's writtenAt is the step's madeAt (opKinds.storeHeld).
+            DateTimeOffset madeAt = _journal.Now;
             string? heldStepId = picturesToHold is { Count: > 0 } && workingFolder is not null
-                ? HoldThePictures(workingFolder, seq, picturesToHold, ops)
+                ? HoldThePictures(workingFolder, seq, picturesToHold, ops, madeAt)
                 : null;
             try
             {
-                writer.Append(BeginLine(seq, header, folder, ops));
+                writer.Append(BeginLine(seq, header, folder, ops, madeAt));
                 writer.Sync();
             }
             catch
@@ -920,12 +922,12 @@ internal sealed partial class UndoDoor
     /// A hold that cannot be written throws <see cref="UndoJournalException"/>
     /// (could not record the step), nothing written.
     /// </summary>
-    private string HoldThePictures(string workingFolder, long seq, IReadOnlySet<string> pictures, JsonArray ops)
+    private string HoldThePictures(string workingFolder, long seq, IReadOnlySet<string> pictures, JsonArray ops, DateTimeOffset madeAt)
     {
         string stepId = $"{_journal.ComputerId()}-{seq}";
         try
         {
-            new SharedMediaStore(Path.Combine(workingFolder, "courses")).KeepForUndo(stepId, pictures, _journal.Now);
+            new SharedMediaStore(Path.Combine(workingFolder, "courses")).KeepForUndo(stepId, pictures, madeAt);
         }
         catch (SharedMediaProblem problem)
         {
@@ -1123,11 +1125,11 @@ internal sealed partial class UndoDoor
         return header;
     }
 
-    private JsonObject BeginLine(long seq, JsonObject header, JsonObject? workingFolder, JsonArray ops)
+    private JsonObject BeginLine(long seq, JsonObject header, JsonObject? workingFolder, JsonArray ops, DateTimeOffset madeAt)
     {
         var step = (JsonObject)header.DeepClone();
         step["seq"] = seq;
-        step["madeAt"] = UndoMoment.Format(_journal.Now);
+        step["madeAt"] = UndoMoment.Format(madeAt);
         if (workingFolder is not null) step["workingFolder"] = workingFolder.DeepClone();
         step["ops"] = ops.DeepClone();
         return new JsonObject { ["seq"] = seq, ["event"] = "begin", ["step"] = step, ["process"] = _process.DeepClone() };

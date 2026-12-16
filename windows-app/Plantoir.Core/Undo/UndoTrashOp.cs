@@ -201,6 +201,8 @@ internal sealed partial class UndoDoor
                 if (Live && UndoRecovery.DeadStepThatKeepsAFileTrue(writer, _journal, draft.Course) is not null)
                     throw new AnotherChangeIsUnderWayException();
                 long next = writer.Folded.NextSeq;
+                // One clock read: the hold's writtenAt is the step's madeAt (opKinds.storeHeld).
+                DateTimeOffset madeAt = _journal.Now;
                 // The step's pictures are held ONCE, before the first call
                 // (#899 W9b; the mac's U5d): a hold that cannot be written
                 // refuses the step with nothing sent (in shadow, the files go
@@ -209,85 +211,97 @@ internal sealed partial class UndoDoor
                 var heldOps = new JsonArray();
                 if (draft.PicturesToHold.Count > 0)
                 {
-                    try { heldStepId = HoldThePictures(root, next, draft.PicturesToHold, heldOps); }
+                    try { heldStepId = HoldThePictures(root, next, draft.PicturesToHold, heldOps, madeAt); }
                     catch (UndoJournalException) when (Live) { holdFailed = true; return null; }
                 }
-                // Each file, one call each; a file left out never stops the rest.
-                var trashOps = new JsonArray();
-                var sentHere = new List<(string Path, string Place, string Resulting)>();
-                foreach (string path in candidates)
-                {
-                    string place = FullPath(root, path);
-                    // Read again inside the lock: the identity the op records
-                    // is the file's just before the call.
-                    UndoIdentityReading reading = UndoFileIdentity.ReadingAt(place);
-                    if (RefusalBeforeTheCall(reading, path) is { } changed) { notSentInside.Add(UndoNotSent.For(path, changed)); continue; }
-                    UndoTrashIdentity identity = reading.Identity!;
-                    // The size check (Round 15 ruling 1): never a delete for good.
-                    if (bin.LimitFor(place) is not { } limit || identity.Size > limit)
-                    {
-                        notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin));
-                        continue;
-                    }
-                    string resulting;
-                    try { resulting = bin.Recycle(place); }
-                    catch (UndoNoRecycleBinException) { notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin)); continue; }
-                    catch (Exception error) { notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.CallFailed, error)); continue; }
-
-                    var opJson = new JsonObject
-                    {
-                        ["kind"] = UndoOp.Trash, ["path"] = path, ["resultingPath"] = resulting,
-                        ["identity"] = new JsonObject { ["size"] = identity.Size, ["fileNumber"] = identity.FileNumber, ["modified"] = identity.Modified },
-                    };
-                    UndoOp op = UndoLineOps.Read(opJson);
-                    // A file no reader could undo is never in the step: it
-                    // goes back where it was.
-                    if (!op.Readable || !IsOutside(root, resulting) || UndoCheck.TrashPairState(place, resulting, identity) != UndoOpState.After)
-                    {
-                        if (UndoSwap.Rename(resulting, place, replace: false, _seams) == 0)
-                            notSentInside.Add(UndoNotSent.For(path, new UndoRefusal(UndoRefusalKind.NotReadable)));
-                        else leftInTheBinAt ??= resulting;
-                        continue;
-                    }
-                    trashOps.Add(opJson);
-                    sentHere.Add((path, place, resulting));
-                }
-                if (trashOps.Count == 0) { ReleaseIfHeld(); return null; }
-                // The trash ops, then the one storeHeld op (opKinds.storeHeld).
-                var stepOps = new JsonArray();
-                foreach (JsonNode? trashOp in trashOps) stepOps.Add(trashOp!.DeepClone());
-                foreach (JsonNode? heldOp in heldOps) stepOps.Add(heldOp!.DeepClone());
-                // The hold is released only when the begin line was never
-                // written: one appended but not made durable is on the list,
-                // and its step keeps its hold (the mac's late-3 review LOW).
-                bool beginWritten = false;
+                // Anything that escapes from here on releases the hold while
+                // the lock is still held: once it is given up, another window
+                // could take this number and write its own hold under it
+                // (Win-8 review LOW 1).
                 try
                 {
-                    writer.Append(BeginLine(next, header, folder, stepOps));
-                    beginWritten = true;
-                    writer.Sync();
-                }
-                catch (Exception error) when (IsAFailureOfTheList(error))
-                {
-                    if (beginWritten) heldStepId = null;
-                    else ReleaseIfHeld();
-                    bool allBack = true;
-                    foreach ((string Path, string Place, string Resulting) each in sentHere)
+                    // Each file, one call each; a file left out never stops the rest.
+                    var trashOps = new JsonArray();
+                    var sentHere = new List<(string Path, string Place, string Resulting)>();
+                    foreach (string path in candidates)
                     {
-                        if (UndoSwap.Rename(each.Resulting, each.Place, replace: false, _seams) != 0)
+                        string place = FullPath(root, path);
+                        // Read again inside the lock: the identity the op records
+                        // is the file's just before the call.
+                        UndoIdentityReading reading = UndoFileIdentity.ReadingAt(place);
+                        if (RefusalBeforeTheCall(reading, path) is { } changed) { notSentInside.Add(UndoNotSent.For(path, changed)); continue; }
+                        UndoTrashIdentity identity = reading.Identity!;
+                        // The size check (Round 15 ruling 1): never a delete for good.
+                        if (bin.LimitFor(place) is not { } limit || identity.Size > limit)
                         {
-                            allBack = false;
-                            leftInTheBinAt ??= each.Resulting;
+                            notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin));
+                            continue;
                         }
+                        string resulting;
+                        try { resulting = bin.Recycle(place); }
+                        catch (UndoNoRecycleBinException) { notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin)); continue; }
+                        catch (Exception error) { notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.CallFailed, error)); continue; }
+
+                        var opJson = new JsonObject
+                        {
+                            ["kind"] = UndoOp.Trash, ["path"] = path, ["resultingPath"] = resulting,
+                            ["identity"] = new JsonObject { ["size"] = identity.Size, ["fileNumber"] = identity.FileNumber, ["modified"] = identity.Modified },
+                        };
+                        UndoOp op = UndoLineOps.Read(opJson);
+                        // A file no reader could undo is never in the step: it
+                        // goes back where it was.
+                        if (!op.Readable || !IsOutside(root, resulting) || UndoCheck.TrashPairState(place, resulting, identity) != UndoOpState.After)
+                        {
+                            if (UndoSwap.Rename(resulting, place, replace: false, _seams) == 0)
+                                notSentInside.Add(UndoNotSent.For(path, new UndoRefusal(UndoRefusalKind.NotReadable)));
+                            else leftInTheBinAt ??= resulting;
+                            continue;
+                        }
+                        trashOps.Add(opJson);
+                        sentHere.Add((path, place, resulting));
                     }
-                    // Every file back: the step could not be recorded (in
-                    // shadow, each goes again with no record, below).
-                    if (allBack) ExceptionDispatchInfo.Capture(error).Throw();
-                    return null;
+                    if (trashOps.Count == 0) { ReleaseIfHeld(); return null; }
+                    // The trash ops, then the one storeHeld op (opKinds.storeHeld).
+                    var stepOps = new JsonArray();
+                    foreach (JsonNode? trashOp in trashOps) stepOps.Add(trashOp!.DeepClone());
+                    foreach (JsonNode? heldOp in heldOps) stepOps.Add(heldOp!.DeepClone());
+                    // The hold is released only when the begin line was never
+                    // written: one appended but not made durable is on the list,
+                    // and its step keeps its hold (the mac's late-3 review LOW).
+                    bool beginWritten = false;
+                    try
+                    {
+                        writer.Append(BeginLine(next, header, folder, stepOps, madeAt));
+                        beginWritten = true;
+                        writer.Sync();
+                    }
+                    catch (Exception error) when (IsAFailureOfTheList(error))
+                    {
+                        if (beginWritten) heldStepId = null;
+                        else ReleaseIfHeld();
+                        bool allBack = true;
+                        foreach ((string Path, string Place, string Resulting) each in sentHere)
+                        {
+                            if (UndoSwap.Rename(each.Resulting, each.Place, replace: false, _seams) != 0)
+                            {
+                                allBack = false;
+                                leftInTheBinAt ??= each.Resulting;
+                            }
+                        }
+                        // Every file back: the step could not be recorded (in
+                        // shadow, each goes again with no record, below).
+                        if (allBack) ExceptionDispatchInfo.Capture(error).Throw();
+                        return null;
+                    }
+                    heldStepId = null;   // recorded: the step keeps its hold
+                    foreach ((string Path, string Place, string Resulting) each in sentHere) sent.Add(each.Path);
+                    return next;
                 }
-                heldStepId = null;   // recorded: the step keeps its hold
-                foreach ((string Path, string Place, string Resulting) each in sentHere) sent.Add(each.Path);
-                return next;
+                catch
+                {
+                    ReleaseIfHeld();
+                    throw;
+                }
             }, inShadow: !Live);
         }
         catch (AnotherChangeIsUnderWayException)
@@ -296,7 +310,6 @@ internal sealed partial class UndoDoor
         }
         catch (Exception error) when (IsAFailureOfTheList(error))
         {
-            ReleaseIfHeld();
             if (leftInTheBinAt is { } stranded)
             {
                 result.NotSent.AddRange(notSentInside);
