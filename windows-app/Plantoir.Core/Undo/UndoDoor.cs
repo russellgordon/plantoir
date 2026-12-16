@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Scripting;
+using Plantoir.Core.SharedMedia;
 
 namespace Plantoir.Core.Undo;
 
@@ -66,6 +67,14 @@ internal sealed record UndoOpsDraft
     /// than by building it from the blobs (#899 W-U4c-1). Undo and Redo never read it.
     /// </summary>
     internal IReadOnlyDictionary<string, string> TakenIn { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The checksums of the 785 store's pictures the step holds (#899 W9b; the
+    /// mac's <c>UndoOpsDraft.picturesToHold</c>): when any, a <c>storeHeld</c>
+    /// op is recorded after the draft's own ops and its hold written inside
+    /// the begin, before anything changes. Pictures need a working folder.
+    /// </summary>
+    internal IReadOnlySet<string> PicturesToHold { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 }
 
 /// <summary>
@@ -96,6 +105,10 @@ internal enum UndoOutcomeKind
     NotMade,
     /// <summary>A one-file settings step stopped part way that could not be judged now (its file unreadable, the lock not had): left in flight, its number in <see cref="UndoOutcome.Seq"/> for Put It Back (#899 W8c-1a).</summary>
     CouldNotFinish,
+    /// <summary>A file the drive's Recycle Bin cannot take (off, no limit to read, or longer than the limit): never handed to the shell, nothing changed, nothing recorded (#899 W9a, Round 15 ruling 1).</summary>
+    NoRecycleBin,
+    /// <summary>A file sent to the Recycle Bin whose step could not be recorded and that could not be put back: it is at <see cref="UndoOutcome.ResultingPath"/> with no step for it (#899 W9a; the mac's <c>inTheTrashWithoutAStep</c>), never "nothing changed".</summary>
+    InTheRecycleBinWithoutAStep,
 }
 
 /// <summary>How the door went: a step made, an undo, a redo.</summary>
@@ -115,6 +128,9 @@ internal sealed record UndoOutcome(UndoOutcomeKind Kind, long? Seq = null, UndoR
     /// by its target, in the order judged. Empty otherwise.
     /// </summary>
     internal IReadOnlyList<string> LeftApart { get; init; } = [];
+
+    /// <summary><see cref="UndoOutcomeKind.InTheRecycleBinWithoutAStep"/>: where the file is now.</summary>
+    internal string? ResultingPath { get; init; }
 
     /// <summary>The word the contract spells it with: a refusal's own word, otherwise the outcome's.</summary>
     internal string Word => Kind == UndoOutcomeKind.Refused
@@ -323,8 +339,7 @@ internal sealed partial class UndoDoor
     /// is on the disk exactly as a Redo plans it, so a step is made by the same
     /// check and the same swap that later undoes and redoes it. Nothing changes
     /// until the step is one every reader of this version can undo: it reads
-    /// back readable (an op of a kind this version does not read yet, U5's
-    /// reserved two, is refused <c>notReadable</c> here), every path stays
+    /// back readable (an op of a kind this version does not read is refused <c>notReadable</c> here), every path stays
     /// inside the working folder through its links, and every blob it names is
     /// given or already held (the mac's <c>vet</c>, the hard review of U2b, HIGH 1).
     /// </summary>
@@ -337,6 +352,10 @@ internal sealed partial class UndoDoor
             if ((string?)op?["kind"] != UndoOp.Recompute) hasAContentOp = true;
         }
         if (!hasAContentOp) return new UndoOutcome(UndoOutcomeKind.ChangedNothing);
+        // Pictures are held in the store of a working folder: a step with
+        // none cannot hold any (#899 W9b; the mac's U5d).
+        if (draft.PicturesToHold.Count > 0 && draft.WorkingFolder is null)
+            return new UndoOutcome(UndoOutcomeKind.Refused, Refusal: new UndoRefusal(UndoRefusalKind.NotReadable));
         // 1. Read back as a reader of this version reads it. A step with no
         // working folder is readable only when none of its ops names a path
         // (an external op alone, opKinds.wholeOps); otherwise it is refused,
@@ -408,7 +427,7 @@ internal sealed partial class UndoDoor
         if (Live) Recover();
         _seams?.BeforeTheBegin?.Invoke();
         long seq;
-        try { seq = Begin(header, draft.WorkingFolder, (JsonArray)draft.Ops.DeepClone(), draft.Blobs, draft.Course, held, draft.BlobFiles); }
+        try { seq = Begin(header, draft.WorkingFolder, (JsonArray)draft.Ops.DeepClone(), draft.Blobs, draft.Course, held, draft.BlobFiles, draft.PicturesToHold); }
         catch (AnotherChangeIsUnderWayException)
         {
             return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
@@ -835,8 +854,12 @@ internal sealed partial class UndoDoor
     /// </summary>
     /// <param name="blobFiles">Blobs copied from files on the disk, one at a time (W-U4c-1): one that no longer hashes
     /// to its name, or is gone, throws <see cref="UndoBlobFileChangedException"/> before the begin is written.</param>
+    /// <param name="picturesToHold">The 785 store's pictures the step holds (#899 W9b): the hold is written whole once the
+    /// number is known and BEFORE the begin, and its <c>storeHeld</c> op recorded after the given ops; a hold that cannot be
+    /// written throws before the begin, and a begin that cannot be written removes the hold.</param>
     private long Begin(JsonObject header, string? workingFolder, JsonArray ops, IReadOnlyList<byte[]> blobs, string? course,
-                       IReadOnlyList<string>? mustBeHeld = null, IReadOnlyList<UndoBlobFile>? blobFiles = null)
+                       IReadOnlyList<string>? mustBeHeld = null, IReadOnlyList<UndoBlobFile>? blobFiles = null,
+                       IReadOnlySet<string>? picturesToHold = null)
     {
         // A step none of whose ops names a path (an external op alone) has no
         // working folder, and names none.
@@ -868,11 +891,56 @@ internal sealed partial class UndoDoor
                 foreach (UndoBlobFile blobFile in blobFiles) writer.WriteBlob(blobFile);
             }
             long seq = writer.Folded.NextSeq;
-            writer.Append(BeginLine(seq, header, folder, ops));
-            writer.Sync();
+            string? heldStepId = picturesToHold is { Count: > 0 } && workingFolder is not null
+                ? HoldThePictures(workingFolder, seq, picturesToHold, ops)
+                : null;
+            try
+            {
+                writer.Append(BeginLine(seq, header, folder, ops));
+                writer.Sync();
+            }
+            catch
+            {
+                // No step: no hold of its own left behind.
+                if (heldStepId is not null) ReleaseTheHold(workingFolder!, heldStepId);
+                throw;
+            }
             return seq;
         }, inShadow: !Live);
     }
+
+    // ---- A step's hold on the 785 store (opKinds.storeHeld, #899 W9b) ---------------
+
+    /// <summary>
+    /// Writes the hold of step <paramref name="seq"/> whole (the store's
+    /// <c>KeepForUndo</c>, written at the step's <c>madeAt</c>) and adds its
+    /// <c>storeHeld</c> op to <paramref name="ops"/>, after the ops already
+    /// there; called inside the list's lock, once the number is known and
+    /// before the begin (the mac's <c>beginOps</c>). Gives the hold's step id.
+    /// A hold that cannot be written throws <see cref="UndoJournalException"/>
+    /// (could not record the step), nothing written.
+    /// </summary>
+    private string HoldThePictures(string workingFolder, long seq, IReadOnlySet<string> pictures, JsonArray ops)
+    {
+        string stepId = $"{_journal.ComputerId()}-{seq}";
+        try
+        {
+            new SharedMediaStore(Path.Combine(workingFolder, "courses")).KeepForUndo(stepId, pictures, _journal.Now);
+        }
+        catch (SharedMediaProblem problem)
+        {
+            throw new UndoJournalException(UndoJournalFailure.CouldNotWrite, "The step's pictures could not be held: " + (problem.ProgramWords ?? problem.Message));
+        }
+        ops.Add(new JsonObject
+        {
+            ["kind"] = UndoOp.StoreHeld, ["store"] = SharedMediaNames.StoreRelativePath, ["listName"] = $"undo-{stepId}.json",
+        });
+        return stepId;
+    }
+
+    /// <summary>Removes a hold this door wrote for a step it did not record.</summary>
+    private static void ReleaseTheHold(string workingFolder, string stepId) =>
+        new SharedMediaStore(Path.Combine(workingFolder, "courses")).ReleaseForUndo(stepId);
 
     /// <summary>Phases two and three of making a step: the swap outside the lock, then <c>applied</c> or <c>failed</c>.</summary>
     private UndoOutcome MakeTheStep(long seq, IReadOnlyList<UndoSwapTarget> targets, string root, IEnumerable<JsonNode?> opsJson,

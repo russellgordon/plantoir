@@ -697,7 +697,7 @@ internal static class UndoRecovery
     {
         foreach (UndoOp op in step.Ops)
         {
-            if (op.Kind is not (UndoOp.WriteFile or UndoOp.EditLine or UndoOp.ReplaceText or UndoOp.EditJson or UndoOp.Recompute or UndoOp.Move)) return false;
+            if (op.Kind is not (UndoOp.WriteFile or UndoOp.EditLine or UndoOp.ReplaceText or UndoOp.EditJson or UndoOp.Recompute or UndoOp.StoreHeld or UndoOp.Move)) return false;
         }
         return true;
     }

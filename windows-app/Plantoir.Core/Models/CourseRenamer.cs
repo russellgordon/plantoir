@@ -120,8 +120,10 @@ public static class CourseRenamer
     /// unchanged. A failure gives the claim back before it reaches the
     /// caller; a success hands the claim to the caller inside
     /// <see cref="UnderWay"/>, which gives it back (disposes) once the course
-    /// shows under its new code. The course model is touched by the caller
-    /// only before this and after it.
+    /// shows under its new code. The caller touches the course model only
+    /// before this and after it; the worker sets only the course's settings
+    /// record (<c>course.Configuration.FinishRecord</c>), whole references
+    /// set once while the claim greys those settings, and the caller reloads.
     /// </summary>
     public static Task<UnderWay> RenameUnderWayAsync(Course course, string requestedCode, string coursesDirectory, IEnumerable<string> existingCodes) =>
         RenameUnderWayAsync(course, requestedCode, coursesDirectory, existingCodes, undo: null);

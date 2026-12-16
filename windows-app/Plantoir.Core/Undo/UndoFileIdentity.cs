@@ -39,6 +39,33 @@ internal static class UndoFileIdentity
         return Of(handle);
     }
 
+    /// <summary>
+    /// What a <c>trash</c> op finds at one of its two ends (#899 W9a; the mac's
+    /// <c>UndoFileIdentity.read</c>): nothing, a FILE with its identity (its
+    /// length, its NTFS file ID, its last-write time in 100-nanosecond ticks),
+    /// something that is not a file (a folder or a link, never the file the op
+    /// moved), or something that cannot be read now. The item itself is
+    /// opened for its attributes only, a link never followed.
+    /// </summary>
+    internal static UndoIdentityReading ReadingAt(string fullPath)
+    {
+        if (!OperatingSystem.IsWindows()) return UndoIdentityReading.Unreadable;
+        using SafeFileHandle handle = CreateFileW(UndoLock.LongPath(fullPath), 0, ShareAll, IntPtr.Zero, OpenExisting,
+                                                  BackupSemantics | OpenReparsePoint, IntPtr.Zero);
+        if (handle.IsInvalid)
+        {
+            int error = Marshal.GetLastWin32Error();
+            return error is 2 or 3 ? UndoIdentityReading.Absent : UndoIdentityReading.Unreadable;
+        }
+        if (!GetFileInformationByHandle(handle, out ByHandleFileInformation information)) return UndoIdentityReading.Unreadable;
+        if ((information.FileAttributes & (DirectoryAttribute | ReparsePointAttribute)) != 0) return UndoIdentityReading.NotAFile;
+        var identity = new UndoTrashIdentity(
+            ((long)information.FileSizeHigh << 32) | information.FileSizeLow,
+            ((ulong)information.FileIndexHigh << 32) | information.FileIndexLow,
+            ((long)information.LastWriteTimeHigh << 32) | information.LastWriteTimeLow);
+        return new UndoIdentityReading(UndoIdentityReadingKind.File, identity);
+    }
+
     /// <summary>How many names the file an open handle is has on its volume (hard links), or null where the system cannot say.</summary>
     internal static uint? LinksOf(SafeFileHandle handle)
     {
@@ -89,6 +116,8 @@ internal static class UndoFileIdentity
     }
 
     private const uint ShareAll = 0x7;
+    private const uint DirectoryAttribute = 0x10;
+    private const uint ReparsePointAttribute = 0x400;
     private const uint OpenExisting = 3;
     private const uint BackupSemantics = 0x02000000;
     private const uint OpenReparsePoint = 0x00200000;
@@ -98,4 +127,20 @@ internal static class UndoFileIdentity
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GetFileInformationByHandle(SafeFileHandle file, out ByHandleFileInformation information);
+}
+
+/// <summary>Which file a <c>trash</c> op moved (<c>opKinds.trash</c> → <c>identity</c>): read just before the call, compared only with this machine's own reading.</summary>
+internal sealed record UndoTrashIdentity(long Size, ulong FileNumber, long Modified);
+
+internal enum UndoIdentityReadingKind { Absent, File, NotAFile, Unreadable }
+
+/// <summary>What is at one end of a <c>trash</c> op (<see cref="UndoFileIdentity.ReadingAt"/>).</summary>
+internal sealed record UndoIdentityReading(UndoIdentityReadingKind Kind, UndoTrashIdentity? Identity = null)
+{
+    internal static readonly UndoIdentityReading Absent = new(UndoIdentityReadingKind.Absent);
+    internal static readonly UndoIdentityReading NotAFile = new(UndoIdentityReadingKind.NotAFile);
+    internal static readonly UndoIdentityReading Unreadable = new(UndoIdentityReadingKind.Unreadable);
+
+    /// <summary>The file with exactly this identity.</summary>
+    internal bool IsTheFile(UndoTrashIdentity identity) => Kind == UndoIdentityReadingKind.File && identity.Equals(Identity);
 }
