@@ -69,18 +69,108 @@ final class UndoReplaceReferenceStepTests: XCTestCase {
     override func tearDown() async throws {
         UndoKillPoints.hook = nil
         UndoKillPoints.fileInUseAtSwap = nil
+        UndoKillPoints.putBackFailsAt = nil
         CourseActivity.reset()
         UndoJournalLocation.folderOverride = nil
         JournaledStep.modeOverride = nil
         BuildOutputLocation.buildsRootOverride = nil
         ReferenceStaging.claimedStagingKeys = []
         ActivityTrail.store = previousTrail
+        UndoReplaceReferenceStepTests.letEverythingBeWritten(in: rootURL)
         ReferenceLock.clearLock(at: rootURL)
         try? FileManager.default.removeItem(at: listFolder)
         try? FileManager.default.removeItem(at: rootURL)
     }
 
     // MARK: - Functions: helpers
+
+    /// Every folder under `folderURL` writable again (a test that made one
+    /// read-only, so a delete inside it fails, may stop before it puts it
+    /// back).
+    static func letEverythingBeWritten(in folderURL: URL) {
+        guard let walker = FileManager.default.enumerator(at: folderURL, includingPropertiesForKeys: [.isDirectoryKey]) else {
+            return
+        }
+        while let entry = walker.nextObject() as? URL {
+            let values: URLResourceValues? = try? entry.resourceValues(forKeys: [.isDirectoryKey])
+            if values?.isDirectory == true {
+                try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: entry.path)
+            }
+        }
+    }
+
+    /// What the next opening of the working folder does once the process
+    /// that replaced is gone: recovery over the list (u7-10 runs it at
+    /// launch), then the reading's own tidies, then the reading's upkeep
+    /// that locks every reference course (`WorkspaceModel` reads the folder
+    /// in this order).
+    func openTheFolderAgain() throws {
+        let survivor: UndoJournal = UndoJournal(folderURL: listFolder, processIsAlive: { _ in false })
+        let root: URL = workingFolderURL
+        try survivor.withLock { writer in
+            _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in root })
+        }
+        ReferenceReplacer.sweepLeftovers(inCoursesDirectory: coursesDirectoryURL)
+        ReferenceStaging.sweepLeftovers(inCoursesDirectory: coursesDirectoryURL)
+        if let course = ReferenceReplacer.courseOnTheShelf(folderName: "ICS3U-2025", coursesDirectoryURL: coursesDirectoryURL) {
+            ReferenceCourseUpkeep.bringUpToDate([course], inWorkingFolder: workingFolderURL)
+        }
+    }
+
+    /// Every file under the old course's place, by relative path, with its
+    /// bytes.
+    func snapshotOfThePlace() throws -> [String: Data] {
+        var result: [String: Data] = [:]
+        let rootPath: String = oldURL.standardizedFileURL.path + "/"
+        guard let walker = FileManager.default.enumerator(at: oldURL, includingPropertiesForKeys: [.isDirectoryKey]) else {
+            return result
+        }
+        while let entry = walker.nextObject() as? URL {
+            let values: URLResourceValues = try entry.resourceValues(forKeys: [.isDirectoryKey])
+            if values.isDirectory == true {
+                continue
+            }
+            let path: String = entry.standardizedFileURL.path
+            result[String(path.dropFirst(rootPath.count))] = try Data(contentsOf: entry)
+        }
+        return result
+    }
+
+    /// Gives the old course what a backup of it leaves out and Replace's
+    /// check accepts missing: Plantoir's diagram and graph add-ons, the
+    /// first exactly as a pass leaves it (put back from the app's carried
+    /// copy) and the second with Obsidian's own settings file for it added
+    /// (held in the step's zip of what the backup leaves out), as
+    /// `UndoRemoveCourseStepTests` does; locked again after. No `.git`:
+    /// Replace's check refuses a course holding one (parked for Russell).
+    func giveTheOldCourseWhatBackupsLeaveOut() throws {
+        ReferenceLock.clearLock(at: oldURL)
+        let resources: URL = try XCTUnwrap(Bundle.main.resourceURL)
+        let carried: URL = resources.appendingPathComponent(ObsidianFigureAddOns.carriedFolderName, isDirectory: true)
+        var files: [String: Data] = [
+            ".obsidian/app.json": Data("{}\n".utf8),
+            ".obsidian/community-plugins.json": Data("[\"obsidian-tikzjax\", \"obsidian-functionplot\"]\n".utf8),
+        ]
+        var first: Bool = true
+        for addOn in ObsidianFigureAddOns.pinned {
+            let folder: ObsidianFigureAddOns.FolderInMemory = try XCTUnwrap(
+                ObsidianFigureAddOns.carriedFolder(of: addOn, in: carried), "the app carries \(addOn.id)"
+            )
+            for (path, data) in folder.files {
+                files[".obsidian/plugins/" + addOn.id + "/" + path] = data
+            }
+            if !first {
+                files[".obsidian/plugins/" + addOn.id + "/data.json"] = Data("{\"chosenByTheTeacher\": true}\n".utf8)
+            }
+            first = false
+        }
+        for (path, data) in files {
+            let fileURL: URL = oldURL.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: fileURL)
+        }
+        ReferenceLock.lock(courseDirectory: oldURL)
+    }
 
     func journal() -> UndoJournal {
         return UndoJournal(folderURL: listFolder)
@@ -280,16 +370,19 @@ final class UndoReplaceReferenceStepTests: XCTestCase {
 
     /// 6. Replace stopped at each point of its swap (before the old course
     /// is taken out, between the take-out and the take-in, after the last
-    /// rename, while the old course is deleted), then recovery: one whole
-    /// course at the place, old or new, never neither, nothing beside it.
+    /// rename, while the old course is deleted) as a process that died
+    /// there stops: nothing tidied by Replace's own catch, so a stop before
+    /// the take-in leaves the staged new course where it was (the review's
+    /// L3). Then the next opening of the folder: one whole course at the
+    /// place, old or new, never neither, locked, nothing beside it.
     /// MUST FAIL with the new course renamed in before the old one is out,
     /// or the old one deleted before the new one is in.
     func testAStopAtEachMoveThenRecoveryLeavesOneWholeCourse() async throws {
-        let points: [(name: String, point: UndoKillPoint)] = [
-            (name: "before the take-out", point: .beforeSwap(0)),
-            (name: "between the take-out and the take-in", point: .beforeSwap(1)),
-            (name: "after the last rename", point: .afterTheLastSwap),
-            (name: "while the old course is deleted", point: .whileDeletingAFolder),
+        let points: [(name: String, point: UndoKillPoint, stagingLeft: Bool)] = [
+            (name: "before the take-out", point: .beforeSwap(0), stagingLeft: true),
+            (name: "between the take-out and the take-in", point: .beforeSwap(1), stagingLeft: true),
+            (name: "after the last rename", point: .afterTheLastSwap, stagingLeft: false),
+            (name: "while the old course is deleted", point: .whileDeletingAFolder, stagingLeft: false),
         ]
         for stop in points {
             try await tearDown()
@@ -302,18 +395,107 @@ final class UndoReplaceReferenceStepTests: XCTestCase {
             } catch {
             }
             UndoKillPoints.hook = nil
+            XCTAssertEqual(
+                FileManager.default.fileExists(atPath: stagingURL.path), stop.stagingLeft,
+                "\(stop.name): the staged course is not as a process that died there leaves it"
+            )
 
-            // This process stands in for the one that stopped.
-            let survivor: UndoJournal = UndoJournal(folderURL: listFolder, processIsAlive: { _ in false })
-            let root: URL = workingFolderURL
-            try survivor.withLock { writer in
-                _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in root })
-            }
+            try openTheFolderAgain()
 
             let holds: String = whatThePlaceHolds()
             XCTAssertTrue(holds == "old" || holds == "new", "\(stop.name): the place holds \(holds)")
+            XCTAssertTrue(everyPageIsLocked(oldURL), "\(stop.name): the course at the place is not locked")
             XCTAssertEqual(coursesFolderNames(), ["ICS3U", "ICS3U-2025"], "\(stop.name): something left beside the place")
             XCTAssertEqual(backups().count, 1, "\(stop.name): the backup stays")
         }
+    }
+
+    // MARK: - Functions: 7, what the backup leaves out
+
+    /// 7. (Brief test 2; the review's L1.) The old course holds Plantoir's
+    /// add-ons, one as a pass leaves it and one with a file of the
+    /// teacher's added, which no backup holds: after Undo every byte of it
+    /// is back, both included (Round 14, "Back exactly"). MUST FAIL with
+    /// the step not holding what the backup leaves out.
+    func testUndoPutsBackTheAddOnsTheBackupLeavesOut() async throws {
+        try giveTheOldCourseWhatBackupsLeaveOut()
+        let before: [String: Data] = try snapshotOfThePlace()
+        var addOnFiles: Int = 0
+        for path in before.keys where path.hasPrefix(".obsidian/plugins/") {
+            addOnFiles += 1
+        }
+        XCTAssertGreaterThan(addOnFiles, 2)
+
+        try await replace()
+        XCTAssertNotEqual(try snapshotOfThePlace(), before, "the new course is in")
+        XCTAssertTrue(isUndone(undo()), "the Undo went ahead")
+        try lockAfterTheMove()
+
+        XCTAssertEqual(try snapshotOfThePlace(), before, "every byte is back, both add-ons included")
+        XCTAssertTrue(everyPageIsLocked(oldURL))
+        XCTAssertEqual(coursesFolderNames(), ["ICS3U", "ICS3U-2025"])
+    }
+
+    // MARK: - Functions: 8 and 9, the two sentences that rest on recovery
+
+    /// 8. (The review's L2.) The new course cannot be taken in, and the old
+    /// one cannot be put back either: the teacher reads `couldNotPutBackYet`
+    /// ("Plantoir puts it back the next time this working folder is
+    /// opened"), and the next opening does: the old course back whole,
+    /// locked, nothing beside it. MUST FAIL with that case said as an
+    /// ordinary `couldNotReplace`.
+    func testNotPutBackIsSaidAndTheNextOpeningPutsItBack() async throws {
+        UndoKillPoints.fileInUseAtSwap = { index in index == 1 }
+        UndoKillPoints.putBackFailsAt = { index in index == 0 }
+        do {
+            try await replace()
+            XCTFail("Replace went ahead with the take-in refused")
+        } catch let problem as ReferenceReplacer.Problem {
+            XCTAssertEqual(problem, .couldNotPutBackYet(course: "ICS3U"))
+        }
+        UndoKillPoints.fileInUseAtSwap = nil
+        UndoKillPoints.putBackFailsAt = nil
+        XCTAssertNotEqual(whatThePlaceHolds(), "old", "the put-back failed, so the old course is not at its place yet")
+
+        try openTheFolderAgain()
+
+        XCTAssertEqual(whatThePlaceHolds(), "old", "the next opening puts the old course back")
+        XCTAssertTrue(everyPageIsLocked(oldURL), "the old course is locked again")
+        XCTAssertEqual(coursesFolderNames(), ["ICS3U", "ICS3U-2025"], "nothing beside the place")
+        XCTAssertEqual(backups().count, 1)
+    }
+
+    /// 9. (The review's L2.) The swap is made, and the old course's folder
+    /// cannot be deleted just now (a folder inside it that will not let go
+    /// of its files): the trail says "its own folder could not be tidied
+    /// away yet, and is the next time this working folder is opened", and
+    /// the next opening does. MUST FAIL with the line not said, or the
+    /// leftover not finished.
+    func testAnOldFolderNotDeletedYetIsSaidAndTheNextOpeningFinishesIt() async throws {
+        let stubborn: URL = oldURL.appendingPathComponent("Lessons")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: stubborn.path)
+
+        try await replace()
+
+        XCTAssertEqual(whatThePlaceHolds(), "new")
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        XCTAssertTrue(
+            trail.contains("its own folder could not be tidied away yet, and is the next time this working folder is opened"),
+            trail
+        )
+        var leftBeside: Bool = false
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: coursesDirectoryURL.path)) ?? [] {
+            if name.hasPrefix(".ICS3U-2025" + UndoSwap.stagedMarker) {
+                leftBeside = true
+            }
+        }
+        XCTAssertTrue(leftBeside, "the old course's folder is still beside the place")
+        UndoReplaceReferenceStepTests.letEverythingBeWritten(in: coursesDirectoryURL)
+
+        try openTheFolderAgain()
+
+        XCTAssertEqual(coursesFolderNames(), ["ICS3U", "ICS3U-2025"], "nothing left beside the place")
+        XCTAssertEqual(whatThePlaceHolds(), "new")
+        XCTAssertTrue(everyPageIsLocked(oldURL))
     }
 }
