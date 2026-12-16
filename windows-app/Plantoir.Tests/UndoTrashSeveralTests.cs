@@ -145,7 +145,8 @@ public sealed class UndoTrashSeveralTests : IDisposable
     public void OneOfThreeTooBigLeavesTheOtherTwoInOneStep()
     {
         UndoJournal journal = Journal();
-        var bin = new UndoBinForSeveral(new UndoStandInRecycleBin(BinFolder) { Limit = SecondBytes.Length });
+        // Room for the first two together (no file of a step pushes another out, W9d), not the third.
+        var bin = new UndoBinForSeveral(new UndoStandInRecycleBin(BinFolder) { Limit = FirstBytes.Length + SecondBytes.Length });
         UndoTrashEachOutcome outcome = TrashAll(journal, bin);
         Assert.Equal(UndoOutcomeKind.Applied, outcome.Outcome.Kind);
         Assert.Equal([First, Second], outcome.Sent);

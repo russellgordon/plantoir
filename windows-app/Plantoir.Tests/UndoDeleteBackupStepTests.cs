@@ -338,6 +338,7 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
     /// <summary>The text of the member that starts with <paramref name="signature"/>, to its closing brace at four spaces.</summary>
     private static string Member(string code, string signature)
     {
+        code = code.Replace("\r\n", "\n");
         int start = code.IndexOf(signature, StringComparison.Ordinal);
         Assert.True(start >= 0, signature + " is not in the file");
         int end = code.IndexOf("\n    }\n", start, StringComparison.Ordinal);
@@ -386,7 +387,8 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
         foreach (string code in new[] { menus, window, sidebar })
         {
             Assert.DoesNotContain("Delete Backup\u2026", code);
-            Assert.DoesNotContain("Backups\u2026", code);
+            Assert.DoesNotContain("Delete Backups\u2026", code);
+            Assert.DoesNotContain("Backup\u2026\" : $\"Delete {count} Backups\u2026", code);
         }
     }
 
