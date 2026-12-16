@@ -1190,7 +1190,9 @@ public static class TaskScheduling
         if (taskName.StartsWith(NamePrefix, StringComparison.Ordinal) && DefinitionThroughCom(taskName) is { } lossless)
             return (true, lossless, true);
         var (exitCode, output, _) = RunApart(["/Query", "/TN", taskName, "/XML"], ConsoleCodePage());
-        return (exitCode == 0, output, false);
+        // The pipe ends each line CR CR LF where COM gives CR LF (step 0 item
+        // 3): folded here, so a task read by either route compares the same.
+        return (exitCode == 0, output.Replace("\r\r\n", "\r\n", StringComparison.Ordinal), false);
     }
 
     /// <summary>
