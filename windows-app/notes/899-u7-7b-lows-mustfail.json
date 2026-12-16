@@ -46,13 +46,13 @@
   {
     "row": 5,
     "file": "mac-app/QuartzTeachers/Models/ReferenceReplacer.swift",
-    "find": "        ReferenceReplacer.finishDeletingFoldersTakenOut(inCoursesDirectory: coursesDirectoryURL)\n",
+    "find": "        ReferenceReplacer.finishingFoldersTakenOut = Task.detached {\n            return ReferenceReplacer.finishDeletingFoldersTakenOut(inCoursesDirectory: coursesDirectoryURL)\n        }\n",
     "replace": "",
     "classes": [
       "UndoReplaceReferenceStepTests"
     ],
     "mustFail": "testAnOldFolderNotDeletedYetIsSaidAndTheNextOpeningFinishesIt",
-    "why": "the next opening does not finish a -gone folder, so the trail line's promise is false (review L2; the fault this rider found)"
+    "why": "the next opening does not finish a -gone folder, so the trail line's promise is false (review L2; the fault this rider found) Re-aimed by u7-11's rider (A-L1): the finish now runs detached; the test also reads that the reading started it."
   },
   {
     "row": 6,

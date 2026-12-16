@@ -329,6 +329,11 @@ enum ReferenceReplacer {
     /// entry beginning with `.`).
     nonisolated static let asidePrefix: String = ".plantoir-replacing-"
 
+    /// The finish of the folders taken out that the latest reading started
+    /// (`finishDeletingFoldersTakenOut`), off the main actor, so a caller
+    /// that must know it is done awaits its value (the review of u7-8 to
+    /// u7-10, A-L1).
+    static var finishingFoldersTakenOut: Task<Int, Never>? = nil
 
     // MARK: - Functions
 
@@ -1104,7 +1109,13 @@ enum ReferenceReplacer {
     @discardableResult
     static func sweepLeftovers(inCoursesDirectory coursesDirectoryURL: URL) -> [SweepOutcome] {
         let fileManager: FileManager = FileManager.default
-        ReferenceReplacer.finishDeletingFoldersTakenOut(inCoursesDirectory: coursesDirectoryURL)
+        // Off the main actor, as the swap's own delete runs: a folder whose
+        // files will not let go, or a large one a detached delete is part
+        // way through, never stalls the window (the review of u7-8 to
+        // u7-10, A-L1). Nothing below reads a `-gone` name.
+        ReferenceReplacer.finishingFoldersTakenOut = Task.detached {
+            return ReferenceReplacer.finishDeletingFoldersTakenOut(inCoursesDirectory: coursesDirectoryURL)
+        }
         guard let children = try? fileManager.contentsOfDirectory(
             at: coursesDirectoryURL, includingPropertiesForKeys: nil, options: []
         ) else {
