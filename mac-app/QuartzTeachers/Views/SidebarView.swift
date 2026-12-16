@@ -1585,7 +1585,7 @@ struct SidebarView: View {
                         select(row)
                         Task { await workspace.backUp(course) }
                     }
-                    .disabled(workspace.isBeingCopied(course.code))
+                    .disabled(workspace.isBeingCopied(course.code) || workspace.isBeingUndone(course.code))
                     Divider()
                     folderMenuItems(for: course.directoryURL, row: row)
                     Divider()

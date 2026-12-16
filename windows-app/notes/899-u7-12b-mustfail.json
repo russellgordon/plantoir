@@ -65,5 +65,27 @@
   ],
   "mustFail": "testTheButtonsAndMenusGreyWhileUndoing",
   "breaks": "a preview starts while its section is being undone"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistSiteWork.swift",
+  "find": "        // `course` here is already the saved copy — #322's reading at the\n",
+  "replace": "        await ToolchainReadiness.shared.waitUntilReady(workspaceURL)\n        // `course` here is already the saved copy — #322's reading at the\n",
+  "classes": [
+   "UndoNothingStartsWhileUndoingTests"
+  ],
+  "mustFail": "testTheDeployAwaitsNothingBetweenTheUndoAndItsClaim",
+  "breaks": "the deploy awaits again between the Undo and its claim"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift",
+  "find": "        if course.isBeingUndone {\n            return false\n        }\n",
+  "replace": "",
+  "classes": [
+   "UndoNothingStartsWhileUndoingTests"
+  ],
+  "mustFail": "testSaveAndAReferenceCoursesBackUpGreyWhileUndoing",
+  "breaks": "Save stays live while the course is being undone"
  }
 ]

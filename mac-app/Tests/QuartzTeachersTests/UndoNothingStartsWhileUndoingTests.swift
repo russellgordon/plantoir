@@ -181,7 +181,7 @@ final class UndoNothingStartsWhileUndoingTests: XCTestCase {
     /// folder (u7-18's LOW).
     func testLaunchRecoveryLoadsOpenRecentFirst() throws {
         let text: String = try body(of: "startAtLaunch", in: "Models/Undo/UndoLaunchRecovery.swift")
-        let loaded: Range<String.Index> = try XCTUnwrap(text.range(of: "RecentWorkingFolders.shared"))
+        let loaded: Range<String.Index> = try XCTUnwrap(text.range(of: "\n        _ = RecentWorkingFolders.shared\n"))
         let started: Range<String.Index> = try XCTUnwrap(text.range(of: "UndoLaunchRecovery.start("))
         XCTAssertLessThan(loaded.lowerBound, started.lowerBound)
     }
