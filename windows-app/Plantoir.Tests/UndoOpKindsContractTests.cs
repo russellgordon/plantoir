@@ -46,6 +46,34 @@ public sealed class UndoOpKindsContractTests : IDisposable
         Assert.False(UndoContract.Undo.TryGetProperty("editJSONCases", out _), "editJSONCases is in undo-json-cases.json, not shared-rules.json");
     }
 
+    public static IEnumerable<object[]> TrashCases() =>
+        UndoContract.Undo.GetProperty("trashCases").EnumerateArray().Select(row => new object[] { row.GetProperty("name").GetString()! });
+
+    /// <summary>Every <c>undo.trashCases</c> row held open by name is a row the contract still has (#899 W9a: none is held).</summary>
+    [Fact]
+    public void EveryHeldTrashCaseIsStillInTheContract() =>
+        NamedGapLedger.StillNamed(NamedGapLedger.UndoTrashCases, TrashCases().Select(row => (string)row[0]));
+
+    /// <summary>
+    /// Every <c>shared-rules.json</c> → <c>undo.trashCases</c> row, replayed
+    /// through the door with a stand-in Recycle Bin (#899 W9a, the mac's
+    /// <c>testEveryTrashCaseReplays</c>). A row the ledger holds open must
+    /// still stop at its gap.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(TrashCases))]
+    public void EveryTrashCase(string name)
+    {
+        JsonElement row = Named("trashCases", name);
+        OnlyKeys(row, "name", "item", "trashCall", "made", "beforeUndo", "undo", "beforeRedo", "redo", "fileEndsAt");
+        if (NamedGapLedger.Holding(NamedGapLedger.UndoTrashCases, name) is { } held)
+        {
+            NamedGapLedger.HeldCaseStillStopsAtItsGap(held, () => UndoTrashOpTests.Replay(row), "made", "undo");
+            return;
+        }
+        UndoTrashOpTests.Replay(row);
+    }
+
     /// <summary>Every case held open by name is a case the contract still has.</summary>
     [Fact]
     public void EveryHeldListingCaseIsStillInTheContract() =>

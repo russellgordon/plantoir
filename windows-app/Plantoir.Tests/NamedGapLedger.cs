@@ -442,8 +442,7 @@ internal static class NamedGapLedger
     /// <summary>
     /// <c>shared-rules.json</c> → <c>undo.trashCases</c>, by case <c>name</c>:
     /// the mac's U5a <c>trash</c> op (a file moved to the Trash, put back by
-    /// one rename). Windows' reader treats <c>trash</c> as a kind it does not
-    /// know until its copy (W9), so every row is held.
+    /// one rename). Windows reads <c>trash</c> since W9a (Win-7): no row is held.
     /// </summary>
     internal const string UndoTrashCases = "shared-rules.json → undo.trashCases";
 
@@ -906,16 +905,7 @@ internal static class NamedGapLedger
         // #899 U4d-6 (2026-12-12): Rename Course's under-way sentences are read
         // by name on Windows since Win-27 (CourseRenameUnderWayTests): none is held.
 
-        // #899 U5a (2026-12-12): a file moved to the Trash as one op; Windows reads the kind at W9.
-        Owed(UndoTrashCases, 899, V200, Reason899U5,
-             "undo puts the very file back",
-             "the Trash emptied: changed since, nothing moved",
-             "something else now at the path: changed since, both left",
-             "the same name in the Trash, another file: the identity differs, changed since",
-             "redo puts it back in the same Trash place",
-             "redo with the Trash place taken: changed since, nothing moved",
-             "a folder at the path is refused, nothing changed",
-             "a trash call that fails records nothing"),
+        // #899 U5a (2026-12-12): a file moved to the Trash as one op; every row runs on Windows since W9a (Win-7, UndoTrashOpTests).
 
         // #899 U5c (2026-12-13): Delete Archive's trail line; Windows writes it at W9.
         Owed(ActivityTrailEvents, 899, V200, Reason899U5c, "archive deleted"),

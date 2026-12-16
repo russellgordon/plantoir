@@ -96,6 +96,10 @@ internal enum UndoOutcomeKind
     NotMade,
     /// <summary>A one-file settings step stopped part way that could not be judged now (its file unreadable, the lock not had): left in flight, its number in <see cref="UndoOutcome.Seq"/> for Put It Back (#899 W8c-1a).</summary>
     CouldNotFinish,
+    /// <summary>A file the drive's Recycle Bin cannot take (off, no limit to read, or longer than the limit): never handed to the shell, nothing changed, nothing recorded (#899 W9a, Round 15 ruling 1).</summary>
+    NoRecycleBin,
+    /// <summary>A file sent to the Recycle Bin whose step could not be recorded and that could not be put back: it is at <see cref="UndoOutcome.ResultingPath"/> with no step for it (#899 W9a; the mac's <c>inTheTrashWithoutAStep</c>), never "nothing changed".</summary>
+    InTheRecycleBinWithoutAStep,
 }
 
 /// <summary>How the door went: a step made, an undo, a redo.</summary>
@@ -115,6 +119,9 @@ internal sealed record UndoOutcome(UndoOutcomeKind Kind, long? Seq = null, UndoR
     /// by its target, in the order judged. Empty otherwise.
     /// </summary>
     internal IReadOnlyList<string> LeftApart { get; init; } = [];
+
+    /// <summary><see cref="UndoOutcomeKind.InTheRecycleBinWithoutAStep"/>: where the file is now.</summary>
+    internal string? ResultingPath { get; init; }
 
     /// <summary>The word the contract spells it with: a refusal's own word, otherwise the outcome's.</summary>
     internal string Word => Kind == UndoOutcomeKind.Refused
@@ -323,8 +330,7 @@ internal sealed partial class UndoDoor
     /// is on the disk exactly as a Redo plans it, so a step is made by the same
     /// check and the same swap that later undoes and redoes it. Nothing changes
     /// until the step is one every reader of this version can undo: it reads
-    /// back readable (an op of a kind this version does not read yet, U5's
-    /// reserved two, is refused <c>notReadable</c> here), every path stays
+    /// back readable (an op of a kind this version does not read is refused <c>notReadable</c> here), every path stays
     /// inside the working folder through its links, and every blob it names is
     /// given or already held (the mac's <c>vet</c>, the hard review of U2b, HIGH 1).
     /// </summary>

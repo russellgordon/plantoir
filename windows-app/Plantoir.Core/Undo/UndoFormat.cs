@@ -95,6 +95,12 @@ internal sealed record UndoOp
     /// <summary>A folder's <c>move</c>, <c>createTree</c> and <c>removeTree</c>: the SHA-256 of the folder's listing (<see cref="UndoTreeListing"/>).</summary>
     internal string? ListingSha { get; init; }
 
+    /// <summary><c>trash</c>: where the Recycle Bin call put the file, a full path with its drive (#899 W9a).</summary>
+    internal string? ResultingPath { get; init; }
+
+    /// <summary><c>trash</c>: which file it moved (size, NTFS file ID, last-write ticks).</summary>
+    internal UndoTrashIdentity? Identity { get; init; }
+
     /// <summary><c>external</c>: what outside every working folder it changed (<c>preference:&lt;name&gt;</c>).</summary>
     internal string? Target { get; init; }
 
