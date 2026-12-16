@@ -1,5 +1,7 @@
 # #899 Win-27: Rename Course under way, off the UI thread (Windows copy of pm-5)
 
+Finished by a second Opus writer, 2026-12-15, started 22:09, hard stop 23:39.
+
 Writer: Opus, 2026-12-13, started 19:55, hard stop 21:35 (the prompt's 100 minutes); wound down early on the director's word. Base: Win-26's head 17b4e8682 (one stack). Branch `issue/899-wu4d-pm5-rename-course-under-way`.
 
 Commits: riders 33a24ba3f; tests first b657350a0 (with compile stubs); code d67fa6179.
@@ -26,7 +28,16 @@ Reused the Rename folder store: `CourseActivity.BeginCourseRename(folder, old, n
 
 ## Interface
 
-The ring is the Rename folder's existing `ProgressRing` on the course row (indeterminate, its tooltip and automation name the work's words), refreshed by `FolderRenameChanged`. HIG progress-indicators page NOT read live this run (wound down before it); nothing new was drawn, only the words of an existing ring change. Owed by the next writer: read it and quote the lines in these notes.
+The ring is the Rename folder's existing `ProgressRing` on the course row (indeterminate, its tooltip and automation name the work's words), refreshed by `FolderRenameChanged`. Nothing new was drawn, only the words of an existing ring change.
+
+HIG, Progress indicators, read LIVE on 2026-12-15 at 22:10 (developer.apple.com, the page's own data file). The lines this ring follows:
+- "Indeterminate, for unquantifiable tasks, such as loading or synchronizing complex data": a rename's length cannot be known ahead, so the ring is indeterminate.
+- "All progress indicators are transient, appearing only while an operation is ongoing and disappearing after it completes": shown from the claim to its giving back (the UI class checks it goes).
+- "Prefer an activity indicator (spinner) to communicate the status of a background operation or when space is constrained ... such as within a text field or next to a specific control": a small ring beside the course's line in the sidebar.
+- "Avoid labeling a spinning progress indicator": no visible label; the words are its spoken name and tooltip only.
+- "Display a progress indicator in a consistent location": the same place on the row as the Rename folder's ring.
+- "Keep progress indicators moving so people know something is continuing to happen": the step runs off the UI thread, so the ring keeps turning.
+- Not followed: "When it's feasible, let people halt processing": a course rename moves the folder in one step; no Cancel (as the Mac's twin).
 
 ## Runs (VM B; commit line checked after each sync)
 
@@ -34,15 +45,19 @@ The ring is the Rename folder's existing `ProgressRing` on the course row (indet
 - d67fa6179, `All` (21 classes: the brief's, every class calling `BeginFolderRename`/`CourseIsRenamingAFolder` or `CourseRenamer`, `SpecialFolderRenamerTests`, `NamedGapLedgerTests`, `UndoWordingHeldHereTests`): 424 passed, 0 failed.
 - App project build (`899-wu4d-pm5-build-app.ps1`): FAILED before compiling, on VM B's vendor runtime check (#965, no Visual C++ runtime beside node.exe), not on this code. `SidebarPane.xaml.cs` is therefore NOT compile-proven: owed (PC suite or a VM with a fetched runtime).
 
+## Finish, 2026-12-15 (VM B, renewed snapshot; commit line checked after each sync)
+
+- d8282216d: app project (`899-wu4d-pm5-build-app.ps1`): Build succeeded, 0 errors. `SidebarPane.xaml.cs` compile-proven.
+- UI class `RenameCourseUnderWayUiTests` (new; Debug-only `--rename-course-holds-its-plan-for-tests`, `CourseRenamer.HoldsItsPlanForTestsUntil`, held on the worker after the claim, released by a file's creation, never a sleep): 1 passed of 1 in VM B. It checks the row's ring is named `renameCourseUnderWaySidebarRow` (not the folder's), the row's help text says it, the row's menu opens while the step is held with Rename greyed and `renameCourseUnderWayMenuReason` beneath, another course's Rename stays enabled, and afterwards the course shows under its new code with no ring and Rename back.
+- Must-fail row 1's `old` moved with the hold (the `Task.Run` lambda now holds first); corrected, once in the file.
+
 ## Must-fail rows (written, not run)
 
 `vm-tools/guest/899-wu4d-pm5-mustfail.json`, 4 rows, each `old` once at d67fa6179 (checked by script), ASCII, each `new` read to compile: (1) the step made on the UI thread; (2) the claim under the old code only; (3) the claim not given back after a failure; (4) the row's ring with the folder's words.
 
 ## Left (for a fresh writer)
 
-- Compile-prove the app project (`SidebarPane.xaml.cs`).
-- The UI class for the row (brief: "the one UI class for the row in the VM only", under `SCREEN.lock`): not written.
-- HIG page read and quoted (above).
+- (Done 2026-12-15: app project compiled, UI class written and passed, HIG read and quoted.)
 - Proof: `vm-tools/win-proof.sh vma wu4d-pm5 d67fa6179 CourseRenameUnderWayTests,FolderRenameClaimTests,FolderRenameGreysTests,FolderRenameShownTests,AssistantRefusesDuringARenameTests,CopyAPageRenameGreysTests,UndoRenameCourseStepTests,UndoWriterScanTests,UndoOpKindsContractTests --red b657350a0 --red-classes CourseRenameUnderWayTests --mustfail vm-tools/guest/899-wu4d-pm5-mustfail.json`
 
 ## Parked (for Russell)
