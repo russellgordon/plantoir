@@ -312,18 +312,21 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
         }
         Assert.False(deleteBackup["noTrashQuestion"]!["deleteIsDestructive"]!.GetValue<bool>());
 
-        // Delete Archive's word keys: each read here, or held by name in the
-        // ledger until W9e (deleteArchive.title).
+        // Delete Archive's word keys: each read here since W9e, Windows' word
+        // the contract's after round 13 (a key held by name in the ledger
+        // fails GapsIn once it is read here).
         JsonObject deleteArchive = ContractLoader.LoadJson("course-management.json")["deleteArchive"]!.AsObject();
         var named = new List<string>();
         foreach (string key in keys) named.Add("deleteBackup." + key);
+        var here = new List<string>();
+        foreach (string key in keys) here.Add("deleteBackup." + key);
         foreach ((string key, JsonNode? value) in deleteArchive)
         {
             if (key is "rule" or "why" || key.EndsWith("Why", StringComparison.Ordinal)) continue;
             named.Add("deleteArchive." + key);
+            string expected = value!.GetValue<string>().Replace("the Finder", "File Explorer").Replace("Trash", "Recycle Bin");
+            if (BackupDeleteWording.ForArchiveKey(key) == expected) here.Add("deleteArchive." + key);
         }
-        var here = new List<string>();
-        foreach (string key in keys) here.Add("deleteBackup." + key);
         IReadOnlyCollection<string> held = NamedGapLedger.GapsIn(NamedGapLedger.DeleteWordKeys, named, here);
         foreach (string key in named)
         {

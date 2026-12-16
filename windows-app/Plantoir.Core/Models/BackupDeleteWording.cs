@@ -57,7 +57,13 @@ public static class BackupDeleteWording
     /// <summary>The question's Cancel button (Esc).</summary>
     public static string NoRecycleBinCancel => Word("noTrashQuestion.cancel");
 
+    /// <summary>Delete Archive's title (<c>deleteArchive.title</c>).</summary>
+    public static string DeleteArchiveTitle => "Delete Archive\u2026";
+
     // ---- Functions -----------------------------------------------------------------
+
+    /// <summary>Windows' words for a word key of <c>deleteArchive</c>; null for a key it does not hold.</summary>
+    internal static string? ForArchiveKey(string key) => null;
 
     /// <summary>Round 13's two substitutions, the only place they are made.</summary>
     internal static string ForWindows(string contractWords) =>
