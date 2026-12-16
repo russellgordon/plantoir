@@ -137,6 +137,10 @@ nonisolated enum UndoAvailability: Equatable, Sendable {
     /// The list holds, at or above the head, something this version cannot
     /// read: greyed, plain "Undo", and never past it (the director's ruling 1).
     case notReadable
+    /// This step, whose lease (`holds`) something else holds right now: a
+    /// preview, a deploy, the assistant, a rename or a restore, here or in
+    /// another program (#899 u7-12). Greyed, its title still naming the step.
+    case heldElsewhere(UndoStepRecord)
 }
 
 /// The list as offered at one moment: the limits applied (ruling 4).
