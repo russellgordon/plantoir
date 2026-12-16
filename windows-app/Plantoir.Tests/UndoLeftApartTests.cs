@@ -71,6 +71,19 @@ public sealed class UndoLeftApartTests : IDisposable
 
     private static string Target(string task) => UndoScheduledDeployPlaces.Family + task;
 
+    /// <summary>
+    /// A task set as the fake scheduler's, with a definition whose program is
+    /// there, so it is read (Win-25's fix round 2: a definition whose program
+    /// is not there is cannot tell). Set again on a task added back by hand.
+    /// </summary>
+    private string Scheduled(DateTimeOffset? when = null)
+    {
+        string name = _scheduler.AddNew(Folder, "ICS3U", 1, when);
+        string program = Path.Combine(Folder, "deploy.ps1");
+        _scheduler.Definitions[name] = "<Task><Actions><Exec><Command>" + program + "</Command></Exec></Actions></Task>";
+        return name;
+    }
+
     private void AssertTheCourseIsBackAsICS3U()
     {
         Assert.True(Directory.Exists(Path.Combine(Courses, "ICS3U")));
@@ -82,10 +95,10 @@ public sealed class UndoLeftApartTests : IDisposable
     [Fact]
     public void ATaskChangedByHandSinceIsLeftApartAndTheRestGoesBack()
     {
-        string one = _scheduler.AddNew(Folder, "ICS3U", 1);
+        string one = Scheduled();
         UndoForThisProcess list = List();
         Rename(list);
-        _scheduler.AddNew(Folder, "ICS3U", 1, DateTimeOffset.Now.AddDays(3));
+        Scheduled(DateTimeOffset.Now.AddDays(3));
         byte[] byHand = File.ReadAllBytes(TaskScheduling.JobPath(one));
         int createsBefore = _scheduler.Created.Count;
 
@@ -103,7 +116,7 @@ public sealed class UndoLeftApartTests : IDisposable
     [Fact]
     public void ATaskWhoseMomentHasGoneByIsLeftApartAndTheRestGoesBack()
     {
-        string one = _scheduler.AddNew(Folder, "ICS3U", 1, DateTimeOffset.Now.AddMinutes(-5));
+        string one = Scheduled(DateTimeOffset.Now.AddMinutes(-5));
         UndoForThisProcess list = List();
         Rename(list);
         Assert.False(_scheduler.Tasks.ContainsKey(one));
@@ -122,7 +135,7 @@ public sealed class UndoLeftApartTests : IDisposable
     [Fact]
     public void ATaskSchedulerRefusalAtTheSwapIsLeftApartNeverRefused()
     {
-        string one = _scheduler.AddNew(Folder, "ICS3U", 1);
+        string one = Scheduled();
         UndoForThisProcess list = List();
         Rename(list);
         _scheduler.CreatingFails = true;
@@ -141,10 +154,10 @@ public sealed class UndoLeftApartTests : IDisposable
     [Fact]
     public void ARedoAfterALeftApartTaskTakesTheRestForwardAndNamesItAgain()
     {
-        string one = _scheduler.AddNew(Folder, "ICS3U", 1);
+        string one = Scheduled();
         UndoForThisProcess list = List();
         Rename(list);
-        _scheduler.AddNew(Folder, "ICS3U", 1, DateTimeOffset.Now.AddDays(3));
+        Scheduled(DateTimeOffset.Now.AddDays(3));
         byte[] byHand = File.ReadAllBytes(TaskScheduling.JobPath(one));
         Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
 
@@ -162,7 +175,7 @@ public sealed class UndoLeftApartTests : IDisposable
     [Fact]
     public void NothingChangedBetweenLeavesNothingApart()
     {
-        string one = _scheduler.AddNew(Folder, "ICS3U", 1);
+        string one = Scheduled();
         UndoForThisProcess list = List();
         Rename(list);
 
@@ -183,7 +196,7 @@ public sealed class UndoLeftApartTests : IDisposable
     [Fact]
     public void APageChangedSinceStillRefusesTheWholeUndo()
     {
-        string one = _scheduler.AddNew(Folder, "ICS3U", 1);
+        string one = Scheduled();
         UndoForThisProcess list = List();
         Rename(list);
         string byHand = File.ReadAllText(Config("ICS3X")).Replace("\"ICS3X\"", "\"ICS3Y\"");
@@ -223,7 +236,9 @@ public sealed class UndoLeftApartTests : IDisposable
         UndoJson heldValue = UndoJson.From(JsonDocument.Parse(held.ToJsonString()).RootElement)!;
         scribe.Places.Write(target, heldValue);
         JsonArray ops = scribe.OpsFor(page, before, after);
-        ops.Add(UndoKindsForTheCases.External(target, held, null));
+        JsonObject turnedOff = UndoKindsForTheCases.External(target, held, null);
+        turnedOff.Remove("after");   // no after: not set, the task removed
+        ops.Add(turnedOff);
         Assert.Equal(UndoOutcomeKind.Applied, scribe.Door().Perform(scribe.OpsDraft("A", ops, [])).Kind);
         Assert.True(scribe.Places.Read(target).Matches(null));
 
