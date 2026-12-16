@@ -146,6 +146,25 @@ public sealed class UndoRenameCourseStepTests : IDisposable
     }
 
     /// <summary>
+    /// 2b. (Win-26 review, LOW 4.) A settings file in the app's own spelling
+    /// (what <c>CourseConfiguration.Write</c> writes, the Mac's spelling)
+    /// comes out of a rename byte for byte as today's write for the new code.
+    /// </summary>
+    [Fact]
+    public void ASettingsFileInTheAppsOwnSpellingComesOutAsTodaysWriteForTheNewCode()
+    {
+        TheCourse().Configuration.Write(Config("ICS3U"));
+        Course expected = TheCourse();
+        expected.Configuration.SetCourseCode("ICS3X");
+        string expectedPath = Path.Combine(_root, "expected_config.json");
+        expected.Configuration.Write(expectedPath);
+
+        Rename(List());
+
+        Assert.Equal(File.ReadAllBytes(expectedPath), File.ReadAllBytes(Config("ICS3X")));
+    }
+
+    /// <summary>
     /// 3. A refused step leaves the folder, the settings and the schedules as
     /// they were; no built site moves, no trail line is written, and the
     /// caller is told with today's could-not-rename sentence.

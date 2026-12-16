@@ -74,6 +74,116 @@ public static class CourseRenamer
         return $"Sections {string.Join(", ", leading)} and {last}";
     }
 
+    /// <summary>
+    /// A Rename Course that has made its step, with the claim it still holds
+    /// on the course: given back (disposed) once the course shows under its
+    /// new code (#899 Win-27).
+    /// </summary>
+    public sealed record UnderWay(Outcome Outcome, CourseActivity.CourseRenameClaim? Claim) : IDisposable
+    {
+        public void Dispose() => Claim?.Dispose();
+    }
+
+    /// <summary>
+    /// A UI test's (#899 Win-27): when set, every Rename Course holds on its
+    /// worker after its claim is taken and before its plan reads anything,
+    /// until this release file exists. Set only by the app's own test
+    /// argument, in <c>App.xaml.cs</c>'s Debug block; a Debug build only.
+    /// </summary>
+    public static string? HoldsItsPlanForTestsUntil { get; set; }
+
+    /// <summary>The hold itself: waits on the release file's creation, never a sleep or a poll.</summary>
+    private static void HoldThePlanForTests()
+    {
+        string? release = HoldsItsPlanForTestsUntil;
+        if (release is null) return;
+        using var released = new System.Threading.ManualResetEventSlim(false);
+        using var watcher = new FileSystemWatcher(Path.GetDirectoryName(Path.GetFullPath(release))!, Path.GetFileName(release));
+        watcher.Created += (_, _) => released.Set();
+        watcher.Renamed += (_, _) => released.Set();
+        // Watching first, then looking once: a file made in between is seen by one or the other.
+        watcher.EnableRaisingEvents = true;
+        if (!File.Exists(release)) released.Wait();
+    }
+
+    /// <summary>A test's look at the plan as it begins, given the courses folder: null in the app.</summary>
+    internal static Action<string>? WhilePlanning;
+
+    /// <summary>
+    /// Rename Course off the UI thread (#899 Win-27, the mac's pm-5). The
+    /// refusals decided before planning (a code that cannot be used, the same
+    /// code, something already at the new name) are made here, on the
+    /// caller's thread, and take no claim. Otherwise the course is claimed
+    /// under BOTH codes before the first wait
+    /// (<see cref="CourseActivity.BeginCourseRename"/>), and the step is
+    /// planned and made on a worker by <see cref="Rename(Course, string, string, IEnumerable{string})"/>,
+    /// unchanged. A failure gives the claim back before it reaches the
+    /// caller; a success hands the claim to the caller inside
+    /// <see cref="UnderWay"/>, which gives it back (disposes) once the course
+    /// shows under its new code. The course model is touched by the caller
+    /// only before this and after it.
+    /// </summary>
+    public static Task<UnderWay> RenameUnderWayAsync(Course course, string requestedCode, string coursesDirectory, IEnumerable<string> existingCodes) =>
+        RenameUnderWayAsync(course, requestedCode, coursesDirectory, existingCodes, undo: null);
+
+    internal static async Task<UnderWay> RenameUnderWayAsync(Course course, string requestedCode, string coursesDirectory,
+        IEnumerable<string> existingCodes, UndoForThisProcess? undo)
+    {
+        // Read once, on the caller's thread: the worker never reads the live list.
+        var codes = new List<string>(existingCodes);
+        string newCode = RefuseBeforePlanning(course, requestedCode, coursesDirectory, codes);
+        if (string.IsNullOrEmpty(newCode) || newCode == course.Code)
+        {
+            return new UnderWay(new Outcome(course.Code, Array.Empty<int>(), Array.Empty<int>()), null);
+        }
+
+        string workingFolder = WorkingFolderOf(coursesDirectory);
+        CourseActivity.CourseRenameClaim claim = CourseActivity.BeginCourseRename(workingFolder, course.Code, newCode)
+            ?? throw new InvalidOperationException(CourseActivity.FolderRenameRefusal(workingFolder, course.Code)
+                                                   ?? CourseActivity.FolderRenameRefusal(workingFolder, newCode)
+                                                   ?? SpecialNames.RenameCourseUnderWay.Replace("{course}", course.Code));
+        try
+        {
+            Outcome outcome = await Task.Run(() =>
+            {
+                HoldThePlanForTests();
+                return Rename(course, requestedCode, coursesDirectory, codes, undo);
+            });
+            return new UnderWay(outcome, claim);
+        }
+        catch
+        {
+            claim.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// The refusals decided before anything is planned, in today's order and
+    /// words: the code's own problem, then something already at the new name.
+    /// Returns the normalised new code (empty or the same code: nothing to do).
+    /// </summary>
+    private static string RefuseBeforePlanning(Course course, string requestedCode, string coursesDirectory, IEnumerable<string> existingCodes)
+    {
+        string newCode = CourseCodeValidator.Normalize(requestedCode);
+        if (CourseCodeValidator.Problem(requestedCode, existingCodes, course.Code) is { } problem)
+        {
+            throw new InvalidOperationException(problem);
+        }
+
+        if (string.IsNullOrEmpty(newCode) || newCode == course.Code) return newCode;
+
+        string destinationDir = Path.Combine(coursesDirectory, newCode);
+        if (Directory.Exists(destinationDir) || File.Exists(destinationDir))
+        {
+            throw new InvalidOperationException($"There is already something called {newCode} in this working folder.");
+        }
+        return newCode;
+    }
+
+    private static string WorkingFolderOf(string coursesDirectory) =>
+        Path.GetDirectoryName(coursesDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) ?? coursesDirectory;
+
     public static Outcome Rename(
         Course course,
         string requestedCode,
@@ -91,28 +201,20 @@ public static class CourseRenamer
         UndoForThisProcess? undo,
         UndoDoor? door = null)
     {
-        string newCode = CourseCodeValidator.Normalize(requestedCode);
-        if (CourseCodeValidator.Problem(requestedCode, existingCodes, course.Code) is { } problem)
-        {
-            throw new InvalidOperationException(problem);
-        }
-
+        string newCode = RefuseBeforePlanning(course, requestedCode, coursesDirectory, existingCodes);
         if (string.IsNullOrEmpty(newCode) || newCode == course.Code)
         {
             return new Outcome(course.Code, Array.Empty<int>(), Array.Empty<int>());
         }
 
         string destinationDir = Path.Combine(coursesDirectory, newCode);
-        if (Directory.Exists(destinationDir) || File.Exists(destinationDir))
-        {
-            throw new InvalidOperationException($"There is already something called {newCode} in this working folder.");
-        }
+
+        WhilePlanning?.Invoke(coursesDirectory);
 
         // Asked of the SCHEDULER, and of this working folder's deploys only
         // (#239, #309): a section removed earlier can have left one behind that
         // the settings no longer list, and another folder's ICS3U is not ours.
-        string workingFolder = Path.GetDirectoryName(coursesDirectory.TrimEnd(
-            Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) ?? coursesDirectory;
+        string workingFolder = WorkingFolderOf(coursesDirectory);
         var scheduled = TaskScheduling.InFolder(workingFolder)
             .Where(task => TaskScheduling.SameCode(task.CourseCode, course.Code))
             .ToList();
