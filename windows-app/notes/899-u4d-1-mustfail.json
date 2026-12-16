@@ -22,12 +22,13 @@
  {
   "row": 3,
   "file": "mac-app/QuartzTeachers/Models/CoursePageCopier.swift",
-  "find": "                    reason: CoursePageCopier.alreadyThere(at: page.folder, named: page.fileName)\n                        ? .aPageOfThatNameIsAlreadyHere\n                        : .thePageCouldNotBeWritten\n",
-  "replace": "                    reason: .thePageCouldNotBeWritten\n",
+  "find": "                if CoursePageCopier.alreadyThere(at: page.folder, named: page.fileName) {\n                    skipped.append(CopySkip(name: page.name, reason: .aPageOfThatNameIsAlreadyHere))\n                } else if anotherChangeIsUnderWay {",
+  "replace": "                if false {\n                    skipped.append(CopySkip(name: page.name, reason: .aPageOfThatNameIsAlreadyHere))\n                } else if anotherChangeIsUnderWay {",
   "classes": [
    "UndoCopyAPageStepTests"
   ],
-  "mustFail": "testAFileThereByTheTimeOfTheStepStopsTheWholeCopy"
+  "mustFail": "testAFileThereByTheTimeOfTheStepStopsTheWholeCopy",
+  "why": "a page whose place is taken by the time of the step is said as not written (re-aimed by the int26 sweep fix: u7-22 split the reasons)"
  },
  {
   "row": 4,

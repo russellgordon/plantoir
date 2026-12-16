@@ -85,6 +85,15 @@ final class UndoHeldByZipTests: XCTestCase {
         return UndoJournal(folderURL: listFolder)
     }
 
+    /// A journal whose process is gone: what a killed Undo leaves behind.
+    func dyingJournal() -> UndoJournal {
+        return UndoJournal(
+            folderURL: listFolder,
+            process: UndoContractReplay.goneProcess,
+            processIsAlive: { process in process.pid != UndoContractReplay.goneProcess.pid }
+        )
+    }
+
     func resolve() -> (UndoWorkingFolder) -> URL? {
         let workingRoot: URL = root
         return { _ in workingRoot }
@@ -248,7 +257,10 @@ final class UndoHeldByZipTests: XCTestCase {
                 }
             case "undoKilledAfterTheUnzip":
                 UndoKillPoints.hook = { point in point == .afterTheUnzip }
-                last = word(journal().undoNewest(resolveRoot: resolve()))
+                // Killed: the process that unzipped is gone, so recovery
+                // knows the unzip folder is no one's (C-L1 of the review of
+                // u7-8 to u7-10).
+                last = word(dyingJournal().undoNewest(resolveRoot: resolve()))
                 UndoKillPoints.hook = nil
                 XCTAssertFalse(leftBesideThePlace.isEmpty, "\(name): the unzip was left beside the place")
             case "recover":
@@ -376,6 +388,40 @@ final class UndoHeldByZipTests: XCTestCase {
     /// place empty and no staged folder.
     func testRecoveryRemovesAKilledUnzip() throws {
         try replay(try row(named: "killed after the unzip, before the rename: recovery leaves the place empty and nothing beside it"))
+    }
+
+    /// 6b. An unzip folder a LIVE process is using (an Undo between its
+    /// unzip and its rename, in another window's process or the outside
+    /// assistant's server) is never deleted by another process's recovery;
+    /// once that process is gone, recovery deletes it. Told the way the
+    /// list tells a live process from a dead one (C-L1 of the review of
+    /// u7-8 to u7-10). MUST FAIL with the unzip folder tidied whoever owns
+    /// it.
+    func testRecoveryLeavesAnUnzipALiveProcessIsUsing() throws {
+        _ = try makeTheStep(kind: "removeTree", zipState: "asZipped")
+        let other: UndoProcess = UndoProcess(host: "", pid: 2_000_000_002, name: "another window", started: "2.000000")
+        let unzipping: UndoJournal = UndoJournal(folderURL: listFolder, process: other, processIsAlive: { _ in true })
+        UndoKillPoints.hook = { point in point == .afterTheUnzip }
+        XCTAssertEqual(word(unzipping.undoNewest(resolveRoot: resolve())), "stoppedByATest")
+        UndoKillPoints.hook = nil
+        let leftByTheUnzip: [String] = leftBesideThePlace
+        XCTAssertFalse(leftByTheUnzip.isEmpty, "the unzip is beside the place")
+
+        let workingRoot: URL = root
+        let whileItLives: UndoJournal = UndoJournal(folderURL: listFolder, processIsAlive: { _ in true })
+        try whileItLives.withLock { writer in
+            _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in workingRoot })
+        }
+        XCTAssertEqual(leftBesideThePlace, leftByTheUnzip, "the live process's unzip is left as it is")
+
+        let onceItIsGone: UndoJournal = UndoJournal(
+            folderURL: listFolder, processIsAlive: { process in process.pid != other.pid }
+        )
+        try onceItIsGone.withLock { writer in
+            _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in workingRoot })
+        }
+        XCTAssertEqual(leftBesideThePlace, [], "nothing beside the place once its process is gone")
+        assertTheCourseIsAbsent()
     }
 
     /// 7. The prune of backups skips a named zip; a zip in the held place

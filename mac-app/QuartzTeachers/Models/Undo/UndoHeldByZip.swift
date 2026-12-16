@@ -80,6 +80,10 @@ nonisolated enum UndoHeldByZip {
     /// The role in an unzip folder's staged name, beside the place.
     static let unzipRole: String = "unzip"
 
+    /// The role of the file beside an unzip folder that names the process
+    /// unzipping into it (#899 u7-11, C-L1 of the review of u7-8 to u7-10).
+    static let unzipOwnerRole: String = "unzip-owner"
+
     // MARK: - Functions
 
     /// Whether this op is made from its zip going `direction`: a
@@ -211,6 +215,16 @@ nonisolated enum UndoHeldByZip {
         return UndoSwap.besideURL(for: place, label: "\(seq)", role: unzipRole)
     }
 
+    /// The file beside an op's unzip folder that names the process
+    /// unzipping into it: written before the unzip, removed with the folder.
+    static func unzipOwnerFile(for op: UndoOp, seq: Int, root: URL) -> URL? {
+        guard let path = op.path else {
+            return nil
+        }
+        let place: URL = UndoPlacePath.url(root: root, relative: path)
+        return UndoSwap.besideURL(for: place, label: "\(seq)", role: unzipOwnerRole)
+    }
+
     /// Checks that every op of `step` held by a zip still names that very
     /// zip, then unzips every op made from its zip going `direction` into
     /// its own unzip folder beside its place, and checks the folder there
@@ -218,8 +232,12 @@ nonisolated enum UndoHeldByZip {
     /// folder the swap takes in by one rename (`takeInTree`), or the first
     /// answer that is not `.available`, with every unzip folder removed.
     /// Nothing is written at any place.
+    ///
+    /// `owner` is the process unzipping, written beside each unzip folder
+    /// before the unzip, so another process's recovery leaves the folder
+    /// while that process lives (`tidyWhatNoLiveProcessIsUsing`).
     static func unpack(
-        _ step: UndoStep, direction: UndoDirection, root: URL
+        _ step: UndoStep, direction: UndoDirection, root: URL, owner: UndoProcess
     ) -> (takingIn: [String: URL], answer: UndoHeldByAnswer) {
         var takingIn: [String: URL] = [:]
         // A folder taken out is checked too: its zip must still be that very
@@ -243,6 +261,10 @@ nonisolated enum UndoHeldByZip {
                 return ([:], identityNow)
             }
             try? FileManager.default.removeItem(at: unzipFolder)
+            if !writeTheOwner(owner, for: op, seq: step.seq, root: root) {
+                tidy(step, root: root)
+                return ([:], .cannotTellNow)
+            }
             let zipPath: String = UndoPlacePath.join(root: root.path, relative: zipRelative)
             if !unzip(zipPath: zipPath, into: unzipFolder) {
                 tidy(step, root: root)
@@ -286,11 +308,53 @@ nonisolated enum UndoHeldByZip {
     /// before its rename. The place itself is never touched.
     static func tidy(_ step: UndoStep, root: URL) {
         for op in step.ops where op.heldBy != nil {
-            guard let unzipFolder = unzipFolder(for: op, seq: step.seq, root: root) else {
+            guard let unzipFolder = unzipFolder(for: op, seq: step.seq, root: root),
+                  let ownerFile = unzipOwnerFile(for: op, seq: step.seq, root: root) else {
                 continue
             }
             try? FileManager.default.removeItem(at: unzipFolder)
+            try? FileManager.default.removeItem(at: ownerFile)
         }
+    }
+
+    /// Recovery's tidy: removes an unzip folder only when no live process
+    /// is using it. Whose it is is told the way the list tells a live
+    /// process from a dead one (`processIsAlive`, the work leases' rule): an
+    /// Undo or a Redo unzips outside the lock, before it writes `undoing`,
+    /// so another window's process or the outside assistant's server may be
+    /// between its unzip and its rename (C-L1 of the review of u7-8 to
+    /// u7-10). A folder whose owner file is missing or cannot be read has no
+    /// live owner: the file is written before the unzip.
+    static func tidyWhatNoLiveProcessIsUsing(
+        _ step: UndoStep, root: URL, processIsAlive: (UndoProcess) -> Bool
+    ) {
+        for op in step.ops where op.heldBy != nil {
+            guard let unzipFolder = unzipFolder(for: op, seq: step.seq, root: root),
+                  let ownerFile = unzipOwnerFile(for: op, seq: step.seq, root: root) else {
+                continue
+            }
+            if let data = try? Data(contentsOf: ownerFile),
+               let owner = try? JSONDecoder().decode(UndoProcess.self, from: data),
+               processIsAlive(owner) {
+                continue
+            }
+            try? FileManager.default.removeItem(at: unzipFolder)
+            try? FileManager.default.removeItem(at: ownerFile)
+        }
+    }
+
+    /// Writes `owner` beside an op's unzip folder; false when it cannot be.
+    static func writeTheOwner(_ owner: UndoProcess, for op: UndoOp, seq: Int, root: URL) -> Bool {
+        guard let ownerFile = unzipOwnerFile(for: op, seq: seq, root: root),
+              let data = try? JSONEncoder().encode(owner) else {
+            return false
+        }
+        do {
+            try data.write(to: ownerFile, options: .atomic)
+        } catch {
+            return false
+        }
+        return true
     }
 
     /// Every zip a step on the list names, as absolute paths in this

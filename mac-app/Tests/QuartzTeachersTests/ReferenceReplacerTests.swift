@@ -562,23 +562,27 @@ final class ReferenceReplacerTests: XCTestCase {
             recorder.steps.append("checkTheBackUp")
             return await ReferenceReplacer.checkTheBackUp(backupURL, against: courseURL)
         }
-        world.move = { from, to in
-            var step: String = "move"
-            if from == old && to == aside {
-                step = "asideOld"
-            } else if from == staging && to == old {
-                step = "renameNew"
-            } else if from == aside && to == old {
-                step = "putAsideBack"
+        world.swap = { step in
+            if failAt == "replaceAsOneStep" {
+                recorder.steps.append("replaceAsOneStep:fails")
+                throw JournaledStepError.refused(.cannotTellNow(path: "ICS3U-2025"), fileName: "ICS3U-2025")
             }
-            let fails: Bool = failAt == step
-                || (failAt == "renameNewAndPutAsideBack" && (step == "renameNew" || step == "putAsideBack"))
-            if fails {
-                recorder.steps.append(step + ":fails")
-                throw NSError(domain: "test", code: 1, userInfo: [NSLocalizedDescriptionKey: "The rename was refused."])
+            if failAt == "takeInNew" {
+                // The new course's take-in, the swap's second change.
+                UndoKillPoints.fileInUseAtSwap = { index in
+                    return index == 1
+                }
             }
-            recorder.steps.append(step)
-            try FileManager.default.moveItem(at: from, to: to)
+            defer {
+                UndoKillPoints.fileInUseAtSwap = nil
+            }
+            do {
+                try step.make()
+            } catch {
+                recorder.steps.append("replaceAsOneStep:fails")
+                throw error
+            }
+            recorder.steps.append("replaceAsOneStep")
         }
         world.removeTree = { folderURL in
             var step: String = "remove"

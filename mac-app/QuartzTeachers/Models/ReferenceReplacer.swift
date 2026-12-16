@@ -29,18 +29,25 @@ import Foundation
 ///    backup, and a course an older Plantoir or Windows made may hold a
 ///    folder called `build` or `out` that every zip of a course leaves out.
 /// 4. Ask the first checks again, because the backup took time.
-/// 5. Rename the old course aside, to `.plantoir-replacing-<OLD>`.
-/// 6. Rename the new course in, under the OLD folder name. If that fails the
-///    old course is renamed back.
-/// 7. Remove the aside folder, unlocked first, and the old built website.
+/// 5. ONE Undo step, Replace Reference Course (#899 u7-7b): a replacement
+///    pair at the old course's place, the old course's `removeTree` held by
+///    the backup just checked (with what that backup leaves out, Round 14)
+///    and the new course's `createTree` taken in from its staged folder.
+///    The door's swap takes the old course out under a staged name, renames
+///    the new one in, and only then deletes the old one, renamed to its
+///    `-gone` name first. A take-in that fails puts the old course back.
+///    Then the old built website is discarded.
 ///
-/// Every failure before step 5 leaves the old course exactly where it was.
-/// A failure at 6 renames it back. Nothing on any failure path deletes the
-/// old course: the only removal of it is step 7, after the new one is in
-/// place, with a checked backup on disk. A quit or a crash between 5 and 7
-/// leaves the aside folder, which `sweepLeftovers` recognises on the next
-/// reading of the folder (plan review M1): renamed BACK when the old name is
-/// free, removed only when the new course is in place and a backup is there.
+/// Every failure before step 5 leaves the old course exactly where it was,
+/// and so does a refused or failed swap. Nothing on any failure path deletes
+/// the old course: the only removal of it is the swap's last move, after the
+/// new one is in place, with a checked backup on disk. A quit or a crash part
+/// way through the swap is settled by the list's recovery from the staged
+/// names (`UndoRecovery`): the old course put back, or the take-out
+/// finished. A `-gone` folder whose delete could not finish is finished at
+/// the next reading of the folder (`finishDeletingFoldersTakenOut`).
+/// `sweepLeftovers` still settles a `.plantoir-replacing-<OLD>` folder an
+/// older version of Plantoir left (plan review M1).
 ///
 /// **The replacement takes the replaced course's folder name** (the plan's
 /// Q6), so the ordinary Restore from Backup on the backup made here is an
@@ -65,7 +72,15 @@ enum ReferenceReplacer {
         /// course made from the ready-made pages", "a copy of ICS3U", "a
         /// course imported from ICS3U_backup_….zip".
         let source: String
+
+        /// Where the teacher asked (the step's `madeBy`): `wizard` for the
+        /// New Course wizard, `sheet` for Keep a Copy and an import.
+        var madeBy: String = "sheet"
     }
+
+    /// The action key of Replace Reference Course's one step (#899 u7-7b;
+    /// ruling 5 of 2026-12-11: "Undo Replace Reference Course").
+    nonisolated static let replaceAction: String = "replaceReferenceCourse"
 
     /// Why a replace did not happen, in the sentence the teacher reads.
     enum Problem: LocalizedError, Equatable {
@@ -170,8 +185,11 @@ enum ReferenceReplacer {
         /// Checks the backup against the course on disk.
         var checkTheBackUp: @MainActor (_ backupURL: URL, _ courseURL: URL) async -> BackupCheck
 
-        /// One rename within `courses/`.
-        var move: @MainActor (_ from: URL, _ to: URL) throws -> Void
+        /// Makes Replace's one Undo step (#899 u7-7b): the replacement
+        /// pair's swap, all or none. The real one copies every file of the
+        /// new course into the list, so it runs off the main actor, as
+        /// Remove Course's `make()` does.
+        var swap: @MainActor (_ step: JournaledStep) async throws -> Void
 
         /// Removes a folder, unlocked first; says whether it is gone.
         var removeTree: @MainActor (_ folderURL: URL) -> Bool
@@ -202,13 +220,27 @@ enum ReferenceReplacer {
             checkTheBackUp = { backupURL, courseURL in
                 return await ReferenceReplacer.checkTheBackUp(backupURL, against: courseURL)
             }
-            move = { from, to in
-                try FileManager.default.moveItem(at: from, to: to)
+            swap = { step in
+                let handed: StepHandedOver = StepHandedOver(step: step)
+                try await Task.detached(priority: .userInitiated) {
+                    try handed.step.make()
+                }.value
             }
             removeTree = { folderURL in
                 return ReferenceStaging.remove(at: folderURL)
             }
         }
+    }
+
+    /// What `planTheReplacement` made: the held zip of what the backup
+    /// leaves out, if any, and the error that stopped the plan, if any.
+    nonisolated struct Planned: @unchecked Sendable {
+
+        // MARK: - Stored properties
+
+        let heldZip: URL?
+
+        let problem: Error?
     }
 
     /// What was replaced.
@@ -297,12 +329,79 @@ enum ReferenceReplacer {
     /// entry beginning with `.`).
     nonisolated static let asidePrefix: String = ".plantoir-replacing-"
 
+    /// The finish of the folders taken out that the latest reading started
+    /// (`finishDeletingFoldersTakenOut`), off the main actor, so a caller
+    /// that must know it is done awaits its value (the review of u7-8 to
+    /// u7-10, A-L1).
+    static var finishingFoldersTakenOut: Task<Int, Never>? = nil
 
     // MARK: - Functions
 
     /// `.plantoir-replacing-<FOLDER>`.
     nonisolated static func asideName(for folderName: String) -> String {
         return ReferenceReplacer.asidePrefix + folderName
+    }
+
+    /// Plans Replace's one step into `step`, off the main actor: what the
+    /// backup leaves out held in a zip of its own (`CourseArchiver.holdLeftOut`,
+    /// Round 14), then the replacement pair (`JournaledStep.replaceTree`),
+    /// which reads and hashes both folders. A plan refused deletes the held
+    /// zip it made, as `CourseArchiver.takeOut` does, and hands back nil.
+    nonisolated static func planTheReplacement(
+        of oldURL: URL,
+        heldBy backupURL: URL,
+        folderName: String,
+        withStagedAt stagingURL: URL,
+        workingFolderURL: URL,
+        into step: JournaledStep
+    ) -> Planned {
+        let names: [String] = ReferenceReplacer.namesABackupHolds(atPath: backupURL.path) ?? []
+        let inZip: String = ReferenceReplacer.topFolder(of: names) ?? folderName
+        let leftOut: CourseArchiver.LeftOutOfTheArchive = CourseArchiver.leftOutOfTheArchive(
+            inFolderAt: oldURL, rule: .courseFolder, carriedAddOns: UndoHeldByZip.carriedAddOnsURL
+        )
+        let heldZip: URL?
+        do {
+            heldZip = try CourseArchiver.holdLeftOut(leftOut.held, ofFolderAt: oldURL, workingFolderURL: workingFolderURL)
+        } catch {
+            return Planned(heldZip: nil, problem: error)
+        }
+        do {
+            try step.replaceTree(
+                at: oldURL, heldBy: backupURL, inZip: inZip, leftOut: heldZip, addOns: leftOut.addOns,
+                withStagedAt: stagingURL
+            )
+        } catch {
+            if let heldZip {
+                try? FileManager.default.removeItem(at: heldZip)
+            }
+            return Planned(heldZip: nil, problem: error)
+        }
+        return Planned(heldZip: heldZip, problem: nil)
+    }
+
+    /// Finishes the delete of every folder a swap took out of `courses/`
+    /// and could not delete then (`UndoSwap.removeAFolderTakenOut`: renamed
+    /// to its `-gone` name, a file in it would not let go). Such a folder is
+    /// wholly a leftover once renamed, whether its step closed or not, so
+    /// any reading of the folder may finish it; recovery does the same for
+    /// a step in flight. What Replace's trail line promises ("is the next
+    /// time this working folder is opened"; the review of u7-7b, L2).
+    @discardableResult
+    nonisolated static func finishDeletingFoldersTakenOut(inCoursesDirectory coursesDirectoryURL: URL) -> Int {
+        let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: coursesDirectoryURL.path)) ?? []
+        var finished: Int = 0
+        for name in names {
+            if !name.hasPrefix(".") || !name.hasSuffix("-gone") || !name.contains(UndoSwap.stagedMarker) {
+                continue
+            }
+            let goneURL: URL = coursesDirectoryURL.appendingPathComponent(name)
+            ReferenceLock.clearLock(at: goneURL)
+            if UndoSwap.removeStaged(goneURL) {
+                finished += 1
+            }
+        }
+        return finished
     }
 
     /// Whether a name in `courses/` is one of these.
@@ -547,42 +646,74 @@ enum ReferenceReplacer {
             )
         }
 
-        // 5. The old course aside: one rename within `courses/`, which works
-        // on a locked tree and keeps its lock.
+        // 5 to 7, as ONE Undo step (#899 u7-7b): one replacement pair at
+        // the old course's place (`undoJournal.opKinds.wholeOps`' second
+        // exception), the old course taken out held by the backup just
+        // checked, with what that backup leaves out (Round 14), and the new
+        // course taken in from its staged folder, locked whole. The swap
+        // takes the old course out under a staged name, renames the new one
+        // in, and only then deletes the old one, locks lifted there; a
+        // failure before the take-in puts the old one back, and recovery
+        // settles a stop part way by the staged names. Undo puts the old
+        // course back from the backup, which stays in Backups.
+        let backupFileName: String = backupURL.lastPathComponent
+        let step: JournaledStep = JournaledStep(
+            courseCode: folderName, courseDirectory: oldURL, section: nil,
+            maker: UndoStepMaker(madeBy: asked.madeBy, action: ReferenceReplacer.replaceAction), holds: "course"
+        )
+        var heldZip: URL? = nil
         do {
-            try world.move(oldURL, asideURL)
+            // The zip of what the backup leaves out, and both folders'
+            // listings (a hash of every file), off the main actor as Remove
+            // Course reads them; the course counts as being copied for the
+            // whole act (above), so Quit waits for it (#351).
+            let handed: StepHandedOver = StepHandedOver(step: step)
+            let workingFolderURL: URL = coursesDirectoryURL.deletingLastPathComponent()
+            let planned: ReferenceReplacer.Planned = await Task.detached(priority: .userInitiated) {
+                return ReferenceReplacer.planTheReplacement(
+                    of: oldURL, heldBy: backupURL, folderName: folderName, withStagedAt: stagingURL,
+                    workingFolderURL: workingFolderURL, into: handed.step
+                )
+            }.value
+            heldZip = planned.heldZip
+            if let problem = planned.problem {
+                throw problem
+            }
+            try await world.swap(step)
+        } catch JournaledStepError.stoppedByATest {
+            // A test stood in for a process that died here: a dead process
+            // tidies nothing and writes no line, so the staged course and
+            // the held zip stay for recovery and the next reading (the
+            // review of u7-7b, L3), as `letGoOfLeftOut` keeps the zip.
+            throw JournaledStepError.stoppedByATest
         } catch {
-            throw ReferenceReplacer.givingUp(
-                .couldNotReplace(course: course), asked: asked, group: group, stagingURL: stagingURL,
-                world: world, detail: error.localizedDescription
-            )
-        }
-
-        // 6. The new course in, under the old name. On a failure the old
-        // course goes back to where it was BEFORE the staged one is removed.
-        do {
-            try world.move(stagingURL, oldURL)
-        } catch {
-            let reason: String = error.localizedDescription
-            do {
-                try world.move(asideURL, oldURL)
-            } catch {
+            CourseArchiver.letGoOfLeftOut(heldZip, after: error)
+            if case JournaledStepError.leftPartWay = error {
                 throw ReferenceReplacer.givingUp(
                     .couldNotPutBackYet(course: course), asked: asked, group: group, stagingURL: stagingURL,
-                    world: world, detail: reason + "; putting it back: " + error.localizedDescription
+                    world: world, detail: error.localizedDescription
                 )
+            }
+            // Refused because the list was held by another change (u7-22):
+            // the replace's own sentence, its line saying the list was held,
+            // never naming another change.
+            var detail: String = error.localizedDescription
+            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                detail = "the Undo list was held"
             }
             throw ReferenceReplacer.givingUp(
                 .couldNotReplace(course: course), asked: asked, group: group, stagingURL: stagingURL,
-                world: world, detail: reason
+                world: world, detail: detail
             )
         }
-
-        // 7. The old course's own folder goes, now that the new one is in
-        // place and a checked backup is on disk. A removal that fails is
-        // not a failed replace: the next reading of the folder takes it.
-        let backupFileName: String = backupURL.lastPathComponent
-        let asideIsGone: Bool = world.removeTree(asideURL)
+        CourseArchiver.leaveNoLeftOutZipWithoutAList(step, leftOutZip: heldZip)
+        // The old course's folder is gone once nothing of this place is
+        // left beside it under the swap's staged names.
+        var asideIsGone: Bool = true
+        let beside: [String] = (try? FileManager.default.contentsOfDirectory(atPath: coursesDirectoryURL.path)) ?? []
+        for name in beside where name.hasPrefix("." + folderName + UndoSwap.stagedMarker) {
+            asideIsGone = false
+        }
         BuildOutputLocation.discardBuiltSites(
             forWorkingFolder: coursesDirectoryURL.deletingLastPathComponent(),
             courseCode: folderName
@@ -978,6 +1109,13 @@ enum ReferenceReplacer {
     @discardableResult
     static func sweepLeftovers(inCoursesDirectory coursesDirectoryURL: URL) -> [SweepOutcome] {
         let fileManager: FileManager = FileManager.default
+        // Off the main actor, as the swap's own delete runs: a folder whose
+        // files will not let go, or a large one a detached delete is part
+        // way through, never stalls the window (the review of u7-8 to
+        // u7-10, A-L1). Nothing below reads a `-gone` name.
+        ReferenceReplacer.finishingFoldersTakenOut = Task.detached {
+            return ReferenceReplacer.finishDeletingFoldersTakenOut(inCoursesDirectory: coursesDirectoryURL)
+        }
         guard let children = try? fileManager.contentsOfDirectory(
             at: coursesDirectoryURL, includingPropertiesForKeys: nil, options: []
         ) else {

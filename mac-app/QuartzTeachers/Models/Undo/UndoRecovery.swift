@@ -81,7 +81,8 @@ nonisolated enum UndoRecovery {
         let now: Date = writer.journal.now()
         // A folder held by a zip (#899 u7-2), unzipped beside its place by an
         // Undo or a Redo killed before its rename: the unzip folder goes,
-        // the place is never touched. Live only.
+        // the place is never touched. Live only. Never one a live process
+        // is using (u7-11, C-L1 of the review of u7-8 to u7-10).
         if mode == .live {
             for record in writer.fold.stepsOnTheList where record.isReadable {
                 var holdsAZip: Bool = false
@@ -89,7 +90,9 @@ nonisolated enum UndoRecovery {
                     holdsAZip = true
                 }
                 if holdsAZip, let root = UndoCheck.root(of: record.step, resolveRoot: resolveRoot) {
-                    UndoHeldByZip.tidy(record.step, root: root)
+                    UndoHeldByZip.tidyWhatNoLiveProcessIsUsing(
+                        record.step, root: root, processIsAlive: writer.journal.processIsAlive
+                    )
                 }
                 // A course whose contents a step replaced in place (#899
                 // u7-5a): an unfinished restore of it is settled by

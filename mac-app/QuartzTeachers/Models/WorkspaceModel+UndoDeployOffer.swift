@@ -30,6 +30,9 @@ extension WorkspaceModel {
         guard let workingFolder = workspaceURL, let code = step.course else {
             return
         }
+        // The list keeps no lock: a reference course the move made again is
+        // locked before anything else reads it (#899 u7-7b).
+        ReferenceCourseUpkeep.lockAfterAnUndoOrRedo(of: step, inWorkingFolder: workingFolder)
         var found: Course? = nil
         for course in courses where course.code.lowercased() == code.lowercased() {
             found = course

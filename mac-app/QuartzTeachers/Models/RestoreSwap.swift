@@ -264,8 +264,10 @@ nonisolated enum RestoreSwap {
         }
     }
 
-    /// Why a restore refused for a busy Undo list was left as it was, in
-    /// `RestoreWholeCourseWording.leftAsItWas` (review 2, L3).
+    /// The reason a restore refused for a busy Undo list once gave inside
+    /// `RestoreWholeCourseWording.leftAsItWas` (review 2, L3). No restore
+    /// says it since u7-22 (`RefusedForAnotherChange` does); two tests read
+    /// it only to check that it is never said.
     static let listBusyReason: String = "another change in Plantoir was still being made"
 
     /// Why a backup the unpacker could not open was left unopened, said in
@@ -1272,8 +1274,8 @@ nonisolated enum RestoreSwap {
             }
         } catch is UndoRestoreSetAside.TheListIsBusy {
             // The list is held by another change: nothing moved, nothing of
-            // the course was touched, and the existing "left as it was"
-            // sentence is true.
+            // the course was touched, and the caller says u7-22's sentence
+            // (`WholeCourseRestore.problem`).
             removeStaging(staging)
             throw Failure.anotherChangeIsUnderWay
         }

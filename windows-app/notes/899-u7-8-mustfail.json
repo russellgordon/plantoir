@@ -1,0 +1,56 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "            try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: .teacherPressedBackUp)\n",
+    "replace": "            try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: .teacherPressedBackUp)\n            let recorded: JournaledStep = JournaledStep(course: course, section: nil, maker: UndoStepMaker(madeBy: \"menu\", action: \"backUpNow\"), holds: \"course\")\n            recorded.write(\"backed up\\n\", to: course.directoryURL.appendingPathComponent(\"Backed up.md\"))\n            try? recorded.make()\n",
+    "classes": [
+      "UndoBackUpNowIsNotAStepTests"
+    ],
+    "mustFail": [
+      "testBackUpNowMakesNoStepAndClearsNothingLive",
+      "testTheContractRowSaysNoStep"
+    ],
+    "why": "Back Up Now recorded as a step (brief row 1)"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "            try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: .teacherPressedBackUp)\n",
+    "replace": "            try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: .teacherPressedBackUp)\n            _ = try? UndoJournalLocation.standardJournal().clearTheListAsTheSwitchGoesLive()\n",
+    "classes": [
+      "UndoBackUpNowIsNotAStepTests"
+    ],
+    "mustFail": [
+      "testBackUpNowMakesNoStepAndClearsNothingLive",
+      "testTheContractRowSaysNoStep"
+    ],
+    "why": "a cleared line written by Back Up Now (brief row 2)"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/Tests/QuartzTeachersTests/UndoWriterScanTests.swift",
+    "find": "\"Models/CourseArchiver.swift\": (9, \"notAStep: Back Up Now",
+    "replace": "\"Models/CourseArchiver.swift\": (9, \"waitsFor: U5 (Back Up Now's backUpCourse and its prune, u7-8): Back Up Now",
+    "classes": [
+      "UndoBackUpNowIsNotAStepTests"
+    ],
+    "mustFail": "testTheScanSaysBackUpNowIsNotAStep",
+    "why": "the scan entry put back to waitsFor: U5 for Back Up Now (brief row 4)"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
+    "find": "        pruneBackups(forCourseCode: course.code, coursesDirectoryURL: coursesDirectoryURL)\n        return backupURL\n",
+    "replace": "        pruneBackups(forCourseCode: course.code, coursesDirectoryURL: coursesDirectoryURL)\n        _ = try? UndoJournalLocation.standardJournal().clearTheListAsTheSwitchGoesLive()\n        return backupURL\n",
+    "classes": [
+      "UndoBackUpNowIsNotAStepTests"
+    ],
+    "mustFail": [
+      "testBackUpNowMakesNoStepAndClearsNothingLive",
+      "testThePruneDeletesAndStillNothingIsRecorded",
+      "testTheAssistantsBackUpMakesNoStep"
+    ],
+    "why": "the backup door itself writes a cleared line after its prune: the menu's and the assistant's Back Up both caught"
+  }
+]

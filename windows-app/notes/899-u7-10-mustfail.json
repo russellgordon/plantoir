@@ -1,0 +1,46 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/App/AppDelegate.swift",
+    "find": "        UndoLaunchRecovery.startAtLaunch()\n",
+    "replace": "",
+    "classes": [
+      "UndoLaunchRecoveryTests"
+    ],
+    "mustFail": "testTheLaunchMakesTheCallAndTheTestHostRunsNone",
+    "why": "no launch call (brief row 1)"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoLaunchRecovery.swift",
+    "find": "        running = task\n        return task\n",
+    "replace": "        running = task\n        hasRun = true\n        return task\n",
+    "classes": [
+      "UndoLaunchRecoveryTests"
+    ],
+    "mustFail": "testTheFlagTurnsTrueOnlyAfterRecovery",
+    "why": "the flag true before recovery has run (brief row 3)"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoLaunchRecovery.swift",
+    "find": "            return UndoRecovery.run(writer, mode: .shadow, resolveRoot: resolveRoot)\n",
+    "replace": "            return UndoRecovery.run(writer, mode: .live, resolveRoot: resolveRoot)\n",
+    "classes": [
+      "UndoLaunchRecoveryTests"
+    ],
+    "mustFail": "testInShadowItIsRecordedAndNoPageIsWritten",
+    "why": "recovery writes into the folder while the switch is off (brief row 2)"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+    "find": "                    UndoTrailHook.couldNotPutBackLine?(\n                        step.course ?? \"\", step.section, phase, leftPartWay.count,\n                        UndoRecovery.keptOriginalsLeft(of: step, root: root)\n                    )\n",
+    "replace": "                    UndoTrailHook.interruptedLine?(step.course ?? \"\", step.section, phase, 0, leftPartWay.count)\n",
+    "classes": [
+      "UndoLaunchRecoveryTests"
+    ],
+    "mustFail": "testCouldNotPutBackSaysContentWasMissingNeverChangedByHand",
+    "why": "the old 'changed by hand' words for couldNotPutBack (brief row 5)"
+  }
+]

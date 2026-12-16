@@ -21945,10 +21945,35 @@ In shadow the main actor waits at most 0.05 s for the lock to begin a step
 up to 2 s to begin (`lockWaitSeconds`) and up to 10 s to finish
 (`finishWaitSeconds`), per action, so a busy list (another window, an
 outside assistant, a scheduled deploy holding the lock) could hold the
-window for 12 s. U7 must either move the step's `make()` off the main
-actor (the planners would become async) or bound the live waits on the
-main actor to what the HIG allows a window to stall, and say which, before
-`undoJournalIsLive` is turned on. Also in `undo.laterPieces.U7`.
+window for 12 s.
+
+*Settled by u7-11 (#899, the director's technical call): the window never
+waits for the list's lock.* A main-actor caller awaits
+`JournaledStep.makeOffTheMainActor()`: the step is made on a `Thread` of its
+own, which asks for the lock exactly as `make()` does (the same
+kernel-queued `UndoLock` request, 2 s to begin and 10 s to finish live, a
+tenth of that in shadow), and answers the caller through a checked
+continuation, resumed once. The caller's next effect still comes after the
+step, so each action keeps its order of effects; only the window is free
+meanwhile. A thread rather than a task, so a wait never holds a thread of
+the cooperative pool; no GCD, no polling, no timed sleep. Both modes take
+the same form, so nothing differs at the switch.
+`UndoMainActorNeverWaitsTests` holds the lock elsewhere, waits for the
+step's wait to begin (`UndoLock.aWaitBegins`), and has a main-actor probe
+run before the grant, live and in shadow.
+*Rejected:* bounding the live waits on the main actor to a few tens of
+milliseconds. A teacher's action would then fail whenever an outside
+assistant or another window held the lock a little longer (a recovery
+repair runs inside the lock: `rule.oneLock`), and live a step that cannot be
+written refuses the action. Awaiting keeps the 2 s and 10 s the contract
+names and never stalls the window. HIG: the "Undo and redo" page says
+nothing about waiting; "Loading" says "Let people do other things in your
+app or game while they wait", which this follows.
+*Where it stands:* the async form and every main-actor caller already in an
+`async` context (the runner's six tools) are done; the synchronous
+main-actor callers (about 30 planners, sheets and doors) are u7-11b, listed
+in `windows-app/notes/899-u7-11-no-lock-wait.md`. Also in
+`undo.laterPieces.U7`.
 
 #### The actions, their keys and makers
 
@@ -24544,6 +24569,10 @@ A whole-course restore never moves the course folder (it is Obsidian's vault, `R
 ### u7-7a: a replacement pair, one folder replaced by another at one place
 
 Replace Reference Course keeps the course's name, so the old course leaves `courses/<OLD>` and the new one arrives at the same path. A `removeTree` and a `createTree` at one path were forbidden (`opKinds.wholeOps`), so that step was always greyed. u7-7a adds a second exception: a `removeTree` immediately followed by a `createTree` at the very same path is a REPLACEMENT PAIR, one place judged and moved as one (`UndoOp.isReplacementPair`, `UndoCheck.replacementPairState`). It is after when the place holds the new folder, before when it holds the old one, and changed since otherwise, nothing at the place included. The swap needs no new move: the plan already orders the pair's targets as the ops run (backward for an Undo), so the folder there is taken out first (renamed aside under `-orig`, checked there) and the other made beside the place and renamed in, never over anything; a refusal renames the folder taken out back, locks and all, and the folder taken out is deleted from `-gone` only once both are in. Recovery adds one case (`UndoRecovery.finishTheTakeOutOfAReplacementPair`): a stop after the take-in and before the delete leaves the place whole and the folder taken out beside it, which recovery now deletes as a finished take-out instead of keeping it under a visible name. A replacement pair whose sides are spelled differently, or any other two ops at one path, stays unreadable. No door records a pair yet (u7-7b). Rejected: `replaceContents` (the new course is a staged folder, not a zip, and Replace has always replaced the folder of a locked reference course); judging each op alone with an override (the place is one place, as a move's two sides are). Contract: `opKinds.wholeOps`, `undo.replacementPairCases`.
+
+### u7-7b: Replace Reference Course is one step
+
+`ReferenceReplacer.replace` keeps its first four steps (refusals, the backup, its check, the checks asked again) and makes steps 5 to 7 ONE Undo step, `replaceReferenceCourse` (made by `wizard` or `sheet`): a u7-7a replacement pair at `courses/<OLD>` planned by `JournaledStep.replaceTree`, the old course's `removeTree` held by the backup just checked (u7-2's `heldBy`, with u7-3's `leftOut` zip and `addOns` read by `CourseArchiver.leftOutOfTheArchive`, Round 14) and the staged new course's `createTree`. The swap replaces the old aside, rename and remove: the old course goes out under a staged name, the new one is renamed in, the old one is deleted from `-gone` with its locks lifted there; a take-in refused puts the old one back, and recovery settles a stop part way, so `sweepLeftovers` now meets only a `.plantoir-replacing-<OLD>` an older version left. The shelf does not change on a replace (the new course keeps the old one's folder name and group), so the step holds no shelf op. The list keeps no lock, so after an Undo or a Redo the door locks the course at the step's place again (`ReferenceCourseUpkeep.lockAfterAnUndoOrRedo`, called from `afterUndoMove`). The backup stays in Backups either way. The sequence contract (`referenceCourses.replacing.sequence`, Mac only) names the one step `replaceAsOneStep`; the rows for an aside folder that could not be put back or removed went, since the swap and recovery now carry them (`undo.replacementPairCases`). Rejected: a `recompute` maintainer to lock (it would name the pair's path, which `wholeOps` forbids), and waiting for the next reading of the folder (a teacher could edit a page of a reference course in between).
 
 ## Settings ▸ Other Assistants: setting up Claude Code, Codex or GitHub Copilot (#855)
 
