@@ -2,13 +2,14 @@
  {
   "row": 1,
   "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
-  "find": "            record = swapping\n\n            index = 0\n            for step in planned {\n                if index == movesOut {\n                    try hooks.reached(.setAside)\n                }\n                try fileManager.createDirectory(\n                    at: step.to.deletingLastPathComponent(), withIntermediateDirectories: true\n                )\n                try hooks.move(step.from, step.to)\n                done.append(step)\n                index += 1\n            }",
-  "replace": "            record = swapping\n\n            index = 0\n            for step in planned {\n                if index == movesOut {\n                    try hooks.reached(.setAside)\n                }\n                try fileManager.createDirectory(\n                    at: step.to.deletingLastPathComponent(), withIntermediateDirectories: true\n                )\n                try hooks.move(step.from, step.to)\n                if index == 0 {\n                    try? FileManager.default.removeItem(at: recordInto.staging.appendingPathComponent(RestoreSwap.recordName))\n                }\n                done.append(step)\n                index += 1\n            }",
+  "find": "                try hooks.move(step.from, step.to)\n                done.append(step)\n                index += 1\n            }\n            if index == movesOut {\n                try hooks.reached(.setAside)",
+  "replace": "                if index == 0 { try? FileManager.default.removeItem(at: recordInto.staging.appendingPathComponent(RestoreSwap.recordName)) }\n                try hooks.move(step.from, step.to)\n                done.append(step)\n                index += 1\n            }\n            if index == movesOut {\n                try hooks.reached(.setAside)",
   "classes": [
    "SectionRestoreSettleTests"
   ],
   "mustFail": "testTheRecordIsWrittenBeforeTheFirstMove",
-  "why": "the record is not on the disk when the first move is made (written after it)"
+  "why": "the record is not on the disk when the first move is made (written after it)",
+  "reaimed": "2026-12-15: the row as first written did not break what its test checks (1) or did not compile (4)"
  },
  {
   "row": 2,
@@ -35,13 +36,14 @@
  {
   "row": 4,
   "file": "mac-app/QuartzTeachers/Models/RestoreSettle.swift",
-  "find": "    static func finishASection(\n        _ record: RestoreSwap.Record,\n        staging claimed: URL,\n        claimedRecord: URL?,\n        original staging: URL,\n        coursesDirectoryURL: URL,\n        context: Context\n    ) -> Settled {\n        if let courseName",
-  "replace": "    static func finishASection(\n        _ record: RestoreSwap.Record,\n        staging claimed: URL,\n        claimedRecord: URL?,\n        original staging: URL,\n        coursesDirectoryURL: URL,\n        context: Context\n    ) -> Settled {\n        if let courseName = Optional<String>.none, record.section == -1",
+  "find": "        if let courseName = courseNamed(inUnrecorded: claimed) {\n            let payload: URL = claimed.appendingPathComponent(RestoreSwap.unpackName).appendingPathComponent(courseName)\n            context.afterASectionCommit(record, payload)",
+  "replace": "        if let courseName = courseNamed(inUnrecorded: claimed), record.section == -1 {\n            let payload: URL = claimed.appendingPathComponent(RestoreSwap.unpackName).appendingPathComponent(courseName)\n            context.afterASectionCommit(record, payload)",
   "classes": [
    "SectionRestoreSettleTests"
   ],
   "mustFail": "testAKillAtEveryPointIsSettledWhole",
-  "why": "a section's done settled without its after-commit work: the per-section keys stay as they were"
+  "why": "a section's done settled without its after-commit work: the per-section keys stay as they were",
+  "reaimed": "2026-12-15: the row as first written did not break what its test checks (1) or did not compile (4)"
  },
  {
   "row": 5,

@@ -152,8 +152,7 @@ nonisolated enum UndoReplaceContents {
         guard let path = op.path, let before = op.contentsBefore, let after = op.contentsAfter else {
             return .neither
         }
-        let place: URL = UndoPlacePath.url(root: root, relative: path)
-        guard let listing = listing(ofCourseAt: place) else {
+        guard let listing = listing(of: op, root: root) else {
             return .cannotTell
         }
         if listing.sha == after.listingSha {
@@ -191,7 +190,7 @@ nonisolated enum UndoReplaceContents {
         }
         let coursesDirectoryURL: URL = root.appendingPathComponent("courses", isDirectory: true)
         let unsettled: Bool = RestoreSettle.unsettledRecordExists(
-            forCourse: UndoPlacePath.lastPart(of: path), coursesDirectoryURL: coursesDirectoryURL
+            forCourse: courseCode(ofPlace: path), coursesDirectoryURL: coursesDirectoryURL
         )
         return isAvailable(
             direction: direction,
@@ -230,10 +229,15 @@ nonisolated enum UndoReplaceContents {
         direction: UndoDirection,
         root: URL,
         journalStep: String,
-        hooks: RestoreSwap.Hooks = RestoreSwap.Hooks.real
+        hooks: RestoreSwap.Hooks = RestoreSwap.Hooks.real,
+        sectionHooks: CourseRestorer.SectionSwapHooks = CourseRestorer.SectionSwapHooks.real
     ) throws {
         guard let path = op.path, let before = op.contentsBefore, let after = op.contentsAfter else {
             throw RestoreSwap.Failure.unreadable("the step cannot be read")
+        }
+        if sectionNumber(ofPlace: path) != nil {
+            try performASection(op, direction: direction, root: root, journalStep: journalStep, hooks: sectionHooks)
+            return
         }
         let side: UndoContentsSide = direction == .backward ? before : after
         let other: UndoContentsSide = direction == .backward ? after : before
@@ -344,6 +348,206 @@ nonisolated enum UndoReplaceContents {
         }
     }
 
+    /// A section's contents replaced in place (#899 u7-6b-1): the side's
+    /// zip unpacked into a staging folder beside the courses (the course's
+    /// place inside it), leftOut and the add-ons over it on Undo, its
+    /// section listing checked against the side's, and only then the section
+    /// swap with the route `undo` (`CourseRestorer.swapASectionForUndo`),
+    /// which writes no keys: the step's `editLine`s move the shared lines.
+    /// No new safety archive is made. Throws with nothing moved when the
+    /// staged contents do not list as the side.
+    static func performASection(
+        _ op: UndoOp,
+        direction: UndoDirection,
+        root: URL,
+        journalStep: String,
+        hooks: CourseRestorer.SectionSwapHooks
+    ) throws {
+        guard let path = op.path, let section = sectionNumber(ofPlace: path),
+              let before = op.contentsBefore, let after = op.contentsAfter else {
+            throw RestoreSwap.Failure.unreadable("the step cannot be read")
+        }
+        let side: UndoContentsSide = direction == .backward ? before : after
+        let courseCode: String = courseCode(ofPlace: path)
+        let coursesDirectoryURL: URL = root.appendingPathComponent("courses", isDirectory: true)
+        let courseURL: URL = coursesDirectoryURL.appendingPathComponent(courseCode, isDirectory: true)
+        let zipURL: URL = UndoPlacePath.url(root: root, relative: side.zip)
+        let staging: URL = CourseRestorer.stagingFolderBesideTheCourses(coursesDirectoryURL)
+        let unpacked: URL = staging.appendingPathComponent(RestoreSwap.unpackName)
+        let fileManager: FileManager = FileManager.default
+        do {
+            try fileManager.createDirectory(at: unpacked, withIntermediateDirectories: true)
+            let nameInZip: String = side.inZip.isEmpty ? courseCode : UndoPlacePath.lastPart(of: side.inZip)
+            let payload: URL = try RestoreSwap.unpack(zipURL, named: nameInZip, into: unpacked)
+            if direction == .backward {
+                var leftOutURL: URL? = nil
+                if let leftOut = op.leftOut {
+                    leftOutURL = UndoPlacePath.url(root: root, relative: leftOut.zip)
+                }
+                try prepare(payload, side: side, leftOutURL: leftOutURL, addOns: op.addOns ?? [])
+            }
+            let staged: UndoTreeListing? = sectionListing(courseURL: payload, section: section, outside: op.outside ?? [])
+            if staged?.sha != side.listingSha {
+                throw RestoreSwap.Failure.unreadable(contentsDifferReason)
+            }
+            try CourseRestorer.swapASectionForUndo(
+                section, inCourseAt: courseURL, from: payload, staging: staging,
+                backupName: zipURL.lastPathComponent, journalStep: journalStep, hooks: hooks
+            )
+        } catch let stopped as RestoreSwap.Failure {
+            if case .stoppedPartWay(let keptAt, _) = stopped {
+                UndoTrailHook.restoreStoppedPartWayLine?(courseCode, keptAt, false)
+            } else {
+                RestoreSwap.removeStaging(staging)
+            }
+            throw stopped
+        } catch {
+            RestoreSwap.removeStaging(staging)
+            throw error
+        }
+    }
+
+    // MARK: - Functions: a section's place (#899 u7-6b-1)
+
+    /// The section number of a section's own folder, `courses/<CODE>/
+    /// section<N>` (exactly three parts, the third `section` and digits);
+    /// nil for any other path.
+    static func sectionNumber(ofPlace path: String) -> Int? {
+        let parts: [Substring] = path.split(separator: "/", omittingEmptySubsequences: false)
+        if parts.count != 3 || parts[0] != "courses" || parts[1].isEmpty {
+            return nil
+        }
+        let name: Substring = parts[2]
+        let prefix: String = "section"
+        if !name.hasPrefix(prefix) {
+            return nil
+        }
+        let digits: Substring = name.dropFirst(prefix.count)
+        if digits.isEmpty {
+            return nil
+        }
+        for character in digits where !("0"..."9").contains(character) {
+            return nil
+        }
+        return Int(digits)
+    }
+
+    /// The course a `replaceContents` place names: its second part.
+    static func courseCode(ofPlace path: String) -> String {
+        let parts: [Substring] = path.split(separator: "/", omittingEmptySubsequences: false)
+        if parts.count >= 2 {
+            return String(parts[1])
+        }
+        return UndoPlacePath.lastPart(of: path)
+    }
+
+    /// The section's files outside its folder that a restore of it brings
+    /// back from the backup (`OneSectionRestore.filesOutsideTheSection`,
+    /// treatment `fromTheBackup`), in the restore's order, as paths inside
+    /// the working folder: what a section's op names under `outside`.
+    static func outsidePaths(courseCode: String, section: Int) -> [String] {
+        var paths: [String] = []
+        for file in OneSectionRestore.filesOutsideTheSection where file.treatment == .fromTheBackup {
+            paths.append("courses/" + courseCode + "/" + file.path(forSection: section))
+        }
+        return paths
+    }
+
+    /// A `replaceContents` place's listing now: a course's own folder's
+    /// (`listing(ofCourseAt:)`), or a section's with its outside files.
+    static func listing(of op: UndoOp, root: URL) -> UndoTreeListing? {
+        guard let path = op.path else {
+            return nil
+        }
+        if let section = sectionNumber(ofPlace: path) {
+            let courseURL: URL = UndoPlacePath.url(root: root, relative: "courses/" + courseCode(ofPlace: path))
+            return sectionListing(courseURL: courseURL, section: section, outside: op.outside ?? [])
+        }
+        return listing(ofCourseAt: UndoPlacePath.url(root: root, relative: path))
+    }
+
+    /// A section's listing inside the course at `courseURL` (#899 u7-6b-1):
+    /// the section folder's every item, `RestoreSwap.leftOutNamesMadeAgain`
+    /// at any depth left out, each written `section<N>/...`; then each
+    /// outside path (inside the working folder, its first two parts the
+    /// course's place) as it is now: a file, a folder and everything in it,
+    /// or nothing when absent. Nil when anything cannot be read.
+    static func sectionListing(courseURL: URL, section: Int, outside: [String]) -> UndoTreeListing? {
+        let folderName: String = "section\(section)"
+        var folders: [String] = []
+        var files: [UndoTreeListing.File] = []
+        var links: [UndoTreeListing.File] = []
+        let sectionReading: UndoTreeReading = UndoTreeReading.read(
+            at: courseURL.appendingPathComponent(folderName), rule: UndoTreeListing.Rule.everyItem
+        )
+        switch sectionReading {
+        case .tree(let listing, _):
+            addListing(listing, under: folderName, folders: &folders, files: &files, links: &links)
+        case .absent:
+            break
+        case .notATree, .cannotRead:
+            return nil
+        }
+        for place in outside {
+            let parts: [Substring] = place.split(separator: "/", omittingEmptySubsequences: false)
+            if parts.count < 3 {
+                return nil
+            }
+            var inside: String = ""
+            for part in parts.dropFirst(2) {
+                inside += inside.isEmpty ? String(part) : "/" + String(part)
+            }
+            let url: URL = courseURL.appendingPathComponent(inside)
+            var isFolder: ObjCBool = false
+            if !FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) {
+                continue
+            }
+            if isFolder.boolValue {
+                guard case .tree(let listing, _) = UndoTreeReading.read(at: url, rule: UndoTreeListing.Rule.everyItem) else {
+                    return nil
+                }
+                folders.append(inside)
+                addListing(listing, under: inside, folders: &folders, files: &files, links: &links)
+            } else {
+                guard let sha = UndoHash.sha256(ofFileAt: url) else {
+                    return nil
+                }
+                files.append(UndoTreeListing.File(path: inside, sha: sha))
+            }
+        }
+        var result: UndoTreeListing = UndoTreeListing(folders: folders, files: files)
+        result.links = links
+        return result
+    }
+
+    /// A folder's listing added under `prefix`, leaving out
+    /// `RestoreSwap.leftOutNamesMadeAgain` at any depth.
+    static func addListing(
+        _ listing: UndoTreeListing,
+        under prefix: String,
+        folders: inout [String],
+        files: inout [UndoTreeListing.File],
+        links: inout [UndoTreeListing.File]
+    ) {
+        for folder in listing.folders where !holdsALeftOutName(folder) {
+            folders.append(prefix + "/" + folder)
+        }
+        for file in listing.files where !holdsALeftOutName(file.path) {
+            files.append(UndoTreeListing.File(path: prefix + "/" + file.path, sha: file.sha))
+        }
+        for link in listing.links where !holdsALeftOutName(link.path) {
+            links.append(UndoTreeListing.File(path: prefix + "/" + link.path, sha: link.sha))
+        }
+    }
+
+    /// Whether any part of a path is a name a restore never moves.
+    static func holdsALeftOutName(_ inside: String) -> Bool {
+        for part in inside.split(separator: "/") where RestoreSwap.leftOutNamesMadeAgain.contains(String(part)) {
+            return true
+        }
+        return false
+    }
+
     /// The staged contents made exactly as the side held them, before the
     /// first move: what the zip leaves out unzipped over them and Plantoir's
     /// add-ons made from the app's carried copy. The listing is checked by
@@ -407,7 +611,7 @@ nonisolated enum UndoReplaceContents {
                 continue
             }
             let settled: [RestoreSettle.Settled] = RestoreSettle.settle(
-                coursesDirectoryURL: coursesDirectoryURL, onlyCourse: UndoPlacePath.lastPart(of: path),
+                coursesDirectoryURL: coursesDirectoryURL, onlyCourse: courseCode(ofPlace: path),
                 context: settleContext(coursesDirectoryURL: coursesDirectoryURL)
             )
             noteWhatTheSettleKept(settled)
@@ -494,13 +698,15 @@ nonisolated extension UndoOp {
         before: UndoContentsSide,
         after: UndoContentsSide,
         leftOut: UndoHeldLeftOut?,
-        addOns: [String]?
+        addOns: [String]?,
+        outside: [String]? = nil
     ) -> UndoOp {
         var op: UndoOp = UndoOp(kind: UndoOpKind.replaceContents.rawValue, path: path)
         op.contentsBefore = before
         op.contentsAfter = after
         op.leftOut = leftOut
         op.addOns = addOns
+        op.outside = outside
         op.blobs = [before.listingSha, after.listingSha]
         return op
     }
@@ -515,7 +721,29 @@ nonisolated extension UndoOp {
             return false
         }
         let parts: [Substring] = path.split(separator: "/", omittingEmptySubsequences: false)
-        if parts.count != 2 || parts[0] != "courses" || parts[1].isEmpty || !UndoOp.isAPlainRelativePath(path) {
+        if !UndoOp.isAPlainRelativePath(path) || parts.count < 2 || parts[0] != "courses" || parts[1].isEmpty {
+            return false
+        }
+        if let section = UndoReplaceContents.sectionNumber(ofPlace: path) {
+            // A section's own folder (#899 u7-6b-1): it names its outside
+            // files, each in the course, none inside the section, no two the
+            // same.
+            guard let outside = op.outside, !outside.isEmpty else {
+                return false
+            }
+            let coursePrefix: String = "courses/" + String(parts[1]) + "/"
+            let sectionPlace: String = coursePrefix + "section" + String(section)
+            var seen: Set<String> = []
+            for place in outside {
+                if !UndoOp.isAPlainRelativePath(place) || !place.hasPrefix(coursePrefix) || place.count == coursePrefix.count {
+                    return false
+                }
+                if place == sectionPlace || place.hasPrefix(sectionPlace + "/") || seen.contains(place) {
+                    return false
+                }
+                seen.insert(place)
+            }
+        } else if parts.count != 2 || op.outside != nil {
             return false
         }
         for side in [before, after] {

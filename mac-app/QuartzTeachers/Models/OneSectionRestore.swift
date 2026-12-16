@@ -21,7 +21,7 @@ enum OneSectionRestore {
 
     /// What a one-section restore does with each of a section's files that
     /// live OUTSIDE `section<N>/`.
-    enum Treatment: String {
+    nonisolated enum Treatment: String {
         /// Put back as the backup has it, and removed when the backup has none.
         case fromTheBackup
         /// Removed, because the build writes it again from the pages.
@@ -32,7 +32,7 @@ enum OneSectionRestore {
 
     /// One of a section's files outside its folder, by its path inside the
     /// course folder with `{N}` for the section number.
-    struct OutsideFile: Equatable {
+    nonisolated struct OutsideFile: Equatable {
 
         // MARK: - Stored properties
 
@@ -193,7 +193,7 @@ enum OneSectionRestore {
     /// `OneSectionRestoreTests.testTheListNamesTheSameFilesTheirOwnersDo`
     /// holds each path against the function that owns the file, so a file
     /// that moves cannot leave this list pointing at nothing.
-    static let filesOutsideTheSection: [OutsideFile] = [
+    nonisolated static let filesOutsideTheSection: [OutsideFile] = [
         OutsideFile(pathTemplate: ".internal/timetable/section{N}.json", isFolder: false, treatment: .fromTheBackup),
         OutsideFile(pathTemplate: ".publish_state/section{N}.published-pages", isFolder: true, treatment: .fromTheBackup),
         OutsideFile(pathTemplate: ".publish_state/section{N}.links-checklist-answered.json", isFolder: false, treatment: .fromTheBackup),

@@ -48483,6 +48483,286 @@
       {"name": "a removeTree without heldBy is unchanged: undo makes the folder from the list", "kind": "removeTree", "zip": "none", "then": ["undo"], "expect": "undone", "folderEndsAt": "there"}
     ],
     "replaceContentsCasesHow": "#899 u7-5a: file-formats.json -> undoJournal.opKinds.replaceContents, judged. Each row gives the direction asked (undo or redo); listing, what the course folder's listing hashes to now (after: after.listingSha; before: before.listingSha; other: neither); beforeZip and afterZip, what each side's zip is now by identity alone (same: that very zip; gone: nothing at its path; changed: another file there, a copy included); leftOutZip (none: the op has no leftOut; same, gone, changed as above); unsettled (true: a restore record of the course's own is still unsettled). expect: undo or redo (that direction is offered and runs) or greyed (not available, nothing written, the list kept, never refused). Only the zip the direction opens is checked (before's and leftOut's for an undo, after's for a redo); the other side's zip, when gone, is only not used as the restore's archive, so the restore keeps the whole copy it replaces in Backups.",
+    "replaceContentsSectionShapeCases": [
+      {
+        "name": "a section's own folder with its outside files",
+        "op": {
+          "kind": "replaceContents",
+          "path": "courses/TST1O/section2",
+          "before": {
+            "zip": "courses/_backups/TST1O/a.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "after": {
+            "zip": "courses/_backups/TST1O/b.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "blobs": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          "outside": [
+            "courses/TST1O/.internal/timetable/section2.json",
+            "courses/TST1O/.publish_state/section2.published-pages"
+          ]
+        },
+        "readable": true
+      },
+      {
+        "name": "a course's own folder with no outside, as u7-5a",
+        "op": {
+          "kind": "replaceContents",
+          "path": "courses/TST1O",
+          "before": {
+            "zip": "courses/_backups/TST1O/a.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "after": {
+            "zip": "courses/_backups/TST1O/b.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "blobs": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ]
+        },
+        "readable": true
+      },
+      {
+        "name": "a section's folder that names no outside files",
+        "op": {
+          "kind": "replaceContents",
+          "path": "courses/TST1O/section2",
+          "before": {
+            "zip": "courses/_backups/TST1O/a.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "after": {
+            "zip": "courses/_backups/TST1O/b.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "blobs": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ]
+        },
+        "readable": false
+      },
+      {
+        "name": "outside on a course's own folder",
+        "op": {
+          "kind": "replaceContents",
+          "path": "courses/TST1O",
+          "before": {
+            "zip": "courses/_backups/TST1O/a.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "after": {
+            "zip": "courses/_backups/TST1O/b.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "blobs": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          "outside": [
+            "courses/TST1O/.internal/timetable/section2.json",
+            "courses/TST1O/.publish_state/section2.published-pages"
+          ]
+        },
+        "readable": false
+      },
+      {
+        "name": "a folder inside the course that is not a section's",
+        "op": {
+          "kind": "replaceContents",
+          "path": "courses/TST1O/shared",
+          "before": {
+            "zip": "courses/_backups/TST1O/a.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "after": {
+            "zip": "courses/_backups/TST1O/b.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "blobs": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          "outside": [
+            "courses/TST1O/.internal/timetable/section2.json",
+            "courses/TST1O/.publish_state/section2.published-pages"
+          ]
+        },
+        "readable": false
+      },
+      {
+        "name": "an outside path inside the section's folder",
+        "op": {
+          "kind": "replaceContents",
+          "path": "courses/TST1O/section2",
+          "before": {
+            "zip": "courses/_backups/TST1O/a.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "after": {
+            "zip": "courses/_backups/TST1O/b.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "blobs": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          "outside": [
+            "courses/TST1O/section2/a.md"
+          ]
+        },
+        "readable": false
+      },
+      {
+        "name": "an outside path in another course",
+        "op": {
+          "kind": "replaceContents",
+          "path": "courses/TST1O/section2",
+          "before": {
+            "zip": "courses/_backups/TST1O/a.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "after": {
+            "zip": "courses/_backups/TST1O/b.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "blobs": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          "outside": [
+            "courses/OTHER/.internal/timetable/section2.json"
+          ]
+        },
+        "readable": false
+      },
+      {
+        "name": "the same outside path twice",
+        "op": {
+          "kind": "replaceContents",
+          "path": "courses/TST1O/section2",
+          "before": {
+            "zip": "courses/_backups/TST1O/a.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "after": {
+            "zip": "courses/_backups/TST1O/b.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "blobs": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          "outside": [
+            "courses/TST1O/.internal/timetable/section2.json",
+            "courses/TST1O/.internal/timetable/section2.json"
+          ]
+        },
+        "readable": false
+      }
+    ],
     "replaceContentsCases": [
       {"name": "undo: the course as the restore left it, both zips that very zip", "direction": "undo", "listing": "after", "beforeZip": "same", "afterZip": "same", "leftOutZip": "none", "unsettled": false, "expect": "undo"},
       {"name": "undo with a leftOut zip that is that very zip", "direction": "undo", "listing": "after", "beforeZip": "same", "afterZip": "same", "leftOutZip": "same", "unsettled": false, "expect": "undo"},

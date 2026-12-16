@@ -602,6 +602,11 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
     /// by id (u7-3's `heldBy.addOns`, on the before side).
     var addOns: [String]?
 
+    /// `replaceContents` at a section's own folder (#899 u7-6b-1): the
+    /// section's files outside its folder that a restore of it brings back,
+    /// as paths inside the working folder, written under `outside`.
+    var outside: [String]?
+
     /// `storeHeld` (#899 U5d): the 785 store's folder, relative to the
     /// working folder (`SharedMediaStore.storeRelativePath`).
     var store: String?
@@ -655,6 +660,7 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         case heldBy
         case leftOut
         case addOns
+        case outside
         // Read only to say the op cannot be read: a later piece's meaning.
         case element
     }
@@ -746,6 +752,17 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
                 readable = false
             }
         }
+        // `outside` (#899 u7-6b-1): read on a `replaceContents` alone.
+        if container.contains(.outside) {
+            if replacesContents {
+                outside = UndoLenient.value([String].self, container, .outside, &readable)
+                if outside == nil {
+                    readable = false
+                }
+            } else {
+                readable = false
+            }
+        }
         isReadable = readable && UndoOp.shapeIsKnown(self)
     }
 
@@ -810,6 +827,7 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         try container.encodeIfPresent(heldBy, forKey: .heldBy)
         try container.encodeIfPresent(leftOut, forKey: .leftOut)
         try container.encodeIfPresent(addOns, forKey: .addOns)
+        try container.encodeIfPresent(outside, forKey: .outside)
     }
 
     // MARK: - Computed properties
@@ -856,6 +874,10 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         }
         if let to {
             paths.append(to)
+        }
+        // A section's files outside its folder (#899 u7-6b-1).
+        for place in outside ?? [] {
+            paths.append(place)
         }
         return paths
     }
