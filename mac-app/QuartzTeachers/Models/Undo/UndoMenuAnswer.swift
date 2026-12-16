@@ -1,0 +1,316 @@
+import Foundation
+
+/// What Edit ▸ Undo or Edit ▸ Redo shows for the front window (#899 u7-13,
+/// U7f): enabled or greyed, and its title. Computed OFF the main actor from
+/// the list and the head step's own checks (`UndoMenuReading`), kept by
+/// `UndoMenuState` and read by the menu without waiting (u7-14 wires the
+/// menu). Apple's "Undo and redo": "If you provide undo and redo menu items,
+/// you can modify the menu item labels to identify the result." Apple's
+/// "Menus": "Show people when a menu item is unavailable. An unavailable menu
+/// item often appears dimmed and doesn't respond to interactions."
+///
+/// The rules (`shared-rules.json` → `undo.menuAnswerCases`): nothing on the
+/// list, a step this version cannot read, or a working folder that cannot be
+/// reached is greyed plain "Undo" or "Redo" (ruling 10: "Do not name the step
+/// or say why."); a step whose lease something else holds (u7-12), or whose
+/// pages, settings or made folders were changed since (round 4 of
+/// 2026-12-12: "Yes, greyed ... for every such Undo"), is greyed with its
+/// title still naming the step; otherwise it is enabled and named
+/// (`UndoMenuTitles`), with the course in brackets when the step is in
+/// another course or window (ruling 11).
+nonisolated struct UndoMenuAnswer: Equatable, Sendable {
+
+    // MARK: - Stored properties
+
+    let isEnabled: Bool
+
+    let title: String
+
+    // MARK: - Functions
+
+    /// Greyed, and plain: "Undo" or "Redo", naming nothing.
+    static func greyedPlain(_ direction: UndoDirection) -> UndoMenuAnswer {
+        return UndoMenuAnswer(isEnabled: false, title: UndoMenuTitles.word(direction))
+    }
+}
+
+/// Undo's and Redo's answers, judged together.
+nonisolated struct UndoMenuAnswers: Equatable, Sendable {
+
+    // MARK: - Stored properties
+
+    let undo: UndoMenuAnswer
+
+    let redo: UndoMenuAnswer
+
+    // MARK: - Computed properties
+
+    /// Both greyed and plain: what the menu shows before its first answer.
+    static var nothingYet: UndoMenuAnswers {
+        return UndoMenuAnswers(undo: UndoMenuAnswer.greyedPlain(.backward), redo: UndoMenuAnswer.greyedPlain(.forward))
+    }
+}
+
+/// What the front window shows, read on the main actor: its working folder's
+/// id and the course selected in it (a section's course when a section is
+/// selected). Both nil with no Plantoir window in front.
+nonisolated struct UndoMenuFront: Equatable, Sendable {
+
+    // MARK: - Stored properties
+
+    let workingFolderID: String?
+
+    let courseCode: String?
+
+    // MARK: - Computed properties
+
+    static var noWindow: UndoMenuFront {
+        return UndoMenuFront(workingFolderID: nil, courseCode: nil)
+    }
+}
+
+/// Every action key's title: the one table (`shared-rules.json` →
+/// `undo.menuTitleCases`, each row's `words` saying which ruling gave it,
+/// or that it is derived and waits for Russell on the release's UI review
+/// page, or parked with no title). Russell's standing rule (Q-T,
+/// 2026-12-12): "Generally, the Undo command names the action the teacher
+/// took."
+nonisolated enum UndoMenuTitles {
+
+    // MARK: - Stored properties
+
+    /// One action key and the name after "Undo " or "Redo "; nil: plain.
+    struct Entry: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        let actionKey: String
+
+        let name: String?
+    }
+
+    static let entries: [Entry] = []
+
+    // MARK: - Functions
+
+    /// "Undo" or "Redo".
+    static func word(_ direction: UndoDirection) -> String {
+        if direction == .backward {
+            return "Undo"
+        }
+        return "Redo"
+    }
+
+    /// The row for an action key; nil for a key the table does not hold.
+    static func entry(forActionKey actionKey: String) -> Entry? {
+        for entry in entries where entry.actionKey == actionKey {
+            return entry
+        }
+        return nil
+    }
+
+    /// The name after "Undo " for a step; nil: plain. Restore Section N from
+    /// Restore from Backup… shares the whole restore's key and carries its
+    /// section (u7-6b), so it is named for the section.
+    static func name(of step: UndoStep) -> String? {
+        guard let actionKey = step.action?.key else {
+            return nil
+        }
+        if actionKey == UndoRestoreBackupStep.actionKey, let section = step.section {
+            return "Restore Section " + String(section)
+        }
+        return entry(forActionKey: actionKey)?.name
+    }
+
+    /// The step's title as the front window's menu shows it: "Undo " and its
+    /// name, then " (ICS3U)" when the step is in another course or window
+    /// (ruling 11); plain "Undo" for a step with no name.
+    static func title(_ direction: UndoDirection, of step: UndoStep, front: UndoMenuFront) -> String {
+        guard let name = name(of: step) else {
+            return word(direction)
+        }
+        var title: String = word(direction) + " " + name
+        if let course = step.course, !isInFront(step, front: front) {
+            title += " (" + course + ")"
+        }
+        return title
+    }
+
+    /// Whether the front window shows the step's course in the step's own
+    /// working folder.
+    static func isInFront(_ step: UndoStep, front: UndoMenuFront) -> Bool {
+        guard let course = step.course, let frontCourse = front.courseCode else {
+            return false
+        }
+        if course.uppercased() != frontCourse.uppercased() {
+            return false
+        }
+        guard let folder = step.workingFolder else {
+            return true
+        }
+        guard let frontFolderID = front.workingFolderID else {
+            return false
+        }
+        return folder.id.lowercased() == frontFolderID.lowercased()
+    }
+}
+
+/// The answer's computation: off the main actor, reading the list and the
+/// head step's files, writing nothing (`UndoCheck.plan` with nothing taken
+/// in, as an Undo judges at its step 2). The choose-time refusal of ruling 13
+/// stays underneath, for an edit made between the last answer and the choice.
+nonisolated enum UndoMenuReading {
+
+    // MARK: - Stored properties
+
+    /// What the move would find now, judged without moving.
+    enum Judged: Equatable, Sendable {
+        case goesAhead
+        /// The move would answer "not available": greyed, plain.
+        case notAvailable
+        /// The move would refuse it as changed since: greyed, titled.
+        case changedSince
+    }
+
+    /// Posted, from any thread, when a hold of the list's lock wrote a line:
+    /// a refresh point of the Edit menu's answer (`UndoMenuState`).
+    static let listChanged: Notification.Name = Notification.Name("PlantoirUndoListChanged")
+
+    /// A test sees, at each computation, whether it ran on the main thread.
+    nonisolated(unsafe) static var computedHook: (@Sendable (_ onTheMainThread: Bool) -> Void)?
+
+    // MARK: - Functions
+
+    /// Posts `listChanged`.
+    static func postListChanged() {
+        NotificationCenter.default.post(name: UndoMenuReading.listChanged, object: nil)
+    }
+
+    /// Both answers, computed on a thread of their own while the caller
+    /// awaits them.
+    @concurrent
+    static func answers(
+        journal: UndoJournal,
+        inThisCopy: UndoHoldsInThisCopy,
+        front: UndoMenuFront,
+        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
+        places: UndoExternalPlaces = UndoAppPreferences()
+    ) async -> UndoMenuAnswers {
+        return judgeBoth(journal: journal, inThisCopy: inThisCopy, front: front, resolveRoot: resolveRoot, places: places)
+    }
+
+    /// Both answers for the front window as the main actor saw it: its
+    /// working folder's id is read here, off the main actor.
+    @concurrent
+    static func answers(
+        journal: UndoJournal,
+        inThisCopy: UndoHoldsInThisCopy,
+        frontFolder: URL?,
+        frontCourse: String?,
+        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
+        places: UndoExternalPlaces = UndoAppPreferences()
+    ) async -> UndoMenuAnswers {
+        var frontFolderID: String? = nil
+        if let frontFolder {
+            frontFolderID = FolderIdentityFile.existingIdentifier(forWorkingFolder: frontFolder)
+        }
+        let front: UndoMenuFront = UndoMenuFront(workingFolderID: frontFolderID, courseCode: frontCourse)
+        return judgeBoth(journal: journal, inThisCopy: inThisCopy, front: front, resolveRoot: resolveRoot, places: places)
+    }
+
+    private static func judgeBoth(
+        journal: UndoJournal,
+        inThisCopy: UndoHoldsInThisCopy,
+        front: UndoMenuFront,
+        resolveRoot: (UndoWorkingFolder) -> URL?,
+        places: UndoExternalPlaces
+    ) -> UndoMenuAnswers {
+        computedHook?(Thread.isMainThread)
+        let undo: UndoMenuAnswer = answer(.backward, journal: journal, inThisCopy: inThisCopy, front: front, resolveRoot: resolveRoot, places: places)
+        let redo: UndoMenuAnswer = answer(.forward, journal: journal, inThisCopy: inThisCopy, front: front, resolveRoot: resolveRoot, places: places)
+        return UndoMenuAnswers(undo: undo, redo: redo)
+    }
+
+    /// One direction's answer.
+    static func answer(
+        _ direction: UndoDirection,
+        journal: UndoJournal,
+        inThisCopy: UndoHoldsInThisCopy,
+        front: UndoMenuFront,
+        resolveRoot: (UndoWorkingFolder) -> URL?,
+        places: UndoExternalPlaces
+    ) -> UndoMenuAnswer {
+        return UndoMenuAnswer.greyedPlain(direction)
+        let availability: UndoAvailability = journal.availability(direction, inThisCopy: inThisCopy, resolveRoot: resolveRoot)
+        switch availability {
+        case .nothing, .notReadable, .anotherChangeIsUnderWay:
+            return UndoMenuAnswer.greyedPlain(direction)
+        case .heldElsewhere(let record):
+            return UndoMenuAnswer(isEnabled: false, title: UndoMenuTitles.title(direction, of: record.step, front: front))
+        case .step(let record):
+            let judged: Judged = judge(record.step, direction: direction, journal: journal, resolveRoot: resolveRoot, places: places)
+            switch judged {
+            case .notAvailable:
+                return UndoMenuAnswer.greyedPlain(direction)
+            case .changedSince:
+                return UndoMenuAnswer(isEnabled: false, title: UndoMenuTitles.title(direction, of: record.step, front: front))
+            case .goesAhead:
+                return UndoMenuAnswer(isEnabled: true, title: UndoMenuTitles.title(direction, of: record.step, front: front))
+            }
+        }
+    }
+
+    /// The move's own checks, in its order, writing nothing
+    /// (`UndoJournal.move`, steps 1 to 2).
+    static func judge(
+        _ step: UndoStep,
+        direction: UndoDirection,
+        journal: UndoJournal,
+        resolveRoot: (UndoWorkingFolder) -> URL?,
+        places: UndoExternalPlaces
+    ) -> Judged {
+        guard let root = UndoCheck.root(of: step, resolveRoot: resolveRoot) else {
+            return .notAvailable
+        }
+        if !UndoMaintainers.canRun(step.ops) {
+            return .notAvailable
+        }
+        // A folder held by a zip: its zip judged by identity alone, as the
+        // move does before it unzips; a folder the move would make from its
+        // zip is judged by the move itself, after the unzip.
+        var makesFromAZip: Bool = false
+        for op in step.ops where op.heldBy != nil {
+            let zipNow: String? = UndoHeldByZip.zipNow(of: op, in: step, direction: direction)
+            if UndoHeldByZip.answer(for: op, root: root, zipNow: zipNow) != .available {
+                return .notAvailable
+            }
+            if UndoHeldByZip.makesFromTheZip(op, direction: direction) {
+                makesFromAZip = true
+            }
+        }
+        if !UndoReplaceContents.isAvailable(step, direction: direction, root: root) {
+            return .notAvailable
+        }
+        if makesFromAZip {
+            return .goesAhead
+        }
+        let plan: UndoPlan = UndoCheck.plan(
+            step.ops, direction: direction, root: root, journal: journal, places: places,
+            keptOriginal: UndoRecovery.keptOriginal(of: step, root: root),
+            leavesApart: true,
+            ownSeq: step.seq
+        )
+        guard case .refused(let refusal) = plan else {
+            return .goesAhead
+        }
+        if case .changedSince = refusal {
+            return .changedSince
+        }
+        if refusal == .notReadable {
+            return .notAvailable
+        }
+        // A file in use, one that cannot be read just now, or content the
+        // list no longer holds: offered, and the move says so when chosen.
+        return .goesAhead
+    }
+}
