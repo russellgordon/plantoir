@@ -273,6 +273,10 @@ final class UndoRestoreSectionStepTests: XCTestCase {
         let steps: [UndoStepRecord] = try stepsOnTheList()
         XCTAssertEqual(steps.count, 1)
         XCTAssertEqual(steps.first?.step.action?.key, "restoreFromBackup", "the restore's own step stays on the list")
+        // Set aside by its own restore, the step would carry the section's
+        // files as set aside (a filesReplacedByARestore line), so recovery
+        // would never judge or write them.
+        XCTAssertEqual(steps.first?.setAsidePaths ?? ["no step"], [], "none of the step's own files is set aside")
     }
 
     /// The assistant window's Restore Section N… is as it was: no step, and
