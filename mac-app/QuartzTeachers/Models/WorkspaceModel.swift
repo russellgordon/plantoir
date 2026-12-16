@@ -369,6 +369,11 @@ class WorkspaceModel {
     /// True while the reading after a recovery runs.
     @ObservationIgnored var isTheReadingAfterRecovery: Bool = false
 
+    /// True when a reading that left its settles to a recovery found a
+    /// restore not yet settled in the folder (#899 u7-10c): the folder is
+    /// then read again after the recovery whatever it settled.
+    @ObservationIgnored var aReadingLeftARestoreToRecovery: Bool = false
+
     /// True only while choosing the folder points the window at it: the
     /// reading made then is the folder's opening, which settles a step this
     /// Plantoir left part way there (#899 u7-10b).
@@ -2260,8 +2265,19 @@ class WorkspaceModel {
     /// (`readingAfterRecovery`). The reading made then starts no recovery
     /// of its own, so a step that is still not put back is never retried
     /// in a loop.
+    ///
+    /// That second reading happens only when it can show something new
+    /// (#899 u7-10c, LOW 3 of the sweep of window int28): when the
+    /// recovery settled a step, or when a reading left it a restore to
+    /// settle. With the switch off, shadow settles nothing, so an ordinary
+    /// launch reads the folder once.
     func leavesItsSettlesToARecovery(workingFolderAt root: URL) -> Bool {
+        let restoring: URL = RestoreSwap.restoringFolder(root.appendingPathComponent("courses", isDirectory: true))
+        let holdsARestore: Bool = FileManager.default.fileExists(atPath: restoring.path)
         if readingAfterRecovery != nil {
+            if holdsARestore {
+                aReadingLeftARestoreToRecovery = true
+            }
             return true
         }
         if isTheReadingAfterRecovery {
@@ -2272,12 +2288,20 @@ class WorkspaceModel {
         guard let recovery = UndoLaunchRecovery.recoveryAReadingWaitsFor(workingFolderAt: root, opening: opening) else {
             return false
         }
+        aReadingLeftARestoreToRecovery = holdsARestore
+        let settledBefore: Int = UndoLaunchRecovery.settledSoFar
         readingAfterRecovery = Task { @MainActor [weak self] in
             await recovery.value
             guard let self else {
                 return
             }
             self.readingAfterRecovery = nil
+            let recoverySettledAStep: Bool = UndoLaunchRecovery.settledSoFar != settledBefore
+            let readsAgain: Bool = recoverySettledAStep || self.aReadingLeftARestoreToRecovery
+            self.aReadingLeftARestoreToRecovery = false
+            if !readsAgain {
+                return
+            }
             self.isTheReadingAfterRecovery = true
             self.reloadCourses()
             self.isTheReadingAfterRecovery = false
@@ -2285,9 +2309,32 @@ class WorkspaceModel {
         return true
     }
 
+    /// The reading after a recovery comes by itself while the window is in
+    /// use (#899 u7-10c, MEDIUM 1 of the sweep of window int28), so a course
+    /// whose Course Settings hold edits nobody saved keeps its own object,
+    /// as `followWrite` leaves such a copy alone, while its folder is still
+    /// there (it is among `loaded`); every other course is the one just
+    /// read. A course whose folder is gone goes with it.
+    static func keepingUnsavedEdits(of earlier: [Course], in loaded: [Course]) -> [Course] {
+        var result: [Course] = []
+        for course in loaded {
+            let path: String = FolderIdentity.canonicalPath(course.directoryURL.standardizedFileURL.path)
+            var shown: Course = course
+            for earlierCourse in earlier where earlierCourse.configuration.hasUnsavedChanges {
+                let earlierPath: String = FolderIdentity.canonicalPath(earlierCourse.directoryURL.standardizedFileURL.path)
+                if earlierPath == path {
+                    shown = earlierCourse
+                }
+            }
+            result.append(shown)
+        }
+        return result
+    }
+
     /// Scans `<workspace>/courses/` for course folders containing a
     /// `course_config.json` and loads each one.
     func reloadCourses() {
+        let earlierCourses: [Course] = courses
         courses = []
         archivedItems = []
         workspaceProblem = nil
@@ -2400,7 +2447,10 @@ class WorkspaceModel {
             workspaceProblem = "Could not read the courses folder: \(error.localizedDescription)"
             return
         }
-        let loadedCourses: [Course] = WorkspaceModel.courses(among: entryURLs)
+        var loadedCourses: [Course] = WorkspaceModel.courses(among: entryURLs)
+        if isTheReadingAfterRecovery {
+            loadedCourses = WorkspaceModel.keepingUnsavedEdits(of: earlierCourses, in: loadedCourses)
+        }
         courses = loadedCourses
         referenceShelf = ReferenceShelfStore.read(inCoursesDirectory: coursesDirectoryURL)
         // A reference course says it is frozen; this is what makes that still

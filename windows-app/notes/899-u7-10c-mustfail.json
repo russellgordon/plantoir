@@ -1,0 +1,68 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "            loadedCourses = WorkspaceModel.keepingUnsavedEdits(of: earlierCourses, in: loadedCourses)\n",
+    "replace": "            loadedCourses = loadedCourses\n",
+    "classes": [
+      "UndoLaunchRecoveryTests"
+    ],
+    "mustFail": "testAnEditMadeWhileRecoveryIsHeldIsStillThereAndUnsaved",
+    "why": "the reading after recovery replaces every course, the unsaved edit with it (MEDIUM 1)"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "            let readsAgain: Bool = recoverySettledAStep || self.aReadingLeftARestoreToRecovery\n",
+    "replace": "            let readsAgain: Bool = true\n",
+    "classes": [
+      "UndoLaunchRecoveryTests"
+    ],
+    "mustFail": "testWithTheSwitchOffTheFolderIsReadOnce",
+    "why": "a second reading at every launch, with the switch off too (LOW 3)"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoLaunchRecovery.swift",
+    "find": "            UndoLaunchRecovery.settledSoFar += settled\n            UndoLaunchRecovery.hasRun = true\n",
+    "replace": "            UndoLaunchRecovery.hasRun = true\n",
+    "classes": [
+      "UndoLaunchRecoveryTests"
+    ],
+    "mustFail": "testALiveRecoveryThatSettlesAStepReadsTheFolderAgain",
+    "why": "launch recovery's settles never counted, so no reading after a recovery that put a step back (LOW 3)"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoLaunchRecovery.swift",
+    "find": "        for lease in leases {\n            CourseActivity.beginUndoMove(lease)\n        }\n",
+    "replace": "",
+    "classes": [
+      "UndoLaunchRecoveryTests"
+    ],
+    "mustFail": "testRecoveryHoldsTheSectionItMoves",
+    "why": "recovery takes no lease, so a deploy, preview or backup of the section it moves starts beside it (LOW 2)"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoStepLease.swift",
+    "find": "        await UndoRecoveryLeases.recoverHolding(journal, resolveRoot: resolveRoot, places: places)\n",
+    "replace": "",
+    "classes": [
+      "UndoHoldsTheLeaseTests"
+    ],
+    "mustFail": "testAnUndoAfterADeadProcesssStepHoldsItsSection",
+    "why": "recovery left to the move, after a judging that took no lease (LOW 1)"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+    "find": "        if case .numbered(let judgedSeq) = judged, judgedSeq != record.step.seq {\n",
+    "replace": "        if case .numbered(let judgedSeq) = judged, judgedSeq == -1 {\n",
+    "classes": [
+      "UndoHoldsTheLeaseTests"
+    ],
+    "mustFail": "testAStepMadeAfterTheJudgingIsNotUndone",
+    "why": "the move undoes a step other than the one judged, without its lease (LOW 1)"
+  }
+]

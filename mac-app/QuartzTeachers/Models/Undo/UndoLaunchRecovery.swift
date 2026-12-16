@@ -42,6 +42,13 @@ enum UndoLaunchRecovery {
     /// it runs. One at a time.
     private static var settlingStepsLeftHere: Task<Void, Never>? = nil
 
+    /// How many steps this process's recoveries of a working folder (this
+    /// launch's, and each settle of steps left here) have settled so far
+    /// (#899 u7-10c): a reading that waited for one reads the folder again
+    /// only when this has grown meanwhile. Shadow settles nothing in a
+    /// folder, so it never adds to it.
+    private(set) static var settledSoFar: Int = 0
+
     // MARK: - Computed properties
 
     /// Whether this launch's recovery has been started.
@@ -90,7 +97,8 @@ enum UndoLaunchRecovery {
         }
         owedAtThisLaunch = true
         let task: Task<Void, Never> = Task { @MainActor in
-            await UndoLaunchRecovery.recover(journal, mode: mode, resolveRoot: resolveRoot)
+            let settled: Int = await UndoLaunchRecovery.recover(journal, mode: mode, resolveRoot: resolveRoot)
+            UndoLaunchRecovery.settledSoFar += settled
             UndoLaunchRecovery.hasRun = true
         }
         // A reading waiting for the start goes on only once this returns
@@ -108,6 +116,13 @@ enum UndoLaunchRecovery {
     /// Returns once this launch's recovery has run; at once when it has,
     /// or when none is owed (under the test host). A recovery owed and not
     /// yet started is waited for from its start.
+    ///
+    /// Never called from code the assistant's server runs (#899 u7-10c):
+    /// that process owes a recovery (`owedAtThisLaunch` is true there too)
+    /// and never starts one, so it would wait for good. Work that must not
+    /// start in a section recovery is moving waits for the recovery's
+    /// leases instead (`UndoRecoveryLeases`, read through
+    /// `CourseActivity.untilNoUndoMoveMeets`), which end when it does.
     static func untilItHasRun() async {
         if hasRun || !owedAtThisLaunch {
             return
@@ -163,36 +178,33 @@ enum UndoLaunchRecovery {
             return nil
         }
         let task: Task<Void, Never> = Task { @MainActor in
-            await UndoLaunchRecovery.settleStepsLeftHere(journal, resolveRoot: resolveRoot)
+            let settled: Int = await UndoRecoveryLeases.recoverHolding(
+                journal, resolveRoot: resolveRoot, settlingStepsLeftHere: true
+            )
+            UndoLaunchRecovery.settledSoFar += settled
             UndoLaunchRecovery.settlingStepsLeftHere = nil
         }
         settlingStepsLeftHere = task
         return task
     }
 
-    /// The steps left part way here, settled off the main actor under the
-    /// list's lock, then re-derived as launch recovery's are.
-    @concurrent
-    nonisolated static func settleStepsLeftHere(
-        _ journal: UndoJournal,
-        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
-    ) async {
-        await UndoRecovery.recoverAndRederive(journal, resolveRoot: resolveRoot, settlingStepsLeftHere: true)
-    }
-
     /// Recovery itself, off the main actor. Live: under the list's lock,
     /// then each settled step's re-derivation with the lock released.
     /// Shadow: under the lock, recorded only. A list that cannot be locked
     /// now is left for the next action's recovery, as always.
+    ///
+    /// Live, each step it may move is held by its lease while it runs, as
+    /// an Undo holds its own (`UndoRecoveryLeases`). Returns how many
+    /// steps it settled in a working folder: none in shadow.
+    @discardableResult
     @concurrent
     nonisolated static func recover(
         _ journal: UndoJournal,
         mode: UndoMode,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
-    ) async {
+    ) async -> Int {
         if mode == .live {
-            await UndoRecovery.recoverAndRederive(journal, resolveRoot: resolveRoot)
-            return
+            return await UndoRecoveryLeases.recoverHolding(journal, resolveRoot: resolveRoot)
         }
         // Remembered as every shadow caller's is, so a lock shadow gave up
         // on costs the next shadow attempt no wait (the review of u7-8 to
@@ -200,6 +212,7 @@ enum UndoLaunchRecovery {
         _ = try? journal.withLock(inShadow: true) { writer -> [UndoRecoveryResult] in
             return UndoRecovery.run(writer, mode: .shadow, resolveRoot: resolveRoot)
         }
+        return 0
     }
 
     /// For tests: this launch owes a recovery not yet started, as the app
@@ -219,6 +232,89 @@ enum UndoLaunchRecovery {
         for continuation in waiting {
             continuation.resume()
         }
+    }
+}
+
+/// A live recovery as the app runs it (#899 u7-10c, LOW 2 of the sweep of
+/// window int28): each step it may move is held by the step's lease for as
+/// long as it runs, through `CourseActivity` and so `WorkLeaseRegistry`,
+/// exactly as an Undo holds its own (`UndoLeaseTaking`). So a Deploy,
+/// Preview or Back Up Now of a section recovery is putting back greys or
+/// waits by what u7-12b built, and another program sees the lease file.
+/// Recovery never waits for work itself: it settles, as before.
+@MainActor
+enum UndoRecoveryLeases {
+
+    // MARK: - Functions
+
+    /// Takes the lease of every step this recovery may move, runs it off
+    /// the main actor, and lets every lease go when it has ended. Returns
+    /// how many steps it settled.
+    @discardableResult
+    static func recoverHolding(
+        _ journal: UndoJournal,
+        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?,
+        places: UndoExternalPlaces = UndoAppPreferences(),
+        settlingStepsLeftHere: Bool = false
+    ) async -> Int {
+        let leases: [UndoStepLease] = await leasesOfWhatItMayMove(
+            journal, resolveRoot: resolveRoot, settlingStepsLeftHere: settlingStepsLeftHere
+        )
+        for lease in leases {
+            CourseActivity.beginUndoMove(lease)
+        }
+        let settled: Int = await UndoRecovery.recoverAndRederive(
+            journal, resolveRoot: resolveRoot, places: places, settlingStepsLeftHere: settlingStepsLeftHere
+        )
+        for lease in leases {
+            CourseActivity.endUndoMove(lease)
+        }
+        return settled
+    }
+
+    /// The leases of the steps recovery may move, read from the list
+    /// without its lock, off the main actor: each step in flight whose
+    /// process is gone (or, settling the steps left here, one this process
+    /// left part way), and each step on the list that restores a course
+    /// while that course's folder holds a restore not yet settled. One
+    /// lease per section or course.
+    @concurrent
+    nonisolated static func leasesOfWhatItMayMove(
+        _ journal: UndoJournal,
+        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?,
+        settlingStepsLeftHere: Bool
+    ) async -> [UndoStepLease] {
+        guard let fold = try? journal.read() else {
+            return []
+        }
+        var leases: [UndoStepLease] = []
+        for record in fold.stepsOnTheList where record.isReadable {
+            var mayMove: Bool = false
+            if record.phase.isInFlight, let process = record.process {
+                if !journal.processIsAlive(process) {
+                    mayMove = true
+                } else if settlingStepsLeftHere && UndoStepsLeftHere.holds(record.step.seq, in: journal) {
+                    mayMove = true
+                }
+            }
+            let restoresACourse: Bool = UndoReplaceContents.holdsOne(record.step) || UndoRestoreBackupStep.isAnArrival(record.step)
+            if restoresACourse, let root = UndoCheck.root(of: record.step, resolveRoot: resolveRoot) {
+                let restoring: URL = RestoreSwap.restoringFolder(root.appendingPathComponent("courses", isDirectory: true))
+                if FileManager.default.fileExists(atPath: restoring.path) {
+                    mayMove = true
+                }
+            }
+            if !mayMove {
+                continue
+            }
+            guard let lease = UndoStepLease.of(record.step, resolveRoot: resolveRoot) else {
+                continue
+            }
+            if !leases.contains(lease) {
+                leases.append(lease)
+            }
+        }
+        return leases
     }
 }
 

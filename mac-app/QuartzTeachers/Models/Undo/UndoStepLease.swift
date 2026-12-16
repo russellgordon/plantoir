@@ -166,6 +166,11 @@ enum UndoLeaseTaking {
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
         places: UndoExternalPlaces = UndoAppPreferences()
     ) async -> UndoOutcome {
+        // 0. Recovery first, holding what it moves (#899 u7-10c, LOW 1):
+        // a dead process's newest step is settled before the judging, so
+        // the step judged is the step the move finds, and its lease is the
+        // one taken.
+        await UndoRecoveryLeases.recoverHolding(journal, resolveRoot: resolveRoot, places: places)
         // 1. What the menu would answer now, judged off the main actor.
         let answer: UndoAvailability = await judge(
             direction, in: journal, inThisCopy: UndoHoldsInThisCopy.now(), ownPID: ownPID, resolveRoot: resolveRoot
@@ -174,14 +179,17 @@ enum UndoLeaseTaking {
             afterTheJudging()
         }
         var lease: UndoStepLease? = nil
+        var judged: UndoJudgedStep = .noStep
         switch answer {
         case .heldElsewhere:
             // Taken between the menu and the choice: the backstop.
             return .anotherChangeIsUnderWay
         case .step(let record):
             lease = UndoStepLease.of(record.step, resolveRoot: resolveRoot)
+            judged = .numbered(record.step.seq)
         default:
-            // Nothing to take: the move gives its own answer.
+            // Nothing to take: the move gives its own answer, and finds
+            // no step either, or answers that another change is under way.
             lease = nil
         }
         // 2. Take, then look again with nothing awaited between but the read.
@@ -194,12 +202,13 @@ enum UndoLeaseTaking {
                 return .anotherChangeIsUnderWay
             }
         }
-        // 3. The move, and the lease let go however it ended.
+        // 3. The move of the step judged alone, and the lease let go
+        // however it ended.
         let outcome: UndoOutcome
         if direction == .backward {
-            outcome = await journal.undoNewestAndRederive(resolveRoot: resolveRoot, places: places)
+            outcome = await journal.undoNewestAndRederive(judged: judged, resolveRoot: resolveRoot, places: places)
         } else {
-            outcome = await journal.redoNewestAndRederive(resolveRoot: resolveRoot, places: places)
+            outcome = await journal.redoNewestAndRederive(judged: judged, resolveRoot: resolveRoot, places: places)
         }
         if let lease {
             CourseActivity.endUndoMove(lease)

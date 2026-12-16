@@ -2232,6 +2232,19 @@ nonisolated enum UndoOutcome: Equatable, Sendable {
     case stoppedByATest
 }
 
+/// The step an Undo or Redo was judged on before its lease was taken (#899
+/// u7-10c, LOW 1 of the sweep of window int28): the list's move acts on
+/// that step alone, and answers that another change is under way when it
+/// finds any other, so nothing moves without the lease the judging took.
+nonisolated enum UndoJudgedStep: Equatable, Sendable {
+    /// No judging came first: the move acts on whatever step it finds.
+    case notJudged
+    /// The judging found no step to move, so took no lease.
+    case noStep
+    /// The judging found this step and took its lease.
+    case numbered(Int)
+}
+
 /// Why the whole list was cleared: the `reason` of a `cleared` line.
 ///
 /// The reasons this version WRITES. A reader never checks one: a `cleared`
@@ -2273,10 +2286,11 @@ nonisolated extension UndoJournal {
     /// preferences; a test passes its own). Each `recompute` op is run by its
     /// maintainer's registered runner after the swaps (`UndoMaintainers`).
     func undoNewest(
+        judged: UndoJudgedStep = .notJudged,
         resolveRoot: (UndoWorkingFolder) -> URL? = UndoReach.root,
         places: UndoExternalPlaces = UndoAppPreferences()
     ) -> UndoOutcome {
-        return move(.backward, resolveRoot: resolveRoot, places: places)
+        return move(.backward, judged: judged, resolveRoot: resolveRoot, places: places)
     }
 
     /// Undo, then the re-derivation of every file the undone step keeps true
@@ -2287,11 +2301,12 @@ nonisolated extension UndoJournal {
     /// re-derives.
     @concurrent
     func undoNewestAndRederive(
+        judged: UndoJudgedStep = .notJudged,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
         places: UndoExternalPlaces = UndoAppPreferences()
     ) async -> UndoOutcome {
         await UndoRecovery.recoverAndRederive(self, resolveRoot: resolveRoot, places: places)
-        let outcome: UndoOutcome = undoNewest(resolveRoot: resolveRoot, places: places)
+        let outcome: UndoOutcome = undoNewest(judged: judged, resolveRoot: resolveRoot, places: places)
         if case .undone(let seq, _, _) = outcome {
             await UndoMaintainers.rederive(stepNumbered: seq, in: self, resolveRoot: resolveRoot)
         }
@@ -2301,11 +2316,12 @@ nonisolated extension UndoJournal {
     /// Redo, then the re-derivation, as `undoNewestAndRederive`.
     @concurrent
     func redoNewestAndRederive(
+        judged: UndoJudgedStep = .notJudged,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
         places: UndoExternalPlaces = UndoAppPreferences()
     ) async -> UndoOutcome {
         await UndoRecovery.recoverAndRederive(self, resolveRoot: resolveRoot, places: places)
-        let outcome: UndoOutcome = redoNewest(resolveRoot: resolveRoot, places: places)
+        let outcome: UndoOutcome = redoNewest(judged: judged, resolveRoot: resolveRoot, places: places)
         if case .redone(let seq, _, _) = outcome {
             await UndoMaintainers.rederive(stepNumbered: seq, in: self, resolveRoot: resolveRoot)
         }
@@ -2314,10 +2330,11 @@ nonisolated extension UndoJournal {
 
     /// Redoes the most recently undone step.
     func redoNewest(
+        judged: UndoJudgedStep = .notJudged,
         resolveRoot: (UndoWorkingFolder) -> URL? = UndoReach.root,
         places: UndoExternalPlaces = UndoAppPreferences()
     ) -> UndoOutcome {
-        return move(.forward, resolveRoot: resolveRoot, places: places)
+        return move(.forward, judged: judged, resolveRoot: resolveRoot, places: places)
     }
 
     /// What Undo or Redo would act on now: for the menu, which greys the
@@ -2348,6 +2365,7 @@ nonisolated extension UndoJournal {
 
     private func move(
         _ direction: UndoDirection,
+        judged: UndoJudgedStep,
         resolveRoot: (UndoWorkingFolder) -> URL?,
         places: UndoExternalPlaces
     ) -> UndoOutcome {
@@ -2406,6 +2424,15 @@ nonisolated extension UndoJournal {
             return .anotherChangeIsUnderWay
         case .step(let step):
             record = step
+        }
+        // The step judged alone (#899 u7-10c): a step other than the one
+        // whose lease was taken, or one found where the judging found none,
+        // is another change made meanwhile, and nothing of it is moved.
+        if case .numbered(let judgedSeq) = judged, judgedSeq != record.step.seq {
+            return .anotherChangeIsUnderWay
+        }
+        if judged == .noStep {
+            return .anotherChangeIsUnderWay
         }
         let seq: Int = record.step.seq
         guard let root = UndoCheck.root(of: record.step, resolveRoot: resolveRoot) else {

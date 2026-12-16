@@ -688,11 +688,14 @@ extension UndoLaunchRecoveryTests {
             WorkLeaseRegistry.reconcile()
         }
         try leaveAStepInFlight(mode: .live)
-        hooksBefore = (couldNotPutBack: UndoTrailHook.couldNotPutBackLine, interrupted: UndoTrailHook.interruptedLine)
+        let rolledBackLineBefore: ((String, Int?, UndoPhase, Int) -> Void)? = UndoTrailHook.rolledBackLine
+        addTeardownBlock { @MainActor in
+            UndoTrailHook.rolledBackLine = rolledBackLineBefore
+        }
         let courses: URL = root.appendingPathComponent("courses", isDirectory: true)
         let sectionOne: UndoLeaseSeen = UndoLeaseSeen()
         let sectionTwo: UndoLeaseSeen = UndoLeaseSeen()
-        UndoTrailHook.interruptedLine = { _, _, _, _, _ in
+        UndoTrailHook.rolledBackLine = { _, _, _, _ in
             let holdings: [WorkLeaseFiles.Holding] = WorkLeaseFiles.heldElsewhere(courseCode: "TST1O", coursesDirectory: courses, ownPID: 0)
             sectionOne.record(WorkLeaseFiles.blocking(among: holdings, asker: .aBuild, claim: nil, section: 1) != nil)
             sectionTwo.record(WorkLeaseFiles.blocking(among: holdings, asker: .aBuild, claim: nil, section: 2) != nil)
