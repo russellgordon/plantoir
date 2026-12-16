@@ -476,4 +476,77 @@ final class RefusedForAnotherChangeTests: XCTestCase {
             RefusedForAnotherChange.said(RefusedForAnotherChange.deployLaterCancelled(section: 1, course: "ICS3U", listIsBusy: true))
         )
     }
+
+    // MARK: - Tests: a whole-course Restore from Backup, through the teacher's route
+
+    /// Restore from Backup of a whole course IN PLACE, begun while the
+    /// list's lock is really held: the step's begin meets the held list
+    /// before the swap, and the teacher reads u7-22's sentence, the trail
+    /// ruling 3's line, never Cocoa's "error 0". Nothing moved. MUST FAIL
+    /// with the begin's raw list error rethrown.
+    func testAWholeCourseRestoreInPlaceWithTheListHeldSaysItsSentence() async throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        _ = try FolderIdentityFile.identifier(forWorkingFolder: fixture.rootURL)
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let asItWas: [String: Data] = try WholeCourseFixture.snapshot(of: fixture.courseURL)
+        let descriptor: Int32 = try holdTheListsLock()
+        await workspace.restoreBackup(try WholeCourseRestoreDoorTests.backup(fixture))
+        close(descriptor)
+        XCTAssertEqual(
+            workspace.backupProblem,
+            RefusedForAnotherChange.said(RefusedForAnotherChange.restoreCourse(course: "ICS3U", listIsBusy: true))
+        )
+        let trail: String = fixture.trailText()
+        XCTAssertTrue(trail.contains(RefusedForAnotherChange.restoreCourseTrailLine(course: "ICS3U", listIsBusy: true)), trail)
+        XCTAssertFalse(trail.contains(WholeCourseRestore.DidNotGoAhead.otherProblem.rawValue), trail)
+        XCTAssertEqual(try WholeCourseFixture.snapshot(of: fixture.courseURL), asItWas, "nothing moved")
+    }
+
+    /// Restore from Backup of a course that is not there (an arrival),
+    /// begun while the list's lock is really held: the same sentence and
+    /// line, and no course arrives. MUST FAIL with the begin's raw list
+    /// error rethrown.
+    func testAWholeCourseArrivalWithTheListHeldSaysItsSentence() async throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        try FileManager.default.removeItem(at: fixture.courseURL)
+        _ = try FolderIdentityFile.identifier(forWorkingFolder: fixture.rootURL)
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let descriptor: Int32 = try holdTheListsLock()
+        await workspace.restoreBackup(try WholeCourseRestoreDoorTests.backup(fixture))
+        close(descriptor)
+        XCTAssertEqual(
+            workspace.backupProblem,
+            RefusedForAnotherChange.said(RefusedForAnotherChange.restoreCourse(course: "ICS3U", listIsBusy: true))
+        )
+        let trail: String = fixture.trailText()
+        XCTAssertTrue(trail.contains(RefusedForAnotherChange.restoreCourseTrailLine(course: "ICS3U", listIsBusy: true)), trail)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.courseURL.path), "no course arrived")
+    }
+
+    /// Restore from Backup in place with a list that cannot be written (not
+    /// held): the teacher reads what every action says when the list cannot
+    /// take a step, never another change's sentence, and the trail says
+    /// nothing was changed. MUST FAIL with the begin's raw list error rethrown.
+    func testAWholeCourseRestoreWithAnUnwritableListSaysTheListsOwnLine() async throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        _ = try FolderIdentityFile.identifier(forWorkingFolder: fixture.rootURL)
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let asItWas: [String: Data] = try WholeCourseFixture.snapshot(of: fixture.courseURL)
+        let previousHook: ((String, String, Int?, UndoUnrecordedChange, String) -> Void)? = UndoTrailHook.couldNotRecordLine
+        var changes: [UndoUnrecordedChange] = []
+        UndoTrailHook.couldNotRecordLine = { (_: String, _: String, _: Int?, change: UndoUnrecordedChange, _: String) in
+            changes.append(change)
+        }
+        defer { UndoTrailHook.couldNotRecordLine = previousHook }
+        try? FileManager.default.removeItem(at: listFolder)
+        try Data("not a folder".utf8).write(to: listFolder)
+        await workspace.restoreBackup(try WholeCourseRestoreDoorTests.backup(fixture))
+        try FileManager.default.removeItem(at: listFolder)
+        XCTAssertEqual(workspace.backupProblem, JournaledStepError.couldNotRecordTheStep.localizedDescription)
+        XCTAssertEqual(changes, [.nothingWasChanged], "the trail says nothing was changed")
+        XCTAssertEqual(try WholeCourseFixture.snapshot(of: fixture.courseURL), asItWas, "nothing moved")
+    }
 }
