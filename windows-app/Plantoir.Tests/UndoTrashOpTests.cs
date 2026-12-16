@@ -470,7 +470,10 @@ internal sealed record UndoStandInRecycleBin(string Folder) : IUndoRecycleBin
         if (Fails is not null) throw Fails;
         Directory.CreateDirectory(Folder);
         string resulting = Path.Combine(Folder, Path.GetFileName(fullPath));
-        File.Move(fullPath, resulting);
+        // A folder moves too, as the shell's call would move one: a door that
+        // let a folder through is then seen recording it (must-fail R5).
+        if (Directory.Exists(fullPath)) Directory.Move(fullPath, resulting);
+        else File.Move(fullPath, resulting);
         AfterTheMove?.Invoke(fullPath);
         return resulting;
     }
