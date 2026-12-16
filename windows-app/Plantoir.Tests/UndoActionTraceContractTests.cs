@@ -218,7 +218,10 @@ public sealed class UndoActionTraceContractTests
         for (int index = calls.Count - 1; index >= 0 && calls[index].GetProperty("call").GetString() == "redo"; index--) closingRedos++;
         int lastUndoOfTheClosingRun = calls.Count - closingRedos - 1;
         Dictionary<string, string?>? afterUndoingAll = null;
-        UndoDoor Door() => scribe.Door(maintainers: new UndoSectionFrontPage());
+        // A step with schedules is undone and redone on the stand-in
+        // scheduler itself, through Windows' own places (review M1).
+        IUndoExternalPlaces? externalPlaces = scheduler is null ? null : new UndoAppExternalPlaces();
+        UndoDoor Door() => scribe.Door(maintainers: new UndoSectionFrontPage(), places: externalPlaces);
 
         for (int index = 0; index < calls.Count; index++)
         {
@@ -253,6 +256,8 @@ public sealed class UndoActionTraceContractTests
                         Assert.True(recordedExternals.Count == externalOps.Count, $"{where}: {externalOps.Count} external ops");
                         for (int external = 0; external < externalOps.Count; external++)
                             WindowsActionsOnTheMacFixture.MatchTheExternal(where, recordedExternals[external], externalOps[external], scribe.FullPath("A", ""), laid);
+                        // The action removed each schedule it records (review M1).
+                        WindowsActionsOnTheMacFixture.TheSchedulesAre(where, laid, heldAsLaid: false);
                     }
                     else
                     {
