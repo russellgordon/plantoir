@@ -223,6 +223,10 @@ internal static class UndoCheck
                 // Judged on the disk as a whole (WholeStateOf), never by one file.
                 return UndoOpState.Neither;
 
+            case UndoOp.StoreHeld:
+                // Judged as it is (opKinds.storeHeld): passed over, never changed.
+                return UndoOpState.After;
+
             default:
                 return UndoOpState.NotReadable;
         }
@@ -475,6 +479,7 @@ internal static class UndoCheck
         foreach (UndoOp op in ordered)
         {
             if (op.Kind == UndoOp.Recompute) continue;   // re-derived after, never checked
+            if (op.Kind == UndoOp.StoreHeld) continue;   // the store's hold: never in the way, never changed (#899 W9b)
             // Every place it names still inside the working folder, links
             // resolved: a folder on its path replaced by a junction to outside
             // since the step was made is a change since, judged before

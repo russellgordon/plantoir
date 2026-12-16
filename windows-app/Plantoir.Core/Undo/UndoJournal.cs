@@ -332,9 +332,11 @@ internal sealed class UndoJournal
                         break;
                 }
             }
-            UndoDeletion deletion = UndoPruning.Deletable(writer.Reading(), BlobsOnDisk(), Now);
+            UndoReading reading = writer.Reading();
+            UndoDeletion deletion = UndoPruning.Deletable(reading, BlobsOnDisk(), Now);
             foreach (string blob in deletion.Blobs) TryDelete(BlobPath(blob));
             DeleteLeftoverTemporaries();
+            ReleaseUnneededHolds(reading);
             bool deletedASegment = false;
             foreach (int number in deletion.Segments.Order())
             {
@@ -375,6 +377,36 @@ internal sealed class UndoJournal
                                    found => UndoRecovery.NoteAnAsideFolder(found, step, root, this, trail), keepingOnlyCopies: true);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>
+    /// The store holds (#899 W9b; the mac's U5d <c>releaseUnneededHolds</c>)
+    /// of every step whose content is no longer needed, by the same rule as
+    /// its blobs: off the list, whether pruned, cleared, dropped or failed,
+    /// and never while the step is on the list. A step this version cannot
+    /// read keeps its hold (its 61 days are the backstop), and so does one
+    /// whose working folder cannot be reached now. Live only: in shadow
+    /// nothing is written into a working folder, and a hold ends by its own
+    /// 61 days. Run at EVERY prune, not once: each off-list step still in the
+    /// list's files is released again (a list already gone is nothing), so a
+    /// folder that could not be reached is tried again at the next prune.
+    /// </summary>
+    private void ReleaseUnneededHolds(UndoReading reading)
+    {
+        if (!IsLive || !reading.IsFresh) return;
+        foreach (UndoFoldedStep folded in reading.Folded.Steps.Values)
+        {
+            if (folded.IsOnTheList || !folded.Readable) continue;
+            UndoStep step = folded.Step;
+            foreach (UndoOp op in step.Ops)
+            {
+                if (op.Kind != UndoOp.StoreHeld) continue;
+                if (!string.Equals(op.Store, Plantoir.Core.SharedMedia.SharedMediaNames.StoreRelativePath, StringComparison.Ordinal)) continue;
+                if (op.ListName is not { } listName || UndoOp.HoldStepIdIn(listName) is not { } stepId) continue;
+                if (step.WorkingFolder?.PathAtTheTime is not { } root || !CanReach(step)) continue;
+                new Plantoir.Core.SharedMedia.SharedMediaStore(Path.Combine(root, "courses")).ReleaseForUndo(stepId);
+            }
+        }
     }
 
     private void DeleteLeftoverTemporaries()

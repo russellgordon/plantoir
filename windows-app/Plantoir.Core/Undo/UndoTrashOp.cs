@@ -70,11 +70,19 @@ internal sealed partial class UndoDoor
 
         if (Live) Recover();
         UndoRefusal? refusedInside = null;
+        bool holdFailed = false;
+        string? heldStepId = null;
         bool noRecycleBin = false;
         bool putBackAfterAFailedBegin = false;
         string? leftInTheBinAt = null;
         ExceptionDispatchInfo? callFailed = null;
         long? seq;
+        // Every path that records no step removes the hold it wrote.
+        void ReleaseIfHeld()
+        {
+            if (heldStepId is not null) ReleaseTheHold(root, heldStepId);
+            heldStepId = null;
+        }
         try
         {
             seq = _journal.WithLock<long?>(writer =>
@@ -87,11 +95,22 @@ internal sealed partial class UndoDoor
                 UndoIdentityReading reading = UndoFileIdentity.ReadingAt(place);
                 if (RefusalBeforeTheCall(reading, path) is { } changed) { refusedInside = changed; return null; }
                 UndoTrashIdentity identity = reading.Identity!;
+                long next = writer.Folded.NextSeq;
+                // The step's pictures are held BEFORE the call (#899 W9b; the
+                // mac's U5d): a hold that cannot be written refuses the step
+                // with nothing sent, and every path below that records no
+                // step removes the hold.
+                var heldOps = new JsonArray();
+                if (draft.PicturesToHold.Count > 0)
+                {
+                    try { heldStepId = HoldThePictures(root, next, draft.PicturesToHold, heldOps); }
+                    catch (UndoJournalException) { holdFailed = true; return null; }
+                }
                 // The size check (Round 15 ruling 1): never a delete for good.
-                if (bin.LimitFor(place) is not { } limit || identity.Size > limit) { noRecycleBin = true; return null; }
+                if (bin.LimitFor(place) is not { } limit || identity.Size > limit) { noRecycleBin = true; ReleaseIfHeld(); return null; }
                 string resulting;
                 try { resulting = bin.Recycle(place); }
-                catch (Exception error) { callFailed = ExceptionDispatchInfo.Capture(error); return null; }
+                catch (Exception error) { callFailed = ExceptionDispatchInfo.Capture(error); ReleaseIfHeld(); return null; }
 
                 var opJson = new JsonObject
                 {
@@ -106,20 +125,31 @@ internal sealed partial class UndoDoor
                     if (UndoSwap.Rename(resulting, place, replace: false, _seams) == 0)
                         refusedInside = new UndoRefusal(UndoRefusalKind.NotReadable);
                     else leftInTheBinAt = resulting;
+                    ReleaseIfHeld();
                     return null;
                 }
-                long next = writer.Folded.NextSeq;
+                // The trash op, then the storeHeld op (opKinds.storeHeld).
+                var stepOps = new JsonArray(opJson);
+                foreach (JsonNode? heldOp in heldOps) stepOps.Add(heldOp!.DeepClone());
+                // The hold is released only when the begin line was never
+                // written: one appended but not made durable is on the list,
+                // and its step keeps its hold (the mac's late-3 review LOW).
+                bool beginWritten = false;
                 try
                 {
-                    writer.Append(BeginLine(next, header, folder, new JsonArray(opJson)));
+                    writer.Append(BeginLine(next, header, folder, stepOps));
+                    beginWritten = true;
                     writer.Sync();
                 }
                 catch (Exception error) when (IsAFailureOfTheList(error))
                 {
                     if (UndoSwap.Rename(resulting, place, replace: false, _seams) == 0) putBackAfterAFailedBegin = true;
                     else leftInTheBinAt = resulting;
+                    if (beginWritten) heldStepId = null;
+                    else ReleaseIfHeld();
                     return null;
                 }
+                heldStepId = null;   // recorded: the step keeps its hold
                 return next;
             }, inShadow: !Live);
         }
@@ -129,10 +159,12 @@ internal sealed partial class UndoDoor
         }
         catch (Exception error) when (IsAFailureOfTheList(error))
         {
+            ReleaseIfHeld();
             return leftInTheBinAt is { } stranded
                 ? new UndoOutcome(UndoOutcomeKind.InTheRecycleBinWithoutAStep) { ResultingPath = stranded }
                 : new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep);
         }
+        if (holdFailed) return new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep);
         callFailed?.Throw();
         if (leftInTheBinAt is { } left) return new UndoOutcome(UndoOutcomeKind.InTheRecycleBinWithoutAStep) { ResultingPath = left };
         if (noRecycleBin) return new UndoOutcome(UndoOutcomeKind.NoRecycleBin);

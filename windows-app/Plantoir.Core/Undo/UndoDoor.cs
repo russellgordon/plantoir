@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Scripting;
+using Plantoir.Core.SharedMedia;
 
 namespace Plantoir.Core.Undo;
 
@@ -351,6 +352,10 @@ internal sealed partial class UndoDoor
             if ((string?)op?["kind"] != UndoOp.Recompute) hasAContentOp = true;
         }
         if (!hasAContentOp) return new UndoOutcome(UndoOutcomeKind.ChangedNothing);
+        // Pictures are held in the store of a working folder: a step with
+        // none cannot hold any (#899 W9b; the mac's U5d).
+        if (draft.PicturesToHold.Count > 0 && draft.WorkingFolder is null)
+            return new UndoOutcome(UndoOutcomeKind.Refused, Refusal: new UndoRefusal(UndoRefusalKind.NotReadable));
         // 1. Read back as a reader of this version reads it. A step with no
         // working folder is readable only when none of its ops names a path
         // (an external op alone, opKinds.wholeOps); otherwise it is refused,
@@ -422,7 +427,7 @@ internal sealed partial class UndoDoor
         if (Live) Recover();
         _seams?.BeforeTheBegin?.Invoke();
         long seq;
-        try { seq = Begin(header, draft.WorkingFolder, (JsonArray)draft.Ops.DeepClone(), draft.Blobs, draft.Course, held, draft.BlobFiles); }
+        try { seq = Begin(header, draft.WorkingFolder, (JsonArray)draft.Ops.DeepClone(), draft.Blobs, draft.Course, held, draft.BlobFiles, draft.PicturesToHold); }
         catch (AnotherChangeIsUnderWayException)
         {
             return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
@@ -849,8 +854,12 @@ internal sealed partial class UndoDoor
     /// </summary>
     /// <param name="blobFiles">Blobs copied from files on the disk, one at a time (W-U4c-1): one that no longer hashes
     /// to its name, or is gone, throws <see cref="UndoBlobFileChangedException"/> before the begin is written.</param>
+    /// <param name="picturesToHold">The 785 store's pictures the step holds (#899 W9b): the hold is written whole once the
+    /// number is known and BEFORE the begin, and its <c>storeHeld</c> op recorded after the given ops; a hold that cannot be
+    /// written throws before the begin, and a begin that cannot be written removes the hold.</param>
     private long Begin(JsonObject header, string? workingFolder, JsonArray ops, IReadOnlyList<byte[]> blobs, string? course,
-                       IReadOnlyList<string>? mustBeHeld = null, IReadOnlyList<UndoBlobFile>? blobFiles = null)
+                       IReadOnlyList<string>? mustBeHeld = null, IReadOnlyList<UndoBlobFile>? blobFiles = null,
+                       IReadOnlySet<string>? picturesToHold = null)
     {
         // A step none of whose ops names a path (an external op alone) has no
         // working folder, and names none.
@@ -882,11 +891,56 @@ internal sealed partial class UndoDoor
                 foreach (UndoBlobFile blobFile in blobFiles) writer.WriteBlob(blobFile);
             }
             long seq = writer.Folded.NextSeq;
-            writer.Append(BeginLine(seq, header, folder, ops));
-            writer.Sync();
+            string? heldStepId = picturesToHold is { Count: > 0 } && workingFolder is not null
+                ? HoldThePictures(workingFolder, seq, picturesToHold, ops)
+                : null;
+            try
+            {
+                writer.Append(BeginLine(seq, header, folder, ops));
+                writer.Sync();
+            }
+            catch
+            {
+                // No step: no hold of its own left behind.
+                if (heldStepId is not null) ReleaseTheHold(workingFolder!, heldStepId);
+                throw;
+            }
             return seq;
         }, inShadow: !Live);
     }
+
+    // ---- A step's hold on the 785 store (opKinds.storeHeld, #899 W9b) ---------------
+
+    /// <summary>
+    /// Writes the hold of step <paramref name="seq"/> whole (the store's
+    /// <c>KeepForUndo</c>, written at the step's <c>madeAt</c>) and adds its
+    /// <c>storeHeld</c> op to <paramref name="ops"/>, after the ops already
+    /// there; called inside the list's lock, once the number is known and
+    /// before the begin (the mac's <c>beginOps</c>). Gives the hold's step id.
+    /// A hold that cannot be written throws <see cref="UndoJournalException"/>
+    /// (could not record the step), nothing written.
+    /// </summary>
+    private string HoldThePictures(string workingFolder, long seq, IReadOnlySet<string> pictures, JsonArray ops)
+    {
+        string stepId = $"{_journal.ComputerId()}-{seq}";
+        try
+        {
+            new SharedMediaStore(Path.Combine(workingFolder, "courses")).KeepForUndo(stepId, pictures, _journal.Now);
+        }
+        catch (SharedMediaProblem problem)
+        {
+            throw new UndoJournalException(UndoJournalFailure.CouldNotWrite, "The step's pictures could not be held: " + (problem.ProgramWords ?? problem.Message));
+        }
+        ops.Add(new JsonObject
+        {
+            ["kind"] = UndoOp.StoreHeld, ["store"] = SharedMediaNames.StoreRelativePath, ["listName"] = $"undo-{stepId}.json",
+        });
+        return stepId;
+    }
+
+    /// <summary>Removes a hold this door wrote for a step it did not record.</summary>
+    private static void ReleaseTheHold(string workingFolder, string stepId) =>
+        new SharedMediaStore(Path.Combine(workingFolder, "courses")).ReleaseForUndo(stepId);
 
     /// <summary>Phases two and three of making a step: the swap outside the lock, then <c>applied</c> or <c>failed</c>.</summary>
     private UndoOutcome MakeTheStep(long seq, IReadOnlyList<UndoSwapTarget> targets, string root, IEnumerable<JsonNode?> opsJson,
