@@ -733,7 +733,8 @@ Notes:
   anything (#696): status says whether one is saved and accepted and when it
   ends, save checks a pasted token (read from standard input) against this
   folder's class websites before keeping it, remove deletes it. Each answers
-  with one line of JSON and never prints the token.
+  with one line of JSON and never prints the token. With --non-interactive,
+  save takes only a piped token: asked on a terminal it refuses (exit 3).
 - --image REF deploys using a particular already-built image; normally the
   image is built locally from this folder's recipe when missing.
 - If your course code ends with '0' (zero), you'll be prompted to correct it to 'O' for Open-level courses.

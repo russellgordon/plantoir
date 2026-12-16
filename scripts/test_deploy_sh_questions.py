@@ -726,6 +726,7 @@ def run_token_mode_on_a_terminal(folder: Path, arguments: list, typed: bytes = b
             if b"Paste the token: " in written:
                 asked.set()
 
+    process = None
     try:
         process = subprocess.Popen(
             ["bash", str(folder / "deploy.sh"), "--token"] + arguments,
@@ -743,6 +744,9 @@ def run_token_mode_on_a_terminal(folder: Path, arguments: list, typed: bytes = b
         process.wait(timeout=60)
         reader.join(timeout=10)
     finally:
+        if process is not None and process.poll() is None:
+            process.kill()
+            process.wait()
         os.close(terminal)
         os.close(controller)
     no_request_was_made(folder)

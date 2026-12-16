@@ -54,12 +54,16 @@ class DeployShReadsTheSavedDestination(unittest.TestCase):
         self.shell = launcher_harness._a_bash_that_can_run_deploy_sh()
         if self.shell is None:
             self.skipTest("no bash on this machine that can run a launcher from a native path")
-        probe = subprocess.run(
-            self.shell + ["-c", 'python3 -c "" 2>/dev/null || python -c "" 2>/dev/null'],
-            capture_output=True, timeout=60, encoding="utf-8", errors="replace",
-        )
-        if probe.returncode != 0:
-            self.skipTest("the bash that runs the launcher has no python to read the settings with")
+        if not shutil.which("plutil"):
+            # A Mac reads the settings with plutil and never reaches python, so
+            # python3 is not run there: without the Command Line Tools that
+            # would bring up macOS's offer to install them.
+            probe = subprocess.run(
+                self.shell + ["-c", 'python3 -c "" 2>/dev/null || python -c "" 2>/dev/null'],
+                capture_output=True, timeout=60, encoding="utf-8", errors="replace",
+            )
+            if probe.returncode != 0:
+                self.skipTest("the bash that runs the launcher has no python to read the settings with")
 
     def run_deploy(self, settings, *flags, every_leg_reads_stdin=False, path=None):
         """Runs a copy of deploy.sh for ICS3U section 1; returns its output and exit code.
