@@ -40,9 +40,14 @@ Classes that pinned today's words (`git grep` "Delete Archive…", "ConfirmDelet
 
 - W9e: tests first 9743913e8 BUILT and red: `RED-CHECK 9 failed of 27 at 9743913e8 RED ...UndoDeleteArchiveStepTests.TheReasonsNameTheArchiveAndDeleteArchive ...TheTrailLinesSayMovedToTheRecycleBinOrDeleted ...APermissionErrorIsTheCallsOwnSentenceAndAsksNothing ...TheTitleCarriesNoEllipsis (+5 more)` (the 8 of the new class but the too-big one's "never handed" half, and the enumeration test). At 0d5fd0754, the 112 classes of `vm-tools/guest/899-w9e-classes.txt`: `CLASSES 1722 passed of 1722`, `BUILD-APP-EXIT 0` (`runs/w9e-a.proof.txt`).
 - Measurement, `vm-tools/guest/899-w9e-held-open-measure.ps1` in VM B (`runs/w9e-held-open-measure.txt`), a file of the script's own held open with FileShare None, Read and ReadWrite: each `perform=0x80270027 postResult=0x80270027 newPath= stillThere=True` (never sent, nothing in the Recycle Bin). Today that showed "Exception from HRESULT: 0x80270027"-style text; now `Win32Exception(32)`: "The process cannot access the file because it is being used by another process". No measurement in the suite.
-- Riders at the head: see `runs/w9e-b.proof.txt`.
+- Riders: tests first 34b93a607 BUILT and red: `RED-CHECK 4 failed of 21 at 34b93a607 RED ...ABackupHeldOpenIsTheSystemsOwnSharingViolationSentence ...BothCallersOfOneBackupAskTheQuestion ...NeitherDeleteAsksBeforeItActs ...TheDeleteRunsOffTheWindowsThread` (`runs/w9e-b.proof.txt`). That run's head e780c4108 had `BUILD-APP-EXIT 1`: the under-way field had landed in `SidebarRow`, not `SidebarPane` (CS0103, seen by `guest/899-w9e-build-app.ps1` in VM A); fixed at e9f6a2350. 709e039a4's red is test 21's measured rows only (green code there would need 0x80270027 known), not run alone.
+- Head b907465de (origin/dev 7ac9fd0e6 merged in), the 112 classes: `BUILD-APP-EXIT 0`, `CLASSES 1725 passed of 1725` (`runs/w9e-d.proof.txt`). At e780c4108 (app not building) CourseSettingsHeldFileTests (3) and LauncherRulesContractTests (1) had failed; both classes 32 of 32 at origin/dev (`runs/w9e-dev-check.proof.txt`) and green at the head.
 
 ## For the clerk
+
+`vm-tools/win-proof.sh vmb w9e-clerk b907465de "$(cat vm-tools/guest/899-w9e-classes.txt)" --red 9743913e8 --red-classes UndoDeleteArchiveStepTests --mustfail vm-tools/guest/899-w9e-mustfail.json`; the riders' red: `--red 34b93a607 --red-classes UndoDeleteBackupStepTests`; Win-10's rows again: `--mustfail vm-tools/guest/899-w9d-mustfail.json` (W9d-1 re-aimed as a one-line find). Every `old` in both files is one line.
+
+## UI
 
 UI classes: none new (`AllBackupsUiTests` from Win-10 still owed a desktop run; it now also goes through the shared question). Gates: PC suite only (no `contracts/` change by this branch; the merge of `origin/dev` brings dev's own).
 
