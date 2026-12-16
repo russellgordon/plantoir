@@ -104,6 +104,12 @@ internal sealed record UndoOp
     /// <summary><c>external</c>: what outside every working folder it changed (<c>preference:&lt;name&gt;</c>).</summary>
     internal string? Target { get; init; }
 
+    /// <summary><c>storeHeld</c>: the 785 store's folder, relative to the working folder (#899 W9b).</summary>
+    internal string? Store { get; init; }
+
+    /// <summary><c>storeHeld</c>: the hold's list in the store's <c>lists</c> folder, <c>undo-&lt;computer id&gt;-&lt;seq&gt;.json</c>.</summary>
+    internal string? ListName { get; init; }
+
     /// <summary>Every blob this op names: <c>blobs</c>, writeFile's two hashes, and a listing's hash.</summary>
     internal IReadOnlyList<string> Blobs { get; init; } = [];
 
@@ -180,12 +186,28 @@ internal sealed record UndoOp
     internal const string RemoveTree = "removeTree";
     internal const string External = "external";
     internal const string Trash = "trash";
+    internal const string StoreHeld = "storeHeld";
 
-    /// <summary>The kinds this version reads (U1's three, U2's six and U5a's <c>trash</c>, #899 W9a); every other kind is one it does not know.</summary>
+    /// <summary>The kinds this version reads (U1's three, U2's six, U5a's <c>trash</c>, #899 W9a, and U5d's <c>storeHeld</c>, W9b); every other kind is one it does not know.</summary>
     internal static readonly IReadOnlySet<string> KindsThisVersionKnows = new HashSet<string>(StringComparer.Ordinal)
     {
-        WriteFile, EditLine, Recompute, ReplaceText, EditJson, Move, CreateTree, RemoveTree, External, Trash,
+        WriteFile, EditLine, Recompute, ReplaceText, EditJson, Move, CreateTree, RemoveTree, External, Trash, StoreHeld,
     };
+
+    /// <summary>
+    /// The step id a <c>storeHeld</c> list name holds (<c>undo-&lt;step id&gt;.json</c>,
+    /// a name the store's seam takes), or null when it is not one (the mac's
+    /// <c>UndoOp.holdStepID(inListName:)</c>).
+    /// </summary>
+    internal static string? HoldStepIdIn(string listName)
+    {
+        const string start = "undo-";
+        const string ending = ".json";
+        if (!listName.StartsWith(start, StringComparison.Ordinal) || !listName.EndsWith(ending, StringComparison.Ordinal)) return null;
+        if (listName.Length <= start.Length + ending.Length) return null;
+        string stepId = listName[start.Length..^ending.Length];
+        return Plantoir.Core.SharedMedia.SharedMediaStore.IsUsableStepId(stepId) ? stepId : null;
+    }
 
     /// <summary>The <c>external</c> families this version reads and writes, by the part before the first colon.</summary>
     internal static readonly IReadOnlySet<string> ExternalFamiliesThisVersionKnows = new HashSet<string>(StringComparer.Ordinal) { "preference", "scheduledDeploy" };
@@ -780,6 +802,16 @@ internal static class UndoFormat
         if (!OptionalString(element, "listingSha", out string? listingSha)) readable = false;
         if (!OptionalString(element, "target", out string? target)) readable = false;
         if (!OptionalString(element, "resultingPath", out string? resultingPath)) readable = false;
+        if (!OptionalString(element, "store", out string? store)) readable = false;
+        if (!OptionalString(element, "listName", out string? listName)) readable = false;
+        // storeHeld is {kind, store, listName} and nothing else (#899 W9b).
+        if (kind == UndoOp.StoreHeld)
+        {
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                if (property.Name is not ("kind" or "store" or "listName")) readable = false;
+            }
+        }
         UndoTrashIdentity? identity = null;
         if (element.TryGetProperty("identity", out JsonElement identityElement) && identityElement.ValueKind != JsonValueKind.Null)
         {
@@ -866,6 +898,8 @@ internal static class UndoFormat
             Target = target,
             ResultingPath = resultingPath,
             Identity = identity,
+            Store = store,
+            ListName = listName,
             Blobs = blobs.Distinct(StringComparer.Ordinal).ToList(),
         };
         return readable && ShapeIsKnown(op, listedBlobs) ? op : op with { Readable = false };
@@ -903,6 +937,13 @@ internal static class UndoFormat
                 if (op.Blobs.Count > 0 || op.Sha is not null || op.ListingSha is not null) return false;
                 if (op.Identity is null || op.ResultingPath is not { } resulting || !Path.IsPathFullyQualified(resulting)) return false;
                 return UndoPath.IsWithinTheRules(op.Path);
+            case UndoOp.StoreHeld:
+                // {kind, store, listName} (opKinds.storeHeld, #899 W9b): the
+                // store's own folder exactly and an Undo list name; no path,
+                // no blobs (the pictures are the store's), no other kind's keys.
+                if (op.Path is not null || listedBlobs is not null || op.Blobs.Count > 0) return false;
+                if (!string.Equals(op.Store, Plantoir.Core.SharedMedia.SharedMediaNames.StoreRelativePath, StringComparison.Ordinal)) return false;
+                return op.ListName is { } heldList && UndoOp.HoldStepIdIn(heldList) is not null;
             case UndoOp.External:
             {
                 if (op.Path is not null || op.Target is not { } target) return false;

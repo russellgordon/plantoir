@@ -66,6 +66,14 @@ internal sealed record UndoOpsDraft
     /// than by building it from the blobs (#899 W-U4c-1). Undo and Redo never read it.
     /// </summary>
     internal IReadOnlyDictionary<string, string> TakenIn { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The checksums of the 785 store's pictures the step holds (#899 W9b; the
+    /// mac's <c>UndoOpsDraft.picturesToHold</c>): when any, a <c>storeHeld</c>
+    /// op is recorded after the draft's own ops and its hold written inside
+    /// the begin, before anything changes. Pictures need a working folder.
+    /// </summary>
+    internal IReadOnlySet<string> PicturesToHold { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 }
 
 /// <summary>

@@ -28,6 +28,13 @@ public static class SharedMediaNames
     /// <summary>The folder inside <c>courses/</c> that holds every course's backups and the store.</summary>
     public const string BackupsFolder = "_backups";
 
+    /// <summary>
+    /// The store's folder relative to the working folder (the folder that holds
+    /// <c>courses/</c>), exactly as Undo's <c>storeHeld</c> op names it (#899 W9b;
+    /// the mac's <c>SharedMediaStore.storeRelativePath</c>).
+    /// </summary>
+    public const string StoreRelativePath = "courses/" + BackupsFolder + "/" + StoreFolder;
+
     /// <summary>The store's folder of kept files, by checksum.</summary>
     public const string FilesFolder = "files";
 

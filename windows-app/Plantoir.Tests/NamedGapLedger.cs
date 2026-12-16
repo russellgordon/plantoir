@@ -921,18 +921,6 @@ internal static class NamedGapLedger
              "a page inside section 1's folder is asked of section 1 only: an undo of a later unpublish offers nothing though section 2 is deployed"),
         Owed(ActivityTrailEvents, 899, V200, Reason899U6, "undo offered to deploy"),
 
-        // #899 U5d (2026-12-12): a step holds pictures of the 785 store; Windows reads the kind at W9.
-        Owed(UndoStoreHeldCases, 899, V200, Reason899U5,
-             "the hold is there before the step changes anything",
-             "a hold that cannot be written refuses the step with nothing changed",
-             "undo and redo leave the hold",
-             "the prune that drops the step's content drops its hold",
-             "a cleared step's hold goes when its content goes",
-             "a step still on the list keeps its hold through the prune",
-             "an undone step whose redo a new step cut off: its hold goes with its content",
-             "a trash step holds its pictures before the file goes to the Trash",
-             "a trash step whose hold cannot be written is refused with nothing trashed"),
-
         // #899 u7-2 (2026-12-13): a folder held by a zip (heldBy on removeTree and createTree); the Windows copy of u7-2 reads it at W9.
         Owed(UndoHeldByCases, 899, V200, Reason899U5,
              "undo makes the folder again from that very zip",

@@ -112,6 +112,20 @@ internal sealed class UndoJournal
 
     internal string LockPath => Path.Combine(Folder, ".lock");
 
+    /// <summary>
+    /// This computer's identifier (<c>undo\computer-id</c>), made once and never
+    /// changed (#899 W9b; the mac's <c>UndoJournal.computerID()</c>): read, or,
+    /// when there is none, written whole once by <see cref="FolderIdentityFile"/>.
+    /// Its first reader is a step's hold, <c>&lt;computer id&gt;-&lt;seq&gt;</c>.
+    /// Throws <see cref="UndoJournalException"/> when it can be neither read nor made now.
+    /// </summary>
+    internal string ComputerId()
+    {
+        Directory.CreateDirectory(Folder);
+        return new FolderIdentityFile(Path.Combine(Folder, "computer-id"), Clock).ReadOrMake()
+            ?? throw new UndoJournalException(UndoJournalFailure.CouldNotWrite, "This computer's identifier could not be read or made.");
+    }
+
     internal string SegmentPath(int number) => Path.Combine(Folder, $"journal-{number:D6}.jsonl");
 
     internal string BlobPath(string name) => Path.Combine(Folder, "content", name[..2], name);
