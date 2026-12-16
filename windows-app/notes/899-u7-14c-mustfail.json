@@ -13,8 +13,8 @@
  {
   "row": 2,
   "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
-  "find": "        let outcome: UndoOutcome = await move(direction, named)\n",
-  "replace": "        let outcome: UndoOutcome = await move(direction, UndoJudgedStep.notJudged)\n",
+  "find": "            outcome = await move(direction, named)\n",
+  "replace": "            outcome = await move(direction, UndoJudgedStep.notJudged)\n",
   "classes": [
    "EditUndoCommandsTests"
   ],
@@ -42,5 +42,27 @@
   ],
   "mustFail": "testASheetOnAnotherWindowIsSeen",
   "why": "a sheet on a window that is not the key window leaves the list's items enabled (u7-14c MEDIUM 3)"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "            if !closeAndMove {\n",
+  "replace": "            if false && !closeAndMove {\n",
+  "classes": [
+   "EditUndoCommandsTests"
+  ],
+  "mustFail": "testObsidianIsAskedFirstAndCancelMovesNothing",
+  "why": "Cancel on the Obsidian question still moves the step (u7-14c HIGH 2)"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "            outcome = await closingObsidian(request) { () async -> UndoOutcome in\n",
+  "replace": "            outcome = await move(direction, named)\n            _ = { () async -> UndoOutcome in\n",
+  "classes": [
+   "EditUndoCommandsTests"
+  ],
+  "mustFail": "testObsidianClosedAroundTheMoveOnYes",
+  "why": "the step moves with Obsidian still open (u7-14c HIGH 2)"
  }
 ]

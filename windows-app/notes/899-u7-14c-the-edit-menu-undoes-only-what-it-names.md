@@ -25,6 +25,20 @@ HIG "Undo and redo" read live: "Help people predict the results of undo and redo
 - Test: `EditUndoCommandsTests.testASheetOnAnotherWindowIsSeen` (a real window with a real sheet, no key window),
   red first with the key window alone looked at (`XCTAssertTrue failed`). Row 4.
 
+## Item 2 (HIGH 2): the Obsidian question before a move that needs it — DONE
+
+- `choose` asks `obsidianCheck` first, in either direction: the open vaults read as the rename reads them
+  (`FolderActions.openVaultPathsNow`, nothing asked when none is open), the list judged off the main actor
+  (`obsidianAnswer`, `@concurrent`, `UndoObsidianHold.answer(in:)`).
+- `.closeObsidianFirst`: the question in the contract's words already built by U4d 6b (`obsidianHoldTitle`,
+  `obsidianQuestion(for:openVaultCount:)`, `obsidianHoldButton(for:)`, and Cancel, on Escape), an `NSAlert`
+  run modally. Cancel: nothing moves, the menu is read again. The button: `WorkspaceModel.closingObsidian`
+  around the move (quit, move, repoint only if moved, reopen). No new sentence.
+- Tests: `testObsidianIsAskedFirstAndCancelMovesNothing` (red: the move ran unasked),
+  `testObsidianClosedAroundTheMoveOnYes` (red: no quit/reopen around the move). Rows 5, 6; row 2's `find`
+  follows the move's new line. Both directions share one path; the Redo direction's question is not yet
+  driven by a test (the fake move cannot make a Redo; for the u7-14b UI class).
+
 ## Left for a later writer
 
-Items 1 (web views), 2 (Obsidian asked first), LOWs 6, 7, 8, 5's comment: not started.
+Items 1 (web views), LOWs 6, 7, 8, 5's comment: not started.

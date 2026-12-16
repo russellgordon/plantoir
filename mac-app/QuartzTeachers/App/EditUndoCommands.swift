@@ -198,6 +198,18 @@ final class EditUndoCommandsModel {
     /// Says one of the contract's sentences once.
     @ObservationIgnored let say: @MainActor (String) -> Void
 
+    /// Whether the step about to move needs Obsidian closed first
+    /// (`UndoObsidianHold`), judged off the main actor (#899 u7-14c, HIGH 2).
+    @ObservationIgnored let obsidianCheck: @MainActor (UndoDirection) async -> UndoObsidianHold.Answer
+
+    /// Asks the hold's question; true only for the button that closes
+    /// Obsidian and takes the step, false for Cancel.
+    @ObservationIgnored let askToCloseObsidian: @MainActor (UndoObsidianHold.Request, UndoDirection) async -> Bool
+
+    /// Closes Obsidian, runs the move, and opens the vaults again
+    /// (`WorkspaceModel.closingObsidian`), answering the move's outcome.
+    @ObservationIgnored let closingObsidian: @MainActor (UndoObsidianHold.Request, @escaping @MainActor () async -> UndoOutcome) async -> UndoOutcome
+
     @ObservationIgnored private var listening: Task<Void, Never>?
 
     // MARK: - Initializer
@@ -208,7 +220,16 @@ final class EditUndoCommandsModel {
         move: @escaping @Sendable (UndoDirection, UndoJudgedStep) async -> UndoOutcome,
         typing: @escaping @MainActor (UndoDirection) -> Void,
         showCourse: @escaping @MainActor (_ course: String, _ folderPath: String?) -> Void,
-        say: @escaping @MainActor (String) -> Void
+        say: @escaping @MainActor (String) -> Void,
+        obsidianCheck: @escaping @MainActor (UndoDirection) async -> UndoObsidianHold.Answer = { (_: UndoDirection) async -> UndoObsidianHold.Answer in
+            return UndoObsidianHold.Answer.noQuestion
+        },
+        askToCloseObsidian: @escaping @MainActor (UndoObsidianHold.Request, UndoDirection) async -> Bool = { (_: UndoObsidianHold.Request, _: UndoDirection) async -> Bool in
+            return false
+        },
+        closingObsidian: @escaping @MainActor (UndoObsidianHold.Request, @escaping @MainActor () async -> UndoOutcome) async -> UndoOutcome = { (_: UndoObsidianHold.Request, act: @escaping @MainActor () async -> UndoOutcome) async -> UndoOutcome in
+            return await act()
+        }
     ) {
         self.menuState = menuState
         self.focus = focus
@@ -216,6 +237,9 @@ final class EditUndoCommandsModel {
         self.typing = typing
         self.showCourse = showCourse
         self.say = say
+        self.obsidianCheck = obsidianCheck
+        self.askToCloseObsidian = askToCloseObsidian
+        self.closingObsidian = closingObsidian
     }
 
     // MARK: - Functions
@@ -246,6 +270,30 @@ final class EditUndoCommandsModel {
             },
             say: { (sentence: String) in
                 EditUndoCommandsModel.sayOnce(sentence)
+            },
+            obsidianCheck: { (direction: UndoDirection) async -> UndoObsidianHold.Answer in
+                // The open vaults as the rename reads them; the list judged
+                // off the main actor.
+                let openVaultPaths: [String] = FolderActions.openVaultPathsNow
+                if openVaultPaths.isEmpty {
+                    return UndoObsidianHold.Answer.noQuestion
+                }
+                return await EditUndoCommandsModel.obsidianAnswer(direction, in: journal, openVaultPaths: openVaultPaths)
+            },
+            askToCloseObsidian: { (request: UndoObsidianHold.Request, direction: UndoDirection) async -> Bool in
+                return EditUndoCommandsModel.askToCloseObsidian(request, direction)
+            },
+            closingObsidian: { (request: UndoObsidianHold.Request, act: @escaping @MainActor () async -> UndoOutcome) async -> UndoOutcome in
+                var result: UndoOutcome = UndoOutcome.notAvailable
+                await WorkspaceModel.closingObsidian(
+                    from: request.from,
+                    after: request.after,
+                    openVaultPaths: request.openVaultPaths
+                ) {
+                    result = await act()
+                    return EditUndoCommandsModel.moved(result)
+                }
+                return result
             }
         )
         state.startListening()
@@ -349,7 +397,22 @@ final class EditUndoCommandsModel {
         if let judgedSeq = judged.seq {
             named = UndoJudgedStep.numbered(judgedSeq)
         }
-        let outcome: UndoOutcome = await move(direction, named)
+        // Obsidian holding the step's course folder is asked about first,
+        // in either direction; Cancel moves nothing (u7-14c, HIGH 2).
+        let hold: UndoObsidianHold.Answer = await obsidianCheck(direction)
+        let outcome: UndoOutcome
+        if case .closeObsidianFirst(let request) = hold {
+            let closeAndMove: Bool = await askToCloseObsidian(request, direction)
+            if !closeAndMove {
+                await menuState.refresh()
+                return
+            }
+            outcome = await closingObsidian(request) { () async -> UndoOutcome in
+                return await self.move(direction, named)
+            }
+        } else {
+            outcome = await move(direction, named)
+        }
         var startsAtTheNextLogin: [String] = []
         var moved: Bool = false
         var movedSeq: Int? = nil
@@ -385,6 +448,49 @@ final class EditUndoCommandsModel {
         // (`WorkspaceModel.afterUndoMove`) is called from here once M1 to M3
         // land; nothing calls it yet.
         await menuState.refresh()
+    }
+
+    /// The hold's answer for the step the item would move, off the main
+    /// actor (the list is read from disk).
+    @concurrent
+    nonisolated static func obsidianAnswer(
+        _ direction: UndoDirection,
+        in journal: UndoJournal,
+        openVaultPaths: [String]
+    ) async -> UndoObsidianHold.Answer {
+        var holdDirection: UndoObsidianHold.Direction = UndoObsidianHold.Direction.redo
+        if direction == .backward {
+            holdDirection = UndoObsidianHold.Direction.undo
+        }
+        return UndoObsidianHold.answer(in: journal, direction: holdDirection, openVaultPaths: openVaultPaths)
+    }
+
+    /// The hold's question in the contract's words (`CourseRenamer`): its
+    /// title, the question, the button that closes Obsidian and takes the
+    /// step, and Cancel, on Escape. True only for that button.
+    static func askToCloseObsidian(_ request: UndoObsidianHold.Request, _ direction: UndoDirection) -> Bool {
+        var holdDirection: UndoObsidianHold.Direction = UndoObsidianHold.Direction.redo
+        if direction == .backward {
+            holdDirection = UndoObsidianHold.Direction.undo
+        }
+        let alert: NSAlert = NSAlert()
+        alert.messageText = CourseRenamer.obsidianHoldTitle(course: request.courseFolderName)
+        alert.informativeText = CourseRenamer.obsidianQuestion(for: request.question, openVaultCount: request.openVaultPaths.count)
+        alert.addButton(withTitle: CourseRenamer.obsidianHoldButton(for: holdDirection))
+        alert.addButton(withTitle: "Cancel")
+        return alert.runModal() == NSApplication.ModalResponse.alertFirstButtonReturn
+    }
+
+    /// Whether the list's move moved a step.
+    nonisolated static func moved(_ outcome: UndoOutcome) -> Bool {
+        switch outcome {
+        case .undone:
+            return true
+        case .redone:
+            return true
+        default:
+            return false
+        }
     }
 
     /// The focused field's own `undo:` or `redo:`, down the responder chain

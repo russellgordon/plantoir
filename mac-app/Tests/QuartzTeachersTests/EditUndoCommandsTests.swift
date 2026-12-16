@@ -11,6 +11,9 @@ final class EditUndoSeen {
 
     var moves: [UndoDirection] = []
 
+    /// What happened, in order, around an Obsidian question (#899 u7-14c).
+    var obsidianEvents: [String] = []
+
     /// The step each move was told it may act on (#899 u7-14c).
     var namedSteps: [UndoJudgedStep] = []
 
@@ -92,6 +95,7 @@ final class EditUndoCommandsTests: XCTestCase {
                 return await MainActor.run {
                     seen.moves.append(direction)
                     seen.namedSteps.append(named)
+                    seen.obsidianEvents.append("move")
                     return seen.outcome
                 }
             },
@@ -147,6 +151,61 @@ final class EditUndoCommandsTests: XCTestCase {
         let model: EditUndoCommandsModel = try await aModel(named: "another", seen: seen)
         await model.choose(.backward)
         XCTAssertEqual(seen.coursesShown, [])
+    }
+
+    /// The model over `aModel`'s step whose Obsidian check asks to close
+    /// Obsidian first, answered `yes` (#899 u7-14c, HIGH 2).
+    func anObsidianModel(named name: String, seen: EditUndoSeen, yes: Bool) async throws -> EditUndoCommandsModel {
+        let plain: EditUndoCommandsModel = try await aModel(named: name, seen: seen)
+        let request: UndoObsidianHold.Request = UndoObsidianHold.Request(
+            question: UndoObsidianHold.Question.undoNewCourse, from: "/scratch/courses/TST1O",
+            after: UndoObsidianHold.FolderAfter.takenOut, openVaultPaths: ["/scratch/courses/TST1O"]
+        )
+        return EditUndoCommandsModel(
+            menuState: plain.menuState,
+            focus: plain.focus,
+            move: plain.move,
+            typing: plain.typing,
+            showCourse: plain.showCourse,
+            say: plain.say,
+            obsidianCheck: { (_: UndoDirection) async -> UndoObsidianHold.Answer in
+                seen.obsidianEvents.append("check")
+                return UndoObsidianHold.Answer.closeObsidianFirst(request)
+            },
+            askToCloseObsidian: { (_: UndoObsidianHold.Request, direction: UndoDirection) async -> Bool in
+                seen.obsidianEvents.append(direction == .backward ? "ask undo" : "ask redo")
+                return yes
+            },
+            closingObsidian: { (_: UndoObsidianHold.Request, act: @escaping @MainActor () async -> UndoOutcome) async -> UndoOutcome in
+                seen.obsidianEvents.append("quit")
+                let outcome: UndoOutcome = await act()
+                seen.obsidianEvents.append("reopen")
+                return outcome
+            }
+        )
+    }
+
+    /// Obsidian holding the course: the question comes before the move, and
+    /// Cancel moves nothing (#899 u7-14c, HIGH 2). MUST FAIL with the move
+    /// run unasked.
+    func testObsidianIsAskedFirstAndCancelMovesNothing() async throws {
+        let seen: EditUndoSeen = EditUndoSeen()
+        let model: EditUndoCommandsModel = try await anObsidianModel(named: "obsidian-cancel", seen: seen, yes: false)
+        await model.choose(.backward)
+        XCTAssertEqual(seen.obsidianEvents, ["check", "ask undo"])
+        XCTAssertEqual(seen.moves, [])
+        XCTAssertEqual(seen.coursesShown, [])
+    }
+
+    /// The button that closes Obsidian: Obsidian is quit, the step moves,
+    /// and the vaults open again, in that order (#899 u7-14c, HIGH 2).
+    /// MUST FAIL with the move run outside the closing.
+    func testObsidianClosedAroundTheMoveOnYes() async throws {
+        let seen: EditUndoSeen = EditUndoSeen()
+        let model: EditUndoCommandsModel = try await anObsidianModel(named: "obsidian-yes", seen: seen, yes: true)
+        await model.choose(.backward)
+        XCTAssertEqual(seen.obsidianEvents, ["check", "ask undo", "quit", "move", "reopen"])
+        XCTAssertEqual(seen.coursesShown, ["TST1O"])
     }
 
     /// A deploy set for later that starts only at the next login is said
