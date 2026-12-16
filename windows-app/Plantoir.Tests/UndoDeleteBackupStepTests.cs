@@ -433,7 +433,9 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
     public void ABackupHeldOpenIsTheSystemsOwnSharingViolationSentence()
     {
         string sentence = new System.ComponentModel.Win32Exception(32).Message;
-        foreach ((int perform, int post) in new[] { (unchecked((int)0x80070020), 0), (0, unchecked((int)0x80070020)), (unchecked((int)0x80004005), unchecked((int)0x80070020)) })
+        foreach ((int perform, int post) in new[] { (unchecked((int)0x80070020), 0), (0, unchecked((int)0x80070020)), (unchecked((int)0x80004005), unchecked((int)0x80070020)),
+                                                         // measured in VM B (899-w9e-held-open-measure.ps1): a file held open, any share mode
+                                                         (unchecked((int)0x80270027), unchecked((int)0x80270027)), (unchecked((int)0x80270027), 0) })
         {
             Exception failure = UndoSystemRecycleBin.FailureFor(perform, post)!;
             Assert.Equal(sentence, failure.Message);
