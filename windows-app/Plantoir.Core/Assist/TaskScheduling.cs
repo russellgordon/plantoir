@@ -1336,6 +1336,13 @@ public static class TaskScheduling
     internal static Action<IReadOnlyList<string>>? RealSchtasksGuardForTests;
 
     /// <summary>
+    /// For tests (#899 Win-30): stands in for Task Scheduler's COM read of one
+    /// task's definition; null text is COM not available. While a schtasks
+    /// stand-in is set and this is not, COM is not asked.
+    /// </summary>
+    internal static Func<string, string?>? ComDefinitionForTests;
+
+    /// <summary>
     /// Stands in for <c>schtasks.exe</c> with its standard error apart (#899
     /// Win-25), so a test can give a warning on standard error with exit code 0.
     /// Wins over <see cref="SchtasksForTests"/> while set; the test puts it back.
