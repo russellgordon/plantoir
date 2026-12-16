@@ -48778,7 +48778,9 @@
       {"name": "redo: the backup replaced by a copy, greyed", "direction": "redo", "listing": "before", "beforeZip": "same", "afterZip": "changed", "leftOutZip": "none", "unsettled": false, "expect": "greyed"},
       {"name": "redo with the safety archive gone still runs: only the backup is opened", "direction": "redo", "listing": "before", "beforeZip": "gone", "afterZip": "same", "leftOutZip": "none", "unsettled": false, "expect": "redo"},
       {"name": "redo: a file added since, greyed", "direction": "redo", "listing": "other", "beforeZip": "same", "afterZip": "same", "leftOutZip": "none", "unsettled": false, "expect": "greyed"},
-      {"name": "redo: an unsettled restore of the course, greyed", "direction": "redo", "listing": "before", "beforeZip": "same", "afterZip": "same", "leftOutZip": "none", "unsettled": true, "expect": "greyed"}
+      {"name": "redo: an unsettled restore of the course, greyed", "direction": "redo", "listing": "before", "beforeZip": "same", "afterZip": "same", "leftOutZip": "none", "unsettled": true, "expect": "greyed"},
+      {"name": "undo: a section's op naming outside files other than the restore's own list cannot be told, greyed", "direction": "undo", "listing": "cannotTell", "beforeZip": "same", "afterZip": "same", "leftOutZip": "none", "unsettled": false, "expect": "greyed"},
+      {"name": "redo: a section's op naming outside files other than the restore's own list cannot be told, greyed", "direction": "redo", "listing": "cannotTell", "beforeZip": "same", "afterZip": "same", "leftOutZip": "none", "unsettled": false, "expect": "greyed"}
     ],
     "checkCases": [
       {
