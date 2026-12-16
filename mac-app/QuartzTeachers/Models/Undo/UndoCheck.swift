@@ -325,10 +325,20 @@ nonisolated enum UndoCheck {
                         }
                     }
                 }
-                let state: UndoOpState = UndoCheck.wholeState(
-                    of: op, root: root, places: places, overridingTo: overridingTo, overridingFrom: overridingFrom,
-                    journal: journal
-                )
+                let state: UndoOpState
+                if let pair = UndoOp.replacementPair(holding: op, in: ops) {
+                    // u7-7a: both ops of a replacement pair are judged by
+                    // the one place they share, so the folder made is made
+                    // where the folder taken out leaves the place free.
+                    state = UndoCheck.replacementPairState(
+                        removal: pair.removal, creation: pair.creation, root: root, places: places, journal: journal
+                    )
+                } else {
+                    state = UndoCheck.wholeState(
+                        of: op, root: root, places: places, overridingTo: overridingTo, overridingFrom: overridingFrom,
+                        journal: journal
+                    )
+                }
                 let verdict: UndoCheckVerdict = UndoCheck.verdict(for: state, direction: direction)
                 if verdict == .alreadyBack || verdict == .alreadyRedone {
                     continue
@@ -1455,6 +1465,9 @@ nonisolated enum UndoSwap {
             index += 1
         }
 
+        if UndoKillPoints.stopsHere(.afterTheLastSwap) {
+            return .stoppedByATest
+        }
         // 3. Every swap went in: the kept originals are no longer needed.
         if tidy() {
             return .stoppedByATest
@@ -2720,5 +2733,38 @@ nonisolated extension UndoJournal {
             UndoPruning.prune(writer)
             return true
         }
+    }
+}
+
+// MARK: - A replacement pair (#899 u7-7a)
+
+nonisolated extension UndoCheck {
+
+    // MARK: - Functions
+
+    /// Where a replacement pair stands (opKinds.wholeOps' second exception),
+    /// judged as one place, as a move is judged by its two places: after
+    /// when the place holds the createTree's folder (by its rule: its
+    /// listing, or as made), before when it holds the removeTree's, cannot
+    /// tell when either reading cannot be made now, and changed since for
+    /// anything else, nothing at the place included. Its ops are then
+    /// moved in their order, the folder there taken out first and the
+    /// other made in its place, so one rename aside and one rename in
+    /// (`UndoCheck.plan`, `UndoSwap.swap`).
+    static func replacementPairState(
+        removal: UndoOp, creation: UndoOp, root: URL, places: UndoExternalPlaces, journal: UndoJournal? = nil
+    ) -> UndoOpState {
+        let made: UndoOpState = UndoCheck.wholeState(of: creation, root: root, places: places, journal: journal)
+        if made == .after {
+            return .after
+        }
+        let removed: UndoOpState = UndoCheck.wholeState(of: removal, root: root, places: places, journal: journal)
+        if removed == .before {
+            return .before
+        }
+        if made == .cannotTell || removed == .cannotTell {
+            return .cannotTell
+        }
+        return .neither
     }
 }

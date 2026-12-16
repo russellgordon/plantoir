@@ -65,6 +65,10 @@ enum CourseRestorer {
         /// A whole-course restore refused immediately before its swap: the
         /// refusal's own sentence.
         case refused(String)
+        /// Refused because the Undo list is held by another change to the
+        /// course (#899 u7-22, Round 15): the action's first paragraph, said
+        /// with `RefusedForAnotherChange.waitAMoment` after it. Nothing moved.
+        case refusedForAnotherChange(String)
 
         /// What Restore from Archived says (#785 night-1, review M1): an
         /// archive is not a backup, so the two unreadable-backup cases keep
@@ -143,6 +147,8 @@ enum CourseRestorer {
                     said += " " + OneSectionRestoreWording.stoppedPartWayArchived
                 }
                 return said
+            case .refusedForAnotherChange(let firstParagraph):
+                return RefusedForAnotherChange.said(firstParagraph)
             case .refused(let sentence):
                 return sentence
             }
@@ -302,9 +308,13 @@ enum CourseRestorer {
             do {
                 try step.make()
             } catch {
-                if theListWasBusy(error) {
-                    throw Problem.sectionLeftAsItWas(sectionNumber, RestoreSwap.listBusyReason)
+                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                    throw refusedForAnotherChange(
+                        sectionNumber, courseCode: item.courseCode,
+                        listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                    )
                 }
+                noteNothingWasChangedIfTheListCouldNotTakeIt(error, course: item.courseCode, section: sectionNumber)
                 throw error
             }
             leaveNoHeldArchiveWithoutAList(step, heldZipURL: heldZipURL)
@@ -385,11 +395,20 @@ enum CourseRestorer {
                 try step.make()
             } catch {
                 shelfLock.release()
-                if theListWasBusy(error) {
-                    // Nothing moved, as when the list was busy before u7-4
-                    // (`UndoRestoreSetAside.TheListIsBusy`): the old sentence.
-                    throw Problem.courseLeftAsItWas(item.courseCode, RestoreSwap.listBusyReason, newcomersKeptAt: nil)
+                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                    let listIsBusy: Bool = RefusedForAnotherChange.listIsBusy(error)
+                    // Round 15 ruling 3: never "a file could not be moved".
+                    ActivityTrail.note(
+                        .courseRestoreLeftAsItWas,
+                        RefusedForAnotherChange.restoreCourseTrailLine(course: item.courseCode, listIsBusy: listIsBusy),
+                        course: item.courseCode,
+                        section: 0
+                    )
+                    throw Problem.refusedForAnotherChange(
+                        RefusedForAnotherChange.restoreCourse(course: item.courseCode, listIsBusy: listIsBusy)
+                    )
                 }
+                noteNothingWasChangedIfTheListCouldNotTakeIt(error, course: item.courseCode, section: nil)
                 throw error
             }
             shelfLock.release()
@@ -419,6 +438,11 @@ enum CourseRestorer {
                 WholeCourseRestore.noteDidNotGoAhead(.ranOutOfSpace, courseCode: courseCode, backupFileName: archiveName)
                 return
             }
+            if case .refusedForAnotherChange = problem {
+                // Its line was written where the case was told, with the
+                // ending it needs.
+                return
+            }
             if case .courseLeftAsItWas = problem {
                 // The line the old path wrote for a busy list (`RestoreSwap`'s
                 // `TheListIsBusy` as `Failure.leftAsItWas`): no new phrase.
@@ -444,13 +468,34 @@ enum CourseRestorer {
         }
     }
 
-    /// Whether a live step's `make()` was refused because the list is
-    /// held by another change or cannot be written: nothing moved.
-    private static func theListWasBusy(_ error: Error) -> Bool {
-        guard let stepError = error as? JournaledStepError else {
-            return false
+    /// A one-section restore refused because the list is held by another
+    /// change: the support log's line (Round 18 item 5), then the problem
+    /// the alert says (Round 15 ruling 2). Nothing moved.
+    private static func refusedForAnotherChange(_ sectionNumber: Int, courseCode: String, listIsBusy: Bool) -> Problem {
+        ActivityTrail.note(
+            .courseRestoreLeftAsItWas,
+            RefusedForAnotherChange.restoreSectionTrailLine(section: sectionNumber, course: courseCode, listIsBusy: listIsBusy),
+            course: courseCode,
+            section: sectionNumber
+        )
+        return Problem.refusedForAnotherChange(
+            RefusedForAnotherChange.restoreSection(section: sectionNumber, course: courseCode, listIsBusy: listIsBusy)
+        )
+    }
+
+    /// A live step's `make()` refused because the list could not take it
+    /// (a full disk, a list that cannot be written; never held, which is
+    /// `refusedForAnotherChange`'s): nothing moved, and the trail says so as
+    /// the other doors' does (`JournaledWrite.perform`). The teacher reads
+    /// the error's own line, as every other action shows it (the u7-6b2 fix
+    /// review, MEDIUM 1).
+    private static func noteNothingWasChangedIfTheListCouldNotTakeIt(_ error: Error, course: String, section: Int?) {
+        guard let stepError = error as? JournaledStepError, stepError == .couldNotRecordTheStep else {
+            return
         }
-        return stepError == .couldNotRecordTheStep || stepError == .anotherChangeIsUnderWay
+        UndoTrailHook.couldNotRecordLine?(
+            restoreArchivedAction, course, section, .nothingWasChanged, UndoTrailHook.word(for: error)
+        )
     }
 
     /// Where Restore from Archived unpacks (#899 u7-4; the fix-2 review's
@@ -773,6 +818,12 @@ enum CourseRestorer {
             return
         }
         let courseURL: URL = coursesDirectoryURL.appendingPathComponent(record.course)
+        // The Undo door's swap (#899 u7-6b-1): the step's own `editLine`s
+        // move the shared pages' lines, so nothing is written here, and no
+        // built site is discarded.
+        if record.route == RestoreSwap.sectionRouteUndo {
+            return
+        }
         if record.route == RestoreSwap.sectionRouteAssistant {
             _ = restorePerSectionKeys(sectionNumber, inCourseAt: courseURL, from: payload, fromTheMenu: false)
             discardBuiltSite(forSection: sectionNumber, courseCode: record.course, coursesDirectoryURL: coursesDirectoryURL)
@@ -794,7 +845,7 @@ enum CourseRestorer {
     /// a rename and the way back is a rename too (the #897 plan review,
     /// amendment 21). The system temporary folder can be another volume,
     /// where a move becomes a copy and a rollback a second copy.
-    static func stagingFolderBesideTheCourses(_ coursesDirectoryURL: URL) -> URL {
+    nonisolated static func stagingFolderBesideTheCourses(_ coursesDirectoryURL: URL) -> URL {
         return coursesDirectoryURL
             .appendingPathComponent(".internal")
             .appendingPathComponent("restoring")
@@ -804,7 +855,7 @@ enum CourseRestorer {
     /// Removes a restore's staging folder, and `courses/.internal/restoring`
     /// and `courses/.internal` after it when each is left empty, so a
     /// restore that worked leaves the courses folder as it found it.
-    private static func removeStaging(_ staging: URL) {
+    nonisolated private static func removeStaging(_ staging: URL) {
         let fileManager: FileManager = FileManager.default
         try? fileManager.removeItem(at: staging)
         // `restoring`, then `.internal`, each only when it is empty. `rmdir`
@@ -824,7 +875,7 @@ enum CourseRestorer {
     /// Thrown by `swapSectionInPlace` when a move failed AND a move back
     /// failed too, so the aside folder holds files the section no longer
     /// has.
-    struct WayBackDidNotFinish: Error {
+    nonisolated struct WayBackDidNotFinish: Error {
     }
 
     /// Moves the files a stopped restore set aside to where a teacher can
@@ -838,7 +889,7 @@ enum CourseRestorer {
     ///
     /// Writes `section restore stopped part way` on the trail: the course,
     /// the section and that path, never a page.
-    static func keepTheSetAsideFiles(
+    nonisolated static func keepTheSetAsideFiles(
         _ aside: URL,
         sectionNumber: Int,
         courseCode: String,
@@ -877,7 +928,7 @@ enum CourseRestorer {
 
     /// Where a stopped restore kept what it set aside, and whether a teacher
     /// would find anything there.
-    struct SetAsideFiles {
+    nonisolated struct SetAsideFiles {
 
         // MARK: - Stored properties
 
@@ -905,7 +956,7 @@ enum CourseRestorer {
 
     /// Whether a folder holds a file whose path inside it has no part
     /// starting with a dot.
-    private static func holdsAFileFinderShows(_ folder: URL) -> Bool {
+    nonisolated private static func holdsAFileFinderShows(_ folder: URL) -> Bool {
         let rootPath: String = folder.standardizedFileURL.path + "/"
         guard let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isDirectoryKey]) else {
             return false
@@ -928,7 +979,7 @@ enum CourseRestorer {
     }
 
     /// Points a test can stop a restore at, to prove what is left behind.
-    enum SwapPoint {
+    nonisolated enum SwapPoint {
         /// The backup is unpacked and checked, and nothing in the course has
         /// moved yet.
         case staged
@@ -944,12 +995,18 @@ enum CourseRestorer {
         /// written into the shared pages, still inside the list's lock
         /// (#899, review 2, L4). Observed only: a throw here is ignored.
         case perSectionKeysPutBack
+        /// Restore Section N from the menu (#899 u7-6b-2): its Undo step's
+        /// begin is on the list, and nothing has moved. Observed only.
+        case stepBegun
+        /// One shared page of the plan written, inside the list's lock
+        /// (#899 u7-6b-2). Observed only.
+        case aSharedPageWritten
     }
 
     /// How a one-section restore moves a file, and what it does at each
     /// `SwapPoint`. `real` everywhere but the tests, which make a move fail
     /// part way, or stop the restore between staging and the swap.
-    struct SectionSwapHooks {
+    nonisolated struct SectionSwapHooks {
 
         // MARK: - Stored properties
 
@@ -970,7 +1027,7 @@ enum CourseRestorer {
     }
 
     /// One move a swap has made, so it can be made backwards.
-    private struct SwapStep {
+    nonisolated private struct SwapStep {
 
         // MARK: - Stored properties
 
@@ -1009,10 +1066,19 @@ enum CourseRestorer {
     /// the folder holding everything the swap moved aside, before that
     /// folder is deleted, so a journal can take the section as it was
     /// instead of the restore throwing it away.
+    ///
+    /// `safetyArchive` is the archive the menu made of the course first
+    /// (#899 u7-6b-2): given, the restore is ONE Undo step
+    /// (`UndoRestoreSectionStep`) whose before side it is, begun after
+    /// every refusal and the unpack and before the swap takes the list's
+    /// lock. The shared pages are planned before the swap and written
+    /// inside the lock exactly as planned, so the step's lines are the
+    /// restore's bytes.
     static func restoreSectionFromTheMenu(
         _ sectionNumber: Int,
         from item: BackupItem,
         coursesDirectoryURL: URL,
+        safetyArchive: URL? = nil,
         hooks: SectionSwapHooks = SectionSwapHooks.real,
         keepingWhatWasReplaced: ((URL) -> Void)? = nil
     ) throws -> OneSectionRestore.Outcome {
@@ -1077,8 +1143,45 @@ enum CourseRestorer {
 
         try hooks.reached(.staged)
 
+        // The shared pages, planned on the bytes read now: the swap never
+        // touches them, and the plan is what the step records and what is
+        // written inside the lock (#899 u7-6b-2).
+        let plan: SectionKeysPlan = planPerSectionKeys(
+            sectionNumber, inCourseAt: courseURL, from: payload, fromTheMenu: true
+        )
+        var undoStep: UndoRestoreSectionStep? = nil
+        if let safetyArchive {
+            let step: UndoRestoreSectionStep = UndoRestoreSectionStep(
+                courseCode: item.courseCode,
+                sectionNumber: sectionNumber,
+                coursesDirectoryURL: coursesDirectoryURL,
+                backupURL: item.fileURL,
+                archiveURL: safetyArchive,
+                mode: JournaledStep.modeOverride ?? UndoSwitch.currentMode
+            )
+            do {
+                try step.begin(payload: payload, unpacked: unpacked, plan: plan)
+            } catch {
+                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                    throw refusedForAnotherChange(
+                        sectionNumber, courseCode: item.courseCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                    )
+                }
+                // The list could not take the step: the begin's trail line
+                // says nothing was changed, and the teacher reads the
+                // error's own line (the u7-6b2 fix review, MEDIUM 1).
+                throw error
+            }
+            undoStep = step
+        }
+        try? hooks.reached(.stepBegun)
+
         let aside: URL = staging.appendingPathComponent("as-it-was")
         var keys: (pagesNotPutBack: Int, pagesNotSaved: Int, pagesMadeSinceHidden: Int) = (0, 0, 0)
+        var record: SectionRecord = SectionRecord(
+            staging: staging, backupName: item.fileURL.lastPathComponent, route: RestoreSwap.sectionRouteMenu
+        )
+        record.journalStep = undoStep?.stepID
         let leftOutKept: LeftOutFoldersKept
         do {
             leftOutKept = try swapSectionInPlace(
@@ -1087,16 +1190,18 @@ enum CourseRestorer {
                 from: payload,
                 outsideFiles: OneSectionRestore.filesOutsideTheSection,
                 asideURL: aside,
-                record: SectionRecord(staging: staging, backupName: item.fileURL.lastPathComponent, route: RestoreSwap.sectionRouteMenu),
+                record: record,
                 hooks: hooks,
+                keepingStep: undoStep?.seq,
                 keepingWhatWasReplaced: keepingWhatWasReplaced,
                 thenInsideTheLock: { () in
-                    keys = restorePerSectionKeys(
-                        sectionNumber, inCourseAt: courseURL, from: payload, fromTheMenu: true
-                    )
+                    keys = writePlannedKeys(plan, fromTheMenu: true, afterEachPage: { () in
+                        try? hooks.reached(.aSharedPageWritten)
+                    })
                 }
             )
         } catch is WayBackDidNotFinish {
+            undoStep?.finish(restored: false, stoppedPartWay: true)
             // What the section held is in `aside`, and is kept where a
             // teacher can open it.
             let kept: SetAsideFiles = keepTheSetAsideFiles(
@@ -1105,7 +1210,11 @@ enum CourseRestorer {
             )
             keepStaging = kept.isStillInStaging
             throw Problem.sectionRestoreStoppedPartWay(sectionNumber, keptAt: kept.pathToSay, archived: true)
+        } catch {
+            undoStep?.finish(restored: false, stoppedPartWay: false)
+            throw error
         }
+        undoStep?.finish(restored: true, stoppedPartWay: false)
         if !leftOutKept.everythingMoved {
             keepStaging = true
         }
@@ -1158,6 +1267,7 @@ enum CourseRestorer {
         asideURL: URL,
         record: SectionRecord,
         hooks: SectionSwapHooks,
+        keepingStep: Int? = nil,
         keepingWhatWasReplaced: ((URL) -> Void)?,
         thenInsideTheLock: () -> Void
     ) throws -> LeftOutFoldersKept {
@@ -1185,7 +1295,12 @@ enum CourseRestorer {
         do {
         try UndoRestoreSetAside.swapHoldingTheList(
             inside: replacedPlaces, workingFolderRoot: courseURL.deletingLastPathComponent().deletingLastPathComponent(),
-            course: courseCode, journal: UndoJournalLocation.standardJournal()
+            course: courseCode, journal: UndoJournalLocation.standardJournal(),
+            keeping: { () -> Int? in
+                // The menu's own step (#899 u7-6b-2) is never set aside by
+                // its own restore; the assistant's window passes none.
+                return keepingStep
+            }
         ) { () -> Bool in
             do {
                 try swapTheSectionsFiles(
@@ -1209,8 +1324,9 @@ enum CourseRestorer {
             }
         }
         } catch is UndoRestoreSetAside.TheListIsBusy {
-            // Nothing moved: the section is as it was (review 2, L3).
-            throw Problem.sectionLeftAsItWas(sectionNumber, RestoreSwap.listBusyReason)
+            // Nothing moved: the section is as it was (review 2, L3), and the
+            // teacher is told another change is still being made (#899 u7-22).
+            throw refusedForAnotherChange(sectionNumber, courseCode: courseURL.lastPathComponent, listIsBusy: true)
         }
         if let swapError {
             throw swapError
@@ -1250,7 +1366,7 @@ enum CourseRestorer {
     /// `WayBackDidNotFinish` when a move back failed too (files of the
     /// section replaced and not all put back), `Problem.sectionLeftAsItWas`
     /// when every file went back.
-    private static func swapTheSectionsFiles(
+    nonisolated private static func swapTheSectionsFiles(
         _ sectionNumber: Int,
         inCourseAt courseURL: URL,
         from payload: URL,
@@ -1330,6 +1446,7 @@ enum CourseRestorer {
             )
             swapping.section = sectionNumber
             swapping.route = recordInto.route
+            swapping.journalStep = recordInto.journalStep
             try RestoreSwap.writeRecord(
                 swapping, to: recordInto.staging.appendingPathComponent(RestoreSwap.recordName), flushes: true
             )
@@ -1383,20 +1500,95 @@ enum CourseRestorer {
         }
     }
 
+    /// The Undo door's swap of one section (#899 u7-6b-1): the section's
+    /// folder contents and its files outside the folder swapped for the
+    /// staged course's at `payload`, by the same moves and the same record
+    /// as Restore Section N (`swapTheSectionsFiles`), with the route `undo`
+    /// and the step's id, and NOTHING after the commit: no per-section keys
+    /// (the step's `editLine`s move the shared lines) and no built site
+    /// discarded. The caller holds the list's lock (the door's). The folders
+    /// backups leave out that were inside the section are kept beside the
+    /// backups as a restore keeps them; staging is removed when every one
+    /// moved, else kept with its `done` record for the next settle. Throws
+    /// `RestoreSwap.Failure.stoppedPartWay` when a way back could not
+    /// finish (the set-aside copy kept), anything else with the section as
+    /// it was.
+    nonisolated static func swapASectionForUndo(
+        _ sectionNumber: Int,
+        inCourseAt courseURL: URL,
+        from payload: URL,
+        staging: URL,
+        backupName: String,
+        journalStep: String,
+        hooks: SectionSwapHooks
+    ) throws {
+        let fileManager: FileManager = FileManager.default
+        let folderName: String = "section\(sectionNumber)"
+        let liveSectionURL: URL = courseURL.appendingPathComponent(folderName)
+        let asideURL: URL = staging.appendingPathComponent(RestoreSwap.asideName)
+        let asideSectionURL: URL = asideURL.appendingPathComponent(folderName)
+        let asideOutsideURL: URL = asideURL.appendingPathComponent("outside")
+        try fileManager.createDirectory(at: liveSectionURL, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: asideSectionURL, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: asideOutsideURL, withIntermediateDirectories: true)
+        var record: SectionRecord = SectionRecord(staging: staging, backupName: backupName, route: RestoreSwap.sectionRouteUndo)
+        record.journalStep = journalStep
+        let coursesDirectoryURL: URL = courseURL.deletingLastPathComponent()
+        do {
+            try swapTheSectionsFiles(
+                sectionNumber, inCourseAt: courseURL, from: payload,
+                outsideFiles: OneSectionRestore.filesOutsideTheSection,
+                liveSectionURL: liveSectionURL, backedUpSectionURL: payload.appendingPathComponent(folderName),
+                asideSectionURL: asideSectionURL, asideOutsideURL: asideOutsideURL,
+                record: record, hooks: hooks
+            )
+        } catch is WayBackDidNotFinish {
+            let kept: SetAsideFiles = keepTheSetAsideFiles(
+                asideURL, sectionNumber: sectionNumber, courseCode: courseURL.lastPathComponent,
+                coursesDirectoryURL: coursesDirectoryURL
+            )
+            if !kept.isStillInStaging {
+                removeStaging(staging)
+            }
+            throw RestoreSwap.Failure.stoppedPartWay(keptAt: kept.pathToSay ?? "", holdsSomethingToOpen: kept.pathToSay != nil)
+        } catch {
+            removeStaging(staging)
+            throw error
+        }
+        try? hooks.reached(.committed)
+        let kept: (keptAt: String?, everythingMoved: Bool, moved: [String]) = RestoreSwap.keepInANotInTheArchiveFolderSayingWhich(
+            RestoreSwap.leftOutItemsKeptAtAnyDepth(in: asideSectionURL, insideTheCopyAt: asideURL),
+            from: asideURL,
+            courseCode: courseURL.lastPathComponent,
+            coursesDirectoryURL: coursesDirectoryURL,
+            stamp: ArchiveStamp.text(for: Date())
+        )
+        if let keptAt = kept.keptAt {
+            UndoTrailHook.restoreKeptFilesLine?(courseURL.lastPathComponent, keptAt, false)
+        }
+        if kept.everythingMoved {
+            removeStaging(staging)
+        }
+    }
+
     /// Where a one-section restore writes its record, and what it says
     /// (#899 u7-6a): the staging folder that holds `backup/` and
     /// `as-it-was/`, the backup's file name, and the route.
-    struct SectionRecord {
+    nonisolated struct SectionRecord {
 
         // MARK: - Stored properties
 
         let staging: URL
         let backupName: String
         let route: String
+
+        /// The Undo step whose door made this swap (#899 u7-6b-1), written
+        /// as the record's `journalStep`; nil for a restore.
+        var journalStep: String? = nil
     }
 
     /// URLs in name order, so the plan is the same on every run.
-    private static func sortedByName(_ urls: [URL]) -> [URL] {
+    nonisolated private static func sortedByName(_ urls: [URL]) -> [URL] {
         var names: [String] = []
         var byName: [String: URL] = [:]
         for url in urls {
@@ -1534,12 +1726,60 @@ enum CourseRestorer {
         from payload: URL,
         fromTheMenu: Bool
     ) -> (pagesNotPutBack: Int, pagesNotSaved: Int, pagesMadeSinceHidden: Int) {
-        var notPutBack: Int = 0
-        var notSaved: Int = 0
-        var madeSinceHidden: Int = 0
+        let plan: SectionKeysPlan = planPerSectionKeys(
+            sectionNumber, inCourseAt: courseURL, from: payload, fromTheMenu: fromTheMenu
+        )
+        return writePlannedKeys(plan, fromTheMenu: fromTheMenu, afterEachPage: { () in
+        })
+    }
+
+    /// The shared pages a one-section restore rewrites, planned and not
+    /// yet written (#899 u7-6b-2): each page's bytes as read and as they
+    /// will be, and the pages whose setting has nowhere to go.
+    nonisolated struct SectionKeysPlan {
+
+        // MARK: - Stored properties
+
+        var pages: [PlannedPage] = []
+
+        var pagesNotPutBack: Int = 0
+    }
+
+    /// One shared page of a `SectionKeysPlan`.
+    nonisolated struct PlannedPage {
+
+        // MARK: - Stored properties
+
+        let url: URL
+
+        let before: Data
+
+        let after: Data
+
+        /// A page made since the backup, hidden from the section.
+        let hidesAPageMadeSince: Bool
+    }
+
+    /// The walk `restorePerSectionKeys` makes, written nowhere: what each
+    /// shared page would become. For the menu (#899 u7-6b-2) the section's
+    /// files outside its folder are left out of the walk, since the swap
+    /// replaces them whole.
+    nonisolated static func planPerSectionKeys(
+        _ sectionNumber: Int,
+        inCourseAt courseURL: URL,
+        from payload: URL,
+        fromTheMenu: Bool
+    ) -> SectionKeysPlan {
+        var plan: SectionKeysPlan = SectionKeysPlan()
         let fileManager: FileManager = FileManager.default
         guard let walker = fileManager.enumerator(at: courseURL, includingPropertiesForKeys: nil) else {
-            return (notPutBack, notSaved, madeSinceHidden)
+            return plan
+        }
+        var swappedWhole: [String] = []
+        if fromTheMenu {
+            for file in OneSectionRestore.filesOutsideTheSection where file.treatment != .leftAsItIs {
+                swappedWhole.append(file.path(forSection: sectionNumber))
+            }
         }
         var spellings: PlaceSpellings = PlaceSpellings()
         while let entry = walker.nextObject() as? URL {
@@ -1554,52 +1794,79 @@ enum CourseRestorer {
             guard let relativePath = relativePath(of: entry, under: courseURL, remembering: &spellings) else {
                 continue
             }
+            var isSwappedWhole: Bool = false
+            for place in swappedWhole where relativePath == place || relativePath.hasPrefix(place + "/") {
+                isSwappedWhole = true
+            }
+            if isSwappedWhole {
+                continue
+            }
             let backedUpPageURL: URL = payload.appendingPathComponent(relativePath)
             if fromTheMenu && !fileManager.fileExists(atPath: backedUpPageURL.path) {
                 if !OneSectionRestore.isPublishable(relativePath: relativePath) {
                     continue
                 }
-                guard let liveText = try? String(contentsOf: entry, encoding: .utf8) else {
+                guard let liveData = try? Data(contentsOf: entry),
+                      let liveText = String(data: liveData, encoding: .utf8) else {
                     continue
                 }
                 switch hidingAPageMadeSinceTheBackup(sectionNumber, in: liveText) {
                 case .alreadyHidden:
                     break
                 case .noRoomForAKey:
-                    notPutBack += 1
+                    plan.pagesNotPutBack += 1
                 case .hidden(let text):
-                    do {
-                        try text.write(to: entry, atomically: true, encoding: .utf8)
-                        madeSinceHidden += 1
-                    } catch {
-                        notSaved += 1
-                    }
+                    plan.pages.append(PlannedPage(url: entry, before: liveData, after: Data(text.utf8), hidesAPageMadeSince: true))
                 }
                 continue
             }
             guard let backedUpText = try? String(contentsOf: backedUpPageURL, encoding: .utf8),
-                  let liveText = try? String(contentsOf: entry, encoding: .utf8) else {
+                  let liveData = try? Data(contentsOf: entry),
+                  let liveText = String(data: liveData, encoding: .utf8) else {
                 continue
             }
             let rewritten: (text: String, couldNotBePutBack: Bool) = settingPerSectionKeys(
                 sectionNumber, in: liveText, asIn: backedUpText
             )
             if rewritten.couldNotBePutBack {
-                notPutBack += 1
+                plan.pagesNotPutBack += 1
             }
             if rewritten.text != liveText {
-                if fromTheMenu {
-                    do {
-                        try rewritten.text.write(to: entry, atomically: true, encoding: .utf8)
-                    } catch {
-                        notSaved += 1
-                    }
-                } else {
-                    try? rewritten.text.write(to: entry, atomically: true, encoding: .utf8)
-                }
+                plan.pages.append(PlannedPage(url: entry, before: liveData, after: Data(rewritten.text.utf8), hidesAPageMadeSince: false))
             }
         }
-        return (notPutBack, notSaved, madeSinceHidden)
+        return plan
+    }
+
+    /// Writes a plan's pages, each only where it still reads as planned,
+    /// and counts what the teacher is told: for the menu, a page that could
+    /// not be written (or changed since the plan) is not saved; the
+    /// assistant's window writes as it always did, saying nothing of it.
+    nonisolated static func writePlannedKeys(
+        _ plan: SectionKeysPlan,
+        fromTheMenu: Bool,
+        afterEachPage: () -> Void
+    ) -> (pagesNotPutBack: Int, pagesNotSaved: Int, pagesMadeSinceHidden: Int) {
+        var notSaved: Int = 0
+        var madeSinceHidden: Int = 0
+        for page in plan.pages {
+            var written: Bool = false
+            if (try? Data(contentsOf: page.url)) == page.before {
+                do {
+                    try page.after.write(to: page.url, options: [.atomic])
+                    written = true
+                } catch {
+                    written = false
+                }
+            }
+            if written && page.hidesAPageMadeSince {
+                madeSinceHidden += 1
+            } else if !written && fromTheMenu {
+                notSaved += 1
+            }
+            afterEachPage()
+        }
+        return (plan.pagesNotPutBack, notSaved, madeSinceHidden)
     }
 
     /// What hiding a shared page made since the backup comes to.

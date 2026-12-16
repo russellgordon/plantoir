@@ -434,6 +434,7 @@ final class UndoSweepFindingsTests: XCTestCase {
             "renameFolderUnderWaySpinner": CourseActivity.renamingSpinnerLabel,
             "renameCourseUnderWay": CourseActivity.courseIsBeingRenamed(course: "{course}"),
             "renameCourseUnderWayMenuReason": CourseActivity.availableOnceTheCourseIsRenamed,
+            "restoreCourseUnderWayMenuReason": CourseActivity.availableOnceTheCourseIsRestored,
             "renameCourseUnderWaySidebarRow": CourseRowLabel.workUnderWay(isBeingCopied: false, isRenamingAFolder: true, isRenamingTheCourse: true) ?? "",
             "undoRenameCourseObsidianQuestion": CourseRenamer.obsidianQuestion(for: .undoRenameCourse, openVaultCount: 1),
             "undoNewCourseObsidianQuestion": CourseRenamer.obsidianQuestion(for: .undoNewCourse, openVaultCount: 1),
@@ -465,6 +466,8 @@ final class UndoSweepFindingsTests: XCTestCase {
         )
         XCTAssertEqual(CourseActivity.availableOnceTheCourseIsRenamed, "Available once the course rename has finished")
         XCTAssertEqual(CourseActivity.availableOnceTheCourseIsRenamed, try XCTUnwrap(wording["renameCourseUnderWayMenuReason"] as? String))
+        // While the course is being restored (#899 u7-23, Round 17).
+        XCTAssertEqual(CourseActivity.availableOnceTheCourseIsRestored, try XCTUnwrap(wording["restoreCourseUnderWayMenuReason"] as? String))
         let wheel: String? = CourseRowLabel.workUnderWay(isBeingCopied: false, isRenamingAFolder: true, isRenamingTheCourse: true)
         XCTAssertEqual(wheel, "Renaming the course")
         XCTAssertEqual(wheel, try XCTUnwrap(wording["renameCourseUnderWaySidebarRow"] as? String))

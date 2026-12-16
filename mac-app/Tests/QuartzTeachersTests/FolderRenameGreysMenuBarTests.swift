@@ -41,6 +41,7 @@ final class FolderRenameGreysMenuBarTests: XCTestCase {
 
         let claim: CourseActivity.FolderRenameRecord = try XCTUnwrap(RestoreDuringAFolderRenameTests.claim(workspace))
         XCTAssertTrue(workspace.isRenamingAFolder("ICS3U"), "the claim holds the course")
+        XCTAssertTrue(workspace.longChangeIsUnderWay("ICS3U"), "the question the menu bar asks covers a rename")
 
         CourseActivity.endFolderRename(claim)
         XCTAssertFalse(workspace.isRenamingAFolder("ICS3U"), "live again the moment the rename ends")
@@ -58,7 +59,7 @@ final class FolderRenameGreysMenuBarTests: XCTestCase {
 
         let noticedTheStart: RenameNoticeBox = RenameNoticeBox()
         withObservationTracking {
-            _ = workspace.isRenamingAFolder("ICS3U")
+            _ = workspace.longChangeIsUnderWay("ICS3U")
         } onChange: {
             noticedTheStart.happened = true
         }
@@ -67,7 +68,7 @@ final class FolderRenameGreysMenuBarTests: XCTestCase {
 
         let noticedTheEnd: RenameNoticeBox = RenameNoticeBox()
         withObservationTracking {
-            _ = workspace.isRenamingAFolder("ICS3U")
+            _ = workspace.longChangeIsUnderWay("ICS3U")
         } onChange: {
             noticedTheEnd.happened = true
         }
@@ -94,8 +95,8 @@ final class FolderRenameGreysMenuBarTests: XCTestCase {
             )
         )
         XCTAssertTrue(
-            courseBlock.contains("situation.folderRenameUnderWay = workspace.isRenamingAFolder(course.code)"),
-            "the menu bar's situation reads the rename's claim: \(courseBlock)"
+            courseBlock.contains("situation.folderRenameUnderWay = workspace.longChangeIsUnderWay(course.code)"),
+            "the menu bar's situation reads the rename's claim, and a restore's (#899 u7-23): \(courseBlock)"
         )
     }
 }

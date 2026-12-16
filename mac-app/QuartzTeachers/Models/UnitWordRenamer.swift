@@ -285,8 +285,14 @@ nonisolated enum UnitWordRenamer {
             if case .leftPartWay = stopped {
                 leftPartWay = true
             }
+            var sentence: String = stopped.localizedDescription
+            if RefusedForAnotherChange.isAnotherChangeUnderWay(stopped) {
+                sentence = RefusedForAnotherChange.said(RefusedForAnotherChange.unitWord(
+                    course: course.displayCode, listIsBusy: RefusedForAnotherChange.listIsBusy(stopped)
+                ))
+            }
             throw UnitWordRenameProblem(
-                sentence: stopped.localizedDescription, pagesRenamed: 0, linksRewritten: 0, changedTheCourse: leftPartWay
+                sentence: sentence, pagesRenamed: 0, linksRewritten: 0, changedTheCourse: leftPartWay
             )
         } catch {
             record.nothingWasChanged()

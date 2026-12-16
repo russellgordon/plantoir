@@ -322,7 +322,7 @@
         "why": "Added for #897 C (implementation review, INCOMPLETE 2). A one-section restore, from Restore from Backup… or the assistant window, moved a file and then could not move every file back, so the section may hold some files from the backup and some as they were. It is the one restore outcome that leaves a section CHANGED without being restored, so it is the one where silence misleads most: section restored is not written (the restore did not happen) and a refusal writes nothing. Measured by the review on the branch's own swap: 91 double-failure cases kept every original file, 12 left the section a mix. Windows writes it since #911."
       },
       {
-        "carries": "which course, the backup's file name, why it did not go ahead as a fixed phrase (which of the refusals, and whether it was asked before the archive, after it, or once the backup was opened; not enough free space, with about how much more is needed; the disk filled; the backup could not be read; the backup's pictures could not be put back; a file could not be moved and every file went back; an item at the top of the course, by its name, or the course folder itself, locked or unchangeable), and where files made in the course meanwhile were kept - never a page",
+        "carries": "which course, the backup's file name, why it did not go ahead as a fixed phrase (which of the refusals, and whether it was asked before the archive, after it, or once the backup was opened; not enough free space, with about how much more is needed; the disk filled; the backup could not be read; the backup's pictures could not be put back; a file could not be moved and every file went back; refused because another change to the course was still being made, which writes the whole line \"Restore of {CODE} not started: another change to this course was still being made.\" (Round 15 ruling 3), and for a one-section restore \"Restore of {CODE} Section {N} not started: another change to this course was still being made.\" with the section (Round 18; undo.wording.refusedForAnotherChange, or, when the list was busy with a change Plantoir cannot tie to the course, the same lines ending \"another change was still being made.\" (whenTheListIsBusy)); an item at the top of the course, by its name, or the course folder itself, locked or unchangeable), and where files made in the course meanwhile were kept - never a page",
         "event": "course restore left as it was",
         "why": "#909, the implementation review's I4. A WHOLE-course restore did not go ahead and the teacher was shown why in the backup alert (backups.restoreWholeCourse.wording), with the course left as it was. Rule 5: whatever a teacher sees leaves a line, so \"my restore didn't work\" next week shows which of a dozen reasons it was rather than a course restored from a backup that never appears. One event for every way a restore is left as it was, rather than one per reason, because the reasons are a list that grows and a reader wants them together. A stop part way writes course restore stopped part way instead. Windows writes it since #873."
       },
@@ -48483,6 +48483,286 @@
       {"name": "a removeTree without heldBy is unchanged: undo makes the folder from the list", "kind": "removeTree", "zip": "none", "then": ["undo"], "expect": "undone", "folderEndsAt": "there"}
     ],
     "replaceContentsCasesHow": "#899 u7-5a: file-formats.json -> undoJournal.opKinds.replaceContents, judged. Each row gives the direction asked (undo or redo); listing, what the course folder's listing hashes to now (after: after.listingSha; before: before.listingSha; other: neither); beforeZip and afterZip, what each side's zip is now by identity alone (same: that very zip; gone: nothing at its path; changed: another file there, a copy included); leftOutZip (none: the op has no leftOut; same, gone, changed as above); unsettled (true: a restore record of the course's own is still unsettled). expect: undo or redo (that direction is offered and runs) or greyed (not available, nothing written, the list kept, never refused). Only the zip the direction opens is checked (before's and leftOut's for an undo, after's for a redo); the other side's zip, when gone, is only not used as the restore's archive, so the restore keeps the whole copy it replaces in Backups.",
+    "replaceContentsSectionShapeCases": [
+      {
+        "name": "a section's own folder with its outside files",
+        "op": {
+          "kind": "replaceContents",
+          "path": "courses/TST1O/section2",
+          "before": {
+            "zip": "courses/_backups/TST1O/a.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "after": {
+            "zip": "courses/_backups/TST1O/b.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "blobs": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          "outside": [
+            "courses/TST1O/.internal/timetable/section2.json",
+            "courses/TST1O/.publish_state/section2.published-pages"
+          ]
+        },
+        "readable": true
+      },
+      {
+        "name": "a course's own folder with no outside, as u7-5a",
+        "op": {
+          "kind": "replaceContents",
+          "path": "courses/TST1O",
+          "before": {
+            "zip": "courses/_backups/TST1O/a.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "after": {
+            "zip": "courses/_backups/TST1O/b.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "blobs": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ]
+        },
+        "readable": true
+      },
+      {
+        "name": "a section's folder that names no outside files",
+        "op": {
+          "kind": "replaceContents",
+          "path": "courses/TST1O/section2",
+          "before": {
+            "zip": "courses/_backups/TST1O/a.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "after": {
+            "zip": "courses/_backups/TST1O/b.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "blobs": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ]
+        },
+        "readable": false
+      },
+      {
+        "name": "outside on a course's own folder",
+        "op": {
+          "kind": "replaceContents",
+          "path": "courses/TST1O",
+          "before": {
+            "zip": "courses/_backups/TST1O/a.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "after": {
+            "zip": "courses/_backups/TST1O/b.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "blobs": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          "outside": [
+            "courses/TST1O/.internal/timetable/section2.json",
+            "courses/TST1O/.publish_state/section2.published-pages"
+          ]
+        },
+        "readable": false
+      },
+      {
+        "name": "a folder inside the course that is not a section's",
+        "op": {
+          "kind": "replaceContents",
+          "path": "courses/TST1O/shared",
+          "before": {
+            "zip": "courses/_backups/TST1O/a.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "after": {
+            "zip": "courses/_backups/TST1O/b.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "blobs": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          "outside": [
+            "courses/TST1O/.internal/timetable/section2.json",
+            "courses/TST1O/.publish_state/section2.published-pages"
+          ]
+        },
+        "readable": false
+      },
+      {
+        "name": "an outside path inside the section's folder",
+        "op": {
+          "kind": "replaceContents",
+          "path": "courses/TST1O/section2",
+          "before": {
+            "zip": "courses/_backups/TST1O/a.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "after": {
+            "zip": "courses/_backups/TST1O/b.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "blobs": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          "outside": [
+            "courses/TST1O/section2/a.md"
+          ]
+        },
+        "readable": false
+      },
+      {
+        "name": "an outside path in another course",
+        "op": {
+          "kind": "replaceContents",
+          "path": "courses/TST1O/section2",
+          "before": {
+            "zip": "courses/_backups/TST1O/a.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "after": {
+            "zip": "courses/_backups/TST1O/b.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "blobs": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          "outside": [
+            "courses/OTHER/.internal/timetable/section2.json"
+          ]
+        },
+        "readable": false
+      },
+      {
+        "name": "the same outside path twice",
+        "op": {
+          "kind": "replaceContents",
+          "path": "courses/TST1O/section2",
+          "before": {
+            "zip": "courses/_backups/TST1O/a.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "after": {
+            "zip": "courses/_backups/TST1O/b.zip",
+            "identity": {
+              "size": 10,
+              "fileNumber": 7,
+              "modified": 1
+            },
+            "inZip": "TST1O",
+            "listingSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "blobs": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          "outside": [
+            "courses/TST1O/.internal/timetable/section2.json",
+            "courses/TST1O/.internal/timetable/section2.json"
+          ]
+        },
+        "readable": false
+      }
+    ],
     "replaceContentsCases": [
       {"name": "undo: the course as the restore left it, both zips that very zip", "direction": "undo", "listing": "after", "beforeZip": "same", "afterZip": "same", "leftOutZip": "none", "unsettled": false, "expect": "undo"},
       {"name": "undo with a leftOut zip that is that very zip", "direction": "undo", "listing": "after", "beforeZip": "same", "afterZip": "same", "leftOutZip": "same", "unsettled": false, "expect": "undo"},
@@ -48498,7 +48778,26 @@
       {"name": "redo: the backup replaced by a copy, greyed", "direction": "redo", "listing": "before", "beforeZip": "same", "afterZip": "changed", "leftOutZip": "none", "unsettled": false, "expect": "greyed"},
       {"name": "redo with the safety archive gone still runs: only the backup is opened", "direction": "redo", "listing": "before", "beforeZip": "gone", "afterZip": "same", "leftOutZip": "none", "unsettled": false, "expect": "redo"},
       {"name": "redo: a file added since, greyed", "direction": "redo", "listing": "other", "beforeZip": "same", "afterZip": "same", "leftOutZip": "none", "unsettled": false, "expect": "greyed"},
-      {"name": "redo: an unsettled restore of the course, greyed", "direction": "redo", "listing": "before", "beforeZip": "same", "afterZip": "same", "leftOutZip": "none", "unsettled": true, "expect": "greyed"}
+      {"name": "redo: an unsettled restore of the course, greyed", "direction": "redo", "listing": "before", "beforeZip": "same", "afterZip": "same", "leftOutZip": "none", "unsettled": true, "expect": "greyed"},
+      {"name": "undo: a section's op naming outside files other than the restore's own list cannot be told, greyed", "direction": "undo", "listing": "cannotTell", "beforeZip": "same", "afterZip": "same", "leftOutZip": "none", "unsettled": false, "expect": "greyed"},
+      {"name": "redo: a section's op naming outside files other than the restore's own list cannot be told, greyed", "direction": "redo", "listing": "cannotTell", "beforeZip": "same", "afterZip": "same", "leftOutZip": "none", "unsettled": false, "expect": "greyed"}
+    ],
+    "replacementPairCasesHow": "#899 u7-7a (ORDER section 13): a replacement pair, file-formats.json -> undoJournal.opKinds.wholeOps' second exception. A row with ops is a step's ops in order, each 'removeTree', 'createTree' or 'writeFile', at courses/TST1O unless a second word names its path; readable is whether the step reads (UndoStep.wholeOpsStandAlone). A row with placeHolds judges a pair whose removeTree lists theOldFolder and whose createTree lists theNewFolder, both at courses/TST1O, by what the place holds now: theOldFolder, theNewFolder, theNewFolderChanged (a file added inside), anEmptyFolder or nothing; undo and redo are the verdicts of checkCases. The pair is one place: after when it holds the createTree's folder, before when it holds the removeTree's, changed since for anything else, nothing at the place included.",
+    "replacementPairCases": [
+      {"name": "a removeTree then a createTree at one path", "ops": ["removeTree", "createTree"], "readable": true},
+      {"name": "a pair after an op elsewhere", "ops": ["writeFile courses/OTHER/a.md", "removeTree", "createTree"], "readable": true},
+      {"name": "a createTree then a removeTree at one path", "ops": ["createTree", "removeTree"], "readable": false},
+      {"name": "a pair not adjacent", "ops": ["removeTree", "writeFile courses/OTHER/a.md", "createTree"], "readable": false},
+      {"name": "two createTrees at one path", "ops": ["createTree", "createTree"], "readable": false},
+      {"name": "two removeTrees at one path", "ops": ["removeTree", "removeTree"], "readable": false},
+      {"name": "a third op inside the place", "ops": ["removeTree", "createTree", "writeFile courses/TST1O/a.md"], "readable": false},
+      {"name": "a second createTree after the pair", "ops": ["removeTree", "createTree", "createTree"], "readable": false},
+      {"name": "a createTree inside the folder taken out", "ops": ["removeTree", "createTree courses/TST1O/inner"], "readable": false},
+      {"name": "the new folder as the step left it", "placeHolds": "theNewFolder", "undo": "canUndo", "redo": "alreadyRedone"},
+      {"name": "the old folder as the undo left it", "placeHolds": "theOldFolder", "undo": "alreadyBack", "redo": "canRedo"},
+      {"name": "the new folder changed since", "placeHolds": "theNewFolderChanged", "undo": "changedSince", "redo": "changedSince"},
+      {"name": "an empty folder at the place", "placeHolds": "anEmptyFolder", "undo": "changedSince", "redo": "changedSince"},
+      {"name": "nothing at the place", "placeHolds": "nothing", "undo": "changedSince", "redo": "changedSince"}
     ],
     "checkCases": [
       {
@@ -55477,7 +55776,30 @@
       {"name": "a page inside section 1's folder is asked of section 1 only: an undo of a later unpublish offers nothing though section 2 is deployed", "direction": "undo", "live": true, "pages": [{"path": "courses/ICS3U/section1/Day 1.md", "visibleBefore": false, "visibleAfter": true}], "sections": [{"section": 1, "record": [{"name": "20261201T120000Z-netlify.json", "places": ["section1/Day 1"]}], "destinations": ["netlify"]}, {"section": 2, "record": [{"name": "20261201T120000Z-netlify.json", "places": ["section2/Day 1"]}], "destinations": ["netlify"]}], "offers": []}
     ],
     "wording": {
-      "note": "Sentences the Mac says on the undo line's failure paths that were in Swift alone (the U3 sweep, finding 5; fixed in #899 U4a). Placeholders: {place} is the page a kept file stands beside, already quoted (“Unit 1, Day 2.md”); {kept} its hidden name; {code} and {number} the course and section; {legacy}, {place}, {current} and {aside} website records as a teacher would find them; {said} the refusal's own sentence; {old} a folder's name before a rename and {new} after it, {places} the folders a rename stopped part way left at the new name, each quoted and inside the course (U4b, W8), or, in renameFolderMayBeRenamedInPart (U4b2-6), the places it could not read or cannot tell are this rename's, said when no folder is known to be at the new name, never 'was not renamed'; {course} the course a Rename folder is under way in (renameFolderUnderWay: the refusal at the click of the sheet, Save, Replace It…, archive and removal, every restore (#909), both assistants, and Copy a Page into the course, Rename Unit Word, the Links checklist offer, Get Ready's Go and Get Ready's Undo (#899 ruling of 2026-12-06; #1065 on the Mac, W8b-19a4b and 19a4c on Windows); renameFolderUnderWayMenuReason: the reason under every item it greys, Get Ready for the Start of the Year…, its Undo, the Links checklist offer (Publish Pages That Links Lead To…) and Copy a Page… among them (#1067); renameFolderUnderWaySidebarRow: the course's row in the sidebar; U4b2-6; renameFolderUnderWaySpinner: what VoiceOver says for the Rename sheet's spinner while the rename runs, U4b2-9). While Rename Course is under way (#899 pm-5, Russell's words of 2026-12-12): renameCourseUnderWay is said by anything that still reaches the course under its old code or its new one ({course} the code it is asked under), renameCourseUnderWayMenuReason under every item the rename greys, and renameCourseUnderWaySidebarRow is the spoken name and hover tip of the small wheel after the typed code, greyed, on the course's sidebar line from Return until the course appears under its new code; the Mac's UndoSweepFindingsTests pins them; no Windows code or test reads them yet. Windows owes the same sentences where it builds the same failure (W4c for the kept files, W7 for the rollover's records, W8 for Rename folder); its tests read keptBesideIt (UndoActionStepTests) and classDatesKeptLead and classDatesKeptBesideIt (UndoClassDatesStepTests) by name, SpecialFolderRenamerTests pins the rename's sentences (renameFolderNothingWasChanged, renameFolderStoppedPartWay, renameFolderRenamedOnlyInPart, renameFolderMayBeRenamedInPart and the four renameFolderUnderWay sentences) by key in one place; FolderRenameClaimTests, FolderRenameRefusalTests and AssistantRefusesDuringARenameTests read renameFolderUnderWay, FolderRenameGreysTests and FolderRenameButtonsTests renameFolderUnderWayMenuReason, and FolderRenameShownTests renameFolderUnderWaySidebarRow and renameFolderUnderWaySpinner, where Windows says them (W8b-19a1 to 19b3); no Windows code or test reads classDatesRememberedTitle or the four rollover sentences yet. The Obsidian questions (#899 U4d-6b, Russell's final words of 2026-12-12): undoRenameCourseObsidianQuestion, undoNewCourseObsidianQuestion, undoInstallExampleCourseObsidianQuestion, undoImportForReferenceObsidianQuestion and undoKeepACopyForReferenceObsidianQuestion are what an Undo asks before it closes Obsidian, when Obsidian has open the course folder that Undo moves back or takes away (the same in every case, whatever the number of vaults open; two paragraphs, split at the blank line); Redo Rename Course asks the forward rename's own existing question, word for word, and Redo New Course and the other three ask nothing; undoObsidianHoldTitle is the alert's title, {course} the course folder's name now; undoObsidianHoldUndoButton and undoObsidianHoldRedoButton the button that closes Obsidian and takes the step, beside Cancel on Escape. With Obsidian closed, or holding only other folders, nothing is asked. The Mac's UndoObsidianHoldTests reads them; no Windows code or test reads them yet.",
+      "note": "Sentences the Mac says on the undo line's failure paths that were in Swift alone (the U3 sweep, finding 5; fixed in #899 U4a). Placeholders: {place} is the page a kept file stands beside, already quoted (“Unit 1, Day 2.md”); {kept} its hidden name; {code} and {number} the course and section; {legacy}, {place}, {current} and {aside} website records as a teacher would find them; {said} the refusal's own sentence; {old} a folder's name before a rename and {new} after it, {places} the folders a rename stopped part way left at the new name, each quoted and inside the course (U4b, W8), or, in renameFolderMayBeRenamedInPart (U4b2-6), the places it could not read or cannot tell are this rename's, said when no folder is known to be at the new name, never 'was not renamed'; {course} the course a Rename folder is under way in (renameFolderUnderWay: the refusal at the click of the sheet, Save, Replace It…, archive and removal, every restore (#909), both assistants, and Copy a Page into the course, Rename Unit Word, the Links checklist offer, Get Ready's Go and Get Ready's Undo (#899 ruling of 2026-12-06; #1065 on the Mac, W8b-19a4b and 19a4c on Windows); renameFolderUnderWayMenuReason: the reason under every item it greys, Get Ready for the Start of the Year…, its Undo, the Links checklist offer (Publish Pages That Links Lead To…) and Copy a Page… among them (#1067); renameFolderUnderWaySidebarRow: the course's row in the sidebar; U4b2-6; renameFolderUnderWaySpinner: what VoiceOver says for the Rename sheet's spinner while the rename runs, U4b2-9). While Rename Course is under way (#899 pm-5, Russell's words of 2026-12-12): renameCourseUnderWay is said by anything that still reaches the course under its old code or its new one ({course} the code it is asked under), renameCourseUnderWayMenuReason under every item the rename greys (and restoreCourseUnderWayMenuReason under each of the same items while the course is being restored from a backup, #899 u7-23, Round 17; no Windows code or test reads it yet), and renameCourseUnderWaySidebarRow is the spoken name and hover tip of the small wheel after the typed code, greyed, on the course's sidebar line from Return until the course appears under its new code; the Mac's UndoSweepFindingsTests pins them; no Windows code or test reads them yet. Windows owes the same sentences where it builds the same failure (W4c for the kept files, W7 for the rollover's records, W8 for Rename folder); its tests read keptBesideIt (UndoActionStepTests) and classDatesKeptLead and classDatesKeptBesideIt (UndoClassDatesStepTests) by name, SpecialFolderRenamerTests pins the rename's sentences (renameFolderNothingWasChanged, renameFolderStoppedPartWay, renameFolderRenamedOnlyInPart, renameFolderMayBeRenamedInPart and the four renameFolderUnderWay sentences) by key in one place; FolderRenameClaimTests, FolderRenameRefusalTests and AssistantRefusesDuringARenameTests read renameFolderUnderWay, FolderRenameGreysTests and FolderRenameButtonsTests renameFolderUnderWayMenuReason, and FolderRenameShownTests renameFolderUnderWaySidebarRow and renameFolderUnderWaySpinner, where Windows says them (W8b-19a1 to 19b3); no Windows code or test reads classDatesRememberedTitle or the four rollover sentences yet. The Obsidian questions (#899 U4d-6b, Russell's final words of 2026-12-12): undoRenameCourseObsidianQuestion, undoNewCourseObsidianQuestion, undoInstallExampleCourseObsidianQuestion, undoImportForReferenceObsidianQuestion and undoKeepACopyForReferenceObsidianQuestion are what an Undo asks before it closes Obsidian, when Obsidian has open the course folder that Undo moves back or takes away (the same in every case, whatever the number of vaults open; two paragraphs, split at the blank line); Redo Rename Course asks the forward rename's own existing question, word for word, and Redo New Course and the other three ask nothing; undoObsidianHoldTitle is the alert's title, {course} the course folder's name now; undoObsidianHoldUndoButton and undoObsidianHoldRedoButton the button that closes Obsidian and takes the step, beside Cancel on Escape. With Obsidian closed, or holding only other folders, nothing is asked. The Mac's UndoObsidianHoldTests reads them; no Windows code or test reads them yet.",
+      "refusedForAnotherChange": {
+        "note": "#899 u7-22, Round 15 rulings 2 and 3 (Russell, 2026-12-13) and Round 18 (2026-12-15). An action a teacher started from a sheet, alert or menu that was refused because the Undo list is held by another change (the list's lock held, or a step left part way to settle first) says its own first paragraph, names filled in, then waitAMoment as a second short paragraph, a blank line between them; never the door's bare clause and never \"The file couldn’t be saved.\". {N} is the section number, {page} the page's name as the copy list shows it, {CODE} the course code the teacher chose the command on, as the sidebar shows it. Delete Backup and Delete Archive keep their own round 11 words (course-management.json → deleteBackup.notMoved). The two trail lines are the support log's (activityTrail.mustRecord → course restore left as it was), never on screen.",
+        "waitAMoment": "Wait a moment for it to finish, then try again.",
+        "addSection": "Section {N} could not be added because another change to {CODE} is still being made.",
+        "unitWord": "The unit word could not be changed because another change to {CODE} is still being made.",
+        "restoreSection": "Section {N} could not be restored because another change to {CODE} is still being made.",
+        "restoreCourse": "{CODE} could not be restored because another change to {CODE} is still being made.",
+        "renameCourse": "{CODE} could not be renamed because another change to {CODE} is still being made.",
+        "removeCourse": "{CODE} could not be removed because another change to {CODE} is still being made.",
+        "removeSection": "Section {N} could not be removed because another change to {CODE} is still being made.",
+        "copyPage": "“{page}” could not be copied because another change to {CODE} is still being made.",
+        "newCourse": "{CODE} could not be created because another change is still being made.",
+        "deployLaterSet": "Deploy Later could not be set for Section {N} because another change to {CODE} is still being made.",
+        "deployLaterCancelled": "Deploy Later could not be cancelled for Section {N} because another change to {CODE} is still being made.",
+        "timetable": "The timetable for Section {N} could not be saved because another change to {CODE} is still being made.",
+        "restoreCourseTrailLine": "Restore of {CODE} not started: another change to this course was still being made.",
+        "restoreSectionTrailLine": "Restore of {CODE} Section {N} not started: another change to this course was still being made.",
+        "whenTheListIsBusy": "Which ending (the u7-22 review's MEDIUM 1, Russell's ruling of 2026-12-15). The Undo list's lock is one for every course and every working folder, so when it is held Plantoir cannot tell which course the other change is to. Then every sentence above but newCourse ends with endingWhenTheListIsBusy in place of endingForTheCourse (\"Section 3 could not be added because another change is still being made.\", as New Course's ends), followed by the same waitAMoment, and the trail writes restoreCourseTrailLineWhenTheListIsBusy or restoreSectionTrailLineWhenTheListIsBusy. The sentences as written above, naming {CODE}, are said only when Plantoir can tell the other change is to the same course: a step of that course left part way to settle first. Told by type, never by text.",
+        "endingForTheCourse": "because another change to {CODE} is still being made.",
+        "endingWhenTheListIsBusy": "because another change is still being made.",
+        "restoreCourseTrailLineWhenTheListIsBusy": "Restore of {CODE} not started: another change was still being made.",
+        "restoreSectionTrailLineWhenTheListIsBusy": "Restore of {CODE} Section {N} not started: another change was still being made."
+      },
       "keptBesideIt": "What {place} held before is kept beside it as the hidden file “{kept}”.",
       "classDatesRememberedTitle": "The class dates for {code} Section {number} are remembered.",
       "classDatesKeptLead": "Another program may have changed their file as they were saved.",
@@ -55496,6 +55818,7 @@
       "renameFolderUnderWaySpinner": "Renaming",
       "renameCourseUnderWay": "{course} is being renamed right now. Try again once the rename has finished.",
       "renameCourseUnderWayMenuReason": "Available once the course rename has finished",
+      "restoreCourseUnderWayMenuReason": "Available once the course restore has finished",
       "renameCourseUnderWaySidebarRow": "Renaming the course",
       "undoRenameCourseObsidianQuestion": "Undo Rename Course moves this course’s folder back to its old name, and the course is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that are no longer there, Obsidian should be closed. Proceed, closing Obsidian for you?",
       "undoNewCourseObsidianQuestion": "Undo New Course removes this course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. Proceed, closing Obsidian for you?",

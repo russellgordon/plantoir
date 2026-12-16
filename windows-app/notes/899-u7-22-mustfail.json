@@ -1,0 +1,123 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/SectionAdder.swift",
+    "find": "            throw RefusedForAnotherChange.or(error) { (listIsBusy: Bool) -> String in\n                return RefusedForAnotherChange.addSection(\n                    section: sectionNumber, course: course.displayCode, listIsBusy: listIsBusy\n                )\n            }\n",
+    "replace": "            throw error\n",
+    "classes": [
+      "RefusedForAnotherChangeTests"
+    ],
+    "mustFail": "testAddSectionSaysItsSentence",
+    "why": "Add Section back to the door's own error: the sheet's error.localizedDescription reads \"The file couldn’t be saved.\""
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/RefusedForAnotherChange.swift",
+    "find": "        return firstParagraph + \"\\n\\n\" + waitAMoment\n",
+    "replace": "        return firstParagraph\n",
+    "classes": [
+      "RefusedForAnotherChangeTests"
+    ],
+    "mustFail": "testRulingTwosExampleIsTwoParagraphs",
+    "why": "the second paragraph dropped"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+    "find": "                    throw Problem.refusedForAnotherChange(\n                        RefusedForAnotherChange.restoreCourse(course: item.courseCode, listIsBusy: listIsBusy)\n                    )\n",
+    "replace": "                    throw Problem.courseLeftAsItWas(item.courseCode, RestoreSwap.listBusyReason, newcomersKeptAt: nil)\n",
+    "classes": [
+      "UndoRestoreFromArchivedStepTests"
+    ],
+    "mustFail": "testABusyListLeavesTheCourseAsItWasInRoundFifteensSentence",
+    "why": "the restore's old \"left as it was ... another change in Plantoir was still being made\" reason"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/WholeCourseRestore.swift",
+    "find": "        case .anotherChangeIsUnderWay:\n            // Round 15 ruling 3: never \"a file could not be moved\".\n            ActivityTrail.note(\n                .courseRestoreLeftAsItWas,\n                RefusedForAnotherChange.restoreCourseTrailLine(course: courseCode, listIsBusy: true),\n                course: courseCode,\n                section: 0\n            )\n",
+    "replace": "        case .anotherChangeIsUnderWay:\n            noteDidNotGoAhead(.aMoveFailed, courseCode: courseCode, backupFileName: backupFileName)\n",
+    "classes": [
+      "RefusedForAnotherChangeTests"
+    ],
+    "mustFail": "testAWholeCourseRestoreFromABackupSaysItsSentenceAndRulingThreesLine",
+    "why": "the trail's \"a file could not be moved\" for the busy case"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/RefusedForAnotherChange.swift",
+    "find": "        guard let stepError = error as? JournaledStepError else {\n            return false\n        }\n        return stepError == .anotherChangeIsUnderWay || stepError == .theListIsBusy\n",
+    "replace": "        return error.localizedDescription.contains(\"another change\")\n",
+    "classes": [
+      "RefusedForAnotherChangeTests"
+    ],
+    "mustFail": "testTheCaseIsToldByItsTypeOnly",
+    "why": "the case told by matching text"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Undo/RefusedForAnotherChange.swift",
+    "find": "\"\\n\\n\" + waitAMoment",
+    "replace": "\" \" + waitAMoment",
+    "classes": [
+      "RefusedForAnotherChangeTests"
+    ],
+    "mustFail": "testRulingTwosExampleIsTwoParagraphs",
+    "why": "one paragraph instead of two (no blank line)"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledWrite.swift",
+    "find": "                if UndoTrailHook.listWasHeldByAnotherChange(error) {\n                    // The list's lock is held by another change still being\n                    // made: the teacher is told so (#899 u7-22, Round 15).\n                    return .theListIsBusy\n                }\n",
+    "replace": "",
+    "classes": [
+      "RefusedForAnotherChangeTests"
+    ],
+    "mustFail": "testTheTimetableSavedWithTheListHeldSaysItsSentence",
+    "why": "the files door (a step of file writes only, as the timetable's) reads a held list lock as could-not-record again. Re-aimed 2026-12-15: Add Section's step is made through the ops door (row 11), so its test never reached this code"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Models/CourseRenamer.swift",
+    "find": "                    return .refusedForAnotherChange(listIsBusy: RefusedForAnotherChange.listIsBusy(error))\n",
+    "replace": "                    return .refused(said: error.localizedDescription)\n",
+    "classes": [
+      "RefusedForAnotherChangeTests"
+    ],
+    "mustFail": "testRenameCourseSaysItsSentence",
+    "why": "Rename Course back to \"the folder could not be moved\" with the door's words"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+    "find": "            RefusedForAnotherChange.restoreSectionTrailLine(section: sectionNumber, course: courseCode, listIsBusy: listIsBusy),\n",
+    "replace": "            \"\",\n",
+    "classes": [
+      "UndoRestoreFromArchivedStepTests"
+    ],
+    "mustFail": "testABusyListLeavesTheSectionAsItWasInRoundFifteensSentence",
+    "why": "a one-section restore refused for another change leaves no trail line (Round 18 item 5)"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/Models/Undo/RefusedForAnotherChange.swift",
+    "find": "        guard let stepError = error as? JournaledStepError else {\n            return false\n        }\n        return stepError == .theListIsBusy\n",
+    "replace": "        return false\n",
+    "classes": [
+      "RefusedForAnotherChangeTests"
+    ],
+    "mustFail": "testAddSectionSaysItsSentence",
+    "why": "a held list read as a change to the same course: the sentence names ICS3U though the lock covers every course (the review's MEDIUM 1)"
+  },
+  {
+    "row": 11,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledWrite.swift",
+    "find": "            if mode == .live && UndoTrailHook.listWasHeldByAnotherChange(error) {\n                return .theListIsBusy\n            }\n",
+    "replace": "",
+    "classes": [
+      "RefusedForAnotherChangeTests"
+    ],
+    "mustFail": "testAddSectionSaysItsSentence",
+    "why": "the ops door (Add Section's step, config and a folder) reads a held list lock as could-not-record again: \"The file couldn’t be saved.\""
+  }
+]

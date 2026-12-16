@@ -3057,13 +3057,19 @@ under ICU. What is left for #941 is the two counts in
 three tests it lists, and the linear-time bound, which is unmeasured on .NET.
 The port is kept at `S\work\hold4\LogRedactor.port.cs` for that piece.
 
-**No owner, left red: `PublishAndLauncherContractTests.EveryQuestionTheMacDeployLauncherAsksIsGuardedAtTheTopLevel`.**
+**Green since #1034: `PublishAndLauncherContractTests.EveryQuestionTheMacDeployLauncherAsksIsGuardedAtTheTopLevel`.**
 #696 put `read -rsp "Paste the token: "` inside `deploy.sh`'s
-`run_token_mode()`, and that function does not start with `assert_can_ask`.
-The question cannot be reached by a scheduled deploy, read rather than run:
-token mode refuses every option but its own, `--non-interactive` included,
-and asks only on a terminal. No `windows` issue names it, and relaxing the
-test would soften it, so the director raises it with the mac.
+`run_token_mode()`, and that function did not start with `assert_can_ask`,
+so the test failed on every machine, the PC included. #1034 kept the rule and
+moved the question: it is now `ask_for_the_token_on_the_terminal()`, which
+starts with `assert_can_ask` and is called directly. Token mode reads
+`--non-interactive` itself, since it is dispatched before the deploy's own
+flags, and `assert_can_ask` is defined above the dispatch. Under the flag the
+terminal question refuses with exit 3; `--token status`, `--token remove` and
+a piped token ask nothing and behave as before.
+`test_deploy_sh_questions.TheTokenModesQuestionRefusesUnderTheFlag` drives it
+through a pseudo-terminal on the Mac. `deploy.ps1` has no `--token` mode, and
+each of its four `Read-Host` questions has `Assert-CanAsk` above it.
 
 **Proved three ways** by mutation over the hooked classes, restoring
 `NamedGapLedger.cs` by writing its bytes back (`S\work\hold4\mutation-*.txt`).
@@ -3195,9 +3201,9 @@ what `dev` brought:
   its older words are the true ones here. The title, label, link and number
   of steps are still compared exactly.
 
-**Still red, and not held.** `PublishAndLauncherContractTests.EveryQuestionTheMacDeployLauncherAsksIsGuardedAtTheTopLevel`
-waits on the mac's answer on #963. Nothing has been posted there since the
-fourth hold filed it.
+**Still red then, green since #1034.** `PublishAndLauncherContractTests.EveryQuestionTheMacDeployLauncherAsksIsGuardedAtTheTopLevel`
+waited on the mac's answer on #963; #1034 moved `deploy.sh`'s token question
+behind a guard the rule accepts (see the passage above).
 
 **The result.** The whole suite on the branch at 1debb04d7, over SSH on the
 PC: `Failed: 6, Passed: 3835, Skipped: 0, Total: 3841, Duration: 15 m 13 s`.

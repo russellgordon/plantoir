@@ -525,6 +525,14 @@ enum WholeCourseRestore {
             noteDidNotGoAhead(
                 .anotherRestore, courseCode: courseCode, backupFileName: backupFileName, asked: .whenItBegan
             )
+        case .anotherChangeIsUnderWay:
+            // Round 15 ruling 3: never "a file could not be moved".
+            ActivityTrail.note(
+                .courseRestoreLeftAsItWas,
+                RefusedForAnotherChange.restoreCourseTrailLine(course: courseCode, listIsBusy: true),
+                course: courseCode,
+                section: 0
+            )
         }
     }
 
@@ -574,7 +582,7 @@ enum WholeCourseRestore {
     static func noteLeftAsItWas(_ error: Error, courseCode: String, backupFileName: String) {
         if let problem = error as? CourseRestorer.Problem {
             switch problem {
-            case .refused:
+            case .refused, .refusedForAnotherChange:
                 return
             case .backupHoldsNoCopy, .backupSettingsUnreadable, .backupWillNotUnpack:
                 noteDidNotGoAhead(.unreadable, courseCode: courseCode, backupFileName: backupFileName)
@@ -639,6 +647,8 @@ enum WholeCourseRestore {
             return .courseLeftAsItWas(courseCode, reason, newcomersKeptAt: newcomersKeptAt)
         case .anotherRestoreHoldsTheCourse:
             return .refused(RestoreWholeCourseWording.anotherRestoreUnderWay(course: courseCode))
+        case .anotherChangeIsUnderWay:
+            return .refusedForAnotherChange(RefusedForAnotherChange.restoreCourse(course: courseCode, listIsBusy: true))
         case .stoppedPartWay(let keptAt, let holdsSomethingToOpen):
             let settingsAreBack: Bool = RestoreSwap.itemExists(at: courseURL.appendingPathComponent("course_config.json"))
             ActivityTrail.note(

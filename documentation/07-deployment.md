@@ -1111,7 +1111,13 @@ sentences and every case are `contracts/app-rules.json` →
 through the launcher's own reading loop twice on a Mac: once with `plutil`
 on PATH, and once with a PATH holding only a `python3` and `tr`, so the
 Python reader is the one used. On any other bash (Windows' Git Bash, under
-`PythonToolchainTests`) it runs the Python reader only. The same class pins
+`PythonToolchainTests`) it runs the Python reader only. That reader tries
+`python3`, then `python`, and since #1034 passes over a name that is found
+but cannot run: in both Windows VMs Git Bash found `python3` as the
+Microsoft Store's stand-in (`WindowsApps\python3`, "Python was not found",
+exit 49), every case read as unreadable, and the file failed there (22
+failures) while it passed on the PC. A third Mac run puts such a stand-in
+first as `python3`. The same class pins
 every `sentences` template to a printed line of the #668 block (the
 placeholders written as the launcher writes them, and the cross or target
 taken off the front), checks the block prints no other sentence, and pins

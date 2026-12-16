@@ -13,6 +13,8 @@ VM B, 23:20, test host as `russellgordon`, a normal user, not elevated (administ
 
 Not changed here: `Exists`, the list read and `IsListedNow` stay on schtasks. Task names are only ASCII (`NamePrefix`, the course code, the folder identifier), so a lost letter there does not matter.
 
+The measuring class was deleted on 2026-12-16 (in history at 13d4735bb): it ran with every whole suite, registered real tasks, and failed on the PC, which has no `C:\dev`.
+
 ## Premise check at the base
 
 - `DefinitionOf` (TaskScheduling.cs, about 1182): schtasks `/Query /TN /XML` through `RunApart` decoded in the OEM code page (`ConsoleCodePage()`, `GetOEMCP`). `DefinitionCanBeTrusted` is called by the caller, not inside it.

@@ -441,6 +441,12 @@ struct CourseSettingsView: View {
                         .foregroundStyle(.secondary)
                         .font(.callout)
                         .accessibilityIdentifier("saveWaitsForTheRename")
+                } else if course.isBeingRestored && course.configuration.hasUnsavedChanges {
+                    // And while the course is being restored (#899 u7-23).
+                    Text(CourseActivity.availableOnceTheCourseIsRestored)
+                        .foregroundStyle(.secondary)
+                        .font(.callout)
+                        .accessibilityIdentifier("saveWaitsForTheRestore")
                 } else if saveIsHeldBack, let holdingProblem {
                     // It stops Save, so the stopping red and its symbol (#994).
                     StatusColour.blocking.sentence(CourseSettingsWording.saveHeldBack(reason: holdingProblem.sentence))
@@ -643,8 +649,9 @@ struct CourseSettingsView: View {
     var saveIsEnabled: Bool {
         // Not while a Rename folder is under way (#899 U4b): the rename's
         // step changes the settings file, and a Save between its plan and
-        // its swap would be refused or would race it.
-        if course.isRenamingAFolder {
+        // its swap would be refused or would race it. Nor while the course
+        // is being restored (#899 u7-23), which replaces that file.
+        if course.isRenamingAFolder || course.isBeingRestored {
             return false
         }
         return SaveEnablement.saveIsEnabled(
@@ -1226,6 +1233,10 @@ struct CourseSettingsView: View {
         // sheet's Rename is disabled, and says why.
         if course.isRenamingAFolder {
             return CourseActivity.folderRenameIsUnderWay(course: course.displayCode)
+        }
+        // And while the course is being restored (#899 u7-23).
+        if course.isBeingRestored {
+            return CourseActivity.availableOnceTheCourseIsRestored
         }
         // A copy of the course being zipped (#351), a backup or the archive
         // before a removal or restore: the same, naming the copy (part

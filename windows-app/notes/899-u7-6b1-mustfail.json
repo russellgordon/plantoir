@@ -1,0 +1,68 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "        if record.route == RestoreSwap.sectionRouteUndo {\n            return\n        }",
+  "replace": "        if record.route == RestoreSwap.sectionRouteUndo && record.section == -1 {\n            return\n        }",
+  "classes": [
+   "UndoSectionContentsTests"
+  ],
+  "mustFail": "testASettleOfTheDoorsDoneRecordWritesNoKeys",
+  "why": "a settle of the door's done record writes the section's keys"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoReplaceContents.swift",
+  "find": "            guard let outside = op.outside, !outside.isEmpty else {\n                return false\n            }",
+  "replace": "            let outside: [String] = op.outside ?? []",
+  "classes": [
+   "UndoSectionContentsTests"
+  ],
+  "mustFail": "testTheSectionOpReadsAndWritesBackByteForByte",
+  "why": "a section's op with no outside files reads"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFormat.swift",
+  "find": "        for place in outside ?? [] {\n            paths.append(place)\n        }",
+  "replace": "        for place in outside ?? [] where place.isEmpty {\n            paths.append(place)\n        }",
+  "classes": [
+   "UndoSectionContentsTests"
+  ],
+  "mustFail": "testTheSectionAndItsOutsideFilesStandAloneInTheStep",
+  "why": "a line on an outside file shares the step with the section's op"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "            swapping.journalStep = recordInto.journalStep\n",
+  "replace": "",
+  "classes": [
+   "UndoSectionContentsTests"
+  ],
+  "mustFail": "testAnUndoKilledAtEachMoveIsAllOrNone",
+  "why": "the door's record does not name its step"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoReplaceContents.swift",
+  "find": "        for place in outside {\n            let parts: [Substring] = place.split(separator: \"/\", omittingEmptySubsequences: false)",
+  "replace": "        for place in outside where place.isEmpty {\n            let parts: [Substring] = place.split(separator: \"/\", omittingEmptySubsequences: false)",
+  "classes": [
+   "UndoSectionContentsTests"
+  ],
+  "mustFail": "testAPageEditedInTheSectionSinceGreysUndo",
+  "why": "the outside files are not in the section's listing: an outside file changed since does not grey"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoReplaceContents.swift",
+  "find": "                coursesDirectoryURL: coursesDirectoryURL, onlyCourse: courseCode(ofPlace: path),",
+  "replace": "                coursesDirectoryURL: coursesDirectoryURL, onlyCourse: UndoPlacePath.lastPart(of: path),",
+  "classes": [
+   "UndoSectionContentsTests"
+  ],
+  "mustFail": "testAnUndoKilledAtEachMoveIsAllOrNone",
+  "why": "recovery settles the course named by the path's last part (section2), so a killed section swap stays unsettled"
+ }
+]

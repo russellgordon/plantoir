@@ -540,6 +540,9 @@ class NewCourseCreator {
             if FileManager.default.fileExists(atPath: placeURL.path) {
                 return .refused(CourseCodeRule.Trouble.alreadyTaken(courseCode).sentence)
             }
+            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                return .refused(RefusedForAnotherChange.said(RefusedForAnotherChange.newCourse(course: courseCode)))
+            }
             return .refused(error.localizedDescription)
         }
         ActivityTrail.note(.courseCreated, trailLine(courseCode))

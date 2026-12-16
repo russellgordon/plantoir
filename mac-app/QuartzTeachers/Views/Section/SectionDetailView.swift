@@ -406,7 +406,7 @@ struct SectionDetailView: View {
         if previewRunner.isRunning {
             return true
         }
-        return !(isBusy || workspace.isBeingCopied(course.code) || workspace.isRenamingAFolder(course.code)
+        return !(isBusy || workspace.isBeingCopied(course.code) || workspace.longChangeIsUnderWay(course.code)
             || workspace.folderIsGettingReady)
     }
 
@@ -421,7 +421,7 @@ struct SectionDetailView: View {
             // A Rename folder of the course (#899 U4b) holds Deploy as a
             // copy being zipped does: the site would be built from a course
             // half renamed.
-            isBeingCopied: workspace.isBeingCopied(course.code) || workspace.isRenamingAFolder(course.code),
+            isBeingCopied: workspace.isBeingCopied(course.code) || workspace.longChangeIsUnderWay(course.code),
             folderIsGettingReady: workspace.folderIsGettingReady,
             heldElsewhere: courseIsHeldElsewhere
         )
@@ -521,19 +521,25 @@ struct SectionDetailView: View {
         return SectionDetailView.greyedReason(
             folderReadinessReason: workspace.folderReadinessReason,
             renamingAFolder: workspace.isRenamingAFolder(course.code),
-            renamingTheCourse: workspace.courseRenameTarget(course.code) != nil
+            renamingTheCourse: workspace.courseRenameTarget(course.code) != nil,
+            restoring: workspace.isBeingRestored(course.code)
         )
     }
 
     /// The rule of `greyedReason`, as a test can run it. The rename's line
     /// is the one the menus say (`SidebarView.renameMenuReason`, #899 pm-5),
     /// so every greyed place says the same words (Russell, 2026-12-12).
-    static func greyedReason(folderReadinessReason: String?, renamingAFolder: Bool, renamingTheCourse: Bool = false) -> String? {
+    static func greyedReason(
+        folderReadinessReason: String?, renamingAFolder: Bool, renamingTheCourse: Bool = false, restoring: Bool = false
+    ) -> String? {
         if let folderReadinessReason {
             return folderReadinessReason
         }
         if renamingAFolder {
             return SidebarView.renameMenuReason(renamingTheCourse: renamingTheCourse)
+        }
+        if restoring {
+            return CourseActivity.availableOnceTheCourseIsRestored
         }
         return nil
     }
@@ -2467,7 +2473,7 @@ struct SectionDetailView: View {
         }
         // Every way in, not only the button (#351): see its `.disabled`.
         // A Rename folder of the course too (#899 U4b).
-        if workspace.isBeingCopied(course.code) || workspace.isRenamingAFolder(course.code) {
+        if workspace.isBeingCopied(course.code) || workspace.longChangeIsUnderWay(course.code) {
             return
         }
         // A preview of this section cannot start while this same section is
