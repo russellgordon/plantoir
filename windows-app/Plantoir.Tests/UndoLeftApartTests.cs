@@ -213,6 +213,46 @@ public sealed class UndoLeftApartTests : IDisposable
     }
 
     /// <summary>
+    /// (6b) The same with no folder move (the scribe shape of (7)): a page op
+    /// and a scheduled op in one step, the page edited by hand since. Undo is
+    /// refused as changed since, nothing is left apart, and neither the page
+    /// nor the task is touched.
+    /// </summary>
+    [Fact]
+    public void APageChangedSinceBesideATaskRefusesTheWholeUndoWithNoFolderMove()
+    {
+        using var scribe = new UndoScribe();
+        const string page = "courses/TST1O/Section 1/Classes/first.md";
+        byte[] before = "---\ntitle: first\npublish: false\n---\n"u8.ToArray();
+        byte[] after = "---\ntitle: first\npublish: true\n---\n"u8.ToArray();
+        // The line the step changed, changed again by hand: a line-level Undo cannot place it.
+        byte[] byHand = "---\ntitle: first\npublish: by hand\n---\n"u8.ToArray();
+        scribe.WritePage("A", page, before);
+        string target = Target(TaskScheduling.NamePrefix + "TST1O 1");
+        var held = new JsonObject
+        {
+            ["xml"] = Convert.ToBase64String(Encoding.Unicode.GetBytes("<Task/>")),
+        };
+        UndoJson heldValue = UndoJson.From(JsonDocument.Parse(held.ToJsonString()).RootElement)!;
+        scribe.Places.Write(target, heldValue);
+        JsonArray ops = scribe.OpsFor(page, before, after);
+        JsonObject turnedOff = UndoKindsForTheCases.External(target, held, null);
+        turnedOff.Remove("after");   // no after: not set, the task removed
+        ops.Add(turnedOff);
+        Assert.Equal(UndoOutcomeKind.Applied, scribe.Door().Perform(scribe.OpsDraft("A", ops, [])).Kind);
+        Assert.True(scribe.Places.Read(target).Matches(null));
+        scribe.WritePage("A", page, byHand);
+
+        UndoOutcome refused = scribe.Door().Undo();
+
+        Assert.Equal(UndoOutcomeKind.Refused, refused.Kind);
+        Assert.Equal(UndoRefusalKind.ChangedSince, refused.Refusal?.Kind);
+        Assert.Empty(refused.LeftApart);
+        Assert.Equal(byHand, scribe.Page("A", page));
+        Assert.True(scribe.Places.Read(target).Matches(null), "a refused Undo set the task again");
+    }
+
+    /// <summary>
     /// (7) A kill after the swap of an Undo that left a task apart (its moment
     /// gone by): recovery settles the step whole, as it settles any other
     /// (never leaving apart itself): the page and the task on one side, the
