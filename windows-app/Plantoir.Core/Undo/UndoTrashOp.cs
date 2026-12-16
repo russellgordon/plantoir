@@ -240,6 +240,9 @@ internal sealed partial class UndoDoor
         return new UndoOutcome(UndoOutcomeKind.Applied, made);
     }
 
+    /// <summary>Tests first (#899 W9c): not written yet, sends nothing.</summary>
+    internal UndoTrashEachOutcome PerformTrashingEach(IReadOnlyList<string> paths, UndoOpsDraft draft, IUndoRecycleBin bin) => new();
+
     /// <summary>What refuses a trash before its call: a folder or a link (not readable), nothing (changed since), something unreadable (cannot tell now); null for a file.</summary>
     private static UndoRefusal? RefusalBeforeTheCall(UndoIdentityReading reading, string path) => reading.Kind switch
     {
@@ -255,6 +258,59 @@ internal sealed partial class UndoDoor
         string folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar;
         return !Path.GetFullPath(resulting).StartsWith(folder, StringComparison.OrdinalIgnoreCase);
     }
+}
+
+/// <summary>
+/// Why one file asked for was not sent to the Recycle Bin (#899 W9c): the
+/// mac's four <c>notMoved</c> keys, "no longer at its place" (the system's own
+/// sentence), no Recycle Bin, and a call that failed (its error kept). The
+/// words are the caller's (W9d); this is the case only.
+/// </summary>
+internal enum UndoNotSentCase
+{
+    /// <summary>The step could not be recorded (the mac's <c>notMoved.couldNotRecord</c>).</summary>
+    CouldNotBeRecorded,
+    /// <summary>Another change is under way (the mac's <c>notMoved.anotherChange</c>).</summary>
+    AnotherChangeIsUnderWay,
+    /// <summary>Something at the path could not be read just now: <c>cannotTellNow</c>.</summary>
+    CouldNotBeReadJustNow,
+    /// <summary>A folder or a link, not a file Undo can bring back: <c>notReadable</c>.</summary>
+    NotAFileUndoCanBringBack,
+    /// <summary>Nothing at the path any more: <c>changedSince</c> (the system's own no-such-file sentence).</summary>
+    NoLongerAtItsPlace,
+    /// <summary>The drive's Recycle Bin cannot take it (off, or the file over its limit), never handed to the call (Round 15 ruling 1).</summary>
+    NoRecycleBin,
+    /// <summary>The Recycle Bin call failed, having moved nothing; <see cref="UndoNotSent.Error"/> is its error, unchanged.</summary>
+    CallFailed,
+}
+
+/// <summary>One file asked for and not sent, with its case (and the refusal or the call's error behind it).</summary>
+internal sealed record UndoNotSent(string Path, UndoNotSentCase Case, Exception? Error = null, UndoRefusal? Refusal = null)
+{
+    // ---- Functions -----------------------------------------------------------------
+
+    /// <summary>A file refused with <paramref name="refusal"/>, as the mac's <c>whyNotMoved(refusal:)</c> maps it.</summary>
+    internal static UndoNotSent For(string path, UndoRefusal refusal) => new(path, refusal.Kind switch
+    {
+        UndoRefusalKind.ChangedSince => UndoNotSentCase.NoLongerAtItsPlace,
+        UndoRefusalKind.NotReadable => UndoNotSentCase.NotAFileUndoCanBringBack,
+        _ => UndoNotSentCase.CouldNotBeReadJustNow,
+    }, Refusal: refusal);
+}
+
+/// <summary>What one door call for several files did (#899 W9c; the mac's <c>UndoTrashEachOutcome</c>).</summary>
+internal sealed class UndoTrashEachOutcome
+{
+    // ---- Stored properties ---------------------------------------------------------
+
+    /// <summary>The step's outcome: <see cref="UndoOutcomeKind.Applied"/> when at least one file went in a step.</summary>
+    internal UndoOutcome Outcome { get; set; } = new(UndoOutcomeKind.ChangedNothing);
+
+    /// <summary>The paths sent, in the order asked.</summary>
+    internal List<string> Sent { get; } = [];
+
+    /// <summary>Each path asked for that was not sent, with its case.</summary>
+    internal List<UndoNotSent> NotSent { get; } = [];
 }
 
 /// <summary>
