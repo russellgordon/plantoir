@@ -224,8 +224,8 @@ internal static class UndoCheck
                 return UndoOpState.Neither;
 
             case UndoOp.StoreHeld:
-                // Judged as it is (opKinds.storeHeld): passed over, never changed.
-                return UndoOpState.After;
+                // Passed over, never changed (opKinds.storeHeld): neither, as the mac's UndoCheck answers.
+                return UndoOpState.Neither;
 
             default:
                 return UndoOpState.NotReadable;

@@ -98,6 +98,13 @@ internal static class NamedGapLedger
     /// <summary><c>shared-rules.json</c> → <c>activityTrail.mustRecord</c>, by event name.</summary>
     internal const string ActivityTrailEvents = "shared-rules.json → activityTrail.mustRecord";
 
+    /// <summary>
+    /// <c>course-management.json</c> → the word keys of <c>deleteBackup</c> and
+    /// <c>deleteArchive</c>, dotted (<c>deleteArchive.title</c>), read by
+    /// enumeration in <c>UndoDeleteBackupStepTests</c> (#899 W9d, sweep item 1).
+    /// </summary>
+    internal const string DeleteWordKeys = "course-management.json → deleteBackup and deleteArchive word keys";
+
     /// <summary><c>shared-rules.json</c> → <c>specialNames.platformWording.keys</c>, by key.</summary>
     internal const string PlatformWordedKeys = "shared-rules.json → specialNames.platformWording.keys";
 
@@ -586,8 +593,6 @@ internal static class NamedGapLedger
     private const string Reason899U7_23 = "the mac's u7-23 for #899 (2026-12-15; Win-37 copies it): while a whole course is being restored from a backup, every item Rename Course greys is greyed, with restoreCourseUnderWayMenuReason under each (Round 17); Windows greys nothing for a restore yet, so the sentence is held until Win-37 says it";
     private const string Reason899U4c = "the mac's U4c for #899 (2026-12-11): New Course and the reference courses as Undo steps; a course's own folder (a createTree at courses/<name>, read from the op's path alone) is listed without .merged_output at its top, the site a build makes there, which goes with the folder when it is taken out; a change to a file of the working folder that belongs to no course (courses/.internal/reference-shelf.json, the Reference Courses shelf's arrangement) is one step with no course, no section and no holds, recorded, read back, undone and redone like any other (file-formats.json -> undoJournal.stepKeys.holds), and New Group, Rename Group, Move to Group, Remove Group and Start the Groups Again are each one such step, the last a moves step; a reference course made in the New Course wizard lands as one course step holding the take-in and the shelf's arrival together (U4c-9); New Course and Install Example Course land as one course step holding the take-in (U4c-7), and Keep a Copy for Reference as one course step holding the take-in and the shelf's arrival together (U4c-10), and Import for Reference lands each course it brings in as its own such step, in the order they landed (U4c-11); Windows' copy of U4c builds them and teaches this replay the call changeTheShelfWithNoCourse and the keys place, recordedTree, theShelfAfterEachCall and theShelfStepCarries (documentation 12); until it lands this replay does not know them; and the mac's u7-7a (2026-12-15): a REPLACEMENT PAIR, a removeTree immediately followed by a createTree at the very same path, is one place judged and moved as one (file-formats.json -> undoJournal.opKinds.wholeOps, the second exception; undo.replacementPairCases): after when the place holds the createTree's folder, before when it holds the removeTree's, changed since otherwise; undone by taking the folder there out first and renaming the other in, redone the mirror, the folder taken out deleted only once both are in; recovery puts a folder set aside back into a free place, and deletes it when the place already holds the folder the work was moving to; Windows' copy reads the pair, judges, moves and recovers it the same way and replays these rows; until then its reader treats two ops at one path as an unreadable step";
     // the Windows copy of U5
-    // the Windows copy of U5c
-    private const string Reason899U5c = "the mac's U5c for #899 (2026-12-13): Delete Archive asks nothing and moves the archive to the Trash as one Undo step (course-management.json -> deleteArchive), leaving the trail line 'archive deleted' ('moved the archive of ICS3U Section 2 to the Trash: <file name>', or 'deleted the archive of ...' after the no-Trash question); Windows' copy (W9) sends it to the Recycle Bin the same way and writes the line";
     // the Windows copy of U7
     private const string Reason899U7 = "the mac's u7-9 for #899 (2026-12-13): setting a deploy for later (scheduleDeploy, made by the sheet or either assistant) and cancelling one (cancelScheduledDeploy, made by the menu or either assistant) are each ONE section step whose one op is the external target scheduledDeploy:<label>, standing apart: a set from not set (or, setting the section again, from the earlier job) to the new job, a cancel from the job to not set; Undo puts the schedule back as it was (a job whose moment has passed is left apart and named), Redo does it again; a step of external ops alone names no file (undo-action-steps.json's scheduleDeploy, scheduleDeployReplacing and cancelScheduledDeploy, whose traces have no hashed path and no hand edit); Windows' copy of U7 makes its Task Scheduler task the same step and replays these (documentation 12); until then this replay makes no such step";
     // the Windows copy of U6
@@ -935,8 +940,8 @@ internal static class NamedGapLedger
 
         // #899 U5a (2026-12-12): a file moved to the Trash as one op; every row runs on Windows since W9a (Win-7, UndoTrashOpTests).
 
-        // #899 U5c (2026-12-13): Delete Archive's trail line; Windows writes it at W9.
-        Owed(ActivityTrailEvents, 899, V200, Reason899U5c, "archive deleted"),
+        // #899 U5c (2026-12-13): Delete Archive's trail line and title are Windows' since W9e (Win-11,
+        // UndoDeleteArchiveStepTests); Delete Backup's words since W9d: none is held.
         // #899 U6a (2026-12-12): the offer to deploy after an Undo; Windows copies U6 later.
         Owed(UndoDeployOfferCases, 899, V200, Reason899U6,
              "an undo that hides a page a website shows offers to deploy that section",
