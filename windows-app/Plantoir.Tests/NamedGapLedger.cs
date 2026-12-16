@@ -799,46 +799,35 @@ internal static class NamedGapLedger
         // action-240) are made by the Windows action, so neither is held.
         // U4d-3: the unit-word rename, one course step of file moves, the
         // pages they carry (named at the new name, after the move), the
-        // linking pages and the word. Its traces (action-241 to action-246)
-        // hold file moves, which this replay stops at by name ("moves"), so
-        // they are held; positional, re-checked after each
-        // make_undo_traces.py.
+        // linking pages and the word. Converted on Windows by Win-17
+        // (#899): its step and its traces (action-241 to action-246) are
+        // made by the Windows action, the replay laying each moved page at
+        // its move's from, so neither is held.
         // U4d-5: a preview's found folders, one course step (action key
         // preview since U4d-5b2) of the settings' editJSON ops and a folder
-        // note's page. Its traces (action-247 to action-252) hold members,
-        // at which this replay stops by name for an action not converted, so
-        // they are held; positional, re-checked after each
-        // make_undo_traces.py. U4d-5b2: the same step with a front page
-        // dated and quoted (previewDatedAndQuoted, pages only); its traces
-        // (action-253 to action-258) hold only files, which this replay
-        // makes, so they are NOT held.
-        Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4d, "renameUnitWord", "preview",
-             "previewDatedAndQuoted", "addFigureAddOns", "repairSiteHealth", "renameCourse", "renameCourseWithASchedule"),
-        // U4d-9: a read-only plugins folder now writes nothing, not the list;
-        // Windows' install still writes the list first. Adding figure
-        // add-ons is one course step of made folders and the list; its traces
-        // (action-259 to action-264) hold trees, at which this replay stops
-        // by name for an action not converted, so they are held; positional,
-        // re-checked after each make_undo_traces.py. U4d-10a: one press of a
-        // Site Health repair is one course step of the Media folder made and
-        // a new front page; its traces (action-265 to action-270) hold trees,
-        // so they are held the same way. U4d-6y: Rename Course is one course
+        // note's page; U4d-5b2: the same step with a front page dated and
+        // quoted (previewDatedAndQuoted, pages only). Converted on Windows by
+        // Win-18 (#899): both steps and their traces (action-247 to
+        // action-258) are made by the Windows lander from the report the
+        // recording carries, so neither is held. U4d-9: adding figure
+        // add-ons, one course step of made folders and the list. Converted
+        // on Windows by Win-21 (#899): its step, its traces (action-259 to
+        // action-264) and the vault case "a write fails: nothing is written,
+        // not the list, not the add-ons" are met by the Windows pass, so
+        // none is held.
+        Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4d,
+             "renameCourse", "renameCourseWithASchedule"),
+        // U4d-10a: one press of a Site Health repair, one course step of the
+        // Media folder made and a new front page. Converted on Windows by
+        // Win-22 (#899): its step and its traces (action-265 to action-270)
+        // are made by the Windows repair, so neither is held. U4d-6y: Rename Course is one course
         // step of the course folder's move and course_code, with a schedule
         // also that publish turned off (externals); its traces (action-271
         // to action-282) hold a folder move and members, so they are held;
         // positional, re-checked after each make_undo_traces.py.
-        Owed(ObsidianVaultCases, 899, V200, Reason899U4d, "a write fails: nothing is written, not the list, not the add-ons"),
         Owed(UndoActionTraces, 899, V200, Reason899U4d,
-             "action-241", "action-242", "action-243", "action-244", "action-245", "action-246",
-             "action-247", "action-248", "action-249", "action-250", "action-251", "action-252",
-             "action-259", "action-260", "action-261", "action-262", "action-263", "action-264",
-             "action-265", "action-266", "action-267", "action-268", "action-269", "action-270",
              "action-271", "action-272", "action-273", "action-274", "action-275", "action-276",
              "action-277", "action-278", "action-279", "action-280", "action-281", "action-282"),
-        // U4d-P1: launcherFlags.preview now lists the flag the mac's preview
-        // passes with a file, --report-preflight-changes <file>; preview.ps1
-        // does not take it.
-        Owed(PreviewLauncherFlags, 899, V200, Reason899U4d, "--report-preflight-changes"),
         // u7-9: a deploy set for later, set again and cancelled, each one
         // section step of one external op and no file. Not converted here, so
         // held by name, and their traces (action-283 to action-300) too;
@@ -910,12 +899,6 @@ internal static class NamedGapLedger
         // #899 U4d-6 (2026-12-12): Rename Course's under-way sentences.
         Owed(UndoWordingHeldHere, 899, V200, Reason899RenameCourseUnderWay,
              "renameCourseUnderWay", "renameCourseUnderWayMenuReason", "renameCourseUnderWaySidebarRow"),
-
-        // #899 U4d-5b3 (2026-12-12): a course's own folder leaves out the links checklist a build writes.
-        // The replay reads place since #899 W-U4c-5; these two still list the checklist this reader does not leave out yet.
-        Owed(UndoListingCases, 899, V200, Reason899U4d,
-             "a course's own folder: the links checklist a build writes in .publish_state at its top is never listed",
-             "a course's own folder: the answered links checklist beside it is listed, with its folder"),
 
         // #899 U5a (2026-12-12): a file moved to the Trash as one op; Windows reads the kind at W9.
         Owed(UndoTrashCases, 899, V200, Reason899U5,
@@ -996,11 +979,6 @@ internal static class NamedGapLedger
              "a section restore's done record, its owner gone: finished, the section's keys written again from the backup and its built site discarded (#899 u7-6a)",
              "a section restore's stopped record: its set-aside copy kept as Section N before a restore, never removed (#899 u7-6a)",
              "another computer's section record, three days old: left, as a whole restore's is (#899 u7-6a)"),
-        // #899 U4d-6x: the move is read here; its two places are listed item by item, not by the course-folder rule.
-        Owed(UndoCheckCasesListedEveryItem, 899, V200, Reason899U4d,
-             "move of a course's own folder (Rename Course): its built site at the top, made since, is not a change",
-             "move of a course's own folder (Rename Course): its built site and a links checklist at the top, made since, are not a change",
-             "move of a course's own folder (Rename Course), after an Undo: its built site back at the old name is not a change"),
 
         // ---- activityTrail.mustRecord. #514's two events ("preview started
         // at the page last viewed", "preview start page chosen in Settings")

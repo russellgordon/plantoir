@@ -1602,8 +1602,11 @@ public class AssistWorkspaceTests : IDisposable
                      _launcher.Runs.Single(run => run.Launcher == "preview").Arguments);
         _launcher.Runs.Clear();
         await workspace.RebuildPreview("ICS3U", 1);
-        Assert.Equal(new[] { "ICS3U", "1", "--build-only", "--non-interactive" },
-                     _launcher.Runs.Single(run => run.Launcher == "preview").Arguments);
+        // A rebuild is not a deploy: no --for-deploy, and it carries its own report file (#899 Win-19).
+        string[] rebuild = _launcher.Runs.Single(run => run.Launcher == "preview").Arguments.ToArray();
+        Assert.Equal(new[] { "ICS3U", "1", "--build-only", "--non-interactive", Plantoir.Core.Scripting.PreflightReport.Flag }, rebuild[..5]);
+        Assert.Equal(6, rebuild.Length);
+        Assert.StartsWith(".preflight-changes-", Path.GetFileName(rebuild[5]));
 
         // An older launcher: the same file with the flag's case taken out.
         string older = string.Join("\n", current.Replace("\r\n", "\n").Split('\n')

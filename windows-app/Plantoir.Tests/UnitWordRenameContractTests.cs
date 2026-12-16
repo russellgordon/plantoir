@@ -147,16 +147,26 @@ public sealed class UnitWordRenameContractTests : IDisposable
         string day2 = Path.Combine(facts.DirectoryPath, "section1", "All Classes", "Unit 1, Day 2.md");
         File.WriteAllText(day2, "---\ntitle:\n  Unit 1, Day 2\n---\nSee [[Unit 1, Day 1]] and `[[Unit 1, Day 1]]`.\n");
 
+        // The rename is one Undo step since #899 Win-17: carried out whole on
+        // a course on disk, on a list of the test's own.
+        string config = "{\"course_code\":\"ICS3U\",\"section_numbers\":[1],\"per_section_folders\":[\"All Classes\"],\"unit_word\":\"Unit\"}";
+        File.WriteAllText(Path.Combine(facts.DirectoryPath, "course_config.json"), config);
+        var course = new Course("ICS3U", facts.DirectoryPath, CourseConfiguration.FromBytes(System.Text.Encoding.UTF8.GetBytes(config)));
+        var list = new Plantoir.Core.Undo.UndoForThisProcess(Path.Combine(_root, "list"), Plantoir.Core.Undo.UndoMode.Live, _ => { });
         var plan = UnitWordRenamer.Plan("Unit", "Module", facts);
-        var outcome = UnitWordRenamer.CarryOut(plan, UnitWordRenamer.ReadEveryPage(plan), facts, "backup.zip");
+        var outcome = UnitWordRenamer.Rename(plan, course, Path.GetDirectoryName(facts.DirectoryPath)!, list, list.Door());
 
         string moved = File.ReadAllText(Path.Combine(facts.DirectoryPath, "section1", "All Classes", "Module 1, Day 2.md"));
         Assert.Equal("---\ntitle: Module 1, Day 2\n---\nSee [[Module 1, Day 1]] and `[[Unit 1, Day 1]]`.\n", moved);
         Assert.False(File.Exists(day2));
         Assert.Equal(2, outcome.PagesRenamed);
         Assert.Equal(1, outcome.LinksRewritten);
-        // The record is still there until the settings are written: an
-        // interrupted rename is recognised and finished by running it again.
+        Assert.Equal("Module", course.Configuration.UnitWord);
+        // A whole rename leaves no record. A rename that stopped part way
+        // keeps its record (the course's word still the old one): it is
+        // recognised and finished by running it again.
+        Assert.False(File.Exists(UnitWordRenamer.RenameMarkerPath(facts.DirectoryPath)));
+        UnitWordRenamer.RecordRenameStarting("Unit", "Module", facts.DirectoryPath);
         Assert.Equal("Module", UnitWordRenamer.InterruptedRenameTarget(facts));
         Assert.Equal(UnitWordRenameWording.ProblemMustFinishFirst("Module"), UnitWordRenamer.Problem("Unit", "Thread", "Module"));
         Assert.Null(UnitWordRenamer.Problem("Unit", "Module", "Module"));

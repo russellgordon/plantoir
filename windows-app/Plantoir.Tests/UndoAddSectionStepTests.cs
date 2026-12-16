@@ -213,6 +213,37 @@ public sealed class UndoAddSectionStepTests : IDisposable
     }
 
     /// <summary>
+    /// 3c. A step that stops part way (the settings changed by another
+    /// program at their swap, and the page before them cannot be put back)
+    /// reaches the sheet through its slot for a failed add, in the door's own
+    /// sentence, which names where the page's earlier content is kept; the
+    /// in-memory numbers are put back. MUST FAIL before the Win-16 review's
+    /// LOW 1 fix (the part-way error escaped the sheet).
+    /// </summary>
+    [Fact]
+    public void AStepLeftPartWayReachesTheSheet()
+    {
+        Course course = MakeCourse();
+        UndoForThisProcess list = List();
+        var seams = new UndoSeams
+        {
+            BeforeEachSwap = (index, path) =>
+            {
+                if (string.Equals(path, ConfigFile, StringComparison.OrdinalIgnoreCase))
+                    File.WriteAllText(ConfigFile, ConfigBefore + " ");
+            },
+            PutBackFailsAt = index => true,
+        };
+        var door = new UndoDoor(list.Journal, list.Mode, list.Maintainers, seams: seams, trail: list.Trail);
+
+        var failed = Assert.Throws<SectionAdder.SectionAddException>(() => SectionAdder.AddSection(2, course, Created, list, door));
+
+        Assert.False(string.IsNullOrWhiteSpace(failed.Message));
+        Assert.Equal(new[] { 1 }, Numbers(course));
+        Assert.Equal(0, SectionAddedLines());
+    }
+
+    /// <summary>
     /// 4. Kept from today's walk (the mac's <c>extendNewSectionPages</c>): a
     /// page in the new section that carries per-section keys gets the new
     /// pair too, counted on the trail with the course-level page.

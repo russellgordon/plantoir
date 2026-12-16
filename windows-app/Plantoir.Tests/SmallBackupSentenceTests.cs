@@ -178,7 +178,7 @@ public sealed class SmallBackupSentenceTests : IDisposable
             ("windows-app/Plantoir.Core/Assist/AssistWorkspace.StartOfYear.cs", "left as they were; backup {Path.GetFileName(backup)}"),
             ("windows-app/Plantoir.Core/Assist/AssistWorkspace.HowITeach.cs", "backup is null ? null : Path.GetFileName(backup)"),
             ("windows-app/Plantoir.Core/Assist/StartOfYearRestoreOffer.cs", "string backupFileName = Path.GetFileName(Stop.Backup.FilePath);"),
-            ("windows-app/Plantoir.Core/Models/UnitWordRenamer.cs", "; backup {Path.GetFileName(backup)}"),
+            ("windows-app/Plantoir.Core/Models/UnitWordRenamer.cs", "StoppedTrailLine(course.Code, plan.From, plan.To, Path.GetFileName(backup)"),
             ("windows-app/Plantoir.Core/Models/UnitWordRenamer.cs", "; backup {Path.GetFileName(outcome.BackupPath)}"),
             ("windows-app/Plantoir.Core/Models/CoursePageCopy.cs", "left alone; backup {outcome.BackupName}"),
             ("windows-app/Plantoir.Core/Models/CourseRestorer.cs", "string backupFileName = Path.GetFileName(item.FilePath);"),

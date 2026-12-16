@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
 
@@ -27,14 +28,16 @@ public sealed record ObsidianFigureAddOn(string Kind, string Id, string Name, st
 /// will NOT do is run one unasked: the first time a course with add-ons opens,
 /// Obsidian asks whether the teacher trusts its author, and Plantoir never
 /// answers that for them (<c>rejected</c> in the contract).</para>
-/// <para><b>What is written, in an order a crash at any point recovers from</b>
-/// (<see cref="Install"/>): refuse a linked <c>.obsidian</c> or
-/// <c>.obsidian/plugins</c>; re-hash the carried files; seed the course
-/// defaults if <c>.obsidian</c> is absent and refuse unless <c>app.json</c> is
-/// there; read the list (anything but an array of strings writes NOTHING);
-/// decide each add-on (<c>vaultCases</c>); write the list, THEN each add-on as
-/// <c>&lt;id&gt;.plantoir-partial</c> with the <c>.plantoir</c> marker, renamed
-/// into place, <c>manifest.json</c> last.</para>
+/// <para><b>What is read, then written as ONE step</b> (<see cref="Install"/>,
+/// #899 Win-21, the mac's U4d-9): refuse a linked <c>.obsidian</c> or
+/// <c>.obsidian/plugins</c>; read the carried files once and re-hash them;
+/// read the course defaults into memory if <c>.obsidian</c> is absent and
+/// refuse unless <c>app.json</c> is there; read the list (anything but an
+/// array of strings writes NOTHING); decide each add-on (<c>vaultCases</c>),
+/// removing a leftover <c>&lt;id&gt;.plantoir-partial</c> and Plantoir's own
+/// unfinished copy first; then one <c>addFigureAddOns</c> step makes each
+/// folder whole (marker and <c>manifest.json</c> from the start) and the
+/// list, or writes nothing at all.</para>
 /// <para><b>Never while the course is open in Obsidian</b> — the callers'
 /// rule (<see cref="ObsidianOpenRoute"/>), not this file's.</para>
 /// <para><b>Windows' own two things.</b> A "link" is a reparse point with a
@@ -286,15 +289,30 @@ public static class ObsidianFigureAddOns
     /// <paramref name="defaultsPath"/> is the toolchain's
     /// <c>support\obsidian_defaults\.obsidian</c>.
     /// </summary>
-    public static List<Result> Install(IReadOnlyList<ObsidianFigureAddOn> addOns, string coursePath, string? carriedPath, string? defaultsPath)
+    public static List<Result> Install(IReadOnlyList<ObsidianFigureAddOn> addOns, string coursePath, string? carriedPath, string? defaultsPath) =>
+        Install(addOns, coursePath, carriedPath, defaultsPath, null, null);
+
+    /// <param name="undo">The list, mode and trail: this process's by default, a test's own in a test.</param>
+    /// <param name="door">A test's door over <paramref name="undo"/>; the list's own by default.</param>
+    internal static List<Result> Install(IReadOnlyList<ObsidianFigureAddOn> addOns, string coursePath, string? carriedPath, string? defaultsPath,
+                                         UndoForThisProcess? undo, UndoDoor? door)
     {
         if (addOns.Count == 0) return new();
         lock (PassesLock) { _passesRunning++; if (_passesRunning > _mostPassesSeen) _mostPassesSeen = _passesRunning; }
-        try { return InstallWhileCounted(addOns, coursePath, carriedPath, defaultsPath); }
+        try { return InstallWhileCounted(addOns, coursePath, carriedPath, defaultsPath, undo, door); }
         finally { lock (PassesLock) _passesRunning--; }
     }
 
-    private static List<Result> InstallWhileCounted(IReadOnlyList<ObsidianFigureAddOn> addOns, string coursePath, string? carriedPath, string? defaultsPath)
+    /// <summary>
+    /// A test's seam: called once the pass has read everything it plans from
+    /// (the defaults, the list, each carried file), before the step is made
+    /// (the mac's <c>afterThePassHasRead</c>). Per thread, so a pass another
+    /// test class runs at the same moment never meets it.
+    /// </summary>
+    [ThreadStatic] internal static Action? AfterThePassHasRead;
+
+    private static List<Result> InstallWhileCounted(IReadOnlyList<ObsidianFigureAddOn> addOns, string coursePath, string? carriedPath, string? defaultsPath,
+                                                    UndoForThisProcess? undo, UndoDoor? door)
     {
         string settings = Path.Combine(coursePath, ObsidianAddOns.SettingsFolderName);
         string plugins = Path.Combine(settings, "plugins");
@@ -302,48 +320,190 @@ public static class ObsidianFigureAddOns
         // 1. Links are never followed.
         if (KindOf(settings) == EntryKind.Link || KindOf(plugins) == EntryKind.Link) return Every(addOns, OutcomeKind.RefusedLink);
 
-        // 2. The carried copy, re-hashed before anything is written.
-        if (carriedPath is null || !CarriedCopyMatches(addOns, carriedPath)) return Every(addOns, OutcomeKind.RefusedCarriedCopy);
+        // 2. The carried copy, read ONCE and re-hashed before anything is
+        // written; these bytes are the ones the step plans (#899 Win-21).
+        Dictionary<string, Dictionary<string, byte[]>>? carried = carriedPath is null ? null : ReadCarriedCopy(addOns, carriedPath);
+        if (carried is null) return Every(addOns, OutcomeKind.RefusedCarriedCopy);
 
-        // 3. The course's defaults first, or nothing.
-        if (KindOf(settings) == EntryKind.None && defaultsPath is not null && Directory.Exists(defaultsPath))
+        // 3. The course's defaults first, or nothing: read into memory when
+        // there is no .obsidian yet, to be made in the one step.
+        PlannedFolder? defaults = null;
+        if (KindOf(settings) == EntryKind.None)
         {
-            try { CopyTree(defaultsPath, settings); } catch { }
+            defaults = defaultsPath is null ? null : ReadFolder(defaultsPath);
+            if (defaults is null || !defaults.Files.ContainsKey("app.json")) return Every(addOns, OutcomeKind.RefusedSettingsNotSeeded);
         }
-        if (KindOf(Path.Combine(settings, "app.json")) != EntryKind.File) return Every(addOns, OutcomeKind.RefusedSettingsNotSeeded);
+        else if (KindOf(Path.Combine(settings, "app.json")) != EntryKind.File) return Every(addOns, OutcomeKind.RefusedSettingsNotSeeded);
 
-        // 4. The list.
+        // 4. The list: the course's own, or the defaults' when they come first.
         string listPath = Path.Combine(settings, ListName);
-        byte[]? listData = ReadListData(listPath);
+        byte[]? listData;
+        if (defaults is not null) listData = defaults.Files.TryGetValue(ListName, out byte[]? carriedList) ? carriedList : null;
+        else listData = ReadListData(listPath);
         var listed = ReadList(listData);
         if (listed is null) return Every(addOns, OutcomeKind.RefusedListUnreadable);
 
         // 5. Each add-on. A partial folder left by an earlier pass is ours by
-        // name and is never anything but a leftover: it goes first.
+        // name and is never anything but a leftover: it goes first, outside
+        // the step. So does Plantoir's own unfinished copy at the add-on's
+        // real place (the marker and no readable manifest, the only folder
+        // Decide answers "add" for): ruled 2026-12-12, the mac's U4d-Q.
         var results = new List<Result>();
         var adding = new List<ObsidianFigureAddOn>();
         foreach (var addOn in addOns)
         {
             string partial = Path.Combine(plugins, addOn.Id + PartialSuffix);
             if (KindOf(partial) != EntryKind.None) { try { Retrying(() => Remove(partial)); } catch { } }
-            if (Decide(addOn, plugins, listed) is { } kept) results.Add(new Result(addOn, kept));
-            else adding.Add(addOn);
+            if (Decide(addOn, plugins, listed) is { } kept) { results.Add(new Result(addOn, kept)); continue; }
+            string place = Path.Combine(plugins, addOn.Id);
+            if (KindOf(place) != EntryKind.None)
+            {
+                try { Retrying(() => Remove(place)); }
+                catch (Exception error)
+                {
+                    results.Add(new Result(addOn, new Outcome(OutcomeKind.CouldNotWrite, Reason: error.Message)));
+                    continue;
+                }
+            }
+            adding.Add(addOn);
         }
         if (adding.Count == 0) return InPinnedOrder(results);
-
-        // 6. The list, then the files.
         var after = ListAfterAdding(adding.Select(addOn => addOn.Id).ToList(), listData);
-        if (after.Kind == ListAfterKind.Write)
+        AfterThePassHasRead?.Invoke();
+
+        // 6. ONE step, planned from what was read: each add-on's folder made
+        // whole from bytes in memory (marker and manifest from the start),
+        // and the list.
+        var step = new UndoActionStep(new UndoStepMaker("sheet", AddFigureAddOnsActionKey),
+            HowITeachSettingsRow.WorkingFolderOf(coursePath), Path.GetFileName(Path.GetFullPath(coursePath).TrimEnd(Path.DirectorySeparatorChar)),
+            section: null, holds: "course", undo: undo, door: door);
+        byte[]? listBytes = after.Kind == ListAfterKind.Write ? Encoding.UTF8.GetBytes(after.Text!) : null;
+        if (defaults is not null)
         {
-            try { WriteAtomically(listPath, Encoding.UTF8.GetBytes(after.Text!)); }
-            catch (Exception error)
+            // No .obsidian: ONE folder holding the defaults, the list and every add-on.
+            var tree = new PlannedFolder(new List<string>(defaults.Folders), new Dictionary<string, byte[]>(defaults.Files, StringComparer.OrdinalIgnoreCase));
+            if (listBytes is not null) tree.Files[ListName] = listBytes;
+            foreach (var addOn in adding) AddAddOn(tree, "plugins/" + addOn.Id, addOn, carried[addOn.Id]);
+            step.MakeTree(settings, tree.Folders, tree.Files);
+        }
+        else
+        {
+            if (KindOf(plugins) == EntryKind.None)
             {
-                results.AddRange(adding.Select(addOn => new Result(addOn, new Outcome(OutcomeKind.CouldNotWrite, Reason: error.Message))));
-                return InPinnedOrder(results);
+                // No plugins: ONE folder holding every add-on.
+                var tree = new PlannedFolder(new List<string>(), new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase));
+                foreach (var addOn in adding) AddAddOn(tree, addOn.Id, addOn, carried[addOn.Id]);
+                step.MakeTree(plugins, tree.Folders, tree.Files);
+            }
+            else
+            {
+                foreach (var addOn in adding)
+                {
+                    var tree = new PlannedFolder(new List<string>(), new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase));
+                    AddAddOn(tree, "", addOn, carried[addOn.Id]);
+                    step.MakeTree(Path.Combine(plugins, addOn.Id), tree.Folders, tree.Files);
+                }
+            }
+            if (listBytes is not null)
+            {
+                if (listData is not null) step.WriteBytes(listPath, listBytes, plannedFrom: listData);
+                else step.WriteNewFile(listPath, listBytes);
             }
         }
-        foreach (var addOn in adding) results.Add(new Result(addOn, Write(addOn, plugins, Path.Combine(carriedPath, addOn.Id))));
+        try { step.Make(); }
+        catch (Exception error)
+        {
+            // Refused, stopped part way or not finished: nothing of the pass
+            // landed, and each add-on says so in the door's own words.
+            results.AddRange(adding.Select(addOn => new Result(addOn, new Outcome(OutcomeKind.CouldNotWrite, Reason: error.Message))));
+            return InPinnedOrder(results);
+        }
+        results.AddRange(adding.Select(addOn => new Result(addOn, new Outcome(OutcomeKind.Added))));
         return InPinnedOrder(results);
+    }
+
+    /// <summary><c>undo-action-steps.json</c> → <c>addFigureAddOns</c>'s action key.</summary>
+    internal const string AddFigureAddOnsActionKey = "addFigureAddOns";
+
+    /// <summary>A folder as a step makes it: its folders and its files by their <c>/</c>-separated path inside it.</summary>
+    private sealed record PlannedFolder(List<string> Folders, Dictionary<string, byte[]> Files);
+
+    /// <summary>Adds one add-on's folder at <paramref name="at"/> ("" for the tree's own top): its carried files as read, and the marker.</summary>
+    private static void AddAddOn(PlannedFolder tree, string at, ObsidianFigureAddOn addOn, Dictionary<string, byte[]> files)
+    {
+        string prefix = at.Length == 0 ? "" : at + "/";
+        if (at.Length > 0)
+        {
+            string walked = "";
+            foreach (string part in at.Split('/'))
+            {
+                walked = walked.Length == 0 ? part : walked + "/" + part;
+                if (!tree.Folders.Contains(walked, StringComparer.OrdinalIgnoreCase)) tree.Folders.Add(walked);
+            }
+        }
+        foreach (var (name, bytes) in files) tree.Files[prefix + name] = bytes;
+        tree.Files[prefix + MarkerName] = Encoding.UTF8.GetBytes(MarkerText(addOn.Version));
+    }
+
+    /// <summary>Every carried file of these add-ons, read once, by add-on id and file name; null when one is missing or does not match its pin.</summary>
+    private static Dictionary<string, Dictionary<string, byte[]>>? ReadCarriedCopy(IReadOnlyList<ObsidianFigureAddOn> addOns, string carriedPath)
+    {
+        var carried = new Dictionary<string, Dictionary<string, byte[]>>(StringComparer.Ordinal);
+        foreach (var addOn in addOns)
+        {
+            var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+            foreach (var file in addOn.Files)
+            {
+                byte[] data;
+                try { data = File.ReadAllBytes(Path.Combine(carriedPath, addOn.Id, file.Name)); }
+                catch { return null; }
+                if (data.Length != file.Bytes || Sha256(data) != file.Sha256) return null;
+                files[file.Name] = data;
+            }
+            carried[addOn.Id] = files;
+        }
+        return carried;
+    }
+
+    /// <summary>
+    /// Every folder and file under <paramref name="folder"/>, by path inside it
+    /// (<c>.DS_Store</c> left out); null when it is not a folder, cannot be
+    /// read, or holds anything that is neither a folder nor a file (a link).
+    /// </summary>
+    private static PlannedFolder? ReadFolder(string folder)
+    {
+        if (KindOf(folder) != EntryKind.Directory) return null;
+        var tree = new PlannedFolder(new List<string>(), new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase));
+        var waiting = new Queue<string>();
+        waiting.Enqueue("");
+        while (waiting.Count > 0)
+        {
+            string relative = waiting.Dequeue();
+            string here = relative.Length == 0 ? folder : Path.Combine(folder, relative.Replace('/', Path.DirectorySeparatorChar));
+            List<FileSystemInfo> entries;
+            try { entries = new DirectoryInfo(here).EnumerateFileSystemInfos("*", Unfiltered).ToList(); }
+            catch { return null; }
+            foreach (var entry in entries)
+            {
+                if (entry.Name == UndoTreeListing.IgnoredName) continue;
+                string path = relative.Length == 0 ? entry.Name : relative + "/" + entry.Name;
+                switch (KindOf(entry.FullName))
+                {
+                    case EntryKind.Directory:
+                        tree.Folders.Add(path);
+                        waiting.Enqueue(path);
+                        break;
+                    case EntryKind.File:
+                        try { tree.Files[path] = File.ReadAllBytes(entry.FullName); }
+                        catch { return null; }
+                        break;
+                    default:
+                        return null;
+                }
+            }
+        }
+        tree.Folders.Sort(StringComparer.Ordinal);
+        return tree;
     }
 
     /// <summary>Whether every file of these add-ons is carried, the size and SHA-256 its pin says.</summary>
@@ -452,46 +612,6 @@ public static class ObsidianFigureAddOns
         catch { return Array.Empty<byte>(); }
     }
 
-    /// <summary>Writes one add-on: partial folder, marker, rename, manifest last.</summary>
-    private static Outcome Write(ObsidianFigureAddOn addOn, string plugins, string source)
-    {
-        string folder = Path.Combine(plugins, addOn.Id);
-        string partial = Path.Combine(plugins, addOn.Id + PartialSuffix);
-        try
-        {
-            Directory.CreateDirectory(plugins);
-            // Only reached for Plantoir's own unfinished copy (Decide).
-            if (KindOf(folder) != EntryKind.None) Retrying(() => Remove(folder));
-            Directory.CreateDirectory(partial);
-            foreach (var file in addOn.Files.Where(file => file.Name != "manifest.json"))
-                File.Copy(Path.Combine(source, file.Name), Path.Combine(partial, file.Name));
-            File.WriteAllBytes(Path.Combine(partial, MarkerName), Encoding.UTF8.GetBytes(MarkerText(addOn.Version)));
-            Retrying(() => Directory.Move(partial, folder));
-            WriteAtomically(Path.Combine(folder, "manifest.json"), File.ReadAllBytes(Path.Combine(source, "manifest.json")));
-            return new Outcome(OutcomeKind.Added);
-        }
-        catch (Exception error)
-        {
-            try { if (KindOf(partial) != EntryKind.None) Remove(partial); } catch { }
-            return new Outcome(OutcomeKind.CouldNotWrite, Reason: error.Message);
-        }
-    }
-
-    /// <summary>A temporary file beside the target, then a replace — the list and the manifest are never half-written.</summary>
-    private static void WriteAtomically(string path, byte[] bytes)
-    {
-        string temporary = path + ".plantoir-" + Guid.NewGuid().ToString("N")[..8];
-        try
-        {
-            File.WriteAllBytes(temporary, bytes);
-            Retrying(() => File.Move(temporary, path, overwrite: true));
-        }
-        finally
-        {
-            try { if (File.Exists(temporary)) File.Delete(temporary); } catch { }
-        }
-    }
-
     private static void Remove(string path)
     {
         if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
@@ -514,17 +634,6 @@ public static class ObsidianFigureAddOns
             {
                 Thread.Sleep(pauses[attempt]);
             }
-        }
-    }
-
-    private static void CopyTree(string source, string destination)
-    {
-        Directory.CreateDirectory(destination);
-        foreach (string file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
-        {
-            string target = Path.Combine(destination, Path.GetRelativePath(source, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(file, target, overwrite: true);
         }
     }
 
