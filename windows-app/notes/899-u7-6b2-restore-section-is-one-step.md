@@ -9,7 +9,7 @@ The review's premise (`2026-12-15-review-u7-6b1.md`, "Premise for u7-6b-2") hold
 ## What was built
 
 - `Models/Undo/UndoRestoreSectionStep.swift` (new): plans the section's `replaceContents` (before: the safety archive, `inZip` the course folder's name, listing by `sectionListing` of the live course; after: the backup, listing of the staged payload; `outside` = `outsidePaths`; `leftOut` the zip of `leftOutToHold` filtered to `section<N>/`; no add-ons), then each planned page by `JournaledWrite.ops(for:)` (`editLine`s, else one `writeFile` whose two blobs ride in the draft), `JournaledWrite.beginOps` (action `restoreFromBackup`, madeBy `menu`, holds `section`, section N), and the close (`applied`; `failed`/`actionStopped`; `interrupted`/`setAsideByARestore` on a stop part way). Shadow: a list that cannot take it leaves `couldNotRecordLine` and the restore goes ahead, as u7-5b.
-- `CourseRestorer.restoreSectionFromTheMenu(…, safetyArchive:)`: after every refusal, the unpack and `.staged`: plan the pages (`planPerSectionKeys`), begin the step (live refusals mapped as Restore from Archived maps them: another change under way -> `refusedForAnotherChange`, list busy -> `sectionLeftAsItWas(listBusyReason)`), then the swap with `record.journalStep` = the step and `keepingStep:` its seq, and inside the lock `writePlannedKeys` (each page written only where it still reads as planned).
+- `CourseRestorer.restoreSectionFromTheMenu(…, safetyArchive:)`: after every refusal, the unpack and `.staged`: plan the pages (`planPerSectionKeys`), begin the step (live refusals mapped as Restore from Archived maps them: another change under way and list busy -> `refusedForAnotherChange` (u7-22), the list that cannot take the step -> `couldNotRecordTheStep`), then the swap with `record.journalStep` = the step and `keepingStep:` its seq, and inside the lock `writePlannedKeys` (each page written only where it still reads as planned).
 - `restorePerSectionKeys` is now `planPerSectionKeys` + `writePlannedKeys` (one walk for the menu, the assistant window and the settle). The assistant route's bytes are as before: same walk, same text, written whatever (`fromTheMenu: false`), no outside-file exclusion.
 - `WorkspaceModel.restoreOneSection` passes the archive it made.
 - `SwapPoint.stepBegun`, `.aSharedPageWritten` (observed only, for the kill test).
@@ -52,7 +52,7 @@ Held in `NamedGapLedger.cs` under `Reason899U5` (u7-6b-2 clause), the two new `r
 
 ## Must-fail rows
 
-`windows-app/notes/899-u7-6b2-mustfail.json`, 8 rows, each `find` once (script), not run by the writer.
+`windows-app/notes/899-u7-6b2-mustfail.json`, 10 rows, each `find` once (script), not run by the writer.
 
 ## Traces
 

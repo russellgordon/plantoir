@@ -338,10 +338,14 @@ final class UndoSectionContentsTests: XCTestCase {
         ], "the files the restore brings back from the backup, in the restore's order")
         func readBack(path: String, outside: [String]?) throws -> UndoOp {
             let op: UndoOp = UndoOp.replaceContents(path: path, before: side, after: otherSide, leftOut: nil, addOns: nil, outside: outside)
-            let data: Data = try JSONEncoder().encode(op)
+            // Keys sorted, as UndoEventLine.encoded() writes them: unsorted,
+            // two encodings of one op can differ in the order of their keys.
+            let encoder: JSONEncoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+            let data: Data = try encoder.encode(op)
             let read: UndoOp = try JSONDecoder().decode(UndoOp.self, from: data)
             if read.isReadable {
-                XCTAssertEqual(try JSONEncoder().encode(read), data, "byte for byte: \(path)")
+                XCTAssertEqual(try encoder.encode(read), data, "byte for byte: \(path)")
             }
             return read
         }

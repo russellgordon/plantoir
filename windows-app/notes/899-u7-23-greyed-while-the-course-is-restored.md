@@ -47,7 +47,7 @@ All four places already say the course's approved words on this base, by `Course
 
 ## What Windows must do
 
-When Windows' restore of a whole course runs long enough to be seen under way, grey everything its Rename Course/Rename folder greys, with `undo.wording.restoreCourseUnderWayMenuReason` beneath, from the same rule; give it all back on every ending. No Windows test reads `undo.wording` wholesale, so the new key needs no ledger row.
+When Windows' restore of a whole course runs long enough to be seen under way, grey everything its Rename Course/Rename folder greys, with `undo.wording.restoreCourseUnderWayMenuReason` beneath, from the same rule; give it all back on every ending. Held in `NamedGapLedger.cs` under `Reason899U7_23` (the int26 sweep, LOW 5) until Win-37 says it.
 
 ## Set aside
 

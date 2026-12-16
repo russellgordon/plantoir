@@ -162,12 +162,13 @@
  {
   "row": 17,
   "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
-  "find": "        case .anotherChangeIsUnderWay:\n            return BackupDeleteWording.notMovedForAMoment(thing: thing, count: count, action: action)",
-  "replace": "        case .anotherChangeIsUnderWay:\n            return nil",
+  "find": "        case .anotherChangeIsUnderWay, .theListIsBusy:\n            return BackupDeleteWording.notMovedForAMoment(thing: thing, count: count, action: action)",
+  "replace": "        case .anotherChangeIsUnderWay, .theListIsBusy:\n            return nil",
   "classes": [
    "UndoDeleteBackupStepTests"
   ],
-  "mustFail": "testEachReasonNotMovedIsTheContractsSentence"
+  "mustFail": "testEachReasonNotMovedIsTheContractsSentence",
+  "why": "a reason not moved for another change said as nothing (re-aimed by the int26 sweep fix: u7-22 added .theListIsBusy to the case)"
  },
  {
   "row": 18,
