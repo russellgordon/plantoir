@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
+using Plantoir.Core.Scripting;
 
 namespace Plantoir.Core.Undo;
 
@@ -97,27 +98,73 @@ internal sealed partial class UndoDoor
     /// Sends the FILE at <paramref name="path"/> (inside the draft's working
     /// folder) to the Recycle Bin through <paramref name="bin"/>, as ONE step
     /// holding one <c>trash</c> op (#899 W9a; the mac's
-    /// <c>JournaledWrite.perform(trashing:)</c>). Inside the list's lock the
-    /// file's identity is read, the drive's Recycle Bin limit checked, the call
-    /// made, and the begin written only once the call has said where the file
-    /// went; then <c>applied</c>. A folder, or nothing, at the path is refused
-    /// before anything changes. A file the drive's Recycle Bin cannot take (off,
-    /// turned off by Group Policy, no limit to read, or the file longer
-    /// than the limit: step 0's measured rule) is never handed to the call:
-    /// <see cref="UndoOutcomeKind.NoRecycleBin"/>, nothing changed; a call the
-    /// shell offered only as a delete for good, refused, answers the same. A call that fails throws its own error unchanged and
-    /// records nothing. A place the op cannot hold, or a begin that cannot be
-    /// written, renames the file back and records nothing; if that rename fails
-    /// too, <see cref="UndoOutcomeKind.InTheRecycleBinWithoutAStep"/> names where it is.
-    /// <c>draft.Ops</c> is not read.
+    /// <c>JournaledWrite.perform(trashing:)</c>): <see cref="PerformTrashingEach"/>
+    /// with one path, the same answers. A call that fails throws its own error
+    /// unchanged and records nothing; a refusal comes back as
+    /// <see cref="UndoOutcomeKind.Refused"/>; a file the drive's Recycle Bin
+    /// cannot take as <see cref="UndoOutcomeKind.NoRecycleBin"/>.
     /// </summary>
     internal UndoOutcome PerformTrashing(string path, UndoOpsDraft draft, IUndoRecycleBin bin)
     {
-        if (draft.WorkingFolder is not { } root || !UndoPath.IsWithinTheRules(path) || !UndoPlaces.StaysInside(root, path))
-            return new UndoOutcome(UndoOutcomeKind.Refused, Refusal: new UndoRefusal(UndoRefusalKind.NotReadable));
-        string place = FullPath(root, path);
-        if (RefusalBeforeTheCall(UndoFileIdentity.ReadingAt(place), path) is { } before)
-            return new UndoOutcome(UndoOutcomeKind.Refused, Refusal: before);
+        UndoTrashEachOutcome each = PerformTrashingEach([path], draft, bin);
+        foreach (UndoNotSent notSent in each.NotSent)
+        {
+            if (notSent.Error is { } error) ExceptionDispatchInfo.Capture(error).Throw();
+        }
+        return each.Outcome;
+    }
+
+    /// <summary>
+    /// Sends each FILE at <paramref name="paths"/> (inside the draft's working
+    /// folder) to the Recycle Bin through <paramref name="bin"/>, as ONE step
+    /// holding one <c>trash</c> op per file sent, then ONE <c>storeHeld</c> op
+    /// for the draft's pictures (#899 W9c; the mac's
+    /// <c>JournaledWrite.perform(trashingEach:)</c>, U5b). Each file is judged
+    /// as one is: refused before the lock (a folder or link, nothing, something
+    /// unreadable), its identity read again inside the lock, the drive's limit
+    /// checked (never a delete for good), the call made. A file refused, left
+    /// out as <see cref="UndoNotSentCase.NoRecycleBin"/>, or whose call fails is
+    /// left out with its own case and never stops the rest. The pictures are
+    /// held once, inside the lock, before the first call, and released on every
+    /// path that records no step. The begin is written once every call has said
+    /// where its file went; a step that cannot be recorded puts every file it
+    /// sent back where it was (any that cannot be put back:
+    /// <see cref="UndoOutcomeKind.InTheRecycleBinWithoutAStep"/>, naming where
+    /// the first is). In shadow, when the list cannot take the step, each file
+    /// still to go is sent with no record and ONE could-not-record trail line
+    /// is written (<c>rule.shadow</c>; the mac's <c>trashWithoutARecord</c>).
+    /// <c>draft.Ops</c> is not read.
+    /// </summary>
+    internal UndoTrashEachOutcome PerformTrashingEach(IReadOnlyList<string> paths, UndoOpsDraft draft, IUndoRecycleBin bin)
+    {
+        var result = new UndoTrashEachOutcome();
+        if (draft.WorkingFolder is not { } root)
+        {
+            foreach (string path in paths) result.NotSent.Add(UndoNotSent.For(path, new UndoRefusal(UndoRefusalKind.NotReadable)));
+            result.Outcome = new UndoOutcome(UndoOutcomeKind.Refused, Refusal: new UndoRefusal(UndoRefusalKind.NotReadable));
+            return result;
+        }
+        // Refused before the lock, path by path.
+        var candidates = new List<string>();
+        foreach (string path in paths)
+        {
+            if (!UndoPath.IsWithinTheRules(path) || !UndoPlaces.StaysInside(root, path))
+            {
+                result.NotSent.Add(UndoNotSent.For(path, new UndoRefusal(UndoRefusalKind.NotReadable)));
+                continue;
+            }
+            if (RefusalBeforeTheCall(UndoFileIdentity.ReadingAt(FullPath(root, path)), path) is { } before)
+            {
+                result.NotSent.Add(UndoNotSent.For(path, before));
+                continue;
+            }
+            candidates.Add(path);
+        }
+        if (candidates.Count == 0)
+        {
+            result.Outcome = OutcomeWithNothingSent(result.NotSent);
+            return result;
+        }
 
         JsonObject header = Header(draft.ActionKey, draft.ActionArguments, draft.MadeBy, draft.Course, draft.Section, draft.Class, draft.Holds);
         JsonObject folder;
@@ -129,17 +176,16 @@ internal sealed partial class UndoDoor
         }
         catch (Exception error) when (IsAFailureOfTheList(error))
         {
-            return new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep);
+            if (!Live) return SendWithoutARecord(candidates, root, result, draft, bin, error);
+            return NothingRecorded(candidates, result, UndoOutcomeKind.CouldNotRecordTheStep, UndoNotSentCase.CouldNotBeRecorded);
         }
 
         if (Live) Recover();
-        UndoRefusal? refusedInside = null;
         bool holdFailed = false;
         string? heldStepId = null;
-        bool noRecycleBin = false;
-        bool putBackAfterAFailedBegin = false;
         string? leftInTheBinAt = null;
-        ExceptionDispatchInfo? callFailed = null;
+        var notSentInside = new List<UndoNotSent>();
+        var sent = new List<string>();
         long? seq;
         // Every path that records no step removes the hold it wrote.
         void ReleaseIfHeld()
@@ -154,47 +200,62 @@ internal sealed partial class UndoDoor
                 UndoRecovery.Run(writer, _journal, _mode, trySwapsNow: false, leavingStepsThatRederive: true, _maintainers, _trail, _seams, _places);
                 if (Live && UndoRecovery.DeadStepThatKeepsAFileTrue(writer, _journal, draft.Course) is not null)
                     throw new AnotherChangeIsUnderWayException();
-                // Read again inside the lock: the identity the op records is
-                // the file's just before the call.
-                UndoIdentityReading reading = UndoFileIdentity.ReadingAt(place);
-                if (RefusalBeforeTheCall(reading, path) is { } changed) { refusedInside = changed; return null; }
-                UndoTrashIdentity identity = reading.Identity!;
                 long next = writer.Folded.NextSeq;
-                // The step's pictures are held BEFORE the call (#899 W9b; the
-                // mac's U5d): a hold that cannot be written refuses the step
-                // with nothing sent, and every path below that records no
-                // step removes the hold.
+                // The step's pictures are held ONCE, before the first call
+                // (#899 W9b; the mac's U5d): a hold that cannot be written
+                // refuses the step with nothing sent (in shadow, the files go
+                // with no record), and every path below that records no step
+                // removes the hold.
                 var heldOps = new JsonArray();
                 if (draft.PicturesToHold.Count > 0)
                 {
                     try { heldStepId = HoldThePictures(root, next, draft.PicturesToHold, heldOps); }
-                    catch (UndoJournalException) { holdFailed = true; return null; }
+                    catch (UndoJournalException) when (Live) { holdFailed = true; return null; }
                 }
-                // The size check (Round 15 ruling 1): never a delete for good.
-                if (bin.LimitFor(place) is not { } limit || identity.Size > limit) { noRecycleBin = true; ReleaseIfHeld(); return null; }
-                string resulting;
-                try { resulting = bin.Recycle(place); }
-                catch (UndoNoRecycleBinException) { noRecycleBin = true; ReleaseIfHeld(); return null; }
-                catch (Exception error) { callFailed = ExceptionDispatchInfo.Capture(error); ReleaseIfHeld(); return null; }
+                // Each file, one call each; a file left out never stops the rest.
+                var trashOps = new JsonArray();
+                var sentHere = new List<(string Path, string Place, string Resulting)>();
+                foreach (string path in candidates)
+                {
+                    string place = FullPath(root, path);
+                    // Read again inside the lock: the identity the op records
+                    // is the file's just before the call.
+                    UndoIdentityReading reading = UndoFileIdentity.ReadingAt(place);
+                    if (RefusalBeforeTheCall(reading, path) is { } changed) { notSentInside.Add(UndoNotSent.For(path, changed)); continue; }
+                    UndoTrashIdentity identity = reading.Identity!;
+                    // The size check (Round 15 ruling 1): never a delete for good.
+                    if (bin.LimitFor(place) is not { } limit || identity.Size > limit)
+                    {
+                        notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin));
+                        continue;
+                    }
+                    string resulting;
+                    try { resulting = bin.Recycle(place); }
+                    catch (UndoNoRecycleBinException) { notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin)); continue; }
+                    catch (Exception error) { notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.CallFailed, error)); continue; }
 
-                var opJson = new JsonObject
-                {
-                    ["kind"] = UndoOp.Trash, ["path"] = path, ["resultingPath"] = resulting,
-                    ["identity"] = new JsonObject { ["size"] = identity.Size, ["fileNumber"] = identity.FileNumber, ["modified"] = identity.Modified },
-                };
-                UndoOp op = UndoLineOps.Read(opJson);
-                // A file no reader could undo is never in the step: it goes
-                // back where it was.
-                if (!op.Readable || !IsOutside(root, resulting) || UndoCheck.TrashPairState(place, resulting, identity) != UndoOpState.After)
-                {
-                    if (UndoSwap.Rename(resulting, place, replace: false, _seams) == 0)
-                        refusedInside = new UndoRefusal(UndoRefusalKind.NotReadable);
-                    else leftInTheBinAt = resulting;
-                    ReleaseIfHeld();
-                    return null;
+                    var opJson = new JsonObject
+                    {
+                        ["kind"] = UndoOp.Trash, ["path"] = path, ["resultingPath"] = resulting,
+                        ["identity"] = new JsonObject { ["size"] = identity.Size, ["fileNumber"] = identity.FileNumber, ["modified"] = identity.Modified },
+                    };
+                    UndoOp op = UndoLineOps.Read(opJson);
+                    // A file no reader could undo is never in the step: it
+                    // goes back where it was.
+                    if (!op.Readable || !IsOutside(root, resulting) || UndoCheck.TrashPairState(place, resulting, identity) != UndoOpState.After)
+                    {
+                        if (UndoSwap.Rename(resulting, place, replace: false, _seams) == 0)
+                            notSentInside.Add(UndoNotSent.For(path, new UndoRefusal(UndoRefusalKind.NotReadable)));
+                        else leftInTheBinAt ??= resulting;
+                        continue;
+                    }
+                    trashOps.Add(opJson);
+                    sentHere.Add((path, place, resulting));
                 }
-                // The trash op, then the storeHeld op (opKinds.storeHeld).
-                var stepOps = new JsonArray(opJson);
+                if (trashOps.Count == 0) { ReleaseIfHeld(); return null; }
+                // The trash ops, then the one storeHeld op (opKinds.storeHeld).
+                var stepOps = new JsonArray();
+                foreach (JsonNode? trashOp in trashOps) stepOps.Add(trashOp!.DeepClone());
                 foreach (JsonNode? heldOp in heldOps) stepOps.Add(heldOp!.DeepClone());
                 // The hold is released only when the begin line was never
                 // written: one appended but not made durable is on the list,
@@ -208,40 +269,133 @@ internal sealed partial class UndoDoor
                 }
                 catch (Exception error) when (IsAFailureOfTheList(error))
                 {
-                    if (UndoSwap.Rename(resulting, place, replace: false, _seams) == 0) putBackAfterAFailedBegin = true;
-                    else leftInTheBinAt = resulting;
                     if (beginWritten) heldStepId = null;
                     else ReleaseIfHeld();
+                    bool allBack = true;
+                    foreach ((string Path, string Place, string Resulting) each in sentHere)
+                    {
+                        if (UndoSwap.Rename(each.Resulting, each.Place, replace: false, _seams) != 0)
+                        {
+                            allBack = false;
+                            leftInTheBinAt ??= each.Resulting;
+                        }
+                    }
+                    // Every file back: the step could not be recorded (in
+                    // shadow, each goes again with no record, below).
+                    if (allBack) ExceptionDispatchInfo.Capture(error).Throw();
                     return null;
                 }
                 heldStepId = null;   // recorded: the step keeps its hold
+                foreach ((string Path, string Place, string Resulting) each in sentHere) sent.Add(each.Path);
                 return next;
             }, inShadow: !Live);
         }
         catch (AnotherChangeIsUnderWayException)
         {
-            return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
+            return NothingRecorded(candidates, result, UndoOutcomeKind.AnotherChangeIsUnderWay, UndoNotSentCase.AnotherChangeIsUnderWay);
         }
         catch (Exception error) when (IsAFailureOfTheList(error))
         {
             ReleaseIfHeld();
-            return leftInTheBinAt is { } stranded
-                ? new UndoOutcome(UndoOutcomeKind.InTheRecycleBinWithoutAStep) { ResultingPath = stranded }
-                : new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep);
+            if (leftInTheBinAt is { } stranded)
+            {
+                result.NotSent.AddRange(notSentInside);
+                result.Outcome = new UndoOutcome(UndoOutcomeKind.InTheRecycleBinWithoutAStep) { ResultingPath = stranded };
+                return result;
+            }
+            if (!Live)
+            {
+                result.NotSent.AddRange(notSentInside);
+                return SendWithoutARecord(candidates, root, result, draft, bin, error);
+            }
+            return NothingRecorded(candidates, result, UndoOutcomeKind.CouldNotRecordTheStep, UndoNotSentCase.CouldNotBeRecorded);
         }
-        if (holdFailed) return new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep);
-        callFailed?.Throw();
-        if (leftInTheBinAt is { } left) return new UndoOutcome(UndoOutcomeKind.InTheRecycleBinWithoutAStep) { ResultingPath = left };
-        if (noRecycleBin) return new UndoOutcome(UndoOutcomeKind.NoRecycleBin);
-        if (putBackAfterAFailedBegin) return new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep);
-        if (refusedInside is not null) return new UndoOutcome(UndoOutcomeKind.Refused, Refusal: refusedInside);
-        if (seq is not { } made) return new UndoOutcome(UndoOutcomeKind.ChangedNothing);
+        if (holdFailed) return NothingRecorded(candidates, result, UndoOutcomeKind.CouldNotRecordTheStep, UndoNotSentCase.CouldNotBeRecorded);
+        result.NotSent.AddRange(notSentInside);
+        if (seq is not { } made)
+        {
+            result.Outcome = leftInTheBinAt is { } left
+                ? new UndoOutcome(UndoOutcomeKind.InTheRecycleBinWithoutAStep) { ResultingPath = left }
+                : OutcomeWithNothingSent(result.NotSent);
+            return result;
+        }
         Finish(made, "applied", null, null);
-        return new UndoOutcome(UndoOutcomeKind.Applied, made);
+        result.Sent.AddRange(sent);
+        result.Outcome = new UndoOutcome(UndoOutcomeKind.Applied, made);
+        return result;
     }
 
-    /// <summary>Tests first (#899 W9c): not written yet, sends nothing.</summary>
-    internal UndoTrashEachOutcome PerformTrashingEach(IReadOnlyList<string> paths, UndoOpsDraft draft, IUndoRecycleBin bin) => new();
+    /// <summary>No step and nothing sent: each candidate left out with <paramref name="why"/>, the step's outcome <paramref name="kind"/>.</summary>
+    private static UndoTrashEachOutcome NothingRecorded(List<string> candidates, UndoTrashEachOutcome result, UndoOutcomeKind kind, UndoNotSentCase why)
+    {
+        foreach (string path in candidates) result.NotSent.Add(new UndoNotSent(path, why));
+        result.Outcome = new UndoOutcome(kind);
+        return result;
+    }
+
+    /// <summary>
+    /// The step's outcome when no file went and the list took no part: every
+    /// file left out for no Recycle Bin, <see cref="UndoOutcomeKind.NoRecycleBin"/>;
+    /// every file refused, the first refusal; otherwise nothing changed.
+    /// </summary>
+    private static UndoOutcome OutcomeWithNothingSent(List<UndoNotSent> notSent)
+    {
+        bool allNoRecycleBin = notSent.Count > 0;
+        UndoRefusal? firstRefusal = null;
+        bool allRefused = notSent.Count > 0;
+        foreach (UndoNotSent each in notSent)
+        {
+            if (each.Case != UndoNotSentCase.NoRecycleBin) allNoRecycleBin = false;
+            if (each.Refusal is null) allRefused = false;
+            firstRefusal ??= each.Refusal;
+        }
+        if (allNoRecycleBin) return new UndoOutcome(UndoOutcomeKind.NoRecycleBin);
+        if (allRefused) return new UndoOutcome(UndoOutcomeKind.Refused, Refusal: firstRefusal);
+        return new UndoOutcome(UndoOutcomeKind.ChangedNothing);
+    }
+
+    /// <summary>
+    /// Shadow only (the mac's <c>trashWithoutARecord</c>): the list could not
+    /// take the step, so each candidate not already left out goes to the
+    /// Recycle Bin with no record, as it would with no list at all, and ONE
+    /// trail line says so (<c>wentAhead</c>, or <c>nothingWasChanged</c> when
+    /// none went). The size check still comes first: never a delete for good.
+    /// </summary>
+    private UndoTrashEachOutcome SendWithoutARecord(List<string> candidates, string root, UndoTrashEachOutcome result, UndoOpsDraft draft,
+                                                    IUndoRecycleBin bin, Exception problem)
+    {
+        bool sentAny = false;
+        foreach (string path in candidates)
+        {
+            bool settled = false;
+            foreach (UndoNotSent each in result.NotSent)
+            {
+                if (each.Path == path) settled = true;
+            }
+            if (settled) continue;
+            string place = FullPath(root, path);
+            UndoIdentityReading reading = UndoFileIdentity.ReadingAt(place);
+            if (RefusalBeforeTheCall(reading, path) is { } changed) { result.NotSent.Add(UndoNotSent.For(path, changed)); continue; }
+            if (bin.LimitFor(place) is not { } limit || reading.Identity!.Size > limit)
+            {
+                result.NotSent.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin));
+                continue;
+            }
+            try
+            {
+                bin.Recycle(place);
+                result.Sent.Add(path);
+                sentAny = true;
+            }
+            catch (UndoNoRecycleBinException) { result.NotSent.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin)); }
+            catch (Exception error) { result.NotSent.Add(new UndoNotSent(path, UndoNotSentCase.CallFailed, error)); }
+        }
+        UndoUnrecordedChange change = sentAny ? UndoUnrecordedChange.WentAhead : UndoUnrecordedChange.NothingWasChanged;
+        _trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndoCouldNotRecordAStep, draft.Course, draft.Section,
+                                         UndoTrail.CouldNotRecordWords(draft.ActionKey, WordFor(problem), change)));
+        result.Outcome = sentAny ? new UndoOutcome(UndoOutcomeKind.AppliedWithoutARecord) : OutcomeWithNothingSent(result.NotSent);
+        return result;
+    }
 
     /// <summary>What refuses a trash before its call: a folder or a link (not readable), nothing (changed since), something unreadable (cannot tell now); null for a file.</summary>
     private static UndoRefusal? RefusalBeforeTheCall(UndoIdentityReading reading, string path) => reading.Kind switch
