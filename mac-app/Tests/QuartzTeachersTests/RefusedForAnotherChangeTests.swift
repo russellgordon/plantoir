@@ -118,6 +118,8 @@ final class RefusedForAnotherChangeTests: XCTestCase {
             "addSection": RefusedForAnotherChange.addSection(section: 0, course: "{CODE}", listIsBusy: false)
                 .replacingOccurrences(of: "Section 0", with: "Section {N}"),
             "unitWord": RefusedForAnotherChange.unitWord(course: "{CODE}", listIsBusy: false),
+            "addClass": RefusedForAnotherChange.addClass(noun: .class, course: "{CODE}", listIsBusy: false)
+                .replacingOccurrences(of: "The class ", with: "The {noun} "),
             "restoreSection": RefusedForAnotherChange.restoreSection(section: 0, course: "{CODE}", listIsBusy: false)
                 .replacingOccurrences(of: "Section 0", with: "Section {N}"),
             "restoreCourse": RefusedForAnotherChange.restoreCourse(course: "{CODE}", listIsBusy: false),

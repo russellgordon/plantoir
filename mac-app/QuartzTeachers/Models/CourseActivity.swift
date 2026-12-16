@@ -256,18 +256,36 @@ enum CourseActivity {
     /// its claim, or nil when one is already under way for the course, in
     /// any window: one rename of the word at a time per course.
     static func beginUnitWordRename(folderPath: String, courseCode: String) -> UnitWordRenameClaim? {
+        if courseIsRenamingItsUnitWord(folderPath: folderPath, courseCode: courseCode) {
+            return nil
+        }
         let claim: UnitWordRenameClaim = UnitWordRenameClaim(folderPath: folderPath, courseCode: courseCode, owner: UUID())
+        store.activeUnitWordRenames.append(claim)
+        WorkLeaseRegistry.reconcile()
         return claim
     }
 
     /// Records that a Rename Unit Word has ended, however it ended. Safe to
     /// call twice.
     static func endUnitWordRename(_ claim: UnitWordRenameClaim) {
+        var remaining: [UnitWordRenameClaim] = []
+        for existing in store.activeUnitWordRenames {
+            if existing.owner != claim.owner {
+                remaining.append(existing)
+            }
+        }
+        store.activeUnitWordRenames = remaining
+        WorkLeaseRegistry.reconcile()
     }
 
     /// Whether a Rename Unit Word of this course is under way, in any window
     /// (#899 u7-19b).
     static func courseIsRenamingItsUnitWord(folderPath: String, courseCode: String) -> Bool {
+        for rename in store.activeUnitWordRenames {
+            if rename.courseCode == courseCode && FolderIdentity.isSameFolder(rename.folderPath, folderPath) {
+                return true
+            }
+        }
         return false
     }
 

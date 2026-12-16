@@ -1425,7 +1425,8 @@ enum SpecialFolderRenamer {
 ///
 /// One window is accepted (review 1, L1): a kill between this run's write
 /// and the put-back leaves only this run's record, so the earlier one is lost,
-/// as it always was before U4b2-3. U7 drops the record altogether.
+/// as it always was before U4b2-3. Live, no record is written (#899 u7-19);
+/// shadow keeps it until u7-21 deletes shadow mode and the record with it.
 nonisolated struct RenameRecordClaim {
 
     // MARK: - Stored properties

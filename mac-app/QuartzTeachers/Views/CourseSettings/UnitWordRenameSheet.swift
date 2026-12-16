@@ -202,6 +202,9 @@ struct UnitWordRenameSheet: View {
         if CourseActivity.courseIsRenamingAFolder(folderPath: workingFolderPath, courseCode: courseCode) {
             return CourseActivity.folderRenameIsUnderWay(course: displayCode)
         }
+        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: workingFolderPath, courseCode: courseCode) {
+            return RefusedForAnotherChange.said(RefusedForAnotherChange.unitWord(course: displayCode, listIsBusy: false))
+        }
         if CourseActivity.courseIsBusy(folderPath: workingFolderPath, courseCode: courseCode) {
             return UnitWordRenameWording.problemBusy(courseCode: courseCode)
         }
@@ -219,6 +222,15 @@ struct UnitWordRenameSheet: View {
             failure = busy
             return
         }
+        // The claim every window and the assistant read (#899 u7-19b), taken
+        // before the plan and let go on every way out of this rename.
+        guard let claim = CourseActivity.beginUnitWordRename(
+            folderPath: workingFolderPath, courseCode: course.code
+        ) else {
+            failure = UnitWordRenamer.refusedWhileAnotherRenameRuns(course).sentence
+            return
+        }
+        defer { CourseActivity.endUnitWordRename(claim) }
         isRenaming = true
         defer { isRenaming = false }
 
@@ -269,7 +281,7 @@ struct UnitWordRenameSheet: View {
         //    actor; the trail line is written after the step, by the renamer.
         let outcome: UnitWordRenameOutcome
         do {
-            outcome = try await UnitWordRenamer.carryOut(freshPlan, in: course, backupURL: backupURL)
+            outcome = try await UnitWordRenamer.carryOut(freshPlan, in: course, backupURL: backupURL, claim: claim)
         } catch {
             let sentence: String = error.localizedDescription
             // A step the door left part way is the one outcome the trail

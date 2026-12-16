@@ -3511,7 +3511,7 @@ class WorkspaceModel {
             maker: item.maker,
             sectionExistsNow: sectionExistsNow,
             keptForReference: course.isKeptForReference,
-            renameUnfinished: OneSectionRestore.renameIsUnfinished(courseDirectory: course.directoryURL),
+            renameUnfinished: OneSectionRestore.renameHoldsTheSections(of: course),
             backupHasTheSection: backupHasTheSection,
             namingSameAsNow: namingSameAsNow
         )
@@ -3706,6 +3706,11 @@ class WorkspaceModel {
         )
         if !course.sectionNumbers.contains(sectionNumber) || !folderIsThere {
             return OneSectionRestoreWording.sectionNotInCourse(section: sectionNumber, course: item.courseCode)
+        }
+        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {
+            return RefusedForAnotherChange.said(RefusedForAnotherChange.restoreSection(
+                section: sectionNumber, course: course.displayCode, listIsBusy: false
+            ))
         }
         if OneSectionRestore.renameIsUnfinished(courseDirectory: course.directoryURL) {
             return OneSectionRestoreWording.renameUnfinished(section: sectionNumber, course: item.courseCode)

@@ -1380,9 +1380,10 @@ struct CourseSettingsView: View {
                     renaming: oldName, said: CancellationError().localizedDescription
                 ))
             }
-            // Recorded BEFORE the step is made, so that a rename killed part
-            // way can be recognised and finished: with the switch off, recovery
-            // records and repairs nothing (`interruptedRenameTarget`).
+            // Recorded BEFORE the step is made, in shadow only (#899 u7-19; it
+            // goes with shadow mode in u7-21), so that a rename killed part way
+            // can be recognised and finished (`interruptedRenameTarget`). Live,
+            // no record is written: the list's recovery settles a killed rename.
             if !planned.moves.isEmpty {
                 record.renameIsStarting(moving: planned.moves, sectionNumbers: sectionNumbers)
             }

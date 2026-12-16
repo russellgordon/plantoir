@@ -280,6 +280,9 @@ enum OneSectionRestore {
     /// way in any window (its `CourseActivity` claim).
     @MainActor
     static func renameHoldsTheSections(of course: Course) -> Bool {
+        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {
+            return true
+        }
         return renameIsUnfinished(courseDirectory: course.directoryURL)
     }
 

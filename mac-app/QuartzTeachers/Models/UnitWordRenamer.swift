@@ -230,8 +230,26 @@ nonisolated enum UnitWordRenamer {
     static func carryOut(
         _ plan: UnitWordRenamePlan,
         in course: Course,
-        backupURL: URL
+        backupURL: URL,
+        claim: CourseActivity.UnitWordRenameClaim? = nil
     ) async throws -> UnitWordRenameOutcome {
+        // Every window and the assistant know a rename of the word is under
+        // way from its `CourseActivity` claim (#899 u7-19b). The caller's
+        // claim, taken before its plan, or this run's own, let go here.
+        var ownClaim: CourseActivity.UnitWordRenameClaim? = nil
+        if claim == nil {
+            guard let taken = CourseActivity.beginUnitWordRename(
+                folderPath: course.workingFolderPath, courseCode: course.code
+            ) else {
+                throw refusedWhileAnotherRenameRuns(course)
+            }
+            ownClaim = taken
+        }
+        defer {
+            if let ownClaim {
+                CourseActivity.endUnitWordRename(ownClaim)
+            }
+        }
         if let problem = plan.problems.first {
             throw UnitWordRenameProblem(sentence: problem, pagesRenamed: 0, linksRewritten: 0, changedTheCourse: false)
         }
@@ -459,6 +477,14 @@ nonisolated enum UnitWordRenamer {
         if course.isKeptForReference {
             throw ReferenceCourseIsFrozen(displayCode: course.displayCode)
         }
+        // The claim before the plan is read (#899 u7-19b), let go on every
+        // way out.
+        guard let claim = CourseActivity.beginUnitWordRename(
+            folderPath: course.workingFolderPath, courseCode: course.code
+        ) else {
+            throw refusedWhileAnotherRenameRuns(course)
+        }
+        defer { CourseActivity.endUnitWordRename(claim) }
         _ = try readEveryPage(of: plan)
         if let problem = plan.problems.first {
             throw UnitWordRenameProblem(sentence: problem, pagesRenamed: 0, linksRewritten: 0, changedTheCourse: false)
@@ -466,7 +492,17 @@ nonisolated enum UnitWordRenamer {
         let backupURL: URL = try await CourseArchiver.backUpCourse(
             course, coursesDirectoryURL: coursesDirectoryURL, for: .beforeAnAction
         )
-        return try await carryOut(plan, in: course, backupURL: backupURL)
+        return try await carryOut(plan, in: course, backupURL: backupURL, claim: claim)
+    }
+
+    /// The refusal of a Rename Unit Word while another is under way for the
+    /// course, in any window: Round 15's sentence for the unit word.
+    @MainActor
+    static func refusedWhileAnotherRenameRuns(_ course: Course) -> UnitWordRenameProblem {
+        return UnitWordRenameProblem(
+            sentence: RefusedForAnotherChange.said(RefusedForAnotherChange.unitWord(course: course.displayCode, listIsBusy: false)),
+            pagesRenamed: 0, linksRewritten: 0, changedTheCourse: false
+        )
     }
 
     /// Why Add Class…, in a new unit or as a copy, waits now, or nil
@@ -475,6 +511,11 @@ nonisolated enum UnitWordRenamer {
     /// the rename judges it, without clearing). Asked by the menu's runner.
     @MainActor
     static func addClassWaits(in course: Course) -> String? {
+        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {
+            return RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(
+                noun: course.configuration.classNoun, course: course.displayCode, listIsBusy: false
+            ))
+        }
         if interruptedRenameTarget(in: course, clearingAStaleRecord: false) != nil {
             return AssistWording.menuUnitWordRenameUnfinished(noun: course.configuration.classNoun)
         }
@@ -525,11 +566,13 @@ nonisolated enum UnitWordRenamer {
     /// it cannot live forever and cannot prefill a word from another day.
     ///
     /// `clearingAStaleRecord: false` judges without clearing (#897a): Add
-    /// Class… asks from any window, and a rename running in ANOTHER window has
-    /// written its record but not yet moved its first page — a gap one
-    /// frontmatter write long, in which the record reads as stale. Clearing
-    /// there would leave that rename running without its record. The rename
-    /// sheet, which owns the record, keeps clearing as it always has.
+    /// Class… and Restore Section N ask from any window. The record says only
+    /// that a rename STOPPED part way, and only in shadow (#899 u7-19; it goes
+    /// with shadow mode in u7-21). That a rename is RUNNING, in any window,
+    /// live or shadow, is its `CourseActivity` claim (#899 u7-19b), which
+    /// those readers ask first. Judging without clearing stays: in shadow, a
+    /// running rename's record reads as stale until its first page moves. The
+    /// rename sheet, which owns the record, keeps clearing as it always has.
     static func interruptedRenameTarget(
         facts: UnitWordRenameCourseFacts, clearingAStaleRecord: Bool = true
     ) -> String? {

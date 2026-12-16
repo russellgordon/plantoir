@@ -4819,8 +4819,8 @@ final class AssistToolRunner {
         }
         let course: Course = located.course
         let noun: ClassNoun = course.configuration.classNoun
-        if UnitWordRenamer.interruptedRenameTarget(in: course, clearingAStaleRecord: false) != nil {
-            return .failure(AssistWording.menuUnitWordRenameUnfinished(noun: noun))
+        if let waiting = UnitWordRenamer.addClassWaits(in: course) {
+            return .failure(waiting)
         }
 
         // Both sides with their FOLDER in the disk's own spelling, as the app
@@ -5010,12 +5010,10 @@ final class AssistToolRunner {
             return nil
         }
         guard case .success(let located) = locate(arguments),
-              UnitWordRenamer.interruptedRenameTarget(in: located.course, clearingAStaleRecord: false) != nil else {
+              let waiting = UnitWordRenamer.addClassWaits(in: located.course) else {
             return nil
         }
-        return AssistToolOutcome.refused(
-            AssistWording.menuUnitWordRenameUnfinished(noun: located.course.configuration.classNoun)
-        )
+        return AssistToolOutcome.refused(waiting)
     }
 
     // MARK: - Re-dating a whole section

@@ -1,0 +1,79 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/CourseActivity.swift",
+    "find": "        store.activeUnitWordRenames.append(claim)\n",
+    "replace": "",
+    "classes": [
+      "UndoUnitWordRenameStepTests"
+    ],
+    "mustFail": "testLiveWhileTheWordIsRenamedEveryWindowAndTheAssistantKnow",
+    "what": "the claim dropped: begin never records it"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/CourseActivity.swift",
+    "find": "        if courseIsRenamingItsUnitWord(folderPath: folderPath, courseCode: courseCode) {\n            return nil\n        }\n",
+    "replace": "",
+    "classes": [
+      "UndoUnitWordRenameStepTests"
+    ],
+    "mustFail": "testASecondRenameWhileTheFirstIsHeldIsRefused",
+    "what": "a second claim allowed while the first is held"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/WorkLeaseRegistry.swift",
+    "find": "        for rename in CourseActivity.activeUnitWordRenames {\n",
+    "replace": "        for rename in [CourseActivity.UnitWordRenameClaim]() {\n",
+    "classes": [
+      "UndoUnitWordRenameStepTests"
+    ],
+    "mustFail": "testLiveWhileTheWordIsRenamedEveryWindowAndTheAssistantKnow",
+    "what": "no lease for another program"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/OneSectionRestore.swift",
+    "find": "        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {\n            return true\n        }\n",
+    "replace": "",
+    "classes": [
+      "UndoUnitWordRenameStepTests"
+    ],
+    "mustFail": "testLiveWhileTheWordIsRenamedEveryWindowAndTheAssistantKnow",
+    "what": "Restore Section N does not read the claim"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/UnitWordRenamer.swift",
+    "find": "        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {\n            return RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(\n",
+    "replace": "        if false {\n            return RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(\n",
+    "classes": [
+      "UndoUnitWordRenameStepTests"
+    ],
+    "mustFail": "testLiveWhileTheWordIsRenamedEveryWindowAndTheAssistantKnow",
+    "what": "Add Class does not read the claim"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/UnitWordRenameSheet.swift",
+    "find": "        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: workingFolderPath, courseCode: courseCode) {\n",
+    "replace": "        if false {\n",
+    "classes": [
+      "UndoUnitWordRenameStepTests"
+    ],
+    "mustFail": "testLiveWhileTheWordIsRenamedEveryWindowAndTheAssistantKnow",
+    "what": "the other window's Rename sheet does not read the claim"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/UnitWordRenamer.swift",
+    "find": "        defer { CourseActivity.endUnitWordRename(claim) }\n        _ = try readEveryPage(of: plan)\n",
+    "replace": "        _ = try readEveryPage(of: plan)\n",
+    "classes": [
+      "UndoUnitWordRenameStepTests"
+    ],
+    "mustFail": "testLiveWhileTheWordIsRenamedEveryWindowAndTheAssistantKnow",
+    "what": "the claim never let go"
+  }
+]
