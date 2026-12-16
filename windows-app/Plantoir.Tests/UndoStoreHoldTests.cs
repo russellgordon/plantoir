@@ -323,6 +323,18 @@ public sealed class UndoStoreHoldTests : IDisposable
         Assert.True(NothingToUndo(journal));
     }
 
+    /// <summary>(12e) A delete for good the shell offered and the call refused (W9a's review): NoRecycleBin, no step, no hold left.</summary>
+    [Fact]
+    public void ARefusedDeleteForGoodLeavesNoStepAndNoHold()
+    {
+        UndoJournal journal = Journal();
+        var bin = new UndoStandInRecycleBin(BinFolder) { Fails = new UndoNoRecycleBinException() };
+        Assert.Equal(UndoOutcomeKind.NoRecycleBin, TrashThePage(journal, Holding(HeldChecksum), bin).Kind);
+        Assert.Equal(PageBytes, File.ReadAllBytes(Page));
+        Assert.False(File.Exists(HoldPath(journal, 1)));
+        Assert.True(NothingToUndo(journal));
+    }
+
     /// <summary>(12d) Pictures with no working folder: refused before anything, not readable.</summary>
     [Fact]
     public void PicturesWithNoWorkingFolderAreRefused()

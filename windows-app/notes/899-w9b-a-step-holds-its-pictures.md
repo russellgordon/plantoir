@@ -29,6 +29,10 @@ All true: `KeepForUndo` and `ReleaseForUndo` had no caller; Windows wrote no `un
 - **Release** (`UndoJournal.ReleaseUnneededHolds`, in `Prune` after the blobs and before the segments): live only, fresh reading only; every readable step not on the list, each `storeHeld` op with the exact store and a usable list name, working folder resolved and reachable now (`CanReach`, as the staged-file tidy): `ReleaseForUndo`. At every prune; idempotent.
 - **Ledger**: the nine `UndoStoreHeldCases` rows removed (names equal the contract's byte for byte, by script: `True 9`); `Reason899U5`'s text unchanged (the heldBy rows still use it). The reader is `UndoStoreHoldTests.EveryStoreHeldCase` (theory, `StillNamed` and `Holding`), `pageEndsAt` `inTheTrash` read as the stand-in Recycle Bin.
 
+## Win-7's review fixes (5cbab6979), merged
+
+One conflict, at the call: Win-7's `UndoNoRecycleBinException` (a delete for good the shell offered, refused) is `NoRecycleBin`, and like every path that records no step it releases the hold (test `ARefusedDeleteForGoodLeavesNoStepAndNoHold`).
+
 ## Tests
 
 `UndoStoreHoldTests`: the mac's thirteen by name and meaning, plus the too-big row (amendment), pictures with no working folder, the shape theory, and the shadow prune (for must-fail row 5).
@@ -39,7 +43,7 @@ See the hand-back; runs below.
 
 ## Must-fail rows
 
-`vm-tools/guest/899-w9b-mustfail.json`, 8 rows, each `find` exactly once at the head (checked by script). Rows 6 and 8 overlap (8's find is inside 6's): each is applied alone. Not run by me.
+`vm-tools/guest/899-w9b-mustfail.json`, 9 rows, each `find` exactly once at the head (checked by script). Rows 6 and 8 overlap (8's find is inside 6's): each is applied alone. Row 9 guards the refused delete for good Win-7's review fix added. Not run by me.
 
 ## Parked
 
