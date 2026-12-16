@@ -63,6 +63,12 @@ call: perform=0x00000000 aborted=False preCalled=True preFlags=0x282 refused=Fal
 - `UndoDoorTests`' unknown-kind example is `notAKind`.
 - Recovery: a `trash` op does NOT count as a change of a file in place for shadow's tidy (`ChangesOnlyFilesAndMoves` unchanged), as the mac's `changesOnlyFilesAndMoves` leaves `trash` out.
 
+## Runs (VM B, `vm-tools/win-proof.sh`, no must-fail rows)
+
+- Tests first c9a009f39 (the door a stub that refuses every trash): `RED-CHECK 20 failed of 142 at c9a009f39 RED Plantoir.Tests.UndoTrashOpTests.ADriveWithItsRecycleBinOffIsNeverHandedToTheCall Plantoir.Tests.UndoTrashOpTests.RedoWithTheRecycleBinPlaceTakenIsChangedSince ...` (UndoTrashOpTests and UndoOpKindsContractTests' trashCases rows).
+- Head fc5c47832, 101 classes (the eight of the brief, UndoStackContractTests, NamedGapLedgerTests, CourseSettingsHeldFileTests, and every source-scan class): `CLASSES 1929 passed of 1929 (0 failed, 0 skipped)` (5c2b44e97 before it: 1928 of 1928).
+- Must-fail rows: `vm-tools/guest/899-w9a-mustfail.json`, 8 rows, each `old` found exactly once at fc5c47832 (by script); none run by me.
+
 ## For the director
 
 - PC suite only (Windows-only; no `contracts/`).
