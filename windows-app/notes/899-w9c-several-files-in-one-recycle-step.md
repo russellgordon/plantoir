@@ -46,9 +46,13 @@ Not measured: no VM has OneDrive signed in, and writers never use the PC. Micros
 
 `vm-tools/guest/899-w9c-mustfail.json`, 13 rows, each `old` found exactly once at the head (by script): W9c-1 to W9c-8 (the brief's five and three more), and five rows re-aiming at this door the W9a and W9b rows that Win-8 and this piece made stale (W9a R4, R6, R7, R11; W9b "a failed call keeps the hold"). Win-8's rows file is left as it is (it proves Win-8's head). None run by me.
 
-## Runs
+## Runs (VM B, `vm-tools/win-proof.sh`, no must-fail rows)
 
-(filled in below)
+- Rider tests first d77c3e012, `UndoTrashOpTests`: `RED-CHECK 9 failed of 33 at d77c3e012 RED ...TheSizePolicyLeavesTheDrivesOwnLimit ...TheRecycleBinLeftOnByPolicyKeepsTheDrivesOwnLimit ...ASizePolicyStillSendsTheFileToTheRecycleBin` (5 + 3 + 1).
+- W9c tests first 586a60122 (the door a stub): `RED-CHECK 12 failed of 12 at 586a60122 RED` (every `UndoTrashSeveralTests` test).
+- Head 893985dac, 101 classes (the brief's six, UndoOpKindsContractTests, UndoStackContractTests, NamedGapLedgerTests, CourseSettingsHeldFileTests, and the 91 source-scan classes; the list is `vm-tools/guest/899-w9c-classes.txt`): `CLASSES 1610 passed of 1610 (0 failed, 0 skipped)`.
+- The policy output files are in `vm-tools/runs/` on the main Mac (not in git: `runs/` is ignored).
+- Proof line for the clerk: `vm-tools/win-proof.sh vma w9c <head> "$(cat vm-tools/guest/899-w9c-classes.txt)" --red 586a60122 --red-classes UndoTrashSeveralTests --mustfail vm-tools/guest/899-w9c-mustfail.json` (and the rider's rows: `--red d77c3e012 --red-classes UndoTrashOpTests --mustfail vm-tools/guest/899-w9a-mustfail.json --rows 9,10,12,13` with `UndoTrashOpTests`).
 
 ## Parked
 
