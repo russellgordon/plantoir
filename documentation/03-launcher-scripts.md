@@ -2505,7 +2505,7 @@ rebuild's; an environment variable instead of an argument, because `ps -Ao
 args` does not show the environment; passing `--for-deploy` from the
 scheduled wrapper, whose own script is already in the table and counts as
 "later". On a Mac where two copies of Plantoir of different ages open the
-same folder (a developer's Debug build beside an installed copy; CLAUDE.md,
+same folder (a developer's Debug build beside an installed copy; working-on-plantoir/03-toolchain-and-its-traps.md,
 Trap 2), the newer copy's `--for-deploy` can meet the older copy's
 `preview.sh`, which answers "Unknown option"; a teacher has one copy.
 
