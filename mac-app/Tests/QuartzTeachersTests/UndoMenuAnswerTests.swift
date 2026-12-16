@@ -87,14 +87,37 @@ final class UndoMenuAnswerTests: XCTestCase {
         return (journal, root)
     }
 
-    /// The id the step's working folder carries.
-    func folderID(of journal: UndoJournal) throws -> String {
-        let offer: UndoOffer = try journal.offer()
-        var found: String? = nil
-        for record in offer.offered {
-            found = record.step.workingFolder?.id
+    /// Step 1's lines written again as step 2, its `holds` one a later
+    /// version knows and this one does not: a step this version cannot read,
+    /// at the head (the door never writes one).
+    func appendAStepThisVersionCannotRead(to journal: UndoJournal) throws {
+        let names: [String] = try FileManager.default.contentsOfDirectory(atPath: journal.folderURL.path)
+        var segment: URL? = nil
+        for name in names where name.hasPrefix(UndoJournal.segmentPrefix) && name.hasSuffix(UndoJournal.segmentSuffix) {
+            segment = journal.folderURL.appendingPathComponent(name)
         }
-        return try XCTUnwrap(found)
+        let segmentURL: URL = try XCTUnwrap(segment)
+        let text: String = try String(contentsOf: segmentURL, encoding: .utf8)
+        var added: String = ""
+        for line in text.split(separator: "\n") {
+            guard var object = try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+                  object["seq"] as? Int == 1 else {
+                continue
+            }
+            object["seq"] = 2
+            if var step = object["step"] as? [String: Any] {
+                step["seq"] = 2
+                step["holds"] = "aLaterVersionsHolds"
+                object["step"] = step
+            }
+            let encoded: Data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+            added += String(decoding: encoded, as: UTF8.self) + "\n"
+        }
+        XCTAssertFalse(added.isEmpty)
+        let handle: FileHandle = try FileHandle(forWritingTo: segmentURL)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(added.utf8))
+        try handle.close()
     }
 
     /// Every `undo.menuAnswerCases` row, made on real folders and judged by
@@ -126,8 +149,11 @@ final class UndoMenuAnswerTests: XCTestCase {
             }
 
             let course: String? = situation == "setting" ? nil : "TST1O"
-            let holds: String? = situation == "notReadable" ? "aLaterVersionsHolds" : (course == nil ? nil : "section")
+            let holds: String? = course == nil ? nil : "section"
             let made = try makeStep(action: action, course: course, holds: holds, named: "case-\(index)", places: places)
+            if situation == "notReadable" {
+                try appendAStepThisVersionCannotRead(to: made.journal)
+            }
             let root: URL = made.root
             let journal: UndoJournal = made.journal
             var reach: @Sendable (UndoWorkingFolder) -> URL? = { _ in root }
@@ -150,7 +176,7 @@ final class UndoMenuAnswerTests: XCTestCase {
 
             var front: UndoMenuFront = UndoMenuFront.noWindow
             if course != nil && frontKind != "noWindow" {
-                let id: String = try folderID(of: journal)
+                let id: String = try XCTUnwrap(FolderIdentityFile.existingIdentifier(forWorkingFolder: root), name)
                 switch frontKind {
                 case "otherCourse":
                     front = UndoMenuFront(workingFolderID: id, courseCode: "ICS3U")

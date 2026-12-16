@@ -646,6 +646,8 @@ nonisolated final class UndoJournalWriter {
 
     private var wroteSomething: Bool = false
 
+    // MARK: - Computed properties
+
     /// Whether this hold of the lock has written a line.
     var hasWritten: Bool {
         return wroteSomething

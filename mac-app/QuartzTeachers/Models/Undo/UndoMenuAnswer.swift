@@ -89,7 +89,59 @@ nonisolated enum UndoMenuTitles {
         let name: String?
     }
 
-    static let entries: [Entry] = []
+    static let entries: [Entry] = [
+        UndoMenuTitles.Entry(actionKey: "newCourse", name: "New Course"),
+        UndoMenuTitles.Entry(actionKey: "installExampleCourse", name: "Install Example Course"),
+        UndoMenuTitles.Entry(actionKey: "keepACopyForReference", name: "Keep a Copy for Reference"),
+        UndoMenuTitles.Entry(actionKey: "importForReference", name: "Import for Reference"),
+        UndoMenuTitles.Entry(actionKey: "replaceReferenceCourse", name: "Replace Reference Course"),
+        UndoMenuTitles.Entry(actionKey: "newReferenceGroup", name: "New Group"),
+        UndoMenuTitles.Entry(actionKey: "renameReferenceGroup", name: "Rename Group"),
+        UndoMenuTitles.Entry(actionKey: "moveToReferenceGroup", name: "Move to Group"),
+        UndoMenuTitles.Entry(actionKey: "removeReferenceGroup", name: "Remove Group"),
+        UndoMenuTitles.Entry(actionKey: "startReferenceGroupsAgain", name: "Start the Groups Again"),
+        UndoMenuTitles.Entry(actionKey: "addSection", name: "Add Section"),
+        UndoMenuTitles.Entry(actionKey: "copyAPage", name: "Copy a Page"),
+        UndoMenuTitles.Entry(actionKey: "renameUnitWord", name: "Rename Unit Word"),
+        UndoMenuTitles.Entry(actionKey: "renameCourse", name: "Rename Course"),
+        UndoMenuTitles.Entry(actionKey: "preview", name: "Preview"),
+        UndoMenuTitles.Entry(actionKey: "changeSetting", name: nil),
+        UndoMenuTitles.Entry(actionKey: "deleteBackup", name: "Delete Backup"),
+        UndoMenuTitles.Entry(actionKey: "deleteArchive", name: "Delete Archive"),
+        UndoMenuTitles.Entry(actionKey: "publishPages", name: "Publish Pages"),
+        UndoMenuTitles.Entry(actionKey: "hidePages", name: "Hide Pages"),
+        UndoMenuTitles.Entry(actionKey: "publishClassForADate", name: "Publish Class for a Date"),
+        UndoMenuTitles.Entry(actionKey: "addNextClass", name: "Add Class"),
+        UndoMenuTitles.Entry(actionKey: "addNextClassInANewUnit", name: "Add Class"),
+        UndoMenuTitles.Entry(actionKey: "duplicateAsTheNextClass", name: "Add Class"),
+        UndoMenuTitles.Entry(actionKey: "addClasses", name: "Add Class"),
+        UndoMenuTitles.Entry(actionKey: "duplicateClass", name: "Add Class"),
+        UndoMenuTitles.Entry(actionKey: "reDateClasses", name: "Re-date Classes"),
+        UndoMenuTitles.Entry(actionKey: "makeRoomForClasses", name: "Make Room for Classes"),
+        UndoMenuTitles.Entry(actionKey: "rollOver", name: "Roll Over to a New Year"),
+        UndoMenuTitles.Entry(actionKey: "getReadyForTheStartOfTheYear", name: "Get Ready for the Start of the Year"),
+        UndoMenuTitles.Entry(actionKey: "scheduleDeploy", name: "Schedule Deploy"),
+        UndoMenuTitles.Entry(actionKey: "cancelScheduledDeploy", name: "Remove Scheduled Deploy"),
+        UndoMenuTitles.Entry(actionKey: "deploySection", name: "Deploy"),
+        UndoMenuTitles.Entry(actionKey: "setSchoolYear", name: "Set School Year"),
+        UndoMenuTitles.Entry(actionKey: "saveCourseSettings", name: "Save Course Settings"),
+        UndoMenuTitles.Entry(actionKey: "restoreFromBackup", name: "Restore from Backup"),
+        UndoMenuTitles.Entry(actionKey: "restoreFromArchive", name: "Restore from Archive"),
+        UndoMenuTitles.Entry(actionKey: "removeCourse", name: "Remove Course"),
+        UndoMenuTitles.Entry(actionKey: "removeSection", name: "Remove Section"),
+        UndoMenuTitles.Entry(actionKey: "rememberTimetable", name: nil),
+        UndoMenuTitles.Entry(actionKey: "addCurriculumMentions", name: nil),
+        UndoMenuTitles.Entry(actionKey: "writeHowITeach", name: nil),
+        UndoMenuTitles.Entry(actionKey: "startHowITeachPage", name: nil),
+        UndoMenuTitles.Entry(actionKey: "showTodaysClassOnTheFrontPage", name: nil),
+        UndoMenuTitles.Entry(actionKey: "notTodayOnTheFrontPage", name: nil),
+        UndoMenuTitles.Entry(actionKey: "answerTheLinksChecklist", name: nil),
+        UndoMenuTitles.Entry(actionKey: "keepClassesDatedLater", name: nil),
+        UndoMenuTitles.Entry(actionKey: "addFolder", name: nil),
+        UndoMenuTitles.Entry(actionKey: "renameFolder", name: nil),
+        UndoMenuTitles.Entry(actionKey: "addFigureAddOns", name: nil),
+        UndoMenuTitles.Entry(actionKey: "repairSiteHealth", name: nil)
+    ]
 
     // MARK: - Functions
 
@@ -240,7 +292,6 @@ nonisolated enum UndoMenuReading {
         resolveRoot: (UndoWorkingFolder) -> URL?,
         places: UndoExternalPlaces
     ) -> UndoMenuAnswer {
-        return UndoMenuAnswer.greyedPlain(direction)
         let availability: UndoAvailability = journal.availability(direction, inThisCopy: inThisCopy, resolveRoot: resolveRoot)
         switch availability {
         case .nothing, .notReadable, .anotherChangeIsUnderWay:
