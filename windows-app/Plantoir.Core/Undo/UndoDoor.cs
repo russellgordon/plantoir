@@ -108,6 +108,14 @@ internal sealed record UndoOutcome(UndoOutcomeKind Kind, long? Seq = null, UndoR
     /// </summary>
     internal bool LeftPartWay { get; init; }
 
+    /// <summary>
+    /// An Undo's or a Redo's places left as they are (#899 Win-28; the mac's
+    /// <c>undone(seq:leftApart:)</c>): each <c>scheduledDeploy:</c> op found
+    /// changed since, whose moment has gone by, or that Task Scheduler refused,
+    /// by its target, in the order judged. Empty otherwise.
+    /// </summary>
+    internal IReadOnlyList<string> LeftApart { get; init; } = [];
+
     /// <summary>The word the contract spells it with: a refusal's own word, otherwise the outcome's.</summary>
     internal string Word => Kind == UndoOutcomeKind.Refused
         ? Refusal!.Word
