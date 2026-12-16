@@ -2722,3 +2722,17 @@ nonisolated extension UndoJournal {
         }
     }
 }
+
+// MARK: - A replacement pair (#899 u7-7a)
+
+nonisolated extension UndoCheck {
+
+    // MARK: - Functions
+
+    /// Where a replacement pair stands, judged as one place.
+    static func replacementPairState(
+        removal: UndoOp, creation: UndoOp, root: URL, places: UndoExternalPlaces, journal: UndoJournal? = nil
+    ) -> UndoOpState {
+        return UndoCheck.wholeState(of: creation, root: root, places: places, journal: journal)
+    }
+}

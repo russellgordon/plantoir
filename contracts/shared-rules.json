@@ -48782,6 +48782,23 @@
       {"name": "undo: a section's op naming outside files other than the restore's own list cannot be told, greyed", "direction": "undo", "listing": "cannotTell", "beforeZip": "same", "afterZip": "same", "leftOutZip": "none", "unsettled": false, "expect": "greyed"},
       {"name": "redo: a section's op naming outside files other than the restore's own list cannot be told, greyed", "direction": "redo", "listing": "cannotTell", "beforeZip": "same", "afterZip": "same", "leftOutZip": "none", "unsettled": false, "expect": "greyed"}
     ],
+    "replacementPairCasesHow": "#899 u7-7a (ORDER section 13): a replacement pair, file-formats.json -> undoJournal.opKinds.wholeOps' second exception. A row with ops is a step's ops in order, each 'removeTree', 'createTree' or 'writeFile', at courses/TST1O unless a second word names its path; readable is whether the step reads (UndoStep.wholeOpsStandAlone). A row with placeHolds judges a pair whose removeTree lists theOldFolder and whose createTree lists theNewFolder, both at courses/TST1O, by what the place holds now: theOldFolder, theNewFolder, theNewFolderChanged (a file added inside), anEmptyFolder or nothing; undo and redo are the verdicts of checkCases. The pair is one place: after when it holds the createTree's folder, before when it holds the removeTree's, changed since for anything else, nothing at the place included.",
+    "replacementPairCases": [
+      {"name": "a removeTree then a createTree at one path", "ops": ["removeTree", "createTree"], "readable": true},
+      {"name": "a pair after an op elsewhere", "ops": ["writeFile courses/OTHER/a.md", "removeTree", "createTree"], "readable": true},
+      {"name": "a createTree then a removeTree at one path", "ops": ["createTree", "removeTree"], "readable": false},
+      {"name": "a pair not adjacent", "ops": ["removeTree", "writeFile courses/OTHER/a.md", "createTree"], "readable": false},
+      {"name": "two createTrees at one path", "ops": ["createTree", "createTree"], "readable": false},
+      {"name": "two removeTrees at one path", "ops": ["removeTree", "removeTree"], "readable": false},
+      {"name": "a third op inside the place", "ops": ["removeTree", "createTree", "writeFile courses/TST1O/a.md"], "readable": false},
+      {"name": "a second createTree after the pair", "ops": ["removeTree", "createTree", "createTree"], "readable": false},
+      {"name": "a createTree inside the folder taken out", "ops": ["removeTree", "createTree courses/TST1O/inner"], "readable": false},
+      {"name": "the new folder as the step left it", "placeHolds": "theNewFolder", "undo": "canUndo", "redo": "alreadyRedone"},
+      {"name": "the old folder as the undo left it", "placeHolds": "theOldFolder", "undo": "alreadyBack", "redo": "canRedo"},
+      {"name": "the new folder changed since", "placeHolds": "theNewFolderChanged", "undo": "changedSince", "redo": "changedSince"},
+      {"name": "an empty folder at the place", "placeHolds": "anEmptyFolder", "undo": "changedSince", "redo": "changedSince"},
+      {"name": "nothing at the place", "placeHolds": "nothing", "undo": "changedSince", "redo": "changedSince"}
+    ],
     "checkCases": [
       {
         "name": "the line as the step left it",

@@ -1234,6 +1234,10 @@ nonisolated enum UndoKillPoint: Equatable, Sendable {
     /// An undo or redo of a folder held by a zip (#899 u7-2) has unzipped
     /// it beside its place and has not renamed it in.
     case afterTheUnzip
+    /// A swap has made every rename of its targets and has not yet tidied
+    /// what it set aside (#899 u7-7a): a replacement pair's folder taken out
+    /// is still beside the place the other folder now fills.
+    case afterTheLastSwap
 }
 
 nonisolated enum UndoKillPoints {
