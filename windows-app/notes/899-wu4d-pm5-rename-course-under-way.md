@@ -53,6 +53,12 @@ HIG, Progress indicators, read LIVE on 2026-12-15 at 22:10 (developer.apple.com,
 - Proof line at this head: `vm-tools/win-proof.sh vma wu4d-pm5 db5b43c68 CourseRenameUnderWayTests,FolderRenameClaimTests,FolderRenameGreysTests,FolderRenameShownTests,AssistantRefusesDuringARenameTests,CopyAPageRenameGreysTests,UndoRenameCourseStepTests,UndoWriterScanTests,UndoOpKindsContractTests --red b657350a0 --red-classes CourseRenameUnderWayTests --mustfail vm-tools/guest/899-wu4d-pm5-mustfail.json`
 - Must-fail row 1's `old` moved with the hold (the `Task.Run` lambda now holds first); corrected, once in the file.
 
+## Review fix, MEDIUM 1 (2026-12-15, VM B)
+
+- f2088ab63 test `AFolderChosenWhileTheCourseRenamesIsNotTouchedByIt` (red there: 1 failed of 8); 090bbbcea fix: the folder is asked again after the step; if it moved, no reload, selection or refresh; the claim goes back on both paths; the notice and any failure are still shown (they name the course), as Get Ready and the links checklist tell what their press did. `RegisterVault` stays before the check.
+- 090bbbcea: app project built; the 9 proof-line classes 200 passed of 200 (`runs/win27-m1.proof.txt`).
+- Must-fail row 5 added (the folder not asked again after the step); all 5 `old` found once at 090bbbcea. LOW 2 left for the restore-greying piece.
+
 ## Must-fail rows (written, not run)
 
 `vm-tools/guest/899-wu4d-pm5-mustfail.json`, 4 rows, each `old` once at d67fa6179 (checked by script), ASCII, each `new` read to compile: (1) the step made on the UI thread; (2) the claim under the old code only; (3) the claim not given back after a failure; (4) the row's ring with the folder's words.
