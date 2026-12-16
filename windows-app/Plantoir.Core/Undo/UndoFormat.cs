@@ -173,7 +173,7 @@ internal sealed record UndoOp
     };
 
     /// <summary>The <c>external</c> families this version reads and writes, by the part before the first colon.</summary>
-    internal static readonly IReadOnlySet<string> ExternalFamiliesThisVersionKnows = new HashSet<string>(StringComparer.Ordinal) { "preference" };
+    internal static readonly IReadOnlySet<string> ExternalFamiliesThisVersionKnows = new HashSet<string>(StringComparer.Ordinal) { "preference", "scheduledDeploy" };
 
     /// <summary>The one maintainer U1 defines (<c>opKinds.recompute</c>).</summary>
     internal const string SectionFrontPage = "sectionFrontPage";

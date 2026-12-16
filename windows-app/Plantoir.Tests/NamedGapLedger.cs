@@ -814,19 +814,24 @@ internal static class NamedGapLedger
         // on Windows by Win-21 (#899): its step, its traces (action-259 to
         // action-264) and the vault case "a write fails: nothing is written,
         // not the list, not the add-ons" are met by the Windows pass, so
-        // none is held.
+        // none is held. U4d-6: Rename Course, converted on Windows by
+        // Win-26 (#899), so renameCourse is not held; renameCourseWithASchedule
+        // stays held: its external value is the mac's {plist, script}, which
+        // is only replayed on the mac (6y), never Windows' {xml, job}.
         Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4d,
-             "renameCourse", "renameCourseWithASchedule"),
+             "renameCourseWithASchedule"),
         // U4d-10a: one press of a Site Health repair, one course step of the
         // Media folder made and a new front page. Converted on Windows by
         // Win-22 (#899): its step and its traces (action-265 to action-270)
         // are made by the Windows repair, so neither is held. U4d-6y: Rename Course is one course
         // step of the course folder's move and course_code, with a schedule
         // also that publish turned off (externals); its traces (action-271
-        // to action-282) hold a folder move and members, so they are held;
-        // positional, re-checked after each make_undo_traces.py.
+        // to action-282) hold a folder move and members. Converted on Windows
+        // by Win-26 (#899): action-271 to action-276 are made by the Windows
+        // rename, so they are not held; action-277 to action-282 replay the
+        // mac's {plist, script} value, which Windows' place does not hold,
+        // so they stay held; positional, re-checked after each make_undo_traces.py.
         Owed(UndoActionTraces, 899, V200, Reason899U4d,
-             "action-271", "action-272", "action-273", "action-274", "action-275", "action-276",
              "action-277", "action-278", "action-279", "action-280", "action-281", "action-282"),
         // u7-9: a deploy set for later, set again and cancelled, each one
         // section step of one external op and no file. Not converted here, so

@@ -38,7 +38,7 @@ internal static class WindowsActionsOnTheMacFixture
         "makeRoomForClasses", "duplicateClass", "duplicateAsTheNextClass", "setSchoolYear", "saveCourseSettings",
         "addFolder", "renameFolder", "renameFolderPerSection",
         "newCourse", "installExampleCourse", "copyAPage", "addSection", "renameUnitWord",
-        "preview", "previewDatedAndQuoted", "addFigureAddOns", "repairSiteHealth",
+        "preview", "previewDatedAndQuoted", "addFigureAddOns", "repairSiteHealth", "renameCourse",
     ];
 
     /// <summary>The example course's code in the recorded step, and the claim its staged folder is laid under (#899 Win-12).</summary>
@@ -186,6 +186,11 @@ internal static class WindowsActionsOnTheMacFixture
         if (recorded.GetProperty("name").GetString() is "renameFolder" or "renameFolderPerSection")
         {
             LayTheRenameCourse(workingFolder);
+            return;
+        }
+        if (recorded.GetProperty("name").GetString() == "renameCourse")
+        {
+            LayTheMovedCourse(workingFolder, recorded);
             return;
         }
         string course = Path.Combine(workingFolder, "courses", Course);
@@ -396,6 +401,26 @@ internal static class WindowsActionsOnTheMacFixture
                 }
                 if (!carried) WriteAt(workingFolder, path, Bytes(file.GetProperty("before")));
             }
+        }
+    }
+
+    /// <summary>
+    /// The course Rename Course moves (#899 Win-26), laid from the recorded
+    /// step's own folder move: each folder and file its listing holds, at
+    /// its <c>from</c>, so the listing Windows reads is the one recorded.
+    /// </summary>
+    private static void LayTheMovedCourse(string workingFolder, JsonElement recorded)
+    {
+        Directory.CreateDirectory(Path.Combine(workingFolder, "courses"));
+        File.WriteAllText(Path.Combine(workingFolder, Workspace.MarkerLauncher), "");
+        foreach (JsonElement moved in recorded.GetProperty("folderMoves").EnumerateArray())
+        {
+            string from = moved.GetProperty("from").GetString()!;
+            Directory.CreateDirectory(UndoDoor.FullPath(workingFolder, from));
+            foreach (JsonElement folder in moved.GetProperty("folders").EnumerateArray())
+                Directory.CreateDirectory(UndoDoor.FullPath(workingFolder, from + "/" + folder.GetString()));
+            foreach (JsonProperty file in moved.GetProperty("files").EnumerateObject())
+                WriteAt(workingFolder, from + "/" + file.Name, new UTF8Encoding(false).GetBytes(file.Value.GetString()!));
         }
     }
 
@@ -669,6 +694,17 @@ internal static class WindowsActionsOnTheMacFixture
             var settings = SpecialFolderRenamer.RenamingTheSettings(configuration, configPath, oldName, newName, scope, courseDirectory);
             return SpecialFolderRenamer.Rename(oldName, newName, scope, courseDirectory, configuration.SectionNumbers, settings,
                 finishing: false, workspace.UndoList, workspace.UndoDoorOfATest).Message;
+        }
+        // Rename Course is the menu's Rename, given the code the mac's
+        // CourseRenamer.rename was given, on the workspace's list and door
+        // (#899 Win-26).
+        if (stepName == "renameCourse")
+        {
+            string courseDirectory = Path.Combine(workspace.FolderPath, "courses", Course);
+            var course = new Plantoir.Core.Models.Course(Course, courseDirectory,
+                CourseConfiguration.Load(Path.Combine(courseDirectory, "course_config.json")));
+            return CourseRenamer.Rename(course, "ICS4U", Path.Combine(workspace.FolderPath, "courses"), new[] { Course },
+                workspace.UndoList, workspace.UndoDoorOfATest).NewCode;
         }
         if (stepName == "saveCourseSettings")
         {
