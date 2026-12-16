@@ -329,6 +329,56 @@ public sealed class UndoTrashSeveralTests : IDisposable
         Assert.Equal(UndoOutcomeKind.NoRecycleBin, Door(journal).PerformTrashing(Second, Draft(), tooSmall).Kind);
         Assert.Equal(UndoOutcomeKind.NoRecycleBin, Door(journal).PerformTrashingEach([Second], Draft(), tooSmall).Outcome.Kind);
     }
+
+    /// <summary>
+    /// (13) No file of one step may push another of the same step out of the
+    /// Recycle Bin (Win-7's step 0: the shell deletes older items for good to
+    /// make room, judging each file alone). The door keeps a running total per
+    /// drive of what this step sent: a file that would take it over the
+    /// drive's limit is answered NoRecycleBin, never handed to the call, and
+    /// the rest go on. The first (16 bytes) and second (17) together are over
+    /// 30 bytes; the third (55) is over it alone.
+    /// </summary>
+    [Fact]
+    public void AFileThatWouldPushAnotherOfTheStepOutIsNeverHandedToTheCall()
+    {
+        UndoJournal journal = Journal();
+        const string Fourth = "backups/ICS3U 2026-12-22.zip";
+        Write(Fourth, Encoding.UTF8.GetBytes("PK 4\n"));
+        var bin = new UndoBinForSeveral(new UndoStandInRecycleBin(BinFolder) { Limit = 30 });
+        UndoTrashEachOutcome outcome = Door(journal).PerformTrashingEach([First, Second, Third, Fourth], Draft(), bin);
+        Assert.Equal(UndoOutcomeKind.Applied, outcome.Outcome.Kind);
+        Assert.Equal([First, Fourth], outcome.Sent);
+        Assert.Equal([Path.GetFileName(First), Path.GetFileName(Fourth)], bin.Asked);
+        Assert.Equal(2, outcome.NotSent.Count);
+        Assert.Equal(new UndoNotSent(Second, UndoNotSentCase.NoRecycleBin), outcome.NotSent[0]);
+        Assert.Equal(new UndoNotSent(Third, UndoNotSentCase.NoRecycleBin), outcome.NotSent[1]);
+        Assert.Equal(SecondBytes, BytesAt(Full(Second)));
+        Assert.Equal([UndoOp.Trash, UndoOp.Trash], KindsOf(journal, outcome.Outcome.Seq!.Value));
+    }
+
+    /// <summary>
+    /// (14) Before the step is recorded every file sent is checked once more
+    /// to be in the Recycle Bin: one that is gone from it (pushed out after its
+    /// own call) is left out of the step and told as no longer at its place;
+    /// the others are the step.
+    /// </summary>
+    [Fact]
+    public void ASentFileGoneFromTheRecycleBinBeforeTheStepIsLeftOutOfIt()
+    {
+        UndoJournal journal = Journal();
+        var bin = new UndoBinForSeveral(new UndoStandInRecycleBin(BinFolder))
+        {
+            AfterCall = count => { if (count == 2) File.Delete(InTheBin(First)); },
+        };
+        UndoTrashEachOutcome outcome = TrashAll(journal, bin);
+        Assert.Equal(UndoOutcomeKind.Applied, outcome.Outcome.Kind);
+        Assert.Equal([Second, Third], outcome.Sent);
+        UndoNotSent first = OnlyNotSent(outcome);
+        Assert.Equal(First, first.Path);
+        Assert.Equal(UndoNotSentCase.NoLongerAtItsPlace, first.Case);
+        Assert.Equal([UndoOp.Trash, UndoOp.Trash], KindsOf(journal, outcome.Outcome.Seq!.Value));
+    }
 }
 
 /// <summary>
