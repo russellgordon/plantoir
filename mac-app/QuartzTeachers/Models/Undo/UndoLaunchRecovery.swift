@@ -199,6 +199,12 @@ enum UndoLaunchRecovery {
         }
     }
 
+    /// For tests: this launch owes a recovery not yet started, as the app
+    /// does from its first moment (#899 u7-10b's review, L2).
+    static func oweARecoveryForATest() {
+        owedAtThisLaunch = true
+    }
+
     /// For tests: forgets this launch's recovery, so the next `start` runs
     /// one.
     static func forgetForATest() {

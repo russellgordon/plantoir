@@ -519,6 +519,54 @@ extension UndoLaunchRecoveryTests {
         XCTAssertTrue(theWindowLists("ICS3U", workspace), "the course put back is in the sidebar")
     }
 
+    // MARK: - Functions: 9b, the window reads before recovery starts
+
+    /// 9b. (u7-10b's review, L2.) The app's own order: the window reads the
+    /// folder before `applicationDidFinishLaunching` starts recovery. The
+    /// reading leaves the restore to the recovery owed, waits for its start,
+    /// and reads again once it has ended. MUST FAIL with the reading
+    /// settling the record itself.
+    func testTheWindowReadsBeforeRecoveryStarts() async throws {
+        let killed = try await aRestoreKilled(at: "the second move")
+        UndoJournalLocation.folderOverride = killed.list
+        UndoLaunchRecovery.oweARecoveryForATest()
+
+        let workspace: WorkspaceModel = aWindowOpened(on: killed.root)
+        XCTAssertEqual(restoresWaiting(in: killed.root), 1, "the reading left the restore to the recovery owed")
+        XCTAssertNotNil(workspace.readingAfterRecovery, "the reading reads again after recovery")
+
+        let recovery: Task<Void, Never> = UndoLaunchRecovery.start(
+            journal: theListAfterTheKill(killed.list), mode: .live, resolveRoot: { _ in killed.root }
+        )
+        await recovery.value
+        await workspace.readingAfterRecovery?.value
+
+        XCTAssertEqual(restoresWaiting(in: killed.root), 0, "the restore is settled")
+        let course: [String: Data] = try WholeCourseFixture.snapshot(of: killed.root.appendingPathComponent("courses/ICS3U"))
+        XCTAssertEqual(course, killed.asItWas, "the course is put back as it was")
+        XCTAssertTrue(theWindowLists("ICS3U", workspace), "the course put back is in the sidebar")
+    }
+
+    // MARK: - Functions: 9c, a second window while the opening's settle runs
+
+    /// 9c. (u7-10b's review, L1.) While an opening settles the steps this
+    /// process left part way, an ordinary reading in another window on the
+    /// folder waits for that settle rather than settling restores itself.
+    /// MUST FAIL with the ordinary reading answered before the settle is
+    /// looked at.
+    func testAnOrdinaryReadingWaitsForTheOpeningsSettle() async throws {
+        UndoJournalLocation.folderOverride = listFolder
+        _ = try FolderIdentityFile.identifier(forWorkingFolder: root)
+        UndoStepsLeftHere.note(1, in: UndoJournalLocation.standardJournal())
+
+        let opening: Task<Void, Never>? = UndoLaunchRecovery.recoveryAReadingWaitsFor(workingFolderAt: root, opening: true)
+        let ordinary: Task<Void, Never>? = UndoLaunchRecovery.recoveryAReadingWaitsFor(workingFolderAt: root, opening: false)
+
+        XCTAssertNotNil(opening, "the opening settles the step left here")
+        XCTAssertEqual(ordinary, opening, "the ordinary reading waits for that settle")
+        await opening?.value
+    }
+
     // MARK: - Functions: 10, launch with no folder open
 
     /// 10. Killed after the commit, Plantoir opened with no working folder,
