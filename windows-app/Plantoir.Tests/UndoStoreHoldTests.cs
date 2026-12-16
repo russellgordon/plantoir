@@ -177,7 +177,7 @@ public sealed class UndoStoreHoldTests : IDisposable
     {
         UndoJournal journal = Journal();
         Assert.Equal(UndoOutcomeKind.Applied, MoveThePage(journal, Holding(HeldChecksum)).Kind);
-        for (int seq = 2; seq <= UndoOffer.StepsKept + 1; seq++)
+        for (int seq = 2; seq <= UndoLimits.StepsKept + 1; seq++)
             Assert.Equal(UndoOutcomeKind.Applied, MoveThePage(journal, Holding()).Kind);
         Assert.False(File.Exists(HoldPath(journal, 1)));
     }
@@ -198,7 +198,7 @@ public sealed class UndoStoreHoldTests : IDisposable
     {
         UndoJournal journal = Journal();
         Assert.Equal(UndoOutcomeKind.Applied, MoveThePage(journal, Holding(HeldChecksum)).Kind);
-        for (int seq = 2; seq <= UndoOffer.StepsKept; seq++)
+        for (int seq = 2; seq <= UndoLimits.StepsKept; seq++)
             Assert.Equal(UndoOutcomeKind.Applied, MoveThePage(journal, Holding()).Kind);
         Assert.True(File.Exists(HoldPath(journal, 1)));
     }
