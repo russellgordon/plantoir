@@ -323,7 +323,7 @@ enum ClassInsertionPlanner {
         in course: Course,
         by maker: UndoStepMaker = UndoStepMaker.sheet("makeRoomForClasses"),
         into outerStep: JournaledStep? = nil
-    ) throws -> ClassChangeOutcome {
+    ) async throws -> ClassChangeOutcome {
         if plan.courseCode != course.code {
             throw Problem.wrongCourse(plan.courseCode, course.code)
         }
@@ -480,7 +480,7 @@ enum ClassInsertionPlanner {
         }
         // The folder the new pages go in is made by the door with them.
         if outerStep == nil {
-            try step.make()
+            try await step.makeOffTheMainActor()
         }
 
         var message: String = "Made room for \(created.count) class\(created.count == 1 ? "" : "es") at \(plan.positionTitle). Renamed \(renamed.count), moved \(moved) onto later class days, and updated \(linksRewritten) link\(linksRewritten == 1 ? "" : "s"). The new pages are unpublished until you write them — look the section over before you deploy it."

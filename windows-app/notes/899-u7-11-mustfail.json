@@ -1,57 +1,57 @@
 [
-  {
-    "row": 1,
-    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
-    "find": "        let handed: StepHandedOver = StepHandedOver(step: self)\n        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in\n            let thread: Thread = Thread {\n                do {\n                    try handed.step.make()\n                    continuation.resume()\n                } catch {\n                    continuation.resume(throwing: error)\n                }\n            }\n            thread.name = \"Plantoir: a step through the door\"\n            thread.start()\n        }\n",
-    "replace": "        try make()\n",
-    "classes": [
-      "UndoMainActorNeverWaitsTests"
-    ],
-    "mustFail": "testLiveTheWindowAnswersWhileAStepWaitsForTheLock",
-    "why": "the main-actor form reverted to the blocking make(): the window waits for the lock, the probe runs only after the step gave up"
-  },
-  {
-    "row": 2,
-    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
-    "find": "                    continuation.resume()\n",
-    "replace": "                    continuation.resume()\n                    continuation.resume()\n",
-    "classes": [
-      "UndoMainActorNeverWaitsTests"
-    ],
-    "mustFail": "testLiveTheWindowAnswersWhileAStepWaitsForTheLock",
-    "why": "the continuation resumed twice: the checked continuation traps, the test crashes"
-  },
-  {
-    "row": 3,
-    "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
-    "find": "        howITeachStep.write(newText, to: pageURL)\n        do {\n            try await howITeachStep.makeOffTheMainActor()\n",
-    "replace": "        do {\n            try await howITeachStep.makeOffTheMainActor()\n            howITeachStep.write(newText, to: pageURL)\n",
-    "classes": [
-      "HowITeachTests"
-    ],
-    "mustFail": "testANewPageIsWrittenHiddenWithTheExactBytes",
-    "why": "order of effects changed in a converted caller (write_how_i_teach): the page is planned after the step is made, so nothing is written"
-  },
-  {
-    "row": 4,
-    "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
-    "find": "                    UndoHeldByZip.tidyWhatNoLiveProcessIsUsing(\n                        record.step, root: root, processIsAlive: writer.journal.processIsAlive\n                    )\n",
-    "replace": "                    UndoHeldByZip.tidy(record.step, root: root)\n",
-    "classes": [
-      "UndoHeldByZipTests"
-    ],
-    "mustFail": "testRecoveryLeavesAnUnzipALiveProcessIsUsing",
-    "why": "rider C-L1: recovery tidies an unzip folder whoever owns it"
-  },
-  {
-    "row": 5,
-    "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
-    "find": "            if !writeTheOwner(owner, for: op, seq: step.seq, root: root) {\n",
-    "replace": "            if false {\n",
-    "classes": [
-      "UndoHeldByZipTests"
-    ],
-    "mustFail": "testRecoveryLeavesAnUnzipALiveProcessIsUsing",
-    "why": "rider C-L1: no owner written beside the unzip folder, so recovery cannot tell it is a live process's"
-  }
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+  "find": "        let handed: StepHandedOver = StepHandedOver(step: self)\n        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in\n            let thread: Thread = Thread {\n                do {\n                    try handed.step.make()\n                    continuation.resume()\n                } catch {\n                    continuation.resume(throwing: error)\n                }\n            }\n            thread.name = \"Plantoir: a step through the door\"\n            thread.start()\n        }\n",
+  "replace": "        try make()\n",
+  "classes": [
+   "UndoMainActorNeverWaitsTests"
+  ],
+  "mustFail": "testLiveTheWindowAnswersWhileAStepWaitsForTheLock",
+  "why": "the main-actor form reverted to the blocking make(): the window waits for the lock, the probe runs only after the step gave up"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+  "find": "                    try handed.step.make()\n                    continuation.resume()\n",
+  "replace": "                    continuation.resume()\n                    try handed.step.make()\n",
+  "classes": [
+   "UndoMainActorNeverWaitsTests"
+  ],
+  "mustFail": "testLiveTheWindowAnswersWhileAStepWaitsForTheLock",
+  "why": "the continuation is not resumed once, after the step: here before the step is made (rewritten at u7-11b-1, since the double resume trapped and the proof read it as BUILD-FAILED); the caller goes on before the grant, so 'made' comes before the probe"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+  "find": "        howITeachStep.write(newText, to: pageURL)\n        do {\n            try await howITeachStep.makeOffTheMainActor()\n        } catch {\n            return AssistToolOutcome.refused(saidWhenTheStepStopped(error, nothing: \"Nothing was saved\", what: \"the How I Teach page\", sectionNumber: standInSection, aSectionsCopyPutsItBack: false))\n        }\n\n        // `after` is the file as the undo will READ it back — Foundation's\n        // reading drops a byte-order mark, and an `after` that kept one would\n        // never match, so the undo would leave the page alone as \"edited\n        // since\". `before` keeps it, so taking the change back restores it.\n        let readBack: String = (try? String(contentsOf: pageURL, encoding: .utf8)) ?? newText\n        let created: Bool = !planned.existingIsWritten\n        history.record(AssistChange(\n            whatHappened: created ? \"wrote a new How I Teach page\" : \"replaced the How I Teach page\",\n            courseCode: planned.course.code,\n            sectionNumber: standInSection,\n            rebuildsThePreview: false,\n            files: [AssistSavedFile(fileURL: pageURL, before: planned.existingText, after: readBack)],\n            appliesToTheWholeCourse: true\n        ))\n",
+  "replace": "        howITeachStep.write(newText, to: pageURL)\n        // `after` is the file as the undo will READ it back — Foundation's\n        // reading drops a byte-order mark, and an `after` that kept one would\n        // never match, so the undo would leave the page alone as \"edited\n        // since\". `before` keeps it, so taking the change back restores it.\n        let readBack: String = (try? String(contentsOf: pageURL, encoding: .utf8)) ?? newText\n        let created: Bool = !planned.existingIsWritten\n        history.record(AssistChange(\n            whatHappened: created ? \"wrote a new How I Teach page\" : \"replaced the How I Teach page\",\n            courseCode: planned.course.code,\n            sectionNumber: standInSection,\n            rebuildsThePreview: false,\n            files: [AssistSavedFile(fileURL: pageURL, before: planned.existingText, after: readBack)],\n            appliesToTheWholeCourse: true\n        ))\n        do {\n            try await howITeachStep.makeOffTheMainActor()\n        } catch {\n            return AssistToolOutcome.refused(saidWhenTheStepStopped(error, nothing: \"Nothing was saved\", what: \"the How I Teach page\", sectionNumber: standInSection, aSectionsCopyPutsItBack: false))\n        }\n",
+  "classes": [
+   "HowITeachTests"
+  ],
+  "mustFail": "testUndoTakesBackTheWriteAndNeverTouchesAPreview",
+  "why": "(re-aimed at u7-11b-1, the review's LOW 2) history.record moved before the awaited make: the change is recorded with the page as it read before the step, so Undo meets an 'after' the page never had; aimed by reading"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "                    UndoHeldByZip.tidyWhatNoLiveProcessIsUsing(\n                        record.step, root: root, processIsAlive: writer.journal.processIsAlive\n                    )\n",
+  "replace": "                    UndoHeldByZip.tidy(record.step, root: root)\n",
+  "classes": [
+   "UndoHeldByZipTests"
+  ],
+  "mustFail": "testRecoveryLeavesAnUnzipALiveProcessIsUsing",
+  "why": "rider C-L1: recovery tidies an unzip folder whoever owns it"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+  "find": "            if !writeTheOwner(owner, for: op, seq: step.seq, root: root) {\n",
+  "replace": "            if false {\n",
+  "classes": [
+   "UndoHeldByZipTests"
+  ],
+  "mustFail": "testRecoveryLeavesAnUnzipALiveProcessIsUsing",
+  "why": "rider C-L1: no owner written beside the unzip folder, so recovery cannot tell it is a live process's"
+ }
 ]

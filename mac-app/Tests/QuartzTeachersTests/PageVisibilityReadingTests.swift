@@ -637,7 +637,7 @@ final class PageVisibilityReadingTests: XCTestCase {
     /// such a page stops appearing in `ScheduledDeploy`'s "classes students
     /// cannot see yet" list, for the same reason and in the same direction.)
     @MainActor
-    func testARedateThatOverflowsNowHidesAPageWhoseValueContinues() throws {
+    func testARedateThatOverflowsNowHidesAPageWhoseValueContinues() async throws {
         let made = try AssistFixture.makeRunner()
         defer { try? FileManager.default.removeItem(at: made.root) }
 
@@ -677,7 +677,7 @@ final class PageVisibilityReadingTests: XCTestCase {
             "A class past the last day of the timetable is one students can still see"
         )
 
-        _ = try SectionReDatePlanner.apply(reDate, forSection: 1, in: made.course)
+        _ = try await SectionReDatePlanner.apply(reDate, forSection: 1, in: made.course)
         let after: String = try String(contentsOf: overflowURL, encoding: .utf8)
         XCTAssertTrue(after.contains("publish: false\n"), after)
         XCTAssertFalse(after.contains("\n  false"), "The continuation went with the key")
@@ -967,7 +967,7 @@ final class PageVisibilityReadingTests: XCTestCase {
     /// A re-date names a page whose new date it could not set — built from
     /// what the writer DID, not from the plan (#186's review, B3) — and the
     /// trail line the re-date writes counts it, never names it.
-    func testARedateNamesAPageWhoseNewDateCouldNotBeSet() throws {
+    func testARedateNamesAPageWhoseNewDateCouldNotBeSet() async throws {
         let made = try AssistFixture.makeRunner()
         defer { try? FileManager.default.removeItem(at: made.root) }
         let previousStore: ProblemReportStore = ActivityTrail.store
@@ -987,7 +987,7 @@ final class PageVisibilityReadingTests: XCTestCase {
         let noRoom: URL = AssistFixture.pageURL(of: "Unit 1, Day 2", in: made.course)
         try "---\n  a: 1\n---\ntwo\n".write(to: noRoom, atomically: true, encoding: .utf8)
 
-        let applied = try SectionReDatePlanner.apply(reDate, forSection: 1, in: made.course)
+        let applied = try await SectionReDatePlanner.apply(reDate, forSection: 1, in: made.course)
         XCTAssertEqual(applied.leftAlone, ["Unit 1, Day 2"])
         XCTAssertEqual(try String(contentsOf: noRoom, encoding: .utf8), "---\n  a: 1\n---\ntwo\n")
 
@@ -1005,7 +1005,7 @@ final class PageVisibilityReadingTests: XCTestCase {
     /// A page whose new date could not be set is counted nowhere (#343): the
     /// counts are of dates WRITTEN, so the declined class is not among the
     /// classes the reply says it moved.
-    func testADeclinedPageIsCountedNowhere() throws {
+    func testADeclinedPageIsCountedNowhere() async throws {
         let made = try AssistFixture.makeRunner()
         defer { try? FileManager.default.removeItem(at: made.root) }
 
@@ -1023,7 +1023,7 @@ final class PageVisibilityReadingTests: XCTestCase {
         let noRoom: URL = AssistFixture.pageURL(of: "Unit 1, Day 2", in: made.course)
         try "---\n  a: 1\n---\ntwo\n".write(to: noRoom, atomically: true, encoding: .utf8)
 
-        let applied = try SectionReDatePlanner.apply(reDate, forSection: 1, in: made.course)
+        let applied = try await SectionReDatePlanner.apply(reDate, forSection: 1, in: made.course)
         XCTAssertEqual(applied.leftAlone, ["Unit 1, Day 2"])
         XCTAssertEqual(applied.classesReDated, 1, "the declined class was counted as moved")
         XCTAssertEqual(applied.pagesTheyUseReDated, 0)

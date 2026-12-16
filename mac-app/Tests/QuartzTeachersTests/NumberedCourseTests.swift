@@ -271,7 +271,7 @@ final class NumberedCourseTests: XCTestCase {
         XCTAssertTrue(room.description.contains("at Module 1, Day 2 in"), room.description)
         XCTAssertFalse(room.description.contains("Unit"), room.description)
 
-        let applied: ClassChangeOutcome = try ClassInsertionPlanner.apply(room, in: made.course)
+        let applied: ClassChangeOutcome = try await ClassInsertionPlanner.apply(room, in: made.course)
         XCTAssertTrue(applied.message.contains("at Module 1, Day 2."), applied.message)
     }
 }

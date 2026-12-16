@@ -2149,7 +2149,7 @@ final class AssistToolRunner {
         let change: AssistChange
         var leftAlone: [String] = []
         do {
-            let applied: (change: AssistChange, leftAlone: [String]) = try AssistPublishPlanner.apply(
+            let applied: (change: AssistChange, leftAlone: [String]) = try await AssistPublishPlanner.apply(
                 plan, forSection: sectionNumber, in: course,
                 by: undoMaker(planningAlso == nil ? (plan.publishes ? "publishPages" : "hidePages") : "publishClassForADate"),
                 planningAlso: planningAlso
@@ -3284,7 +3284,7 @@ final class AssistToolRunner {
         let change: AssistChange
         var leftAlone: [String] = []
         do {
-            let applied: (change: AssistChange, leftAlone: [String]) = try StartOfYearPlanner.apply(
+            let applied: (change: AssistChange, leftAlone: [String]) = try await StartOfYearPlanner.apply(
                 plan, in: course, by: undoMaker("getReadyForTheStartOfTheYear")
             )
             change = applied.change
@@ -4349,7 +4349,7 @@ final class AssistToolRunner {
         )
         let outcome: ClassChangeOutcome
         do {
-            outcome = try ClassInsertionPlanner.apply(
+            outcome = try await ClassInsertionPlanner.apply(
                 request.plan, in: request.located.course, into: duplicateStep
             )
         } catch {
@@ -5211,7 +5211,7 @@ final class AssistToolRunner {
         )
         let schedule: ScheduledPublishOutcome
         do {
-            schedule = try makeTheRolloverStep(step, planned)
+            schedule = try await makeTheRolloverStep(step, planned)
         } catch {
             return AssistToolOutcome.refused(
                 saidWhenTheRolloverStopped(error, what: "the section's record and website", sectionNumber: located.sectionNumber)
@@ -5292,7 +5292,7 @@ final class AssistToolRunner {
                 )
                 let schedule: ScheduledPublishOutcome
                 do {
-                    schedule = try makeTheRolloverStep(step, planned)
+                    schedule = try await makeTheRolloverStep(step, planned)
                 } catch {
                     return AssistToolOutcome.refused(saidWhenTheRolloverStopped(
                         error, what: "the section's record and website", sectionNumber: asked.located.sectionNumber
@@ -5358,7 +5358,7 @@ final class AssistToolRunner {
             do {
                 let applied: (
                     change: AssistChange, leftAlone: [String], classesReDated: Int, pagesTheyUseReDated: Int
-                ) = try SectionReDatePlanner.apply(
+                ) = try await SectionReDatePlanner.apply(
                     asked.plan, forSection: asked.located.sectionNumber, in: asked.located.course,
                     by: undoMaker(rolling ? "rollOver" : "reDateClasses"),
                     into: step
@@ -5381,7 +5381,7 @@ final class AssistToolRunner {
                         arguments, course: asked.located.course,
                         sectionNumber: asked.located.sectionNumber, into: step
                     )
-                    schedule = try makeTheRolloverStep(step, planned)
+                    schedule = try await makeTheRolloverStep(step, planned)
                 }
             } catch let stopped as SectionReDatePlanner.StoppedAfterWriting {
                 // Pages before the one that failed ARE re-dated, and the undo
@@ -5749,7 +5749,7 @@ final class AssistToolRunner {
     /// moved (`RolloverStoppedAfterARecordMoved`). A step left part way or
     /// stopped by a kill leaves it where it is: the step's own `before`
     /// names it there, and recovery settles the step from that.
-    func makeTheRolloverStep(_ step: JournaledStep, _ planned: PlannedWebsite) throws -> ScheduledPublishOutcome {
+    func makeTheRolloverStep(_ step: JournaledStep, _ planned: PlannedWebsite) async throws -> ScheduledPublishOutcome {
         var outcome: ScheduledPublishOutcome = .noneWasSet
         if !planned.schedules.isEmpty {
             outcome = .turnedOff
@@ -5764,7 +5764,7 @@ final class AssistToolRunner {
         while true {
             tries += 1
             do {
-                try step.make()
+                try await step.makeOffTheMainActor()
                 return outcome
             } catch JournaledStepError.refused(.couldNotWrite(let path), _)
                 where path.hasPrefix(UndoOp.scheduledDeployFamily + ":") && tries <= planned.schedules.count {
@@ -6280,7 +6280,7 @@ final class AssistToolRunner {
             }
             let outcome: ClassChangeOutcome
             do {
-                outcome = try ClassInsertionPlanner.apply(
+                outcome = try await ClassInsertionPlanner.apply(
                     asked.plan, in: asked.located.course, by: undoMaker("makeRoomForClasses")
                 )
             } catch {
@@ -6666,7 +6666,7 @@ final class AssistToolRunner {
                 if actionKey == "addNextClass" && text("unit", in: arguments).lowercased() == "next" {
                     stepKey = "addNextClassInANewUnit"
                 }
-                outcome = try PlaceholderClassPlanner.apply(
+                outcome = try await PlaceholderClassPlanner.apply(
                     asked.plan, in: asked.located.course, by: undoMaker(stepKey)
                 )
             } catch {
@@ -6851,7 +6851,7 @@ final class AssistToolRunner {
 
             let change: AssistChange
             do {
-                change = try AssistCurriculumMentions.apply(asked.plan, by: undoMaker("addCurriculumMentions"))
+                change = try await AssistCurriculumMentions.apply(asked.plan, by: undoMaker("addCurriculumMentions"))
             } catch {
                 return AssistToolOutcome.refused(
                     saidWhenTheStepStopped(error, what: "the curriculum mentions", sectionNumber: asked.located.sectionNumber)

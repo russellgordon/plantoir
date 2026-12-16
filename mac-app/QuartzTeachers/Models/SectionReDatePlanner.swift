@@ -281,7 +281,7 @@ enum SectionReDatePlanner {
         _ plan: SectionReDatePlan, forSection sectionNumber: Int, in course: Course,
         by maker: UndoStepMaker = UndoStepMaker.sheet("reDateClasses"),
         into outerStep: JournaledStep? = nil
-    ) throws -> (change: AssistChange, leftAlone: [String], classesReDated: Int, pagesTheyUseReDated: Int) {
+    ) async throws -> (change: AssistChange, leftAlone: [String], classesReDated: Int, pagesTheyUseReDated: Int) {
         let step: JournaledStep = outerStep
             ?? JournaledStep(course: course, section: sectionNumber, maker: maker)
         let tail: String = ClassPages.siblingTimeAndOffset(
@@ -345,7 +345,7 @@ enum SectionReDatePlanner {
         // cannot be read stops it with nothing changed: `StoppedAfterWriting`
         // is no longer thrown from here.
         if outerStep == nil {
-            try step.make()
+            try await step.makeOffTheMainActor()
             if let repointed = SectionIndexPointer.repointIndex(forSection: sectionNumber, in: course) {
                 saved.append(repointed)
             }

@@ -165,7 +165,7 @@ enum PlaceholderClassPlanner {
         _ plan: PlaceholderClassPlan,
         in course: Course,
         by maker: UndoStepMaker = UndoStepMaker.sheet("addNextClass")
-    ) throws -> ClassChangeOutcome {
+    ) async throws -> ClassChangeOutcome {
         if plan.courseCode != course.code {
             throw Problem.wrongCourse(plan.courseCode, course.code)
         }
@@ -205,7 +205,7 @@ enum PlaceholderClassPlanner {
             step.write(body, to: planned.fileURL)
             written.append(planned)
         }
-        try step.make()
+        try await step.makeOffTheMainActor()
 
         var message: String = ""
         if written.isEmpty {

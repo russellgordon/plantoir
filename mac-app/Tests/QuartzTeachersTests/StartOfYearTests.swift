@@ -483,7 +483,7 @@ final class StartOfYearTests: XCTestCase {
         XCTAssertEqual(happened, ["probe", "made"], "the window answered, then the course was made ready")
     }
 
-    func testAnotherSectionsSettingsAndEveryBodyAndDateAreUntouched() throws {
+    func testAnotherSectionsSettingsAndEveryBodyAndDateAreUntouched() async throws {
         let made = try AssistFixture.makeRunner()
         defer { try? FileManager.default.removeItem(at: made.root) }
         try AssistFixture.write(page: "Unit 1, Day 1", publish: "true", body: "One.", in: made.course)
@@ -494,7 +494,7 @@ final class StartOfYearTests: XCTestCase {
         try text.write(to: watt, atomically: true, encoding: .utf8)
 
         let plan: StartOfYearPlan = try StartOfYearTests.plan((made.root, made.course, made.runner, made.siteWork))
-        _ = try StartOfYearPlanner.apply(plan, in: made.course)
+        _ = try await StartOfYearPlanner.apply(plan, in: made.course)
         let after: String = try String(contentsOf: watt, encoding: .utf8)
         XCTAssertTrue(after.contains("publishForSection2: true\ncreatedSection2: 2026-09-10T07:00:00.000-0400"), after)
         XCTAssertTrue(after.contains("createdSection1: 2026-09-09T07:00:00.000-0400"), after)
@@ -547,7 +547,7 @@ final class StartOfYearTests: XCTestCase {
 
     /// The front page's class embed is repointed by the write itself, so it
     /// is not listed as a link left pointing at a hidden page (review L4).
-    func testTheFrontPagesClassEmbedIsNotADanglingLink() throws {
+    func testTheFrontPagesClassEmbedIsNotADanglingLink() async throws {
         let made = try AssistFixture.makeRunner()
         defer { try? FileManager.default.removeItem(at: made.root) }
         try AssistFixture.write(page: "Unit 1, Day 1", publish: "true", date: "2026-09-08", body: "One.", in: made.course)
@@ -557,7 +557,7 @@ final class StartOfYearTests: XCTestCase {
         )
         let plan: StartOfYearPlan = try StartOfYearTests.plan((made.root, made.course, made.runner, made.siteWork))
         XCTAssertEqual(plan.danglingSources.count, 0, "\(plan.describe())")
-        _ = try StartOfYearPlanner.apply(plan, in: made.course)
+        _ = try await StartOfYearPlanner.apply(plan, in: made.course)
         let front: String = try String(contentsOf: SectionIndexPointer.indexURL(forSection: 1, in: made.course), encoding: .utf8)
         XCTAssertTrue(front.contains("![[Unit 1, Day 1]]"), front)
     }
@@ -610,7 +610,7 @@ final class StartOfYearTests: XCTestCase {
         XCTAssertEqual(plan.changeCount, 2, "Day 2 and Odd; Listy is not counted")
     }
 
-    func testTwoPagesWithOneNameAreEachDecidedAsThemselves() throws {
+    func testTwoPagesWithOneNameAreEachDecidedAsThemselves() async throws {
         let made = try AssistFixture.makeRunner()
         defer { try? FileManager.default.removeItem(at: made.root) }
         try AssistFixture.write(page: "Unit 1, Day 1", publish: "true", body: "See [[Notes]].", in: made.course)
@@ -628,7 +628,7 @@ final class StartOfYearTests: XCTestCase {
         let reachedBefore: String = try String(contentsOf: reached, encoding: .utf8)
 
         let plan: StartOfYearPlan = try StartOfYearTests.plan((made.root, made.course, made.runner, made.siteWork))
-        _ = try StartOfYearPlanner.apply(plan, in: made.course)
+        _ = try await StartOfYearPlanner.apply(plan, in: made.course)
         XCTAssertEqual(try String(contentsOf: reached, encoding: .utf8), reachedBefore,
                        "The Notes Day 1 links to must stay as it is")
         XCTAssertEqual(

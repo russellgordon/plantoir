@@ -992,8 +992,12 @@ nonisolated final class JournaledStep {
     /// `finishWaitSeconds` to finish live), so the window stays responsive
     /// for the whole of a live wait, and the caller's next effect comes after
     /// the step, as with `make()`. A thread, not a task: the waits never hold
-    /// a thread of the cooperative pool. No caller on the main actor uses
-    /// `make()` itself.
+    /// a thread of the cooperative pool. Since u7-11b-1 the assistant
+    /// runner's step makers all await this; the sheets' and buttons' makers
+    /// (u7-11b part 2), the steps writing the app's settings and the doors
+    /// taking the lock themselves still call `make()` on the main actor
+    /// (`windows-app/notes/899-u7-11-no-lock-wait.md` lists them). Once
+    /// u7-11b is in, no caller on the main actor uses `make()`.
     ///
     /// The step is handed over whole: the caller plans it, then touches it no
     /// more until this returns.

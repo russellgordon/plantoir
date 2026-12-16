@@ -118,7 +118,7 @@ final class ClassPlanningTests: XCTestCase {
     /// actually meets, and they step over the days a class already sits on —
     /// which is what makes a reshuffled course still get the right answer.
     @MainActor
-    func testPlaceholdersSkipTheDaysAnExistingClassSitsOn() throws {
+    func testPlaceholdersSkipTheDaysAnExistingClassSitsOn() async throws {
         let (root, _, course) = try makeWorkspace()
         defer { try? FileManager.default.removeItem(at: root) }
 
@@ -145,7 +145,7 @@ final class ClassPlanningTests: XCTestCase {
         // Planning alone writes nothing.
         XCTAssertFalse(FileManager.default.fileExists(atPath: plan.classes[0].fileURL.path))
 
-        let outcome: ClassChangeOutcome = try PlaceholderClassPlanner.apply(plan, in: course)
+        let outcome: ClassChangeOutcome = try await PlaceholderClassPlanner.apply(plan, in: course)
         XCTAssertTrue(outcome.message.contains("Created 3 class pages"))
 
         let created: String = try text(ofClass: "Unit 2, Day 1", in: course)
@@ -161,7 +161,7 @@ final class ClassPlanningTests: XCTestCase {
     /// open in the other window and a page can appear while the teacher is
     /// still deciding.
     @MainActor
-    func testAnExistingPageIsNeverWrittenOverEvenIfItAppearsAfterThePlan() throws {
+    func testAnExistingPageIsNeverWrittenOverEvenIfItAppearsAfterThePlan() async throws {
         let (root, _, course) = try makeWorkspace()
         defer { try? FileManager.default.removeItem(at: root) }
 
@@ -178,7 +178,7 @@ final class ClassPlanningTests: XCTestCase {
         // Second check: a page appears between the plan and the yes.
         try writeClass("Unit 2, Day 3", on: "2026-09-22", body: "started in Obsidian just now", in: course)
 
-        let outcome: ClassChangeOutcome = try PlaceholderClassPlanner.apply(plan, in: course)
+        let outcome: ClassChangeOutcome = try await PlaceholderClassPlanner.apply(plan, in: course)
         XCTAssertTrue(outcome.message.contains("appeared while you were deciding"))
 
         XCTAssertTrue(try text(ofClass: "Unit 2, Day 2", in: course).contains("a lesson written in July"),
@@ -225,7 +225,7 @@ final class ClassPlanningTests: XCTestCase {
     /// it is", which is false of a page just renamed and moved — and the
     /// trail counts it (#186's review, B3).
     @MainActor
-    func testMakingRoomNamesAPageWhoseNewDateCouldNotBeSet() throws {
+    func testMakingRoomNamesAPageWhoseNewDateCouldNotBeSet() async throws {
         let (root, _, course) = try makeWorkspace()
         defer { try? FileManager.default.removeItem(at: root) }
         let previousStore: ProblemReportStore = ActivityTrail.store
@@ -242,7 +242,7 @@ final class ClassPlanningTests: XCTestCase {
             .appendingPathComponent("Unit 1, Day 2.md")
         try "---\n  a: 1\n---\nday two\n".write(to: noRoom, atomically: true, encoding: .utf8)
 
-        let outcome: ClassChangeOutcome = try ClassInsertionPlanner.apply(plan, in: course)
+        let outcome: ClassChangeOutcome = try await ClassInsertionPlanner.apply(plan, in: course)
         let said: String = AssistPublishPlan.sayingPagesWhoseNewDateCouldNotBeSet(named: ["Unit 1, Day 3"])
         XCTAssertTrue(outcome.message.hasSuffix(said), outcome.message)
         XCTAssertFalse(outcome.message.contains("exactly as"), "The page WAS renamed: \(outcome.message)")
@@ -261,7 +261,7 @@ final class ClassPlanningTests: XCTestCase {
     /// silence, the reply said only "Made room for 0 classes", and the
     /// teacher's page under the new name was re-dated as if it had moved.
     @MainActor
-    func testMakingRoomNamesThePagesItCouldNotFinish() throws {
+    func testMakingRoomNamesThePagesItCouldNotFinish() async throws {
         let (root, _, course) = try makeWorkspace()
         defer { try? FileManager.default.removeItem(at: root) }
         let previousStore: ProblemReportStore = ActivityTrail.store
@@ -277,7 +277,7 @@ final class ClassPlanningTests: XCTestCase {
         try writeClass("Unit 1, Day 3", on: "2026-09-30", body: "a page of the teacher's", in: course)
         let squatterBefore: String = try text(ofClass: "Unit 1, Day 3", in: course)
 
-        let outcome: ClassChangeOutcome = try ClassInsertionPlanner.apply(plan, in: course)
+        let outcome: ClassChangeOutcome = try await ClassInsertionPlanner.apply(plan, in: course)
         let said: String = AssistWording.pagesAChangeCouldNotFinish(
             AssistPublishPlan.listingAFew(["Unit 1, Day 2"]), count: 1
         )
@@ -295,7 +295,7 @@ final class ClassPlanningTests: XCTestCase {
     }
 
     @MainActor
-    func testRenamesRunHighestDayFirst() throws {
+    func testRenamesRunHighestDayFirst() async throws {
         let (root, _, course) = try makeWorkspace()
         defer { try? FileManager.default.removeItem(at: root) }
 
@@ -344,7 +344,7 @@ final class ClassPlanningTests: XCTestCase {
         XCTAssertEqual(plan.added[0].title, "Unit 1, Day 2")
 
         // Now the real thing, in the plan's order.
-        try ClassInsertionPlanner.apply(plan, in: course)
+        try await ClassInsertionPlanner.apply(plan, in: course)
 
         XCTAssertTrue(try text(ofClass: "Unit 1, Day 4", in: course).contains("day three"),
                       "Day 3's lesson is now Day 4")
@@ -366,7 +366,7 @@ final class ClassPlanningTests: XCTestCase {
     /// Later units move to later meeting days and KEEP their names — a later
     /// unit's Day 1 is still its Day 1; it simply happens later in the year.
     @MainActor
-    func testLaterUnitsMoveButAreNotRenumbered() throws {
+    func testLaterUnitsMoveButAreNotRenumbered() async throws {
         let (root, _, course) = try makeWorkspace()
         defer { try? FileManager.default.removeItem(at: root) }
 
@@ -383,7 +383,7 @@ final class ClassPlanningTests: XCTestCase {
         XCTAssertEqual(plan.moves.count, 3, "Day 2 of Unit 1 and both days of Unit 2 all slide along")
         XCTAssertTrue(plan.description.contains("Moved to later class days — 3:"))
 
-        try ClassInsertionPlanner.apply(plan, in: course)
+        try await ClassInsertionPlanner.apply(plan, in: course)
 
         XCTAssertTrue(try text(ofClass: "Unit 2, Day 1", in: course).contains("two one"),
                       "A later unit keeps its own numbering")
@@ -436,7 +436,7 @@ final class ClassPlanningTests: XCTestCase {
     /// rename on disk from another process reads to it as a delete plus a
     /// create, so the links are ours to follow.
     @MainActor
-    func testEveryWikilinkFormFollowsTheRename() throws {
+    func testEveryWikilinkFormFollowsTheRename() async throws {
         let (root, _, course) = try makeWorkspace()
         defer { try? FileManager.default.removeItem(at: root) }
 
@@ -468,7 +468,7 @@ final class ClassPlanningTests: XCTestCase {
         XCTAssertEqual(plan.linksToRewrite, 6, "Six wikilinks point at the page being renamed")
         XCTAssertTrue(plan.description.contains("6 links point at those names"))
 
-        try ClassInsertionPlanner.apply(plan, in: course)
+        try await ClassInsertionPlanner.apply(plan, in: course)
 
         let updated: String = try String(contentsOf: keyLinksURL, encoding: .utf8)
         XCTAssertTrue(updated.contains("- Plain: [[Unit 1, Day 3]]"))
@@ -529,7 +529,7 @@ final class ClassPlanningTests: XCTestCase {
     /// table has to move with it. Left on the old number, it would point at
     /// the class just INSERTED — a different lesson, not a dead link.
     @MainActor
-    func testInsertingAClassMovesALinkWrittenInATable() throws {
+    func testInsertingAClassMovesALinkWrittenInATable() async throws {
         let (root, _, course) = try makeWorkspace()
         defer { try? FileManager.default.removeItem(at: root) }
 
@@ -553,7 +553,7 @@ final class ClassPlanningTests: XCTestCase {
         )
         XCTAssertEqual(plan.linksToRewrite, 1, "The table link points at the page being renamed")
 
-        try ClassInsertionPlanner.apply(plan, in: course)
+        try await ClassInsertionPlanner.apply(plan, in: course)
 
         let updated: String = try String(contentsOf: conceptURL, encoding: .utf8)
         XCTAssertTrue(
@@ -563,7 +563,7 @@ final class ClassPlanningTests: XCTestCase {
     }
 
     @MainActor
-    func testInsertionIsRefusedWhenTheTimetableRunsOut() throws {
+    func testInsertionIsRefusedWhenTheTimetableRunsOut() async throws {
         let (root, _, course) = try makeWorkspace(meetingDates: ["2026-09-08", "2026-09-10"])
         defer { try? FileManager.default.removeItem(at: root) }
 
@@ -578,7 +578,7 @@ final class ClassPlanningTests: XCTestCase {
         XCTAssertTrue(plan.description.contains("Nothing would change"))
 
         // And nothing on disk moved.
-        try ClassInsertionPlanner.apply(plan, in: course)
+        try await ClassInsertionPlanner.apply(plan, in: course)
         XCTAssertTrue(try text(ofClass: "Unit 1, Day 2", in: course).contains("two"))
         XCTAssertFalse(
             FileManager.default.fileExists(
@@ -592,7 +592,7 @@ final class ClassPlanningTests: XCTestCase {
     /// mean inventing one, so it is left exactly where it is — and the plan
     /// says so, rather than letting the teacher discover it.
     @MainActor
-    func testPagesNotNamedUnitAndDayAreLeftWhereTheyAre() throws {
+    func testPagesNotNamedUnitAndDayAreLeftWhereTheyAre() async throws {
         let (root, _, course) = try makeWorkspace()
         defer { try? FileManager.default.removeItem(at: root) }
 
@@ -605,13 +605,13 @@ final class ClassPlanningTests: XCTestCase {
         )
         XCTAssertTrue(plan.problems[0].contains("1 class page is not named"))
 
-        try ClassInsertionPlanner.apply(plan, in: course)
+        try await ClassInsertionPlanner.apply(plan, in: course)
         XCTAssertTrue(try text(ofClass: "Field Trip", in: course).contains("created: 2026-09-14"),
                       "Its date is left alone along with its name")
     }
 
     @MainActor
-    func testAPlanFromAnotherCourseIsRefused() throws {
+    func testAPlanFromAnotherCourseIsRefused() async throws {
         let (root, _, course) = try makeWorkspace()
         defer { try? FileManager.default.removeItem(at: root) }
 
@@ -622,7 +622,10 @@ final class ClassPlanningTests: XCTestCase {
 
         let otherURL: URL = course.directoryURL.deletingLastPathComponent().appendingPathComponent("SNC1W")
         let other: Course = Course(code: "SNC1W", directoryURL: otherURL, configuration: course.configuration)
-        XCTAssertThrowsError(try PlaceholderClassPlanner.apply(plan, in: other)) { error in
+        do {
+            _ = try await PlaceholderClassPlanner.apply(plan, in: other)
+            XCTFail("a plan for ICS3U was applied to SNC1W")
+        } catch {
             XCTAssertTrue(error.localizedDescription.contains("That plan is for ICS3U"))
         }
     }

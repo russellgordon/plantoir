@@ -1,0 +1,60 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/ClassInsertionPlanner.swift",
+  "find": "            try await step.makeOffTheMainActor()\n",
+  "replace": "            try step.make()\n",
+  "classes": [
+   "ClassPlanningTests",
+   "UndoMainActorNeverWaitsTests"
+  ],
+  "mustFail": "testAddingAndMakingRoomAnswerTheWindowWhileTheListIsBusy",
+  "breaks": "Make Room waits for the list's lock on the main actor"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/PlaceholderClassPlanner.swift",
+  "find": "        try await step.makeOffTheMainActor()\n",
+  "replace": "        try step.make()\n",
+  "classes": [
+   "ClassPlanningTests",
+   "UndoMainActorNeverWaitsTests"
+  ],
+  "mustFail": "testAddingAndMakingRoomAnswerTheWindowWhileTheListIsBusy",
+  "breaks": "Add Classes waits for the list's lock on the main actor"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/StartOfYear/StartOfYearPlanner.swift",
+  "find": "        try await step.makeOffTheMainActor()\n",
+  "replace": "        try step.make()\n",
+  "classes": [
+   "StartOfYearTests",
+   "UndoMainActorNeverWaitsTests"
+  ],
+  "mustFail": "testGettingReadyAnswersTheWindowWhileTheListIsBusy",
+  "breaks": "Get Ready waits for the list's lock on the main actor"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistPublishPlan.swift",
+  "find": "        try await step.makeOffTheMainActor()\n",
+  "replace": "        try step.make()\n",
+  "classes": [
+   "UndoMainActorNeverWaitsTests"
+  ],
+  "mustFail": "testTheRunnersSevenStepMakersAwaitTheList",
+  "breaks": "publishing or hiding pages waits for the list's lock on the main actor"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+  "find": "                try await step.makeOffTheMainActor()\n                return outcome\n",
+  "replace": "                try step.make()\n                return outcome\n",
+  "classes": [
+   "UndoMainActorNeverWaitsTests"
+  ],
+  "mustFail": "testTheRunnersSevenStepMakersAwaitTheList",
+  "breaks": "the rollover's step waits for the list's lock on the main actor"
+ }
+]

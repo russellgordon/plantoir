@@ -891,7 +891,7 @@ enum StartOfYearPlanner {
         _ plan: StartOfYearPlan,
         in course: Course,
         by maker: UndoStepMaker = UndoStepMaker.sheet("getReadyForTheStartOfTheYear")
-    ) throws -> (change: AssistChange, leftAlone: [String]) {
+    ) async throws -> (change: AssistChange, leftAlone: [String]) {
         // ONE step through the door (#899, U3): the pages hidden, the stray
         // keys set, all or none; the front page is the rule's (`recompute`),
         // repointed once after the step, which is where the two repoints of
@@ -921,7 +921,7 @@ enum StartOfYearPlanner {
         step.keepsTheFrontPageTrue(
             of: plan.sectionNumber, at: SectionIndexPointer.indexURL(forSection: plan.sectionNumber, in: course)
         )
-        try step.make()
+        try await step.makeOffTheMainActor()
         // Repointed once every page is written, so a class that carried the
         // stray key is not still embedded (the review's H2, measured: the
         // first repoint ran before that pass).

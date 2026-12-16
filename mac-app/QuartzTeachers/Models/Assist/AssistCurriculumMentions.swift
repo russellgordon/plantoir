@@ -378,7 +378,7 @@ enum AssistCurriculumMentions {
     static func apply(
         _ plan: AssistCurriculumMentionsPlan,
         by maker: UndoStepMaker = UndoStepMaker.sheet("addCurriculumMentions")
-    ) throws -> AssistChange {
+    ) async throws -> AssistChange {
         let before: String = try String(contentsOf: plan.fileURL, encoding: .utf8)
         let lineEnd: String = before.contains("\r\n") ? "\r\n" : "\n"
 
@@ -412,7 +412,7 @@ enum AssistCurriculumMentions {
             courseCode: plan.courseCode, fileInside: plan.fileURL, section: plan.sectionNumber, maker: maker
         )
         step.write(after, to: plan.fileURL)
-        try step.make()
+        try await step.makeOffTheMainActor()
 
         let word: String = plan.adding.count == 1 ? "expectation" : "expectations"
         return AssistChange(
