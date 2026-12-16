@@ -10,7 +10,7 @@ import Observation
 /// and Redo: `UndoMenuReading.listChanged`, posted when the list's lock is
 /// given back after a line was written), when Plantoir becomes the active
 /// app (a page edited in Obsidian or the Finder since), and when another
-/// window comes to the front. Which course the front window shows is read
+/// window comes to the front, and when a window closes. Which course the front window shows is read
 /// when the menu reads `answers`, never at a refresh. The menu itself is
 /// wired by u7-14.
 @MainActor
@@ -23,6 +23,14 @@ final class UndoMenuState {
     /// brackets.
     private(set) var judged: UndoMenuJudgedAnswers = UndoMenuJudgedAnswers.nothingYet
 
+    /// How many answers have been shown, observed and read by `answers`: a
+    /// menu that reads `answers` is drawn again after every refresh point,
+    /// a window closing among them, even when the judged value is the same
+    /// and only the front window changed (the review of u7-10c, LOW 4: the
+    /// front window is read from `isMainWindow` and `windowModels`, which
+    /// nothing observes).
+    private(set) var answersShown: Int = 0
+
     /// The newest refresh asked for: an older answer that finishes later is
     /// never shown over a newer one.
     @ObservationIgnored private var newestAsked: Int = 0
@@ -31,7 +39,7 @@ final class UndoMenuState {
 
     /// The front window's working folder and selected course, read on the
     /// main actor.
-    @ObservationIgnored let frontWindow: @MainActor () -> (folder: URL?, course: String?)
+    @ObservationIgnored let frontWindow: @MainActor () -> UndoMenuFront
 
     /// What this copy is doing to courses now, read on the main actor.
     @ObservationIgnored let holdsInThisCopy: @MainActor () -> UndoHoldsInThisCopy
@@ -52,8 +60,9 @@ final class UndoMenuState {
     /// in the window or closing the last window needs no refresh point. It
     /// reads no files.
     var answers: UndoMenuAnswers {
-        let front: (folder: URL?, course: String?) = frontWindow()
-        return judged.shown(frontFolder: front.folder, frontCourse: front.course)
+        _ = answersShown
+        let front: UndoMenuFront = frontWindow()
+        return judged.shown(front: front)
     }
 
     /// Every refresh point that arrives as a notification.
@@ -61,7 +70,8 @@ final class UndoMenuState {
         return [
             UndoMenuReading.listChanged,
             NSApplication.didBecomeActiveNotification,
-            NSWindow.didBecomeMainNotification
+            NSWindow.didBecomeMainNotification,
+            NSWindow.willCloseNotification
         ]
     }
 
@@ -69,7 +79,7 @@ final class UndoMenuState {
 
     init(
         journal: UndoJournal,
-        frontWindow: @escaping @MainActor () -> (folder: URL?, course: String?) = UndoMenuState.mainWindowsFolderAndCourse,
+        frontWindow: @escaping @MainActor () -> UndoMenuFront = UndoMenuState.mainWindowsFolderAndCourse,
         holdsInThisCopy: @escaping @MainActor () -> UndoHoldsInThisCopy = { UndoHoldsInThisCopy.now() },
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root
     ) {
@@ -92,6 +102,7 @@ final class UndoMenuState {
         )
         if asked == newestAsked {
             judged = fresh
+            answersShown += 1
             answered?()
         }
     }
@@ -142,10 +153,10 @@ final class UndoMenuState {
     }
 
     /// The main window's working folder and the course selected in it.
-    static func mainWindowsFolderAndCourse() -> (folder: URL?, course: String?) {
+    static func mainWindowsFolderAndCourse() -> UndoMenuFront {
         for model in WorkspaceModel.windowModels where model.window?.isMainWindow == true {
-            return (model.workspaceURL, model.selectedCourse?.code)
+            return UndoMenuFront(workingFolderPath: model.undoMenuFolderPath, courseCode: model.selectedCourse?.code)
         }
-        return (nil, nil)
+        return UndoMenuFront.noWindow
     }
 }

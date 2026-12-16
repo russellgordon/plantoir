@@ -55,7 +55,7 @@ nonisolated struct UndoMenuAnswers: Equatable, Sendable {
 /// is put in brackets (the review of u7-13, MEDIUM 1): the step's course and
 /// working folder are kept, and whether to name the course is decided on the
 /// main actor when the menu reads it, from the front window as it is then
-/// (`shown(frontFolder:frontCourse:)`), so choosing another course, opening
+/// (`shown(front:)`), so choosing another course, opening
 /// another working folder or closing the last window is right at once. That
 /// reads no files.
 nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
@@ -106,7 +106,7 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
         }
         var path: String? = nil
         if let folder = step.workingFolder, let root = resolveRoot(folder) {
-            path = root.standardizedFileURL.path
+            path = FolderIdentity.canonicalPath(root.standardizedFileURL.path)
         }
         return UndoMenuJudgedAnswer(
             isEnabled: isEnabled,
@@ -118,27 +118,16 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
         )
     }
 
-    /// As the menu shows it with `front` in front, its folder known by id.
+    /// As the menu shows it with `front` in front, the one rule the app and
+    /// the contract cases both run (the review of u7-10c, LOW 3): the front
+    /// window's folder is the step's when the two paths are the same after
+    /// `FolderIdentity.canonicalPath` (the step's when it was judged, off the
+    /// main actor; the front's once per working folder, `UndoMenuFront.of`).
     func shown(front: UndoMenuFront) -> UndoMenuAnswer {
         var inFront: Bool = isTheCourse(front.courseCode)
         if inFront && hasWorkingFolder {
-            if let frontID = front.workingFolderID, let workingFolderID {
-                inFront = frontID.lowercased() == workingFolderID.lowercased()
-            } else {
-                inFront = false
-            }
-        }
-        return withTheCourse(namedWhen: !inFront)
-    }
-
-    /// As the menu shows it, on the main actor, with the front window's
-    /// folder and selected course as they are now: the folder is the step's
-    /// when it is where the step's folder was found.
-    func shown(frontFolder: URL?, frontCourse: String?) -> UndoMenuAnswer {
-        var inFront: Bool = isTheCourse(frontCourse)
-        if inFront && hasWorkingFolder {
-            if let frontFolder, let workingFolderPath {
-                inFront = frontFolder.standardizedFileURL.path == workingFolderPath
+            if let frontPath = front.workingFolderPath, let workingFolderPath {
+                inFront = frontPath == workingFolderPath
             } else {
                 inFront = false
             }
@@ -182,13 +171,6 @@ nonisolated struct UndoMenuJudgedAnswers: Equatable, Sendable {
     func shown(front: UndoMenuFront) -> UndoMenuAnswers {
         return UndoMenuAnswers(undo: undo.shown(front: front), redo: redo.shown(front: front))
     }
-
-    func shown(frontFolder: URL?, frontCourse: String?) -> UndoMenuAnswers {
-        return UndoMenuAnswers(
-            undo: undo.shown(frontFolder: frontFolder, frontCourse: frontCourse),
-            redo: redo.shown(frontFolder: frontFolder, frontCourse: frontCourse)
-        )
-    }
 }
 
 /// What the front window shows, read on the main actor: its working folder's
@@ -198,14 +180,29 @@ nonisolated struct UndoMenuFront: Equatable, Sendable {
 
     // MARK: - Stored properties
 
-    let workingFolderID: String?
+    /// The front window's working folder, as `FolderIdentity.canonicalPath`
+    /// spells it.
+    let workingFolderPath: String?
 
     let courseCode: String?
 
     // MARK: - Computed properties
 
     static var noWindow: UndoMenuFront {
-        return UndoMenuFront(workingFolderID: nil, courseCode: nil)
+        return UndoMenuFront(workingFolderPath: nil, courseCode: nil)
+    }
+
+    // MARK: - Functions
+
+    /// The one way a front window's folder is spelled for the comparison:
+    /// `WorkspaceModel` calls it once each time its working folder is set,
+    /// so the menu reads no files when it opens, and the contract cases call
+    /// it too.
+    static func canonicalFolderPath(of folder: URL?) -> String? {
+        guard let folder else {
+            return nil
+        }
+        return FolderIdentity.canonicalPath(folder.standardizedFileURL.path)
     }
 }
 
@@ -380,25 +377,6 @@ nonisolated enum UndoMenuReading {
         places: UndoExternalPlaces = UndoAppPreferences()
     ) async -> UndoMenuJudgedAnswers {
         return judgeBoth(journal: journal, inThisCopy: inThisCopy, resolveRoot: resolveRoot, places: places)
-    }
-
-    /// Both answers for the front window as the main actor saw it: its
-    /// working folder's id is read here, off the main actor.
-    @concurrent
-    static func answers(
-        journal: UndoJournal,
-        inThisCopy: UndoHoldsInThisCopy,
-        frontFolder: URL?,
-        frontCourse: String?,
-        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
-        places: UndoExternalPlaces = UndoAppPreferences()
-    ) async -> UndoMenuAnswers {
-        var frontFolderID: String? = nil
-        if let frontFolder {
-            frontFolderID = FolderIdentityFile.existingIdentifier(forWorkingFolder: frontFolder)
-        }
-        let front: UndoMenuFront = UndoMenuFront(workingFolderID: frontFolderID, courseCode: frontCourse)
-        return judgeBoth(journal: journal, inThisCopy: inThisCopy, resolveRoot: resolveRoot, places: places).shown(front: front)
     }
 
     private static func judgeBoth(

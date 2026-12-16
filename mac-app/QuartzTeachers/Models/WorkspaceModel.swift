@@ -350,7 +350,16 @@ class WorkspaceModel {
     }
 
     /// The active working folder, or nil before one has been chosen.
-    var workspaceURL: URL?
+    var workspaceURL: URL? {
+        didSet {
+            undoMenuFolderPath = UndoMenuFront.canonicalFolderPath(of: workspaceURL)
+        }
+    }
+
+    /// `workspaceURL` as the Edit menu's Undo and Redo compare it with a
+    /// step's folder, spelled once each time the folder is set (the review
+    /// of u7-10c, LOW 3), so the menu reads no files when it opens.
+    @ObservationIgnored private(set) var undoMenuFolderPath: String?
 
     /// True while this window is still waiting to learn which restored
     /// folder is its own — the brief moment between launch and the claim

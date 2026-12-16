@@ -1,5 +1,6 @@
 import AppKit
 import Synchronization
+import Observation
 import XCTest
 @testable import QuartzTeachers
 
@@ -176,14 +177,21 @@ final class UndoMenuAnswerTests: XCTestCase {
 
             var front: UndoMenuFront = UndoMenuFront.noWindow
             if course != nil && frontKind != "noWindow" {
-                let id: String = try XCTUnwrap(FolderIdentityFile.existingIdentifier(forWorkingFolder: root), name)
+                // The rule the app runs (the review of u7-10c, LOW 3): the
+                // front window's folder spelled by `canonicalFolderPath`, as
+                // `WorkspaceModel` spells it, here from a spelling of the
+                // folder that is not the disk's own.
+                let spelledOtherwise: URL = root.appendingPathComponent("courses", isDirectory: true).appendingPathComponent("..", isDirectory: true)
+                let frontPath: String? = UndoMenuFront.canonicalFolderPath(of: spelledOtherwise)
+                let otherFolder: URL = scratch.appendingPathComponent("another-working-folder-\(index)", isDirectory: true)
+                try FileManager.default.createDirectory(at: otherFolder, withIntermediateDirectories: true)
                 switch frontKind {
                 case "otherCourse":
-                    front = UndoMenuFront(workingFolderID: id, courseCode: "ICS3U")
+                    front = UndoMenuFront(workingFolderPath: frontPath, courseCode: "ICS3U")
                 case "otherWindow":
-                    front = UndoMenuFront(workingFolderID: "another-folder", courseCode: "TST1O")
+                    front = UndoMenuFront(workingFolderPath: UndoMenuFront.canonicalFolderPath(of: otherFolder), courseCode: "TST1O")
                 default:
-                    front = UndoMenuFront(workingFolderID: id, courseCode: "tst1o")
+                    front = UndoMenuFront(workingFolderPath: frontPath, courseCode: "tst1o")
                 }
             }
             let answers: UndoMenuAnswers = await UndoMenuReading.answers(
@@ -291,7 +299,7 @@ final class UndoMenuAnswerTests: XCTestCase {
         let made = try UndoContractReplay.scratch(under: scratch, named: "threads")
         let journal: UndoJournal = UndoJournal(folderURL: made.journalFolder)
         _ = await UndoMenuReading.answers(journal: journal, inThisCopy: UndoHoldsInThisCopy.nothing, front: UndoMenuFront.noWindow)
-        _ = await UndoMenuReading.answers(journal: journal, inThisCopy: UndoHoldsInThisCopy.nothing, frontFolder: nil, frontCourse: nil)
+        _ = await UndoMenuReading.judgedAnswers(journal: journal, inThisCopy: UndoHoldsInThisCopy.nothing)
         XCTAssertEqual(seen.all, [false, false])
     }
 
@@ -303,7 +311,7 @@ final class UndoMenuAnswerTests: XCTestCase {
         let root: URL = made.root
         let state: UndoMenuState = UndoMenuState(
             journal: made.journal,
-            frontWindow: { (root, "TST1O") },
+            frontWindow: { UndoMenuFront(workingFolderPath: UndoMenuFront.canonicalFolderPath(of: root), courseCode: "TST1O") },
             holdsInThisCopy: { UndoHoldsInThisCopy.nothing },
             resolveRoot: { _ in root }
         )
@@ -331,7 +339,7 @@ final class UndoMenuAnswerTests: XCTestCase {
         let root: URL = made.root
         let state: UndoMenuState = UndoMenuState(
             journal: made.journal,
-            frontWindow: { (root, "TST1O") },
+            frontWindow: { UndoMenuFront(workingFolderPath: UndoMenuFront.canonicalFolderPath(of: root), courseCode: "TST1O") },
             holdsInThisCopy: { UndoHoldsInThisCopy.nothing },
             resolveRoot: { _ in root }
         )
@@ -389,7 +397,7 @@ extension UndoMenuAnswerTests {
         let front: UndoMenuFrontSeen = UndoMenuFrontSeen(folder: root, course: "TST1O")
         let state: UndoMenuState = UndoMenuState(
             journal: made.journal,
-            frontWindow: { (front.folder, front.course) },
+            frontWindow: { UndoMenuFront(workingFolderPath: UndoMenuFront.canonicalFolderPath(of: front.folder), courseCode: front.course) },
             holdsInThisCopy: { UndoHoldsInThisCopy.nothing },
             resolveRoot: { _ in root }
         )
@@ -454,5 +462,27 @@ extension UndoMenuAnswerTests {
         NotificationCenter.default.post(name: NSWindow.didBecomeMainNotification, object: nil)
         await fulfillment(of: [answered], timeout: 30)
         XCTAssertEqual(made.state.answers.undo, UndoMenuAnswer(isEnabled: false, title: "Undo Add Section"))
+    }
+    /// The last window closing is a refresh point, and a menu that reads
+    /// `answers` is told to draw again even though the judged answer is the
+    /// same (the review of u7-10c, LOW 4): the redraw, not only the value.
+    /// MUST FAIL with the window-closing refresh point taken out.
+    func testClosingAWindowRedrawsTheMenu() async throws {
+        let made = try await aStateAnsweredWithTheStepsCourseInFront(named: "window-close")
+        let redrawn: XCTestExpectation = expectation(description: "the menu is told to draw again")
+        withObservationTracking {
+            _ = made.state.answers
+        } onChange: {
+            redrawn.fulfill()
+        }
+        made.state.startListening()
+        defer {
+            made.state.stopListening()
+        }
+        made.front.folder = nil
+        made.front.course = nil
+        NotificationCenter.default.post(name: NSWindow.willCloseNotification, object: nil)
+        await fulfillment(of: [redrawn], timeout: 30)
+        XCTAssertEqual(made.state.answers.undo, UndoMenuAnswer(isEnabled: true, title: "Undo Add Section (TST1O)"))
     }
 }
