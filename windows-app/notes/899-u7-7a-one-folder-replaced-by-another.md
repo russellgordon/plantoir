@@ -36,6 +36,13 @@ u7-7a: a replacement pair (removeTree then createTree at one path) is read, judg
 
 `windows-app/notes/899-u7-7a-mustfail.json`, 5 rows, every `find` once at the head (checked by script), ASCII. Not run by the writer.
 
+## The review's three LOWs (2026-12-16)
+
+- L1: recovery's finish of a pair now judges both the place and the folder set aside with the list, as the swap does (`writer.journal` passed in; the aside by `UndoCheck.isStillToTakeOut` with `madeTree(outgoingSha)`). Test first, 6dcc87376: the afterTheLastSwap row of `testAStopAtEachPointThenRecoveryLeavesOneWholeFolder` for an Undo of a new course whose `.obsidian/workspace.json` Obsidian rewrote; red in a real build, 00:27 ("[\"TST1O\", \"TST1O (kept by Undo)\"]" is not equal to "[\"TST1O\"]"), green after the fix.
+- L2: must-fail row 1 loosens both clauses of the pair skip (any order, any distance); "made, then taken out" and "a pair not adjacent" then read. Row 4's find follows the new call. Row 6 added for L1 (the aside judged by its listing alone).
+- L3: `file-formats.json` wholeOps says "by its listing, or as made" for both sides, for the take-out checked aside, and for recovery's aside test.
+- Runs: 14 of 14 classes (UndoReplacementPairTests, UndoHeldByZipTests, UndoMadeFolderCheckTests, UndoObsidianFirstOpenTests, JournaledStepTests, UndoRemoveCourseStepTests, UndoRestoreFromBackupStepTests, RestoreRecoveryTests, UndoJournalContractTests, UndoFilesContractTests, FileFormatsContractTests, SharedRulesContractTests, ContractTextShapeTests, UndoWriterScanTests), 222 tests, 0 failures. `test_make_undo_traces.py` OK. Must-fail: 6 rows, each find once.
+
 ## Set aside
 
 - A pair whose two paths differ only in case or Unicode normalisation: read as unreadable (exact bytes). A teacher reaches it only if a door ever records the two sides differently spelled; the step would be greyed.

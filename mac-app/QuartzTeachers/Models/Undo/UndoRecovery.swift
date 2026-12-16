@@ -723,9 +723,14 @@ nonisolated enum UndoRecovery {
     /// swap had gone in: the folder aside is the one taken out, and it goes
     /// as a finished take-out's does (`removeAFolderTakenOut`, locked files
     /// included), never kept under a visible name beside a place that is
-    /// whole. Anything else is left to the tidying, which puts a folder
-    /// aside back into a free place.
-    static func finishTheTakeOutOfAReplacementPair(of step: UndoStep, label: String, phase: UndoPhase, root: URL) {
+    /// whole. Both are judged as the swap judges them, with the list: a
+    /// course's folder Obsidian opened after it was made still counts as
+    /// made (`isStillToTakeOut`, the review of u7-7a, LOW 1). Anything else
+    /// is left to the tidying, which puts a folder aside back into a free
+    /// place.
+    static func finishTheTakeOutOfAReplacementPair(
+        of step: UndoStep, label: String, phase: UndoPhase, root: URL, journal: UndoJournal
+    ) {
         let goingForward: Bool = phase == .begin || phase == .redoing
         for pair in UndoOp.replacementPairs(in: step.ops) {
             guard let path = pair.creation.path,
@@ -736,7 +741,7 @@ nonisolated enum UndoRecovery {
             let place: URL = UndoPlacePath.url(root: root, relative: path)
             let wanted: UndoOpState = goingForward ? .after : .before
             let now: UndoOpState = UndoCheck.replacementPairState(
-                removal: pair.removal, creation: pair.creation, root: root, places: UndoAppPreferences()
+                removal: pair.removal, creation: pair.creation, root: root, places: UndoAppPreferences(), journal: journal
             )
             if now != wanted {
                 continue
@@ -750,7 +755,8 @@ nonisolated enum UndoRecovery {
                 if UndoSwap.placeOfStagedName(name) != placeName || !UndoSwap.isAFolderSetAside(aside) {
                     continue
                 }
-                if UndoTreeReading.read(at: aside, rule: rule).listingSha == outgoingSha {
+                let made: UndoMadeTree? = UndoCheck.madeTree(listingSha: outgoingSha, journal: journal)
+                if UndoCheck.isStillToTakeOut(at: aside, listingSha: outgoingSha, rule: rule, made: made) {
                     _ = UndoSwap.removeAFolderTakenOut(aside)
                 }
             }
@@ -1048,7 +1054,9 @@ nonisolated enum UndoRecovery {
         }
         let urls: [URL] = UndoRecovery.placesStagedBeside(of: step, root: root)
         if mode == .live {
-            UndoRecovery.finishTheTakeOutOfAReplacementPair(of: step, label: label, phase: phase, root: root)
+            UndoRecovery.finishTheTakeOutOfAReplacementPair(
+                of: step, label: label, phase: phase, root: root, journal: writer.journal
+            )
             // Before the plan is known to settle, every kept original that
             // differs from its page stays, even one whose bytes the list
             // gives (the Windows recovery review's 15; the first review of

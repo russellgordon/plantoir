@@ -2,13 +2,13 @@
   {
     "row": 1,
     "file": "mac-app/QuartzTeachers/Models/Undo/UndoFormat.swift",
-    "find": "if (other == index + 1 && UndoOp.isReplacementPair(op, ops[other]))",
-    "replace": "if (other > index && UndoOp.isReplacementPair(op, ops[other]))",
+    "find": "if (other == index + 1 && UndoOp.isReplacementPair(op, ops[other]))\n                        || (index == other + 1 && UndoOp.isReplacementPair(ops[other], op)) {",
+    "replace": "if UndoOp.isReplacementPair(op, ops[other]) || UndoOp.isReplacementPair(ops[other], op) {",
     "classes": [
       "UndoReplacementPairTests"
     ],
     "mustFail": "testAPairReadsAndNoOtherTwoOpsAtOnePlaceDo",
-    "why": "a pair not adjacent read as one (brief row: non-adjacent pair read)"
+    "why": "both clauses loosened: a pair in either order and not adjacent read as one (brief row: non-adjacent pair read; the review of u7-7a, LOW 2)"
   },
   {
     "row": 2,
@@ -38,7 +38,7 @@
   {
     "row": 4,
     "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
-    "find": "            UndoRecovery.finishTheTakeOutOfAReplacementPair(of: step, label: label, phase: phase, root: root)\n",
+    "find": "            UndoRecovery.finishTheTakeOutOfAReplacementPair(\n                of: step, label: label, phase: phase, root: root, journal: writer.journal\n            )\n",
     "replace": "",
     "classes": [
       "UndoReplacementPairTests"
@@ -56,5 +56,16 @@
     ],
     "mustFail": "testALockedFolderIsTakenOutWholeOrLeftLockedAsItWas",
     "why": "the locked new folder's flags not lifted inside -gone: the pair's Undo leaves a folder of locked files behind (brief row: lock lost / not taken out whole)"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+    "find": "if UndoCheck.isStillToTakeOut(at: aside, listingSha: outgoingSha, rule: rule, made: made) {",
+    "replace": "if UndoTreeReading.read(at: aside, rule: rule).listingSha == outgoingSha {",
+    "classes": [
+      "UndoReplacementPairTests"
+    ],
+    "mustFail": "testAStopAtEachPointThenRecoveryLeavesOneWholeFolder",
+    "why": "recovery judges the folder set aside by its listing alone: a course Obsidian opened after it was made is kept beside the place under a visible name (the review of u7-7a, LOW 1)"
   }
 ]
