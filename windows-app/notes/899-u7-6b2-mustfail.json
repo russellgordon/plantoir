@@ -86,5 +86,16 @@
   ],
   "mustFail": "testUndoAndRedoAreByteForByte",
   "why": "what the safety archive leaves out inside the section is not held, so Undo cannot bring the left-out folder back"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRestoreSectionStep.swift",
+  "find": "                throw UndoRestoreSectionStep.refusal(for: error)\n",
+  "replace": "                throw error\n",
+  "classes": [
+   "UndoRestoreSectionStepTests"
+  ],
+  "mustFail": "testRestoreSectionWithTheListHeldSaysTheSentenceThatNamesNoCourse",
+  "why": "the step's begin rethrows the list's raw answer: with the list held the teacher reads a Cocoa 'error 0.' sentence, not the one that names no course"
  }
 ]
