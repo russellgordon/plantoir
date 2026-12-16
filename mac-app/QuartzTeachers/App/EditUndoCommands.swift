@@ -205,7 +205,69 @@ final class EditUndoCommandsModel {
     /// The app's model, live mode only: nil with the switch off, so the
     /// Edit menu is the system's own, exactly as before.
     static func forTheApp() -> EditUndoCommandsModel? {
-        return nil
+        if !EditUndoMode.isLive {
+            return nil
+        }
+        let journal: UndoJournal = UndoJournalLocation.standardJournal()
+        let state: UndoMenuState = UndoMenuState(journal: journal)
+        let model: EditUndoCommandsModel = EditUndoCommandsModel(
+            menuState: state,
+            focus: { EditUndoFocus.now() },
+            move: { (direction: UndoDirection) async -> UndoOutcome in
+                // Judged, leased and moved by the one path (u7-12, u7-10c):
+                // the list's `undoNewestAndRederive` or
+                // `redoNewestAndRederive`, off the main actor.
+                return await UndoLeaseTaking.move(direction, in: journal)
+            },
+            typing: { (direction: UndoDirection) in
+                EditUndoCommandsModel.sendToTheFocusedField(direction)
+            },
+            showCourse: { (course: String, folderPath: String?) in
+                EditUndoCommandsModel.showTheCourse(course, inFolderAt: folderPath)
+            },
+            say: { (sentence: String) in
+                EditUndoCommandsModel.sayOnce(sentence)
+            }
+        )
+        state.startListening()
+        model.startListening()
+        Task { @MainActor in
+            await state.refresh()
+        }
+        return model
+    }
+
+    /// Every moment the key window's focus may have changed: a text field
+    /// begins or ends editing or is typed in, a window becomes or stops being
+    /// key, a sheet begins or ends, or a menu begins tracking (the menu
+    /// opening, the review of u7-10c, LOW 4).
+    nonisolated static var focusPoints: [Notification.Name] {
+        return [
+            NSText.didBeginEditingNotification,
+            NSText.didEndEditingNotification,
+            NSText.didChangeNotification,
+            NSWindow.didBecomeKeyNotification,
+            NSWindow.didResignKeyNotification,
+            NSWindow.willBeginSheetNotification,
+            NSWindow.didEndSheetNotification,
+            NSMenu.didBeginTrackingNotification
+        ]
+    }
+
+    /// Draws the items again at every focus point until the app ends.
+    func startListening() {
+        if listening != nil {
+            return
+        }
+        let points: AsyncStream<Void> = UndoMenuState.arrivals(of: EditUndoCommandsModel.focusPoints)
+        listening = Task { @MainActor [weak self] in
+            for await _ in points {
+                guard let self else {
+                    return
+                }
+                self.focusChanges += 1
+            }
+        }
     }
 
     /// ⌘Z for Undo, ⇧⌘Z for Redo.
@@ -218,10 +280,129 @@ final class EditUndoCommandsModel {
 
     /// The item as the menu shows it now.
     func item(_ direction: UndoDirection) -> EditUndoItem {
-        return EditUndoItem(title: UndoMenuTitles.word(direction), isEnabled: false, route: .greyed)
+        _ = focusChanges
+        let plain: String = UndoMenuTitles.word(direction)
+        let now: EditUndoFocus = focus()
+        if now.textFieldHasFocus {
+            // The field's own undo (#989): never the list's step.
+            var typingTitle: String? = now.typingRedoTitle
+            if direction == .backward {
+                typingTitle = now.typingUndoTitle
+            }
+            if let typingTitle {
+                return EditUndoItem(title: typingTitle, isEnabled: true, route: .typing)
+            }
+            return EditUndoItem(title: plain, isEnabled: false, route: .greyed)
+        }
+        if now.sheetOrAlertIsOpen {
+            // 2026-11-19 ruling 1: greyed until the sheet closes.
+            return EditUndoItem(title: plain, isEnabled: false, route: .greyed)
+        }
+        let answers: UndoMenuAnswers = menuState.answers
+        var answer: UndoMenuAnswer = answers.redo
+        if direction == .backward {
+            answer = answers.undo
+        }
+        if answer.isEnabled {
+            return EditUndoItem(title: answer.title, isEnabled: true, route: .theList)
+        }
+        return EditUndoItem(title: answer.title, isEnabled: false, route: .greyed)
     }
 
-    /// Runs the item chosen.
+    /// Runs the item chosen, judged again now: the field's own undo, or the
+    /// list's move off the main actor, then the step's course shown once and
+    /// anything the contract has words for said once.
     func choose(_ direction: UndoDirection) async {
+        let chosen: EditUndoItem = item(direction)
+        if chosen.route == .typing {
+            typing(direction)
+            return
+        }
+        if chosen.route != .theList {
+            return
+        }
+        var judged: UndoMenuJudgedAnswer = menuState.judged.redo
+        if direction == .backward {
+            judged = menuState.judged.undo
+        }
+        let outcome: UndoOutcome = await move(direction)
+        var startsAtTheNextLogin: [String] = []
+        var moved: Bool = false
+        switch outcome {
+        case .undone(_, _, let starts):
+            moved = true
+            startsAtTheNextLogin = starts
+        case .redone(_, _, let starts):
+            moved = true
+            startsAtTheNextLogin = starts
+        default:
+            // A refusal, another change under way, the list unavailable, a
+            // what is left apart: the contract has no words for Plantoir to
+            // say yet (parked in the notes); not available and nothing to
+            // undo say nothing (ruling 10).
+            moved = false
+        }
+        if moved, let course = judged.course {
+            // Ruling 11: "Plantoir shows that course afterwards."
+            showCourse(course, judged.workingFolderPath)
+        }
+        if !startsAtTheNextLogin.isEmpty {
+            say(AssistWording.undoScheduleStartsAtTheNextLogin)
+        }
+        // For u7-15: the offer to deploy after a move
+        // (`WorkspaceModel.afterUndoMove`) is called from here once M1 to M3
+        // land; nothing calls it yet.
+        await menuState.refresh()
+    }
+
+    /// The focused field's own `undo:` or `redo:`, down the responder chain
+    /// from the field that has focus.
+    static func sendToTheFocusedField(_ direction: UndoDirection) {
+        var action: Selector = Selector(("redo:"))
+        if direction == .backward {
+            action = Selector(("undo:"))
+        }
+        NSApp.sendAction(action, to: nil, from: nil)
+    }
+
+    /// The window on the step's working folder, brought to the front with
+    /// the step's course selected; the front window when none is.
+    static func showTheCourse(_ course: String, inFolderAt folderPath: String?) {
+        var chosen: WorkspaceModel? = nil
+        for model in WorkspaceModel.windowModels {
+            if folderPath != nil && model.undoMenuFolderPath == folderPath {
+                chosen = model
+                break
+            }
+        }
+        guard let chosen else {
+            return
+        }
+        var code: String = course
+        for candidate in chosen.courses where candidate.code.uppercased() == course.uppercased() {
+            code = candidate.code
+        }
+        chosen.selection = SidebarSelection.course(code)
+        chosen.window?.makeKeyAndOrderFront(nil)
+    }
+
+    /// One of the contract's sentences, said once in an alert: its first
+    /// sentence the title, the rest the message (Apple's "Alerts": "avoid
+    /// overly long titles that wrap to more than two lines").
+    static func sayOnce(_ sentence: String) {
+        let alert: NSAlert = NSAlert()
+        var title: String = sentence
+        var message: String = ""
+        if let end = sentence.range(of: ". ") {
+            title = String(sentence[sentence.startIndex..<end.upperBound]).trimmingCharacters(in: .whitespaces)
+            message = String(sentence[end.upperBound...])
+        }
+        alert.messageText = title
+        alert.informativeText = message
+        if let window = NSApp.mainWindow {
+            alert.beginSheetModal(for: window)
+        } else {
+            alert.runModal()
+        }
     }
 }

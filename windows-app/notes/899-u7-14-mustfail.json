@@ -1,0 +1,112 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "        if now.textFieldHasFocus {\n",
+  "replace": "        if false && now.textFieldHasFocus {\n",
+  "classes": [
+   "EditUndoCommandsTests"
+  ],
+  "mustFail": "testATextFieldKeepsItsOwnUndo",
+  "why": "command-Z in a text field undoes the step, not the typing"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "        if now.sheetOrAlertIsOpen {\n",
+  "replace": "        if false && now.sheetOrAlertIsOpen {\n",
+  "classes": [
+   "EditUndoCommandsTests"
+  ],
+  "mustFail": "testASheetOpenGreysTheListsItems",
+  "why": "the list's item enabled with a sheet open (2026-11-19 ruling 1)"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "        if moved, let course = judged.course {\n",
+  "replace": "        if false, let course = judged.course {\n",
+  "classes": [
+   "EditUndoCommandsTests"
+  ],
+  "mustFail": "testChoosingUndoMovesOnceAndShowsTheStepsCourse",
+  "why": "the step's course not shown after its Undo (ruling 11)"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "            say(AssistWording.undoScheduleStartsAtTheNextLogin)\n",
+  "replace": "            for _ in startsAtTheNextLogin {\n                say(AssistWording.undoScheduleStartsAtTheNextLogin)\n            }\n",
+  "classes": [
+   "EditUndoCommandsTests"
+  ],
+  "mustFail": "testStartsAtTheNextLoginIsSaidOnce",
+  "why": "the sentence said once for each deploy, twice here, not once"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "        default:\n            // A refusal, another change under way, the list unavailable, a\n",
+  "replace": "        case .refused:\n            moved = true\n        default:\n            // A refusal, another change under way, the list unavailable, a\n",
+  "classes": [
+   "EditUndoCommandsTests"
+  ],
+  "mustFail": "testOutcomesWithNoWordsYetSayNothingAndShowNoCourse",
+  "why": "a refused Undo treated as a move: the course shown though nothing moved"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "        return KeyboardShortcut(\"z\", modifiers: [.command, .shift])\n",
+  "replace": "        return KeyboardShortcut(\"y\", modifiers: [.command])\n",
+  "classes": [
+   "EditUndoCommandsTests"
+  ],
+  "mustFail": "testTheKeysAreTheStandardOnes",
+  "why": "Redo bound to command-Y"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "        if !EditUndoMode.isLive {\n            return nil\n        }\n",
+  "replace": "",
+  "classes": [
+   "EditUndoCommandsTests"
+  ],
+  "mustFail": "testWithTheSwitchOffTheEditMenuIsAsToday",
+  "why": "the items present in shadow, with the switch off"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+  "find": "            NSWindow.didBecomeMainNotification,\n            NSWindow.willCloseNotification\n",
+  "replace": "            NSWindow.didBecomeMainNotification\n",
+  "classes": [
+   "UndoMenuAnswerTests"
+  ],
+  "mustFail": "testClosingAWindowRedrawsTheMenu",
+  "why": "a window closing is no refresh point, so the menu keeps the closed window's suffix (u7-10c review LOW 4)"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+  "find": "            answersShown += 1\n",
+  "replace": "",
+  "classes": [
+   "UndoMenuAnswerTests"
+  ],
+  "mustFail": "testClosingAWindowRedrawsTheMenu",
+  "why": "an answer equal to the last tells no menu to draw again (u7-10c review LOW 4)"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+  "find": "            path = FolderIdentity.canonicalPath(root.standardizedFileURL.path)\n",
+  "replace": "            path = root.path\n",
+  "classes": [
+   "UndoMenuAnswerTests"
+  ],
+  "mustFail": "testEveryMenuAnswerCase",
+  "why": "the step's side not spelled by the one rule, so the front window's folder, spelled the disk's way, is taken for another (u7-10c review LOW 3)"
+ }
+]
