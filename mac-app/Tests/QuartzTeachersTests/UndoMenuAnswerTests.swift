@@ -224,20 +224,62 @@ final class UndoMenuAnswerTests: XCTestCase {
         }
         XCTAssertEqual(appKeys, contractKeys)
 
+        // Every key a step is recorded under in the contract, and every key
+        // the app's source makes a step under (the review of u7-13, LOW 2):
+        // never a list kept by hand, so a new key with no row fails here.
         let steps: [String: Any] = try UndoContractReplay.contract("undo-action-steps.json")
         let recorded: [[String: Any]] = try XCTUnwrap(steps["steps"] as? [[String: Any]])
-        var keysInUse: [String] = [
-            "deleteBackup", "deleteArchive", "changeSetting", "removeCourse", "removeSection",
-            "restoreFromArchive", "deploySection",
-            UndoRestoreBackupStep.actionKey, ReferenceReplacer.replaceAction, PreviewSettingsStep.actionKey
-        ]
+        var keysInUse: [String] = []
         for step in recorded {
             keysInUse.append(try XCTUnwrap(step["action"] as? String))
+        }
+        let keysInTheSource: [String] = try UndoMenuAnswerTests.actionKeysMadeInTheSource()
+        XCTAssertGreaterThan(keysInTheSource.count, 40, "the scan finds the keys the source makes steps under")
+        for key in keysInTheSource {
+            keysInUse.append(key)
         }
         for key in keysInUse {
             XCTAssertNotNil(UndoMenuTitles.entry(forActionKey: key), "no title for the action key \(key)")
             XCTAssertTrue(contractKeys.contains(key), "no menuTitleCases row for the action key \(key)")
         }
+    }
+
+    /// Every action key the app's source makes an Undo step under: the
+    /// literal passed to `UndoStepMaker.sheet`, `undoMaker`, `UndoAction(key:)`
+    /// or an entry's `actionKey:`, and each static `...Action` or
+    /// `...ActionKey` constant. The title table's own file is left out.
+    static func actionKeysMadeInTheSource() throws -> [String] {
+        let patterns: [String] = [
+            "UndoStepMaker\\.sheet\\(\"([A-Za-z]+)\"",
+            "undoMaker\\(\"([A-Za-z]+)\"",
+            "UndoAction\\(key: \"([A-Za-z]+)\"",
+            "actionKey: \"([A-Za-z]+)\"",
+            "[A-Za-z]*(?:Action|ActionKey|actionKey): String = \"([A-Za-z]+)\""
+        ]
+        var expressions: [NSRegularExpression] = []
+        for pattern in patterns {
+            expressions.append(try NSRegularExpression(pattern: pattern))
+        }
+        var keys: [String] = []
+        for file in ActivityTrailWiringTests.swiftFiles(under: ActivityTrailWiringTests.productSourceFolderURL()) {
+            if file.lastPathComponent == "UndoMenuAnswer.swift" {
+                continue
+            }
+            let text: String = try String(contentsOf: file, encoding: .utf8)
+            let whole: NSRange = NSRange(text.startIndex..<text.endIndex, in: text)
+            for expression in expressions {
+                for match in expression.matches(in: text, range: whole) {
+                    guard let range = Range(match.range(at: 1), in: text) else {
+                        continue
+                    }
+                    let key: String = String(text[range])
+                    if !keys.contains(key) {
+                        keys.append(key)
+                    }
+                }
+            }
+        }
+        return keys
     }
 
     /// The answer is computed on a thread of its own, never the main one.

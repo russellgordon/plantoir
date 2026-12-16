@@ -97,5 +97,16 @@
     ],
     "mustFail": "testAnotherWindowComingToTheFrontRefreshes",
     "why": "another window coming to the front is not a refresh point (u7-13 review, LOW 5)"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift",
+    "find": "maker: UndoStepMaker.sheet(\"addFolder\"), holds: \"course\"",
+    "replace": "maker: UndoStepMaker.sheet(\"aNewKeyWithNoTitle\"), holds: \"course\"",
+    "classes": [
+      "UndoMenuAnswerTests"
+    ],
+    "mustFail": "testEveryActionKeyHasATitle",
+    "why": "a new action key made in the source with no title row passes a guard that reads only the contract and a hand-kept list (u7-13 review, LOW 2)"
   }
 ]
