@@ -813,7 +813,7 @@ public sealed partial class SidebarPane : UserControl
             // question the row's Delete Backup asks (Win-10 review MEDIUM 1).
             if (outcome.AskAboutDeletingForGood is { } noRecycleBin)
             {
-                if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn)) return;
+                if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn)) return;   // All Backups, one chosen
                 outcome = await Task.Run(() => BackupDeleter.DeleteForGood(noRecycleBin, courses));
             }
             await FinishBackupDeletion(outcome, askedIn, chosen.Count);
