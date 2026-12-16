@@ -565,6 +565,32 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
         XCTAssertEqual(stagingFolders(), [])
     }
 
+    /// (15) An Undo list that cannot be written (not held: a full disk, a
+    /// list folder that cannot take a file): the whole course is left as it
+    /// was and the teacher reads what every other action says when the list
+    /// cannot take a step, never that another change was still being made;
+    /// the trail says nothing was changed. MUST FAIL with `make()`'s "could
+    /// not record" sent to the busy reason.
+    func testAnUnwritableListLeavesTheCourseAsItWasInTheListsOwnLine() async throws {
+        let item: ArchivedItem = try await archiveTheCourse()
+        let archiveName: String = item.fileURL.lastPathComponent
+        let previousHook: ((String, String, Int?, UndoUnrecordedChange, String) -> Void)? = UndoTrailHook.couldNotRecordLine
+        var changes: [UndoUnrecordedChange] = []
+        UndoTrailHook.couldNotRecordLine = { (_: String, _: String, _: Int?, change: UndoUnrecordedChange, _: String) in
+            changes.append(change)
+        }
+        defer { UndoTrailHook.couldNotRecordLine = previousHook }
+        try? FileManager.default.removeItem(at: listFolder)
+        try Data("not a folder".utf8).write(to: listFolder)
+        XCTAssertThrowsError(try restore(item)) { error in
+            XCTAssertFalse(error.localizedDescription.contains(RestoreSwap.listBusyReason), error.localizedDescription)
+            XCTAssertEqual(error.localizedDescription, JournaledStepError.couldNotRecordTheStep.localizedDescription)
+        }
+        try FileManager.default.removeItem(at: listFolder)
+        try assertLeftAsItWas(archiveName)
+        XCTAssertEqual(changes, [.nothingWasChanged], "the trail says nothing was changed")
+    }
+
     /// Every staging folder a restore has in `courses/.internal/restoring`.
     func restoringFolders() -> [String] {
         let restoring: URL = RestoreSwap.restoringFolder(coursesURL)
