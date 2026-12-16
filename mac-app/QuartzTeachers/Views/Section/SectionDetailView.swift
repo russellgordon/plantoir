@@ -528,7 +528,9 @@ struct SectionDetailView: View {
     /// The rule of `greyedReason`, as a test can run it. The rename's line
     /// is the one the menus say (`SidebarView.renameMenuReason`, #899 pm-5),
     /// so every greyed place says the same words (Russell, 2026-12-12).
-    static func greyedReason(folderReadinessReason: String?, renamingAFolder: Bool, renamingTheCourse: Bool = false) -> String? {
+    static func greyedReason(
+        folderReadinessReason: String?, renamingAFolder: Bool, renamingTheCourse: Bool = false, restoring: Bool = false
+    ) -> String? {
         if let folderReadinessReason {
             return folderReadinessReason
         }

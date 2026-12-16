@@ -204,6 +204,14 @@ enum AssistSectionRestore {
         )
     }
 
+    /// Whether Restore Section N… waits for a restore of the whole course
+    /// from a backup, in any window (#899 u7-23): the window's button is
+    /// greyed meanwhile, as for a rename.
+    @MainActor
+    static func waitsForAWholeCourseRestore(courseCode: String, coursesDirectoryURL: URL?) -> Bool {
+        return false
+    }
+
     /// Do it — or refuse, when there is nothing saved to go back to, or while a
     /// Rename folder of the course is under way (`waitsForARename`).
     ///

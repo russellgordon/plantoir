@@ -2556,6 +2556,23 @@ class WorkspaceModel {
         return CourseActivity.courseIsRenamingAFolder(folderPath: workspacePath, courseCode: courseCode)
     }
 
+    /// Whether this course is being restored from a backup, in any window
+    /// (#899 u7-23; `CourseActivity.beginRestore`).
+    func isBeingRestored(_ courseCode: String) -> Bool {
+        guard let workspacePath = workspaceURL?.path else {
+            return false
+        }
+        return CourseActivity.courseIsBeingRestored(folderPath: workspacePath, courseCode: courseCode)
+    }
+
+    /// Whether one of the long changes Plantoir shows as under way holds the
+    /// course, in any window (#899 Round 16 ruling 1): a Rename folder or
+    /// Rename Course of it, or a restore of it from a backup. Everything a
+    /// rename greys is greyed while it is true.
+    func longChangeIsUnderWay(_ courseCode: String) -> Bool {
+        return isRenamingAFolder(courseCode)
+    }
+
     /// The code a course is being renamed to, while its Rename Course is
     /// under way in any window (#899 pm-5), or nil: its sidebar line shows
     /// that code, greyed, with the small wheel after it.
@@ -3023,6 +3040,11 @@ class WorkspaceModel {
     /// refusals asked before the archive, after it, and immediately before
     /// the swap (`wholeCourseRestoreRefusal`); and the free space asked
     /// before the archive, which is written to the same disk.
+    /// The tests' seam (#899 u7-23): run once the restore's record is
+    /// written, so a test reads every window's greyed items while the
+    /// restore is under way, without a wait. Nil in the app.
+    static var whileAWholeCourseRestoreIsUnderWayForTests: ((String) -> Void)? = nil
+
     func restoreBackup(_ item: BackupItem) async {
         guard let coursesDirectoryURL, let workspacePath = workspaceURL?.path else {
             return
@@ -3034,6 +3056,9 @@ class WorkspaceModel {
         // and another program's build cannot both go ahead.
         CourseActivity.beginRestore(folderPath: workspacePath, courseCode: item.courseCode)
         defer { CourseActivity.endRestore(folderPath: workspacePath, courseCode: item.courseCode) }
+        if let whileUnderWay = WorkspaceModel.whileAWholeCourseRestoreIsUnderWayForTests {
+            whileUnderWay(item.courseCode)
+        }
         // A Claude, Codex or GitHub Copilot session open on the course elsewhere holds a restore too
         // (#458): it replaces the pages that session is changing.
         if let refused = wholeCourseRestoreRefusal(courseCode: item.courseCode, ownStaging: nil) {

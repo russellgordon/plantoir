@@ -291,6 +291,12 @@ enum CourseActivity {
     /// (#899 pm-5; `undo.wording.renameCourseUnderWayMenuReason`).
     static let availableOnceTheCourseIsRenamed: String = "Available once the course rename has finished"
 
+    /// The menu-length reason while the course is being restored from a
+    /// backup (#899 u7-23, Round 17;
+    /// `undo.wording.restoreCourseUnderWayMenuReason`), said under every item
+    /// a Rename Course of it would grey.
+    static let availableOnceTheCourseIsRestored: String = "Available once the course restore has finished"
+
     /// Every course code a Rename Course holds right now, old and new (#899
     /// pm-5), behind a lock because the refusal's sentence
     /// (`folderRenameIsUnderWay(course:)`) is asked from any thread.
