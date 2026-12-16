@@ -379,6 +379,62 @@ public sealed class UndoTrashSeveralTests : IDisposable
         Assert.Equal(UndoNotSentCase.NoLongerAtItsPlace, first.Case);
         Assert.Equal([UndoOp.Trash, UndoOp.Trash], KindsOf(journal, outcome.Outcome.Seq!.Value));
     }
+
+    /// <summary>
+    /// (15) Shadow, the hold cannot be written (the store is a file): each
+    /// file is sent with no record, ONE trail line says the change went ahead,
+    /// and nothing is on the list (Win-9 review, LOW 1).
+    /// </summary>
+    [Fact]
+    public void InShadowAnUnwritableHoldSendsEachWithNoRecord()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(StoreFolder)!);
+        File.WriteAllText(StoreFolder, "not a folder\n");
+        UndoJournal journal = Journal(isLive: false);
+        var bin = new UndoBinForSeveral(new UndoStandInRecycleBin(BinFolder));
+        UndoTrashEachOutcome outcome = TrashAll(journal, bin, UndoMode.Shadow, new HashSet<string>([OnePicture], StringComparer.Ordinal));
+        Assert.Equal(UndoOutcomeKind.AppliedWithoutARecord, outcome.Outcome.Kind);
+        Assert.Equal([First, Second, Third], outcome.Sent);
+        Assert.Equal(FirstBytes, BytesAt(InTheBin(First)));
+        Assert.Equal(ThirdBytes, BytesAt(InTheBin(Third)));
+        Assert.Empty(journal.Read().Folded.Steps);
+        UndoTrailLine line = Assert.Single(_trail);
+        Assert.Equal(ActivityTrail.Event.UndoCouldNotRecordAStep, line.Event);
+        Assert.EndsWith("The change went ahead (the list is not in use yet).", line.Words);
+    }
+
+    /// <summary>
+    /// (16) Shadow, the begin cannot be written after the last call: every
+    /// file is put back, then sent again with no record, with ONE trail line
+    /// saying the change went ahead, and no new step (Win-9 review, LOW 1).
+    /// </summary>
+    [Fact]
+    public void InShadowAnUnwritableBeginSendsEachWithNoRecord()
+    {
+        UndoJournal journal = Journal(isLive: false);
+        const string Earlier = "backups/ICS3U 2026-11-24.zip";
+        Write(Earlier, FirstBytes);
+        Assert.Equal(UndoOutcomeKind.Applied,
+            Door(journal, UndoMode.Shadow).PerformTrashingEach([Earlier], Draft(), new UndoStandInRecycleBin(BinFolder)).Outcome.Kind);
+        _trail.Clear();
+        string segment = journal.Segments()[^1].Path;
+        var bin = new UndoBinForSeveral(new UndoStandInRecycleBin(BinFolder))
+        {
+            AfterCall = count => { if (count == 3) File.SetAttributes(segment, FileAttributes.ReadOnly); },
+        };
+        UndoTrashEachOutcome outcome;
+        try { outcome = TrashAll(journal, bin, UndoMode.Shadow); }
+        finally { File.SetAttributes(segment, FileAttributes.Normal); }
+        Assert.Equal(UndoOutcomeKind.AppliedWithoutARecord, outcome.Outcome.Kind);
+        Assert.Equal([First, Second, Third], outcome.Sent);
+        Assert.Equal(FirstBytes, BytesAt(InTheBin(First)));
+        Assert.Equal(SecondBytes, BytesAt(InTheBin(Second)));
+        Assert.Equal(ThirdBytes, BytesAt(InTheBin(Third)));
+        Assert.Single(journal.Read().Folded.Steps);
+        UndoTrailLine line = Assert.Single(_trail);
+        Assert.Equal(ActivityTrail.Event.UndoCouldNotRecordAStep, line.Event);
+        Assert.EndsWith("The change went ahead (the list is not in use yet).", line.Words);
+    }
 }
 
 /// <summary>
