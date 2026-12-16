@@ -90,12 +90,23 @@
  {
   "row": 9,
   "file": "mac-app/QuartzTeachers/Models/Undo/UndoRestoreSectionStep.swift",
-  "find": "                throw UndoRestoreSectionStep.refusal(for: error)\n",
+  "find": "                throw refusal\n",
   "replace": "                throw error\n",
   "classes": [
    "UndoRestoreSectionStepTests"
   ],
   "mustFail": "testRestoreSectionWithTheListHeldSaysTheSentenceThatNamesNoCourse",
-  "why": "the step's begin rethrows the list's raw answer: with the list held the teacher reads a Cocoa 'error 0.' sentence, not the one that names no course"
+  "why": "the step's begin rethrows the list's raw answer: with the list held the teacher reads a Cocoa 'error 0.' sentence, not the one that names no course (re-aimed by fix 2: the begin now names its refusal before throwing it)"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+  "find": "                noteNothingWasChangedIfTheListCouldNotTakeIt(error, course: item.courseCode, section: nil)\n                throw error\n",
+  "replace": "                throw Problem.courseLeftAsItWas(item.courseCode, RestoreSwap.listBusyReason, newcomersKeptAt: nil)\n",
+  "classes": [
+   "UndoRestoreFromArchivedStepTests"
+  ],
+  "mustFail": "testAnUnwritableListLeavesTheCourseAsItWasInTheListsOwnLine",
+  "why": "a list that cannot be written is told as another change still being made, and the trail does not say nothing was changed"
  }
 ]

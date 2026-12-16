@@ -89,6 +89,9 @@ nonisolated final class UndoRestoreSectionStep {
     /// ahead unrecorded, as every action does.
     func begin(payload: URL, unpacked: URL, plan: CourseRestorer.SectionKeysPlan) throws {
         let root: URL = workingFolderURL
+        // Whether the step has gone to the list: from there on, any refusal
+        // is the list's (the u7-6b2 fix review, LOW 1).
+        var askedTheList: Bool = false
         do {
             var (ops, blobs) = try planTheSection(root: root, payload: payload, unpacked: unpacked)
             for page in plan.pages {
@@ -117,13 +120,26 @@ nonisolated final class UndoRestoreSectionStep {
                 blobs: blobs
             )
             let journal: UndoJournal = UndoJournalLocation.standardJournal()
+            askedTheList = true
             let begun: Int = try JournaledWrite.beginOps(draft, in: journal, mode: mode)
             seq = begun
             stepID = "\(try journal.computerID())-\(begun)"
         } catch {
             letGoOfLeftOut()
             if mode == .live {
-                throw UndoRestoreSectionStep.refusal(for: error)
+                if !askedTheList {
+                    // The section's own planning keeps its own words.
+                    throw error
+                }
+                let refusal: Error = UndoRestoreSectionStep.refusal(for: error)
+                if let stepError = refusal as? JournaledStepError, stepError == .couldNotRecordTheStep {
+                    // As the other doors' trail says it (JournaledWrite.perform).
+                    UndoTrailHook.couldNotRecordLine?(
+                        UndoRestoreSectionStep.actionKey, courseCode, sectionNumber, .nothingWasChanged,
+                        UndoTrailHook.word(for: error)
+                    )
+                }
+                throw refusal
             }
             UndoTrailHook.couldNotRecordLine?(
                 UndoRestoreSectionStep.actionKey, courseCode, sectionNumber, .wentAhead, UndoTrailHook.word(for: error)
@@ -134,17 +150,15 @@ nonisolated final class UndoRestoreSectionStep {
     /// The list's raw answer as the other ops doors give it (#899 u7-22):
     /// its lock held by another change is `theListIsBusy` (the sentence
     /// names no course); a step of this course left part way is
-    /// `anotherChangeIsUnderWay` (the sentence names the course); any other
-    /// answer of the list is `couldNotRecordTheStep`. Anything else is
-    /// passed on as it was, so it keeps its own line.
+    /// `anotherChangeIsUnderWay` (the sentence names the course); anything
+    /// else the begin throws is `couldNotRecordTheStep`, as the ops door
+    /// says it (the u7-6b2 fix review, LOW 1). Called only for the begin:
+    /// the section's own planning keeps its own words.
     static func refusal(for error: Error) -> Error {
         if UndoTrailHook.listWasHeldByAnotherChange(error) {
             return JournaledStepError.theListIsBusy
         }
-        guard let journalError = error as? UndoJournalError else {
-            return error
-        }
-        if case .notTheNewestStep = journalError {
+        if let journalError = error as? UndoJournalError, case .notTheNewestStep = journalError {
             return JournaledStepError.anotherChangeIsUnderWay
         }
         return JournaledStepError.couldNotRecordTheStep

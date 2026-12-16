@@ -381,10 +381,62 @@ final class UndoRestoreSectionStepTests: XCTestCase {
         XCTAssertEqual(try stepsOnTheList().count, 0, "no step")
     }
 
+    /// Restore Section from Restore from Backup… with an Undo list that
+    /// cannot be written (not held: a full disk, a list folder that cannot
+    /// take a file), through the workspace as the menu calls it: the
+    /// teacher reads what every other action says when the list cannot take
+    /// a step, never that another change was still being made; the trail
+    /// says nothing was changed; nothing in the course moved and no step.
+    /// MUST FAIL with the begin's "could not record" sent to the busy reason.
+    func testRestoreSectionWithTheListUnwritableSaysTheListsOwnLine() async throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        let previousTrail: ProblemReportStore = ActivityTrail.store
+        ActivityTrail.store = ProblemReportStore(folderURL: made.root.appendingPathComponent("trail"))
+        let previousHook: ((String, String, Int?, UndoUnrecordedChange, String) -> Void)? = UndoTrailHook.couldNotRecordLine
+        var changes: [UndoUnrecordedChange] = []
+        UndoTrailHook.couldNotRecordLine = { (_: String, _: String, _: Int?, change: UndoUnrecordedChange, _: String) in
+            changes.append(change)
+        }
+        defer {
+            ActivityTrail.store = previousTrail
+            UndoTrailHook.couldNotRecordLine = previousHook
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        try AssistFixture.write(page: "Unit 1, Day 1", publish: "false", body: "Original.", in: made.course)
+        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace.chooseWorkspace(at: made.root)
+        var found: Course? = nil
+        for candidate in workspace.courses where candidate.code == "ICS3U" {
+            found = candidate
+        }
+        let course: Course = try XCTUnwrap(found)
+        let coursesURL: URL = made.root.appendingPathComponent("courses")
+        let backupURL: URL = try await CourseArchiver.backUpCourse(
+            course, coursesDirectoryURL: coursesURL, for: .menu(sectionNumber: 1, inMenu: .section)
+        )
+        let item: BackupItem = try XCTUnwrap(BackupItem.from(fileURL: backupURL, courseCode: "ICS3U"))
+        let pageURL: URL = AssistFixture.pageURL(of: "Unit 1, Day 1", in: course)
+        try "Changed since.".write(to: pageURL, atomically: true, encoding: .utf8)
+
+        // A file where the list's folder should be: nothing holds the list,
+        // and it cannot be written.
+        try? FileManager.default.removeItem(at: listFolder)
+        try Data("not a folder".utf8).write(to: listFolder)
+        await workspace.restoreOneSection(1, from: item)
+        try FileManager.default.removeItem(at: listFolder)
+
+        let said: String = try XCTUnwrap(workspace.backupProblem)
+        XCTAssertFalse(said.contains(RestoreSwap.listBusyReason), said)
+        XCTAssertEqual(said, JournaledStepError.couldNotRecordTheStep.localizedDescription)
+        XCTAssertEqual(changes, [.nothingWasChanged], "the trail says nothing was changed")
+        XCTAssertEqual(try String(contentsOf: pageURL, encoding: .utf8), "Changed since.", "nothing moved")
+        XCTAssertEqual(try stepsOnTheList().count, 0, "no step")
+    }
+
     /// The step's begin answers as the other ops doors do (#899 u7-22): a
     /// held list is the case that names no course; a step of the same
-    /// course left part way names the course; any other answer of the list
-    /// is "could not record"; anything else keeps its own line.
+    /// course left part way names the course; anything else the begin
+    /// throws is "could not record".
     func testTheBeginsRefusalsAreTheOtherDoorsOwn() {
         let busy: Error = UndoRestoreSectionStep.refusal(for: UndoJournalError.lockBusy)
         XCTAssertTrue(RefusedForAnotherChange.isAnotherChangeUnderWay(busy))
@@ -398,8 +450,10 @@ final class UndoRestoreSectionStepTests: XCTestCase {
         XCTAssertEqual(unwritable as? JournaledStepError, JournaledStepError.couldNotRecordTheStep)
         XCTAssertFalse(RefusedForAnotherChange.isAnotherChangeUnderWay(unwritable))
 
+        // From the begin, any other error is the list's (the u7-6b2 fix
+        // review, LOW 1): the section's own planning never comes here.
         let other: Error = UndoRestoreSectionStep.refusal(for: CocoaError(.fileWriteOutOfSpace))
-        XCTAssertEqual((other as? CocoaError)?.code, CocoaError.Code.fileWriteOutOfSpace, "kept as it was")
+        XCTAssertEqual(other as? JournaledStepError, JournaledStepError.couldNotRecordTheStep)
     }
 
     // MARK: - Tests: a kill
