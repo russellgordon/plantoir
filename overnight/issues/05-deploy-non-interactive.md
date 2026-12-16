@@ -46,5 +46,5 @@ trusted. Say so plainly rather than implying coverage you do not have.
 
 ## Caution
 A toolchain edit does not reach a working folder until it travels through the
-app bundle — see CLAUDE.md "Editing the toolchain: two traps that cost real
+app bundle — see documentation/working-on-plantoir/03-toolchain-and-its-traps.md "Editing the toolchain: two traps that cost real
 time". Rebuild the app so the bundled copy is current.
