@@ -195,12 +195,12 @@ internal sealed partial class UndoDoor
     /// <param name="finishWait">How long a closing waits for the lock live (<see cref="FinishWait"/>; a test's seam).</param>
     /// <param name="trail">Where recovery's trail lines go (<c>undo rolled back</c>): the app's start-up (W4) passes
     /// <see cref="UndoTrail.ToTheActivityTrail"/>; none by default, so a test never writes the real trail.</param>
-    /// <param name="places">Where an external op's target is read and set (W6): the app's own settings by default, a test's own in a test.</param>
+    /// <param name="places">Where an external op's target is read and set (W6): the app's own settings and Task Scheduler by default (Win-25), a test's own in a test.</param>
     internal UndoDoor(UndoJournal journal, UndoMode mode, IUndoMaintainers? maintainers = null, UndoSeams? seams = null,
                       JsonObject? process = null, TimeSpan? finishWait = null, Action<UndoTrailLine>? trail = null,
                       IUndoExternalPlaces? places = null)
     {
-        _places = places ?? new UndoAppSettingsPlaces();
+        _places = places ?? new UndoAppExternalPlaces();
         _finishWait = finishWait ?? FinishWait;
         _trail = trail;
         _journal = journal;

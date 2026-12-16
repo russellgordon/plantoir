@@ -403,7 +403,7 @@ internal static class UndoRecovery
                                         Action<UndoTrailLine>? trail, UndoSeams? seams, IUndoExternalPlaces? places = null)
     {
         writer.RecoveredThisHold = true;
-        IUndoExternalPlaces theirPlaces = places ?? new UndoAppSettingsPlaces();
+        IUndoExternalPlaces theirPlaces = places ?? new UndoAppExternalPlaces();
         var settled = new List<UndoRecoveryResult>();
         var left = new Dictionary<long, UndoRefusal>();
         DateTimeOffset now = journal.Now;
@@ -1075,7 +1075,7 @@ internal static class UndoRecovery
                 // that now leads outside the folder is in the way.
                 string place = op.PlaceName;
                 if (!states.ContainsKey(place)) order.Add(place);
-                IUndoExternalPlaces where = places ?? new UndoAppSettingsPlaces();
+                IUndoExternalPlaces where = places ?? new UndoAppExternalPlaces();
                 states[place] = UndoPlaces.FirstPlaceLeadingOut(root, op) is not null
                     ? UndoOpState.Neither
                     : carriers.Values.Any(carrier => ReferenceEquals(carrier, op))

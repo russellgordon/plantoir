@@ -145,7 +145,7 @@ public static class TaskScheduling
     internal static string OldNameFor(string courseCode, int sectionNumber) =>
         $"Plantoir deploy {courseCode.ToUpperInvariant()} section {sectionNumber}";
 
-    private const string NamePrefix = "Plantoir deploy ";
+    internal const string NamePrefix = "Plantoir deploy ";
 
     // ---- Scheduling -----------------------------------------------------------
 
@@ -1173,6 +1173,134 @@ public static class TaskScheduling
     /// <summary>Whether a task by this exact name is registered.</summary>
     public static bool Exists(string taskName) => Run(["/Query", "/TN", taskName]).ExitCode == 0;
 
+    // ---- For Undo (#899 Win-25): one task, read and written as it stands -------------
+
+    /// <summary>
+    /// The task's definition as Task Scheduler gives it now (<c>/Query /TN /XML</c>),
+    /// or its words when it would not. Never the remembered list.
+    /// </summary>
+    internal static (bool Given, string Text) DefinitionOf(string taskName)
+    {
+        var (exitCode, output, _) = RunApart(["/Query", "/TN", taskName, "/XML"], ConsoleCodePage());
+        return (exitCode == 0, output);
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern uint GetOEMCP();
+
+    /// <summary>The code page of the console schtasks is given when it is started with no window: Windows' OEM code page.</summary>
+    private static int ConsoleCodePage() => OperatingSystem.IsWindows() ? (int)GetOEMCP() : 65001;
+
+    /// <summary>
+    /// The encoding schtasks writes a definition in when its output goes to a
+    /// pipe: the code page of the console it is given (measured, VM A,
+    /// 2026-12-13: Windows' OEM code page, 437 there). A code page .NET cannot
+    /// give is read as UTF-8, so any letter it holds is a replacement character.
+    /// </summary>
+    internal static System.Text.Encoding DefinitionEncoding(int codePage)
+    {
+        if (codePage == 65001) return new System.Text.UTF8Encoding(false);
+        try
+        {
+            System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+            return System.Text.Encoding.GetEncoding(codePage);
+        }
+        catch (Exception error) when (error is ArgumentException or NotSupportedException)
+        {
+            return new System.Text.UTF8Encoding(false);
+        }
+    }
+
+    /// <summary>
+    /// Whether a definition read through schtasks' pipe can be held as the
+    /// task's value (#899 Win-25): schtasks writes a letter outside its code
+    /// page as a near letter (measured: an L for a barred L), which can leave
+    /// a path all in ASCII letters, so text is trusted only when its program
+    /// names a file that is there, and text holding a replacement character
+    /// never is.
+    /// </summary>
+    internal static bool DefinitionCanBeTrusted(string definition)
+    {
+        foreach (char letter in definition)
+        {
+            if (letter == '\uFFFD') return false;
+        }
+        Match command = Regex.Match(definition, "<Command>([^<]*)</Command>");
+        if (!command.Success) return false;
+        string program = System.Net.WebUtility.HtmlDecode(command.Groups[1].Value).Trim().Trim('"');
+        return program.Length > 0 && File.Exists(program);
+    }
+
+    /// <summary>
+    /// Whether a task by this exact name is in Task Scheduler's list as it is
+    /// now (asked afresh, never the two-second list), or null when the list
+    /// could not be read.
+    /// </summary>
+    internal static bool? IsListedNow(string taskName)
+    {
+        var (exitCode, output) = Run(["/Query", "/FO", "CSV", "/NH"]);
+        if (exitCode != 0) return null;
+        foreach (string line in output.Split('\n'))
+        {
+            var fields = CsvFields(line.Trim());
+            if (fields.Count < 1) continue;
+            if (string.Equals(fields[0].TrimStart('\\'), taskName, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Registers a task from these exact bytes, as <see cref="Schedule"/> does
+    /// (a temporary XML file, <c>/Create /F /TN /XML</c>, the file deleted).
+    /// Null on success, or Task Scheduler's own words.
+    /// </summary>
+    internal static string? RegisterExactly(string taskName, byte[] definitionFile)
+    {
+        string xmlPath = Path.Combine(Path.GetTempPath(), $"plantoir-task-{Guid.NewGuid():N}.xml");
+        var (exitCode, output) = (1, "");
+        try
+        {
+            File.WriteAllBytes(xmlPath, definitionFile);
+            (exitCode, output) = Run(["/Create", "/F", "/TN", taskName, "/XML", xmlPath]);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { output = error.Message; }
+        finally { try { File.Delete(xmlPath); } catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { } }
+        ForgetTheList();
+        return exitCode == 0 ? null : output.Trim();
+    }
+
+    /// <summary>
+    /// <see cref="Cancel"/>'s removal, by name: the task first (null on
+    /// success, or Task Scheduler's own words, nothing else touched), then its
+    /// wrapper and its job, under the same guard. Writes no trail line.
+    /// </summary>
+    internal static string? RemoveByName(string taskName) => CancelByName(taskName);
+
+    /// <summary>
+    /// Writes a job file's exact bytes for <see cref="RegisterExactly"/>,
+    /// keeping any job already there aside (the <c>.kept</c> copy <see cref="Schedule"/> keeps).
+    /// </summary>
+    internal static void WriteJobExactly(string taskName, byte[] job)
+    {
+        string jobPath = JobPath(taskName);
+        Directory.CreateDirectory(ScheduledScriptsDirectory());
+        if (File.Exists(jobPath)) File.Copy(jobPath, jobPath + ".kept", overwrite: true);
+        File.WriteAllBytes(jobPath, job);
+    }
+
+    /// <summary>After a refused registration: the job written for it goes, and any job kept aside comes back.</summary>
+    internal static void TakeTheJobBack(string taskName)
+    {
+        string jobPath = JobPath(taskName);
+        PutBack(jobPath, jobPath + ".kept");
+    }
+
+    /// <summary>After an accepted registration: the job kept aside is no longer needed.</summary>
+    internal static void ForgetTheKeptJob(string taskName)
+    {
+        try { File.Delete(JobPath(taskName) + ".kept"); } catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { }
+    }
+
     /// <summary>
     /// Stands in for <c>schtasks.exe</c>, so a test can drive scheduling
     /// without a real scheduled task.
@@ -1207,9 +1335,33 @@ public static class TaskScheduling
     /// </summary>
     internal static Action<IReadOnlyList<string>>? RealSchtasksGuardForTests;
 
+    /// <summary>
+    /// Stands in for <c>schtasks.exe</c> with its standard error apart (#899
+    /// Win-25), so a test can give a warning on standard error with exit code 0.
+    /// Wins over <see cref="SchtasksForTests"/> while set; the test puts it back.
+    /// </summary>
+    internal static Func<IReadOnlyList<string>, (int ExitCode, string Output, string Errors)>? SchtasksApartForTests;
+
     private static (int ExitCode, string Output) Run(IEnumerable<string> arguments)
     {
-        if (SchtasksForTests is { } stand_in) return stand_in(arguments.ToList());
+        var (exitCode, output, errors) = RunApart(arguments);
+        return (exitCode, output + errors);
+    }
+
+    /// <summary>
+    /// schtasks with its standard output and standard error kept apart. When
+    /// <paramref name="outputCodePage"/> is given, standard output is decoded
+    /// as that code page (<see cref="DefinitionEncoding"/>) rather than .NET's
+    /// own choice.
+    /// </summary>
+    private static (int ExitCode, string Output, string Errors) RunApart(IEnumerable<string> arguments, int? outputCodePage = null)
+    {
+        if (SchtasksApartForTests is { } apart) return apart(arguments.ToList());
+        if (SchtasksForTests is { } stand_in)
+        {
+            var (code, text) = stand_in(arguments.ToList());
+            return (code, text, "");
+        }
         RealSchtasksGuardForTests?.Invoke(arguments.ToList());
 
         var info = new ProcessStartInfo
@@ -1220,17 +1372,19 @@ public static class TaskScheduling
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
+        if (outputCodePage is { } codePage) info.StandardOutputEncoding = DefinitionEncoding(codePage);
         foreach (string argument in arguments) info.ArgumentList.Add(argument);
 
         try
         {
             using var process = Process.Start(info);
-            if (process is null) return (1, "schtasks could not be started.");
+            if (process is null) return (1, "schtasks could not be started.", "");
             var error = process.StandardError.ReadToEndAsync();
-            string output = process.StandardOutput.ReadToEnd() + error.Result;
+            string output = process.StandardOutput.ReadToEnd();
+            string errors = error.Result;
             process.WaitForExit(30_000);
-            return (process.ExitCode, output);
+            return (process.ExitCode, output, errors);
         }
-        catch (Exception error) { return (1, error.Message); }
+        catch (Exception error) { return (1, error.Message, ""); }
     }
 }
