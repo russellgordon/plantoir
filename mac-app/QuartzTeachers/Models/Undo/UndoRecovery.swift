@@ -74,7 +74,8 @@ nonisolated enum UndoRecovery {
         trySwapsNow: Bool = true,
         resolveRoot: (UndoWorkingFolder) -> URL?,
         places: UndoExternalPlaces = UndoAppPreferences(),
-        leavingStepsThatRederive: Bool = true
+        leavingStepsThatRederive: Bool = true,
+        settlingStepsLeftHere: Bool = false
     ) -> [UndoRecoveryResult] {
         writer.recoveredInThisHold = true
         var results: [UndoRecoveryResult] = []
@@ -101,7 +102,7 @@ nonisolated enum UndoRecovery {
                 // settle may put back.
                 let restoresACourse: Bool = UndoReplaceContents.holdsOne(record.step) || UndoRestoreBackupStep.isAnArrival(record.step)
                 if restoresACourse, let root = UndoCheck.root(of: record.step, resolveRoot: resolveRoot) {
-                    UndoReplaceContents.settleTheCourses(of: record.step, root: root)
+                    UndoReplaceContents.settleTheCourses(of: record.step, root: root, writer: writer)
                 }
             }
         }
@@ -109,8 +110,16 @@ nonisolated enum UndoRecovery {
             guard let process = record.process else {
                 continue
             }
+            // A live process's step is its own to finish, except one this
+            // very process left part way and is no longer making, which the
+            // next opening of its working folder settles (`settlingStepsLeftHere`,
+            // #899 u7-10b): "Plantoir puts it back the next time this
+            // working folder is opened".
             if writer.journal.processIsAlive(process) {
-                continue
+                let leftHere: Bool = settlingStepsLeftHere && UndoStepsLeftHere.holds(record.step.seq, in: writer.journal)
+                if !leftHere {
+                    continue
+                }
             }
             if !record.isReadable {
                 continue
@@ -170,12 +179,20 @@ nonisolated enum UndoRecovery {
     static func recoverAndRederive(
         _ journal: UndoJournal,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?,
-        places: UndoExternalPlaces = UndoAppPreferences()
+        places: UndoExternalPlaces = UndoAppPreferences(),
+        settlingStepsLeftHere: Bool = false
     ) async {
         var settled: [UndoRecoveryResult] = []
         do {
             settled = try journal.withLock { writer -> [UndoRecoveryResult] in
-                return UndoRecovery.run(writer, mode: .live, resolveRoot: resolveRoot, places: places, leavingStepsThatRederive: false)
+                let results: [UndoRecoveryResult] = UndoRecovery.run(
+                    writer, mode: .live, resolveRoot: resolveRoot, places: places,
+                    leavingStepsThatRederive: false, settlingStepsLeftHere: settlingStepsLeftHere
+                )
+                if settlingStepsLeftHere {
+                    UndoStepsLeftHere.keepOnlyThoseStillInFlight(writer)
+                }
+                return results
             }
         } catch {
             return

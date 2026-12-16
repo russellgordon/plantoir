@@ -320,7 +320,7 @@ final class NextClassTests: XCTestCase {
         try writeClass("Unit 1, Day 2", on: "2026-09-10", body: "started in Obsidian just now",
                        in: made.course)
 
-        let outcome: ClassChangeOutcome = try PlaceholderClassPlanner.apply(plan, in: made.course)
+        let outcome: ClassChangeOutcome = try await PlaceholderClassPlanner.apply(plan, in: made.course)
         XCTAssertTrue(outcome.message.contains("appeared while you were deciding"), outcome.message)
         XCTAssertTrue(text(ofClass: "Unit 1, Day 2", in: made.course).contains("started in Obsidian just now"),
                       "The page written between the plan and the yes survives untouched")

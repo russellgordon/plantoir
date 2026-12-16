@@ -29,11 +29,31 @@ enum UndoLaunchRecovery {
     /// This launch's recovery, once started. One per launch.
     private static var running: Task<Void, Never>? = nil
 
+    /// Whether this launch owes a recovery (#899 u7-10b): true in the app
+    /// from its first moment, before `applicationDidFinishLaunching` starts
+    /// it, so a window that reads its folder first still waits for it;
+    /// never under the test host, where a test's `start` owes one.
+    private static var owedAtThisLaunch: Bool = !WorkspaceModel.isRunningTests
+
+    /// Readings waiting for a recovery owed and not yet started.
+    private static var waitingForTheStart: [CheckedContinuation<Void, Never>] = []
+
+    /// The reading's recovery of steps this process left part way, while
+    /// it runs. One at a time.
+    private static var settlingStepsLeftHere: Task<Void, Never>? = nil
+
     // MARK: - Computed properties
 
     /// Whether this launch's recovery has been started.
     static var isStarted: Bool {
         return running != nil
+    }
+
+    /// Whether a reading of a working folder must leave its settles to a
+    /// recovery and read again after it (#899 u7-10b): while this launch's
+    /// recovery is owed and has not run.
+    static var aReadingWaits: Bool {
+        return owedAtThisLaunch && !hasRun
     }
 
     // MARK: - Functions
@@ -44,6 +64,10 @@ enum UndoLaunchRecovery {
         if isRunningTests {
             return
         }
+        // Open Recent's list first, so recovery finds a folder moved since
+        // its step was made (#899 u7-18's LOW): `UndoReach` reads the list
+        // `RecentWorkingFolders.shared` publishes once it is built.
+        _ = RecentWorkingFolders.shared
         UndoLaunchRecovery.start(
             journal: UndoJournalLocation.standardJournal(),
             mode: UndoSwitch.currentMode,
@@ -64,21 +88,96 @@ enum UndoLaunchRecovery {
         if let running {
             return running
         }
+        owedAtThisLaunch = true
         let task: Task<Void, Never> = Task { @MainActor in
             await UndoLaunchRecovery.recover(journal, mode: mode, resolveRoot: resolveRoot)
             UndoLaunchRecovery.hasRun = true
+        }
+        // A reading waiting for the start goes on only once this returns
+        // (a resumed continuation runs later on the main actor), when
+        // `running` is set.
+        let waiting: [CheckedContinuation<Void, Never>] = waitingForTheStart
+        waitingForTheStart = []
+        for continuation in waiting {
+            continuation.resume()
         }
         running = task
         return task
     }
 
     /// Returns once this launch's recovery has run; at once when it has,
-    /// or when none was started (under the test host).
+    /// or when none is owed (under the test host). A recovery owed and not
+    /// yet started is waited for from its start.
     static func untilItHasRun() async {
+        if hasRun || !owedAtThisLaunch {
+            return
+        }
+        if running == nil {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                UndoLaunchRecovery.waitingForTheStart.append(continuation)
+            }
+        }
         guard let running else {
             return
         }
         await running.value
+    }
+
+    /// The recovery a reading of the working folder at `root` leaves its
+    /// settles to and reads again after (#899 u7-10b), or nil when there is
+    /// none: this launch's, while it is owed; otherwise, when the window is
+    /// opening the folder (`opening`; never an ordinary reading again, as
+    /// after a restore or a rename, which leave a step stopped part way in
+    /// flight for its offers), one that settles, off the main actor, the
+    /// steps this process left part way in that folder and is no longer
+    /// making (live only, as only live notes them). One recovery settles a
+    /// record; the reading settles after it.
+    static func recoveryAReadingWaitsFor(workingFolderAt root: URL, opening: Bool) -> Task<Void, Never>? {
+        if aReadingWaits {
+            return Task { @MainActor in
+                await UndoLaunchRecovery.untilItHasRun()
+            }
+        }
+        // Any reading, an opening or not, waits for a settle already under
+        // way, so a second window never settles beside it (u7-10b's
+        // review, L1).
+        if let settlingStepsLeftHere {
+            return settlingStepsLeftHere
+        }
+        if !opening {
+            return nil
+        }
+        let journal: UndoJournal = UndoJournalLocation.standardJournal()
+        guard let folderID = FolderIdentityFile.existingIdentifier(forWorkingFolder: root) else {
+            return nil
+        }
+        if !UndoStepsLeftHere.holdsAny(in: journal) {
+            return nil
+        }
+        // Only this folder's steps: "the next time THIS working folder is
+        // opened".
+        let resolveRoot: @Sendable (UndoWorkingFolder) -> URL? = { (folder: UndoWorkingFolder) -> URL? in
+            if folder.id.lowercased() == folderID.lowercased() {
+                return root
+            }
+            return nil
+        }
+        let task: Task<Void, Never> = Task { @MainActor in
+            await UndoLaunchRecovery.settleStepsLeftHere(journal, resolveRoot: resolveRoot)
+            UndoLaunchRecovery.settlingStepsLeftHere = nil
+        }
+        settlingStepsLeftHere = task
+        return task
+    }
+
+    /// The steps left part way here, settled off the main actor under the
+    /// list's lock, then re-derived as launch recovery's are.
+    @concurrent
+    nonisolated static func settleStepsLeftHere(
+        _ journal: UndoJournal,
+        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
+    ) async {
+        await UndoRecovery.recoverAndRederive(journal, resolveRoot: resolveRoot, settlingStepsLeftHere: true)
     }
 
     /// Recovery itself, off the main actor. Live: under the list's lock,
@@ -103,10 +202,93 @@ enum UndoLaunchRecovery {
         }
     }
 
+    /// For tests: this launch owes a recovery not yet started, as the app
+    /// does from its first moment (#899 u7-10b's review, L2).
+    static func oweARecoveryForATest() {
+        owedAtThisLaunch = true
+    }
+
     /// For tests: forgets this launch's recovery, so the next `start` runs
     /// one.
     static func forgetForATest() {
         running = nil
         hasRun = false
+        owedAtThisLaunch = false
+        let waiting: [CheckedContinuation<Void, Never>] = waitingForTheStart
+        waitingForTheStart = []
+        for continuation in waiting {
+            continuation.resume()
+        }
+    }
+}
+
+/// The live steps this process left part way (#899 u7-10b): in flight on
+/// the list, their making ended here with something not put back
+/// (`JournaledWrite`'s `leftPartWay`), so nothing of this process is still
+/// making them. The list's recovery leaves a live process's step alone; the
+/// next opening of the step's working folder in this process settles these
+/// (`UndoRecovery.run`'s `settlingStepsLeftHere`), so the sentence "Plantoir
+/// puts it back the next time this working folder is opened" holds while
+/// Plantoir stays open. Kept by list folder and step number.
+nonisolated enum UndoStepsLeftHere {
+
+    // MARK: - Stored properties
+
+    nonisolated(unsafe) private static var keys: Set<String> = []
+
+    private static let lock: NSLock = NSLock()
+
+    // MARK: - Functions
+
+    static func key(_ seq: Int, in journal: UndoJournal) -> String {
+        return journal.folderURL.standardizedFileURL.path + "#" + String(seq)
+    }
+
+    /// Notes a step this process has just left part way.
+    static func note(_ seq: Int, in journal: UndoJournal) {
+        lock.lock()
+        keys.insert(key(seq, in: journal))
+        lock.unlock()
+    }
+
+    /// Whether this process left step `seq` of this list part way.
+    static func holds(_ seq: Int, in journal: UndoJournal) -> Bool {
+        lock.lock()
+        defer {
+            lock.unlock()
+        }
+        return keys.contains(key(seq, in: journal))
+    }
+
+    /// Whether this process left any step of this list part way.
+    static func holdsAny(in journal: UndoJournal) -> Bool {
+        let prefix: String = journal.folderURL.standardizedFileURL.path + "#"
+        lock.lock()
+        defer {
+            lock.unlock()
+        }
+        for key in keys where key.hasPrefix(prefix) {
+            return true
+        }
+        return false
+    }
+
+    /// Inside the lock, after a recovery: forgets every step of this list
+    /// that is no longer in flight.
+    static func keepOnlyThoseStillInFlight(_ writer: UndoJournalWriter) {
+        let prefix: String = writer.journal.folderURL.standardizedFileURL.path + "#"
+        var stillInFlight: Set<String> = []
+        for record in writer.fold.inFlight {
+            stillInFlight.insert(key(record.step.seq, in: writer.journal))
+        }
+        lock.lock()
+        var kept: Set<String> = []
+        for key in keys {
+            if !key.hasPrefix(prefix) || stillInFlight.contains(key) {
+                kept.insert(key)
+            }
+        }
+        keys = kept
+        lock.unlock()
     }
 }

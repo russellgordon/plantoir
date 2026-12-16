@@ -152,6 +152,9 @@ final class AssistToolchainWork: AssistSiteWork {
                 succeeded: false, message: AssistToolRefusal.noWorkingFolder.message
             )
         }
+        // Not while an Undo or Redo of this copy is moving the section
+        // (#899 u7-12b): it waits the moment that lasts, then goes on.
+        await CourseActivity.untilNoUndoMoveMeets(folderPath: workspaceURL.path, courseCode: course.code, section: sectionNumber)
         // Not while a copy of the course is being zipped (#351): a removal
         // waiting on that zip deletes the folder this would build from.
         if CourseActivity.courseIsBeingCopied(folderPath: workspaceURL.path, courseCode: course.code) {
@@ -282,6 +285,14 @@ final class AssistToolchainWork: AssistSiteWork {
                 succeeded: false, message: AssistToolRefusal.noWorkingFolder.message
             )
         }
+        // As in `rebuildPreview` (#476): the app's own copy of the folder's
+        // tools is waited for, not refused. Before the wait for an Undo, so
+        // that nothing is awaited between that wait and `beginPublish`: an
+        // Undo could begin in the gap, and the deploy would build beside it.
+        await ToolchainReadiness.shared.waitUntilReady(workspaceURL)
+        // Not while an Undo or Redo of this copy is moving the section
+        // (#899 u7-12b): it waits the moment that lasts, then goes on.
+        await CourseActivity.untilNoUndoMoveMeets(folderPath: workspaceURL.path, courseCode: course.code, section: sectionNumber)
         if CourseActivity.courseIsBeingCopied(folderPath: workspaceURL.path, courseCode: course.code) {
             return AssistSiteWorkResult(
                 succeeded: false,
@@ -305,10 +316,6 @@ final class AssistToolchainWork: AssistSiteWork {
                 message: AssistWording.courseIsBusy(course: course.code)
             )
         }
-
-        // As in `rebuildPreview` (#476): the app's own copy of the folder's
-        // tools is waited for, not refused.
-        await ToolchainReadiness.shared.waitUntilReady(workspaceURL)
 
         let destinations: [CourseConfiguration.DeployDestination] = course.configuration.allDeployDestinations
         let buildReason: BuildFreshness.RebuildReason? = BuildFreshness.whyRebuild(course: course, sectionNumber: sectionNumber)

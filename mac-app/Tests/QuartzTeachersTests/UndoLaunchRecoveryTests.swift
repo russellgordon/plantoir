@@ -28,6 +28,17 @@ final class UndoLaunchRecoveryTests: XCTestCase {
 
     let said: LinesSaid = LinesSaid()
 
+    /// The whole-course restores of u7-10b's tests, torn down after each.
+    var fixtures: [WholeCourseFixture] = []
+
+    /// The folders a killed restore was copied into.
+    var killedCopies: [URL] = []
+
+    var setAsideHookBefore: ((String, Int?, UndoPhase, Int, Int, Bool) -> Void)? = nil
+
+    /// Whether this test put its own set-aside hook in.
+    var listenedToTheSetAside: Bool = false
+
     var linesSaid: [String] {
         return said.lines()
     }
@@ -56,6 +67,21 @@ final class UndoLaunchRecoveryTests: XCTestCase {
             UndoTrailHook.interruptedLine = hooksBefore.interrupted
         }
         hooksBefore = nil
+        if listenedToTheSetAside {
+            UndoTrailHook.setAsideByARestoreLine = setAsideHookBefore
+        }
+        listenedToTheSetAside = false
+        setAsideHookBefore = nil
+        UndoJournalLocation.folderOverride = nil
+        JournaledStep.modeOverride = nil
+        for fixture in fixtures {
+            fixture.tearDown()
+        }
+        fixtures = []
+        for copy in killedCopies {
+            _ = RestoreSwap.removeUnlocking(copy)
+        }
+        killedCopies = []
         try? FileManager.default.removeItem(at: listFolder)
         try? FileManager.default.removeItem(at: root)
     }
@@ -299,5 +325,268 @@ final class LinesSaid: @unchecked Sendable {
             lock.unlock()
         }
         return heard
+    }
+}
+
+/// u7-10b of #899 (MEDIUM 1 and MEDIUM 2 of the sweep of window int27): a
+/// whole-course restore killed part way, and Plantoir opened again. Launch
+/// recovery and the window's first reading must not settle the one record
+/// at once inside one process; recovery never waits for the list's lock it
+/// already holds; whichever comes first, the restore's own step is kept,
+/// so Undo is offered; and the window reads the folder again once recovery
+/// has settled it, so a course put back is in the sidebar.
+extension UndoLaunchRecoveryTests {
+
+    // MARK: - Functions: helpers for a killed restore
+
+    /// What a restore killed at the hook named `killedAt` (or at "the
+    /// second move", the settings already out) leaves: a copy of
+    /// the working folder and of the list taken at that moment, the
+    /// record's owner a process that has gone. Also the course as it was,
+    /// and as the finished restore made it.
+    func aRestoreKilled(at killedAt: String) async throws -> (root: URL, list: URL, asItWas: [String: Data], restored: [String: Data]) {
+        let previousList: URL? = UndoJournalLocation.folderOverride
+        let restoreList: URL = listFolder.appendingPathComponent("the-restore", isDirectory: true)
+        UndoJournalLocation.folderOverride = restoreList
+        JournaledStep.modeOverride = .live
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        fixtures.append(fixture)
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let asItWas: [String: Data] = try WholeCourseFixture.snapshot(of: fixture.courseURL)
+        let course: Course = try XCTUnwrap(WholeCourseRestoreDoorTests.course("ICS3U", in: workspace))
+        let archiveBegan: Date = Date()
+        let archiveURL: URL = try await CourseArchiver.archiveCourse(course, coursesDirectoryURL: fixture.coursesDirectoryURL)
+        let killed: URL = fixture.rootURL.deletingLastPathComponent()
+            .appendingPathComponent("killed-\(UUID().uuidString)", isDirectory: true)
+        killedCopies.append(killed)
+        let real: RestoreSwap.Hooks = RestoreSwap.Hooks.real
+        var copied: Bool = false
+        var movesSeen: Int = 0
+        let hooks: RestoreSwap.Hooks = RestoreSwap.Hooks(
+            step: { (name: String) throws in
+                var killsHere: Bool = name == killedAt
+                if name.hasPrefix("move ") {
+                    movesSeen += 1
+                    if killedAt == "the second move" && movesSeen == 2 {
+                        killsHere = true
+                    }
+                }
+                if killsHere && !copied {
+                    copied = true
+                    try UndoRestoreFromBackupStepTests.copy(fixture.rootURL, to: killed.appendingPathComponent("root"))
+                    try UndoRestoreFromBackupStepTests.copy(restoreList, to: killed.appendingPathComponent("list"))
+                }
+                try real.step(name)
+            },
+            move: real.move,
+            moveBack: real.moveBack,
+            flushes: false
+        )
+        try CourseRestorer.restoreBackup(
+            try WholeCourseRestoreDoorTests.backup(fixture),
+            coursesDirectoryURL: fixture.coursesDirectoryURL,
+            archiveURL: archiveURL,
+            archiveBegan: archiveBegan,
+            hooks: hooks
+        )
+        XCTAssertTrue(copied, "the restore reached \(killedAt)")
+        let restored: [String: Data] = try WholeCourseFixture.snapshot(of: fixture.courseURL)
+        let killedRoot: URL = killed.appendingPathComponent("root")
+        try UndoRestoreFromBackupStepTests.makeEveryRestoreRecordsOwnerGone(
+            coursesDirectoryURL: killedRoot.appendingPathComponent("courses")
+        )
+        UndoJournalLocation.folderOverride = previousList
+        return (root: killedRoot, list: killed.appendingPathComponent("list"), asItWas: asItWas, restored: restored)
+    }
+
+    /// The list as the next launch sees it: every process that wrote it is
+    /// gone.
+    func theListAfterTheKill(_ folder: URL) -> UndoJournal {
+        return UndoJournal(folderURL: folder, processIsAlive: { _ in false })
+    }
+
+    /// The number of unfinished restores waiting in the courses folder.
+    func restoresWaiting(in root: URL) -> Int {
+        let restoring: URL = RestoreSwap.restoringFolder(root.appendingPathComponent("courses"))
+        let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: restoring.path)) ?? []
+        var waiting: Int = 0
+        for name in names where !name.hasPrefix(".") {
+            waiting += 1
+        }
+        return waiting
+    }
+
+    /// Opens a window on `root`, as the app does at a launch.
+    func aWindowOpened(on root: URL) -> WorkspaceModel {
+        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace.chooseWorkspace(at: root)
+        return workspace
+    }
+
+    /// Whether the window lists the course `code`.
+    func theWindowLists(_ code: String, _ workspace: WorkspaceModel) -> Bool {
+        return WholeCourseRestoreDoorTests.course(code, in: workspace) != nil
+    }
+
+    /// Hears every set-aside line, and whether the list could be had.
+    func listenToTheSetAside() -> LinesSaid {
+        let heard: LinesSaid = LinesSaid()
+        setAsideHookBefore = UndoTrailHook.setAsideByARestoreLine
+        listenedToTheSetAside = true
+        UndoTrailHook.setAsideByARestoreLine = { (course: String, _: Int?, _: UndoPhase, _: Int, _: Int, closed: Bool) in
+            heard.add("\(course) list could be had: \(closed)")
+        }
+        return heard
+    }
+
+    // MARK: - Functions: 7, recovery over a done restore never waits for its own lock
+
+    /// 7. (MEDIUM 1, the lock.) Killed after the commit, while the old copy
+    /// is removed: launch recovery settles the record holding the list's
+    /// lock, so its set-aside goes through that hold and never asks for
+    /// the lock again. MUST FAIL with the 10-second wait and the trail
+    /// line saying the list could not be had.
+    func testRecoveryOverADoneRestoreDoesNotWaitForItsOwnLock() async throws {
+        let killed = try await aRestoreKilled(at: "remove the old copy")
+        UndoJournalLocation.folderOverride = killed.list
+        let heard: LinesSaid = listenToTheSetAside()
+        let began: Date = Date()
+
+        await UndoLaunchRecovery.recover(theListAfterTheKill(killed.list), mode: .live, resolveRoot: { _ in killed.root })
+
+        let waited: TimeInterval = Date().timeIntervalSince(began)
+        XCTAssertLessThan(waited, UndoSwitch.finishWaitSeconds, "recovery waited for the lock it holds")
+        for line in heard.lines() {
+            XCTAssertFalse(line.hasSuffix("false"), line)
+        }
+        XCTAssertEqual(restoresWaiting(in: killed.root), 0, "the restore is settled")
+        let onTheList: [UndoStepRecord] = try theListAfterTheKill(killed.list).read().stepsOnTheList
+        XCTAssertEqual(onTheList.count, 1, "the restore's own step is kept: Undo is offered")
+    }
+
+    // MARK: - Functions: 8 and 9, launch with that folder open
+
+    /// 8. (MEDIUM 1, one settler, and its two endings.) Killed after the
+    /// commit, and Plantoir opened again on that folder: the window's
+    /// reading comes while launch recovery is under way. The reading
+    /// leaves the record to recovery and reads again once it has ended;
+    /// the course is the restored one and the restore's step is kept.
+    /// MUST FAIL with the reading settling the record itself, and with
+    /// the restore's own step closed as set aside, so no Undo.
+    func testLaunchWithTheFolderOpenSettlesADoneRestoreOnceAndKeepsItsUndo() async throws {
+        let killed = try await aRestoreKilled(at: "remove the old copy")
+        UndoJournalLocation.folderOverride = killed.list
+        let recovery: Task<Void, Never> = UndoLaunchRecovery.start(
+            journal: theListAfterTheKill(killed.list), mode: .live, resolveRoot: { _ in killed.root }
+        )
+
+        let workspace: WorkspaceModel = aWindowOpened(on: killed.root)
+        XCTAssertEqual(restoresWaiting(in: killed.root), 1, "the reading left the restore to recovery")
+
+        await recovery.value
+        await workspace.readingAfterRecovery?.value
+
+        XCTAssertEqual(restoresWaiting(in: killed.root), 0, "the restore is settled")
+        let course: [String: Data] = try WholeCourseFixture.snapshot(of: killed.root.appendingPathComponent("courses/ICS3U"))
+        XCTAssertEqual(course, killed.restored, "the course is the restored one")
+        let onTheList: [UndoStepRecord] = try theListAfterTheKill(killed.list).read().stepsOnTheList
+        XCTAssertEqual(onTheList.count, 1, "the restore's own step is kept: Undo is offered")
+        XCTAssertTrue(theWindowLists("ICS3U", workspace))
+    }
+
+    /// 9. (MEDIUM 1 and MEDIUM 2.) Killed during the swap, with the old
+    /// course's settings out: the window opened during launch recovery
+    /// does not list the course, recovery alone puts it back, and the
+    /// window reads the folder again, so the course is in the sidebar.
+    /// MUST FAIL with the reading settling the record itself, or with no
+    /// reading after recovery.
+    func testLaunchWithTheFolderOpenPutsBackASwapOnceAndTheSidebarShowsIt() async throws {
+        let killed = try await aRestoreKilled(at: "the second move")
+        UndoJournalLocation.folderOverride = killed.list
+        let recovery: Task<Void, Never> = UndoLaunchRecovery.start(
+            journal: theListAfterTheKill(killed.list), mode: .live, resolveRoot: { _ in killed.root }
+        )
+
+        let workspace: WorkspaceModel = aWindowOpened(on: killed.root)
+        XCTAssertEqual(restoresWaiting(in: killed.root), 1, "the reading left the restore to recovery")
+
+        await recovery.value
+        await workspace.readingAfterRecovery?.value
+
+        XCTAssertEqual(restoresWaiting(in: killed.root), 0, "the restore is settled")
+        let course: [String: Data] = try WholeCourseFixture.snapshot(of: killed.root.appendingPathComponent("courses/ICS3U"))
+        XCTAssertEqual(course, killed.asItWas, "the course is put back as it was")
+        XCTAssertTrue(theWindowLists("ICS3U", workspace), "the course put back is in the sidebar")
+    }
+
+    // MARK: - Functions: 9b, the window reads before recovery starts
+
+    /// 9b. (u7-10b's review, L2.) The app's own order: the window reads the
+    /// folder before `applicationDidFinishLaunching` starts recovery. The
+    /// reading leaves the restore to the recovery owed, waits for its start,
+    /// and reads again once it has ended. MUST FAIL with the reading
+    /// settling the record itself.
+    func testTheWindowReadsBeforeRecoveryStarts() async throws {
+        let killed = try await aRestoreKilled(at: "the second move")
+        UndoJournalLocation.folderOverride = killed.list
+        UndoLaunchRecovery.oweARecoveryForATest()
+
+        let workspace: WorkspaceModel = aWindowOpened(on: killed.root)
+        XCTAssertEqual(restoresWaiting(in: killed.root), 1, "the reading left the restore to the recovery owed")
+        XCTAssertNotNil(workspace.readingAfterRecovery, "the reading reads again after recovery")
+
+        let recovery: Task<Void, Never> = UndoLaunchRecovery.start(
+            journal: theListAfterTheKill(killed.list), mode: .live, resolveRoot: { _ in killed.root }
+        )
+        await recovery.value
+        await workspace.readingAfterRecovery?.value
+
+        XCTAssertEqual(restoresWaiting(in: killed.root), 0, "the restore is settled")
+        let course: [String: Data] = try WholeCourseFixture.snapshot(of: killed.root.appendingPathComponent("courses/ICS3U"))
+        XCTAssertEqual(course, killed.asItWas, "the course is put back as it was")
+        XCTAssertTrue(theWindowLists("ICS3U", workspace), "the course put back is in the sidebar")
+    }
+
+    // MARK: - Functions: 9c, a second window while the opening's settle runs
+
+    /// 9c. (u7-10b's review, L1.) While an opening settles the steps this
+    /// process left part way, an ordinary reading in another window on the
+    /// folder waits for that settle rather than settling restores itself.
+    /// MUST FAIL with the ordinary reading answered before the settle is
+    /// looked at.
+    func testAnOrdinaryReadingWaitsForTheOpeningsSettle() async throws {
+        UndoJournalLocation.folderOverride = listFolder
+        _ = try FolderIdentityFile.identifier(forWorkingFolder: root)
+        UndoStepsLeftHere.note(1, in: UndoJournalLocation.standardJournal())
+
+        let opening: Task<Void, Never>? = UndoLaunchRecovery.recoveryAReadingWaitsFor(workingFolderAt: root, opening: true)
+        let ordinary: Task<Void, Never>? = UndoLaunchRecovery.recoveryAReadingWaitsFor(workingFolderAt: root, opening: false)
+
+        XCTAssertNotNil(opening, "the opening settles the step left here")
+        XCTAssertEqual(ordinary, opening, "the ordinary reading waits for that settle")
+        await opening?.value
+    }
+
+    // MARK: - Functions: 10, launch with no folder open
+
+    /// 10. Killed after the commit, Plantoir opened with no working folder,
+    /// and the folder opened once recovery has run: the reading finds
+    /// nothing left to settle, and Undo is offered.
+    func testLaunchWithNoFolderOpenThenTheFolderOpened() async throws {
+        let killed = try await aRestoreKilled(at: "remove the old copy")
+        UndoJournalLocation.folderOverride = killed.list
+        await UndoLaunchRecovery.start(
+            journal: theListAfterTheKill(killed.list), mode: .live, resolveRoot: { _ in killed.root }
+        ).value
+
+        let workspace: WorkspaceModel = aWindowOpened(on: killed.root)
+        XCTAssertNil(workspace.readingAfterRecovery, "recovery has run: the reading waits for nothing")
+
+        XCTAssertEqual(restoresWaiting(in: killed.root), 0)
+        let course: [String: Data] = try WholeCourseFixture.snapshot(of: killed.root.appendingPathComponent("courses/ICS3U"))
+        XCTAssertEqual(course, killed.restored)
+        let onTheList: [UndoStepRecord] = try theListAfterTheKill(killed.list).read().stepsOnTheList
+        XCTAssertEqual(onTheList.count, 1, "the restore's own step is kept: Undo is offered")
+        XCTAssertTrue(theWindowLists("ICS3U", workspace))
     }
 }

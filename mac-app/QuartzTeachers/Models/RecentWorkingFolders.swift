@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import Synchronization
 
 /// File ▸ Open Recent: the working folders a teacher has OPENED, newest
 /// first (#457, `contracts/shared-rules.json` → `openRecent`).
@@ -27,7 +28,7 @@ final class RecentWorkingFolders {
     // MARK: - Stored properties
 
     /// The app's one list, read by File ▸ Open Recent.
-    @MainActor static let shared: RecentWorkingFolders = RecentWorkingFolders(defaults: PlantoirDefaults.shared)
+    @MainActor static let shared: RecentWorkingFolders = RecentWorkingFolders(defaults: PlantoirDefaults.shared, publishesForUndo: true)
 
     /// Where the list is kept.
     static let storageKey: String = "recentWorkingFolders"
@@ -36,7 +37,25 @@ final class RecentWorkingFolders {
     static let cap: Int = 10
 
     /// The folders, newest first.
-    private(set) var entries: [RememberedFolder] = []
+    private(set) var entries: [RememberedFolder] = [] {
+        didSet {
+            if publishesForUndo {
+                RecentWorkingFolders.listForUndo.withLock { list in
+                    list = entries
+                }
+            }
+        }
+    }
+
+    /// The app's own list as Undo reads it, from any thread (#899 u7-18:
+    /// `UndoReach` looks here second, off the main actor). Kept equal to
+    /// `shared.entries` at every change, so Undo looks in exactly the
+    /// folders File ▸ Open Recent shows.
+    nonisolated static let listForUndo: Mutex<[RememberedFolder]> = Mutex([])
+
+    /// True for the app's one list only: a list a test makes never stands
+    /// in for Open Recent.
+    @ObservationIgnored private let publishesForUndo: Bool
 
     /// Injected so a test never writes the teacher's real preferences.
     @ObservationIgnored private let defaults: UserDefaults
@@ -47,9 +66,16 @@ final class RecentWorkingFolders {
 
     // MARK: - Initializer
 
-    init(defaults: UserDefaults) {
+    init(defaults: UserDefaults, publishesForUndo: Bool = false) {
         self.defaults = defaults
-        entries = RecentWorkingFolders.load(from: defaults)
+        self.publishesForUndo = publishesForUndo
+        let loaded: [RememberedFolder] = RecentWorkingFolders.load(from: defaults)
+        entries = loaded
+        if publishesForUndo {
+            RecentWorkingFolders.listForUndo.withLock { list in
+                list = loaded
+            }
+        }
     }
 
     // MARK: - Functions

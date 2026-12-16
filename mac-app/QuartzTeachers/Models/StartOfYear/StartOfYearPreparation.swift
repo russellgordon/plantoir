@@ -232,7 +232,7 @@ enum StartOfYearPreparation {
         await JournaledStep.readTheListAhead()
         let applied: (change: AssistChange, leftAlone: [String])
         do {
-            applied = try StartOfYearPlanner.apply(plan, in: course)
+            applied = try await StartOfYearPlanner.apply(plan, in: course)
         } catch JournaledStepError.leftPartWay(_, _, let keptOriginals) {
             // Part way: pages went into draft and could not all be put back.
             // Not "nothing was changed" on the trail, and the sheet offers

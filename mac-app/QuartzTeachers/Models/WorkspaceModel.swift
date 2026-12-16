@@ -126,7 +126,11 @@ class WorkspaceModel {
             isResolvingRestoredFolder = true
             return
         case .requested(let path), .sameAsOpenWindow(let path):
+            // A new window on the folder opens it, as `chooseWorkspace`
+            // does (#899 u7-10b's review, MEDIUM 1).
+            opensTheFolderAtThisReading = true
             adoptRestoredPath(path)
+            opensTheFolderAtThisReading = false
         case .lastWorkingFolder:
             if let lastFolder {
                 reopen(lastFolder, occasion: .lastWorkingFolder)
@@ -356,6 +360,19 @@ class WorkspaceModel {
 
     /// True once this window's folder is decided (`settleItsFolder`).
     @ObservationIgnored var hasSettledItsFolder: Bool = false
+
+    /// The reading of this window's folder that waits for a recovery the
+    /// reading left a settle to (#899 u7-10b), while one is owed; nil when
+    /// the last reading waited for none.
+    @ObservationIgnored var readingAfterRecovery: Task<Void, Never>? = nil
+
+    /// True while the reading after a recovery runs.
+    @ObservationIgnored var isTheReadingAfterRecovery: Bool = false
+
+    /// True only while choosing the folder points the window at it: the
+    /// reading made then is the folder's opening, which settles a step this
+    /// Plantoir left part way there (#899 u7-10b).
+    @ObservationIgnored var opensTheFolderAtThisReading: Bool = false
 
     /// A plain bookmark of the folder, made when it was adopted, so the
     /// window list written at quit does not bookmark every window again.
@@ -1067,7 +1084,11 @@ class WorkspaceModel {
             // left off; each window then keeps its own choice in its scene.
             defaults.set(url.path, forKey: WorkspaceModel.storedPathKey)
         }
+        // The reading pointing at the folder makes is its opening (#899
+        // u7-10b); no later reading is.
+        opensTheFolderAtThisReading = true
         pointAtFolder(url)
+        opensTheFolderAtThisReading = false
         // Choosing the folder this window already shows is not a new
         // choice — a teacher who does that with the notice showing would
         // otherwise find their courses hidden behind the picker.
@@ -1210,7 +1231,11 @@ class WorkspaceModel {
             if let currentPath = workspaceURL?.path, FolderIdentity.isSameFolder(currentPath, path) {
                 return true
             }
+            // A window reopening the folder opens it (#899 u7-10b's review,
+            // MEDIUM 1): only windows come here.
+            opensTheFolderAtThisReading = true
             pointAtFolder(URL(fileURLWithPath: path))
+            opensTheFolderAtThisReading = false
             noticeCloudSync(folderWasChosen: false)
             if isWindow {
                 var line: String = "reopened the working folder " + LogRedactor.redacting(path) + " as " + occasion.rawValue
@@ -2229,6 +2254,37 @@ class WorkspaceModel {
         reloadCourses()
     }
 
+    /// Whether this reading leaves its settles to a recovery of the Undo
+    /// list under way (`UndoLaunchRecovery.recoveryAReadingWaitsFor`); if
+    /// so, the folder is read once more when that recovery has ended
+    /// (`readingAfterRecovery`). The reading made then starts no recovery
+    /// of its own, so a step that is still not put back is never retried
+    /// in a loop.
+    func leavesItsSettlesToARecovery(workingFolderAt root: URL) -> Bool {
+        if readingAfterRecovery != nil {
+            return true
+        }
+        if isTheReadingAfterRecovery {
+            return false
+        }
+        let opening: Bool = opensTheFolderAtThisReading
+        opensTheFolderAtThisReading = false
+        guard let recovery = UndoLaunchRecovery.recoveryAReadingWaitsFor(workingFolderAt: root, opening: opening) else {
+            return false
+        }
+        readingAfterRecovery = Task { @MainActor [weak self] in
+            await recovery.value
+            guard let self else {
+                return
+            }
+            self.readingAfterRecovery = nil
+            self.isTheReadingAfterRecovery = true
+            self.reloadCourses()
+            self.isTheReadingAfterRecovery = false
+        }
+        return true
+    }
+
     /// Scans `<workspace>/courses/` for course folders containing a
     /// `course_config.json` and loads each one.
     func reloadCourses() {
@@ -2286,7 +2342,13 @@ class WorkspaceModel {
         // that is said once per opening (the implementation review's I2).
         // What the settles say is ADDED to a problem already showing rather
         // than dropped (the review's M-e): the settle has already acted.
-        if !AssistMCPServer.isServing {
+        //
+        // While a recovery of the Undo list is under way (this launch's, or
+        // one settling a step this Plantoir left part way here), it alone
+        // settles: this reading leaves every settle to it and the folder is
+        // read again once it has ended, so a course it put back is in the
+        // list (#899 u7-10b).
+        if !AssistMCPServer.isServing && !leavesItsSettlesToARecovery(workingFolderAt: workspaceURL) {
             let settlement: (said: [String], setAsideFolders: [URL]) =
                 WholeCourseRestore.settleUnfinishedRestoresTelling(in: coursesDirectoryURL)
             let settledHere: [String] = settlement.said
@@ -2361,7 +2423,13 @@ class WorkspaceModel {
         for line in ReferenceStaging.trailLines(for: swept) {
             ActivityTrail.note(.unfinishedImportForReferenceTidiedAway, line)
         }
-        placeBuiltSitesOutsideTheFolder(for: loadedCourses, everythingIn: entryURLs)
+        // Not while this reading leaves its settles to a recovery (#899
+        // u7-10b's review, L3): a course mid-restore may be absent from this
+        // listing, and its built website would be cleared. The reading after
+        // the recovery places them.
+        if readingAfterRecovery == nil {
+            placeBuiltSitesOutsideTheFolder(for: loadedCourses, everythingIn: entryURLs)
+        }
         archivedItems = WorkspaceModel.findArchivedItems(in: coursesDirectoryURL)
         backupItems = WorkspaceModel.findBackupItems(in: coursesDirectoryURL)
     }
@@ -2536,14 +2604,25 @@ class WorkspaceModel {
     /// while it is true, and Course ▸ Restore from Backup… through the
     /// backup row's `structuralHold`; each restore also refuses at the click.
     func restoreOfABackupWaits(_ courseCode: String) -> Bool {
-        return isBeingCopied(courseCode) || longChangeIsUnderWay(courseCode)
+        return isBeingCopied(courseCode) || longChangeIsUnderWay(courseCode) || isBeingUndone(courseCode)
     }
 
     /// Whether Restore… for an archive of this course waits: a Rename
     /// folder of the course is under way in any window (#909). A section's
     /// archive goes back into the course the rename is changing.
     func restoreFromArchivedWaits(_ courseCode: String) -> Bool {
-        return longChangeIsUnderWay(courseCode)
+        return longChangeIsUnderWay(courseCode) || isBeingUndone(courseCode)
+    }
+
+    /// Whether an Undo or Redo of this copy is moving `section` of the course
+    /// (nil: any part of it), in any window (#899 u7-12b). What would start
+    /// work there is greyed meanwhile, with no line of its own: the move
+    /// lasts a moment, and no sentence names it.
+    func isBeingUndone(_ courseCode: String, section: Int? = nil) -> Bool {
+        guard let workspacePath = workspaceURL?.path else {
+            return false
+        }
+        return CourseActivity.sectionIsBeingUndone(folderPath: workspacePath, courseCode: courseCode, section: section)
     }
 
     /// Whether a Rename folder of this course is under way, in any window
@@ -2595,6 +2674,15 @@ class WorkspaceModel {
         // One at a time: a second press while the first copy is zipping would
         // make a second full copy (#351). The menu item is greyed then too;
         // this is what catches every other way in.
+        if isBeingCopied(course.code) {
+            return
+        }
+        // Not while an Undo or Redo is moving any part of the course (#899
+        // u7-12b): the copy would catch a half-moved section. It waits the
+        // moment that lasts, then goes on.
+        await CourseActivity.untilNoUndoMoveMeets(
+            folderPath: coursesDirectoryURL.deletingLastPathComponent().path, courseCode: course.code, section: nil
+        )
         if isBeingCopied(course.code) {
             return
         }

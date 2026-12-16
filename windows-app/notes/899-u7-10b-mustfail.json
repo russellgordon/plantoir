@@ -1,0 +1,57 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/RestoreSettle.swift",
+    "find": "            if let heldList = context.heldList {\n",
+    "replace": "            if let heldList = context.heldList, heldList.recoveredInThisHold == false {\n",
+    "classes": [
+      "UndoLaunchRecoveryTests"
+    ],
+    "mustFail": "testRecoveryOverADoneRestoreDoesNotWaitForItsOwnLock",
+    "why": "recovery's settle asks for the list's lock again (MEDIUM 1: the 10-second wait, the trail line that the list could not be had)"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/RestoreSettle.swift",
+    "find": "            let ownStep: Int? = UndoRestoreSetAside.seq(ofJournalStep: record.journalStep)\n",
+    "replace": "            let ownStep: Int? = nil\n",
+    "classes": [
+      "UndoLaunchRecoveryTests"
+    ],
+    "mustFail": "testLaunchWithNoFolderOpenThenTheFolderOpened",
+    "why": "the restore's own step set aside by the settle, so no Undo (MEDIUM 1: two endings)"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "        if !AssistMCPServer.isServing && !leavesItsSettlesToARecovery(workingFolderAt: workspaceURL) {\n",
+    "replace": "        if !AssistMCPServer.isServing {\n",
+    "classes": [
+      "UndoLaunchRecoveryTests"
+    ],
+    "mustFail": "testLaunchWithTheFolderOpenSettlesADoneRestoreOnceAndKeepsItsUndo",
+    "why": "the window's reading settles the record while launch recovery runs (MEDIUM 1: two settlers)"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "            self.isTheReadingAfterRecovery = true\n            self.reloadCourses()\n",
+    "replace": "            self.isTheReadingAfterRecovery = true\n",
+    "classes": [
+      "UndoReplaceReferenceStepTests"
+    ],
+    "mustFail": "testAReplaceKilledThenALaunchWithTheFolderOpenShowsTheCourse",
+    "why": "no reading after recovery, so a course it put back is missing from the sidebar (MEDIUM 2)"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+    "find": "                let leftHere: Bool = settlingStepsLeftHere && UndoStepsLeftHere.holds(record.step.seq, in: writer.journal)\n",
+    "replace": "                let leftHere: Bool = false\n",
+    "classes": [
+      "UndoReplaceReferenceStepTests"
+    ],
+    "mustFail": "testNotPutBackIsSaidAndTheNextOpeningPutsItBack",
+    "why": "the opening leaves this process's own Replace not put back (MEDIUM 2: the ruled sentence untrue)"
+  }
+]

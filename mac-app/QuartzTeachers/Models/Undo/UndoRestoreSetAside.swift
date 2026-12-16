@@ -193,11 +193,17 @@ nonisolated enum UndoRestoreSetAside {
     /// them (review 2, L2). Idempotent: a step already set aside has no
     /// file newly inside. A settle that puts the course back sets nothing
     /// aside. A list that cannot be had is said on the trail.
+    ///
+    /// `ownStep` is the restore's own step, from its record's `journalStep`
+    /// (#899 u7-10b): never set aside, as the restore itself never sets it
+    /// aside (`swapHoldingTheList`'s `keeping`), so it is kept whichever
+    /// settles the record.
     static func setAsideAfterASettledRestore(
         course: String,
         coursesDirectoryURL: URL,
         journal: UndoJournal = UndoJournalLocation.standardJournal(),
-        mode: UndoMode = UndoSwitch.currentMode
+        mode: UndoMode = UndoSwitch.currentMode,
+        except ownStep: Int? = nil
     ) {
         let root: URL = coursesDirectoryURL.deletingLastPathComponent()
         guard let workingFolderID = FolderIdentityFile.existingIdentifier(forWorkingFolder: root) else {
@@ -207,12 +213,45 @@ nonisolated enum UndoRestoreSetAside {
             try journal.withLock(waitingAtMost: UndoSwitch.finishWaitSeconds, inShadow: mode == .shadow) { writer in
                 _ = try setAsideSteps(
                     inside: ["courses/" + course], workingFolderID: workingFolderID, root: root,
-                    course: course, mode: mode, writer: writer
+                    course: course, mode: mode, writer: writer, except: ownStep
                 )
             }
         } catch {
             UndoTrailHook.setAsideByARestoreLine?(course, nil, .begin, 0, 0, false)
         }
+    }
+
+    /// The same, from a settle that runs inside the list's lock (the list's
+    /// own recovery, #899 u7-10b): through the writer that already holds
+    /// it, never a second ask for the lock. Recovery settles a restore only
+    /// live.
+    static func setAsideAfterASettledRestore(
+        course: String,
+        coursesDirectoryURL: URL,
+        holding writer: UndoJournalWriter,
+        except ownStep: Int?
+    ) {
+        let root: URL = coursesDirectoryURL.deletingLastPathComponent()
+        guard let workingFolderID = FolderIdentityFile.existingIdentifier(forWorkingFolder: root) else {
+            return
+        }
+        do {
+            _ = try setAsideSteps(
+                inside: ["courses/" + course], workingFolderID: workingFolderID, root: root,
+                course: course, mode: .live, writer: writer, except: ownStep
+            )
+        } catch {
+            UndoTrailHook.setAsideByARestoreLine?(course, nil, .begin, 0, 0, false)
+        }
+    }
+
+    /// The step number in a restore record's `journalStep`
+    /// (`<computer id>-<seq>`), or nil when there is none.
+    static func seq(ofJournalStep journalStep: String?) -> Int? {
+        guard let journalStep, let dash = journalStep.lastIndex(of: "-") else {
+            return nil
+        }
+        return Int(journalStep[journalStep.index(after: dash)...])
     }
 
     /// Inside the lock: for each step in flight in this working folder that

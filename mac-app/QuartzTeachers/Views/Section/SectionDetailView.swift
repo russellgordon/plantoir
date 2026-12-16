@@ -407,6 +407,7 @@ struct SectionDetailView: View {
             return true
         }
         return !(isBusy || workspace.isBeingCopied(course.code) || workspace.longChangeIsUnderWay(course.code)
+            || workspace.isBeingUndone(course.code, section: sectionNumber)
             || workspace.folderIsGettingReady)
     }
 
@@ -421,7 +422,10 @@ struct SectionDetailView: View {
             // A Rename folder of the course (#899 U4b) holds Deploy as a
             // copy being zipped does: the site would be built from a course
             // half renamed.
-            isBeingCopied: workspace.isBeingCopied(course.code) || workspace.longChangeIsUnderWay(course.code),
+            // An Undo or Redo moving this section (#899 u7-12b) greys it too,
+            // for the moment it lasts, with no line of its own.
+            isBeingCopied: workspace.isBeingCopied(course.code) || workspace.longChangeIsUnderWay(course.code)
+                || workspace.isBeingUndone(course.code, section: sectionNumber),
             folderIsGettingReady: workspace.folderIsGettingReady,
             heldElsewhere: courseIsHeldElsewhere
         )
@@ -2476,6 +2480,11 @@ struct SectionDetailView: View {
         if workspace.isBeingCopied(course.code) || workspace.longChangeIsUnderWay(course.code) {
             return
         }
+        // Nor while an Undo or Redo is moving this section (#899 u7-12b);
+        // the button is greyed meanwhile, as for a rename.
+        if workspace.isBeingUndone(course.code, section: sectionNumber) {
+            return
+        }
         // A preview of this section cannot start while this same section is
         // being deployed by this copy of the app — from this window, another
         // window, or the assistant with no window (#381, Russell's decision 4
@@ -2975,6 +2984,9 @@ struct SectionDetailView: View {
                 succeeded: false, message: AssistToolRefusal.noWorkingFolder.message
             )
         }
+        // Not while an Undo or Redo of this copy is moving the section
+        // (#899 u7-12b): it waits the moment that lasts, then goes on.
+        await CourseActivity.untilNoUndoMoveMeets(folderPath: workspaceURL.path, courseCode: course.code, section: sectionNumber)
         // The section's run, taken ONCE from the folder just checked, and the
         // only one this function touches from here on (#706 plan review, H1):
         // `deployRun` is asked again on every read, and a window pointed at

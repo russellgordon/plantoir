@@ -134,3 +134,96 @@ final class UndoMainActorNeverWaitsTests: XCTestCase {
         XCTAssertTrue(outcome.page.contains("publish: true"), "the step's change went in")
     }
 }
+
+/// u7-11b-1 of #899: the same probe for any main-actor action that makes a
+/// step, so each planner's own class can hold it (the step it makes, its
+/// fixtures and its answer are that class's).
+extension UndoMainActorNeverWaitsTests {
+
+    // MARK: - Functions
+
+    /// Runs `action` on the main actor while the list's lock is held as
+    /// another process holds it, and gives back what happened, in order:
+    /// the main-actor probe scheduled once the step is waiting ("probe"),
+    /// and the action's end ("made", or "refused" when it threw).
+    static func whileTheLockIsHeld(
+        by test: XCTestCase,
+        _ action: @escaping @MainActor () async throws -> Void
+    ) async throws -> [String] {
+        let holder: UndoLock = try UndoLock.take(
+            at: UndoJournalLocation.standardJournal().lockFileURL, waitingAtMost: 1
+        )
+        let waiting: XCTestExpectation = test.expectation(description: "the step is waiting for the lock")
+        waiting.assertForOverFulfill = false
+        UndoLock.aWaitBegins = {
+            waiting.fulfill()
+        }
+        let happenings: Happenings = Happenings()
+        let acting: Task<Void, Never> = Task { @MainActor in
+            do {
+                try await action()
+                happenings.lines.append("made")
+            } catch {
+                happenings.lines.append("refused")
+            }
+        }
+        await test.fulfillment(of: [waiting], timeout: 10)
+        let probe: XCTestExpectation = test.expectation(description: "the window answers while the step waits")
+        Task { @MainActor in
+            happenings.lines.append("probe")
+            probe.fulfill()
+        }
+        await test.fulfillment(of: [probe], timeout: 10)
+        holder.release()
+        await acting.value
+        UndoLock.aWaitBegins = nil
+        return happenings.lines
+    }
+
+    /// The source of one function, from its `func` line to the next one.
+    func body(of function: String, in relativePath: String) throws -> String {
+        let testsFolder: URL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let appFolder: URL = testsFolder.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("QuartzTeachers", isDirectory: true)
+        let text: String = try String(contentsOf: appFolder.appendingPathComponent(relativePath), encoding: .utf8)
+        let start: Range<String.Index> = try XCTUnwrap(text.range(of: "func " + function + "("), relativePath + " has no " + function)
+        let rest: Substring = text[start.upperBound...]
+        // Up to the next declaration at the same depth (four spaces in).
+        var lines: [Substring] = []
+        var isFirst: Bool = true
+        for line in rest.split(separator: "\n", omittingEmptySubsequences: false) {
+            let startsADeclaration: Bool = line.hasPrefix("    ") && !line.hasPrefix("     ")
+                && (line.contains(" func ") || line.contains("/// ") || line.contains("// MARK:"))
+            if !isFirst && startsADeclaration {
+                break
+            }
+            isFirst = false
+            lines.append(line)
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    /// 3. None of the assistant runner's seven step makers waits for the
+    /// lock on the main actor: each awaits `makeOffTheMainActor()` and none
+    /// calls `make()`. (The four with fixtures of their own also run the
+    /// probe in their own classes.) MUST FAIL with any of them on `make()`.
+    func testTheRunnersSevenStepMakersAwaitTheList() throws {
+        let makers: [(function: String, file: String)] = [
+            ("apply", "Models/ClassInsertionPlanner.swift"),
+            ("apply", "Models/SectionReDatePlanner.swift"),
+            ("apply", "Models/StartOfYear/StartOfYearPlanner.swift"),
+            ("apply", "Models/PlaceholderClassPlanner.swift"),
+            ("apply", "Models/Assist/AssistCurriculumMentions.swift"),
+            ("apply", "Models/Assist/AssistPublishPlan.swift"),
+            ("makeTheRolloverStep", "Models/Assist/AssistToolRunner.swift"),
+        ]
+        var waiting: [String] = []
+        for maker in makers {
+            let text: String = try body(of: maker.function, in: maker.file)
+            if text.contains(".make()") || !text.contains("makeOffTheMainActor()") {
+                waiting.append(maker.file + " " + maker.function)
+            }
+        }
+        XCTAssertEqual(waiting, [])
+    }
+}

@@ -1,0 +1,91 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/CourseActivity.swift",
+  "find": "            if move.meets(folderPath: folderPath, courseCode: courseCode, section: asked) {\n                return true",
+  "replace": "            if move.meets(folderPath: folderPath, courseCode: courseCode, section: asked) && move.section != nil {\n                return true",
+  "classes": [
+   "UndoNothingStartsWhileUndoingTests"
+  ],
+  "mustFail": "testACourseBeingUndoneHoldsEverySection",
+  "breaks": "a course-wide Undo does not hold its sections in this copy"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoLaunchRecovery.swift",
+  "find": "        _ = RecentWorkingFolders.shared\n",
+  "replace": "",
+  "classes": [
+   "UndoNothingStartsWhileUndoingTests"
+  ],
+  "mustFail": "testLaunchRecoveryLoadsOpenRecentFirst",
+  "breaks": "launch recovery looks before Open Recent's list is loaded"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/CourseActivity.swift",
+  "find": "        while sectionIsBeingUndone(folderPath: folderPath, courseCode: courseCode, section: section) {",
+  "replace": "        while false && sectionIsBeingUndone(folderPath: folderPath, courseCode: courseCode, section: section) {",
+  "classes": [
+   "UndoNothingStartsWhileUndoingTests"
+  ],
+  "mustFail": "testWorkInASectionBeingUndoneWaitsForTheUndoToEnd",
+  "breaks": "work starts while its section is being undone"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoStepLease.swift",
+  "find": "        for copy in CourseActivity.activeCopies {\n            found.add(copy.folderPath, copy.courseCode, nil)",
+  "replace": "        for copy in CourseActivity.activeCopies {\n            found.add(copy.folderPath, copy.courseCode, 1)",
+  "classes": [
+   "UndoNothingStartsWhileUndoingTests",
+   "UndoHoldsTheLeaseTests"
+  ],
+  "mustFail": "testACourseBeingCopiedHoldsTheWholeCourse",
+  "breaks": "a backup holds one section, not the course"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoStepLease.swift",
+  "find": "        if let afterTheJudging {\n            afterTheJudging()\n        }",
+  "replace": "",
+  "classes": [
+   "UndoHoldsTheLeaseTests"
+  ],
+  "mustFail": "testEveryHoldCaseMoveTakesAndLetsGoOfTheLease",
+  "breaks": "the seam between the judging and the take is gone (the backstop's row goes unaimed)"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift",
+  "find": "        if workspace.isBeingUndone(course.code, section: sectionNumber) {\n            return\n        }",
+  "replace": "",
+  "classes": [
+   "UndoNothingStartsWhileUndoingTests"
+  ],
+  "mustFail": "testTheButtonsAndMenusGreyWhileUndoing",
+  "breaks": "a preview starts while its section is being undone"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistSiteWork.swift",
+  "find": "        // `course` here is already the saved copy — #322's reading at the\n",
+  "replace": "        await ToolchainReadiness.shared.waitUntilReady(workspaceURL)\n        // `course` here is already the saved copy — #322's reading at the\n",
+  "classes": [
+   "UndoNothingStartsWhileUndoingTests"
+  ],
+  "mustFail": "testTheDeployAwaitsNothingBetweenTheUndoAndItsClaim",
+  "breaks": "the deploy awaits again between the Undo and its claim"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift",
+  "find": "        if course.isBeingUndone {\n            return false\n        }\n",
+  "replace": "",
+  "classes": [
+   "UndoNothingStartsWhileUndoingTests"
+  ],
+  "mustFail": "testSaveAndAReferenceCoursesBackUpGreyWhileUndoing",
+  "breaks": "Save stays live while the course is being undone"
+ }
+]

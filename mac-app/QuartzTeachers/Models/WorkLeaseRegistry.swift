@@ -13,7 +13,7 @@ import Foundation
 ///
 /// | kind | held while… |
 /// |---|---|
-/// | `build` | any preview of the course is being built, any section of it is publishing, or the whole course is being restored (#909) |
+/// | `build` | any preview of the course is being built, any section of it is publishing, the whole course is being restored (#909), or an Undo or Redo of a step of it is running (its section, or the whole course: #899 u7-12) |
 /// | `publish` | any section of the course is publishing |
 /// | `preview` | any section of the course has a preview up |
 /// | `assist` | `Plantoir --mcp-stdio` only: the course the Claude door named, for the whole conversation (#458) |
@@ -180,6 +180,12 @@ enum WorkLeaseRegistry {
         for restore in CourseActivity.activeRestores {
             let key: Wanted = Wanted(folderPath: restore.folderPath, courseCode: restore.courseCode, kind: WorkLeaseFiles.buildKind)
             wanted[key] = adding(section: 0, port: nil, to: wanted[key])
+        }
+        // An Undo or Redo holds its step's lease while it runs (#899 u7-12):
+        // its section, or the whole course (section 0).
+        for move in CourseActivity.activeUndoMoves {
+            let key: Wanted = Wanted(folderPath: move.folderPath, courseCode: move.courseCode, kind: WorkLeaseFiles.buildKind)
+            wanted[key] = adding(section: move.section ?? 0, port: nil, to: wanted[key])
         }
         if let heldForTheConversation {
             var hold: Hold = wanted[heldForTheConversation] ?? Hold()

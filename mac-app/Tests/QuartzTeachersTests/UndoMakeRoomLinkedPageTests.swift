@@ -82,7 +82,7 @@ final class UndoMakeRoomLinkedPageTests: XCTestCase {
 
     /// Plans and applies room for one class at `day`, counting the steps it
     /// makes and every "could not record" trail line.
-    func makeRoom(atDay day: Int, in made: (root: URL, course: Course, classes: URL)) throws
+    func makeRoom(atDay day: Int, in made: (root: URL, course: Course, classes: URL)) async throws
         -> (outcome: ClassChangeOutcome, steps: Int, couldNotRecord: [UndoUnrecordedChange]) {
         let stepsBefore: Int = try stepCount()
         var lines: [UndoUnrecordedChange] = []
@@ -96,7 +96,7 @@ final class UndoMakeRoomLinkedPageTests: XCTestCase {
         let plan: ClassInsertionPlan = try ClassInsertionPlanner.plan(
             unit: 1, atDay: day, count: 1, forSection: 1, in: made.course
         )
-        let outcome: ClassChangeOutcome = try ClassInsertionPlanner.apply(plan, in: made.course)
+        let outcome: ClassChangeOutcome = try await ClassInsertionPlanner.apply(plan, in: made.course)
         return (outcome: outcome, steps: try stepCount() - stepsBefore, couldNotRecord: lines)
     }
 
@@ -104,10 +104,10 @@ final class UndoMakeRoomLinkedPageTests: XCTestCase {
 
     /// No link; room at Day 2: the step plans exactly the ops it planned
     /// before #1055 (each op as its JSON, keys sorted).
-    func testAPlainSectionStillPlansTheSameStep() throws {
+    func testAPlainSectionStillPlansTheSameStep() async throws {
         let made = try makeCourse()
 
-        let result = try makeRoom(atDay: 2, in: made)
+        let result = try await makeRoom(atDay: 2, in: made)
 
         XCTAssertEqual(result.steps, 1, "one step")
         let fold: UndoFold = try UndoJournalLocation.standardJournal().read()

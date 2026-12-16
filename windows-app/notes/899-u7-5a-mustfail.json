@@ -24,7 +24,7 @@
  {
   "row": 3,
   "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
-  "find": "                    UndoReplaceContents.settleTheCourses(of: record.step, root: root)",
+  "find": "                    UndoReplaceContents.settleTheCourses(of: record.step, root: root, writer: writer)",
   "replace": "                    _ = root",
   "classes": [
    "UndoReplaceContentsTests"

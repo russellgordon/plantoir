@@ -1631,7 +1631,7 @@ enum AssistPublishPlanner {
         repointsTheFrontPage: Bool = true,
         by maker: UndoStepMaker? = nil,
         planningAlso: ((JournaledStep) -> Void)? = nil
-    ) throws -> (change: AssistChange, leftAlone: [String]) {
+    ) async throws -> (change: AssistChange, leftAlone: [String]) {
         // ONE step through the door (#899, U3): every page planned first,
         // then written together, all or none (`JournaledStep`).
         let step: JournaledStep = JournaledStep(
@@ -1656,7 +1656,7 @@ enum AssistPublishPlanner {
         // All the pages or none: a page that cannot be read stops the plan
         // above before anything is written, and the door writes every page
         // together, so `StoppedAfterWriting` is no longer thrown from here.
-        try step.make()
+        try await step.makeOffTheMainActor()
         var saved: [AssistSavedFile] = planned.saved
 
         // The section's landing page follows its most recent visible class.

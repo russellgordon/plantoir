@@ -153,6 +153,10 @@ enum CourseActivity {
         var activePlanWork: [PlanWorkRecord] = []
         var activeRestores: [RestoreRecord] = []
         var activeFolderRenames: [FolderRenameRecord] = []
+        /// The lease each Undo or Redo running now holds (#899 u7-12).
+        var activeUndoMoves: [UndoStepLease] = []
+        /// Whoever waits for an Undo or Redo of their section to end (#899 u7-12b).
+        @ObservationIgnored var undoMoveWaiters: [CheckedContinuation<Void, Never>] = []
         /// Whoever waits for every rename's swap to end: the quit (#899 U4b).
         @ObservationIgnored var folderRenameWaiters: [CheckedContinuation<Void, Never>] = []
         /// Every run of Get Ready for the Start of the Year under way, the
@@ -226,6 +230,79 @@ enum CourseActivity {
             }
         }
         return false
+    }
+
+    /// The leases the Undos and Redos running now hold (#899 u7-12).
+    static var activeUndoMoves: [UndoStepLease] {
+        return store.activeUndoMoves
+    }
+
+    /// Records that an Undo or Redo has taken its step's lease, and writes
+    /// it (a `build` lease of the section, or course-wide).
+    static func beginUndoMove(_ lease: UndoStepLease) {
+        store.activeUndoMoves.append(lease)
+        WorkLeaseRegistry.reconcile()
+    }
+
+    /// True while an Undo or Redo of this copy is moving `section` of the
+    /// course (nil: any part of it), or the whole course (#899 u7-12b).
+    ///
+    /// Read from `CourseActivity.store`, which is observable, so a button or
+    /// menu that asks it redraws the moment the move begins and ends, as the
+    /// rename's claim does. Nothing that asks it says why: no sentence names
+    /// an Undo under way, and the move lasts a moment.
+    static func sectionIsBeingUndone(folderPath: String, courseCode: String, section: Int?) -> Bool {
+        var asked: Int? = nil
+        if let section, section > 0 {
+            asked = section
+        }
+        for move in store.activeUndoMoves {
+            if move.meets(folderPath: folderPath, courseCode: courseCode, section: asked) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// True while an Undo or Redo of this copy is moving any part of the course.
+    static func courseIsBeingUndone(folderPath: String, courseCode: String) -> Bool {
+        return sectionIsBeingUndone(folderPath: folderPath, courseCode: courseCode, section: nil)
+    }
+
+    /// Returns once no Undo or Redo of this copy is moving `section` (nil:
+    /// any part of the course).
+    ///
+    /// Each way into work that a greyed button or menu item only usually
+    /// keeps out (a menu drawn a moment before the Undo began, the
+    /// assistant's own call) waits here rather than being refused: the move
+    /// lasts a moment and no sentence names it. Woken by `endUndoMove`, and
+    /// asks again, since another Undo of the section may have begun.
+    static func untilNoUndoMoveMeets(folderPath: String, courseCode: String, section: Int?) async {
+        while sectionIsBeingUndone(folderPath: folderPath, courseCode: courseCode, section: section) {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                store.undoMoveWaiters.append(continuation)
+            }
+        }
+    }
+
+    /// Lets one Undo or Redo's lease go, however the move ended.
+    static func endUndoMove(_ lease: UndoStepLease) {
+        var remaining: [UndoStepLease] = []
+        var didRemoveOne: Bool = false
+        for existing in store.activeUndoMoves {
+            if existing == lease && !didRemoveOne {
+                didRemoveOne = true
+                continue
+            }
+            remaining.append(existing)
+        }
+        store.activeUndoMoves = remaining
+        WorkLeaseRegistry.reconcile()
+        let waiters: [CheckedContinuation<Void, Never>] = store.undoMoveWaiters
+        store.undoMoveWaiters = []
+        for waiter in waiters {
+            waiter.resume()
+        }
     }
 
     /// Records that one restore of a course has ended, however it ended.
@@ -954,6 +1031,12 @@ enum CourseActivity {
         store.activePlanWork = []
         store.activeRestores = []
         store.activeFolderRenames = []
+        store.activeUndoMoves = []
+        let undoWaiters: [CheckedContinuation<Void, Never>] = store.undoMoveWaiters
+        store.undoMoveWaiters = []
+        for waiter in undoWaiters {
+            waiter.resume()
+        }
         codesBeingRenamed.withLock { (codes: inout Set<String>) in
             codes.removeAll()
         }

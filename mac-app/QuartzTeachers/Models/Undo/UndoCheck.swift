@@ -2321,12 +2321,29 @@ nonisolated extension UndoJournal {
     }
 
     /// What Undo or Redo would act on now: for the menu, which greys the
-    /// item for anything but a step.
-    func availability(_ direction: UndoDirection) -> UndoAvailability {
+    /// item for anything but a step. A step whose lease (`holds`) is held by
+    /// this copy's own work (`inThisCopy`, read on the main actor) or by
+    /// another program's lease is `heldElsewhere` (#899 u7-12).
+    func availability(
+        _ direction: UndoDirection,
+        inThisCopy: UndoHoldsInThisCopy,
+        ownPID: Int32 = getpid(),
+        resolveRoot: (UndoWorkingFolder) -> URL? = UndoReach.root
+    ) -> UndoAvailability {
         guard let offer = try? offer() else {
             return .notReadable
         }
-        return direction == .backward ? offer.undo : offer.redo
+        let answer: UndoAvailability = direction == .backward ? offer.undo : offer.redo
+        guard case .step(let record) = answer else {
+            return answer
+        }
+        guard let lease = UndoStepLease.of(record.step, resolveRoot: resolveRoot) else {
+            return answer
+        }
+        if UndoLeaseCheck.isHeld(lease, inThisCopy: inThisCopy, ownPID: ownPID) {
+            return .heldElsewhere(record)
+        }
+        return answer
     }
 
     private func move(
@@ -2366,6 +2383,10 @@ nonisolated extension UndoJournal {
             return direction == .backward ? .nothingToUndo : .nothingToRedo
         case .notReadable:
             return .notAvailable
+        case .heldElsewhere:
+            // The fold never answers it: a lease is judged by
+            // `availability` and `UndoLeaseTaking`, outside the list.
+            return .anotherChangeIsUnderWay
         case .anotherChangeIsUnderWay(let busy):
             // A dead process's step whose folder cannot be reached is not
             // "under way": it waits for its folder, and Undo is greyed.

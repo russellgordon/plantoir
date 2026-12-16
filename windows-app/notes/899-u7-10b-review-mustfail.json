@@ -1,0 +1,35 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "            opensTheFolderAtThisReading = true\n            pointAtFolder(URL(fileURLWithPath: path))\n            opensTheFolderAtThisReading = false\n            noticeCloudSync(folderWasChosen: false)",
+  "replace": "            pointAtFolder(URL(fileURLWithPath: path))\n            noticeCloudSync(folderWasChosen: false)",
+  "classes": [
+   "UndoReplaceReferenceStepTests"
+  ],
+  "mustFail": "testANewWindowReopeningTheFolderPutsItBack",
+  "breaks": "a new window reopening the folder is not an opening"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "            opensTheFolderAtThisReading = true\n            adoptRestoredPath(path)\n            opensTheFolderAtThisReading = false",
+  "replace": "            adoptRestoredPath(path)",
+  "classes": [
+   "UndoReplaceReferenceStepTests"
+  ],
+  "mustFail": "testANewWindowBesideOneOnTheFolderPutsItBack",
+  "breaks": "a new window beside one on the folder is not an opening"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoLaunchRecovery.swift",
+  "find": "        if let settlingStepsLeftHere {\n            return settlingStepsLeftHere\n        }\n        if !opening {\n            return nil\n        }",
+  "replace": "        if !opening {\n            return nil\n        }\n        if let settlingStepsLeftHere {\n            return settlingStepsLeftHere\n        }",
+  "classes": [
+   "UndoLaunchRecoveryTests"
+  ],
+  "mustFail": "testAnOrdinaryReadingWaitsForTheOpeningsSettle",
+  "breaks": "an ordinary reading settles beside the opening's settle"
+ }
+]

@@ -654,6 +654,10 @@ struct CourseSettingsView: View {
         if course.isRenamingAFolder || course.isBeingRestored {
             return false
         }
+        // Nor for the moment an Undo is moving the course (#899 u7-12b).
+        if course.isBeingUndone {
+            return false
+        }
         return SaveEnablement.saveIsEnabled(
             hasUnsavedChanges: course.configuration.hasUnsavedChanges, holdingProblem: holdingProblem
         )

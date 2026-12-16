@@ -187,6 +187,14 @@ nonisolated enum RestoreSettle {
         /// marker for the menu's route), each safe to run twice.
         var afterASectionCommit: (_ record: RestoreSwap.Record, _ payload: URL) -> Void = { (_: RestoreSwap.Record, _: URL) in
         }
+
+        /// The Undo list's writer, when the settle runs inside the list's
+        /// lock (the list's own recovery, #899 u7-10b): the set-aside after
+        /// a settled restore goes through it, never asking for the lock a
+        /// second time (`flock` refuses a second descriptor in the same
+        /// process, so that ask waited out `finishWaitSeconds` and gave up).
+        /// Nil for the window's reading, which takes the lock itself.
+        var heldList: UndoJournalWriter? = nil
     }
 
     /// What was done with one staging folder.
@@ -580,9 +588,21 @@ nonisolated enum RestoreSettle {
             // A restore that died after its commit and before its Undo
             // set-aside: the steps in flight in the course are set aside
             // first (#899, review 2, L2). A put-back below sets none aside.
-            UndoRestoreSetAside.setAsideAfterASettledRestore(
-                course: record.course, coursesDirectoryURL: coursesDirectoryURL
-            )
+            // The restore's own step (its record's `journalStep`) is never
+            // set aside here: it is the restore, closed applied by the
+            // list's recovery, so Undo is offered whichever settled first
+            // (#899 u7-10b).
+            let ownStep: Int? = UndoRestoreSetAside.seq(ofJournalStep: record.journalStep)
+            if let heldList = context.heldList {
+                UndoRestoreSetAside.setAsideAfterASettledRestore(
+                    course: record.course, coursesDirectoryURL: coursesDirectoryURL,
+                    holding: heldList, except: ownStep
+                )
+            } else {
+                UndoRestoreSetAside.setAsideAfterASettledRestore(
+                    course: record.course, coursesDirectoryURL: coursesDirectoryURL, except: ownStep
+                )
+            }
             // The record says whether the set-aside copy is kept: a crash
             // between `done` and the keep finishes the keep here (the fix
             // review's I-a: this passed no keep, and the copy was removed).
