@@ -84,13 +84,6 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     /// </summary>
     public string TitleHelpText => TitleTooltip ?? "";
 
-    /// <summary>
-    /// True while a Delete Backup or Delete Archive of this window waits off
-    /// the window's thread for the list and the shell (Win-10 review LOW 2):
-    /// a second click meanwhile does nothing.
-    /// </summary>
-    private bool _aDeleteIsUnderWay;
-
     private string? _workUnderWay;
     /// <summary>
     /// What is under way on a course's row (#899 W8b-19b3, the mac's
@@ -304,6 +297,13 @@ public sealed partial class SidebarPane : UserControl
     private const string RestoreGlyph = Glyphs.Restore;
 
     private MainWindow _window = null!;
+
+    /// <summary>
+    /// True while a Delete Backup or Delete Archive of this window waits off
+    /// the window's thread for the list and the shell (Win-10 review LOW 2):
+    /// a second click meanwhile does nothing.
+    /// </summary>
+    private bool _aDeleteIsUnderWay;
     private WorkspaceViewModel Workspace => _window.Workspace;
     private DateTime _lastTreeInteraction = DateTime.MinValue;
 
