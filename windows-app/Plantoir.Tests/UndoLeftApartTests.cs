@@ -225,7 +225,8 @@ public sealed class UndoLeftApartTests : IDisposable
         const string page = "courses/TST1O/Section 1/Classes/first.md";
         byte[] before = "---\ntitle: first\npublish: false\n---\n"u8.ToArray();
         byte[] after = "---\ntitle: first\npublish: true\n---\n"u8.ToArray();
-        byte[] byHand = "---\ntitle: first, by hand\npublish: true\n---\n"u8.ToArray();
+        // The line the step changed, changed again by hand: a line-level Undo cannot place it.
+        byte[] byHand = "---\ntitle: first\npublish: by hand\n---\n"u8.ToArray();
         scribe.WritePage("A", page, before);
         string target = Target(TaskScheduling.NamePrefix + "TST1O 1");
         var held = new JsonObject
