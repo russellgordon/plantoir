@@ -297,6 +297,12 @@ final class UndoSectionContentsTests: XCTestCase {
         if !FileManager.default.fileExists(atPath: snapshot.path) {
             return false
         }
+        // The zips under `_backups` are never written by the swap; the live
+        // ones are kept, since a copy has new file numbers and would no
+        // longer be the zips the step names.
+        let snapshotBackups: URL = snapshot.appendingPathComponent("_backups", isDirectory: true)
+        try FileManager.default.removeItem(at: snapshotBackups)
+        try FileManager.default.moveItem(at: courses.appendingPathComponent("_backups", isDirectory: true), to: snapshotBackups)
         try FileManager.default.removeItem(at: courses)
         try FileManager.default.moveItem(at: snapshot, to: courses)
         let recordURL: URL = try XCTUnwrap(SectionRestoreSettleTests.onlyRecordURL(in: coursesFolder), "the swap's record")
@@ -439,7 +445,10 @@ final class UndoSectionContentsTests: XCTestCase {
                 killAt = nil
                 continue
             }
-            let label: String = killAt.map { (move: Int) -> String in "kill at move \(move)" } ?? "kill at the commit"
+            var label: String = "kill at the commit"
+            if let killAt {
+                label = "kill at move \(killAt)"
+            }
             try journal().withLock { writer in
                 _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in self.root })
             }
