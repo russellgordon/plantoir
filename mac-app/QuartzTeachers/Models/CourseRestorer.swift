@@ -314,9 +314,7 @@ enum CourseRestorer {
                         listIsBusy: RefusedForAnotherChange.listIsBusy(error)
                     )
                 }
-                if theListWasBusy(error) {
-                    throw Problem.sectionLeftAsItWas(sectionNumber, RestoreSwap.listBusyReason)
-                }
+                noteNothingWasChangedIfTheListCouldNotTakeIt(error, course: item.courseCode, section: sectionNumber)
                 throw error
             }
             leaveNoHeldArchiveWithoutAList(step, heldZipURL: heldZipURL)
@@ -410,11 +408,7 @@ enum CourseRestorer {
                         RefusedForAnotherChange.restoreCourse(course: item.courseCode, listIsBusy: listIsBusy)
                     )
                 }
-                if theListWasBusy(error) {
-                    // Nothing moved, as when the list was busy before u7-4
-                    // (`UndoRestoreSetAside.TheListIsBusy`): the old sentence.
-                    throw Problem.courseLeftAsItWas(item.courseCode, RestoreSwap.listBusyReason, newcomersKeptAt: nil)
-                }
+                noteNothingWasChangedIfTheListCouldNotTakeIt(error, course: item.courseCode, section: nil)
                 throw error
             }
             shelfLock.release()
@@ -489,14 +483,19 @@ enum CourseRestorer {
         )
     }
 
-    /// Whether a live step's `make()` was refused because the list is
-    /// held by another change or cannot be written: nothing moved.
-    private static func theListWasBusy(_ error: Error) -> Bool {
-        guard let stepError = error as? JournaledStepError else {
-            return false
+    /// A live step's `make()` refused because the list could not take it
+    /// (a full disk, a list that cannot be written; never held, which is
+    /// `refusedForAnotherChange`'s): nothing moved, and the trail says so as
+    /// the other doors' does (`JournaledWrite.perform`). The teacher reads
+    /// the error's own line, as every other action shows it (the u7-6b2 fix
+    /// review, MEDIUM 1).
+    private static func noteNothingWasChangedIfTheListCouldNotTakeIt(_ error: Error, course: String, section: Int?) {
+        guard let stepError = error as? JournaledStepError, stepError == .couldNotRecordTheStep else {
+            return
         }
-        return stepError == .couldNotRecordTheStep || stepError == .anotherChangeIsUnderWay
-            || stepError == .theListIsBusy
+        UndoTrailHook.couldNotRecordLine?(
+            restoreArchivedAction, course, section, .nothingWasChanged, UndoTrailHook.word(for: error)
+        )
     }
 
     /// Where Restore from Archived unpacks (#899 u7-4; the fix-2 review's
@@ -1168,9 +1167,9 @@ enum CourseRestorer {
                         sectionNumber, courseCode: item.courseCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
                     )
                 }
-                if theListWasBusy(error) {
-                    throw Problem.sectionLeftAsItWas(sectionNumber, RestoreSwap.listBusyReason)
-                }
+                // The list could not take the step: the begin's trail line
+                // says nothing was changed, and the teacher reads the
+                // error's own line (the u7-6b2 fix review, MEDIUM 1).
                 throw error
             }
             undoStep = step
