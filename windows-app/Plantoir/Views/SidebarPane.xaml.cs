@@ -1564,7 +1564,7 @@ public sealed partial class SidebarPane : UserControl
         ReadsAgainWhileOpen(menu, () => restoreItem.IsEnabled = !RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode));
         menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(item.FilePath))));
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(MenuItem("Delete Archive…", Glyphs.Remove, Selecting(row, () => ConfirmDeleteArchive(item))));
+        menu.Items.Add(MenuItem(BackupDeleteWording.DeleteArchiveTitle, Glyphs.Remove, Selecting(row, () => DeleteArchive(item))));
         return menu;
     }
 
@@ -2172,16 +2172,6 @@ public sealed partial class SidebarPane : UserControl
     }
 
     /// <summary>
-    /// True when deleting this zip would erase the LAST copy of the course:
-    /// it is gone from Courses & Clubs and no other archive or backup of it
-    /// remains. The warning surveys the other copies before it speaks.
-    /// </summary>
-    private bool IsOnlyRemainingCopy(string courseCode, string zipPath) =>
-        !Workspace.Courses.Any(c => c.Code == courseCode)
-        && !Workspace.ArchivedItems.Any(a => a.CourseCode == courseCode && a.SectionNumber is null && a.FilePath != zipPath)
-        && !Workspace.BackupItems.Any(b => b.CourseCode == courseCode && b.FilePath != zipPath);
-
-    /// <summary>
     /// Delete Backup for one backup, from the sidebar, the Course menu or the
     /// pane (#899 W9d, the mac's <c>deleteBackup</c>): the one-item case of
     /// <see cref="DeleteBackups"/>, asking nothing. Only when the backup's
@@ -2231,39 +2221,47 @@ public sealed partial class SidebarPane : UserControl
               $"{item.WhenDescription}. {KeptBackupAdvice(item)}";
     }
 
-    public async void ConfirmDeleteArchive(ArchivedItem item)
+    /// <summary>
+    /// Delete Archive (#899 W9e, the mac's <c>deleteArchive</c>): asks nothing
+    /// and sends the archive to the Recycle Bin as ONE Undo step. Only when
+    /// its drive keeps no Recycle Bin (off, or the archive over its limit) is
+    /// the teacher asked, once, in Delete Backup's words with the archive's
+    /// file name; Delete then removes it for good with no step, Cancel leaves
+    /// it. Any other failure is "Could not delete the archive" with its reason.
+    /// </summary>
+    public async void DeleteArchive(ArchivedItem item)
     {
-        // Which folder this confirmation belongs to, taken BEFORE it goes up.
+        // Which folder this delete belongs to, taken before anything is asked.
         string? askedIn = Workspace.WorkspacePath;
-        // Sections inside a still-present course are never the only copy;
-        // the survey matters for whole-course archives.
-        bool onlyCopy = item.SectionNumber is null && IsOnlyRemainingCopy(item.CourseCode, item.FilePath);
-        string consequence = onlyCopy
-            ? $"This archive is the only remaining copy of {item.CourseCode} — the course is no longer " +
-              $"in Courses & Clubs. Deleting it removes {item.CourseCode} for good."
-            : $"The archive of {item.Title} is deleted for good. Everything else stays put.";
-        var dialog = new ContentDialog
+        if (askedIn is null) return;
+        var outcome = ArchiveDeleter.Delete(item, askedIn);
+        if (outcome.AskAboutDeletingForGood)
         {
-            Title = $"Delete this archive of {item.Title}?",
-            Content = consequence,
-            PrimaryButtonText = "Delete",
-            CloseButtonText = "Cancel",
-        };
-        DialogButtons.AskWithNoDefault(dialog);   // deleted for good: no default, the focus on Cancel (#979)
-        if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return;
-        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
-        try
+            var dialog = new ContentDialog
+            {
+                Title = BackupDeleteWording.NoRecycleBinTitle(Path.GetFileName(item.FilePath)),
+                Content = new TextBlock { Text = BackupDeleteWording.NoRecycleBinMessage, TextWrapping = TextWrapping.Wrap },
+                PrimaryButtonText = BackupDeleteWording.NoRecycleBinDelete,
+                CloseButtonText = BackupDeleteWording.NoRecycleBinCancel,
+            };
+            // Delete is plain, never the accent (deleteIsDestructive false: the
+            // teacher chose Delete Archive); no default, the focus on Cancel,
+            // which Esc presses (#979).
+            DialogButtons.AskWithNoDefault(dialog);
+            if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return;
+            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+            outcome = ArchiveDeleter.DeleteForGood(item);
+        }
+        if (ArchiveDeleter.WritesATrailLine(outcome))
         {
-            CourseRestorer.DeleteArchive(item);
+            ActivityTrail.Note(ActivityTrail.Event.ArchiveDeleted, ArchiveDeleter.TrailLine(item, outcome));
             if (Workspace.Selection is SidebarSelection.ArchivedEntry(var id) && id == item.Id)
                 Workspace.Selection = null;
             Workspace.Reload();
             _window.ApplyState();
         }
-        catch (Exception error)
-        {
-            await ShowError(BackupProblemTitle.DeletingArchive, error.Message);
-        }
+        if (outcome.Problem is { } problem)
+            await ShowError(BackupProblemTitle.DeletingArchive, problem);
     }
 
     public async void ConfirmRestore(ArchivedItem item)

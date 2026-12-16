@@ -322,7 +322,7 @@ public sealed partial class SidebarPane
                 if (Workspace.SelectedBackupItem is { } toDelete) DeleteBackup(toDelete);
                 return true;
             case Item.DeleteArchive:
-                if (Workspace.SelectedArchivedItem is { } archiveToDelete) ConfirmDeleteArchive(archiveToDelete);
+                if (Workspace.SelectedArchivedItem is { } archiveToDelete) DeleteArchive(archiveToDelete);
                 return true;
             case Item.CourseShowInFinder:
                 if (Workspace.SelectedBackupItem is { } shownBackup) FolderActions.ShowInFileExplorer(shownBackup.FilePath);

@@ -40,6 +40,12 @@ public static class BackupDeleteWording
             "The Trash on this drive could not take the {thing}s in a way Undo can bring back, so they were left where they were. To remove them, delete them in the Finder.",
     };
 
+    /// <summary>The contract's words, by key under <c>deleteArchive</c> (#899 W9e); its reasons are <c>deleteBackup.notMoved</c>'s.</summary>
+    private static readonly Dictionary<string, string> s_contractArchiveWords = new(StringComparer.Ordinal)
+    {
+        ["title"] = "Delete Archive",
+    };
+
     private const string ForAMomentOne =
         "Another change was still being saved, so the {thing} was left where it was. Try {action} again in a moment.";
 
@@ -58,12 +64,13 @@ public static class BackupDeleteWording
     public static string NoRecycleBinCancel => Word("noTrashQuestion.cancel");
 
     /// <summary>Delete Archive's title (<c>deleteArchive.title</c>).</summary>
-    public static string DeleteArchiveTitle => "Delete Archive\u2026";
+    public static string DeleteArchiveTitle => ForArchiveKey("title")!;
 
     // ---- Functions -----------------------------------------------------------------
 
     /// <summary>Windows' words for a word key of <c>deleteArchive</c>; null for a key it does not hold.</summary>
-    internal static string? ForArchiveKey(string key) => null;
+    internal static string? ForArchiveKey(string key) =>
+        s_contractArchiveWords.TryGetValue(key, out string? words) ? ForWindows(words) : null;
 
     /// <summary>Round 13's two substitutions, the only place they are made.</summary>
     internal static string ForWindows(string contractWords) =>

@@ -186,7 +186,7 @@ public sealed class FolderRenameButtonsTests : IDisposable
         string window = ViewSource("MainWindow.xaml.cs");
         // Drawn through ShowRestorePane since 19b3, so its focus is carried as the backup pane's.
         Assert.Contains("bool archivedEnabled = !Sidebar.RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode);", window);
-        Assert.Matches(@"""Restore…"", \(\) => Sidebar\.ConfirmRestore\(item\),[\s\S]{0,400}?""Delete Archive…"", \(\) => Sidebar\.ConfirmDeleteArchive\(item\),\s*actionEnabled: archivedEnabled,", window);
+        Assert.Matches(@"""Restore…"", \(\) => Sidebar\.ConfirmRestore\(item\),[\s\S]{0,400}?BackupDeleteWording\.DeleteArchiveTitle, \(\) => Sidebar\.DeleteArchive\(item\),\s*actionEnabled: archivedEnabled,", window);
     }
 
     [Fact]
