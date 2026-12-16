@@ -362,6 +362,14 @@ class WorkspaceModel {
     /// the last reading waited for none.
     @ObservationIgnored var readingAfterRecovery: Task<Void, Never>? = nil
 
+    /// True while the reading after a recovery runs.
+    @ObservationIgnored var isTheReadingAfterRecovery: Bool = false
+
+    /// True only while choosing the folder points the window at it: the
+    /// reading made then is the folder's opening, which settles a step this
+    /// Plantoir left part way there (#899 u7-10b).
+    @ObservationIgnored var opensTheFolderAtThisReading: Bool = false
+
     /// A plain bookmark of the folder, made when it was adopted, so the
     /// window list written at quit does not bookmark every window again.
     @ObservationIgnored var rememberedBookmark: Data?
@@ -1072,7 +1080,11 @@ class WorkspaceModel {
             // left off; each window then keeps its own choice in its scene.
             defaults.set(url.path, forKey: WorkspaceModel.storedPathKey)
         }
+        // The reading pointing at the folder makes is its opening (#899
+        // u7-10b); no later reading is.
+        opensTheFolderAtThisReading = true
         pointAtFolder(url)
+        opensTheFolderAtThisReading = false
         // Choosing the folder this window already shows is not a new
         // choice — a teacher who does that with the notice showing would
         // otherwise find their courses hidden behind the picker.
@@ -2234,6 +2246,37 @@ class WorkspaceModel {
         reloadCourses()
     }
 
+    /// Whether this reading leaves its settles to a recovery of the Undo
+    /// list under way (`UndoLaunchRecovery.recoveryAReadingWaitsFor`); if
+    /// so, the folder is read once more when that recovery has ended
+    /// (`readingAfterRecovery`). The reading made then starts no recovery
+    /// of its own, so a step that is still not put back is never retried
+    /// in a loop.
+    func leavesItsSettlesToARecovery(workingFolderAt root: URL) -> Bool {
+        if readingAfterRecovery != nil {
+            return true
+        }
+        if isTheReadingAfterRecovery {
+            return false
+        }
+        let opening: Bool = opensTheFolderAtThisReading
+        opensTheFolderAtThisReading = false
+        guard let recovery = UndoLaunchRecovery.recoveryAReadingWaitsFor(workingFolderAt: root, opening: opening) else {
+            return false
+        }
+        readingAfterRecovery = Task { @MainActor [weak self] in
+            await recovery.value
+            guard let self else {
+                return
+            }
+            self.readingAfterRecovery = nil
+            self.isTheReadingAfterRecovery = true
+            self.reloadCourses()
+            self.isTheReadingAfterRecovery = false
+        }
+        return true
+    }
+
     /// Scans `<workspace>/courses/` for course folders containing a
     /// `course_config.json` and loads each one.
     func reloadCourses() {
@@ -2291,7 +2334,13 @@ class WorkspaceModel {
         // that is said once per opening (the implementation review's I2).
         // What the settles say is ADDED to a problem already showing rather
         // than dropped (the review's M-e): the settle has already acted.
-        if !AssistMCPServer.isServing {
+        //
+        // While a recovery of the Undo list is under way (this launch's, or
+        // one settling a step this Plantoir left part way here), it alone
+        // settles: this reading leaves every settle to it and the folder is
+        // read again once it has ended, so a course it put back is in the
+        // list (#899 u7-10b).
+        if !AssistMCPServer.isServing && !leavesItsSettlesToARecovery(workingFolderAt: workspaceURL) {
             let settlement: (said: [String], setAsideFolders: [URL]) =
                 WholeCourseRestore.settleUnfinishedRestoresTelling(in: coursesDirectoryURL)
             let settledHere: [String] = settlement.said

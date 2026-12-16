@@ -330,7 +330,11 @@ nonisolated enum JournaledWrite {
         case .notPutBack(let refusal, let keptOriginals):
             // Left IN FLIGHT, never `failed`: a page may be new with its
             // original beside it, so recovery settles it from the content
-            // once this process is gone (`undo.rule.recovery`).
+            // once this process is gone, or when this one next opens its
+            // working folder (`undo.rule.recovery`, #899 u7-10b).
+            if mode == .live {
+                UndoStepsLeftHere.note(seq, in: journal)
+            }
             return .leftPartWay(refusal, keptOriginals: keptOriginals)
         case .stoppedByATest:
             return .stoppedByATest
@@ -526,7 +530,11 @@ nonisolated enum JournaledWrite {
             }
             // Left IN FLIGHT, never `failed`: a page may be new with its
             // original beside it, so recovery settles it from the content
-            // once this process is gone (`undo.rule.recovery`).
+            // once this process is gone, or when this one next opens its
+            // working folder (`undo.rule.recovery`, #899 u7-10b).
+            if mode == .live {
+                UndoStepsLeftHere.note(seq, in: journal)
+            }
             return .leftPartWay(refusal, keptOriginals: keptOriginals)
         case .stoppedByATest:
             return .stoppedByATest

@@ -609,16 +609,20 @@ nonisolated enum UndoReplaceContents {
     /// Settles every unfinished restore of the course each `replaceContents`
     /// of `step` names (and the course an arrival from Backups makes,
     /// u7-5c), by `RestoreSettle` alone, before the step is judged.
-    static func settleTheCourses(of step: UndoStep, root: URL) {
+    /// Run inside the list's lock: `writer` is handed to the settle, so a
+    /// restore it finishes sets aside through it (#899 u7-10b).
+    static func settleTheCourses(of step: UndoStep, root: URL, writer: UndoJournalWriter) {
         let coursesDirectoryURL: URL = root.appendingPathComponent("courses", isDirectory: true)
         let isAnArrival: Bool = UndoRestoreBackupStep.isAnArrival(step)
         for op in step.ops where op.knownKind == .replaceContents || (isAnArrival && op.knownKind == .createTree) {
             guard let path = op.path else {
                 continue
             }
+            var context: RestoreSettle.Context = settleContext(coursesDirectoryURL: coursesDirectoryURL)
+            context.heldList = writer
             let settled: [RestoreSettle.Settled] = RestoreSettle.settle(
                 coursesDirectoryURL: coursesDirectoryURL, onlyCourse: courseCode(ofPlace: path),
-                context: settleContext(coursesDirectoryURL: coursesDirectoryURL)
+                context: context
             )
             noteWhatTheSettleKept(settled)
         }

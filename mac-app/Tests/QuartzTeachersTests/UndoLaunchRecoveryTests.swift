@@ -36,6 +36,9 @@ final class UndoLaunchRecoveryTests: XCTestCase {
 
     var setAsideHookBefore: ((String, Int?, UndoPhase, Int, Int, Bool) -> Void)? = nil
 
+    /// Whether this test put its own set-aside hook in.
+    var listenedToTheSetAside: Bool = false
+
     var linesSaid: [String] {
         return said.lines()
     }
@@ -64,7 +67,10 @@ final class UndoLaunchRecoveryTests: XCTestCase {
             UndoTrailHook.interruptedLine = hooksBefore.interrupted
         }
         hooksBefore = nil
-        UndoTrailHook.setAsideByARestoreLine = setAsideHookBefore
+        if listenedToTheSetAside {
+            UndoTrailHook.setAsideByARestoreLine = setAsideHookBefore
+        }
+        listenedToTheSetAside = false
         setAsideHookBefore = nil
         UndoJournalLocation.folderOverride = nil
         JournaledStep.modeOverride = nil
@@ -426,6 +432,7 @@ extension UndoLaunchRecoveryTests {
     func listenToTheSetAside() -> LinesSaid {
         let heard: LinesSaid = LinesSaid()
         setAsideHookBefore = UndoTrailHook.setAsideByARestoreLine
+        listenedToTheSetAside = true
         UndoTrailHook.setAsideByARestoreLine = { (course: String, _: Int?, _: UndoPhase, _: Int, _: Int, closed: Bool) in
             heard.add("\(course) list could be had: \(closed)")
         }
