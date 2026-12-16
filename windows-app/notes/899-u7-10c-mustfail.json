@@ -75,5 +75,27 @@
     ],
     "mustFail": "testOpeningAnotherWorkingFolderNamesTheStepsCourseAtOnce",
     "why": "another working folder opened in the window is taken for the step's (u7-13 review, MEDIUM 1)"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+    "find": "        guard let course, let frontCourse else {\n            return false\n        }\n",
+    "replace": "        guard let course, let frontCourse else {\n            return true\n        }\n",
+    "classes": [
+      "UndoMenuAnswerTests"
+    ],
+    "mustFail": "testClosingTheLastWindowNamesTheStepsCourseAtOnce",
+    "why": "with no window in front the course is not named (u7-13 review, LOW 4)"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+    "find": "            NSWindow.didBecomeMainNotification\n",
+    "replace": "            UndoMenuReading.listChanged\n",
+    "classes": [
+      "UndoMenuAnswerTests"
+    ],
+    "mustFail": "testAnotherWindowComingToTheFrontRefreshes",
+    "why": "another window coming to the front is not a refresh point (u7-13 review, LOW 5)"
   }
 ]
