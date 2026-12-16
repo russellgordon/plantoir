@@ -73,7 +73,7 @@
     "classes": [
       "UndoReplaceReferenceStepTests"
     ],
-    "mustFail": "testReplaceIsOneStepHoldingTheReplacementPair",
-    "why": "the new course taken in before the old one is out (review L4): the exclusive rename refuses it, so Replace never happens; never neither"
+    "mustFail": "testReplaceWithoutARecordInShadowLeavesTheNewCourseWhole",
+    "why": "the new course taken in before the old one is out, in the swap made WITHOUT a record (UndoShadowStaging, shadow with a list that cannot take the step; review L4): the exclusive rename refuses it, so Replace never happens; never neither. Re-aimed by u7-11's rider: this target list is never reached live, where the swap follows the record's ops (UndoCheck), so testReplaceIsOneStepHoldingTheReplacementPair (live) stayed green."
   }
 ]

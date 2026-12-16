@@ -324,6 +324,30 @@ final class UndoReplaceReferenceStepTests: XCTestCase {
         XCTAssertEqual(coursesFolderNames(), ["ICS3U", "ICS3U-2025"], "nothing beside the place")
     }
 
+    /// 1b. In shadow, with a list that cannot take the step (its lock held
+    /// elsewhere), Replace still happens, all or none, with no record: the
+    /// old course is taken out before the new one is renamed into the place
+    /// it leaves free, so the place ends holding the new course whole and
+    /// nothing is left beside it (#899 u7-11's rider: must-fail row 7 of
+    /// u7-7b's lows, re-aimed here). MUST FAIL with the take-in before the
+    /// take-out in the swap made without a record.
+    func testReplaceWithoutARecordInShadowLeavesTheNewCourseWhole() async throws {
+        JournaledStep.modeOverride = .shadow
+        try FileManager.default.createDirectory(at: listFolder, withIntermediateDirectories: true)
+        let holder: UndoLock = try UndoLock.take(at: journal().lockFileURL, waitingAtMost: 1)
+        do {
+            try await replace()
+        } catch {
+            holder.release()
+            throw error
+        }
+        holder.release()
+
+        XCTAssertEqual(try steps().count, 0, "no record: the list could not take the step")
+        XCTAssertEqual(whatThePlaceHolds(), "new", "the new course is at the place, whole")
+        XCTAssertEqual(coursesFolderNames(), ["ICS3U", "ICS3U-2025"], "nothing beside the place")
+    }
+
     // MARK: - Functions: 2 to 4, Undo and Redo
 
     /// 2 and 4. Undo takes the new course away and puts the old one back,
