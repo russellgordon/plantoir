@@ -381,6 +381,15 @@ nonisolated struct UndoStep: Codable, Equatable, Sendable {
             if op.isWhole || op.knownKind == .replaceContents {
                 var other: Int = 0
                 while other < ops.count {
+                    // u7-7a: a replacement pair, a removeTree immediately
+                    // followed by a createTree at the same path, is one
+                    // place judged and moved as one (opKinds.wholeOps'
+                    // second exception). Only its two ops may share it.
+                    if (other == index + 1 && UndoOp.isReplacementPair(op, ops[other]))
+                        || (index == other + 1 && UndoOp.isReplacementPair(ops[other], op)) {
+                        other += 1
+                        continue
+                    }
                     if other != index {
                         let second: UndoOp = ops[other]
                         if let target = op.target, second.target == target {
@@ -1220,6 +1229,44 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
             return nil
         }
         return stepID
+    }
+
+    /// u7-7a: whether `removal` and `creation`, taken as adjacent ops of
+    /// one step in this order, are a REPLACEMENT PAIR: a `removeTree` then a
+    /// `createTree` at the very same path, spelled alike byte for byte
+    /// (opKinds.wholeOps' second exception). Adjacency is the caller's.
+    static func isReplacementPair(_ removal: UndoOp, _ creation: UndoOp) -> Bool {
+        guard removal.knownKind == .removeTree, creation.knownKind == .createTree else {
+            return false
+        }
+        guard let removedAt = removal.path, let madeAt = creation.path else {
+            return false
+        }
+        return removedAt == madeAt
+    }
+
+    /// u7-7a: every replacement pair among a step's ops, in order: each a
+    /// `removeTree` and the `createTree` right after it at the same path.
+    static func replacementPairs(in ops: [UndoOp]) -> [(removal: UndoOp, creation: UndoOp)] {
+        var pairs: [(removal: UndoOp, creation: UndoOp)] = []
+        var index: Int = 0
+        while index + 1 < ops.count {
+            if UndoOp.isReplacementPair(ops[index], ops[index + 1]) {
+                pairs.append((removal: ops[index], creation: ops[index + 1]))
+                index += 2
+                continue
+            }
+            index += 1
+        }
+        return pairs
+    }
+
+    /// u7-7a: the replacement pair `op` belongs to among `ops`, or nil.
+    static func replacementPair(holding op: UndoOp, in ops: [UndoOp]) -> (removal: UndoOp, creation: UndoOp)? {
+        for pair in UndoOp.replacementPairs(in: ops) where pair.removal == op || pair.creation == op {
+            return pair
+        }
+        return nil
     }
 
     /// Whether `edit` is an edit (a `writeFile`, an `editLine`, a

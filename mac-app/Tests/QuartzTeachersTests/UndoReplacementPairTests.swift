@@ -30,7 +30,8 @@ final class UndoReplacementPairTests: XCTestCase {
 
     static let zipRelative: String = "courses/_backups/TST1O/TST1O_backup_2026-12-15_replace.zip"
 
-    static let leftOutRelative: String = "courses/_backups/TST1O/TST1O_backup_2026-12-15_replace-leftout.zip"
+    /// In the held place, as a left-out zip always is (u7-3).
+    static let leftOutRelative: String = UndoHeldByZip.heldPlace + "/TST1O_backup_2026-12-15_replace-leftout.zip"
 
     /// The old course: what the zip holds, plus one page the zip leaves out.
     static let oldPages: [String: String] = [
@@ -169,12 +170,12 @@ final class UndoReplacementPairTests: XCTestCase {
         return pages
     }
 
-    /// What the courses folder holds by name, Backups and dot names left out
-    /// only when they are this test's own (the backups folder).
+    /// What the courses folder holds by name, leaving out Backups and
+    /// Plantoir's own `.internal` folder.
     func coursesFolderNames() -> [String] {
         var names: [String] = []
         let found: [String] = (try? FileManager.default.contentsOfDirectory(atPath: coursesFolder.path)) ?? []
-        for name in found where name != "_backups" {
+        for name in found where name != "_backups" && name != ".internal" {
             names.append(name)
         }
         names.sort()
@@ -269,11 +270,39 @@ final class UndoReplacementPairTests: XCTestCase {
         }
     }
 
+    /// The list as a process that dies at a kill point writes it: its
+    /// steps in flight are a dead process's, which recovery settles.
+    func dyingJournal() -> UndoJournal {
+        return UndoJournal(
+            folderURL: listFolder,
+            process: UndoContractReplay.goneProcess,
+            processIsAlive: { process in process.pid != UndoContractReplay.goneProcess.pid }
+        )
+    }
+
     func recover() throws {
         let workingRoot: URL = root
-        try journal().withLock { writer in
+        try dyingJournal().withLock { writer in
             _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in workingRoot })
         }
+    }
+
+    /// Whether a staged name is left anywhere in the working folder, the
+    /// held place itself left out (its name carries the marker, and the
+    /// left-out zip is kept there).
+    func stagedNameIsLeft() -> Bool {
+        guard let walker = FileManager.default.enumerator(atPath: root.path) else {
+            return false
+        }
+        while let item = walker.nextObject() as? String {
+            if item == UndoHeldByZip.heldPlace || item.hasPrefix(UndoHeldByZip.heldPlace + "/") {
+                continue
+            }
+            if (item as NSString).lastPathComponent.contains(UndoSwap.stagedMarker) {
+                return true
+            }
+        }
+        return false
     }
 
     /// An empty listing's tree op of this kind at this path.
@@ -323,7 +352,7 @@ final class UndoReplacementPairTests: XCTestCase {
 
         XCTAssertEqual(whatThePlaceHolds(), "old")
         XCTAssertEqual(coursesFolderNames(), ["TST1O"], "nothing beside the place")
-        XCTAssertFalse(UndoContractReplay.staysBeside(root), "a staged name was left")
+        XCTAssertFalse(stagedNameIsLeft(), "a staged name was left")
     }
 
     /// 2b. A locked new folder is taken out whole by the Undo; and when the
@@ -347,7 +376,7 @@ final class UndoReplacementPairTests: XCTestCase {
         XCTAssertEqual(word(journal().undoNewest(resolveRoot: resolve())), "undone")
         XCTAssertEqual(whatThePlaceHolds(), "old")
         XCTAssertEqual(coursesFolderNames(), ["TST1O"], "the locked folder went whole")
-        XCTAssertFalse(UndoContractReplay.staysBeside(root), "a folder of locked files was left")
+        XCTAssertFalse(stagedNameIsLeft(), "a folder of locked files was left")
     }
 
     /// 3. Redo after Undo takes the old folder out again and makes the new
@@ -362,7 +391,7 @@ final class UndoReplacementPairTests: XCTestCase {
 
         XCTAssertEqual(word(journal().undoNewest(resolveRoot: resolve())), "undone")
         XCTAssertEqual(whatThePlaceHolds(), "old")
-        XCTAssertFalse(UndoContractReplay.staysBeside(root))
+        XCTAssertFalse(stagedNameIsLeft())
     }
 
     // MARK: - Functions: 4, changed since and zips
@@ -445,22 +474,17 @@ final class UndoReplacementPairTests: XCTestCase {
                 let wanted: UndoKillPoint = stop.point
                 UndoKillPoints.hook = { point in point == wanted }
                 let outcome: UndoOutcome = direction == "undo"
-                    ? journal().undoNewest(resolveRoot: resolve())
-                    : journal().redoNewest(resolveRoot: resolve())
+                    ? dyingJournal().undoNewest(resolveRoot: resolve())
+                    : dyingJournal().redoNewest(resolveRoot: resolve())
                 UndoKillPoints.hook = nil
-                if stop.name == "after the unzip" && direction == "redo" {
-                    // A redo makes the new folder from the list: no unzip.
-                    XCTAssertEqual(word(outcome), "redone", "\(direction), \(stop.name)")
-                } else {
-                    XCTAssertEqual(word(outcome), "stoppedByATest", "\(direction), \(stop.name)")
-                }
+                XCTAssertEqual(word(outcome), "stoppedByATest", "\(direction), \(stop.name)")
 
                 try recover()
 
                 let holds: String = whatThePlaceHolds()
                 XCTAssertTrue(holds == "old" || holds == "new", "\(direction), \(stop.name): the place holds \(holds)")
                 XCTAssertEqual(coursesFolderNames(), ["TST1O"], "\(direction), \(stop.name): something left beside the place")
-                XCTAssertFalse(UndoContractReplay.staysBeside(root), "\(direction), \(stop.name): a staged name was left")
+                XCTAssertFalse(stagedNameIsLeft(), "\(direction), \(stop.name): a staged name was left")
             }
         }
     }

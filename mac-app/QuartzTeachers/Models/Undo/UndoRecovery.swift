@@ -716,6 +716,47 @@ nonisolated enum UndoRecovery {
         return parts.isEmpty ? "changed" : parts.joined(separator: ", ")
     }
 
+    /// u7-7a: a replacement pair stopped after its folder came in and before
+    /// the folder taken out was deleted. When the place holds the folder
+    /// the work was moving TO, by its rule, and the folder set aside under
+    /// this work's `-orig` name lists as the one it was moving FROM, the
+    /// swap had gone in: the folder aside is the one taken out, and it goes
+    /// as a finished take-out's does (`removeAFolderTakenOut`, locked files
+    /// included), never kept under a visible name beside a place that is
+    /// whole. Anything else is left to the tidying, which puts a folder
+    /// aside back into a free place.
+    static func finishTheTakeOutOfAReplacementPair(of step: UndoStep, label: String, phase: UndoPhase, root: URL) {
+        let goingForward: Bool = phase == .begin || phase == .redoing
+        for pair in UndoOp.replacementPairs(in: step.ops) {
+            guard let path = pair.creation.path,
+                  let outgoingSha = goingForward ? pair.removal.listingSha : pair.creation.listingSha else {
+                continue
+            }
+            let rule: UndoTreeListing.Rule = UndoTreeListing.Rule.forPlace(path)
+            let place: URL = UndoPlacePath.url(root: root, relative: path)
+            let wanted: UndoOpState = goingForward ? .after : .before
+            let now: UndoOpState = UndoCheck.replacementPairState(
+                removal: pair.removal, creation: pair.creation, root: root, places: UndoAppPreferences()
+            )
+            if now != wanted {
+                continue
+            }
+            let placeName: String = UndoPlacePath.lastPart(of: place.path)
+            guard let names = try? FileManager.default.contentsOfDirectory(atPath: UndoPlacePath.parent(of: place.path)) else {
+                continue
+            }
+            for name in names where UndoSwap.isStaged(name, label: label) && name.hasSuffix("-orig") {
+                let aside: URL = UndoPlacePath.url(beside: place.path, named: name)
+                if UndoSwap.placeOfStagedName(name) != placeName || !UndoSwap.isAFolderSetAside(aside) {
+                    continue
+                }
+                if UndoTreeReading.read(at: aside, rule: rule).listingSha == outgoingSha {
+                    _ = UndoSwap.removeAFolderTakenOut(aside)
+                }
+            }
+        }
+    }
+
     /// Every tree op's folder of this step that a staged `-orig` name still
     /// holds beside it, by its place, with the hidden name.
     static func foldersKeptAside(of step: UndoStep, root: URL) -> [String: String] {
@@ -816,6 +857,13 @@ nonisolated enum UndoRecovery {
                 let place: String = op.placeName
                 if states[place] == nil {
                     order.append(place)
+                }
+                // u7-7a: a replacement pair is one place, judged as one.
+                if let pair = UndoOp.replacementPair(holding: op, in: step.ops) {
+                    states[place] = UndoCheck.replacementPairState(
+                        removal: pair.removal, creation: pair.creation, root: root, places: places, journal: journal
+                    )
+                    continue
                 }
                 if carryingMoves.contains(op) {
                     states[place] = UndoRecovery.carryingMoveState(op, of: step, carriers: carriers, root: root, places: places, journal: journal)
@@ -1000,6 +1048,7 @@ nonisolated enum UndoRecovery {
         }
         let urls: [URL] = UndoRecovery.placesStagedBeside(of: step, root: root)
         if mode == .live {
+            UndoRecovery.finishTheTakeOutOfAReplacementPair(of: step, label: label, phase: phase, root: root)
             // Before the plan is known to settle, every kept original that
             // differs from its page stays, even one whose bytes the list
             // gives (the Windows recovery review's 15; the first review of

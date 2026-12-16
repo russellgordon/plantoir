@@ -1,0 +1,60 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoFormat.swift",
+    "find": "if (other == index + 1 && UndoOp.isReplacementPair(op, ops[other]))",
+    "replace": "if (other > index && UndoOp.isReplacementPair(op, ops[other]))",
+    "classes": [
+      "UndoReplacementPairTests"
+    ],
+    "mustFail": "testAPairReadsAndNoOtherTwoOpsAtOnePlaceDo",
+    "why": "a pair not adjacent read as one (brief row: non-adjacent pair read)"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+    "find": "                if let pair = UndoOp.replacementPair(holding: op, in: ops) {",
+    "replace": "                if false, let pair = UndoOp.replacementPair(holding: op, in: ops) {",
+    "classes": [
+      "UndoReplacementPairTests"
+    ],
+    "mustFail": "testUndoPutsTheOldFolderBackFromItsZip",
+    "why": "the pair judged one side at a time: the folder made is judged 'nothing at the path' and the Undo is refused (brief row: pair judged one side alone)"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+    "find": "        if made == .after {\n            return .after\n        }\n",
+    "replace": "",
+    "classes": [
+      "UndoReplacementPairTests"
+    ],
+    "mustFail": [
+      "testUndoPutsTheOldFolderBackFromItsZip",
+      "testEveryReplacementPairCaseReplays"
+    ],
+    "why": "the pair's after side not judged by the createTree's folder: an untouched pair reads changed since"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+    "find": "            UndoRecovery.finishTheTakeOutOfAReplacementPair(of: step, label: label, phase: phase, root: root)\n",
+    "replace": "",
+    "classes": [
+      "UndoReplacementPairTests"
+    ],
+    "mustFail": "testAStopAtEachPointThenRecoveryLeavesOneWholeFolder",
+    "why": "a stop after the take-in: recovery keeps the folder taken out under a visible name beside the whole place, instead of finishing the take-out (brief row: a folder renamed away left beside the place)"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+    "find": "        ReferenceLock.clearLock(at: goneURL)\n        _ = UndoSwap.removeStaged(goneURL)\n",
+    "replace": "        _ = UndoSwap.removeStaged(goneURL)\n",
+    "classes": [
+      "UndoReplacementPairTests"
+    ],
+    "mustFail": "testALockedFolderIsTakenOutWholeOrLeftLockedAsItWas",
+    "why": "the locked new folder's flags not lifted inside -gone: the pair's Undo leaves a folder of locked files behind (brief row: lock lost / not taken out whole)"
+  }
+]
