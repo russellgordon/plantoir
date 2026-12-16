@@ -449,6 +449,21 @@ enum WholeCourseRestore {
         } catch {
             undoStep?.finish(restored: false, stoppedPartWay: false)
             CourseRestorer.lockAfterARestore(courseAt: courseURL)
+            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                // The step's begin met the list held by another change,
+                // before the swap (the int26 sweep, MEDIUM 1): u7-22's
+                // sentence and ruling 3's line. Nothing moved.
+                let listIsBusy: Bool = RefusedForAnotherChange.listIsBusy(error)
+                ActivityTrail.note(
+                    .courseRestoreLeftAsItWas,
+                    RefusedForAnotherChange.restoreCourseTrailLine(course: courseCode, listIsBusy: listIsBusy),
+                    course: courseCode,
+                    section: 0
+                )
+                throw CourseRestorer.Problem.refusedForAnotherChange(
+                    RefusedForAnotherChange.restoreCourse(course: courseCode, listIsBusy: listIsBusy)
+                )
+            }
             noteLeftAsItWas(error, courseCode: courseCode, backupFileName: backupFileName)
             throw error
         }
