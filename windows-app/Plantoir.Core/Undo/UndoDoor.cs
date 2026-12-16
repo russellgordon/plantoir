@@ -566,7 +566,7 @@ internal sealed partial class UndoDoor
             plan = UndoCheck.Plan(record.Step.Ops, backward, relative => UndoCurrent.Read(FullPath(root, relative)),
                                   _journal.Blob, () => _journal.CanReach(record.Step), new UndoWholeReads(root, _places),
                                   keptOriginal: UndoRecovery.KeptOriginal(record.Step, root, path => keptOriginalNotRead ??= path),
-                                  keptOriginalUsed: uses.Add, ownSeq: record.Step.Seq);
+                                  keptOriginalUsed: uses.Add, ownSeq: record.Step.Seq, leavesApart: true);
         }
         catch (UndoListUnreadableException) { return new UndoOutcome(UndoOutcomeKind.ListUnavailable); }
         _seams?.AfterTheCheck?.Invoke();
@@ -627,7 +627,10 @@ internal sealed partial class UndoDoor
 
         // 4. Swap.
         string label = $"{seq}-" + (backward ? "undo" : "redo");
-        switch (UndoSwap.Swap(TargetsOf(ready, root), label, RootOrNull(root), _seams, _places, notTaken.OutgoingOf))
+        // Each place left apart, the plan's then the swap's (#899 Win-28).
+        var everyPlaceLeftApart = new List<string>(ready.LeftApart);
+        switch (UndoSwap.Swap(TargetsOf(ready, root), label, RootOrNull(root), _seams, _places, notTaken.OutgoingOf,
+                              leaveApart: everyPlaceLeftApart.Add))
         {
             case UndoSwapResult.StoppedByATest:
                 return new UndoOutcome(UndoOutcomeKind.StoppedByATest);
@@ -664,7 +667,7 @@ internal sealed partial class UndoDoor
             UndoRecovery.RemoveSupersededKeptCopies(record.Step, root, notTaken.OutgoingOf, label);
         if (!notTaken.IsEmpty && root.Length > 0) SayWhatItKept(record.Step, root, label, notTaken, backward, uses);
         Rederive(record.Step.Ops, root);
-        return new UndoOutcome(backward ? UndoOutcomeKind.Undone : UndoOutcomeKind.Redone, seq);
+        return new UndoOutcome(backward ? UndoOutcomeKind.Undone : UndoOutcomeKind.Redone, seq) { LeftApart = everyPlaceLeftApart };
     }
 
     /// <summary>
