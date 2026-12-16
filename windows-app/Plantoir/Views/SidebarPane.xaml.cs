@@ -84,6 +84,13 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     /// </summary>
     public string TitleHelpText => TitleTooltip ?? "";
 
+    /// <summary>
+    /// True while a Delete Backup or Delete Archive of this window waits off
+    /// the window's thread for the list and the shell (Win-10 review LOW 2):
+    /// a second click meanwhile does nothing.
+    /// </summary>
+    private bool _aDeleteIsUnderWay;
+
     private string? _workUnderWay;
     /// <summary>
     /// What is under way on a course's row (#899 W8b-19b3, the mac's
@@ -792,12 +799,26 @@ public sealed partial class SidebarPane : UserControl
     private async Task DeleteBackups(IReadOnlyList<BackupItem> chosen, string askedIn)
     {
         if (chosen.Count == 0) return;
+        if (_aDeleteIsUnderWay) return;
         if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
-        // The hold is read at the moment of deleting: a conversation that made
-        // its backup a moment ago must not lose it.
-        var outcome = BackupDeleter.Delete(chosen, HeldBackups.For(askedIn, Workspace.BackupItems),
-                                           Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn), askedIn);
-        await FinishBackupDeletion(outcome, askedIn, chosen.Count);
+        _aDeleteIsUnderWay = true;
+        try
+        {
+            // The hold is read at the moment of deleting: a conversation that made
+            // its backup a moment ago must not lose it.
+            var held = HeldBackups.For(askedIn, Workspace.BackupItems);
+            string courses = Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn);
+            var outcome = await Task.Run(() => BackupDeleter.Delete(chosen, held, courses, askedIn));
+            // One backup chosen on a drive with no Recycle Bin: the same
+            // question the row's Delete Backup asks (Win-10 review MEDIUM 1).
+            if (outcome.AskAboutDeletingForGood is { } noRecycleBin)
+            {
+                if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn)) return;
+                outcome = await Task.Run(() => BackupDeleter.DeleteForGood(noRecycleBin, courses));
+            }
+            await FinishBackupDeletion(outcome, askedIn, chosen.Count);
+        }
+        finally { _aDeleteIsUnderWay = false; }
     }
 
     /// <summary>
@@ -2184,26 +2205,47 @@ public sealed partial class SidebarPane : UserControl
         // Which folder this delete belongs to, taken before anything is asked.
         string? askedIn = Workspace.WorkspacePath;
         if (askedIn is null) return;
-        var outcome = BackupDeleter.Delete(new[] { item }, HeldBackups.For(askedIn, Workspace.BackupItems),
-                                           Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn), askedIn);
-        if (outcome.AskAboutDeletingForGood is { } noRecycleBin)
+        if (_aDeleteIsUnderWay) return;
+        _aDeleteIsUnderWay = true;
+        try
         {
-            var dialog = new ContentDialog
+            var held = HeldBackups.For(askedIn, Workspace.BackupItems);
+            string courses = Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn);
+            var outcome = await Task.Run(() => BackupDeleter.Delete(new[] { item }, held, courses, askedIn));
+            if (outcome.AskAboutDeletingForGood is { } noRecycleBin)
             {
-                Title = BackupDeleteWording.NoRecycleBinTitle(Path.GetFileName(noRecycleBin.FilePath)),
-                Content = new TextBlock { Text = BackupDeleteWording.NoRecycleBinMessage, TextWrapping = TextWrapping.Wrap },
-                PrimaryButtonText = BackupDeleteWording.NoRecycleBinDelete,
-                CloseButtonText = BackupDeleteWording.NoRecycleBinCancel,
-            };
-            // Delete is plain, never the accent (deleteIsDestructive false: the
-            // teacher chose Delete Backup); no default, the focus on Cancel,
-            // which Esc presses (#979).
-            DialogButtons.AskWithNoDefault(dialog);
-            if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return;
-            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
-            outcome = BackupDeleter.DeleteForGood(noRecycleBin, Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn));
+                if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn)) return;
+                outcome = await Task.Run(() => BackupDeleter.DeleteForGood(noRecycleBin, courses));
+            }
+            await FinishBackupDeletion(outcome, askedIn, 1);
         }
-        await FinishBackupDeletion(outcome, askedIn, 1);
+        finally { _aDeleteIsUnderWay = false; }
+    }
+
+    /// <summary>
+    /// The one question a delete of ONE file asks, only when its drive keeps
+    /// no Recycle Bin (off, or the file over its limit): the Finder's words
+    /// (<c>deleteBackup.noTrashQuestion</c>) with the file's name. True when
+    /// the teacher chose Delete and the folder is still the one asked in.
+    /// Every such caller asks through here, as the mac's model asks from
+    /// every caller (Win-10 review MEDIUM 1): the row's Delete Backup, All
+    /// Backups with one chosen, and Delete Archive.
+    /// </summary>
+    private async Task<bool> TheTeacherChoseDeleteForGood(string fileName, string askedIn)
+    {
+        var dialog = new ContentDialog
+        {
+            Title = BackupDeleteWording.NoRecycleBinTitle(fileName),
+            Content = new TextBlock { Text = BackupDeleteWording.NoRecycleBinMessage, TextWrapping = TextWrapping.Wrap },
+            PrimaryButtonText = BackupDeleteWording.NoRecycleBinDelete,
+            CloseButtonText = BackupDeleteWording.NoRecycleBinCancel,
+        };
+        // Delete is plain, never the accent (deleteIsDestructive false: the
+        // teacher chose the delete); no default, the focus on Cancel, which
+        // Esc presses (#979).
+        DialogButtons.AskWithNoDefault(dialog);
+        if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return false;
+        return !TheFolderMovedUnderThisConfirmation(askedIn);
     }
 
     /// <summary>
@@ -2234,34 +2276,28 @@ public sealed partial class SidebarPane : UserControl
         // Which folder this delete belongs to, taken before anything is asked.
         string? askedIn = Workspace.WorkspacePath;
         if (askedIn is null) return;
-        var outcome = ArchiveDeleter.Delete(item, askedIn);
-        if (outcome.AskAboutDeletingForGood)
+        if (_aDeleteIsUnderWay) return;
+        _aDeleteIsUnderWay = true;
+        try
         {
-            var dialog = new ContentDialog
+            var outcome = await Task.Run(() => ArchiveDeleter.Delete(item, askedIn));
+            if (outcome.AskAboutDeletingForGood)
             {
-                Title = BackupDeleteWording.NoRecycleBinTitle(Path.GetFileName(item.FilePath)),
-                Content = new TextBlock { Text = BackupDeleteWording.NoRecycleBinMessage, TextWrapping = TextWrapping.Wrap },
-                PrimaryButtonText = BackupDeleteWording.NoRecycleBinDelete,
-                CloseButtonText = BackupDeleteWording.NoRecycleBinCancel,
-            };
-            // Delete is plain, never the accent (deleteIsDestructive false: the
-            // teacher chose Delete Archive); no default, the focus on Cancel,
-            // which Esc presses (#979).
-            DialogButtons.AskWithNoDefault(dialog);
-            if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return;
-            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
-            outcome = ArchiveDeleter.DeleteForGood(item);
+                if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(item.FilePath), askedIn)) return;
+                outcome = await Task.Run(() => ArchiveDeleter.DeleteForGood(item));
+            }
+            if (ArchiveDeleter.WritesATrailLine(outcome))
+            {
+                ActivityTrail.Note(ActivityTrail.Event.ArchiveDeleted, ArchiveDeleter.TrailLine(item, outcome));
+                if (Workspace.Selection is SidebarSelection.ArchivedEntry(var id) && id == item.Id)
+                    Workspace.Selection = null;
+                Workspace.Reload();
+                _window.ApplyState();
+            }
+            if (outcome.Problem is { } problem)
+                await ShowError(BackupProblemTitle.DeletingArchive, problem);
         }
-        if (ArchiveDeleter.WritesATrailLine(outcome))
-        {
-            ActivityTrail.Note(ActivityTrail.Event.ArchiveDeleted, ArchiveDeleter.TrailLine(item, outcome));
-            if (Workspace.Selection is SidebarSelection.ArchivedEntry(var id) && id == item.Id)
-                Workspace.Selection = null;
-            Workspace.Reload();
-            _window.ApplyState();
-        }
-        if (outcome.Problem is { } problem)
-            await ShowError(BackupProblemTitle.DeletingArchive, problem);
+        finally { _aDeleteIsUnderWay = false; }
     }
 
     public async void ConfirmRestore(ArchivedItem item)

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -583,9 +584,33 @@ internal sealed class UndoSystemRecycleBin : IUndoRecycleBin
         return resulting!;
     }
 
-    /// <summary>The failure the shell's answer means, or null for none (Win-10 review LOW 1; tests first).</summary>
-    internal static Exception? FailureFor(int performResult, int postResult) =>
-        performResult != 0 ? Marshal.GetExceptionForHR(performResult) : null;
+    /// <summary>
+    /// The failure the shell's answer means, or null for none (Win-10 review
+    /// LOW 1): a file another program holds open is the system's own
+    /// sharing-violation sentence (<c>Win32Exception(32)</c>), whether
+    /// <c>PerformOperations</c> or <c>PostDeleteItem</c> says so; any other
+    /// Win32 code is the system's own sentence for it; never "Exception from
+    /// HRESULT".
+    /// </summary>
+    internal static Exception? FailureFor(int performResult, int postResult)
+    {
+        if (IsSharingViolation(postResult) || IsSharingViolation(performResult))
+            return new IOException(new Win32Exception(ErrorSharingViolation).Message, unchecked((int)0x80070020));
+        int failed = performResult != 0 ? performResult : postResult < 0 ? postResult : 0;
+        if (failed == 0) return null;
+        if ((failed & unchecked((int)0xFFFF0000)) == unchecked((int)0x80070000))
+            return new IOException(new Win32Exception(failed & 0xFFFF).Message, failed);
+        return Marshal.GetExceptionForHR(failed);
+    }
+
+    private const int ErrorSharingViolation = 32;
+
+    /// <summary>ERROR_SHARING_VIOLATION as an HRESULT, or the copy engine's own sharing-violation codes (source and destination).</summary>
+    private static bool IsSharingViolation(int result) =>
+        result == unchecked((int)0x80070020) || SharingViolationCodes.Contains(result);
+
+    /// <summary>The copy engine's sharing-violation HRESULTs (shlwapi's COPYENGINE_E_SHARING_VIOLATION_SRC and _DEST).</summary>
+    private static readonly HashSet<int> SharingViolationCodes = [];
 
     private static string RecycleHere(string fullPath)
     {
@@ -601,7 +626,7 @@ internal sealed class UndoSystemRecycleBin : IUndoRecycleBin
             // The second guard first: its E_ABORT is the refused delete for
             // good, the door's NoRecycleBin, not an error of the call.
             if (sink.Refused) throw new UndoNoRecycleBinException();
-            if (result != 0) Marshal.ThrowExceptionForHR(result);
+            if (FailureFor(result, sink.PostResult) is { } failure) throw failure;
             if (string.IsNullOrEmpty(sink.NewPath)) throw new IOException("The Recycle Bin did not say where the file went.");
             return sink.NewPath;
         }
@@ -677,6 +702,7 @@ internal sealed class UndoSystemRecycleBin : IUndoRecycleBin
     {
         internal bool Refused;
         internal string NewPath = "";
+        internal int PostResult;
 
         public int PreDeleteItem(uint flags, IShellItem item)
         {
@@ -687,6 +713,7 @@ internal sealed class UndoSystemRecycleBin : IUndoRecycleBin
 
         public int PostDeleteItem(uint flags, IShellItem item, int result, IShellItem created)
         {
+            PostResult = result;
             if (created is null) return 0;
             created.GetDisplayName(0x80058000, out IntPtr name);   // SIGDN_FILESYSPATH
             NewPath = Marshal.PtrToStringUni(name) ?? "";
