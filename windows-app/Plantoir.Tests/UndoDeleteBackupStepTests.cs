@@ -330,6 +330,86 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
         }
     }
 
+    // ---- Functions: the interface, as source text (the app project is not built by this suite)
+
+    private static string WindowsApp => Path.Combine(ContractLoader.RepositoryRoot, "windows-app");
+
+    /// <summary>The text of the member that starts with <paramref name="signature"/>, to its closing brace at four spaces.</summary>
+    private static string Member(string code, string signature)
+    {
+        int start = code.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, signature + " is not in the file");
+        int end = code.IndexOf("\n    }\n", start, StringComparison.Ordinal);
+        return code[start..end];
+    }
+
+    /// <summary>
+    /// (16) Neither delete asks before it acts (HIG, Alerts: "Avoid displaying
+    /// alerts for common, undoable actions, even when they're destructive."):
+    /// no dialog before <c>BackupDeleter.Delete</c>, in the one or the several.
+    /// The only question is the no-Recycle-Bin one, after the door answered,
+    /// with a plain Delete (no default, never the accent) and Cancel for Esc.
+    /// </summary>
+    [Fact]
+    public void NeitherDeleteAsksBeforeItActs()
+    {
+        string sidebar = File.ReadAllText(Path.Combine(WindowsApp, "Plantoir", "Views", "SidebarPane.xaml.cs"));
+        foreach (string signature in new[] { "public async void DeleteBackup(BackupItem item)", "private async Task DeleteBackups(IReadOnlyList<BackupItem> chosen, string askedIn)" })
+        {
+            string body = Member(sidebar, signature);
+            string before = body[..body.IndexOf("BackupDeleter.Delete(", StringComparison.Ordinal)];
+            foreach (string asking in new[] { "ContentDialog", "ShowDialogSafelyAsync", "ShowError", "AskWithNoDefault" })
+                Assert.DoesNotContain(asking, before);
+        }
+        Assert.DoesNotContain("ConfirmDeleteBackup", sidebar);
+        string one = Member(sidebar, "public async void DeleteBackup(BackupItem item)");
+        string question = one[one.IndexOf("if (outcome.AskAboutDeletingForGood is { } noRecycleBin)", StringComparison.Ordinal)..];
+        Assert.Contains("PrimaryButtonText = BackupDeleteWording.NoRecycleBinDelete,", question);
+        Assert.Contains("CloseButtonText = BackupDeleteWording.NoRecycleBinCancel,", question);
+        Assert.Contains("DialogButtons.AskWithNoDefault(dialog);", question);
+        Assert.DoesNotContain("ContentDialogButton.Primary", question);
+        Assert.Contains("BackupDeleter.DeleteForGood(noRecycleBin,", question);
+    }
+
+    /// <summary>(17) The commands carry no ellipsis: the Course menu, the backup row's menu, the pane, All Backups.</summary>
+    [Fact]
+    public void TheCommandsCarryNoEllipsis()
+    {
+        string menus = File.ReadAllText(Path.Combine(WindowsApp, "Plantoir", "MainWindow.Menus.cs"));
+        string window = File.ReadAllText(Path.Combine(WindowsApp, "Plantoir", "MainWindow.xaml.cs"));
+        string sidebar = File.ReadAllText(Path.Combine(WindowsApp, "Plantoir", "Views", "SidebarPane.xaml.cs"));
+        Assert.Contains("Add(course, \"Delete Backup\", \"courseDeleteBackup\", Item.DeleteBackup);", menus);
+        Assert.Contains("BackupDeleteWording.DeleteBackupsCommand(1), () => Sidebar.DeleteBackup(backup),", window);
+        Assert.Contains("MenuItem(BackupDeleteWording.DeleteBackupsCommand(1), Glyphs.Remove, Selecting(row, () => DeleteBackup(item)))", sidebar);
+        Assert.Contains("internal static string DeleteBackupsLabel(int count) => BackupDeleteWording.AllBackupsButton(count);", sidebar);
+        foreach (string code in new[] { menus, window, sidebar })
+        {
+            Assert.DoesNotContain("Delete Backup\u2026", code);
+            Assert.DoesNotContain("Backups\u2026", code);
+        }
+    }
+
+    /// <summary>
+    /// (18) The shell's call never asks a question of its own: no
+    /// FOF_WANTNUKEWARNING (0x4000) in its flags, and FOF_NOCONFIRMATION
+    /// (0x10) and FOF_SILENT (0x4) in them, so Windows' own "delete
+    /// permanently?" box can never show; Plantoir's question is the only one.
+    /// </summary>
+    [Fact]
+    public void TheRecycleBinCallAsksNothingOfItsOwn()
+    {
+        string code = File.ReadAllText(Path.Combine(WindowsApp, "Plantoir.Core", "Undo", "UndoTrashOp.cs"));
+        const string Declaration = "private const uint Flags = ";
+        int start = code.IndexOf(Declaration, StringComparison.Ordinal) + Declaration.Length;
+        string expression = code[start..code.IndexOf(';', start)];
+        uint flags = 0;
+        foreach (string part in expression.Split('|'))
+            flags |= Convert.ToUInt32(part.Trim(), 16);
+        Assert.Equal(0u, flags & 0x4000u);
+        Assert.Equal(0x10u, flags & 0x10u);
+        Assert.Equal(0x4u, flags & 0x4u);
+    }
+
     private static string KeyIn(JsonObject root, string dotted)
     {
         JsonNode node = root;
