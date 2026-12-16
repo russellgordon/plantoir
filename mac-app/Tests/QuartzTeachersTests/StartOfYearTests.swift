@@ -460,6 +460,29 @@ final class StartOfYearTests: XCTestCase {
 
     // MARK: - The planner
 
+    /// u7-11b-1 of #899: Get Ready for the Start of the Year never waits
+    /// for the list's lock on the main actor. MUST FAIL with the planner on
+    /// the blocking `make()`.
+    @MainActor
+    func testGettingReadyAnswersTheWindowWhileTheListIsBusy() async throws {
+        let made = try AssistFixture.makeRunner()
+        let list: URL = made.root.appendingPathComponent("list", isDirectory: true)
+        try FileManager.default.createDirectory(at: list, withIntermediateDirectories: true)
+        UndoJournalLocation.folderOverride = list
+        defer {
+            UndoJournalLocation.folderOverride = nil
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        try AssistFixture.write(page: "Unit 1, Day 1", publish: "true", body: "One.", in: made.course)
+        try AssistFixture.write(page: "Unit 1, Day 2", publish: "true", body: "Two.", in: made.course)
+        let plan: StartOfYearPlan = try StartOfYearTests.plan((made.root, made.course, made.runner, made.siteWork))
+
+        let happened: [String] = try await UndoMainActorNeverWaitsTests.whileTheLockIsHeld(by: self) {
+            _ = try await StartOfYearPlanner.apply(plan, in: made.course)
+        }
+        XCTAssertEqual(happened, ["probe", "made"], "the window answered, then the course was made ready")
+    }
+
     func testAnotherSectionsSettingsAndEveryBodyAndDateAreUntouched() throws {
         let made = try AssistFixture.makeRunner()
         defer { try? FileManager.default.removeItem(at: made.root) }

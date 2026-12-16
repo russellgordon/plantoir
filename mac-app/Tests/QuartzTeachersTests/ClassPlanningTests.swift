@@ -48,6 +48,47 @@ final class ClassPlanningTests: XCTestCase {
 
     /// Writes one class page, dated, with a body of the caller's choosing so
     /// it can be told apart from every other page after a rename.
+    /// The list in a folder of the workspace's own, for a probe.
+    @MainActor
+    func aListOfItsOwn(under root: URL) throws {
+        let list: URL = root.appendingPathComponent("list", isDirectory: true)
+        try FileManager.default.createDirectory(at: list, withIntermediateDirectories: true)
+        UndoJournalLocation.folderOverride = list
+    }
+
+    /// u7-11b-1 of #899: Add Classes and Make Room never wait for the
+    /// list's lock on the main actor: while another process holds it the
+    /// window answers, then the step completes. MUST FAIL with either
+    /// planner on the blocking `make()`.
+    @MainActor
+    func testAddingAndMakingRoomAnswerTheWindowWhileTheListIsBusy() async throws {
+        let made = try makeWorkspace()
+        defer {
+            UndoJournalLocation.folderOverride = nil
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        try aListOfItsOwn(under: made.root)
+        try writeClass("Unit 1, Day 1", on: "2026-09-08", body: "day one", in: made.course)
+        try writeClass("Unit 1, Day 2", on: "2026-09-10", body: "day two", in: made.course)
+
+        let placeholders: PlaceholderClassPlan = try PlaceholderClassPlanner.plan(
+            unit: 2, firstDay: 1, count: 1, forSection: 1, in: made.course
+        )
+        let adding: [String] = try await UndoMainActorNeverWaitsTests.whileTheLockIsHeld(by: self) {
+            _ = try await PlaceholderClassPlanner.apply(placeholders, in: made.course)
+        }
+        XCTAssertEqual(adding, ["probe", "made"], "the window answered, then the classes were added")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: placeholders.classes[0].fileURL.path))
+
+        let room: ClassInsertionPlan = try ClassInsertionPlanner.plan(
+            unit: 1, atDay: 2, count: 1, forSection: 1, in: made.course
+        )
+        let makingRoom: [String] = try await UndoMainActorNeverWaitsTests.whileTheLockIsHeld(by: self) {
+            _ = try await ClassInsertionPlanner.apply(room, in: made.course)
+        }
+        XCTAssertEqual(makingRoom, ["probe", "made"], "the window answered, then room was made")
+    }
+
     @MainActor
     func writeClass(_ title: String, on date: String, body: String, in course: Course) throws {
         let page: String = """
