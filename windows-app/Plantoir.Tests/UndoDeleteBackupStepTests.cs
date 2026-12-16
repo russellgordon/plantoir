@@ -367,13 +367,79 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
                 Assert.DoesNotContain(asking, before);
         }
         Assert.DoesNotContain("ConfirmDeleteBackup", sidebar);
-        string one = Member(sidebar, "public async void DeleteBackup(BackupItem item)");
-        string question = one[one.IndexOf("if (outcome.AskAboutDeletingForGood is { } noRecycleBin)", StringComparison.Ordinal)..];
+        string question = Member(sidebar, "private async Task<bool> TheTeacherChoseDeleteForGood(string fileName, string askedIn)");
+        Assert.Contains("Title = BackupDeleteWording.NoRecycleBinTitle(fileName),", question);
         Assert.Contains("PrimaryButtonText = BackupDeleteWording.NoRecycleBinDelete,", question);
         Assert.Contains("CloseButtonText = BackupDeleteWording.NoRecycleBinCancel,", question);
         Assert.Contains("DialogButtons.AskWithNoDefault(dialog);", question);
         Assert.DoesNotContain("ContentDialogButton.Primary", question);
-        Assert.Contains("BackupDeleter.DeleteForGood(noRecycleBin,", question);
+    }
+
+    /// <summary>
+    /// (19) Win-10 review MEDIUM 1: the question is asked from EVERY caller
+    /// that can delete one backup, as the mac's model asks it: the row's
+    /// Delete Backup and All Backups with one backup chosen, both through one
+    /// helper; Delete then removes that one for good.
+    /// </summary>
+    [Fact]
+    public void BothCallersOfOneBackupAskTheQuestion()
+    {
+        string sidebar = File.ReadAllText(Path.Combine(WindowsApp, "Plantoir", "Views", "SidebarPane.xaml.cs"));
+        foreach (string signature in new[] { "public async void DeleteBackup(BackupItem item)", "private async Task DeleteBackups(IReadOnlyList<BackupItem> chosen, string askedIn)" })
+        {
+            string body = Member(sidebar, signature);
+            string question = body[body.IndexOf("if (outcome.AskAboutDeletingForGood is { } noRecycleBin)", StringComparison.Ordinal)..];
+            Assert.Contains("if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn)) return;", question);
+            Assert.Contains("BackupDeleter.DeleteForGood(noRecycleBin,", question);
+        }
+    }
+
+    /// <summary>
+    /// (20) Win-10 review LOW 2: the delete waits for the list's lock and the
+    /// shell's call off the window's thread (Task.Run, awaited), the question
+    /// and the list's refresh back on it; a second click while one runs does
+    /// nothing. Delete Archive the same.
+    /// </summary>
+    [Fact]
+    public void TheDeleteRunsOffTheWindowsThread()
+    {
+        string sidebar = File.ReadAllText(Path.Combine(WindowsApp, "Plantoir", "Views", "SidebarPane.xaml.cs")).Replace("\r\n", "\n");
+        (string Signature, string Call)[] callers =
+        [
+            ("public async void DeleteBackup(BackupItem item)", "await Task.Run(() => BackupDeleter.Delete("),
+            ("private async Task DeleteBackups(IReadOnlyList<BackupItem> chosen, string askedIn)", "await Task.Run(() => BackupDeleter.Delete("),
+            ("public async void DeleteArchive(ArchivedItem item)", "await Task.Run(() => ArchiveDeleter.Delete("),
+        ];
+        foreach ((string signature, string call) in callers)
+        {
+            string body = Member(sidebar, signature);
+            Assert.Contains(call, body);
+            Assert.Contains("if (_aDeleteIsUnderWay) return;", body);
+            Assert.Contains("_aDeleteIsUnderWay = true;", body);
+            Assert.Contains("finally { _aDeleteIsUnderWay = false; }", body);
+            Assert.True(body.IndexOf("if (_aDeleteIsUnderWay) return;", StringComparison.Ordinal) < body.IndexOf(call, StringComparison.Ordinal), signature);
+        }
+        Assert.Contains("await Task.Run(() => BackupDeleter.DeleteForGood(", sidebar);
+        Assert.Contains("await Task.Run(() => ArchiveDeleter.DeleteForGood(", sidebar);
+    }
+
+    /// <summary>
+    /// (21) Win-10 review LOW 1: a backup another program holds open is
+    /// named with the system's own sharing-violation sentence
+    /// (Win32Exception(32)), never an HRESULT, whether the shell's call or
+    /// its PostDeleteItem says so.
+    /// </summary>
+    [Fact]
+    public void ABackupHeldOpenIsTheSystemsOwnSharingViolationSentence()
+    {
+        string sentence = new System.ComponentModel.Win32Exception(32).Message;
+        foreach ((int perform, int post) in new[] { (unchecked((int)0x80070020), 0), (0, unchecked((int)0x80070020)), (unchecked((int)0x80004005), unchecked((int)0x80070020)) })
+        {
+            Exception failure = UndoSystemRecycleBin.FailureFor(perform, post)!;
+            Assert.Equal(sentence, failure.Message);
+            Assert.DoesNotContain("HRESULT", failure.Message);
+        }
+        Assert.Null(UndoSystemRecycleBin.FailureFor(0, 0));
     }
 
     /// <summary>(17) The commands carry no ellipsis: the Course menu, the backup row's menu, the pane, All Backups.</summary>

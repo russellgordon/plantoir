@@ -239,11 +239,8 @@ public sealed class UndoDeleteArchiveStepTests : IDisposable
         foreach (string asking in new[] { "ContentDialog", "ShowDialogSafelyAsync", "ShowError", "AskWithNoDefault" })
             Assert.DoesNotContain(asking, before);
         string question = body[body.IndexOf("if (outcome.AskAboutDeletingForGood)", StringComparison.Ordinal)..];
-        Assert.Contains("Title = BackupDeleteWording.NoRecycleBinTitle(Path.GetFileName(item.FilePath)),", question);
-        Assert.Contains("PrimaryButtonText = BackupDeleteWording.NoRecycleBinDelete,", question);
-        Assert.Contains("CloseButtonText = BackupDeleteWording.NoRecycleBinCancel,", question);
-        Assert.Contains("DialogButtons.AskWithNoDefault(dialog);", question);
-        Assert.DoesNotContain("ContentDialogButton.Primary", question);
+        // Win-10's question, the one helper every delete of one file asks through (Win-10 review MEDIUM 1).
+        Assert.Contains("if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(item.FilePath), askedIn)) return;", question);
         Assert.Contains("ArchiveDeleter.DeleteForGood(item)", question);
         Assert.Contains("ShowError(BackupProblemTitle.DeletingArchive, problem)", body);
         Assert.Contains("ActivityTrail.Note(ActivityTrail.Event.ArchiveDeleted, ArchiveDeleter.TrailLine(item, outcome));", body);

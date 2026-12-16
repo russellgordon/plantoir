@@ -583,6 +583,10 @@ internal sealed class UndoSystemRecycleBin : IUndoRecycleBin
         return resulting!;
     }
 
+    /// <summary>The failure the shell's answer means, or null for none (Win-10 review LOW 1; tests first).</summary>
+    internal static Exception? FailureFor(int performResult, int postResult) =>
+        performResult != 0 ? Marshal.GetExceptionForHR(performResult) : null;
+
     private static string RecycleHere(string fullPath)
     {
         Type type = Type.GetTypeFromCLSID(new Guid("3ad05575-8857-4850-9277-11b85bdb8e09"), throwOnError: true)!;
