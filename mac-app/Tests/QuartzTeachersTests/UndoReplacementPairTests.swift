@@ -214,8 +214,9 @@ final class UndoReplacementPairTests: XCTestCase {
     /// The old course at the place, its zip and its left-out zip in
     /// Backups, the new course staged beside it; then the pair made as one
     /// step, which takes the old out and the new in. The new course's pages
-    /// are locked when `locked`, as a reference course's are.
-    func makeThePair(locked: Bool = false) throws {
+    /// are locked when `locked`, as a reference course's are. `newPages`
+    /// is what the new course holds (the plain new course by default).
+    func makeThePair(locked: Bool = false, newPages: [String: String] = UndoReplacementPairTests.newPages) throws {
         try write(UndoReplacementPairTests.oldPages, in: place)
         try zip(place, to: zipURL)
         let leftOutStaging: URL = root.appendingPathComponent("leftout-staging/TST1O", isDirectory: true)
@@ -226,10 +227,10 @@ final class UndoReplacementPairTests: XCTestCase {
         let oldListing: UndoTreeListing = try listing(of: place)
 
         let newFolder: URL = staging.appendingPathComponent("TST1O", isDirectory: true)
-        try write(UndoReplacementPairTests.newPages, in: newFolder)
+        try write(newPages, in: newFolder)
         let newListing: UndoTreeListing = try listing(of: newFolder)
         var blobs: [Data] = [oldListing.data, newListing.data]
-        for (_, text) in UndoReplacementPairTests.newPages {
+        for (_, text) in newPages {
             blobs.append(Data(text.utf8))
         }
         var draft: UndoOpsDraft = UndoContractKinds.draft(
@@ -243,7 +244,7 @@ final class UndoReplacementPairTests: XCTestCase {
             XCTFail("the pair was not made: \(outcome)")
             return
         }
-        XCTAssertEqual(whatThePlaceHolds(), "new", "the pair took the old course out and the new one in")
+        XCTAssertEqual(pagesInside(place), newPages, "the pair took the old course out and the new one in")
         if locked {
             for path in UndoReplacementPairTests.lockedNewPaths {
                 let url: URL = place.appendingPathComponent(path)
@@ -487,6 +488,28 @@ final class UndoReplacementPairTests: XCTestCase {
                 XCTAssertFalse(stagedNameIsLeft(), "\(direction), \(stop.name): a staged name was left")
             }
         }
+
+        // The same stop after the last rename, of an Undo of a new course
+        // Obsidian opened after it was made (its layout file rewritten):
+        // the folder set aside is still the one taken out, as made, so
+        // recovery finishes the take-out by the swap's own rule and keeps
+        // nothing beside the place (the review of u7-7a, LOW 1).
+        try await tearDown()
+        try await setUp()
+        var openedPages: [String: String] = UndoReplacementPairTests.newPages
+        openedPages[UndoObsidianFirstOpen.layoutFile] = "{}\n"
+        try makeThePair(newPages: openedPages)
+        try write([UndoObsidianFirstOpen.layoutFile: "{\n  \"main\": {\n    \"id\": \"obsidian\"\n  }\n}"], in: place)
+        UndoKillPoints.hook = { point in point == .afterTheLastSwap }
+        let outcome: UndoOutcome = dyingJournal().undoNewest(resolveRoot: resolve())
+        UndoKillPoints.hook = nil
+        XCTAssertEqual(word(outcome), "stoppedByATest", "undo of an opened course, after the last rename")
+
+        try recover()
+
+        XCTAssertEqual(whatThePlaceHolds(), "old", "undo of an opened course, after the last rename")
+        XCTAssertEqual(coursesFolderNames(), ["TST1O"], "undo of an opened course, after the last rename: the folder taken out was kept beside the place")
+        XCTAssertFalse(stagedNameIsLeft(), "undo of an opened course, after the last rename: a staged name was left")
     }
 
     // MARK: - Functions: 6, the contract's rows
