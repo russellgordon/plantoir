@@ -251,7 +251,10 @@ public static class CourseRenamer
         CourseConfiguration.PlannedRecord plannedCode;
         try
         {
-            byte[] read = File.ReadAllBytes(course.ConfigFilePath);
+            HeldFiles.FileBytes settings = CourseConfiguration.ReadBytes(course.ConfigFilePath);
+            if (settings.Outcome == HeldFiles.ReadOutcome.NotThere) throw new FileNotFoundException(null, course.ConfigFilePath);
+            if (settings.Outcome != HeldFiles.ReadOutcome.Read) throw HeldFiles.Refusal(course.ConfigFilePath, settings);
+            byte[] read = settings.Data!;
             plannedCode = course.Configuration.PlanRecordOnDisk(changeTheCode, newConfigPath, read, step);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException)

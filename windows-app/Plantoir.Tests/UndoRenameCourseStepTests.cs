@@ -73,6 +73,19 @@ public sealed class UndoRenameCourseStepTests : IDisposable
 
     private string Config(string code) => Path.Combine(Courses, code, "course_config.json");
 
+    /// <summary>
+    /// A section's task as the fake scheduler's, with a definition whose
+    /// program is there, so it is read and removed (Win-25's fix round 2: a
+    /// definition whose program is not there is cannot tell; found by Win-28).
+    /// </summary>
+    private string Scheduled(int section)
+    {
+        string name = _scheduler.AddNew(Folder, "ICS3U", section);
+        string program = Path.Combine(Folder, "deploy.ps1");
+        _scheduler.Definitions[name] = "<Task><Actions><Exec><Command>" + program + "</Command></Exec></Actions></Task>";
+        return name;
+    }
+
     private string TrailText() => File.Exists(TrailFile) ? File.ReadAllText(TrailFile) : "";
 
     private JsonObject TheStep()
@@ -97,8 +110,8 @@ public sealed class UndoRenameCourseStepTests : IDisposable
     [Fact]
     public void RenameCourseIsOneStepOfTheMoveTheMemberAndEachSchedule()
     {
-        string one = _scheduler.AddNew(Folder, "ICS3U", 1);
-        string two = _scheduler.AddNew(Folder, "ICS3U", 2);
+        string one = Scheduled(1);
+        string two = Scheduled(2);
 
         CourseRenamer.Outcome outcome = Rename(List());
 
@@ -172,7 +185,7 @@ public sealed class UndoRenameCourseStepTests : IDisposable
     [Fact]
     public void ARefusedStepChangesNothingAndSaysSo()
     {
-        string one = _scheduler.AddNew(Folder, "ICS3U", 1);
+        string one = Scheduled(1);
         string buildsRoot = LayABuiltSite();
         string page = Path.Combine(Courses, "ICS3U", "section1", "index.md");
 
@@ -196,8 +209,8 @@ public sealed class UndoRenameCourseStepTests : IDisposable
     [Fact]
     public void AScheduleThatCannotBeRemovedIsDroppedAndNamed()
     {
-        string one = _scheduler.AddNew(Folder, "ICS3U", 1);
-        string two = _scheduler.AddNew(Folder, "ICS3U", 2);
+        string one = Scheduled(1);
+        string two = Scheduled(2);
         _scheduler.RefusesToDelete.Add(two);
 
         CourseRenamer.Outcome outcome = Rename(List());
@@ -216,7 +229,7 @@ public sealed class UndoRenameCourseStepTests : IDisposable
     [Fact]
     public void TheBuiltSiteAndTheTrailFollowTheStep()
     {
-        _scheduler.AddNew(Folder, "ICS3U", 1);
+        Scheduled(1);
         string buildsRoot = LayABuiltSite();
 
         Rename(List());
@@ -230,7 +243,7 @@ public sealed class UndoRenameCourseStepTests : IDisposable
     [Fact]
     public void UndoPutsTheFolderTheCodeAndTheScheduleBack()
     {
-        string one = _scheduler.AddNew(Folder, "ICS3U", 1);
+        string one = Scheduled(1);
         UndoForThisProcess list = List();
         Rename(list);
         Assert.False(_scheduler.Tasks.ContainsKey(one));

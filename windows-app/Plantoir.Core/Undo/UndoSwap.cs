@@ -181,7 +181,8 @@ internal static class UndoSwap
     /// swap is in, never tidied: what each held a moment before, which the list would not take and the step's other direction
     /// needs (the mac's U3c, <c>keepingTheOriginalsOf</c>; the first review of U3c, MEDIUM).</param>
     internal static UndoSwapResult Swap(IReadOnlyList<UndoSwapTarget> targets, string label, string? root, UndoSeams? seams = null,
-                                        IUndoExternalPlaces? places = null, IReadOnlySet<string>? keepingTheOriginalsOf = null)
+                                        IUndoExternalPlaces? places = null, IReadOnlySet<string>? keepingTheOriginalsOf = null,
+                                        Action<string>? leaveApart = null)
     {
         // What a plain write of a process that has gone left beside these
         // targets is tidied first (the W7a final review's LOW 3): no journal
@@ -195,7 +196,7 @@ internal static class UndoSwap
         UndoSwapResult? result = null;
         try
         {
-            result = SwapStaged(targets, label, root, seams, places, staged, originals, keepingTheOriginalsOf, foldersMade);
+            result = SwapStaged(targets, label, root, seams, places, staged, originals, keepingTheOriginalsOf, foldersMade, leaveApart);
             return result;
         }
         finally
@@ -212,10 +213,13 @@ internal static class UndoSwap
 
     private static UndoSwapResult SwapStaged(IReadOnlyList<UndoSwapTarget> targets, string label, string? root, UndoSeams? seams,
                                              IUndoExternalPlaces? places, UndoStagedFile?[] staged, UndoStagedFile?[] originals,
-                                             IReadOnlySet<string>? keepingTheOriginalsOf, List<string> foldersMade)
+                                             IReadOnlySet<string>? keepingTheOriginalsOf, List<string> foldersMade,
+                                             Action<string>? leaveApart = null)
     {
         int count = targets.Count;
         int swapsMade = 0;
+        // The swaps left apart (#899 Win-28): never set, so never set back.
+        var leftApartAt = new HashSet<int>();
         // A tree's own: the folder it built beside its place (-new), and the
         // teacher's folder it took out, renamed aside (-orig).
         var stagedFolders = new string?[count];
@@ -257,6 +261,7 @@ internal static class UndoSwap
             for (int index = swapsMade - 1; index >= 0; index--)
             {
                 UndoSwapTarget target = targets[index];
+                if (leftApartAt.Contains(index)) continue;
                 switch (target.Change)
                 {
                     case UndoSwapChange.MoveHere move:
@@ -497,6 +502,16 @@ internal static class UndoSwap
                 refusal = root is not null && PlaceLeadingOut(target, root) is { } leadingOut
                     ? new UndoRefusal(UndoRefusalKind.ChangedSince, leadingOut)
                     : SwapAWholeOp(target, index, label, seams, places, stagedFolders, asideFolders, ownLeftOut, foldersLeftOutOfAMove);
+                if (refusal is not null && leaveApart is not null && target.Change is UndoSwapChange.SetExternal external
+                    && external.Target.StartsWith(UndoScheduledDeployPlaces.Family, StringComparison.Ordinal))
+                {
+                    // Changed since at its last look, or refused by Task
+                    // Scheduler: left as it is and named, the rest goes on (an
+                    // Undo or a Redo only; the mac's swap, leaveApart).
+                    leaveApart(target.RelativePath);
+                    leftApartAt.Add(index);
+                    refusal = null;
+                }
                 wentIn = refusal is null;
                 if (wentIn && target.Change is UndoSwapChange.MoveHere moved) FollowTheMove(moved.FromRelative, target.RelativePath, moved.FromFull, target.FullPath);
             }

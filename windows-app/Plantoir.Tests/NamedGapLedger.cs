@@ -561,6 +561,7 @@ internal static class NamedGapLedger
     private const string Reason921NetlifyStep = "the Netlify token's TTL step now says that the next deploy names a saved token that no longer works and that Settings shows whether it still works (the mac's #696, corrected by #952); Windows' Settings shows neither until #921 lands, so its older words for that step are the true ones here";
     private const string Reason899Measured = "Windows refuses these editJSON cases until its key order and number reading are measured to match the mac's Foundation (#899 W6 review 2): the mac sorts keys beyond ASCII by Unicode collation, takes canonically equivalent keys (an accent written two ways, the Kelvin sign and K) and a key or text with a byte-order mark in front for one, and reads a number with an exponent and more than 17 digits, or more than 38 without, as a decimal number or not at all; Windows answers cannot tell, or refuses to write, rather than guess";
     private const string Reason899W4cWithW7 = "the merge of the mac's U3b and U3c for #899 (2026-11-20): a rollover's Undo needs no content from the list, so no kept original is looked for for a moveApart or a setAside, and a rollover's Undo that leaves its record apart never touches another step's kept original, which is still used by its hash; Windows runs these once both W4c (kept-original recovery) and W7 (the rollover as a step) have landed, whichever is later; until then this replay does not know the calls and keys those cases use";
+    private const string Reason899W28Rollover = "the mac's U3b for #899: the step is the rollover (rollOverTurningOffASchedule), whose site markers are the op kind moveApart, which Windows' replay makes only with W7c; the scheduled publish left apart at Undo and Redo is built on Windows by Win-28";
     private const string Reason899W7U3b = "the mac's U3b for #899 (2026-11-20): the rollover as one step, whose site markers are the op kind moveApart (judged as move, but an Undo or Redo that finds it changed since leaves it and goes on with the rest: Russell's ruling of 2026-11-19 on Q3, #959), and a step's moveApart ops move as a group, all left apart when any one is changed since (the director's decision of 2026-11-20), as is a deploy set for later the swap cannot set at an Undo or Redo (the U3b review's LOW 3); a leftover no deploy reads is the op kind setAside, judged as move and standing apart ON ITS OWN, never one of that group, and a deploy set for later put back whose job will start only at the next login is named in startsAtTheNextLogin with its own sentence, undoScheduleStartsAtTheNextLogin (U3b's fix round three, 2026-11-20; which record a deploy reads is undo.netlifyRecordCases, which W7 runs as well); Windows' W7 for #899 builds it (documentation 12, the W7 row); until it lands this app's reader takes moveApart for a kind it does not know, which the contract makes a barrier that is never acted on and never a reason to clear, so nothing it reads is guessed at";
     // the Windows copy of U4c
     // The Windows copy of the mac's #899 pm-5: a course rename seen under way.
@@ -735,13 +736,18 @@ internal static class NamedGapLedger
              "U3b, records as a group (the director's decision, 2026-11-20, on #899): a rollover onto new websites on two hosts, a deploy that reaches one host only, Undo: BOTH records are left apart, never one back and one not, so the section is never split across two websites; the rest is taken back",
              "U3b, records as a group: with no deploy between, both records go back with the rest and nothing is left apart",
              "U3b, records as a group: Redo after that Undo takes the rest forward and leaves both records where they are",
-             "U3b: a deploy set for later that cannot be set again at Undo (launchd refuses it) is left as it is and named as left apart, as a record is; the rest is taken back and the Undo is never refused for it",
              "U3b, a leftover on its own (the review of U3b's fixes, LOW 3): a rollover that set a leftover aside, its kept copy deleted by hand, Undo: the record and the rest go back, the leftover is left as it is and named, and never keeps the record apart",
              "U3b, a leftover on its own: Redo after that Undo takes the record and the rest forward, and leaves the leftover and names it again",
              "U3b, a leftover is never one of the records: a deploy fills the record's place, Undo: the record stays apart, the leftover goes back with the rest",
              "U3b, a leftover: with nothing changed between, Undo puts the record and the leftover back with the rest and leaves nothing apart",
              "U3b: a deploy set for later put back at Undo whose job the computer will not start now, and which cannot be taken away again, starts at the next login: named as such, never as left apart and never as simply back (the re-review of U3b's fixes, LOW 2); the rest is taken back"),
         Owed(AssistWordingKeys, 899, V200, Reason899W7U3b, "undoScheduleStartsAtTheNextLogin"),
+        // Win-28 (#899) builds the stand-apart rule for a scheduled publish at
+        // Undo and Redo (UndoLeftApartTests); this row's step is the
+        // rollover, whose marker ops are moveApart, which the replay does not
+        // make until W7c: held for the rollover alone.
+        Owed(UndoStackCases, 899, V200, Reason899W28Rollover,
+             "U3b: a deploy set for later that cannot be set again at Undo (launchd refuses it) is left as it is and named as left apart, as a record is; the rest is taken back and the Undo is never refused for it"),
         // The rollover's traces (moves) below fail by the replay's own guard,
         // which names the part of the step it does not make yet, before any
         // door is asked (part three, review 1, LOW 2): they can pass only once
@@ -815,17 +821,9 @@ internal static class NamedGapLedger
         // not the list, not the add-ons" are met by the Windows pass, so
         // none is held. U4d-6: Rename Course, converted on Windows by
         // Win-26 (#899), so renameCourse is not held; renameCourseWithASchedule
-        // stays held for TWO things owed, and is dropped only when both are
-        // met: (1) its external value is the mac's {plist, script}, which is
-        // only replayed on the mac (6y), never Windows' {xml, job}; (2) the
-        // stand-apart rule at Undo and Redo is not built on Windows: a
-        // scheduledDeploy op found changed since, whose moment has gone by,
-        // or that Task Scheduler refuses, must be left apart (leftApart) and
-        // named, as W7 owes for a deploy set for later (Reason899W7U3b);
-        // today Windows refuses such an Undo whole. Teaching the replay to
-        // skip the external by name meets (1) only.
-        Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4d,
-             "renameCourseWithASchedule"),
+        // is not held either (Win-29): its external at scheduledDeploy is
+        // matched by WindowsActionsOnTheMacFixture.MatchTheExternal, which
+        // skips only the mac's {plist, script} value, by its target, and why.
         // U4d-10a: one press of a Site Health repair, one course step of the
         // Media folder made and a new front page. Converted on Windows by
         // Win-22 (#899): its step and its traces (action-265 to action-270)
@@ -834,11 +832,9 @@ internal static class NamedGapLedger
         // also that publish turned off (externals); its traces (action-271
         // to action-282) hold a folder move and members. Converted on Windows
         // by Win-26 (#899): action-271 to action-276 are made by the Windows
-        // rename, so they are not held; action-277 to action-282 replay the
-        // mac's {plist, script} value, which Windows' place does not hold,
-        // so they stay held; positional, re-checked after each make_undo_traces.py.
-        Owed(UndoActionTraces, 899, V200, Reason899U4d,
-             "action-277", "action-278", "action-279", "action-280", "action-281", "action-282"),
+        // rename, so they are not held; action-277 to action-282 are made by
+        // the Windows rename too, its schedule laid in Windows' {xml, job}
+        // form, and are not held either (Win-29).
         // u7-9: a deploy set for later, set again and cancelled, each one
         // section step of one external op and no file. Not converted here, so
         // held by name, and their traces (action-283 to action-300) too;

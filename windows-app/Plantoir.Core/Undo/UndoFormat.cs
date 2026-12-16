@@ -128,6 +128,14 @@ internal sealed record UndoOp
     internal bool IsWhole => Readable && Kind is Move or CreateTree or RemoveTree or External;
 
     /// <summary>
+    /// An op that stands apart from its step (contract <c>opKinds.external</c>;
+    /// the mac's <c>UndoOp.standsApart</c>): a <c>scheduledDeploy:</c> op. An
+    /// Undo or a Redo that cannot set it leaves it as it is and names it (#899 Win-28).
+    /// </summary>
+    internal bool StandsApart => Kind == External && Target is { } target
+                                 && target.StartsWith(UndoScheduledDeployPlaces.Family, StringComparison.Ordinal);
+
+    /// <summary>
     /// A capitalisation-only rename (the mac's <c>UndoOp.isCaseOnlyMove</c>,
     /// U4b part C; #899 W8-5): a <c>move</c> whose <c>from</c> and <c>to</c>
     /// are spelled alike but for case and differ in their last part only
