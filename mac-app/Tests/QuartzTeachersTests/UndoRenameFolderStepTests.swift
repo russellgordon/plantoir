@@ -532,6 +532,10 @@ final class UndoRenameFolderStepTests: XCTestCase {
             return false
         }
         XCTAssertNotNil(failed(result), "\(point)")
+        // Live, the list alone settles a rename killed part way (#899
+        // u7-19): no rename record is written, so none is left behind.
+        let record: URL = SpecialFolderRenamer.renameMarkerURL(courseDirectory: course.directoryURL)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: record.path), "a live rename wrote a rename record, at \(point)")
 
         let workingRoot: URL = root
         await UndoRecovery.recoverAndRederive(journal(processIsAlive: false), resolveRoot: { _ in workingRoot })
@@ -561,6 +565,50 @@ final class UndoRenameFolderStepTests: XCTestCase {
         }
         XCTAssertFalse(UndoContractReplay.staysBeside(root), "a staged file was left at \(point)")
         return true
+    }
+
+    // MARK: - Live: the list alone settles a stopped rename (#899 u7-19)
+
+    /// Live, a whole rename writes no rename record at any moment: none is
+    /// on disk while the step is made (seen from inside the door's swap),
+    /// and none after. MUST FAIL with the record written in live mode.
+    func testLiveARenameWritesNoRenameRecordWhileItIsMade() async throws {
+        let course: Course = try course()
+        let record: URL = SpecialFolderRenamer.renameMarkerURL(courseDirectory: course.directoryURL)
+        var seenWhileMaking: [Bool] = []
+        UndoKillPoints.beforeTheRename = { _, _ in
+            seenWhileMaking.append(FileManager.default.fileExists(atPath: record.path))
+        }
+        let result: RenameResult = await CourseSettingsView(course: course).renameFolder("Concepts", to: "Ideas", scope: .shared)
+        UndoKillPoints.beforeTheRename = nil
+
+        XCTAssertNotNil(renamed(result), "\(result)")
+        XCTAssertFalse(seenWhileMaking.isEmpty, "the step was not made through the door")
+        XCTAssertFalse(seenWhileMaking.contains(true), "a live rename wrote a rename record")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: record.path))
+    }
+
+    /// Live, a per-section rename killed BETWEEN its sections (the case
+    /// today's record leaves as a mixture, pinned in shadow by
+    /// `testWithTheSwitchOffARenameKilledBetweenItsSectionsIsLeftAsTodaysRecordLeavesIt`)
+    /// is settled by the list's recovery alone: whole before or whole
+    /// after, with no record written and none for the sheet to read.
+    /// MUST FAIL with live recovery leaving a rename's step unsettled.
+    func testLiveARenameKilledBetweenItsSectionsIsSettledByTheListAlone() async throws {
+        let reached: Bool = try await killARename(at: .beforeSwap(1))
+        XCTAssertTrue(reached, "the kill between the sections was never reached")
+        let courseURL: URL = root.appendingPathComponent("courses").appendingPathComponent("ICS3U")
+        let firstMoved: Bool = FileManager.default.fileExists(
+            atPath: courseURL.appendingPathComponent("section1/Assessments/Quiz 1.md").path
+        )
+        let secondMoved: Bool = FileManager.default.fileExists(
+            atPath: courseURL.appendingPathComponent("section2/Assessments/Quiz 2.md").path
+        )
+        XCTAssertEqual(firstMoved, secondMoved, "one section renamed and not the other")
+        let target: String? = SpecialFolderRenamer.interruptedRenameTarget(
+            from: "Tasks", scope: .perSection, courseDirectory: courseURL, sectionNumbers: [1, 2]
+        )
+        XCTAssertNil(target, "a live rename left a record for the sheet to read")
     }
 
     /// With the switch off, a list that cannot take the step changes

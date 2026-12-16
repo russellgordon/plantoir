@@ -443,10 +443,11 @@ final class UndoUnitWordRenameStepTests: XCTestCase {
 
     // MARK: - 4: the record
 
-    /// 4. The record is on disk while the step is made (seen from inside the
+    /// 4. In shadow (the switch off), the record is on disk while the step is made (seen from inside the
     /// door's swap) and gone once the rename is whole. MUST FAIL with the
     /// record cleared before the step is made.
     func testTheRecordIsThereWhileTheStepIsMadeAndGoneAfter() async throws {
+        JournaledStep.modeOverride = .shadow
         let course: Course = try buildCourse()
         let record: URL = recordURL
         var seenWhileMaking: [Bool] = []
@@ -461,11 +462,12 @@ final class UndoUnitWordRenameStepTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: record.path), "the record outlived a whole rename")
     }
 
-    /// 4b. A run killed between the record and the step (the step begun,
+    /// 4b. In shadow, a run killed between the record and the step (the step begun,
     /// nothing swapped) leaves the record, and `interruptedRenameTarget`
     /// reads it as today: no page is spelled the new way, so it is not
     /// believed and is cleared.
     func testARunKilledBeforeTheStepLeavesTheRecordReadAsToday() async throws {
+        JournaledStep.modeOverride = .shadow
         let course: Course = try buildCourse()
         UndoKillPoints.hook = { point in
             return point == .afterBegin
@@ -483,6 +485,24 @@ final class UndoUnitWordRenameStepTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: recordURL.path), "judging without clearing cleared it")
         XCTAssertNil(UnitWordRenamer.interruptedRenameTarget(in: course))
         XCTAssertFalse(FileManager.default.fileExists(atPath: recordURL.path), "a record no page agrees with was kept")
+    }
+
+    /// 4c. Live, the list alone settles a stopped rename (#899 u7-19): no
+    /// rename record is on disk while the step is made, nor after it. MUST
+    /// FAIL with the record written in live mode.
+    func testLiveTheRenameWritesNoRecord() async throws {
+        let course: Course = try buildCourse()
+        let record: URL = recordURL
+        var seenWhileMaking: [Bool] = []
+        UndoKillPoints.beforeTheRename = { _, _ in
+            seenWhileMaking.append(FileManager.default.fileExists(atPath: record.path))
+        }
+
+        try await renameTheWord("Unit", to: "Module", in: course)
+
+        XCTAssertFalse(seenWhileMaking.isEmpty, "the step was not made through the door")
+        XCTAssertFalse(seenWhileMaking.contains(true), "a live rename wrote a rename record")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: record.path))
     }
 
     // MARK: - 5: Undo and Redo
@@ -618,6 +638,9 @@ final class UndoUnitWordRenameStepTests: XCTestCase {
         if !reachedIt {
             return false
         }
+        // Live, no rename record is written (#899 u7-19): the list's
+        // recovery below is all that settles the killed rename.
+        XCTAssertFalse(FileManager.default.fileExists(atPath: recordURL.path), "a live rename wrote a rename record, at \(point)")
 
         let workingFolder: URL = root
         let deadProcess: UndoJournal = UndoJournal(folderURL: listFolder, processIsAlive: { _ in false })
