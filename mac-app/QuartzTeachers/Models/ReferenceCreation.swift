@@ -501,7 +501,7 @@ enum ReferenceCreation {
         do {
             _ = try await ReferenceReplacer.replace(
                 ReferenceReplacer.Asked(
-                    folderName: replacing, source: ReferenceCreation.replacementSource
+                    folderName: replacing, source: ReferenceCreation.replacementSource, madeBy: "wizard"
                 ),
                 withStagedAt: prepared.stagingURL,
                 coursesDirectoryURL: prepared.coursesDirectoryURL,

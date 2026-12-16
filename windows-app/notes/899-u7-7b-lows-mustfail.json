@@ -1,0 +1,79 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceReplacer.swift",
+    "find": "                at: oldURL, heldBy: backupURL, inZip: inZip, leftOut: heldZip, addOns: leftOut.addOns,\n",
+    "replace": "                at: oldURL, heldBy: backupURL, inZip: inZip, leftOut: nil, addOns: leftOut.addOns,\n",
+    "classes": [
+      "UndoReplaceReferenceStepTests"
+    ],
+    "mustFail": "testUndoPutsBackTheAddOnsTheBackupLeavesOut",
+    "why": "the step does not hold the zip of what the backup leaves out: an add-on with a file of the teacher's is not back after Undo (review L1, brief test 2)"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceReplacer.swift",
+    "find": "                at: oldURL, heldBy: backupURL, inZip: inZip, leftOut: heldZip, addOns: leftOut.addOns,\n",
+    "replace": "                at: oldURL, heldBy: backupURL, inZip: inZip, leftOut: heldZip, addOns: [],\n",
+    "classes": [
+      "UndoReplaceReferenceStepTests"
+    ],
+    "mustFail": "testUndoPutsBackTheAddOnsTheBackupLeavesOut",
+    "why": "the step names no add-on to put back from the app's carried copy (review L1)"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceReplacer.swift",
+    "find": "            if case JournaledStepError.leftPartWay = error {\n",
+    "replace": "            if case JournaledStepError.leftPartWay = error, false {\n",
+    "classes": [
+      "UndoReplaceReferenceStepTests"
+    ],
+    "mustFail": "testNotPutBackIsSaidAndTheNextOpeningPutsItBack",
+    "why": "an old course not put back said as an ordinary could-not-replace (review L2, couldNotPutBackYet)"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceReplacer.swift",
+    "find": "                oldCopyIsGone: asideIsGone\n",
+    "replace": "                oldCopyIsGone: true\n",
+    "classes": [
+      "UndoReplaceReferenceStepTests"
+    ],
+    "mustFail": "testAnOldFolderNotDeletedYetIsSaidAndTheNextOpeningFinishesIt",
+    "why": "the trail does not say the old course's folder could not be tidied away yet (review L2)"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceReplacer.swift",
+    "find": "        ReferenceReplacer.finishDeletingFoldersTakenOut(inCoursesDirectory: coursesDirectoryURL)\n",
+    "replace": "",
+    "classes": [
+      "UndoReplaceReferenceStepTests"
+    ],
+    "mustFail": "testAnOldFolderNotDeletedYetIsSaidAndTheNextOpeningFinishesIt",
+    "why": "the next opening does not finish a -gone folder, so the trail line's promise is false (review L2; the fault this rider found)"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceReplacer.swift",
+    "find": "        } catch JournaledStepError.stoppedByATest {\n",
+    "replace": "        } catch JournaledStepError.stoppedByATest where false {\n",
+    "classes": [
+      "UndoReplaceReferenceStepTests"
+    ],
+    "mustFail": "testAStopAtEachMoveThenRecoveryLeavesOneWholeCourse",
+    "why": "a stop runs Replace's own catch, which tidies the staged course a dead process would leave (review L3)"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+    "find": "        for replacement in plannedReplacements {\n            targets.append(UndoSwapTarget(\n                url: replacement.url, relativePath: replacement.url.lastPathComponent,\n                change: .takeTree(listingSha: replacement.removal.listing.sha, rule: replacement.rule)\n            ))\n            targets.append(UndoSwapTarget(\n                url: replacement.url, relativePath: replacement.url.lastPathComponent,\n                change: .takeInTree(\n                    from: replacement.creation.stagedURL, listingSha: replacement.creation.listing.sha, rule: replacement.rule\n                )\n            ))\n",
+    "replace": "        for replacement in plannedReplacements {\n            targets.append(UndoSwapTarget(\n                url: replacement.url, relativePath: replacement.url.lastPathComponent,\n                change: .takeInTree(\n                    from: replacement.creation.stagedURL, listingSha: replacement.creation.listing.sha, rule: replacement.rule\n                )\n            ))\n            targets.append(UndoSwapTarget(\n                url: replacement.url, relativePath: replacement.url.lastPathComponent,\n                change: .takeTree(listingSha: replacement.removal.listing.sha, rule: replacement.rule)\n            ))\n",
+    "classes": [
+      "UndoReplaceReferenceStepTests"
+    ],
+    "mustFail": "testReplaceIsOneStepHoldingTheReplacementPair",
+    "why": "the new course taken in before the old one is out (review L4): the exclusive rename refuses it, so Replace never happens; never neither"
+  }
+]

@@ -2573,7 +2573,13 @@ nonisolated enum UndoContractReplay {
         // u7-9: a deploy set for later, set again or cancelled
         // (UndoScheduleStepCases, run by UndoDeployLaterStepTests).
         "launchd", "undoAt", "leftApart", "jobAfterUndo",
+        // u7-8: Back Up Now, no step (run by UndoBackUpNowIsNotAStepTests).
+        "listAfter",
     ]
+
+    /// u7-8: Back Up Now's row, which `UndoBackUpNowIsNotAStepTests` runs
+    /// through the real window, never this page replay.
+    static let backUpNowStepKind: String = "backUpNow"
 
     /// u7-9: the step kinds of a deploy set for later, set again or
     /// cancelled, whose cases `UndoScheduleStepCases` runs (on the main
@@ -2585,7 +2591,8 @@ nonisolated enum UndoContractReplay {
         let cases: [[String: Any]] = try undoBlock()["stepCases"] as? [[String: Any]] ?? []
         var failures: [String] = []
         var number: Int = 0
-        // The page cases only: the schedule cases are UndoScheduleStepCases'.
+        // The page cases only: the schedule cases are UndoScheduleStepCases',
+        // and Back Up Now's is UndoBackUpNowIsNotAStepTests'.
         var scheduleCases: Int = 0
         defer {
             UndoKillPoints.fileInUseAtSwap = nil
@@ -2596,6 +2603,10 @@ nonisolated enum UndoContractReplay {
             let name: String = string(testCase["name"]) ?? "?"
             failures += unknownKeys(in: testCase, allowed: stepKeys, list: "stepCases", name: name)
             if scheduleStepKinds.contains(string(testCase["step"]) ?? "") {
+                scheduleCases += 1
+                continue
+            }
+            if string(testCase["step"]) == backUpNowStepKind {
                 scheduleCases += 1
                 continue
             }

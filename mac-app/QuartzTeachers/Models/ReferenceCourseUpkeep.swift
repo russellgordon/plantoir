@@ -62,6 +62,23 @@ enum ReferenceCourseUpkeep {
         }
     }
 
+    /// After an Undo or a Redo of `step` (#899 u7-7b): the course at the
+    /// step's place locked again when it is kept for reference. The list
+    /// keeps no lock, so a reference course made again from its backup (an
+    /// Undo of Replace Reference Course) or from the list (its Redo) comes
+    /// back unlocked; the door locks it before the teacher sees it, as
+    /// Replace locked it, never waiting for the next reading of the folder.
+    static func lockAfterAnUndoOrRedo(of step: UndoStep, inWorkingFolder workingFolderURL: URL) {
+        guard let folderName = step.course else {
+            return
+        }
+        let coursesDirectoryURL: URL = workingFolderURL.appendingPathComponent("courses", isDirectory: true)
+        guard let course = ReferenceReplacer.courseOnTheShelf(folderName: folderName, coursesDirectoryURL: coursesDirectoryURL) else {
+            return
+        }
+        ReferenceCourseUpkeep.bringUpToDate([course], inWorkingFolder: workingFolderURL)
+    }
+
     /// Brings every reference course among these back to what it claims to
     /// be, and reports what it had to do.
     @discardableResult
