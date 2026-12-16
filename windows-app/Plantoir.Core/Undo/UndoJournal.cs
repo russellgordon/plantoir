@@ -121,7 +121,7 @@ internal sealed class UndoJournal
     /// </summary>
     internal string ComputerId()
     {
-        Directory.CreateDirectory(Folder);
+        // FolderIdentityFile makes the list's folder when it makes the file.
         return new FolderIdentityFile(Path.Combine(Folder, "computer-id"), Clock).ReadOrMake()
             ?? throw new UndoJournalException(UndoJournalFailure.CouldNotWrite, "This computer's identifier could not be read or made.");
     }
