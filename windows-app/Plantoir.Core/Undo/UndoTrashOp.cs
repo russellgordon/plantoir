@@ -31,6 +31,13 @@ internal interface IUndoRecycleBin
     /// delete for good and it was refused.
     /// </summary>
     string Recycle(string fullPath);
+
+    /// <summary>
+    /// The drive (volume) that holds <paramref name="fullPath"/>, so one step
+    /// can count what it sends to each drive's Recycle Bin; null when it
+    /// cannot be told, and then every such file counts against one total.
+    /// </summary>
+    string? VolumeFor(string fullPath) => null;
 }
 
 /// <summary>
@@ -242,6 +249,11 @@ internal sealed partial class UndoDoor
                     // Each file, one call each; a file left out never stops the rest.
                     var trashOps = new JsonArray();
                     var sentHere = new List<(string Path, string Place, string Resulting)>();
+                    var identities = new List<UndoTrashIdentity>();
+                    // What this step has sent to each drive's Recycle Bin: no
+                    // file of the step may push another of it out (the shell
+                    // deletes older items for good to make room, Win-7's step 0).
+                    var sentToTheDrive = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
                     foreach (string path in candidates)
                     {
                         string place = FullPath(root, path);
@@ -250,8 +262,12 @@ internal sealed partial class UndoDoor
                         UndoIdentityReading reading = UndoFileIdentity.ReadingAt(place);
                         if (RefusalBeforeTheCall(reading, path) is { } changed) { notSentInside.Add(UndoNotSent.For(path, changed)); continue; }
                         UndoTrashIdentity identity = reading.Identity!;
-                        // The size check (Round 15 ruling 1): never a delete for good.
-                        if (bin.LimitFor(place) is not { } limit || identity.Size > limit)
+                        // The size check (Round 15 ruling 1): never a delete for
+                        // good, and never past what the drive's Recycle Bin
+                        // takes with this step's earlier files in it.
+                        string drive = bin.VolumeFor(place) ?? "";
+                        sentToTheDrive.TryGetValue(drive, out long alreadySent);
+                        if (bin.LimitFor(place) is not { } limit || identity.Size > limit - alreadySent)
                         {
                             notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin));
                             continue;
@@ -278,7 +294,31 @@ internal sealed partial class UndoDoor
                         }
                         trashOps.Add(opJson);
                         sentHere.Add((path, place, resulting));
+                        identities.Add(identity);
+                        sentToTheDrive[drive] = alreadySent + identity.Size;
                     }
+                    // Once more before the step is recorded: every file sent is
+                    // still in the Recycle Bin. One that is not is left out of
+                    // the step: put back where it was when it can be, else told
+                    // as no longer at its place (Win-9 review, For Russell).
+                    var trashOpsStillThere = new JsonArray();
+                    var sentStillThere = new List<(string Path, string Place, string Resulting)>();
+                    for (int index = 0; index < sentHere.Count; index++)
+                    {
+                        (string Path, string Place, string Resulting) each = sentHere[index];
+                        if (UndoCheck.TrashPairState(each.Place, each.Resulting, identities[index]) == UndoOpState.After)
+                        {
+                            trashOpsStillThere.Add(trashOps[index]!.DeepClone());
+                            sentStillThere.Add(each);
+                            continue;
+                        }
+                        if (File.Exists(each.Resulting) && UndoSwap.Rename(each.Resulting, each.Place, replace: false, _seams) == 0)
+                            notSentInside.Add(UndoNotSent.For(each.Path, new UndoRefusal(UndoRefusalKind.NotReadable)));
+                        else
+                            notSentInside.Add(UndoNotSent.For(each.Path, new UndoRefusal(UndoRefusalKind.ChangedSince, each.Path)));
+                    }
+                    trashOps = trashOpsStillThere;
+                    sentHere = sentStillThere;
                     if (trashOps.Count == 0) { ReleaseIfHeld(); return null; }
                     // The trash ops, then the one storeHeld op (opKinds.storeHeld).
                     var stepOps = new JsonArray();
@@ -397,6 +437,7 @@ internal sealed partial class UndoDoor
                                                     IUndoRecycleBin bin, Exception problem)
     {
         bool sentAny = false;
+        var sentToTheDrive = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
         foreach (string path in candidates)
         {
             bool settled = false;
@@ -408,7 +449,9 @@ internal sealed partial class UndoDoor
             string place = FullPath(root, path);
             UndoIdentityReading reading = UndoFileIdentity.ReadingAt(place);
             if (RefusalBeforeTheCall(reading, path) is { } changed) { result.NotSent.Add(UndoNotSent.For(path, changed)); continue; }
-            if (bin.LimitFor(place) is not { } limit || reading.Identity!.Size > limit)
+            string drive = bin.VolumeFor(place) ?? "";
+            sentToTheDrive.TryGetValue(drive, out long alreadySent);
+            if (bin.LimitFor(place) is not { } limit || reading.Identity!.Size > limit - alreadySent)
             {
                 result.NotSent.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin));
                 continue;
@@ -418,6 +461,7 @@ internal sealed partial class UndoDoor
                 bin.Recycle(place);
                 result.Sent.Add(path);
                 sentAny = true;
+                sentToTheDrive[drive] = alreadySent + reading.Identity!.Size;
             }
             catch (UndoNoRecycleBinException) { result.NotSent.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin)); }
             catch (Exception error) { result.NotSent.Add(new UndoNotSent(path, UndoNotSentCase.CallFailed, error)); }
@@ -517,6 +561,8 @@ internal sealed class UndoSystemRecycleBin : IUndoRecycleBin
 {
     public long? LimitFor(string fullPath) =>
         OperatingSystem.IsWindows() ? UndoRecycleBinLimit.For(fullPath, new UndoSystemRecycleBinSettings()) : null;
+
+    public string? VolumeFor(string fullPath) => new UndoSystemRecycleBinSettings().VolumeOf(fullPath);
 
     public string Recycle(string fullPath)
     {
