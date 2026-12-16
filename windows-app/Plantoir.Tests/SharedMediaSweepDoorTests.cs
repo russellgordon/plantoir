@@ -85,7 +85,7 @@ public sealed class SharedMediaSweepDoorTests : IDisposable
         Assert.Equal(new[] { false }, aWasThereAtTheStart);
         Assert.Equal(1, _watch.StartCount);
         await TheStartedSweep();
-        AssertOnlyQIsGone();
+        AssertOnlyQIsGone(unlessHeldByTheDeleteStep: true);
         AssertTheOtherBackupsRestoreWhole();
     }
 
@@ -99,7 +99,7 @@ public sealed class SharedMediaSweepDoorTests : IDisposable
         Assert.Equal(2, outcome.Deleted.Count);
         Assert.Equal(1, _watch.StartCount);
         await TheStartedSweep();
-        AssertOnlyQIsGone();
+        AssertOnlyQIsGone(unlessHeldByTheDeleteStep: true);
         AssertTheOtherBackupsRestoreWhole();
     }
 
@@ -176,7 +176,10 @@ public sealed class SharedMediaSweepDoorTests : IDisposable
             {
                 Assert.True(File.Exists(StorePathOf(picture)), $"{picture} survives the door {door}");
             }
-            Assert.False(File.Exists(StorePathOf("q")), $"q, needed by A alone, is gone after the door {door}");
+            if (door is "one" or "several")
+                Assert.True(File.Exists(StorePathOf("q")) && QIsHeldByAStep(), $"q, needed by A alone, is kept by the delete's step after the door {door}");
+            else
+                Assert.False(File.Exists(StorePathOf("q")), $"q, needed by A alone, is gone after the door {door}");
             AssertTheOtherBackupsRestoreWhole();
         }
     }
@@ -209,7 +212,8 @@ public sealed class SharedMediaSweepDoorTests : IDisposable
         var store = new SharedMediaStore(Courses);
         _held.Add(SharedMediaLock.Shared(store.LockPath));
 
-        TestBackupDeleter.Delete([Item(NameOfA)], new HashSet<string>(), Courses);
+        // A whole backup: its step holds no pictures, so the store's lock is not asked for.
+        TestBackupDeleter.Delete([Item(NameOfAWholeBackup)], new HashSet<string>(), Courses);
         Assert.NotNull(_watch.LastStarted);
         SharedMediaStore.SweepResult result = await _watch.LastStarted!;
 
@@ -531,13 +535,28 @@ public sealed class SharedMediaSweepDoorTests : IDisposable
     }
 
     /// <summary>q's store file is gone; p's, r's and s's are there byte for byte.</summary>
-    private void AssertOnlyQIsGone()
+    private void AssertOnlyQIsGone(bool unlessHeldByTheDeleteStep = false)
     {
-        Assert.False(File.Exists(StorePathOf("q")), "q, needed by A alone, is gone");
+        if (unlessHeldByTheDeleteStep)
+        {
+            // Since #899 W9d the delete is an Undo step that holds A's pictures
+            // while it can be undone (the mac's assertOnlyQIsGone(unlessHeldByTheDeleteStep:)).
+            Assert.True(File.Exists(StorePathOf("q")), "q, needed by A alone, is kept by the delete's step");
+            Assert.True(QIsHeldByAStep(), "the delete's step names q in its hold");
+        }
+        else Assert.False(File.Exists(StorePathOf("q")), "q, needed by A alone, is gone");
         foreach (string picture in new[] { "p", "r", "s" })
         {
             Assert.Equal(_pictures[picture], File.ReadAllBytes(StorePathOf(picture)));
         }
+    }
+
+    /// <summary>Whether a step's hold in the store's lists names q.</summary>
+    private bool QIsHeldByAStep()
+    {
+        string lists = Path.Combine(new SharedMediaStore(Courses).StoreFolder, "lists");
+        if (!Directory.Exists(lists)) return false;
+        return Directory.GetFiles(lists, "undo-*.json").Any(hold => File.ReadAllText(hold).Contains(_checksums["q"]));
     }
 
     /// <summary>B and the other computer's backup restore whole, every picture from the store.</summary>
