@@ -2333,7 +2333,17 @@ nonisolated extension UndoJournal {
         guard let offer = try? offer() else {
             return .notReadable
         }
-        return direction == .backward ? offer.undo : offer.redo
+        let answer: UndoAvailability = direction == .backward ? offer.undo : offer.redo
+        guard case .step(let record) = answer else {
+            return answer
+        }
+        guard let lease = UndoStepLease.of(record.step, resolveRoot: resolveRoot) else {
+            return answer
+        }
+        if UndoLeaseCheck.isHeld(lease, inThisCopy: inThisCopy, ownPID: ownPID) {
+            return .heldElsewhere(record)
+        }
+        return answer
     }
 
     private func move(

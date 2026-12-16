@@ -1,0 +1,101 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "        if UndoLeaseCheck.isHeld(lease, inThisCopy: inThisCopy, ownPID: ownPID) {\n            return .heldElsewhere(record)",
+  "replace": "        if UndoLeaseCheck.isHeld(lease, inThisCopy: inThisCopy, ownPID: ownPID) && false {\n            return .heldElsewhere(record)",
+  "classes": [
+   "UndoHoldsTheLeaseTests"
+  ],
+  "mustFail": "testEveryHoldCaseAnswersAsTheContractSays",
+  "breaks": "Undo ignores a held section lease"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoStepLease.swift",
+  "find": "        guard let section, let otherSection else {\n            return true\n        }",
+  "replace": "        guard let section, let otherSection else {\n            return section == nil && otherSection == nil\n        }",
+  "classes": [
+   "UndoHoldsTheLeaseTests"
+  ],
+  "mustFail": "testEveryHoldCaseAnswersAsTheContractSays",
+  "breaks": "course step checks only one section"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoStepLease.swift",
+  "find": "            if heldNow {\n                CourseActivity.endUndoMove(lease)",
+  "replace": "            if heldNow {\n                _ = lease",
+  "classes": [
+   "UndoHoldsTheLeaseTests"
+  ],
+  "mustFail": "testEveryHoldCaseMoveTakesAndLetsGoOfTheLease",
+  "breaks": "lease not released after a refusal (the backstop)"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoStepLease.swift",
+  "find": "        if let lease {\n            CourseActivity.endUndoMove(lease)\n        }\n        return outcome",
+  "replace": "        if let lease, case .undone = outcome {\n            CourseActivity.endUndoMove(lease)\n        }\n        return outcome",
+  "classes": [
+   "UndoHoldsTheLeaseTests"
+  ],
+  "mustFail": "testEveryHoldCaseMoveTakesAndLetsGoOfTheLease",
+  "breaks": "lease not released after the move refuses"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoStepLease.swift",
+  "find": "        return section == otherSection\n",
+  "replace": "        return true\n",
+  "classes": [
+   "UndoHoldsTheLeaseTests"
+  ],
+  "mustFail": "testThisCopysPreviewOfTheSectionHoldsItAndASiblingsDoesNot",
+  "breaks": "other section wrongly blocks"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "        guard let lease = UndoStepLease.of(record.step, resolveRoot: resolveRoot) else {\n            return answer\n        }",
+  "replace": "        guard let lease = UndoStepLease.of(record.step, resolveRoot: resolveRoot) else {\n            return .heldElsewhere(record)\n        }",
+  "classes": [
+   "UndoHoldsTheLeaseTests"
+  ],
+  "mustFail": "testAStepWithNoCourseIsNeverHeld",
+  "breaks": "no-course step blocked"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoStepLease.swift",
+  "find": "            CourseActivity.beginUndoMove(lease)\n",
+  "replace": "",
+  "classes": [
+   "UndoHoldsTheLeaseTests"
+  ],
+  "mustFail": "testDuringAnUndoABuildOfTheSameSectionIsToldItIsHeld",
+  "breaks": "the Undo takes no lease while it runs"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoStepLease.swift",
+  "find": "        if step.holds == \"section\", let stepSection = step.section, stepSection > 0 {",
+  "replace": "        if let stepSection = step.section, stepSection > 0 {",
+  "classes": [
+   "UndoHoldsTheLeaseTests"
+  ],
+  "mustFail": "testEveryHoldCaseAnswersAsTheContractSays",
+  "breaks": "holds course read as the step's section"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoStepLease.swift",
+  "find": "        for work in inThisCopy.held where lease.meets(folderPath: work.folderPath, courseCode: work.courseCode, section: work.section) {\n            return true\n        }",
+  "replace": "",
+  "classes": [
+   "UndoHoldsTheLeaseTests"
+  ],
+  "mustFail": "testThisCopysPreviewOfTheSectionHoldsItAndASiblingsDoesNot",
+  "breaks": "this copy's own work never holds a step"
+ }
+]

@@ -34,7 +34,16 @@ nonisolated struct UndoStepLease: Equatable, Sendable {
     /// True when work on `courseCode` in `folderPath` (of `section`, or of
     /// the whole course when nil) and this lease cannot both go ahead.
     func meets(folderPath otherFolder: String, courseCode otherCourse: String, section otherSection: Int?) -> Bool {
-        return false
+        if otherCourse.uppercased() != courseCode {
+            return false
+        }
+        if !FolderIdentity.isSameFolder(otherFolder, folderPath) {
+            return false
+        }
+        guard let section, let otherSection else {
+            return true
+        }
+        return section == otherSection
     }
 }
 
@@ -57,8 +66,49 @@ nonisolated struct UndoHoldsInThisCopy: Equatable, Sendable {
 
     /// Every preview, preview build, deploy, whole-course restore, rename,
     /// working in-app assistant and Undo or Redo of this copy, now.
-    @MainActor static func now() -> UndoHoldsInThisCopy {
-        return UndoHoldsInThisCopy()
+    /// `excluding` is the lease an Undo has just taken, left out once, so
+    /// the look after taking does not find the Undo itself.
+    @MainActor static func now(excluding: UndoStepLease? = nil) -> UndoHoldsInThisCopy {
+        var found: UndoHoldsInThisCopy = UndoHoldsInThisCopy()
+        for preview in PreviewLeases.active {
+            found.add(preview.folderPath, preview.courseCode, preview.sectionNumber)
+        }
+        for build in CourseActivity.activePreviewBuilds {
+            found.add(build.folderPath, build.courseCode, build.sectionNumber)
+        }
+        for publish in CourseActivity.activePublishes {
+            found.add(publish.folderPath, publish.courseCode, publish.sectionNumber)
+        }
+        for restore in CourseActivity.activeRestores {
+            found.add(restore.folderPath, restore.courseCode, nil)
+        }
+        // A Rename Course holds a record for each code, old and new; a
+        // Rename folder one for its course.
+        for rename in CourseActivity.store.activeFolderRenames {
+            found.add(rename.folderPath, rename.courseCode, nil)
+        }
+        if let assistant = AssistActivity.active,
+           AssistActivity.isWorking(folderPath: assistant.folderPath, courseCode: assistant.courseCode, sectionNumber: assistant.sectionNumber) {
+            found.add(assistant.folderPath, assistant.courseCode, assistant.sectionNumber)
+        }
+        var skipped: Bool = false
+        for move in CourseActivity.activeUndoMoves {
+            if !skipped && move == excluding {
+                skipped = true
+                continue
+            }
+            found.held.append(move)
+        }
+        return found
+    }
+
+    /// One piece of work: a section of 0 or less, or none, is the course.
+    mutating func add(_ folderPath: String, _ courseCode: String, _ section: Int?) {
+        var heldSection: Int? = nil
+        if let section, section > 0 {
+            heldSection = section
+        }
+        held.append(UndoStepLease(folderPath: FolderIdentity.canonicalPath(folderPath), courseCode: courseCode.uppercased(), section: heldSection))
     }
 }
 
@@ -70,6 +120,20 @@ nonisolated enum UndoLeaseCheck {
     /// True when `lease` is held by this copy's own work (`inThisCopy`) or
     /// by another live program's lease file of any kind.
     static func isHeld(_ lease: UndoStepLease, inThisCopy: UndoHoldsInThisCopy, ownPID: Int32 = getpid()) -> Bool {
+        for work in inThisCopy.held where lease.meets(folderPath: work.folderPath, courseCode: work.courseCode, section: work.section) {
+            return true
+        }
+        // Another program's lease of any kind: a build, a preview, a deploy,
+        // or an assistant's session (which names no sections, so it holds
+        // the whole course). One that names no sections holds every one.
+        let coursesDirectory: URL = URL(fileURLWithPath: lease.folderPath, isDirectory: true)
+            .appendingPathComponent("courses", isDirectory: true)
+        let holdings: [WorkLeaseFiles.Holding] = WorkLeaseFiles.heldElsewhere(
+            courseCode: lease.courseCode, coursesDirectory: coursesDirectory, ownPID: ownPID
+        )
+        for holding in holdings where holding.holds(section: lease.section) {
+            return true
+        }
         return false
     }
 }
@@ -89,9 +153,59 @@ enum UndoLeaseTaking {
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
         places: UndoExternalPlaces = UndoAppPreferences()
     ) async -> UndoOutcome {
-        if direction == .backward {
-            return await journal.undoNewestAndRederive(resolveRoot: resolveRoot, places: places)
+        // 1. What the menu would answer now, judged off the main actor.
+        let answer: UndoAvailability = await judge(
+            direction, in: journal, inThisCopy: UndoHoldsInThisCopy.now(), ownPID: ownPID, resolveRoot: resolveRoot
+        )
+        var lease: UndoStepLease? = nil
+        switch answer {
+        case .heldElsewhere:
+            // Taken between the menu and the choice: the backstop.
+            return .anotherChangeIsUnderWay
+        case .step(let record):
+            lease = UndoStepLease.of(record.step, resolveRoot: resolveRoot)
+        default:
+            // Nothing to take: the move gives its own answer.
+            lease = nil
         }
-        return await journal.redoNewestAndRederive(resolveRoot: resolveRoot, places: places)
+        // 2. Take, then look again with nothing awaited between but the read.
+        if let lease {
+            CourseActivity.beginUndoMove(lease)
+            let others: UndoHoldsInThisCopy = UndoHoldsInThisCopy.now(excluding: lease)
+            let heldNow: Bool = await lookAgain(lease, inThisCopy: others, ownPID: ownPID)
+            if heldNow {
+                CourseActivity.endUndoMove(lease)
+                return .anotherChangeIsUnderWay
+            }
+        }
+        // 3. The move, and the lease let go however it ended.
+        let outcome: UndoOutcome
+        if direction == .backward {
+            outcome = await journal.undoNewestAndRederive(resolveRoot: resolveRoot, places: places)
+        } else {
+            outcome = await journal.redoNewestAndRederive(resolveRoot: resolveRoot, places: places)
+        }
+        if let lease {
+            CourseActivity.endUndoMove(lease)
+        }
+        return outcome
+    }
+
+    /// The menu's answer, off the main actor (the list's lock is waited for).
+    @concurrent
+    nonisolated static func judge(
+        _ direction: UndoDirection,
+        in journal: UndoJournal,
+        inThisCopy: UndoHoldsInThisCopy,
+        ownPID: Int32,
+        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
+    ) async -> UndoAvailability {
+        return journal.availability(direction, inThisCopy: inThisCopy, ownPID: ownPID, resolveRoot: resolveRoot)
+    }
+
+    /// The look after taking, off the main actor (it reads the lease files).
+    @concurrent
+    nonisolated static func lookAgain(_ lease: UndoStepLease, inThisCopy: UndoHoldsInThisCopy, ownPID: Int32) async -> Bool {
+        return UndoLeaseCheck.isHeld(lease, inThisCopy: inThisCopy, ownPID: ownPID)
     }
 }

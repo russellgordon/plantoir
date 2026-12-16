@@ -153,6 +153,8 @@ enum CourseActivity {
         var activePlanWork: [PlanWorkRecord] = []
         var activeRestores: [RestoreRecord] = []
         var activeFolderRenames: [FolderRenameRecord] = []
+        /// The lease each Undo or Redo running now holds (#899 u7-12).
+        var activeUndoMoves: [UndoStepLease] = []
         /// Whoever waits for every rename's swap to end: the quit (#899 U4b).
         @ObservationIgnored var folderRenameWaiters: [CheckedContinuation<Void, Never>] = []
         /// Every run of Get Ready for the Start of the Year under way, the
@@ -226,6 +228,33 @@ enum CourseActivity {
             }
         }
         return false
+    }
+
+    /// The leases the Undos and Redos running now hold (#899 u7-12).
+    static var activeUndoMoves: [UndoStepLease] {
+        return store.activeUndoMoves
+    }
+
+    /// Records that an Undo or Redo has taken its step's lease, and writes
+    /// it (a `build` lease of the section, or course-wide).
+    static func beginUndoMove(_ lease: UndoStepLease) {
+        store.activeUndoMoves.append(lease)
+        WorkLeaseRegistry.reconcile()
+    }
+
+    /// Lets one Undo or Redo's lease go, however the move ended.
+    static func endUndoMove(_ lease: UndoStepLease) {
+        var remaining: [UndoStepLease] = []
+        var didRemoveOne: Bool = false
+        for existing in store.activeUndoMoves {
+            if existing == lease && !didRemoveOne {
+                didRemoveOne = true
+                continue
+            }
+            remaining.append(existing)
+        }
+        store.activeUndoMoves = remaining
+        WorkLeaseRegistry.reconcile()
     }
 
     /// Records that one restore of a course has ended, however it ended.
@@ -954,6 +983,7 @@ enum CourseActivity {
         store.activePlanWork = []
         store.activeRestores = []
         store.activeFolderRenames = []
+        store.activeUndoMoves = []
         codesBeingRenamed.withLock { (codes: inout Set<String>) in
             codes.removeAll()
         }
