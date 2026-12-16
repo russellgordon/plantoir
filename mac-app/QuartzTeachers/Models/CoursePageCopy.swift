@@ -408,12 +408,18 @@ nonisolated struct CopySkip: Sendable, Equatable {
         case thePicturesCouldNotBePointedAtTheirNewNames
         case thePageCouldNotBeWritten
         case aPictureCouldNotBeCopied
+        /// Not written because the Undo list is held by another change to
+        /// the destination course (#899 u7-22, Round 18).
+        case anotherChangeIsStillBeingMade
     }
 
     // MARK: - Stored properties
 
     let name: String
     let reason: Reason
+    /// The destination course's code as the sidebar shows it, for
+    /// `anotherChangeIsStillBeingMade`; empty for every other reason.
+    var courseCode: String = ""
 }
 
 /// Everything one press of Copy will do.

@@ -159,6 +159,9 @@ enum CourseRenamer {
     nonisolated enum MadeStep: Sendable {
         case made(schedulesNotLetGo: [String])
         case refused(said: String)
+        /// Refused because the Undo list is held by another change to the
+        /// course (#899 u7-22): nothing moved.
+        case refusedForAnotherChange
     }
 
     // MARK: - Stored properties
@@ -315,6 +318,8 @@ enum CourseRenamer {
             notTurnedOff = schedulesNotLetGo
         case .refused(let said):
             throw Problem.folderCouldNotBeMoved(said)
+        case .refusedForAnotherChange:
+            throw RefusedForAnotherChange(firstParagraph: RefusedForAnotherChange.renameCourse(course: course.displayCode))
         }
         course.configuration.finishRecord(plannedCode, changeTheCode)
 
@@ -363,6 +368,9 @@ enum CourseRenamer {
                 step.forgetExternal(path)
                 notTurnedOff.append(path)
             } catch {
+                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                    return .refusedForAnotherChange
+                }
                 return .refused(said: error.localizedDescription)
             }
         }

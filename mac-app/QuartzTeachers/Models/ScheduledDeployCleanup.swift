@@ -332,6 +332,9 @@ enum ScheduledDeployCleanup {
                 }
             }
         } catch {
+            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                return refusedForAnotherChange(RefusedForAnotherChange.removeCourse(course: course.displayCode))
+            }
             return failedRemoval(courseCode: course.code, planned: planned, error: error)
         }
         let stopped: [Int] = noteTurnedOff(planned, because: .courseWasRemoved, courseCode: course.code)
@@ -395,6 +398,17 @@ enum ScheduledDeployCleanup {
     /// What a removal whose step did not go in says: nothing was removed
     /// and nothing turned off (all or none). launchd refusing to let a
     /// deploy go says so in today's words.
+    /// A removal refused because the Undo list is held by another change to
+    /// the course (#899 u7-22, Round 15): the removal's own two paragraphs,
+    /// never the removal sentence with "The file couldn’t be saved.".
+    static func refusedForAnotherChange(_ firstParagraph: String) -> RemovalResult {
+        return RemovalResult(
+            stoppedSections: [],
+            didRemove: false,
+            problem: RefusedForAnotherChange.said(firstParagraph)
+        )
+    }
+
     static func failedRemoval(courseCode: String, planned: PlannedDeploys, error: Error) -> RemovalResult {
         if case JournaledStepError.refused(.couldNotWrite(let path), _) = error,
            path.hasPrefix(UndoOp.scheduledDeployFamily + ":") {
@@ -473,6 +487,11 @@ enum ScheduledDeployCleanup {
                 }
             }
         } catch {
+            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                return refusedForAnotherChange(
+                    RefusedForAnotherChange.removeSection(section: sectionNumber, course: course.displayCode)
+                )
+            }
             return failedRemoval(courseCode: course.code, planned: planned, error: error)
         }
         let stopped: [Int] = noteTurnedOff(planned, because: .sectionWasRemoved, courseCode: course.code)

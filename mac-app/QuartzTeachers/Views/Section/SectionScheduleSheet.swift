@@ -592,6 +592,9 @@ struct SectionScheduleSheet: View {
     /// of the timetable's own (#1027), otherwise the error's own words.
     static func sentence(for error: Error, noun: ClassNoun) -> String {
         if let problem = error as? SectionTimetableStore.Problem {
+            if case .refusedForAnotherChange(let code, let number, _) = problem {
+                return RefusedForAnotherChange.said(RefusedForAnotherChange.timetable(section: number, course: code))
+            }
             return problem.sentence(noun: noun)
         }
         if let problem = error as? SectionScheduleSource.Problem {

@@ -136,7 +136,9 @@ enum SectionAdder {
             // Nothing landed, so the course's own copy keeps the sections
             // it had.
             course.configuration.values = previousValues
-            throw error
+            throw RefusedForAnotherChange.or(
+                error, saying: RefusedForAnotherChange.addSection(section: sectionNumber, course: course.displayCode)
+            )
         }
         course.configuration.finishWrite(planned)
 
