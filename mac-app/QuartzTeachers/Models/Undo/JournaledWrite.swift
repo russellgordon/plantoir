@@ -132,6 +132,10 @@ nonisolated enum JournaledWriteOutcome: Equatable, Sendable {
     /// so this door changes nothing (the third hard review of U2b, LOW 1).
     case anotherChangeIsUnderWay
 
+    /// Live mode, and the list's lock is held by another change still being
+    /// made, to any course or working folder (#899 u7-22): nothing changed.
+    case theListIsBusy
+
     /// Something was in the way, and nothing was changed.
     case refused(UndoRefusal)
 
@@ -289,6 +293,11 @@ nonisolated enum JournaledWrite {
         } catch {
             if mode == .live {
                 UndoTrailHook.couldNotRecord(draft: draft, change: .nothingWasChanged, problem: error)
+                if UndoTrailHook.listWasHeldByAnotherChange(error) {
+                    // The list's lock is held by another change still being
+                    // made: the teacher is told so (#899 u7-22, Round 15).
+                    return .theListIsBusy
+                }
                 return .couldNotRecordTheStep
             }
             // Shadow: the change goes ahead exactly as it would have, all
@@ -482,6 +491,9 @@ nonisolated enum JournaledWrite {
         } catch let changed as UndoBlobFileChanged {
             return .refused(.changedSince(firstPath: changed.place, others: 0))
         } catch {
+            if mode == .live && UndoTrailHook.listWasHeldByAnotherChange(error) {
+                return .theListIsBusy
+            }
             return .couldNotRecordTheStep
         }
         if UndoKillPoints.stopsHere(.afterBegin) {
@@ -1461,6 +1473,18 @@ nonisolated enum UndoTrailHook {
             throw error
         }
         couldNotRecordLine?(action, course, section, .wentAhead, why)
+    }
+
+    /// Whether a step could not begin because the list's lock is held by
+    /// another change still being made (#899 u7-22): nothing was written.
+    static func listWasHeldByAnotherChange(_ error: Error) -> Bool {
+        guard let journalError = error as? UndoJournalError else {
+            return false
+        }
+        if case .lockBusy = journalError {
+            return true
+        }
+        return false
     }
 
     /// A word for a problem, never its description (which can carry a path).

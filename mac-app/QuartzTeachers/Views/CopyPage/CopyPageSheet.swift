@@ -465,6 +465,10 @@ struct CopyPageSheet: View {
             return CopyPageWording.thePicturesCouldNotBePointedAtTheirNewNames(page: skip.name)
         case .thePageCouldNotBeRead, .thePageCouldNotBeWritten:
             return CopyPageWording.thePageCouldNotBeWritten(page: skip.name)
+        case .anotherChangeIsStillBeingMade:
+            return RefusedForAnotherChange.said(RefusedForAnotherChange.copyPage(
+                page: skip.name, course: skip.courseCode, listIsBusy: skip.listIsBusy
+            ))
         case .aPictureCouldNotBeCopied:
             return CopyPageWording.aPictureCouldNotBeCopied(name: skip.name)
         case .aClassPageWasLeftAlone:

@@ -65,6 +65,10 @@ enum CourseRestorer {
         /// A whole-course restore refused immediately before its swap: the
         /// refusal's own sentence.
         case refused(String)
+        /// Refused because the Undo list is held by another change to the
+        /// course (#899 u7-22, Round 15): the action's first paragraph, said
+        /// with `RefusedForAnotherChange.waitAMoment` after it. Nothing moved.
+        case refusedForAnotherChange(String)
 
         /// What Restore from Archived says (#785 night-1, review M1): an
         /// archive is not a backup, so the two unreadable-backup cases keep
@@ -143,6 +147,8 @@ enum CourseRestorer {
                     said += " " + OneSectionRestoreWording.stoppedPartWayArchived
                 }
                 return said
+            case .refusedForAnotherChange(let firstParagraph):
+                return RefusedForAnotherChange.said(firstParagraph)
             case .refused(let sentence):
                 return sentence
             }
@@ -302,6 +308,12 @@ enum CourseRestorer {
             do {
                 try step.make()
             } catch {
+                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                    throw refusedForAnotherChange(
+                        sectionNumber, courseCode: item.courseCode,
+                        listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                    )
+                }
                 if theListWasBusy(error) {
                     throw Problem.sectionLeftAsItWas(sectionNumber, RestoreSwap.listBusyReason)
                 }
@@ -385,6 +397,19 @@ enum CourseRestorer {
                 try step.make()
             } catch {
                 shelfLock.release()
+                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                    let listIsBusy: Bool = RefusedForAnotherChange.listIsBusy(error)
+                    // Round 15 ruling 3: never "a file could not be moved".
+                    ActivityTrail.note(
+                        .courseRestoreLeftAsItWas,
+                        RefusedForAnotherChange.restoreCourseTrailLine(course: item.courseCode, listIsBusy: listIsBusy),
+                        course: item.courseCode,
+                        section: 0
+                    )
+                    throw Problem.refusedForAnotherChange(
+                        RefusedForAnotherChange.restoreCourse(course: item.courseCode, listIsBusy: listIsBusy)
+                    )
+                }
                 if theListWasBusy(error) {
                     // Nothing moved, as when the list was busy before u7-4
                     // (`UndoRestoreSetAside.TheListIsBusy`): the old sentence.
@@ -419,6 +444,11 @@ enum CourseRestorer {
                 WholeCourseRestore.noteDidNotGoAhead(.ranOutOfSpace, courseCode: courseCode, backupFileName: archiveName)
                 return
             }
+            if case .refusedForAnotherChange = problem {
+                // Its line was written where the case was told, with the
+                // ending it needs.
+                return
+            }
             if case .courseLeftAsItWas = problem {
                 // The line the old path wrote for a busy list (`RestoreSwap`'s
                 // `TheListIsBusy` as `Failure.leftAsItWas`): no new phrase.
@@ -444,6 +474,21 @@ enum CourseRestorer {
         }
     }
 
+    /// A one-section restore refused because the list is held by another
+    /// change: the support log's line (Round 18 item 5), then the problem
+    /// the alert says (Round 15 ruling 2). Nothing moved.
+    private static func refusedForAnotherChange(_ sectionNumber: Int, courseCode: String, listIsBusy: Bool) -> Problem {
+        ActivityTrail.note(
+            .courseRestoreLeftAsItWas,
+            RefusedForAnotherChange.restoreSectionTrailLine(section: sectionNumber, course: courseCode, listIsBusy: listIsBusy),
+            course: courseCode,
+            section: sectionNumber
+        )
+        return Problem.refusedForAnotherChange(
+            RefusedForAnotherChange.restoreSection(section: sectionNumber, course: courseCode, listIsBusy: listIsBusy)
+        )
+    }
+
     /// Whether a live step's `make()` was refused because the list is
     /// held by another change or cannot be written: nothing moved.
     private static func theListWasBusy(_ error: Error) -> Bool {
@@ -451,6 +496,7 @@ enum CourseRestorer {
             return false
         }
         return stepError == .couldNotRecordTheStep || stepError == .anotherChangeIsUnderWay
+            || stepError == .theListIsBusy
     }
 
     /// Where Restore from Archived unpacks (#899 u7-4; the fix-2 review's
@@ -1215,8 +1261,9 @@ enum CourseRestorer {
             }
         }
         } catch is UndoRestoreSetAside.TheListIsBusy {
-            // Nothing moved: the section is as it was (review 2, L3).
-            throw Problem.sectionLeftAsItWas(sectionNumber, RestoreSwap.listBusyReason)
+            // Nothing moved: the section is as it was (review 2, L3), and the
+            // teacher is told another change is still being made (#899 u7-22).
+            throw refusedForAnotherChange(sectionNumber, courseCode: courseURL.lastPathComponent, listIsBusy: true)
         }
         if let swapError {
             throw swapError
