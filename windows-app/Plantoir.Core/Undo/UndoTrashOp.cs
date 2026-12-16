@@ -60,7 +60,7 @@ internal interface IUndoRecycleBinSettings
     object? MachineValue(string key, string name);
 }
 
-/// <summary>The largest file a drive's Recycle Bin takes (step 0's measured rule), read through <see cref="IUndoRecycleBinSettings"/>.</summary>
+/// <summary>The largest file a drive's Recycle Bin takes (step 0's measured rule, and the W9c rider's policies), read through <see cref="IUndoRecycleBinSettings"/>.</summary>
 internal static class UndoRecycleBinLimit
 {
     internal const string Volumes = @"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume";
@@ -68,21 +68,19 @@ internal static class UndoRecycleBinLimit
     /// <summary>Where Group Policy puts File Explorer's settings, under the user and under the machine.</summary>
     internal const string Policies = @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer";
 
-    /// <summary>The policy values that turn the Recycle Bin off or set its size.</summary>
-    internal static readonly string[] PolicyValues = ["NoRecycleFiles", "RecycleBinSize"];
-
-    /// <summary>The limit in bytes; null when the drive keeps no Recycle Bin, or nothing can be read.</summary>
+    /// <summary>
+    /// The limit in bytes; null when the drive keeps no Recycle Bin, or nothing can be read.
+    /// Measured in VM A, 2026-12-16 (W9c rider; notes of #899 W9c): the policy
+    /// "Do not move deleted files to the Recycle Bin" (<c>NoRecycleFiles</c>)
+    /// turns the bin off when it is not 0, the machine's value going first when
+    /// present; "Maximum allowed Recycle Bin size" (<c>RecycleBinSize</c>) did
+    /// not move the shell's limit at all, so it is not read.
+    /// </summary>
     internal static long? For(string fullPath, IUndoRecycleBinSettings settings)
     {
         if (fullPath.StartsWith(@"\\", StringComparison.Ordinal)) return null;
-        // Group Policy overrides the drive's own size: "Do not move deleted
-        // files to the Recycle Bin" and "Maximum allowed Recycle Bin size"
-        // (WindowsExplorer.admx), under the user or the machine. Present at
-        // all, no limit is trusted (no guessing what a percentage comes to).
-        foreach (string policy in PolicyValues)
-        {
-            if (settings.UserValue(Policies, policy) is not null || settings.MachineValue(Policies, policy) is not null) return null;
-        }
+        object? off = settings.MachineValue(Policies, "NoRecycleFiles") ?? settings.UserValue(Policies, "NoRecycleFiles");
+        if (off is not null && (off is not int value || value != 0)) return null;
         if (settings.VolumeOf(fullPath) is not { } volume) return null;
         string key = Volumes + @"\" + volume;
         if (settings.UserValue(key, "NukeOnDelete") is int nuke && nuke == 1) return null;
@@ -104,7 +102,7 @@ internal sealed partial class UndoDoor
     /// made, and the begin written only once the call has said where the file
     /// went; then <c>applied</c>. A folder, or nothing, at the path is refused
     /// before anything changes. A file the drive's Recycle Bin cannot take (off,
-    /// a Group Policy on the Recycle Bin, no limit to read, or the file longer
+    /// turned off by Group Policy, no limit to read, or the file longer
     /// than the limit: step 0's measured rule) is never handed to the call:
     /// <see cref="UndoOutcomeKind.NoRecycleBin"/>, nothing changed; a call the
     /// shell offered only as a delete for good, refused, answers the same. A call that fails throws its own error unchanged and
@@ -264,8 +262,8 @@ internal sealed partial class UndoDoor
 /// 2026-12-15): one file through <c>IFileOperation</c> with no dialog, the place
 /// it went from <c>PostDeleteItem</c>'s new item, and two guards against a
 /// delete for good. The limit, read before the call (<see cref="UndoRecycleBinLimit"/>
-/// through <see cref="UndoSystemRecycleBinSettings"/>), is none when a Group
-/// Policy on the Recycle Bin is present, else the file's own volume's
+/// through <see cref="UndoSystemRecycleBinSettings"/>), is none when Group
+/// Policy turns the Recycle Bin off (<c>NoRecycleFiles</c> not 0), else the file's own volume's
 /// <c>HKCU\...\Explorer\BitBucket\Volume\{volume GUID}</c> <c>MaxCapacity</c> in
 /// megabytes (none when <c>NukeOnDelete</c> is 1 or no value can be read); the
 /// shell deletes for good exactly a file LONGER than it. A delete the shell
