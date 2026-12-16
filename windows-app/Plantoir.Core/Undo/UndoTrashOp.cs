@@ -609,8 +609,14 @@ internal sealed class UndoSystemRecycleBin : IUndoRecycleBin
     private static bool IsSharingViolation(int result) =>
         result == unchecked((int)0x80070020) || SharingViolationCodes.Contains(result);
 
-    /// <summary>The copy engine's sharing-violation HRESULTs (shlwapi's COPYENGINE_E_SHARING_VIOLATION_SRC and _DEST).</summary>
-    private static readonly HashSet<int> SharingViolationCodes = [];
+    /// <summary>
+    /// The copy engine's sharing-violation HRESULT, measured in VM B on
+    /// 2026-12-16 (<c>vm-tools/guest/899-w9e-held-open-measure.ps1</c>): a file
+    /// another program holds open, with any share mode (None, Read,
+    /// ReadWrite), answers 0x80270027 from both <c>PerformOperations</c> and
+    /// <c>PostDeleteItem</c>, the file left where it was.
+    /// </summary>
+    private static readonly HashSet<int> SharingViolationCodes = [unchecked((int)0x80270027)];
 
     private static string RecycleHere(string fullPath)
     {
