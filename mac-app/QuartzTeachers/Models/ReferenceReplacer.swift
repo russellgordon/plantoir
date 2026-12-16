@@ -187,8 +187,9 @@ enum ReferenceReplacer {
 
         /// Makes Replace's one Undo step (#899 u7-7b): the replacement
         /// pair's swap, all or none. The real one copies every file of the
-        /// new course into the list, so it runs off the main actor, as
-        /// Remove Course's `make()` does.
+        /// new course into the list, so it runs off the main actor, on a
+        /// thread of its own (`makeOffTheMainActor`), so its wait for the
+        /// list's lock never holds a thread of the shared pool.
         var swap: @MainActor (_ step: JournaledStep) async throws -> Void
 
         /// Removes a folder, unlocked first; says whether it is gone.
@@ -221,10 +222,7 @@ enum ReferenceReplacer {
                 return await ReferenceReplacer.checkTheBackUp(backupURL, against: courseURL)
             }
             swap = { step in
-                let handed: StepHandedOver = StepHandedOver(step: step)
-                try await Task.detached(priority: .userInitiated) {
-                    try handed.step.make()
-                }.value
+                try await step.makeOffTheMainActor()
             }
             removeTree = { folderURL in
                 return ReferenceStaging.remove(at: folderURL)
