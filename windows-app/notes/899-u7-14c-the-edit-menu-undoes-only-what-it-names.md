@@ -39,6 +39,20 @@ HIG "Undo and redo" read live: "Help people predict the results of undo and redo
   follows the move's new line. Both directions share one path; the Redo direction's question is not yet
   driven by a test (the fake move cannot make a Redo; for the u7-14b UI class).
 
-## Left for a later writer
+## LOW 5: the comment made true to the code — DONE (comment only; the case waits for PARKED 18)
 
-Items 1 (web views), LOWs 6, 7, 8, 5's comment: not started.
+## Left for a later writer (not started)
+
+- Item 1 (HIGH 1, web views): left whole; it needs a real `WKWebView` measurement of its own undo, which did not fit before the 05:25 stop.
+- LOW 6 (select the course as it is now called after Undo New Course or Rename Course), LOW 7 (`undoMenuFolderPath`
+  in `init`'s UI-test fixture branch: no unit test reaches `RealHome.isUnderUITest`, so it belongs with the u7-14b
+  UI class), LOW 8 (measure in the u7-14b UI class).
+
+## Classes run
+
+EditUndoCommandsTests, UndoHoldsTheLeaseTests, UndoMenuAnswerTests, UndoMainActorNeverWaitsTests, UndoWriterScanTests,
+UndoRealTrashProofSeamTests, UndoNothingStartsWhileUndoingTests, UndoJournalCoreTests, UndoJournalContractTests,
+ObsidianNeverClosedUnaskedTests, ObsidianFolderTests, UserFacingLabelWordsTests, KeyEquivalentPlacementScanTests,
+SheetConventionScanTests, SheetTitleScanTests, TextFieldStyleScanTests, UITestLaunchTripwireTests, RealHomeTripwireTests,
+PreferencesSeamTripwireTests, AppRulesContractTests, SharedRulesContractTests, ActivityTrailWiringTests: all passed.
+`contracts/` unchanged.

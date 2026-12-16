@@ -504,7 +504,8 @@ final class EditUndoCommandsModel {
     }
 
     /// The window on the step's working folder, brought to the front with
-    /// the step's course selected; the front window when none is.
+    /// the step's course selected; when no window has that folder open,
+    /// nothing is shown (the review of u7-14, LOW 5, waits for PARKED 18).
     static func showTheCourse(_ course: String, inFolderAt folderPath: String?) {
         var chosen: WorkspaceModel? = nil
         for model in WorkspaceModel.windowModels {
