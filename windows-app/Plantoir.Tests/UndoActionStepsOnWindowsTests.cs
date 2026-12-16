@@ -517,7 +517,7 @@ internal static class WindowsActionsOnTheMacFixture
             UndoExternalReading reading = new UndoScheduledDeployPlaces().Read(target);
             if (!heldAsLaid)
             {
-                Assert.True(reading.NotSet, $"{where}: {target} is still set after the Redo");
+                Assert.True(reading.NotSet, $"{where}: {target} is still set after the Redo ({(reading.CannotTell ? "cannot tell" : "holding a value")})");
                 continue;
             }
             byte[]? have = reading.Value?.Spelled() is { } now ? Encoding.UTF8.GetBytes(now) : null;
