@@ -121,6 +121,38 @@ final class UndoNothingStartsWhileUndoingTests: XCTestCase {
         XCTAssertEqual(missing, [])
     }
 
+    /// Nothing is awaited between the deploy's wait for the Undo and its
+    /// claim of the section: an Undo could begin in that gap, and the deploy
+    /// would then build beside it.
+    func testTheDeployAwaitsNothingBetweenTheUndoAndItsClaim() throws {
+        let text: String = try body(of: "deploy", in: "Models/Assist/AssistSiteWork.swift")
+        let waited: Range<String.Index> = try XCTUnwrap(text.range(of: "await CourseActivity.untilNoUndoMoveMeets("))
+        let claimed: Range<String.Index> = try XCTUnwrap(text.range(of: "CourseActivity.beginPublish("))
+        XCTAssertLessThan(waited.lowerBound, claimed.lowerBound)
+        XCTAssertFalse(text[waited.upperBound..<claimed.lowerBound].contains("await "))
+        XCTAssertTrue(text[..<waited.lowerBound].contains("waitUntilReady("), "the folder's tools are waited for first")
+    }
+
+    /// Course Settings' Save (its buttons, Command-S and the Planning tab's)
+    /// and a reference course's Back Up Now grey while the course is undone.
+    func testSaveAndAReferenceCoursesBackUpGreyWhileUndoing() throws {
+        let views: URL = TextFieldStyleScanTests.viewsURL()
+        let settings: String = try String(
+            contentsOf: views.appendingPathComponent("CourseSettings/CourseSettingsView.swift"), encoding: .utf8
+        )
+        XCTAssertTrue(settings.contains("if course.isBeingUndone {\n            return false"), "Save")
+        let detail: String = try String(
+            contentsOf: views.appendingPathComponent("CourseSettings/CourseDetailView.swift"), encoding: .utf8
+        )
+        XCTAssertEqual(detail.components(separatedBy: "|| course.isBeingUndone)").count - 1, 2, "the Planning tab's Save")
+        let sidebar: String = try String(contentsOf: views.appendingPathComponent("SidebarView.swift"), encoding: .utf8)
+        XCTAssertEqual(
+            sidebar.components(
+                separatedBy: ".disabled(workspace.isBeingCopied(course.code) || workspace.isBeingUndone(course.code))"
+            ).count - 1, 2, "a reference course's Back Up Now, beside the one already greyed"
+        )
+    }
+
     /// The buttons and menus that start work grey while the section, or the
     /// course, is being undone (observed, so they redraw as the move begins
     /// and ends).
@@ -149,7 +181,7 @@ final class UndoNothingStartsWhileUndoingTests: XCTestCase {
     /// folder (u7-18's LOW).
     func testLaunchRecoveryLoadsOpenRecentFirst() throws {
         let text: String = try body(of: "startAtLaunch", in: "Models/Undo/UndoLaunchRecovery.swift")
-        let loaded: Range<String.Index> = try XCTUnwrap(text.range(of: "RecentWorkingFolders.shared"))
+        let loaded: Range<String.Index> = try XCTUnwrap(text.range(of: "\n        _ = RecentWorkingFolders.shared\n"))
         let started: Range<String.Index> = try XCTUnwrap(text.range(of: "UndoLaunchRecovery.start("))
         XCTAssertLessThan(loaded.lowerBound, started.lowerBound)
     }

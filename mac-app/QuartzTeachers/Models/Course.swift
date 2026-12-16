@@ -41,6 +41,12 @@ class Course: Identifiable {
         return CourseActivity.courseIsBeingRestored(folderPath: workingFolderPath, courseCode: code)
     }
 
+    /// Whether an Undo or Redo is moving this course, or a section of it, in
+    /// any window (#899 u7-12b): Save is greyed for the moment it lasts.
+    var isBeingUndone: Bool {
+        return CourseActivity.courseIsBeingUndone(folderPath: workingFolderPath, courseCode: code)
+    }
+
     var id: String {
         return code
     }

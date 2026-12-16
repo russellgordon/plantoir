@@ -58,3 +58,9 @@ Contract: `undo.holdCases` gains two rows (18): `a section step while this copy 
 ## Self-check
 
 One invariant; tests first seen red; own classes only; 6 rows, finds unique, not run; house style grep empty, MARK sections kept; no new teacher's sentence; every new row held on Windows by name.
+
+## Review fixes (2026-12-16)
+
+- The headless deploy waited for the Undo and then for the folder's tools, so an Undo could begin before the deploy claimed the section. The tools are waited for first now; nothing is awaited between the Undo wait and `beginPublish`.
+- Course Settings' Save (its buttons, Command-S, the Planning tab's) was NOT greyed while an Undo moved the course, though the Parked section above says the items are. It is now (`Course.isBeingUndone`), with no reason line. So is Back Up Now on a reference course's row.
+- For Windows: the same order in the headless deploy, and the same two greys.
