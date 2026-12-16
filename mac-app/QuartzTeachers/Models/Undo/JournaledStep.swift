@@ -50,6 +50,10 @@ nonisolated enum JournaledStepError: Error, LocalizedError, Equatable {
     /// Live only: a step left part way must be settled first.
     case anotherChangeIsUnderWay
 
+    /// Live only: the list's lock is held by another change still being
+    /// made, to any course (#899 u7-22): nothing changed.
+    case theListIsBusy
+
     /// A test stopped the step at a kill point, as a process that died.
     case stoppedByATest
 
@@ -92,7 +96,7 @@ nonisolated enum JournaledStepError: Error, LocalizedError, Equatable {
                 said += " " + JournaledStepError.keptSentence(place: JournaledStepError.placeName(ofKept: kept), kept: kept)
             }
             return said
-        case .couldNotRecordTheStep, .anotherChangeIsUnderWay, .couldNotFinish, .notMade, .aStepWithNoWorkingFolderNamesAPath:
+        case .couldNotRecordTheStep, .anotherChangeIsUnderWay, .theListIsBusy, .couldNotFinish, .notMade, .aStepWithNoWorkingFolderNamesAPath:
             // Never the file's name: a teacher reads these (#899, the first
             // review's MEDIUM 2), and a caller that can says its own
             // sentence instead.
@@ -995,6 +999,8 @@ nonisolated final class JournaledStep {
             throw JournaledStepError.couldNotRecordTheStep
         case .anotherChangeIsUnderWay:
             throw JournaledStepError.anotherChangeIsUnderWay
+        case .theListIsBusy:
+            throw JournaledStepError.theListIsBusy
         case .couldNotFinish(let seq, let refusal):
             throw JournaledStepError.couldNotFinish(seq: seq, fileName: JournaledStep.fileName(in: refusal))
         case .notMade:
@@ -1171,6 +1177,8 @@ nonisolated final class JournaledStep {
             )
         case .anotherChangeIsUnderWay:
             throw JournaledStepError.anotherChangeIsUnderWay
+        case .theListIsBusy:
+            throw JournaledStepError.theListIsBusy
         case .couldNotFinish(let seq, let refusal):
             throw JournaledStepError.couldNotFinish(seq: seq, fileName: JournaledStep.fileName(in: refusal))
         case .notMade:

@@ -83,7 +83,8 @@ final class FolderRenameGreysRowMenuTests: XCTestCase {
     func testCopyAPageIsGreyedByTheRename() throws {
         let body: String = try FolderRenameGreysRowMenuTests.copyAPageItemBody()
         XCTAssertTrue(body.contains("let renaming: Bool = workspace.isRenamingAFolder(course.code)"), body)
-        XCTAssertTrue(body.contains(".disabled(renaming)"), body)
+        // And by a restore of the course (#899 u7-23, `CourseRestoreGreysTests`).
+        XCTAssertTrue(body.contains(".disabled(renaming || restoring)"), body)
         XCTAssertTrue(body.contains("let renamingTheCourse: Bool = workspace.courseRenameTarget(course.code) != nil"), body)
     }
 

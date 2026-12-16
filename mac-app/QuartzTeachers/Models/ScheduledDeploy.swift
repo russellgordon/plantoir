@@ -1573,6 +1573,14 @@ enum ScheduledDeploy {
                 when: when, course: course, sectionNumber: sectionNumber
             )
             noteTheEarlierDeployGoesOn(anEarlierDeployWasLeftWorking, course: course, sectionNumber: sectionNumber)
+            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                return RefusedForAnotherChange.said(
+                    RefusedForAnotherChange.deployLaterSet(
+                        section: sectionNumber, course: course.displayCode,
+                        listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                    )
+                )
+            }
             return "The scheduled deploy could not be written: \(error.localizedDescription)"
         } catch {
             // launchd refused the new job: the step took its plist and
@@ -3325,6 +3333,13 @@ enum ScheduledDeploy {
         do {
             try step.make()
         } catch {
+            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                return RefusedForAnotherChange.said(
+                    RefusedForAnotherChange.deployLaterCancelled(
+                        section: sectionNumber, course: courseCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                    )
+                )
+            }
             return "The scheduled deploy could not be removed: \(error.localizedDescription)"
         }
         return nil

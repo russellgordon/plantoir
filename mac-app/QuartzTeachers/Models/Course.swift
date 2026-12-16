@@ -35,6 +35,12 @@ class Course: Identifiable {
         return CourseActivity.courseIsRenamingAFolder(folderPath: workingFolderPath, courseCode: code)
     }
 
+    /// Whether this course is being restored from a backup, in any window
+    /// (#899 u7-23): what a rename greys is greyed meanwhile.
+    var isBeingRestored: Bool {
+        return CourseActivity.courseIsBeingRestored(folderPath: workingFolderPath, courseCode: code)
+    }
+
     var id: String {
         return code
     }

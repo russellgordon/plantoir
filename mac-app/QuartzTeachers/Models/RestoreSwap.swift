@@ -306,6 +306,10 @@ nonisolated enum RestoreSwap {
         /// and nothing moved (the fix review's m-1: two at once were both
         /// refused 2 or 3 times in 10 on APFS and 10 in 10 on exFAT).
         case anotherRestoreHoldsTheCourse
+        /// The Undo list is held by another change still being made
+        /// (`UndoRestoreSetAside.TheListIsBusy`): nothing was written and
+        /// nothing moved (#899 u7-22, Round 15).
+        case anotherChangeIsUnderWay
     }
 
     /// What one restore did when it worked.
@@ -593,6 +597,11 @@ nonisolated enum RestoreSwap {
 
     /// `Record.route` for the assistant window's Restore Section N….
     static let sectionRouteAssistant: String = "assistant"
+
+    /// `Record.route` for the Undo door's swap of a section (#899 u7-6b-1):
+    /// no per-section keys and no built site after its commit, by the swap
+    /// or by a settle of its `done` record.
+    static let sectionRouteUndo: String = "undo"
 
     /// The names a backup leaves out (`CourseArchiver.excludedFromArchives`)
     /// that are kept when they are found DEEPER in the set-aside copy than
@@ -1266,9 +1275,7 @@ nonisolated enum RestoreSwap {
             // the course was touched, and the existing "left as it was"
             // sentence is true.
             removeStaging(staging)
-            throw Failure.leftAsItWas(
-                reason: RestoreSwap.listBusyReason, lockedItem: nil, courseFolderIsLocked: false, newcomersKeptAt: nil
-            )
+            throw Failure.anotherChangeIsUnderWay
         }
         if let otherError {
             throw otherError

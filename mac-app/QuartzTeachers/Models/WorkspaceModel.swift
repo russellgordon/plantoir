@@ -2472,7 +2472,7 @@ class WorkspaceModel {
         // Never while a Rename folder of the course is under way, in any
         // window (#909, the review after the merge of `dev`, HIGH 1): a
         // section put back from Archived moves folders the rename is moving.
-        if restoreFromArchivedWaits(item.courseCode) {
+        if isRenamingAFolder(item.courseCode) {
             restoreProblem = CourseActivity.folderRenameIsUnderWay(course: item.courseCode)
             return
         }
@@ -2536,14 +2536,14 @@ class WorkspaceModel {
     /// while it is true, and Course ▸ Restore from Backup… through the
     /// backup row's `structuralHold`; each restore also refuses at the click.
     func restoreOfABackupWaits(_ courseCode: String) -> Bool {
-        return isBeingCopied(courseCode) || isRenamingAFolder(courseCode)
+        return isBeingCopied(courseCode) || longChangeIsUnderWay(courseCode)
     }
 
     /// Whether Restore… for an archive of this course waits: a Rename
     /// folder of the course is under way in any window (#909). A section's
     /// archive goes back into the course the rename is changing.
     func restoreFromArchivedWaits(_ courseCode: String) -> Bool {
-        return isRenamingAFolder(courseCode)
+        return longChangeIsUnderWay(courseCode)
     }
 
     /// Whether a Rename folder of this course is under way, in any window
@@ -2554,6 +2554,23 @@ class WorkspaceModel {
             return false
         }
         return CourseActivity.courseIsRenamingAFolder(folderPath: workspacePath, courseCode: courseCode)
+    }
+
+    /// Whether this course is being restored from a backup, in any window
+    /// (#899 u7-23; `CourseActivity.beginRestore`).
+    func isBeingRestored(_ courseCode: String) -> Bool {
+        guard let workspacePath = workspaceURL?.path else {
+            return false
+        }
+        return CourseActivity.courseIsBeingRestored(folderPath: workspacePath, courseCode: courseCode)
+    }
+
+    /// Whether one of the long changes Plantoir shows as under way holds the
+    /// course, in any window (#899 Round 16 ruling 1): a Rename folder or
+    /// Rename Course of it, or a restore of it from a backup. Everything a
+    /// rename greys is greyed while it is true.
+    func longChangeIsUnderWay(_ courseCode: String) -> Bool {
+        return isRenamingAFolder(courseCode) || isBeingRestored(courseCode)
     }
 
     /// The code a course is being renamed to, while its Rename Course is
@@ -3009,6 +3026,11 @@ class WorkspaceModel {
         }
     }
 
+    /// The tests' seam (#899 u7-23): run once the restore's record is
+    /// written, so a test reads every window's greyed items while the
+    /// restore is under way, without a wait. Nil in the app.
+    static var whileAWholeCourseRestoreIsUnderWayForTests: ((String) -> Void)? = nil
+
     /// Puts a backed-up course back in place of the current one. The
     /// current version is ARCHIVED first — even a restore has an undo —
     /// and the backup itself stays until the teacher deletes it.
@@ -3034,6 +3056,9 @@ class WorkspaceModel {
         // and another program's build cannot both go ahead.
         CourseActivity.beginRestore(folderPath: workspacePath, courseCode: item.courseCode)
         defer { CourseActivity.endRestore(folderPath: workspacePath, courseCode: item.courseCode) }
+        if let whileUnderWay = WorkspaceModel.whileAWholeCourseRestoreIsUnderWayForTests {
+            whileUnderWay(item.courseCode)
+        }
         // A Claude, Codex or GitHub Copilot session open on the course elsewhere holds a restore too
         // (#458): it replaces the pages that session is changing.
         if let refused = wholeCourseRestoreRefusal(courseCode: item.courseCode, ownStaging: nil) {
@@ -3400,11 +3425,13 @@ class WorkspaceModel {
         }
         do {
             var archiveFileName: String?
+            var safetyArchive: URL?
             for course in courses where course.code == item.courseCode {
                 let archiveURL: URL = try await CourseArchiver.archiveCourse(
                     course, coursesDirectoryURL: coursesDirectoryURL
                 )
                 archiveFileName = archiveURL.lastPathComponent
+                safetyArchive = archiveURL
             }
             // Asked AGAIN after the zip, for the reason `restoreBackup` gives.
             if let refusal = structuralRefusal(courseCode: item.courseCode, act: "restore", whenBusy: busyRefusal) {
@@ -3419,8 +3446,10 @@ class WorkspaceModel {
                 reloadCourses()
                 return
             }
+            // The archive just made is the before side of the restore's one
+            // Undo step (#899 u7-6b-2).
             let outcome: OneSectionRestore.Outcome = try CourseRestorer.restoreSectionFromTheMenu(
-                sectionNumber, from: item, coursesDirectoryURL: coursesDirectoryURL
+                sectionNumber, from: item, coursesDirectoryURL: coursesDirectoryURL, safetyArchive: safetyArchive
             )
             ActivityTrail.note(
                 .sectionRestored,
@@ -3725,7 +3754,7 @@ class WorkspaceModel {
         // how to recover. One left in the Trash without a step is gone from
         // the list, as a delete.
         switch each.outcome {
-        case .couldNotRecordTheStep, .anotherChangeIsUnderWay:
+        case .couldNotRecordTheStep, .anotherChangeIsUnderWay, .theListIsBusy:
             let reason: String = WorkspaceModel.whyNotMoved(
                 outcome: each.outcome, thing: "backup", count: notMovedCount, action: action
             ) ?? ""
@@ -3776,7 +3805,7 @@ class WorkspaceModel {
         switch outcome {
         case .couldNotRecordTheStep:
             return BackupDeleteWording.notMovedForAMoment(thing: thing, count: count, action: action)
-        case .anotherChangeIsUnderWay:
+        case .anotherChangeIsUnderWay, .theListIsBusy:
             return BackupDeleteWording.notMovedForAMoment(thing: thing, count: count, action: action)
         default:
             return nil

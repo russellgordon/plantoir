@@ -524,42 +524,71 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
     }
 
     /// (13) The list busy with another change: the whole course is left as
-    /// it was, in the contract's sentence the old path said
-    /// (`restoreWholeCourse.wording.leftAsItWas` with
-    /// `RestoreSwap.listBusyReason`), never Cocoa's "couldn't be saved"; the
-    /// trail's line as the old path wrote it (`aMoveFailed`).
-    func testABusyListLeavesTheCourseAsItWasInTheOldSentence() async throws {
+    /// it was, and the teacher reads Round 15's two paragraphs
+    /// (`undo.wording.refusedForAnotherChange.restoreCourse`), never Cocoa's
+    /// "couldn't be saved" nor "a file could not be moved"; the trail's line
+    /// is ruling 3's (#899 u7-22).
+    func testABusyListLeavesTheCourseAsItWasInRoundFifteensSentence() async throws {
         let item: ArchivedItem = try await archiveTheCourse()
         let archiveName: String = item.fileURL.lastPathComponent
         let descriptor: Int32 = try holdTheListsLock()
         defer { close(descriptor) }
         XCTAssertThrowsError(try restore(item)) { error in
-            let expected: String = RestoreWholeCourseWording.leftAsItWas(course: "ICS3U", reason: RestoreSwap.listBusyReason)
+            let expected: String = RefusedForAnotherChange.said(RefusedForAnotherChange.restoreCourse(course: "ICS3U", listIsBusy: true))
             XCTAssertEqual((error as? CourseRestorer.Problem)?.wordsForRestoreFromArchived, expected)
             XCTAssertEqual(error.localizedDescription, expected)
         }
         try assertLeftAsItWas(archiveName)
-        XCTAssertTrue(trailText().contains(leftAsItWasLine(archiveName, .aMoveFailed)), trailText())
+        XCTAssertTrue(trailText().contains(RefusedForAnotherChange.restoreCourseTrailLine(course: "ICS3U", listIsBusy: true)), trailText())
+        XCTAssertFalse(trailText().contains(leftAsItWasLine(archiveName, .aMoveFailed)), trailText())
     }
 
-    /// (14) The same for a section: `sectionLeftAsItWas` in the contract's
-    /// sentence, the section not made, the settings and the archive as they
-    /// were.
-    func testABusyListLeavesTheSectionAsItWasInTheOldSentence() async throws {
+    /// (14) The same for a section: Round 15's two paragraphs
+    /// (`refusedForAnotherChange.restoreSection`) and Round 18's trail line,
+    /// the section not made, the settings and the archive as they were.
+    func testABusyListLeavesTheSectionAsItWasInRoundFifteensSentence() async throws {
         let item: ArchivedItem = try await archiveSectionTwo()
         let archiveName: String = item.fileURL.lastPathComponent
         let descriptor: Int32 = try holdTheListsLock()
         defer { close(descriptor) }
         XCTAssertThrowsError(try restore(item)) { error in
-            let expected: String = CourseRestorer.Problem.sectionLeftAsItWas(2, RestoreSwap.listBusyReason).localizedDescription
-            XCTAssertTrue(expected.contains(RestoreSwap.listBusyReason), expected)
+            let expected: String = RefusedForAnotherChange.said(RefusedForAnotherChange.restoreSection(section: 2, course: "ICS3U", listIsBusy: true))
             XCTAssertEqual((error as? CourseRestorer.Problem)?.wordsForRestoreFromArchived, expected)
         }
+        XCTAssertTrue(
+            trailText().contains(RefusedForAnotherChange.restoreSectionTrailLine(section: 2, course: "ICS3U", listIsBusy: true)), trailText()
+        )
         XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent("section2").path))
         XCTAssertEqual(loadCourse().sectionNumbers, [1])
         XCTAssertEqual(archives(), [archiveName])
         XCTAssertEqual(heldZips(), [])
         XCTAssertEqual(stagingFolders(), [])
+    }
+
+    /// (15) An Undo list that cannot be written (not held: a full disk, a
+    /// list folder that cannot take a file): the whole course is left as it
+    /// was and the teacher reads what every other action says when the list
+    /// cannot take a step, never that another change was still being made;
+    /// the trail says nothing was changed. MUST FAIL with `make()`'s "could
+    /// not record" sent to the busy reason.
+    func testAnUnwritableListLeavesTheCourseAsItWasInTheListsOwnLine() async throws {
+        let item: ArchivedItem = try await archiveTheCourse()
+        let archiveName: String = item.fileURL.lastPathComponent
+        let previousHook: ((String, String, Int?, UndoUnrecordedChange, String) -> Void)? = UndoTrailHook.couldNotRecordLine
+        var changes: [UndoUnrecordedChange] = []
+        UndoTrailHook.couldNotRecordLine = { (_: String, _: String, _: Int?, change: UndoUnrecordedChange, _: String) in
+            changes.append(change)
+        }
+        defer { UndoTrailHook.couldNotRecordLine = previousHook }
+        try? FileManager.default.removeItem(at: listFolder)
+        try Data("not a folder".utf8).write(to: listFolder)
+        XCTAssertThrowsError(try restore(item)) { error in
+            XCTAssertFalse(error.localizedDescription.contains(RestoreSwap.listBusyReason), error.localizedDescription)
+            XCTAssertEqual(error.localizedDescription, JournaledStepError.couldNotRecordTheStep.localizedDescription)
+        }
+        try FileManager.default.removeItem(at: listFolder)
+        try assertLeftAsItWas(archiveName)
+        XCTAssertEqual(changes, [.nothingWasChanged], "the trail says nothing was changed")
     }
 
     /// Every staging folder a restore has in `courses/.internal/restoring`.

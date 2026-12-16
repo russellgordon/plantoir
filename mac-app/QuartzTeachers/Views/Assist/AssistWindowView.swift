@@ -229,6 +229,8 @@ struct AssistWindowView: View {
             // window (#909): the restore refuses then too.
             .disabled((session.agent?.isBusy ?? false) || AssistSectionRestore.waitsForARename(
                 courseCode: session.courseCode, coursesDirectoryURL: session.coursesDirectoryURL
+            ) || AssistSectionRestore.waitsForAWholeCourseRestore(
+                courseCode: session.courseCode, coursesDirectoryURL: session.coursesDirectoryURL
             ))
             .accessibilityIdentifier("assistRestoreSectionButton")
         }

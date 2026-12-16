@@ -1,0 +1,79 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/CourseActivity.swift",
+    "find": "        if courseIsBeingRestored(folderPath: folderPath, courseCode: courseCode) {\n            return availableOnceTheCourseIsRestored\n        }\n",
+    "replace": "",
+    "classes": [
+      "CourseRestoreGreysTests"
+    ],
+    "mustFail": "testARestoreGreysEveryItemInBothWindowsAndASuccessGivesThemBack",
+    "why": "the restore check dropped from structuralHoldReason: the course row's menu and Course ▸ Rename stay free during a restore"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+    "find": "        if restoring {\n            return CourseActivity.availableOnceTheCourseIsRestored\n        }\n        if deploying {",
+    "replace": "        if restoring {\n            return CourseActivity.availableOnceTheCourseIsRenamed\n        }\n        if deploying {",
+    "classes": [
+      "CourseRestoreGreysTests"
+    ],
+    "mustFail": "testTheReasonsAreAskedInOrder",
+    "why": "the rename's reason shown for a restore under the start-of-year group"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "        defer { CourseActivity.endRestore(folderPath: workspacePath, courseCode: item.courseCode) }\n        if let whileUnderWay",
+    "replace": "        if let whileUnderWay",
+    "classes": [
+      "CourseRestoreGreysTests"
+    ],
+    "mustFail": "testARestoreThatStopsForSpaceGivesEveryItemBack",
+    "why": "the record left after a failed restore: every item stays greyed"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistSectionRestore.swift",
+    "find": "        return CourseActivity.courseIsBeingRestored(\n            folderPath: coursesDirectoryURL.deletingLastPathComponent().path, courseCode: courseCode\n        )\n",
+    "replace": "        return false\n",
+    "classes": [
+      "CourseRestoreGreysTests"
+    ],
+    "mustFail": "testARestoreGreysEveryItemInBothWindowsAndASuccessGivesThemBack",
+    "why": "one listed item not greyed: the assistant window's Restore Section N… stays free"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+    "find": "        .disabled(renaming || restoring)\n        .accessibilityIdentifier(\"copyAPage-\\(course.code)\")",
+    "replace": "        .disabled(renaming)\n        .accessibilityIdentifier(\"copyAPage-\\(course.code)\")",
+    "classes": [
+      "CourseRestoreGreysTests"
+    ],
+    "mustFail": "testEveryViewThatGreysForARenameGreysForTheRestore",
+    "why": "one listed item not greyed: Copy a Page… stays free during a restore"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Views/CopyPage/CopyPageSheet.swift",
+    "find": "        if CourseActivity.courseIsBeingRestored(folderPath: workspacePath, courseCode: destination.code) {\n            return CourseActivity.availableOnceTheCourseIsRestored\n        }\n",
+    "replace": "",
+    "classes": [
+      "CourseRestoreGreysTests"
+    ],
+    "mustFail": "testARestoreGreysEveryItemInBothWindowsAndASuccessGivesThemBack",
+    "why": "the open Copy a Page sheet's Copy stays live while the course it copies into is being restored (review M1)"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Views/CopyPage/CopyPageSheet.swift",
+    "find": "        if CourseActivity.courseIsBeingRestored(folderPath: workspacePath, courseCode: source.code) {\n            return CourseActivity.availableOnceTheCourseIsRestored\n        }\n",
+    "replace": "",
+    "classes": [
+      "CourseRestoreGreysTests"
+    ],
+    "mustFail": "testARestoreGreysEveryItemInBothWindowsAndASuccessGivesThemBack",
+    "why": "the open Copy a Page sheet's Copy stays live while the course it copies from is being restored (review M1)"
+  }
+]

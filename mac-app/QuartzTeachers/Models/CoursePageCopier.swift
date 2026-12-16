@@ -1167,13 +1167,20 @@ nonisolated enum CoursePageCopier {
             // Refused: nothing was created. A page whose place is taken now
             // is the collision rule firing late, the same answer the index
             // would have given a moment earlier; every other is not written.
+            let anotherChangeIsUnderWay: Bool = RefusedForAnotherChange.isAnotherChangeUnderWay(error)
             for page in plannedPages {
-                skipped.append(CopySkip(
-                    name: page.name,
-                    reason: CoursePageCopier.alreadyThere(at: page.folder, named: page.fileName)
-                        ? .aPageOfThatNameIsAlreadyHere
-                        : .thePageCouldNotBeWritten
-                ))
+                if CoursePageCopier.alreadyThere(at: page.folder, named: page.fileName) {
+                    skipped.append(CopySkip(name: page.name, reason: .aPageOfThatNameIsAlreadyHere))
+                } else if anotherChangeIsUnderWay {
+                    // Round 18: the page's own sentence, never "could not be copied." alone.
+                    skipped.append(CopySkip(
+                        name: page.name, reason: .anotherChangeIsStillBeingMade,
+                        courseCode: request.destination.displayCode,
+                        listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                    ))
+                } else {
+                    skipped.append(CopySkip(name: page.name, reason: .thePageCouldNotBeWritten))
+                }
             }
             for item in plannedMedia {
                 skipped.append(CopySkip(name: item.sourceName.text, reason: .aPictureCouldNotBeCopied))

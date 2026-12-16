@@ -585,6 +585,8 @@ final class UndoReplaceContentsTests: XCTestCase {
                 listing = .before
             } else if listingWord == "after" {
                 listing = .after
+            } else if listingWord == "cannotTell" {
+                listing = .cannotTell
             }
             let answer: Bool = UndoReplaceContents.isAvailable(
                 direction: direction,

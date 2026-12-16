@@ -381,6 +381,15 @@ nonisolated struct UndoStep: Codable, Equatable, Sendable {
             if op.isWhole || op.knownKind == .replaceContents {
                 var other: Int = 0
                 while other < ops.count {
+                    // u7-7a: a replacement pair, a removeTree immediately
+                    // followed by a createTree at the same path, is one
+                    // place judged and moved as one (opKinds.wholeOps'
+                    // second exception). Only its two ops may share it.
+                    if (other == index + 1 && UndoOp.isReplacementPair(op, ops[other]))
+                        || (index == other + 1 && UndoOp.isReplacementPair(ops[other], op)) {
+                        other += 1
+                        continue
+                    }
                     if other != index {
                         let second: UndoOp = ops[other]
                         if let target = op.target, second.target == target {
@@ -602,6 +611,11 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
     /// by id (u7-3's `heldBy.addOns`, on the before side).
     var addOns: [String]?
 
+    /// `replaceContents` at a section's own folder (#899 u7-6b-1): the
+    /// section's files outside its folder that a restore of it brings back,
+    /// as paths inside the working folder, written under `outside`.
+    var outside: [String]?
+
     /// `storeHeld` (#899 U5d): the 785 store's folder, relative to the
     /// working folder (`SharedMediaStore.storeRelativePath`).
     var store: String?
@@ -655,6 +669,7 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         case heldBy
         case leftOut
         case addOns
+        case outside
         // Read only to say the op cannot be read: a later piece's meaning.
         case element
     }
@@ -746,6 +761,17 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
                 readable = false
             }
         }
+        // `outside` (#899 u7-6b-1): read on a `replaceContents` alone.
+        if container.contains(.outside) {
+            if replacesContents {
+                outside = UndoLenient.value([String].self, container, .outside, &readable)
+                if outside == nil {
+                    readable = false
+                }
+            } else {
+                readable = false
+            }
+        }
         isReadable = readable && UndoOp.shapeIsKnown(self)
     }
 
@@ -810,6 +836,7 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         try container.encodeIfPresent(heldBy, forKey: .heldBy)
         try container.encodeIfPresent(leftOut, forKey: .leftOut)
         try container.encodeIfPresent(addOns, forKey: .addOns)
+        try container.encodeIfPresent(outside, forKey: .outside)
     }
 
     // MARK: - Computed properties
@@ -856,6 +883,10 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         }
         if let to {
             paths.append(to)
+        }
+        // A section's files outside its folder (#899 u7-6b-1).
+        for place in outside ?? [] {
+            paths.append(place)
         }
         return paths
     }
@@ -1198,6 +1229,44 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
             return nil
         }
         return stepID
+    }
+
+    /// u7-7a: whether `removal` and `creation`, taken as adjacent ops of
+    /// one step in this order, are a REPLACEMENT PAIR: a `removeTree` then a
+    /// `createTree` at the very same path, spelled alike byte for byte
+    /// (opKinds.wholeOps' second exception). Adjacency is the caller's.
+    static func isReplacementPair(_ removal: UndoOp, _ creation: UndoOp) -> Bool {
+        guard removal.knownKind == .removeTree, creation.knownKind == .createTree else {
+            return false
+        }
+        guard let removedAt = removal.path, let madeAt = creation.path else {
+            return false
+        }
+        return removedAt == madeAt
+    }
+
+    /// u7-7a: every replacement pair among a step's ops, in order: each a
+    /// `removeTree` and the `createTree` right after it at the same path.
+    static func replacementPairs(in ops: [UndoOp]) -> [(removal: UndoOp, creation: UndoOp)] {
+        var pairs: [(removal: UndoOp, creation: UndoOp)] = []
+        var index: Int = 0
+        while index + 1 < ops.count {
+            if UndoOp.isReplacementPair(ops[index], ops[index + 1]) {
+                pairs.append((removal: ops[index], creation: ops[index + 1]))
+                index += 2
+                continue
+            }
+            index += 1
+        }
+        return pairs
+    }
+
+    /// u7-7a: the replacement pair `op` belongs to among `ops`, or nil.
+    static func replacementPair(holding op: UndoOp, in ops: [UndoOp]) -> (removal: UndoOp, creation: UndoOp)? {
+        for pair in UndoOp.replacementPairs(in: ops) where pair.removal == op || pair.creation == op {
+            return pair
+        }
+        return nil
     }
 
     /// Whether `edit` is an edit (a `writeFile`, an `editLine`, a
