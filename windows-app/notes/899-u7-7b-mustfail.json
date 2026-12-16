@@ -1,0 +1,74 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceReplacer.swift",
+    "find": "            try world.swap(step)\n",
+    "replace": "            try step.makeWithoutARecord()\n",
+    "classes": [
+      "UndoReplaceReferenceStepTests"
+    ],
+    "mustFail": "testReplaceIsOneStepHoldingTheReplacementPair",
+    "why": "Replace makes the change with no step on the list (brief row 1: not one step)"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceCourseUpkeep.swift",
+    "find": "        ReferenceCourseUpkeep.bringUpToDate([course], inWorkingFolder: workingFolderURL)\n    }",
+    "replace": "    }",
+    "classes": [
+      "UndoReplaceReferenceStepTests"
+    ],
+    "mustFail": [
+      "testUndoPutsTheOldCourseBackLockedAndKeepsTheBackup",
+      "testRedoReplacesAgainLockedAndKeepsTheBackup"
+    ],
+    "why": "the door does not lock the course again after a move: the old course comes back from its backup unlocked (brief row 2: lock lost on Undo)"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceReplacer.swift",
+    "find": "        CourseArchiver.leaveNoLeftOutZipWithoutAList(step, leftOutZip: heldZip)\n",
+    "replace": "        CourseArchiver.leaveNoLeftOutZipWithoutAList(step, leftOutZip: heldZip)\n        try? FileManager.default.removeItem(at: backupURL)\n",
+    "classes": [
+      "UndoReplaceReferenceStepTests"
+    ],
+    "mustFail": [
+      "testReplaceIsOneStepHoldingTheReplacementPair",
+      "testUndoPutsTheOldCourseBackLockedAndKeepsTheBackup"
+    ],
+    "why": "the backup removed once the step is made (brief row 4: backup removed)"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+    "find": "        if made == .after {",
+    "replace": "        if made == .after || made == .neither {",
+    "classes": [
+      "UndoReplaceReferenceStepTests"
+    ],
+    "mustFail": "testANewCourseChangedSinceIsNotUndone",
+    "why": "a new course changed since judged as the step left it, so Undo takes a page added since away (brief row 5: edited new course not greyed)"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+    "find": "            UndoRecovery.finishTheTakeOutOfAReplacementPair(\n                of: step, label: label, phase: phase, root: root, journal: writer.journal\n            )\n",
+    "replace": "",
+    "classes": [
+      "UndoReplaceReferenceStepTests"
+    ],
+    "mustFail": "testAStopAtEachMoveThenRecoveryLeavesOneWholeCourse",
+    "why": "a Replace stopped after the new course came in: recovery keeps the old course beside the place under a visible name instead of finishing (brief row 6: not one whole course after a kill)"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+    "find": "            result.append((op: removal, blobs: [replacement.removal.listing.data], blobFiles: [], takenInFrom: nil))\n",
+    "replace": "",
+    "classes": [
+      "UndoReplaceReferenceStepTests"
+    ],
+    "mustFail": "testReplaceIsOneStepHoldingTheReplacementPair",
+    "why": "the old course's removeTree left out of the step: the new course's createTree alone at an occupied place"
+  }
+]

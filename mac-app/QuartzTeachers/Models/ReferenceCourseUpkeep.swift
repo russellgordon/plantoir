@@ -69,6 +69,14 @@ enum ReferenceCourseUpkeep {
     /// back unlocked; the door locks it before the teacher sees it, as
     /// Replace locked it, never waiting for the next reading of the folder.
     static func lockAfterAnUndoOrRedo(of step: UndoStep, inWorkingFolder workingFolderURL: URL) {
+        guard let folderName = step.course else {
+            return
+        }
+        let coursesDirectoryURL: URL = workingFolderURL.appendingPathComponent("courses", isDirectory: true)
+        guard let course = ReferenceReplacer.courseOnTheShelf(folderName: folderName, coursesDirectoryURL: coursesDirectoryURL) else {
+            return
+        }
+        ReferenceCourseUpkeep.bringUpToDate([course], inWorkingFolder: workingFolderURL)
     }
 
     /// Brings every reference course among these back to what it claims to

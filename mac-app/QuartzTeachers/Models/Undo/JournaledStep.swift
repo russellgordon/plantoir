@@ -267,6 +267,17 @@ nonisolated final class JournaledStep {
         zipPath: URL, identity: UndoFileIdentity, inZip: String
     )] = []
 
+    /// Each folder planned to be REPLACED by a staged folder at one place
+    /// (#899 u7-7b: Replace Reference Course), as one u7-7a replacement
+    /// pair: a `removeTree` held by a zip Plantoir has just made, then the
+    /// staged folder's `createTree`, adjacent, in the order planned.
+    private(set) var plannedReplacements: [(
+        url: URL, rule: UndoTreeListing.Rule,
+        removal: (listing: UndoTreeListing, zip: URL, identity: UndoFileIdentity, inZip: String,
+                  leftOut: (zip: URL, identity: UndoFileIdentity)?, addOns: [String]),
+        creation: (listing: UndoTreeListing, stagedURL: URL)
+    )] = []
+
     // MARK: - Computed properties
 
     /// The mode the step is made in.
@@ -287,6 +298,7 @@ nonisolated final class JournaledStep {
     var isEmpty: Bool {
         return plannedOrder.isEmpty && plannedMoves.isEmpty && plannedExternals.isEmpty && plannedTrees.isEmpty
             && plannedFolderMoves.isEmpty && plannedHeldRemovals.isEmpty && plannedHeldTakeIns.isEmpty
+            && plannedReplacements.isEmpty
     }
 
     /// Whether the step holds a move, an external op, a JSON file planned
@@ -295,6 +307,7 @@ nonisolated final class JournaledStep {
     var isMixed: Bool {
         return !plannedMoves.isEmpty || !plannedExternals.isEmpty || !plannedMembers.isEmpty || !plannedTrees.isEmpty
             || !plannedFolderMoves.isEmpty || !plannedHeldRemovals.isEmpty || !plannedHeldTakeIns.isEmpty
+            || !plannedReplacements.isEmpty
     }
 
     /// Whether anything planned names a path: a file, a move, a folder to
@@ -303,7 +316,7 @@ nonisolated final class JournaledStep {
     var plansAnythingThatNamesAPath: Bool {
         return !plannedOrder.isEmpty || !plannedMoves.isEmpty || !plannedTrees.isEmpty
             || !plannedFolderMoves.isEmpty || !recomputeURLs.isEmpty || !plannedHeldRemovals.isEmpty
-            || !plannedHeldTakeIns.isEmpty
+            || !plannedHeldTakeIns.isEmpty || !plannedReplacements.isEmpty
     }
 
     /// The working folder: the one a step with no course was given, else
@@ -777,6 +790,50 @@ nonisolated final class JournaledStep {
         plannedHeldRemovals.append((
             url: url, listing: listing, rule: rule, zip: zipURL, identity: identity, inZip: inZip,
             leftOut: leftOut, addOns: addOns
+        ))
+    }
+
+    /// Plans the folder at `url` to be REPLACED by the folder staged at
+    /// `stagedURL` (#899 u7-7b: Replace Reference Course), as one
+    /// replacement pair (`undoJournal.opKinds.wholeOps`' second exception):
+    /// the folder there taken out as a `removeTree` whose content the zip at
+    /// `zipURL` holds, at `inZip` inside it, with what that zip leaves out
+    /// (`leftOutZipURL`, `addOns`, Round 14), as `takeOutTree` plans one;
+    /// then the staged folder taken in at the same place as a `createTree`,
+    /// as `takeInTree(from:at:)` plans one. Forward, the door takes the
+    /// folder out, renames the staged folder in, and only then deletes the
+    /// folder taken out, locked files included (`UndoSwap`). Both listings
+    /// and the zips' identities are read now. Throws, planning nothing,
+    /// when either folder or a zip cannot be read just now.
+    func replaceTree(
+        at url: URL, heldBy zipURL: URL, inZip: String, leftOut leftOutZipURL: URL? = nil, addOns: [String] = [],
+        withStagedAt stagedURL: URL
+    ) throws {
+        let rule: UndoTreeListing.Rule = rule(forTreeAt: url)
+        guard case .tree(let oldListing, _) = UndoTreeReading.read(at: url, rule: rule) else {
+            let refusal: UndoRefusal = .cannotTellNow(path: url.lastPathComponent)
+            throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
+        }
+        guard case .tree(let newListing, _) = UndoTreeReading.read(at: stagedURL, rule: rule) else {
+            let refusal: UndoRefusal = .cannotTellNow(path: stagedURL.lastPathComponent)
+            throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
+        }
+        guard case .file(let identity) = UndoFileIdentity.read(atPath: zipURL.path) else {
+            let refusal: UndoRefusal = .cannotTellNow(path: zipURL.lastPathComponent)
+            throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
+        }
+        var leftOut: (zip: URL, identity: UndoFileIdentity)?
+        if let leftOutZipURL {
+            guard case .file(let leftOutIdentity) = UndoFileIdentity.read(atPath: leftOutZipURL.path) else {
+                let refusal: UndoRefusal = .cannotTellNow(path: leftOutZipURL.lastPathComponent)
+                throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
+            }
+            leftOut = (zip: leftOutZipURL, identity: leftOutIdentity)
+        }
+        plannedReplacements.append((
+            url: url, rule: rule,
+            removal: (listing: oldListing, zip: zipURL, identity: identity, inZip: inZip, leftOut: leftOut, addOns: addOns),
+            creation: (listing: newListing, stagedURL: stagedURL)
         ))
     }
 
@@ -1295,6 +1352,45 @@ nonisolated final class JournaledStep {
             op.heldBy = heldBy
             result.append((op: op, blobs: [removal.listing.data], blobFiles: [], takenInFrom: nil))
         }
+        // A folder replaced by a staged one (#899 u7-7b): the pair, its
+        // removal held by its zip and its creation's files read from the
+        // staged folder, adjacent and in that order.
+        for replacement in plannedReplacements {
+            guard let path = UndoFolderPlaces.relativePath(of: replacement.url, under: root),
+                  UndoTreeListing.Rule.forPlace(path) == replacement.rule,
+                  let zipPath = UndoFolderPlaces.relativePath(of: replacement.removal.zip, under: root) else {
+                return nil
+            }
+            var removal: UndoOp = UndoOp.tree(.removeTree, path: path, listing: replacement.removal.listing)
+            removal.blobs = [replacement.removal.listing.sha]
+            var heldBy: UndoHeldBy = UndoHeldBy(
+                zip: zipPath, identity: replacement.removal.identity, inZip: replacement.removal.inZip
+            )
+            if let leftOut = replacement.removal.leftOut {
+                guard let leftOutPath = UndoFolderPlaces.relativePath(of: leftOut.zip, under: root) else {
+                    return nil
+                }
+                heldBy.leftOut = UndoHeldLeftOut(zip: leftOutPath, identity: leftOut.identity)
+            }
+            if !replacement.removal.addOns.isEmpty {
+                heldBy.addOns = replacement.removal.addOns
+            }
+            removal.heldBy = heldBy
+            result.append((op: removal, blobs: [replacement.removal.listing.data], blobFiles: [], takenInFrom: nil))
+            let newListing: UndoTreeListing = replacement.creation.listing
+            var blobFiles: [UndoBlobFile] = []
+            for listedFile in newListing.files {
+                blobFiles.append(UndoBlobFile(
+                    sha: listedFile.sha,
+                    url: replacement.creation.stagedURL.appendingPathComponent(listedFile.path),
+                    place: path
+                ))
+            }
+            result.append((
+                op: UndoOp.tree(.createTree, path: path, listing: newListing),
+                blobs: [newListing.data], blobFiles: blobFiles, takenInFrom: replacement.creation.stagedURL
+            ))
+        }
         return result
     }
 
@@ -1399,6 +1495,20 @@ nonisolated final class JournaledStep {
             targets.append(UndoSwapTarget(
                 url: removal.url, relativePath: removal.url.lastPathComponent,
                 change: .takeTree(listingSha: removal.listing.sha, rule: removal.rule)
+            ))
+        }
+        // A folder replaced by a staged one (#899 u7-7b): taken out first,
+        // then the staged folder renamed into the place it leaves free.
+        for replacement in plannedReplacements {
+            targets.append(UndoSwapTarget(
+                url: replacement.url, relativePath: replacement.url.lastPathComponent,
+                change: .takeTree(listingSha: replacement.removal.listing.sha, rule: replacement.rule)
+            ))
+            targets.append(UndoSwapTarget(
+                url: replacement.url, relativePath: replacement.url.lastPathComponent,
+                change: .takeInTree(
+                    from: replacement.creation.stagedURL, listingSha: replacement.creation.listing.sha, rule: replacement.rule
+                )
             ))
         }
         for op in plannedExternals {
