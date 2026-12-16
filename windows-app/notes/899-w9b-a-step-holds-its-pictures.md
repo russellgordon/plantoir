@@ -39,7 +39,11 @@ One conflict, at the call: Win-7's `UndoNoRecycleBinException` (a delete for goo
 
 ## Runs
 
-See the hand-back; runs below.
+Classes: the brief's ten, UndoOpKindsContractTests, UndoStackContractTests, NamedGapLedgerTests and every source-scan class (CourseSettingsHeldFileTests among them); list in the writer's runs.
+
+- The first tests-first commit 6cd9c662f did not build (`UndoOffer.StepsKept`; the constant is `UndoLimits`'): a36713353 is it built, the test class as at the head, no product change, merged into the branch (93a295bbc), so it is the tests-first commit.
+- `win-proof.sh vmb w9b-writer2 93a295bbc ... --red a36713353 --red-classes UndoStoreHoldTests`: RED 19 failed of 35 at a36713353 (InShadowThePruneReleasesNoHold, UndoAndRedoLeaveTheHold, AHoldThatCannotBeWrittenRefusesTheStep, TheSweepKeepsAHeldPictureNoBackupLists, +7 more named); classes 1665 of 1666, the one failure `UndoWriterScanTests.EveryWriterIsTheDoorOrNamedWithAReason` (my `Directory.CreateDirectory` in `ComputerId`; removed, `FolderIdentityFile` makes the folder).
+- After Win-7's fixes merged, `win-proof.sh vma w9b-writer3 2c61b5d8f ...`: 1673 of 1674; the one failure `ToolchainReadinessTests.ACopyWaitsForAnEarlierCopyByAnotherProgram`, a waiting-on-another-program test this piece does not touch (no toolchain file changed), which passed at 93a295bbc in VM B. Not re-run.
 
 ## Must-fail rows
 
