@@ -833,10 +833,15 @@ public sealed partial class SidebarPane : UserControl
         if (BackupDeleter.WritesATrailLine(outcome))
         {
             ActivityTrail.Note(ActivityTrail.Event.BackupsDeleted, BackupDeleter.TrailLine(outcome, madeBySessions));
-            if (Workspace.Selection is SidebarSelection.BackupEntry(var id) && outcome.Deleted.Any(b => b.Id == id))
-                Workspace.Selection = null;
-            Workspace.Reload();
-            _window.ApplyState();
+            // The delete ran off this thread: a window that shows another
+            // folder by now keeps its own selection and list.
+            if (!TheFolderMovedUnderThisConfirmation(askedIn))
+            {
+                if (Workspace.Selection is SidebarSelection.BackupEntry(var id) && outcome.Deleted.Any(b => b.Id == id))
+                    Workspace.Selection = null;
+                Workspace.Reload();
+                _window.ApplyState();
+            }
             // Every other window on this folder re-reads its Backups list ONLY.
             foreach (var other in App.OpenWindows.Where(w => !ReferenceEquals(w, _window)
                          && w.Workspace.WorkspacePath is { } path
@@ -2289,10 +2294,15 @@ public sealed partial class SidebarPane : UserControl
             if (ArchiveDeleter.WritesATrailLine(outcome))
             {
                 ActivityTrail.Note(ActivityTrail.Event.ArchiveDeleted, ArchiveDeleter.TrailLine(item, outcome));
-                if (Workspace.Selection is SidebarSelection.ArchivedEntry(var id) && id == item.Id)
-                    Workspace.Selection = null;
-                Workspace.Reload();
-                _window.ApplyState();
+                // The delete ran off this thread: a window that shows another
+                // folder by now keeps its own selection and list.
+                if (!TheFolderMovedUnderThisConfirmation(askedIn))
+                {
+                    if (Workspace.Selection is SidebarSelection.ArchivedEntry(var id) && id == item.Id)
+                        Workspace.Selection = null;
+                    Workspace.Reload();
+                    _window.ApplyState();
+                }
             }
             if (outcome.Problem is { } problem)
                 await ShowError(BackupProblemTitle.DeletingArchive, problem);

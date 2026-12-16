@@ -193,6 +193,28 @@ public class ConfirmationFolderGuardTests
             $"folder's answer in the new folder's sidebar:\n{string.Join("\n", unguarded)}");
     }
 
+    /// <summary>
+    /// The shared finish of both backup deletes is handed the folder rather
+    /// than capturing it, so the scan above cannot see it; it runs after the
+    /// delete came back from another thread, and must ask the same question
+    /// before it touches this window's selection or list (#899 Win-10).
+    /// </summary>
+    [Fact]
+    public void TheBackupDeletesSharedFinishAsksBeforeItTouchesThisWindow()
+    {
+        string source = File.ReadAllText(Path.Combine(
+            RepoRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
+        string code = Regex.Replace(source, @"//[^\n]*", "");
+        int start = code.IndexOf("private async Task FinishBackupDeletion(", StringComparison.Ordinal);
+        Assert.True(start >= 0, "FinishBackupDeletion was not found: this test is no longer reading what it thinks.");
+        int check = code.IndexOf("if (!" + Guard + "askedIn))", start, StringComparison.Ordinal);
+        int selection = code.IndexOf("Workspace.Selection = null;", start, StringComparison.Ordinal);
+        int reload = code.IndexOf("Workspace.Reload();", start, StringComparison.Ordinal);
+        Assert.True(selection >= 0 && reload >= 0, "the finish no longer lets the selection go and reloads");
+        Assert.True(check >= 0 && check < selection && check < reload,
+            "the backup deletes' finish touches this window before asking whether it still shows the folder");
+    }
+
     [Fact]
     public void TheCheckIsOneHelperRatherThanASpellingRepeatedAtEachSite()
     {
