@@ -2953,11 +2953,26 @@ public sealed partial class SidebarPane : UserControl
                 FolderActions.RegisterVault(newVaultPath);
             }
 
-            Workspace.Reload();
-            _window.ApplyState();
-            Workspace.Selection = new SidebarSelection.CourseItem(outcome.NewCode);
-            Refresh();
-            // The course shows under its new code: the claim goes back.
+            // Asked again after the step (#899 Win-27 review, MEDIUM 1): the
+            // step can take seconds with no dialog up, and File > Open Working
+            // Folder and Ctrl+O stay live, so the window may now show another
+            // folder. That folder is never reloaded, selected in or refreshed
+            // by this rename (a course code it does not have is #162's "Course
+            // Not Found"). The claim goes back either way, and what happened is
+            // still told, as Get Ready and the links checklist tell what their
+            // press did after the folder moved: the notice and any failure name
+            // the course, so they stay true. The vault above is registered by
+            // the renamed folder's own path, so it stays before this check.
+            bool folderMoved = TheFolderMovedUnderThisConfirmation(askedIn);
+            if (!folderMoved)
+            {
+                Workspace.Reload();
+                _window.ApplyState();
+                Workspace.Selection = new SidebarSelection.CourseItem(outcome.NewCode);
+                Refresh();
+            }
+            // The course shows under its new code (or its folder is no longer
+            // shown): the claim goes back.
             run.Dispose();
 
             if (CourseRenamer.NoticeAfterRenaming(outcome) is { } notice)
