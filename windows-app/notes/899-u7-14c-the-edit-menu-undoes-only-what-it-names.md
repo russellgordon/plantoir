@@ -17,6 +17,14 @@ HIG "Undo and redo" read live: "Help people predict the results of undo and redo
   (move told `.notJudged`), `testAMoveOfAnotherStepShowsNoCourse` (TST1O shown), `UndoHoldsTheLeaseTests.testAMoveNamedForAnotherStepMovesNothing`
   (step 1 undone under a move named for step 7). Rows: `899-u7-14c-mustfail.json` 1 to 3.
 
+## Item 3 (MEDIUM 3): a sheet or alert in any window — DONE
+
+- `EditUndoFocus.sheetOrAlertIsOpen(keyWindow:modalWindow:everyWindow:)`, read by `now()` with `NSApp.windows`:
+  an app-modal alert (`NSApp.modalWindow`), the key window being or carrying a sheet, or ANY window carrying
+  a sheet (`attachedSheet`, which a SwiftUI `.sheet` and a sheet-modal `NSAlert` both are).
+- Test: `EditUndoCommandsTests.testASheetOnAnotherWindowIsSeen` (a real window with a real sheet, no key window),
+  red first with the key window alone looked at (`XCTAssertTrue failed`). Row 4.
+
 ## Left for a later writer
 
-Items 1 (web views), 2 (Obsidian asked first), 3 (a sheet in any window), LOWs 6, 7, 8, 5's comment: not started.
+Items 1 (web views), 2 (Obsidian asked first), LOWs 6, 7, 8, 5's comment: not started.

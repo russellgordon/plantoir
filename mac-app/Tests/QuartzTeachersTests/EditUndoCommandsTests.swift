@@ -193,6 +193,24 @@ final class EditUndoCommandsTests: XCTestCase {
         XCTAssertEqual(seen.moves, [])
     }
 
+    /// A sheet open on a window that is not the key window is seen, so the
+    /// list's items are greyed (#899 u7-14c, MEDIUM 3). MUST FAIL with only
+    /// the key window looked at.
+    func testASheetOnAnotherWindowIsSeen() async throws {
+        let window: NSWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 240, height: 160), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let sheet: NSWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 120, height: 80), styleMask: [.titled], backing: .buffered, defer: false)
+        sheet.isReleasedWhenClosed = false
+        window.beginSheet(sheet, completionHandler: nil)
+        XCTAssertNotNil(window.attachedSheet)
+        let seen: Bool = EditUndoFocus.sheetOrAlertIsOpen(keyWindow: nil, modalWindow: nil, everyWindow: [window])
+        window.endSheet(sheet)
+        window.close()
+        XCTAssertTrue(seen)
+        let noSheet: Bool = EditUndoFocus.sheetOrAlertIsOpen(keyWindow: nil, modalWindow: nil, everyWindow: [window])
+        XCTAssertFalse(noSheet)
+    }
+
     /// A text field with focus keeps its own undo, in a sheet or the main
     /// window: the item is the field's, and choosing it undoes typing, never
     /// the step. MUST FAIL with ⌘Z in a text field undoing the step.

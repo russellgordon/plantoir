@@ -31,5 +31,16 @@
   ],
   "mustFail": "testAMoveOfAnotherStepShowsNoCourse",
   "why": "the named step's course is shown after another step moved (u7-14c MEDIUM 4)"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "        for window in everyWindow {\n",
+  "replace": "        for window in [NSWindow]() {\n",
+  "classes": [
+   "EditUndoCommandsTests"
+  ],
+  "mustFail": "testASheetOnAnotherWindowIsSeen",
+  "why": "a sheet on a window that is not the key window leaves the list's items enabled (u7-14c MEDIUM 3)"
  }
 ]

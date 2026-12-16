@@ -125,16 +125,33 @@ nonisolated struct EditUndoFocus: Equatable, Sendable {
 
     // MARK: - Functions
 
+    /// Whether a sheet or an alert is open: an app-modal alert, or a sheet
+    /// on any of `everyWindow` (#899 u7-14c, MEDIUM 3).
+    @MainActor
+    static func sheetOrAlertIsOpen(keyWindow: NSWindow?, modalWindow: NSWindow?, everyWindow: [NSWindow]) -> Bool {
+        if modalWindow != nil {
+            return true
+        }
+        if let keyWindow {
+            if keyWindow.isSheet || keyWindow.attachedSheet != nil {
+                return true
+            }
+        }
+        // A sheet in ANY window greys the list's items, not the key
+        // window's alone.
+        for window in everyWindow {
+            if window.attachedSheet != nil {
+                return true
+            }
+        }
+        return false
+    }
+
     /// The key window as it is now.
     @MainActor
     static func now() -> EditUndoFocus {
         let keyWindow: NSWindow? = NSApp.keyWindow
-        var sheetOpen: Bool = NSApp.modalWindow != nil
-        if let keyWindow {
-            if keyWindow.isSheet || keyWindow.attachedSheet != nil {
-                sheetOpen = true
-            }
-        }
+        let sheetOpen: Bool = sheetOrAlertIsOpen(keyWindow: keyWindow, modalWindow: NSApp.modalWindow, everyWindow: NSApp.windows)
         guard let textView = keyWindow?.firstResponder as? NSTextView, textView.isEditable else {
             return EditUndoFocus(sheetOrAlertIsOpen: sheetOpen, textFieldHasFocus: false, typingUndoTitle: nil, typingRedoTitle: nil)
         }
