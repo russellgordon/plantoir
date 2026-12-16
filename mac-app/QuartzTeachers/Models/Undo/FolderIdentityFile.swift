@@ -43,26 +43,66 @@ nonisolated enum FolderIdentityFile {
 
 /// Whether a step's working folder can be reached, and where it is.
 ///
-/// U1 knows one place to look: the path the step was made at, accepted only
-/// when the folder there carries the step's identifier. Open Recent (and on
-/// Windows its recent list) is the second place, added with the menu in U7.
-/// A folder that cannot be reached is nil, and Undo waits for it.
+/// Two places, in order (#899 u7-18, `shared-rules.json` → `undo.reachCases`):
+/// first the path the step was made at, accepted only when the folder there
+/// carries the step's identifier; then File ▸ Open Recent, each entry where
+/// it leads now (its bookmark first and its path second, as Open Recent
+/// opens it; never into a Trash or onto a drive that is not connected),
+/// accepted only when exactly ONE of those folders carries the identifier.
+/// A working folder duplicated in the Finder copies its `folder-id`, so two
+/// recents can carry one identifier: that is not reached either, since
+/// Plantoir cannot tell which the teacher means (the #899 sweep's F7). A
+/// folder that cannot be reached is nil, and Undo waits for it, greyed
+/// (ruling 10).
 nonisolated enum UndoReach {
 
     // MARK: - Functions
 
+    /// Where every caller looks: the step's own path, then the folders
+    /// File ▸ Open Recent shows now. Safe off the main actor.
     @Sendable static func root(for folder: UndoWorkingFolder) -> URL? {
-        let candidate: URL = URL(fileURLWithPath: folder.pathAtTheTime, isDirectory: true)
-        guard let found = FolderIdentityFile.existingIdentifier(forWorkingFolder: candidate) else {
-            return nil
+        let recents: [RememberedFolder] = RecentWorkingFolders.listForUndo.withLock { list in
+            return list
         }
-        if found != folder.id.lowercased() {
-            return nil
-        }
-        return candidate
+        return root(for: folder, recents: recents)
     }
 
+    /// The step's own path, then `recents`, newest first.
     static func root(for folder: UndoWorkingFolder, recents: [RememberedFolder]) -> URL? {
-        return root(for: folder)
+        let wanted: String = folder.id.lowercased()
+        let original: URL = URL(fileURLWithPath: folder.pathAtTheTime, isDirectory: true)
+        if carries(original, identifier: wanted) {
+            return original
+        }
+        var matchingPaths: [String] = []
+        for entry in recents {
+            let facts: RememberedFolder.Facts = RememberedFolder.observe(entry)
+            if facts.isInsideTrash || facts.volumeIsMissing || !facts.existsAsDirectory {
+                continue
+            }
+            let place: URL = URL(fileURLWithPath: facts.resolvedPath, isDirectory: true)
+            if !carries(place, identifier: wanted) {
+                continue
+            }
+            var alreadyCounted: Bool = false
+            for path in matchingPaths where FolderIdentity.isSameFolder(path, facts.resolvedPath) {
+                alreadyCounted = true
+            }
+            if !alreadyCounted {
+                matchingPaths.append(facts.resolvedPath)
+            }
+        }
+        if matchingPaths.count != 1 {
+            return nil
+        }
+        return URL(fileURLWithPath: matchingPaths[0], isDirectory: true)
+    }
+
+    /// True when the folder at `root` carries `identifier`. Never makes one.
+    static func carries(_ root: URL, identifier: String) -> Bool {
+        guard let found = FolderIdentityFile.existingIdentifier(forWorkingFolder: root) else {
+            return false
+        }
+        return found == identifier
     }
 }

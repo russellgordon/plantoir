@@ -1,0 +1,68 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/FolderIdentityFile.swift",
+  "find": "        var matchingPaths: [String] = []\n        for entry in recents {",
+  "replace": "        var matchingPaths: [String] = []\n        for entry in [RememberedFolder]() {",
+  "classes": [
+   "UndoReachOpenRecentTests"
+  ],
+  "mustFail": "testAMovedFolderIsFoundThroughARecentEntry",
+  "breaks": "second place ignored"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/FolderIdentityFile.swift",
+  "find": "        if matchingPaths.count != 1 {",
+  "replace": "        if matchingPaths.isEmpty {",
+  "classes": [
+   "UndoReachOpenRecentTests"
+  ],
+  "mustFail": "testTwoRecentFoldersWithTheIdAreNotReached",
+  "breaks": "two matches reachable"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/FolderIdentityFile.swift",
+  "find": "            if !carries(place, identifier: wanted) {\n                continue",
+  "replace": "            if !FileManager.default.fileExists(atPath: place.path) {\n                continue",
+  "classes": [
+   "UndoReachOpenRecentTests"
+  ],
+  "mustFail": "testARecentFolderWithAnotherIdIsNotReached",
+  "breaks": "id not checked on the recent"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/FolderIdentityFile.swift",
+  "find": "        if carries(original, identifier: wanted) {\n            return original\n        }\n        var matchingPaths",
+  "replace": "        if carries(original, identifier: wanted) && recents.isEmpty {\n            return original\n        }\n        var matchingPaths",
+  "classes": [
+   "UndoReachOpenRecentTests"
+  ],
+  "mustFail": "testTheOriginalPathWinsOverARecent",
+  "breaks": "recent preferred over the original path"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/FolderIdentityFile.swift",
+  "find": "            if facts.isInsideTrash || facts.volumeIsMissing || !facts.existsAsDirectory {",
+  "replace": "            if facts.volumeIsMissing || !facts.existsAsDirectory {",
+  "classes": [
+   "UndoReachOpenRecentTests"
+  ],
+  "mustFail": "testEveryReachCase",
+  "breaks": "a recent leading into a Trash is reached"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/RecentWorkingFolders.swift",
+  "find": "            if publishesForUndo {\n                RecentWorkingFolders.listForUndo.withLock { list in\n                    list = entries",
+  "replace": "            if publishesForUndo && false {\n                RecentWorkingFolders.listForUndo.withLock { list in\n                    list = entries",
+  "classes": [
+   "UndoReachOpenRecentTests"
+  ],
+  "mustFail": "testTheCallersFormReadsOpenRecentOffTheMainActor",
+  "breaks": "the callers' form never sees the menu's list"
+ }
+]
