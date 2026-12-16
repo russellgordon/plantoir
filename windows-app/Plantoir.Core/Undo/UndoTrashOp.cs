@@ -111,7 +111,7 @@ internal sealed partial class UndoDoor
                 long next = writer.Folded.NextSeq;
                 try
                 {
-                    writer.Append(BeginLine(next, header, folder, [opJson]));
+                    writer.Append(BeginLine(next, header, folder, new JsonArray(opJson)));
                     writer.Sync();
                 }
                 catch (Exception error) when (IsAFailureOfTheList(error))
@@ -193,6 +193,7 @@ internal sealed class UndoSystemRecycleBin : IUndoRecycleBin
 
     public string Recycle(string fullPath)
     {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The Recycle Bin is Windows' own.");
         string? resulting = null;
         Exception? failure = null;
         // The shell's file operation on a thread of its own, single-threaded

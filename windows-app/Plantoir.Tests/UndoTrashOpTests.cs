@@ -146,6 +146,25 @@ public sealed class UndoTrashOpTests : IDisposable
         Assert.Equal("another\n", File.ReadAllText(Trashed));
     }
 
+    /// <summary>(5c) A file that comes to the path just before Undo's rename is never replaced: the rename never replaces, both files are left.</summary>
+    [Fact]
+    public void AFileThatComesToThePathJustBeforeTheRenameIsNeverReplaced()
+    {
+        MakeTheBackup();
+        UndoJournal journal = Journal();
+        Assert.Equal(UndoOutcomeKind.Applied, TrashTheBackup(journal).Kind);
+        var racing = new UndoSeams
+        {
+            EachRename = (from, onto) =>
+            {
+                if (string.Equals(onto, Backup, StringComparison.OrdinalIgnoreCase) && !File.Exists(Backup)) File.WriteAllText(Backup, "a new backup\n");
+            },
+        };
+        Assert.Equal(UndoOutcomeKind.Refused, new UndoDoor(journal, UndoMode.Live, seams: racing).Undo().Kind);
+        Assert.Equal("a new backup\n", File.ReadAllText(Backup));
+        Assert.Equal(BackupBytes, BytesAt(Trashed));
+    }
+
     /// <summary>(6) A Recycle Bin call that fails records no step and leaves the file; its error comes back unchanged.</summary>
     [Fact]
     public void AFailedRecycleBinCallRecordsNothing()
