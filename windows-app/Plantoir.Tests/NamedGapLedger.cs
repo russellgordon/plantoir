@@ -460,6 +460,9 @@ internal static class NamedGapLedger
     /// <summary><c>shared-rules.json</c> → <c>undo.replacementPairCases</c>, by case <c>name</c>: the mac's u7-7a replacement pair (a removeTree then a createTree at one path, judged and moved as one). Windows' reader still reads two ops at one path as an unreadable step, so every row is held.</summary>
     internal const string UndoReplacementPairCases = "shared-rules.json → undo.replacementPairCases";
 
+    /// <summary><c>shared-rules.json</c> → <c>undo.reachCases</c>, by case <c>name</c>: the mac's u7-18, where a step's working folder is looked for (its own path first, then the ONE File ▸ Open Recent folder carrying its id). Windows looks only at the step's own path until its copy, so every row is held.</summary>
+    internal const string UndoReachCases = "shared-rules.json → undo.reachCases";
+
     /// <summary><c>shared-rules.json</c> → <c>undo.replaceContentsSectionShapeCases</c>, by case <c>name</c>: the mac's u7-6b-1 <c>replaceContents</c> at a section's own folder with <c>outside</c>. Windows' reader treats <c>replaceContents</c> as unknown until W9, so every row is held.</summary>
     internal const string UndoReplaceContentsSectionShapeCases = "shared-rules.json → undo.replaceContentsSectionShapeCases";
 
@@ -573,6 +576,9 @@ internal static class NamedGapLedger
     // The Windows copy of the mac's #899 u7-22: a change refused because another is still being made.
     private const string Reason899U7_22 = "the mac's u7-22 for #899 (2026-12-15; Win-36 copies it): an action refused because the Undo list is held by another change to the course (the list's lock held, or a step left part way to settle first) says its own first paragraph from undo.wording.refusedForAnotherChange, names filled in, ending with endingForTheCourse when a step of the same course is left part way and with endingWhenTheListIsBusy when the list's lock is held (it covers every course, so no course is named; whenTheListIsBusy), then waitAMoment as a second short paragraph (Round 15 rulings 2 and 3, Round 18), and a restore refused for that reason writes restoreCourseTrailLine or restoreSectionTrailLine, or their WhenTheListIsBusy forms, to the activity trail; Windows still says the door's own refusal, so the member is held whole until Win-36 says every sentence";
     // The Windows copy of the mac's #899 u7-23: the items greyed while a course is restored from a backup.
+    // the Windows copy of u7-18
+    private const string Reason899U7_18 = "the mac's u7-18 for #899 (2026-12-16): a step's working folder is found first at the path the step was made at, taken only when the folder there carries the step's id (courses/.internal/folder-id), and otherwise at the ONE folder in the recent list (each entry where it leads now: its bookmark first, its path second, never into a Recycle Bin or onto a drive not connected) that carries the id; none, or two or more (a duplicated folder), is not reached and Undo is greyed plain (ruling 10); Windows looks only at the step's own path until its copy reads its recent list by this rule";
+
     private const string Reason899U7_23 = "the mac's u7-23 for #899 (2026-12-15; Win-37 copies it): while a whole course is being restored from a backup, every item Rename Course greys is greyed, with restoreCourseUnderWayMenuReason under each (Round 17); Windows greys nothing for a restore yet, so the sentence is held until Win-37 says it";
     private const string Reason899U4c = "the mac's U4c for #899 (2026-12-11): New Course and the reference courses as Undo steps; a course's own folder (a createTree at courses/<name>, read from the op's path alone) is listed without .merged_output at its top, the site a build makes there, which goes with the folder when it is taken out; a change to a file of the working folder that belongs to no course (courses/.internal/reference-shelf.json, the Reference Courses shelf's arrangement) is one step with no course, no section and no holds, recorded, read back, undone and redone like any other (file-formats.json -> undoJournal.stepKeys.holds), and New Group, Rename Group, Move to Group, Remove Group and Start the Groups Again are each one such step, the last a moves step; a reference course made in the New Course wizard lands as one course step holding the take-in and the shelf's arrival together (U4c-9); New Course and Install Example Course land as one course step holding the take-in (U4c-7), and Keep a Copy for Reference as one course step holding the take-in and the shelf's arrival together (U4c-10), and Import for Reference lands each course it brings in as its own such step, in the order they landed (U4c-11); Windows' copy of U4c builds them and teaches this replay the call changeTheShelfWithNoCourse and the keys place, recordedTree, theShelfAfterEachCall and theShelfStepCarries (documentation 12); until it lands this replay does not know them; and the mac's u7-7a (2026-12-15): a REPLACEMENT PAIR, a removeTree immediately followed by a createTree at the very same path, is one place judged and moved as one (file-formats.json -> undoJournal.opKinds.wholeOps, the second exception; undo.replacementPairCases): after when the place holds the createTree's folder, before when it holds the removeTree's, changed since otherwise; undone by taking the folder there out first and renaming the other in, redone the mirror, the folder taken out deleted only once both are in; recovery puts a folder set aside back into a free place, and deletes it when the place already holds the folder the work was moving to; Windows' copy reads the pair, judges, moves and recovers it the same way and replays these rows; until then its reader treats two ops at one path as an unreadable step";
     // the Windows copy of U5
@@ -991,6 +997,16 @@ internal static class NamedGapLedger
              "an outside path inside the section's folder",
              "an outside path in another course",
              "the same outside path twice"),
+        // #899 u7-18 (2026-12-16): Open Recent is the second place a step's folder is looked for; the Windows copy of u7-18 reads its recent list.
+        Owed(UndoReachCases, 899, V200, Reason899U7_18,
+             "the folder at the step's own path is reached there",
+             "a moved folder is found through its Open Recent entry",
+             "a folder moved after it was last opened is found through its entry's bookmark",
+             "an Open Recent folder carrying another id is not reached",
+             "two Open Recent folders carrying the id are not reached",
+             "the folder at the step's own path wins over an Open Recent entry",
+             "with Open Recent empty a moved folder is not reached",
+             "an Open Recent entry leading into a Trash is not reached"),
         // #899 u7-7a (2026-12-15): a replacement pair, a removeTree then a createTree at one path; the Windows copy of u7-7a reads it.
         Owed(UndoReplacementPairCases, 899, V200, Reason899U4c,
              "a removeTree then a createTree at one path",

@@ -61,4 +61,8 @@ nonisolated enum UndoReach {
         }
         return candidate
     }
+
+    static func root(for folder: UndoWorkingFolder, recents: [RememberedFolder]) -> URL? {
+        return root(for: folder)
+    }
 }
