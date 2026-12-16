@@ -95,8 +95,20 @@ internal sealed record UndoOp
     /// <summary>A folder's <c>move</c>, <c>createTree</c> and <c>removeTree</c>: the SHA-256 of the folder's listing (<see cref="UndoTreeListing"/>).</summary>
     internal string? ListingSha { get; init; }
 
+    /// <summary><c>trash</c>: where the Recycle Bin call put the file, a full path with its drive (#899 W9a).</summary>
+    internal string? ResultingPath { get; init; }
+
+    /// <summary><c>trash</c>: which file it moved (size, NTFS file ID, last-write ticks).</summary>
+    internal UndoTrashIdentity? Identity { get; init; }
+
     /// <summary><c>external</c>: what outside every working folder it changed (<c>preference:&lt;name&gt;</c>).</summary>
     internal string? Target { get; init; }
+
+    /// <summary><c>storeHeld</c>: the 785 store's folder, relative to the working folder (#899 W9b).</summary>
+    internal string? Store { get; init; }
+
+    /// <summary><c>storeHeld</c>: the hold's list in the store's <c>lists</c> folder, <c>undo-&lt;computer id&gt;-&lt;seq&gt;.json</c>.</summary>
+    internal string? ListName { get; init; }
 
     /// <summary>Every blob this op names: <c>blobs</c>, writeFile's two hashes, and a listing's hash.</summary>
     internal IReadOnlyList<string> Blobs { get; init; } = [];
@@ -125,7 +137,7 @@ internal sealed record UndoOp
     /// what is there now, on its own, never folded into another op's file
     /// (<c>opKinds.wholeOps</c>).
     /// </summary>
-    internal bool IsWhole => Readable && Kind is Move or CreateTree or RemoveTree or External;
+    internal bool IsWhole => Readable && Kind is Move or CreateTree or RemoveTree or External or Trash;
 
     /// <summary>
     /// An op that stands apart from its step (contract <c>opKinds.external</c>;
@@ -173,12 +185,29 @@ internal sealed record UndoOp
     internal const string CreateTree = "createTree";
     internal const string RemoveTree = "removeTree";
     internal const string External = "external";
+    internal const string Trash = "trash";
+    internal const string StoreHeld = "storeHeld";
 
-    /// <summary>The kinds this version reads (U1's three and U2's six); every other kind, U5's reserved two included, is one it does not know.</summary>
+    /// <summary>The kinds this version reads (U1's three, U2's six, U5a's <c>trash</c>, #899 W9a, and U5d's <c>storeHeld</c>, W9b); every other kind is one it does not know.</summary>
     internal static readonly IReadOnlySet<string> KindsThisVersionKnows = new HashSet<string>(StringComparer.Ordinal)
     {
-        WriteFile, EditLine, Recompute, ReplaceText, EditJson, Move, CreateTree, RemoveTree, External,
+        WriteFile, EditLine, Recompute, ReplaceText, EditJson, Move, CreateTree, RemoveTree, External, Trash, StoreHeld,
     };
+
+    /// <summary>
+    /// The step id a <c>storeHeld</c> list name holds (<c>undo-&lt;step id&gt;.json</c>,
+    /// a name the store's seam takes), or null when it is not one (the mac's
+    /// <c>UndoOp.holdStepID(inListName:)</c>).
+    /// </summary>
+    internal static string? HoldStepIdIn(string listName)
+    {
+        const string start = "undo-";
+        const string ending = ".json";
+        if (!listName.StartsWith(start, StringComparison.Ordinal) || !listName.EndsWith(ending, StringComparison.Ordinal)) return null;
+        if (listName.Length <= start.Length + ending.Length) return null;
+        string stepId = listName[start.Length..^ending.Length];
+        return Plantoir.Core.SharedMedia.SharedMediaStore.IsUsableStepId(stepId) ? stepId : null;
+    }
 
     /// <summary>The <c>external</c> families this version reads and writes, by the part before the first colon.</summary>
     internal static readonly IReadOnlySet<string> ExternalFamiliesThisVersionKnows = new HashSet<string>(StringComparer.Ordinal) { "preference", "scheduledDeploy" };
@@ -772,6 +801,23 @@ internal static class UndoFormat
         if (!OptionalString(element, "sha", out string? sha)) readable = false;
         if (!OptionalString(element, "listingSha", out string? listingSha)) readable = false;
         if (!OptionalString(element, "target", out string? target)) readable = false;
+        if (!OptionalString(element, "resultingPath", out string? resultingPath)) readable = false;
+        if (!OptionalString(element, "store", out string? store)) readable = false;
+        if (!OptionalString(element, "listName", out string? listName)) readable = false;
+        // storeHeld is {kind, store, listName} and nothing else (#899 W9b).
+        if (kind == UndoOp.StoreHeld)
+        {
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                if (property.Name is not ("kind" or "store" or "listName")) readable = false;
+            }
+        }
+        UndoTrashIdentity? identity = null;
+        if (element.TryGetProperty("identity", out JsonElement identityElement) && identityElement.ValueKind != JsonValueKind.Null)
+        {
+            identity = ReadIdentity(identityElement);
+            if (identity is null) readable = false;
+        }
         List<string>? keyPath = null;
         if (element.TryGetProperty("keyPath", out JsonElement keyPathElement) && keyPathElement.ValueKind != JsonValueKind.Null)
         {
@@ -850,6 +896,10 @@ internal static class UndoFormat
             Sha = sha,
             ListingSha = listingSha,
             Target = target,
+            ResultingPath = resultingPath,
+            Identity = identity,
+            Store = store,
+            ListName = listName,
             Blobs = blobs.Distinct(StringComparer.Ordinal).ToList(),
         };
         return readable && ShapeIsKnown(op, listedBlobs) ? op : op with { Readable = false };
@@ -879,6 +929,21 @@ internal static class UndoFormat
                 if (!UndoPath.IsWithinTheRules(op.From) || !UndoPath.IsWithinTheRules(op.To)) return false;
                 if (UndoOp.PlacesOverlap(op.From, op.To) && !op.IsCaseOnlyMove) return false;
                 return (op.Sha is not null) != (op.ListingSha is not null);
+            case UndoOp.Trash:
+                // {kind, path, resultingPath, identity} (opKinds.trash): path's
+                // rules, an absolute resultingPath, an identity, no from, to or
+                // target, and no blob: the file itself is what moves.
+                if (op.From is not null || op.To is not null || op.Target is not null) return false;
+                if (op.Blobs.Count > 0 || op.Sha is not null || op.ListingSha is not null) return false;
+                if (op.Identity is null || op.ResultingPath is not { } resulting || !Path.IsPathFullyQualified(resulting)) return false;
+                return UndoPath.IsWithinTheRules(op.Path);
+            case UndoOp.StoreHeld:
+                // {kind, store, listName} (opKinds.storeHeld, #899 W9b): the
+                // store's own folder exactly and an Undo list name; no path,
+                // no blobs (the pictures are the store's), no other kind's keys.
+                if (op.Path is not null || listedBlobs is not null || op.Blobs.Count > 0) return false;
+                if (!string.Equals(op.Store, Plantoir.Core.SharedMedia.SharedMediaNames.StoreRelativePath, StringComparison.Ordinal)) return false;
+                return op.ListName is { } heldList && UndoOp.HoldStepIdIn(heldList) is not null;
             case UndoOp.External:
             {
                 if (op.Path is not null || op.Target is not { } target) return false;
@@ -906,6 +971,21 @@ internal static class UndoFormat
                 return op.ListingSha is not null && listedBlobs is not null && listedBlobs.Contains(op.ListingSha, StringComparer.Ordinal);
         }
         return true;
+    }
+
+    /// <summary>A trash op's <c>identity</c>: <c>{size, fileNumber, modified}</c>, each a whole number, or null.</summary>
+    private static UndoTrashIdentity? ReadIdentity(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object || HasDuplicateKeys(element)) return null;
+        if (WholeNumber(element, "size") is not { } size || size < 0) return null;
+        if (WholeNumber(element, "modified") is not { } modified) return null;
+        if (!element.TryGetProperty("fileNumber", out JsonElement number) || number.ValueKind != JsonValueKind.Number
+            || !number.TryGetUInt64(out ulong fileNumber)) return null;
+        foreach (JsonProperty property in element.EnumerateObject())
+        {
+            if (property.Name is not ("size" or "fileNumber" or "modified")) return null;
+        }
+        return new UndoTrashIdentity(size, fileNumber, modified);
     }
 
     private static UndoProcess? ReadProcess(JsonElement element)

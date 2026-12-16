@@ -291,6 +291,9 @@ internal static class UndoSwap
                     case UndoSwapChange.SetExternal external:
                         if (places is null || !places.Write(external.Target, external.Expected)) whole = false;
                         continue;
+                    case UndoSwapChange.RenameTrashed trashed:
+                        if (RenameWithRetries(target.FullPath, trashed.FromFull, replace: false, seams) != 0) whole = false;
+                        continue;
                 }
                 if (originals[index] is { } original)
                 {
@@ -706,6 +709,25 @@ internal static class UndoSwap
                 }
                 asideFolders[index] = aside;
                 return null;
+            }
+            case UndoSwapChange.RenameTrashed trashed:
+            {
+                // The pair once more, just before the rename, by the plan's
+                // own judgement (#899 W9a).
+                UndoOpState state = UndoCheck.TrashPairState(trashed.PlaceFull, trashed.Op.ResultingPath!, trashed.Op.Identity!);
+                if (state == UndoOpState.CannotTell) return new UndoRefusal(UndoRefusalKind.CannotTellNow, target.RelativePath);
+                if (state != (trashed.Backward ? UndoOpState.After : UndoOpState.Before))
+                    return new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
+                if (trashed.Backward)
+                {
+                    try { Directory.CreateDirectory(Path.GetDirectoryName(target.FullPath)!); }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                    {
+                        return new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath);
+                    }
+                }
+                int renamed = RenameWithRetries(trashed.FromFull, target.FullPath, replace: false, seams);
+                return renamed == 0 ? null : new UndoRefusal(Classify(renamed, trashed.FromFull), target.RelativePath);
             }
             case UndoSwapChange.SetExternal external:
                 // Re-read just before it is set.

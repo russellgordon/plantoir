@@ -34,7 +34,7 @@ namespace Plantoir.Core.Undo;
 /// <para>A value whose moment (the job's own scheduled-for time, else the
 /// definition's start) has gone by is never registered again: setting it is
 /// refused, nothing written, and <see cref="MomentHasGoneBy"/> lets the swap
-/// leave it apart (the contract's stand-apart rule; wired by Win-26).</para>
+/// leave it apart (the contract's stand-apart rule; wired by Win-28).</para>
 /// <para>Nothing here belongs to a window or a thread: any thread gives the same answer.</para>
 /// </remarks>
 internal sealed class UndoScheduledDeployPlaces : IUndoExternalPlaces
