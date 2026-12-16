@@ -1176,13 +1176,58 @@ public static class TaskScheduling
     // ---- For Undo (#899 Win-25): one task, read and written as it stands -------------
 
     /// <summary>
-    /// The task's definition as Task Scheduler gives it now (<c>/Query /TN /XML</c>),
-    /// or its words when it would not. Never the remembered list.
+    /// The task's definition as Task Scheduler gives it now, or its words when
+    /// it would not. Never the remembered list. One of Plantoir's own tasks
+    /// (<see cref="NamePrefix"/>) is read first through Task Scheduler's COM
+    /// interface, which hands back the UTF-16 text with no console between, so
+    /// every letter is kept (#899 Win-30; <c>Lossless</c> true). When COM is
+    /// not available the read is <c>/Query /TN /XML</c> through schtasks'
+    /// pipe, which can change a letter (<c>Lossless</c> false: the caller
+    /// checks it with <see cref="DefinitionCanBeTrusted"/>).
     /// </summary>
-    internal static (bool Given, string Text) DefinitionOf(string taskName)
+    internal static (bool Given, string Text, bool Lossless) DefinitionOf(string taskName)
     {
+        if (taskName.StartsWith(NamePrefix, StringComparison.Ordinal) && DefinitionThroughCom(taskName) is { } lossless)
+            return (true, lossless, true);
         var (exitCode, output, _) = RunApart(["/Query", "/TN", taskName, "/XML"], ConsoleCodePage());
-        return (exitCode == 0, output);
+        return (exitCode == 0, output, false);
+    }
+
+    /// <summary>
+    /// Task Scheduler's COM interface, late bound (<c>Schedule.Service</c>:
+    /// <c>Connect()</c>, <c>GetFolder("\")</c>, <c>GetTask(name).Xml</c>), or
+    /// null when it cannot give the task: not Windows, no such interface, the
+    /// service not answering, no such task. Every COM object taken is released.
+    /// </summary>
+    private static string? DefinitionThroughCom(string taskName)
+    {
+        if (ComDefinitionForTests is { } stand_in) return stand_in(taskName);
+        if (SchtasksApartForTests is not null || SchtasksForTests is not null) return null;
+        if (!OperatingSystem.IsWindows()) return null;
+        object? service = null;
+        object? folder = null;
+        object? task = null;
+        try
+        {
+            if (Type.GetTypeFromProgID("Schedule.Service") is not { } type) return null;
+            service = Activator.CreateInstance(type);
+            if (service is null) return null;
+            type.InvokeMember("Connect", System.Reflection.BindingFlags.InvokeMethod, null, service, []);
+            folder = type.InvokeMember("GetFolder", System.Reflection.BindingFlags.InvokeMethod, null, service, ["\\"]);
+            if (folder is null) return null;
+            task = folder.GetType().InvokeMember("GetTask", System.Reflection.BindingFlags.InvokeMethod, null, folder, [taskName]);
+            if (task is null) return null;
+            return task.GetType().InvokeMember("Xml", System.Reflection.BindingFlags.GetProperty, null, task, null) as string;
+        }
+        catch (Exception) { return null; }   // any failure falls to the schtasks route
+        finally
+        {
+            foreach (object? held in new[] { task, folder, service })
+            {
+                if (held is not null && System.Runtime.InteropServices.Marshal.IsComObject(held))
+                    System.Runtime.InteropServices.Marshal.ReleaseComObject(held);
+            }
+        }
     }
 
     [System.Runtime.InteropServices.DllImport("kernel32.dll")]
