@@ -118,7 +118,7 @@ public class AllBackupsUiTests
     /// <summary>
     /// #491 item 7: newest first until a header is pressed; pressing Made flips
     /// it; the header's buttons take no row's id; and a right-click offers
-    /// Restore…, Show in File Explorer and Delete… — Delete… last. (Show in
+    /// Restore…, Show in File Explorer and Delete — Delete last. (Show in
     /// File Explorer is not pressed: it would open a window on the desk.)
     /// </summary>
     [UiFact]
@@ -143,7 +143,7 @@ public class AllBackupsUiTests
             return restore?.Parent?.FindAllChildren(cf => cf.ByControlType(ControlType.MenuItem));
         }, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
         Assert.NotNull(menuItems);
-        Assert.Equal(new[] { "Restore…", "Show in File Explorer", "Delete…" }, menuItems!.Select(item => item.Name).ToArray());
+        Assert.Equal(new[] { "Restore…", "Show in File Explorer", "Delete" }, menuItems!.Select(item => item.Name).ToArray());
         Assert.True(menuItems[0].IsEnabled, "Restore… was greyed with one backup chosen by the right-click");
         Assert.True(app.Find("allBackups-" + Names[1], "the middle backup's line").AsListBoxItem().IsSelected,
                     "the right-click did not select the row it was on");
