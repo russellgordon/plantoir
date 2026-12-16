@@ -77,8 +77,14 @@ internal static class UndoRecycleBinLimit
     /// Measured in VM A, 2026-12-16 (W9c rider; notes of #899 W9c): the policy
     /// "Do not move deleted files to the Recycle Bin" (<c>NoRecycleFiles</c>)
     /// turns the bin off when it is not 0, the machine's value going first when
-    /// present; "Maximum allowed Recycle Bin size" (<c>RecycleBinSize</c>) did
-    /// not move the shell's limit at all, so it is not read.
+    /// present. "Maximum allowed Recycle Bin size" (<c>RecycleBinSize</c>) did
+    /// not move the shell's limit in one session, but was never measured after
+    /// a sign-out or a restart, and a file must never be deleted for good
+    /// without the question (director's rider, 2026-12-16): when it is present,
+    /// under the user or the machine, the limit is the SMALLER of
+    /// <c>MaxCapacity</c> and that share of the drive's size, and a value that
+    /// is not a whole number from 0 to 100, or a drive whose size cannot be
+    /// read, counts as no Recycle Bin.
     /// </summary>
     internal static long? For(string fullPath, IUndoRecycleBinSettings settings)
     {
@@ -89,7 +95,17 @@ internal static class UndoRecycleBinLimit
         string key = Volumes + @"\" + volume;
         if (settings.UserValue(key, "NukeOnDelete") is int nuke && nuke == 1) return null;
         if (settings.UserValue(key, "MaxCapacity") is not int megabytes) return null;
-        return (long)(uint)megabytes * 1048576;
+        long limit = (long)(uint)megabytes * 1048576;
+        object?[] sizePolicies = [settings.UserValue(Policies, "RecycleBinSize"), settings.MachineValue(Policies, "RecycleBinSize")];
+        foreach (object? sizePolicy in sizePolicies)
+        {
+            if (sizePolicy is null) continue;
+            if (sizePolicy is not int percent || percent < 0 || percent > 100) return null;
+            if (settings.CapacityOf(fullPath) is not { } capacity) return null;
+            long share = (long)((decimal)capacity * percent / 100);
+            if (share < limit) limit = share;
+        }
+        return limit;
     }
 }
 
