@@ -279,6 +279,77 @@ public sealed class UndoTrashOpTests : IDisposable
         Assert.Equal(BackupBytes, BytesAt(Trashed));
     }
 
+    /// <summary>
+    /// (15) The shell offered only a delete for good and the second guard
+    /// refused it (the bin turned off after the size check, or a policy): the
+    /// same outcome as the size check, <c>NoRecycleBin</c> (Round 15 ruling 1),
+    /// never a thrown error; the file at its path, nothing recorded.
+    /// </summary>
+    [Fact]
+    public void ARefusedDeleteForGoodIsNoRecycleBin()
+    {
+        MakeTheBackup();
+        UndoJournal journal = Journal();
+        var refusing = new UndoStandInRecycleBin(BinFolder) { Fails = new UndoNoRecycleBinException() };
+        Assert.Equal(UndoOutcomeKind.NoRecycleBin, TrashTheBackup(journal, refusing).Kind);
+        Assert.Equal(BackupBytes, BytesAt(Backup));
+        Assert.Empty(journal.Read().Folded.Steps);
+    }
+
+    private const string TheVolume = "{14866f29-f16b-44fb-84b8-7964e2cf5c35}";
+
+    /// <summary>A drive's own Recycle Bin settings, as the user's registry holds them, with room for a far larger file than the backup.</summary>
+    private static UndoStandInRecycleBinSettings RoomyDrive() => new(TheVolume)
+    {
+        User = { [UndoRecycleBinLimit.Volumes + @"\" + TheVolume + "|MaxCapacity"] = 15073 },
+    };
+
+    /// <summary>
+    /// (16) A Group Policy that turns the Recycle Bin off (<c>NoRecycleFiles</c>)
+    /// or sets its size (<c>RecycleBinSize</c>), for the user or the machine,
+    /// overrides the drive's own size: no limit is trusted, <c>NoRecycleBin</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("user", "NoRecycleFiles")]
+    [InlineData("user", "RecycleBinSize")]
+    [InlineData("machine", "NoRecycleFiles")]
+    [InlineData("machine", "RecycleBinSize")]
+    public void APolicyOnTheRecycleBinMeansNoLimitIsTrusted(string where, string policy)
+    {
+        UndoStandInRecycleBinSettings settings = RoomyDrive();
+        Assert.Equal(15073L * 1048576, UndoRecycleBinLimit.For(@"C:\wf\backups\a.zip", settings));
+        Dictionary<string, object> hive = where == "user" ? settings.User : settings.Machine;
+        hive[UndoRecycleBinLimit.Policies + "|" + policy] = policy == "RecycleBinSize" ? 10 : 1;
+        Assert.Null(UndoRecycleBinLimit.For(@"C:\wf\backups\a.zip", settings));
+    }
+
+    /// <summary>(16b) Through the door: a policy on the Recycle Bin, the file never handed to the call.</summary>
+    [Fact]
+    public void APolicyOnTheRecycleBinIsNeverHandedToTheCall()
+    {
+        MakeTheBackup();
+        UndoJournal journal = Journal();
+        UndoStandInRecycleBinSettings settings = RoomyDrive();
+        settings.User[UndoRecycleBinLimit.Policies + "|RecycleBinSize"] = 10;
+        var bin = new UndoStandInRecycleBin(BinFolder) { Settings = settings };
+        Assert.Equal(UndoOutcomeKind.NoRecycleBin, TrashTheBackup(journal, bin).Kind);
+        Assert.Equal(0, bin.Calls);
+        Assert.Equal(BackupBytes, BytesAt(Backup));
+        Assert.Empty(journal.Read().Folded.Steps);
+    }
+
+    /// <summary>(17) The limit is the one of the volume that holds the file, as the settings name it, never another drive's.</summary>
+    [Fact]
+    public void TheLimitIsTheVolumeThatHoldsTheFile()
+    {
+        const string other = "{00000000-0000-0000-0000-000000000001}";
+        UndoStandInRecycleBinSettings settings = RoomyDrive();
+        settings.User[UndoRecycleBinLimit.Volumes + @"\" + other + "|MaxCapacity"] = 1;
+        Assert.Equal(15073L * 1048576, UndoRecycleBinLimit.For(@"C:\wf\backups\a.zip", settings));
+        Assert.Equal(1048576L, UndoRecycleBinLimit.For(@"C:\wf\backups\a.zip", settings with { Volume = other }));
+        Assert.Null(UndoRecycleBinLimit.For(@"C:\wf\backups\a.zip", settings with { Volume = null }));
+    }
+
     /// <summary>The format: <c>trash</c> is a kind this version knows, a whole op, with an absolute <c>resultingPath</c> and an identity; without either it is unreadable.</summary>
     [Fact]
     public void TrashIsAKnownKind()
@@ -388,7 +459,10 @@ internal sealed record UndoStandInRecycleBin(string Folder) : IUndoRecycleBin
 
     internal int Calls { get; private set; }
 
-    public long? LimitFor(string fullPath) => Limit;
+    /// <summary>When given, the limit is read from these settings as the system's Recycle Bin reads the registry.</summary>
+    internal UndoStandInRecycleBinSettings? Settings { get; init; }
+
+    public long? LimitFor(string fullPath) => Settings is { } settings ? UndoRecycleBinLimit.For(fullPath, settings) : Limit;
 
     public string Recycle(string fullPath)
     {
@@ -400,4 +474,21 @@ internal sealed record UndoStandInRecycleBin(string Folder) : IUndoRecycleBin
         AfterTheMove?.Invoke(fullPath);
         return resulting;
     }
+}
+
+/// <summary>
+/// Registry values and a volume of the test's own (a value is keyed
+/// <c>key|name</c>): no test reads or sets the real registry.
+/// </summary>
+internal sealed record UndoStandInRecycleBinSettings(string? Volume) : IUndoRecycleBinSettings
+{
+    internal Dictionary<string, object> User { get; init; } = new();
+
+    internal Dictionary<string, object> Machine { get; init; } = new();
+
+    public string? VolumeOf(string fullPath) => Volume;
+
+    public object? UserValue(string key, string name) => User.TryGetValue(key + "|" + name, out object? value) ? value : null;
+
+    public object? MachineValue(string key, string name) => Machine.TryGetValue(key + "|" + name, out object? value) ? value : null;
 }

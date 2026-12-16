@@ -22,8 +22,61 @@ internal interface IUndoRecycleBin
     /// </summary>
     long? LimitFor(string fullPath);
 
-    /// <summary>Sends the FILE at <paramref name="fullPath"/> to the Recycle Bin and gives back where it is now. Throws, having moved nothing.</summary>
+    /// <summary>
+    /// Sends the FILE at <paramref name="fullPath"/> to the Recycle Bin and
+    /// gives back where it is now. Throws, having moved nothing;
+    /// <see cref="UndoNoRecycleBinException"/> when the shell offered only a
+    /// delete for good and it was refused.
+    /// </summary>
     string Recycle(string fullPath);
+}
+
+/// <summary>
+/// The Recycle Bin call refused because the shell offered only a delete for
+/// good (<c>PreDeleteItem</c> without <c>TSF_DELETE_RECYCLE_IF_POSSIBLE</c>:
+/// the bin turned off between the size check and the call, or a policy):
+/// nothing moved. The door answers it as <see cref="UndoOutcomeKind.NoRecycleBin"/>
+/// (Round 15 ruling 1: one outcome).
+/// </summary>
+internal sealed class UndoNoRecycleBinException()
+    : IOException("This drive keeps no Recycle Bin.", unchecked((int)0x80004004));
+
+/// <summary>
+/// What the size check reads (#899 W9a): the volume that really holds a file,
+/// and registry values under the current user and the machine. The system's
+/// own in the app (<see cref="UndoSystemRecycleBinSettings"/>), a test's
+/// stand-in in a test, so no test sets a real policy.
+/// </summary>
+internal interface IUndoRecycleBinSettings
+{
+    /// <summary>The <c>{GUID}</c> of the volume that holds the file at <paramref name="fullPath"/> (junctions on the way followed); null when it cannot be read.</summary>
+    string? VolumeOf(string fullPath);
+
+    /// <summary>The value <paramref name="name"/> under <c>HKEY_CURRENT_USER\<paramref name="key"/></c>; null when absent.</summary>
+    object? UserValue(string key, string name);
+
+    /// <summary>The value <paramref name="name"/> under <c>HKEY_LOCAL_MACHINE\<paramref name="key"/></c>; null when absent.</summary>
+    object? MachineValue(string key, string name);
+}
+
+/// <summary>The largest file a drive's Recycle Bin takes (step 0's measured rule), read through <see cref="IUndoRecycleBinSettings"/>.</summary>
+internal static class UndoRecycleBinLimit
+{
+    internal const string Volumes = @"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume";
+
+    /// <summary>Where Group Policy puts File Explorer's settings, under the user and under the machine.</summary>
+    internal const string Policies = @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer";
+
+    /// <summary>The limit in bytes; null when the drive keeps no Recycle Bin, or nothing can be read.</summary>
+    internal static long? For(string fullPath, IUndoRecycleBinSettings settings)
+    {
+        if (fullPath.StartsWith(@"\\", StringComparison.Ordinal)) return null;
+        if (settings.VolumeOf(fullPath) is not { } volume) return null;
+        string key = Volumes + @"\" + volume;
+        if (settings.UserValue(key, "NukeOnDelete") is int nuke && nuke == 1) return null;
+        if (settings.UserValue(key, "MaxCapacity") is not int megabytes) return null;
+        return (long)(uint)megabytes * 1048576;
+    }
 }
 
 internal sealed partial class UndoDoor
@@ -173,23 +226,8 @@ internal sealed partial class UndoDoor
 /// </summary>
 internal sealed class UndoSystemRecycleBin : IUndoRecycleBin
 {
-    private const string Volumes = @"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume";
-
-    public long? LimitFor(string fullPath)
-    {
-        if (!OperatingSystem.IsWindows() || fullPath.StartsWith(@"\\", StringComparison.Ordinal)) return null;
-        var root = new StringBuilder(1024);
-        var name = new StringBuilder(1024);
-        if (!GetVolumePathNameW(fullPath, root, 1024) || !GetVolumeNameForVolumeMountPointW(root.ToString(), name, 1024)) return null;
-        string volume = name.ToString();
-        int open = volume.IndexOf('{');
-        int close = volume.IndexOf('}');
-        if (open < 0 || close < open) return null;
-        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(Volumes + @"\" + volume[open..(close + 1)]);
-        if (key?.GetValue("NukeOnDelete") is int nuke && nuke == 1) return null;
-        if (key?.GetValue("MaxCapacity") is not int megabytes) return null;
-        return (long)(uint)megabytes * 1048576;
-    }
+    public long? LimitFor(string fullPath) =>
+        OperatingSystem.IsWindows() ? UndoRecycleBinLimit.For(fullPath, new UndoSystemRecycleBinSettings()) : null;
 
     public string Recycle(string fullPath)
     {
@@ -232,12 +270,6 @@ internal sealed class UndoSystemRecycleBin : IUndoRecycleBin
     // FOF_SILENT, FOF_NOCONFIRMATION, FOF_ALLOWUNDO, FOF_NOCONFIRMMKDIR, FOF_NOERRORUI,
     // FOFX_EARLYFAILURE, FOFX_RECYCLEONDELETE; never FOF_WANTNUKEWARNING (a dialog).
     private const uint Flags = 0x4 | 0x10 | 0x40 | 0x200 | 0x400 | 0x100000 | 0x80000;
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool GetVolumePathNameW(string path, StringBuilder root, uint length);
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool GetVolumeNameForVolumeMountPointW(string root, StringBuilder name, uint length);
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
     private static extern void SHCreateItemFromParsingName(string path, IntPtr context, [MarshalAs(UnmanagedType.LPStruct)] Guid riid, out IShellItem item);
@@ -336,4 +368,46 @@ internal sealed class UndoSystemRecycleBin : IUndoRecycleBin
         public int PauseTimer() => 0;
         public int ResumeTimer() => 0;
     }
+}
+
+/// <summary>The system's own <see cref="IUndoRecycleBinSettings"/>: the registry, and the volume of the file. No test uses this type.</summary>
+internal sealed class UndoSystemRecycleBinSettings : IUndoRecycleBinSettings
+{
+    public string? VolumeOf(string fullPath)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        var root = new StringBuilder(1024);
+        var name = new StringBuilder(1024);
+        if (!GetVolumePathNameW(fullPath, root, 1024) || !GetVolumeNameForVolumeMountPointW(root.ToString(), name, 1024)) return null;
+        return GuidIn(name.ToString());
+    }
+
+    public object? UserValue(string key, string name)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        using RegistryKey? opened = Registry.CurrentUser.OpenSubKey(key);
+        return opened?.GetValue(name);
+    }
+
+    public object? MachineValue(string key, string name)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        using RegistryKey? opened = Registry.LocalMachine.OpenSubKey(key);
+        return opened?.GetValue(name);
+    }
+
+    /// <summary>The <c>{GUID}</c> inside a volume name such as <c>\\?\Volume{GUID}\</c>; null when there is none.</summary>
+    private static string? GuidIn(string volume)
+    {
+        int open = volume.IndexOf('{');
+        int close = volume.IndexOf('}');
+        if (open < 0 || close < open) return null;
+        return volume[open..(close + 1)];
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool GetVolumePathNameW(string path, StringBuilder root, uint length);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool GetVolumeNameForVolumeMountPointW(string root, StringBuilder name, uint length);
 }
