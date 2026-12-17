@@ -1007,6 +1007,8 @@ internal static class UndoFormat
         if (element.ValueKind != JsonValueKind.Object || HasDuplicateKeys(element)) return null;
         foreach (JsonProperty property in element.EnumerateObject())
         {
+            // A key not known is unreadable, where the mac's Codable ignores it
+            // (S1's review, L4): the lists are never shared between the two.
             if (property.Name is not ("zip" or "identity" or "inZip" or "leftOut" or "addOns")) return null;
         }
         if (!RequiredString(element, "zip", out string zip) || !UndoHeldByZip.IsAPlainRelativePath(zip)) return null;
@@ -1032,7 +1034,8 @@ internal static class UndoFormat
             addOns = [];
             foreach (JsonElement id in addOnsElement.EnumerateArray())
             {
-                if (id.ValueKind != JsonValueKind.String || id.GetString() is not { Length: > 0 } named || named.Contains('/') || named.Contains('\\')) return null;
+                if (id.ValueKind != JsonValueKind.String || id.GetString() is not { Length: > 0 } named
+                    || !UndoHeldByZip.IsAPlainRelativePath(named) || named.Contains('/') || named.Contains('\\')) return null;
                 addOns.Add(named);
             }
         }

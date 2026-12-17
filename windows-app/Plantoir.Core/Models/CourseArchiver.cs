@@ -215,7 +215,12 @@ public static class CourseArchiver
         string root = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory))) ?? coursesDirectory;
         HashSet<string> heldByTheList = new(StringComparer.OrdinalIgnoreCase);
         Plantoir.Core.Undo.UndoJournal? list = undoJournal ?? Plantoir.Core.Undo.UndoLists.Current.ExistingJournalFor(root);
-        if (list is not null) heldByTheList = Plantoir.Core.Undo.UndoHeldByZip.ZipsNamedOnTheList(list, root);
+        if (list is not null)
+        {
+            // A list not read fresh just now deletes nothing this time (S1's review, M1).
+            if (Plantoir.Core.Undo.UndoHeldByZip.ZipsNamedOnTheList(list, root) is not { } named) return;
+            heldByTheList = named;
+        }
 
         var entries = Directory.GetFiles(backupsDir, "*.zip");
         // Two groups of five, counted APART (#489, mac #457 batch B;

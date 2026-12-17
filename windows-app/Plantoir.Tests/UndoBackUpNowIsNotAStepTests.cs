@@ -9,9 +9,10 @@ namespace Plantoir.Tests;
 /// #949 S1 (the mac's u7-8, <c>UndoBackUpNowIsNotAStepTests.swift</c>): Back Up
 /// Now is not a step and clears nothing (Russell, Round 10 of 2026-12-13;
 /// <c>shared-rules.json → undo.rule.clearing</c> and <c>undo.stepCases</c>'
-/// backUpNow row). With steps on the list, Back Up Now from the menu or the
-/// assistant's back_up_course, its prune included, leaves the list's folder
-/// byte for byte as it was. The behaviour already held; this pins it.
+/// backUpNow row). The behaviour already held; this pins it. Tests 1 and 2
+/// compare a list Back Up Now never reaches (it uses <c>UndoLists.Current</c>),
+/// so they pin only that nothing is written there; the source scan, test 3,
+/// is what pins that Back Up Now records no step (S1's review, L1).
 /// </summary>
 [Collection(SharedActivityState.Name)]
 public sealed class UndoBackUpNowIsNotAStepTests : IDisposable

@@ -68,5 +68,12 @@
     "old": "        if (UndoHeldByZip.AnswerFor(step, root) != UndoHeldByAnswer.Available) return UndoMenuJudged.GreyedPlain(backward);\n",
     "new": "",
     "test": "FullyQualifiedName~Plantoir.Tests.UndoHeldByZipTests.TheMenuJudgesByIdentityAloneAndTheUndoOpensTheZip"
+  },
+  {
+    "name": "11 S1 review M1: the prune trusts a list not read fresh",
+    "file": "windows-app/Plantoir.Core/Undo/UndoHeldByZip.cs",
+    "old": "        if (!reading.IsFresh) return null;\n",
+    "new": "",
+    "test": "UndoHeldByZipTests.AListNotReadFreshMakesThePruneDeleteNothing"
   }
 ]

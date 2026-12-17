@@ -183,9 +183,9 @@ internal static class UndoHeldByZip
         UndoHeldByAnswer identityNow = AnswerFor(op, root);
         if (identityNow != UndoHeldByAnswer.Available) return identityNow;
         // Plantoir's own add-ons put back from the app's carried copy, and a
-        // small zip's pictures from the shared store, come with the pieces
-        // that make such zips (S2, S4b): until a Windows step carries them,
-        // such a step cannot be told now.
+        // small zip's pictures from the shared store: no Windows step carries
+        // either before S2 and S4b make them (S1's review, L2: not a teacher's
+        // case; S2 replaces this line).
         if (heldBy.AddOns is { Count: > 0 }) return UndoHeldByAnswer.CannotTellNow;
         string unzipFolder = UnzipFolder(op, seq, root);
         string ownerFile = UnzipOwnerFile(op, seq, root);
@@ -251,16 +251,19 @@ internal static class UndoHeldByZip
 
     /// <summary>
     /// Every zip a step on the list names in this working folder (told by its
-    /// identifier), as full paths: the backups prune never deletes one.
+    /// identifier), as full paths: the backups prune never deletes one. Null
+    /// when the list cannot be read fresh just now (S1's review, M1): the
+    /// prune then deletes nothing this time.
     /// </summary>
-    internal static HashSet<string> ZipsNamedOnTheList(UndoJournal journal, string root)
+    internal static HashSet<string>? ZipsNamedOnTheList(UndoJournal journal, string root)
     {
         var named = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         FolderIdentityFile.Answer folderId = new FolderIdentityFile(Path.Combine(root, "courses", ".internal", "folder-id"), journal.Clock).Read();
         if (folderId.Identifier is not { } identifier) return named;
         UndoReading reading;
         try { reading = journal.Read(); }
-        catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException) { return named; }
+        catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException) { return null; }
+        if (!reading.IsFresh) return null;
         foreach (UndoFoldedStep record in reading.Folded.OnTheList)
         {
             if (!string.Equals(record.Step.WorkingFolder?.Id, identifier, StringComparison.OrdinalIgnoreCase)) continue;

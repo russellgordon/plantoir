@@ -399,4 +399,27 @@ public sealed class UndoHeldByZipTests : IDisposable
         CourseArchiver.PruneBackups(Code, Path.Combine(fixture.Folder, "courses"), new DateTime(2026, 12, 20), journal);
         Assert.False(File.Exists(fixture.Zip));
     }
+
+    /// <summary>(7) S1's review, M1: a list not read fresh just now makes the backups prune delete nothing, the held zip kept. MUST FAIL with the freshness guard dropped.</summary>
+    [Fact]
+    public void AListNotReadFreshMakesThePruneDeleteNothing()
+    {
+        Fixture fixture = NewFixture("stale");
+        ZipTheCourse(fixture);
+        Assert.Equal(UndoOutcomeKind.Applied, TakeTheCourseOut(fixture, fixture.Journal(), "asZipped").Kind);
+        MakeSixNewerAssistantBackups(fixture);
+        UndoJournal stale = fixture.Journal();
+        string newest = stale.Segments()[^1].Path;
+        string away = Path.Combine(_root, "stale", "segment-away");
+        bool taken = false;
+        stale.AfterTheSegmentsAreListed = listed =>
+        {
+            if (taken) return;
+            taken = true;
+            File.Move(newest, away);
+        };
+        CourseArchiver.PruneBackups(Code, Path.Combine(fixture.Folder, "courses"), new DateTime(2026, 12, 20), stale);
+        Assert.True(taken, "the list was never read");
+        Assert.True(File.Exists(fixture.Zip), "the prune deleted the zip a step names while the list could not be read");
+    }
 }
