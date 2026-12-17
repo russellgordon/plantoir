@@ -422,7 +422,7 @@ internal sealed partial class UndoDoor
         // #949 S1: a folder held by a zip is taken out only while that very zip
         // can put it back (identity, never opened); a step that puts one in
         // place takes in a folder its maker unzipped (TakenIn, S3 and S4b).
-        if (root.Length > 0 && UndoHeldByZip.AnswerFor(step, root) != UndoHeldByAnswer.Available)
+        if (root.Length > 0 && UndoHeldByZip.AnswerFor(step, root, backward: false) != UndoHeldByAnswer.Available)
             return new UndoOutcome(UndoOutcomeKind.NotAvailable);
         // A step that died part way and keeps a file true by a rule is settled
         // AND re-derived first: the recovery inside the begin below leaves such

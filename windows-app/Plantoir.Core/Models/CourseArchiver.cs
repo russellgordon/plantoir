@@ -461,10 +461,10 @@ public static class CourseArchiver
         Path.GetDirectoryName(coursesDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
         ?? coursesDirectory;
 
-    private static string RelativeTo(string workingFolder, string fullPath) =>
+    internal static string RelativeTo(string workingFolder, string fullPath) =>
         Path.GetRelativePath(workingFolder, fullPath).Replace('\\', '/');
 
-    private static JsonObject IdentityOf(string zipFull)
+    internal static JsonObject IdentityOf(string zipFull)
     {
         UndoTrashIdentity identity = UndoFileIdentity.ReadingAt(zipFull).Identity
             ?? throw new IOException("Could not read the archive just written: " + Path.GetFileName(zipFull));

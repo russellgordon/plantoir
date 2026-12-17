@@ -421,12 +421,24 @@ internal sealed class UndoJournal
     private void ReleaseUnneededHolds(UndoReading reading)
     {
         if (!reading.IsFresh) return;
+        // #949 S3: a held zip a step still on the list names (the same archive
+        // restored again after an Undo) is never released by an older step.
+        var namedOnTheList = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (UndoFoldedStep onTheList in reading.Folded.OnTheList)
+        {
+            foreach (UndoOp op in onTheList.Step.Ops)
+            {
+                if (op.HeldBy is not { } heldBy) continue;
+                namedOnTheList.Add(heldBy.Zip);
+                if (heldBy.LeftOut is { } leftOut) namedOnTheList.Add(leftOut.Zip);
+            }
+        }
         foreach (UndoFoldedStep folded in reading.Folded.Steps.Values)
         {
             if (folded.IsOnTheList || !folded.Readable) continue;
             UndoStep step = folded.Step;
             // #949 S1: a zip in the held place goes for good with its step.
-            if (UndoHeldByZip.Holds(step) && ReachedRoot(step) is { } heldRoot) UndoHeldByZip.ReleaseZipsInTheHeldPlace(step, heldRoot);
+            if (UndoHeldByZip.Holds(step) && ReachedRoot(step) is { } heldRoot) UndoHeldByZip.ReleaseZipsInTheHeldPlace(step, heldRoot, namedOnTheList);
             foreach (UndoOp op in step.Ops)
             {
                 if (op.Kind != UndoOp.StoreHeld) continue;

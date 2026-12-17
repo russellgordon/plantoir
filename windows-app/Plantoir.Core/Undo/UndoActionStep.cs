@@ -446,7 +446,8 @@ internal sealed class UndoActionStep
     /// caller to tidy. A staged folder that cannot be listed just now refuses
     /// here, planning nothing (<c>cannotTellNow</c>).
     /// </summary>
-    internal void TakeInTree(string stagedFull, string fullPath)
+    /// <param name="heldBy">#949 S3: the zip that holds the folder once it is taken out again (Undo), written on the <c>createTree</c> with the listing as its only blob.</param>
+    internal void TakeInTree(string stagedFull, string fullPath, JsonObject? heldBy = null)
     {
         string staged = Path.GetFullPath(stagedFull);
         // The rule is the place's, the op's path (#899 W-U4c-5), never the staged name's.
@@ -457,6 +458,7 @@ internal sealed class UndoActionStep
             throw new UndoStepRefusedException(refusal, Reason(refusal));
         }
         _trees.Add((Path.GetFullPath(fullPath), tree.Listing, new Dictionary<string, byte[]>(StringComparer.Ordinal), staged));
+        if (heldBy is not null) _heldBy[Path.GetFullPath(fullPath)] = heldBy;
     }
 
     /// <summary>
@@ -697,9 +699,9 @@ internal sealed class UndoActionStep
             {
                 result.Add((new JsonObject
                 {
-                    ["kind"] = UndoOp.RemoveTree, ["path"] = relative, ["listingSha"] = listing.Sha, ["blobs"] = names,
+                    ["kind"] = takenInFrom is null ? UndoOp.RemoveTree : UndoOp.CreateTree, ["path"] = relative, ["listingSha"] = listing.Sha, ["blobs"] = names,
                     ["heldBy"] = heldBy.DeepClone(),
-                }, blobs, blobFiles, null));
+                }, blobs, blobFiles, takenInFrom));
                 continue;
             }
             var seen = new HashSet<string>(StringComparer.Ordinal) { listing.Sha };

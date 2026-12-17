@@ -54,8 +54,26 @@ public static class CourseRestorer
     /// </summary>
     public sealed class SectionRestoreStoppedPartWay(string message) : RestoreException(message);
 
-    public static void Restore(ArchivedItem item, string coursesDirectory, IReadOnlyList<Course> courses)
+    public static void Restore(ArchivedItem item, string coursesDirectory, IReadOnlyList<Course> courses) =>
+        Restore(item, coursesDirectory, courses, undo: null);
+
+    /// <summary>Called with the staging folder once its record is written, before the unpack (a test looks); nothing in the product sets it.</summary>
+    [ThreadStatic] internal static Action<string>? WhileStaged;
+
+    /// <summary>
+    /// Restore from Archive (#949 S3, the mac's u7-4): the archive is unpacked
+    /// once into <c>courses/.internal/restoring/&lt;id&gt;/backup/</c>, with a
+    /// record at <c>unpacking</c> naming this process (<c>from: archived</c>)
+    /// written first, so a restore killed before its step is swept by
+    /// <see cref="RestoreSettle"/>; checked as before; then ONE step,
+    /// <c>restoreFromArchive</c>: the folder taken in as a <c>createTree</c>
+    /// held by the archive, and the archive MOVED into the held place, not
+    /// deleted (a section: the settings' section list too), all or none. The
+    /// held archive goes for good only when the step leaves the list.
+    /// </summary>
+    internal static void Restore(ArchivedItem item, string coursesDirectory, IReadOnlyList<Course> courses, UndoForThisProcess? undo, UndoDoor? door = null)
     {
+        string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)))!;
         if (item.SectionNumber is int section)
         {
             Course? course = courses.FirstOrDefault(c => c.Code == item.CourseCode);
@@ -68,12 +86,7 @@ public static class CourseRestorer
             if (Directory.Exists(sectionDir))
                 throw new RestoreException(
                     $"Section {section} of {item.CourseCode} already exists. Remove it first if you want the archived copy back.");
-            Extract(item.FilePath, "section" + section, course.DirectoryPath, coursesDirectory);
-            PutSectionBack(course, section);
-            // The restored section's notes can be OLDER than a built site left
-            // standing outside the working folder, which would read as "already
-            // up to date" and publish the site this section used to have.
-            CourseArchiver.DiscardBuilds(coursesDirectory, item.CourseCode, section);
+            RestoreAsOneStep(item, coursesDirectory, workingFolder, "section" + section, sectionDir, course, undo, door, beforeTheStep: null);
         }
         else
         {
@@ -81,23 +94,108 @@ public static class CourseRestorer
             if (Directory.Exists(courseDir))
                 throw new RestoreException(
                     $"{item.CourseCode} is already in Courses & Clubs. Remove it first if you want the archived copy back.");
-            // An arrival through the one staged engine (#873): unpacked beside
-            // the courses and its settings read before it moves into place.
-            // The same lease and the same refusal as a restore from Backups
-            // (873-6a), asked before the unpack and immediately before the
-            // swap; no archive is made on this route, so there is no second ask.
-            string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)))!;
+            // The same lease and refusals as a restore from Backups (873-6a), asked
+            // before the unpack and again just before the step.
             using var lease = Assist.WorkLease.Take(workingFolder, item.CourseCode, Assist.WorkLease.Building);
             RefuseIfAnyApplies(workingFolder, item.CourseCode, ownStaging: null, lease.Claim);
-            var hooks = RestoreSwap.Hooks.Real with
+            RestoreSwap.CourseHold? hold = RestoreSwap.HoldTheCourse(item.CourseCode, Path.GetFullPath(coursesDirectory));
+            if (hold is null)
+                throw RestoreWholeCourseWording.Problem(new RestoreSwap.Failure.AnotherRestoreUnderWay(), item.CourseCode, settingsAreBack: false, archived: false);
+            try
             {
-                BeforeTheSwap = staging => RefuseIfAnyApplies(workingFolder, item.CourseCode, staging, lease.Claim),
-            };
-            RestoreWholeCourseFrom(item.FilePath, item.CourseCode, coursesDirectory, hooks, fromArchived: true);
-            CourseArchiver.DiscardBuilds(coursesDirectory, item.CourseCode);
+                RestoreAsOneStep(item, coursesDirectory, workingFolder, item.CourseCode, courseDir, course: null, undo, door,
+                    beforeTheStep: staging => RefuseIfAnyApplies(workingFolder, item.CourseCode, staging, lease.Claim));
+            }
+            finally
+            {
+                RestoreSwap.LetGo(hold);
+            }
+            LockAgainIfKeptForReference(courseDir);
         }
-        // A restored thing is no longer archived (failure to delete is not fatal).
-        try { File.Delete(item.FilePath); } catch { }
+    }
+
+    /// <summary>The unpack into staging, its checks, and the one step (#949 S3).</summary>
+    private static void RestoreAsOneStep(ArchivedItem item, string coursesDirectory, string workingFolder, string expectedName, string place,
+                                         Course? course, UndoForThisProcess? undo, UndoDoor? door, Action<string>? beforeTheStep)
+    {
+        string courses = Path.GetFullPath(coursesDirectory);
+        string staging = Path.Combine(courses, ".internal", RestoreSwap.RestoringName, Guid.NewGuid().ToString("D").ToUpperInvariant());
+        try
+        {
+            Directory.CreateDirectory(staging);
+            var record = new RestoreRecord
+            {
+                Course = item.CourseCode,
+                Backup = Path.GetFileName(item.FilePath),
+                From = "archived",
+                Phase = RestoreRecord.Unpacking,
+                Computer = ThisComputer.Id,
+                Owner = Assist.WorkLease.LeaseBody(withStart: true),
+                WrittenAt = RestoreRecord.MomentText(DateTime.UtcNow),
+            };
+            RestoreRecord.Write(record, staging); // unpacking, before the unpack
+            WhileStaged?.Invoke(staging);
+            string payload = RestoreSwap.UnpackBesideTheCourses(
+                item.FilePath, expectedName, Path.Combine(staging, RestoreSwap.UnpackName), unpackedAnEntry: null);
+            if (course is null)
+            {
+                RefuseADifferentCourse(payload, item.CourseCode);
+                try { CourseConfiguration.Load(Path.Combine(payload, RestoreSwap.SettingsFileName)); }
+                catch (Exception error) when (error is not RestoreException) { throw new BackupSettingsUnreadable(); }
+            }
+            beforeTheStep?.Invoke(staging);
+            MakeTheRestore(item, workingFolder, payload, place, course, undo, door);
+        }
+        finally
+        {
+            RestoreSwap.RemoveStaging(staging);
+        }
+    }
+
+    private static void MakeTheRestore(ArchivedItem item, string workingFolder, string payload, string place, Course? course,
+                                       UndoForThisProcess? undo, UndoDoor? door)
+    {
+        int? section = item.SectionNumber;
+        string heldPlace = Path.Combine(workingFolder, UndoHeldByZip.HeldPlace.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(heldPlace);
+        string heldZip = Path.Combine(heldPlace, Path.GetFileName(item.FilePath));
+        // Read before the move: a rename keeps it.
+        var heldBy = new System.Text.Json.Nodes.JsonObject
+        {
+            ["zip"] = CourseArchiver.RelativeTo(workingFolder, heldZip),
+            ["identity"] = CourseArchiver.IdentityOf(item.FilePath),
+            ["inZip"] = Path.GetFileName(Path.TrimEndingDirectorySeparator(payload)),
+        };
+        var step = new UndoActionStep(new UndoStepMaker("menu", "restoreFromArchive"), workingFolder, item.CourseCode, section, holds: "course", undo, door);
+        step.MoveAFile(item.FilePath, heldZip);
+        step.TakeInTree(payload, place, heldBy);
+        if (course is null || section is not int number)
+        {
+            CourseArchiver.DiscardBuilds(Path.Combine(workingFolder, "courses"), item.CourseCode);
+            step.Make();
+            return;
+        }
+        // Archiving took the number out; the step puts it back (the settings' section list as editJSON).
+        CourseConfiguration config = course.Configuration;
+        var previousValues = config.ValuesForPuttingBack();
+        var numbers = new List<int>(config.SectionNumbers);
+        if (!numbers.Contains(number)) numbers.Add(number);
+        numbers.Sort();
+        config.SetSectionNumbers(numbers);
+        CourseConfiguration.PlannedSave planned;
+        try
+        {
+            planned = config.PlanWrite(course.ConfigFilePath, step);
+            // The restored section's notes can be OLDER than a built site left standing outside the working folder.
+            CourseArchiver.DiscardBuilds(Path.Combine(workingFolder, "courses"), item.CourseCode, number);
+            step.Make();
+        }
+        catch
+        {
+            config.PutValuesBack(previousValues);
+            throw;
+        }
+        config.FinishWrite(course.ConfigFilePath, planned);
     }
 
     /// <summary>What a whole-course restore does with the course as it is now (the mac's <c>wholeCourseRestoreConfirmation(for:)</c>).</summary>
@@ -1504,42 +1602,6 @@ public static class CourseRestorer
 
     /// <summary>Archives are deletable too (row 106 round two) — same rule.</summary>
     public static void DeleteArchive(ArchivedItem item) => File.Delete(item.FilePath);
-
-    /// <summary>Archiving took the number out; restoring must put it back.</summary>
-    private static void PutSectionBack(Course course, int section)
-    {
-        var numbers = course.Configuration.SectionNumbers;
-        if (!numbers.Contains(section)) numbers.Add(section);
-        numbers.Sort();
-        course.Configuration.SetSectionNumbers(numbers);
-        course.Configuration.Write(course.ConfigFilePath);
-    }
-
-    /// <summary>
-    /// An archived SECTION back into its course: unpacked beside the courses
-    /// (<see cref="RestoreSwap.UnpackBesideTheCourses"/>, the one unpack, on
-    /// the course's own volume so the move in is a rename), expecting the
-    /// named folder at the archive root; when it is absent but the archive
-    /// holds exactly one folder, that one (so archives made by another
-    /// version still restore). A whole course goes through the staged
-    /// engine instead (#873).
-    /// </summary>
-    private static void Extract(string archivePath, string expectedName, string destinationParent, string coursesDirectory)
-    {
-        string staging = Path.Combine(Path.GetFullPath(coursesDirectory), ".internal", RestoreSwap.RestoringName,
-            Guid.NewGuid().ToString("D").ToUpperInvariant());
-        try
-        {
-            string payload = RestoreSwap.UnpackBesideTheCourses(
-                archivePath, expectedName, Path.Combine(staging, RestoreSwap.UnpackName), unpackedAnEntry: null);
-            Directory.CreateDirectory(destinationParent);
-            Directory.Move(payload, Path.Combine(destinationParent, expectedName));
-        }
-        finally
-        {
-            RestoreSwap.RemoveStaging(staging);
-        }
-    }
 
     /// <summary>
     /// Whether an unpacked backup holds a different course from

@@ -111,22 +111,39 @@ internal static class UndoHeldByZip
         return found.Identity == recorded ? UndoHeldByAnswer.Available : UndoHeldByAnswer.ZipChanged;
     }
 
-    /// <summary>One op's zips (the main one, then leftOut), by identity alone.</summary>
-    internal static UndoHeldByAnswer AnswerFor(UndoOp op, string root)
+    /// <summary>
+    /// Where the main zip of <paramref name="heldBy"/> is read going this way
+    /// (#949 S3, the mac's u7-4): <c>heldBy.zip</c> names where the step LEAVES
+    /// it; when the same step has a <c>move</c> whose <c>to</c> is that zip,
+    /// going forward (Redo, and the make itself) it is read at the move's
+    /// <c>from</c>, where it is before the move.
+    /// </summary>
+    internal static string ZipReadAt(UndoStep step, UndoHeldBy heldBy, bool backward)
+    {
+        if (backward) return heldBy.Zip;
+        foreach (UndoOp other in step.Ops)
+        {
+            if (other.Kind == UndoOp.Move && other.From is { } from && string.Equals(other.To, heldBy.Zip, StringComparison.Ordinal)) return from;
+        }
+        return heldBy.Zip;
+    }
+
+    /// <summary>One op's zips (the main one where this way reads it, then leftOut), by identity alone.</summary>
+    internal static UndoHeldByAnswer AnswerFor(UndoStep step, UndoOp op, string root, bool backward)
     {
         if (op.HeldBy is not { } heldBy) return UndoHeldByAnswer.Available;
-        UndoHeldByAnswer main = IdentityAnswer(root, heldBy.Zip, heldBy.Identity);
+        UndoHeldByAnswer main = IdentityAnswer(root, ZipReadAt(step, heldBy, backward), heldBy.Identity);
         if (main != UndoHeldByAnswer.Available) return main;
         if (heldBy.LeftOut is { } leftOut) return IdentityAnswer(root, leftOut.Zip, leftOut.Identity);
         return UndoHeldByAnswer.Available;
     }
 
-    /// <summary>The Edit menu's answer for a step, in either direction: every held op's zips by identity alone (greyed in both directions).</summary>
-    internal static UndoHeldByAnswer AnswerFor(UndoStep step, string root)
+    /// <summary>The Edit menu's answer for a step going this way: every held op's zips, where this way reads them, by identity alone.</summary>
+    internal static UndoHeldByAnswer AnswerFor(UndoStep step, string root, bool backward)
     {
         foreach (UndoOp op in step.Ops)
         {
-            UndoHeldByAnswer found = AnswerFor(op, root);
+            UndoHeldByAnswer found = AnswerFor(step, op, root, backward);
             if (found != UndoHeldByAnswer.Available) return found;
         }
         return UndoHeldByAnswer.Available;
@@ -153,13 +170,13 @@ internal static class UndoHeldByZip
         foreach (UndoOp op in step.Ops)
         {
             if (op.HeldBy is null || MakesFromTheZip(op, backward)) continue;
-            UndoHeldByAnswer identityNow = AnswerFor(op, root);
+            UndoHeldByAnswer identityNow = AnswerFor(step, op, root, backward);
             if (identityNow != UndoHeldByAnswer.Available) return new Unpacked(null, root, takingIn, identityNow);
         }
         foreach (UndoOp op in step.Ops)
         {
             if (!MakesFromTheZip(op, backward) || op.HeldBy is not { } heldBy || op.Path is not { } path || op.ListingSha is not { } listingSha) continue;
-            UndoHeldByAnswer answer = UnpackOne(op, heldBy, step.Seq, root, owner, out string? staged);
+            UndoHeldByAnswer answer = UnpackOne(step, op, heldBy, backward, root, owner, out string? staged);
             if (answer != UndoHeldByAnswer.Available || staged is null || UndoTreeReading.Read(staged, UndoListingRules.ForPlace(path)) is not { } reading
                 || !string.Equals(reading.ListingSha, listingSha, StringComparison.Ordinal))
             {
@@ -177,10 +194,11 @@ internal static class UndoHeldByZip
     }
 
     /// <summary>One held folder unzipped beside its place: the zip checked by identity, its owner written, then the zip and leftOut over it.</summary>
-    private static UndoHeldByAnswer UnpackOne(UndoOp op, UndoHeldBy heldBy, long seq, string root, JsonObject owner, out string? staged)
+    private static UndoHeldByAnswer UnpackOne(UndoStep step, UndoOp op, UndoHeldBy heldBy, bool backward, string root, JsonObject owner, out string? staged)
     {
         staged = null;
-        UndoHeldByAnswer identityNow = AnswerFor(op, root);
+        long seq = step.Seq;
+        UndoHeldByAnswer identityNow = AnswerFor(step, op, root, backward);
         if (identityNow != UndoHeldByAnswer.Available) return identityNow;
         string unzipFolder = UnzipFolder(op, seq, root);
         string ownerFile = UnzipOwnerFile(op, seq, root);
@@ -188,7 +206,7 @@ internal static class UndoHeldByZip
         {
             if (Directory.Exists(unzipFolder)) Directory.Delete(unzipFolder, recursive: true);
             File.WriteAllText(ownerFile, owner.ToJsonString());
-            ZipFile.ExtractToDirectory(UndoDoor.FullPath(root, heldBy.Zip), unzipFolder, overwriteFiles: false);
+            ZipFile.ExtractToDirectory(UndoDoor.FullPath(root, ZipReadAt(step, heldBy, backward)), unzipFolder, overwriteFiles: false);
             if (heldBy.LeftOut is { } leftOut) ZipFile.ExtractToDirectory(UndoDoor.FullPath(root, leftOut.Zip), unzipFolder, overwriteFiles: true);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
@@ -272,6 +290,8 @@ internal static class UndoHeldByZip
             {
                 if (op.HeldBy is not { } heldBy) continue;
                 named.Add(Path.GetFullPath(UndoDoor.FullPath(root, heldBy.Zip)));
+                // #949 S3: an archive the step moves into the held place is kept where it was too.
+                named.Add(Path.GetFullPath(UndoDoor.FullPath(root, ZipReadAt(record.Step, heldBy, backward: false))));
                 if (heldBy.LeftOut is { } leftOut) named.Add(Path.GetFullPath(UndoDoor.FullPath(root, leftOut.Zip)));
             }
         }
@@ -279,7 +299,7 @@ internal static class UndoHeldByZip
     }
 
     /// <summary>The list's prune, once a step leaves the list: its zips in the held place are deleted for good, only if still those very zips.</summary>
-    internal static void ReleaseZipsInTheHeldPlace(UndoStep step, string root)
+    internal static void ReleaseZipsInTheHeldPlace(UndoStep step, string root, IReadOnlySet<string>? namedOnTheList = null)
     {
         foreach (UndoOp op in step.Ops)
         {
@@ -289,6 +309,8 @@ internal static class UndoHeldByZip
             foreach ((string zip, UndoTrashIdentity identity) in held)
             {
                 if (!IsInTheHeldPlace(zip)) continue;
+                // #949 S3: the same archive restored again is held by a step still on the list.
+                if (namedOnTheList is not null && namedOnTheList.Contains(zip)) continue;
                 if (IdentityAnswer(root, zip, identity) != UndoHeldByAnswer.Available) continue;
                 try { File.Delete(UndoDoor.FullPath(root, zip)); }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
