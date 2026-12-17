@@ -715,7 +715,35 @@ final class EditUndoCommandsModel {
     /// working folder, never the front window's, and never the typing in
     /// the window's own text field.
     func chooseFromTheAssistantWindow(_ direction: UndoDirection, folderPath: String, courseCode: String) async -> EditUndoForTheWindow {
-        return EditUndoForTheWindow.greyed
+        // One choice at a time, as the menu's own (u7-14c, LOW 2).
+        if choosing {
+            return EditUndoForTheWindow.movedNothing
+        }
+        choosing = true
+        defer {
+            choosing = false
+        }
+        let fresh: UndoMenuFolderAnswer = await UndoMenuReading.judgedAnswers(
+            ofFolder: folderPath,
+            listOfFolder: menuState.listOfFolder,
+            inThisCopy: menuState.holdsInThisCopy(),
+            resolveRoot: menuState.resolveRoot
+        )
+        guard let journal = fresh.journal else {
+            return EditUndoForTheWindow.greyed
+        }
+        var judged: UndoMenuJudgedAnswer = fresh.answers.redo
+        if direction == .backward {
+            judged = fresh.answers.undo
+        }
+        if !judged.isEnabled {
+            return EditUndoForTheWindow.greyed
+        }
+        // The title as the menu would draw it with the window's folder and
+        // course in front.
+        let front: UndoMenuFront = UndoMenuFront(workingFolderPath: folderPath, courseCode: courseCode)
+        let title: String = judged.shown(front: front).title
+        return await moveTheJudgedStep(direction, judged: judged, journal: journal, judgedFolderPath: folderPath, title: title)
     }
 
     /// One line on the activity trail for an Undo or Redo of the menu that

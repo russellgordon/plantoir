@@ -645,6 +645,9 @@ final class AssistToolRunner {
         case "undo_last_change":
             // The built-in assistant's "undo that" is Edit ▸ Undo on its
             // window's working folder (#899 u7-16, ruling 15 as replaced).
+            if surface == .local, let editUndo = editUndoFromThisWindow {
+                return Self.outcome(ofTheWindows: await editUndo(UndoDirection.backward), direction: UndoDirection.backward)
+            }
             return await undoLastChange()
         case "deploy_section":
             return await deploySection(arguments)

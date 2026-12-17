@@ -74,6 +74,16 @@ nonisolated struct AssistCardCommand: Sendable, Equatable {
     /// time, "put it back" only when the previous turn in this window was
     /// an Undo (no timer).
     static func isARedo(_ message: String, straightAfterAnUndo: Bool) -> Bool {
+        let tidied: String = AssistCardCommand.tidied(message)
+        for phrasing in redoThatPhrasings where tidied == phrasing {
+            return true
+        }
+        if !straightAfterAnUndo {
+            return false
+        }
+        for phrasing in redoStraightAfterAnUndoPhrasings where tidied == phrasing {
+            return true
+        }
         return false
     }
 
