@@ -52,7 +52,7 @@ final class UndoWebsiteOpFormatTests: XCTestCase {
         XCTAssertTrue(op.isReadable, "a website op is one this version reads")
         XCTAssertEqual(op.target, "website:ICS3U/section1/netlify")
         XCTAssertEqual(op.beforeCreated, "2026-12-01T10:00:00Z")
-        XCTAssertTrue(UndoWebsite.isWebsiteTarget(op.target ?? ""))
+        XCTAssertTrue(UndoDeployStep.isWebsiteTarget(op.target ?? ""))
         let again: UndoOp = try roundTrip(op)
         XCTAssertEqual(again, op)
         XCTAssertTrue(again.isReadable)
@@ -128,7 +128,7 @@ final class UndoWebsiteOpFormatTests: XCTestCase {
             var folderOps: Int = 0
             for op in step.ops {
                 XCTAssertTrue(op.isReadable, "\(name): every op reads")
-                if op.knownKind == .external && UndoWebsite.isWebsiteTarget(op.target ?? "") {
+                if op.knownKind == .external && UndoDeployStep.isWebsiteTarget(op.target ?? "") {
                     websiteOps += 1
                 }
                 if op.knownKind == .folderDeploy {
@@ -176,21 +176,21 @@ final class UndoWebsiteOpFormatTests: XCTestCase {
         for (key, text) in expected {
             let inContract: String = try XCTUnwrap(words[key] as? String, key)
             XCTAssertEqual(Array(inContract.utf8), Array(text.utf8), "\(key) differs from the ruled words")
-            XCTAssertEqual(UndoWebsite.words[key], text, "\(key): Swift's copy differs from the contract")
+            XCTAssertEqual(UndoDeployStep.words[key], text, "\(key): Swift's copy differs from the contract")
         }
-        XCTAssertEqual(UndoWebsite.words.count, expected.count, "Swift carries no word the contract does not")
+        XCTAssertEqual(UndoDeployStep.words.count, expected.count, "Swift carries no word the contract does not")
 
         // Filled in as Russell read them.
         XCTAssertEqual(
-            UndoWebsite.fill(UndoWebsite.words["undoNotAnsweredMessage"] ?? "", number: 1, host: "Cloudflare"),
+            UndoDeployStep.fill(UndoDeployStep.words["undoNotAnsweredMessage"] ?? "", number: 1, host: "Cloudflare"),
             "Cloudflare did not answer, so the website still shows this deploy. Nothing in your course was changed."
         )
         XCTAssertEqual(
-            UndoWebsite.fill(UndoWebsite.words["undoGreyedNoToken"] ?? "", number: 1, host: "Netlify"),
+            UndoDeployStep.fill(UndoDeployStep.words["undoGreyedNoToken"] ?? "", number: 1, host: "Netlify"),
             "Add your Netlify token in Settings ▸ Deploying to undo this deploy."
         )
         XCTAssertEqual(
-            UndoWebsite.fill(UndoWebsite.words["undoChangedSinceTitle"] ?? "", number: 1, host: "Netlify"),
+            UndoDeployStep.fill(UndoDeployStep.words["undoChangedSinceTitle"] ?? "", number: 1, host: "Netlify"),
             "Section 1’s website was changed after this deploy."
         )
 
@@ -200,8 +200,8 @@ final class UndoWebsiteOpFormatTests: XCTestCase {
         let notAnswered: [String: Any] = try XCTUnwrap(alerts["hostDidNotAnswer"] as? [String: Any])
         XCTAssertEqual(changedSince["clearsTheList"] as? Bool, true)
         XCTAssertEqual(notAnswered["clearsTheList"] as? Bool, false)
-        XCTAssertEqual(UndoWebsite.alertClearsTheList(.changedSince), true)
-        XCTAssertEqual(UndoWebsite.alertClearsTheList(.hostDidNotAnswer), false)
+        XCTAssertEqual(UndoDeployStep.alertClearsTheList(.changedSince), true)
+        XCTAssertEqual(UndoDeployStep.alertClearsTheList(.hostDidNotAnswer), false)
     }
 
     // (6) Every new check and greyed row has a Swift reader that matches.
@@ -216,8 +216,8 @@ final class UndoWebsiteOpFormatTests: XCTestCase {
             let current: [String: Any] = testCase["current"] as? [String: Any] ?? [:]
             let live: UndoJSON? = try jsonValue(current["live"])
             let stoodIn: UndoJSON? = try jsonValue(current["stoodIn"])
-            XCTAssertEqual(UndoWebsite.undoVerdict(op, live: live).rawValue, testCase["undo"] as? String, "\(name): undo")
-            XCTAssertEqual(UndoWebsite.redoVerdict(op, live: live, stoodIn: stoodIn).rawValue, testCase["redo"] as? String, "\(name): redo")
+            XCTAssertEqual(UndoDeployStep.undoVerdict(op, live: live, stoodIn: stoodIn).rawValue, testCase["undo"] as? String, "\(name): undo")
+            XCTAssertEqual(UndoDeployStep.redoVerdict(op, live: live, stoodIn: stoodIn).rawValue, testCase["redo"] as? String, "\(name): redo")
         }
 
         let reaches: [[String: Any]] = try XCTUnwrap(undo["websiteReachCases"] as? [[String: Any]])
@@ -231,17 +231,67 @@ final class UndoWebsiteOpFormatTests: XCTestCase {
             if let days = testCase["beforeCreatedDaysAgo"] as? Double {
                 beforeCreated = now.addingTimeInterval(-days * 86_400)
             }
-            let situation: UndoWebsite.Situation = UndoWebsite.Situation(
+            let situation: UndoDeployStep.Situation = UndoDeployStep.Situation(
                 connected: testCase["connected"] as? Bool ?? true,
                 tokenInSettings: testCase["tokenInSettings"] as? Bool ?? true,
                 beforeCreated: beforeCreated,
                 changedAfterTheUndo: testCase["changedAfterTheUndo"] as? Bool ?? false,
                 now: now
             )
-            let reason: String? = UndoWebsite.greyedReason(
+            let reason: String? = UndoDeployStep.greyedReason(
                 destination: destination, redo: direction == "redo", section: 1, situation: situation
             )
             XCTAssertEqual(reason, testCase["reason"] as? String, name)
         }
+    }
+
+    // (7) A deploy set for later that has run: its Schedule Deploy step
+    // leaves the list by one `scheduleRan` line, and nothing else moves
+    // (Round 9 Q4; `undoJournal.events.scheduleRan`).
+    func testAScheduleRanLineTakesOnlyThatStepOffTheList() throws {
+        let label: String = "ca.russellgordon.plantoir.deploy.ICS3U.section1"
+        func line(_ object: [String: Any]) throws -> UndoReadLine {
+            return UndoReadLine.read(try JSONSerialization.data(withJSONObject: object))
+        }
+        func begin(_ seq: Int, _ ops: [[String: Any]], _ key: String) -> [String: Any] {
+            let step: [String: Any] = [
+                "seq": seq, "madeAt": "2026-12-14T10:00:00Z", "ops": ops,
+                "action": ["key": key, "arguments": ["section": "1"]]
+            ]
+            return ["v": 1, "seq": seq, "event": "begin", "at": "2026-12-14T10:00:00Z", "step": step]
+        }
+        func applied(_ seq: Int) -> [String: Any] {
+            return ["v": 1, "seq": seq, "event": "applied", "at": "2026-12-14T10:00:01Z"]
+        }
+        let pref: [String: Any] = ["kind": "external", "target": "preference:aPreferenceForTheCases", "before": "a", "after": "b"]
+        let schedule: [String: Any] = [
+            "kind": "external", "target": "scheduledDeploy:" + label, "before": NSNull(),
+            "after": ["plist": "cA==", "script": "cw=="]
+        ]
+        let website: [String: Any] = [
+            "kind": "external", "target": "website:ICS3U/section1/netlify",
+            "before": ["site": "s-1", "version": "d-old"], "after": ["site": "s-1", "version": "d-new"]
+        ]
+        let lines: [[String: Any]] = [
+            begin(1, [pref], "changeSetting"), applied(1),
+            begin(2, [schedule], "scheduleDeploy"), applied(2),
+            begin(3, [website], UndoDeployOffer.deployActionKey), applied(3),
+            ["v": 1, "seq": 2, "event": "scheduleRan", "job": "another.label"],
+            ["v": 1, "seq": 1, "event": "scheduleRan", "job": label],
+            ["v": 1, "seq": 2, "event": "scheduleRan", "job": label]
+        ]
+        var fold: UndoFold = UndoFold()
+        var index: Int = 0
+        for object in lines {
+            let read: UndoReadLine = try line(object)
+            XCTAssertNotNil(read.event, "line \(index) reads")
+            fold.take(read, at: UndoPosition(segment: 0, line: index))
+            index += 1
+        }
+        XCTAssertEqual(fold.records[1]?.phase, .done, "a step that set no such job stays")
+        XCTAssertEqual(fold.records[2]?.phase, .ranOut, "the Schedule Deploy step leaves the list")
+        XCTAssertEqual(fold.records[3]?.phase, .done, "the deploy stays at the head")
+        XCTAssertEqual(fold.records[2]?.phase.isOnTheList, false)
+        XCTAssertEqual(fold.barriers.count, 0, "the line is never a barrier")
     }
 }

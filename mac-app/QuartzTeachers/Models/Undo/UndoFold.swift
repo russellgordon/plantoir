@@ -25,6 +25,10 @@ nonisolated enum UndoStepPhase: String, Sendable {
     case pruned
     /// Taken off by a `cleared` line.
     case cleared
+    /// A Schedule Deploy step whose deploy has run (#1071 D2, a
+    /// `scheduleRan` line): off the list, nothing shown, and nothing above
+    /// or below it moved.
+    case ranOut
 
     /// Whether some process is still working on it.
     var isInFlight: Bool {
@@ -361,6 +365,18 @@ nonisolated struct UndoFold: Equatable, Sendable {
             records[event.seq] = record
             return
         }
+        if kind == .scheduleRan {
+            // Only a done step that set that very job leaves the list; any
+            // other is ignored, as an event that does not follow.
+            guard record.phase == .done, let job = event.job, record.step.setsTheScheduledDeploy(job) else {
+                ignoredEvents += 1
+                return
+            }
+            record.phase = .ranOut
+            record.segments.insert(position.segment)
+            records[event.seq] = record
+            return
+        }
         guard var next = UndoFold.phase(after: record.phase, on: kind, phase: event.phase) else {
             ignoredEvents += 1
             return
@@ -426,7 +442,7 @@ nonisolated struct UndoFold: Equatable, Sendable {
     /// follow (and is ignored).
     static func phase(after current: UndoStepPhase, on kind: UndoEventKind, phase: String?) -> UndoStepPhase? {
         switch kind {
-        case .begin, .cleared, .note, .filesReplacedByARestore:
+        case .begin, .cleared, .note, .filesReplacedByARestore, .scheduleRan:
             return nil
         case .applied:
             return current == .begun ? .done : nil

@@ -1618,7 +1618,7 @@ class ContractCaseTests(unittest.TestCase):
         events = set(journal["events"])
         self.assertEqual(events, {"begin", "applied", "rolledBack", "interrupted", "undoing", "undone",
                                   "redoing", "redone", "failed", "dropped", "pruned", "cleared", "note",
-                                  "filesReplacedByARestore"})
+                                  "filesReplacedByARestore", "scheduleRan"})
 
     def test_files_replaced_by_a_restore_folds_as_the_contracts_row_says(self):
         with open(REPO / "contracts" / "file-formats.json", encoding="utf-8") as handle:
