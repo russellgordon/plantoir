@@ -67,6 +67,29 @@ internal sealed class UndoLists
     internal UndoForThisProcess NoFolder() => Made(UndoJournalLocation.NoFolder(Root));
 
     /// <summary>
+    /// A window has just opened the working folder at <paramref name="workingFolder"/>:
+    /// the steps made with no working folder open join its list (#949 W5,
+    /// Round 27 number 4; <see cref="UndoNoFolderHandOver"/>). Never throws: a
+    /// failure writes one line and leaves the steps for the next folder opened.
+    /// </summary>
+    internal int HandOverTheNoFolderSteps(string workingFolder)
+    {
+        if (!Directory.Exists(UndoJournalLocation.NoFolder(Root))) return 0;
+        UndoForThisProcess noFolder = NoFolder();
+        try
+        {
+            return UndoNoFolderHandOver.HandOver(noFolder.Journal, () => ForWorkingFolder(workingFolder).Journal, workingFolder, Trail);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or UndoJournalException or UndoListUnreadableException)
+        {
+            string words = Plantoir.Core.Scripting.ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, UndoRecovery.HandingOverChangesMadeWithNoFolderOpen,
+                                                                                    null, Plantoir.Core.Scripting.ActivityTrail.ErrorKind(error), UndoRecovery.TriesAgain);
+            Trail?.Invoke(new UndoTrailLine(Plantoir.Core.Scripting.ActivityTrail.Event.ActionMetAnError, null, null, words));
+            return 0;
+        }
+    }
+
+    /// <summary>
     /// A list of its own in the temporary folder, never one of these lists
     /// (the mac's M7, <c>JournaledStep.listOfItsOwn()</c>): an outside
     /// assistant's change goes through the same door, all or none, and the

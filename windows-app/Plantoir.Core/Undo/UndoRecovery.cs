@@ -1437,6 +1437,7 @@ internal static class UndoRecovery
     internal const string RemovingAnUnusedList = "removing an unused list";
     internal const string RecordingAChange = "recording a change";
     internal const string RemovingAnOutsideChangesOwnList = "removing an outside change's own list";
+    internal const string HandingOverChangesMadeWithNoFolderOpen = "handing over changes made with no folder open";
     internal const string TriesAgain = "It tries again at the next opening.";
     internal const string ChangeLeftAsItWas = "The change is left as it was.";
     internal const string ListLeftAsItWas = "The list is left as it was.";

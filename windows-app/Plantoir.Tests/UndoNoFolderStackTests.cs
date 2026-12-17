@@ -220,4 +220,33 @@ public sealed class UndoNoFolderStackTests : IDisposable
                      line.Words);
         Assert.Null(line.Course);
     }
+
+    /// <summary>
+    /// MUST FAIL row 7 (the call left out): the window's opening of a folder,
+    /// <c>WorkspaceViewModel.PointAtFolder</c> (the picker, Open Recent, a
+    /// restored window and a new window), starts the hand-over, and the
+    /// reload that runs on every read does not.
+    /// </summary>
+    [Fact]
+    public void AWindowOpeningAFolderStartsTheHandOver()
+    {
+        string file = Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "ViewModels", "WorkspaceViewModel.cs");
+        string code = UndoWriterScanTests.WithoutComments(File.ReadAllText(file), "Plantoir/ViewModels/WorkspaceViewModel.cs");
+        Assert.Contains("UndoFolderOpening.Start(", BodyOf(code, "private string? PointAtFolder(string path)"));
+        Assert.DoesNotContain("UndoFolderOpening.Start(", BodyOf(code, "public void Reload()"));
+    }
+
+    private static string BodyOf(string code, string signature)
+    {
+        int start = code.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, signature + " not found");
+        int open = code.IndexOf('{', start);
+        int depth = 0;
+        for (int place = open; place < code.Length; place++)
+        {
+            if (code[place] == '{') depth++;
+            if (code[place] == '}' && --depth == 0) return code[open..(place + 1)];
+        }
+        return code[open..];
+    }
 }
