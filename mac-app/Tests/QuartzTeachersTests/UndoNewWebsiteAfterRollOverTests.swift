@@ -30,9 +30,9 @@ nonisolated final class DeletingWebsiteHost: UndoWebsiteHost, @unchecked Sendabl
     }
 
     func deleteSite(destination: String, site: String) async -> Bool {
-        guardLock.lock()
-        deletions.append(destination + "/" + site)
-        guardLock.unlock()
+        guardLock.withLock {
+            deletions.append(destination + "/" + site)
+        }
         return deletes
     }
 
@@ -132,7 +132,7 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
         let fold = try list.read()
         let seq: Int = try XCTUnwrap(list.offer().head?.step.seq)
         let record = try XCTUnwrap(fold.records[seq])
-        let outcome: UndoOutcome = list.undoNewest(resolveRoot: { (_: String) -> URL in
+        let outcome: UndoOutcome = list.undoNewest(resolveRoot: { (_: UndoWorkingFolder) -> URL? in
             return made.root
         })
         guard case .undone(_, let leftApart, _) = outcome else {
@@ -274,7 +274,7 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
         _ = await UndoNewWebsiteAfterRollOver.afterTheUndo(
             step: undone.step, leftApart: undone.leftApart, root: made.root, course: "ICS3U", section: 1,
             ask: { (_: String, _: String) async -> Bool in
-                whileAsking = list.undoNewest(resolveRoot: { (_: String) -> URL in
+                whileAsking = list.undoNewest(resolveRoot: { (_: UndoWorkingFolder) -> URL? in
                     return made.root
                 })
                 return false
