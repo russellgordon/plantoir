@@ -493,7 +493,7 @@ internal sealed partial class UndoDoor
     /// <summary>Redoes the most recently undone step.</summary>
     internal UndoOutcome Redo() => Move(backward: false);
 
-    private UndoOutcome Move(bool backward)
+    private UndoOutcome Move(bool backward, long? namedSeq = null)
     {
         // 1. Find the step, inside the lock, with recovery run first: at once,
         // since the teacher is waiting (a put-back refused earlier is tried
@@ -556,6 +556,9 @@ internal sealed partial class UndoDoor
         }
         UndoFoldedStep record = found.Step!;
         long seq = record.Seq;
+        // The Edit menu moves only the step it named (the mac's u7-14c item 4):
+        // a newer step judged since is another change, and nothing moves.
+        if (namedSeq is { } named && named != seq) return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
         if (RootOf(record.Step) is not { } root) return new UndoOutcome(UndoOutcomeKind.NotAvailable);
         // Never undone or redone with its re-derivation skipped.
         foreach (UndoOp op in record.Step.Ops)
