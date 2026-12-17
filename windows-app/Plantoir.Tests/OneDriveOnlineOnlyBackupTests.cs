@@ -111,6 +111,31 @@ public sealed class OneDriveOnlineOnlyBackupTests : IDisposable
         foreach (BackupDeleter.Failure failure in outcome.Failed) Assert.Equal(said, failure.Problem);
     }
 
+    /// <summary>
+    /// #949 E7 rider 7 (sweep of tree 32 item 7): when every backup chosen was
+    /// kept online only, the trail line has no Recycle Bin clause and says how
+    /// many were deleted for good. MUST FAIL with the Recycle Bin clause with
+    /// nothing in it.
+    /// </summary>
+    [Fact]
+    public void WhenEveryBackupWasOnlineOnlyTheTrailLineSaysHowManyWereDeletedForGood()
+    {
+        BackupItem first = Item(First), second = Item(Second);
+        var outcome = new BackupDeleter.Outcome(new[] { first, second }, Array.Empty<BackupItem>(), Array.Empty<BackupDeleter.Failure>())
+        {
+            DeletedOnlineOnly = new[] { first, second },
+        };
+
+        Assert.Equal($"deleted 2 backups of ICS3U for good, stored online only: {First}, {Second}", BackupDeleter.TrailLine(outcome));
+
+        var mixed = new BackupDeleter.Outcome(new[] { first, second }, Array.Empty<BackupItem>(), Array.Empty<BackupDeleter.Failure>())
+        {
+            DeletedOnlineOnly = new[] { first },
+        };
+        Assert.StartsWith("moved 1 backup of ICS3U to the Recycle Bin: " + Second + "; deleted for good, stored online only: " + First,
+                          BackupDeleter.TrailLine(mixed));
+    }
+
     [Fact]
     public void AnOrdinaryBackupIsNotAskedAboutOneDrive()
     {
