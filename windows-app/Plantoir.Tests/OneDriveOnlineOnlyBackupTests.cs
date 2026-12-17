@@ -1,0 +1,146 @@
+using System.Text.RegularExpressions;
+using Plantoir.Core.Models;
+using Plantoir.Core.Undo;
+
+namespace Plantoir.Tests;
+
+/// <summary>
+/// Delete Backup of a backup OneDrive keeps online only (#899 Win-38 item 6,
+/// Round 22 number 4): deleting it sends it to OneDrive's online recycle bin,
+/// not this PC's, so Undo could not bring it back. One such backup is asked
+/// about first, in the ruled words, and nothing is sent through the door;
+/// among several it is named and left where it was, as one on a drive with no
+/// Recycle Bin is. A real placeholder cannot be made without OneDrive, so the
+/// test hands the deleter its own answer to "is this kept online only?", and
+/// the reading of the file's attributes is tested on its own.
+/// </summary>
+[Collection(SharedActivityState.Name)]
+public sealed class OneDriveOnlineOnlyBackupTests : IDisposable
+{
+    // ---- Stored properties ---------------------------------------------------------
+
+    private const string First = "ICS3U_backup_2026-12-01_090000.zip";
+    private const string Second = "ICS3U_backup_2026-12-08_090000.zip";
+
+    private readonly string _root = RunOwnedTempFolders.Create("plantoir-899-win-38-onedrive-");
+    private readonly UndoProcessMemory _memory = new();
+
+    // ---- Computed properties -------------------------------------------------------
+
+    private string Folder => Path.Combine(_root, "wf");
+    private string Courses => Workspace.CoursesDirectory(Folder);
+    private string Backups => CourseArchiver.BackupsDirectory(Courses, "ICS3U");
+
+    // ---- Initializer ---------------------------------------------------------------
+
+    public OneDriveOnlineOnlyBackupTests()
+    {
+        Directory.CreateDirectory(Backups);
+        foreach (string name in new[] { First, Second }) File.WriteAllText(Path.Combine(Backups, name), "PK " + name + "\n");
+    }
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_root, recursive: true); } catch { }
+    }
+
+    // ---- Functions -----------------------------------------------------------------
+
+    [Fact]
+    public void OneBackupKeptOnlineOnlyIsAskedAboutInOneDrivesWordsAndNothingIsSent()
+    {
+        UndoJournal journal = Journal();
+        var bin = new UndoStandInRecycleBin(Path.Combine(_root, "Recycle Bin"));
+        string online = Item(First).FilePath;
+        BackupDeleter.Outcome outcome = BackupDeleter.Delete(new[] { Item(First) }, new HashSet<string>(), Courses, Folder,
+            new UndoDoor(journal, UndoMode.Live), bin, keptOnlineOnly: path => path == online);
+        Assert.Equal(online, outcome.AskAboutDeletingForGood?.FilePath);
+        Assert.True(outcome.AsksAboutOneDrive, "the question is not OneDrive's");
+        Assert.Empty(outcome.Deleted);
+        Assert.Empty(outcome.Failed);
+        Assert.Equal(0, bin.Calls);
+        Assert.True(File.Exists(online), "Cancel leaves the backup: nothing was done before the question");
+        Assert.Empty(journal.Read().Folded.Steps);
+    }
+
+    [Fact]
+    public void AmongSeveralTheOneKeptOnlineOnlyIsNamedAndTheRestGo()
+    {
+        UndoJournal journal = Journal();
+        var bin = new UndoStandInRecycleBin(Path.Combine(_root, "Recycle Bin"));
+        string online = Item(First).FilePath;
+        BackupDeleter.Outcome outcome = BackupDeleter.Delete(new[] { Item(First), Item(Second) }, new HashSet<string>(), Courses, Folder,
+            new UndoDoor(journal, UndoMode.Live), bin, keptOnlineOnly: path => path == online);
+        Assert.Null(outcome.AskAboutDeletingForGood);
+        Assert.False(outcome.AsksAboutOneDrive);
+        Assert.Equal(Item(Second).FilePath, Assert.Single(outcome.Deleted).FilePath);
+        BackupDeleter.Failure failure = Assert.Single(outcome.Failed);
+        Assert.Equal(online, failure.Item.FilePath);
+        Assert.Equal(BackupDeleteWording.NotMovedRecycleBinCannotTakeIt("backup", 1), failure.Problem);
+        Assert.True(File.Exists(online), "the backup kept online only was sent through the door");
+    }
+
+    [Fact]
+    public void AnOrdinaryBackupIsNotAskedAboutOneDrive()
+    {
+        UndoJournal journal = Journal();
+        var bin = new UndoStandInRecycleBin(Path.Combine(_root, "Recycle Bin"));
+        BackupDeleter.Outcome outcome = BackupDeleter.Delete(new[] { Item(First) }, new HashSet<string>(), Courses, Folder,
+            new UndoDoor(journal, UndoMode.Live), bin, keptOnlineOnly: path => false);
+        Assert.False(outcome.AsksAboutOneDrive);
+        Assert.Single(outcome.Deleted);
+    }
+
+    /// <summary>Online only is what OneDrive marks a placeholder with: recall on data access, recall on open, or offline.</summary>
+    [Fact]
+    public void TheAttributesOfAFileKeptOnlineOnlyAreRead()
+    {
+        Assert.True(OneDriveFile.IsOnlineOnly((FileAttributes)0x00400000 | FileAttributes.Archive));
+        Assert.True(OneDriveFile.IsOnlineOnly((FileAttributes)0x00040000));
+        Assert.True(OneDriveFile.IsOnlineOnly(FileAttributes.Offline));
+        Assert.False(OneDriveFile.IsOnlineOnly(FileAttributes.Archive));
+        Assert.False(OneDriveFile.IsOnlineOnly(FileAttributes.Normal | FileAttributes.ReadOnly));
+        Assert.False(OneDriveFile.IsKeptOnlineOnly(Item(First).FilePath));
+        Assert.False(OneDriveFile.IsKeptOnlineOnly(Path.Combine(Backups, "not-there.zip")));
+    }
+
+    [Fact]
+    public void TheQuestionSaysTheRuledWords()
+    {
+        Assert.Equal("This backup is stored in OneDrive. Deleting it moves it to OneDrive's recycle bin, and Undo can't bring it back.",
+            BackupDeleteWording.OneDriveMessage);
+        Assert.Equal("Delete", BackupDeleteWording.OneDriveDelete);
+        Assert.Equal("Cancel", BackupDeleteWording.OneDriveCancel);
+    }
+
+    /// <summary>Both callers that ask about one backup tell the question whether it is OneDrive's.</summary>
+    [Fact]
+    public void BothDeletesOfOneBackupAskInOneDrivesWordsWhenTheDeleterSaysSo()
+    {
+        string source = File.ReadAllText(Path.Combine(RepoRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
+        string code = Regex.Replace(source, @"//[^\n]*", "");
+        int asks = Regex.Matches(code, @"TheTeacherChoseDeleteForGood\(Path\.GetFileName\(noRecycleBin\.FilePath\), askedIn, outcome\.AsksAboutOneDrive\)").Count;
+        Assert.Equal(2, asks);
+        Assert.Contains("BackupDeleteWording.OneDriveMessage", code);
+    }
+
+    private BackupItem Item(string name) => BackupItem.From(Path.Combine(Backups, name), "ICS3U")!;
+
+    private UndoJournal Journal() =>
+        new(Path.Combine(_root, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
+            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: true, memory: _memory, readRetry: TimeSpan.Zero);
+
+    private static string RepoRoot
+    {
+        get
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            for (int i = 0; i < 8 && dir is not null; i++, dir = dir.Parent)
+            {
+                if (File.Exists(Path.Combine(dir.FullName, "Dockerfile")))
+                    return dir.FullName;
+            }
+            throw new DirectoryNotFoundException("Could not find repository root containing Dockerfile.");
+        }
+    }
+}

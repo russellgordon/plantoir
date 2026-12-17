@@ -321,12 +321,17 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
         {
             if (value is JsonValue word && word.TryGetValue(out string? _) && key is not ("why" or "cancelKey")) keys.Add("noTrashQuestion." + key);
         }
+        // Windows only (Round 22 number 4): a backup OneDrive keeps online only.
+        foreach ((string key, JsonNode? value) in deleteBackup["oneDriveOnlineOnlyQuestion"]!.AsObject())
+        {
+            if (value is JsonValue word && word.TryGetValue(out string? _) && key is not ("why" or "cancelKey" or "platform")) keys.Add("oneDriveOnlineOnlyQuestion." + key);
+        }
         foreach ((string reason, JsonNode? forms) in deleteBackup["notMoved"]!.AsObject())
         {
             if (forms is not JsonObject each) continue;
             foreach ((string form, JsonNode? _) in each) keys.Add($"notMoved.{reason}.{form}");
         }
-        Assert.True(keys.Count >= 16, string.Join(", ", keys));
+        Assert.True(keys.Count >= 19, string.Join(", ", keys));
         foreach (string key in keys)
         {
             string contract = KeyIn(deleteBackup, key);
