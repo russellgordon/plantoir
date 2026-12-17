@@ -240,4 +240,26 @@ public sealed class UndoNothingStartsWhileUndoingTests : IDisposable
         Assert.Contains("CourseActivity.UndoHoldsChanged += OnFolderRenameChanged;", view);
         Assert.Contains("CourseActivity.UndoHoldsChanged -= OnFolderRenameChanged;", view);
     }
+
+    /// <summary>
+    /// The sidebar course row's own menu (E2b's leftover, #949 E3): Rename,
+    /// Add Section, Back Up Now and Keep a Copy greyed while an Undo of this
+    /// copy moves any part of the course, read again on the Undo's event.
+    /// </summary>
+    [Fact]
+    public void TheCourseRowsOwnMenuGreysWhileTheCourseIsUndone()
+    {
+        string pane = WindowsSource("Plantoir", "Views", "SidebarPane.xaml.cs");
+        int start = pane.IndexOf("private MenuFlyout CourseMenu(Course course)", StringComparison.Ordinal);
+        int end = pane.IndexOf("private void ReviseWithClaude", start, StringComparison.Ordinal);
+        string courseMenu = pane.Substring(start, end - start);
+        Assert.Contains("bool undone = folder is not null && CourseActivity.CourseIsBeingUndone(folder, course.Code);", courseMenu);
+        Assert.Contains("renameItem.IsEnabled = reason is null && !undone;", courseMenu);
+        Assert.Contains("addItem.IsEnabled = reason is null && !undone;", courseMenu);
+        Assert.Contains("backUpItem.IsEnabled = !undone;", courseMenu);
+        Assert.Contains("keepACopyItem.IsEnabled = !undone;", courseMenu);
+        string menus = WindowsSource("Plantoir", "Views", "SidebarPane.Menus.cs");
+        Assert.Contains("CourseActivity.UndoHoldsChanged += Changed;", menus);
+        Assert.Contains("CourseActivity.UndoHoldsChanged -= Changed;", menus);
+    }
 }

@@ -68,5 +68,12 @@
   "old": "heldAfterTheYes = judged.Lease is { } lease && UndoLeaseCheck.IsHeld(lease, UndoHoldsInThisCopy.Now());",
   "new": "heldAfterTheYes = false;",
   "test": "FullyQualifiedName~Plantoir.Tests.EditUndoSaysWhyTests.AHoldBegunWhileTheObsidianQuestionWasOpenQuitsNothingAndSaysStillWorking"
+ },
+ {
+  "name": "11 the course row's own Rename not greyed while the course is undone (E2b's leftover)",
+  "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs",
+  "old": "            renameItem.IsEnabled = reason is null && !undone;\n",
+  "new": "            renameItem.IsEnabled = reason is null;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoNothingStartsWhileUndoingTests.TheCourseRowsOwnMenuGreysWhileTheCourseIsUndone"
  }
 ]

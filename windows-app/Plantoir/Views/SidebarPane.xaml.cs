@@ -1134,10 +1134,12 @@ public sealed partial class SidebarPane : UserControl
         menu.Items.Add(busyNote);
         menu.Items.Add(new MenuFlyoutSeparator());
         // Backing up stays available mid-preview — it only reads (row 106).
-        menu.Items.Add(MenuItem("Back Up Now", RestoreGlyph, Selecting(row, () => _ = BackUpCourse(course))));
+        var backUpItem = MenuItem("Back Up Now", RestoreGlyph, Selecting(row, () => _ = BackUpCourse(course)));
+        menu.Items.Add(backUpItem);
         // #241: a frozen copy, kept beside the live course. Offered on a live
         // course only; a copy of a frozen copy has no purpose.
-        menu.Items.Add(MenuItem(ReferenceCourse.KeepACopyMenuItem, Glyphs.Star, Selecting(row, () => _ = KeepACopy(course))));
+        var keepACopyItem = MenuItem(ReferenceCourse.KeepACopyMenuItem, Glyphs.Star, Selecting(row, () => _ = KeepACopy(course)));
+        menu.Items.Add(keepACopyItem);
         // On EVERY course row, a reference course's included: it only reads (#247).
         // #1067 W4: greyed while a Rename folder holds the course, with its own
         // disabled line directly under it (Russell, 2026-12-11), collapsed
@@ -1164,9 +1166,15 @@ public sealed partial class SidebarPane : UserControl
         {
             string? folder = Workspace.WorkspacePath;
             string? reason = folder is not null ? CourseActivity.BusyReason(folder, course.Code) : null;
+            // #949 E3 (E2b's leftover): an Undo or Redo of this copy moving
+            // any part of the course greys the row's own Rename, Add Section,
+            // Back Up Now and Keep a Copy, as the menu bar's are (no sentence).
+            bool undone = folder is not null && CourseActivity.CourseIsBeingUndone(folder, course.Code);
             // Renaming and Add Section both require the course to be quiet.
-            renameItem.IsEnabled = reason is null;
-            addItem.IsEnabled = reason is null;
+            renameItem.IsEnabled = reason is null && !undone;
+            addItem.IsEnabled = reason is null && !undone;
+            backUpItem.IsEnabled = !undone;
+            keepACopyItem.IsEnabled = !undone;
             // An assistant's hold is said ONCE, under the Revise items
             // (doorCourseHold.holds.reviseItems); the note under Add Section
             // says a preview's or a deploy's, which the assistant's is not.
