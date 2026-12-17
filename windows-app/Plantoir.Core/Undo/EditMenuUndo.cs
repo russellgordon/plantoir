@@ -24,12 +24,27 @@ public sealed class EditMenuItemShown
 /// <summary>What a choice of Edit ▸ Undo or Redo did, for the window: whether the step moved, and its folder, course and section.</summary>
 public sealed record EditMenuChoice(bool MovedTheStep, bool ActedOnTheTextBox, string? WorkingFolder, string? Course, long? Section)
 {
+    /// <summary>#949 E6: the sections the move left out of step with their websites, for the offer to deploy (null: none asked).</summary>
+    public UndoDeployDecision? DeployOffer { get; init; }
+
     /// <summary>
     /// Nothing moved and the reason has ruled words (#949 E3: a change since,
     /// still working, the list unreadable; Round 28 number 4, Obsidian did not
     /// close): the dialog's title and message, kept apart; null says nothing.
     /// </summary>
     public EditUndoSaid? Said { get; init; }
+
+    /// <summary>#949 E5: the item's title as drawn for the assistant window ("Undo Add Section").</summary>
+    public string? Title { get; init; }
+
+    /// <summary>#949 E5: the item was greyed, so nothing was tried.</summary>
+    public bool WasGreyed { get; init; }
+
+    /// <summary>#949 E5's review (LOW 1): Cancel was chosen at the Obsidian question.</summary>
+    public bool ChoseCancel { get; init; }
+
+    /// <summary>#949 E5's review (LOW 1): judged again, the item was greyed or its step gone, and no reason has words.</summary>
+    public bool StepIsGoneNow { get; init; }
 }
 
 /// <summary>
@@ -114,6 +129,36 @@ public sealed class EditMenuUndo
         return new EditMenuChoice(choice.MovedTheStep, choice.ActedOnTheTextBox, choice.WorkingFolder, moved?.Course, moved?.Section)
         {
             Said = choice.Said,
+            DeployOffer = choice.DeployOffer,
+        };
+    }
+
+    /// <summary>
+    /// #949 E5 (the mac's <c>chooseFromTheAssistantWindow</c>): "undo that"
+    /// or "redo that" in Plantoir's own assistant window. The window's own
+    /// folder's list judged now, never the front window's, and never a text
+    /// box's typing; greyed moves nothing. Otherwise the step moves as the
+    /// menu's item would (Obsidian question, outcomes, E3's words, the trail
+    /// line, E6's read), its title drawn with the window's folder and course in front.
+    /// </summary>
+    public async Task<EditMenuChoice> ChooseFromTheAssistantWindow(bool backward, string folder, string? courseCode)
+    {
+        EditUndoMenu menu = _menu.ForFolder(folder);
+        await menu.Refresh();
+        (UndoMenuItem undo, UndoMenuItem redo) = menu.Shown(new UndoMenuFront(folder, courseCode));
+        UndoMenuItem item = backward ? undo : redo;
+        if (!item.IsEnabled)
+            return new EditMenuChoice(false, false, folder, null, null) { WasGreyed = true };
+        EditUndoChoice choice = await menu.Choose(backward, item, _trail);
+        UndoMenuJudged? moved = choice.Moved;
+        return new EditMenuChoice(choice.MovedTheStep, false, choice.WorkingFolder, moved?.Course, moved?.Section)
+        {
+            Said = choice.Said,
+            DeployOffer = choice.DeployOffer,
+            Title = item.Title,
+            ChoseCancel = choice.ChoseCancel,
+            StepIsGoneNow = !choice.MovedTheStep && !choice.ChoseCancel && choice.Said is null
+                && choice.Outcome.Kind is UndoOutcomeKind.NotAvailable or UndoOutcomeKind.NothingToUndo or UndoOutcomeKind.NothingToRedo,
         };
     }
 

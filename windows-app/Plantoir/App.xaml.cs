@@ -373,6 +373,7 @@ public partial class App : Application
         // its trail lines come from the registry's Happened event (counts
         // only, never a path or an address), whatever thread raised it.
         Plantoir.Core.Models.DeployedFolderShows.Diagnostic = LogDiagnostic;
+        Plantoir.Core.Undo.UndoReach.Diagnostic = LogDiagnostic;   // #949 E8: Round 30's line for a folder not reached
         Plantoir.Core.Models.DeployedFolderShows.Shared.RememberPortsIn(Settings, action => dispatcher.TryEnqueue(() => action()));
         Plantoir.Core.Models.DeployedFolderShows.Shared.Happened += happening =>
             Plantoir.Core.Scripting.ActivityTrail.Note(happening switch

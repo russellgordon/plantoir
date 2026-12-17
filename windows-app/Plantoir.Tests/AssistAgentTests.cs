@@ -26,6 +26,7 @@ public class AssistAgentTests
     {
         private readonly Queue<JsonObject?> _replies = new();
         public readonly List<JsonArray> Asked = new();
+        public readonly List<JsonArray> AskedWithTools = new();
 
         public ScriptedModel Then(JsonObject? reply)
         {
@@ -52,6 +53,7 @@ public class AssistAgentTests
         public Task<ModelReply?> Ask(JsonArray messages, JsonArray tools, CancellationToken cancellation)
         {
             Asked.Add((JsonArray)messages.DeepClone());
+            AskedWithTools.Add((JsonArray)tools.DeepClone());
             return Task.FromResult<ModelReply?>(_replies.Count > 0 ? _replies.Dequeue() : null);
         }
     }
@@ -688,5 +690,107 @@ public class AssistAgentTests
         };
         foreach (string promise in promised)
             Assert.Contains(promise, AssistAgent.ExampleRequests);
+    }
+
+    // ---- #949 E5: "redo that" and "put it back" are Edit > Redo ----------
+
+    private static List<bool> ChoicesOn(Rig rig, bool moves = true)
+    {
+        var chosen = new List<bool>();
+        rig.Agent.EditUndoFromThisWindow = backward =>
+        {
+            chosen.Add(backward);
+            return Task.FromResult(new AssistEditUndoAnswer(backward ? "undone" : "redone", moves));
+        };
+        return chosen;
+    }
+
+    /// <summary>
+    /// E5's review, MEDIUM 2 (the mac's theLastUndoMovedAStep): an "undo that"
+    /// that moved nothing (greyed, refused, cancelled) does not make "put it
+    /// back" a Redo; the model answers it. MUST FAIL with the flag set
+    /// whenever undo_last_change ran.
+    /// </summary>
+    [Fact]
+    public void PutItBackGoesToTheModelAfterAnUndoThatMovedNothing()
+    {
+        var rig = new Rig { Confirming = false };
+        List<bool> chosen = ChoicesOn(rig, moves: false);
+        rig.Model.ThenSays("What should I put back?");
+
+        rig.Say("undo that");
+        rig.Say("put it back");
+
+        Assert.Equal([true], chosen);
+        Assert.Single(rig.Model.Asked);
+    }
+
+    /// <summary>
+    /// E5's review, LOW 4: what the model is shown (its messages and its
+    /// tools) is the same with the window's Edit ▸ Undo wired in as without
+    /// it. MUST FAIL with anything added for the model.
+    /// </summary>
+    [Fact]
+    public void TheModelIsShownTheSameWithOrWithoutEditUndo()
+    {
+        var plain = new Rig { Confirming = false };
+        var wired = new Rig { Confirming = false };
+        ChoicesOn(wired);
+        plain.Model.ThenSays("Hello.");
+        wired.Model.ThenSays("Hello.");
+
+        plain.Say("hello");
+        wired.Say("hello");
+
+        Assert.Equal(plain.Model.Asked[0].ToJsonString(), wired.Model.Asked[0].ToJsonString());
+        Assert.Equal(plain.Model.AskedWithTools[0].ToJsonString(), wired.Model.AskedWithTools[0].ToJsonString());
+    }
+
+    /// <summary>"Redo that." is Edit ▸ Redo, matched before the model; nothing is added to what the model is shown. MUST FAIL with a message added to the model's list.</summary>
+    [Fact]
+    public void RedoThatIsEditRedoAndTheModelIsNotShownIt()
+    {
+        var rig = new Rig { Confirming = false };
+        List<bool> chosen = ChoicesOn(rig);
+
+        var lines = rig.Say("Redo that.");
+
+        Assert.Equal([false], chosen);
+        Assert.Contains(lines, line => line.Text == "redone");
+        Assert.Empty(rig.Model.Asked);
+        rig.Model.ThenSays("Hello.");
+        rig.Say("hello");
+        Assert.DoesNotContain("Redo that", rig.Model.Asked[0].ToJsonString(), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("redone", rig.Model.Asked[0].ToJsonString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// "undo that" is Edit ▸ Undo; "put it back" is Edit ▸ Redo only straight
+    /// after it, and the model's otherwise (no timer). MUST FAIL with
+    /// previousTurnWasAnUndo never cleared.
+    /// </summary>
+    [Fact]
+    public void PutItBackIsARedoOnlyStraightAfterAnUndo()
+    {
+        var rig = new Rig { Confirming = false };
+        List<bool> chosen = ChoicesOn(rig);
+        rig.Model.ThenSays("What should I put back?").ThenSays("Later, then.").ThenSays("What should I put back?");
+
+        rig.Say("put it back");
+        Assert.Empty(chosen);
+        Assert.Single(rig.Model.Asked);
+
+        rig.Say("undo that");
+        Assert.Equal([true], chosen);
+        rig.Say("please put it back later");
+        Assert.Equal([true], chosen);
+        Assert.Equal(2, rig.Model.Asked.Count);
+
+        rig.Say("undo that");
+        rig.Say("Put it back.");
+        Assert.Equal([true, true, false], chosen);
+        rig.Say("put it back");
+        Assert.Equal([true, true, false], chosen);
+        Assert.Equal(3, rig.Model.Asked.Count);
     }
 }

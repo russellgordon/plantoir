@@ -98,15 +98,26 @@ public sealed partial class AssistWindow : Window
     }
 
     /// <summary>
-    /// The main window a build or deploy should run in. The one this window
-    /// was opened from, while it is still open; otherwise another window on
-    /// the same working folder; otherwise a NEW one, opened here so that a
-    /// teacher who closed the main window and kept revising still sees the
-    /// build they approved (mac row 300's case). The fresh window is used by
-    /// IDENTITY — the object just returned — never looked up by the folder
-    /// it will end up showing, which is the trap row 300 records. Must be
-    /// called on the UI thread, which every caller here is.
+    /// #949 E5: Edit ▸ Undo or Redo on this window's folder, through the
+    /// window on it. This turn's own hold is let go while it runs: the
+    /// window's assistant is idle for its own Undo (Round 22 number 3), so a
+    /// step on its own section is not greyed by the turn that asked for it.
     /// </summary>
+    private async Task<AssistEditUndoAnswer> EditUndoFromThisWindow(bool backward)
+    {
+        if (MainWindowForBuilds() is not { } main)
+            return new AssistEditUndoAnswer(backward ? AssistWording.NothingToUndoInThisWorkingFolder : AssistWording.NothingToRedoInThisWorkingFolder, false);
+        AssistActivity.ReportWork(_folder, _course.Code, _section, working: false);
+        try
+        {
+            return await main.UndoFromTheAssistantWindow(backward, _folder, _course.Code);
+        }
+        finally
+        {
+            AssistActivity.ReportWork(_folder, _course.Code, _section, working: true);
+        }
+    }
+
     /// <summary>
     /// A window already showing THIS section's folder, or null.
     ///
@@ -145,6 +156,15 @@ public sealed partial class AssistWindow : Window
     /// <summary>
     /// Where a build or a deploy this conversation asked for is carried out —
     /// a window on this section's own folder, opened if there is none.
+    ///
+    /// <para>The main window a build or deploy should run in. The one this window
+    /// was opened from, while it is still open; otherwise another window on
+    /// the same working folder; otherwise a NEW one, opened here so that a
+    /// teacher who closed the main window and kept revising still sees the
+    /// build they approved (mac row 300's case). The fresh window is used by
+    /// IDENTITY — the object just returned — never looked up by the folder
+    /// it will end up showing, which is the trap row 300 records. Must be
+    /// called on the UI thread, which every caller here is.</para>
     /// </summary>
     private MainWindow? MainWindowForBuilds()
     {
@@ -560,6 +580,9 @@ public sealed partial class AssistWindow : Window
             // "Rebuild" means rebuild (#489, Q1): a serving preview is stopped
             // and started again, where ShowPreviewFor would leave it as it was.
             RebuildPreviewInApp = () => MainWindowForBuilds()?.RebuildPreviewFor(_course.Code, _section) ?? Task.FromResult<string?>(null),
+            // #949 E5: "undo that" and "redo that" are Edit > Undo and Redo on
+            // this window's folder (Round 24), through a window on it.
+            EditUndoFromThisWindow = EditUndoFromThisWindow,
             // The Section menu's claim (#489): this window's change to a
             // section the menu is changing right now is refused, never interleaved.
             SectionIsChangingFromTheMenu = () => SectionMenuActivity.IsChanging(_folder, _course.Code, _section),

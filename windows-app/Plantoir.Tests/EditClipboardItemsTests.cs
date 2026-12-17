@@ -56,7 +56,7 @@ public class EditClipboardItemsTests
     }
 
     [Fact]
-    public void TheItemsAreGreyedFromTheBoxRememberedAsTheMenuOpened()
+    public void TheItemsAreGreyedFromTheBoxTheMenusTook()
     {
         string edit = EditMenu;
         Assert.Contains("ApplyTheClipboardItems(box);", edit);

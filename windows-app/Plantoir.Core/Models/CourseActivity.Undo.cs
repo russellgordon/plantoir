@@ -94,18 +94,43 @@ public static partial class CourseActivity
         });
     }
 
-    /// <summary>A Rename Unit Word of the course, for its whole run; dispose on every exit.</summary>
+    /// <summary>
+    /// A Rename Unit Word of the course, for its whole run; dispose on every
+    /// exit. It is a LONG change of the course (#949 E7, the mac's u7-19b and
+    /// u7-19c): every window greys what a Rename folder greys, told by
+    /// <see cref="FolderRenameChanged"/>, and the claim writes this copy's
+    /// build lease for the course, so another program on this computer (an
+    /// outside assistant's server, another copy) holds back as for a build.
+    /// </summary>
     public static IDisposable BeginUnitWordRename(string folderPath, string courseCode)
     {
         var record = new PublishRecord(folderPath, courseCode, 0);
+        Assist.WorkLease.Held lease = Assist.WorkLease.Take(folderPath, courseCode, Assist.WorkLease.Building);
         lock (_gate) _unitWordRenames.Add(record);
         UndoHoldsChanged?.Invoke();
+        FolderRenameChanged?.Invoke();
         return new Token(() =>
         {
             bool ended;
             lock (_gate) ended = _unitWordRenames.Remove(record);
-            if (ended) UndoHoldsChanged?.Invoke();
+            lease.Dispose();
+            if (!ended) return;
+            UndoHoldsChanged?.Invoke();
+            FolderRenameChanged?.Invoke();
         });
+    }
+
+    /// <summary>True while a Rename Unit Word of the course is under way, in any window (the mac's <c>courseIsRenamingItsUnitWord</c>).</summary>
+    public static bool CourseIsRenamingItsUnitWord(string folderPath, string courseCode)
+    {
+        lock (_gate)
+        {
+            foreach (PublishRecord rename in _unitWordRenames)
+            {
+                if (rename.CourseCode == courseCode && WorkingFolder.IsTheSame(rename.FolderPath, folderPath)) return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>

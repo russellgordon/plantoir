@@ -144,6 +144,25 @@ public sealed partial record AssistCardCommand(string ToolName, IReadOnlyDiction
 
     public static AssistCardCommand? Matching(string message) => Matching(message, null);
 
+    /// <summary>
+    /// #949 E5 (<c>contracts/assist-cases.json</c> → <c>redoThat</c>): Edit ▸
+    /// Redo's phrasings in Plantoir's own assistant window, on the whole
+    /// message as the card phrasings are (case, surrounding spaces and a
+    /// trailing full stop or exclamation mark ignored). "put it back" only
+    /// when the window's previous turn was an Undo. A sentence merely
+    /// containing one is the model's.
+    /// </summary>
+    public static bool IsARedo(string message, bool afterAnUndo)
+    {
+        string tidied = message.Trim(TrimChars).ToLowerInvariant();
+        if (RedoPhrasings.Contains(tidied)) return true;
+        return afterAnUndo && RedoStraightAfterAnUndo.Contains(tidied);
+    }
+
+    private static readonly HashSet<string> RedoPhrasings = new(StringComparer.Ordinal) { "redo that" };
+
+    private static readonly HashSet<string> RedoStraightAfterAnUndo = new(StringComparer.Ordinal) { "put it back" };
+
     /// <param name="numberedPageWord">
     /// The window's course's page word when that course is NUMBERED ("Week"),
     /// else null. Only the numbered make-room family reads it (#274): it

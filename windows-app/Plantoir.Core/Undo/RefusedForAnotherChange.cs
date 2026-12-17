@@ -31,6 +31,14 @@ public static class RefusedForAnotherChange
     public static string AddSection(int section, string course, bool listIsBusy) =>
         $"Section {section} could not be added {Ending(course, listIsBusy)}";
 
+    /// <summary><c>addClass</c>: <paramref name="noun"/> is the course's own class word (Round 27 number 2).</summary>
+    public static string AddClass(string noun, string course, bool listIsBusy) =>
+        $"The {noun} could not be added {Ending(course, listIsBusy)}";
+
+    /// <summary><c>addClass</c> for a course's class word: "class", or "meeting" in a club.</summary>
+    public static string AddClass(Plantoir.Core.Models.ClassNoun noun, string course, bool listIsBusy) =>
+        AddClass(noun == Plantoir.Core.Models.ClassNoun.Meeting ? "meeting" : "class", course, listIsBusy);
+
     /// <summary><c>unitWord</c>.</summary>
     public static string UnitWord(string course, bool listIsBusy) =>
         $"The unit word could not be changed {Ending(course, listIsBusy)}";

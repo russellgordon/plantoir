@@ -68,7 +68,7 @@ internal sealed class SectionProblemsView : UserControl
     // Column widths: the tick, Kind, Page, Problem (the rest), First found, Last found.
     private const double TickWidth = 64, KindWidth = 150, PageWidth = 180, DateWidth = 150;
 
-    private readonly Course _course;
+    private Course _course;
     private readonly int _sectionNumber;
     private readonly Func<string?> _folder;
     private readonly Action<SectionProblemRow> _repair;
@@ -92,6 +92,9 @@ internal sealed class SectionProblemsView : UserControl
 
     /// <summary>How long the last build of the rows took, and how many — for the measurement under <c>--state-dir</c>.</summary>
     internal (int Rows, double Milliseconds) LastBuild { get; private set; }
+
+    /// <summary>The course as the window lists it now, after an Edit ▸ Undo or Redo read it again (#949 E4).</summary>
+    internal void FollowTheCourse(Course course) => _course = course;
 
     internal SectionProblemsView(Course course, int sectionNumber, Func<string?> folder, Action<SectionProblemRow> repair,
                                  Action<FixWithAssistant.Assistant> fix)

@@ -67,6 +67,7 @@ public sealed class ObsidianWorld : IObsidianWorld
     public ObsidianFigureAddOnsAnswer Answer => App.Settings.ObsidianFigureAddOnsAnswer;
 
     public Task StoreAnswerAsync(ObsidianFigureAddOnsAnswer answer) => App.Settings.AnswerObsidianFigureAddOnsAsync(answer);
+    public AppSettings.FigureAddOnsHold HoldAnswer(ObsidianFigureAddOnsAnswer answer) => App.Settings.HoldFigureAddOnsAnswer(answer);
 
     /// <summary>
     /// The offer, BEFORE Obsidian opens: Add Them (the default), Not Now, and a

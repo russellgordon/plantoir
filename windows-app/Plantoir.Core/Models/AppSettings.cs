@@ -67,7 +67,14 @@ public sealed class AppSettings
     /// wizard) shows it — and re-validates — at once (#491). Static because the
     /// ID is app-wide; a subscriber unsubscribes when its view unloads.
     /// </summary>
-    public static event Action? CloudflareAccountIdChanged;
+    public static event Action? CloudflareAccountIdChanged
+    {
+        add => s_cloudflareAccountIdChanged.Add(value);
+        remove => s_cloudflareAccountIdChanged.Remove(value);
+    }
+
+    /// <summary>The listeners of <see cref="CloudflareAccountIdChanged"/>, each heard on its own thread (#949 E4).</summary>
+    private static readonly ListenersOnTheirThreads<Action> s_cloudflareAccountIdChanged = new();
 
     /// <summary>What one commit of the Account ID changed in the store: the ID at the last commit, and the ID stored now.</summary>
     public sealed record AccountIdChange(string Before, string After);
@@ -91,7 +98,7 @@ public sealed class AppSettings
         if (CloudflareAccountId == id) return;
         _accountIdAtLastCommit ??= CloudflareAccountId;
         CloudflareAccountId = id;
-        CloudflareAccountIdChanged?.Invoke();
+        s_cloudflareAccountIdChanged.Raise(listener => listener());
     }
 
     /// <summary>
@@ -127,7 +134,14 @@ public sealed class AppSettings
     /// copy, so an open box shows it. Not raised for any other member, so
     /// another choice's Undo never wipes an ID being typed.
     /// </summary>
-    public event Action? AccountIdFollowedTheStore;
+    public event Action? AccountIdFollowedTheStore
+    {
+        add => _accountIdFollowedTheStore.Add(value);
+        remove => _accountIdFollowedTheStore.Remove(value);
+    }
+
+    /// <summary>The listeners of <see cref="AccountIdFollowedTheStore"/>, each heard on its own thread (#949 E4).</summary>
+    private readonly ListenersOnTheirThreads<Action> _accountIdFollowedTheStore = new();
 
     /// <summary>
     /// Where a teacher's press of Preview opens the site (#514; the mac's
@@ -139,7 +153,14 @@ public sealed class AppSettings
     public string PreviewOpensAt { get; set; } = "frontPage";
 
     /// <summary>Raised after <see cref="ChangePreviewOpensAtAsync"/> stores a new choice. Static, as the setting is app-wide; a subscriber unsubscribes when it goes.</summary>
-    public static event Action? PreviewOpensAtChanged;
+    public static event Action? PreviewOpensAtChanged
+    {
+        add => s_previewOpensAtChanged.Add(value);
+        remove => s_previewOpensAtChanged.Remove(value);
+    }
+
+    /// <summary>The listeners of <see cref="PreviewOpensAtChanged"/>, each heard on its own thread (#949 E4).</summary>
+    private static readonly ListenersOnTheirThreads<Action> s_previewOpensAtChanged = new();
 
     /// <summary>File ▸ Settings ▸ Preview's change: one Undo step (Win-32), announced, so every window's titles follow; nothing when unchanged. Answers whether it changed.</summary>
     public Task<bool> ChangePreviewOpensAtAsync(PreviewStartPage.Setting choice)
@@ -152,7 +173,7 @@ public sealed class AppSettings
             () =>
             {
                 PreviewOpensAt = stored;
-                PreviewOpensAtChanged?.Invoke();
+                s_previewOpensAtChanged.Raise(listener => listener());
             });
     }
 
@@ -180,10 +201,164 @@ public sealed class AppSettings
     {
         string stored = ObsidianFigureAddOnsAnswers.Stored(answer);
         return ChangeInOrderAsync(
-            () => ObsidianFigureAddOns == stored
-                ? null
-                : new PlannedChange(nameof(ObsidianFigureAddOns), new Undo.UndoJson.Text(ObsidianFigureAddOns), new Undo.UndoJson.Text(stored)),
+            () =>
+            {
+                // The switch wins over an answer a press still holds (the mac's #1075).
+                DropTheHeldFigureAddOnsAnswer();
+                return ObsidianFigureAddOns == stored
+                    ? null
+                    : new PlannedChange(nameof(ObsidianFigureAddOns), new Undo.UndoJson.Text(ObsidianFigureAddOns), new Undo.UndoJson.Text(stored));
+            },
             () => ObsidianFigureAddOns = stored);
+    }
+
+    // ---- The answer held through a press of Add Them (#949 E9, the mac's holdTheFigureAddOnsChoice) ----
+
+    /// <summary>
+    /// The answer one press of Add Them holds, from the press to its end
+    /// (#949 E9; the mac's <c>HeldChoice</c> with its <c>HeldChoiceClaim</c>,
+    /// #1075). The pass that adds the add-ons takes it once for its own
+    /// step (<see cref="TakeForTheStep"/>); a teacher's change in Settings
+    /// first drops it (<see cref="Drop"/>); whichever comes first wins, under
+    /// one lock. With neither, the end of the press makes it a Settings step
+    /// of its own (<see cref="ReleaseAsync"/>).
+    /// </summary>
+    public sealed class FigureAddOnsHold
+    {
+        /// <summary>A hold with nothing to carry: the answer was already stored.</summary>
+        public static readonly FigureAddOnsHold Nothing = new(null, "", "");
+
+        private readonly object _lock = new();
+        private bool _taken;
+        private bool _carried;
+        private bool _dropped;
+        private bool _released;
+
+        internal FigureAddOnsHold(AppSettings? settings, string before, string after)
+        {
+            Settings = settings;
+            Before = before;
+            After = after;
+        }
+
+        /// <summary>The settings the answer was held in; null for <see cref="Nothing"/>.</summary>
+        internal AppSettings? Settings { get; }
+
+        /// <summary>The answer as stored before the press, and the press's.</summary>
+        internal string Before { get; }
+        internal string After { get; }
+
+        private bool HoldsAChange => Settings is not null && Before != After;
+
+        /// <summary>Whether the file must still be written with <see cref="Before"/>: neither carried nor dropped.</summary>
+        internal bool IsWaiting
+        {
+            get { lock (_lock) return HoldsAChange && !_carried && !_dropped; }
+        }
+
+        /// <summary>The pass's step takes the answer, once; false when there is nothing to carry, or Settings dropped it, or another pass took it.</summary>
+        internal bool TakeForTheStep()
+        {
+            lock (_lock)
+            {
+                if (!HoldsAChange || _taken || _dropped || _released) return false;
+                _taken = true;
+                return true;
+            }
+        }
+
+        /// <summary>The step that took it was made: the answer is stored, and the step carries it.</summary>
+        internal void StepMade()
+        {
+            lock (_lock) _carried = true;
+        }
+
+        /// <summary>The step that took it was refused: the answer is held again, for the end of the press.</summary>
+        internal void StepRefused()
+        {
+            lock (_lock) _taken = false;
+        }
+
+        /// <summary>A teacher's change in Settings: true when it dropped the answer (no step had taken it).</summary>
+        internal bool Drop()
+        {
+            lock (_lock)
+            {
+                if (!HoldsAChange || _taken || _carried || _dropped) return false;
+                _dropped = true;
+                return true;
+            }
+        }
+
+        /// <summary>The end of the press, once: true when no step carries the answer and Settings did not drop it.</summary>
+        private bool EndsWithNoStep()
+        {
+            lock (_lock)
+            {
+                if (_released) return false;
+                _released = true;
+                return HoldsAChange && !_carried && !_dropped && !_taken;
+            }
+        }
+
+        /// <summary>
+        /// Lets the hold go at every end of the press. With no pass step to
+        /// carry it, the answer becomes one <c>changeSetting</c> step of its
+        /// own, from the answer before the press; refused, the copy goes back.
+        /// </summary>
+        public async Task ReleaseAsync()
+        {
+            if (Settings is not { } settings) return;
+            try
+            {
+                if (!EndsWithNoStep()) return;
+                bool made = await settings.ChangeInOrderAsync(
+                    () => new PlannedChange(nameof(ObsidianFigureAddOns), new Undo.UndoJson.Text(Before), new Undo.UndoJson.Text(After)),
+                    () => { });
+                if (!made && settings.ObsidianFigureAddOns == After) settings.ObsidianFigureAddOns = Before;
+            }
+            finally
+            {
+                settings.LetGo(this);
+            }
+        }
+    }
+
+    /// <summary>The answer a press holds now, if any; read by <see cref="SpelledAsStored"/>.</summary>
+    private FigureAddOnsHold? _figureAddOnsHeld;
+
+    /// <summary>Whether a press holds the answer now.</summary>
+    [JsonIgnore]
+    internal bool HoldsAFigureAddOnsAnswer => _figureAddOnsHeld is not null;
+
+    /// <summary>
+    /// Holds the press's answer: shown at once (Settings' toggle reads this
+    /// copy), stored only by the pass's step or the press's end
+    /// (<see cref="FigureAddOnsHold.ReleaseAsync"/>). An answer already
+    /// stored holds nothing, so a second press carries only its own answer.
+    /// </summary>
+    public FigureAddOnsHold HoldFigureAddOnsAnswer(ObsidianFigureAddOnsAnswer answer)
+    {
+        string stored = ObsidianFigureAddOnsAnswers.Stored(answer);
+        // Nothing to carry; tied to these settings, so a test's pass uses their list.
+        if (ObsidianFigureAddOns == stored) return new FigureAddOnsHold(this, stored, stored);
+        var hold = new FigureAddOnsHold(this, ObsidianFigureAddOns, stored);
+        _figureAddOnsHeld = hold;
+        ObsidianFigureAddOns = stored;
+        return hold;
+    }
+
+    private void LetGo(FigureAddOnsHold hold)
+    {
+        if (ReferenceEquals(_figureAddOnsHeld, hold)) _figureAddOnsHeld = null;
+    }
+
+    /// <summary>The mac's #1075: a teacher's change in Settings while the answer is held drops it, and the copy reads as stored again.</summary>
+    private void DropTheHeldFigureAddOnsAnswer()
+    {
+        if (_figureAddOnsHeld is not { } held || !held.Drop()) return;
+        ObsidianFigureAddOns = held.Before;
+        _figureAddOnsHeld = null;
     }
 
     /// <summary>
@@ -236,7 +411,7 @@ public sealed class AppSettings
             {
                 if (question == StopQuestion.Deploy) AsksBeforeStoppingADeploy = asked;
                 else AsksBeforeStoppingAShare = asked;
-                StopQuestionSettingChanged?.Invoke(question);
+                _stopQuestionSettingChanged.Raise(listener => listener(question));
             });
     }
 
@@ -245,7 +420,14 @@ public sealed class AppSettings
     /// an open File ▸ Settings ▸ Deploying shows the change at once when the
     /// question's own Don't ask again turns it off (#1009's review).
     /// </summary>
-    public event Action<StopQuestion>? StopQuestionSettingChanged;
+    public event Action<StopQuestion>? StopQuestionSettingChanged
+    {
+        add => _stopQuestionSettingChanged.Add(value);
+        remove => _stopQuestionSettingChanged.Remove(value);
+    }
+
+    /// <summary>The listeners of <see cref="StopQuestionSettingChanged"/>, each heard on its own thread (#949 E4).</summary>
+    private readonly ListenersOnTheirThreads<Action<StopQuestion>> _stopQuestionSettingChanged = new();
 
     /// <summary>
     /// Which section File ▸ Settings… opened on last ("assistant", "preview", "deploying"),
@@ -521,15 +703,15 @@ public sealed class AppSettings
     internal void FollowTheStore(string member)
     {
         if (t_makingAStep) return;
-        if (member == nameof(PreviewOpensAt)) PreviewOpensAtChanged?.Invoke();
-        else if (member == nameof(AsksBeforeStoppingADeploy)) StopQuestionSettingChanged?.Invoke(StopQuestion.Deploy);
-        else if (member == nameof(AsksBeforeStoppingAShare)) StopQuestionSettingChanged?.Invoke(StopQuestion.Share);
+        if (member == nameof(PreviewOpensAt)) s_previewOpensAtChanged.Raise(listener => listener());
+        else if (member == nameof(AsksBeforeStoppingADeploy)) _stopQuestionSettingChanged.Raise(listener => listener(StopQuestion.Deploy));
+        else if (member == nameof(AsksBeforeStoppingAShare)) _stopQuestionSettingChanged.Raise(listener => listener(StopQuestion.Share));
         else if (member == nameof(CloudflareAccountId))
         {
             // The stored ID changed: what is typed and not committed gives way to it.
             _accountIdAtLastCommit = null;
-            CloudflareAccountIdChanged?.Invoke();
-            AccountIdFollowedTheStore?.Invoke();
+            s_cloudflareAccountIdChanged.Raise(listener => listener());
+            _accountIdFollowedTheStore.Raise(listener => listener());
         }
     }
 
@@ -661,14 +843,16 @@ public sealed class AppSettings
     }
 
     /// <summary>
-    /// This copy as the file holds it: an Account ID typed and not committed
-    /// is not stored by another member's save, so only its commit changes it.
+    /// This copy as the file holds it: an Account ID typed and not committed,
+    /// and an add-ons answer a press still holds (#949 E9), are not stored by
+    /// another member's save, so only their own step changes them.
     /// </summary>
     private string SpelledAsStored()
     {
-        if (_accountIdAtLastCommit is not { } stored) return JsonConvert.SerializeObject(this, Formatting.Indented);
         string typed = CloudflareAccountId;
-        CloudflareAccountId = stored;
+        string shown = ObsidianFigureAddOns;
+        if (_accountIdAtLastCommit is { } storedId) CloudflareAccountId = storedId;
+        if (_figureAddOnsHeld is { IsWaiting: true } held) ObsidianFigureAddOns = held.Before;
         try
         {
             return JsonConvert.SerializeObject(this, Formatting.Indented);
@@ -676,6 +860,7 @@ public sealed class AppSettings
         finally
         {
             CloudflareAccountId = typed;
+            ObsidianFigureAddOns = shown;
         }
     }
 

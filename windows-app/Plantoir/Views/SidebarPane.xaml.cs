@@ -2005,6 +2005,7 @@ public sealed partial class SidebarPane : UserControl
                 // An unsettled or left-over restore, or another program's build (873-6a): in the alert a restore's
                 // failure is said in, by its own sentence, before anything is asked.
                 CourseRestorer.WholeCourseRefusal.AnotherRestoreUnderWay
+                    or CourseRestorer.WholeCourseRefusal.UnitWordRenameUnderWay
                     or CourseRestorer.WholeCourseRefusal.AnEarlierRestoreDidNotFinish
                     or CourseRestorer.WholeCourseRefusal.CourseIsBeingBuiltElsewhere =>
                     (BackupProblemTitle.Restoring(item.CourseCode),
@@ -2837,6 +2838,15 @@ public sealed partial class SidebarPane : UserControl
         // Belt to the menu's braces: adding a section re-runs the course
         // setup, which rewrites folders a live preview or publish may be
         // mid-copy of. Decline while the course is busy anywhere.
+        // A Rename Unit Word of the course first, at the click (#949 E7
+        // review, MEDIUM 2; the mac's whenTheUnitWordIsRenamed): Round 23
+        // number 2's sentence, for the number the dialog would offer.
+        if (Workspace.WorkspacePath is { } unitWordIn
+            && SectionAdder.WaitsForTheUnitWord(unitWordIn, course) is { } unitWord)
+        {
+            await ShowError($"{course.Code} is busy right now", unitWord);
+            return;
+        }
         // A Rename folder of the course first, at the click (#899 W8b-19a2).
         if (Workspace.WorkspacePath is { } renamingIn
             && CourseActivity.FolderRenameRefusal(renamingIn, course.Code) is { } renaming)
@@ -2889,6 +2899,13 @@ public sealed partial class SidebarPane : UserControl
         // Which folder this confirmation belongs to, taken BEFORE it goes up.
         string? askedIn = folder;
 
+        // A Rename Unit Word of the course first, at the click (#949 E7
+        // review, MEDIUM 2; the mac's rename): Round 15's sentence.
+        if (CourseRenamer.UnitWordRenameRefusal(folder, course.Code) is { } unitWord)
+        {
+            await ShowError("Course is busy", unitWord);
+            return;
+        }
         // A Rename folder of the course first, at the click (#899 W8b-19a2).
         if (CourseActivity.FolderRenameRefusal(folder, course.Code) is { } renaming)
         {

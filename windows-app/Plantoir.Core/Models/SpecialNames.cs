@@ -269,6 +269,14 @@ public static class SpecialNames
     /// </summary>
     public const string RestoreCourseUnderWayMenuReason = "Available once the course restore has finished";
 
+    /// <summary>
+    /// <c>undo.wording.unitWordRenameUnderWayMenuReason</c>: the reason under
+    /// every item a Rename Unit Word greys, the same items a Rename folder
+    /// greys (#949 E7, the mac's u7-19c; Round 19 number 1). Pinned by key
+    /// (<c>UnitWordRenameGreysTests</c>).
+    /// </summary>
+    public const string UnitWordRenameUnderWayMenuReason = "Available once the Unit word has been renamed";
+
     /// <summary><c>undo.wording.renameCourseUnderWaySidebarRow</c>: the spoken name and tooltip of the course row's ring while Rename Course is under way.</summary>
     public const string RenameCourseUnderWaySidebarRow = "Renaming the course";
 

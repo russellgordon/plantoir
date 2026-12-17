@@ -138,6 +138,24 @@ public static class CoursePageCopy
     /// <summary>A page's reason when the copy was refused because another change is still being made: said as <c>refusedForAnotherChange.copyPage</c>, the wait once at the end (#899 Win-36, Round 23 number 1).</summary>
     public const string RefusedForAnotherChangeReason = "refusedForAnotherChange";
 
+    /// <summary>
+    /// The skips in the order the result says them (#949 E7, the mac's order
+    /// since 30de77381; Round 23 number 1): the pages refused for another
+    /// change first, then null where <c>waitAMoment</c> is said, once, straight
+    /// after them, then every other skip in its own order. No null when no
+    /// page was refused.
+    /// </summary>
+    public static List<Skip?> SkipsInTheOrderSaid(IReadOnlyList<Skip> skipped)
+    {
+        var said = new List<Skip?>();
+        foreach (Skip skip in skipped)
+            if (skip.Reason == RefusedForAnotherChangeReason) said.Add(skip);
+        if (said.Count > 0) said.Add(null);
+        foreach (Skip skip in skipped)
+            if (skip.Reason != RefusedForAnotherChangeReason) said.Add(skip);
+        return said;
+    }
+
     public sealed record Plan(
         IReadOnlyList<PlannedPage> Pages,
         IReadOnlyList<PlannedMedia> Media,

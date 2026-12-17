@@ -27,7 +27,7 @@ namespace Plantoir.Views;
 public sealed partial class SectionDetailView : UserControl
 {
     private readonly MainWindow _window;
-    private readonly Course _course;
+    private Course _course;
     private readonly int _sectionNumber;
     private readonly ScriptRunner _previewRunner = new(SynchronizationContext.Current);
 
@@ -222,6 +222,31 @@ public sealed partial class SectionDetailView : UserControl
     internal bool IsDeploying => DeployIsUnderWay;
     private string TitleText => $"{ReferenceCourse.ShownCode(_course)}-S{_sectionNumber}";
 
+    /// <summary>
+    /// After an Edit ▸ Undo or Redo, chosen in any window on this folder,
+    /// read the courses again (#949 E4, the mac's <c>undoResultsShown</c>):
+    /// this page follows the course as now listed and reads again what it
+    /// reads from disk (its title, the " — Edited" marker, the Problems
+    /// record). Nothing else is made again: what runs here goes on.
+    /// </summary>
+    internal void ShowTheUndoResult(Course course)
+    {
+        if (_isTornDown) return;
+        _course = course;
+        // E4's review, LOW 3: an Undo may change where Deploy goes.
+        if (!ReferenceCourse.IsKeptForReference(course)) ShowWhereDeployGoes(course);
+        _problemsView.FollowTheCourse(course);
+        SectionTitle.Text = TitleText;
+        _ = RefreshPublishedMarker();
+        ReadTheProblems();
+    }
+
+    /// <summary>The empty state's sentence, by where this course's Deploy goes.</summary>
+    private void ShowWhereDeployGoes(Course course) =>
+        NoPreviewDetail.Text = course.Configuration.DeploysToLocalFolder
+            ? "Click Preview to build this section's website and see it here, or Deploy to copy it to your deploy folder."
+            : "Click Preview to build this section's website and see it here, or Deploy to put it online.";
+
     public SectionDetailView(MainWindow window, Course course, int sectionNumber)
     {
         InitializeComponent();
@@ -259,9 +284,7 @@ public sealed partial class SectionDetailView : UserControl
             DeployButton.Visibility = Visibility.Collapsed;
             NoPreviewDetail.Text = ReferenceCourse.NeverDeployed(ReferenceCourse.ShownCode(course));
         }
-        else NoPreviewDetail.Text = course.Configuration.DeploysToLocalFolder
-            ? "Click Preview to build this section's website and see it here, or Deploy to copy it to your deploy folder."
-            : "Click Preview to build this section's website and see it here, or Deploy to put it online.";
+        else ShowWhereDeployGoes(course);
 
         // Each runner is bound to the progress view exactly once — its
         // question dialog and outcome states follow whichever runner the
@@ -3586,10 +3609,30 @@ public sealed partial class SectionDetailView : UserControl
         return true;
     }
 
-    /// <summary>Section > Deploy…: the toolbar button's own handler, on its own predicate, asked again now.</summary>
-    internal void PressDeploy()
+    /// <summary>
+    /// Whether a section's Deploy would be greyed now, read without its page
+    /// (#949 E6, the mac's <c>sectionDeployIsGreyed</c>): withheld for a
+    /// course kept for reference, else the button's own inputs and rule
+    /// (<see cref="SectionButtons.Deploy"/>) as <c>RefreshChrome</c> reads them.
+    /// </summary>
+    internal static bool DeployIsGreyedFor(string folder, Course course, int section)
     {
-        if (DeployButtonIsEnabled) Deploy_Click(DeployButton, new RoutedEventArgs());
+        if (ReferenceCourse.IsKeptForReference(course)) return true;
+        bool underWay = SectionDeployRun.UnderWay(SectionRuns.Deploy(folder, course.Code, section), folder, course.Code, section);
+        bool building = CourseActivity.IsBuildingElsewhere(folder, course.Code);
+        string? notReady = ToolchainReadiness.Refusal(folder);
+        string? held = CourseActivity.LongChangeMenuReason(folder, course.Code);
+        bool copying = SidebarPane.IsZipping(folder, course.Code);
+        bool undoing = CourseActivity.SectionIsBeingUndone(folder, course.Code, section);
+        return !SectionButtons.Deploy(underWay, building, notReady, held is not null, copying || undoing, course.Code, held).Enabled;
+    }
+
+    /// <summary>Section > Deploy…: the toolbar button's own handler, on its own predicate, asked again now; false when it was greyed (nothing pressed).</summary>
+    internal bool PressDeploy()
+    {
+        if (!DeployButtonIsEnabled) return false;
+        Deploy_Click(DeployButton, new RoutedEventArgs());
+        return true;
     }
 
     /// <summary>Section > Open in Browser: the toolbar button's own handler.</summary>

@@ -79,6 +79,12 @@ public sealed class AssistToolRunner
     /// </summary>
     public Func<Task<string?>>? RebuildPreviewInApp { get; init; }
 
+    /// <summary>#949 E5: Edit ▸ Undo or Redo on the assistant window's folder; read only on <see cref="AssistSurface.LocalWindow"/>.</summary>
+    public Func<bool, Task<AssistEditUndoAnswer>>? EditUndoFromThisWindow { get; init; }
+
+    /// <summary>#949 E5's review (MEDIUM 2): this runner's undo_last_change moved a step on the window's folder.</summary>
+    public bool TheLastUndoMovedAStep { get; private set; }
+
     public Action? StartDeployInApp { get; init; }
     public Func<Task<string?>>? StartDeployInAppAsync { get; init; }
     public Func<bool>? SectionIsBusy { get; init; }
@@ -208,6 +214,26 @@ public sealed class AssistToolRunner
         "rebuild_preview", "deploy_section",
     };
 
+    /// <summary>The tools that add a class: the next one, days on a unit, a new unit, a copy (#949 E7).</summary>
+    internal static readonly HashSet<string> AddClassTools = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "add_next_class", "plan_add_next_class",
+    };
+
+    /// <summary>
+    /// Why a tool that adds a class waits now, or null (#949 E7; the mac's
+    /// <c>addClassWaitsForARename</c>): the course's Unit word is being
+    /// renamed in any window of this copy. Asked by the runner and, before a
+    /// plan is shown, by the assistant window (E7 review, MEDIUM 1).
+    /// </summary>
+    internal static string? AddClassWaits(string toolName, string? workingFolder, string courseCode, ClassNoun noun)
+    {
+        if (!AddClassTools.Contains(toolName) || workingFolder is null) return null;
+        if (!Plantoir.Core.Models.CourseActivity.CourseIsRenamingItsUnitWord(workingFolder, courseCode)) return null;
+        return Plantoir.Core.Undo.RefusedForAnotherChange.Said(
+            Plantoir.Core.Undo.RefusedForAnotherChange.AddClass(noun, courseCode, listIsBusy: false));
+    }
+
     private bool ThisSectionIsBeingDeployed() => SectionIsBeingDeployed?.Invoke() == true;
 
     /// <summary>
@@ -234,6 +260,17 @@ public sealed class AssistToolRunner
         // after reading one of these, a small model restates it, and the
         // teacher saw the same sentence twice. There is nothing next: the
         // main window has the work.
+        // #949 E5: on Plantoir's own window, undo_last_change is Edit > Undo
+        // on the window's folder, with the menu's own greying and holds; the
+        // outside assistants keep their conversation's undo (Round 27 number 5).
+        if (Surface == AssistSurface.LocalWindow && EditUndoFromThisWindow is { } editUndo
+            && name.Equals("undo_last_change", StringComparison.OrdinalIgnoreCase))
+        {
+            AssistEditUndoAnswer undone = await editUndo(true);
+            TheLastUndoMovedAStep = undone.MovedTheStep;
+            return Handed(undone.Reply);
+        }
+
         // The Section menu's claim (#489): the in-app assistant's change to a
         // section the menu is changing right now is refused before anything
         // is backed up or written, so two undo lists never interleave on one
@@ -249,6 +286,15 @@ public sealed class AssistToolRunner
         if (SiteWork.Contains(name) && WorkingFolder is { } folder
             && Plantoir.Core.Models.CourseActivity.FolderRenameRefusal(folder, _courseCode) is { } renaming)
             return Handed(renaming);
+
+        // #949 E7 (the mac's addClassWaitsForARename, u7-19c and u7-19d;
+        // Round 21 number 4): every class added, on the menu and in the
+        // window, waits while the course's Unit word is being renamed in any
+        // window of this copy, since the new page would keep the old word.
+        // An outside assistant's server is held back by the rename's build
+        // lease instead (OutsideChangeGate).
+        if (AddClassWaits(name, WorkingFolder, _courseCode, CourseNoun) is { } addClassWaits)
+            return Handed(addClassWaits);
 
         // #690: Open in Obsidian is answered by the APP, by pressing the
         // section window's own button (#681's route), never by the server,

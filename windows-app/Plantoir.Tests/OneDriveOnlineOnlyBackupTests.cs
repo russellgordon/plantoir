@@ -81,6 +81,61 @@ public sealed class OneDriveOnlineOnlyBackupTests : IDisposable
         Assert.True(File.Exists(Item(Second).FilePath), "the other backup went before the question");
     }
 
+    /// <summary>
+    /// #949 E7 rider 6 (sweep of tree 32 item 6): three chosen, one kept
+    /// online only, the step refused for another change: every one says ONE
+    /// count, "Delete 3 Backups", as the button did, and none is deleted.
+    /// MUST FAIL with two counts in one refused delete.
+    /// </summary>
+    [Fact]
+    public void ARefusedDeleteCountsEveryBackupChosenOnce()
+    {
+        const string Third = "ICS3U_backup_2026-12-15_090000.zip";
+        File.WriteAllText(Path.Combine(Backups, Third), "PK third\n");
+        UndoJournal journal = Journal();
+        var bin = new UndoStandInRecycleBin(Path.Combine(_root, "Recycle Bin"));
+        string online = Item(First).FilePath;
+        var deletedForGood = new List<BackupItem>();
+        Directory.CreateDirectory(Path.GetDirectoryName(journal.LockPath)!);
+        BackupDeleter.Outcome outcome;
+        using (UndoLock.Take(journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
+        {
+            outcome = BackupDeleter.Delete(new[] { Item(First), Item(Second), Item(Third) }, new HashSet<string>(), Courses, Folder,
+                new UndoDoor(journal), bin, keptOnlineOnly: path => path == online, onlineOnlyAnswered: true, deleteOne: deletedForGood.Add);
+        }
+
+        Assert.Empty(outcome.Deleted);
+        Assert.Empty(deletedForGood);
+        Assert.Equal(3, outcome.Failed.Count);
+        string said = BackupDeleteWording.NotMovedForAMoment("backup", 3, BackupDeleteWording.DeleteBackupsCommand(3));
+        foreach (BackupDeleter.Failure failure in outcome.Failed) Assert.Equal(said, failure.Problem);
+    }
+
+    /// <summary>
+    /// #949 E7 rider 7 (sweep of tree 32 item 7): when every backup chosen was
+    /// kept online only, the trail line has no Recycle Bin clause and says how
+    /// many were deleted for good. MUST FAIL with the Recycle Bin clause with
+    /// nothing in it.
+    /// </summary>
+    [Fact]
+    public void WhenEveryBackupWasOnlineOnlyTheTrailLineSaysHowManyWereDeletedForGood()
+    {
+        BackupItem first = Item(First), second = Item(Second);
+        var outcome = new BackupDeleter.Outcome(new[] { first, second }, Array.Empty<BackupItem>(), Array.Empty<BackupDeleter.Failure>())
+        {
+            DeletedOnlineOnly = new[] { first, second },
+        };
+
+        Assert.Equal($"deleted 2 backups of ICS3U for good, stored online only: {First}, {Second}", BackupDeleter.TrailLine(outcome));
+
+        var mixed = new BackupDeleter.Outcome(new[] { first, second }, Array.Empty<BackupItem>(), Array.Empty<BackupDeleter.Failure>())
+        {
+            DeletedOnlineOnly = new[] { first },
+        };
+        Assert.StartsWith("moved 1 backup of ICS3U to the Recycle Bin: " + Second + "; deleted for good, stored online only: " + First,
+                          BackupDeleter.TrailLine(mixed));
+    }
+
     [Fact]
     public void AnOrdinaryBackupIsNotAskedAboutOneDrive()
     {

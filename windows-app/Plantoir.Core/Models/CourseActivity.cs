@@ -424,24 +424,30 @@ public static partial class CourseActivity
     /// <summary>
     /// True while a LONG change holds the course, in any window (#899 Win-37,
     /// the mac's <c>longChangeIsUnderWay</c>; Round 16 ruling 1): a Rename
-    /// folder or a Rename Course of it, or a whole-course restore of it from a
-    /// backup. Everything a rename greys reads this, so a restore greys the
+    /// folder or a Rename Course of it, a whole-course restore of it from a
+    /// backup, or a Rename Unit Word of it (#949 E7). Everything a rename greys reads this, so a restore greys the
     /// same items; quick changes grey nothing.
     /// </summary>
     public static bool LongChangeIsUnderWay(string folderPath, string courseCode) =>
-        CourseIsRenamingAFolder(folderPath, courseCode) || CourseIsBeingRestored(folderPath, courseCode);
+        CourseIsRenamingAFolder(folderPath, courseCode) || CourseIsBeingRestored(folderPath, courseCode)
+        || CourseIsRenamingItsUnitWord(folderPath, courseCode);
 
     /// <summary>
     /// The reason under an item a long change of the course greys, or null
     /// when none holds it, in the mac's order (u7-23: rename, then restore):
     /// <see cref="RenameMenuReason"/>, else
     /// <c>undo.wording.restoreCourseUnderWayMenuReason</c> while the course
-    /// is being restored (Round 17).
+    /// is being restored (Round 17), else
+    /// <c>undo.wording.unitWordRenameUnderWayMenuReason</c> while its Unit word
+    /// is being renamed (#949 E7).
     /// </summary>
     public static string? LongChangeMenuReason(string folderPath, string courseCode)
     {
         if (RenameMenuReason(folderPath, courseCode) is { } renaming) return renaming;
         if (CourseIsBeingRestored(folderPath, courseCode)) return SpecialNames.RestoreCourseUnderWayMenuReason;
+        // #949 E7 (the mac's u7-19c, Round 19 number 1): a Rename Unit Word
+        // greys what a Rename folder greys, with its own reason, said last.
+        if (CourseIsRenamingItsUnitWord(folderPath, courseCode)) return SpecialNames.UnitWordRenameUnderWayMenuReason;
         return null;
     }
 

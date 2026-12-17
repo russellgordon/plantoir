@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using Plantoir.Core.Models;
+using Plantoir.Core.Undo;
 using Plantoir.Services;
 
 namespace Plantoir.ViewModels;
@@ -18,7 +19,7 @@ namespace Plantoir.ViewModels;
 /// items, and selection. Every window is fully independent — this is
 /// per-window, never a singleton.
 /// </summary>
-public sealed class WorkspaceViewModel : INotifyPropertyChanged
+public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingAnUndo
 {
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -391,6 +392,23 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
         try { Reload(); }
         finally { _keepingUnsavedEditsOf = null; }
     }
+
+    // ---- An Undo's result, shown (#949 E4) -------------------------------------------
+
+    string? IWindowShowingAnUndo.WorkingFolder => WorkspacePath;
+
+    IReadOnlyList<Course> IWindowShowingAnUndo.Courses => Courses;
+
+    void IWindowShowingAnUndo.ReadTheCoursesAgainKeepingUnsavedEdits() => ReloadKeepingUnsavedEdits(Courses);
+
+    void IWindowShowingAnUndo.TellTheUndoResultWasShown() => UndoResultShownHere?.Invoke();
+
+    /// <summary>
+    /// Raised after an Edit ▸ Undo or Redo, chosen in any window on this
+    /// folder, read the courses again (the mac's <c>undoResultsShown</c>): the
+    /// window has its page on screen read again.
+    /// </summary>
+    public event Action? UndoResultShownHere;
 
     /// <summary>Set only for the length of <see cref="ReloadKeepingUnsavedEdits"/>.</summary>
     private IReadOnlyList<Course>? _keepingUnsavedEditsOf;

@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Plantoir.Core.Models;
+using Plantoir.Core.Assist;
 using Plantoir.Core.Undo;
 using Plantoir.Services;
 using Plantoir.ViewModels;
@@ -101,8 +102,10 @@ public sealed partial class MainWindow
         // menus (Tab to a title, or the pointer; Alt and F10 open nothing until
         // the menus have access keys): the move carries the box it left.
         FocusManager.GettingFocus += KeyboardMoving;
+        Workspace.UndoResultShownHere += ShowTheUndoResultHere;
         Closed += (_, _) =>
         {
+            Workspace.UndoResultShownHere -= ShowTheUndoResultHere;
             EditMenuUndo.ListGivenBack -= EditListGivenBack;
             FocusManager.GettingFocus -= KeyboardMoving;
         };
@@ -302,12 +305,114 @@ public sealed partial class MainWindow
             App.LogDiagnostic($"Edit menu {(backward ? "Undo" : "Redo")} failed: {ex}");
             return;
         }
-        if (IsClosed) return;
+        if (IsClosed)
+        {
+            // E4's review, LOW 1: this window closed while the step moved;
+            // the folder's other windows are still shown the result.
+            if (choice.MovedTheStep)
+            {
+                UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section,
+                                              null, WorkspaceViewModel.WindowModels);
+            }
+            return;
+        }
         if (choice.MovedTheStep) ShowTheResult(choice);
         ApplyTheEditMenu(UndoOf(TheBoxToActOn()));
         if (choice.Said is { } said)
         {
             await SayWhyNothingMoved(said);
+        }
+        // #949 E6 (the mac's u7-15): after the result is shown, the offer to
+        // deploy, in this window only, while it still shows the step's folder.
+        if (choice.MovedTheStep && choice.DeployOffer is { } offer)
+        {
+            await UndoDeployOffer.OfferInTheChosenWindow(offer, choice.WorkingFolder, new OfferToDeployHere(this));
+        }
+    }
+
+    /// <summary>
+    /// #949 E5 (the mac's <c>chooseFromTheAssistantWindow</c>): the assistant
+    /// window's "undo that" or "redo that", on ITS folder's list, judged now
+    /// (never this window's front folder, never a text box's typing). A move
+    /// is shown in every window on the folder (E4; the course selected here,
+    /// the folder window behind the assistant's), then E6's offer to deploy
+    /// in this window; the reply is the window's line.
+    /// </summary>
+    internal async Task<AssistEditUndoAnswer> UndoFromTheAssistantWindow(bool backward, string folder, string courseCode)
+    {
+        // Greyed while a dialog is open in this window, as the menu's own way
+        // in is (E3's review, MEDIUM 1) and the mac's sheetOrAlertIsOpen:
+        // nothing moves, and the window says the nothing line (E5's review, MEDIUM 1).
+        if (DialogGate.IsOpen(Content?.XamlRoot))
+            return AssistEditUndoReply.Answer(new EditMenuChoice(false, false, folder, null, null) { WasGreyed = true }, backward);
+        EditMenuChoice choice = await _editUndo.ChooseFromTheAssistantWindow(backward, folder, courseCode);
+        if (choice.MovedTheStep)
+        {
+            if (IsClosed)
+                UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section, null, WorkspaceViewModel.WindowModels);
+            else
+                UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section, Workspace, WorkspaceViewModel.WindowModels);
+            if (!IsClosed) ApplyTheEditMenu(UndoOf(TheBoxToActOn()));
+            if (!IsClosed && choice.DeployOffer is { } offer)
+                await UndoDeployOffer.OfferInTheChosenWindow(offer, choice.WorkingFolder, new OfferToDeployHere(this));
+        }
+        return AssistEditUndoReply.Answer(choice, backward);
+    }
+
+    /// <summary>
+    /// This window as the offer to deploy sees it (#949 E6): its folder, the
+    /// section's Deploy greyed or not by the button's own rule, the one
+    /// ContentDialog (Deploy the default, Cancel on Esc), and Deploy as a
+    /// click on the section's row then its own Deploy button.
+    /// </summary>
+    private sealed class OfferToDeployHere(MainWindow window) : IWindowOfferingToDeploy
+    {
+        public string? Folder => window.IsClosed ? null : window.TheWindowsOwnFolder();
+
+        public bool DeployIsGreyed(string courseCode, int section)
+        {
+            if (Folder is not { } folder) return true;
+            Course? course = window.Workspace.Courses.FirstOrDefault(
+                candidate => string.Equals(candidate.Code, courseCode, StringComparison.OrdinalIgnoreCase));
+            if (course is null || !course.SectionNumbers.Contains(section)) return true;
+            return SectionDetailView.DeployIsGreyedFor(folder, course, section);
+        }
+
+        public bool ADialogIsOpen => !window.IsClosed && DialogGate.IsOpen(window.Content?.XamlRoot);
+
+        public async Task<DeployOfferAnswer> AskToDeploy(string title, string message, string deployButton, string cancelButton)
+        {
+            if (window.IsClosed || window.Content?.XamlRoot is not { } root) return DeployOfferAnswer.NotShown;
+            var dialog = new ContentDialog
+            {
+                Title = title,
+                Content = FormBuilders.DialogExplanation(message),
+                PrimaryButtonText = deployButton,
+                CloseButtonText = cancelButton,
+                DefaultButton = ContentDialogButton.Primary,
+                XamlRoot = root,
+            };
+            AutomationProperties.SetAutomationId(dialog, "undoDeployOffer");
+            try
+            {
+                return await dialog.ShowAsync() == ContentDialogResult.Primary ? DeployOfferAnswer.Deploy : DeployOfferAnswer.Cancel;
+            }
+            catch (Exception ex)
+            {
+                App.LogDiagnostic($"The offer to deploy after an Undo could not be shown: {ex.Message}");
+                return DeployOfferAnswer.NotShown;
+            }
+        }
+
+        public bool SelectAndPressDeploy(string courseCode, int section)
+        {
+            if (window.IsClosed) return false;
+            if (window.SelectedSectionDetail() is not { } shown
+                || !string.Equals(shown.CourseCode, courseCode, StringComparison.OrdinalIgnoreCase) || shown.SectionNumber != section)
+            {
+                window.Workspace.Selection = new SidebarSelection.SectionItem(courseCode, section);
+            }
+            return window.SelectedSectionDetail() is { } detail && detail.PressDeploy();
         }
     }
 
@@ -375,23 +480,48 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// After a move: this window's courses read again, keeping any course with
-    /// unsaved Course Settings edits as it was, and the step's course (its
-    /// section, when the course still has it) selected. Other windows on the
-    /// folder are E4's.
+    /// After a move (#949 E4, Round 26): every open window on the step's
+    /// folder reads its courses again and shows them, this one included;
+    /// the step's course (its section, when the course still has it) is
+    /// selected only here. By the step's folder, not this window's: a window
+    /// pointed elsewhere while the Undo ran leaves the folder's other windows
+    /// still shown the result (sweep 32, LOW 3).
     /// </summary>
-    internal void ShowTheResult(EditMenuChoice choice)
+    internal void ShowTheResult(EditMenuChoice choice) =>
+        UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section,
+                                      Workspace, WorkspaceViewModel.WindowModels);
+
+    /// <summary>
+    /// This window's model was told an Undo's result was shown (the mac's
+    /// <c>undoResultsShown</c>): the page on screen reads again what it reads
+    /// from disk. Course Settings shows its course as re-based, or the new
+    /// copy when the course was read again whole; a section's page follows
+    /// the course and keeps what runs in it. No window comes forward.
+    /// </summary>
+    private void ShowTheUndoResultHere()
     {
-        if (choice.WorkingFolder is null || Workspace.WorkspacePath is not { } shownFolder) return;
-        if (!WorkingFolder.Comparer.Equals(choice.WorkingFolder, shownFolder)) return;
-        Workspace.ReloadKeepingUnsavedEdits(Workspace.Courses);
-        if (choice.Course is not { } code) return;
-        Course? course = Workspace.Courses.FirstOrDefault(c => c.Code == code);
-        if (course is null) return;
-        if (choice.Section is { } section && course.SectionNumbers.Contains((int)section))
-            Workspace.Selection = new SidebarSelection.SectionItem(code, (int)section);
-        else
-            Workspace.Selection = new SidebarSelection.CourseItem(code);
+        if (IsClosed) return;
+        switch (DetailHost.Content)
+        {
+            case CourseSettingsView settings:
+                Course? listed = Workspace.Courses.FirstOrDefault(c => string.Equals(c.Code, settings.CourseCode, StringComparison.OrdinalIgnoreCase));
+                if (listed is not null && ReferenceEquals(listed, settings.Course)) settings.ShowTheUndoResult();
+                else
+                {
+                    DetailHost.Content = null;
+                    ShowDetailForSelection();
+                }
+                break;
+            case ReferenceSummaryView:
+                DetailHost.Content = null;
+                ShowDetailForSelection();
+                break;
+            case SectionDetailView section
+                when Workspace.Courses.FirstOrDefault(c => string.Equals(c.Code, section.CourseCode, StringComparison.OrdinalIgnoreCase)) is { } course:
+                section.ShowTheUndoResult(course);
+                break;
+        }
+        ApplyMenuEnablement();
     }
 
     /// <summary>The course this window shows (the selected course, or the selected section's), or null.</summary>

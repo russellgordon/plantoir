@@ -141,6 +141,7 @@ public static class BackupDeleter
         // The step was refused for a moment (another change being saved): the
         // ones kept online only are left too, so Try Again deletes all of them.
         bool stepWasRefused = false;
+        int refusedCount = 0;
         if (going.Count > 0)
         {
             UndoTrashEachOutcome? each = null;
@@ -238,12 +239,17 @@ public static class BackupDeleter
                 {
                     if (notSent.Case != UndoNotSentCase.NoLongerAtItsPlace) notMovedCount++;
                 }
-                string action = BackupDeleteWording.DeleteBackupsCommand(notMovedCount);
                 foreach (UndoNotSent notSent in each.NotSent)
                 {
                     if (notSent.Case is UndoNotSentCase.CouldNotBeRecorded or UndoNotSentCase.AnotherChangeIsUnderWay or UndoNotSentCase.CouldNotBeReadJustNow)
                         stepWasRefused = true;
                 }
+                // A refused step leaves those kept online only too (below): ONE
+                // count for both groups, as the button's "Delete 3 Backups" had
+                // it (#949 E7, sweep of tree 32 item 6).
+                if (stepWasRefused) notMovedCount += oneDriveKeeps.Count;
+                string action = BackupDeleteWording.DeleteBackupsCommand(notMovedCount);
+                refusedCount = notMovedCount;
                 foreach (UndoNotSent notSent in each.NotSent)
                 {
                     BackupItem item = itemOfPath[notSent.Path];
@@ -280,7 +286,7 @@ public static class BackupDeleter
         {
             if (stepWasRefused)
             {
-                failed.Add(new Failure(item, BackupDeleteWording.NotMovedForAMoment("backup", oneDriveKeeps.Count, BackupDeleteWording.DeleteBackupsCommand(oneDriveKeeps.Count))));
+                failed.Add(new Failure(item, BackupDeleteWording.NotMovedForAMoment("backup", refusedCount, BackupDeleteWording.DeleteBackupsCommand(refusedCount))));
                 continue;
             }
             try
@@ -420,14 +426,26 @@ public static class BackupDeleter
         // The Recycle Bin clause names only what went there; those deleted for
         // good because they were kept online only have their own clause.
         var movedOrDeleted = outcome.Deleted.Except(outcome.DeletedOnlineOnly).ToList();
-        string what = $"{movedOrDeleted.Count} backup{(movedOrDeleted.Count == 1 ? "" : "s")} of {string.Join(", ", codes)}";
-        string line = outcome.DeletedForGood
-            ? "deleted " + what
-            : "moved " + what + " " + BackupDeleteWording.ForWindows("to the Trash");
-        if (movedOrDeleted.Count > 0)
+        string line;
+        if (movedOrDeleted.Count == 0)
+        {
+            // Every backup chosen was kept online only (ordinary in OneDrive):
+            // no Recycle Bin clause, only how many were deleted for good (#949 E7,
+            // sweep of tree 32 item 7).
+            int count = outcome.DeletedOnlineOnly.Count;
+            line = $"deleted {count} backup{(count == 1 ? "" : "s")} of {string.Join(", ", codes)} for good, stored online only: "
+                   + string.Join(", ", outcome.DeletedOnlineOnly.Select(b => Path.GetFileName(b.FilePath)));
+        }
+        else
+        {
+            string what = $"{movedOrDeleted.Count} backup{(movedOrDeleted.Count == 1 ? "" : "s")} of {string.Join(", ", codes)}";
+            line = outcome.DeletedForGood
+                ? "deleted " + what
+                : "moved " + what + " " + BackupDeleteWording.ForWindows("to the Trash");
             line += ": " + string.Join(", ", movedOrDeleted.Select(b => Path.GetFileName(b.FilePath)));
-        if (outcome.DeletedOnlineOnly.Count > 0)
-            line += "; deleted for good, stored online only: " + string.Join(", ", outcome.DeletedOnlineOnly.Select(b => Path.GetFileName(b.FilePath)));
+            if (outcome.DeletedOnlineOnly.Count > 0)
+                line += "; deleted for good, stored online only: " + string.Join(", ", outcome.DeletedOnlineOnly.Select(b => Path.GetFileName(b.FilePath)));
+        }
         var bySession = outcome.Kept.Where(b => madeByOtherSessions?.Contains(Path.GetFullPath(b.FilePath)) == true).ToList();
         var byWindow = outcome.Kept.Except(bySession).ToList();
         if (byWindow.Count > 0)

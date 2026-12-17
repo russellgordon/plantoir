@@ -294,12 +294,15 @@ public static class ObsidianFigureAddOns
 
     /// <param name="undo">The list, mode and trail: this process's by default, a test's own in a test.</param>
     /// <param name="door">A test's door over <paramref name="undo"/>; the list's own by default.</param>
+    /// <param name="riding">The answer a press of Add Them holds (#949 E9): carried in this pass's step, when it makes one. A test's settings give their list and door.</param>
     internal static List<Result> Install(IReadOnlyList<ObsidianFigureAddOn> addOns, string coursePath, string? carriedPath, string? defaultsPath,
-                                         UndoForThisProcess? undo, UndoDoor? door)
+                                         UndoForThisProcess? undo, UndoDoor? door, AppSettings.FigureAddOnsHold? riding = null)
     {
         if (addOns.Count == 0) return new();
+        undo ??= riding?.Settings?.StepList;
+        door ??= riding?.Settings?.StepDoor?.Invoke();
         lock (PassesLock) { _passesRunning++; if (_passesRunning > _mostPassesSeen) _mostPassesSeen = _passesRunning; }
-        try { return InstallWhileCounted(addOns, coursePath, carriedPath, defaultsPath, undo, door); }
+        try { return InstallWhileCounted(addOns, coursePath, carriedPath, defaultsPath, undo, door, riding); }
         finally { lock (PassesLock) _passesRunning--; }
     }
 
@@ -312,7 +315,7 @@ public static class ObsidianFigureAddOns
     [ThreadStatic] internal static Action? AfterThePassHasRead;
 
     private static List<Result> InstallWhileCounted(IReadOnlyList<ObsidianFigureAddOn> addOns, string coursePath, string? carriedPath, string? defaultsPath,
-                                                    UndoForThisProcess? undo, UndoDoor? door)
+                                                    UndoForThisProcess? undo, UndoDoor? door, AppSettings.FigureAddOnsHold? riding)
     {
         string settings = Path.Combine(coursePath, ObsidianAddOns.SettingsFolderName);
         string plugins = Path.Combine(settings, "plugins");
@@ -410,14 +413,20 @@ public static class ObsidianFigureAddOns
                 else step.WriteNewFile(listPath, listBytes);
             }
         }
+        // The press's answer rides in this step (#949 E9, Round 20 number 1):
+        // one press, one step, "Undo Add Figure Add-Ons".
+        bool carrying = riding is not null && riding.TakeForTheStep();
+        if (carrying) step.SetExternal("preference:" + nameof(AppSettings.ObsidianFigureAddOns), new UndoJson.Text(riding!.Before), new UndoJson.Text(riding.After));
         try { step.Make(); }
         catch (Exception error)
         {
+            if (carrying) riding!.StepRefused();
             // Refused, stopped part way or not finished: nothing of the pass
             // landed, and each add-on says so in the door's own words.
             results.AddRange(adding.Select(addOn => new Result(addOn, new Outcome(OutcomeKind.CouldNotWrite, Reason: error.Message))));
             return InPinnedOrder(results);
         }
+        if (carrying) riding!.StepMade();
         results.AddRange(adding.Select(addOn => new Result(addOn, new Outcome(OutcomeKind.Added))));
         return InPinnedOrder(results);
     }
@@ -661,10 +670,11 @@ public static class ObsidianFigureAddOnsQueue
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
     public static async Task<List<ObsidianFigureAddOns.Result>> InstallAsync(
-        IReadOnlyList<ObsidianFigureAddOn> addOns, string coursePath, string? carriedPath, string? defaultsPath)
+        IReadOnlyList<ObsidianFigureAddOn> addOns, string coursePath, string? carriedPath, string? defaultsPath,
+        AppSettings.FigureAddOnsHold? riding = null)
     {
         await Gate.WaitAsync().ConfigureAwait(false);
-        try { return await Task.Run(() => ObsidianFigureAddOns.Install(addOns, coursePath, carriedPath, defaultsPath)).ConfigureAwait(false); }
+        try { return await Task.Run(() => ObsidianFigureAddOns.Install(addOns, coursePath, carriedPath, defaultsPath, null, null, riding)).ConfigureAwait(false); }
         finally { Gate.Release(); }
     }
 }

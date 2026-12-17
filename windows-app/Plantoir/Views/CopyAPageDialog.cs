@@ -397,8 +397,15 @@ public sealed class CopyAPageDialog
             Add(inside, Say("willBringPicturesAndFiles", ("count", brought.ToString()), ("size", CoursePageCopy.SizeText(_plan!.BytesBrought))));
         if (outcome.MediaReused.Count > 0) Add(inside, Say("picturesAlreadyThere", ("count", outcome.MediaReused.Count.ToString())));
         if (outcome.MediaRenamed.Count > 0) Add(inside, Say("picturesBroughtInUnderANewName", ("count", outcome.MediaRenamed.Count.ToString())));
-        foreach (var skip in outcome.Skipped)
+        // Round 23 number 1, in the mac's order (#949 E7): the pages refused for
+        // another change as a list, the wait once straight after them, then the other skips.
+        foreach (var said in CoursePageCopy.SkipsInTheOrderSaid(outcome.Skipped))
         {
+            if (said is not { } skip)
+            {
+                Add(inside, Plantoir.Core.Undo.RefusedForAnotherChange.WaitAMoment);
+                continue;
+            }
             string sentence = skip.Reason switch
             {
                 "aPictureCouldNotBeCopied" => Say(skip.Reason, ("name", skip.Name)),
@@ -410,8 +417,6 @@ public sealed class CopyAPageDialog
             };
             Add(inside, sentence);
         }
-        // Round 23 number 1: the pages refused for another change as a list, then the wait once.
-        if (outcome.AnotherChangeListIsBusy is not null) Add(inside, Plantoir.Core.Undo.RefusedForAnotherChange.WaitAMoment);
         if (outcome.LinksLeadingNowhere.Count > 0) Add(inside, CopyPageWording.Names(outcome.LinksLeadingNowhere));
         if (inside.Children.Count > 0) outer.Children.Add(Scroll(inside, ResultMaxHeight));
 

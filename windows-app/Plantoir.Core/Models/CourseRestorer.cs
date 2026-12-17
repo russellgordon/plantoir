@@ -130,6 +130,8 @@ public static class CourseRestorer
     {
         FolderRenameUnderWay, Busy, ClaudeIsRevisingTheCourseRestore,
         AnotherRestoreUnderWay, AnEarlierRestoreDidNotFinish, CourseIsBeingBuiltElsewhere,
+        // #949 E7 review, MEDIUM 2 (the mac's u7-19c): a Rename Unit Word of the course in any window.
+        UnitWordRenameUnderWay,
     }
 
     /// <summary>
@@ -140,7 +142,8 @@ public static class CourseRestorer
     /// build or publish lease taken before this restore's.
     /// </summary>
     public sealed record WholeCourseRefusalFacts(bool FolderRenameUnderWay, bool BusyHere, bool RevisingAssistant,
-        bool UnsettledRestore = false, bool EarlierRestoreLeftOver = false, bool BuildingElsewhere = false);
+        bool UnsettledRestore = false, bool EarlierRestoreLeftOver = false, bool BuildingElsewhere = false,
+        bool UnitWordRenameUnderWay = false);
 
     /// <summary>The first refusal of a whole-course restore, or null (the mac's <c>WholeCourseRestore.refusal</c>).</summary>
     public static WholeCourseRefusal? FirstWholeCourseRefusal(WholeCourseRefusalFacts facts)
@@ -149,6 +152,8 @@ public static class CourseRestorer
         // course the restore would replace, and its sentence is the one every
         // act it refuses says.
         if (facts.FolderRenameUnderWay) return WholeCourseRefusal.FolderRenameUnderWay;
+        // Second, as the mac's WholeCourseRestore.refusal asks it (u7-19c).
+        if (facts.UnitWordRenameUnderWay) return WholeCourseRefusal.UnitWordRenameUnderWay;
         if (facts.BusyHere) return WholeCourseRefusal.Busy;
         if (facts.RevisingAssistant) return WholeCourseRefusal.ClaudeIsRevisingTheCourseRestore;
         if (facts.UnsettledRestore) return WholeCourseRefusal.AnotherRestoreUnderWay;
@@ -178,7 +183,8 @@ public static class CourseRestorer
             RevisingAssistant: CourseActivity.AssistHoldRefusal(workingFolder, courseCode, CourseActivity.StructuralWork.Restore) is not null,
             UnsettledRestore: unsettled == RestoreSettle.Unsettled.UnderWay,
             EarlierRestoreLeftOver: unsettled == RestoreSettle.Unsettled.LeftOver,
-            BuildingElsewhere: Assist.WorkLease.InTheWay(Assist.WorkLease.Asker.ABuild, workingFolder, courseCode, claim) is not null);
+            BuildingElsewhere: Assist.WorkLease.InTheWay(Assist.WorkLease.Asker.ABuild, workingFolder, courseCode, claim) is not null,
+            UnitWordRenameUnderWay: CourseActivity.CourseIsRenamingItsUnitWord(workingFolder, courseCode));
     }
 
     /// <summary>
@@ -221,6 +227,8 @@ public static class CourseRestorer
         WholeCourseRefusal.FolderRenameUnderWay => CourseActivity.FolderRenameRefusal(workingFolder, courseCode)
                                                    ?? CourseActivity.FolderRenameIsUnderWay(courseCode),
         WholeCourseRefusal.Busy => BusyMessage,
+        // Round 15's pattern for a restore (refusedForAnotherChange.restoreCourse), then the wait.
+        WholeCourseRefusal.UnitWordRenameUnderWay => RefusedForAnotherChange.Said(RefusedForAnotherChange.RestoreCourse(courseCode, listIsBusy: false)),
         WholeCourseRefusal.ClaudeIsRevisingTheCourseRestore =>
             CourseActivity.AssistHoldRefusal(workingFolder, courseCode, CourseActivity.StructuralWork.Restore)
             ?? Assist.AssistWording.ClaudeIsRevisingTheCourseRestore(courseCode),
@@ -550,6 +558,18 @@ public static class CourseRestorer
             throw new RestoreException($"{item.CourseCode} is not in Courses & Clubs, so there is nowhere to put Section {sectionNumber} back.");
         if (ReadsAsKeptForReference(courseDir) is { } shown)
             throw new RestoreException(ReferenceCourse.StaysAsItIs(shown));
+        // A Rename Unit Word of the course in any window (#949 E7 review,
+        // MEDIUM 2; the mac's restoreSection and AssistSectionRestore): Restore
+        // Section N and the assistant's Put Back are greyed meanwhile, and
+        // refused here, before the backup is read, when the click beat the
+        // grey, with Round 15's sentence and Round 18's trail line.
+        string? workingFolder = Path.GetDirectoryName(coursesDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        if (workingFolder is not null && CourseActivity.CourseIsRenamingItsUnitWord(workingFolder, item.CourseCode))
+        {
+            ActivityTrail.Note(ActivityTrail.Event.CourseRestoreLeftAsItWas,
+                RefusedForAnotherChange.RestoreSectionTrailLine(sectionNumber, item.CourseCode, listIsBusy: false), item.CourseCode, sectionNumber);
+            throw new RestoreException(RefusedForAnotherChange.Said(RefusedForAnotherChange.RestoreSection(sectionNumber, item.CourseCode, listIsBusy: false)));
+        }
 
         var staging = new RestoreStaging(coursesDirectory);
         try

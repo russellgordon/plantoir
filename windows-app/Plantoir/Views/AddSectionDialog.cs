@@ -64,7 +64,17 @@ public sealed class AddSectionDialog : ContentDialog
         panel.Children.Add(_warningSlot);
         Content = panel;
         RefreshValidation();
+
+        // #949 E7 review, MEDIUM 2 (the mac's u7-19d item 1): Add Section
+        // follows a long change of the course (a Rename folder, a whole-course
+        // restore, a Rename Unit Word) as it begins and ends, in any window.
+        // The event is raised on the thread that changed the claim, so the
+        // dialog is redrawn on its own; let go on close (the event is static).
+        CourseActivity.FolderRenameChanged += LongChangeChanged;
+        Closed += (_, _) => CourseActivity.FolderRenameChanged -= LongChangeChanged;
     }
+
+    private void LongChangeChanged() => DispatcherQueue.TryEnqueue(RefreshValidation);
 
     /// <summary>NaN (empty box) reads as 0, which the validator rejects with a clear message.</summary>
     private int CurrentValue => double.IsNaN(_numberBox.Value) ? 0 : (int)_numberBox.Value;
@@ -73,10 +83,13 @@ public sealed class AddSectionDialog : ContentDialog
     {
         var existing = _course.SectionNumbers;
         string entry = CurrentValue.ToString();
-        string? problem = SectionAdder.EntryProblem(entry, existing, _course.Code);
+        // Greyed, with the long change's reason line in the slot, before the
+        // entry is judged (grey out before refusing).
+        string? waits = SectionAdder.AddWaits(_course);
+        string? problem = waits ?? SectionAdder.EntryProblem(entry, existing, _course.Code);
         _warningSlot.Text = problem ?? " ";
         _warningSlot.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
-        DialogButtons.EnablePrimary(this, SectionAdder.EntryIsAddable(entry, existing));
+        DialogButtons.EnablePrimary(this, waits is null && SectionAdder.EntryIsAddable(entry, existing));
     }
 
     private void OnAdd(ContentDialog sender, ContentDialogButtonClickEventArgs args)

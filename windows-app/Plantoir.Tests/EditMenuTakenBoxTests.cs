@@ -29,7 +29,7 @@ public class EditMenuTakenBoxTests
     {
         var taken = new EditMenuTakenBox<Box>();
         var name = new Box("name");
-        // Alt then E: the keyboard moves from the box to the menu bar, then into the menu.
+        // Tab to the Edit title, then Enter: the keyboard moves from the box to the menu bar, then into the menu.
         taken.KeyboardMoves(fromTheMenus: false, intoTheMenus: true, leftBox: name);
         taken.KeyboardMoves(fromTheMenus: true, intoTheMenus: true, leftBox: null);
         Assert.Same(name, taken.ToActOn(keyboardInTheMenus: true, focused: null, StillHere));

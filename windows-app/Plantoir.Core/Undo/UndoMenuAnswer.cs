@@ -49,7 +49,7 @@ internal sealed record UndoMenuJudged
         IsEnabled = isEnabled,
         Name = UndoMenuTitles.Name(step.ActionKey, noun),
         Seq = step.Seq,
-        WorkingFolder = step.WorkingFolder?.PathAtTheTime,
+        WorkingFolder = root is { Length: > 0 } ? root : step.WorkingFolder?.PathAtTheTime,   // #949 E8: the folder as reached
         Course = step.Course,
         Section = step.Section,
     };
