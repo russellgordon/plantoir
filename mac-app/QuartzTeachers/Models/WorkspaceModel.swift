@@ -1412,6 +1412,11 @@ class WorkspaceModel {
             SharedMediaSweeping.start(coursesDirectoryURL: coursesDirectoryURL)
         }
         WorkspaceModel.watchTheLeasesOfTheOpenFolders()
+        // The first folder opened in a window takes the steps made with no
+        // folder open (#899 M5, Round 27 number 4).
+        if WorkspaceModel.isShownInAWindow(self) {
+            UndoNoFolderHandOver.whenAFolderOpens(url)
+        }
     }
 
     /// Clears this folder's scheduled deploys whose moment has long gone by.
