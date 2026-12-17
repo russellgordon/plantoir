@@ -17,6 +17,10 @@ public static class ActivityTrail
         /// that wrote that line (<see cref="NoteClosed"/>).
         /// </summary>
         AppClosed,
+        /// <summary>#1084: a run that opened and never closed, judged once at the next launch (<see cref="EndedByItself"/>).</summary>
+        AppEndedByItself,
+        /// <summary>#1084: the report offered at launch after a run ended by itself, then the teacher's answer (<see cref="ReportOffer"/>).</summary>
+        ReportOfferedAfterItEndedByItself,
         Machine,
         Helpers,
         WorkingFolderOpened,
@@ -1016,6 +1020,8 @@ public static class ActivityTrail
     {
         Event.AppOpened => "app opened",
         Event.AppClosed => "app closed",
+        Event.AppEndedByItself => "app ended by itself",
+        Event.ReportOfferedAfterItEndedByItself => "report offered after it ended by itself",
         Event.Machine => "machine described",
         Event.Helpers => "helpers described",
         Event.WorkingFolderOpened => "working folder opened",
@@ -1760,6 +1766,116 @@ public static class ActivityTrail
     /// </remarks>
     private const string WritersMutexName = @"Local\PlantoirActivityTrail";
 
+    // ---- The trim (#1083, activityTrail.lineShape.trim) --------------------
+
+    /// <summary>The days the trail keeps, counted back from its newest line.</summary>
+    internal const int KeptDays = 30;
+    /// <summary>A backstop for a runaway writer: past this many lines the oldest go, down to <see cref="KeptLines"/>.</summary>
+    internal const int MostLines = 6000;
+    internal const int KeptLines = 4000;
+
+    /// <summary>A whole-file trim is tried after this many lines of one process, for the cap.</summary>
+    private const int LinesBetweenCapChecks = 500;
+    private static int _linesSinceCapCheck;
+
+    /// <summary>
+    /// <paramref name="text"/> as the trim keeps it (the mac's
+    /// <c>ProblemReportStore.trimmed</c>). First the days: once the oldest
+    /// line is more than half a day past <see cref="KeptDays"/> before the
+    /// newest, every line older than that goes, with the untimed lines of a
+    /// turn written under it. Then the cap. Neither ever takes the newest
+    /// "Plantoir opened" line or what follows it, which the next launch reads
+    /// to judge how that run ended (#1084), unless that run alone is past
+    /// the cap.
+    /// </summary>
+    internal static string Trimmed(string text)
+    {
+        string[] lines = text.Split('\n');
+        int firstKept = FirstLineWithinTheDays(lines);
+        int newestOpened = NewestOpenedLine(lines);
+        if (newestOpened >= 0 && firstKept > newestOpened) firstKept = newestOpened;
+        if (lines.Length - firstKept > MostLines) firstKept = lines.Length - KeptLines;
+        if (firstKept <= 0) return text;
+        return string.Join("\n", lines, firstKept, lines.Length - firstKept);
+    }
+
+    /// <summary>The moment a trail line was written, read from its stamp, or null for a line with none.</summary>
+    internal static DateTime? MomentOf(string line)
+    {
+        if (line.Length < DateText.StampFormat.Length || !char.IsDigit(line[0])) return null;
+        if (DateTime.TryParseExact(line.Substring(0, DateText.StampFormat.Length), DateText.StampFormat,
+                System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime moment))
+        {
+            return moment;
+        }
+        return null;
+    }
+
+    private static int FirstLineWithinTheDays(string[] lines)
+    {
+        DateTime? newest = null;
+        for (int index = lines.Length - 1; index >= 0 && newest is null; index--) newest = MomentOf(lines[index]);
+        DateTime? oldest = null;
+        for (int index = 0; index < lines.Length && oldest is null; index++) oldest = MomentOf(lines[index]);
+        if (newest is null || oldest is null) return 0;
+        DateTime cutoff = newest.Value.AddDays(-KeptDays);
+        if (oldest.Value >= cutoff.AddHours(-12)) return 0;
+        for (int index = 0; index < lines.Length; index++)
+        {
+            if (MomentOf(lines[index]) is { } moment && moment >= cutoff) return index;
+        }
+        return lines.Length;
+    }
+
+    private static int NewestOpenedLine(string[] lines)
+    {
+        for (int index = lines.Length - 1; index >= 0; index--)
+        {
+            if (IsOpenedLine(lines[index])) return index;
+        }
+        return -1;
+    }
+
+    /// <summary>True for a stamped "Plantoir opened — " line.</summary>
+    internal static bool IsOpenedLine(string line) =>
+        MomentOf(line) is not null && line.AsSpan(DateText.StampFormat.Length).StartsWith(" · Plantoir opened — ", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Called by <see cref="Append(string, TimeSpan, bool)"/> with the writers'
+    /// lock held. The whole file is read only when its first line is past
+    /// the days and their slack, or every <see cref="LinesBetweenCapChecks"/>
+    /// lines of this process for the cap; otherwise only its first line.
+    /// </summary>
+    private static void TrimIfDue(string path)
+    {
+        bool forTheCap = ++_linesSinceCapCheck >= LinesBetweenCapChecks;
+        if (!forTheCap && !FirstLineIsPastTheDays(path)) return;
+        _linesSinceCapCheck = 0;
+        string text;
+        using (var reading = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        using (var reader = new StreamReader(reading, System.Text.Encoding.UTF8))
+        {
+            text = reader.ReadToEnd();
+        }
+        string kept = Trimmed(text);
+        if (kept.Length == text.Length) return;
+        byte[] bytes = new System.Text.UTF8Encoding(false).GetBytes(kept);
+        using var writing = new FileStream(path, FileMode.Truncate, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+        writing.Write(bytes, 0, bytes.Length);
+    }
+
+    private static bool FirstLineIsPastTheDays(string path)
+    {
+        byte[] start = new byte[DateText.StampFormat.Length];
+        int read;
+        using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        {
+            read = stream.Read(start, 0, start.Length);
+        }
+        DateTime? oldest = MomentOf(System.Text.Encoding.ASCII.GetString(start, 0, read));
+        return oldest is { } moment && moment < DateTime.Now.AddDays(-KeptDays).AddHours(-12);
+    }
+
     private static readonly TimeSpan WritersWait = TimeSpan.FromSeconds(5);
 
     private static void Append(string line) => Append(line, WritersWait, capsThisProcess: false);
@@ -1803,6 +1919,8 @@ public static class ActivityTrail
                     using var stream = new FileStream(path, FileMode.Append, FileAccess.Write,
                         FileShare.ReadWrite | FileShare.Delete);
                     stream.Write(bytes, 0, bytes.Length);
+                    stream.Dispose();
+                    try { TrimIfDue(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
                     return true;
                 }
                 finally

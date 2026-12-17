@@ -126,6 +126,8 @@ public sealed partial class MainWindow : Window
         if (Content is FrameworkElement rootElement)
             rootElement.Loaded += (_, _) =>
             {
+                // #1084: the report offered after a crash or End task, once this first window is up.
+                OfferTheReportWhenFree();
                 if (watchingScale || Content?.XamlRoot is not { } xamlRoot) return;
                 watchingScale = true;
                 EnforceMinimumSize(xamlRoot.RasterizationScale);
@@ -1961,11 +1963,50 @@ public sealed partial class MainWindow : Window
         RememberSyncAccepted(path, service, "dismissed the note about the working folder");
     }
 
-    private async void ReportProblem_Click(object sender, RoutedEventArgs e)
+    private async void ReportProblem_Click(object sender, RoutedEventArgs e) => await ShowReportDialogs(null);
+
+    /// <summary>
+    /// #1084: the report offered after a run ended by itself, once the first
+    /// window is up and never over another dialog: if one is open, it waits
+    /// for that one to close.
+    /// </summary>
+    private void OfferTheReportWhenFree()
     {
+        if (App.PendingReportOffer is not { } offer || Content?.XamlRoot is not { } xamlRoot) return;
+        foreach (var popup in Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(xamlRoot))
+        {
+            if (popup.Child is ContentDialog)
+            {
+                void Retry(object? sender, object args)
+                {
+                    popup.Closed -= Retry;
+                    OfferTheReportWhenFree();
+                }
+                popup.Closed += Retry;
+                return;
+            }
+        }
+        App.PendingReportOffer = null;
+        _ = ShowReportDialogs(offer);
+    }
+
+    /// <summary>
+    /// Help ▸ Report a Problem… (<paramref name="offer"/> null) and the offer
+    /// after a crash or End task: one code, the contract's words
+    /// (<see cref="ReportOffer"/>). After the save a second dialog stays
+    /// until Done, with the address as a link and Show in File Explorer.
+    /// </summary>
+    private async Task ShowReportDialogs(EndedByItself.Offer? offer)
+    {
+        if (offer is not null) ReportOffer.NoteOffered(offer.Run);
         var store = ProblemReportStore.Standard;
         if (!store.HasAnythingToReport)
         {
+            if (offer is not null)
+            {
+                ReportOffer.NoteAnswered(ReportOffer.NothingToReport);
+                return;
+            }
             var emptyDialog = new ContentDialog
             {
                 Title = "Nothing to report yet",
@@ -1979,23 +2020,9 @@ public sealed partial class MainWindow : Window
         }
 
         var contentPanel = new StackPanel { Spacing = 12 };
-        contentPanel.Children.Add(new TextBlock
-        {
-            Text = "This gathers what Plantoir did on the last few things you asked it to do, so somebody can see what went wrong.\n\n" +
-                   "It includes the messages Plantoir showed you while it worked, your course codes and section numbers, " +
-                   "the names of your pages, and what kind of Windows this is. It leaves out what you have written on your pages, " +
-                   "your sign-in details for Netlify or Cloudflare, and your name.\n\n" +
-                   "Save the report, then send it — with the file attached — to:",
-            TextWrapping = TextWrapping.Wrap,
-        });
-
-        var emailButton = new HyperlinkButton
-        {
-            Content = ProblemReportBuilder.SupportEmail,
-            NavigateUri = ProblemReportBuilder.SupportMailUri,
-            Padding = new Thickness(0),
-        };
-        contentPanel.Children.Add(emailButton);
+        string text = ReportOffer.UsualParagraphs;
+        if (offer is not null) text = ReportOffer.HappenedParagraph(offer.EndedAt, System.Globalization.CultureInfo.CurrentCulture) + "\n\n" + text;
+        contentPanel.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
 
         CheckBox? promptCheckbox = null;
         if (store.HasAssistantPrompts)
@@ -2010,15 +2037,19 @@ public sealed partial class MainWindow : Window
 
         var dialog = new ContentDialog
         {
-            Title = "Send a report about a problem",
+            Title = ReportOffer.Title(offer?.Ending),
             Content = contentPanel,
-            PrimaryButtonText = "Save Report…",
-            CloseButtonText = "Cancel",
+            PrimaryButtonText = ReportOffer.SaveReportButton,
+            CloseButtonText = offer is null ? ReportOffer.CancelButton : ReportOffer.NotNowButton,
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = Content.XamlRoot,
         };
 
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            if (offer is not null) ReportOffer.NoteAnswered(ReportOffer.NotNow);
+            return;
+        }
 
         bool includePrompts = promptCheckbox?.IsChecked == true;
 
@@ -2030,15 +2061,16 @@ public sealed partial class MainWindow : Window
         picker.SuggestedFileName = ProblemReportBuilder.SuggestedFileName(DateTime.Now).Replace(".zip", "");
 
         var file = await picker.PickSaveFileAsync();
-        if (file is null) return;
+        if (file is null)
+        {
+            if (offer is not null) ReportOffer.NoteAnswered(ReportOffer.SavePanelClosed);
+            return;
+        }
 
         var builder = new ProblemReportBuilder(store);
-        if (builder.BuildZip(file.Path, includePrompts))
+        if (!builder.BuildZip(file.Path, includePrompts))
         {
-            FolderActions.ShowInFileExplorer(file.Path);
-        }
-        else
-        {
+            if (offer is not null) ReportOffer.NoteAnswered(ReportOffer.CouldNotBeSaved);
             var errDialog = new ContentDialog
             {
                 Title = "Could not save report",
@@ -2047,7 +2079,35 @@ public sealed partial class MainWindow : Window
                 XamlRoot = Content.XamlRoot,
             };
             await errDialog.ShowAsync();
+            return;
         }
+        if (offer is not null) ReportOffer.NoteAnswered(ReportOffer.Saved(file.Name));
+
+        var savedPanel = new StackPanel { Spacing = 12 };
+        savedPanel.Children.Add(new TextBlock { Text = ReportOffer.SavedText(file.Name), TextWrapping = TextWrapping.Wrap });
+        savedPanel.Children.Add(new HyperlinkButton
+        {
+            Content = ProblemReportBuilder.SupportEmail,
+            NavigateUri = ProblemReportBuilder.SupportMailUri,
+            Padding = new Thickness(0),
+        });
+        var savedDialog = new ContentDialog
+        {
+            Title = ReportOffer.SavedTitle,
+            Content = savedPanel,
+            PrimaryButtonText = ReportOffer.ShowInFileExplorerButton,
+            CloseButtonText = ReportOffer.DoneButton,
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = Content.XamlRoot,
+        };
+        string savedPath = file.Path;
+        // Show in File Explorer leaves the dialog open: it stays until Done.
+        savedDialog.PrimaryButtonClick += (_, args) =>
+        {
+            args.Cancel = true;
+            FolderActions.ShowInFileExplorer(savedPath);
+        };
+        await savedDialog.ShowAsync();
     }
 
     /// <summary>

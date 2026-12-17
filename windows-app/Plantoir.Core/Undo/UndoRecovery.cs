@@ -1457,7 +1457,7 @@ internal static class UndoRecovery
         trail(new UndoTrailLine(ActivityTrail.Event.ActionMetAnError, course, section, words));
     }
 
-        internal static JsonObject Interrupted(long seq, string phase, string reason, IReadOnlyList<string> paths)
+    internal static JsonObject Interrupted(long seq, string phase, string reason, IReadOnlyList<string> paths)
     {
         var named = new JsonArray();
         foreach (string path in paths) named.Add(path);

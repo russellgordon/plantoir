@@ -21,6 +21,7 @@ public class ProblemReportBuilder
     public const string FolderName = "Plantoir problem report";
     public const string AboutFileName = "what is in this report.txt";
     public const string TrailFileName = "what you were doing.txt";
+    public const string CrashReportsFolderName = "crash reports";
     public const string SupportEmail = "support@plantoir.app";
     public static readonly Uri SupportMailUri = new("mailto:support@plantoir.app?subject=Plantoir%20problem%20report");
     public const string IncludePromptsLabel = "Include what I typed to the local AI assistant";
@@ -137,6 +138,20 @@ public class ProblemReportBuilder
             {
                 string fileName = Path.GetFileName(runPath);
                 zip.CreateEntryFromFile(runPath, $"{rootFolderName}/tasks/{fileName}");
+            }
+
+            // #1084: each crash record the trail names (Plantoir's own and Windows'), cleaned as the trail is.
+            foreach (string recordName in EndedByItself.CrashRecordNames(trail))
+            {
+                string recordPath = Path.Combine(Store.LogsDirectory, recordName);
+                string recordText;
+                try { recordText = File.ReadAllText(recordPath); }
+                catch (IOException) { continue; }
+                catch (UnauthorizedAccessException) { continue; }
+                var recordEntry = zip.CreateEntry($"{rootFolderName}/{CrashReportsFolderName}/{recordName}");
+                using var stream = recordEntry.Open();
+                using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                writer.Write(LogRedactor.Redacting(recordText));
             }
         }
 

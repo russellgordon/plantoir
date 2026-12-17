@@ -1,0 +1,163 @@
+[
+ {
+  "name": "1 trim: the days are not trimmed",
+  "file": "windows-app/Plantoir.Core/Scripting/ActivityTrail.cs",
+  "old": "        if (oldest.Value >= cutoff.AddHours(-12)) return 0;\n",
+  "new": "        return 0;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.TrailTrimTests.LinesOlderThanThirtyDaysGoWithTheLinesUnderThem"
+ },
+ {
+  "name": "2 trim: no half day of slack",
+  "file": "windows-app/Plantoir.Core/Scripting/ActivityTrail.cs",
+  "old": "        if (oldest.Value >= cutoff.AddHours(-12)) return 0;\n",
+  "new": "        if (oldest.Value >= cutoff) return 0;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.TrailTrimTests.WithinHalfADayOfSlackNothingChanges"
+ },
+ {
+  "name": "3 trim: no cap",
+  "file": "windows-app/Plantoir.Core/Scripting/ActivityTrail.cs",
+  "old": "        if (lines.Length - firstKept > MostLines) firstKept = lines.Length - KeptLines;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.TrailTrimTests.PastTheCapTheOldestGoDownToTheKeptCount"
+ },
+ {
+  "name": "4 trim: takes the newest opened line",
+  "file": "windows-app/Plantoir.Core/Scripting/ActivityTrail.cs",
+  "old": "        if (newestOpened >= 0 && firstKept > newestOpened) firstKept = newestOpened;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.TrailTrimTests.TheNewestOpenedLineAndAfterAreNeverTaken"
+ },
+ {
+  "name": "5 trim: Append never trims",
+  "file": "windows-app/Plantoir.Core/Scripting/ActivityTrail.cs",
+  "old": "                    try { TrimIfDue(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.TrailTrimTests.WritingALineTrimsAFileThatIsDue"
+ },
+ {
+  "name": "6 1084: a closed run is still judged",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "                if (PidAfter(words, \" · pid \") is { } pid) open.RemoveAll(run => run.Pid == pid);\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.EndedByItselfTests.AClosedRunIsNeverJudged"
+ },
+ {
+  "name": "7 1084: a judged run is judged again",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "            if (!judged.Contains((run.Pid, run.Opened))) result.Add",
+  "new": "            result.Add",
+  "test": "FullyQualifiedName~Plantoir.Tests.EndedByItselfTests.AJudgedRunIsNeverJudgedAgain"
+ },
+ {
+  "name": "8 1084: a version before 1.8.0 is judged",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "version >= new Version(1, 8, 0);",
+  "new": "version is not null;",
+  "test": "FullyQualifiedName~Plantoir.Tests.EndedByItselfTests.ARunOfAVersionBeforeOneEightIsNeverJudged"
+ },
+ {
+  "name": "9 1084: a crash then a restart reads as a restart",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "        if (!string.IsNullOrEmpty(crashRecord)) return Ending.QuitUnexpectedly;\n        if (windowsStarted > lastLine) return Ending.ComputerStartedAgain;\n",
+  "new": "        if (windowsStarted > lastLine) return Ending.ComputerStartedAgain;\n        if (!string.IsNullOrEmpty(crashRecord)) return Ending.QuitUnexpectedly;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.EndedByItselfTests.TheDecision"
+ },
+ {
+  "name": "10 1084: a restart reads as End task",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "        if (windowsStarted > lastLine) return Ending.ComputerStartedAgain;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.EndedByItselfTests.TheDecision"
+ },
+ {
+  "name": "11 1084: a restart is offered",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "ending != Ending.ComputerStartedAgain;",
+  "new": "true;",
+  "test": "FullyQualifiedName~Plantoir.Tests.EndedByItselfTests.OnlyACrashOrEndTaskIsOffered"
+ },
+ {
+  "name": "12 1084: the message reaches the record",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": ".Append(current.HResult.ToString(\"X8\", CultureInfo.InvariantCulture)).Append('\\n');",
+  "new": ".Append(current.HResult.ToString(\"X8\", CultureInfo.InvariantCulture)).Append(' ').Append(current.Message).Append('\\n');",
+  "test": "FullyQualifiedName~Plantoir.Tests.EndedByItselfTests.TheOwnRecordCarriesTypesAndFramesNeverTheMessage"
+ },
+ {
+  "name": "13 1084: no last line kept",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "                open[open.Count - 1] = (newest.Pid, newest.Opened, moment);\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.EndedByItselfTests.ARunThatNeverClosedIsFound"
+ },
+ {
+  "name": "14 1084: words drift: Not Now",
+  "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs",
+  "old": "    public const string NotNowButton = \"Not Now\";\n",
+  "new": "    public const string NotNowButton = \"Later\";\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.ReportOfferTests.TheWordsAreTheContracts"
+ },
+ {
+  "name": "15 1084: End task titled as a crash",
+  "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs",
+  "old": "        _ => ForcedToQuitTitle,\n",
+  "new": "        _ => QuitUnexpectedlyTitle,\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.ReportOfferTests.EachWayInHasItsTitle"
+ },
+ {
+  "name": "16 1084: no time in the happened paragraph",
+  "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs",
+  "old": "\" at \" + endedAt.ToString(\"t\", culture)",
+  "new": "\"\"",
+  "test": "FullyQualifiedName~Plantoir.Tests.ReportOfferTests.TheHappenedParagraphIsTheContractsExample"
+ },
+ {
+  "name": "17 1084: the offer is not written as the contract's line",
+  "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs",
+  "old": "\"offered a report about the run of pid \" + run.ProcessId + \" that ended by itself\";",
+  "new": "\"offered a report\";",
+  "test": "FullyQualifiedName~Plantoir.Tests.ReportOfferTests.TheOfferAndTheAnswerAreTheContractsLines"
+ },
+ {
+  "name": "18 1084: another run's Windows record taken",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "        return read && pid == processId;\n",
+  "new": "        return read;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.ReportOfferTests.WindowsRecordIsMatchedByItsProcessId"
+ },
+ {
+  "name": "19 1084: decimal pid not read",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "            : int.TryParse(spelled, NumberStyles.None, CultureInfo.InvariantCulture, out pid);\n",
+  "new": "            : (pid = 0) == 1;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.ReportOfferTests.WindowsRecordAloneIsACrash"
+ },
+ {
+  "name": "20 1084: Windows' record alone is not a crash record",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "        if (string.IsNullOrEmpty(own)) return windows;\n",
+  "new": "        if (string.IsNullOrEmpty(own)) return null;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.ReportOfferTests.WindowsRecordAloneIsACrash"
+ },
+ {
+  "name": "21 1084: the report leaves out the crash record",
+  "file": "windows-app/Plantoir.Core/Scripting/ProblemReportBuilder.cs",
+  "old": "            foreach (string recordName in EndedByItself.CrashRecordNames(trail))\n",
+  "new": "            foreach (string recordName in new string[0])\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.ReportOfferTests.TheReportCarriesTheCrashRecordCleaned"
+ },
+ {
+  "name": "22 1084: the crash record is not cleaned",
+  "file": "windows-app/Plantoir.Core/Scripting/ProblemReportBuilder.cs",
+  "old": "                writer.Write(LogRedactor.Redacting(recordText));\n",
+  "new": "                writer.Write(recordText);\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.ReportOfferTests.TheReportCarriesTheCrashRecordCleaned"
+ },
+ {
+  "name": "23 1084: a named record missed",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "            if (match.Success && !names.Contains(match.Value)) names.Add(match.Value);\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.ReportOfferTests.CrashRecordNamesComeFromTheTrail"
+ }
+]
