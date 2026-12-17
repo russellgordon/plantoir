@@ -835,7 +835,8 @@ enum ScheduledDeploy {
         deployArgumentsList: [[String]],
         destinationTypes: [String],
         destinationDescriptions: [String],
-        homeFolder: URL = RealHome.forFiles
+        homeFolder: URL = RealHome.forFiles,
+        buildReportFile: URL? = nil
     ) -> String {
         let plistPath: String = plistURL(label: label).path
         let scriptPath: String = workspaceURL.appendingPathComponent(DeployCommand.scriptName).path
@@ -917,9 +918,15 @@ enum ScheduledDeploy {
         // input, takes the [Y/n] DEFAULT, and builds a DIFFERENT course —
         // which then publishes successfully against the wrong course. A
         // refusal is the better failure.
-        let buildLine: String = "/bin/bash \(shellQuoted(previewPath)) "
+        var buildLine: String = "/bin/bash \(shellQuoted(previewPath)) "
             + "\(shellQuoted(courseCode)) \(shellQuoted(String(sectionNumber))) "
             + "--build-only --non-interactive"
+        // The run's build reports its preflight's changes instead of
+        // writing them, as an app deploy's build does; they land in the
+        // run's deploy step (#1071 D6b). Given only by the run.
+        if let buildReportFile {
+            buildLine += " \(shellQuoted(PreviewSettingsStep.reportFlag)) \(shellQuoted(buildReportFile.path))"
+        }
 
         var lines: [String] = []
         lines.append("/bin/mkdir -p \(shellQuoted(logDirectory))")
@@ -1368,13 +1375,24 @@ enum ScheduledDeploy {
     /// at scheduling, and again at the run (#323). ONE function, so the
     /// wrapper written when the deploy is set and the one written when it
     /// fires cannot drift apart (the byte-identical test pins it).
-    static func deployPlan(course: Course, sectionNumber: Int, cloudflareAccountID: String) -> DeployPlan {
+    ///
+    /// `keepingFolderLegsIn` is given only by the run (#1071 D6b): it names
+    /// a new held folder for each folder leg (given the destination's path),
+    /// where the leg keeps what it replaces, as an app deploy's leg does.
+    static func deployPlan(
+        course: Course, sectionNumber: Int, cloudflareAccountID: String,
+        keepingFolderLegsIn keptPlace: ((_ destinationPath: String) -> URL)? = nil
+    ) -> DeployPlan {
         var argumentsList: [[String]] = []
         var types: [String] = []
         var descriptions: [String] = []
         for destination in course.configuration.allDeployDestinations {
             types.append(destination.type)
             descriptions.append(DeployCommand.destinationDescription(for: destination))
+            var keepReplacedIn: URL?
+            if destination.type == "local_folder", let keptPlace {
+                keepReplacedIn = keptPlace(destination.path)
+            }
             argumentsList.append(DeployCommand.arguments(
                 courseCode: course.code,
                 sectionNumber: sectionNumber,
@@ -1383,7 +1401,8 @@ enum ScheduledDeploy {
                 // Nobody is at the Mac at the scheduled moment, so the
                 // launcher must refuse a question rather than wait for an
                 // answer or pick one.
-                unattended: true
+                unattended: true,
+                keepReplacedIn: keepReplacedIn
             ))
         }
         return DeployPlan(argumentsList: argumentsList, types: types, descriptions: descriptions)
@@ -1878,7 +1897,7 @@ enum ScheduledDeploy {
         fingerprint: String?,
         classesDatedLater line: String?,
         inHomeFolder home: URL? = nil,
-        stamp: ((_ destinations: [String]) -> Void)? = nil
+        stamp: ((_ destinations: [String]) -> Bool)? = nil
     ) {
         let deployed: Bool = recordScheduledPublish(
             label: label, section: section, fingerprint: fingerprint, inHomeFolder: home, stamp: stamp
@@ -2020,7 +2039,15 @@ enum ScheduledDeploy {
         // and run; one that would be refused now is not run at all. A plist
         // from before v1.2.0 names no section, so there is nothing to read
         // and it runs its wrapper as written — the one stale path left.
+        // #1071 D6b: what the run's folder legs keep what they replace in
+        // (kept folder's path, destination's path), and the file its build
+        // reports its preflight's changes in, as an app deploy's.
+        // Filled on this thread only, inside the reading just below.
+        nonisolated(unsafe) var runsFolderLegs: [String: String] = [:]
+        var runsReportFile: URL?
         if let section, let jobLabel = ScheduledDeploy.label(fromScriptPath: script) {
+            let runsWorkingFolder: URL = workingFolderURL(forCourseDirectory: section.courseDirectory)
+            runsReportFile = PreviewSettingsStep.newReportFile(forWorkingFolder: runsWorkingFolder)
             let environment: [String: String] = ProcessInfo.processInfo.environment
             // This process IS the app (same bundle, same defaults domain), so
             // the Account ID is the one the teacher set; measured under
@@ -2031,7 +2058,13 @@ enum ScheduledDeploy {
                     label: jobLabel,
                     section: section,
                     scheduledTo: scheduledDestinations(from: environment),
-                    cloudflareAccountID: accountID
+                    cloudflareAccountID: accountID,
+                    keepingFolderLegsIn: { (destinationPath: String) -> URL in
+                        let kept: URL = UndoDeployRecord.newKeptPlace(forWorkingFolder: runsWorkingFolder)
+                        runsFolderLegs[kept.path] = destinationPath
+                        return kept
+                    },
+                    buildReportFile: runsReportFile
                 )
             }
             let stands: Bool = jobStillStands(label: jobLabel, environment: environment)
@@ -2143,24 +2176,35 @@ enum ScheduledDeploy {
             process.waitUntilExit()
             // #1071 D6: the run is one step on its working folder's list,
             // and the Schedule Deploy step that set it leaves the list.
-            var stampDestinations: [String]?
+            // The step is recorded inside `stamp` when the run stamps, so
+            // the classes-dated-later line hears whether the stamp was
+            // really written (review of D6, LOW 2); otherwise just after.
+            var logText: String?
+            if let label {
+                logText = textOfLog(at: logURL(label: label), fromByteOffset: logSizeBeforeRunning)
+            }
+            var recorded: Bool = false
+            let recordTheStep = { (stampDestinations: [String]?) -> Bool in
+                recorded = true
+                guard let section else {
+                    return false
+                }
+                return UndoScheduledDeployRun.record(
+                    job: label, courseCode: section.courseCode, courseDirectory: section.courseDirectory,
+                    section: section.sectionNumber, logText: logText, fragmentsBefore: fragmentsBeforeRunning,
+                    fingerprint: fingerprintBeforeRunning, stampDestinations: stampDestinations,
+                    folderLegs: runsFolderLegs, buildReportFile: runsReportFile
+                )
+            }
             recordTheRun(
                 label: label, section: section, fingerprint: fingerprintBeforeRunning,
                 classesDatedLater: classesDatedLaterGoingOut,
-                stamp: { (destinations: [String]) in
-                    stampDestinations = destinations
+                stamp: { (destinations: [String]) -> Bool in
+                    return recordTheStep(destinations)
                 }
             )
-            if let section {
-                var logText: String?
-                if let label {
-                    logText = textOfLog(at: logURL(label: label), fromByteOffset: logSizeBeforeRunning)
-                }
-                UndoScheduledDeployRun.record(
-                    job: label, courseCode: section.courseCode, courseDirectory: section.courseDirectory,
-                    section: section.sectionNumber, logText: logText, fragmentsBefore: fragmentsBeforeRunning,
-                    fingerprint: fingerprintBeforeRunning, stampDestinations: stampDestinations
-                )
+            if !recorded {
+                _ = recordTheStep(nil)
             }
             // Publishes regardless; the findings are kept for somebody to read
             // when they are next at the machine.
@@ -2327,7 +2371,9 @@ enum ScheduledDeploy {
         section: (courseDirectory: URL, courseCode: String, sectionNumber: Int),
         scheduledTo: [String]?,
         cloudflareAccountID: String,
-        homeFolder: URL = RealHome.forFiles
+        homeFolder: URL = RealHome.forFiles,
+        keepingFolderLegsIn keptPlace: ((_ destinationPath: String) -> URL)? = nil,
+        buildReportFile: URL? = nil
     ) -> RunReading {
         let coursesFolder: URL = section.courseDirectory.deletingLastPathComponent()
         // Found the way the lateness window finds it: the exact name first,
@@ -2346,7 +2392,8 @@ enum ScheduledDeploy {
         }
         let course: Course = Course(code: folderName, directoryURL: courseDirectory, configuration: configuration)
         let deploying: DeployPlan = deployPlan(
-            course: course, sectionNumber: section.sectionNumber, cloudflareAccountID: cloudflareAccountID
+            course: course, sectionNumber: section.sectionNumber, cloudflareAccountID: cloudflareAccountID,
+            keepingFolderLegsIn: keptPlace
         )
         if let refusal = destinationRefusal(
             course: course, sectionNumber: section.sectionNumber, cloudflareAccountID: cloudflareAccountID
@@ -2362,7 +2409,8 @@ enum ScheduledDeploy {
             deployArgumentsList: deploying.argumentsList,
             destinationTypes: deploying.types,
             destinationDescriptions: deploying.descriptions,
-            homeFolder: homeFolder
+            homeFolder: homeFolder,
+            buildReportFile: buildReportFile
         ) + "\n"
         return .deploy(command: command, destinations: deploying.descriptions, scheduledTo: scheduledTo)
     }
@@ -3242,7 +3290,7 @@ enum ScheduledDeploy {
         section: (courseDirectory: URL, courseCode: String, sectionNumber: Int)?,
         fingerprint: String?,
         inHomeFolder home: URL? = nil,
-        stamp: ((_ destinations: [String]) -> Void)? = nil
+        stamp: ((_ destinations: [String]) -> Bool)? = nil
     ) -> Bool {
         guard let label, let section, let fingerprint else {
             return false
@@ -3258,8 +3306,7 @@ enum ScheduledDeploy {
         }
         // #1071 D6: the run's step holds the stamp, as an app deploy's does.
         if let stamp {
-            stamp(destinations)
-            return true
+            return stamp(destinations)
         }
         SectionPublishState.recordPublish(
             courseDirectory: section.courseDirectory,
