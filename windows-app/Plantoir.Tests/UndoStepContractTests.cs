@@ -61,6 +61,8 @@ public sealed class UndoStepContractTests : IDisposable
             NamedGapLedger.HeldCaseStillStopsAtItsGap(held, () => CheckTheKeys(stepCase), "a key this replay does not check");
             return;
         }
+        // #949 S1: Back Up Now's row is replayed by UndoBackUpNowIsNotAStepTests.
+        if (stepCase.TryGetProperty("step", out JsonElement passedOver) && passedOver.GetString() == "backUpNow") return;
         CheckTheKeys(stepCase);
 
         string folder = Path.Combine(_root, "wf");

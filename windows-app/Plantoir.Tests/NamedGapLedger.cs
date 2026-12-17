@@ -918,9 +918,7 @@ internal static class NamedGapLedger
              "setting the section again replaces its job: Undo brings back the earlier job",
              "Undo of a cancel once the job's moment has passed leaves it apart and names it",
              "launchd refuses the job as it is set: nothing is recorded and nothing is left"),
-        // u7-8: Back Up Now's row, run on the Mac through the real window.
-        Owed(UndoStepCases, 899, V200, Reason899U5,
-             "Back Up Now is not a step: the Undo list is exactly as it was, nothing cleared"),
+        // u7-8: Back Up Now's row runs on Windows since #949 S1 (UndoBackUpNowIsNotAStepTests).
         Owed(UndoActionTraces, 899, V200, Reason899U7,
              "action-283", "action-284", "action-285", "action-286", "action-287", "action-288",
              "action-289", "action-290", "action-291", "action-292", "action-293", "action-294",
@@ -1000,23 +998,7 @@ internal static class NamedGapLedger
         // UndoDeleteArchiveStepTests); Delete Backup's words since W9d: none is held.
         // #899 U6a (2026-12-12): the offer to deploy after an Undo; Windows's since #949 E6 (UndoDeployOfferTests): none is held.
 
-        // #899 u7-2 (2026-12-13): a folder held by a zip (heldBy on removeTree and createTree); the Windows copy of u7-2 reads it at W9.
-        Owed(UndoHeldByCases, 899, V200, Reason899U5,
-             "undo makes the folder again from that very zip",
-             "redo takes it out again",
-             "the zip gone: greyed, nothing written",
-             "the zip replaced by an identical copy: the identity differs, greyed",
-             "the folder in the zip lists differently: greyed",
-             "killed after the unzip, before the rename: recovery leaves the place empty and nothing beside it",
-             "a folder made from a zip (a restore): undo takes it out",
-             "a folder made from a zip: redo makes it again from the zip",
-             "a folder made from a zip: redo with the zip gone is greyed",
-             "a folder made from a zip: undo with the zip gone is greyed, the folder kept",
-             "redo with the zip gone is greyed, the folder kept",
-             "the prune of backups keeps a zip a step on the list names",
-             "a zip in the held place goes when its step leaves the list",
-             "a zip in the held place stays while its step is on the list",
-             "a removeTree without heldBy is unchanged: undo makes the folder from the list"),
+        // #899 u7-2 (2026-12-13): a folder held by a zip; every row runs on Windows since #949 S1 (UndoHeldByZipTests).
         // #899 u7-6b-1 (2026-12-13): replaceContents at a section's own folder, naming its outside files; the Windows copy reads it at W9.
         Owed(UndoReplaceContentsSectionShapeCases, 899, V200, Reason899U5,
              "a section's own folder with its outside files",
