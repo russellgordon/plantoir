@@ -608,6 +608,8 @@ internal static class NamedGapLedger
     private const string Reason1084Mac = "the mac's #1084 (2026-12-16, Round 31): at launch a run that opened and never closed is judged once and written as 'app ended by itself' (quit unexpectedly with the system's crash record, forced to quit, the computer started again since, or a run from Xcode), and after a crash or a Force Quit the Report a Problem dialog is offered (problemReportDialog.wording) with 'report offered after it ended by itself' for the offer and the answer; Windows has no launch check yet, so both events are held until its copy";
     private const string Reason1083Mac = "the mac's #1083 Piece 1 (2026-12-16, Round 30): an error caught on the Undo, Redo, launch recovery and small-backup paths that used to be dropped writes the trail line 'action met an error' once per step per launch (the action, the step's fixed words, the kind of error by type and code, what Plantoir does next); Windows' UndoRecovery.cs catches and UndoAtLaunch.Recover write it in #1083 Piece 2, so the event is held until then";
     private const string Reason899M2 = "the mac's M2 for #899 (2026-12-16, Round 24): Edit > Undo and Edit > Redo read the list of the front window's working folder only (the topmost window with a folder open, so the Settings window in front reads the folder window behind it; with no folder window, the no-folder list), each Undo or Redo of the Edit menu that moves the step it named writes the trail line 'undid or redid a change' (the course and section and the item's title), and a Rename Unit Word of a course holds its steps (undo.holdCases, thisCopy what renameUnitWord); Windows has no Edit > Undo yet and takes no lease for an Undo, so the event and the row are held until its copy";
+    private const string Reason899M6 = "the mac's M6 for #899 (2026-12-16, Round 27 number 1): the assistant window's Restore Section N acts at once with no question first and is ONE Undo step (\"Undo Restore Section\"), so its button reads \"Restore Section 2\" with no ellipsis and the sentence that names it, restoreSectionPutsItBack, names it so; Windows' assistant window still asks first, so its sentence keeps the ellipsis until its copy of M6";
+    private const string Reason899M6HandOver = "the mac's M6 for #899 (2026-12-16, Round 30, carrying M5's set-aside cases): when steps made with no working folder open join the list of the folder just opened, one trail line says how many and their action keys; Windows has no no-folder list until W5, so the event is held until then";
     private const string Reason899OneMode = "the mac's M0 for #899 (2026-12-16, Round 25 number 2): there is one mode, and it is live; a step the list cannot record refuses the action before anything changes, and the trail line 'undo could not record a step' ends 'Nothing was changed.'; Windows still has the record-only (shadow) mode and writes 'The change went ahead (the list is not in use yet).' until W0";
     // the Windows copy of U7
     private const string Reason899U7 = "the mac's u7-9 for #899 (2026-12-13): setting a deploy for later (scheduleDeploy, made by the sheet or either assistant) and cancelling one (cancelScheduledDeploy, made by the menu or either assistant) are each ONE section step whose one op is the external target scheduledDeploy:<label>, standing apart: a set from not set (or, setting the section again, from the earlier job) to the new job, a cancel from the job to not set; Undo puts the schedule back as it was (a job whose moment has passed is left apart and named), Redo does it again; a step of external ops alone names no file (undo-action-steps.json's scheduleDeploy, scheduleDeployReplacing and cancelScheduledDeploy, whose traces have no hashed path and no hand edit); Windows' copy of U7 makes its Task Scheduler task the same step and replays these (documentation 12); until then this replay makes no such step";
@@ -717,7 +719,9 @@ internal static class NamedGapLedger
              "finishTheClaudeSessionToDeleteItsBackup", "finishTheClaudeSessionToDeleteItsBackups"),
         Owed(TrailLineSaidDifferently, 884, V200, Reason884Naming, "outside session held a course"),
         Owed(TrailLineSaidDifferently, 899, V200, Reason899OneMode, "undo could not record a step"),
+        Owed(AssistWordingSaidDifferently, 899, V200, Reason899M6, "restoreSectionPutsItBack"),
         Owed(ActivityTrailEvents, 899, V200, Reason899M2, "undid or redid a change"),
+        Owed(ActivityTrailEvents, 899, V200, Reason899M6HandOver, "undo moved changes made with no folder open"),
         Owed(ActivityTrailEvents, 899, V200, Reason899U7_25, "undo or redo refused"),
         Owed(ActivityTrailEvents, 1083, V200, Reason1083Mac, "action met an error"),
         Owed(ActivityTrailEvents, 1084, V200, Reason1084Mac, "app ended by itself"),
@@ -1106,7 +1110,8 @@ internal static class NamedGapLedger
              "renameFolder",
              "addFigureAddOns",
              "repairSiteHealth",
-             "restoreFromBackup section 2"),
+             "restoreFromBackup section 2",
+             "restoreSectionInTheAssistant section 2"),
         // #899 u7-18 (2026-12-16): Open Recent is the second place a step's folder is looked for; the Windows copy of u7-18 reads its recent list.
         Owed(UndoReachCases, 899, V200, Reason899U7_18,
              "the folder at the step's own path is reached there",

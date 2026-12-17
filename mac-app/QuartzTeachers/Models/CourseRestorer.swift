@@ -749,8 +749,37 @@ enum CourseRestorer {
         // way left it half empty. The aside folder is kept when the way back
         // did not finish, because it then holds the only copy of what the
         // section had.
+        // ONE Undo step (#899 M6, Round 27 number 1): the section's
+        // `replaceContents` between two zips the step holds, then the shared
+        // pages, planned on the bytes read now and written inside the lock
+        // exactly as planned, as the menu's route does (u7-6b-2).
+        let plan: SectionKeysPlan = planPerSectionKeys(
+            sectionNumber, inCourseAt: courseURL, from: payload, fromTheMenu: false
+        )
+        let undoStep: UndoRestoreSectionStep = UndoRestoreSectionStep(
+            assistantWindowRestoreOf: item.courseCode,
+            sectionNumber: sectionNumber,
+            coursesDirectoryURL: coursesDirectoryURL,
+            backupURL: item.fileURL
+        )
+        do {
+            try undoStep.begin(payload: payload, unpacked: unpacked, plan: plan)
+        } catch {
+            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                throw refusedForAnotherChange(
+                    sectionNumber, courseCode: item.courseCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                )
+            }
+            throw error
+        }
+        try? hooks.reached(.stepBegun)
+
         let aside: URL = staging.appendingPathComponent(RestoreSwap.asideName)
         var notPutBack: Int = 0
+        var record: SectionRecord = SectionRecord(
+            staging: staging, backupName: item.fileURL.lastPathComponent, route: RestoreSwap.sectionRouteAssistant
+        )
+        record.journalStep = undoStep.stepID
         let leftOutKept: LeftOutFoldersKept
         do {
             leftOutKept = try swapSectionInPlace(
@@ -759,16 +788,18 @@ enum CourseRestorer {
                 from: payload,
                 outsideFiles: [],
                 asideURL: aside,
-                record: SectionRecord(staging: staging, backupName: item.fileURL.lastPathComponent, route: RestoreSwap.sectionRouteAssistant),
+                record: record,
                 hooks: hooks,
+                keepingStep: undoStep.seq,
                 keepingWhatWasReplaced: nil,
                 thenInsideTheLock: { () in
-                    notPutBack = restorePerSectionKeys(
-                        sectionNumber, inCourseAt: courseURL, from: payload, fromTheMenu: false
-                    ).pagesNotPutBack
+                    notPutBack = writePlannedKeys(plan, fromTheMenu: false, afterEachPage: { () in
+                        try? hooks.reached(.aSharedPageWritten)
+                    }).pagesNotPutBack
                 }
             )
         } catch is WayBackDidNotFinish {
+            undoStep.finish(restored: false, stoppedPartWay: true)
             // The window makes no archive first, so it may not say one is in
             // Archived.
             let kept: SetAsideFiles = keepTheSetAsideFiles(
@@ -777,7 +808,11 @@ enum CourseRestorer {
             )
             keepStaging = kept.isStillInStaging
             throw Problem.sectionRestoreStoppedPartWay(sectionNumber, keptAt: kept.pathToSay, archived: false)
+        } catch {
+            undoStep.finish(restored: false, stoppedPartWay: false)
+            throw error
         }
+        undoStep.finish(restored: true, stoppedPartWay: false)
         if !leftOutKept.everythingMoved {
             keepStaging = true
         }

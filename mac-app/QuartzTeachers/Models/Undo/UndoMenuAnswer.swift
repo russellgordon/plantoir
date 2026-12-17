@@ -361,6 +361,7 @@ nonisolated enum UndoMenuTitles {
         UndoMenuTitles.Entry(actionKey: "setSchoolYear", name: "Set School Year"),
         UndoMenuTitles.Entry(actionKey: "saveCourseSettings", name: "Save Course Settings"),
         UndoMenuTitles.Entry(actionKey: "restoreFromBackup", name: "Restore from Backup"),
+        UndoMenuTitles.Entry(actionKey: "restoreSectionInTheAssistant", name: "Restore Section"),
         UndoMenuTitles.Entry(actionKey: "restoreFromArchive", name: "Restore from Archive"),
         UndoMenuTitles.Entry(actionKey: "removeCourse", name: "Remove Course"),
         UndoMenuTitles.Entry(actionKey: "removeSection", name: "Remove Section"),

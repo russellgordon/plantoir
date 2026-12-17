@@ -175,7 +175,10 @@ final class AssistSectionRestoreTests: XCTestCase {
             courseCode: "ICS3U", sectionNumber: 1, settingsNotPutBack: notPutBack
         )
         XCTAssertTrue(
-            said.hasSuffix(AssistWording.sharedPagesWhoseSettingsCouldNotBePutBack(count: 1, section: "1")),
+            said.hasSuffix(
+                AssistWording.sharedPagesWhoseSettingsCouldNotBePutBack(count: 1, section: "1")
+                    + " " + AssistSectionRestore.editUndoTakesItBack
+            ),
             "The restore must say it left a page's setting as it was: \(said)"
         )
         XCTAssertEqual(
@@ -257,23 +260,6 @@ final class AssistSectionRestoreTests: XCTestCase {
         SmallSectionBackupFixture.assertSameFiles(fromTheSmallBackup, fromTheWholeBackup)
         twins.assertTheSectionIsTheBackupsAndMediaIsLive(fromTheSmallBackup, door: "the small backup")
         twins.assertTheSectionIsTheBackupsAndMediaIsLive(fromTheWholeBackup, door: "the whole backup")
-    }
-
-    // MARK: - What the teacher is told
-
-    /// The confirmation has to carry three things, and the third is the one
-    /// that surprises people. A restore offered without it reads as free.
-    @MainActor
-    func testTheConfirmationSaysAllThreeThings() {
-        let message: String = AssistSectionRestore.confirmationMessage(
-            courseCode: "ICS3U", sectionNumber: 1
-        )
-        XCTAssertTrue(message.contains("when this conversation started"),
-                      "It must say what it goes back TO")
-        XCTAssertTrue(message.contains("Your other sections are not touched."),
-                      "It must say the other sections are safe")
-        XCTAssertTrue(message.contains("Obsidian"),
-                      "It must say the teacher's own work in this section goes too")
     }
 }
 

@@ -50,6 +50,13 @@ nonisolated enum UndoNoFolderHandOver {
                     applied, from: noFolder, markedWith: computerID, toWorkingFolderAt: root
                 )
             }
+            if moved > 0 {
+                var actionKeys: [String] = []
+                for record in applied {
+                    actionKeys.append(record.step.action?.key ?? "no action")
+                }
+                ActivityTrail.note(.undoMovedChangesMadeWithNoFolderOpen, handedOverLine(actionKeys: actionKeys))
+            }
             if UndoKillPoints.stopsHere(.afterTheHandOverAppended) {
                 throw UndoNoFolderHandOverError.stoppedByATest
             }
@@ -59,6 +66,23 @@ nonisolated enum UndoNoFolderHandOver {
             try noFolderWriter.append(clearing)
         }
         return moved
+    }
+
+    /// The trail line of a hand-over that moved steps (#899 M6, Round 30):
+    /// how many, and their action keys in order, so M5's two set-aside
+    /// cases (an undone no-folder step dropped, the folder's own Redo cut)
+    /// can be read from a report. Never page text.
+    static func handedOverLine(actionKeys: [String]) -> String {
+        var keys: String = ""
+        for key in actionKeys {
+            if !keys.isEmpty {
+                keys += ", "
+            }
+            keys += key
+        }
+        let noun: String = actionKeys.count == 1 ? "change" : "changes"
+        return "the undo list moved \(actionKeys.count) \(noun) made with no working folder open onto the list of the "
+            + "folder just opened (\(keys))"
     }
 
     /// Appends each step of `applied` to the folder's list under its lock,

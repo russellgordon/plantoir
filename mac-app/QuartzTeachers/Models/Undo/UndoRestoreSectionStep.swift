@@ -17,8 +17,17 @@ import Foundation
 /// (`stepID`), the swap keeps the step off its set-aside (`seq`), and
 /// `finish` closes it by what the restore did. A kill in between is settled
 /// by `RestoreSettle` and then judged by the list's recovery, as a whole
-/// restore's is (u7-5b). The assistant window's Restore Section N… makes no
-/// safety archive, so it makes no step.
+/// restore's is (u7-5b).
+///
+/// The assistant window's Restore Section N is ONE step too (#899 M6, Round
+/// 27 number 1), by the same type, under its own key ("Undo Restore
+/// Section"): it makes no safety archive and swaps only the section's
+/// folder, so both sides are zips Plantoir makes for the step in the hidden
+/// held place (`UndoHeldByZip.heldPlace`), each holding the section's folder
+/// and the files outside it as that side has them: before, the live course;
+/// after, the backup's section with the files outside it as they are now,
+/// which the window's restore leaves alone. The list's prune deletes them
+/// once the step leaves the list, as a removal's leftOut zip.
 nonisolated final class UndoRestoreSectionStep {
 
     // MARK: - Stored properties
@@ -27,6 +36,10 @@ nonisolated final class UndoRestoreSectionStep {
     /// section; the Edit menu names it for the whole restore, "Undo Restore
     /// from Backup" (Round 20, 2026-12-16; `UndoMenuTitles.name(of:classNoun:)`).
     static let actionKey: String = UndoRestoreBackupStep.actionKey
+
+    /// The assistant window's Restore Section N (#899 M6): "Undo Restore
+    /// Section" (Round 27 number 1).
+    static let assistantWindowActionKey: String = "restoreSectionInTheAssistant"
 
     let courseCode: String
 
@@ -38,7 +51,17 @@ nonisolated final class UndoRestoreSectionStep {
 
     let backupURL: URL
 
-    let archiveURL: URL
+    /// The safety archive the menu made first; nil for the assistant
+    /// window's restore, whose sides are held zips the step makes.
+    let archiveURL: URL?
+
+    /// The key the step is made under: the menu's, or the assistant
+    /// window's.
+    let stepActionKey: String
+
+    /// The two zips this step made in the held place (the assistant
+    /// window's), deleted again when the step is not made.
+    private var heldSides: [URL] = []
 
     /// The step's number once its begin is written; nil until then.
     private(set) var seq: Int?
@@ -77,6 +100,24 @@ nonisolated final class UndoRestoreSectionStep {
         self.workingFolderURL = coursesDirectoryURL.deletingLastPathComponent()
         self.backupURL = backupURL
         self.archiveURL = archiveURL
+        self.stepActionKey = UndoRestoreSectionStep.actionKey
+    }
+
+    /// The assistant window's Restore Section N (#899 M6): no safety
+    /// archive; both sides are held zips made at `begin`.
+    init(
+        assistantWindowRestoreOf courseCode: String,
+        sectionNumber: Int,
+        coursesDirectoryURL: URL,
+        backupURL: URL
+    ) {
+        self.courseCode = courseCode
+        self.sectionNumber = sectionNumber
+        self.coursesDirectoryURL = coursesDirectoryURL
+        self.workingFolderURL = coursesDirectoryURL.deletingLastPathComponent()
+        self.backupURL = backupURL
+        self.archiveURL = nil
+        self.stepActionKey = UndoRestoreSectionStep.assistantWindowActionKey
     }
 
     // MARK: - Functions
@@ -106,7 +147,7 @@ nonisolated final class UndoRestoreSectionStep {
                 }
             }
             let draft: UndoOpsDraft = UndoOpsDraft(
-                action: UndoAction(key: UndoRestoreSectionStep.actionKey, arguments: [:]),
+                action: UndoAction(key: stepActionKey, arguments: [:]),
                 madeBy: "menu",
                 workingFolderURL: root,
                 workingFolderPath: FolderIdentity.canonicalPath(root.path),
@@ -133,7 +174,7 @@ nonisolated final class UndoRestoreSectionStep {
             if let stepError = refusal as? JournaledStepError, stepError == .couldNotRecordTheStep {
                 // As the other doors' trail says it (JournaledWrite.perform).
                 UndoTrailHook.couldNotRecordLine?(
-                    UndoRestoreSectionStep.actionKey, courseCode, sectionNumber, .nothingWasChanged,
+                    stepActionKey, courseCode, sectionNumber, .nothingWasChanged,
                     UndoTrailHook.word(for: error)
                 )
             }
@@ -162,6 +203,9 @@ nonisolated final class UndoRestoreSectionStep {
     /// zip of what the safety archive leaves out inside the section.
     private func planTheSection(root: URL, payload: URL, unpacked: URL) throws -> (ops: [UndoOp], blobs: [Data]) {
         let outside: [String] = UndoReplaceContents.outsidePaths(courseCode: courseCode, section: sectionNumber)
+        guard let archiveURL else {
+            return try planTheAssistantWindowsSection(root: root, payload: payload, unpacked: unpacked, outside: outside)
+        }
         guard let listingBefore = UndoReplaceContents.sectionListing(courseURL: courseURL, section: sectionNumber, outside: outside),
               let listingAfter = UndoReplaceContents.sectionListing(courseURL: payload, section: sectionNumber, outside: outside),
               let archiveRelative = UndoPlacePath.relative(of: archiveURL.path, under: root),
@@ -197,6 +241,82 @@ nonisolated final class UndoRestoreSectionStep {
         )
         let op: UndoOp = UndoOp.replaceContents(
             path: sectionPlace, before: before, after: after, leftOut: heldLeftOut, addOns: nil, outside: outside
+        )
+        return (ops: [op], blobs: [listingBefore.data, listingAfter.data])
+    }
+
+    /// The assistant window's section op (#899 M6): before, a held zip of
+    /// the live section and its files outside the folder; after, a held zip
+    /// of the backup's section with those files as they are now, built in
+    /// the restore's staging folder beside `unpacked`. No leftOut: each zip
+    /// holds every item.
+    private func planTheAssistantWindowsSection(
+        root: URL, payload: URL, unpacked: URL, outside: [String]
+    ) throws -> (ops: [UndoOp], blobs: [Data]) {
+        let fileManager: FileManager = FileManager.default
+        let folderName: String = "section\(sectionNumber)"
+        let coursePrefix: String = "courses/" + courseCode + "/"
+        var outsideInTheCourse: [String] = []
+        for path in outside where path.hasPrefix(coursePrefix) {
+            outsideInTheCourse.append(String(path.dropFirst(coursePrefix.count)))
+        }
+
+        // The after side, laid out as the course: the backup's section, and
+        // each file outside it as the live course has it.
+        let afterCourse: URL = unpacked.deletingLastPathComponent()
+            .appendingPathComponent("undo-after", isDirectory: true)
+            .appendingPathComponent(courseCode, isDirectory: true)
+        try fileManager.createDirectory(at: afterCourse, withIntermediateDirectories: true)
+        let backedUpSection: URL = payload.appendingPathComponent(folderName)
+        if fileManager.fileExists(atPath: backedUpSection.path) {
+            try fileManager.copyItem(at: backedUpSection, to: afterCourse.appendingPathComponent(folderName))
+        }
+        var namesBefore: [String] = []
+        var namesAfter: [String] = []
+        if fileManager.fileExists(atPath: courseURL.appendingPathComponent(folderName).path) {
+            namesBefore.append(folderName)
+        }
+        if fileManager.fileExists(atPath: afterCourse.appendingPathComponent(folderName).path) {
+            namesAfter.append(folderName)
+        }
+        for path in outsideInTheCourse {
+            let live: URL = courseURL.appendingPathComponent(path)
+            if !fileManager.fileExists(atPath: live.path) {
+                continue
+            }
+            namesBefore.append(path)
+            namesAfter.append(path)
+            let copy: URL = afterCourse.appendingPathComponent(path)
+            try fileManager.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fileManager.copyItem(at: live, to: copy)
+        }
+
+        guard let listingBefore = UndoReplaceContents.sectionListing(courseURL: courseURL, section: sectionNumber, outside: outside),
+              let listingAfter = UndoReplaceContents.sectionListing(courseURL: afterCourse, section: sectionNumber, outside: outside) else {
+            throw JournaledStepError.couldNotRecordTheStep
+        }
+        guard let beforeZip = try CourseArchiver.holdLeftOut(namesBefore, ofFolderAt: courseURL, workingFolderURL: root) else {
+            throw JournaledStepError.couldNotRecordTheStep
+        }
+        heldSides.append(beforeZip)
+        guard let afterZip = try CourseArchiver.holdLeftOut(namesAfter, ofFolderAt: afterCourse, workingFolderURL: root) else {
+            throw JournaledStepError.couldNotRecordTheStep
+        }
+        heldSides.append(afterZip)
+        guard let beforeRelative = UndoPlacePath.relative(of: beforeZip.path, under: root),
+              let afterRelative = UndoPlacePath.relative(of: afterZip.path, under: root),
+              case .file(let beforeIdentity) = UndoFileIdentity.read(atPath: beforeZip.path),
+              case .file(let afterIdentity) = UndoFileIdentity.read(atPath: afterZip.path) else {
+            throw JournaledStepError.couldNotRecordTheStep
+        }
+        let before: UndoContentsSide = UndoContentsSide(
+            zip: beforeRelative, identity: beforeIdentity, inZip: courseCode, listingSha: listingBefore.sha
+        )
+        let after: UndoContentsSide = UndoContentsSide(
+            zip: afterRelative, identity: afterIdentity, inZip: courseCode, listingSha: listingAfter.sha
+        )
+        let op: UndoOp = UndoOp.replaceContents(
+            path: sectionPlace, before: before, after: after, leftOut: nil, addOns: nil, outside: outside
         )
         return (ops: [op], blobs: [listingBefore.data, listingAfter.data])
     }
@@ -240,5 +360,9 @@ nonisolated final class UndoRestoreSectionStep {
             try? FileManager.default.removeItem(at: leftOutZip)
         }
         leftOutZip = nil
+        for zip in heldSides {
+            try? FileManager.default.removeItem(at: zip)
+        }
+        heldSides = []
     }
 }

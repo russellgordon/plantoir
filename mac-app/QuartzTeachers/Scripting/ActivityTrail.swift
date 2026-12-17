@@ -1332,6 +1332,10 @@ nonisolated enum ActivityTrail {
         /// item's own title, without the course in brackets. Never page
         /// text.
         case undoMovedAStep = "undid or redid a change"
+        /// Steps made with no working folder open joined the list of the
+        /// folder just opened (#899 M6, carrying M5's set-aside cases,
+        /// Round 30): how many, and their action keys. Never page text.
+        case undoMovedChangesMadeWithNoFolderOpen = "undo moved changes made with no folder open"
         /// Edit ▸ Undo or Edit ▸ Redo did not move the step it named
         /// (#899 u7-25, #1083): the step's course and section, the item's
         /// own title and the reason in words, and whether the list was
