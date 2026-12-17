@@ -1567,8 +1567,33 @@ def upload_one_page(folder: Path, course_dir: Path, section_dir: Path, section: 
         print("❌ The page could not be uploaded to Netlify.")
         print(f" Details: {e}")
         sys.exit(1)
+    if not wait_until_netlify_can_publish(deploy_id, token):
+        print("❌ Netlify did not finish taking in the page. Nothing more was done.")
+        sys.exit(1)
     print_what_the_deploy_replaced({"destination": "netlify", "site": site_id, "before": before,
                                     "beforeCreated": before_created, "after": deploy_id})
+
+# States in which Netlify publishes a draft when asked (#1071, measured on a
+# real site 2026-12-17: a draft whose files had all been uploaded read
+# "processing" and its restore was refused with 422; about 3 seconds later it
+# read "processed" and the restore was taken, as it was at "ready").
+NETLIFY_PUBLISHABLE_STATES = ("processed", "ready")
+
+def wait_until_netlify_can_publish(deploy_id: str, token: str, seconds: float = 60.0, pause: float = 1.0) -> bool:
+    """#1071: the one page's version is named only once Netlify will make it
+    live, so the Undo's restore is never refused for a draft Netlify is still
+    taking in. False on Netlify's "error" state, or after `seconds`."""
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            state = (netlify_api("GET", f"/deploys/{deploy_id}", token) or {}).get("state")
+        except Exception:
+            state = None
+        if state in NETLIFY_PUBLISHABLE_STATES:
+            return True
+        if state == "error" or time.monotonic() >= deadline:
+            return False
+        time.sleep(pause)
 
 def main():
     p = argparse.ArgumentParser(
