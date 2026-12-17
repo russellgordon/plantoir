@@ -327,7 +327,7 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
             if (value is JsonValue word && word.TryGetValue(out string? _) && key is not ("why" or "cancelKey" or "platform")) keys.Add("oneDriveOnlineOnlyQuestion." + key);
         }
         // Windows only (Round 28 numbers 2, 2b and 3): several in OneDrive, and another service.
-        foreach (string question in new[] { "oneDriveOnlineOnlySeveralQuestion", "anotherServiceOnlineOnlyQuestion" })
+        foreach (string question in new[] { "oneDriveOnlineOnlySeveralQuestion", "anotherServiceOnlineOnlyQuestion", "anotherServiceOnlineOnlySeveralQuestion" })
         {
             foreach ((string key, JsonNode? value) in deleteBackup[question]!.AsObject())
             {

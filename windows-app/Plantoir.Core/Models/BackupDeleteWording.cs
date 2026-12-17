@@ -40,6 +40,14 @@ public static class BackupDeleteWording
             "These {total} backups are stored in OneDrive. Deleting them moves them to OneDrive’s recycle bin, and Undo can’t bring them back.",
         ["oneDriveOnlineOnlySeveralQuestion.delete"] = "Delete",
         ["oneDriveOnlineOnlySeveralQuestion.cancel"] = "Cancel",
+        ["anotherServiceOnlineOnlySeveralQuestion.some"] =
+            "{count} of these {total} backups are stored online only. Deleting them may not put them in the Recycle Bin, and Undo can’t bring those {count} back.",
+        ["anotherServiceOnlineOnlySeveralQuestion.one"] =
+            "1 of these {total} backups is stored online only. Deleting it may not put it in the Recycle Bin, and Undo can’t bring that one back.",
+        ["anotherServiceOnlineOnlySeveralQuestion.all"] =
+            "These {total} backups are stored online only. Deleting them may not put them in the Recycle Bin, and Undo can’t bring them back.",
+        ["anotherServiceOnlineOnlySeveralQuestion.delete"] = "Delete",
+        ["anotherServiceOnlineOnlySeveralQuestion.cancel"] = "Cancel",
         ["anotherServiceOnlineOnlyQuestion.message"] =
             "This backup is stored online only. Deleting it may not put it in the Recycle Bin, and Undo can’t bring it back.",
         ["anotherServiceOnlineOnlyQuestion.delete"] = "Delete",
@@ -136,6 +144,20 @@ public static class BackupDeleteWording
         if (onlineOnly == chosen) return Word("oneDriveOnlineOnlySeveralQuestion.all").Replace("{total}", total);
         if (onlineOnly == 1) return Word("oneDriveOnlineOnlySeveralQuestion.one").Replace("{total}", total);
         return Word("oneDriveOnlineOnlySeveralQuestion.some").Replace("{count}", count).Replace("{total}", total);
+    }
+
+    /// <summary>
+    /// The one question asked before several backups go when another service
+    /// keeps <paramref name="onlineOnly"/> of the <paramref name="chosen"/> online
+    /// only (Round 28 number 3, "several in the pattern of number 2").
+    /// </summary>
+    public static string AnotherServiceSeveralMessage(int onlineOnly, int chosen)
+    {
+        string total = chosen.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        string count = onlineOnly.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (onlineOnly == chosen) return Word("anotherServiceOnlineOnlySeveralQuestion.all").Replace("{total}", total);
+        if (onlineOnly == 1) return Word("anotherServiceOnlineOnlySeveralQuestion.one").Replace("{total}", total);
+        return Word("anotherServiceOnlineOnlySeveralQuestion.some").Replace("{count}", count).Replace("{total}", total);
     }
 
     /// <summary>The question asked before deleting a backup another service (Dropbox, iCloud) keeps online only (Round 28 number 3).</summary>

@@ -142,6 +142,69 @@ public sealed class OnlineOnlyAskedFirstTests : IDisposable
         Assert.Equal(2, outcome.Deleted.Count);
     }
 
+    [Fact]
+    public void SeveralWithSomeAnotherServiceKeepsOnlineOnlyAreAskedOnceBeforeAnythingIsDeleted()
+    {
+        UndoJournal journal = Journal();
+        var bin = new UndoStandInRecycleBin(Path.Combine(_root, "Recycle Bin"));
+        string[] online = { BackupPath(First), BackupPath(Second) };
+        BackupDeleter.Outcome outcome = BackupDeleter.Delete(Items(First, Second, Third), new HashSet<string>(), Courses, Folder,
+            new UndoDoor(journal, UndoMode.Live), bin, keptOnlineOnly: path => false, keptOnlineOnlyElsewhere: path => online.Contains(path));
+        Assert.True(outcome.AsksBeforeDeletingSeveral, "several kept online only by another service were not asked about");
+        Assert.Equal("2 of these 3 backups are stored online only. Deleting them may not put them in the Recycle Bin, and Undo can’t bring those 2 back.",
+            outcome.OnlineOnlyMessage);
+        Assert.Empty(outcome.Deleted);
+        Assert.Equal(0, bin.Calls);
+        foreach (string name in new[] { First, Second, Third }) Assert.True(File.Exists(BackupPath(name)), name + " went before the question");
+
+        BackupDeleter.Outcome after = BackupDeleter.Delete(Items(First, Second, Third), new HashSet<string>(), Courses, Folder,
+            new UndoDoor(journal, UndoMode.Live), bin, keptOnlineOnly: path => false, keptOnlineOnlyElsewhere: path => online.Contains(path), onlineOnlyAnswered: true);
+        Assert.Equal(3, after.Deleted.Count);
+        Assert.Equal(2, after.DeletedOnlineOnly.Count);
+        Assert.Equal(1, bin.Calls);
+    }
+
+    [Fact]
+    public void AnotherServicesOneOfSeveralAndAllOfSeveralHaveTheirOwnSentences()
+    {
+        Assert.Equal("1 of these 3 backups is stored online only. Deleting it may not put it in the Recycle Bin, and Undo can’t bring that one back.",
+            BackupDeleteWording.AnotherServiceSeveralMessage(1, 3));
+        Assert.Equal("These 3 backups are stored online only. Deleting them may not put them in the Recycle Bin, and Undo can’t bring them back.",
+            BackupDeleteWording.AnotherServiceSeveralMessage(3, 3));
+    }
+
+    /// <summary>The trail line's Recycle Bin clause names only what went there (review LOW 1).</summary>
+    [Fact]
+    public void TheTrailLinesRecycleBinClauseNamesOnlyWhatWentThere()
+    {
+        UndoJournal journal = Journal();
+        var bin = new UndoStandInRecycleBin(Path.Combine(_root, "Recycle Bin"));
+        string[] online = { BackupPath(First), BackupPath(Second) };
+        BackupDeleter.Outcome outcome = BackupDeleter.Delete(Items(First, Second, Third), new HashSet<string>(), Courses, Folder,
+            new UndoDoor(journal, UndoMode.Live), bin, keptOnlineOnly: path => online.Contains(path), onlineOnlyAnswered: true);
+        string line = BackupDeleter.TrailLine(outcome);
+        Assert.StartsWith("moved 1 backup of ICS3U to the Recycle Bin: " + Third + "; deleted for good", line);
+    }
+
+    /// <summary>When the step is refused for a moment, the ones kept online only are left too (review LOW 2).</summary>
+    [Fact]
+    public void WhenTheStepIsRefusedTheOnesKeptOnlineOnlyAreLeftToo()
+    {
+        UndoJournal journal = Journal();
+        var bin = new UndoStandInRecycleBin(Path.Combine(_root, "Recycle Bin"));
+        string[] online = { BackupPath(First) };
+        BackupDeleter.Outcome outcome;
+        using (new UndoLockHolder(new UndoJournal(Path.Combine(_root, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
+                   step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: true, memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero)))
+        {
+            outcome = BackupDeleter.Delete(Items(First, Second, Third), new HashSet<string>(), Courses, Folder,
+                new UndoDoor(journal, UndoMode.Live), bin, keptOnlineOnly: path => online.Contains(path), onlineOnlyAnswered: true);
+        }
+        Assert.Empty(outcome.DeletedOnlineOnly);
+        Assert.True(File.Exists(BackupPath(First)), "the one kept online only went although the rest were refused");
+        Assert.Contains(outcome.Failed, failure => failure.Item.FilePath == BackupPath(First));
+    }
+
     // ---- Functions: Delete Archive --------------------------------------------------
 
     [Fact]
@@ -208,6 +271,10 @@ public sealed class OnlineOnlyAskedFirstTests : IDisposable
         Assert.Equal(several["some"]!.GetValue<string>().Replace("{count}", "2").Replace("{total}", "3"), BackupDeleteWording.OneDriveSeveralMessage(2, 3));
         Assert.Equal(several["one"]!.GetValue<string>().Replace("{total}", "3"), BackupDeleteWording.OneDriveSeveralMessage(1, 3));
         Assert.Equal(several["all"]!.GetValue<string>().Replace("{total}", "3"), BackupDeleteWording.OneDriveSeveralMessage(3, 3));
+        JsonNode severalElsewhere = management["deleteBackup"]!["anotherServiceOnlineOnlySeveralQuestion"]!;
+        Assert.Equal(severalElsewhere["some"]!.GetValue<string>().Replace("{count}", "2").Replace("{total}", "3"), BackupDeleteWording.AnotherServiceSeveralMessage(2, 3));
+        Assert.Equal(severalElsewhere["one"]!.GetValue<string>().Replace("{total}", "3"), BackupDeleteWording.AnotherServiceSeveralMessage(1, 3));
+        Assert.Equal(severalElsewhere["all"]!.GetValue<string>().Replace("{total}", "3"), BackupDeleteWording.AnotherServiceSeveralMessage(3, 3));
         JsonNode another = management["deleteBackup"]!["anotherServiceOnlineOnlyQuestion"]!;
         Assert.Equal(another["message"]!.GetValue<string>(), BackupDeleteWording.AnotherServiceMessage);
         JsonNode archive = management["deleteArchive"]!;

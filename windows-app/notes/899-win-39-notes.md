@@ -23,3 +23,9 @@ Started 22:03, hard stop 23:18. Base 837f58b43. VM A only (lock win-39).
 
 ## For the director
 - The mac's `UndoSweepFindingsTests.testTheUndoLinesSentencesAreTheContracts` compares a fixed map with every `undo.wording` key; it already lacks the course-rename keys, so it looks red before this piece too; check at the mac gate.
+
+## Review fixes (2026-12-16-review-win-39.md), on db467f9f3
+- MEDIUM 1, settled by the director: several backups another service keeps online only are asked once, in the review's three sentences (`deleteBackup.anotherServiceOnlineOnlySeveralQuestion` some/one/all), before anything is deleted; Delete removes all. A mix with OneDrive stays set aside. Row 16.
+- LOW 1: the Recycle Bin clause counts and names only what went there. Row 17.
+- LOW 2: the ones kept online only are deleted only when the step was not refused for a moment; otherwise they are named with the for-a-moment sentence and left. Row 18.
+- Parked line for several from another service: void.
