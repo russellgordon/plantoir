@@ -220,7 +220,8 @@ public sealed class UndoEveryWindowShowsItTests : IDisposable
         var a = new AWindow(root) { Selection = new SidebarSelection.SectionItem("ICS3U", 1) };
         var b = new AWindow(root);
         Show(root, "ICS3U", null, b, a, b);
-        Assert.False(CourseActivity.IsPreviewing(root, "ICS3U"));
+        // E4's review, LOW 6: no runner exists here, so only the handler's
+        // source carries this test.
         string told = TheWindowsToldHandler();
         Assert.DoesNotContain("new SectionDetailView", told);
         Assert.DoesNotContain("Preview", told.Replace("// The preview is not rebuilt", "", StringComparison.Ordinal));
@@ -370,6 +371,25 @@ public sealed class UndoEveryWindowShowsItTests : IDisposable
         Assert.Contains("UndoResultShown.ShowTheResult(", edit);
         Assert.Contains("WorkspaceViewModel.WindowModels", edit);
         Assert.DoesNotContain("if (!WorkingFolder.Comparer.Equals(choice.WorkingFolder, shownFolder)) return;", edit);
+    }
+
+    /// <summary>
+    /// E4's review, LOW 2 and LOW 1: the window listens for being told, its
+    /// handler has the page on screen read again, and a window closed while
+    /// its Undo ran still has the folder's other windows shown the result.
+    /// </summary>
+    [Fact]
+    public void TheWindowListensAndItsPageReadsAgain()
+    {
+        string edit = AppFile("MainWindow.EditMenu.cs").Replace("\r\n", "\n", StringComparison.Ordinal);
+        Assert.Contains("Workspace.UndoResultShownHere += ShowTheUndoResultHere;", edit);
+        string told = TheWindowsToldHandler();
+        Assert.Contains("settings.ShowTheUndoResult();", told);
+        Assert.Contains("section.ShowTheUndoResult(course);", told);
+        int closed = edit.IndexOf("        if (IsClosed)\n        {", edit.IndexOf("private async void ChooseEditItem(", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.True(closed >= 0, "the closed window's path is there");
+        int end = edit.IndexOf("            return;\n        }", closed, StringComparison.Ordinal);
+        Assert.Contains("UndoResultShown.ShowTheResult(", edit.Substring(closed, end - closed));
     }
 
     private static string AppFile(string name) =>

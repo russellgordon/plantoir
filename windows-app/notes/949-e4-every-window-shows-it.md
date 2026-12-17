@@ -54,11 +54,13 @@ No control, word or layout is added or changed. Followed as quoted in the
 ORDER (section 2) and Round 26: "The window the teacher is in stays in front;
 the other is not brought forward"; Apple HIG, Undo and redo: "Show the results
 of an undo or redo." Microsoft's pages were not read again for this piece:
-nothing a teacher sees is new (say so if a reviewer wants it).
+nothing a teacher sees is new (say so if a reviewer wants it). Why none
+applies (review LOW 5): no control, word or layout is added; each window's
+existing page reads its file again in place, as Revert already does.
 
 ## Tests
 
-`UndoEveryWindowShowsItTests` (new, 16): the mac's ten cases plus the section
+`UndoEveryWindowShowsItTests` (new, 17; 18 with E5's review LOWs): the mac's ten cases plus the section
 selected in the chosen window, the folder matched by `WorkingFolder.Comparer`,
 a section taken away, the chosen window moved mid-Undo (sweep 32 LOW 3), and
 the two notice-thread cases. `EditMenuWindowTests`' source test now asks for

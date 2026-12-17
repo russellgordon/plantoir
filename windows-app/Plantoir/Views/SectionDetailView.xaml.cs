@@ -233,11 +233,19 @@ public sealed partial class SectionDetailView : UserControl
     {
         if (_isTornDown) return;
         _course = course;
+        // E4's review, LOW 3: an Undo may change where Deploy goes.
+        if (!ReferenceCourse.IsKeptForReference(course)) ShowWhereDeployGoes(course);
         _problemsView.FollowTheCourse(course);
         SectionTitle.Text = TitleText;
         _ = RefreshPublishedMarker();
         ReadTheProblems();
     }
+
+    /// <summary>The empty state's sentence, by where this course's Deploy goes.</summary>
+    private void ShowWhereDeployGoes(Course course) =>
+        NoPreviewDetail.Text = course.Configuration.DeploysToLocalFolder
+            ? "Click Preview to build this section's website and see it here, or Deploy to copy it to your deploy folder."
+            : "Click Preview to build this section's website and see it here, or Deploy to put it online.";
 
     public SectionDetailView(MainWindow window, Course course, int sectionNumber)
     {
@@ -276,9 +284,7 @@ public sealed partial class SectionDetailView : UserControl
             DeployButton.Visibility = Visibility.Collapsed;
             NoPreviewDetail.Text = ReferenceCourse.NeverDeployed(ReferenceCourse.ShownCode(course));
         }
-        else NoPreviewDetail.Text = course.Configuration.DeploysToLocalFolder
-            ? "Click Preview to build this section's website and see it here, or Deploy to copy it to your deploy folder."
-            : "Click Preview to build this section's website and see it here, or Deploy to put it online.";
+        else ShowWhereDeployGoes(course);
 
         // Each runner is bound to the progress view exactly once — its
         // question dialog and outcome states follow whichever runner the

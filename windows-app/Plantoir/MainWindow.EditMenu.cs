@@ -303,7 +303,17 @@ public sealed partial class MainWindow
             App.LogDiagnostic($"Edit menu {(backward ? "Undo" : "Redo")} failed: {ex}");
             return;
         }
-        if (IsClosed) return;
+        if (IsClosed)
+        {
+            // E4's review, LOW 1: this window closed while the step moved;
+            // the folder's other windows are still shown the result.
+            if (choice.MovedTheStep)
+            {
+                UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section,
+                                              null, WorkspaceViewModel.WindowModels);
+            }
+            return;
+        }
         if (choice.MovedTheStep) ShowTheResult(choice);
         ApplyTheEditMenu(UndoOf(TheBoxToActOn()));
         if (choice.Said is { } said)
