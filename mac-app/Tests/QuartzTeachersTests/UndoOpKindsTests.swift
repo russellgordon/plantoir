@@ -83,7 +83,7 @@ final class UndoOpKindsTests: XCTestCase {
         let op: UndoOp = UndoOp.external(target: "preference:" + key, before: .string("before"), after: .string("after"))
         let draft: UndoOpsDraft = UndoContractKinds.draft(ops: [op], blobs: [], root: nil, action: "setPreference")
 
-        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, mode: .live, places: places), .applied(seq: 1))
+        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, places: places), .applied(seq: 1))
         XCTAssertEqual(store.string(forKey: key), "after")
         XCTAssertEqual(journal.undoNewest(places: places), .undone(seq: 1))
         XCTAssertEqual(store.string(forKey: key), "before")
@@ -116,7 +116,7 @@ final class UndoOpKindsTests: XCTestCase {
         )
         XCTAssertTrue(UndoOp.moveCarries(move, edit), "the move carries the edit, compared without regard to case")
         let draft: UndoOpsDraft = UndoContractKinds.draft(ops: [move, edit], blobs: [], root: root, action: "renameFolder")
-        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, mode: .live, places: places), .applied(seq: 1))
+        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, places: places), .applied(seq: 1))
         let movedPage: URL = root.appendingPathComponent(newFolder + "/a.md")
         XCTAssertEqual(try String(contentsOf: movedPage, encoding: .utf8), "Intro.\nLine one: new.\nEnd.\n")
 
@@ -150,7 +150,7 @@ final class UndoOpKindsTests: XCTestCase {
             path: "courses/TST1O/Renamed/Sub/a.md", before: "old", after: "new", contextBefore: "Line one: ", contextAfter: ".\n"
         )
         let draft: UndoOpsDraft = UndoContractKinds.draft(ops: [move, edit], blobs: [], root: root, action: "renameFolder")
-        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, mode: .live, places: places), .applied(seq: 1))
+        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, places: places), .applied(seq: 1))
 
         XCTAssertEqual(journal.undoNewest(places: places), .undone(seq: 1))
         let pageBack: URL = root.appendingPathComponent(oldFolder + "/sub/a.md")
@@ -842,7 +842,7 @@ final class UndoOpKindsTests: XCTestCase {
         try UndoContractReplay.write("---\ntitle: Day\npublish: false\n---\nBody.\n", to: path, in: root)
         let journal: UndoJournal = UndoJournal(folderURL: made.journalFolder)
         let changes: [UndoFileChange] = UndoContractReplay.changes(setting: [(path: path, key: "publish", line: "publish: true")], in: root)
-        XCTAssertEqual(JournaledWrite.perform(UndoContractReplay.draft(changes: changes, root: root, action: "publishPages"), in: journal, mode: .live), .applied(seq: 1))
+        XCTAssertEqual(JournaledWrite.perform(UndoContractReplay.draft(changes: changes, root: root, action: "publishPages"), in: journal), .applied(seq: 1))
         let url: URL = root.appendingPathComponent(path)
         XCTAssertEqual(chmod(url.path, 0), 0)
 
@@ -876,7 +876,7 @@ final class UndoOpKindsTests: XCTestCase {
         ]
         let journal: UndoJournal = UndoJournal(folderURL: scratchURL.appendingPathComponent("undo", isDirectory: true))
         UndoMaintainers.registerTheAppsFrontPage()
-        XCTAssertEqual(JournaledWrite.perform(ops: UndoContractKinds.draft(ops: ops, blobs: [], root: root, action: "editPage"), in: journal, mode: .live), .applied(seq: 1))
+        XCTAssertEqual(JournaledWrite.perform(ops: UndoContractKinds.draft(ops: ops, blobs: [], root: root, action: "editPage"), in: journal), .applied(seq: 1))
 
         let outcome: UndoOutcome = await journal.undoNewestAndRederive(resolveRoot: { _ in root })
 
@@ -899,7 +899,7 @@ final class UndoOpKindsTests: XCTestCase {
             UndoOp.recompute(path: "courses/TST1O/section1/index.md", maintainer: "sectionFrontPage", section: 1),
         ]
         let journal: UndoJournal = UndoJournal(folderURL: made.journalFolder)
-        XCTAssertEqual(JournaledWrite.perform(ops: UndoContractKinds.draft(ops: ops, blobs: [], root: root, action: "editPage"), in: journal, mode: .live), .applied(seq: 1))
+        XCTAssertEqual(JournaledWrite.perform(ops: UndoContractKinds.draft(ops: ops, blobs: [], root: root, action: "editPage"), in: journal), .applied(seq: 1))
         UndoMaintainers.forget("sectionFrontPage")
         XCTAssertFalse(UndoMaintainers.canRun(ops))
 
@@ -922,7 +922,7 @@ final class UndoOpKindsTests: XCTestCase {
         try UndoContractReplay.write("Line one: old.\n", to: "courses/TST1O/notes.md", in: root)
         let op: UndoOp = UndoOp.replaceText(path: "courses/TST1O/notes.md", before: "old", after: "new", contextBefore: "Line one: ", contextAfter: ".\n")
         let journal: UndoJournal = UndoJournal(folderURL: made.journalFolder)
-        XCTAssertEqual(JournaledWrite.perform(ops: UndoContractKinds.draft(ops: [op], blobs: [], root: root, action: "editPage"), in: journal, mode: .live), .applied(seq: 1))
+        XCTAssertEqual(JournaledWrite.perform(ops: UndoContractKinds.draft(ops: [op], blobs: [], root: root, action: "editPage"), in: journal), .applied(seq: 1))
         let seenOnMain: UndoMainThreadFlag = UndoMainThreadFlag()
         UndoKillPoints.hook = { point in
             if point == .afterTheCheck {

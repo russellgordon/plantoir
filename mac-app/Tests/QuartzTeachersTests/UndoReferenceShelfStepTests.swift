@@ -52,13 +52,11 @@ final class UndoReferenceShelfStepTests: XCTestCase {
             try? FileManager.default.removeItem(at: trailFolder)
         }
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
         workspace = UndoReferenceShelfStepTests.loadedWorkspace(at: root)
     }
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         UndoKillPoints.hook = nil
         ActivityTrail.store = previousTrail
         try? FileManager.default.removeItem(at: listFolder)
@@ -310,10 +308,15 @@ final class UndoReferenceShelfStepTests: XCTestCase {
     /// the member having changed since).
     func testUndoOfAMoveTakesBackOnlyThatCoursesPlacement() throws {
         workspace.moveReferenceCourse(try course(UndoReferenceShelfStepTests.firstFolder), to: .made(UndoReferenceShelfStepTests.groupID))
-        XCTAssertNil(ReferenceShelfStore.recordArrival(
-            of: UndoReferenceShelfStepTests.secondFolder, inMadeGroup: UndoReferenceShelfStepTests.groupID,
-            coursesDirectoryURL: root.appendingPathComponent("courses")
-        ))
+        let arrived: ReferenceShelfStore.Outcome = ReferenceShelfStore.change(
+            inCoursesDirectory: root.appendingPathComponent("courses")
+        ) { (arrangement: inout ReferenceShelf.Arrangement) -> String? in
+            ReferenceShelfStore.placeArrival(
+                of: UndoReferenceShelfStepTests.secondFolder, inMadeGroup: UndoReferenceShelfStepTests.groupID, in: &arrangement
+            )
+            return nil
+        }
+        XCTAssertNil(arrived.refusal)
         XCTAssertEqual(try placements().count, 2)
 
         XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }), .undone(seq: 1))

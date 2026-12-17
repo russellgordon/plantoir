@@ -48,7 +48,6 @@ final class UndoRemoveCourseStepTests: XCTestCase {
             .appendingPathComponent("undo-remove-course-list-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: coursesURL, withIntermediateDirectories: true)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
         BuildOutputLocation.buildsRootOverride = root.appendingPathComponent("builds")
         ScheduledDeploy.launchAgentsDirectoryOverride = root.appendingPathComponent("LaunchAgents")
         ScheduledDeploy.scheduledScriptsDirectoryOverride = root.appendingPathComponent("scheduled")
@@ -60,7 +59,6 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         UndoKillPoints.hook = nil
         CourseActivity.reset()
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         BuildOutputLocation.buildsRootOverride = nil
         ScheduledDeploy.launchAgentsDirectoryOverride = nil
         ScheduledDeploy.scheduledScriptsDirectoryOverride = nil
@@ -358,7 +356,7 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertEqual(archives().count, 1, "the archive stays")
         let workingRoot: URL = root
         try journal().withLock { writer in
-            _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in workingRoot })
+            _ = UndoRecovery.run(writer, resolveRoot: { _ in workingRoot })
         }
         XCTAssertEqual(try steps().count, 0, "no step")
     }
@@ -376,7 +374,7 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         let recoveryPlaces: UndoAppPlaces = places()
         // Recovery as at the next launch: the process that made the step is gone.
         try UndoJournal(folderURL: listFolder, processIsAlive: { _ in false }).withLock { writer in
-            _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in workingRoot }, places: recoveryPlaces)
+            _ = UndoRecovery.run(writer, resolveRoot: { _ in workingRoot }, places: recoveryPlaces)
         }
         XCTAssertNotEqual(try steps().first?.phase, .begun, "recovery settled the step")
         let courseIsThere: Bool = FileManager.default.fileExists(atPath: courseURL.path)
@@ -558,7 +556,7 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         let recoveryPlaces: UndoAppPlaces = places()
         // Recovery as at the next launch: the process that made the step is gone.
         try UndoJournal(folderURL: listFolder, processIsAlive: { _ in false }).withLock { writer in
-            _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in workingRoot }, places: recoveryPlaces)
+            _ = UndoRecovery.run(writer, resolveRoot: { _ in workingRoot }, places: recoveryPlaces)
         }
         XCTAssertNotEqual(try steps().first?.phase, .begun, "recovery settled the step")
         if FileManager.default.fileExists(atPath: courseURL.path) {
@@ -586,32 +584,6 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         )
         XCTAssertEqual(zipsInTheHeldPlace(), [], "pruned with the step")
         XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent(".git/HEAD").path), "the course keeps its own")
-        XCTAssertEqual(archives().count, 1, "the archive stays in Archived")
-    }
-
-    /// (12b) While Undo is not live no list will release what was held, so
-    /// the left-out zip goes at once, as Restore from Archived's held
-    /// archive does (sweep of integration-20, item 4). Remove Section calls
-    /// the same seam.
-    func testWhatIsHeldGoesAtOnceWhileUndoIsNotLive() async throws {
-        JournaledStep.modeOverride = .shadow
-        let course: Course = try makeCourse()
-        try giveTheCourseWhatArchivesLeaveOut()
-        let result: ScheduledDeployCleanup.RemovalResult = await removeCourse(course)
-        XCTAssertTrue(result.didRemove, result.problem ?? "")
-        XCTAssertEqual(zipsInTheHeldPlace(), [], "nothing held without a list (course)")
-        XCTAssertEqual(archives().count, 1, "the archive stays in Archived")
-    }
-
-    /// (12c) The same for Remove Section: its call of the seam
-    /// (`CourseArchiver.archiveAndRemoveSection`) leaves nothing held.
-    func testWhatIsHeldForASectionGoesAtOnceWhileUndoIsNotLive() async throws {
-        JournaledStep.modeOverride = .shadow
-        let course: Course = try makeCourse()
-        try giveSectionTwoWhatArchivesLeaveOut()
-        let result: ScheduledDeployCleanup.RemovalResult = await removeSection(2, of: course)
-        XCTAssertTrue(result.didRemove, result.problem ?? "")
-        XCTAssertEqual(zipsInTheHeldPlace(), [], "nothing held without a list (section)")
         XCTAssertEqual(archives().count, 1, "the archive stays in Archived")
     }
 
@@ -687,8 +659,8 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         let workingRoot: URL = root
         let recoveryPlaces: UndoAppPlaces = places()
         try UndoJournal(folderURL: listFolder, processIsAlive: { _ in false }).withLock { writer in
-            _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in workingRoot }, places: recoveryPlaces)
-            UndoPruning.prune(writer, mode: .live, resolveRoot: { _ in workingRoot })
+            _ = UndoRecovery.run(writer, resolveRoot: { _ in workingRoot }, places: recoveryPlaces)
+            UndoPruning.prune(writer, resolveRoot: { _ in workingRoot })
         }
         XCTAssertEqual(try steps().first?.phase, .failed, "rolled back")
         XCTAssertEqual(snapshotOfTheCourse(), before, "all back")

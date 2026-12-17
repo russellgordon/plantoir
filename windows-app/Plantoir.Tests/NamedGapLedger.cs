@@ -599,6 +599,8 @@ internal static class NamedGapLedger
     // the Windows copy of U5
     // the Windows copy of U5c
     private const string Reason899U5c = "the mac's U5c for #899 (2026-12-13): Delete Archive asks nothing and moves the archive to the Trash as one Undo step (course-management.json -> deleteArchive), leaving the trail line 'archive deleted' ('moved the archive of ICS3U Section 2 to the Trash: <file name>', or 'deleted the archive of ...' after the no-Trash question); Windows' copy (W9) sends it to the Recycle Bin the same way and writes the line";
+    // the Windows copy of the mac's M0 (#899, one mode)
+    private const string Reason899OneMode = "the mac's M0 for #899 (2026-12-16, Round 25 number 2): there is one mode, and it is live; a step the list cannot record refuses the action before anything changes, and the trail line 'undo could not record a step' ends 'Nothing was changed.'; Windows still has the record-only (shadow) mode and writes 'The change went ahead (the list is not in use yet).' until W0";
     // the Windows copy of U7
     private const string Reason899U7 = "the mac's u7-9 for #899 (2026-12-13): setting a deploy for later (scheduleDeploy, made by the sheet or either assistant) and cancelling one (cancelScheduledDeploy, made by the menu or either assistant) are each ONE section step whose one op is the external target scheduledDeploy:<label>, standing apart: a set from not set (or, setting the section again, from the earlier job) to the new job, a cancel from the job to not set; Undo puts the schedule back as it was (a job whose moment has passed is left apart and named), Redo does it again; a step of external ops alone names no file (undo-action-steps.json's scheduleDeploy, scheduleDeployReplacing and cancelScheduledDeploy, whose traces have no hashed path and no hand edit); Windows' copy of U7 makes its Task Scheduler task the same step and replays these (documentation 12); until then this replay makes no such step";
     // the Windows copy of U6
@@ -706,6 +708,7 @@ internal static class NamedGapLedger
              "backupKeptForAClaudeSession", "backupsKeptForAClaudeSession",
              "finishTheClaudeSessionToDeleteItsBackup", "finishTheClaudeSessionToDeleteItsBackups"),
         Owed(TrailLineSaidDifferently, 884, V200, Reason884Naming, "outside session held a course"),
+        Owed(TrailLineSaidDifferently, 899, V200, Reason899OneMode, "undo could not record a step"),
 
         // ---- #868's held-by-name piece (2026-11-13): what the mac's #835
         // part 3 (holds narrow to the section) and #855 (Set Up an
@@ -958,7 +961,6 @@ internal static class NamedGapLedger
              "none when the website already shows what the undo leaves",
              "none for a change to what a page says (cannot tell)",
              "none when the record cannot be read (cannot tell)",
-             "none while the list is in shadow",
              "none for an undo of a deploy's own step",
              "a redo offers by the same rule",
              "two sections out of step: no alert, a trail line only",

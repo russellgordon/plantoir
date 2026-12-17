@@ -323,10 +323,9 @@ class AppSettings {
     /// `external` op from the value as stored to `after`: the step is the
     /// only writer of the store for these keys. Nothing when the store
     /// already holds `after`, while the property only shows what the store
-    /// now holds, or while the hosted tests drive the real app. With the
-    /// switch off, a list that cannot be written still writes the choice
-    /// (`JournaledStep.makeWithoutARecord`); a step refused leaves the
-    /// setting showing what the store holds.
+    /// now holds, or while the hosted tests drive the real app. A step
+    /// refused (a list that cannot be written included) leaves the setting
+    /// showing what the store holds.
     private func rememberTheChoice(_ key: String, as after: UndoJSON) {
         if isFollowingTheStore || !canRemember {
             return

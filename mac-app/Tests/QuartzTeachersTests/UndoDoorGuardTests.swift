@@ -41,7 +41,7 @@ final class UndoDoorGuardTests: XCTestCase {
         let journal: UndoJournal = UndoJournal(folderURL: made.journalFolder)
         let draft: UndoOpsDraft = UndoContractKinds.draft(ops: [op], blobs: [], root: root, action: "removeFolder")
 
-        let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal, mode: .live, places: UndoMemoryPlaces())
+        let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal, places: UndoMemoryPlaces())
 
         XCTAssertEqual(outcome, .refused(.notReadable))
         XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("a.md"), encoding: .utf8), "precious\n")
@@ -59,7 +59,7 @@ final class UndoDoorGuardTests: XCTestCase {
         let journal: UndoJournal = UndoJournal(folderURL: made.journalFolder)
         let draft: UndoOpsDraft = UndoContractKinds.draft(ops: [op], blobs: [], root: root, action: "rollOver")
 
-        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, mode: .live, places: UndoMemoryPlaces()), .refused(.notReadable))
+        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, places: UndoMemoryPlaces()), .refused(.notReadable))
         XCTAssertTrue(FileManager.default.fileExists(atPath: outside.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("courses/inside.md").path))
     }
@@ -77,7 +77,7 @@ final class UndoDoorGuardTests: XCTestCase {
         let journal: UndoJournal = UndoJournal(folderURL: made.journalFolder)
         let draft: UndoOpsDraft = UndoContractKinds.draft(ops: [op], blobs: [], root: root, action: "rollOver")
 
-        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, mode: .live, places: UndoMemoryPlaces()), .refused(.notReadable))
+        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, places: UndoMemoryPlaces()), .refused(.notReadable))
         XCTAssertTrue(FileManager.default.fileExists(atPath: elsewhere.appendingPathComponent("x.md").path))
     }
 
@@ -91,7 +91,7 @@ final class UndoDoorGuardTests: XCTestCase {
         let journal: UndoJournal = UndoJournal(folderURL: made.journalFolder)
         let draft: UndoOpsDraft = UndoContractKinds.draft(ops: [first, second], blobs: [empty.data], root: root, action: "newFolder")
 
-        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, mode: .live, places: UndoMemoryPlaces()), .refused(.notReadable))
+        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, places: UndoMemoryPlaces()), .refused(.notReadable))
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("courses/TST1O/d").path))
     }
 
@@ -112,7 +112,7 @@ final class UndoDoorGuardTests: XCTestCase {
         let op: UndoOp = UndoOp.tree(.removeTree, path: "courses/TST1O/made", listing: listing)
         let journal: UndoJournal = UndoJournal(folderURL: made.journalFolder)
         let draft: UndoOpsDraft = UndoContractKinds.draft(ops: [op], blobs: blobs, root: root, action: "removeFolder")
-        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, mode: .live, places: UndoMemoryPlaces()), .applied(seq: 1))
+        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, places: UndoMemoryPlaces()), .applied(seq: 1))
         XCTAssertEqual(journal.undoNewest(resolveRoot: { _ in root }, places: UndoMemoryPlaces()), .undone(seq: 1))
         // The list's content is lost (pruned, or a damaged disk).
         try FileManager.default.removeItem(at: journal.contentFolderURL)
@@ -136,7 +136,7 @@ final class UndoDoorGuardTests: XCTestCase {
         let recompute: UndoOp = UndoOp.recompute(path: "courses/TST1O/section1/index.md", maintainer: "sectionFrontPage", section: 1)
         let journal: UndoJournal = UndoJournal(folderURL: made.journalFolder)
         UndoKillPoints.hook = { point in point == .beforeApplied }
-        _ = JournaledWrite.perform(ops: UndoContractKinds.draft(ops: [move, recompute], blobs: [], root: root, action: "rollOver"), in: journal, mode: .live, places: UndoMemoryPlaces())
+        _ = JournaledWrite.perform(ops: UndoContractKinds.draft(ops: [move, recompute], blobs: [], root: root, action: "rollOver"), in: journal, places: UndoMemoryPlaces())
         UndoKillPoints.hook = nil
         _ = UndoContractReplay.takeTheRederived()
         let second: UndoOpsDraft = UndoContractKinds.draft(
@@ -145,7 +145,7 @@ final class UndoDoorGuardTests: XCTestCase {
         )
         let later: UndoJournal = UndoJournal(folderURL: made.journalFolder, process: UndoProcess(host: "h", pid: 999_999, name: "x", started: "x"), processIsAlive: { _ in false })
 
-        _ = await JournaledWrite.performAndRederive(ops: second, in: later, mode: .live, places: UndoMemoryPlaces())
+        _ = await JournaledWrite.performAndRederive(ops: second, in: later, places: UndoMemoryPlaces())
 
         XCTAssertEqual(try later.read().records[1]?.phase, .done)
         XCTAssertEqual(UndoContractReplay.takeTheRederived(), ["courses/TST1O/section1/index.md#1"])
@@ -160,7 +160,7 @@ final class UndoDoorGuardTests: XCTestCase {
         try UndoContractReplay.write("page\n", to: "courses/TST1O/old/a.md", in: root)
         let move: UndoOp = UndoOp.moveFile(from: "courses/TST1O/old/a.md", to: "courses/TST1O/a.md", sha: UndoHash.sha256(of: Data("page\n".utf8)))
         let journal: UndoJournal = UndoJournal(folderURL: made.journalFolder)
-        XCTAssertEqual(JournaledWrite.perform(ops: UndoContractKinds.draft(ops: [move], blobs: [], root: root, action: "rollOver"), in: journal, mode: .live, places: UndoMemoryPlaces()), .applied(seq: 1))
+        XCTAssertEqual(JournaledWrite.perform(ops: UndoContractKinds.draft(ops: [move], blobs: [], root: root, action: "rollOver"), in: journal, places: UndoMemoryPlaces()), .applied(seq: 1))
         let oldFolder: URL = root.appendingPathComponent("courses/TST1O/old")
         try FileManager.default.removeItem(at: oldFolder)
         let outside: URL = parent.appendingPathComponent("outside", isDirectory: true)
@@ -351,7 +351,7 @@ final class UndoDoorGuardTests: XCTestCase {
         let move: UndoOp = UndoOp.moveFile(from: from, to: to, sha: UndoHash.sha256(of: Data("page\n".utf8)))
         let journal: UndoJournal = UndoJournal(folderURL: journalFolder)
         let made: JournaledWriteOutcome = JournaledWrite.perform(
-            ops: UndoContractKinds.draft(ops: [move], blobs: [], root: root, action: "rollOver"), in: journal, mode: .live, places: UndoMemoryPlaces()
+            ops: UndoContractKinds.draft(ops: [move], blobs: [], root: root, action: "rollOver"), in: journal, places: UndoMemoryPlaces()
         )
         XCTAssertEqual(made, .applied(seq: 1))
         return journal
@@ -389,7 +389,7 @@ final class UndoDoorGuardTests: XCTestCase {
         }
         let op: UndoOp = UndoOp.tree(.removeTree, path: "courses/TST1O/made", listing: listing)
         let journal: UndoJournal = UndoJournal(folderURL: made.journalFolder)
-        XCTAssertEqual(JournaledWrite.perform(ops: UndoContractKinds.draft(ops: [op], blobs: blobs, root: root, action: "removeFolder"), in: journal, mode: .live, places: UndoMemoryPlaces()), .applied(seq: 1))
+        XCTAssertEqual(JournaledWrite.perform(ops: UndoContractKinds.draft(ops: [op], blobs: blobs, root: root, action: "removeFolder"), in: journal, places: UndoMemoryPlaces()), .applied(seq: 1))
         XCTAssertEqual(journal.undoNewest(resolveRoot: { _ in root }, places: UndoMemoryPlaces()), .undone(seq: 1))
         UndoKillPoints.hook = { point in point == .beforeSwap(0) }
         _ = journal.redoNewest(resolveRoot: { _ in root }, places: UndoMemoryPlaces())
@@ -419,7 +419,7 @@ final class UndoDoorGuardTests: XCTestCase {
         let recompute: UndoOp = UndoOp.recompute(path: "courses/TST1O/section1/index.md", maintainer: "sectionFrontPage", section: 1)
         let dying: UndoJournal = UndoJournal(folderURL: made.journalFolder, process: UndoProcess(host: "h", pid: 2_000_000_002, name: "gone", started: "1"))
         UndoKillPoints.hook = { point in point == .beforeApplied }
-        _ = JournaledWrite.perform(ops: UndoContractKinds.draft(ops: [move, recompute], blobs: [], root: root, action: "rollOver"), in: dying, mode: .live, places: UndoMemoryPlaces())
+        _ = JournaledWrite.perform(ops: UndoContractKinds.draft(ops: [move, recompute], blobs: [], root: root, action: "rollOver"), in: dying, places: UndoMemoryPlaces())
         UndoKillPoints.hook = nil
         let later: UndoJournal = UndoJournal(folderURL: made.journalFolder, processIsAlive: { process in process.pid != 2_000_000_002 })
 

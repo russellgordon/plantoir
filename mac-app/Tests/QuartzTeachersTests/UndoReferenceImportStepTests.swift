@@ -39,13 +39,11 @@ final class UndoReferenceImportStepTests: XCTestCase {
         let previousStore: ProblemReportStore = ActivityTrail.store
         ActivityTrail.store = ProblemReportStore(folderURL: rootURL.appendingPathComponent("trail"))
         UndoJournalLocation.folderOverride = listFolderURL
-        JournaledStep.modeOverride = .live
         let root: URL = rootURL
         addTeardownBlock {
             MainActor.assumeIsolated {
                 ActivityTrail.store = previousStore
                 UndoJournalLocation.folderOverride = nil
-                JournaledStep.modeOverride = nil
                 ReferenceShelfStore.lockTakenHook = nil
                 ReferenceLock.clearLock(at: root)
             }
@@ -330,10 +328,8 @@ extension OlderLayoutImportTests {
         try prepare()
         let listFolder: URL = rootURL.appendingPathComponent("list", isDirectory: true)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
         addTeardownBlock {
             UndoJournalLocation.folderOverride = nil
-            JournaledStep.modeOverride = nil
         }
         let made: (classURL: URL, sharedURL: URL) = try makeICS3U()
 
@@ -357,10 +353,8 @@ extension QuartzCheckoutImportTests {
         try prepare()
         let listFolder: URL = rootURL.appendingPathComponent("list", isDirectory: true)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
         addTeardownBlock {
             UndoJournalLocation.folderOverride = nil
-            JournaledStep.modeOverride = nil
         }
         let websiteURL: URL = try makeWebsite(at: rootURL.appendingPathComponent("Documents/2024-25/ICS3U/S1"))
 

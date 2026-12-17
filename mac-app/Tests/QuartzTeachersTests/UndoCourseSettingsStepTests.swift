@@ -41,13 +41,11 @@ final class UndoCourseSettingsStepTests: XCTestCase {
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("undo-settings-\(unique)", isDirectory: true)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
         ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent(".trail"))
     }
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         UndoKillPoints.hook = nil
         ActivityTrail.store = previousTrail
         try? FileManager.default.removeItem(at: listFolder)
@@ -345,46 +343,6 @@ final class UndoCourseSettingsStepTests: XCTestCase {
         XCTAssertEqual(applied, 0)
     }
 
-    /// The U4a sweep, LOW 2: a settings file that is a LINK, with the switch
-    /// off. The Save writes the teacher's real file through the link and
-    /// leaves the link a link (before U4a `write(to:)` replaced the link with
-    /// a copy; U4a's first form refused it as changed since, four times, and
-    /// said "Could not save"). Run for a link to a file inside the course
-    /// and for one to a file outside the working folder. MUST FAIL with the
-    /// plan made at the link's own place.
-    func testASettingsFileThatIsALinkIsSavedThroughTheLinkWithTheSwitchOff() throws {
-        JournaledStep.modeOverride = .shadow
-        for outside in [false, true] {
-            let course: Course = try course()
-            let link: URL = course.configFileURL
-            let real: URL = outside
-                ? root.deletingLastPathComponent().appendingPathComponent("linked-config-\(UUID().uuidString).json")
-                : course.directoryURL.appendingPathComponent("real_config.json")
-            defer {
-                if outside {
-                    try? FileManager.default.removeItem(at: real)
-                }
-            }
-            try FileManager.default.moveItem(at: link, to: real)
-            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
-            let session: CourseSettingsSession = CourseSettingsSession()
-            var view: CourseSettingsView = CourseSettingsView(course: course)
-            view.session = session
-            course.configuration.hiddenItems = ["Media"]
-
-            view.save()
-
-            XCTAssertNil(session.saveProblem, "outside: \(outside)")
-            let attributes: [FileAttributeKey: Any] = try FileManager.default.attributesOfItem(atPath: link.path)
-            XCTAssertEqual(attributes[.type] as? FileAttributeType, .typeSymbolicLink, "the link is still a link")
-            let saved: Data = try Data(contentsOf: real)
-            let decoded: [String: Any] = try XCTUnwrap(try JSONSerialization.jsonObject(with: saved) as? [String: Any])
-            XCTAssertEqual(decoded["hidden"] as? [String], ["Media"], "outside: \(outside)")
-            XCTAssertFalse(course.configuration.hasUnsavedChanges)
-            try FileManager.default.removeItem(at: root)
-        }
-    }
-
     /// A Save that changes nothing on disk writes nothing and makes no step.
     func testASaveThatChangesNothingMakesNoStep() throws {
         let course: Course = try course()
@@ -539,27 +497,23 @@ final class UndoCourseSettingsStepTests: XCTestCase {
         XCTAssertNil(try settings(of: course)["reference_school_year"])
     }
 
-    /// With the switch off, a list that cannot take the step changes
-    /// nothing about a Save: the same file and the same answer as with one
-    /// that can (`rule.shadow`).
-    func testInShadowAListThatCannotBeWrittenChangesNothingAboutASave() throws {
-        JournaledStep.modeOverride = .shadow
-        let working: Course = try course()
-        working.configuration.hiddenItems = ["Media"]
-        CourseSettingsView(course: working).save()
-        let expected: Data = try Data(contentsOf: working.configFileURL)
-        try FileManager.default.removeItem(at: root)
 
+    /// One mode (M0, Round 25 number 2): a list that cannot be written
+    /// refuses Save Course Settings before anything changes, and the
+    /// settings file holds exactly what it held. MUST FAIL with the change
+    /// made unrecorded when the begin cannot be written.
+    func testAListThatCannotBeWrittenRefusesTheSaveAndTheFileIsUnchanged() throws {
         let broken: URL = listFolder.appendingPathComponent("broken", isDirectory: true)
         try FileManager.default.createDirectory(at: broken, withIntermediateDirectories: true)
         try Data("not a folder".utf8).write(to: broken.appendingPathComponent("undo"))
         UndoJournalLocation.folderOverride = broken.appendingPathComponent("undo", isDirectory: true)
         let course: Course = try course()
+        let before: Data = try Data(contentsOf: course.configFileURL)
         let view: CourseSettingsView = CourseSettingsView(course: course)
         course.configuration.hiddenItems = ["Media"]
 
         view.save()
 
-        XCTAssertEqual(try Data(contentsOf: course.configFileURL), expected)
+        XCTAssertEqual(try Data(contentsOf: course.configFileURL), before, "the settings changed with no step")
     }
 }

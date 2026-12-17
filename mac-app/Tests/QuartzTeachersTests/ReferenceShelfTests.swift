@@ -365,9 +365,18 @@ final class ReferenceShelfTests: XCTestCase {
                 }
             }
             if let folderName = act["recordArrival"] as? String {
-                said = ReferenceShelfStore.recordArrival(
-                    of: folderName, inMadeGroup: nil, coursesDirectoryURL: coursesDirectoryURL
-                )?.sentence
+                // The arrival rule, as a landing step plans it
+                // (`placeArrival`), written through `change`: no file, no
+                // write (the plain writer went in M0).
+                if FileManager.default.fileExists(atPath: shelfFileURL.path) {
+                    let outcome: ReferenceShelfStore.Outcome = ReferenceShelfStore.change(
+                        inCoursesDirectory: coursesDirectoryURL
+                    ) { (arrangement: inout ReferenceShelf.Arrangement) -> String? in
+                        ReferenceShelfStore.placeArrival(of: folderName, inMadeGroup: nil, in: &arrangement)
+                        return nil
+                    }
+                    said = outcome.refusal
+                }
             }
 
             let expect: [String: Any] = try XCTUnwrap(testCase["expect"] as? [String: Any])
@@ -843,8 +852,7 @@ final class ReferenceShelfTests: XCTestCase {
             case "placement":
                 XCTAssertTrue(source.contains("inMadeGroup: prepared.madeGroupID"), door)
             case "noPlacement":
-                // Written plainly (`recordArrival`), or planned into the
-                // course's own landing step (`landAsOneStep`, #899 U4c-9),
+                // Planned into the course's own landing step (`landAsOneStep`, #899 U4c-9),
                 // or into a restore's own step by the same rule: Restore
                 // from Archived's (`planArrival`, u7-4) and an arrival from
                 // Backups' (`UndoRestoreBackupStep` with no safety archive,
@@ -852,7 +860,7 @@ final class ReferenceShelfTests: XCTestCase {
                 let plansAnArrivalFromBackups: Bool = source.contains("undoStep = UndoRestoreBackupStep(")
                     && source.contains("archiveURL: nil")
                 XCTAssertTrue(
-                    source.contains("ReferenceShelfStore.recordArrival(") || source.contains("ReferenceShelfStore.landAsOneStep(")
+                    source.contains("ReferenceShelfStore.landAsOneStep(")
                         || source.contains("ReferenceShelfStore.planArrival(") || plansAnArrivalFromBackups,
                     door
                 )

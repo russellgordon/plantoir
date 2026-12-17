@@ -75,7 +75,7 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
             let draft: UndoOpsDraft = UndoContractKinds.draft(ops: [op], blobs: [], root: nil, action: "setPreference")
             let places: UndoMemoryPlaces = UndoMemoryPlaces()
             XCTAssertTrue(places.write("preference:aPreference", .string("before")))
-            XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, mode: .live, places: places), .applied(seq: 1))
+            XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, places: places), .applied(seq: 1))
             return (journal, root)
         }
         try UndoContractReplay.write("Line one: old.\n", to: "courses/TST1O/notes.md", in: root)
@@ -92,7 +92,7 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
             ops: [op],
             blobs: []
         )
-        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, mode: .live), .applied(seq: 1))
+        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal), .applied(seq: 1))
         return (journal, root)
     }
 
@@ -405,7 +405,7 @@ extension UndoHoldsTheLeaseTests {
         let courses: URL = root.appendingPathComponent("courses", isDirectory: true)
         let dying: UndoJournal = UndoJournal(folderURL: made.journal.folderURL, process: UndoContractReplay.goneProcess)
         let draft: UndoStepDraft = try aSecondChange(root: root)
-        _ = try JournaledWrite.begin(draft, ops: JournaledWrite.ops(for: draft), in: dying, mode: .live)
+        _ = try JournaledWrite.begin(draft, ops: JournaledWrite.ops(for: draft), in: dying)
         let sectionOne: UndoLeaseSeen = UndoLeaseSeen()
         UndoKillPoints.hook = { point in
             if point == .afterTheCheck {
@@ -432,7 +432,7 @@ extension UndoHoldsTheLeaseTests {
         let draft: UndoStepDraft = try aSecondChange(root: root)
         let journal: UndoJournal = made.journal
         UndoLeaseTaking.afterTheJudging = {
-            XCTAssertEqual(JournaledWrite.perform(draft, in: journal, mode: .live), .applied(seq: 2))
+            XCTAssertEqual(JournaledWrite.perform(draft, in: journal), .applied(seq: 2))
         }
 
         let outcome: UndoOutcome = await UndoLeaseTaking.move(.backward, in: made.journal, resolveRoot: { _ in root }, places: UndoMemoryPlaces())

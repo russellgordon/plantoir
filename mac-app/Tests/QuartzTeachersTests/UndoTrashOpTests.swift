@@ -51,7 +51,7 @@ final class UndoTrashOpTests: XCTestCase {
     func trashTheBackup(through trashing: UndoTrashing? = nil) throws -> JournaledWriteOutcome {
         let draft: UndoOpsDraft = UndoContractKinds.draft(ops: [], blobs: [], root: root, action: "deleteBackup")
         return try JournaledWrite.perform(
-            trashing: UndoTrashOpTests.backupPath, draft: draft, in: journal, mode: .live,
+            trashing: UndoTrashOpTests.backupPath, draft: draft, in: journal,
             trashing: trashing ?? UndoFixtureTrash(folder: trashFolder)
         )
     }

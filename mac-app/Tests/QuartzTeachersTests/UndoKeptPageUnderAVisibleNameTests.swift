@@ -197,7 +197,7 @@ final class UndoKeptPageUnderAVisibleNameTests: XCTestCase {
             }
             return false
         }
-        _ = JournaledWrite.perform(ops: draft, in: dying, mode: .live, places: UndoMemoryPlaces())
+        _ = JournaledWrite.perform(ops: draft, in: dying, places: UndoMemoryPlaces())
         UndoKillPoints.fileInUseAtSwap = nil
         if visibleNameTaken {
             try UndoContractReplay.write("earlier\n", to: section + "Unit 1, Day 3 (kept by Undo).md", in: laid.root)
@@ -215,7 +215,7 @@ final class UndoKeptPageUnderAVisibleNameTests: XCTestCase {
             processIsAlive: { process in process.pid != UndoContractReplay.goneProcess.pid }
         )
         try survivor.withLock { writer in
-            UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in laid.root })
+            UndoRecovery.run(writer, resolveRoot: { _ in laid.root })
         }
         let phase: String = (try survivor.read()).records[1]?.phase.rawValue ?? "missing"
         return KeptPageProbe(root: laid.root, lines: lines, phase: phase)

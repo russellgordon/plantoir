@@ -36,12 +36,10 @@ final class UndoNameBytesForwardTests: XCTestCase {
 
     override func setUp() async throws {
         previousTrail = ActivityTrail.store
-        JournaledStep.modeOverride = .live
     }
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         ActivityTrail.store = previousTrail
         for folder in madeFolders {
             try? FileManager.default.removeItem(at: folder)
@@ -265,11 +263,11 @@ final class UndoNameBytesForwardTests: XCTestCase {
     func testAMadeFolderLandsAsGivenAndListsAsRecorded() throws {
         for spelling in Spelling.allCases {
             try freshStart()
-            try makeTheFolderAndCheck(spelling: spelling, shadow: false)
+            try makeTheFolderAndCheck(spelling: spelling)
         }
     }
 
-    func makeTheFolderAndCheck(spelling: Spelling, shadow: Bool) throws {
+    func makeTheFolderAndCheck(spelling: Spelling) throws {
         let folder: String = "Unit" + spelling.e
         let page: String = "caf" + spelling.e + ".md"
         let picture: String = spelling.e + "t" + spelling.e + ".png"
@@ -279,19 +277,12 @@ final class UndoNameBytesForwardTests: XCTestCase {
             at: place(coursePath + "/" + folder), folders: [pictures],
             files: [page: Data("# Page\n".utf8), pictures + "/" + picture: Data([0x89, 0x50, 0x4e, 0x47])]
         )
-        if shadow {
-            try step.makeWithoutARecord()
-        } else {
-            try step.make()
-        }
+        try step.make()
 
         assertLists(folder, inFolderAt: coursePath)
         assertLists(page, inFolderAt: coursePath + "/" + folder)
         assertLists(pictures, inFolderAt: coursePath + "/" + folder)
         assertLists(picture, inFolderAt: coursePath + "/" + folder + "/" + pictures)
-        if shadow {
-            return
-        }
         let ops: [UndoOp] = try newestOps()
         let op: UndoOp = try XCTUnwrap(ops.first)
         assertBytes(op.path, equal: "courses/ICS3U/" + folder)
@@ -375,26 +366,6 @@ final class UndoNameBytesForwardTests: XCTestCase {
             let readBack: String? = UndoTreeReading.read(at: place(coursesPath + "/FSF1D"), rule: rule).listingSha
             XCTAssertNotNil(readBack)
             XCTAssertEqual(readBack, op.listingSha)
-        }
-    }
-
-    // MARK: - 7: in shadow, with no record
-
-    /// 7. A step made with no record (`makeWithoutARecord`): tests 1 and 4
-    /// again. MUST FAIL before U4d-0a for the precomposed run.
-    func testAStepWithNoRecordLandsNamesAsGiven() throws {
-        for spelling in Spelling.allCases {
-            try freshStart()
-            let folder: String = "Unit" + spelling.e
-            let name: String = "caf" + spelling.e + ".md"
-            let step: JournaledStep = newStep()
-            step.writeNew(Data("# Caf\u{E9}\n".utf8), to: place(coursePath + "/" + folder + "/" + name))
-            try step.makeWithoutARecord()
-            assertLists(folder, inFolderAt: coursePath)
-            assertLists(name, inFolderAt: coursePath + "/" + folder)
-
-            try freshStart()
-            try makeTheFolderAndCheck(spelling: spelling, shadow: true)
         }
     }
 

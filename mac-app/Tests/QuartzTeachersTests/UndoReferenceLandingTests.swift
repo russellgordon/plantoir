@@ -53,12 +53,10 @@ final class UndoReferenceLandingTests: XCTestCase {
             .write(to: live.appendingPathComponent("course_config.json"))
         ActivityTrail.store = ProblemReportStore(folderURL: rootURL.appendingPathComponent("trail"))
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
     }
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         UndoKillPoints.hook = nil
         ReferenceShelfStore.lockTakenHook = nil
         ActivityTrail.store = previousTrail

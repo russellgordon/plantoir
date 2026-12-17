@@ -1335,11 +1335,10 @@ struct CourseSettingsView: View {
             )
         }
         var attempts: Int = 0
-        // The rename record is this run's only while this run is unfinished,
-        // and an earlier run's record (another folder's interrupted rename,
-        // or the one this run finishes) is never cleared by a refusal (the
-        // final sweep, L4; U4b2-3). Read once, before the loop writes it.
-        var record: RenameRecordClaim = RenameRecordClaim(
+        // A record an older version left (another folder's interrupted
+        // rename, or the one this run finishes) is never cleared by a
+        // refusal (the final sweep, L4; U4b2-3). Read once, before the loop.
+        let record: RenameRecordClaim = RenameRecordClaim(
             from: oldName, to: newName, scope: scope, courseDirectory: courseDirectory,
             changesTheSettings: true
         )
@@ -1395,13 +1394,8 @@ struct CourseSettingsView: View {
                     renaming: oldName, said: CancellationError().localizedDescription
                 ))
             }
-            // Recorded BEFORE the step is made, in shadow only (#899 u7-19; it
-            // goes with shadow mode in u7-21), so that a rename killed part way
-            // can be recognised and finished (`interruptedRenameTarget`). Live,
-            // no record is written: the list's recovery settles a killed rename.
-            if !planned.moves.isEmpty {
-                record.renameIsStarting(moving: planned.moves, sectionNumbers: sectionNumbers)
-            }
+            // No record is written (#899 u7-19, M0): the list's recovery
+            // settles a killed rename.
             do {
                 // The check and the swap read and hash every file in each
                 // moved folder: OFF the main actor, so the window stays live
@@ -1418,10 +1412,7 @@ struct CourseSettingsView: View {
                 // plan and the make (a build's preflight, Obsidian): planned
                 // again from the disk as it is then, as Save does.
                 // Nothing was changed (a refusal comes only once everything
-                // is put back), so the record goes before the re-plan, which
-                // may itself be refused (part four's review, L2); the next
-                // make writes it again. Put back as it was before this run.
-                record.nothingWasChanged()
+                // is put back).
                 attempts += 1
                 continue
             } catch let partWay as JournaledStepError {
@@ -1437,8 +1428,7 @@ struct CourseSettingsView: View {
                     // new name, on the sheet (U4b2-6).
                     // Each part-way ending leaves its line on the trail BEFORE
                     // it returns (the final sweep, M1): these are the states
-                    // somebody will be asked to explain next week. The record
-                    // stays, as a stopped rename's does.
+                    // somebody will be asked to explain next week.
                     let left: SpecialFolderRenamer.LeftAtTheNewName = SpecialFolderRenamer.foldersAtTheirNewName(
                         renaming: oldName, to: newName, scope: scope,
                         courseDirectory: courseDirectory, sectionNumbers: sectionNumbers,
@@ -1465,17 +1455,14 @@ struct CourseSettingsView: View {
                     return .couldNotFinish(SettingPutBackOffer(seq: seq, setting: "folder name", valueBefore: oldName))
                 }
                 if case .stoppedByATest = partWay {
-                    // A process that died here leaves its record, as a kill does.
                     return .failed(SpecialFolderRenamer.nothingWasChanged(
                         renaming: oldName, said: partWay.localizedDescription
                     ))
                 }
-                record.stepWasNotMade(partWay)
                 return .failed(SpecialFolderRenamer.nothingWasChanged(
                     renaming: oldName, said: partWay.localizedDescription
                 ))
             } catch {
-                record.nothingWasChanged()
                 return .failed(SpecialFolderRenamer.nothingWasChanged(
                     renaming: oldName, said: error.localizedDescription
                 ))
@@ -1486,7 +1473,7 @@ struct CourseSettingsView: View {
         }
         // The step is made, so the rename is whole: its record goes, and an
         // earlier run's record of another folder is left as it was.
-        record.renameIsWhole()
+        record.renameIsWhole(movedSomething: outcome.foldersMoved > 0)
         ActivityTrail.note(
             .folderRenamed,
             "renamed the folder " + oldName + " to " + newName + " in " + course.code

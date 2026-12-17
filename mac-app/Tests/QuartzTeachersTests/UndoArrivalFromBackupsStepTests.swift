@@ -24,12 +24,10 @@ final class UndoArrivalFromBackupsStepTests: XCTestCase {
         listFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("undo-arrival-backup-list-\(UUID().uuidString)", isDirectory: true)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
     }
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         for fixture in fixtures {
             fixture.tearDown()
         }
@@ -382,7 +380,7 @@ final class UndoArrivalFromBackupsStepTests: XCTestCase {
                 folderURL: killed.appendingPathComponent("list"), process: gone, processIsAlive: { _ in false }
             )
             try killedList.withLock { writer in
-                _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in killedRoot })
+                _ = UndoRecovery.run(writer, resolveRoot: { _ in killedRoot })
             }
             _ = WholeCourseRestore.settleUnfinishedRestores(in: killedCourses)
 
@@ -410,31 +408,4 @@ final class UndoArrivalFromBackupsStepTests: XCTestCase {
         XCTAssertTrue(sawBothEnds.none && sawBothEnds.all, "kills land on both sides")
     }
 
-    /// Rider (review of u7-5b, LOW 1): in shadow, a restore in place that
-    /// stops part way leaves no zip of the left-out items behind, since no
-    /// list would ever release it.
-    func testInShadowAStopPartWayLeavesNoLeftOutZip() async throws {
-        JournaledStep.modeOverride = .shadow
-        let fixture: WholeCourseFixture = try WholeCourseFixture()
-        fixtures.append(fixture)
-        try WholeCourseFixture.write("ref: refs/heads/x\n", to: fixture.courseURL.appendingPathComponent("section1/.git/HEAD"))
-        let workspace: WorkspaceModel = try open(fixture)
-        let course: Course = try XCTUnwrap(WholeCourseRestoreDoorTests.course("ICS3U", in: workspace))
-        let archiveURL: URL = try await CourseArchiver.archiveCourse(course, coursesDirectoryURL: fixture.coursesDirectoryURL)
-        let staged: URL = fixture.rootURL.appendingPathComponent("staged-\(UUID().uuidString)/ICS3U", isDirectory: true)
-        try UndoRestoreFromBackupStepTests.copy(fixture.courseURL, to: staged)
-        let step: UndoRestoreBackupStep = UndoRestoreBackupStep(
-            courseCode: "ICS3U", coursesDirectoryURL: fixture.coursesDirectoryURL,
-            backupURL: fixture.zipURL, archiveURL: archiveURL, mode: .shadow
-        )
-        step.unpacked = staged.deletingLastPathComponent()
-        step.payload = staged
-        try step.begin()
-        let leftOutZip: URL = try XCTUnwrap(step.leftOutZip, "the left-out items were held")
-        XCTAssertTrue(exists(leftOutZip))
-
-        step.finish(restored: false, stoppedPartWay: true)
-
-        XCTAssertFalse(exists(leftOutZip), "no list will release it, so it goes at once")
-    }
 }

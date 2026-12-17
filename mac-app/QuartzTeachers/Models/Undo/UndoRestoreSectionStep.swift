@@ -40,10 +40,7 @@ nonisolated final class UndoRestoreSectionStep {
 
     let archiveURL: URL
 
-    let mode: UndoMode
-
-    /// The step's number once its begin is written; nil until then, and
-    /// nil for good when the list could not take it in shadow.
+    /// The step's number once its begin is written; nil until then.
     private(set) var seq: Int?
 
     /// `<computer id>-<seq>`, the name the restore's record carries.
@@ -69,8 +66,7 @@ nonisolated final class UndoRestoreSectionStep {
         sectionNumber: Int,
         coursesDirectoryURL: URL,
         backupURL: URL,
-        archiveURL: URL,
-        mode: UndoMode
+        archiveURL: URL
     ) {
         self.courseCode = courseCode
         self.sectionNumber = sectionNumber
@@ -78,7 +74,6 @@ nonisolated final class UndoRestoreSectionStep {
         self.workingFolderURL = coursesDirectoryURL.deletingLastPathComponent()
         self.backupURL = backupURL
         self.archiveURL = archiveURL
-        self.mode = mode
     }
 
     // MARK: - Functions
@@ -86,9 +81,7 @@ nonisolated final class UndoRestoreSectionStep {
     /// Writes the step's begin, before anything in the course moves: the
     /// section's op from the live course and the staged backup at
     /// `payload`, then the shared pages as `plan` will write them. Throws,
-    /// with nothing moved, when the step cannot be made live; in shadow a
-    /// list that cannot take it leaves one trail line and the restore goes
-    /// ahead unrecorded, as every action does.
+    /// with nothing moved, when the step cannot be made.
     func begin(payload: URL, unpacked: URL, plan: CourseRestorer.SectionKeysPlan) throws {
         let root: URL = workingFolderURL
         // Whether the step has gone to the list: from there on, any refusal
@@ -123,29 +116,24 @@ nonisolated final class UndoRestoreSectionStep {
             )
             let journal: UndoJournal = UndoJournalLocation.standardJournal()
             askedTheList = true
-            let begun: Int = try JournaledWrite.beginOps(draft, in: journal, mode: mode)
+            let begun: Int = try JournaledWrite.beginOps(draft, in: journal)
             seq = begun
             stepID = "\(try journal.computerID())-\(begun)"
         } catch {
             letGoOfLeftOut()
-            if mode == .live {
-                if !askedTheList {
-                    // The section's own planning keeps its own words.
-                    throw error
-                }
-                let refusal: Error = UndoRestoreSectionStep.refusal(for: error)
-                if let stepError = refusal as? JournaledStepError, stepError == .couldNotRecordTheStep {
-                    // As the other doors' trail says it (JournaledWrite.perform).
-                    UndoTrailHook.couldNotRecordLine?(
-                        UndoRestoreSectionStep.actionKey, courseCode, sectionNumber, .nothingWasChanged,
-                        UndoTrailHook.word(for: error)
-                    )
-                }
-                throw refusal
+            if !askedTheList {
+                // The section's own planning keeps its own words.
+                throw error
             }
-            UndoTrailHook.couldNotRecordLine?(
-                UndoRestoreSectionStep.actionKey, courseCode, sectionNumber, .wentAhead, UndoTrailHook.word(for: error)
-            )
+            let refusal: Error = UndoRestoreSectionStep.refusal(for: error)
+            if let stepError = refusal as? JournaledStepError, stepError == .couldNotRecordTheStep {
+                // As the other doors' trail says it (JournaledWrite.perform).
+                UndoTrailHook.couldNotRecordLine?(
+                    UndoRestoreSectionStep.actionKey, courseCode, sectionNumber, .nothingWasChanged,
+                    UndoTrailHook.word(for: error)
+                )
+            }
+            throw refusal
         }
     }
 
@@ -221,31 +209,25 @@ nonisolated final class UndoRestoreSectionStep {
         }
         let journal: UndoJournal = UndoJournalLocation.standardJournal()
         if restored {
-            JournaledWrite.finish(seq: seq, with: .applied, phase: nil, reason: nil, in: journal, mode: mode)
-            if mode != .live {
-                letGoOfLeftOut()
-            }
+            JournaledWrite.finish(seq: seq, with: .applied, phase: nil, reason: nil, in: journal)
             return
         }
         if stoppedPartWay {
-            let wait: Double = mode == .live ? UndoSwitch.finishWaitSeconds : UndoSwitch.shadowLockWaitSeconds
+            let wait: Double = UndoSwitch.finishWaitSeconds
             let line: UndoEventLine = UndoEventLine(
                 seq: seq, event: .interrupted, phase: .begin, reason: UndoRestoreSetAside.reason, paths: [sectionPlace]
             )
             do {
-                try journal.withLock(waitingAtMost: wait, inShadow: mode == .shadow) { writer in
+                try journal.withLock(waitingAtMost: wait) { writer in
                     try writer.append(line)
                     try writer.sync()
                 }
             } catch {
                 UndoTrailHook.couldNotFinish(seq: seq, event: .interrupted, problem: error)
             }
-            if mode != .live {
-                letGoOfLeftOut()
-            }
             return
         }
-        JournaledWrite.finish(seq: seq, with: .failed, phase: .begin, reason: "actionStopped", in: journal, mode: mode)
+        JournaledWrite.finish(seq: seq, with: .failed, phase: .begin, reason: "actionStopped", in: journal)
         letGoOfLeftOut()
     }
 

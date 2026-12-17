@@ -53,7 +53,6 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
             .appendingPathComponent("undo-restore-archived-list-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: coursesURL, withIntermediateDirectories: true)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
         previousTrail = ActivityTrail.store
         ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent("trail"))
         BuildOutputLocation.buildsRootOverride = root.appendingPathComponent("builds")
@@ -68,7 +67,6 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
         ActivityTrail.store = previousTrail
         CourseActivity.reset()
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         BuildOutputLocation.buildsRootOverride = nil
         ScheduledDeploy.launchAgentsDirectoryOverride = nil
         ScheduledDeploy.scheduledScriptsDirectoryOverride = nil
@@ -216,7 +214,7 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
     func recover() throws {
         let workingRoot: URL = root
         try journal().withLock { writer in
-            _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in workingRoot })
+            _ = UndoRecovery.run(writer, resolveRoot: { _ in workingRoot })
         }
     }
 

@@ -2269,9 +2269,8 @@ nonisolated enum UndoClearing: String, Sendable, CaseIterable {
     /// (held question M9, built behind
     /// `UndoSwitch.undoRefusedForMissingContentClearsTheList`).
     case contentMissing
-    /// The switch went live (U7): one clearing at the flip, so a step
-    /// recorded in shadow, while most writers were not yet journaled, is
-    /// never offered (the director's ruling 1 on U1's third round).
+    /// Written by no version since M0 (one mode, Round 25 number 2), and
+    /// still read: a list that holds one clears as it always did.
     case wentLive
 }
 
@@ -2374,7 +2373,7 @@ nonisolated extension UndoJournal {
         var leftNewest: UndoRefusal? = nil
         do {
             (found, leftNewest) = try withLock { writer -> (UndoAvailability, UndoRefusal?) in
-                UndoRecovery.run(writer, mode: .live, resolveRoot: resolveRoot, places: places)
+                UndoRecovery.run(writer, resolveRoot: resolveRoot, places: places)
                 let offer: UndoOffer = writer.fold.offer(now: now())
                 let answer: UndoAvailability = direction == .backward ? offer.undo : offer.redo
                 var left: UndoRefusal? = nil
@@ -2570,7 +2569,7 @@ nonisolated extension UndoJournal {
             do {
                 stepID = "\(try computerID())-\(seq)"
             } catch {
-                JournaledWrite.finish(seq: seq, with: .failed, phase: phase, reason: "refused", in: self, mode: .live)
+                JournaledWrite.finish(seq: seq, with: .failed, phase: phase, reason: "refused", in: self)
                 return .notAvailable
             }
         }
@@ -2584,7 +2583,7 @@ nonisolated extension UndoJournal {
                 if !UndoReplaceContents.putBack(contentsMoved, movedGoing: direction, root: root, journalStep: stepID) {
                     return .refused(.cannotTellNow(path: op.path ?? ""), clearedTheList: false)
                 }
-                JournaledWrite.finish(seq: seq, with: .failed, phase: phase, reason: "refused", in: self, mode: .live)
+                JournaledWrite.finish(seq: seq, with: .failed, phase: phase, reason: "refused", in: self)
                 return .notAvailable
             }
         }
@@ -2607,7 +2606,7 @@ nonisolated extension UndoJournal {
             if !UndoReplaceContents.putBack(contentsMoved, movedGoing: direction, root: root, journalStep: stepID) {
                 return .refused(refusal, clearedTheList: false)
             }
-            JournaledWrite.finish(seq: seq, with: .failed, phase: phase, reason: "refused", in: self, mode: .live)
+            JournaledWrite.finish(seq: seq, with: .failed, phase: phase, reason: "refused", in: self)
             // Caught at the swap rather than the check: the same hand edit,
             // so the same answer (rulings 13 and 20; the core review's M2).
             return .refused(refusal, clearedTheList: answerARefusal(refusal, of: seq, direction: direction))
@@ -2640,7 +2639,7 @@ nonisolated extension UndoJournal {
                 keepingCopiesHolding: notTaken.keptOriginalsHolding
             )
         }
-        JournaledWrite.finish(seq: seq, with: ending, phase: nil, reason: nil, in: self, mode: .live)
+        JournaledWrite.finish(seq: seq, with: ending, phase: nil, reason: nil, in: self)
         if !notTaken.outgoingOf.isEmpty {
             // One kept copy per content per page, never a pile (U3c review
             // 3, LOW 1).
@@ -2758,26 +2757,7 @@ nonisolated extension UndoJournal {
                 return false
             }
             try writer.append(UndoEventLine(seq: writer.fold.highestSeq, event: .cleared, reason: reason.rawValue))
-            UndoRecovery.run(writer, mode: .live, trySwapsNow: false, resolveRoot: UndoReach.root)
-            UndoPruning.prune(writer)
-            return true
-        }
-    }
-
-    /// The one clearing at the flip (U7 calls it once, at the first launch
-    /// with `undoJournalIsLive` on): every step recorded in shadow leaves the
-    /// list, because while it was off most writers were not journaled yet,
-    /// and an Undo could otherwise pass over the teacher's newest change to
-    /// take back an older one (the director's ruling 1 on U1's third round).
-    /// Writes nothing when nothing is on the list. True when it cleared.
-    @discardableResult
-    func clearTheListAsTheSwitchGoesLive() throws -> Bool {
-        return try withLock { writer -> Bool in
-            if writer.fold.stepsOnTheList.isEmpty {
-                return false
-            }
-            try writer.append(UndoEventLine(seq: writer.fold.highestSeq, event: .cleared, reason: UndoClearing.wentLive.rawValue))
-            UndoRecovery.run(writer, mode: .live, trySwapsNow: false, resolveRoot: UndoReach.root)
+            UndoRecovery.run(writer, trySwapsNow: false, resolveRoot: UndoReach.root)
             UndoPruning.prune(writer)
             return true
         }

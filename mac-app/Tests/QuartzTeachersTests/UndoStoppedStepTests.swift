@@ -30,13 +30,11 @@ final class UndoStoppedStepTests: XCTestCase {
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("undo-stopped-\(unique)", isDirectory: true)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
         ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent(".trail"))
     }
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         UndoKillPoints.hook = nil
         UndoKillPoints.beforeTheRename = nil
         UndoKillPoints.putBackFailsAt = nil

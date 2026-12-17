@@ -50,6 +50,21 @@ final class UndoStoreHoldTests: XCTestCase {
     }
 
     /// One step moving the page between its two places, holding `pictures`.
+    /// The list cleared by one `cleared` line, as any clearing writes it,
+    /// then recovered and pruned in the same hold. False when nothing is on
+    /// the list.
+    func clearTheList() throws -> Bool {
+        return try journal.withLock { writer -> Bool in
+            if writer.fold.stepsOnTheList.isEmpty {
+                return false
+            }
+            try writer.append(UndoEventLine(seq: writer.fold.highestSeq, event: .cleared, reason: UndoClearing.interrupted.rawValue))
+            UndoRecovery.run(writer, trySwapsNow: false, resolveRoot: UndoReach.root)
+            UndoPruning.prune(writer)
+            return true
+        }
+    }
+
     func moveThePage(holding pictures: Set<String>) -> JournaledWriteOutcome {
         var from: String = UndoStoreHoldTests.pagePath
         var to: String = UndoStoreHoldTests.movedPath
@@ -60,7 +75,7 @@ final class UndoStoreHoldTests: XCTestCase {
         let op: UndoOp = UndoOp.moveFile(from: from, to: to, sha: UndoHash.sha256(of: Data("page\n".utf8)))
         var draft: UndoOpsDraft = UndoContractKinds.draft(ops: [op], blobs: [], root: root, action: "deleteBackup")
         draft.picturesToHold = pictures
-        return JournaledWrite.perform(ops: draft, in: journal, mode: .live, places: places)
+        return JournaledWrite.perform(ops: draft, in: journal, places: places)
     }
 
     /// The fixture Trash the trash door's tests move the page into (never
@@ -76,7 +91,7 @@ final class UndoStoreHoldTests: XCTestCase {
         var draft: UndoOpsDraft = UndoContractKinds.draft(ops: [], blobs: [], root: root, action: "deleteBackup")
         draft.picturesToHold = pictures
         return try JournaledWrite.perform(
-            trashing: UndoStoreHoldTests.pagePath, draft: draft, in: journal, mode: .live,
+            trashing: UndoStoreHoldTests.pagePath, draft: draft, in: journal,
             trashing: trashing ?? UndoFixtureTrash(folder: trashFolder)
         )
     }
@@ -95,7 +110,7 @@ final class UndoStoreHoldTests: XCTestCase {
     /// One prune of the list now, as every finished step runs one.
     func pruneNow() throws {
         try journal.withLock { (writer: UndoJournalWriter) -> Void in
-            UndoRecovery.run(writer, mode: .live, trySwapsNow: false, resolveRoot: UndoReach.root)
+            UndoRecovery.run(writer, trySwapsNow: false, resolveRoot: UndoReach.root)
             UndoPruning.prune(writer)
         }
     }
@@ -238,7 +253,7 @@ final class UndoStoreHoldTests: XCTestCase {
     /// (5) A cleared step's hold goes when its content goes.
     func testAClearedStepsHoldGoesWithItsContent() throws {
         XCTAssertEqual(moveThePage(holding: [UndoStoreHoldTests.heldChecksum]), .applied(seq: 1))
-        XCTAssertTrue(try journal.clearTheListAsTheSwitchGoesLive())
+        XCTAssertTrue(try clearTheList())
         XCTAssertFalse(FileManager.default.fileExists(atPath: try holdURL(forStep: 1).path))
     }
 
@@ -299,7 +314,7 @@ final class UndoStoreHoldTests: XCTestCase {
             } else if call == "redo" {
                 XCTAssertEqual(journal.redoNewest(places: places), .redone(seq: 1), name)
             } else if call == "clearTheList" {
-                XCTAssertTrue(try journal.clearTheListAsTheSwitchGoesLive(), name)
+                XCTAssertTrue(try clearTheList(), name)
             } else if call.hasPrefix("stepsAfter:") {
                 let count: Int = try XCTUnwrap(Int(call.dropFirst("stepsAfter:".count)), name)
                 for _ in 0..<count {

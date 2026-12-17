@@ -15,8 +15,7 @@ extension WorkspaceModel {
     func afterUndoMove(
         _ outcome: UndoOutcome,
         step: UndoStep,
-        pageTextsBeforeTheMove: [String: String?],
-        journalIsLive: Bool = UndoSwitch.undoJournalIsLive
+        pageTextsBeforeTheMove: [String: String?]
     ) {
         let direction: UndoDeployOffer.Direction
         switch outcome {
@@ -61,7 +60,7 @@ extension WorkspaceModel {
             pages.append(UndoDeployOffer.PageText(path: path, textBeforeTheMove: before, textAfterTheMove: after))
         }
         let decision: UndoDeployOffer.Decision = UndoDeployOffer.decide(
-            step: step, pages: pages, sections: sections, journalIsLive: journalIsLive
+            step: step, pages: pages, sections: sections
         )
         showTheDeployOffer(decision, direction: direction, courseCode: course.code)
     }

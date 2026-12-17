@@ -47,7 +47,6 @@ final class UndoFigureAddOnsStepTests: XCTestCase {
     @MainActor
     override func setUp() async throws {
         previousTrail = ActivityTrail.store
-        JournaledStep.modeOverride = .live
         let unique: String = UUID().uuidString
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("undo-figure-add-ons-\(unique)", isDirectory: true)
@@ -64,7 +63,6 @@ final class UndoFigureAddOnsStepTests: XCTestCase {
     override func tearDown() async throws {
         ObsidianFigureAddOns.afterThePassHasRead = nil
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         if let previousTrail {
             ActivityTrail.store = previousTrail
         }

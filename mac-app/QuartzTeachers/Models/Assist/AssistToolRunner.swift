@@ -2144,8 +2144,7 @@ final class AssistToolRunner {
         _ = await stopThePreviewBeforeWriting(for: course, sectionNumber: sectionNumber)
 
         // The app-wide list (#899): the pages are written through the door
-        // as ONE step (`JournaledStep`), recorded in SHADOW while
-        // `undoJournalIsLive` is off. Today's history below is unchanged.
+        // as ONE step (`JournaledStep`). Today's history below is unchanged.
         let change: AssistChange
         var leftAlone: [String] = []
         do {

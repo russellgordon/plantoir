@@ -51,13 +51,11 @@ final class UndoRolloverStepTests: XCTestCase {
     override func setUp() async throws {
         previousTrail = ActivityTrail.store
         freshList()
-        JournaledStep.modeOverride = .live
         UndoContractReplay.registerTheFrontPageMaintainer()
     }
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         UndoKillPoints.hook = nil
         UndoKillPoints.putBackFailsAt = nil
         UndoKillPoints.fileInUseAtSwap = nil
@@ -455,7 +453,7 @@ final class UndoRolloverStepTests: XCTestCase {
 
         let outcome: JournaledWriteOutcome = await Task.detached {
             let journal: UndoJournal = UndoJournal(folderURL: journalURL)
-            return JournaledWrite.perform(ops: draft, in: journal, mode: .live, places: places)
+            return JournaledWrite.perform(ops: draft, in: journal, places: places)
         }.value
 
         XCTAssertEqual(outcome, .applied(seq: 1))
@@ -478,7 +476,7 @@ final class UndoRolloverStepTests: XCTestCase {
         let journalURL: URL = listFolder.appendingPathComponent("off-main", isDirectory: true)
         // Made on the main actor, so only the Undo is off it.
         let journal: UndoJournal = UndoJournal(folderURL: journalURL)
-        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, mode: .live, places: places), .applied(seq: 1))
+        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, places: places), .applied(seq: 1))
 
         let outcome: UndoOutcome = await Task.detached {
             let journal: UndoJournal = UndoJournal(folderURL: journalURL)
@@ -514,7 +512,7 @@ final class UndoRolloverStepTests: XCTestCase {
             let draft: UndoOpsDraft = UndoContractKinds.draft(ops: [op], blobs: [], root: nil, action: "rollOver")
             let journalURL: URL = listFolder.appendingPathComponent("off-main", isDirectory: true)
             let journal: UndoJournal = UndoJournal(folderURL: journalURL)
-            XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, mode: .live, places: setUp), .applied(seq: 1))
+            XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, places: setUp), .applied(seq: 1))
 
             let refusing: FakeLaunchControl = FakeLaunchControl()
             refusing.bootstrapFailure = "Bootstrap failed: 5: Input/output error"
@@ -583,28 +581,6 @@ final class UndoRolloverStepTests: XCTestCase {
     }
 
     // MARK: - In shadow, a list that cannot be written
-
-    /// In shadow, a list that cannot be written changes nothing about the
-    /// rollover: the same answer and the same course as with one that can,
-    /// made all or none without a record (`makeWithoutARecord`).
-    func testInShadowAListThatCannotBeWrittenChangesNothingAboutTheRollover() async throws {
-        JournaledStep.modeOverride = .shadow
-        let well: AssistFixture.Made = try section(surface: .menu)
-        let saidWell: AssistToolOutcome = await rollOver(well, surface: .menu)
-
-        let broken: AssistFixture.Made = try section(surface: .menu)
-        let brokenList: URL = listFolder.appendingPathComponent("not-a-folder")
-        try FileManager.default.createDirectory(at: listFolder, withIntermediateDirectories: true)
-        try Data("a file".utf8).write(to: brokenList)
-        UndoJournalLocation.folderOverride = brokenList.appendingPathComponent("undo", isDirectory: true)
-        let saidBroken: AssistToolOutcome = await rollOver(broken, surface: .menu)
-
-        XCTAssertEqual(saidBroken.summary, saidWell.summary)
-        XCTAssertNil(text(UndoRolloverStepTests.markerPath, in: broken))
-        XCTAssertEqual(keptMarkers(in: broken).count, 1)
-        XCTAssertEqual(fragmentsSetAside(in: broken), 1)
-        XCTAssertFalse(UndoContractReplay.staysBeside(broken.root))
-    }
 
     // MARK: - The legacy record (Russell's ruling of 2026-11-20)
 

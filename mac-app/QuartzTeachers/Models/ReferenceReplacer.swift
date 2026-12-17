@@ -704,7 +704,6 @@ enum ReferenceReplacer {
                 world: world, detail: detail
             )
         }
-        CourseArchiver.leaveNoLeftOutZipWithoutAList(step, leftOutZip: heldZip)
         // The old course's folder is gone once nothing of this place is
         // left beside it under the swap's staged names.
         var asideIsGone: Bool = true

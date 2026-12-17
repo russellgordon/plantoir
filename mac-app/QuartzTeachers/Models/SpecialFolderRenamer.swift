@@ -257,12 +257,10 @@ enum SpecialFolderRenamer {
     /// Where a rename records that it has started, so that one interrupted
     /// half way can be recognised rather than guessed at.
     ///
-    /// Written in shadow only (#899 U4b, u7-19): the rename is one step,
-    /// and shadow recovery repairs nothing, so a rename killed part way is
-    /// finished from this record, as before. Live, the list's recovery
-    /// settles a stopped rename all or none, so no record is written
-    /// (`RenameRecordClaim.writesTheRecord`); the record goes with shadow
-    /// mode.
+    /// Written by older versions only (#899 U4b, u7-19, M0): the rename is
+    /// one step, and the list's recovery settles a stopped rename all or
+    /// none, so this version writes no record. One an older version left is
+    /// still read (`interruptedRenameTarget`).
     ///
     /// Inside `courses/.internal/`, which is where this project already keeps
     /// transient per-course state (the work leases, the tokens). Deliberately
@@ -276,10 +274,10 @@ enum SpecialFolderRenamer {
             .appendingPathComponent(courseDirectory.lastPathComponent + ".json")
     }
 
-    /// Records that a rename is about to move folders. Written BEFORE the
-    /// rename's step is made and cleared once it is made (or refused with
-    /// nothing changed), so its presence means one thing: a rename got part
-    /// way and stopped.
+    /// The record an older version wrote before a rename moved folders, and
+    /// cleared once the rename was whole, so its presence means one thing: a
+    /// rename got part way and stopped. This version writes none (M0); the
+    /// tests plant one with this, exactly as an older version left it.
     ///
     /// Its format is `file-formats.json` → `folderRenameRecord`. `moved`
     /// (U4b2-5) is every place, inside the course and spelled with the new
@@ -515,23 +513,12 @@ enum SpecialFolderRenamer {
             section: nil, maker: UndoStepMaker.sheet("renameFolder"), holds: "course"
         )
         apply(planned, to: step)
-        var record: RenameRecordClaim = RenameRecordClaim(
+        let record: RenameRecordClaim = RenameRecordClaim(
             from: oldName, to: newName, scope: scope, courseDirectory: courseDirectory,
             changesTheSettings: false
         )
-        if !planned.moves.isEmpty {
-            record.renameIsStarting(moving: planned.moves, sectionNumbers: sectionNumbers)
-        }
-        do {
-            try step.make()
-        } catch let stopped as JournaledStepError {
-            record.stepWasNotMade(stopped)
-            throw stopped
-        } catch {
-            record.nothingWasChanged()
-            throw error
-        }
-        record.renameIsWhole()
+        try step.make()
+        record.renameIsWhole(movedSomething: !planned.moves.isEmpty)
         return planned.outcome
     }
 
@@ -1388,45 +1375,24 @@ enum SpecialFolderRenamer {
     }
 }
 
-/// Who owns the interrupted-rename record during one rename (#899 U4b2-3).
+/// What one rename does with an interrupted-rename record an older version
+/// left (#899 U4b2-3; this version writes none since u7-19 and M0: the
+/// list's recovery settles a stopped rename all or none). The record is
+/// read before the rename and, once the rename is whole (`renameIsWhole`):
+/// a record of THIS rename (same folder, same target) is cleared, since this
+/// run finished it. A record of a rename of this folder to ANOTHER name is
+/// cleared only when the caller changes the settings away from the old name
+/// (`changesTheSettings`, true from `renameFolder`), so the sheet for that
+/// name never opens again (review 1, L3). A `rename` that changes no
+/// settings leaves that record, because the settings still name the old
+/// folder and the recorded rename can still be finished (review 2, L-A).
+/// Any other record, and every record on a refusal or a stop, is left alone.
 ///
-/// **The record exists only while the rename that wrote it is unfinished,
-/// and nothing clears a record another run wrote.** The record is one file
-/// per course, so a run that writes its own has replaced whatever was there:
-/// another folder's interrupted rename. This reads that earlier record before
-/// anything is written and, on every exit, leaves the file as the rule says:
-///
-/// - refused with nothing changed (`nothingWasChanged`, which a changed-since
-///   retry calls too before it plans again): the earlier record put back byte
-///   for byte, or no record when there was none;
-/// - stopped part way (`leftPartWay`) or killed (`stoppedByATest`, as a
-///   process that died): this run's record kept, so the rename can be
-///   recognised and finished (`interruptedRenameTarget`);
-/// - whole (`renameIsWhole`): a record of THIS rename (same folder, same
-///   target) is cleared, since this run finished it. A record of a rename of
-///   this folder to ANOTHER name is cleared only when the old name is gone
-///   for good: when this run moved the folders, or when the caller changes
-///   the settings away from the old name (`changesTheSettings`, true from
-///   `renameFolder`), so the sheet for that name never opens again (review
-///   1, L3). A `rename` that moved nothing and changes no settings leaves
-///   that record, because the settings still name the old folder and the
-///   recorded rename can still be finished (review 2, L-A). Any other
-///   earlier record is put back if this run replaced it, and left alone if
-///   this run wrote nothing.
-///
-/// One more exit belongs to no run (#909, the director's decision of
-/// 2026-11-26): a whole-course restore that replaced the course KEEPS the
-/// record, whoever wrote it (`aWholeCourseRestoreReplacedTheCourse`).
-/// The record lives outside the course, so no backup holds it, and the
-/// reader (`interruptedRenameTarget`) checks it against the disk: on a
-/// restored course that does not match it, it offers nothing; on one that
-/// still matches (a backup made after a kill holds the half-renamed
-/// folders), the sheet still offers to finish the rename.
-///
-/// One window is accepted (review 1, L1): a kill between this run's write
-/// and the put-back leaves only this run's record, so the earlier one is lost,
-/// as it always was before U4b2-3. Live, no record is written (#899 u7-19);
-/// shadow keeps it until u7-21 deletes shadow mode and the record with it.
+/// A whole-course restore that replaced the course KEEPS the record (#909,
+/// the director's decision of 2026-11-26;
+/// `aWholeCourseRestoreReplacedTheCourse`). The record lives outside the
+/// course, so no backup holds it, and the reader (`interruptedRenameTarget`)
+/// checks it against the disk.
 nonisolated struct RenameRecordClaim {
 
     // MARK: - Stored properties
@@ -1444,21 +1410,6 @@ nonisolated struct RenameRecordClaim {
     /// The record on disk before this run wrote anything, if any.
     let earlierRecord: Data?
 
-    /// Whether the record on disk is this run's own.
-    private(set) var thisRunWroteTheRecord: Bool = false
-
-    /// The mode the rename's step is made in, read once with the record.
-    let mode: UndoMode
-
-    // MARK: - Computed properties
-
-    /// Live, the list's recovery settles a rename stopped part way, all or
-    /// none, so no rename record is written (#899 u7-19); in shadow it
-    /// repairs nothing, and the record finishes the rename as before.
-    var writesTheRecord: Bool {
-        return mode == .shadow
-    }
-
     // MARK: - Initializer
 
     /// Read once, before the record is written for the first time.
@@ -1466,7 +1417,6 @@ nonisolated struct RenameRecordClaim {
         from oldName: String, to newName: String, scope: FolderScope, courseDirectory: URL,
         changesTheSettings: Bool
     ) {
-        self.mode = JournaledStep.modeOverride ?? UndoSwitch.currentMode
         self.oldName = oldName
         self.newName = newName
         self.scope = scope
@@ -1489,99 +1439,19 @@ nonisolated struct RenameRecordClaim {
         // Nothing to write: the record stays byte for byte.
     }
 
-    /// Written BEFORE the rename's step is made, when folders will move.
-    /// It names every place this rename has moved: this run's moves and,
-    /// when the earlier record is of this same rename, the places it says
-    /// an earlier run moved (U4b2-5), so a later ending still knows them.
-    ///
-    /// The places an earlier run may have moved without its record saying
-    /// so are carried forward as `mayHaveMoved` (U4b2-6), so a later ending
-    /// still says it cannot tell, rather than that nothing was renamed.
-    mutating func renameIsStarting(moving moves: [FolderRenamePlan.Move], sectionNumbers: [Int]) {
-        if !writesTheRecord {
-            return
-        }
-        var moved: [String] = []
-        if let recorded = SpecialFolderRenamer.placesMoved(
-            byTheRecord: earlierRecord, renaming: oldName, to: newName, scope: scope
-        ) {
-            for place in recorded {
-                moved.append(place)
-            }
-        }
-        for move in moves {
-            let place: String = SpecialFolderRenamer.placeInside(move.to, courseDirectory: courseDirectory)
-            if !moved.contains(place) {
-                moved.append(place)
-            }
-        }
-        var mayHaveMoved: [String] = []
-        for place in SpecialFolderRenamer.placesAnEarlierRunMayHaveMoved(
-            byTheRecord: earlierRecord, renaming: oldName, to: newName, scope: scope,
-            courseDirectory: courseDirectory, sectionNumbers: sectionNumbers
-        ) {
-            if !moved.contains(place) {
-                mayHaveMoved.append(place)
-            }
-        }
-        SpecialFolderRenamer.recordRenameStarting(
-            from: oldName, to: newName, scope: scope, courseDirectory: courseDirectory,
-            moved: moved, mayHaveMoved: mayHaveMoved
-        )
-        thisRunWroteTheRecord = true
-    }
-
-    /// The step was not made: kept when it stopped part way or was killed,
-    /// otherwise nothing was changed.
-    /// `.couldNotFinish` falls to `nothingWasChanged()` and that is right:
-    /// it comes only from a one-file step, a rename that moves no folder,
-    /// and such a rename never writes the rename record (`renameIsStarting`
-    /// runs only when folders will move), so there is no record to keep
-    /// (#899, the follow-ups' review, L2).
-    mutating func stepWasNotMade(_ stopped: JournaledStepError) {
-        switch stopped {
-        case .leftPartWay, .stoppedByATest:
-            return
-        default:
-            nothingWasChanged()
-        }
-    }
-
-    /// Refused with nothing changed: the record as it was before this run.
-    mutating func nothingWasChanged() {
-        if thisRunWroteTheRecord {
-            putBackTheEarlierRecord(renameIsWhole: false)
-            thisRunWroteTheRecord = false
-        }
-    }
-
-    /// The step is made, so this rename is whole.
-    mutating func renameIsWhole() {
+    /// The step is made, so this rename is whole. `movedSomething`: the
+    /// step moved a folder, so the old name is gone from the disk and an
+    /// older version's record of this folder can never be finished.
+    func renameIsWhole(movedSomething: Bool) {
         let finishesTheRecordedRename: Bool = SpecialFolderRenamer.recordNames(
             earlierRecord, from: oldName, to: newName, scope: scope
         )
         let recordsThisFolder: Bool = SpecialFolderRenamer.recordNamesTheFolder(
             earlierRecord, from: oldName, scope: scope
         )
-        let oldNameIsGone: Bool = thisRunWroteTheRecord || changesTheSettings
+        let oldNameIsGone: Bool = movedSomething || changesTheSettings
         if finishesTheRecordedRename || (recordsThisFolder && oldNameIsGone) {
             removeTheRecord(renameIsWhole: true)
-        } else if thisRunWroteTheRecord {
-            putBackTheEarlierRecord(renameIsWhole: true)
-        }
-        thisRunWroteTheRecord = false
-    }
-
-    /// The earlier run's bytes written back, or no record when there was none.
-    private func putBackTheEarlierRecord(renameIsWhole: Bool) {
-        guard let earlierRecord else {
-            removeTheRecord(renameIsWhole: renameIsWhole)
-            return
-        }
-        do {
-            try earlierRecord.write(to: marker, options: [.atomic])
-        } catch {
-            noteNotTidied(error, renameIsWhole: renameIsWhole)
         }
     }
 

@@ -98,7 +98,7 @@ nonisolated enum UndoStoppedStep {
                 var swapRefused: Bool = false
                 var leftFor: UndoRefusal? = nil
                 let result: UndoRecoveryResult? = UndoRecovery.settle(
-                    record, root: root, writer: writer, mode: .live, places: places,
+                    record, root: root, writer: writer, places: places,
                     swapRefused: &swapRefused, leftFor: &leftFor
                 )
                 guard let result else {

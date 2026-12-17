@@ -86,11 +86,9 @@ final class EditUndoCommandsTests: XCTestCase {
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
         maker = UndoMenuAnswerTests()
         maker.scratch = scratch
-        EditUndoMode.isLiveForATest = nil
     }
 
     override func tearDown() async throws {
-        EditUndoMode.isLiveForATest = nil
         CourseActivity.reset()
         try? FileManager.default.removeItem(at: scratch)
     }
@@ -534,16 +532,5 @@ final class EditUndoCommandsTests: XCTestCase {
     func testTheKeysAreTheStandardOnes() {
         XCTAssertEqual(EditUndoCommandsModel.shortcut(.backward), KeyboardShortcut("z", modifiers: [.command]))
         XCTAssertEqual(EditUndoCommandsModel.shortcut(.forward), KeyboardShortcut("z", modifiers: [.command, .shift]))
-    }
-
-    /// With the switch off, the app makes no model, so the Edit menu draws
-    /// no item of its own and is the system's, exactly as today. MUST FAIL
-    /// with the items present in shadow.
-    func testWithTheSwitchOffTheEditMenuIsAsToday() {
-        XCTAssertFalse(UndoSwitch.undoJournalIsLive)
-        XCTAssertFalse(EditUndoMode.isLive)
-        XCTAssertNil(EditUndoCommandsModel.forTheApp())
-        EditUndoMode.isLiveForATest = true
-        XCTAssertNotNil(EditUndoCommandsModel.forTheApp())
     }
 }
