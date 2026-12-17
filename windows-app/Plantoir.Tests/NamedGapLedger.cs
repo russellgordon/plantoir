@@ -157,9 +157,6 @@ internal static class NamedGapLedger
     /// <summary><c>assist-wording.json</c> → <c>wording</c>, by key: a sentence this app HAS a member for and says in older words (<c>ContractTests.SaidAsTheContract</c>); a held sentence must still differ.</summary>
     internal const string AssistWordingSaidDifferently = "assist-wording.json → wording (said in older words here)";
 
-    /// <summary>#949 E5: sentences this app says that the file does not have yet (the mac adds them; the file is generated there).</summary>
-    internal const string AssistWordingNotInTheFileYet = "assist-wording.json → wording (said here, not in the file yet)";
-
     /// <summary><c>app-rules.json</c> → <c>credentialPrompts.cases</c>, by <c>prompt</c>: a prompt that matches no request here yet (<c>ContractTests.AppRules_CredentialPrompts_MatchesContract</c>); a held prompt must match nothing.</summary>
     internal const string CredentialPromptCases = "app-rules.json → credentialPrompts.cases";
 
@@ -618,8 +615,6 @@ internal static class NamedGapLedger
     // the Windows copy of U5
     private const string Reason899M6 = "the mac's M6 for #899 (2026-12-16, Round 27 number 1): the assistant window's Restore Section N acts at once with no question first and is ONE Undo step (\"Undo Restore Section\"), so its button reads \"Restore Section 2\" with no ellipsis and the sentence that names it, restoreSectionPutsItBack, names it so; Windows' assistant window still asks first, so its sentence keeps the ellipsis until its copy of M6";
     // the Windows copy of U7
-    private const string Reason949E5 = "Round 34 number 1 and Round 37 number 2 (Russell, 2026-12-17): the assistant window's replies to \"undo that\" and \"redo that\" as Edit > Undo and Redo on its working folder; Windows says them first (Round 37 number 1: no Mac change for E5), and the mac adds them to its AssistWording, which generates assist-wording.json";
-
     private const string Reason1071D4c = "the mac's #1071 D4c (2026-12-17): deploy.sh takes --one-page <folder> (launcherFlags.deployExtras), Plantoir's own way to upload the one page an Undo of a section's first deploy stands in for the class site; deploy.ps1 parses it with Windows' copy of #1071 (with Reason899U7's Undo copy)";
     private const string Reason1071D2 = "the mac's #1071 D2 (2026-12-17): the Undo list's format holds a deploy (shared-rules.json -> undo.deployStep): the external family website, the op kind folderDeploy, the scheduleRan line that takes a Schedule Deploy step off the list when its deploy runs (fold row done -> ranOut), the website check and greyed rows and the deploySection step shapes; Windows reads none of it until its copy of #1071 (with Reason899U7's Undo copy)";
     private const string Reason899U7_21 = "the mac's u7-21 for #899 (2026-12-17): Section > Undo Last Change and Section > Undo Getting Ready for the Start of the Year leave the Section menu and the row's context menu, because Edit > Undo takes back a change made from any menu, Get Ready among them (the shape of 2026-11-13); the contract's subjectMenus drops both items, their place in the layout and the situation keys lastChangeIsHere and hasStartOfYearUndo, and startOfYear.wording drops undoMenuItem; Windows takes them out in its own copy of u7-21, once its Edit > Undo is built, so each is held here as still present";
@@ -686,8 +681,6 @@ internal static class NamedGapLedger
              "Please choose a password of 8 to 64 letters, digits, spaces or symbols: "),
         Owed(CredentialRequestNames, 824, V200, Reason824, "unitPlanUsername", "unitPlanPassword"),
         Owed(DeployLauncherExtras, 1071, V200, Reason1071D4c, "--one-page"),
-        Owed(AssistWordingNotInTheFileYet, 949, V200, Reason949E5,
-             "editUndoDone", "editRedoDone", "nothingToUndoInThisWorkingFolder", "nothingToRedoInThisWorkingFolder"),
         Owed(DeployLauncherExtras, 824, V200, Reason824,
              "--plans", "--protect", "--remove-password", "--change-password", "--send-answer-keys-openly",
              "--password-only", "--include-answer-keys", "--stop-sharing", "--year"),

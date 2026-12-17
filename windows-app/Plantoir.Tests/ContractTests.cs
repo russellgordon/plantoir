@@ -575,6 +575,10 @@ public class ContractTests
     /// </summary>
     private static readonly Dictionary<string, string> WindowsOnlyWording = new(StringComparer.Ordinal)
     {
+        ["EditUndoDone"] = "Round 34 number 1 / Round 37 number 2 (#949 E5): the assistant window's reply to \"undo that\" or \"redo that\" as Edit > Undo or Redo; said here first, the mac adds it (#1090)",
+        ["EditRedoDone"] = "Round 34 number 1 / Round 37 number 2 (#949 E5): the assistant window's reply to \"undo that\" or \"redo that\" as Edit > Undo or Redo; said here first, the mac adds it (#1090)",
+        ["NothingToUndoInThisWorkingFolder"] = "Round 34 number 1 / Round 37 number 2 (#949 E5): the assistant window's reply to \"undo that\" or \"redo that\" as Edit > Undo or Redo; said here first, the mac adds it (#1090)",
+        ["NothingToRedoInThisWorkingFolder"] = "Round 34 number 1 / Round 37 number 2 (#949 E5): the assistant window's reply to \"undo that\" or \"redo that\" as Edit > Undo or Redo; said here first, the mac adds it (#1090)",
         ["DeployedToMultipleDestinations"] =
             "this app's own sentence for a deploy to more than one destination; the mac says " +
             "wording.deployed; the multi-destination sentences are the same on both apps but not generated into the contract",

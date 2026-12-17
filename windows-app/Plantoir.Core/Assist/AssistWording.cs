@@ -545,7 +545,7 @@ public static partial class AssistWording
     // #949 E5: the assistant window's replies to "undo that" and "redo that",
     // which are Edit > Undo and Redo on its working folder (Round 34 number 1,
     // Round 37 number 2). In no contract yet: the mac has not added them
-    // (NamedGapLedger, Reason949E5).
+    // (ContractTests.WindowsOnlyWording, #1090).
 
     /// <summary>After "undo that" moved a step; <paramref name="title"/> is the menu's own item title ("Undo Add Section").</summary>
     public static string EditUndoDone(string title) =>
