@@ -178,6 +178,94 @@ final class SheetWaitsInSightTests: XCTestCase {
         XCTAssertEqual(try stepsOnTheList(), 1, "the change is made once")
     }
 
+    /// 5. What a teacher types into Course Settings while its Save waits is
+    /// kept (#899 u7-11b-3, the review's LOW 1): the file holds what was
+    /// handed over, the form holds what was typed since, and Save can be
+    /// pressed again. The Save's report reads the file as saved, never the
+    /// edit typed since. MUST FAIL with the edit replaced by the file.
+    func testAnEditTypedWhileSaveWaitsIsKept() async throws {
+        let course: Course = try course()
+        course.configuration.hiddenItems = ["Media"]
+        var reportedName: String = ""
+        var reportedHidden: [String] = []
+
+        let typeMeanwhile: @MainActor () -> String = { () -> String in
+            course.configuration.values["course_name"] = "Typed While It Waits"
+            return ""
+        }
+        let seen: SheetSeen = try await pressWhileTheListIsBusy(alsoProbing: typeMeanwhile) {
+            try await course.configuration.writeAsOneStepOffTheMainActor(
+                to: course.configFileURL, madeBy: UndoStepMaker.sheet("saveCourseSettings"),
+                whileTheFileIsShown: {
+                    reportedName = (course.configuration.values["course_name"] as? String) ?? ""
+                    reportedHidden = course.configuration.hiddenItems
+                }
+            )
+        }
+
+        XCTAssertEqual(seen.lines, ["probe: sheet open, button greyed", "made, closed"])
+        let onDisk: CourseConfiguration = try CourseConfiguration(contentsOf: course.configFileURL)
+        XCTAssertEqual(onDisk.values["course_name"] as? String, "Introduction to Computer Science")
+        XCTAssertEqual(onDisk.hiddenItems, ["Media"])
+        XCTAssertEqual(course.configuration.values["course_name"] as? String, "Typed While It Waits",
+                       "the edit typed while the Save waited was lost")
+        XCTAssertEqual(course.configuration.hiddenItems, ["Media"])
+        XCTAssertTrue(course.configuration.hasUnsavedChanges, "Save cannot be pressed again for the edit")
+        XCTAssertEqual(reportedName, "Introduction to Computer Science", "the report named the unsaved edit")
+        XCTAssertEqual(reportedHidden, ["Media"])
+        XCTAssertEqual(try stepsOnTheList(), 1, "the change is made once")
+    }
+
+    /// 6. A quit while a Save waits for the list waits for it, as a rename
+    /// is waited for (#899 u7-11b-3, the review's LOW 2): the quit decides
+    /// to wait, and its wait ends only once the settings are on disk.
+    /// MUST FAIL with the waiting presses left out of the quit.
+    func testAQuitWaitsForASaveInHand() async throws {
+        let course: Course = try course()
+        addTeardownBlock { @MainActor in
+            FolderRenameRun.quitIsGoingAhead = false
+        }
+        course.configuration.hiddenItems = ["Media"]
+        let wait: ButtonWaitsForTheList = ButtonWaitsForTheList()
+        let holder: UndoLock = try UndoLock.take(
+            at: UndoJournalLocation.theOneListOfATest().lockFileURL, waitingAtMost: 1
+        )
+        let waiting: XCTestExpectation = expectation(description: "the Save is waiting for the lock")
+        waiting.assertForOverFulfill = false
+        UndoLock.aWaitBegins = {
+            waiting.fulfill()
+        }
+        let pressing: Task<Void, Never>? = wait.start {
+            _ = try? await course.configuration.writeAsOneStepOffTheMainActor(
+                to: course.configFileURL, madeBy: UndoStepMaker.sheet("saveCourseSettings")
+            )
+        }
+        await fulfillment(of: [waiting], timeout: 10)
+
+        XCTAssertTrue(AppDelegate.quitWaitsAfterHaltingWhatOnlyPlans(), "the quit does not wait for the Save")
+        let configURL: URL = course.configFileURL
+        let quit: Task<[String], Never> = Task { @MainActor in
+            await AppDelegate.waitForWorkUnderWay()
+            let saved: CourseConfiguration? = try? CourseConfiguration(contentsOf: configURL)
+            return saved?.hiddenItems ?? []
+        }
+        // The quit's wait reached before the lock is let go: a bound on
+        // turns, not a time. Without the wait, the quit reads the file now.
+        var turns: Int = 0
+        while turns < 200 {
+            await Task.yield()
+            turns += 1
+        }
+        holder.release()
+        let seenAtTheQuit: [String] = await quit.value
+        if let pressing {
+            await pressing.value
+        }
+        UndoLock.aWaitBegins = nil
+        XCTAssertEqual(seenAtTheQuit, ["Media"], "the quit went on before the Save was made")
+        XCTAssertFalse(ButtonWaitsForTheList.anyPressIsWaiting)
+    }
+
     /// 3. A press while one waits does nothing, and the button comes back
     /// once the action has ended, even when it threw. MUST FAIL with the
     /// second-press guard gone.
