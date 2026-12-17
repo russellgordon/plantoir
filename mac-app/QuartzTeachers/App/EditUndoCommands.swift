@@ -645,10 +645,16 @@ final class EditUndoCommandsModel {
 
     /// One line on the activity trail for an Undo or Redo of the menu that
     /// moved the step it named (CLAUDE.md rule 5; #899 M2): the step's
-    /// course and section, and the item's own title, never page text; and
-    /// how many files it left where they were, when it left any (#1083).
+    /// course and section, and the item's own title, never page text; for
+    /// a Settings change, the setting's key (#899 M3); and how many files
+    /// it left where they were, when it left any (#1083).
     static func noteTheMove(_ judged: UndoMenuJudgedAnswer, leftApartCount: Int = 0) {
         var line: String = judged.title + " from the Edit menu"
+        // A Settings change's item is plain "Undo": the line names the
+        // setting (#899 M3).
+        if let key = judged.settingKey {
+            line = judged.title + " of the setting " + key + " from the Edit menu"
+        }
         if leftApartCount == 1 {
             line += "; 1 file left as it was"
         } else if leftApartCount > 1 {

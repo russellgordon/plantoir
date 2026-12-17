@@ -600,6 +600,26 @@ nonisolated enum UndoFoldCache {
         guardLock.unlock()
     }
 
+    /// Forgets everything kept for a list that is gone for good (#899 M7's
+    /// temporary list, the review of M7, LOW 1): its fold and any closing
+    /// event still waiting, so nothing stays for the life of the process.
+    static func forgetAListGone(_ folderURL: URL) {
+        let key: String = folderURL.standardizedFileURL.path
+        guardLock.lock()
+        entries[key] = nil
+        pendingClosings[key] = nil
+        guardLock.unlock()
+    }
+
+    /// Whether anything is kept for the list at `folderURL` (a test asks).
+    static func remembersAnything(of folderURL: URL) -> Bool {
+        let key: String = folderURL.standardizedFileURL.path
+        guardLock.lock()
+        let found: Bool = entries[key] != nil || pendingClosings[key] != nil
+        guardLock.unlock()
+        return found
+    }
+
     /// A closing event this process could not write (the lock was busy):
     /// written at its next lock instead, so a step it made is not left in
     /// flight for the life of the process (the core review's I3).
