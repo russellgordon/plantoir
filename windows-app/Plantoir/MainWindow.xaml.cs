@@ -22,6 +22,9 @@ public sealed partial class MainWindow : Window
 {
     public WorkspaceViewModel Workspace { get; }
 
+    /// <summary>When this window last came in front (<see cref="App.NextActivation"/>); 0 before it ever did (#899 Win-32).</summary>
+    internal long InFrontAt { get; private set; }
+
     /// <summary>The sidebar pane, reachable from sibling views.</summary>
     public Views.SidebarPane SidebarPane => Sidebar;
 
@@ -154,6 +157,7 @@ public sealed partial class MainWindow : Window
         {
             if (args.WindowActivationState != WindowActivationState.Deactivated)
             {
+                InFrontAt = App.NextActivation();
                 Workspace.NoteBecameKey();
                 // Subscribed before any SectionDetailView exists, so this runs
                 // before that view's own OnWindowActivated on the SAME

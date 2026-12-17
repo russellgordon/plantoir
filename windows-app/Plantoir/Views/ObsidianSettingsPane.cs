@@ -52,9 +52,20 @@ public sealed class ObsidianSettingsPane
         };
     }
 
+    /// <summary>True while the toggle is put back to what is stored, so that is not a choice.</summary>
+    private bool _showingTheStoredAnswer;
+
     private void Change(bool on)
     {
+        if (_showingTheStoredAnswer) return;
         if (_settings.ChangeObsidianFigureAddOns(on))
+        {
             ActivityTrail.Note(ActivityTrail.Event.ObsidianAddOnsSettingChanged, ObsidianFigureAddOnsTrail.SettingChanged(on));
+            return;
+        }
+        // Unchanged, or the Undo step refused (#899 Win-32): show what is stored.
+        _showingTheStoredAnswer = true;
+        _toggle.IsChecked = _settings.ObsidianFigureAddOnsAnswer == ObsidianFigureAddOnsAnswer.Yes;
+        _showingTheStoredAnswer = false;
     }
 }

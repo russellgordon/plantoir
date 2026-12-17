@@ -92,23 +92,23 @@ public class CloudflareAccountInSettingsTests
     [Fact]
     public void ChangingTheId_SavesItAndSaysSo_OnlyWhenItChanged()
     {
-        string file = Path.Combine(Directory.CreateTempSubdirectory("plantoir-account").FullName, "settings.json");
-        var settings = new AppSettings();
+        // A store and an Undo list of its own: never this machine's (#899 Win-33).
+        using var own = new SettingsOfItsOwn();
+        var settings = own.Settings;
         int raised = 0;
         void Count() => raised++;
         AppSettings.CloudflareAccountIdChanged += Count;
-        string? before = AppSettings.PathOverride;
         try
         {
-            AppSettings.PathOverride = file;
-            settings.ChangeCloudflareAccountId(AValidId);
-            settings.ChangeCloudflareAccountId(AValidId);
+            settings.TypeCloudflareAccountId(AValidId);
+            settings.TypeCloudflareAccountId(AValidId);
             Assert.Equal(1, raised);
-            Assert.Equal(AValidId, AppSettings.Load(file).CloudflareAccountId);
+            Assert.Equal("", own.Stored().CloudflareAccountId);
+            Assert.NotNull(settings.CommitCloudflareAccountId());
+            Assert.Equal(AValidId, own.Stored().CloudflareAccountId);
         }
         finally
         {
-            AppSettings.PathOverride = before;
             AppSettings.CloudflareAccountIdChanged -= Count;
         }
     }
@@ -126,14 +126,14 @@ public class CloudflareAccountInSettingsTests
     /// counts too; and it reads all three projects that ship (the app, Core and
     /// the MCP server), since a writer in Core would bypass the pane just as
     /// surely. <c>Plantoir.Core/Models/AppSettings.cs</c> is the one allowed
-    /// exception: it is where <c>ChangeCloudflareAccountId</c> lives, and the
+    /// exception: it is where <c>TypeCloudflareAccountId</c> lives, and the
     /// assignment inside it is the store the pane calls.
     /// </remarks>
     [Fact]
     public void OnlyTheDeployingPane_WritesTheId()
     {
         string root = Path.Combine(ContractLoader.RepositoryRoot, "windows-app");
-        var writes = new Regex(@"\bCloudflareAccountId\s*=(?!=)|ChangeCloudflareAccountId\(");
+        var writes = new Regex(@"\bCloudflareAccountId\s*=(?!=)|(Type|Commit)CloudflareAccountId\(");
         var writers = new[] { "Plantoir", "Plantoir.Core", "Plantoir.Mcp" }
             .SelectMany(project => Directory.EnumerateFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories))
             .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")

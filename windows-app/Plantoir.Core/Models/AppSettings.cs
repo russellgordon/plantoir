@@ -59,27 +59,67 @@ public sealed class AppSettings
     public string CloudflareAccountId { get; set; } = "";
 
     /// <summary>
-    /// Raised after <see cref="ChangeCloudflareAccountId"/> stores a new ID, on
-    /// the thread that changed it, so every read-only display (a course's
-    /// Deploying section, the new-course wizard) shows it — and re-validates —
-    /// at once (#491). Static because the ID is app-wide; a subscriber
-    /// unsubscribes when its view unloads.
+    /// Raised after the Account ID in memory changes (typed in File ▸ Settings ▸
+    /// Deploying, or set by an Undo or a Redo), on the thread that changed it,
+    /// so every read-only display (a course's Deploying section, the new-course
+    /// wizard) shows it — and re-validates — at once (#491). Static because the
+    /// ID is app-wide; a subscriber unsubscribes when its view unloads.
     /// </summary>
     public static event Action? CloudflareAccountIdChanged;
 
+    /// <summary>What one commit of the Account ID changed in the store: the ID at the last commit, and the ID stored now.</summary>
+    public sealed record AccountIdChange(string Before, string After);
+
     /// <summary>
-    /// The one way the Account ID is changed (#491): File ▸ Settings ▸ Deploying
-    /// calls it as the teacher types. Saved at once and announced; nothing when
-    /// the value is unchanged. <c>CloudflareAccountInSettingsTests</c> holds every
-    /// write in the app to <c>DeployingSettingsPane</c>.
+    /// The stored ID while one typed is not yet committed; null when the ID in
+    /// memory is the stored one (#899 Win-33).
     /// </summary>
-    public void ChangeCloudflareAccountId(string id)
+    private string? _accountIdAtLastCommit;
+
+    /// <summary>
+    /// File ▸ Settings ▸ Deploying, as the teacher types (#899 Win-33, the
+    /// mac's U4d-7b): the ID is changed in memory only and announced, so a
+    /// wizard waiting on it enables Create the moment it is valid. Nothing is
+    /// stored and no step is made until <see cref="CommitCloudflareAccountId"/>.
+    /// <c>CloudflareAccountInSettingsTests</c> holds every write in the app to
+    /// <c>DeployingSettingsPane</c>.
+    /// </summary>
+    public void TypeCloudflareAccountId(string id)
     {
         if (CloudflareAccountId == id) return;
+        _accountIdAtLastCommit ??= CloudflareAccountId;
         CloudflareAccountId = id;
-        Save();
         CloudflareAccountIdChanged?.Invoke();
     }
+
+    /// <summary>
+    /// The Account ID's commit (Return, leaving the box, the Settings window
+    /// leaving the pane or closing): ONE Settings step from the ID at the last
+    /// commit to the ID typed, and what it changed, for the trail line. Null
+    /// when nothing changed since the last commit (no step, no line), and when
+    /// the step is refused: then the box keeps what was typed, the store is
+    /// unchanged, and the next commit tries again.
+    /// </summary>
+    public AccountIdChange? CommitCloudflareAccountId()
+    {
+        if (_accountIdAtLastCommit is not { } before) return null;
+        string after = CloudflareAccountId;
+        if (before == after)
+        {
+            _accountIdAtLastCommit = null;
+            return null;
+        }
+        if (!ChangeAsAStep(nameof(CloudflareAccountId), new Undo.UndoJson.Text(before), new Undo.UndoJson.Text(after))) return null;
+        _accountIdAtLastCommit = null;
+        return new AccountIdChange(before, after);
+    }
+
+    /// <summary>
+    /// Raised when an Undo or a Redo wrote the stored Account ID under this
+    /// copy, so an open box shows it. Not raised for any other member, so
+    /// another choice's Undo never wipes an ID being typed.
+    /// </summary>
+    public event Action? AccountIdFollowedTheStore;
 
     /// <summary>
     /// Where a teacher's press of Preview opens the site (#514; the mac's
@@ -93,14 +133,15 @@ public sealed class AppSettings
     /// <summary>Raised after <see cref="ChangePreviewOpensAt"/> stores a new choice. Static, as the setting is app-wide; a subscriber unsubscribes when it goes.</summary>
     public static event Action? PreviewOpensAtChanged;
 
-    /// <summary>File ▸ Settings ▸ Preview's change: saved at once and announced, so every window's titles follow; nothing when unchanged.</summary>
-    public void ChangePreviewOpensAt(PreviewStartPage.Setting choice)
+    /// <summary>File ▸ Settings ▸ Preview's change: one Undo step (Win-32), announced, so every window's titles follow; nothing when unchanged. Returns whether it changed.</summary>
+    public bool ChangePreviewOpensAt(PreviewStartPage.Setting choice)
     {
         string stored = PreviewStartPage.Stored(choice);
-        if (PreviewOpensAt == stored) return;
+        if (PreviewOpensAt == stored) return false;
+        if (!ChangeAsAStep(nameof(PreviewOpensAt), new Undo.UndoJson.Text(PreviewOpensAt), new Undo.UndoJson.Text(stored))) return false;
         PreviewOpensAt = stored;
-        Save();
         PreviewOpensAtChanged?.Invoke();
+        return true;
     }
 
     /// <summary>
@@ -121,16 +162,18 @@ public sealed class AppSettings
         get => ObsidianFigureAddOnsAnswers.Reading(ObsidianFigureAddOns);
         set
         {
+            // The offer's answers (Add Them, Not Now with Don't ask again) are
+            // Settings steps too, through the one path (#899 Win-33).
             string stored = ObsidianFigureAddOnsAnswers.Stored(value);
             if (ObsidianFigureAddOns == stored) return;
+            if (!ChangeAsAStep(nameof(ObsidianFigureAddOns), new Undo.UndoJson.Text(ObsidianFigureAddOns), new Undo.UndoJson.Text(stored))) return;
             ObsidianFigureAddOns = stored;
-            Save();
         }
     }
 
     /// <summary>
     /// File ▸ Settings ▸ Obsidian's toggle (<c>answer.toggle</c>): on stores
-    /// yes, off stores no. Saved at once; nothing when unchanged. Turning it
+    /// yes, off stores no. One Undo step (Win-32); nothing when unchanged. Turning it
     /// off adds nothing new and removes nothing already added. Returns whether
     /// anything changed, so the pane writes one trail line per change.
     /// </summary>
@@ -138,7 +181,9 @@ public sealed class AppSettings
     {
         var answer = on ? Plantoir.Core.Models.ObsidianFigureAddOnsAnswer.Yes : Plantoir.Core.Models.ObsidianFigureAddOnsAnswer.No;
         if (ObsidianFigureAddOnsAnswer == answer) return false;
-        ObsidianFigureAddOnsAnswer = answer;
+        string stored = ObsidianFigureAddOnsAnswers.Stored(answer);
+        if (!ChangeAsAStep(nameof(ObsidianFigureAddOns), new Undo.UndoJson.Text(ObsidianFigureAddOns), new Undo.UndoJson.Text(stored))) return false;
+        ObsidianFigureAddOns = stored;
         return true;
     }
 
@@ -165,16 +210,17 @@ public sealed class AppSettings
         question == StopQuestion.Deploy ? AsksBeforeStoppingADeploy : AsksBeforeStoppingAShare;
 
     /// <summary>
-    /// Turns one stop question on or off and saves at once. Returns whether
+    /// Turns one stop question on or off as one Undo step (Win-32). Returns whether
     /// anything changed, so the caller writes one trail line per change and
     /// none for a setting left as it was (<c>stopQuestions.trail.rule</c>).
     /// </summary>
     public bool ChangeAsksBeforeStopping(StopQuestion question, bool asked)
     {
         if (AsksBeforeStopping(question) == asked) return false;
+        string member = question == StopQuestion.Deploy ? nameof(AsksBeforeStoppingADeploy) : nameof(AsksBeforeStoppingAShare);
+        if (!ChangeAsAStep(member, new Undo.UndoJson.Bool(!asked), new Undo.UndoJson.Bool(asked))) return false;
         if (question == StopQuestion.Deploy) AsksBeforeStoppingADeploy = asked;
         else AsksBeforeStoppingAShare = asked;
-        Save();
         StopQuestionSettingChanged?.Invoke(question);
         return true;
     }
@@ -270,6 +316,147 @@ public sealed class AppSettings
     /// Whether the assistant asks for confirmation before changing anything.
     /// </summary>
     public bool AssistantAsksBeforeChanging { get; set; } = true;
+
+    /// <summary>File ▸ Settings ▸ Assistant's choice of assistant. Returns whether it changed.</summary>
+    public bool ChangeAssistantModelChoice(string choice)
+    {
+        if (AssistantModelChoice == choice) return false;
+        if (!ChangeAsAStep(nameof(AssistantModelChoice), new Undo.UndoJson.Text(AssistantModelChoice), new Undo.UndoJson.Text(choice))) return false;
+        AssistantModelChoice = choice;
+        return true;
+    }
+
+    /// <summary>File ▸ Settings ▸ Assistant's "ask before changing" switch. Returns whether it changed.</summary>
+    public bool ChangeAssistantAsksBeforeChanging(bool asks)
+    {
+        if (AssistantAsksBeforeChanging == asks) return false;
+        if (!ChangeAsAStep(nameof(AssistantAsksBeforeChanging), new Undo.UndoJson.Bool(AssistantAsksBeforeChanging), new Undo.UndoJson.Bool(asks))) return false;
+        AssistantAsksBeforeChanging = asks;
+        return true;
+    }
+
+    // ---- Settings steps (#899 Win-32) ----------------------------------------------
+
+    /// <summary>The action every Settings step is recorded as (<c>undo.settingsSteps</c>).</summary>
+    internal const string ChangeSettingActionKey = "changeSetting";
+
+    /// <summary>
+    /// The contract's keys (<c>undo.settingsSteps.steps</c>, the mac's names)
+    /// and the member each is stored under in <c>settings.json</c>, which is
+    /// what an <c>external</c> op's <c>preference:</c> target names on Windows
+    /// (<see cref="Undo.UndoAppSettingsPlaces"/>).
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, string> SettingsStepMembers = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["previewOpensAt"] = nameof(PreviewOpensAt),
+        ["obsidianFigureAddOns"] = nameof(ObsidianFigureAddOns),
+        ["assistantModelChoice"] = nameof(AssistantModelChoice),
+        ["assistantAsksBeforeChanging"] = nameof(AssistantAsksBeforeChanging),
+        ["asksBeforeStoppingADeploy"] = nameof(AsksBeforeStoppingADeploy),
+        ["asksBeforeStoppingAShareOfUnitPlans"] = nameof(AsksBeforeStoppingAShare),
+        ["cloudflareAccountID"] = nameof(CloudflareAccountId),
+    };
+
+    /// <summary>
+    /// The working folder a Settings step joins (Round 24): the app gives the
+    /// folder of the frontmost main window with a folder open
+    /// (<see cref="FolderInFront"/>); null with none open, a step with no
+    /// working folder (Win-31).
+    /// </summary>
+    [JsonIgnore]
+    public Func<string?> FrontmostWorkingFolder { get; set; } = () => null;
+
+    /// <summary>A test's list for the Settings steps; this process's by default.</summary>
+    [JsonIgnore]
+    internal Undo.UndoForThisProcess? StepList { get; set; }
+
+    /// <summary>A test's door over <see cref="StepList"/>, one per step; the list's own by default.</summary>
+    [JsonIgnore]
+    internal Func<Undo.UndoDoor>? StepDoor { get; set; }
+
+    /// <summary>
+    /// The one writer of the Settings choices' members (#899 Win-32, the mac's
+    /// U4d-7b): ONE step, action <c>changeSetting</c> made by the sheet, of one
+    /// <c>external</c> op <c>preference:&lt;member&gt;</c> from the value this
+    /// copy holds (it follows its store) to the new one. The step joins the
+    /// working folder of the frontmost main window, or has none with no folder
+    /// window open (Win-31's step). The step's own set writes the member into
+    /// the file and into the copy the app runs on; the caller then shows it.
+    /// A step refused (the list held, a disk that will not take it) changes
+    /// nothing: false, and the caller leaves its control on the stored value.
+    /// The door writes the list's own trail line for a list that failed.
+    /// </summary>
+    private bool ChangeAsAStep(string member, Undo.UndoJson before, Undo.UndoJson after)
+    {
+        var maker = new Undo.UndoStepMaker("sheet", ChangeSettingActionKey);
+        string? folder = FrontmostWorkingFolder();
+        Undo.UndoDoor? door = StepDoor?.Invoke();
+        Undo.UndoActionStep step = folder is null
+            ? Undo.UndoActionStep.WithNoWorkingFolder(maker, StepList, door)
+            : Undo.UndoActionStep.WithNoCourse(maker, folder, StepList, door);
+        step.SetExternal("preference:" + member, before, after);
+        // The step's own set is this change, not one under this copy: its
+        // notice is given once, by the caller, to this copy's listeners.
+        t_makingAStep = true;
+        try
+        {
+            step.Make();
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        finally
+        {
+            t_makingAStep = false;
+        }
+    }
+
+    /// <summary>True while this thread makes a Settings step (<see cref="FollowTheStore"/> then gives no notice).</summary>
+    [ThreadStatic]
+    private static bool t_makingAStep;
+
+    /// <summary>
+    /// The store changed one of these members under this copy (an Undo or a
+    /// Redo set it): give the change notice an open display follows, as a
+    /// choice made here gives it. Makes no step.
+    /// </summary>
+    internal void FollowTheStore(string member)
+    {
+        if (t_makingAStep) return;
+        if (member == nameof(PreviewOpensAt)) PreviewOpensAtChanged?.Invoke();
+        else if (member == nameof(AsksBeforeStoppingADeploy)) StopQuestionSettingChanged?.Invoke(StopQuestion.Deploy);
+        else if (member == nameof(AsksBeforeStoppingAShare)) StopQuestionSettingChanged?.Invoke(StopQuestion.Share);
+        else if (member == nameof(CloudflareAccountId))
+        {
+            // The stored ID changed: what is typed and not committed gives way to it.
+            _accountIdAtLastCommit = null;
+            CloudflareAccountIdChanged?.Invoke();
+            AccountIdFollowedTheStore?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// The folder of the window most recently in front among those with a
+    /// folder open (the topmost in z-order with a folder; with Settings in
+    /// front, the window behind it), or null when none has one.
+    /// </summary>
+    public static string? FolderInFront(IReadOnlyList<(string? Folder, long InFrontAt)> windows)
+    {
+        string? folder = null;
+        long newest = long.MinValue;
+        foreach ((string? candidate, long inFrontAt) in windows)
+        {
+            if (candidate is null) continue;
+            if (folder is null || inFrontAt > newest)
+            {
+                folder = candidate;
+                newest = inFrontAt;
+            }
+        }
+        return folder;
+    }
 
     /// <summary>
     /// How many plans the teacher has accepted app-wide across all sessions.
@@ -377,13 +564,32 @@ public sealed class AppSettings
         return new AppSettings();
     }
 
+    /// <summary>
+    /// This copy as the file holds it: an Account ID typed and not committed
+    /// is not stored by another member's save, so only its commit changes it.
+    /// </summary>
+    private string SpelledAsStored()
+    {
+        if (_accountIdAtLastCommit is not { } stored) return JsonConvert.SerializeObject(this, Formatting.Indented);
+        string typed = CloudflareAccountId;
+        CloudflareAccountId = stored;
+        try
+        {
+            return JsonConvert.SerializeObject(this, Formatting.Indented);
+        }
+        finally
+        {
+            CloudflareAccountId = typed;
+        }
+    }
+
     public void Save(string? path = null)
     {
         try
         {
             string file = path ?? DefaultPath;
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllText(file, JsonConvert.SerializeObject(this, Formatting.Indented));
+            File.WriteAllText(file, SpelledAsStored());
         }
         catch { }
     }

@@ -1,0 +1,51 @@
+[
+  {
+    "name": "1 the ID written on every letter",
+    "file": "windows-app/Plantoir.Core/Models/AppSettings.cs",
+    "old": "        CloudflareAccountId = id;\n        CloudflareAccountIdChanged?.Invoke();\n    }\n",
+    "new": "        CloudflareAccountId = id;\n        CloudflareAccountIdChanged?.Invoke();\n        CommitCloudflareAccountId();\n    }\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoSettingsStepTests.TheAccountIdTypedLetterByLetterIsOneStepAtItsCommit"
+  },
+  {
+    "name": "2 one commit moment unwired (leaving the box)",
+    "file": "windows-app/Plantoir/Views/DeployingSettingsPane.cs",
+    "old": "        _field.LostFocus += (_, _) => NoteTheChange();\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoSettingsStepTests.ThePaneCommitsTheAccountIdAtEachOfItsMoments"
+  },
+  {
+    "name": "3 the trail line compared with the pane's opening value",
+    "file": "windows-app/Plantoir/Views/DeployingSettingsPane.cs",
+    "old": "DeployingSettings.TrailLine(change.Before, change.After)",
+    "new": "DeployingSettings.TrailLine(\"\", change.After)",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoSettingsStepTests.TheTrailLineComesOnlyFromTheCommitsChange"
+  },
+  {
+    "name": "4 an outside caller (the figure add-ons answer) writing the store directly",
+    "file": "windows-app/Plantoir.Core/Models/AppSettings.cs",
+    "old": "            if (!ChangeAsAStep(nameof(ObsidianFigureAddOns), new Undo.UndoJson.Text(ObsidianFigureAddOns), new Undo.UndoJson.Text(stored))) return;\n            ObsidianFigureAddOns = stored;\n        }\n    }\n",
+    "new": "            ObsidianFigureAddOns = stored;\n            Save();\n        }\n    }\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoSettingsStepTests.EachOutsideCallerIsOneStep"
+  },
+  {
+    "name": "5 a step for an unchanged ID",
+    "file": "windows-app/Plantoir.Core/Models/AppSettings.cs",
+    "old": "        if (before == after)\n        {\n            _accountIdAtLastCommit = null;\n            return null;\n        }\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoSettingsStepTests.ACommitWithNothingChangedMakesNoStep"
+  },
+  {
+    "name": "6 the box told on every Undo, not only the ID's",
+    "file": "windows-app/Plantoir.Core/Models/AppSettings.cs",
+    "old": "            AccountIdFollowedTheStore?.Invoke();\n        }\n    }\n",
+    "new": "        }\n        AccountIdFollowedTheStore?.Invoke();\n    }\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoSettingsStepTests.TheBoxFollowsTheStoreOnlyWhenTheStoredIdChanged"
+  },
+  {
+    "name": "7 another member's save writes the typed ID",
+    "file": "windows-app/Plantoir.Core/Models/AppSettings.cs",
+    "old": "        CloudflareAccountId = stored;\n",
+    "new": "        CloudflareAccountId = typed;\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoSettingsStepTests.ASaveWhileTypingKeepsTheStoredId"
+  }
+]

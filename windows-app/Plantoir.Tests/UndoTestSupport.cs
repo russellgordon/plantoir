@@ -694,3 +694,49 @@ internal sealed class UndoDenials : IDisposable
     }
 }
 #pragma warning restore CA1416
+
+/// <summary>
+/// A plain settings object with a store and an Undo list of its own (#899
+/// Win-33): a test that changes one of the Settings choices on it never writes
+/// this machine's own <c>settings.json</c> or Undo list. The store starts as
+/// today's <c>Save()</c> writes it.
+/// </summary>
+internal sealed class SettingsOfItsOwn : IDisposable
+{
+    // ---- Stored properties ---------------------------------------------------------
+
+    private readonly UndoScribe _scribe = new();
+    private readonly string _storeFolder = RunOwnedTempFolders.Create("plantoir-settings-own-");
+
+    // ---- Computed properties -------------------------------------------------------
+
+    internal Plantoir.Core.Models.AppSettings Settings { get; } = new();
+
+    internal string StoreFile => Path.Combine(_storeFolder, "settings.json");
+
+    internal UndoScribe Scribe => _scribe;
+
+    internal UndoAppSettingsPlaces Places => new(StoreFile, () => Settings);
+
+    // ---- Initializer ---------------------------------------------------------------
+
+    /// <param name="startingWith">Sets the choices the store starts with, before it is written.</param>
+    internal SettingsOfItsOwn(Action<Plantoir.Core.Models.AppSettings>? startingWith = null)
+    {
+        startingWith?.Invoke(Settings);
+        Settings.Save(StoreFile);
+        Settings.StepList = new UndoForThisProcess(_scribe.JournalFolder, UndoMode.Live, trail: null);
+        Settings.StepDoor = () => _scribe.Door(places: Places);
+    }
+
+    // ---- Functions -------------------------------------------------------------------
+
+    /// <summary>The store as the app's own reader reads it.</summary>
+    internal Plantoir.Core.Models.AppSettings Stored() => Plantoir.Core.Models.AppSettings.Load(StoreFile);
+
+    public void Dispose()
+    {
+        _scribe.Dispose();
+        try { Directory.Delete(_storeFolder, recursive: true); } catch { }
+    }
+}
