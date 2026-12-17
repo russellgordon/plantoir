@@ -1,0 +1,72 @@
+[
+  {
+    "name": "1 the identity check compares the size only",
+    "file": "windows-app/Plantoir.Core/Undo/UndoHeldByZip.cs",
+    "old": "        return found.Identity == recorded ? UndoHeldByAnswer.Available : UndoHeldByAnswer.ZipChanged;",
+    "new": "        return found.Identity!.Size == recorded.Size ? UndoHeldByAnswer.Available : UndoHeldByAnswer.ZipChanged;",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoHeldByZipTests.TheMenuJudgesByIdentityAloneAndTheUndoOpensTheZip"
+  },
+  {
+    "name": "2 the backups prune no longer keeps a named zip",
+    "file": "windows-app/Plantoir.Core/Models/CourseArchiver.cs",
+    "old": "            if (heldByTheList.Contains(Path.GetFullPath(file))) continue;\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoHeldByZipTests.EveryHeldByCaseReplays"
+  },
+  {
+    "name": "3 the unzip goes into the place itself",
+    "file": "windows-app/Plantoir.Core/Undo/UndoHeldByZip.cs",
+    "old": "        UndoSwap.BesidePath(UndoDoor.FullPath(root, op.Path!), seq.ToString(System.Globalization.CultureInfo.InvariantCulture), UnzipRole);",
+    "new": "        UndoDoor.FullPath(root, op.Path!);",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoHeldByZipTests.EveryHeldByCaseReplays"
+  },
+  {
+    "name": "4 a zip gone is refused, not greyed",
+    "file": "windows-app/Plantoir.Core/Undo/UndoDoor.cs",
+    "old": "        if (unpacked.Answer != UndoHeldByAnswer.Available) return new UndoOutcome(UndoOutcomeKind.NotAvailable);",
+    "new": "        if (unpacked.Answer != UndoHeldByAnswer.Available) return new UndoOutcome(UndoOutcomeKind.Refused, record.Seq, new UndoRefusal(UndoRefusalKind.ChangedSince, \"courses/TST1O\"));",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoHeldByZipTests.EveryHeldByCaseReplays"
+  },
+  {
+    "name": "5 heldBy is unreadable again",
+    "file": "windows-app/Plantoir.Core/Undo/UndoFormat.cs",
+    "old": "            heldBy = kind is UndoOp.RemoveTree or UndoOp.CreateTree ? ReadHeldBy(heldByElement) : null;",
+    "new": "            heldBy = null;",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoHeldByZipTests.HeldByIsReadOnBothTreeKindsAndNowhereElse"
+  },
+  {
+    "name": "6 the held place is never released",
+    "file": "windows-app/Plantoir.Core/Undo/UndoJournal.cs",
+    "old": "            if (UndoHeldByZip.Holds(step) && ReachedRoot(step) is { } heldRoot) UndoHeldByZip.ReleaseZipsInTheHeldPlace(step, heldRoot);\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoHeldByZipTests.EveryHeldByCaseReplays"
+  },
+  {
+    "name": "7 a held folder is taken out without the identity check",
+    "file": "windows-app/Plantoir.Core/Undo/UndoHeldByZip.cs",
+    "old": "            if (op.HeldBy is null || MakesFromTheZip(op, backward)) continue;",
+    "new": "            if (op.HeldBy is null || !MakesFromTheZip(op, backward)) continue;",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoHeldByZipTests.EveryHeldByCaseReplays"
+  },
+  {
+    "name": "8 Back Up Now writes a step",
+    "file": "windows-app/Plantoir.Core/Models/CourseArchiver.cs",
+    "old": "        PruneBackups(course.Code, coursesDirectory);\n        return backupPath;",
+    "new": "        PruneBackups(course.Code, coursesDirectory);\n        new Plantoir.Core.Undo.UndoDoor(Plantoir.Core.Undo.UndoLists.Current.ForWorkingFolder(workingFolder).Journal).Perform(new Plantoir.Core.Undo.UndoStepDraft { ActionKey = \"publishPages\", MadeBy = \"menu\", WorkingFolder = workingFolder, Course = course.Code, Changes = [] });\n        return backupPath;",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoBackUpNowIsNotAStepTests.BothDoorsAreTheArchiversAndItRecordsNoStep"
+  },
+  {
+    "name": "9 recovery removes an unzip a live process owns",
+    "file": "windows-app/Plantoir.Core/Undo/UndoHeldByZip.cs",
+    "old": "            if (OwnerIn(ownerFile) is { } owner && isAlive(owner)) continue;\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoHeldByZipTests.RecoveryLeavesALiveUnzipAndRemovesAGoneOne"
+  },
+  {
+    "name": "10 the menu stops judging the zip",
+    "file": "windows-app/Plantoir.Core/Undo/UndoMenuAnswer.cs",
+    "old": "        if (UndoHeldByZip.AnswerFor(step, root) != UndoHeldByAnswer.Available) return UndoMenuJudged.GreyedPlain(backward);\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoHeldByZipTests.TheMenuJudgesByIdentityAloneAndTheUndoOpensTheZip"
+  }
+]
