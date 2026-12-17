@@ -231,6 +231,10 @@ nonisolated struct UndoFold: Equatable, Sendable {
     /// The newest written time on any line.
     var newestWrittenAt: Date? = nil
 
+    /// Where the last line taken is: the list's state, as a Redo Deploy's
+    /// answer from the host is kept with it (#1071 D7).
+    var newestPosition: UndoPosition? = nil
+
     /// Each segment's own record: the newest written time on any line in
     /// it. A segment holding a barrier is deleted only once this is past
     /// the limits on the disk (the director's ruling 5 on U1's second
@@ -296,6 +300,13 @@ nonisolated struct UndoFold: Equatable, Sendable {
     /// Takes one line into the fold.
     mutating func take(_ line: UndoReadLine, at position: UndoPosition) {
         segmentsSeen.insert(position.segment)
+        if let newest = newestPosition {
+            if newest < position {
+                newestPosition = position
+            }
+        } else {
+            newestPosition = position
+        }
         if let seq = line.seq, seq >= highestSeq {
             highestSeq = seq
             highestSeqSegment = position.segment

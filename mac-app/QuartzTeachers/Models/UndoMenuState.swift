@@ -175,6 +175,29 @@ final class UndoMenuState {
 
     @ObservationIgnored private var listening: Task<Void, Never>?
 
+    /// The host asked which version is live when the next Redo is a
+    /// Deploy (#1071 D7); nil asks nothing. Read on the main actor.
+    @ObservationIgnored let redoHost: @MainActor () -> UndoWebsiteHost?
+
+    /// Each host's answer, kept with the step and the list's state it was
+    /// asked for: used only while the Redo offered is still that.
+    @ObservationIgnored private var keptHostAnswers: [UndoRedoAsked: UndoRedoHostAnswer] = [:]
+
+    /// Every Redo Deploy already asked about (once each).
+    @ObservationIgnored private var askedTheHost: Set<UndoRedoAsked> = []
+
+    /// The Redo Deploy `judged` offers, as it would be asked about.
+    @ObservationIgnored private var judgedRedo: UndoRedoAsked?
+
+    /// The askings not yet answered.
+    @ObservationIgnored private var askings: [Task<Void, Never>] = []
+
+    /// Raised when Plantoir comes to the front: the next answer asks the
+    /// host again.
+    @ObservationIgnored private let cameToTheFront: UndoMenuFlag = UndoMenuFlag()
+
+    @ObservationIgnored private var cameToTheFrontObserver: (any NSObjectProtocol)?
+
     /// Which watch of the holds is the newest: only its change asks for a
     /// refresh, so watches set at earlier refreshes never add one each.
     @ObservationIgnored private var newestHoldsWatch: Int = 0
@@ -218,13 +241,15 @@ final class UndoMenuState {
         frontWindow: @escaping @MainActor () -> UndoMenuFront = UndoMenuState.frontFolderAndCourse,
         holdsInThisCopy: @escaping @MainActor () -> UndoHoldsInThisCopy = { UndoHoldsInThisCopy.now() },
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
-        deployFacts: UndoDeployFacts = UndoDeployFacts.live
+        deployFacts: UndoDeployFacts = UndoDeployFacts.live,
+        redoHost: @escaping @MainActor () -> UndoWebsiteHost? = { UndoRedoChangedSince.appsHost() }
     ) {
         self.listOfFolder = listOfFolder
         self.frontWindow = frontWindow
         self.holdsInThisCopy = holdsInThisCopy
         self.resolveRoot = resolveRoot
         self.deployFacts = deployFacts
+        self.redoHost = redoHost
     }
 
     /// A menu over ONE list, whichever folder is in front: for a test of one
@@ -234,7 +259,8 @@ final class UndoMenuState {
         frontWindow: @escaping @MainActor () -> UndoMenuFront,
         holdsInThisCopy: @escaping @MainActor () -> UndoHoldsInThisCopy = { UndoHoldsInThisCopy.now() },
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
-        deployFacts: UndoDeployFacts = UndoDeployFacts.live
+        deployFacts: UndoDeployFacts = UndoDeployFacts.live,
+        redoHost: @escaping @MainActor () -> UndoWebsiteHost? = { UndoRedoChangedSince.appsHost() }
     ) {
         self.init(
             listOfFolder: { (_: String?) -> UndoJournal? in
@@ -243,7 +269,8 @@ final class UndoMenuState {
             frontWindow: frontWindow,
             holdsInThisCopy: holdsInThisCopy,
             resolveRoot: resolveRoot,
-            deployFacts: deployFacts
+            deployFacts: deployFacts,
+            redoHost: redoHost
         )
     }
 
@@ -260,13 +287,76 @@ final class UndoMenuState {
             ofFolder: folderPath, listOfFolder: listOfFolder, inThisCopy: holds, resolveRoot: resolveRoot,
             deployFacts: deployFacts
         )
+        // A Redo Deploy offered (#1071 D7): which one, read off the main
+        // actor, so the host's answer is used only for it.
+        var redoNow: UndoRedoAsked? = nil
+        if let journal = fresh.journal, UndoMenuState.mayAskTheHost(about: fresh.answers.redo) {
+            redoNow = await UndoRedoChangedSince.asked(in: journal)
+        }
         if asked == newestAsked {
-            judged = fresh.answers
+            judged = withTheHostsAnswer(fresh.answers, redoNow: redoNow)
+            judgedRedo = redoNow
             judgedFolderPath = folderPath
             judgedJournal = fresh.journal
             answersShown += 1
+            let askAgain: Bool = cameToTheFront.lower()
+            if let redoNow, let journal = fresh.journal {
+                if askAgain || !askedTheHost.contains(redoNow) {
+                    askTheHost(about: redoNow, in: journal)
+                }
+            }
             answered?()
         }
+    }
+
+    /// `answers` with Redo greyed when the host's kept answer for the Redo
+    /// offered now says its website was changed after the Undo (#1071 D7).
+    func withTheHostsAnswer(_ answers: UndoMenuJudgedAnswers, redoNow: UndoRedoAsked?) -> UndoMenuJudgedAnswers {
+        guard let redoNow else {
+            return answers
+        }
+        return UndoRedoChangedSince.applied(keptHostAnswers[redoNow], now: redoNow, to: answers)
+    }
+
+    /// Whether `redo` is one the host may be asked about: a Redo Deploy
+    /// offered (one greyed already, or a deploy made since, asks nothing).
+    nonisolated static func mayAskTheHost(about redo: UndoMenuJudgedAnswer) -> Bool {
+        return redo.isEnabled && redo.seq != nil && redo.actionKey == UndoDeployOffer.deployActionKey
+    }
+
+    /// Asks the host, off the main actor, which version is live for the
+    /// Redo Deploy `redo` names; until it answers the Redo stays offered.
+    /// An answer for the Redo still offered refreshes the menu.
+    private func askTheHost(about redo: UndoRedoAsked, in journal: UndoJournal) {
+        guard let host = redoHost() else {
+            return
+        }
+        askedTheHost.insert(redo)
+        let asking: Task<Void, Never> = Task { @MainActor [weak self] in
+            let answer: UndoRedoHostAnswer? = await UndoRedoChangedSince.ask(redo, in: journal, host: host)
+            guard let self, let answer else {
+                return
+            }
+            self.keptHostAnswers[answer.asked] = answer
+            if answer.asked == self.judgedRedo {
+                await self.refresh()
+            }
+        }
+        askings.append(asking)
+    }
+
+    /// Returns once every asking of the host has answered, and the menu
+    /// with it (for a test, which never waits on a clock).
+    func hostAnswered() async {
+        while !askings.isEmpty {
+            let asking: Task<Void, Never> = askings.removeFirst()
+            await asking.value
+        }
+    }
+
+    /// Plantoir came to the front: the next answer asks the host again.
+    func noteCameToTheFront() {
+        cameToTheFront.raise()
     }
 
     /// What this copy holds now, read so that the next change in anything
@@ -296,6 +386,14 @@ final class UndoMenuState {
         if listening != nil {
             return
         }
+        // Raised as the notification is posted, before the refresh it
+        // brings (#1071 D7).
+        let flag: UndoMenuFlag = cameToTheFront
+        cameToTheFrontObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: nil
+        ) { _ in
+            flag.raise()
+        }
         let points: AsyncStream<Void> = UndoMenuState.arrivals(of: UndoMenuState.refreshPoints)
         listening = Task { @MainActor [weak self] in
             for await _ in points {
@@ -310,6 +408,10 @@ final class UndoMenuState {
     func stopListening() {
         listening?.cancel()
         listening = nil
+        if let observer = cameToTheFrontObserver {
+            NotificationCenter.default.removeObserver(observer)
+            cameToTheFrontObserver = nil
+        }
     }
 
     /// One arrival for each posting of any of `names`.
@@ -449,5 +551,34 @@ final class UndoMenuState {
             return nil
         }
         return windowModel(of: found, models: WorkspaceModel.windowModels, orderedWindows: application.orderedWindows)
+    }
+}
+
+/// A flag raised from any thread and lowered by the menu (#1071 D7).
+nonisolated final class UndoMenuFlag: @unchecked Sendable {
+
+    // MARK: - Stored properties
+
+    private let guardLock: NSLock = NSLock()
+
+    private var raised: Bool = false
+
+    // MARK: - Functions
+
+    func raise() {
+        guardLock.lock()
+        raised = true
+        guardLock.unlock()
+    }
+
+    /// Lowers it; true when it was raised.
+    func lower() -> Bool {
+        guardLock.lock()
+        defer {
+            guardLock.unlock()
+        }
+        let was: Bool = raised
+        raised = false
+        return was
     }
 }

@@ -727,9 +727,11 @@ try {
     if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm ls cross-spawn@7.1.2 failed: Quartz's install did not resolve the overridden cross-spawn" }
     Pop-Location
 
-    # Bake the Explorer hide-filter anchor AND the OverflowList stable id,
-    # same functions the Dockerfile and setup wizard run, imported rather
-    # than copied so they cannot drift. Baking BOTH here matters: the
+    # Bake the Explorer hide-filter anchor AND the side lists' steady labels
+    # (#1085 F1: each overflow list's id from a counter, overflow-1,
+    # overflow-2, ..., where the old fixed "j8p48f" made three lists on a
+    # page share one), same functions the Dockerfile, setup wizard and every
+    # build run, imported rather than copied so they cannot drift. Baking BOTH here matters: the
     # runtime is shared by every working folder, so the wizard's own pass
     # over these files must always find them already patched and write
     # nothing - a wizard writing into the shared bundle races concurrent
@@ -741,8 +743,11 @@ try {
     # sent to a file or a pipe Python writes it in the ANSI code page and
     # dies with UnicodeEncodeError ('charmap' cannot encode U+2705) - measured
     # 2026-10-28, the first full re-fetch run with its output to a log (#675).
-    & "$pyDir\python.exe" -X utf8 -c "import sys; sys.path.insert(0, r'$RepoRoot\scripts'); import setup_course; setup_course.ensure_quartz_explorer_anchor(); setup_course.ensure_quartz_overflowlist_static_id()"
+    & "$pyDir\python.exe" -X utf8 -c "import sys; sys.path.insert(0, r'$RepoRoot\scripts'); import setup_course; setup_course.ensure_quartz_explorer_anchor(); import build_site; sys.exit(0 if build_site.patch_overflow_list_ids(build_site.toolchain_paths.QUARTZ_DIR / 'quartz' / 'components' / 'OverflowList.tsx') else 1)"
     if ($LASTEXITCODE -ne 0) { throw "Baking the Quartz scaffold patches failed" }
+    if (-not (Select-String -Path "$quartzDir\quartz\components\OverflowList.tsx" -SimpleMatch -CaseSensitive -Pattern 'CQ4T-OVERFLOW-IDS: v1' -Quiet)) {
+        throw "OverflowList.tsx is missing the CQ4T-OVERFLOW-IDS: v1 marker - every page would change on every build"
+    }
     if (-not (Select-String -Path "$quartzDir\quartz.layout.ts" -Pattern 'CQ4T-OMIT-ANCHOR' -Quiet)) {
         throw "quartz.layout.ts is missing the CQ4T-OMIT-ANCHOR marker - hidden pages would publish"
     }

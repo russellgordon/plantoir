@@ -243,17 +243,34 @@ Existing sections are brought to v2 on their next build
 build and remain reachable by link and search; they are only filtered out of
 Explorer navigation.
 
-### B2. Stable ID in `OverflowList.tsx`
+### B2. Steady ids in `OverflowList.tsx`
 
-Stock: `const id = randomIdNonSecure()` — a fresh random DOM id for the
-sidebar's overflow list on *every build*, which changes every generated HTML
-page even when content is untouched.
+Stock: `const id = randomIdNonSecure()` — a fresh random DOM id for each
+overflow list (Explorer, Table of Contents, Backlinks) on *every build*, which
+changes every generated HTML page even when content is untouched.
 
-Patch: `const id = "j8p48f"` (an arbitrary fixed string).
+Patch (#1085 F1, `build_site.patch_overflow_list_ids`, marker
+`CQ4T-OVERFLOW-IDS: v1`): a module-level counter, moved in the list's factory,
+so each list gets `overflow-1`, `overflow-2`, ... The factory runs once per
+component as `quartz.layout.ts` makes the site's components, before any page
+is drawn, so the order is the layout's and never depends on which pages are
+built or in what order. The one function runs in three places: the Dockerfile
+over `/opt/quartz` (checked against the image by `verify.sh`), `fetch-runtime.ps1`
+over the Windows runtime, and every build's ALWAYS section over the section's
+own copy, so a scaffold copied before the change heals itself.
+
+Rejected: the old fixed `const id = "j8p48f"` (setup_course.py's
+`ensure_quartz_overflowlist_static_id`, now gone). Three lists on one page
+shared one id, so `getElementById` found only the first and the Table of
+Contents' and Backlinks' fade stopped working; and it patched only a RUNNING
+container, so a fresh or recreated one drew random ids again.
 
 **Purpose:** build determinism. Netlify's delta deploy uploads only files
-whose SHA-1 changed ([details](07-deployment.md#why-determinism-matters));
-a random id in the markup of every page would defeat that entirely.
+whose SHA-1 changed ([details](07-deployment.md#why-determinism-matters)).
+Measured 2026-12-17 on EXC2O section 1 (336 files), Mac, own container: a
+rebuild with nothing changed went from 300 differing files to 68 (all pages
+with no date of their own, #1085 F2); a one-letter change in a dated page
+from 301 to the 68 plus 2 (the page and `static/contentIndex.json`).
 
 ---
 

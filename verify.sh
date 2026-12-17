@@ -664,6 +664,13 @@ else
   cat /tmp/verify_explorer_scroll_test.log
 fi
 
+if (cd scripts && python3 "$(ran_by_name test_overflow_list_ids.py)") >/tmp/verify_overflow_list_ids_test.log 2>&1; then
+  pass "the side lists' labels come from a counter, one per list, on every build and in the image and the Windows runtime, the old fixed label brought up to date (scripts/test_overflow_list_ids.py, #1085)"
+else
+  fail "the side lists' labels may be random or shared: every page would change on every build (scripts/test_overflow_list_ids.py, #1085)"
+  cat /tmp/verify_overflow_list_ids_test.log
+fi
+
 if (cd scripts && python3 "$(ran_by_name test_code_lines_style.py)") >/tmp/verify_code_lines_style_test.log 2>&1; then
   pass "every code block's line numbers: one gutter style with its hairline for static and runnable blocks, no ligatures in code, the editor's colour categories the contract's, and a handout's wrapped line hung under its code (scripts/test_code_lines_style.py, #585)"
 else
@@ -1521,6 +1528,19 @@ else
     fail "docker build failed"
     exit 1
   fi
+fi
+
+# ---- The image's own scaffold carries the side lists' steady labels ----
+# #1085 F1: baked by the Dockerfile, as the hide filter is, so a fresh or
+# recreated container never draws random labels. Asked of the image, not
+# the source: a bake that silently did nothing would pass every host test.
+echo ""
+echo "🔎 Checking the image's side lists take their labels from a counter…"
+if docker run --rm "$DEV_TEST_IMAGE" sh -c "grep -q 'CQ4T-OVERFLOW-IDS: v1' /opt/quartz/quartz/components/OverflowList.tsx && ! grep -q 'randomIdNonSecure()' /opt/quartz/quartz/components/OverflowList.tsx && ! grep -q 'j8p48f' /opt/quartz/quartz/components/OverflowList.tsx" >/tmp/verify_overflow_ids_image.log 2>&1; then
+  pass "the image's OverflowList.tsx gives each side list its own label from a counter, never a random or a shared one (Dockerfile, #1085)"
+else
+  fail "the image's OverflowList.tsx still draws random or shared labels: every page would change on every build (Dockerfile, #1085)"
+  cat /tmp/verify_overflow_ids_image.log
 fi
 
 # ---- build_site.py: which folders count for marks ----

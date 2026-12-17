@@ -1506,48 +1506,6 @@ def ensure_quartz_explorer_anchor():
     else:
         print(f"⚠️ quartz.layout.ts not found at: {quartz_layout_path}")
 
-# ---------- NEW: OverflowList stable ID patch (idempotent) -------------------
-
-def ensure_quartz_overflowlist_static_id():
-    if _scaffold_is_bundled_runtime():
-        print("ℹ️ The bundled website builder already carries the stable OverflowList id (no change).")
-        return
-    """
-    Idempotently ensure OverflowList uses a stable, non-random id to avoid noisy diffs:
-      const id = randomIdNonSecure()   →   const id = "j8p48f"
-    Targets: /opt/quartz/quartz/components/OverflowList.tsx
-    """
-    tsx_path = toolchain_paths.QUARTZ_DIR / "quartz" / "components" / "OverflowList.tsx"
-    if not tsx_path.exists():
-        print(f"⚠️ OverflowList.tsx not found at: {tsx_path}")
-        return
-
-    try:
-        with open(tsx_path, "r", encoding="utf-8") as f:
-            src = f.read()
-    except Exception as e:
-        print(f"❌ Failed to read {tsx_path}: {e}")
-        return
-
-    # Already patched?
-    if re.search(r'const\s+id\s*=\s*["\']j8p48f["\']', src):
-        print("ℹ️ OverflowList already uses a stable id (no change).")
-        return
-
-    # Replace only the first occurrence; be tolerant of an optional namespace (e.g., utils.randomIdNonSecure())
-    pattern = r'const\s+id\s*=\s*(?:\w+\.)?randomIdNonSecure\s*\(\s*\)'
-    new_src, n = re.subn(pattern, 'const id = "j8p48f"', src, count=1)
-
-    if n == 0:
-        print("⚠️ Could not find 'const id = randomIdNonSecure()' in OverflowList.tsx; no changes made.")
-        return
-
-    result = toolchain_paths.write_file(tsx_path, new_src.encode("utf-8"))
-    if result.returncode == 0:
-        print(f"✅ Patched OverflowList to use a stable id in {tsx_path}")
-    else:
-        print(f"❌ Failed to write updated OverflowList.tsx. Error:\n{result.stderr.decode()}")
-
 # ---------- NEW: Example Course installer -----------------------------------
 
 EXAMPLE_COURSE_CODE = "EXC2O"
@@ -1680,10 +1638,9 @@ def install_example_course_noninteractive(courses_root: Path, staging_folder=Non
     if not copied:
         return False
 
-    # These patch the working folder's own Quartz copy, never the course:
+    # This patches the working folder's own Quartz copy, never the course:
     # outside courses/, idempotent, and part of no Undo step (#899).
     ensure_quartz_explorer_anchor()
-    ensure_quartz_overflowlist_static_id()
     # The app reads this line to learn which course was created.
     print(f"EXAMPLE_COURSE_CODE={dest_code}")
     return True
@@ -1720,9 +1677,8 @@ def maybe_install_example_course(courses_root: Path) -> bool:
     if not _copy_example_course(src, dest, dest_code):
         return False
 
-    # Ensure Quartz patches so hidden items + stable IDs work in preview
+    # Ensure the Quartz patch so hidden items work in preview
     ensure_quartz_explorer_anchor()
-    ensure_quartz_overflowlist_static_id()
 
     # Print final hint and exit early (as requested)
     print(f"✅ Example Course installed: {dest_code}")
@@ -3894,12 +3850,11 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
                     else:
                         f.write(f"This is the per-section file **{file}**.\n")
 
-    # ---------- Patch Quartz Explorer + OverflowList (idempotent) ------------
-    # These patch the working folder's own Quartz copy, never the course, so
-    # they run in staging too: outside courses/, idempotent, and part of no
+    # ---------- Patch Quartz Explorer (idempotent) -----------------------------
+    # This patches the working folder's own Quartz copy, never the course, so
+    # it runs in staging too: outside courses/, idempotent, and part of no
     # Undo step (the working folder is never an op, #899).
     ensure_quartz_explorer_anchor()
-    ensure_quartz_overflowlist_static_id()
 
     print(f"\n✅ Course '{course_code}' set up successfully at: {shown_course_path}")
     # The line above is the last courseCreation milestone the apps watch for,

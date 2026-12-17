@@ -1931,7 +1931,7 @@ was safe even before that ruling are narrower than they look.
    `%LOCALAPPDATA%\Plantoir\builds\<id>` like every other launcher — but
    `setup_course.py` never resolves `toolchain_paths.merged_output_root`, so
    the variable is set and the folder it names is never made.
-2. `setup_course.py` patches `quartz.layout.ts` and `OverflowList.tsx`, which
+2. `setup_course.py` patches `quartz.layout.ts`, which
    in a native run live inside the **bundled runtime every working folder
    shares**. It is stopped only by `_scaffold_is_bundled_runtime()`, which
    returns true only while `PLANTOIR_RUNTIME` is set — and it is set, by
