@@ -143,7 +143,7 @@ public class AllBackupsUiTests
             return restore?.Parent?.FindAllChildren(cf => cf.ByControlType(ControlType.MenuItem));
         }, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
         Assert.NotNull(menuItems);
-        Assert.Equal(new[] { "Restore…", "Show in File Explorer", "Delete" }, menuItems!.Select(item => item.Name).ToArray());
+        Assert.Equal(new[] { "Restore…", "Show in File Explorer", "Delete Backup" }, menuItems!.Select(item => item.Name).ToArray());
         Assert.True(menuItems[0].IsEnabled, "Restore… was greyed with one backup chosen by the right-click");
         Assert.True(app.Find("allBackups-" + Names[1], "the middle backup's line").AsListBoxItem().IsSelected,
                     "the right-click did not select the row it was on");
