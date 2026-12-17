@@ -1,4 +1,4 @@
-# #899 Mac A: the words approved on 2026-12-17 (parts 1 and 2 of 4 done)
+# #899 Mac A: the words approved on 2026-12-17 (parts 1 to 3 of 4 done)
 
 Started 17:31; hard stop 19:11. Base `origin/dev` a501f60e3. Branch `issue/899-mac-a-approved-words`.
 
@@ -30,11 +30,24 @@ Round 33 number 1 approved "this Mac's disk" for the Mac and "your PC's disk" fo
 - Mac classes run: `TheWordsApprovedOn1217Tests`, `UndoSweepFindingsTests`, `StartOfYearTests`, `SharedMediaContractTests`, `StartOfYearPlanTableTests`: all pass (111 tests across the two runs). `scripts/test_contracts.py` OK.
 - Left in the Mac: the sheet's undo mode (`StartOfYearSheetMode.undo`, `undoReady`, `StartOfYearUndoRegistry`) is now reached by no control in the app (the section menu's item went in u7-21); only tests open it. Not removed here.
 
+## Done: Round 34 numbers 1 to 3, with Round 37 number 2 (third writer, 18:20)
+
+- `assist-wording.json`: `editUndoDone`, `editRedoDone` (placeholder `{title}`, the item's own title), `nothingToUndoInThisWorkingFolder`, `nothingToRedoInThisWorkingFolder` (#1090, Windows' keys). `AssistToolRunner.outcome(ofTheWindows:direction:)` says them; a greyed Redo no longer ends in silence.
+- Make Room: the four `makingRoomCannotBeUndone*` keys and the Mac's plan lines go; `class-planning.json` drops `undoRule.planWarns`; `assist-cases.json` drops the scenario proposed from Windows (#530). `laterClassesKeptNote` (and ForAMeeting) keep their first sentence.
+- Undo Deploy: `undoNotAnsweredNext` / `redoNotAnsweredNext` end "…then choose Edit ▸ Undo Deploy again." / "Redo Deploy again."; the contract's `parked` line goes.
+- Mac classes run: `AssistUndoIsEditUndoTests`, `AssistContractTests`, `MakeRoomForClassesTests`, `MenuVoiceTests`, `ClassPlanningContractTests`, `AssistScenarioTests`, `UndoDeployWebHostTests`, `UndoWebsiteOpFormatTests`, `DeployAsksAboutLaterClassesTests`: 115 of 115. `scripts/test_contracts.py` OK.
+- Windows: `ContractTests` (WindowsOnlyWording loses four; the two methods compared by hand; `makingRoomCannotBeUndone` pair goes), `NamedGapLedger` (E3d's three rows and `Reason949E3d` go), the four `MakingRoomCannotBeUndone*` constants go; `TheWordsDroppedOn1217Tests` (0 not-said rows), `DuplicationWordingTests`, `DuplicateClassTests`, `ClubNounTests`, `InsertClassesTests`, `ClassPlanningContractTests` check the phrase is absent.
+
 ## Not done
 
-Brief items 3 (the assistant's replies, Make Room's and the later classes notes, Undo Deploy's two) and 4 (Round 37 numbers 2, 3, 5, 6).
+- Round 34 number 3's second sentence, "Plantoir could not tell what the website showed before this deploy, so it changed nothing.": needs a verdict of its own in `UndoDeployStep.undoVerdict` (an unknown before answers `changedSince` today) and an alert title no ruling gives.
+- Item 4: Round 37 numbers 3 (Cancel), 5 (`otherClassesMoved`'s sentence), 6 (another message open: on the Mac the window's Undo is greyed while a sheet or alert is open, before Obsidian is judged, so it now says "nothing to undo").
+- The Get Ready sheet's undo mode (`StartOfYearSheetMode.undo`, `StartOfYearUndoRegistry`): not removed.
 
 ## Help pages
+
+Part 3: any Help page or `documentation/10-local-ai-assistant.md` passage that says Make Room "cannot be taken back" ("The PLAN says it too"), quotes the later classes note's second sentence, or names "Edit ▸ Undo Deploy Section N": new words above.
+
 
 None changed by part 1 (Help does not quote the refusal sentences). Part 2: the website's day-to-day.html, Start of the Year, mirrors the old `undoAvailable` (`website/build.py` PUBLISH_MEANS_MARKING_A_PAGE names its phrase); its new words: "To take this back, choose Edit > Undo. After that, the backup “…” is the way back." Help's Get Ready page, if it names the sheet's Undo button, says the same.
 

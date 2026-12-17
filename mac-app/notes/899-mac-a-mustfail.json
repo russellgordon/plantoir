@@ -109,5 +109,17 @@
     ],
     "mustFail": "testThePlanWritesNothingAndDoesNotSayUndoWillNotHelp",
     "breaks": "Make Room's plan says again that Undo will not take it back"
+  },
+  {
+    "row": 11,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployStep.swift",
+    "find": "then choose Edit ▸ Undo Deploy again.\"",
+    "replace": "then choose Edit ▸ Undo Deploy Section {number} again.\"",
+    "classes": [
+      "UndoWebsiteOpFormatTests",
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "UndoWebsiteOpFormatTests (the words against the contract)",
+    "breaks": "Undo Deploy's host alert names the old menu item"
   }
 ]

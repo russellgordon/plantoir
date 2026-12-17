@@ -416,7 +416,7 @@ final class UndoDeployWebHostTests: XCTestCase {
         XCTAssertEqual(said, [
             "Section 1\u{2019}s website could not be put back.",
             "Netlify did not answer, so the website still shows this deploy. Nothing in your course was changed."
-                + "\n\n" + "Check that you are connected to the internet, then choose Edit \u{25B8} Undo Deploy Section 1 again."
+                + "\n\n" + "Check that you are connected to the internet, then choose Edit \u{25B8} Undo Deploy again."
         ])
         XCTAssertEqual(courseFiles(), filesBefore, "the course is byte for byte as before")
         XCTAssertEqual(try head()?.step.seq, deployed.step.seq, "the step is still the head; the list is kept")
@@ -434,7 +434,7 @@ final class UndoDeployWebHostTests: XCTestCase {
         XCTAssertEqual(said, [
             "Section 1\u{2019}s website could not be put back.",
             "Cloudflare did not answer, so the website still shows this deploy. Nothing in your course was changed."
-                + "\n\n" + "Check that you are connected to the internet, then choose Edit \u{25B8} Undo Deploy Section 1 again."
+                + "\n\n" + "Check that you are connected to the internet, then choose Edit \u{25B8} Undo Deploy again."
         ])
         XCTAssertEqual(courseFiles(), filesBefore)
         XCTAssertEqual(try head()?.step.seq, deployed.step.seq)
@@ -495,7 +495,7 @@ final class UndoDeployWebHostTests: XCTestCase {
         XCTAssertEqual(said, [
             "Section 1\u{2019}s website could not be put back.",
             "Cloudflare did not answer, so the website still shows this deploy. Nothing in your course was changed."
-                + "\n\n" + "Check that you are connected to the internet, then choose Edit \u{25B8} Undo Deploy Section 1 again."
+                + "\n\n" + "Check that you are connected to the internet, then choose Edit \u{25B8} Undo Deploy again."
         ], "the alert names the leg not put back")
         XCTAssertEqual(courseFiles(), filesBefore)
         XCTAssertEqual(try head()?.step.seq, deployed.step.seq)
@@ -548,7 +548,7 @@ final class UndoDeployWebHostTests: XCTestCase {
         XCTAssertEqual(said, [
             "Section 1\u{2019}s website could not be brought back to this deploy.",
             "Netlify did not answer, so the website still shows what it showed before. Nothing in your course was changed."
-                + "\n\n" + "Check that you are connected to the internet, then choose Edit \u{25B8} Redo Deploy Section 1 again."
+                + "\n\n" + "Check that you are connected to the internet, then choose Edit \u{25B8} Redo Deploy again."
         ])
         XCTAssertNotNil(try redoCandidate(), "the Redo is still offered")
     }

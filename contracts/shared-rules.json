@@ -56029,7 +56029,7 @@
         }
       },
       "words": {
-        "note": "#1071 D2: Russell's words, letter for letter: the three greyed reason lines (Round 9 Q2), the two alerts (Round 9 Q3), Redo's two greyed lines and its host alert (Round 12 R1, the alert as drafted in 2026-12-13-u7-ORDER.md section 10), and the reason line under a Redo greyed because the website changed after the Undo (Round 12 R1: the title he read, the director's derivation, on the release's UI review page). {number} is the step's section number; {host} is Netlify for a Netlify leg and Cloudflare for a Cloudflare Pages leg. Each alert has one button, OK; its Next line is a separate paragraph (memory message-wording-principles). Swift carries the same table (UndoDeployStep.words), checked byte for byte by UndoWebsiteOpFormatTests.",
+        "note": "#1071 D2: Russell's words, letter for letter: the three greyed reason lines (Round 9 Q2), the two alerts (Round 9 Q3; their Next lines as Round 34 number 3 settled), Redo's two greyed lines and its host alert (Round 12 R1, the alert as drafted in 2026-12-13-u7-ORDER.md section 10), and the reason line under a Redo greyed because the website changed after the Undo (Round 12 R1: the title he read, the director's derivation, on the release's UI review page). {number} is the step's section number; {host} is Netlify for a Netlify leg and Cloudflare for a Cloudflare Pages leg. Each alert has one button, OK; its Next line is a separate paragraph (memory message-wording-principles). Swift carries the same table (UndoDeployStep.words), checked byte for byte by UndoWebsiteOpFormatTests.",
         "undoGreyedNoInternet": "Connect to the internet to undo this deploy.",
         "undoGreyedNoToken": "Add your {host} token in Settings ▸ Deploying to undo this deploy.",
         "undoGreyedTooOld": "Netlify no longer keeps the website as it was before this deploy, so it cannot be put back.",
@@ -56041,14 +56041,13 @@
         "undoChangedSinceNext": "To change the website, deploy section {number} again.",
         "undoNotAnsweredTitle": "Section {number}’s website could not be put back.",
         "undoNotAnsweredMessage": "{host} did not answer, so the website still shows this deploy. Nothing in your course was changed.",
-        "undoNotAnsweredNext": "Check that you are connected to the internet, then choose Edit ▸ Undo Deploy Section {number} again.",
+        "undoNotAnsweredNext": "Check that you are connected to the internet, then choose Edit ▸ Undo Deploy again.",
         "redoNotAnsweredTitle": "Section {number}’s website could not be brought back to this deploy.",
         "redoNotAnsweredMessage": "{host} did not answer, so the website still shows what it showed before. Nothing in your course was changed.",
-        "redoNotAnsweredNext": "Check that you are connected to the internet, then choose Edit ▸ Redo Deploy Section {number} again."
+        "redoNotAnsweredNext": "Check that you are connected to the internet, then choose Edit ▸ Redo Deploy again."
       },
       "scheduledRun": "A deploy set for later, when it runs (Round 9 Q4; D6): the run launchd starts writes the deploy as a step at the top of the list at that moment, madeBy the Schedule Deploy step's madeBy (sheet when that step is no longer on the list), titled as any deploy; in the same hold of the list's lock it writes one `scheduleRan` line (file-formats.json -> undoJournal.events.scheduleRan: seq the Schedule Deploy step's number, job the LaunchAgent's label) for every done Schedule Deploy step on the list that set that job (the first setting and each change of its time), each of which takes that step off the list with nothing shown when it is done and sets scheduledDeploy:<job>; the fold ignores it otherwise. The list is otherwise only appended to; nothing above or below that step moves, and no line is rewritten.",
-      "afterEffect": "Known, nothing built: Cloudflare's edge cache may show a removed page for a while after Undo Deploy or Redo Deploy (#763 decides it).",
-      "parked": "For Russell: the second alert's last line names \"Edit ▸ Undo Deploy Section 1\" (Round 9 Q3), while Round 20 names the menu item \"Undo Deploy\". Recommended: \"Check that you are connected to the internet, then choose Edit ▸ Undo Deploy again.\" (Redo the same). Until he rules, the words stay as ruled."
+      "afterEffect": "Known, nothing built: Cloudflare's edge cache may show a removed page for a while after Undo Deploy or Redo Deploy (#763 decides it)."
     },
     "stoodInCasesHow": "#1071 D4d: the lines of an Undo of a section's first deploy, folded. stoodIn ({target: version}, file-formats.json -> undoJournal.eventKeys.stoodIn) is the one-page version that stands in for the class site: on the undoing line when it is known before the swap (Netlify's draft), on a second undoing line written at the upload (Cloudflare Pages, whose upload is live; a line that does not follow in the table of moves, so it moves nothing), and on undone. lines are the journal's lines in order; phase is the step's place after them; stoodIn is what the list keeps for the step, read by Redo and by recovery of a cut-off Undo. Replayed on the Mac by UndoFirstDeployStandInTests. Windows holds every row (Reason1071D4d).",
     "stoodInCases": [

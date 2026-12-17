@@ -42,10 +42,10 @@ nonisolated enum UndoDeployStep {
         "undoChangedSinceNext": "To change the website, deploy section {number} again.",
         "undoNotAnsweredTitle": "Section {number}\u{2019}s website could not be put back.",
         "undoNotAnsweredMessage": "{host} did not answer, so the website still shows this deploy. Nothing in your course was changed.",
-        "undoNotAnsweredNext": "Check that you are connected to the internet, then choose Edit ▸ Undo Deploy Section {number} again.",
+        "undoNotAnsweredNext": "Check that you are connected to the internet, then choose Edit ▸ Undo Deploy again.",
         "redoNotAnsweredTitle": "Section {number}\u{2019}s website could not be brought back to this deploy.",
         "redoNotAnsweredMessage": "{host} did not answer, so the website still shows what it showed before. Nothing in your course was changed.",
-        "redoNotAnsweredNext": "Check that you are connected to the internet, then choose Edit ▸ Redo Deploy Section {number} again."
+        "redoNotAnsweredNext": "Check that you are connected to the internet, then choose Edit ▸ Redo Deploy again."
     ]
 
     // MARK: - Verdicts
