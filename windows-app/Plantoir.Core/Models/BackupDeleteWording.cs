@@ -108,6 +108,18 @@ public static class BackupDeleteWording
     /// <summary>Its Cancel button.</summary>
     public static string OneDriveCancel => Word("oneDriveOnlineOnlyQuestion.cancel");
 
+    /// <summary>Stub.</summary>
+    public static string OneDriveSeveralMessage(int onlineOnly, int chosen) => "";
+
+    /// <summary>Stub.</summary>
+    public static string AnotherServiceMessage => "";
+
+    /// <summary>Stub.</summary>
+    public static string ArchiveOneDriveMessage => "";
+
+    /// <summary>Stub.</summary>
+    public static string ArchiveAnotherServiceMessage => "";
+
     /// <summary>The no-Recycle-Bin question's title, naming the backup's file.</summary>
     public static string NoRecycleBinTitle(string fileName) => Word("noTrashQuestion.title").Replace("{fileName}", fileName);
 

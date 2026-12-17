@@ -326,6 +326,14 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
         {
             if (value is JsonValue word && word.TryGetValue(out string? _) && key is not ("why" or "cancelKey" or "platform")) keys.Add("oneDriveOnlineOnlyQuestion." + key);
         }
+        // Windows only (Round 28 numbers 2, 2b and 3): several in OneDrive, and another service.
+        foreach (string question in new[] { "oneDriveOnlineOnlySeveralQuestion", "anotherServiceOnlineOnlyQuestion" })
+        {
+            foreach ((string key, JsonNode? value) in deleteBackup[question]!.AsObject())
+            {
+                if (value is JsonValue word && word.TryGetValue(out string? _) && key is not ("why" or "cancelKey" or "platform")) keys.Add(question + "." + key);
+            }
+        }
         foreach ((string reason, JsonNode? forms) in deleteBackup["notMoved"]!.AsObject())
         {
             if (forms is not JsonObject each) continue;
@@ -419,7 +427,7 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
         {
             string body = Member(sidebar, signature);
             string question = body[body.IndexOf("if (outcome.AskAboutDeletingForGood is { } noRecycleBin)", StringComparison.Ordinal)..];
-            Assert.Contains("if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn, outcome.AsksAboutOneDrive)) return;", question);
+            Assert.Contains("if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn, outcome.OnlineOnlyMessage)) return;", question);
             Assert.Contains("BackupDeleter.DeleteForGood(noRecycleBin,", question);
         }
     }

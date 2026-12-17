@@ -40,6 +40,9 @@ public static class ArchiveDeleter
         /// nothing is said (Round 27 item 6).
         /// </summary>
         public bool WasAlreadyGone { get; init; }
+
+        /// <summary>Stub.</summary>
+        public string? OnlineOnlyMessage { get; init; }
     }
 
     // ---- Functions -----------------------------------------------------------------
@@ -50,7 +53,8 @@ public static class ArchiveDeleter
         Delete(item, workingFolder, UndoForThisProcess.Current.Door(), UndoRecycleBinForThisProcess.Current);
 
     /// <summary>The delete through a given door and Recycle Bin (a test's own; never the real Recycle Bin in a test).</summary>
-    internal static Outcome Delete(ArchivedItem item, string workingFolder, UndoDoor door, IUndoRecycleBin bin)
+    internal static Outcome Delete(ArchivedItem item, string workingFolder, UndoDoor door, IUndoRecycleBin bin,
+                                   Func<string, bool>? keptOnlineOnly = null, Func<string, bool>? keptOnlineOnlyElsewhere = null)
     {
         string relative = Path.GetRelativePath(workingFolder, Path.GetFullPath(item.FilePath));
         if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative))

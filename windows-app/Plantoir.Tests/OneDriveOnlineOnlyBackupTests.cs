@@ -63,8 +63,9 @@ public sealed class OneDriveOnlineOnlyBackupTests : IDisposable
         Assert.Empty(journal.Read().Folded.Steps);
     }
 
+    /// <summary>Among several, the one kept online only is asked about once before anything goes (Round 28 number 2, 2b): nothing is named and left.</summary>
     [Fact]
-    public void AmongSeveralTheOneKeptOnlineOnlyIsNamedAndTheRestGo()
+    public void AmongSeveralTheOneKeptOnlineOnlyIsAskedAboutBeforeAnythingGoes()
     {
         UndoJournal journal = Journal();
         var bin = new UndoStandInRecycleBin(Path.Combine(_root, "Recycle Bin"));
@@ -72,12 +73,12 @@ public sealed class OneDriveOnlineOnlyBackupTests : IDisposable
         BackupDeleter.Outcome outcome = BackupDeleter.Delete(new[] { Item(First), Item(Second) }, new HashSet<string>(), Courses, Folder,
             new UndoDoor(journal, UndoMode.Live), bin, keptOnlineOnly: path => path == online);
         Assert.Null(outcome.AskAboutDeletingForGood);
-        Assert.False(outcome.AsksAboutOneDrive);
-        Assert.Equal(Item(Second).FilePath, Assert.Single(outcome.Deleted).FilePath);
-        BackupDeleter.Failure failure = Assert.Single(outcome.Failed);
-        Assert.Equal(online, failure.Item.FilePath);
-        Assert.Equal(BackupDeleteWording.NotMovedRecycleBinCannotTakeIt("backup", 1), failure.Problem);
-        Assert.True(File.Exists(online), "the backup kept online only was sent through the door");
+        Assert.True(outcome.AsksBeforeDeletingSeveral);
+        Assert.Equal(BackupDeleteWording.OneDriveSeveralMessage(1, 2), outcome.OnlineOnlyMessage);
+        Assert.Empty(outcome.Deleted);
+        Assert.Empty(outcome.Failed);
+        Assert.True(File.Exists(online));
+        Assert.True(File.Exists(Item(Second).FilePath), "the other backup went before the question");
     }
 
     [Fact]
@@ -170,9 +171,9 @@ public sealed class OneDriveOnlineOnlyBackupTests : IDisposable
     {
         string source = File.ReadAllText(Path.Combine(RepoRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
         string code = Regex.Replace(source, @"//[^\n]*", "");
-        int asks = Regex.Matches(code, @"TheTeacherChoseDeleteForGood\(Path\.GetFileName\(noRecycleBin\.FilePath\), askedIn, outcome\.AsksAboutOneDrive\)").Count;
+        int asks = Regex.Matches(code, @"TheTeacherChoseDeleteForGood\(Path\.GetFileName\(noRecycleBin\.FilePath\), askedIn, outcome\.OnlineOnlyMessage\)").Count;
         Assert.Equal(2, asks);
-        Assert.Contains("BackupDeleteWording.OneDriveMessage", code);
+        Assert.Contains("Text = onlineOnlyMessage", code);
     }
 
     private BackupItem Item(string name) => BackupItem.From(Path.Combine(Backups, name), "ICS3U")!;

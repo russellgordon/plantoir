@@ -112,6 +112,12 @@ internal static class UndoObsidianHold
     /// <summary>The question's title: the rename's own (<c>undoObsidianHoldTitle</c>).</summary>
     internal static string TitleText(string course) => CourseRenamer.ObsidianHoldTitle(course);
 
+    /// <summary>Stub.</summary>
+    internal static string DidNotCloseTitle => "";
+
+    /// <summary>Stub.</summary>
+    internal static string? DidNotCloseText(Question question) => "";
+
     /// <summary>The go-ahead's words, by direction.</summary>
     internal static string ButtonText(Direction direction) => direction == Direction.Undo ? UndoButtonWords : RedoButtonWords;
 

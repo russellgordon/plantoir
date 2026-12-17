@@ -56,6 +56,15 @@ public static class BackupDeleter
         /// keeps online only: the question is OneDrive's (Round 22 number 4).
         /// </summary>
         public bool AsksAboutOneDrive { get; init; }
+
+        /// <summary>The question asked before a file kept online only is deleted (Round 28), or null when none is.</summary>
+        public string? OnlineOnlyMessage { get; init; }
+
+        /// <summary>True when several were chosen and some are kept online only by OneDrive: asked once, nothing done yet.</summary>
+        public bool AsksBeforeDeletingSeveral { get; init; }
+
+        /// <summary>The backups kept online only that were deleted for good after the teacher chose Delete (no Undo step).</summary>
+        public IReadOnlyList<BackupItem> DeletedOnlineOnly { get; init; } = Array.Empty<BackupItem>();
     }
 
     /// <summary>
@@ -81,7 +90,8 @@ public static class BackupDeleter
     /// not bring it back.
     /// </summary>
     internal static Outcome Delete(IEnumerable<BackupItem> asked, IReadOnlySet<string> held, string? coursesDirectory,
-                                   string workingFolder, UndoDoor door, IUndoRecycleBin bin, Func<string, bool>? keptOnlineOnly = null)
+                                   string workingFolder, UndoDoor door, IUndoRecycleBin bin, Func<string, bool>? keptOnlineOnly = null,
+                                   Func<string, bool>? keptOnlineOnlyElsewhere = null, bool onlineOnlyAnswered = false, Action<BackupItem>? deleteOne = null)
     {
         keptOnlineOnly ??= OneDriveFile.IsKeptOnlineOnly;
         var askedList = asked.ToList();

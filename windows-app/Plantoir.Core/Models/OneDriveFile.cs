@@ -92,6 +92,12 @@ public static class OneDriveFile
         return false;
     }
 
+    /// <summary>Stub.</summary>
+    public static bool IsAnotherServicesOnlineOnly(string path, FileAttributes attributes, IEnumerable<string> roots) => false;
+
+    /// <summary>Stub.</summary>
+    public static bool IsKeptOnlineOnlyByAnotherService(string path) => false;
+
     /// <summary>True when <paramref name="path"/> is <paramref name="folder"/> itself or sits anywhere under it.</summary>
     private static bool IsInside(string path, string folder)
     {
