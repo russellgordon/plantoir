@@ -38,6 +38,22 @@ internal static class EditUndoWording
     /// <summary><c>undo.wording.editRedoListUnreadable</c>.</summary>
     internal const string RedoListUnreadable = "Plantoir could not redo {action}, because it could not read its record of your recent changes. Nothing was changed. Check that your {computer} has free disk space, then try again. If it happens again, quit and reopen Plantoir.";
 
+    // Round 33 number 1 of 2026-12-12-RULINGS-pm (2026-12-17), said here ahead
+    // of the contract: the mac's half adds these keys (NamedGapLedger's
+    // UndoWordingAheadOfTheContract), "your PC" as the contract's other sentences.
+
+    /// <summary>A page in use, or one that cannot be written now (the mac's half: <c>editUndoCouldNotBeChanged</c>).</summary>
+    internal const string UndoCouldNotBeChanged = "Plantoir could not undo {action}, because “{page}” could not be changed. Wait a moment, then choose Edit > Undo again.";
+
+    /// <summary>The mac's half: <c>editRedoCouldNotBeChanged</c>.</summary>
+    internal const string RedoCouldNotBeChanged = "Plantoir could not redo {action}, because “{page}” could not be changed. Wait a moment, then choose Edit > Redo again.";
+
+    /// <summary>The disk is full (the mac's half: <c>editUndoDiskFull</c>).</summary>
+    internal const string UndoDiskFull = "Plantoir could not undo {action}, because your {computer}'s disk is full. Make some room, then choose Edit > Undo again.";
+
+    /// <summary>The mac's half: <c>editRedoDiskFull</c>.</summary>
+    internal const string RedoDiskFull = "Plantoir could not redo {action}, because your {computer}'s disk is full. Make some room, then choose Edit > Redo again.";
+
     /// <summary>The trail's reason when the step the item named is no longer the newest.</summary>
     internal const string ReasonNotTheNamedStep = "the step it named was no longer the newest";
 
@@ -91,7 +107,8 @@ internal static class EditUndoWording
         switch (outcome.Kind)
         {
             case UndoOutcomeKind.Refused:
-                if (outcome.Refusal is not { Kind: UndoRefusalKind.ChangedSince } refusal) return null;
+                if (outcome.Refusal is not { } refusal) return null;
+                if (refusal.Kind != UndoRefusalKind.ChangedSince) return CouldNotGoAhead(refusal, backward, action);
                 string page = PageName(refusal.Path ?? "");
                 EditUndoSaid parts = Parts(backward ? UndoRefusedChangedSince : RedoRefusedChangedSince, action, page: page);
                 // The second paragraph only for an Undo that cleared the list: a Redo keeps its list (ruling 20).
@@ -105,6 +122,21 @@ internal static class EditUndoWording
             default:
                 return null;
         }
+    }
+
+    /// <summary>
+    /// Round 33 number 1: a page in use or one that cannot be written "could
+    /// not be changed", a full disk says so; a page that cannot be read now or
+    /// whose kept content is gone takes the first sentence only where a page is
+    /// named, and a step this version cannot read says nothing (no page).
+    /// </summary>
+    private static EditUndoSaid? CouldNotGoAhead(UndoRefusal refusal, bool backward, string action)
+    {
+        if (refusal.Kind == UndoRefusalKind.NotReadable) return null;
+        if (refusal.Kind == UndoRefusalKind.CouldNotWrite && refusal.DiskIsFull)
+            return Parts(backward ? UndoDiskFull : RedoDiskFull, action);
+        if (string.IsNullOrEmpty(refusal.Path)) return null;
+        return Parts(backward ? UndoCouldNotBeChanged : RedoCouldNotBeChanged, action, page: PageName(refusal.Path));
     }
 
     /// <summary>The trail's reason for an outcome that did not move, or null when nothing is written (not available, nothing to undo).</summary>
@@ -126,6 +158,7 @@ internal static class EditUndoWording
                     case UndoRefusalKind.CannotTellNow:
                         return path + " could not be read just now";
                     case UndoRefusalKind.CouldNotWrite:
+                        if (refusal.DiskIsFull) return "nothing could be written to " + path + ", because the disk is full";
                         return "nothing could be written to " + path;
                     case UndoRefusalKind.ContentMissing:
                         return "what " + path + " held before is no longer kept";

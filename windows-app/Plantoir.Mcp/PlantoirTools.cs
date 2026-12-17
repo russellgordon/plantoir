@@ -710,24 +710,10 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // Nothing to add still tells a club's teacher why in its own noun (#1027 review 2, M2).
             if (plan.ChangesNothing)
                 return noun == ClassNoun.Meeting ? Answering(plan.Describe(noun), plan.Describe()) : Answering(plan.Describe());
+            // Round 34 number 2 (2026-12-17): neither copy says Make Room
+            // cannot be taken back, from the menu or the assistant's card.
             string forTheModel = plan.Describe();
             string card = plan.Describe(noun);
-            // Once other classes move, Undo Last Change will not take this
-            // back, and the plan is where the teacher can still say no — so it
-            // says so before Go, the mac's makeRoomPlan. The model's copy in
-            // the CLASS form (it reads the class form in every course, #274);
-            // the card in the course's noun on the assistant's card (#530),
-            // or the FromTheMenu twin on the Section menu's card (#489) —
-            // exactly one of the two, never both.
-            if (plan.MovesOtherClasses)
-            {
-                forTheModel += "\n\n" + AssistWording.MakingRoomCannotBeUndone;
-                card += "\n\n" + (workspace.SpeaksFromTheMenu
-                    ? ClassPageSchemes.Say(noun, AssistWording.MakingRoomCannotBeUndoneFromTheMenu,
-                                           AssistWording.MakingRoomCannotBeUndoneFromTheMenuForAMeeting)
-                    : ClassPageSchemes.Say(noun, AssistWording.MakingRoomCannotBeUndone,
-                                           AssistWording.MakingRoomCannotBeUndoneForAMeeting));
-            }
             return Proposing(forTheModel, card);
         });
 

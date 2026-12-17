@@ -266,6 +266,16 @@ public static class StartOfYearWording
     public const string UndoHasEnded = "This can no longer be undone here: the section has been deployed, or its pages have changed, since.";
     public const string BackupHoldsIt = "The backup “{backup}” holds the course as it was before.";
     public const string UndoEndsWhenYouQuit = "This undo is kept only while Plantoir is open. Quitting ends it.";
+
+    /// <summary>
+    /// After Go, under the message (Round 33 number 3 of 2026-12-12-RULINGS-pm,
+    /// 2026-12-17): Edit ▸ Undo takes it back, then the backup. Replaces
+    /// <see cref="UndoAvailable"/> and <see cref="UndoEndsWhenYouQuit"/> on the
+    /// sheet; both stay for the contract until the mac's half (NamedGapLedger's
+    /// StartOfYearWordingNotSaidHere). Not a contract key yet, so not in ByKey.
+    /// </summary>
+    public static string FinishedText(string message, string backupName) =>
+        message + "\n\n" + "To take this back, choose Edit > Undo. After that, the backup “" + backupName + "” is the way back.";
     /// <summary>The undo sheet and its result when every page is already as it was (#564, mac #555), never "0 pages".</summary>
     public const string UndoAllAlreadyBack = "Everything is already as it was before this change.";
     /// <summary>Go stopped part way (#899 W8c-2a, the mac's restore offer): what the sheet says, then <see cref="RestoreOffer"/>.</summary>

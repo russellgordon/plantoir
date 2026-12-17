@@ -28,6 +28,9 @@ internal sealed record UndoRefusal(UndoRefusalKind Kind, string? Path = null, in
     /// <summary>A couldNotWrite because every name a kept original can take beside the file is taken: neither room nor permission, so its sentence says so (W7a part two, review 1, LOW 4).</summary>
     internal bool EveryKeptNameTaken { get; init; }
 
+    /// <summary>A couldNotWrite because the disk is full (Win32 112 or 39): Edit ▸ Undo says "your PC's disk is full" (Round 33 number 1, #949 E3d).</summary>
+    internal bool DiskIsFull { get; init; }
+
     /// <summary>The word the contract spells it with (<c>stepCases</c>' <c>undo</c>, the traces' <c>expect</c>).</summary>
     internal string Word => Kind switch
     {
@@ -324,9 +327,12 @@ internal static class UndoSwap
             return whole;
         }
 
-        // A file's new content written beside it; false when the write failed.
+        // A file's new content written beside it; false when the write failed,
+        // and then whether it failed for a full disk.
+        bool stagingFoundTheDiskFull = false;
         bool StageAFile(int index)
         {
+            stagingFoundTheDiskFull = false;
             UndoSwapTarget target = targets[index];
             if (target.Replacement is not { } replacement) return true;
             string stagedPath = BesidePath(target.FullPath, label, "new");
@@ -350,6 +356,7 @@ internal static class UndoSwap
                 // The file the exclusive create made is this swap's own: it goes
                 // with every other. Staging writes a NEW file, which no other
                 // program can be holding, so this is never fileIsInUse.
+                stagingFoundTheDiskFull = Models.RestoreSwap.SaysTheDiskIsFull(error);
                 TryDelete(stagedPath);
                 return false;
             }
@@ -463,7 +470,7 @@ internal static class UndoSwap
             if (!StageAFile(index))
             {
                 Tidy();
-                return new UndoSwapResult.Refused(new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath));
+                return new UndoSwapResult.Refused(new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath) { DiskIsFull = stagingFoundTheDiskFull });
             }
         }
 
@@ -479,7 +486,7 @@ internal static class UndoSwap
                 // A carried file, staged now that its folder is there.
                 if (target.StagesAtItsTurn && !StageAFile(index))
                 {
-                    refusal = new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath);
+                    refusal = new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath) { DiskIsFull = stagingFoundTheDiskFull };
                     wentIn = false;
                 }
                 else refusal = SwapAFile(target, index, label, root, staged, originals, seams, out wentIn);
@@ -613,7 +620,7 @@ internal static class UndoSwap
                 // names it (namedAs), never a destination not there yet (the
                 // window 1 review's LOW 1; #899 W8-4).
                 int moved = RenameWithRetries(move.FromFull, target.FullPath, replace: false, seams);
-                if (moved != 0) return new UndoRefusal(Classify(moved, move.FromFull), move.FromRelative);
+                if (moved != 0) return RefusalFor(moved, move.FromFull, move.FromRelative);
                 foreach (string inside in foldersLeftOut)
                     foldersLeftOutOfAMove?.Add(Path.Combine(target.FullPath, inside.Replace('/', Path.DirectorySeparatorChar)));
                 return null;
@@ -650,7 +657,7 @@ internal static class UndoSwap
                     default: return new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
                 }
                 int renamed = RenameWithRetries(takeIn.FromFull, target.FullPath, replace: false, seams);
-                if (renamed != 0) return new UndoRefusal(Classify(renamed, takeIn.FromFull), target.RelativePath);
+                if (renamed != 0) return RefusalFor(renamed, takeIn.FromFull, target.RelativePath);
                 UndoTreeReading placed = UndoTreeReading.Read(target.FullPath, UndoListingRules.ForPlace(target.RelativePath), cannotRead: seams?.CannotReadOnceTakenIn);
                 if (placed is not UndoTreeReading.CannotRead && placed.ListingSha == takeIn.ListingSha) return null;
                 bool wentBack = RenameWithRetries(target.FullPath, takeIn.FromFull, replace: false, seams) == 0;
@@ -723,7 +730,7 @@ internal static class UndoSwap
                     }
                 }
                 int renamed = RenameWithRetries(trashed.FromFull, target.FullPath, replace: false, seams);
-                return renamed == 0 ? null : new UndoRefusal(Classify(renamed, trashed.FromFull), target.RelativePath);
+                return renamed == 0 ? null : RefusalFor(renamed, trashed.FromFull, target.RelativePath);
             }
             case UndoSwapChange.SetExternal external:
                 // Re-read just before it is set.
@@ -1044,7 +1051,7 @@ internal static class UndoSwap
                 // kept name taken is could not write too, never "in use" (the
                 // mac's UndoCheck couldNotWrite; W4c review 1, LOW 2).
                 if (everyNameTaken) return new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath) { EveryKeptNameTaken = true };
-                return new UndoRefusal(IsRoomOrPermission(failure) ? UndoRefusalKind.CouldNotWrite : UndoRefusalKind.FileIsInUse, target.RelativePath);
+                return new UndoRefusal(IsRoomOrPermission(failure) ? UndoRefusalKind.CouldNotWrite : UndoRefusalKind.FileIsInUse, target.RelativePath) { DiskIsFull = failure is 39 or 112 };
             }
             originals[index] = kept;
         }
@@ -1079,7 +1086,7 @@ internal static class UndoSwap
                 // page (W2b's review, LOW 4).
                 originals[index]?.Remove();
                 originals[index] = null;
-                return new UndoRefusal(Classify(renamed, target.FullPath), target.RelativePath);
+                return RefusalFor(renamed, target.FullPath, target.RelativePath);
             }
             // It is the page now: its handle is let go, never used to remove it.
             stagedFile.LetGo();
@@ -1093,7 +1100,7 @@ internal static class UndoSwap
             {
                 originals[index]?.Remove();
                 originals[index] = null;
-                return new UndoRefusal(Classify(error.HResult & 0xFFFF, target.FullPath), target.RelativePath);
+                return RefusalFor(error.HResult & 0xFFFF, target.FullPath, target.RelativePath);
             }
         }
         wentIn = true;
@@ -1146,6 +1153,10 @@ internal static class UndoSwap
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
     }
+
+    /// <summary>A refused rename or delete as a refusal: its word, and whether the disk was full (Round 33 number 1).</summary>
+    private static UndoRefusal RefusalFor(int error, string target, string relative) =>
+        new(Classify(error, target), relative) { DiskIsFull = error is 39 or 112 };
 
     /// <summary>A refused rename or delete in the contract's words: a read-only page or a full disk cannot be written; anything else is a file in use.</summary>
     private static UndoRefusalKind Classify(int error, string target)

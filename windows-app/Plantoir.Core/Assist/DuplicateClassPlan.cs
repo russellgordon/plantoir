@@ -79,10 +79,8 @@ public sealed class DuplicateClassPlan
             lines.Add(noun == ClassNoun.Meeting
                 ? ClassChangeWording.OtherClassesWouldMoveForAMeeting(OtherClassesMoving, Insertion.Renames.Count)
                 : ClassChangeWording.OtherClassesWouldMove(OtherClassesMoving, Insertion.Renames.Count));
-            // #346 (the mac's #185): the card says the undo will not help on
-            // EXACTLY the condition that withholds it, before Go.
-            lines.Add(ClassPageSchemes.Say(noun, AssistWording.MakingRoomCannotBeUndone,
-                                           AssistWording.MakingRoomCannotBeUndoneForAMeeting));
+            // Round 34 number 2 (2026-12-17): the sentence that Make Room
+            // cannot be taken back is dropped; Edit ▸ Undo takes it back.
         }
 
         return string.Join("\n", lines);

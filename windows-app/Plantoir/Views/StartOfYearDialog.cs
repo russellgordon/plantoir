@@ -289,9 +289,7 @@ public static class StartOfYearDialog
         StartOfYearSessionUndo.Remember(folder, course.Code, section, new StartOfYearSessionUndo.Entry(
             outcome.Written, outcome.BackupPath ?? "", workspace.PlanStartOfYear(course.Code, section).Code,
             DateTime.Now, scheduled));
-        return string.Join("\n\n", outcome.Message,
-            StartOfYearWording.Fill(StartOfYearWording.UndoAvailable, ("backup", backupName)),
-            StartOfYearWording.UndoEndsWhenYouQuit);
+        return StartOfYearWording.FinishedText(outcome.Message, backupName);
     }
 
 #if DEBUG

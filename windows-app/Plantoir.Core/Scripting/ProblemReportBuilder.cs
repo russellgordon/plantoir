@@ -71,6 +71,8 @@ public class ProblemReportBuilder
             "  · the NAMES of your pages — your website builder lists each one as it",
             "    works, so they appear in what it printed",
             "  · which version of Plantoir you are using, and what kind of Windows this is",
+            // Round 35 number 2 of 2026-12-12-RULINGS-pm (2026-12-17), letter for letter.
+            "  · The computer's own record of the crash, if there was one, with your account name taken out.",
         };
 
         if (assistantPrompts == AssistantPrompts.Included)

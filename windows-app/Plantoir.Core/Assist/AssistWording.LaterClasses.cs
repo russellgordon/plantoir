@@ -28,13 +28,13 @@ public static partial class AssistWording
     public static string LaterClassesAtDeployForAMeeting(DateOnly nextDay) =>
         $"These meetings are published but dated after {MenuDay(nextDay)}, the next meeting. Ticked ones go to students when this section is deployed. Untick any meeting that should not go yet: it is hidden first, with any page only it links to, so the preview shows what students will see.";
 
-    /// <summary>Under the list.</summary>
+    /// <summary>Under the list: the first sentence alone (Round 34 number 2 of 2026-12-12-RULINGS-pm, 2026-12-17; the contract's changes in the mac's half).</summary>
     public const string LaterClassesKeptNote =
-        "A class left ticked is not asked about again unless its date changes. Section ▸ Undo Last Change publishes again any you untick; the next deploy sends them out.";
+        "A class left ticked is not asked about again unless its date changes.";
 
-    /// <summary>Under the list, for a club's meetings.</summary>
+    /// <summary>Under the list, for a club's meetings (Round 34 number 2).</summary>
     public const string LaterClassesKeptNoteForAMeeting =
-        "A meeting left ticked is not asked about again unless its date changes. Section ▸ Undo Last Change publishes again any you untick; the next deploy sends them out.";
+        "A meeting left ticked is not asked about again unless its date changes.";
 
     /// <summary>One row's day: "Wednesday, 2026-10-14" — invariant and Gregorian (#144).</summary>
     public static string LaterClassesDay(DateOnly day) => MenuDay(day);
