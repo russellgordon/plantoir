@@ -25,9 +25,6 @@ public static class SectionAdder
     public static void AddSection(int number, Course course) =>
         AddSection(number, course, Timestamp(DateTimeOffset.Now), null, null);
 
-    /// <param name="created">The moment written into every page the add makes or gives keys (a test pins it).</param>
-    /// <param name="undo">The list, mode and trail: this process's by default, a test's own in a test.</param>
-    /// <param name="door">A test's door over <paramref name="undo"/>; the list's own by default.</param>
     /// <summary>
     /// Add Section's refusal at the menu's click while the course's Unit word
     /// is being renamed in any window, or null (#949 E7 review, MEDIUM 2; the
@@ -50,6 +47,9 @@ public static class SectionAdder
             ? CourseActivity.LongChangeMenuReason(folder, course.Code)
             : null;
 
+    /// <param name="created">The moment written into every page the add makes or gives keys (a test pins it).</param>
+    /// <param name="undo">The list, mode and trail: this process's by default, a test's own in a test.</param>
+    /// <param name="door">A test's door over <paramref name="undo"/>; the list's own by default.</param>
     internal static void AddSection(int number, Course course, string created, UndoForThisProcess? undo, UndoDoor? door)
     {
         var config = course.Configuration;

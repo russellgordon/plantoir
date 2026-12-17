@@ -284,7 +284,7 @@ public sealed class AppSettings
         {
             lock (_lock)
             {
-                if (!HoldsAChange || _taken || _carried || _dropped) return false;
+                if (!HoldsAChange || _taken || _carried || _dropped || _released) return false;
                 _dropped = true;
                 return true;
             }

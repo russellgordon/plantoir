@@ -353,10 +353,25 @@ public sealed partial class MainWindow
             else
                 UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section, Workspace, WorkspaceViewModel.WindowModels);
             if (!IsClosed) ApplyTheEditMenu(UndoOf(TheBoxToActOn()));
+            // Sweep 37, MUST FIX: the reply comes at once, as the mac's
+            // offerToDeploy only sets its alert and returns; the offer is not waited for.
             if (!IsClosed && choice.DeployOffer is { } offer)
-                await UndoDeployOffer.OfferInTheChosenWindow(offer, choice.WorkingFolder, new OfferToDeployHere(this));
+                _ = OfferWithoutWaiting(offer, choice.WorkingFolder);
         }
         return AssistEditUndoReply.Answer(choice, backward);
+    }
+
+    /// <summary>The offer to deploy after "undo that", not waited for: its own failure is logged, never thrown.</summary>
+    private async Task OfferWithoutWaiting(UndoDeployDecision offer, string? folder)
+    {
+        try
+        {
+            await UndoDeployOffer.OfferInTheChosenWindow(offer, folder, new OfferToDeployHere(this));
+        }
+        catch (Exception ex)
+        {
+            App.LogDiagnostic($"The offer to deploy after undo that could not be made: {ex.Message}");
+        }
     }
 
     /// <summary>
@@ -383,6 +398,9 @@ public sealed partial class MainWindow
         public async Task<DeployOfferAnswer> AskToDeploy(string title, string message, string deployButton, string cancelButton)
         {
             if (window.IsClosed || window.Content?.XamlRoot is not { } root) return DeployOfferAnswer.NotShown;
+            // Sweep 37, MUST FIX: a hidden main window comes forward first, as
+            // every other hand-over from the assistant window does.
+            window.ComeForwardIfHidden();
             var dialog = new ContentDialog
             {
                 Title = title,
@@ -437,6 +455,8 @@ public sealed partial class MainWindow
     private async Task<bool> AskToCloseObsidian(string title, string question, string goAhead)
     {
         if (IsClosed || Content?.XamlRoot is not { } root) return false;
+        // Sweep 37, MUST FIX: a hidden main window comes forward first ("undo that").
+        ComeForwardIfHidden();
         var dialog = new ContentDialog
         {
             Title = title,

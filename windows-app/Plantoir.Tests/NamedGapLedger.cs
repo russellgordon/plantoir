@@ -493,7 +493,7 @@ internal static class NamedGapLedger
     /// <summary><c>shared-rules.json</c> → <c>undo.replacementPairCases</c>, by case <c>name</c>: the mac's u7-7a replacement pair (a removeTree then a createTree at one path, judged and moved as one). Windows' reader still reads two ops at one path as an unreadable step, so every row is held.</summary>
     internal const string UndoReplacementPairCases = "shared-rules.json → undo.replacementPairCases";
 
-    /// <summary><c>shared-rules.json</c> → <c>undo.reachCases</c>, by case <c>name</c>: the mac's u7-18, where a step's working folder is looked for (its own path first, then the ONE File ▸ Open Recent folder carrying its id). Windows looks only at the step's own path until its copy, so every row is held.</summary>
+    /// <summary><c>shared-rules.json</c> → <c>undo.reachCases</c>, by case <c>name</c>: the mac's u7-18, where a step's working folder is looked for (its own path first, then the ONE File ▸ Open Recent folder carrying its id). Windows' copy (#949 E8) looks in both places; the one row still held is named with its reason below.</summary>
     internal const string UndoReachCases = "shared-rules.json → undo.reachCases";
 
     /// <summary><c>shared-rules.json</c> → <c>undo.menuAnswerCases</c>, by case <c>name</c>: the mac's u7-13, what Edit ▸ Undo and Edit ▸ Redo show for the front window (greyed plain, greyed titled, or enabled and titled, the course in brackets for another course or window), computed off the UI thread. Replayed through Windows' answer (<c>UndoMenuAnswerCasesTests</c>); a row is held here, by name, only until a test drives it through a real list.</summary>
@@ -507,8 +507,8 @@ internal static class NamedGapLedger
 
     /// <summary>
     /// <c>shared-rules.json</c> → <c>undo.deployOfferCases</c>, by case <c>name</c>:
-    /// the mac's U6a offer to deploy a section after a live Undo. Windows has
-    /// no copy of U6 yet, so every row is held.
+    /// the mac's U6a offer to deploy a section after a live Undo. Windows'
+    /// copy is #949 E6; no row is held now, and a row the mac adds is held here.
     /// </summary>
     internal const string UndoDeployOfferCases = "shared-rules.json → undo.deployOfferCases";
 

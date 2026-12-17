@@ -252,14 +252,6 @@ public sealed class AssistToolRunner
             catch { /* a malformed call is answered, not crashed on */ }
         }
 
-        // Building and deploying are done by pressing Plantoir's own buttons,
-        // once, where the teacher can watch — never by the server in a hidden
-        // container run whose transcript lands in this chat.
-        // These answers appear in the transcript word for word, so they are
-        // written for the teacher — and they END the turn. Asked "what next?"
-        // after reading one of these, a small model restates it, and the
-        // teacher saw the same sentence twice. There is nothing next: the
-        // main window has the work.
         // #949 E5: on Plantoir's own window, undo_last_change is Edit > Undo
         // on the window's folder, with the menu's own greying and holds; the
         // outside assistants keep their conversation's undo (Round 27 number 5).
@@ -271,6 +263,14 @@ public sealed class AssistToolRunner
             return Handed(undone.Reply);
         }
 
+        // Building and deploying are done by pressing Plantoir's own buttons,
+        // once, where the teacher can watch — never by the server in a hidden
+        // container run whose transcript lands in this chat.
+        // These answers appear in the transcript word for word, so they are
+        // written for the teacher — and they END the turn. Asked "what next?"
+        // after reading one of these, a small model restates it, and the
+        // teacher saw the same sentence twice. There is nothing next: the
+        // main window has the work.
         // The Section menu's claim (#489): the in-app assistant's change to a
         // section the menu is changing right now is refused before anything
         // is backed up or written, so two undo lists never interleave on one

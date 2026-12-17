@@ -1,0 +1,86 @@
+[
+  {
+    "name": "1 FileIsInUse returns null again",
+    "file": "windows-app/Plantoir.Core/Undo/EditUndoWording.cs",
+    "old": "        if (refusal.Kind == UndoRefusalKind.NotReadable) return null;\n",
+    "new": "        if (refusal.Kind == UndoRefusalKind.NotReadable || refusal.Kind == UndoRefusalKind.FileIsInUse) return null;\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.EditUndoTheWordsOfRound33Tests.APageInUseSaysItCouldNotBeChanged"
+  },
+  {
+    "name": "2 the disk-full form says this Mac's disk",
+    "file": "windows-app/Plantoir.Core/Undo/EditUndoWording.cs",
+    "old": "\"Plantoir could not undo {action}, because your {computer}'s disk is full.",
+    "new": "\"Plantoir could not undo {action}, because this Mac's disk is full.",
+    "test": "FullyQualifiedName~Plantoir.Tests.EditUndoTheWordsOfRound33Tests.AFullDiskSaysYourPCsDiskIsFull"
+  },
+  {
+    "name": "3 Redo says choose Edit > Undo again",
+    "file": "windows-app/Plantoir.Core/Undo/EditUndoWording.cs",
+    "old": "could not be changed. Wait a moment, then choose Edit > Redo again.",
+    "new": "could not be changed. Wait a moment, then choose Edit > Undo again.",
+    "test": "FullyQualifiedName~Plantoir.Tests.EditUndoTheWordsOfRound33Tests.APageInUseSaysItCouldNotBeChanged"
+  },
+  {
+    "name": "4 Get Ready keeps UndoEndsWhenYouQuit",
+    "file": "windows-app/Plantoir.Core/Assist/StartOfYear.cs",
+    "old": "+ backupName + \"” is the way back.\";\n",
+    "new": "+ backupName + \"” is the way back.\" + \"\\n\\n\" + UndoEndsWhenYouQuit;\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.TheWordsDroppedOn1217Tests.GetReadysFinishedTextPointsAtEditUndoAndNothingElse"
+  },
+  {
+    "name": "5 Make Room's card keeps its sentence",
+    "file": "windows-app/Plantoir.Mcp/PlantoirTools.cs",
+    "old": "            string card = plan.Describe(noun);\n            return Proposing(forTheModel, card);",
+    "new": "            string card = plan.Describe(noun);\n            if (plan.MovesOtherClasses) card += \"\\n\\n\" + AssistWording.MakingRoomCannotBeUndone;\n            return Proposing(forTheModel, card);",
+    "test": "FullyQualifiedName~Plantoir.Tests.InsertClassesTests"
+  },
+  {
+    "name": "6 the later classes note keeps its second sentence",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.LaterClasses.cs",
+    "old": "\"A class left ticked is not asked about again unless its date changes.\";",
+    "new": "\"A class left ticked is not asked about again unless its date changes. Section ▸ Undo Last Change publishes again any you untick; the next deploy sends them out.\";",
+    "test": "FullyQualifiedName~Plantoir.Tests.TheWordsDroppedOn1217Tests.TheLaterClassesNoteIsItsFirstSentenceAlone"
+  },
+  {
+    "name": "7 the report bullet missing",
+    "file": "windows-app/Plantoir.Core/Scripting/ProblemReportBuilder.cs",
+    "old": "            \"  · The computer's own record of the crash, if there was one, with your account name taken out.\",\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.TheWordsDroppedOn1217Tests.TheReportSaysItHoldsTheComputersRecordOfTheCrash"
+  },
+  {
+    "name": "8 the ahead-of-the-contract test passes with the key present (the contract given the key)",
+    "file": "contracts/shared-rules.json",
+    "old": "\"editUndoEarlierChangesGone\":",
+    "new": "\"editUndoDiskFull\": \"made up for the must-fail row\", \"editUndoEarlierChangesGone\":",
+    "test": "FullyQualifiedName~Plantoir.Tests.TheWordsDroppedOn1217Tests.WhatIsSaidHereAheadOfTheContractIsNotInItYet"
+  },
+  {
+    "name": "9 a staging write on a full disk is not carried",
+    "file": "windows-app/Plantoir.Core/Undo/UndoSwap.cs",
+    "old": "                stagingFoundTheDiskFull = Models.RestoreSwap.SaysTheDiskIsFull(error);\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.EditUndoTheWordsOfRound33Tests.AStagingWriteRefusedForAFullDiskIsCarriedOnTheRefusal"
+  },
+  {
+    "name": "10 (sweep 37 a) the Obsidian question does not come forward",
+    "file": "windows-app/Plantoir/MainWindow.EditMenu.cs",
+    "old": "        // Sweep 37, MUST FIX: a hidden main window comes forward first (\"undo that\").\n        ComeForwardIfHidden();\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.AssistUndoComesForwardTests.BothQuestionsBringAHiddenWindowForwardBeforeTheyAreShown"
+  },
+  {
+    "name": "11 (sweep 37 b) the reply waits for the offer",
+    "file": "windows-app/Plantoir/MainWindow.EditMenu.cs",
+    "old": "                _ = OfferWithoutWaiting(offer, choice.WorkingFolder);\n",
+    "new": "                await UndoDeployOffer.OfferInTheChosenWindow(offer, choice.WorkingFolder, new OfferToDeployHere(this));\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.AssistUndoComesForwardTests.TheReplyIsGivenWithoutWaitingForTheOffer"
+  },
+  {
+    "name": "12 (E3d) the assistant replies with the message alone",
+    "file": "windows-app/Plantoir.Core/Assist/AssistEditUndoReply.cs",
+    "old": "        if (choice.Said is { } said) return said.Title + \" \" + said.Message;\n",
+    "new": "        if (choice.Said is { } said) return said.Message;\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.AssistUndoComesForwardTests.ARefusalIsAnsweredWithItsWholeSentence"
+  }
+]

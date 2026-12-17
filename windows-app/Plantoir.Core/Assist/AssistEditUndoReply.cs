@@ -21,7 +21,9 @@ public static class AssistEditUndoReply
             return backward ? AssistWording.NothingToUndoInThisWorkingFolder : AssistWording.NothingToRedoInThisWorkingFolder;
         if (choice.ChoseCancel && choice.Title is { } cancelledTitle)
             return backward ? AssistWording.EditUndoCancelled(cancelledTitle) : AssistWording.EditRedoCancelled(cancelledTitle);
-        return choice.Said?.Message;
+        // E3d: the whole sentence, title then message, never the message alone.
+        if (choice.Said is { } said) return said.Title + " " + said.Message;
+        return null;
     }
 
     /// <summary>The window's reply, and whether the step moved (E5's review, MEDIUM 2: "put it back" is a Redo only then).</summary>
