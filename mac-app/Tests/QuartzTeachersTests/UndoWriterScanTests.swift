@@ -135,7 +135,7 @@ final class UndoWriterScanTests: XCTestCase {
     /// Every file allowed to write, with how many writing calls it holds and
     /// why. Paths are under `QuartzTeachers/`.
     static let allowed: [String: (calls: Int, reason: String)] = [
-        "App/ProblemReportCommands.swift": (5, "notAStep: a problem report, built and saved outside every course"),
+        "App/ProblemReportCommands.swift": (4, "notAStep: a problem report, built and saved outside every course"),
         "App/QuartzTeachersApp.swift": (2, "notAStep: the app's own state folder for `--state-dir`, and a debug build's test seam writing what Show in Finder was asked to show into a file the test names, only with --state-dir (#899 U3c, Russell's second ruling of 2026-11-20, night)"),
         "Models/AgentGuidance.swift": (2, "notAStep: guidance for an outside assistant, written outside every course, as ClaudeCodeLauncher's and AssistantSetUpCentre's entries say (Russell, 2026-12-12 morning, Q-G: not an Undo step; #899 U4d-11)"),
         "Models/Assist/AppRulesContract.swift": (1, "notAStep: writes the contract files for `--write-contracts`, a developer's command"),
@@ -216,7 +216,7 @@ final class UndoWriterScanTests: XCTestCase {
         "Scripting/PlanShareRunner.swift": (1, "notAStep: sharing unit plans through deploy.sh (ruling 18)"),
         "Scripting/PreviewStopper.swift": (4, "notAStep: stops a preview through preview.sh, which writes no course file when it stops"),
         "Scripting/ProblemReport.swift": (7, "notAStep: problem reports and their records, outside every course"),
-        "Scripting/ProblemReportBuilder.swift": (6, "notAStep: a problem report's working folder, outside every course"),
+        "Scripting/ProblemReportBuilder.swift": (8, "notAStep: a problem report's working folder, outside every course"),
         "Scripting/ScriptRunner.swift": (3, "notAStep: runs the launchers through /bin/bash: setup.sh into New Course's staged folder, as NewCourseCreator's entry says; preview.sh started by the app passes --report-preflight-changes with a report file, so its preflight writes nothing in a course, the folders, class dates and an old front page's title quotes the file reports landing as one step through PreviewSettingsStep (#899 U4d-5, U4d-5b2, U4d-P2); a run's report file the line never came to read is removed when the run ends, in the builds folder, outside every working folder (U4d-P2); the links checklist it writes is U4d-5b3's; a deploy's build is MultiDestinationDeployRunner's; deploy.sh is not counted, rulings 17 and 18"),
         "Views/Helpers/FolderActions.swift": (5, "notAStep: Obsidian's own files, never the teacher's change: its window layout (workspace.json), its vault registry outside every course (obsidian.json, read and written back), and the `.obsidian` defaults seeded before Obsidian first opens a course (Russell 2026-12-11: Obsidian saving its own window layout leaves Undo New Course available) (#899 u7-3)"),
         "Views/Section/SectionDetailView.swift": (1, "notAStep: starts preview.sh with --report-preflight-changes and a new report file, as AssistSiteWork (#899 U4d-5, U4d-P2)"),
