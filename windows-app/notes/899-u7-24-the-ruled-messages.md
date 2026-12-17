@@ -22,7 +22,7 @@ Writer started 22:05 on 2026-12-16; hard stop 23:35. Base e1f2e4f73 (`day16/mac-
 
 ## What Windows must do
 
-Win-36 says the four Round 27 sentences already. Windows owes `replaceReferenceCourse` once it has a Replace (#826); the member stays held in `NamedGapLedger.cs` (`Reason899U7_22`). After the merge, Win-36's `RefusedForAnotherChangeTests.TheContractsKeysAreTheSentencesSaidHere` compares the whole key set, so it must also list `replaceReferenceCourse` (and `addClass`, already on dev) or skip them.
+Win-36 says the four Round 27 sentences already. Windows owes `replaceReferenceCourse` once it has a Replace (#826); the member stays held in `NamedGapLedger.cs` (`Reason899U7_22`). After the merge, Win-36's `RefusedForAnotherChangeTests.TheContractsKeysAreTheSentencesSaidHere` compares the whole key set, so it must also list `replaceReferenceCourse` (and `addClass`, on `day16/mac-line` from u7-19b, not yet on dev) or skip them.
 
 ## For the director
 

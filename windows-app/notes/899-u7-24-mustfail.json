@@ -57,8 +57,8 @@
   {
     "row": 6,
     "file": "mac-app/QuartzTeachers/Models/ReferenceReplacer.swift",
-    "find": "            // Round 23 number 3 (#899 u7-24): the ruled sentence, told by type,\n            // naming the reference course being replaced (\"ICS3U-2025\").\n            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {",
-    "replace": "            // Round 23 number 3 (#899 u7-24): the ruled sentence, told by type,\n            // naming the reference course being replaced (\"ICS3U-2025\").\n            if false {",
+    "find": "            // Round 23 number 3 (#899 u7-24): the ruled sentence, told by type,\n            // naming the course as the sidebar shows it, as the flow's other\n            // refusals do.\n            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {",
+    "replace": "            // Round 23 number 3 (#899 u7-24): the ruled sentence, told by type,\n            // naming the course as the sidebar shows it, as the flow's other\n            // refusals do.\n            if false {",
     "classes": [
       "UndoReplaceReferenceStepTests"
     ],
@@ -68,8 +68,8 @@
   {
     "row": 7,
     "file": "mac-app/QuartzTeachers/Views/CopyPage/CopyPageResultView.swift",
-    "find": "                anyRefusedForAnotherChange = true\n                lines.append(RefusedForAnotherChange.copyPage(\n                    page: skip.name, course: skip.courseCode, listIsBusy: skip.listIsBusy\n                ))\n",
-    "replace": "                lines.append(RefusedForAnotherChange.said(RefusedForAnotherChange.copyPage(\n                    page: skip.name, course: skip.courseCode, listIsBusy: skip.listIsBusy\n                )))\n",
+    "find": "        var lines: [String] = refusedLines\n        if !refusedLines.isEmpty {\n            lines.append(RefusedForAnotherChange.waitAMoment)\n        }\n",
+    "replace": "        var lines: [String] = []\n        for line in refusedLines {\n            lines.append(RefusedForAnotherChange.said(line))\n        }\n",
     "classes": [
       "RefusedForAnotherChangeTests"
     ],
@@ -108,5 +108,16 @@
     ],
     "mustFail": "testAFolderV193LeftHalfRenamedIsFinishedFromItsRecord",
     "what": "review m0b LOW 1: renameFolder not asking renameIsWhole to clear v1.9.3's record"
+  },
+  {
+    "row": 11,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceReplacer.swift",
+    "find": "                    .anotherChangeIsUnderWay(course: course, listIsBusy: RefusedForAnotherChange.listIsBusy(error)),",
+    "replace": "                    .anotherChangeIsUnderWay(course: asked.folderName, listIsBusy: RefusedForAnotherChange.listIsBusy(error)),",
+    "classes": [
+      "UndoReplaceReferenceStepTests"
+    ],
+    "mustFail": "testAReplaceWithTheListHeldSaysItsSentence",
+    "what": "review u7-24 MEDIUM 1: Replace's busy refusal names the folder (ICS3U-2025), not the course code the sidebar shows"
   }
 ]

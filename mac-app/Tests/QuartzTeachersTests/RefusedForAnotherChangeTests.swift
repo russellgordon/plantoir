@@ -702,17 +702,18 @@ final class RefusedForAnotherChangeTests: XCTestCase {
         ])
     }
 
-    /// One page refused still reads as its two paragraphs, and a page
-    /// skipped for another reason keeps its own sentence.
+    /// One page refused still reads as its two paragraphs, the wait straight
+    /// after it, and a page skipped for another reason keeps its own
+    /// sentence after them.
     func testCopyAPageOneRefusedBesideAnotherSkip() {
         let skipped: [CopySkip] = [
-            CopySkip(name: "Unit 1, Day 1", reason: .anotherChangeIsStillBeingMade, courseCode: "ICS3U", listIsBusy: false),
             CopySkip(name: "Unit 1, Day 2", reason: .aPageOfThatNameIsAlreadyHere),
+            CopySkip(name: "Unit 1, Day 1", reason: .anotherChangeIsStillBeingMade, courseCode: "ICS3U", listIsBusy: false),
         ]
         XCTAssertEqual(CopyPageResultView.skipLines(for: skipped, couldNotBeRemoved: []), [
             RefusedForAnotherChange.copyPage(page: "Unit 1, Day 1", course: "ICS3U", listIsBusy: false),
-            CopyPageWording.aPageOfThatNameIsAlreadyHere(page: "Unit 1, Day 2"),
             RefusedForAnotherChange.waitAMoment,
+            CopyPageWording.aPageOfThatNameIsAlreadyHere(page: "Unit 1, Day 2"),
         ])
     }
 
