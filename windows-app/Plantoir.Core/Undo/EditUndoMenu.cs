@@ -263,7 +263,8 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         bool moved = outcome.Kind is UndoOutcomeKind.Undone or UndoOutcomeKind.Redone;
         if (moved)
         {
-            trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndidOrRedidAChange, judged.Course, judged.Section, shown.Title));
+            trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndidOrRedidAChange, judged.Course, judged.Section,
+                EditUndoWording.MovedLine(judged, outcome.LeftApart.Count)));
             await Refresh();
             return new EditUndoChoice(outcome, judged, folder);
         }

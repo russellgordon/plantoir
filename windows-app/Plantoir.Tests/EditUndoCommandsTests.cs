@@ -38,8 +38,18 @@ public sealed class EditUndoCommandsTests : IDisposable
         Assert.Equal(ActivityTrail.Event.UndidOrRedidAChange, line.Event);
         Assert.Equal("TST1O", line.Course);
         Assert.Equal(1L, line.Section);
-        Assert.Equal("Undo Add Section", line.Words);
+        Assert.Equal("Undo Add Section from the Edit menu", line.Words);
         Assert.Equal("TST1O", choice.Moved!.Course);
+    }
+
+    [Theory]
+    [InlineData(0, "Undo Add Section from the Edit menu")]
+    [InlineData(1, "Undo Add Section from the Edit menu; 1 file left as it was")]
+    [InlineData(2, "Undo Add Section from the Edit menu; 2 files left as they were")]
+    public void TheMovedLineNamesTheStepWithoutItsCourseAndTheFilesLeftApart(int leftApart, string expected)
+    {
+        var judged = new UndoMenuJudged { Backward = true, IsEnabled = true, Name = "Add Section", Course = "ICS3U" };
+        Assert.Equal(expected, EditUndoWording.MovedLine(judged, leftApart));
     }
 
     [Fact]
@@ -81,7 +91,7 @@ public sealed class EditUndoCommandsTests : IDisposable
 
         Assert.Equal(UndoOutcomeKind.Redone, choice.Outcome.Kind);
         Assert.True(File.Exists(page));
-        Assert.Equal("Redo Add Section", Assert.Single(lines).Words);
+        Assert.Equal("Redo Add Section from the Edit menu", Assert.Single(lines).Words);
     }
 
     [Fact]

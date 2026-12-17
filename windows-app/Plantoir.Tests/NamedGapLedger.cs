@@ -487,7 +487,7 @@ internal static class NamedGapLedger
     /// <summary><c>shared-rules.json</c> → <c>undo.reachCases</c>, by case <c>name</c>: the mac's u7-18, where a step's working folder is looked for (its own path first, then the ONE File ▸ Open Recent folder carrying its id). Windows looks only at the step's own path until its copy, so every row is held.</summary>
     internal const string UndoReachCases = "shared-rules.json → undo.reachCases";
 
-    /// <summary><c>shared-rules.json</c> → <c>undo.menuAnswerCases</c>, by case <c>name</c>: the mac's u7-13, what Edit ▸ Undo and Edit ▸ Redo show for the front window (greyed plain, greyed titled, or enabled and titled, the course in brackets for another course or window), computed off the UI thread. Windows has no Edit ▸ Undo until its copy, so every row is held.</summary>
+    /// <summary><c>shared-rules.json</c> → <c>undo.menuAnswerCases</c>, by case <c>name</c>: the mac's u7-13, what Edit ▸ Undo and Edit ▸ Redo show for the front window (greyed plain, greyed titled, or enabled and titled, the course in brackets for another course or window), computed off the UI thread. Replayed through Windows' answer (<c>UndoMenuAnswerCasesTests</c>); a row is held here, by name, only until a test drives it through a real list.</summary>
     internal const string UndoMenuAnswerCases = "shared-rules.json → undo.menuAnswerCases";
 
     /// <summary><c>shared-rules.json</c> → <c>undo.menuTitleCases</c>, by action key (with " section N" for a row that carries a section): the mac's u7-13, each step's Undo and Redo title. Windows names no step until its copy, so every row is held.</summary>

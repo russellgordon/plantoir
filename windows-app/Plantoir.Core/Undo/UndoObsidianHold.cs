@@ -21,7 +21,8 @@ namespace Plantoir.Core.Undo;
 /// <see cref="AnswerForTheNamedStep"/> asks nothing when the newest step is no
 /// longer the one named, and <see cref="ClosingObsidianAsync{T}"/> judges once
 /// more after the yes, before Obsidian is quit. The Edit menu wiring that calls
-/// this is W11's (held on u7-13 and u7-14); nothing here is offered or said.</para>
+/// this is E1e's (<c>EditUndoMenu.Choose</c>); what it says when it moves nothing is
+/// E3's (<c>EditUndoWording</c>, <see cref="DidNotCloseText"/>).</para>
 /// </summary>
 internal static class UndoObsidianHold
 {

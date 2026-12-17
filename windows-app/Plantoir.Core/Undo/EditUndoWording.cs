@@ -160,6 +160,21 @@ internal static class EditUndoWording
         return word + " " + judged.Name;
     }
 
+    /// <summary>
+    /// The "undid or redid a change" line, after the place (the mac's
+    /// <c>noteTheMove</c>): "Undo Add Section from the Edit menu", then
+    /// "; 1 file left as it was" or "; {n} files left as they were" when the
+    /// move left files where they were (#1083). A Settings change is named
+    /// plain "Undo": Windows' judged answer carries no setting key yet.
+    /// </summary>
+    internal static string MovedLine(UndoMenuJudged judged, int leftApart)
+    {
+        string line = TitleOf(judged) + " from the Edit menu";
+        if (leftApart == 1) return line + "; 1 file left as it was";
+        if (leftApart > 1) return line + "; " + leftApart + " files left as they were";
+        return line;
+    }
+
     /// <summary>The one trail line for a choice that did not move the step it named.</summary>
     internal static UndoTrailLine RefusedTrailLine(UndoMenuJudged judged, string reason, bool clearedTheList) =>
         new(Scripting.ActivityTrail.Event.UndoOrRedoRefused, judged.Course, judged.Section,
