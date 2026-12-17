@@ -1,0 +1,107 @@
+[
+  {
+    "name": "1 several in OneDrive not asked first",
+    "file": "windows-app/Plantoir.Core/Models/BackupDeleter.cs",
+    "old": "if (oneDriveKeeps.Count > 0 && !onlineOnlyAnswered)",
+    "new": "if (false && oneDriveKeeps.Count > 0 && !onlineOnlyAnswered)",
+    "test": "FullyQualifiedName~Plantoir.Tests.OnlineOnlyAskedFirstTests.SeveralWithSomeInOneDriveAreAskedOnceBeforeAnythingIsDeleted"
+  },
+  {
+    "name": "2 the some-of-several sentence for one of several",
+    "file": "windows-app/Plantoir.Core/Models/BackupDeleteWording.cs",
+    "old": "if (onlineOnly == 1) return",
+    "new": "if (onlineOnly == -1) return",
+    "test": "FullyQualifiedName~Plantoir.Tests.OnlineOnlyAskedFirstTests.OneOfSeveralAndAllOfSeveralHaveTheirOwnRuledSentences"
+  },
+  {
+    "name": "3 all of several said as some",
+    "file": "windows-app/Plantoir.Core/Models/BackupDeleteWording.cs",
+    "old": "if (onlineOnly == chosen) return",
+    "new": "if (onlineOnly == -chosen) return",
+    "test": "FullyQualifiedName~Plantoir.Tests.OnlineOnlyAskedFirstTests.OneOfSeveralAndAllOfSeveralHaveTheirOwnRuledSentences"
+  },
+  {
+    "name": "4 after Delete the ones kept online only are left",
+    "file": "windows-app/Plantoir.Core/Models/BackupDeleter.cs",
+    "old": "                deleteOne(item);\n                deleted.Add(item);",
+    "new": "                deleted.Add(item);",
+    "test": "FullyQualifiedName~Plantoir.Tests.OnlineOnlyAskedFirstTests.AfterDeleteTheOnesInOneDriveGoForGoodAndTheRestAreOneStep"
+  },
+  {
+    "name": "5 no trail clause for the ones deleted for good",
+    "file": "windows-app/Plantoir.Core/Models/BackupDeleter.cs",
+    "old": "if (outcome.DeletedOnlineOnly.Count > 0)\n",
+    "new": "if (outcome.DeletedOnlineOnly.Count > 99)\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.OnlineOnlyAskedFirstTests.AfterDeleteTheOnesInOneDriveGoForGoodAndTheRestAreOneStep"
+  },
+  {
+    "name": "6 another service's one backup not asked",
+    "file": "windows-app/Plantoir.Core/Models/BackupDeleter.cs",
+    "old": "if (askedList.Count == 1 && keptOnlineOnlyElsewhere(item.FilePath))",
+    "new": "if (askedList.Count == -1 && keptOnlineOnlyElsewhere(item.FilePath))",
+    "test": "FullyQualifiedName~Plantoir.Tests.OnlineOnlyAskedFirstTests.OneBackupAnotherServiceKeepsOnlineOnlyIsAskedAboutInItsWords"
+  },
+  {
+    "name": "7 one OneDrive backup carries no sentence",
+    "file": "windows-app/Plantoir.Core/Models/BackupDeleter.cs",
+    "old": "AsksAboutOneDrive = true, OnlineOnlyMessage = BackupDeleteWording.OneDriveMessage,",
+    "new": "AsksAboutOneDrive = true,",
+    "test": "FullyQualifiedName~Plantoir.Tests.OnlineOnlyAskedFirstTests.OneBackupInOneDriveCarriesOneDrivesSentence"
+  },
+  {
+    "name": "8 OneDrive's archive not asked",
+    "file": "windows-app/Plantoir.Core/Models/ArchiveDeleter.cs",
+    "old": "if ((keptOnlineOnly ?? OneDriveFile.IsKeptOnlineOnly)(item.FilePath))",
+    "new": "if (false && (keptOnlineOnly ?? OneDriveFile.IsKeptOnlineOnly)(item.FilePath))",
+    "test": "FullyQualifiedName~Plantoir.Tests.OnlineOnlyAskedFirstTests.AnArchiveInOneDriveIsAskedAboutFirstAndNothingIsSent"
+  },
+  {
+    "name": "9 another service's archive not asked",
+    "file": "windows-app/Plantoir.Core/Models/ArchiveDeleter.cs",
+    "old": "if ((keptOnlineOnlyElsewhere ?? OneDriveFile.IsKeptOnlineOnlyByAnotherService)(item.FilePath))",
+    "new": "if (false && (keptOnlineOnlyElsewhere ?? OneDriveFile.IsKeptOnlineOnlyByAnotherService)(item.FilePath))",
+    "test": "FullyQualifiedName~Plantoir.Tests.OnlineOnlyAskedFirstTests.AnArchiveAnotherServiceKeepsOnlineOnlyIsAskedAboutInItsWords"
+  },
+  {
+    "name": "10 a OneDrive file read as another service's",
+    "file": "windows-app/Plantoir.Core/Models/OneDriveFile.cs",
+    "old": "IsOnlineOnly(attributes) && !IsOneDrivesOnlineOnly(path, attributes, roots);",
+    "new": "IsOnlineOnly(attributes);",
+    "test": "FullyQualifiedName~Plantoir.Tests.OnlineOnlyAskedFirstTests.AFileOnlineOnlyOutsideEveryOneDriveIsAnotherServices"
+  },
+  {
+    "name": "11 archive sentence's word changed",
+    "file": "windows-app/Plantoir.Core/Models/BackupDeleteWording.cs",
+    "old": "\"This archive is stored in OneDrive. Deleting",
+    "new": "\"This backup is stored in OneDrive. Deleting",
+    "test": "FullyQualifiedName~Plantoir.Tests.OnlineOnlyAskedFirstTests.TheWordsAreTheContracts"
+  },
+  {
+    "name": "12 Obsidian title changed",
+    "file": "windows-app/Plantoir.Core/Undo/UndoObsidianHold.cs",
+    "old": "DidNotCloseTitle => \"Obsidian didn’t close\";",
+    "new": "DidNotCloseTitle => \"Obsidian did not close\";",
+    "test": "FullyQualifiedName~Plantoir.Tests.OnlineOnlyAskedFirstTests.RenameCourseSaysObsidianDidNotCloseInTheRuledWords"
+  },
+  {
+    "name": "13 Redo said as Undo",
+    "file": "windows-app/Plantoir.Core/Undo/UndoObsidianHold.cs",
+    "old": "Plantoir did not redo Rename Course, because Obsidian is still open. Close Obsidian, then choose Edit > Redo again.",
+    "new": "Plantoir did not undo Rename Course, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again.",
+    "test": "FullyQualifiedName~Plantoir.Tests.OnlineOnlyAskedFirstTests.RenameCourseSaysObsidianDidNotCloseInTheRuledWords"
+  },
+  {
+    "name": "14 several asked but not deleted again with the answer",
+    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs",
+    "old": "BackupDeleter.Delete(chosen, held, courses, askedIn, onlineOnlyAnswered: true)",
+    "new": "BackupDeleter.Delete(chosen, held, courses, askedIn)",
+    "test": "FullyQualifiedName~Plantoir.Tests.OnlineOnlyAskedFirstTests.EveryDeleteAsksInTheSentenceTheDeleterCarries"
+  },
+  {
+    "name": "15 Delete Archive asks without the sentence",
+    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs",
+    "old": "TheTeacherChoseDeleteForGood(Path.GetFileName(item.FilePath), askedIn, outcome.OnlineOnlyMessage)",
+    "new": "TheTeacherChoseDeleteForGood(Path.GetFileName(item.FilePath), askedIn)",
+    "test": "FullyQualifiedName~Plantoir.Tests.OnlineOnlyAskedFirstTests.EveryDeleteAsksInTheSentenceTheDeleterCarries"
+  }
+]
