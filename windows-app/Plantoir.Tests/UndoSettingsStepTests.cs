@@ -287,4 +287,221 @@ public sealed class UndoSettingsStepTests : IDisposable
         Assert.Equal("true", StoredSpelling(nameof(AppSettings.AssistantAsksBeforeChanging)));
         Assert.Empty(Steps());
     }
+
+    // ---- The Account ID (#899 Win-33, the mac's U4d-7b second half) ------------------
+
+    private const string AValidId = "0123456789abcdef0123456789abcdef";
+    private const string AnotherValidId = "fedcba9876543210fedcba9876543210";
+
+    /// <summary>Types <paramref name="id"/> into the box one letter at a time, as the pane's TextChanged does.</summary>
+    private void TypeLetterByLetter(string id)
+    {
+        for (int length = 1; length <= id.Length; length++) _settings.TypeCloudflareAccountId(id[..length]);
+    }
+
+    private static string AppSource(params string[] parts)
+    {
+        var path = new List<string> { ContractLoader.RepositoryRoot, "windows-app", "Plantoir" };
+        foreach (string part in parts) path.Add(part);
+        return File.ReadAllText(Path.Combine(path.ToArray())).Replace("\r\n", "\n");
+    }
+
+    /// <summary>
+    /// Typed letter by letter, the ID is held in memory only: nothing is
+    /// stored and no step is made until the commit, which is ONE step from the
+    /// ID at the last commit to the typed one, stored as today's bytes.
+    /// MUST FAIL with the ID written on every letter.
+    /// </summary>
+    [Fact]
+    public void TheAccountIdTypedLetterByLetterIsOneStepAtItsCommit()
+    {
+        int noticed = 0;
+        void Count() => noticed++;
+        AppSettings.CloudflareAccountIdChanged += Count;
+        try
+        {
+            TypeLetterByLetter(AValidId);
+            Assert.Equal(AValidId, _settings.CloudflareAccountId);
+            Assert.True(noticed > 0, "a display waiting on the ID follows the typing");
+            Assert.Equal("\"\"", StoredSpelling(nameof(AppSettings.CloudflareAccountId)));
+            Assert.Empty(Steps());
+
+            AppSettings.AccountIdChange? change = _settings.CommitCloudflareAccountId();
+
+            Assert.Equal(new AppSettings.AccountIdChange("", AValidId), change);
+            Assert.Single(Steps());
+            AssertTheNewestStep(nameof(AppSettings.CloudflareAccountId), "\"\"", "\"" + AValidId + "\"");
+            Assert.Equal("\"" + AValidId + "\"", StoredSpelling(nameof(AppSettings.CloudflareAccountId)));
+        }
+        finally
+        {
+            AppSettings.CloudflareAccountIdChanged -= Count;
+        }
+    }
+
+    /// <summary>
+    /// Each commit moment commits once: a second commit with nothing typed
+    /// since makes nothing. The pane stores only in memory as the teacher
+    /// types and commits on Return, on leaving the box and, through the
+    /// Settings window, when it closes (Windows has no "Use This ID": the
+    /// instructions are inline beside the box). MUST FAIL with one moment
+    /// unwired.
+    /// </summary>
+    [Fact]
+    public void ThePaneCommitsTheAccountIdAtEachOfItsMoments()
+    {
+        TypeLetterByLetter(AValidId);
+        Assert.NotNull(_settings.CommitCloudflareAccountId());
+        Assert.Null(_settings.CommitCloudflareAccountId());
+        Assert.Single(Steps());
+
+        string pane = AppSource("Views", "DeployingSettingsPane.cs");
+        int typing = pane.IndexOf("_field.TextChanged +=", StringComparison.Ordinal);
+        int typed = pane.IndexOf("};", typing, StringComparison.Ordinal);
+        Assert.True(typing >= 0 && typed > typing, "the box's TextChanged handler");
+        string whileTyping = pane[typing..typed];
+        Assert.Contains("_settings.TypeCloudflareAccountId(", whileTyping);
+        Assert.DoesNotContain("Commit", whileTyping);
+        Assert.Contains("if (args.Key == VirtualKey.Enter) NoteTheChange();", pane);
+        Assert.Contains("_field.LostFocus += (_, _) => NoteTheChange();", pane);
+        Assert.Contains("_settings.CommitCloudflareAccountId()", pane);
+        Assert.DoesNotContain("ChangeCloudflareAccountId(", pane);
+
+        string window = AppSource("Views", "SettingsWindow.cs");
+        int closed = window.IndexOf("Closed += (_, _) =>", StringComparison.Ordinal);
+        Assert.True(closed >= 0, "the Settings window's Closed handler");
+        Assert.Contains("_deploying.NoteTheChange();", window[closed..]);
+    }
+
+    /// <summary>
+    /// A commit with nothing changed writes no step and reports no change:
+    /// the ID typed back to the stored one, and a commit after an Undo the
+    /// pane already shows. MUST FAIL with a step made for an unchanged ID.
+    /// </summary>
+    [Fact]
+    public void ACommitWithNothingChangedMakesNoStep()
+    {
+        TypeLetterByLetter(AValidId);
+        _settings.TypeCloudflareAccountId("");
+        Assert.Null(_settings.CommitCloudflareAccountId());
+        Assert.Empty(Steps());
+
+        TypeLetterByLetter(AValidId);
+        Assert.NotNull(_settings.CommitCloudflareAccountId());
+        Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door(places: Places).Undo().Kind);
+        Assert.Equal("", _settings.CloudflareAccountId);
+        Assert.Null(_settings.CommitCloudflareAccountId());
+        Assert.Single(Steps());
+    }
+
+    /// <summary>
+    /// The trail line comes from what the commit changed: before is the ID at
+    /// the last commit, never the ID the pane remembered when it opened.
+    /// MUST FAIL with the pane comparing with its opening value.
+    /// </summary>
+    [Fact]
+    public void TheTrailLineComesOnlyFromTheCommitsChange()
+    {
+        TypeLetterByLetter(AValidId);
+        Assert.NotNull(_settings.CommitCloudflareAccountId());
+        TypeLetterByLetter(AnotherValidId);
+
+        AppSettings.AccountIdChange? change = _settings.CommitCloudflareAccountId();
+
+        Assert.Equal(new AppSettings.AccountIdChange(AValidId, AnotherValidId), change);
+        Assert.Equal("Settings ▸ Deploying — the Cloudflare Account ID was changed", DeployingSettings.TrailLine(change!.Before, change.After));
+        string pane = AppSource("Views", "DeployingSettingsPane.cs");
+        Assert.DoesNotContain("_idWhenNoted", pane);
+        Assert.Contains("DeployingSettings.TrailLine(change.Before, change.After)", pane);
+    }
+
+    /// <summary>
+    /// The box follows the store only when the stored ID changed: an Undo of
+    /// another choice leaves the typing alone; an Undo of the ID shows the
+    /// stored ID and tells the box. MUST FAIL with the box told on every Undo.
+    /// </summary>
+    [Fact]
+    public void TheBoxFollowsTheStoreOnlyWhenTheStoredIdChanged()
+    {
+        int followed = 0;
+        _settings.AccountIdFollowedTheStore += () => followed++;
+        TypeLetterByLetter(AValidId);
+        Assert.NotNull(_settings.CommitCloudflareAccountId());
+        Assert.True(_settings.ChangeAsksBeforeStopping(StopQuestion.Deploy, false));
+        TypeLetterByLetter(AnotherValidId);
+
+        Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door(places: Places).Undo().Kind);
+        Assert.Equal(AnotherValidId, _settings.CloudflareAccountId);
+        Assert.Equal(0, followed);
+
+        Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door(places: Places).Undo().Kind);
+        Assert.Equal("", _settings.CloudflareAccountId);
+        Assert.Equal(1, followed);
+        Assert.Null(_settings.CommitCloudflareAccountId());
+    }
+
+    /// <summary>
+    /// Another member's save while an ID is typed and not committed keeps the
+    /// stored ID as it was, so the commit is not refused as changed since.
+    /// MUST FAIL with <c>Save()</c> writing the typed ID.
+    /// </summary>
+    [Fact]
+    public void ASaveWhileTypingKeepsTheStoredId()
+    {
+        TypeLetterByLetter(AValidId);
+        _settings.LastSettingsSection = "deploying";
+        _settings.Save(StoreFile);
+
+        Assert.Equal("\"\"", StoredSpelling(nameof(AppSettings.CloudflareAccountId)));
+        Assert.Equal(AValidId, _settings.CloudflareAccountId);
+        Assert.NotNull(_settings.CommitCloudflareAccountId());
+        Assert.Equal("\"" + AValidId + "\"", StoredSpelling(nameof(AppSettings.CloudflareAccountId)));
+    }
+
+    /// <summary>
+    /// A refused commit leaves the box showing what was typed and the store
+    /// unchanged; the next commit makes the step.
+    /// </summary>
+    [Fact]
+    public void ARefusedCommitKeepsWhatWasTyped()
+    {
+        TypeLetterByLetter(AValidId);
+        Directory.CreateDirectory(Path.GetDirectoryName(_scribe.Journal.LockPath)!);
+        AppSettings.AccountIdChange? refused;
+        using (UndoLock.Take(_scribe.Journal.LockPath, UndoJournal.LiveWait, false, new UndoProcessMemory()))
+        {
+            refused = _settings.CommitCloudflareAccountId();
+        }
+
+        Assert.Null(refused);
+        Assert.Equal(AValidId, _settings.CloudflareAccountId);
+        Assert.Equal("\"\"", StoredSpelling(nameof(AppSettings.CloudflareAccountId)));
+        Assert.Empty(Steps());
+        Assert.Equal(new AppSettings.AccountIdChange("", AValidId), _settings.CommitCloudflareAccountId());
+    }
+
+    /// <summary>
+    /// The same choices made outside Settings go through the one path: a stop
+    /// question's "Don't ask again", and the figure add-ons offer's answers
+    /// ("Not Now, Don't Ask Again" and "Add Them"), each one step. Windows'
+    /// assistant has no stop-asking offer that changes the setting. MUST FAIL
+    /// with one outside caller writing the store directly.
+    /// </summary>
+    [Fact]
+    public void EachOutsideCallerIsOneStep()
+    {
+        var asking = new StopQuestionAsking(StopQuestion.Deploy, _settings, note: _ => { });
+        asking.PressCancel(taskCanStillBeStopped: true);
+        asking.DontAskAgain = true;
+        asking.ChooseStop();
+        AssertTheNewestStep(nameof(AppSettings.AsksBeforeStoppingADeploy), "true", "false");
+
+        _settings.ObsidianFigureAddOnsAnswer = ObsidianFigureAddOnsAnswer.No;
+        AssertTheNewestStep(nameof(AppSettings.ObsidianFigureAddOns), "\"notAsked\"", "\"no\"");
+        Assert.Equal("\"no\"", StoredSpelling(nameof(AppSettings.ObsidianFigureAddOns)));
+
+        _settings.ObsidianFigureAddOnsAnswer = ObsidianFigureAddOnsAnswer.Yes;
+        AssertTheNewestStep(nameof(AppSettings.ObsidianFigureAddOns), "\"no\"", "\"yes\"");
+        Assert.Equal(3, Steps().Count);
+    }
 }

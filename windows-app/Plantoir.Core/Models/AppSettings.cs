@@ -81,6 +81,18 @@ public sealed class AppSettings
         CloudflareAccountIdChanged?.Invoke();
     }
 
+    /// <summary>What one commit of the Account ID changed in the store: the ID at the last commit, and the ID stored now.</summary>
+    public sealed record AccountIdChange(string Before, string After);
+
+    /// <summary>Win-33 tests first: a stub with today's write.</summary>
+    public void TypeCloudflareAccountId(string id) => ChangeCloudflareAccountId(id);
+
+    /// <summary>Win-33 tests first: a stub that commits nothing.</summary>
+    public AccountIdChange? CommitCloudflareAccountId() => null;
+
+    /// <summary>Raised when an Undo or a Redo wrote the stored Account ID under this copy, so an open box shows it.</summary>
+    public event Action? AccountIdFollowedTheStore;
+
     /// <summary>
     /// Where a teacher's press of Preview opens the site (#514; the mac's
     /// <c>previewOpensAt</c>): the contract's raw value, <c>frontPage</c> or
