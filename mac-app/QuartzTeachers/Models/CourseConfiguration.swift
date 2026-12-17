@@ -1473,9 +1473,9 @@ class CourseConfiguration {
     ///
     /// Per KEY rather than per list element, deliberately: merging inside a
     /// list would need rules for order and for an item removed on one side and
-    /// added on the other, and nothing a teacher reported needs them. The same
-    /// read-then-check-then-write loop as `recordOnDisk` guards against a
-    /// build writing between the read and the write.
+    /// added on the other, and nothing a teacher reported needs them. A
+    /// read-then-check-then-write loop guards against a build writing
+    /// between the read and the write.
     ///
     /// Afterwards the in-memory copy IS the file, so a form that is open
     /// shows what was really saved, and every other window's copy of this
@@ -1899,72 +1899,8 @@ class CourseConfiguration {
         values = dictionary
     }
 
-    /// Records a change that has ALREADY happened on disk — a folder rename —
-    /// in both the file and the in-memory copy, without saving anything else.
-    ///
-    /// Settings normally holds edits in memory until Save, and Cancel reverts
-    /// them. A renamed folder cannot be reverted by a Cancel, so the rename
-    /// has to reach the file at once or the two will disagree the moment the
-    /// teacher presses either button. What must NOT reach the file is
-    /// everything else they have typed and not saved, so the change is applied
-    /// to a FRESH read of the file rather than to the in-memory values, and
-    /// then to the in-memory values separately. `lastSavedData` follows the
-    /// file, so Cancel reverts their other edits and leaves the rename alone —
-    /// which is the only honest answer, because the folder really has moved.
-    func recordOnDisk(_ change: ([String: Any]) -> [String: Any], at url: URL) throws {
-        // Read, change, and write only if nothing else wrote in between.
-        //
-        // A build's own `preflight_update_course_config` writes this same file,
-        // and the loser of that race used to be silent — whichever write landed
-        // second simply erased the other's keys. The Python side now does the
-        // same compare-and-swap, so between them a rename and a build can no
-        // longer quietly undo each other; whoever notices re-reads and redoes
-        // its work rather than overwriting.
-        //
-        // Re-applying `change` to the fresh read is safe because it is what
-        // `change` is: a rename of names that either are there or are not.
-        var attempts: Int = 0
-        while true {
-            let before: Data = try Data(contentsOf: url)
-            guard let onDisk = try JSONSerialization.jsonObject(with: before) as? [String: Any] else {
-                throw CourseConfigurationError.notADictionary
-            }
-            let options: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            var written: Data = try JSONSerialization.data(withJSONObject: change(onDisk), options: options)
-            written.append(contentsOf: [0x0A])
-
-            let nowOnDisk: Data = (try? Data(contentsOf: url)) ?? before
-            if nowOnDisk != before {
-                attempts += 1
-                // Three tries, then write anyway. A folder that has MOVED and a
-                // configuration that does not say so is the worse of the two
-                // states, so this ends by recording the truth rather than by
-                // giving up on it.
-                if attempts < 3 {
-                    continue
-                }
-                // But it writes the FRESHEST computation, not the stale one.
-                // Falling through with `written` — derived from `before`, which
-                // `nowOnDisk` has just proved out of date — would clobber the
-                // other writer's keys, which is the very failure this loop
-                // exists to stop. Apply the change to what is there now.
-                if let latest = try? JSONSerialization.jsonObject(with: nowOnDisk) as? [String: Any] {
-                    written = try JSONSerialization.data(
-                        withJSONObject: change(latest), options: options
-                    )
-                    written.append(contentsOf: [0x0A])
-                }
-            }
-            try written.write(to: url, options: [.atomic])
-            lastSavedData = written
-            values = change(values)
-            WorkspaceModel.followWrite(of: self, at: url)
-            return
-        }
-    }
-
-    /// `recordOnDisk` PLANNED into `step` instead of written (#899 U4b, the
-    /// folder rename): `change` applied to ONE read of the file, the read the
+    /// A change that has ALREADY happened on disk (#899 U4b, the folder
+    /// rename) recorded in the file, PLANNED into `step`: `change` applied to ONE read of the file, the read the
     /// plan is built from and the step's `before`, and each top-level member
     /// it changes one `editJSON` (U4a review 1, LOW 1: a `writeFile` below a
     /// Save's `editJSON` steps is refused by the Save's Undo, by design, so no
@@ -1972,8 +1908,7 @@ class CourseConfiguration {
     /// the member rule cannot move is planned whole, as `planWrite` plans it.
     /// Nothing is written until the caller makes the step; then
     /// `finishRecord` records the change in this copy. Throws, planning
-    /// nothing, when the file cannot be read as one JSON object, as
-    /// `recordOnDisk` does.
+    /// nothing, when the file cannot be read as one JSON object.
     func planRecordOnDisk(
         _ change: ([String: Any]) -> [String: Any], at url: URL, into step: JournaledStep
     ) throws -> PlannedWrite {
@@ -2013,7 +1948,7 @@ class CourseConfiguration {
     /// Once the caller's step is made: the file is what this copy last
     /// read (read again, as `finishWrite` reads it), and `change` is
     /// applied to this copy's values, so every other unsaved edit stays
-    /// unsaved, as `recordOnDisk` leaves them.
+    /// unsaved.
     func finishRecord(_ planned: PlannedWrite, _ change: ([String: Any]) -> [String: Any]) {
         if let data = try? Data(contentsOf: planned.url), CourseConfiguration.decodedDictionary(data) != nil {
             lastSavedData = data
