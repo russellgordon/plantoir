@@ -124,8 +124,8 @@ final class EditUndoCommandsTests: XCTestCase {
             typing: { (direction: UndoDirection) in
                 seen.typing.append(direction)
             },
-            showCourse: { (course: String, _: String?) in
-                seen.coursesShown.append(course)
+            showCourse: { (course: String?, _: String?) in
+                seen.coursesShown.append(course ?? "(none)")
             },
             say: { (sentence: String) in
                 seen.said.append(sentence)
@@ -469,6 +469,43 @@ final class EditUndoCommandsTests: XCTestCase {
         XCTAssertTrue(made.window.makeFirstResponder(made.webView))
         XCTAssertTrue(made.window.makeFirstResponder(nil))
         XCTAssertGreaterThanOrEqual(model.focusChanges, before + 2, "each change of the first responder redraws the items")
+    }
+
+    /// A step of `course` under `action`, with `ops`.
+    func aStep(action: String, course: String, ops: [UndoOp]) -> UndoStep {
+        return UndoStep(
+            seq: 1, madeAt: "2026-12-16T08:00:00.000Z", action: UndoAction(key: action, arguments: [:]),
+            madeBy: "menu", workingFolder: nil, course: course, section: nil,
+            actionClass: "A", holds: "course", ops: ops
+        )
+    }
+
+    /// The course shown after a move is the course as it is now called
+    /// (the review of u7-14, LOW 6): after Undo Rename Course, its old code;
+    /// after Redo, the new one; after Undo New Course, none, the course is
+    /// gone. Any other step shows its own course. MUST FAIL with the step's
+    /// recorded course shown in every case.
+    func testTheCourseShownIsTheCourseAsItIsNowCalled() {
+        let rename: UndoStep = aStep(action: "renameCourse", course: "TST2O", ops: [
+            UndoOp.moveFolder(from: "courses/TST1O", to: "courses/TST2O", listingSha: "0")
+        ])
+        let made: UndoStep = aStep(action: "newCourse", course: "TST1O", ops: [
+            UndoOp(kind: UndoOpKind.createTree.rawValue, path: "courses/TST1O")
+        ])
+        let removed: UndoStep = aStep(action: "removeCourse", course: "TST1O", ops: [
+            UndoOp(kind: UndoOpKind.removeTree.rawValue, path: "courses/TST1O")
+        ])
+        let section: UndoStep = aStep(action: "addSection", course: "TST1O", ops: [
+            UndoOp.replaceText(path: "courses/TST1O/notes.md", before: "old", after: "new", contextBefore: "", contextAfter: "")
+        ])
+        let noFolder = { (_: UndoWorkingFolder) -> URL? in nil }
+        XCTAssertEqual(UndoMenuJudgedAnswer.titled(.backward, of: rename, isEnabled: true, resolveRoot: noFolder).courseAfterTheMove, "TST1O")
+        XCTAssertEqual(UndoMenuJudgedAnswer.titled(.forward, of: rename, isEnabled: true, resolveRoot: noFolder).courseAfterTheMove, "TST2O")
+        XCTAssertNil(UndoMenuJudgedAnswer.titled(.backward, of: made, isEnabled: true, resolveRoot: noFolder).courseAfterTheMove)
+        XCTAssertEqual(UndoMenuJudgedAnswer.titled(.forward, of: made, isEnabled: true, resolveRoot: noFolder).courseAfterTheMove, "TST1O")
+        XCTAssertEqual(UndoMenuJudgedAnswer.titled(.backward, of: removed, isEnabled: true, resolveRoot: noFolder).courseAfterTheMove, "TST1O")
+        XCTAssertNil(UndoMenuJudgedAnswer.titled(.forward, of: removed, isEnabled: true, resolveRoot: noFolder).courseAfterTheMove)
+        XCTAssertEqual(UndoMenuJudgedAnswer.titled(.backward, of: section, isEnabled: true, resolveRoot: noFolder).courseAfterTheMove, "TST1O")
     }
 
     /// ⌘Z and ⇧⌘Z, the standard keys. MUST FAIL with Redo bound to ⌘Y.

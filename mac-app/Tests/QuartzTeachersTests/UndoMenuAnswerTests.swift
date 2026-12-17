@@ -212,9 +212,42 @@ final class UndoMenuAnswerTests: XCTestCase {
                 madeBy: "menu", workingFolder: nil, course: nil, section: row["section"] as? Int,
                 actionClass: "A", holds: nil, ops: []
             )
-            XCTAssertEqual(UndoMenuTitles.title(.backward, of: step, front: UndoMenuFront.noWindow), row["undo"] as? String, key)
-            XCTAssertEqual(UndoMenuTitles.title(.forward, of: step, front: UndoMenuFront.noWindow), row["redo"] as? String, key)
+            let noun: ClassNoun = ClassNoun.reading(row["classNoun"] as? String)
+            XCTAssertEqual(UndoMenuTitles.title(.backward, of: step, front: UndoMenuFront.noWindow, classNoun: noun), row["undo"] as? String, key)
+            XCTAssertEqual(UndoMenuTitles.title(.forward, of: step, front: UndoMenuFront.noWindow, classNoun: noun), row["redo"] as? String, key)
         }
+    }
+
+    /// Every step is named but a Settings change (Round 20, 2026-12-16):
+    /// no other entry of the table is left on plain "Undo". MUST FAIL with
+    /// any other entry's name nil.
+    func testOnlyASettingsChangeIsPlain() {
+        for entry in UndoMenuTitles.entries {
+            if entry.actionKey == "changeSetting" {
+                XCTAssertNil(entry.name)
+            } else {
+                XCTAssertNotNil(entry.name, entry.actionKey)
+            }
+        }
+    }
+
+    /// The title follows the course's own class word, read from its
+    /// `course_config.json` when the step is judged (Round 20, 2026-12-16,
+    /// number 3): "Undo Add Meeting" in a club. MUST FAIL with "Undo Add
+    /// Class" for a course whose word is meeting.
+    func testTheTitleFollowsTheCoursesClassWord() throws {
+        let root: URL = scratch.appendingPathComponent("noun-" + UUID().uuidString, isDirectory: true)
+        try UndoContractReplay.write("{\n  \"course_code\" : \"CLB1O\",\n  \"class_noun\" : \"meeting\"\n}\n", to: "courses/CLB1O/course_config.json", in: root)
+        let folder: UndoWorkingFolder = UndoWorkingFolder(id: "f", pathAtTheTime: root.path)
+        let step: UndoStep = UndoStep(
+            seq: 1, madeAt: "2026-12-16T08:00:00.000Z", action: UndoAction(key: "addNextClass", arguments: [:]),
+            madeBy: "menu", workingFolder: folder, course: "CLB1O", section: 1,
+            actionClass: "A", holds: nil, ops: []
+        )
+        let judged: UndoMenuJudgedAnswer = UndoMenuJudgedAnswer.titled(.backward, of: step, isEnabled: true, resolveRoot: { (_: UndoWorkingFolder) -> URL? in root })
+        XCTAssertEqual(judged.title, "Undo Add Meeting")
+        let unreachable: UndoMenuJudgedAnswer = UndoMenuJudgedAnswer.titled(.backward, of: step, isEnabled: true, resolveRoot: { (_: UndoWorkingFolder) -> URL? in nil })
+        XCTAssertEqual(unreachable.title, "Undo Add Class", "a course that cannot be read is a class")
     }
 
     /// The guard for later pieces: every action key a step is made under has
