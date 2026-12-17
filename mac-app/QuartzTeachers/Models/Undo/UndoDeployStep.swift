@@ -1,0 +1,323 @@
+import Foundation
+
+/// #1071 D2: how a deploy is a step, as the list reads it
+/// (`shared-rules.json` → `undo.deployStep`; `file-formats.json` →
+/// `undoJournal.opKinds.external`, family `website`, and
+/// `undoJournal.opKinds.folderDeploy`). Reading and judging only: nothing
+/// here reads a host, rolls a website back or copies a file (D4a, D4b), and
+/// nothing here is shown yet (D5 greys the menu, D4a says the alerts).
+nonisolated enum UndoDeployStep {
+
+    // MARK: - Stored properties
+
+    /// The `external` family of a web host's leg: `website:<course>/section<N>/<destination>`.
+    static let family: String = "website"
+
+    /// The destinations a `website` op names: the web hosts. A folder leg
+    /// is a `folderDeploy` op, never a `website` one.
+    static let webHosts: [String] = ["netlify", "cloudflare_pages"]
+
+    /// How long Netlify keeps an earlier version on the free plan, in days
+    /// (the design's premise check: "By default, Netlify will delete
+    /// deploys after 30 days").
+    static let netlifyKeepsDays: Double = 30
+
+    /// What a first deploy's before holds when the deploy could not read
+    /// the version live before it (D1's `"before":"unknown"`).
+    static let unknownBefore: String = "unknown"
+
+    /// Russell's words, letter for letter (Round 9 Q2 and Q3; Round 12 R1),
+    /// as `undo.deployStep.words` holds them. `{number}` is the section's
+    /// number, `{host}` Netlify or Cloudflare. UndoWebsiteOpFormatTests
+    /// checks each against the contract.
+    static let words: [String: String] = [
+        "undoGreyedNoInternet": "Connect to the internet to undo this deploy.",
+        "undoGreyedNoToken": "Add your {host} token in Settings ▸ Deploying to undo this deploy.",
+        "undoGreyedTooOld": "Netlify no longer keeps the website as it was before this deploy, so it cannot be put back.",
+        "redoGreyedNoInternet": "Connect to the internet to redo this deploy.",
+        "redoGreyedNoToken": "Add your {host} token in Settings ▸ Deploying to redo this deploy.",
+        "redoGreyedChangedSince": "Section {number}\u{2019}s website was changed after you undid this deploy.",
+        "undoChangedSinceTitle": "Section {number}\u{2019}s website was changed after this deploy.",
+        "undoChangedSinceMessage": "It now shows a later deploy, so Plantoir did not put it back. Nothing was changed.",
+        "undoChangedSinceNext": "To change the website, deploy section {number} again.",
+        "undoNotAnsweredTitle": "Section {number}\u{2019}s website could not be put back.",
+        "undoNotAnsweredMessage": "{host} did not answer, so the website still shows this deploy. Nothing in your course was changed.",
+        "undoNotAnsweredNext": "Check that you are connected to the internet, then choose Edit ▸ Undo Deploy Section {number} again.",
+        "redoNotAnsweredTitle": "Section {number}\u{2019}s website could not be brought back to this deploy.",
+        "redoNotAnsweredMessage": "{host} did not answer, so the website still shows what it showed before. Nothing in your course was changed.",
+        "redoNotAnsweredNext": "Check that you are connected to the internet, then choose Edit ▸ Redo Deploy Section {number} again."
+    ]
+
+    // MARK: - Verdicts
+
+    /// What a check of a `website` op says (`undo.websiteCheckCases`).
+    enum Verdict: String, Equatable, Sendable {
+        case canUndo
+        case alreadyBack
+        case canRedo
+        case alreadyRedone
+        case changedSince
+    }
+
+    /// The two alerts of an Undo that could not finish (Round 9 Q3).
+    enum Alert: Equatable, Sendable {
+        /// The website shows something other than this deploy: a refusal.
+        case changedSince
+        /// The host did not answer or turned the roll-back down: not a
+        /// refusal, so the step stays at the head.
+        case hostDidNotAnswer
+    }
+
+    /// What is known when the Edit menu's state is worked out
+    /// (`undo.websiteReachCases`).
+    struct Situation: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        let connected: Bool
+
+        /// The host's deploy token is in Settings ▸ Deploying.
+        let tokenInSettings: Bool
+
+        /// When the version live before the deploy was made (Netlify).
+        let beforeCreated: Date?
+
+        /// Redo: the live version is neither this deploy's nor the one an
+        /// Undo made live (Round 12 R1).
+        let changedAfterTheUndo: Bool
+
+        let now: Date
+    }
+
+    // MARK: - Functions
+
+    /// Whether a target is a `website:` one.
+    static func isWebsiteTarget(_ target: String) -> Bool {
+        return target.hasPrefix(family + ":")
+    }
+
+    /// The destination a `website:` target names (its last part), or nil.
+    static func destination(ofTarget target: String) -> String? {
+        if !isWebsiteTarget(target) {
+            return nil
+        }
+        let name: String = String(target.dropFirst(family.count + 1))
+        let parts: [Substring] = name.split(separator: "/", omittingEmptySubsequences: false)
+        guard let last = parts.last else {
+            return nil
+        }
+        return String(last)
+    }
+
+    /// A `website` op as `undoJournal.opKinds.external` defines it: the
+    /// target `<course>/section<N>/<web host>`; `after` the version the
+    /// deploy made live, `{site, version}` for Netlify and
+    /// `{project, version}` for Cloudflare Pages; `before` the same shape,
+    /// null for a first deploy, or "unknown"; `beforeCreated` on Netlify
+    /// alone.
+    static func shapeIsKnown(_ op: UndoOp) -> Bool {
+        guard op.path == nil, let target = op.target, isWebsiteTarget(target) else {
+            return false
+        }
+        let name: String = String(target.dropFirst(family.count + 1))
+        let parts: [Substring] = name.split(separator: "/", omittingEmptySubsequences: false)
+        if parts.count != 3 || parts[0].isEmpty {
+            return false
+        }
+        let sectionPart: String = String(parts[1])
+        let sectionPrefix: String = "section"
+        if !sectionPart.hasPrefix(sectionPrefix) {
+            return false
+        }
+        let number: String = String(sectionPart.dropFirst(sectionPrefix.count))
+        if number.isEmpty || Int(number) == nil {
+            return false
+        }
+        for character in number where !character.isASCII || !character.isNumber {
+            return false
+        }
+        let host: String = String(parts[2])
+        if !webHosts.contains(host) {
+            return false
+        }
+        let siteKey: String = host == "netlify" ? "site" : "project"
+        guard let after = op.valueAfter, isAVersion(after, siteKey: siteKey) else {
+            return false
+        }
+        guard let before = op.valueBefore else {
+            return false
+        }
+        if before != .null && before != .string(unknownBefore) && !isAVersion(before, siteKey: siteKey) {
+            return false
+        }
+        if op.beforeCreated != nil && host != "netlify" {
+            return false
+        }
+        return true
+    }
+
+    /// `{site, version}` (or `{project, version}`): exactly those two
+    /// members, each a non-empty string.
+    static func isAVersion(_ value: UndoJSON, siteKey: String) -> Bool {
+        guard case .object(let members) = value, members.count == 2 else {
+            return false
+        }
+        guard case .string(let site)? = members[siteKey], !site.isEmpty else {
+            return false
+        }
+        guard case .string(let version)? = members["version"], !version.isEmpty else {
+            return false
+        }
+        return true
+    }
+
+    /// A `folderDeploy` op as `undoJournal.opKinds.folderDeploy` defines it.
+    static func folderShapeIsKnown(_ op: UndoOp) -> Bool {
+        if op.path != nil || op.target != nil || op.from != nil || op.to != nil || op.blobs != nil {
+            return false
+        }
+        guard let destination = op.destination, destination.hasPrefix("/"), destination.count > 1,
+              !destination.contains("\u{0}") else {
+            return false
+        }
+        guard let keptIn = op.keptIn, UndoOp.isAPlainRelativePath(keptIn), UndoHeldByZip.isInTheHeldPlace(keptIn) else {
+            return false
+        }
+        guard let keptFiles = op.keptFiles, let written = op.written, let added = op.added else {
+            return false
+        }
+        for (path, sha) in keptFiles {
+            if !UndoOp.isSafeRelativePath(path) || !UndoOp.isBlobName(sha) {
+                return false
+            }
+        }
+        for (path, sha) in written {
+            if !UndoOp.isSafeRelativePath(path) || !UndoOp.isBlobName(sha) {
+                return false
+            }
+        }
+        for path in added where !UndoOp.isSafeRelativePath(path) {
+            return false
+        }
+        return true
+    }
+
+    /// Undo's check of a `website` op against the version live now (nil:
+    /// none). `stoodIn` is the one-page version an Undo of a first deploy
+    /// made live, from that Undo's `undone` line.
+    static func undoVerdict(_ op: UndoOp, live: UndoJSON?, stoodIn: UndoJSON?) -> Verdict {
+        guard let live else {
+            return .changedSince
+        }
+        let before: UndoJSON? = op.valueBefore
+        if live == op.valueAfter {
+            if before == .string(unknownBefore) {
+                return .changedSince
+            }
+            return .canUndo
+        }
+        if let before, before != .null, before != .string(unknownBefore), live == before {
+            return .alreadyBack
+        }
+        if before == .null, let stoodIn, live == stoodIn {
+            return .alreadyBack
+        }
+        return .changedSince
+    }
+
+    /// Redo's check of a `website` op against the version live now.
+    static func redoVerdict(_ op: UndoOp, live: UndoJSON?, stoodIn: UndoJSON?) -> Verdict {
+        guard let live else {
+            return .changedSince
+        }
+        let before: UndoJSON? = op.valueBefore
+        if live == op.valueAfter {
+            return .alreadyRedone
+        }
+        if let before, before != .null, before != .string(unknownBefore), live == before {
+            return .canRedo
+        }
+        if before == .null, let stoodIn, live == stoodIn {
+            return .canRedo
+        }
+        return .changedSince
+    }
+
+    /// The reason line under a greyed Undo Deploy or Redo Deploy, or nil
+    /// when nothing known beforehand stops it. A folder leg is greyed by
+    /// none of these.
+    static func greyedReason(destination: String, redo: Bool, section: Int, situation: Situation) -> String? {
+        if !webHosts.contains(destination) {
+            return nil
+        }
+        let host: String = hostName(destination)
+        let way: String = redo ? "redo" : "undo"
+        if !situation.connected {
+            return fill(words[way + "GreyedNoInternet"] ?? "", number: section, host: host)
+        }
+        if !situation.tokenInSettings {
+            return fill(words[way + "GreyedNoToken"] ?? "", number: section, host: host)
+        }
+        if redo {
+            if situation.changedAfterTheUndo {
+                return fill(words["redoGreyedChangedSince"] ?? "", number: section, host: host)
+            }
+            return nil
+        }
+        if destination == "netlify", let created = situation.beforeCreated {
+            let age: Double = situation.now.timeIntervalSince(created)
+            if age > netlifyKeepsDays * 86_400 {
+                return fill(words["undoGreyedTooOld"] ?? "", number: section, host: host)
+            }
+        }
+        return nil
+    }
+
+    /// The host's name as the words say it.
+    static func hostName(_ destination: String) -> String {
+        if destination == "netlify" {
+            return "Netlify"
+        }
+        return "Cloudflare"
+    }
+
+    /// A sentence with its section number and host filled in.
+    static func fill(_ text: String, number: Int, host: String) -> String {
+        var result: String = text.replacingOccurrences(of: "{number}", with: String(number))
+        result = result.replacingOccurrences(of: "{host}", with: host)
+        return result
+    }
+
+    /// Whether an alert's Undo clears the list (ruling 13): the changed
+    /// since alert is a refusal; the host's is not, and its words promise
+    /// the same Undo can be chosen again.
+    static func alertClearsTheList(_ alert: Alert) -> Bool {
+        switch alert {
+        case .changedSince:
+            return true
+        case .hostDidNotAnswer:
+            return false
+        }
+    }
+}
+
+nonisolated extension UndoStep {
+
+    // MARK: - Functions
+
+    /// Whether this step set the deploy for later named `job` (an
+    /// `external` op on `scheduledDeploy:<job>` with a value after it), so a
+    /// `scheduleRan` line for that job takes it off the list (#1071 D2).
+    func setsTheScheduledDeploy(_ job: String) -> Bool {
+        let target: String = UndoOp.scheduledDeployFamily + ":" + job
+        for op in ops {
+            if op.knownKind != .external || op.target != target {
+                continue
+            }
+            if let after = op.valueAfter, after != .null {
+                return true
+            }
+        }
+        return false
+    }
+}
