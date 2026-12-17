@@ -19,10 +19,13 @@ final class UndoListPerFolderTests: XCTestCase {
 
     override func setUp() async throws {
         UndoJournalLocation.folderOverride = nil
+        UndoLaunchRecovery.forgetForATest()
     }
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
+        UndoKillPoints.hook = nil
+        UndoLaunchRecovery.forgetForATest()
         for folder in folders {
             if let list = UndoJournalLocation.existingJournal(forWorkingFolderAt: folder) {
                 UndoFoldCache.forget(list.folderURL)
@@ -195,6 +198,86 @@ final class UndoListPerFolderTests: XCTestCase {
         XCTAssertNoThrow(try makeAStep(on: b.page, in: b.root), "B's step waited for A's lock")
         XCTAssertLessThan(Date().timeIntervalSince(started), UndoSwitch.lockWaitSeconds)
         XCTAssertEqual(try list(of: b.root).read().stepsOnTheList.count, 1)
+    }
+
+    // MARK: - Tests: launch recovery and a list long unused
+
+    /// A step left in flight in `root` by a process that has gone: the page
+    /// swapped, the step neither applied nor put back.
+    func leaveAStepInFlight(on page: URL, in root: URL) throws -> UndoJournal {
+        let relative: String = "courses/ICS3U/section1/All Classes/" + page.lastPathComponent
+        let before: Data = try Data(contentsOf: page)
+        let after: Data = Data(String(decoding: before, as: UTF8.self)
+            .replacingOccurrences(of: "publish: false", with: "publish: true").utf8)
+        let change: UndoFileChange = UndoFileChange(relativePath: relative, before: before, after: after)
+        let draft: UndoStepDraft = UndoContractReplay.draft(changes: [change], root: root, action: "publishPages")
+        let folder: URL = try UndoJournalLocation.standardJournal(forWorkingFolderAt: root).folderURL
+        let dying: UndoJournal = UndoJournal(folderURL: folder, process: UndoContractReplay.goneProcess)
+        UndoKillPoints.hook = { (point: UndoKillPoint) -> Bool in
+            return point == .beforeApplied
+        }
+        let outcome: JournaledWriteOutcome = JournaledWrite.perform(draft, in: dying)
+        UndoKillPoints.hook = nil
+        XCTAssertEqual(outcome, .stoppedByATest)
+        let nextLaunch: UndoJournal = UndoJournal(folderURL: folder, processIsAlive: { (process: UndoProcess) -> Bool in
+            return process.pid != UndoContractReplay.goneProcess.pid
+        })
+        XCTAssertEqual(try nextLaunch.read().inFlight.count, 1, "the step is not in flight")
+        return nextLaunch
+    }
+
+    /// (6) Launch recovery settles a dead process's step in each folder's
+    /// list, and the app's launch finds every list. MUST FAIL with recovery
+    /// over one list only.
+    func testLaunchRecoverySettlesADeadStepInEachFoldersList() async throws {
+        let a = try workingFolder("A")
+        let b = try workingFolder("B")
+        let listA: UndoJournal = try leaveAStepInFlight(on: a.page, in: a.root)
+        let listB: UndoJournal = try leaveAStepInFlight(on: b.page, in: b.root)
+        var found: Set<String> = []
+        for list in UndoJournalLocation.everyList() {
+            found.insert(list.folderURL.standardizedFileURL.path)
+        }
+        XCTAssertTrue(found.contains(listA.folderURL.standardizedFileURL.path), "the launch does not find A's list")
+        XCTAssertTrue(found.contains(listB.folderURL.standardizedFileURL.path), "the launch does not find B's list")
+
+        let roots: [String: URL] = [
+            try XCTUnwrap(FolderIdentityFile.existingIdentifier(forWorkingFolder: a.root)).lowercased(): a.root,
+            try XCTUnwrap(FolderIdentityFile.existingIdentifier(forWorkingFolder: b.root)).lowercased(): b.root
+        ]
+        await UndoLaunchRecovery.start(journals: [listA, listB], resolveRoot: { (folder: UndoWorkingFolder) -> URL? in
+            return roots[folder.id.lowercased()]
+        }).value
+
+        XCTAssertEqual(try listA.read().inFlight.count, 0, "A's step is still in flight")
+        XCTAssertEqual(try listB.read().inFlight.count, 0, "B's step is still in flight")
+    }
+
+    /// (7) A list that keeps no step and was last written more than sixty
+    /// days ago is removed whole; one written fifty-nine days ago, and one
+    /// that keeps a step however old, stay. MUST FAIL with no removal (the
+    /// empty list stays for ever) or with removal by age alone (the list
+    /// with a step goes).
+    func testAListLongUnusedIsRemovedAndAListInUseStays() throws {
+        let a = try workingFolder("A")
+        let b = try workingFolder("B")
+        let c = try workingFolder("C")
+        try makeAStep(on: b.page, in: b.root)
+        let emptyA: UndoJournal = try UndoJournalLocation.standardJournal(forWorkingFolderAt: a.root)
+        let emptyC: UndoJournal = try UndoJournalLocation.standardJournal(forWorkingFolderAt: c.root)
+        _ = try emptyA.computerID()
+        _ = try emptyC.computerID()
+        let sixtyOneDaysOn: Date = Date().addingTimeInterval(61 * 86_400)
+        let fiftyNineDaysOn: Date = Date().addingTimeInterval(59 * 86_400)
+        let laterA: UndoJournal = UndoJournal(folderURL: emptyA.folderURL, now: { sixtyOneDaysOn })
+        let laterB: UndoJournal = UndoJournal(folderURL: try list(of: b.root).folderURL, now: { sixtyOneDaysOn })
+        let laterC: UndoJournal = UndoJournal(folderURL: emptyC.folderURL, now: { fiftyNineDaysOn })
+
+        XCTAssertEqual(UndoListsLongUnused.removeEach(of: [laterA, laterB, laterC]), 1)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: emptyA.folderURL.path), "the empty list was kept")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: laterB.folderURL.path), "a list with a step was removed")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: emptyC.folderURL.path), "a list used 59 days ago was removed")
     }
 
     // MARK: - Tests: a step belongs to one folder
