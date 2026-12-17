@@ -58,8 +58,28 @@ public sealed class ReportOfferTests : IDisposable
     [Fact]
     public void TheHappenedParagraphIsTheContractsExample()
     {
-        string paragraph = ReportOffer.HappenedParagraph(new DateTime(2026, 12, 16, 21, 40, 0), CultureInfo.GetCultureInfo("en-US"));
+        string paragraph = ReportOffer.HappenedParagraph(new DateTime(2026, 12, 16, 21, 40, 0));
         Assert.Equal(Wording["happenedExample"]!.ToString(), paragraph);
+    }
+
+    /// <summary>
+    /// The 1084 review's L3: the month and time are spelled as in every other
+    /// English sentence with a date, whatever Windows' own language. MUST
+    /// FAIL with the paragraph spelled in the teacher's culture.
+    /// </summary>
+    [Fact]
+    public void TheHappenedParagraphIsEnglishUnderAFrenchWindows()
+    {
+        CultureInfo before = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-CA");
+            Assert.Equal(Wording["happenedExample"]!.ToString(), ReportOffer.HappenedParagraph(new DateTime(2026, 12, 16, 21, 40, 0)));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = before;
+        }
     }
 
     /// <summary>The offer and the answer are the contract's two lines, under its event. MUST FAIL if the offer is not written.</summary>

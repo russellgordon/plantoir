@@ -99,7 +99,7 @@ public sealed class SettingsWindow : Window
     {
         try
         {
-            _open?._deploying.NoteTheChange();
+            _ = _open?._deploying.NoteTheChange();
             _open?._assistant.DetachFromStores();
         }
         catch (Exception ex) { App.LogDiagnostic($"Settings at quit: {ex.Message}"); }
@@ -182,14 +182,28 @@ public sealed class SettingsWindow : Window
         // window has not moved), so without this no line would be written
         // until Settings closed — perhaps hours later, or never before a crash.
         // Leaving the window is leaving the field.
-        Activated += (_, e) =>
+        Activated += (activated, e) =>
         {
-            if (e.WindowActivationState == WindowActivationState.Deactivated) _deploying.NoteTheChange();
+            if (e.WindowActivationState == WindowActivationState.Deactivated) _ = _deploying.NoteTheChange();
+        };
+
+        // Leaving Settings waits for a change in hand, as it waited for the
+        // step itself when the step was made on this thread (#949 E1d): the
+        // ID typed is committed, then the close goes ahead once every change
+        // begun is made or refused, so a refused one can still put its
+        // control back. The second close finds nothing in hand.
+        AppWindow.Closing += async (closing, args) =>
+        {
+            _ = _deploying.NoteTheChange();
+            if (!App.Settings.AChangeIsInHand) return;
+            args.Cancel = true;
+            await App.Settings.WhenTheChangesInHandEnd();
+            Close();
         };
 
         Closed += (_, _) =>
         {
-            _deploying.NoteTheChange();
+            _ = _deploying.NoteTheChange();
             _assistant.DetachFromStores();
             if (ReferenceEquals(_open, this)) _open = null;
         };
@@ -215,7 +229,7 @@ public sealed class SettingsWindow : Window
         if (_shownOnce && section == _shown) return;
         _shownOnce = true;
         // Leaving Deploying is leaving the field: its change is recorded now.
-        if (_shown == SettingsSection.Deploying && section != SettingsSection.Deploying) _deploying.NoteTheChange();
+        if (_shown == SettingsSection.Deploying && section != SettingsSection.Deploying) _ = _deploying.NoteTheChange();
         _shown = section;
         (_navigation.Header, _navigation.Content) = section switch
         {

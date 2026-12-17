@@ -154,9 +154,11 @@ public sealed class AssistantSettingsPane
         _panel.Children.Add(section3);
 
         // Events
-        toggle.Toggled += (_, _) =>
+        toggle.Toggled += async (_, _) =>
         {
-            if (!_settings.ChangeAssistantAsksBeforeChanging(toggle.IsOn))
+            // The switch shows the choice at once; the step is made off this
+            // thread, in the order begun (#949 E1d).
+            if (!await _settings.ChangeAssistantAsksBeforeChangingAsync(toggle.IsOn))
             {
                 // Unchanged, or the Undo step refused (#899 Win-32): show what
                 // is stored (the Toggled this raises finds it unchanged).
@@ -214,9 +216,10 @@ public sealed class AssistantSettingsPane
     /// </summary>
     private void OnStoreChanged() => Root.DispatcherQueue?.TryEnqueue(UpdateUI);
 
-    private void SetChoice(string choice)
+    private async void SetChoice(string choice)
     {
-        if (!_settings.ChangeAssistantModelChoice(choice))
+        // The choice shows at once; the step is made off this thread, in the order begun (#949 E1d).
+        if (!await _settings.ChangeAssistantModelChoiceAsync(choice))
         {
             // Unchanged, or the Undo step refused (#899 Win-32): show what is
             // stored (the Checked this raises finds it unchanged).

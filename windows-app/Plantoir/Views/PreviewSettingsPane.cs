@@ -60,12 +60,13 @@ public sealed class PreviewSettingsPane
         };
     }
 
-    private void Choose()
+    private async void Choose()
     {
         if (_choices.SelectedIndex < 0) return;
         var choice = _choices.SelectedIndex == 1 ? PreviewStartPage.Setting.LastViewed : PreviewStartPage.Setting.FrontPage;
         if (PreviewStartPage.Read(_settings.PreviewOpensAt) == choice) return;
-        if (!_settings.ChangePreviewOpensAt(choice))
+        // The choice shows at once; the step is made off this thread, in the order begun (#949 E1d).
+        if (!await _settings.ChangePreviewOpensAtAsync(choice))
         {
             // The Undo step was refused (#899 Win-32): nothing changed, so the
             // choice shown goes back to what is stored (which Choose then finds unchanged).

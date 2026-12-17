@@ -119,9 +119,9 @@ public sealed class DeployingSettingsPane
         _field.Unloaded += (_, _) => _settings.AccountIdFollowedTheStore -= ShowTheStoredId;
         _field.KeyDown += (_, args) =>
         {
-            if (args.Key == VirtualKey.Enter) NoteTheChange();
+            if (args.Key == VirtualKey.Enter) _ = NoteTheChange();
         };
-        _field.LostFocus += (_, _) => NoteTheChange();
+        _field.LostFocus += (_, _) => _ = NoteTheChange();
 
         RefreshProblem();
         Root = new ScrollViewer
@@ -167,14 +167,16 @@ public sealed class DeployingSettingsPane
                 bool stored = settings.AsksBeforeStopping(question);
                 if (box.IsChecked != stored) box.IsChecked = stored;
             }
-            box.Checked += (_, _) =>
+            // The box shows the choice at once; the step is made off this
+            // thread, in the order begun (#949 E1d).
+            box.Checked += async (_, _) =>
             {
-                StopQuestionWording.SetAsked(question, true, settings, StopQuestionChangedFrom.Settings);
+                await StopQuestionWording.SetAskedAsync(question, true, settings, StopQuestionChangedFrom.Settings);
                 ShowWhatIsStored();
             };
-            box.Unchecked += (_, _) =>
+            box.Unchecked += async (_, _) =>
             {
-                StopQuestionWording.SetAsked(question, false, settings, StopQuestionChangedFrom.Settings);
+                await StopQuestionWording.SetAskedAsync(question, false, settings, StopQuestionChangedFrom.Settings);
                 ShowWhatIsStored();
             };
             // A question's Don't ask again, ticked while this pane is open,
@@ -212,9 +214,11 @@ public sealed class DeployingSettingsPane
     /// the trail line from what the commit changed. Safe to call any number of
     /// times: nothing changed, nothing written.
     /// </summary>
-    public void NoteTheChange()
+    public async Task NoteTheChange()
     {
-        if (_settings.CommitCloudflareAccountId() is not { } change) return;
+        // Made off this thread, in the order begun (#949 E1d); leaving
+        // Settings and quitting wait for it as for any change in hand.
+        if (await _settings.CommitCloudflareAccountIdAsync() is not { } change) return;
         if (DeployingSettings.TrailLine(change.Before, change.After) is { } line)
             ActivityTrail.Note(ActivityTrail.Event.CloudflareAccountIdChangedInSettings, line);
     }

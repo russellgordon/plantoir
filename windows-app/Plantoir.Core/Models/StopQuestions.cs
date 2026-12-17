@@ -79,12 +79,13 @@ public static class StopQuestionWording
     /// Turns a question on or off, saving at once, and writes its one trail
     /// line when that changed anything. The Settings row and the question's
     /// box are the same setting. <paramref name="note"/> is the trail (a test
-    /// passes its own recorder).
+    /// passes its own recorder). The step is made off the caller's thread, in
+    /// the order begun (#949 E1d); the line follows it.
     /// </summary>
-    public static void SetAsked(StopQuestion question, bool asked, AppSettings settings, StopQuestionChangedFrom place,
-                                Action<string>? note = null)
+    public static async Task SetAskedAsync(StopQuestion question, bool asked, AppSettings settings, StopQuestionChangedFrom place,
+                                           Action<string>? note = null)
     {
-        if (!settings.ChangeAsksBeforeStopping(question, asked)) return;
+        if (!await settings.ChangeAsksBeforeStoppingAsync(question, asked)) return;
         string line = TrailLine(question, asked, place);
         if (note is not null) note(line);
         else ActivityTrail.Note(ActivityTrail.Event.StopQuestionSettingChanged, line);
@@ -149,14 +150,17 @@ public sealed class StopQuestionAsking
     /// <summary>
     /// Stop Deploy or Stop Share. A ticked box turns this question off, and
     /// only this one, writing its trail line; an unticked one changes nothing.
-    /// The caller then stops the task.
+    /// The caller then stops the task at once: the setting's change goes on
+    /// off the window's thread (#949 E1d), and the returned task ends with it.
     /// </summary>
-    public void ChooseStop()
+    public Task ChooseStop()
     {
+        Task change = Task.CompletedTask;
         if (DontAskAgain && Question is { } question)
-            StopQuestionWording.SetAsked(question, false, _settings, StopQuestionChangedFrom.DontAskAgain, _note);
+            change = StopQuestionWording.SetAskedAsync(question, false, _settings, StopQuestionChangedFrom.DontAskAgain, _note);
         IsAsking = false;
         DontAskAgain = false;
+        return change;
     }
 
     /// <summary>The question's Cancel (its Close button, which Escape presses): the task runs on and nothing is remembered.</summary>

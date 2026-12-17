@@ -90,7 +90,7 @@ public class CloudflareAccountInSettingsTests
     // ---- The one writer -------------------------------------------------------
 
     [Fact]
-    public void ChangingTheId_SavesItAndSaysSo_OnlyWhenItChanged()
+    public async Task ChangingTheId_SavesItAndSaysSo_OnlyWhenItChanged()
     {
         // A store and an Undo list of its own: never this machine's (#899 Win-33).
         using var own = new SettingsOfItsOwn();
@@ -104,7 +104,7 @@ public class CloudflareAccountInSettingsTests
             settings.TypeCloudflareAccountId(AValidId);
             Assert.Equal(1, raised);
             Assert.Equal("", own.Stored().CloudflareAccountId);
-            Assert.NotNull(settings.CommitCloudflareAccountId());
+            Assert.NotNull(await settings.CommitCloudflareAccountIdAsync());
             Assert.Equal(AValidId, own.Stored().CloudflareAccountId);
         }
         finally

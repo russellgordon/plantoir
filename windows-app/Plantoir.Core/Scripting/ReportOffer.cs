@@ -43,10 +43,16 @@ public static class ReportOffer
         _ => ForcedToQuitTitle,
     };
 
-    /// <summary>"This happened on December 16 at 9:40 PM. A report about it can help get the problem fixed."</summary>
-    public static string HappenedParagraph(DateTime endedAt, CultureInfo culture) =>
-        "This happened on " + endedAt.ToString("MMMM d", culture) + " at " + endedAt.ToString("t", culture)
+    /// <summary>
+    /// "This happened on December 16 at 9:40 PM. A report about it can help get
+    /// the problem fixed." Spelled en-US whatever Windows' language, as every
+    /// other English sentence with a date is (the 1084 review's L3).
+    /// </summary>
+    public static string HappenedParagraph(DateTime endedAt) =>
+        "This happened on " + endedAt.ToString("MMMM d", EnglishDates) + " at " + endedAt.ToString("t", EnglishDates)
         + ". A report about it can help get the problem fixed.";
+
+    private static readonly CultureInfo EnglishDates = CultureInfo.GetCultureInfo("en-US");
 
     /// <summary>The second dialog's text, with the file name the teacher saved.</summary>
     public static string SavedText(string fileName) =>

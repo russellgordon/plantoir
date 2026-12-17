@@ -1,0 +1,72 @@
+[
+ {
+  "name": "1 the Settings step is made on the window's thread",
+  "file": "windows-app/Plantoir.Core/Models/AppSettings.cs",
+  "old": "        return Task.Factory.StartNew(() => ChangeAsAStep(change, folder), CancellationToken.None,\n                                     TaskCreationOptions.LongRunning, TaskScheduler.Default);\n",
+  "new": "        return Task.FromResult(ChangeAsAStep(change, folder));\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.SettingsChangeOffTheWindowTests.TheWindowGoesOnWhileTheListIsHeld"
+ },
+ {
+  "name": "2 a change does not wait for the one begun before it",
+  "file": "windows-app/Plantoir.Core/Models/AppSettings.cs",
+  "old": "            await before;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.SettingsChangeOffTheWindowTests.TwoChangesAreMadeInTheOrderBegun"
+ },
+ {
+  "name": "3 leaving and quitting wait for nothing",
+  "file": "windows-app/Plantoir.Core/Models/AppSettings.cs",
+  "old": "        lock (_changesInHandLock) return _lastChangeInHand;\n",
+  "new": "        return Task.CompletedTask;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.SettingsChangeOffTheWindowTests.LeavingWaitsForTheChangeInHand"
+ },
+ {
+  "name": "4 (E1f's row 2, re-aimed) an unreadable newest step is offered",
+  "file": "windows-app/Plantoir.Core/Undo/UndoOffer.cs",
+  "old": "        if (blocked || newest is { Readable: false })\n",
+  "new": "        if (blocked)\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoMenuTests.AStepThisVersionCannotReadAtTheHeadGreysUndoPlain"
+ },
+ {
+  "name": "5 a Settings change is titled as another change",
+  "file": "windows-app/Plantoir.Core/Undo/UndoMenuAnswer.cs",
+  "old": "        [\"changeSetting\"] = null,\n",
+  "new": "        [\"changeSetting\"] = \"Change Setting\",\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoMenuSettingsStepTests.ASettingsChangeIsPlainUndoEnabled"
+ },
+ {
+  "name": "6 recovery says nothing of a stopped step it cannot read",
+  "file": "windows-app/Plantoir.Core/Undo/UndoRecovery.cs",
+  "old": "                SayAnError(trail, journal.Memory, KeyOf(record, journal) + \"#\" + ReadingAChangeThatStopped, null, null,\n                           ReadingAChangeThatStopped, null, null, ChangeLeftAsItWas);\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRecoveryTrailTests.AStoppedStepThisVersionCannotReadWritesOneLine"
+ },
+ {
+  "name": "7 recovery says nothing of a stopped step whose folder is gone",
+  "file": "windows-app/Plantoir.Core/Undo/UndoRecovery.cs",
+  "old": "                SayAnError(trail, journal.Memory, KeyOf(record, journal) + \"#\" + FindingTheWorkingFolder, record.Step.Course, record.Step.Section,\n                           FindingTheWorkingFolder, record.Step.ActionKey, null, ChangeLeftAsItWas);\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRecoveryTrailTests.AStoppedStepWhoseFolderIsGoneWritesOneLine"
+ },
+ {
+  "name": "8 the cap takes the newest run's opened line",
+  "file": "windows-app/Plantoir.Core/Scripting/ActivityTrail.cs",
+  "old": "        if (newestOpened >= 0 && firstKept > newestOpened && lines.Length - newestOpened <= MostLines) firstKept = newestOpened;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.TrailTrimTests.TheCapKeepsTheNewestOpenedLineWhenThatRunAloneIsWithinIt"
+ },
+ {
+  "name": "9 the happened paragraph is spelled in Windows' own language",
+  "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs",
+  "old": "    private static readonly CultureInfo EnglishDates = CultureInfo.GetCultureInfo(\"en-US\");\n",
+  "new": "    private static CultureInfo EnglishDates => CultureInfo.CurrentCulture;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.ReportOfferTests.TheHappenedParagraphIsEnglishUnderAFrenchWindows"
+ },
+ {
+  "name": "10 a run is judged by a line written after Windows started",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "        DateTime lastLine = run.Opened < windowsStarted && run.LastLine >= windowsStarted ? run.Opened : run.LastLine;\n",
+  "new": "        DateTime lastLine = run.LastLine;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.EndedByItselfTests.ALineWrittenAfterWindowsStartedIsNotTheRunsLastLine"
+ }
+]

@@ -91,6 +91,18 @@ public static class EndedByItself
         return Version.TryParse(spelled, out Version? version) && version >= new Version(1, 8, 0);
     }
 
+    /// <summary>
+    /// <see cref="Judge"/> for one run. A run that opened before Windows last
+    /// started cannot have written after it: a later stamped line is another
+    /// writer's (a launcher, a scheduled deploy, the outside door) after the
+    /// power cut, so the run is judged from its opening (the 1084 review's L2).
+    /// </summary>
+    public static Ending JudgeRun(EndedRun run, DateTime windowsStarted, string? crashRecord)
+    {
+        DateTime lastLine = run.Opened < windowsStarted && run.LastLine >= windowsStarted ? run.Opened : run.LastLine;
+        return Judge(lastLine, windowsStarted, crashRecord);
+    }
+
     /// <summary>The contract's order: a crash record wins, then a start of Windows since the run's last line, else End task.</summary>
     public static Ending Judge(DateTime lastLine, DateTime windowsStarted, string? crashRecord)
     {
@@ -186,7 +198,7 @@ public static class EndedByItself
             {
                 recordName = CrashRecordName(run.ProcessId);
             }
-            Ending ending = Judge(run.LastLine, started, recordName);
+            Ending ending = JudgeRun(run, started, recordName);
             ActivityTrail.Note(ActivityTrail.Event.AppEndedByItself, EndedLine(run, ending, recordName, fromEventLog: own is null));
             if (IsOffered(ending)) offered = new Offer(run, ending, endedAt);
         }

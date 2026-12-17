@@ -1801,6 +1801,8 @@ public static class ActivityTrail
         int newestOpened = NewestOpenedLine(lines);
         if (newestOpened >= 0 && firstKept > newestOpened) firstKept = newestOpened;
         if (lines.Length - firstKept > MostLines) firstKept = lines.Length - KeptLines;
+        // The cap too keeps the newest run whole while that run alone is within it (the 1084 review's L1).
+        if (newestOpened >= 0 && firstKept > newestOpened && lines.Length - newestOpened <= MostLines) firstKept = newestOpened;
         if (firstKept <= 0) return text;
         return string.Join("\n", lines, firstKept, lines.Length - firstKept);
     }

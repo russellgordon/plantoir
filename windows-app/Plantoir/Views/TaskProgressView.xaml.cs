@@ -912,7 +912,7 @@ public sealed partial class TaskProgressView : UserControl
             if (result == ContentDialogResult.Primary)
             {
                 asking.DontAskAgain = dontAskAgain.IsChecked == true;
-                asking.ChooseStop();
+                _ = asking.ChooseStop();   // the setting's step goes on off this thread (#949 E1d)
                 if (TaskIsUnderWay) StopTheTask();
             }
             else

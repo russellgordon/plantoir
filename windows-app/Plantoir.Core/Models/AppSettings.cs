@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using Newtonsoft.Json;
 
 namespace Plantoir.Core.Models;
@@ -80,7 +82,7 @@ public sealed class AppSettings
     /// File ▸ Settings ▸ Deploying, as the teacher types (#899 Win-33, the
     /// mac's U4d-7b): the ID is changed in memory only and announced, so a
     /// wizard waiting on it enables Create the moment it is valid. Nothing is
-    /// stored and no step is made until <see cref="CommitCloudflareAccountId"/>.
+    /// stored and no step is made until <see cref="CommitCloudflareAccountIdAsync"/>.
     /// <c>CloudflareAccountInSettingsTests</c> holds every write in the app to
     /// <c>DeployingSettingsPane</c>.
     /// </summary>
@@ -100,18 +102,24 @@ public sealed class AppSettings
     /// the step is refused: then the box keeps what was typed, the store is
     /// unchanged, and the next commit tries again.
     /// </summary>
-    public AccountIdChange? CommitCloudflareAccountId()
+    public async Task<AccountIdChange?> CommitCloudflareAccountIdAsync()
     {
-        if (_accountIdAtLastCommit is not { } before) return null;
-        string after = CloudflareAccountId;
-        if (before == after)
-        {
-            _accountIdAtLastCommit = null;
-            return null;
-        }
-        if (!ChangeAsAStep(nameof(CloudflareAccountId), new Undo.UndoJson.Text(before), new Undo.UndoJson.Text(after))) return null;
-        _accountIdAtLastCommit = null;
-        return new AccountIdChange(before, after);
+        AccountIdChange? committed = null;
+        bool made = await ChangeInOrderAsync(
+            () =>
+            {
+                if (_accountIdAtLastCommit is not { } before) return null;
+                string after = CloudflareAccountId;
+                if (before == after)
+                {
+                    _accountIdAtLastCommit = null;
+                    return null;
+                }
+                committed = new AccountIdChange(before, after);
+                return new PlannedChange(nameof(CloudflareAccountId), new Undo.UndoJson.Text(before), new Undo.UndoJson.Text(after));
+            },
+            () => _accountIdAtLastCommit = null);
+        return made ? committed : null;
     }
 
     /// <summary>
@@ -126,22 +134,26 @@ public sealed class AppSettings
     /// <c>previewOpensAt</c>): the contract's raw value, <c>frontPage</c> or
     /// <c>lastViewed</c>. Kept RAW, so a value this build does not know reads
     /// as the front page (<see cref="PreviewStartPage.Read"/>) without being
-    /// lost from the file. Changed only through <see cref="ChangePreviewOpensAt"/>.
+    /// lost from the file. Changed only through <see cref="ChangePreviewOpensAtAsync"/>.
     /// </summary>
     public string PreviewOpensAt { get; set; } = "frontPage";
 
-    /// <summary>Raised after <see cref="ChangePreviewOpensAt"/> stores a new choice. Static, as the setting is app-wide; a subscriber unsubscribes when it goes.</summary>
+    /// <summary>Raised after <see cref="ChangePreviewOpensAtAsync"/> stores a new choice. Static, as the setting is app-wide; a subscriber unsubscribes when it goes.</summary>
     public static event Action? PreviewOpensAtChanged;
 
-    /// <summary>File ▸ Settings ▸ Preview's change: one Undo step (Win-32), announced, so every window's titles follow; nothing when unchanged. Returns whether it changed.</summary>
-    public bool ChangePreviewOpensAt(PreviewStartPage.Setting choice)
+    /// <summary>File ▸ Settings ▸ Preview's change: one Undo step (Win-32), announced, so every window's titles follow; nothing when unchanged. Answers whether it changed.</summary>
+    public Task<bool> ChangePreviewOpensAtAsync(PreviewStartPage.Setting choice)
     {
         string stored = PreviewStartPage.Stored(choice);
-        if (PreviewOpensAt == stored) return false;
-        if (!ChangeAsAStep(nameof(PreviewOpensAt), new Undo.UndoJson.Text(PreviewOpensAt), new Undo.UndoJson.Text(stored))) return false;
-        PreviewOpensAt = stored;
-        PreviewOpensAtChanged?.Invoke();
-        return true;
+        return ChangeInOrderAsync(
+            () => PreviewOpensAt == stored
+                ? null
+                : new PlannedChange(nameof(PreviewOpensAt), new Undo.UndoJson.Text(PreviewOpensAt), new Undo.UndoJson.Text(stored)),
+            () =>
+            {
+                PreviewOpensAt = stored;
+                PreviewOpensAtChanged?.Invoke();
+            });
     }
 
     /// <summary>
@@ -151,24 +163,27 @@ public sealed class AppSettings
     /// value this build does not know reads as notAsked
     /// (<see cref="ObsidianFigureAddOnsAnswers.Reading"/>). Changed by the
     /// offer's answer and by File ▸ Settings ▸ Obsidian's toggle
-    /// (<see cref="ChangeObsidianFigureAddOns"/>).
+    /// (<see cref="ChangeObsidianFigureAddOnsAsync"/>).
     /// </summary>
     public string ObsidianFigureAddOns { get; set; } = "notAsked";
 
-    /// <summary>The answer, read as the contract reads it.</summary>
+    /// <summary>The answer, read as the contract reads it. Changed only through <see cref="AnswerObsidianFigureAddOnsAsync"/>.</summary>
     [JsonIgnore]
-    public ObsidianFigureAddOnsAnswer ObsidianFigureAddOnsAnswer
+    public ObsidianFigureAddOnsAnswer ObsidianFigureAddOnsAnswer => ObsidianFigureAddOnsAnswers.Reading(ObsidianFigureAddOns);
+
+    /// <summary>
+    /// Stores the answer as one Settings step, through the one path: the
+    /// offer's answers (Add Them, Not Now with Don't ask again) and Settings'
+    /// toggle alike (#899 Win-33). Answers whether anything changed.
+    /// </summary>
+    public Task<bool> AnswerObsidianFigureAddOnsAsync(ObsidianFigureAddOnsAnswer answer)
     {
-        get => ObsidianFigureAddOnsAnswers.Reading(ObsidianFigureAddOns);
-        set
-        {
-            // The offer's answers (Add Them, Not Now with Don't ask again) are
-            // Settings steps too, through the one path (#899 Win-33).
-            string stored = ObsidianFigureAddOnsAnswers.Stored(value);
-            if (ObsidianFigureAddOns == stored) return;
-            if (!ChangeAsAStep(nameof(ObsidianFigureAddOns), new Undo.UndoJson.Text(ObsidianFigureAddOns), new Undo.UndoJson.Text(stored))) return;
-            ObsidianFigureAddOns = stored;
-        }
+        string stored = ObsidianFigureAddOnsAnswers.Stored(answer);
+        return ChangeInOrderAsync(
+            () => ObsidianFigureAddOns == stored
+                ? null
+                : new PlannedChange(nameof(ObsidianFigureAddOns), new Undo.UndoJson.Text(ObsidianFigureAddOns), new Undo.UndoJson.Text(stored)),
+            () => ObsidianFigureAddOns = stored);
     }
 
     /// <summary>
@@ -177,14 +192,10 @@ public sealed class AppSettings
     /// off adds nothing new and removes nothing already added. Returns whether
     /// anything changed, so the pane writes one trail line per change.
     /// </summary>
-    public bool ChangeObsidianFigureAddOns(bool on)
+    public Task<bool> ChangeObsidianFigureAddOnsAsync(bool on)
     {
         var answer = on ? Plantoir.Core.Models.ObsidianFigureAddOnsAnswer.Yes : Plantoir.Core.Models.ObsidianFigureAddOnsAnswer.No;
-        if (ObsidianFigureAddOnsAnswer == answer) return false;
-        string stored = ObsidianFigureAddOnsAnswers.Stored(answer);
-        if (!ChangeAsAStep(nameof(ObsidianFigureAddOns), new Undo.UndoJson.Text(ObsidianFigureAddOns), new Undo.UndoJson.Text(stored))) return false;
-        ObsidianFigureAddOns = stored;
-        return true;
+        return AnswerObsidianFigureAddOnsAsync(answer);
     }
 
     /// <summary>
@@ -192,7 +203,7 @@ public sealed class AppSettings
     /// the mac's <c>asksBeforeStoppingADeploy</c>, #988). On by default;
     /// turned off by the question's Don't ask again ticked with Stop Deploy,
     /// and on or off in File ▸ Settings ▸ Deploying ▸ Stopping. Changed only
-    /// through <see cref="ChangeAsksBeforeStopping"/>.
+    /// through <see cref="ChangeAsksBeforeStoppingAsync"/>.
     /// </summary>
     public bool AsksBeforeStoppingADeploy { get; set; } = true;
 
@@ -214,15 +225,19 @@ public sealed class AppSettings
     /// anything changed, so the caller writes one trail line per change and
     /// none for a setting left as it was (<c>stopQuestions.trail.rule</c>).
     /// </summary>
-    public bool ChangeAsksBeforeStopping(StopQuestion question, bool asked)
+    public Task<bool> ChangeAsksBeforeStoppingAsync(StopQuestion question, bool asked)
     {
-        if (AsksBeforeStopping(question) == asked) return false;
         string member = question == StopQuestion.Deploy ? nameof(AsksBeforeStoppingADeploy) : nameof(AsksBeforeStoppingAShare);
-        if (!ChangeAsAStep(member, new Undo.UndoJson.Bool(!asked), new Undo.UndoJson.Bool(asked))) return false;
-        if (question == StopQuestion.Deploy) AsksBeforeStoppingADeploy = asked;
-        else AsksBeforeStoppingAShare = asked;
-        StopQuestionSettingChanged?.Invoke(question);
-        return true;
+        return ChangeInOrderAsync(
+            () => AsksBeforeStopping(question) == asked
+                ? null
+                : new PlannedChange(member, new Undo.UndoJson.Bool(!asked), new Undo.UndoJson.Bool(asked)),
+            () =>
+            {
+                if (question == StopQuestion.Deploy) AsksBeforeStoppingADeploy = asked;
+                else AsksBeforeStoppingAShare = asked;
+                StopQuestionSettingChanged?.Invoke(question);
+            });
     }
 
     /// <summary>
@@ -317,22 +332,24 @@ public sealed class AppSettings
     /// </summary>
     public bool AssistantAsksBeforeChanging { get; set; } = true;
 
-    /// <summary>File ▸ Settings ▸ Assistant's choice of assistant. Returns whether it changed.</summary>
-    public bool ChangeAssistantModelChoice(string choice)
+    /// <summary>File ▸ Settings ▸ Assistant's choice of assistant. Answers whether it changed.</summary>
+    public Task<bool> ChangeAssistantModelChoiceAsync(string choice)
     {
-        if (AssistantModelChoice == choice) return false;
-        if (!ChangeAsAStep(nameof(AssistantModelChoice), new Undo.UndoJson.Text(AssistantModelChoice), new Undo.UndoJson.Text(choice))) return false;
-        AssistantModelChoice = choice;
-        return true;
+        return ChangeInOrderAsync(
+            () => AssistantModelChoice == choice
+                ? null
+                : new PlannedChange(nameof(AssistantModelChoice), new Undo.UndoJson.Text(AssistantModelChoice), new Undo.UndoJson.Text(choice)),
+            () => AssistantModelChoice = choice);
     }
 
-    /// <summary>File ▸ Settings ▸ Assistant's "ask before changing" switch. Returns whether it changed.</summary>
-    public bool ChangeAssistantAsksBeforeChanging(bool asks)
+    /// <summary>File ▸ Settings ▸ Assistant's "ask before changing" switch. Answers whether it changed.</summary>
+    public Task<bool> ChangeAssistantAsksBeforeChangingAsync(bool asks)
     {
-        if (AssistantAsksBeforeChanging == asks) return false;
-        if (!ChangeAsAStep(nameof(AssistantAsksBeforeChanging), new Undo.UndoJson.Bool(AssistantAsksBeforeChanging), new Undo.UndoJson.Bool(asks))) return false;
-        AssistantAsksBeforeChanging = asks;
-        return true;
+        return ChangeInOrderAsync(
+            () => AssistantAsksBeforeChanging == asks
+                ? null
+                : new PlannedChange(nameof(AssistantAsksBeforeChanging), new Undo.UndoJson.Bool(AssistantAsksBeforeChanging), new Undo.UndoJson.Bool(asks)),
+            () => AssistantAsksBeforeChanging = asks);
     }
 
     // ---- Settings steps (#899 Win-32) ----------------------------------------------
@@ -386,10 +403,12 @@ public sealed class AppSettings
     /// nothing: false, and the caller leaves its control on the stored value.
     /// The door writes the list's own trail line for a list that failed.
     /// </summary>
-    private bool ChangeAsAStep(string member, Undo.UndoJson before, Undo.UndoJson after)
+    private bool ChangeAsAStep(PlannedChange change, string? folder)
     {
+        string member = change.Member;
+        Undo.UndoJson before = change.Before;
+        Undo.UndoJson after = change.After;
         var maker = new Undo.UndoStepMaker("sheet", ChangeSettingActionKey);
-        string? folder = FrontmostWorkingFolder();
         Undo.UndoDoor? door = StepDoor?.Invoke();
         Undo.UndoActionStep step = folder is null
             ? Undo.UndoActionStep.WithNoWorkingFolder(maker, StepList, door)
@@ -411,6 +430,83 @@ public sealed class AppSettings
         {
             t_makingAStep = false;
         }
+    }
+
+    // ---- Changes in hand (#949 E1d, the mac's u7-11) ---------------------------------
+
+    /// <summary>One Settings change as planned when its turn comes: the member, the value this copy holds, the new one.</summary>
+    private sealed record PlannedChange(string Member, Undo.UndoJson Before, Undo.UndoJson After);
+
+    /// <summary>Guards <see cref="_lastChangeInHand"/>.</summary>
+    private readonly object _changesInHandLock = new();
+
+    /// <summary>The newest change begun; it ends after every change begun before it.</summary>
+    private Task _lastChangeInHand = Task.CompletedTask;
+
+    /// <summary>
+    /// Ends when every Settings change begun so far has been made or refused:
+    /// what leaving Settings and quitting wait for, as they wait for a step.
+    /// </summary>
+    public Task WhenTheChangesInHandEnd()
+    {
+        lock (_changesInHandLock) return _lastChangeInHand;
+    }
+
+    /// <summary>Whether a Settings change has begun and is not yet made or refused.</summary>
+    [JsonIgnore]
+    public bool AChangeIsInHand
+    {
+        get
+        {
+            lock (_changesInHandLock) return !_lastChangeInHand.IsCompleted;
+        }
+    }
+
+    /// <summary>
+    /// Every Settings change goes through here, in the order begun. Its turn
+    /// comes when the change begun before it has ended; then
+    /// <paramref name="plan"/> (on the caller's thread) reads this copy and
+    /// gives the change, or null when the choice is already stored. The step
+    /// is made OFF the caller's thread, so the interface never waits on the
+    /// list's lock (the mac's u7-11); then <paramref name="whenMade"/> shows
+    /// it, back on the caller's thread. Answers false when nothing changed or
+    /// the step was refused: the caller puts its control back, as before.
+    /// </summary>
+    private async Task<bool> ChangeInOrderAsync(Func<PlannedChange?> plan, Action whenMade)
+    {
+        var mine = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task before;
+        lock (_changesInHandLock)
+        {
+            before = _lastChangeInHand;
+            _lastChangeInHand = mine.Task;
+        }
+        try
+        {
+            await before;
+            PlannedChange? change = plan();
+            if (change is null) return false;
+            // Read where the caller is: the app's answer looks at its windows.
+            string? folder = FrontmostWorkingFolder();
+            bool made = await MakeOffTheCallersThread(change, folder);
+            if (!made) return false;
+            whenMade();
+            return true;
+        }
+        finally
+        {
+            mine.SetResult();
+        }
+    }
+
+    /// <summary>
+    /// The step, made on a thread of its own (it may wait up to the list's
+    /// live wait for the lock, so never on one of the pool's threads).
+    /// </summary>
+    private Task<bool> MakeOffTheCallersThread(PlannedChange change, string? folder)
+    {
+        return Task.Factory.StartNew(() => ChangeAsAStep(change, folder), CancellationToken.None,
+                                     TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
 
     /// <summary>True while this thread makes a Settings step (<see cref="FollowTheStore"/> then gives no notice).</summary>

@@ -99,8 +99,11 @@ public interface IObsidianWorld
     string? CarriedFolder { get; }
     string? DefaultsFolder { get; }
 
-    /// <summary>The app-wide answer, read and stored.</summary>
-    ObsidianFigureAddOnsAnswer Answer { get; set; }
+    /// <summary>The app-wide answer, as stored.</summary>
+    ObsidianFigureAddOnsAnswer Answer { get; }
+
+    /// <summary>Stores the app-wide answer: one Settings step, made off the window's thread (#949 E1d).</summary>
+    Task StoreAnswerAsync(ObsidianFigureAddOnsAnswer answer);
 
     /// <summary>Shows the offer; closing it any other way is Not Now.</summary>
     Task<ObsidianFigureAddOnsTrail.Answered> AskOfferAsync(ObsidianAddOnsRequest request);
@@ -372,7 +375,7 @@ public sealed class ObsidianOpenRoute
         switch (answered)
         {
             case ObsidianFigureAddOnsTrail.Answered.AddThem:
-                _world.Answer = ObsidianFigureAddOnsAnswer.Yes;
+                await _world.StoreAnswerAsync(ObsidianFigureAddOnsAnswer.Yes);
                 // The offer was shown with "Close Obsidian and Add Them": that answer closes Obsidian.
                 if (request.CourseIsOpen)
                 {
@@ -394,7 +397,7 @@ public sealed class ObsidianOpenRoute
                 ObsidianFigureAddOnsThisRun.Suppressed = true;
                 break;
             default:
-                _world.Answer = ObsidianFigureAddOnsAnswer.No;
+                await _world.StoreAnswerAsync(ObsidianFigureAddOnsAnswer.No);
                 break;
         }
         await OpenThenReportAsync(press, request.Course, request.Folder, request.Page);

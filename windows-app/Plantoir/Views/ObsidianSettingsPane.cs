@@ -55,10 +55,11 @@ public sealed class ObsidianSettingsPane
     /// <summary>True while the toggle is put back to what is stored, so that is not a choice.</summary>
     private bool _showingTheStoredAnswer;
 
-    private void Change(bool on)
+    private async void Change(bool on)
     {
         if (_showingTheStoredAnswer) return;
-        if (_settings.ChangeObsidianFigureAddOns(on))
+        // The toggle shows the choice at once; the step is made off this thread, in the order begun (#949 E1d).
+        if (await _settings.ChangeObsidianFigureAddOnsAsync(on))
         {
             ActivityTrail.Note(ActivityTrail.Event.ObsidianAddOnsSettingChanged, ObsidianFigureAddOnsTrail.SettingChanged(on));
             return;
