@@ -52,21 +52,18 @@ public sealed class ObsidianSettingsPane
         };
     }
 
-    /// <summary>True while the toggle is put back to what is stored, so that is not a choice.</summary>
-    private bool _showingTheStoredAnswer;
+    /// <summary>Puts the toggle back to what is stored; that is never a choice (#949 E1d2).</summary>
+    private SettingsControlPutBack<bool>? _putBack;
 
     private async void Change(bool on)
     {
-        if (_showingTheStoredAnswer) return;
+        _putBack ??= new SettingsControlPutBack<bool>(
+            _settings, () => _toggle.IsChecked == true, () => _settings.ObsidianFigureAddOnsAnswer == ObsidianFigureAddOnsAnswer.Yes, stored => _toggle.IsChecked = stored);
         // The toggle shows the choice at once; the step is made off this thread, in the order begun (#949 E1d).
-        if (await _settings.ChangeObsidianFigureAddOnsAsync(on))
+        // Unchanged, or the Undo step refused (#899 Win-32): it goes back to what is stored once no later change is in hand.
+        if (await _putBack.ChooseAsync(on, _settings.ChangeObsidianFigureAddOnsAsync))
         {
             ActivityTrail.Note(ActivityTrail.Event.ObsidianAddOnsSettingChanged, ObsidianFigureAddOnsTrail.SettingChanged(on));
-            return;
         }
-        // Unchanged, or the Undo step refused (#899 Win-32): show what is stored.
-        _showingTheStoredAnswer = true;
-        _toggle.IsChecked = _settings.ObsidianFigureAddOnsAnswer == ObsidianFigureAddOnsAnswer.Yes;
-        _showingTheStoredAnswer = false;
     }
 }

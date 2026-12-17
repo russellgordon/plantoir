@@ -82,13 +82,14 @@ public static class StopQuestionWording
     /// passes its own recorder). The step is made off the caller's thread, in
     /// the order begun (#949 E1d); the line follows it.
     /// </summary>
-    public static async Task SetAskedAsync(StopQuestion question, bool asked, AppSettings settings, StopQuestionChangedFrom place,
-                                           Action<string>? note = null)
+    public static async Task<bool> SetAskedAsync(StopQuestion question, bool asked, AppSettings settings, StopQuestionChangedFrom place,
+                                                 Action<string>? note = null)
     {
-        if (!await settings.ChangeAsksBeforeStoppingAsync(question, asked)) return;
+        if (!await settings.ChangeAsksBeforeStoppingAsync(question, asked)) return false;
         string line = TrailLine(question, asked, place);
         if (note is not null) note(line);
         else ActivityTrail.Note(ActivityTrail.Event.StopQuestionSettingChanged, line);
+        return true;
     }
 }
 

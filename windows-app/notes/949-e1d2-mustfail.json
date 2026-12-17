@@ -1,0 +1,30 @@
+[
+ {
+  "name": "1 a put-back made while a later change is in hand overrides the teacher's last choice",
+  "file": "windows-app/Plantoir.Core/Models/SettingsControlPutBack.cs",
+  "old": "        if (_settings.AChangeIsInHand) return;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.SettingsChangeOffTheWindowTests.AChoiceThatChangesNothingNeverOverridesALaterOne"
+ },
+ {
+  "name": "2 the control's own put-back is taken for a teacher's choice",
+  "file": "windows-app/Plantoir.Core/Models/SettingsControlPutBack.cs",
+  "old": "        if (_puttingBack) return false;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.SettingsChangeOffTheWindowTests.ThePutBackIsNeverAChoice"
+ },
+ {
+  "name": "3 Preview compares the choice with the store before its turn",
+  "file": "windows-app/Plantoir/Views/PreviewSettingsPane.cs",
+  "old": "        if (!await _putBack.ChooseAsync(choice, _settings.ChangePreviewOpensAtAsync)) return;\n",
+  "new": "        if (PreviewStartPage.Read(_settings.PreviewOpensAt) == choice) return;\n        if (!await _putBack.ChooseAsync(choice, _settings.ChangePreviewOpensAtAsync)) return;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.SettingsChangeOffTheWindowTests.EverySettingsControlPutsBackThroughTheOneGuard"
+ },
+ {
+  "name": "4 a change that throws never hands the turn on, so the next change is never made",
+  "file": "windows-app/Plantoir.Core/Models/AppSettings.cs",
+  "old": "            bool made = await MakeOffTheCallersThread(change, folder);\n",
+  "new": "            Task<bool> making = MakeOffTheCallersThread(change, folder);\n            try { await making; } catch { mine = new TaskCompletionSource(); throw; }\n            bool made = making.Result;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.SettingsChangeOffTheWindowTests.AChangeThatThrowsDoesNotStopTheNextOne"
+ }
+]

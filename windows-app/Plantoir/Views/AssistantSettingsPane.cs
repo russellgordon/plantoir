@@ -35,6 +35,7 @@ public sealed class AssistantSettingsPane
     private readonly RadioButton _rbAuto;
     private readonly RadioButton _rbSmaller;
     private readonly RadioButton _rbLarger;
+    private readonly SettingsControlPutBack<string> _modelPutBack;
     private readonly TextBlock _smallerCaution;
     private readonly TextBlock _largerCaution;
     private readonly StackPanel _housekeepingList;
@@ -154,17 +155,16 @@ public sealed class AssistantSettingsPane
         _panel.Children.Add(section3);
 
         // Events
+        var togglePutBack = new SettingsControlPutBack<bool>(
+            _settings, () => toggle.IsOn, () => _settings.AssistantAsksBeforeChanging, stored => toggle.IsOn = stored);
         toggle.Toggled += async (_, _) =>
         {
             // The switch shows the choice at once; the step is made off this
             // thread, in the order begun (#949 E1d).
-            if (!await _settings.ChangeAssistantAsksBeforeChangingAsync(toggle.IsOn))
-            {
-                // Unchanged, or the Undo step refused (#899 Win-32): show what
-                // is stored (the Toggled this raises finds it unchanged).
-                if (toggle.IsOn != _settings.AssistantAsksBeforeChanging) toggle.IsOn = _settings.AssistantAsksBeforeChanging;
-                return;
-            }
+            // Unchanged, or the Undo step refused (#899 Win-32): the switch
+            // goes back to what is stored once no later change is in hand, and
+            // that put-back is never a choice (#949 E1d2).
+            if (!await togglePutBack.ChooseAsync(toggle.IsOn, _settings.ChangeAssistantAsksBeforeChangingAsync)) return;
             ActivityTrail.Note(
                 ActivityTrail.Event.AssistantConfirmationChanged,
                 toggle.IsOn
@@ -173,6 +173,7 @@ public sealed class AssistantSettingsPane
             UpdateUI();
         };
 
+        _modelPutBack = new SettingsControlPutBack<string>(_settings, ModelChoiceShown, () => _settings.AssistantModelChoice, ShowModelChoice);
         _rbAuto.Checked += (_, _) => SetChoice(AssistModelChoice.Automatic);
         _rbSmaller.Checked += (_, _) => SetChoice(AssistModelChoice.Smaller);
         _rbLarger.Checked += (_, _) => SetChoice(AssistModelChoice.Larger);
@@ -216,17 +217,29 @@ public sealed class AssistantSettingsPane
     /// </summary>
     private void OnStoreChanged() => Root.DispatcherQueue?.TryEnqueue(UpdateUI);
 
+    /// <summary>The model choice the radio buttons show.</summary>
+    private string ModelChoiceShown()
+    {
+        if (_rbSmaller.IsChecked == true) return AssistModelChoice.Smaller;
+        if (_rbLarger.IsChecked == true) return AssistModelChoice.Larger;
+        return AssistModelChoice.Automatic;
+    }
+
+    private void ShowModelChoice(string stored)
+    {
+        _rbAuto.IsChecked = stored == AssistModelChoice.Automatic;
+        _rbSmaller.IsChecked = stored == AssistModelChoice.Smaller;
+        _rbLarger.IsChecked = stored == AssistModelChoice.Larger;
+    }
+
     private async void SetChoice(string choice)
     {
         // The choice shows at once; the step is made off this thread, in the order begun (#949 E1d).
-        if (!await _settings.ChangeAssistantModelChoiceAsync(choice))
+        // Unchanged, or the Undo step refused (#899 Win-32): the choice
+        // shown goes back to what is stored once no later change is in hand,
+        // and that put-back is never a choice (#949 E1d2).
+        if (!await _modelPutBack.ChooseAsync(choice, _settings.ChangeAssistantModelChoiceAsync))
         {
-            // Unchanged, or the Undo step refused (#899 Win-32): show what is
-            // stored (the Checked this raises finds it unchanged).
-            string stored = _settings.AssistantModelChoice;
-            _rbAuto.IsChecked = stored == AssistModelChoice.Automatic;
-            _rbSmaller.IsChecked = stored == AssistModelChoice.Smaller;
-            _rbLarger.IsChecked = stored == AssistModelChoice.Larger;
             UpdateUI();
             return;
         }
