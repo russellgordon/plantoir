@@ -119,7 +119,7 @@ internal sealed class UndoFolded
         };
         foreach ((long seq, UndoFoldedStep step) in Steps)
         {
-            var stepCopy = new UndoFoldedStep { Step = step.Step, State = step.State, Process = step.Process, MarkedByAClearing = step.MarkedByAClearing };
+            var stepCopy = new UndoFoldedStep { Step = step.Step, State = step.State, Process = step.Process, MarkedByAClearing = step.MarkedByAClearing, MovedFrom = step.MovedFrom };
             foreach (int segment in step.Segments) stepCopy.Segments.Add(segment);
             stepCopy.SetAsidePaths.AddRange(step.SetAsidePaths);
             copy.Steps[seq] = stepCopy;

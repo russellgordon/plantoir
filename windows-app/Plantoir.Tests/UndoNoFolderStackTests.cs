@@ -175,7 +175,7 @@ public sealed class UndoNoFolderStackTests : IDisposable
     }
 
     /// <summary>
-    /// MUST FAIL row 5 (the early return gone): with nothing on the no-folder
+    /// MUST FAIL row 5 (an empty list taken as holding a step): with nothing on the no-folder
     /// list a folder opening touches nothing: its list is never asked for, so
     /// no identifier is made in it.
     /// </summary>
@@ -186,6 +186,7 @@ public sealed class UndoNoFolderStackTests : IDisposable
 
         Assert.Equal(0, _folderListsAskedFor);
         Assert.Empty(_trail);
+        Assert.Empty(Directory.EnumerateFiles(_scribe.JournalFolder, "journal-*.jsonl"));
     }
 
     /// <summary>The mac's set aside, as built there: an undone (Redo-only) no-folder step is dropped by the clearing, never moved.</summary>

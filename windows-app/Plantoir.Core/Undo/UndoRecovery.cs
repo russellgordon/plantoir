@@ -343,6 +343,7 @@ internal static class UndoTrail
             ActivityTrail.Event.UndoRefusedForAChangeLeftPartWay => ActivityTrail.Event.UndoRefusedForAChangeLeftPartWay,
             ActivityTrail.Event.UndoSetAsideByARestore => ActivityTrail.Event.UndoSetAsideByARestore,
             ActivityTrail.Event.ActionMetAnError => ActivityTrail.Event.ActionMetAnError,
+            ActivityTrail.Event.UndoMovedChangesMadeWithNoFolderOpen => ActivityTrail.Event.UndoMovedChangesMadeWithNoFolderOpen,
             _ => throw new ArgumentException("An event Undo does not write: " + line.Event, nameof(line)),
         };
         if (string.IsNullOrEmpty(line.Course)) ActivityTrail.Note(written, line.Words);
