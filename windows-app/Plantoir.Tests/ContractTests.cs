@@ -233,6 +233,9 @@ public class ContractTests
                      AssistWording.DeployClosedAnOpenPreview("{course}", "{section}"));
         Assert.Equal(wording["publishStoppedPartWay"]!.ToString(), AssistWording.PublishStoppedPartWay("{what}", "{problem}"));
         SaidAsTheContract(wording, "restoreSectionPutsItBack", AssistWording.RestoreSectionPutsItBack("{section}"), heldAndAsked);
+        // Round 34 number 2 (#949 E3d): the note is its first sentence alone until the mac's half.
+        SaidAsTheContract(wording, "laterClassesKeptNote", AssistWording.LaterClassesKeptNote, heldAndAsked);
+        SaidAsTheContract(wording, "laterClassesKeptNoteForAMeeting", AssistWording.LaterClassesKeptNoteForAMeeting, heldAndAsked);
         Assert.Equal(wording["openEndedPublishRefused"]!.ToString(), AssistWording.OpenEndedPublishRefused("{day}"));
         Assert.Equal(wording["pagesAChangeCouldNotFinish"]!.ToString(),
                      AssistWording.PagesAChangeCouldNotFinish(new[] { "Unit 1, Day 3" }));

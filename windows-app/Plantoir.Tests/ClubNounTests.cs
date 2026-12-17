@@ -113,15 +113,16 @@ public sealed class ClubNounTests : IDisposable
                         TeacherCopy(tools.PlanMakeRoomForClasses("ICS3U", 1, 1, 2)));
         Assert.Contains(AssistWording.WouldAddPagesForAMeeting(1, "ICS3U", "1"),
                         TeacherCopy(tools.PlanAddNextClass("ICS3U", 1)));
-        Assert.Contains(AssistWording.MakingRoomCannotBeUndoneForAMeeting,
-                        TeacherCopy(tools.PlanAddNextClass("ICS3U", 1, duplicate: "Week 1")));
+        // Round 34 number 2 (#949 E3d): Make Room no longer says it cannot be taken back.
+        Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndoneForAMeeting,
+                              TeacherCopy(tools.PlanAddNextClass("ICS3U", 1, duplicate: "Week 1")));
 
         // #530: the make-room card, too, in the meeting form; the model's copy
         // keeps the class form (TheNounNeverReachesWhatTheModelReads).
         var makeRoom = tools.PlanMakeRoomForClasses("ICS3U", 1, 1, 2);
-        Assert.Contains(AssistWording.MakingRoomCannotBeUndoneForAMeeting, TeacherCopy(makeRoom));
+        Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndoneForAMeeting, TeacherCopy(makeRoom));
         Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndone, TeacherCopy(makeRoom));
-        Assert.Contains(AssistWording.MakingRoomCannotBeUndone, ModelCopy(makeRoom));
+        Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndone, ModelCopy(makeRoom));
     }
 
     /// <summary>

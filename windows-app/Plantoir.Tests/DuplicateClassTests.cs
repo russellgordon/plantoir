@@ -469,7 +469,9 @@ public sealed class DuplicateClassTests : IDisposable
         FourClasses();
         var plan = Open().PlanDuplicateClass("ICS3U", 1, "Unit 1, Day 1");
         Assert.True(plan.MovesOtherClasses);
-        Assert.EndsWith(AssistWording.MakingRoomCannotBeUndone, plan.Describe());
+        // Round 34 number 2 (#949 E3d): the sentence that it cannot be taken back is dropped, for a class and a meeting.
+        Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndone, plan.Describe());
+        Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndoneForAMeeting, plan.Describe(ClassNoun.Meeting));
     }
 
     [Fact]

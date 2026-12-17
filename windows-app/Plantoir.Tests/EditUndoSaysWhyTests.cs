@@ -105,10 +105,6 @@ public sealed class EditUndoSaysWhyTests : IDisposable
     };
 
     [Theory]
-    [InlineData("a page in use")]
-    [InlineData("a page not readable now")]
-    [InlineData("nothing could be written")]
-    [InlineData("content no longer kept")]
     [InlineData("a step this version cannot read")]
     [InlineData("the named step no longer newest")]
     public void AReasonWithNoRuledWordsSaysNothingButHasATrailReason(string what)

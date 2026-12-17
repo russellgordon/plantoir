@@ -157,6 +157,15 @@ internal static class NamedGapLedger
     /// <summary><c>assist-wording.json</c> → <c>wording</c>, by key: a sentence this app HAS a member for and says in older words (<c>ContractTests.SaidAsTheContract</c>); a held sentence must still differ.</summary>
     internal const string AssistWordingSaidDifferently = "assist-wording.json → wording (said in older words here)";
 
+    /// <summary><c>shared-rules.json</c> → <c>undo.wording</c>, by key: a sentence ruled on 2026-12-17 that Windows says before the mac's half adds its key (<c>TheWordsDroppedOn1217Tests.WhatIsSaidHereAheadOfTheContractIsNotInItYet</c>); red the day the key appears.</summary>
+    internal const string UndoWordingAheadOfTheContract = "shared-rules.json → undo.wording (said here ahead of the contract)";
+
+    /// <summary><c>assist-wording.json</c> → <c>wording</c>, by key: a sentence the contract still carries that a ruling took out of what this app says; its constant stays for the contract's comparison (<c>TheWordsDroppedOn1217Tests.WhatIsInTheContractAndNotSaidHereIsStillInIt</c>).</summary>
+    internal const string AssistWordingNotSaidHere = "assist-wording.json → wording (in the contract, not said here)";
+
+    /// <summary><c>shared-rules.json</c> → <c>startOfYear.wording</c>, by key: as <see cref="AssistWordingNotSaidHere"/>, for the Get Ready sheet.</summary>
+    internal const string StartOfYearWordingNotSaidHere = "shared-rules.json → startOfYear.wording (in the contract, not said here)";
+
     /// <summary><c>app-rules.json</c> → <c>credentialPrompts.cases</c>, by <c>prompt</c>: a prompt that matches no request here yet (<c>ContractTests.AppRules_CredentialPrompts_MatchesContract</c>); a held prompt must match nothing.</summary>
     internal const string CredentialPromptCases = "app-rules.json → credentialPrompts.cases";
 
@@ -611,6 +620,7 @@ internal static class NamedGapLedger
 
     private const string Reason899U4c = "the mac's U4c for #899 (2026-12-11): New Course and the reference courses as Undo steps; a course's own folder (a createTree at courses/<name>, read from the op's path alone) is listed without .merged_output at its top, the site a build makes there, which goes with the folder when it is taken out; a change to a file of the working folder that belongs to no course (courses/.internal/reference-shelf.json, the Reference Courses shelf's arrangement) is one step with no course, no section and no holds, recorded, read back, undone and redone like any other (file-formats.json -> undoJournal.stepKeys.holds), and New Group, Rename Group, Move to Group, Remove Group and Start the Groups Again are each one such step, the last a moves step; a reference course made in the New Course wizard lands as one course step holding the take-in and the shelf's arrival together (U4c-9); New Course and Install Example Course land as one course step holding the take-in (U4c-7), and Keep a Copy for Reference as one course step holding the take-in and the shelf's arrival together (U4c-10), and Import for Reference lands each course it brings in as its own such step, in the order they landed (U4c-11); Windows' copy of U4c builds them and teaches this replay the call changeTheShelfWithNoCourse and the keys place, recordedTree, theShelfAfterEachCall and theShelfStepCarries (documentation 12); until it lands this replay does not know them; and the mac's u7-7a (2026-12-15): a REPLACEMENT PAIR, a removeTree immediately followed by a createTree at the very same path, is one place judged and moved as one (file-formats.json -> undoJournal.opKinds.wholeOps, the second exception; undo.replacementPairCases): after when the place holds the createTree's folder, before when it holds the removeTree's, changed since otherwise; undone by taking the folder there out first and renaming the other in, redone the mirror, the folder taken out deleted only once both are in; recovery puts a folder set aside back into a free place, and deletes it when the place already holds the folder the work was moving to; Windows' copy reads the pair, judges, moves and recovers it the same way and replays these rows; until then its reader treats two ops at one path as an unreadable step";
     // the Windows copy of U5
+    private const string Reason949E3d = "Rounds 33 to 35 of 2026-12-12-RULINGS-pm (2026-12-17); the Mac's half is `2026-12-17-mac-words-approved.md`, not yet built";
     private const string Reason899M6 = "the mac's M6 for #899 (2026-12-16, Round 27 number 1): the assistant window's Restore Section N acts at once with no question first and is ONE Undo step (\"Undo Restore Section\"), so its button reads \"Restore Section 2\" with no ellipsis and the sentence that names it, restoreSectionPutsItBack, names it so; Windows' assistant window still asks first, so its sentence keeps the ellipsis until its copy of M6";
     // the Windows copy of U7
     private const string Reason1071D4c = "the mac's #1071 D4c (2026-12-17): deploy.sh takes --one-page <folder> (launcherFlags.deployExtras), Plantoir's own way to upload the one page an Undo of a section's first deploy stands in for the class site; deploy.ps1 parses it with Windows' copy of #1071 (with Reason899U7's Undo copy)";
@@ -724,6 +734,15 @@ internal static class NamedGapLedger
              "finishTheClaudeSessionToDeleteItsBackup", "finishTheClaudeSessionToDeleteItsBackups"),
         Owed(TrailLineSaidDifferently, 884, V200, Reason884Naming, "outside session held a course"),
         Owed(AssistWordingSaidDifferently, 899, V200, Reason899M6, "restoreSectionPutsItBack"),
+        Owed(UndoWordingAheadOfTheContract, 949, V200, Reason949E3d,
+             "editUndoCouldNotBeChanged", "editRedoCouldNotBeChanged", "editUndoDiskFull", "editRedoDiskFull",
+             "undoNewCourseObsidianDidNotClose", "undoInstallExampleCourseObsidianDidNotClose",
+             "undoImportForReferenceObsidianDidNotClose", "undoKeepACopyForReferenceObsidianDidNotClose"),
+        Owed(AssistWordingSaidDifferently, 949, V200, Reason949E3d, "laterClassesKeptNote", "laterClassesKeptNoteForAMeeting"),
+        Owed(AssistWordingNotSaidHere, 949, V200, Reason949E3d,
+             "makingRoomCannotBeUndone", "makingRoomCannotBeUndoneForAMeeting",
+             "makingRoomCannotBeUndoneFromTheMenu", "makingRoomCannotBeUndoneFromTheMenuForAMeeting"),
+        Owed(StartOfYearWordingNotSaidHere, 949, V200, Reason949E3d, "undoAvailable", "undoEndsWhenYouQuit"),
 
         // ---- #868's held-by-name piece (2026-11-13): what the mac's #835
         // part 3 (holds narrow to the section) and #855 (Set Up an

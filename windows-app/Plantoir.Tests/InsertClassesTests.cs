@@ -145,8 +145,9 @@ public sealed class InsertClassesTests : IDisposable
         string model = TextOf(planned);
 
         Assert.Equal(true, planned.Meta?[AssistToolAnswer.IsPlanKey]?.GetValue<bool>());
-        Assert.EndsWith("\n\n" + AssistWording.MakingRoomCannotBeUndone, card);
-        Assert.Contains(AssistWording.MakingRoomCannotBeUndone, model);
+        // Round 34 number 2 (#949 E3d): neither the card nor the model's copy says it cannot be taken back.
+        Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndone, card);
+        Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndone, model);
         Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndoneFromTheMenu, card);
         Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndoneFromTheMenu, model);
     }
