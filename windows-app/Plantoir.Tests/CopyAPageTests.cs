@@ -14,7 +14,32 @@ namespace Plantoir.Tests;
 /// </summary>
 [Collection(CopyAPageDiskCollection.Name)]
 public class CopyAPageTests : IDisposable
-{
+{    /// <summary>
+    /// #949 E7 rider 5 (the mac's order since 30de77381; Round 23 number 1):
+    /// several skipped for different reasons, the refused pages are said
+    /// first, the wait once straight after them, then the other skips. MUST
+    /// FAIL with the wait after every skip.
+    /// </summary>
+    [Fact]
+    public void RefusedPagesComeFirstWithTheWaitStraightAfterThem()
+    {
+        var skipped = new List<CoursePageCopy.Skip>
+        {
+            new("Loops", "aPageOfThatNameIsAlreadyHere"),
+            new("Arrays", CoursePageCopy.RefusedForAnotherChangeReason),
+            new("Lists", "thePageCouldNotBeRead"),
+            new("Strings", CoursePageCopy.RefusedForAnotherChangeReason),
+        };
+
+        List<string> said = new();
+        foreach (CoursePageCopy.Skip? skip in CoursePageCopy.SkipsInTheOrderSaid(skipped))
+            said.Add(skip is null ? "wait" : skip.Name);
+
+        Assert.Equal(new[] { "Arrays", "Strings", "wait", "Loops", "Lists" }, said);
+        Assert.DoesNotContain(null, CoursePageCopy.SkipsInTheOrderSaid(new[] { new CoursePageCopy.Skip("Loops", "thePageCouldNotBeRead") }));
+    }
+
+
     private readonly string _root = Directory.CreateTempSubdirectory("plantoir-copy-page").FullName;
 
     public void Dispose()
