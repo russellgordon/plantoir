@@ -165,7 +165,8 @@ public sealed class AssistUndoIsEditUndoTests : IDisposable
         string door = edit.Substring(start, end - start);
         Assert.Contains("_editUndo.ChooseFromTheAssistantWindow(backward, folder, courseCode)", door);
         int shown = door.IndexOf("UndoResultShown.ShowTheResult(", StringComparison.Ordinal);
-        int offered = door.IndexOf("UndoDeployOffer.OfferInTheChosenWindow(", StringComparison.Ordinal);
+        // Sweep 37: the offer is made without being waited for.
+        int offered = door.IndexOf("OfferWithoutWaiting(", StringComparison.Ordinal);
         Assert.True(shown > 0 && offered > shown, "the result is shown in every window, then the offer is made");
         string window = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "AssistWindow.xaml.cs"));
         Assert.Contains("UndoFromTheAssistantWindow(backward, _folder, _course.Code)", window);

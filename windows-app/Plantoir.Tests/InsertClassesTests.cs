@@ -182,7 +182,8 @@ public sealed class InsertClassesTests : IDisposable
         string card = new Plantoir.Mcp.PlantoirTools(menu)
             .PlanMakeRoomForClasses("ICS3U", 1, unit: 2, atDay: 1, howMany: 1).Summary();
 
-        Assert.EndsWith("\n\n" + AssistWording.MakingRoomCannotBeUndoneFromTheMenu, card);
+        // Round 34 number 2 (#949 E3d): the menu's twin is dropped too.
+        Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndoneFromTheMenu, card);
         Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndone, card);
     }
 
