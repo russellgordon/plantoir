@@ -116,6 +116,10 @@ nonisolated struct UndoStepRecord: Equatable, Sendable {
     /// no-folder list (#899 M5; its `begin`'s `movedFrom`).
     var movedFrom: String? = nil
 
+    /// The one-page version each first deploy's website was stood in by
+    /// (#1071 D4d), by target, from its `undoing` and `undone` lines.
+    var stoodIn: [String: UndoJSON] = [:]
+
     // MARK: - Computed properties
 
     var isReadable: Bool {
@@ -376,6 +380,18 @@ nonisolated struct UndoFold: Equatable, Sendable {
             record.segments.insert(position.segment)
             records[event.seq] = record
             return
+        }
+        if kind == .undoing || kind == .undone, let stoodIn = event.stoodIn {
+            // Kept whatever the line does to the step's place (#1071 D4d): a
+            // second `undoing` written at a Cloudflare upload moves nothing.
+            for (target, version) in stoodIn {
+                record.stoodIn[target] = version
+            }
+            if kind == .undoing && record.phase == .undoing {
+                record.segments.insert(position.segment)
+                records[event.seq] = record
+                return
+            }
         }
         guard var next = UndoFold.phase(after: record.phase, on: kind, phase: event.phase) else {
             ignoredEvents += 1

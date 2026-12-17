@@ -205,6 +205,18 @@ nonisolated enum UndoCheck {
     /// of refusing the step, and the rest goes ahead (Russell's ruling of
     /// 2026-11-19 on Q3; #959; #897 piece B, seams 2 and 4).
     ///
+    /// The one-page version that stood in for a first deploy's website
+    /// (#1071 D4d): what the move knows, or what the step's own lines say.
+    static func stoodIn(_ target: String, ofStep seq: Int?, journal: UndoJournal?, places: UndoExternalPlaces) -> UndoJSON? {
+        if let known = places.stoodIn(target) {
+            return known
+        }
+        guard let seq, let journal, let fold = try? journal.read() else {
+            return nil
+        }
+        return fold.records[seq]?.stoodIn[target]
+    }
+
     /// The step's `moveApart` ops (a section's website records) move as a
     /// GROUP (the director's decision of 2026-11-20, on #899): when any one
     /// of them is changed since (one host's deploy filled its place and
@@ -305,12 +317,13 @@ nonisolated enum UndoCheck {
                 // A web host's leg (#1071 D4a): its live version read from
                 // the host first, judged by D2's rows; set FIRST in the swap
                 // (`undo.deployStep.order`).
-                if op.valueBefore == .null {
-                    // A first deploy: its Undo publishes the one-page
-                    // version (D4b); never guessed at here.
-                    return .refused(.notReadable)
-                }
-                guard let verdict = UndoCheck.websiteVerdict(of: op, target: target, direction: direction, places: places) else {
+                // A first deploy (before null): its Undo stands the one
+                // page in (#1071 D4d), and its Redo is judged against that
+                // page, from the step's lines.
+                let stoodIn: UndoJSON? = UndoCheck.stoodIn(target, ofStep: ownSeq, journal: journal, places: places)
+                guard let verdict = UndoCheck.websiteVerdict(
+                    of: op, target: target, direction: direction, places: places, stoodIn: stoodIn
+                ) else {
                     // The host did not answer: refused, the list kept.
                     if cannotTellPath == nil {
                         cannotTellPath = target
@@ -327,7 +340,10 @@ nonisolated enum UndoCheck {
                     continue
                 case .canUndo, .canRedo:
                     let wanted: UndoJSON? = direction == .backward ? op.valueBefore : op.valueAfter
-                    let expected: UndoJSON? = direction == .backward ? op.valueAfter : op.valueBefore
+                    var expected: UndoJSON? = direction == .backward ? op.valueAfter : op.valueBefore
+                    if direction == .forward && op.valueBefore == .null {
+                        expected = stoodIn
+                    }
                     websiteTargets.append(UndoSwapTarget(
                         url: URL(fileURLWithPath: "/"),
                         relativePath: target,
@@ -2661,7 +2677,10 @@ nonisolated extension UndoJournal {
                     }
                 }
                 notTaken = UndoWhatTheListCouldNotTake(outgoingOf: outgoingOf, keptOriginalsHolding: notTaken.keptOriginalsHolding)
-                try writer.append(UndoEventLine(seq: seq, event: starting, process: process))
+                // Netlify's one page, uploaded as a draft before the lock,
+                // named before it goes live (#1071 D4d).
+                let drafts: [String: UndoJSON]? = direction == .backward ? (places as? UndoMovePlaces)?.standIns.everyDraft() : nil
+                try writer.append(UndoEventLine(seq: seq, event: starting, process: process, stoodIn: drafts))
                 try writer.sync()
             }
         } catch UndoJournalError.notTheNewestStep {
@@ -2712,6 +2731,19 @@ nonisolated extension UndoJournal {
                 JournaledWrite.finish(seq: seq, with: .failed, phase: phase, reason: "refused", in: self)
                 return .notAvailable
             }
+        }
+        // A live upload (Cloudflare Pages' one page) is named on a line the
+        // moment it is made, so a cut-off Undo can be settled (#1071 D4d).
+        let moving: UndoMovePlaces? = places as? UndoMovePlaces
+        if direction == .backward, let moving {
+            let list: UndoJournal = self
+            let owner: UndoProcess = process
+            moving.standIns.writeAtTheUpload({ (stoodIn: [String: UndoJSON]) in
+                _ = try? list.withLock(waitingAtMost: UndoSwitch.finishWaitSeconds) { (writer: UndoJournalWriter) in
+                    try writer.append(UndoEventLine(seq: seq, event: .undoing, process: owner, stoodIn: stoodIn))
+                    try writer.sync()
+                }
+            })
         }
         let swapped: UndoSwapResult = UndoSwap.swap(
             targets, label: label, places: places, root: root,
@@ -2765,7 +2797,8 @@ nonisolated extension UndoJournal {
                 keepingCopiesHolding: notTaken.keptOriginalsHolding
             )
         }
-        JournaledWrite.finish(seq: seq, with: ending, phase: nil, reason: nil, in: self)
+        let made: [String: UndoJSON]? = direction == .backward ? moving?.standIns.everyMade() : nil
+        JournaledWrite.finish(seq: seq, with: ending, phase: nil, reason: nil, in: self, stoodIn: made)
         if !notTaken.outgoingOf.isEmpty {
             // One kept copy per content per page, never a pile (U3c review
             // 3, LOW 1).

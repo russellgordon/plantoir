@@ -1530,12 +1530,19 @@ nonisolated extension UndoCheck {
         if UndoCheck.externalMatches(found, op.valueAfter) {
             return .after
         }
+        // A first deploy undone (#1071 D4d): its one page is what "before"
+        // shows.
+        if op.valueBefore == .null, let stoodIn = places.stoodIn(target), UndoCheck.externalMatches(found, stoodIn) {
+            return .before
+        }
         return .neither
     }
 
     /// The verdict on a `website` op going this way (#1071 D4a), by D2's
     /// rows (`undo.websiteCheckCases`), or nil when the host did not answer.
-    static func websiteVerdict(of op: UndoOp, target: String, direction: UndoDirection, places: UndoExternalPlaces) -> UndoDeployStep.Verdict? {
+    static func websiteVerdict(
+        of op: UndoOp, target: String, direction: UndoDirection, places: UndoExternalPlaces, stoodIn: UndoJSON? = nil
+    ) -> UndoDeployStep.Verdict? {
         let found: UndoExternalReading = places.readWebsite(target, expecting: op.valueAfter)
         var live: UndoJSON? = nil
         switch found {
@@ -1547,9 +1554,9 @@ nonisolated extension UndoCheck {
             live = value
         }
         if direction == .backward {
-            return UndoDeployStep.undoVerdict(op, live: live, stoodIn: nil)
+            return UndoDeployStep.undoVerdict(op, live: live, stoodIn: stoodIn)
         }
-        return UndoDeployStep.redoVerdict(op, live: live, stoodIn: nil)
+        return UndoDeployStep.redoVerdict(op, live: live, stoodIn: stoodIn)
     }
 
     static func externalMatches(_ found: UndoExternalReading, _ expected: UndoJSON?) -> Bool {
@@ -1932,6 +1939,9 @@ nonisolated protocol UndoExternalPlaces: Sendable {
     /// review of U3b's fixes, round four, LOW 4). Nothing for every family
     /// but a deploy set for later.
     func noteItStartsAtTheNextLogin(_ target: String)
+    /// The one-page version that stood in for a first deploy's website
+    /// (#1071 D4d), when one is known; nil for places that hold no host.
+    func stoodIn(_ target: String) -> UndoJSON?
 }
 
 /// How setting an `external` target went (`UndoExternalPlaces.writeSaying`).
@@ -1954,6 +1964,10 @@ nonisolated extension UndoExternalPlaces {
 
     func readWebsite(_ target: String, expecting value: UndoJSON?) -> UndoExternalReading {
         return .cannotTell
+    }
+
+    func stoodIn(_ target: String) -> UndoJSON? {
+        return nil
     }
 
     func writeSaying(_ target: String, _ value: UndoJSON?) -> UndoExternalWrite {
