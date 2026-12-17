@@ -60,7 +60,8 @@ public sealed class CourseArchiverWalkTests : IDisposable
             }
         }
         entries.Sort(StringComparer.Ordinal);
-        Assert.Equal(["C1/Media/a.png", "C1/page.md", "C1/sub/keep.txt"], entries);
+        // Every folder's own entry too, as the mac's zip -r writes them (#949 S2a review, M1); never a link's.
+        Assert.Equal(["C1/", "C1/Media/", "C1/Media/a.png", "C1/files/", "C1/page.md", "C1/sub/", "C1/sub/deeper/", "C1/sub/keep.txt"], entries);
     }
 
     // ---- Helpers -------------------------------------------------------------------

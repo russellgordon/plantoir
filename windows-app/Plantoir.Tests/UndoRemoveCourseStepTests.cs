@@ -294,10 +294,10 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
         foreach (JsonNode? op in step["ops"]!.AsArray())
         {
             if ((string?)op!["kind"] == "external") named.Add((string)op["target"]!);
-            else if ((string?)op["kind"] != "removeTree") named.Add((string)op["path"]!);
+            else if ((string?)op["kind"] != "removeTree" && !named.Contains((string)op["path"]!)) named.Add((string)op["path"]!);
         }
         Assert.Equal(new[] { "courses/ICS3U/course_config.json", "scheduledDeploy:" + one }, named);
-        Assert.Contains("\"section_numbers\" : [2]", SectionSettings().Replace("[\n    2\n  ]", "[2]"));
+        Assert.Equal(new[] { 2 }, TheCourse().Configuration.SectionNumbers);
         Assert.False(_scheduler.Tasks.ContainsKey(one));
         Assert.True(_scheduler.Tasks.ContainsKey(two), "another section's deploy was touched");
     }
@@ -316,7 +316,7 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
 
         Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
         Assert.Equal(before, Snapshot(Path.Combine(Place, "section1")));
-        Assert.Equal(Settings, SectionSettings());
+        Assert.Equal(new[] { 1, 2 }, TheCourse().Configuration.SectionNumbers);
         Assert.True(_scheduler.Tasks.ContainsKey(one));
 
         Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);

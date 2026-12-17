@@ -72,7 +72,14 @@ public sealed class SharedMediaWalkTests : IDisposable
         {
             walkedFiles.Add("ICS3U/" + file.Path);
         }
-        Assert.Equal(Sorted(zipped), Sorted(walkedFiles));
+        List<string> zippedFiles = [];
+        List<string> zippedFolders = [];
+        foreach (string name in zipped)
+        {
+            if (name.EndsWith('/')) zippedFolders.Add(name.Substring("ICS3U/".Length).TrimEnd('/'));
+            else zippedFiles.Add(name);
+        }
+        Assert.Equal(Sorted(zippedFiles), Sorted(walkedFiles));
         Assert.Equal(Sorted(["ICS3U/Media/a.png", "ICS3U/Media/unit 2/graph.png"]), Sorted(walkedFiles));
         List<string> walkedFolders = [];
         foreach (SharedMediaList.MediaFolder folder in walked.Folders)
@@ -80,6 +87,7 @@ public sealed class SharedMediaWalkTests : IDisposable
             walkedFolders.Add(folder.Path);
         }
         Assert.Equal(Sorted(["Media", "Media/empty", "Media/unit 2"]), Sorted(walkedFolders));
+        Assert.Equal(Sorted(walkedFolders), Sorted(zippedFolders));
         foreach (SharedMediaWalkedFile file in walked.Files)
         {
             if (file.Path == "Media/unit 2/graph.png")
