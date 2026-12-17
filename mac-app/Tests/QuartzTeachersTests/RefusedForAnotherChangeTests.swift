@@ -142,6 +142,16 @@ final class RefusedForAnotherChangeTests: XCTestCase {
             "restoreSectionTrailLineWhenTheListIsBusy": RefusedForAnotherChange.restoreSectionTrailLine(
                 section: 0, course: "{CODE}", listIsBusy: true
             ).replacingOccurrences(of: "Section 0", with: "Section {N}"),
+            "renameFolder": RefusedForAnotherChange.renameFolder(folder: "{folder}", course: "{CODE}", listIsBusy: false),
+            "saveCourseSettings": RefusedForAnotherChange.saveCourseSettings(course: "{CODE}", listIsBusy: false),
+            "redateClasses": RefusedForAnotherChange.redateClasses(section: 0, course: "{CODE}", noun: .class, listIsBusy: false)
+                .replacingOccurrences(of: "Section 0", with: "Section {N}")
+                .replacingOccurrences(of: "The classes ", with: "The {nouns} "),
+            "makeRoomForClasses": RefusedForAnotherChange.makeRoomForClasses(
+                section: 0, course: "{CODE}", noun: .class, listIsBusy: false
+            ).replacingOccurrences(of: "Section 0", with: "Section {N}")
+                .replacingOccurrences(of: "new classes ", with: "new {nouns} "),
+            "replaceReferenceCourse": RefusedForAnotherChange.replaceReferenceCourse(course: "{CODE}", listIsBusy: false),
             "endingForTheCourse": RefusedForAnotherChange.ending(course: "{CODE}", listIsBusy: false),
             "endingWhenTheListIsBusy": RefusedForAnotherChange.ending(course: "{CODE}", listIsBusy: true),
         ]
@@ -548,5 +558,190 @@ final class RefusedForAnotherChangeTests: XCTestCase {
         XCTAssertEqual(workspace.backupProblem, JournaledStepError.couldNotRecordTheStep.localizedDescription)
         XCTAssertEqual(changes, [.nothingWasChanged], "the trail says nothing was changed")
         XCTAssertEqual(try WholeCourseFixture.snapshot(of: fixture.courseURL), asItWas, "nothing moved")
+    }
+
+    // MARK: - Tests: Round 27 number 2, Round 23 numbers 1, 3 and 4 (#899 u7-24)
+
+    /// ICS3U with a shared folder, Concepts, holding a page.
+    func makeCourseWithASharedFolder() throws -> Course {
+        let concepts: URL = courseURL.appendingPathComponent("Concepts")
+        try FileManager.default.createDirectory(at: concepts, withIntermediateDirectories: true)
+        try Data("---\ntitle: Loops\n---\nA loop.\n".utf8).write(to: concepts.appendingPathComponent("Loops.md"))
+        for section in [1, 2] {
+            try FileManager.default.createDirectory(
+                at: courseURL.appendingPathComponent("section\(section)/All Classes"), withIntermediateDirectories: true
+            )
+        }
+        let settings: String = "{\n    \"course_name\": \"A Course\",\n    \"course_code\": \"ICS3U\",\n"
+            + "    \"section_numbers\": [1, 2],\n    \"num_sections\": 2,\n    \"shared_folders\": [\"Concepts\"]\n}\n"
+        try Data(settings.utf8).write(to: courseURL.appendingPathComponent("course_config.json"))
+        return loadCourse()
+    }
+
+    /// Renaming a special folder with the list held says Round 27's
+    /// sentence, the folder named as the sidebar shows it, and renames
+    /// nothing. MUST FAIL with the old "Nothing was changed" sentence.
+    func testRenamingASpecialFolderSaysItsSentence() async throws {
+        let course: Course = try makeCourseWithASharedFolder()
+        let descriptor: Int32 = try holdTheListsLock()
+        defer { close(descriptor) }
+
+        let result: RenameResult = await CourseSettingsView(course: course).renameFolder("Concepts", to: "Ideas", scope: .shared)
+
+        guard case RenameResult.failed(let said) = result else {
+            return XCTFail("the rename was not refused: \(result)")
+        }
+        XCTAssertEqual(
+            said,
+            RefusedForAnotherChange.said(RefusedForAnotherChange.renameFolder(folder: "Concepts", course: "ICS3U", listIsBusy: true))
+        )
+        XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent("Concepts/Loops.md").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent("Ideas").path))
+    }
+
+    /// Course Settings' Save with the list held says Round 27's sentence
+    /// beside Save, and the file is unchanged. MUST FAIL with "Could not
+    /// save: …".
+    func testCourseSettingsSaveSaysItsSentence() throws {
+        let course: Course = try makeCourse()
+        let before: Data = try Data(contentsOf: course.configFileURL)
+        let session: CourseSettingsSession = CourseSettingsSession()
+        let view: CourseSettingsView = CourseSettingsView(course: course, session: session)
+        course.configuration.hiddenItems = ["Media"]
+        let descriptor: Int32 = try holdTheListsLock()
+        defer { close(descriptor) }
+
+        view.save()
+
+        XCTAssertEqual(
+            session.saveProblem,
+            RefusedForAnotherChange.said(RefusedForAnotherChange.saveCourseSettings(course: "ICS3U", listIsBusy: true))
+        )
+        XCTAssertEqual(try Data(contentsOf: course.configFileURL), before)
+    }
+
+    /// Re-dating a section's classes with the list held: the teacher reads
+    /// Round 27's sentence in the course's own class word; nothing is
+    /// re-dated. MUST FAIL with "Nothing was changed: …".
+    func testReDatingClassesSaysItsSentence() async throws {
+        let made: AssistFixture.Made = try AssistFixture.makeSectionNeedingReDating(for: self)
+        let page: URL = made.course.directoryURL.appendingPathComponent("section1/All Classes/Unit 1, Day 1.md")
+        let before: Data = try Data(contentsOf: page)
+        let descriptor: Int32 = try holdTheListsLock()
+        defer { close(descriptor) }
+
+        let outcome: AssistToolOutcome = await AssistFixture.run("re_date_classes", with: [:], on: made.runner)
+
+        XCTAssertEqual(
+            outcome.summary,
+            RefusedForAnotherChange.said(RefusedForAnotherChange.redateClasses(
+                section: 1, course: "ICS3U", noun: .class, listIsBusy: true
+            ))
+        )
+        XCTAssertEqual(try Data(contentsOf: page), before, "a page was re-dated")
+    }
+
+    /// Making room for classes with the list held: Round 27's sentence;
+    /// nothing is made. MUST FAIL with "Nothing was changed: …".
+    func testMakingRoomForClassesSaysItsSentence() async throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner(hasDeployedBefore: true, surface: .local)
+        try AssistFixture.keepScheduledPublishingInside(made.root, for: self)
+        let pages: [(title: String, date: String)] = [
+            ("Unit 1, Day 1", "2026-09-08"), ("Unit 1, Day 2", "2026-09-10"), ("Unit 1, Day 3", "2026-09-14"),
+        ]
+        for page in pages {
+            try AssistFixture.write(page: page.title, publish: "false", date: page.date, body: "Body.", in: made.course)
+        }
+        try DuplicateAsNextClassTests.rememberTimetable(
+            ["2026-09-08", "2026-09-10", "2026-09-14", "2026-09-16", "2026-09-18"], in: made.course
+        )
+        let classes: URL = made.course.directoryURL.appendingPathComponent("section1/All Classes")
+        let namesBefore: [String] = try FileManager.default.contentsOfDirectory(atPath: classes.path).sorted()
+        let descriptor: Int32 = try holdTheListsLock()
+        defer { close(descriptor) }
+
+        let outcome: AssistToolOutcome = await AssistFixture.run(
+            "make_room_for_classes", with: ["unit": 1, "atDay": 2], on: made.runner
+        )
+
+        XCTAssertEqual(
+            outcome.summary,
+            RefusedForAnotherChange.said(RefusedForAnotherChange.makeRoomForClasses(
+                section: 1, course: "ICS3U", noun: .class, listIsBusy: true
+            ))
+        )
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: classes.path).sorted(), namesBefore)
+    }
+
+    /// A club says its own word.
+    func testTheReDateAndMakeRoomSentencesSayTheCoursesWord() {
+        XCTAssertEqual(
+            RefusedForAnotherChange.redateClasses(section: 2, course: "CLUB", noun: .meeting, listIsBusy: false),
+            "The meetings in Section 2 could not be re-dated because another change to CLUB is still being made."
+        )
+        XCTAssertEqual(
+            RefusedForAnotherChange.makeRoomForClasses(section: 2, course: "CLUB", noun: .meeting, listIsBusy: true),
+            "Room for new meetings could not be made in Section 2 because another change is still being made."
+        )
+    }
+
+    /// Copy a Page, several refused (Round 23 number 1): each page's line,
+    /// then "Wait a moment…" once, after the last of them. MUST FAIL with
+    /// the second paragraph said after every page.
+    func testCopyAPageSeveralRefusedListsThemThenSaysWaitOnce() {
+        let skipped: [CopySkip] = [
+            CopySkip(name: "Unit 1, Day 1", reason: .anotherChangeIsStillBeingMade, courseCode: "ICS3U", listIsBusy: true),
+            CopySkip(name: "Unit 1, Day 2", reason: .anotherChangeIsStillBeingMade, courseCode: "ICS3U", listIsBusy: true),
+            CopySkip(name: "Unit 1, Day 3", reason: .anotherChangeIsStillBeingMade, courseCode: "ICS3U", listIsBusy: true),
+        ]
+        XCTAssertEqual(CopyPageResultView.skipLines(for: skipped, couldNotBeRemoved: []), [
+            RefusedForAnotherChange.copyPage(page: "Unit 1, Day 1", course: "ICS3U", listIsBusy: true),
+            RefusedForAnotherChange.copyPage(page: "Unit 1, Day 2", course: "ICS3U", listIsBusy: true),
+            RefusedForAnotherChange.copyPage(page: "Unit 1, Day 3", course: "ICS3U", listIsBusy: true),
+            RefusedForAnotherChange.waitAMoment,
+        ])
+    }
+
+    /// One page refused still reads as its two paragraphs, and a page
+    /// skipped for another reason keeps its own sentence.
+    func testCopyAPageOneRefusedBesideAnotherSkip() {
+        let skipped: [CopySkip] = [
+            CopySkip(name: "Unit 1, Day 1", reason: .anotherChangeIsStillBeingMade, courseCode: "ICS3U", listIsBusy: false),
+            CopySkip(name: "Unit 1, Day 2", reason: .aPageOfThatNameIsAlreadyHere),
+        ]
+        XCTAssertEqual(CopyPageResultView.skipLines(for: skipped, couldNotBeRemoved: []), [
+            RefusedForAnotherChange.copyPage(page: "Unit 1, Day 1", course: "ICS3U", listIsBusy: false),
+            CopyPageWording.aPageOfThatNameIsAlreadyHere(page: "Unit 1, Day 2"),
+            RefusedForAnotherChange.waitAMoment,
+        ])
+    }
+
+    /// The Unit word's "Rename…" (Round 23 number 4): greyed while the
+    /// course is being renamed or restored, with the other controls'
+    /// reason line; free otherwise. MUST FAIL with the button left free.
+    func testTheUnitWordsRenameWaitsForARenameOrARestoreOfTheCourse() throws {
+        let course: Course = try makeCourse()
+        XCTAssertNil(CourseSettingsView.whyTheUnitWordRenameWaits(course: course))
+        let claim: CourseActivity.FolderRenameRecord = try XCTUnwrap(
+            CourseActivity.beginCourseRename(folderPath: course.workingFolderPath, from: "ICS3U", to: "ICS4U")
+        )
+        XCTAssertEqual(CourseSettingsView.whyTheUnitWordRenameWaits(course: course), CourseActivity.availableOnceTheCourseIsRenamed)
+        CourseActivity.endFolderRename(claim)
+        CourseActivity.beginRestore(folderPath: course.workingFolderPath, courseCode: "ICS3U")
+        XCTAssertEqual(CourseSettingsView.whyTheUnitWordRenameWaits(course: course), CourseActivity.availableOnceTheCourseIsRestored)
+        CourseActivity.reset()
+        XCTAssertNil(CourseSettingsView.whyTheUnitWordRenameWaits(course: course))
+    }
+
+    /// The button reads that reason: greyed by it, and the line shown under it.
+    func testTheUnitWordsRenameButtonIsGreyedByItsReason() throws {
+        let views: URL = TextFieldStyleScanTests.viewsURL()
+        let settings: String = try String(
+            contentsOf: views.appendingPathComponent("CourseSettings/CourseSettingsView.swift"), encoding: .utf8
+        )
+        XCTAssertTrue(
+            settings.contains(".disabled(configuration.classPageNaming.isNumbered || unitWordRenameWaits != nil)"), "greyed"
+        )
+        XCTAssertTrue(settings.contains("Text(unitWordRenameWaits)"), "and says why")
     }
 }
