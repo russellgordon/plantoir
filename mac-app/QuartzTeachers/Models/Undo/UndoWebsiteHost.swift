@@ -412,11 +412,13 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
         return secrets.secret(UndoWebsiteHostOverHTTPS.cloudflareAccountService)
     }
 
-    /// The Keychain item's secret, as `deploy.sh` reads it, or nil.
+    /// The Keychain item's secret, as `deploy.sh` reads it (`-a "$USER"`),
+    /// or nil. The account is named by `RealHome.accountName`, the product's
+    /// one place that asks for it.
     static func keychainSecret(_ service: String) -> String? {
         let process: Process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/security")
-        process.arguments = ["find-generic-password", "-s", service, "-a", NSUserName(), "-w"]
+        process.arguments = ["find-generic-password", "-s", service, "-a", RealHome.accountName, "-w"]
         let output: Pipe = Pipe()
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice

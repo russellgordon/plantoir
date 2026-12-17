@@ -1489,6 +1489,67 @@ def deploys_to_cloudflare(course_dir: Path) -> bool:
     return section_problems.cloudflare_is_a_destination(config)
 
 
+ONE_PAGE_NO_SITE = ("This section has no website on {host} yet, so there is no class site "
+                    "for one page to stand in for. Nothing was uploaded.")
+
+def upload_one_page(folder: Path, course_dir: Path, section_dir: Path, section: str, target: str) -> None:
+    """#1071 D4c: upload `folder` (Plantoir's one page, made by the app) to
+    the website this section's record names, through the same upload a
+    deploy uses, and print its PLANTOIR_DEPLOY_REPLACED: line. For Plantoir's
+    own use: an Undo of a section's first deploy stands it in for the class
+    site. Never builds, never makes a site (no record: refused, exit 1),
+    never records the pages as published, never touches the built site.
+    Netlify's is uploaded as a draft, so nothing changes on the website until
+    Plantoir makes that version live by Netlify's own restore; Cloudflare
+    Pages has no draft that can be made live later, so its upload is live
+    when it finishes. The token comes only from the environment."""
+    if not folder.is_dir() or not (folder / "index.html").is_file():
+        print(f"❌ No page to upload at {folder}. Nothing was uploaded.")
+        sys.exit(1)
+    if target == "cloudflare":
+        token = os.getenv("CLOUDFLARE_API_TOKEN")
+        marker = load_cloudflare_marker(course_dir, section)
+        if not marker or not marker.get("name"):
+            print("❌ " + ONE_PAGE_NO_SITE.format(host="Cloudflare"))
+            sys.exit(1)
+        if not token:
+            print("❌ Cloudflare token missing. Nothing was uploaded.")
+            sys.exit(1)
+        account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID") or discover_cloudflare_account(token)
+        project_name = marker["name"]
+        before = cloudflare_live_deployment(token, account_id, project_name)
+        after = deploy_to_cloudflare(folder, project_name, token, account_id)
+        if not after:
+            print("❌ Cloudflare did not say which version it made. Nothing more was done.")
+            sys.exit(1)
+        print_what_the_deploy_replaced({"destination": "cloudflare_pages", "project": project_name,
+                                        "before": before, "after": after})
+        return
+    token = os.getenv("NETLIFY_AUTH_TOKEN")
+    marker = load_netlify_marker(course_dir, section_dir, section)
+    site_id = marker.get("id") if marker else None
+    if not site_id:
+        print("❌ " + ONE_PAGE_NO_SITE.format(host="Netlify"))
+        sys.exit(1)
+    if not token:
+        print("❌ Netlify token missing. Nothing was uploaded.")
+        sys.exit(1)
+    before, before_created = netlify_live_deploy(site_id, token)
+    try:
+        made = create_delta_deploy(site_id, token, folder, draft=True, async_req=False)
+        deploy_id = made.get("id")
+        _upload_required_files(deploy_id, token, folder, made.get("required") or [],
+                               made.get("_sha_to_pairs") or {})
+    except Exception as e:
+        print("❌ The page could not be uploaded to Netlify.")
+        print(f" Details: {e}")
+        sys.exit(1)
+    if not deploy_id:
+        print("❌ Netlify did not say which version it made. Nothing more was done.")
+        sys.exit(1)
+    print_what_the_deploy_replaced({"destination": "netlify", "site": site_id, "before": before,
+                                    "beforeCreated": before_created, "after": deploy_id})
+
 def main():
     p = argparse.ArgumentParser(
         description="Deploy a built section site — to Netlify by delta (file-digest) upload, or to Cloudflare Pages."
@@ -1507,6 +1568,9 @@ def main():
     # optional team slug flag (advanced users only)
     p.add_argument("--team", "--team-slug", dest="team", default=None,
                    help="Netlify team slug (advanced). If omitted, your personal team is used.")
+    p.add_argument("--one-page", dest="one_page", default=None,
+                   help="Plantoir's own use (#1071 D4c): upload this folder to the section's "
+                        "website instead of its built site, and nothing else.")
     args = p.parse_args()
 
     global _HOST_OS
@@ -1552,6 +1616,11 @@ def main():
         toolchain_paths.COURSES_DIR / args.course
     ) / f"section{args.section}"
     section_dir = section_dir_as_named.resolve()
+    if args.one_page:
+        # Before anything about the built site is looked at: the one page
+        # stands in for it and never replaces it on disk (#1071 D4c).
+        upload_one_page(Path(args.one_page), course_dir, section_dir, str(args.section), args.target)
+        return
     if not section_dir.exists():
         print(f"❌ Section directory not found: {section_dir_as_named}")
         print(f" Please run the preview/build first:")
