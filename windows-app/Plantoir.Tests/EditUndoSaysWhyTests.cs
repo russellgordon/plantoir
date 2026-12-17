@@ -204,6 +204,27 @@ public sealed class EditUndoSaysWhyTests : IDisposable
         UndoTrailLine line = Assert.Single(lines);
         Assert.Equal(ActivityTrail.Event.UndoOrRedoRefused, line.Event);
         Assert.EndsWith(EditUndoWording.ReasonNotTheNamedStep + ". The list is kept.", line.Words);
+        Assert.Equal("TST1O", line.Course);
+    }
+
+    [Fact]
+    public async Task AnOvertakenStepInAnotherCourseIsNamedWithoutTheBracket()
+    {
+        var folder = new EditUndoFolder(_root, "A");
+        folder.Make("addSection", "TST1O", "One");
+        var menu = new EditUndoMenu(() => folder.Folder, candidate => folder.List);
+        await menu.Refresh();
+        UndoMenuItem shown = menu.Shown(new UndoMenuFront(folder.Folder, "OTHER")).Undo;
+        Assert.EndsWith(" (TST1O)", shown.Title);
+        folder.Make("copyAPage", "TST1O", "Two");
+        var lines = new List<UndoTrailLine>();
+
+        await menu.Choose(true, shown, lines.Add);
+
+        UndoTrailLine line = Assert.Single(lines);
+        Assert.Equal("TST1O", line.Course);
+        Assert.DoesNotContain("(TST1O)", line.Words);
+        Assert.StartsWith("Undo ", line.Words);
     }
 
     [Fact]

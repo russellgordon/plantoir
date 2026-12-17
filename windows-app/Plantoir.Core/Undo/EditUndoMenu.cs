@@ -64,6 +64,9 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
 
     private long _refreshes;
 
+    /// <summary>The answers the items were last drawn from: an overtaken choice's trail line names the step's course, section and bare title from it.</summary>
+    private UndoMenuJudgedAnswers _drawn = UndoMenuJudgedAnswers.BothGreyed;
+
     // ---- Computed properties ---------------------------------------------------------
 
     /// <summary>The folder the front window shows now (null: none).</summary>
@@ -121,6 +124,7 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
     internal (UndoMenuItem Undo, UndoMenuItem Redo) Shown(UndoMenuFront front)
     {
         UndoMenuJudgedAnswers answers = Last;
+        lock (_guard) _drawn = answers;
         return (answers.Undo.Shown(front), answers.Redo.Shown(front));
     }
 
@@ -130,6 +134,24 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         if (focused is null) return Shown(front);
         return (new UndoMenuItem(UndoMenuTitles.Word(true), focused.CanUndo, null),
                 new UndoMenuItem(UndoMenuTitles.Word(false), focused.CanRedo, null));
+    }
+
+    /// <summary>
+    /// The one line for an item whose step was overtaken: from the answer the
+    /// item was drawn from, so it names the course and section and the bare
+    /// title, never " (CODE)" (E3's review, LOW 2).
+    /// </summary>
+    private UndoTrailLine OvertakenTrailLine(bool backward, UndoMenuItem shown)
+    {
+        UndoMenuJudgedAnswers drawn;
+        lock (_guard) drawn = _drawn;
+        UndoMenuJudged drawnFrom = backward ? drawn.Undo : drawn.Redo;
+        if (drawnFrom.Seq == shown.Seq)
+        {
+            return EditUndoWording.RefusedTrailLine(drawnFrom, EditUndoWording.ReasonNotTheNamedStep, false);
+        }
+        return new UndoTrailLine(ActivityTrail.Event.UndoOrRedoRefused, null, null,
+            EditUndoWording.RefusedLine(UndoMenuTitles.Word(backward), EditUndoWording.ReasonNotTheNamedStep, false));
     }
 
     /// <summary>The item chosen with a text box in focus: the box's own undo runs and the list is not touched; without one, <see cref="Choose(bool, UndoMenuItem, Action{UndoTrailLine}?)"/>.</summary>
@@ -163,8 +185,7 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
             // An item that named a step now overtaken says nothing (the menu redraws): one trail line (E3).
             if (shown.Seq is not null && shown.IsEnabled)
             {
-                trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndoOrRedoRefused, null, null,
-                    EditUndoWording.RefusedLine(shown.Title, EditUndoWording.ReasonNotTheNamedStep, false)));
+                trail?.Invoke(OvertakenTrailLine(backward, shown));
             }
             await Refresh();
             return new EditUndoChoice(new UndoOutcome(UndoOutcomeKind.NotAvailable), null, folder);

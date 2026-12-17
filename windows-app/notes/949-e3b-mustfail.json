@@ -1,0 +1,51 @@
+[
+ {
+  "name": "1 no gate in ChooseEditItem",
+  "file": "windows-app/Plantoir/MainWindow.EditMenu.cs",
+  "old": "        if (DialogGate.IsOpen(Content?.XamlRoot)) return;\n        if (_editShown is not { } shown) return;",
+  "new": "        if (_editShown is not { } shown) return;",
+  "test": "FullyQualifiedName~Plantoir.Tests.AcceleratorDialogGateTests.EditUndoAndRedoDoNothingUnderADialog"
+ },
+ {
+  "name": "2 the overtaken line carries no course",
+  "file": "windows-app/Plantoir.Core/Undo/EditUndoMenu.cs",
+  "old": "            return EditUndoWording.RefusedTrailLine(drawnFrom, EditUndoWording.ReasonNotTheNamedStep, false);",
+  "new": "            return new UndoTrailLine(ActivityTrail.Event.UndoOrRedoRefused, null, null, EditUndoWording.RefusedLine(shown.Title, EditUndoWording.ReasonNotTheNamedStep, false));",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoSaysWhyTests.AnOvertakenStepInAnotherCourseIsNamedWithoutTheBracket"
+ },
+ {
+  "name": "3 Cut allowed in a read-only box",
+  "file": "windows-app/Plantoir.Core/Undo/EditClipboardItems.cs",
+  "old": "        bool cut = hasSelection && canChange;",
+  "new": "        bool cut = hasSelection;",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditClipboardItemsTests.AReadOnlyBoxOnlyCopies"
+ },
+ {
+  "name": "4 Paste with nothing to paste",
+  "file": "windows-app/Plantoir.Core/Undo/EditClipboardItems.cs",
+  "old": "        bool paste = canChange && box.ClipboardHasText;",
+  "new": "        bool paste = canChange;",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditClipboardItemsTests.NothingToPasteGreysPaste"
+ },
+ {
+  "name": "5 Copy with nothing selected",
+  "file": "windows-app/Plantoir.Core/Undo/EditClipboardItems.cs",
+  "old": "        bool copy = hasSelection;",
+  "new": "        bool copy = true;",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditClipboardItemsTests.NothingSelectedLeavesOnlyPaste"
+ },
+ {
+  "name": "6 no separator before Cut",
+  "file": "windows-app/Plantoir/MainWindow.EditMenu.cs",
+  "old": "        edit.Add(new MenuFlyoutSeparator());\n        _editCutItem",
+  "new": "        _editCutItem",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditClipboardItemsTests.TheItemsFollowRedoBelowASeparatorWithTheirKeysShownNotRegistered"
+ },
+ {
+  "name": "7 Ctrl+X shown wrongly",
+  "file": "windows-app/Plantoir/MainWindow.EditMenu.cs",
+  "old": "ShowTheKey(_editCutItem, \"Ctrl+X\");",
+  "new": "ShowTheKey(_editCutItem, \"Ctrl+K\");",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditClipboardItemsTests.TheItemsFollowRedoBelowASeparatorWithTheirKeysShownNotRegistered"
+ }
+]
