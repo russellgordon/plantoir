@@ -1028,7 +1028,7 @@ internal static class NamedGapLedger
              "a step undone: Redo enabled and named for the action",
              "a step undone whose page was changed since: Redo greyed, its title naming the step",
              "a redo refused and dropped: Redo greyed and plain (ruling 20)",
-             "an action key whose title is parked: plain Undo, enabled"),
+             "an action key Round 20 named: Add Folder, enabled"),
         // #899 u7-13 (2026-12-16): each step's Undo and Redo title; the Windows copy of u7-13 names them.
         Owed(UndoMenuTitleCases, 899, V200, Reason899U7_13,
              "newCourse",

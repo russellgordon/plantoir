@@ -106,12 +106,21 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
         _ direction: UndoDirection,
         of step: UndoStep,
         isEnabled: Bool,
-        resolveRoot: (UndoWorkingFolder) -> URL?
+        resolveRoot: (UndoWorkingFolder) -> URL?,
+        classNoun: ClassNoun? = nil
     ) -> UndoMenuJudgedAnswer {
-        guard let name = UndoMenuTitles.name(of: step) else {
+        // The course's own word, read only for a name that follows it.
+        var noun: ClassNoun = ClassNoun.class
+        if let classNoun {
+            noun = classNoun
+        } else if UndoMenuTitles.followsTheClassWord(step) {
+            noun = UndoMenuTitles.classNoun(of: step, resolveRoot: resolveRoot)
+        }
+        guard let name = UndoMenuTitles.name(of: step, classNoun: noun) else {
             return UndoMenuJudgedAnswer(
                 isEnabled: isEnabled, title: UndoMenuTitles.word(direction), course: nil,
-                hasWorkingFolder: false, workingFolderID: nil, workingFolderPath: nil, seq: step.seq
+                hasWorkingFolder: false, workingFolderID: nil, workingFolderPath: nil, seq: step.seq,
+                courseAfterTheMove: nil
             )
         }
         var path: String? = nil
@@ -304,12 +313,12 @@ nonisolated enum UndoMenuTitles {
         UndoMenuTitles.Entry(actionKey: "addNextClass", name: "Add Class"),
         UndoMenuTitles.Entry(actionKey: "addNextClassInANewUnit", name: "Add Class"),
         UndoMenuTitles.Entry(actionKey: "duplicateAsTheNextClass", name: "Add Class"),
-        UndoMenuTitles.Entry(actionKey: "addClasses", name: "Add Class"),
+        UndoMenuTitles.Entry(actionKey: "addClasses", name: "Add Classes"),
         UndoMenuTitles.Entry(actionKey: "duplicateClass", name: "Add Class"),
         UndoMenuTitles.Entry(actionKey: "reDateClasses", name: "Re-date Classes"),
         UndoMenuTitles.Entry(actionKey: "makeRoomForClasses", name: "Make Room for Classes"),
         UndoMenuTitles.Entry(actionKey: "rollOver", name: "Roll Over to a New Year"),
-        UndoMenuTitles.Entry(actionKey: "getReadyForTheStartOfTheYear", name: "Get Ready for the Start of the Year"),
+        UndoMenuTitles.Entry(actionKey: "getReadyForTheStartOfTheYear", name: "Get Ready"),
         UndoMenuTitles.Entry(actionKey: "scheduleDeploy", name: "Schedule Deploy"),
         UndoMenuTitles.Entry(actionKey: "cancelScheduledDeploy", name: "Remove Scheduled Deploy"),
         UndoMenuTitles.Entry(actionKey: "deploySection", name: "Deploy"),
@@ -319,18 +328,18 @@ nonisolated enum UndoMenuTitles {
         UndoMenuTitles.Entry(actionKey: "restoreFromArchive", name: "Restore from Archive"),
         UndoMenuTitles.Entry(actionKey: "removeCourse", name: "Remove Course"),
         UndoMenuTitles.Entry(actionKey: "removeSection", name: "Remove Section"),
-        UndoMenuTitles.Entry(actionKey: "rememberTimetable", name: nil),
-        UndoMenuTitles.Entry(actionKey: "addCurriculumMentions", name: nil),
-        UndoMenuTitles.Entry(actionKey: "writeHowITeach", name: nil),
-        UndoMenuTitles.Entry(actionKey: "startHowITeachPage", name: nil),
-        UndoMenuTitles.Entry(actionKey: "showTodaysClassOnTheFrontPage", name: nil),
-        UndoMenuTitles.Entry(actionKey: "notTodayOnTheFrontPage", name: nil),
-        UndoMenuTitles.Entry(actionKey: "answerTheLinksChecklist", name: nil),
-        UndoMenuTitles.Entry(actionKey: "keepClassesDatedLater", name: nil),
-        UndoMenuTitles.Entry(actionKey: "addFolder", name: nil),
-        UndoMenuTitles.Entry(actionKey: "renameFolder", name: nil),
-        UndoMenuTitles.Entry(actionKey: "addFigureAddOns", name: nil),
-        UndoMenuTitles.Entry(actionKey: "repairSiteHealth", name: nil)
+        UndoMenuTitles.Entry(actionKey: "rememberTimetable", name: "Remember These Dates"),
+        UndoMenuTitles.Entry(actionKey: "addCurriculumMentions", name: "Add Curriculum Connections"),
+        UndoMenuTitles.Entry(actionKey: "writeHowITeach", name: "How I Teach Page"),
+        UndoMenuTitles.Entry(actionKey: "startHowITeachPage", name: "How I Teach Page"),
+        UndoMenuTitles.Entry(actionKey: "showTodaysClassOnTheFrontPage", name: "Show Today's Class"),
+        UndoMenuTitles.Entry(actionKey: "notTodayOnTheFrontPage", name: "Hide Today's Class"),
+        UndoMenuTitles.Entry(actionKey: "answerTheLinksChecklist", name: "Publish Pages That Links Lead To"),
+        UndoMenuTitles.Entry(actionKey: "keepClassesDatedLater", name: "Keep Later Classes"),
+        UndoMenuTitles.Entry(actionKey: "addFolder", name: "Add Folder"),
+        UndoMenuTitles.Entry(actionKey: "renameFolder", name: "Rename Folder"),
+        UndoMenuTitles.Entry(actionKey: "addFigureAddOns", name: "Add Figure Add-Ons"),
+        UndoMenuTitles.Entry(actionKey: "repairSiteHealth", name: "Repair")
     ]
 
     // MARK: - Functions
@@ -351,26 +360,60 @@ nonisolated enum UndoMenuTitles {
         return nil
     }
 
-    /// The name after "Undo " for a step; nil: plain. Restore Section N from
-    /// Restore from Backup… shares the whole restore's key and carries its
-    /// section (u7-6b), so it is named for the section.
-    static func name(of step: UndoStep) -> String? {
+    /// The name after "Undo " for a step; nil: plain. One section put back
+    /// from a backup shares the whole restore's key and its name, with no
+    /// count (Round 20, 2026-12-16). Every name with Class or Classes in it
+    /// follows the course's own word (Round 20 number 3: "Undo Add
+    /// Meeting"), as the command the teacher chose does.
+    static func name(of step: UndoStep, classNoun: ClassNoun) -> String? {
         guard let actionKey = step.action?.key else {
             return nil
         }
-        if actionKey == UndoRestoreBackupStep.actionKey, let section = step.section {
-            return "Restore Section " + String(section)
+        guard let name = entry(forActionKey: actionKey)?.name else {
+            return nil
         }
-        return entry(forActionKey: actionKey)?.name
+        if classNoun == .meeting {
+            let plural: String = name.replacingOccurrences(of: "Classes", with: "Meetings")
+            return plural.replacingOccurrences(of: "Class", with: "Meeting")
+        }
+        return name
+    }
+
+    /// Whether the step's name follows the course's class word, so the
+    /// course's settings are read for it.
+    static func followsTheClassWord(_ step: UndoStep) -> Bool {
+        guard let actionKey = step.action?.key, let name = entry(forActionKey: actionKey)?.name else {
+            return false
+        }
+        return name.contains("Class")
+    }
+
+    /// The course's own class word, from its `course_config.json`
+    /// (`class_noun`); class when the course or its settings cannot be read.
+    static func classNoun(of step: UndoStep, resolveRoot: (UndoWorkingFolder) -> URL?) -> ClassNoun {
+        guard let folder = step.workingFolder, let course = step.course, let root = resolveRoot(folder) else {
+            return ClassNoun.class
+        }
+        let settings: URL = root
+            .appendingPathComponent("courses", isDirectory: true)
+            .appendingPathComponent(course, isDirectory: true)
+            .appendingPathComponent("course_config.json", isDirectory: false)
+        guard let data = try? Data(contentsOf: settings),
+              let object = try? JSONSerialization.jsonObject(with: data),
+              let dictionary = object as? [String: Any] else {
+            return ClassNoun.class
+        }
+        return ClassNoun.reading(dictionary["class_noun"] as? String)
     }
 
     /// The step's title as the front window's menu shows it: "Undo " and its
     /// name, then " (ICS3U)" when the step is in another course or window
     /// (ruling 11); plain "Undo" for a step with no name. The one rule is
     /// `UndoMenuJudgedAnswer`'s.
-    static func title(_ direction: UndoDirection, of step: UndoStep, front: UndoMenuFront) -> String {
+    static func title(_ direction: UndoDirection, of step: UndoStep, front: UndoMenuFront, classNoun: ClassNoun = ClassNoun.class) -> String {
         let judged: UndoMenuJudgedAnswer = UndoMenuJudgedAnswer.titled(
-            direction, of: step, isEnabled: true, resolveRoot: { (_: UndoWorkingFolder) -> URL? in nil }
+            direction, of: step, isEnabled: true, resolveRoot: { (_: UndoWorkingFolder) -> URL? in nil },
+            classNoun: classNoun
         )
         return judged.shown(front: front).title
     }
