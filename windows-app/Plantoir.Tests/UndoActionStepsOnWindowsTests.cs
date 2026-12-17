@@ -1079,7 +1079,7 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
             var workspace = new AssistWorkspace(Folder, new FakeLauncher())
             {
                 Surface = AssistSurface.Outside,
-                UndoList = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null),
+                UndoList = new UndoForThisProcess(ListFolder, null),
             };
             string answered = WindowsActionsOnTheMacFixture.Run("addCurriculumMentions", workspace);
 
@@ -1106,7 +1106,7 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
         var workspace = new AssistWorkspace(Folder, new FakeLauncher())
         {
             Surface = AssistSurface.Outside,
-            UndoList = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null),
+            UndoList = new UndoForThisProcess(ListFolder, null),
             UndoSeams = new UndoSeams
             {
                 BetweenKeepingAndRenaming = (_, fullPath) =>
@@ -1241,7 +1241,7 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
         var workspace = new AssistWorkspace(Folder, new FakeLauncher())
         {
             Surface = WindowsActionsOnTheMacFixture.SurfaceFor(recorded.GetProperty("madeBy").GetString()!.Split(':')[0]),
-            UndoList = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null),
+            UndoList = new UndoForThisProcess(ListFolder, null),
         };
         int keyedBefore = WindowsActionsOnTheMacFixture.BeginKeys(ListFolder).Count(made => made == key);
         string answered = WindowsActionsOnTheMacFixture.RunHeld(name, workspace);
@@ -1278,7 +1278,7 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
         var workspace = new AssistWorkspace(Folder, new FakeLauncher())
         {
             Surface = WindowsActionsOnTheMacFixture.SurfaceFor(madeBy),
-            UndoList = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null),
+            UndoList = new UndoForThisProcess(ListFolder, null),
         };
         int beginsBefore = WindowsActionsOnTheMacFixture.BeginKeys(ListFolder).Count;
         string answered = WindowsActionsOnTheMacFixture.Run(name, workspace);

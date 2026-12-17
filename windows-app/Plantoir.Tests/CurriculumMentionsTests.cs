@@ -137,7 +137,7 @@ public sealed class CurriculumMentionsTests : IDisposable
         string list = Path.Combine(_folder, "state-undo");
         var workspace = new AssistWorkspace(_folder, _launcher)
         {
-            UndoList = new Plantoir.Core.Undo.UndoForThisProcess(list, Plantoir.Core.Undo.UndoMode.Shadow, null),
+            UndoList = new Plantoir.Core.Undo.UndoForThisProcess(list, null),
         };
         List<string> before = WindowsActionsOnTheMacFixture.EveryFileBut(_folder, list);
 

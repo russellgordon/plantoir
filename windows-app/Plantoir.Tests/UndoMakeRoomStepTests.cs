@@ -36,7 +36,7 @@ public sealed class UndoMakeRoomStepTests : IDisposable
     private AssistWorkspace Workspace(UndoSeams? seams = null) => new(Folder, new FakeLauncher())
     {
         Surface = AssistSurface.LocalWindow,
-        UndoList = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null),
+        UndoList = new UndoForThisProcess(ListFolder, null),
         UndoSeams = seams,
     };
 

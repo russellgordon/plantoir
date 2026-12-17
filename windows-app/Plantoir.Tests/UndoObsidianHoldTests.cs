@@ -339,7 +339,7 @@ public sealed class UndoObsidianHoldTests : IDisposable
         string staged = Path.Combine(Courses, ".HIST1O.setup-staging");
         Directory.CreateDirectory(staged);
         File.WriteAllBytes(Path.Combine(staged, "course_config.json"), Encoding.UTF8.GetBytes("{\"course_code\": \"HIST1O\"}\n"));
-        var list = new UndoForThisProcess(Path.Combine(_root, "state", "HIST1O"), UndoMode.Live, _trail.Add);
+        var list = new UndoForThisProcess(Path.Combine(_root, "state", "HIST1O"), _trail.Add);
         var step = new UndoActionStep(new UndoStepMaker("sheet", "newCourse"), Folder, "HIST1O", null, holds: "course", undo: list);
         step.TakeInTree(staged, Landed);
         step.Make();

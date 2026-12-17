@@ -247,7 +247,7 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
         CourseArchiver.StoreForTesting.Value = (string coursesDirectory) => new SharedMediaStore(coursesDirectory, hooks: hooks);
     }
 
-    private UndoForThisProcess List() => new(ListFolder, UndoMode.Shadow, null);
+    private UndoForThisProcess List() => new(ListFolder, null);
 
     /// <summary>The window's workspace for the sheet, as the checklist makes it; today is before both classes.</summary>
     private AssistWorkspace Open(UndoHistory history) =>

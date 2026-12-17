@@ -142,7 +142,7 @@ public sealed class UndoAppSettingsPlacesTests : IDisposable
         AppSettings running = AppSettings.Load(file);
         var places = new UndoAppSettingsPlaces(file, () => running);
         using var scribe = new UndoScribe();
-        UndoDoor Door() => new(scribe.Journal, UndoMode.Live, scribe.Maintainers, places: places);
+        UndoDoor Door() => new(scribe.Journal, scribe.Maintainers, places: places);
         var op = UndoKindsForTheCases.External("preference:AcceptedSyncedFolders",
             JsonNode.Parse("[\"C:\\\\one\"]"), JsonNode.Parse("[\"C:\\\\one\", \"C:\\\\two\"]"));
 

@@ -14,8 +14,6 @@ internal enum UndoRecoveryOutcome
     RolledBack,
     /// <summary>A file in the way (or a put-back that cannot be planned): <c>interrupted</c>, the list cleared.</summary>
     Interrupted,
-    /// <summary>Shadow: recorded, never repaired.</summary>
-    LeftAlone,
 }
 
 /// <summary>One step recovery settled: its number, the work it ended, the outcome, and the step itself (for re-deriving after the hold).</summary>
@@ -385,9 +383,7 @@ internal static class UndoTrail
 /// read, is left while it is on the list (ruling 10); pruning closes it past
 /// the limits. A step that keeps a file true by a rule (a <c>recompute</c>) is
 /// settled only by a recovery that will re-derive it, and only once a runner
-/// for its maintainer exists. In SHADOW nothing is written into a working
-/// folder: a step that partly took effect is recorded interrupted and the
-/// list cleared, the files left exactly as the work left them.</para>
+/// for its maintainer exists.</para>
 /// </summary>
 internal static class UndoRecovery
 {
@@ -398,7 +394,7 @@ internal static class UndoRecovery
     /// the caller cannot re-derive after the hold (a plain write's begin), so
     /// a live step that keeps a file true is left for one that can.
     /// </summary>
-    internal static UndoRecoveryRun Run(UndoJournalWriter writer, UndoJournal journal, UndoMode mode, bool trySwapsNow,
+    internal static UndoRecoveryRun Run(UndoJournalWriter writer, UndoJournal journal, bool trySwapsNow,
                                         bool leavingStepsThatRederive, IUndoMaintainers? maintainers,
                                         Action<UndoTrailLine>? trail, UndoSeams? seams, IUndoExternalPlaces? places = null)
     {
@@ -421,7 +417,7 @@ internal static class UndoRecovery
             // never closed unsettled by this hold's pruning meanwhile: one more
             // try, by the next recovery that re-derives (an Undo, a Redo, the
             // next launch's), can settle it (W3's review, LOW 2).
-            if (keepsAFileTrue && leavingStepsThatRederive && mode == UndoMode.Live)
+            if (keepsAFileTrue && leavingStepsThatRederive)
             {
                 writer.LeftForARederivingRecovery.Add(record.Seq);
                 continue;
@@ -432,7 +428,7 @@ internal static class UndoRecovery
                 pruningWouldClose ??= ClosedByPruningNow(writer, journal);
                 if (!pruningWouldClose.Contains(record.Seq)) continue;
             }
-            SettleAnswer answer = Settle(record, root, writer, journal, mode, trail, seams, theirPlaces);
+            SettleAnswer answer = Settle(record, root, writer, journal, trail, seams, theirPlaces);
             if (answer.Stopped) return new UndoRecoveryRun(settled, StoppedByATest: true, left);
             if (answer.Result is { } result)
             {
@@ -446,15 +442,8 @@ internal static class UndoRecovery
                 journal.Memory.NoteARefusedSwap(key, now);
             }
         }
-        // In shadow too, since U3 (rule.recovery): a shadow step is staged
-        // beside its pages like a live one, so one closed interrupted would
-        // otherwise leave its dot-files in the course until the switch flips.
-        // Shadow removes only the journal's own staged FILES of a step whose
-        // every op changes a file in place or moves a file or folder whole
-        // (ChangesOnlyFilesAndMoves, since W8-7), never a folder set aside or
-        // made (the mac's tidyClosedSteps(onlyStepsOfFiles:)), and keeps a
-        // kept original that differs from its page.
-        TidyClosedSteps(writer, journal, trail, onlyStepsOfFiles: mode == UndoMode.Shadow, live: mode == UndoMode.Live);
+        // Every closed step's staged files are tidied (rule.recovery).
+        TidyClosedSteps(writer, journal, trail);
         return new UndoRecoveryRun(settled, StoppedByATest: false, left);
     }
 
@@ -651,15 +640,11 @@ internal static class UndoRecovery
     /// the director's ruling 6 on U1's third round). Once per process; one
     /// whose file could not be removed is looked for again at the next lock.
     /// </summary>
-    /// <param name="live">A live recovery's: a page kept only in its hidden original while something else holds its place is kept under a visible name (<see cref="KeepPagesWhosePlaceIsTaken"/>).</param>
-    /// <param name="onlyStepsOfFiles">Shadow's: only a step whose every op changes a file in place or moves a file or folder whole (<see cref="ChangesOnlyFilesAndMoves"/>).</param>
-    internal static void TidyClosedSteps(UndoJournalWriter writer, UndoJournal journal, Action<UndoTrailLine>? trail = null,
-                                         bool onlyStepsOfFiles = false, bool live = false)
+    internal static void TidyClosedSteps(UndoJournalWriter writer, UndoJournal journal, Action<UndoTrailLine>? trail = null)
     {
         foreach (UndoFoldedStep record in writer.Folded.Steps.Values)
         {
             if (record.State != UndoStepState.Interrupted) continue;
-            if (onlyStepsOfFiles && !ChangesOnlyFilesAndMoves(record.Step)) continue;
             string key = UndoProcessMemory.KeyOf(journal.Folder) + "#" + record.Seq;
             if (journal.Memory.HasTidied(key)) continue;
             if (RootOf(record.Step, journal) is not { } root) continue;
@@ -667,9 +652,8 @@ internal static class UndoRecovery
             UndoStep closedStep = record.Step;
             // A page the step removed or moved away, kept only in its hidden
             // original because something else now holds its place, is kept
-            // under a visible name beside it first (live only: shadow never
-            // writes into a working folder; U4b3 kept-original-named).
-            bool pagesNamed = !live || KeepPagesWhosePlaceIsTaken(closedStep, root, trail);
+            // under a visible name beside it first (U4b3 kept-original-named).
+            bool pagesNamed = KeepPagesWhosePlaceIsTaken(closedStep, root, trail);
             try
             {
                 // Nothing will put a closed step's page back: a kept original
@@ -681,25 +665,6 @@ internal static class UndoRecovery
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { allGone = false; }
             if (allGone && pagesNamed) journal.Memory.NoteTidied(key);
         }
-    }
-
-    /// <summary>
-    /// Whether a step changes only files and moves files or folders whole
-    /// (U4b: Rename folder): the steps whose staged files shadow tidies. A
-    /// move sets nothing aside, so all its tidy removes is the step's own
-    /// staged files beside its pages, at each page's place and, for a page a
-    /// move carries, at its place before the move (<see cref="UndoStep.PathsToTidy"/>);
-    /// a kept original that differs from its page stays. A step that makes or
-    /// takes out a folder, or stands apart, is still left to a live recovery
-    /// (the mac's <c>changesOnlyFilesAndMoves</c>; #899 W8-7).
-    /// </summary>
-    internal static bool ChangesOnlyFilesAndMoves(UndoStep step)
-    {
-        foreach (UndoOp op in step.Ops)
-        {
-            if (op.Kind is not (UndoOp.WriteFile or UndoOp.EditLine or UndoOp.ReplaceText or UndoOp.EditJson or UndoOp.Recompute or UndoOp.StoreHeld or UndoOp.Move)) return false;
-        }
-        return true;
     }
 
     // ---- Kept originals (the mac's U3c) --------------------------------------------
@@ -1181,11 +1146,11 @@ internal static class UndoRecovery
     /// cannot go in now, a closing not written, a test's stop).
     /// </summary>
     internal static UndoRecoveryResult? SettleAtOnce(UndoFoldedStep record, string root, UndoJournalWriter writer, UndoJournal journal,
-                                                     UndoMode mode, Action<UndoTrailLine>? trail, UndoSeams? seams, IUndoExternalPlaces places)
+                                                     Action<UndoTrailLine>? trail, UndoSeams? seams, IUndoExternalPlaces places)
     {
         string key = KeyOf(record, journal);
         string abandoned = AbandonedKeyOf(journal, record.Seq, record.State, record.Process?.Pid ?? 0);
-        SettleAnswer answer = Settle(record, root, writer, journal, mode, trail, seams, places);
+        SettleAnswer answer = Settle(record, root, writer, journal, trail, seams, places);
         if (answer.Result is not { } result) return null;
         journal.Memory.ForgetTheRefusedSwap(key);
         journal.Memory.ForgetAbandoned(abandoned);
@@ -1193,7 +1158,7 @@ internal static class UndoRecovery
     }
 
     private static SettleAnswer Settle(UndoFoldedStep record, string root, UndoJournalWriter writer, UndoJournal journal,
-                                       UndoMode mode, Action<UndoTrailLine>? trail, UndoSeams? seams, IUndoExternalPlaces places)
+                                       Action<UndoTrailLine>? trail, UndoSeams? seams, IUndoExternalPlaces places)
     {
         // Files a restore replaced while the step was in flight are never
         // judged, written or re-derived (#899, the director's ruling on M2):
@@ -1210,9 +1175,6 @@ internal static class UndoRecovery
         };
         if (work.Length == 0) return SettleAnswer.Nothing;
         string label = $"{step.Seq}-{work}";
-        bool live = mode == UndoMode.Live;
-
-        if (live)
         {
             // What the stopped work staged goes first: its new contents, and
             // the kept originals that are copies of their pages. Every kept
@@ -1297,7 +1259,7 @@ internal static class UndoRecovery
         }
         else
         {
-            if (live && endPaths.Count > 0)
+            if (endPaths.Count > 0)
             {
                 List<UndoOp> opsToPutBack = OpsToPutBack(step, endPaths);
                 UndoCheck.PlanResult plan;
@@ -1389,7 +1351,7 @@ internal static class UndoRecovery
                         // taken is kept under a visible name, never left hidden;
                         // its line comes first, and the line below names only
                         // what is still hidden.
-                        if (live) KeepPagesWhosePlaceIsTaken(step, root, trail);
+                        KeepPagesWhosePlaceIsTaken(step, root, trail);
                         List<string> keptLeft = KeptOriginalsLeft(step, root);
                         trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndoCouldNotPutBack, course, section,
                                                         UndoTrail.CouldNotPutBackWords(phase, leftPartWay.Count, keptLeft), keptLeft));
@@ -1397,28 +1359,18 @@ internal static class UndoRecovery
                     }
                 }
             }
-            if (inTheWay.Count == 0 && live)
+            if (inTheWay.Count == 0)
             {
                 outcome = UndoRecoveryOutcome.RolledBack;
                 events.Add(new JsonObject { ["seq"] = step.Seq, ["event"] = "rolledBack", ["phase"] = phaseWord, ["reason"] = "partlyTookEffect" });
                 line = new UndoTrailLine(ActivityTrail.Event.UndoRolledBack, course, section, UndoTrail.RolledBackWords(phase, putBack));
-            }
-            else if (inTheWay.Count == 0)
-            {
-                // Shadow: recorded, never repaired.
-                outcome = UndoRecoveryOutcome.LeftAlone;
-                events.Add(Interrupted(step.Seq, phaseWord, "partlyTookEffect", PathsOnly(endPaths.OrderBy(path => path, StringComparer.Ordinal))));
-                events.Add(new JsonObject { ["event"] = "cleared", ["reason"] = "interrupted" });
             }
             else
             {
                 outcome = UndoRecoveryOutcome.Interrupted;
                 events.Add(Interrupted(step.Seq, phaseWord, "changedByHand", PathsOnly(inTheWay)));
                 events.Add(new JsonObject { ["event"] = "cleared", ["reason"] = "interrupted" });
-                // In shadow nothing was put back and nothing offered was
-                // cleared: the journal holds the outcome, the trail does not.
-                if (live)
-                    line = new UndoTrailLine(ActivityTrail.Event.UndoRolledBack, course, section, UndoTrail.InterruptedWords(phase, putBack, inTheWay.Count));
+                line = new UndoTrailLine(ActivityTrail.Event.UndoRolledBack, course, section, UndoTrail.InterruptedWords(phase, putBack, inTheWay.Count));
             }
         }
         if (seams?.Stops("recoveryBeforeWriting") == true) return SettleAnswer.Halted;
@@ -1430,7 +1382,7 @@ internal static class UndoRecovery
         }
         if (!Write(events, step, writer)) return SettleAnswer.Nothing;
         if (line is not null) trail?.Invoke(line);
-        if (live && outcome is UndoRecoveryOutcome.Completed or UndoRecoveryOutcome.NothingTookEffect or UndoRecoveryOutcome.RolledBack)
+        if (outcome is UndoRecoveryOutcome.Completed or UndoRecoveryOutcome.NothingTookEffect or UndoRecoveryOutcome.RolledBack)
         {
             // Settled: its kept originals are needed no more, except one whose
             // bytes the list does not hold (an edit that raced the swap, or
@@ -1449,21 +1401,6 @@ internal static class UndoRecovery
                 trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndoKeptWhatAPageHeld, course, section,
                                                 UndoTrail.KeptWhatAPageHeldWords(phase, kept, noLonger), kept, noLonger));
             }
-        }
-        if (!live && outcome == UndoRecoveryOutcome.NothingTookEffect && ChangesOnlyFilesAndMoves(step))
-        {
-            // Shadow, a step of files killed before its first swap: closed
-            // `failed`, so the closed-step tidy (interrupted only) never meets
-            // it, and its staged new content would stay beside every page
-            // until the switch flips. Nothing took effect, so every staged
-            // file is the journal's own; a kept original that differs from
-            // its page still stays (W7a, the harness's w7-publish-kill,
-            // shadow beforeSwap@0). Nothing on the trail, as shadow writes none.
-            try
-            {
-                UndoSwap.TidyLeftovers(step.Seq, step.PathsToTidy, root, AsideListings(step, root), null, keepingOnlyCopies: true);
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
         return new SettleAnswer(new UndoRecoveryResult(step.Seq, phase, outcome, step, root, putBack, inTheWay.Count), false, false);
     }

@@ -54,7 +54,7 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
 
     private UndoJournal Journal(bool isLive = true) =>
         new(Path.Combine(_root, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: isLive, memory: _memory, readRetry: TimeSpan.Zero);
+            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), memory: _memory, readRetry: TimeSpan.Zero);
 
     private UndoDoor Door(UndoJournal journal, UndoMode mode = UndoMode.Live) => new(journal, mode, trail: line => _trail.Add(line));
 
@@ -66,7 +66,7 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
     }
 
     private BackupDeleter.Outcome Delete(UndoJournal journal, IUndoRecycleBin bin, params string[] names) =>
-        Delete(journal, bin, UndoMode.Live, names);
+        Delete(journal, bin, names);
 
     private bool IsAtItsPlace(string name) => File.Exists(Path.Combine(Backups, name));
 
@@ -233,7 +233,7 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
         UndoJournal journal = Journal();
         BackupDeleter.Outcome outcome;
         using (new UndoLockHolder(new UndoJournal(Path.Combine(_root, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-                   step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: true, memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero)))
+                   step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero)))
         {
             outcome = Delete(journal, new UndoStandInRecycleBin(BinFolder), First, Second, Third);
         }
@@ -273,7 +273,7 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
         Directory.CreateDirectory(_root);
         File.WriteAllText(Path.Combine(_root, "undo"), "not a folder");
         UndoJournal journal = Journal(isLive: UndoSwitch.UndoJournalIsLive);
-        BackupDeleter.Outcome outcome = Delete(journal, new UndoStandInRecycleBin(BinFolder), UndoSwitch.CurrentMode, First, Second);
+        BackupDeleter.Outcome outcome = Delete(journal, new UndoStandInRecycleBin(BinFolder), First, Second);
         Assert.Empty(outcome.Deleted);
         Assert.Equal(2, outcome.Failed.Count);
         Assert.True(IsAtItsPlace(First));

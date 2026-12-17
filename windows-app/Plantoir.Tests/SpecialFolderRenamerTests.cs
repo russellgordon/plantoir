@@ -463,8 +463,8 @@ public class SpecialFolderRenamerTests : IDisposable
     private RenameOutcome RenameAsTheSheetDoes(string oldName = "Tasks", string newName = "Assessments", FolderScope scope = FolderScope.PerSection,
                                                bool finishing = false, UndoSeams? seams = null)
     {
-        var list = new UndoForThisProcess(Path.Combine(_root, "state", "undo"), UndoMode.Shadow, null);
-        var door = new UndoDoor(list.Journal, list.Mode, list.Maintainers, seams, trail: list.Trail);
+        var list = new UndoForThisProcess(Path.Combine(_root, "state", "undo"), null);
+        var door = new UndoDoor(list.Journal, list.Maintainers, seams, trail: list.Trail);
         string configPath = Path.Combine(RecordCourse, "course_config.json");
         var configuration = CourseConfiguration.Load(configPath);
         var settings = SpecialFolderRenamer.RenamingTheSettings(configuration, configPath, oldName, newName, scope, RecordCourse);
@@ -905,8 +905,8 @@ public class SpecialFolderRenamerTests : IDisposable
     /// <summary>Rename folder through a door with the list live, so an exception a seam throws before the door's begin reaches the make (shadow writes plainly instead).</summary>
     private RenameOutcome RenameThroughALiveDoor(UndoSeams seams)
     {
-        var list = new UndoForThisProcess(Path.Combine(_root, "state", "undo"), UndoMode.Live, null);
-        var door = new UndoDoor(list.Journal, list.Mode, list.Maintainers, seams, trail: list.Trail);
+        var list = new UndoForThisProcess(Path.Combine(_root, "state", "undo"), null);
+        var door = new UndoDoor(list.Journal, list.Maintainers, seams, trail: list.Trail);
         string configPath = Path.Combine(RecordCourse, "course_config.json");
         var configuration = CourseConfiguration.Load(configPath);
         var settings = SpecialFolderRenamer.RenamingTheSettings(configuration, configPath, "Tasks", "Assessments", FolderScope.PerSection, RecordCourse);

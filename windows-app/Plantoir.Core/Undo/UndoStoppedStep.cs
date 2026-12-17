@@ -157,7 +157,6 @@ internal sealed partial class UndoDoor
     /// unreadable, refuses and writes nothing. A step closed meanwhile is never
     /// swapped: closed as made, it was made (<see cref="UndoPutBackVerdict.WasMade"/>);
     /// otherwise put back only when its file already holds every old value.
-    /// Never in shadow, which never writes into a working folder.
     /// </summary>
     internal UndoPutBackVerdict PutBackAtOnce(long seq)
     {

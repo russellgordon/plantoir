@@ -58,11 +58,11 @@ public sealed class UndoStoreHoldTests : IDisposable
 
     private UndoJournal Journal(bool isLive = true) =>
         new(Path.Combine(_root, "undo"), _clock, process => process is not null && _alive.Contains(process.Pid),
-            step => UndoJournalChecks.FolderIsReachable(step, _clock), isLive: isLive, memory: _memory, readRetry: TimeSpan.Zero);
+            step => UndoJournalChecks.FolderIsReachable(step, _clock), memory: _memory, readRetry: TimeSpan.Zero);
 
     private static UndoDoor Door(UndoJournal journal, bool stopAfterTheBegin = false) =>
         stopAfterTheBegin
-            ? new UndoDoor(journal, UndoMode.Live, seams: new UndoSeams { StopsHere = (point, _) => point == "afterBegin" })
+            ? new UndoDoor(journal, seams: new UndoSeams { StopsHere = (point, _) => point == "afterBegin" })
             : new UndoDoor(journal, UndoMode.Live);
 
     private UndoOpsDraft Draft(JsonArray ops, IReadOnlySet<string> pictures) => new()

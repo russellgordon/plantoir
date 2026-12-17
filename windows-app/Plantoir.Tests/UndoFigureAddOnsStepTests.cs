@@ -53,7 +53,7 @@ public sealed class UndoFigureAddOnsStepTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
-    private UndoForThisProcess List() => new(ListFolder, UndoMode.Live, _trail.Add);
+    private UndoForThisProcess List() => new(ListFolder, _trail.Add);
 
     private (List<ObsidianFigureAddOn> AddOns, string Carried) AddOns() =>
         ObsidianFigureAddOnsTests.FakeAddOns(Path.Combine(_root, "carried-here"), mismatched: false);

@@ -208,7 +208,7 @@ public sealed class UndoActionStepTests : IDisposable
 
     /// <summary>A door over <paramref name="list"/>'s journal with seams, or with maintainers of a test's own.</summary>
     private static UndoDoor DoorOver(UndoForThisProcess list, UndoSeams? seams = null, IUndoMaintainers? maintainers = null) =>
-        new(list.Journal, list.Mode, maintainers ?? list.Maintainers, seams: seams, trail: list.Trail);
+        new(list.Journal, maintainers ?? list.Maintainers, seams: seams, trail: list.Trail);
 
     /// <summary>Day 1 goes in, Day 2 is read-only and refuses, and Day 1 cannot be put back: the step is left part way.</summary>
     private static UndoSeams PutBackOfTheFirstPageFails() => new() { PutBackFailsAt = index => index == 0 };

@@ -41,10 +41,7 @@ internal sealed class UndoJournalException(UndoJournalFailure failure, string me
 
 /// <summary>
 /// What the contract says a PROCESS remembers about the list, rather than a
-/// journal object (#899 W2a): whether a shadow wait has run out since the
-/// lock was last taken (<c>rule.oneLock</c>: "once a shadow wait has run out a
-/// process tries again only once, without waiting, until it next gets the
-/// lock"), and the closing events it could not write for a busy lock, written
+/// journal object (#899 W2a): the closing events it could not write for a busy lock, written
 /// first at its next hold (the mac's <c>keepPendingClosing</c>).
 ///
 /// <para><b>An object, never a static</b> (the plan review's H1). The app's
@@ -55,27 +52,11 @@ internal sealed class UndoJournalException(UndoJournalFailure failure, string me
 internal sealed class UndoProcessMemory
 {
     private readonly object _guard = new();
-    private readonly HashSet<string> _shadowGaveUp = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<System.Text.Json.Nodes.JsonObject>> _pendingClosings = new(StringComparer.Ordinal);
 
     /// <summary>The key a folder is remembered by: its full path, in upper case (Windows paths are not case sensitive).</summary>
     internal static string KeyOf(string folder) =>
         Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)).ToUpperInvariant();
-
-    internal bool ShadowHasGivenUp(string folder)
-    {
-        lock (_guard) return _shadowGaveUp.Contains(KeyOf(folder));
-    }
-
-    internal void NoteShadowGaveUp(string folder)
-    {
-        lock (_guard) _shadowGaveUp.Add(KeyOf(folder));
-    }
-
-    internal void NoteTaken(string folder)
-    {
-        lock (_guard) _shadowGaveUp.Remove(KeyOf(folder));
-    }
 
     internal void KeepPendingClosing(string folder, System.Text.Json.Nodes.JsonObject line)
     {
@@ -220,7 +201,6 @@ internal sealed class UndoLock : IDisposable
     private const uint FileAttributeNormal = 0x80;
     private const uint FileFlagOverlapped = 0x40000000;
     private const uint LockfileExclusiveLock = 0x2;
-    private const uint LockfileFailImmediately = 0x1;
     private const int ErrorIoPending = 997;
     private const int ErrorLockViolation = 33;
 
@@ -241,9 +221,7 @@ internal sealed class UndoLock : IDisposable
 
     /// <summary>
     /// Takes the lock on <paramref name="lockPath"/>, waiting at most
-    /// <paramref name="wait"/>. In shadow, once a shadow wait has run out in
-    /// this process (<paramref name="memory"/>), a take only tries once without
-    /// waiting, until the lock is next taken. Throws
+    /// <paramref name="wait"/>. Throws
     /// <see cref="UndoJournalException"/> with <see cref="UndoJournalFailure.LockBusy"/>
     /// when it is not granted.
     /// </summary>
@@ -252,11 +230,10 @@ internal sealed class UndoLock : IDisposable
     /// <param name="refuseAtOnce">A test's seam (#1077): given the request's number (1 for the first), true
     /// answers that request as the PC's fault did, refused at once with <c>ERROR_LOCK_VIOLATION</c>, without
     /// asking the system. Never set outside tests.</param>
-    internal static UndoLock Take(string lockPath, TimeSpan wait, bool inShadow, UndoProcessMemory memory,
+    internal static UndoLock Take(string lockPath, TimeSpan wait, UndoProcessMemory memory,
                                   Action? whenQueued = null, Func<int, bool>? refuseAtOnce = null)
     {
         string folder = Path.GetDirectoryName(Path.GetFullPath(lockPath))!;
-        bool tryOnceOnly = inShadow && memory.ShadowHasGivenUp(folder);
         SafeFileHandle handle = CreateFileW(LongPath(lockPath), GenericRead | GenericWrite, ShareAll, IntPtr.Zero,
                                             OpenAlways, FileAttributeNormal | FileFlagOverlapped, IntPtr.Zero);
         if (handle.IsInvalid)
@@ -272,7 +249,7 @@ internal sealed class UndoLock : IDisposable
         {
             Marshal.Copy(new byte[OverlappedSize], 0, overlapped, OverlappedSize);
             Marshal.WriteIntPtr(overlapped, EventOffset, signal.SafeWaitHandle.DangerousGetHandle());
-            uint flags = LockfileExclusiveLock | (tryOnceOnly ? LockfileFailImmediately : 0);
+            uint flags = LockfileExclusiveLock;
             var clock = Stopwatch.StartNew();
             int request = 0;
             bool granted = false;
@@ -286,8 +263,6 @@ internal sealed class UndoLock : IDisposable
                 int error = refusedBySeam ? ErrorLockViolation : Marshal.GetLastWin32Error();
                 if (error == ErrorLockViolation)
                 {
-                    // A try-once asked to fail at once: refused, as asked.
-                    if (tryOnceOnly) throw new UndoJournalException(UndoJournalFailure.LockBusy, "The list is busy.");
                     // A request allowed to wait was refused at once anyway (#1077:
                     // seen on the PC, likely a filter driver holding the file a
                     // moment). Its wait is not over, so it asks again, as the
@@ -298,7 +273,6 @@ internal sealed class UndoLock : IDisposable
                         Thread.Yield();
                         continue;
                     }
-                    if (inShadow) memory.NoteShadowGaveUp(folder);
                     throw new UndoJournalException(UndoJournalFailure.LockBusy, "The list is busy.");
                 }
                 if (error != ErrorIoPending)
@@ -309,11 +283,9 @@ internal sealed class UndoLock : IDisposable
                 granted = AwaitTheGrant(handle, overlapped, signal, left > TimeSpan.Zero ? left : TimeSpan.Zero);
                 if (!granted)
                 {
-                    if (inShadow) memory.NoteShadowGaveUp(folder);
                     throw new UndoJournalException(UndoJournalFailure.LockBusy, "The list is busy.");
                 }
             }
-            memory.NoteTaken(folder);
             return new UndoLock(handle, overlapped, signal);
         }
         catch

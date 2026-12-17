@@ -70,7 +70,7 @@ public sealed class UndoTrashSeveralTests : IDisposable
 
     private UndoJournal Journal(bool isLive = true, UndoProcessMemory? memory = null) =>
         new(Path.Combine(_root, "undo"), _clock, process => process is not null && _alive.Contains(process.Pid),
-            step => UndoJournalChecks.FolderIsReachable(step, _clock), isLive: isLive, memory: memory ?? _memory, readRetry: TimeSpan.Zero);
+            step => UndoJournalChecks.FolderIsReachable(step, _clock), memory: memory ?? _memory, readRetry: TimeSpan.Zero);
 
     private UndoDoor Door(UndoJournal journal, UndoMode mode = UndoMode.Live) => new(journal, mode, trail: line => _trail.Add(line));
 
@@ -80,8 +80,7 @@ public sealed class UndoTrashSeveralTests : IDisposable
         PicturesToHold = pictures ?? new HashSet<string>(StringComparer.Ordinal),
     };
 
-    private UndoTrashEachOutcome TrashAll(UndoJournal journal, IUndoRecycleBin bin, UndoMode mode = UndoMode.Live,
-                                          IReadOnlySet<string>? pictures = null) =>
+    private UndoTrashEachOutcome TrashAll(UndoJournal journal, IUndoRecycleBin bin, UndoMode mode = IReadOnlySet<string>? pictures = null) =>
         Door(journal, mode).PerformTrashingEach([First, Second, Third], Draft(pictures), bin);
 
     private static List<string> KindsOf(UndoJournal journal, long seq)
@@ -287,7 +286,7 @@ public sealed class UndoTrashSeveralTests : IDisposable
         UndoJournal journal = Journal(isLive: false);
         var bin = new UndoBinForSeveral(new UndoStandInRecycleBin(BinFolder));
         UndoTrashEachOutcome outcome;
-        using (new UndoLockHolder(Journal(isLive: false, memory: new UndoProcessMemory())))
+        using (new UndoLockHolder(Journal(memory: new UndoProcessMemory())))
         {
             outcome = TrashAll(journal, bin, UndoMode.Shadow);
         }
@@ -393,7 +392,7 @@ public sealed class UndoTrashSeveralTests : IDisposable
         File.WriteAllText(StoreFolder, "not a folder\n");
         UndoJournal journal = Journal(isLive: false);
         var bin = new UndoBinForSeveral(new UndoStandInRecycleBin(BinFolder));
-        UndoTrashEachOutcome outcome = TrashAll(journal, bin, UndoMode.Shadow, new HashSet<string>([OnePicture], StringComparer.Ordinal));
+        UndoTrashEachOutcome outcome = TrashAll(journal, bin, new HashSet<string>([OnePicture], StringComparer.Ordinal));
         Assert.Equal(UndoOutcomeKind.AppliedWithoutARecord, outcome.Outcome.Kind);
         Assert.Equal([First, Second, Third], outcome.Sent);
         Assert.Equal(FirstBytes, BytesAt(InTheBin(First)));

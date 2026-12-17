@@ -26,12 +26,12 @@ public sealed class UndoOneModeTests : IDisposable
 
     private UndoJournal Journal(Func<string, Stream>? open = null, UndoProcessMemory? memory = null) =>
         new(JournalFolder, _clock, process => process is not null && process.Pid == Environment.ProcessId,
-            step => UndoJournalChecks.FolderIsReachable(step, _clock), isLive: UndoSwitch.UndoJournalIsLive, memory: memory ?? _memory,
+            step => UndoJournalChecks.FolderIsReachable(step, _clock), memory: memory ?? _memory,
             readRetry: TimeSpan.Zero, open: open);
 
     /// <summary>The door as the app makes it: in the one mode there is.</summary>
     private static UndoDoor Door(UndoJournal journal, UndoSeams? seams = null) =>
-        new(journal, UndoSwitch.CurrentMode, seams: seams, finishWait: TimeSpan.FromMilliseconds(200));
+        new(journal, seams: seams, finishWait: TimeSpan.FromMilliseconds(200));
 
     private const string APage = "courses/TST1O/Section 1/a.md";
     private const string AnotherPage = "courses/TST1O/Section 1/b.md";

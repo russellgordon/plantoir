@@ -97,7 +97,7 @@ internal sealed class UndoScribe : IDisposable
             _folderIds[key] = new FolderIdentityFile(Path.Combine(folder, "courses", ".internal", "folder-id"), Clock).ReadOrMake()!;
         }
         Journal = new UndoJournal(JournalFolder, Clock, process => process is not null && _alive.Contains(process.Pid),
-                                  step => UndoJournalChecks.FolderIsReachable(step, Clock), isLive: true, readRetry: TimeSpan.Zero,
+                                  step => UndoJournalChecks.FolderIsReachable(step, Clock), readRetry: TimeSpan.Zero,
                                   memory: new UndoProcessMemory(), segmentBytes: segmentBytes);
     }
 
@@ -245,7 +245,7 @@ internal sealed class UndoScribe : IDisposable
     internal List<UndoTrailLine> TrailLines { get; } = [];
 
     /// <summary>The real door on this scribe's journal, live, as this process (or as the process <paramref name="pid"/> names).</summary>
-    internal UndoDoor Door(UndoSeams? seams = null, long? pid = null, UndoMode mode = UndoMode.Live, IUndoMaintainers? maintainers = null,
+    internal UndoDoor Door(UndoSeams? seams = null, long? pid = null, UndoMode mode = IUndoMaintainers? maintainers = null,
                            IUndoExternalPlaces? places = null) =>
         new(Journal, mode, maintainers ?? Maintainers, seams, Process(pid ?? Environment.ProcessId), trail: line => { lock (TrailLines) TrailLines.Add(line); },
             places: places ?? Places);
@@ -725,7 +725,7 @@ internal sealed class SettingsOfItsOwn : IDisposable
     {
         startingWith?.Invoke(Settings);
         Settings.Save(StoreFile);
-        Settings.StepList = new UndoForThisProcess(_scribe.JournalFolder, UndoMode.Live, trail: null);
+        Settings.StepList = new UndoForThisProcess(_scribe.JournalFolder, trail: null);
         Settings.StepDoor = () => _scribe.Door(places: Places);
     }
 

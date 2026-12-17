@@ -51,7 +51,7 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
-    private UndoForThisProcess List() => new(ListFolder, UndoMode.Live, _trail.Add);
+    private UndoForThisProcess List() => new(ListFolder, _trail.Add);
 
     private Course MakeCourse()
     {
@@ -287,7 +287,7 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
     {
         string folder = Path.Combine(_root, "wf");
         WindowsActionsOnTheMacFixture.Lay(folder, WindowsActionsOnTheMacFixture.Recorded(stepName));
-        UndoForThisProcess list = new(Path.Combine(_root, "state", "undo"), UndoMode.Live, null);
+        UndoForThisProcess list = new(Path.Combine(_root, "state", "undo"), null);
         var workspace = new AssistWorkspace(folder, new FakeLauncher()) { Surface = AssistSurface.LocalWindow, UndoList = list };
         string answered;
         using (HoldTheList(list))

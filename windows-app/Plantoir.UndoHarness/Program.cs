@@ -72,7 +72,7 @@ internal static class Program
     private static int Int(string text) => int.Parse(text, CultureInfo.InvariantCulture);
 
     private static UndoJournal Journal(string folder, UndoProcessMemory? memory = null, TimeSpan? readRetry = null) =>
-        new(folder, TimeProvider.System, _ => true, _ => true, isLive: false, memory: memory ?? TheProcess, readRetry: readRetry);
+        new(folder, TimeProvider.System, _ => true, _ => true, memory: memory ?? TheProcess, readRetry: readRetry);
 
     /// <summary>This harness process's own memory of the list, shared by every journal it makes unless a run asks for its own.</summary>
     private static readonly UndoProcessMemory TheProcess = new();

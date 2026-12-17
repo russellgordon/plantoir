@@ -60,7 +60,7 @@ internal static class W7Runs
         points.Add("beforeApplied");
         int failures = 0;
         int total = 0;
-        foreach (UndoMode mode in new[] { UndoMode.Shadow, UndoMode.Live })
+        foreach (UndoMode mode in new[] { UndoMode.Live })
         {
             foreach (string point in points)
             {
@@ -143,7 +143,7 @@ internal static class W7Runs
         points.Add("beforeApplied");
         int failures = 0;
         int total = 0;
-        foreach (UndoMode mode in new[] { UndoMode.Shadow, UndoMode.Live })
+        foreach (UndoMode mode in new[] { UndoMode.Live })
         {
             foreach (string point in points)
             {
@@ -197,7 +197,7 @@ internal static class W7Runs
         Console.WriteLine("STARTED");
         Console.Out.Flush();
         UndoForThisProcess list = List(run, Enum.Parse<UndoMode>(mode));
-        var door = new UndoDoor(list.Journal, list.Mode, list.Maintainers, seams: StopAt(point), trail: list.Trail);
+        var door = new UndoDoor(list.Journal, list.Maintainers, seams: StopAt(point), trail: list.Trail);
         var step = new UndoActionStep(new UndoStepMaker("outsideAssistant::harness", "addClasses"), Root(run), "ICS3U", 1, undo: list, door: door);
         for (int index = 0; index < NewPages.Length; index++) step.Write(Full(run, NewPages[index]), NewPage(index + 1));
         try
@@ -246,7 +246,7 @@ internal static class W7Runs
         int failures = 0;
         int total = 0;
         string[] reDated = ReDatedByTheAction(folder);
-        foreach (UndoMode mode in new[] { UndoMode.Shadow, UndoMode.Live })
+        foreach (UndoMode mode in new[] { UndoMode.Live })
         {
             foreach (string point in points)
             {
@@ -430,7 +430,7 @@ internal static class W7Runs
         points.Add("beforeApplied");
         int failures = changed == RoomPages.Length ? 0 : 1;
         int total = 0;
-        foreach (UndoMode mode in new[] { UndoMode.Shadow, UndoMode.Live })
+        foreach (UndoMode mode in new[] { UndoMode.Live })
         {
             foreach (string point in points)
             {
@@ -552,7 +552,7 @@ internal static class W7Runs
     {
         Console.WriteLine("STARTED");
         Console.Out.Flush();
-        UndoForThisProcess list = new(Path.Combine(run, "..", "plain-undo"), UndoMode.Shadow, trail: null);
+        UndoForThisProcess list = new(Path.Combine(run, "..", "plain-undo"), trail: null);
         var step = new UndoActionStep(new UndoStepMaker("menu", "publishPages"), null, null, null, undo: list,
                                       plainSeams: point == "none" ? null : StopAt(point));
         for (int index = 0; index < Pages.Length; index++)
@@ -614,7 +614,7 @@ internal static class W7Runs
         Console.Out.Flush();
         UndoMode undoMode = Enum.Parse<UndoMode>(mode);
         UndoForThisProcess list = List(run, undoMode);
-        var door = new UndoDoor(list.Journal, list.Mode, list.Maintainers, seams: StopAt(point), trail: list.Trail);
+        var door = new UndoDoor(list.Journal, list.Maintainers, seams: StopAt(point), trail: list.Trail);
         var step = new UndoActionStep(new UndoStepMaker("menu", "publishPages"), Root(run), "ICS3U", 1, undo: list, door: door);
         for (int index = 0; index < Pages.Length; index++) step.Write(Full(run, Pages[index]), Page(index + 1, published: true));
         try

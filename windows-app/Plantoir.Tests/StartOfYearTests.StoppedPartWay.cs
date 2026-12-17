@@ -81,7 +81,7 @@ public partial class StartOfYearTests
         var workspace = new AssistWorkspace(_folder, new FakeLauncher(), undo: new UndoHistory())
         {
             Surface = AssistSurface.Menu,
-            UndoList = new UndoForThisProcess(listFolder, UndoMode.Shadow, null),
+            UndoList = new UndoForThisProcess(listFolder, null),
             UndoSeams = seams,
         };
         try

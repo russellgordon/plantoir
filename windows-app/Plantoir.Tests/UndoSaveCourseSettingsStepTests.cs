@@ -54,7 +54,7 @@ public sealed class UndoSaveCourseSettingsStepTests : IDisposable
     private UndoForThisProcess List(UndoMode mode = UndoMode.Shadow) => new(ListFolder, mode, null);
 
     private static UndoDoor Door(UndoForThisProcess list, UndoSeams? seams = null) =>
-        new(list.Journal, list.Mode, list.Maintainers, seams: seams, trail: list.Trail);
+        new(list.Journal, list.Maintainers, seams: seams, trail: list.Trail);
 
     private Course TheCourse() => new("ICS3U", CourseFolder, CourseConfiguration.Load(ConfigPath));
 

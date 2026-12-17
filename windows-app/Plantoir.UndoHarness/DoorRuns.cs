@@ -23,7 +23,7 @@ internal static class DoorRuns
 
     private static UndoJournal Journal(string folder) =>
         new(Path.Combine(folder, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: true, memory: new UndoProcessMemory());
+            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), memory: new UndoProcessMemory());
 
     private static string WorkingFolder(string folder) => Path.Combine(folder, "wf");
 
@@ -148,7 +148,7 @@ internal static class DoorRuns
         };
         Console.WriteLine("STARTED");
         Console.Out.Flush();
-        var door = new UndoDoor(Journal(folder), UndoMode.Live, seams: at == "atRandom" ? null : seams);
+        var door = new UndoDoor(Journal(folder), seams: at == "atRandom" ? null : seams);
         UndoOutcome outcome = parts[0] switch
         {
             "undo" => door.Undo(),
@@ -324,7 +324,7 @@ internal static class DoorRuns
         Console.WriteLine("STARTED");
         Console.Out.Flush();
         var clock = Stopwatch.StartNew();
-        UndoRecoveryRun run = new UndoDoor(Journal(folder), UndoMode.Live, seams: point == "none" ? null : seams).Recover();
+        UndoRecoveryRun run = new UndoDoor(Journal(folder), seams: point == "none" ? null : seams).Recover();
         double ms = clock.Elapsed.TotalMilliseconds;
         string settled = string.Join(",", run.Settled.Select(result => $"{result.Seq}:{result.Outcome}:{result.FilesPutBack}"));
         Console.WriteLine($"DONE {Ms(ms)} {settled}");

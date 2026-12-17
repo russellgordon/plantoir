@@ -7,9 +7,6 @@ using Plantoir.Core.SharedMedia;
 
 namespace Plantoir.Core.Undo;
 
-/// <summary>Whether the list is live or written in shadow (<c>rule.shadow</c>): the switch, passed in, never read from a static.</summary>
-internal enum UndoMode { Live, Shadow }
-
 /// <summary>One file before and after a change, as the action that made it saw it (null: no file).</summary>
 internal sealed record UndoFileChange(string RelativePath, byte[]? Before, byte[]? After);
 
@@ -98,7 +95,7 @@ internal sealed class UndoBlobFileChangedException(string place) : Exception("A 
 
 internal enum UndoOutcomeKind
 {
-    Applied, AppliedWithoutARecord, CouldNotRecordTheStep, ChangedNothing,
+    Applied, CouldNotRecordTheStep, ChangedNothing,
     Undone, Redone, NothingToUndo, NothingToRedo, AnotherChangeIsUnderWay, NotAvailable,
     Refused, ListUnavailable, StoppedByATest,
     /// <summary>A one-file settings step stopped part way and judged at once closed without the change, the file holding neither value: never retried, nothing offered (#899 W8c-1a).</summary>
@@ -214,7 +211,6 @@ internal sealed partial class UndoDoor
     internal const int BlobParallelism = 4;
 
     private readonly UndoJournal _journal;
-    private readonly UndoMode _mode;
     private readonly UndoSeams? _seams;
     private readonly IUndoMaintainers? _maintainers;
     private readonly JsonObject _process;
@@ -227,7 +223,7 @@ internal sealed partial class UndoDoor
     /// <param name="trail">Where recovery's trail lines go (<c>undo rolled back</c>): the app's start-up (W4) passes
     /// <see cref="UndoTrail.ToTheActivityTrail"/>; none by default, so a test never writes the real trail.</param>
     /// <param name="places">Where an external op's target is read and set (W6): the app's own settings and Task Scheduler by default (Win-25), a test's own in a test.</param>
-    internal UndoDoor(UndoJournal journal, UndoMode mode, IUndoMaintainers? maintainers = null, UndoSeams? seams = null,
+    internal UndoDoor(UndoJournal journal, IUndoMaintainers? maintainers = null, UndoSeams? seams = null,
                       JsonObject? process = null, TimeSpan? finishWait = null, Action<UndoTrailLine>? trail = null,
                       IUndoExternalPlaces? places = null)
     {
@@ -235,7 +231,6 @@ internal sealed partial class UndoDoor
         _finishWait = finishWait ?? FinishWait;
         _trail = trail;
         _journal = journal;
-        _mode = mode;
         _maintainers = maintainers;
         _seams = seams;
         _process = process ?? ThisProcess();
@@ -254,7 +249,6 @@ internal sealed partial class UndoDoor
         };
     }
 
-    private bool Live => _mode == UndoMode.Live;
     private bool Stops(string point, int index = -1) => _seams?.Stops(point, index) == true;
 
     // ---- A step given as files before and after ---------------------------------
@@ -310,7 +304,7 @@ internal sealed partial class UndoDoor
         {
             return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
         }
-        catch (UndoJournalException busy) when (busy.Failure == UndoJournalFailure.LockBusy && Live)
+        catch (UndoJournalException busy) when (busy.Failure == UndoJournalFailure.LockBusy)
         {
             // The list's lock is held by another change (#899 Win-36, the mac's
             // u7-22): another change, not a step that could not be recorded.
@@ -319,28 +313,8 @@ internal sealed partial class UndoDoor
         catch (Exception error) when (IsAFailureOfTheList(error))
         {
             string why = WordFor(error);
-            if (Live)
-            {
-                CouldNotRecord(draft, why, UndoUnrecordedChange.NothingWasChanged);
-                return new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep);
-            }
-            // Shadow: the change goes ahead exactly as it would have
-            // (rule.shadow), the files a rule keeps true re-derived as on the
-            // recorded path: a list that failed never leaves the section's
-            // front page stale (the mac's performAndRederive re-derives on
-            // appliedWithoutARecord; W4's review, MEDIUM). One trail line says
-            // what became of it, once that is known (W7a; the mac's
-            // UndoTrailHook.couldNotRecord).
-            switch (UndoSwap.Swap(targets, UndoSwap.PlainLabel(), draft.WorkingFolder, _seams))
-            {
-                case UndoSwapResult.Refused refused:
-                    CouldNotRecord(draft, why, refused.LeftPartWay ? UndoUnrecordedChange.StoppedPartWay : UndoUnrecordedChange.NothingWasChanged);
-                    return new UndoOutcome(UndoOutcomeKind.Refused, Refusal: refused.Refusal) { LeftPartWay = refused.LeftPartWay };
-                case UndoSwapResult.StoppedByATest: return new UndoOutcome(UndoOutcomeKind.StoppedByATest);
-            }
-            Rederive(OpsOf(ops), draft.WorkingFolder);
-            CouldNotRecord(draft, why, UndoUnrecordedChange.WentAhead);
-            return new UndoOutcome(UndoOutcomeKind.AppliedWithoutARecord);
+            CouldNotRecord(draft, why, UndoUnrecordedChange.NothingWasChanged);
+            return new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep);
         }
         return MakeTheStep(seq, targets, draft.WorkingFolder, ops);
     }
@@ -437,7 +411,7 @@ internal sealed partial class UndoDoor
         // AND re-derived first: the recovery inside the begin below leaves such
         // a step for this one (the mac's performAndRederive; the second hard
         // review of U2b, MEDIUM 1).
-        if (Live) Recover();
+        Recover();
         _seams?.BeforeTheBegin?.Invoke();
         long seq;
         try { seq = Begin(header, draft.WorkingFolder, (JsonArray)draft.Ops.DeepClone(), draft.Blobs, draft.Course, held, draft.BlobFiles, draft.PicturesToHold); }
@@ -445,13 +419,13 @@ internal sealed partial class UndoDoor
         {
             return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
         }
-        catch (UndoJournalException busy) when (busy.Failure == UndoJournalFailure.LockBusy && Live)
+        catch (UndoJournalException busy) when (busy.Failure == UndoJournalFailure.LockBusy)
         {
             return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay) { ListIsBusy = true };
         }
         catch (UndoBlobFileChangedException changed)
         {
-            // In either mode: no begin was written and nothing changed.
+            // No begin was written and nothing changed.
             return new UndoOutcome(UndoOutcomeKind.Refused, Refusal: new UndoRefusal(UndoRefusalKind.ChangedSince, changed.Place));
         }
         catch (BlobGoneException)
@@ -460,10 +434,9 @@ internal sealed partial class UndoDoor
         }
         catch (Exception error) when (IsAFailureOfTheList(error))
         {
-            // In EITHER mode, as the mac's JournaledWrite.perform(ops:): a step
-            // given as its ops is refused before anything changes when the
-            // list cannot be written. Its actions (U3, U4) settle how a shadow
-            // step of these kinds is recorded beside the action's own writes.
+            // As the mac's JournaledWrite.perform(ops:): a step given as its
+            // ops is refused before anything changes when the list cannot be
+            // written.
             return new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep);
         }
         if (Stops("afterBegin")) return new UndoOutcome(UndoOutcomeKind.StoppedByATest);
@@ -504,12 +477,10 @@ internal sealed partial class UndoDoor
                                          UndoTrail.CouldNotRecordWords(draft.ActionKey, why, change)));
 
     /// <summary>
-    /// A failure of the list's own files: a disk or permission error, or any
-    /// failure at all in shadow, where nothing the list does may stop or change
-    /// the teacher's action (<c>rule.shadow</c>; W4).
+    /// A failure of the list's own files: a disk or permission error.
     /// </summary>
-    private bool IsAFailureOfTheList(Exception error) =>
-        error is UndoJournalException or IOException or UnauthorizedAccessException || !Live;
+    private static bool IsAFailureOfTheList(Exception error) =>
+        error is UndoJournalException or IOException or UnauthorizedAccessException;
 
     // ---- Undo and Redo ------------------------------------------------------------
 
@@ -534,7 +505,7 @@ internal sealed partial class UndoDoor
         {
             (found, waitsForARederivingRecovery, recovered) = _journal.WithLock(writer =>
             {
-                UndoRecoveryRun run = UndoRecovery.Run(writer, _journal, _mode, trySwapsNow: true, leavingStepsThatRederive: false,
+                UndoRecoveryRun run = UndoRecovery.Run(writer, _journal, trySwapsNow: true, leavingStepsThatRederive: false,
                                                        _maintainers, _trail, _seams, _places);
                 UndoOffered offered = _journal.Offer(writer.Folded);
                 UndoAnswer answer = backward ? offered.Undo : offered.Redo;
@@ -552,7 +523,7 @@ internal sealed partial class UndoDoor
                     newestStep = newest.Step;
                 }
                 return (answer, waits, run);
-            }, inShadow: !Live);
+            });
         }
         catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
         {
@@ -770,20 +741,6 @@ internal sealed partial class UndoDoor
     }
 
     /// <summary>
-    /// The one clearing at the flip (U7 / W11a calls it once, at the first
-    /// launch with the switch on): every step recorded in shadow leaves the
-    /// list (<c>rule.shadow</c>, reason <c>wentLive</c>). Writes nothing when
-    /// nothing is on the list. True when it cleared.
-    /// </summary>
-    internal bool ClearTheListAsTheSwitchGoesLive() => _journal.WithLock(writer =>
-    {
-        if (!writer.Folded.OnTheList.Any()) return false;
-        writer.Append(new JsonObject { ["seq"] = writer.Folded.Highest, ["event"] = "cleared", ["reason"] = "wentLive" });
-        RecoverThenPrune(writer);
-        return true;
-    });
-
-    /// <summary>
     /// Recovery as the app asks for it (at every launch since W4, through
     /// <see cref="UndoAtLaunch.Recover"/>, the switch on or off; the mac's
     /// <c>recoverAndRederive</c>): under the lock, every put-back tried at
@@ -795,8 +752,8 @@ internal sealed partial class UndoDoor
         UndoRecoveryRun run;
         try
         {
-            run = _journal.WithLock(writer => UndoRecovery.Run(writer, _journal, _mode, trySwapsNow: true, leavingStepsThatRederive: false,
-                                                                _maintainers, _trail, _seams, _places), inShadow: !Live);
+            run = _journal.WithLock(writer => UndoRecovery.Run(writer, _journal, trySwapsNow: true, leavingStepsThatRederive: false,
+                                                                _maintainers, _trail, _seams, _places));
         }
         catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
         {
@@ -817,17 +774,16 @@ internal sealed partial class UndoDoor
     /// </summary>
     internal void RecoverThenPrune(UndoJournalWriter writer)
     {
-        UndoRecovery.Run(writer, _journal, _mode, trySwapsNow: false, leavingStepsThatRederive: true, _maintainers, _trail, _seams, _places);
+        UndoRecovery.Run(writer, _journal, trySwapsNow: false, leavingStepsThatRederive: true, _maintainers, _trail, _seams, _places);
         _journal.Prune(writer, _trail);
     }
 
-    /// <summary>The files every step recovery settled keeps true by a rule, re-derived (outside the lock), whichever way it settled; never in shadow.</summary>
+    /// <summary>The files every step recovery settled keeps true by a rule, re-derived (outside the lock), whichever way it settled.</summary>
     private void RederiveWhatRecoverySettled(UndoRecoveryRun run)
     {
-        if (!Live || _maintainers is null) return;
+        if (_maintainers is null) return;
         foreach (UndoRecoveryResult result in run.Settled)
         {
-            if (result.Outcome == UndoRecoveryOutcome.LeftAlone) continue;
             Rederive(result.Step.Ops, result.Root);
         }
     }
@@ -892,8 +848,8 @@ internal sealed partial class UndoDoor
             // Recovery first, before the number is taken, on the ordinary
             // path's schedule; a plain write never lands over a page a gone
             // process's front-page step left part way.
-            UndoRecovery.Run(writer, _journal, _mode, trySwapsNow: false, leavingStepsThatRederive: true, _maintainers, _trail, _seams, _places);
-            if (Live && UndoRecovery.DeadStepThatKeepsAFileTrue(writer, _journal, course) is not null)
+            UndoRecovery.Run(writer, _journal, trySwapsNow: false, leavingStepsThatRederive: true, _maintainers, _trail, _seams, _places);
+            if (UndoRecovery.DeadStepThatKeepsAFileTrue(writer, _journal, course) is not null)
                 throw new AnotherChangeIsUnderWayException();
             if (mustBeHeld is not null)
             {
@@ -925,7 +881,7 @@ internal sealed partial class UndoDoor
                 throw;
             }
             return seq;
-        }, inShadow: !Live);
+        });
     }
 
     // ---- A step's hold on the 785 store (opKinds.storeHeld, #899 W9b) ---------------
@@ -992,7 +948,7 @@ internal sealed partial class UndoDoor
                 // at once by recovery's own settle while the app is open, live
                 // only (#899 W8c-1a; the mac's closedAtOnce, Russell's ruling
                 // of 2026-11-26).
-                if (Live && UndoStoppedStep.IsOneFileJsonStep(ops)) return ClosedAtOnce(seq, partWay.Refusal, ops, root);
+                if (UndoStoppedStep.IsOneFileJsonStep(ops)) return ClosedAtOnce(seq, partWay.Refusal, ops, root);
                 return new UndoOutcome(UndoOutcomeKind.Refused, seq, partWay.Refusal) { LeftPartWay = true };
             case UndoSwapResult.Refused refused:
                 Finish(seq, "failed", "begin", "refused");
@@ -1015,7 +971,7 @@ internal sealed partial class UndoDoor
         var line = new JsonObject { ["seq"] = seq, ["event"] = name };
         if (phase is not null) line["phase"] = phase;
         if (reason is not null) line["reason"] = reason;
-        try { _journal.WriteClosingOrKeep(line, Live ? _finishWait : UndoJournal.ShadowWait, inShadow: !Live, thenInTheSameHold: RecoverThenPrune); }
+        try { _journal.WriteClosingOrKeep(line, _finishWait, thenInTheSameHold: RecoverThenPrune); }
         catch (Exception error) when (IsAFailureOfTheList(error))
         {
             // Not written and not kept (the list could not be read inside the

@@ -37,7 +37,7 @@ public sealed class UndoTrashOpTests : IDisposable
 
     private UndoJournal Journal() =>
         new(Path.Combine(_root, "undo"), _clock, process => process is not null && _alive.Contains(process.Pid),
-            step => UndoJournalChecks.FolderIsReachable(step, _clock), isLive: true, memory: _memory, readRetry: TimeSpan.Zero);
+            step => UndoJournalChecks.FolderIsReachable(step, _clock), memory: _memory, readRetry: TimeSpan.Zero);
 
     private UndoDoor Door(UndoJournal journal) => new(journal, UndoMode.Live);
 
@@ -160,7 +160,7 @@ public sealed class UndoTrashOpTests : IDisposable
                 if (string.Equals(onto, Backup, StringComparison.OrdinalIgnoreCase) && !File.Exists(Backup)) File.WriteAllText(Backup, "a new backup\n");
             },
         };
-        Assert.Equal(UndoOutcomeKind.Refused, new UndoDoor(journal, UndoMode.Live, seams: racing).Undo().Kind);
+        Assert.Equal(UndoOutcomeKind.Refused, new UndoDoor(journal, seams: racing).Undo().Kind);
         Assert.Equal("a new backup\n", File.ReadAllText(Backup));
         Assert.Equal(BackupBytes, BytesAt(Trashed));
     }

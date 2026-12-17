@@ -54,7 +54,7 @@ public sealed class UndoForThisProcessTests : IDisposable
     /// <summary>Another process's journal on the same list: its own memory, the real liveness and reach checks.</summary>
     private UndoJournal AnotherProcessesJournal() =>
         new(ListFolder, TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: true, memory: new UndoProcessMemory());
+            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), memory: new UndoProcessMemory());
 
     /// <summary>A gone process's two-page step, stopped at a kill point.</summary>
     private void AGoneProcessStopsAStepAt(string point, int index = -1)
@@ -62,7 +62,7 @@ public sealed class UndoForThisProcessTests : IDisposable
         Write(First, Old(First));
         Write(Second, Old(Second));
         var seams = new UndoSeams { StopsHere = (at, where) => at == point && (index < 0 || where == index) };
-        UndoOutcome stopped = new UndoDoor(AnotherProcessesJournal(), UndoMode.Live, seams: seams, process: AGoneProcess())
+        UndoOutcome stopped = new UndoDoor(AnotherProcessesJournal(), seams: seams, process: AGoneProcess())
             .Perform(Draft(First, Second));
         Assert.Equal(UndoOutcomeKind.StoppedByATest, stopped.Kind);
     }
@@ -81,8 +81,8 @@ public sealed class UndoForThisProcessTests : IDisposable
         UndoForThisProcess current = UndoForThisProcess.Current;
         Assert.Equal(UndoJournalLocation.Folder, current.Folder);
         Assert.Equal(UndoJournalLocation.Folder, current.Journal.Folder);
-        Assert.Equal(UndoSwitch.CurrentMode, current.Mode);
-        Assert.Equal(current.Mode == UndoMode.Live, current.Journal.IsLive);
+        Assert.Equal(current.Mode);
+        Assert.Equal(current.Mode == current.Journal.IsLive);
         Assert.Equal(new Action<UndoTrailLine>(UndoTrail.ToTheActivityTrail), current.Trail);
         Assert.Same(current, UndoForThisProcess.Current);
     }
@@ -116,7 +116,7 @@ public sealed class UndoForThisProcessTests : IDisposable
     {
         AGoneProcessStopsAStepAt(point, index);
         var trail = new List<UndoTrailLine>();
-        var app = new UndoForThisProcess(ListFolder, UndoSwitch.CurrentMode, trail.Add);
+        var app = new UndoForThisProcess(ListFolder, trail.Add);
 
         UndoRecoveryRun? run = app.RecoverAtLaunch();
 
@@ -139,7 +139,7 @@ public sealed class UndoForThisProcessTests : IDisposable
     {
         AGoneProcessStopsAStepAt("beforeSwap", 1);
         var trail = new List<UndoTrailLine>();
-        var app = new UndoForThisProcess(ListFolder, UndoMode.Live, trail.Add);
+        var app = new UndoForThisProcess(ListFolder, trail.Add);
 
         UndoRecoveryRun? run = app.RecoverAtLaunch();
 
@@ -165,7 +165,7 @@ public sealed class UndoForThisProcessTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(ListFolder)!);
         File.WriteAllText(ListFolder, "not a folder");
         var saidOfTheFolder = new List<string>();
-        UndoRecoveryRun? run = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null).RecoverAtLaunch(saidOfTheFolder.Add);
+        UndoRecoveryRun? run = new UndoForThisProcess(ListFolder, null).RecoverAtLaunch(saidOfTheFolder.Add);
         // It ran, found it could not have the list, and says so in the
         // startup log (W4's review, LOW 2): never silently, never thrown.
         Assert.NotNull(run);
@@ -174,7 +174,7 @@ public sealed class UndoForThisProcessTests : IDisposable
         Assert.Contains(saidOfTheFolder, line => line.StartsWith("undo recovery at launch did not run: ", StringComparison.Ordinal));
 
         var said = new List<string>();
-        UndoRecoveryRun? unforeseen = new UndoForThisProcess(Path.Combine(_root, "state", "undo2"), UndoMode.Shadow, null, new AClockThatFails())
+        UndoRecoveryRun? unforeseen = new UndoForThisProcess(Path.Combine(_root, "state", "undo2"), null, new AClockThatFails())
             .RecoverAtLaunch(said.Add);
         Assert.Null(unforeseen);
         Assert.Contains(said, line => line.StartsWith("undo recovery at launch did not run: InvalidOperationException", StringComparison.Ordinal));
@@ -204,8 +204,8 @@ public sealed class UndoForThisProcessTests : IDisposable
         Write(Third, Old(Third));
         var holding = new ManualResetEventSlim();
         var release = new ManualResetEventSlim();
-        var recovering = new UndoForThisProcess(ListFolder, UndoMode.Live, null);
-        var longPutBack = new UndoDoor(recovering.Journal, UndoMode.Live, seams: new UndoSeams
+        var recovering = new UndoForThisProcess(ListFolder, null);
+        var longPutBack = new UndoDoor(recovering.Journal, seams: new UndoSeams
         {
             StopsHere = (point, _) =>
             {
@@ -219,7 +219,7 @@ public sealed class UndoForThisProcessTests : IDisposable
         try
         {
             Assert.True(holding.Wait(TimeSpan.FromSeconds(30)), "the put-back never started");
-            var waiting = new UndoForThisProcess(ListFolder, UndoMode.Live, null);
+            var waiting = new UndoForThisProcess(ListFolder, null);
             UndoOutcome refused = waiting.Door().Perform(Draft(Third));
             Assert.Equal(UndoOutcomeKind.CouldNotRecordTheStep, refused.Kind);
             Assert.Equal(Old(Third), File.ReadAllBytes(Full(Third)));
@@ -227,7 +227,7 @@ public sealed class UndoForThisProcessTests : IDisposable
             UndoRecoveryRun? launch = waiting.RecoverAtLaunch();
             Assert.True(launch is null || launch.Settled.Count == 0);
 
-            var shadow = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null);
+            var shadow = new UndoForThisProcess(ListFolder, null);
             Assert.Equal(UndoOutcomeKind.AppliedWithoutARecord, shadow.Door().Perform(Draft(Third)).Kind);
             Assert.Equal(New(Third), File.ReadAllBytes(Full(Third)));
             File.WriteAllBytes(Full(Third), Old(Third));
@@ -240,7 +240,7 @@ public sealed class UndoForThisProcessTests : IDisposable
         Assert.Equal(UndoRecoveryOutcome.RolledBack, Assert.Single(held!.Settled).Outcome);
         Assert.Equal(Old(First), File.ReadAllBytes(Full(First)));
         Assert.Equal(Old(Second), File.ReadAllBytes(Full(Second)));
-        var after = new UndoForThisProcess(ListFolder, UndoMode.Live, null);
+        var after = new UndoForThisProcess(ListFolder, null);
         Assert.Equal(UndoOutcomeKind.Applied, after.Door().Perform(Draft(Third)).Kind);
         UndoFolded folded = after.Journal.Read().Folded;
         Assert.Equal(2, folded.Steps.Count);
@@ -279,7 +279,7 @@ public sealed class UndoForThisProcessTests : IDisposable
             Recomputes = [new JsonObject { ["kind"] = "recompute", ["path"] = Index, ["maintainer"] = "sectionFrontPage", ["section"] = 1 }],
         };
 
-        UndoOutcome outcome = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null).Door().Perform(draft);
+        UndoOutcome outcome = new UndoForThisProcess(ListFolder, null).Door().Perform(draft);
 
         Assert.Equal(UndoOutcomeKind.Applied, outcome.Kind);
         string front = File.ReadAllText(Full(Index));

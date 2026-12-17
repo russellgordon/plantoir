@@ -63,7 +63,7 @@ public sealed class UndoCourseFolderMoveListingTests : IDisposable
     }
 
     private UndoForThisProcess List(TimeProvider? clock = null) =>
-        clock is null ? new(ListFolder, UndoMode.Shadow, _trail.Add) : new(ListFolder, UndoMode.Shadow, _trail.Add, clock);
+        clock is null ? new(ListFolder, _trail.Add) : new(ListFolder, _trail.Add, clock);
 
     /// <summary>The course's folder moved from <paramref name="from"/> to <paramref name="to"/>, its page edited at the new place, as one step.</summary>
     private UndoForThisProcess MoveTheFolder(string from, string to, UndoForThisProcess? given = null)

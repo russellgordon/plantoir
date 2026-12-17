@@ -195,7 +195,7 @@ public sealed class OnlineOnlyAskedFirstTests : IDisposable
         string[] online = { BackupPath(First) };
         BackupDeleter.Outcome outcome;
         using (new UndoLockHolder(new UndoJournal(Path.Combine(_root, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-                   step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: true, memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero)))
+                   step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero)))
         {
             outcome = BackupDeleter.Delete(Items(First, Second, Third), new HashSet<string>(), Courses, Folder,
                 new UndoDoor(journal, UndoMode.Live), bin, keptOnlineOnly: path => online.Contains(path), onlineOnlyAnswered: true);
@@ -336,5 +336,5 @@ public sealed class OnlineOnlyAskedFirstTests : IDisposable
 
     private UndoJournal Journal() =>
         new(Path.Combine(_root, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: true, memory: _memory, readRetry: TimeSpan.Zero);
+            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), memory: _memory, readRetry: TimeSpan.Zero);
 }

@@ -301,8 +301,7 @@ public static class ActivityTrail
         /// Undo's recovery settled a step whose work stopped part way (#899
         /// W3, <c>undo.rule.recovery</c>): it put back what had taken effect,
         /// or found a file changed by hand since and cleared the list. Counts
-        /// only, never page text. Written only while the list is live (in
-        /// shadow recovery never writes into a working folder).
+        /// only, never page text.
         /// </summary>
         UndoRolledBack,
         /// <summary>

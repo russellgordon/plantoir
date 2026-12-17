@@ -77,9 +77,9 @@ public sealed class UndoRenameFolderStepTests : IDisposable
 
     private RenameOutcome Rename(bool finishing = false, UndoSeams? seams = null, string newName = "Assessments")
     {
-        var list = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null);
+        var list = new UndoForThisProcess(ListFolder, null);
         _list = list;
-        var door = new UndoDoor(list.Journal, list.Mode, list.Maintainers, seams, trail: list.Trail);
+        var door = new UndoDoor(list.Journal, list.Maintainers, seams, trail: list.Trail);
         var configuration = CourseConfiguration.Load(ConfigPath);
         var settings = SpecialFolderRenamer.RenamingTheSettings(configuration, ConfigPath, "Tasks", newName, FolderScope.PerSection, CourseFolder);
         return SpecialFolderRenamer.Rename("Tasks", newName, FolderScope.PerSection, CourseFolder, new[] { 1, 2 },

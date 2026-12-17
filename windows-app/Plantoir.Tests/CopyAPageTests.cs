@@ -170,8 +170,8 @@ public class CopyAPageTests : IDisposable
         var destination = Build(_root, JsonNode.Parse("""{"folder":"ICS4U","sharedFolders":["Concepts"],"pages":[],"media":[]}""")!);
         var request = new CoursePageCopy.Request(source, destination, "Concepts/Recursion.md", "Concepts", false);
         var plan = CoursePageCopy.MakePlan(request);
-        var list = new Plantoir.Core.Undo.UndoForThisProcess(Path.Combine(_root, "list"), Plantoir.Core.Undo.UndoMode.Live, null);
-        var door = new Plantoir.Core.Undo.UndoDoor(list.Journal, list.Mode, list.Maintainers,
+        var list = new Plantoir.Core.Undo.UndoForThisProcess(Path.Combine(_root, "list"), null);
+        var door = new Plantoir.Core.Undo.UndoDoor(list.Journal, list.Maintainers,
             new Plantoir.Core.Undo.UndoSeams { StagingWriteFailsAt = index => true });
         var outcome = CoursePageCopy.Copy(plan, request, new CoursePageCopy.Session(_ => "B.zip"), null, list, door);
         Assert.False(File.Exists(Path.Combine(destination.DirectoryPath, "Concepts", "Recursion.md")));

@@ -21,7 +21,7 @@ internal static class TestBackupDeleter
         string beside = Path.Combine(Path.GetDirectoryName(workingFolder)!, Path.GetFileName(workingFolder) + "-undo-" + Guid.NewGuid().ToString("N")[..8]);
         bin ??= new UndoStandInRecycleBin(Path.Combine(beside, "Recycle Bin"));
         var journal = new UndoJournal(Path.Combine(beside, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-                                      step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: mode == UndoMode.Live, memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero);
+                                      step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: mode == memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero);
         return BackupDeleter.Delete(items, held, coursesDirectory, workingFolder, new UndoDoor(journal, mode), bin);
     }
 

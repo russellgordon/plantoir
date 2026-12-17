@@ -80,7 +80,7 @@ public sealed class UndoLockedTreeTests : IDisposable
             Assert.True(ReferenceLock.IsLocked(UndoTreeReading.Under(folder, path)), $"{path} did not lock");
     }
 
-    private UndoForThisProcess List() => new(ListFolder, UndoMode.Live, null);
+    private UndoForThisProcess List() => new(ListFolder, null);
 
     /// <summary>A folder made as one <c>createTree</c>, then its pages locked.</summary>
     private Dictionary<string, byte[]> MakeALockedTree(UndoForThisProcess list)

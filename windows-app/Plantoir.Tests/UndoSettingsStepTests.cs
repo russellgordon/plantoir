@@ -39,7 +39,7 @@ public sealed class UndoSettingsStepTests : IDisposable
     public UndoSettingsStepTests()
     {
         _settings.Save(StoreFile);
-        _settings.StepList = new UndoForThisProcess(_scribe.JournalFolder, UndoMode.Live, trail: null);
+        _settings.StepList = new UndoForThisProcess(_scribe.JournalFolder, trail: null);
         _settings.StepDoor = () => _scribe.Door(places: Places);
     }
 

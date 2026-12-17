@@ -45,7 +45,7 @@ public sealed class UndoHowITeachStepTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
-    private UndoForThisProcess List() => new(ListFolder, UndoMode.Shadow, null);
+    private UndoForThisProcess List() => new(ListFolder, null);
 
     private AssistWorkspace Open(UndoSeams? seams = null, AssistSurface surface = AssistSurface.Outside) => new(Folder, new FakeLauncher(), undo: _today)
     {
@@ -57,7 +57,7 @@ public sealed class UndoHowITeachStepTests : IDisposable
     private (HowITeachSettingsRow.Outcome Outcome, string? Path, string? Problem) Press(UndoSeams? seams = null)
     {
         UndoForThisProcess list = List();
-        UndoDoor door = new(list.Journal, list.Mode, list.Maintainers, seams: seams, trail: list.Trail);
+        UndoDoor door = new(list.Journal, list.Maintainers, seams: seams, trail: list.Trail);
         return HowITeachSettingsRow.Press(CourseFolder, "ICS3U", betweenTheLookAndTheWrite: null, list, door);
     }
 

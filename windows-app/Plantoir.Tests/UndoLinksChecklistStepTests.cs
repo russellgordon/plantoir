@@ -78,7 +78,7 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
         catch { }
     }
 
-    private UndoForThisProcess List() => new(ListFolder, UndoMode.Shadow, null);
+    private UndoForThisProcess List() => new(ListFolder, null);
 
     /// <summary>The window's workspace for the sheet, on a test's list; today is before both classes, so a class published for 20 October is one Deploy would ask about.</summary>
     private AssistWorkspace Open(UndoHistory? history = null, UndoSeams? seams = null) =>

@@ -62,7 +62,7 @@ public sealed class CourseRenameUnderWayTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
-    private UndoForThisProcess List() => new(ListFolder, UndoMode.Shadow, _ => { });
+    private UndoForThisProcess List() => new(ListFolder, _ => { });
 
     private Course TheCourse() => ScheduledRun.ReadCourse(Folder, "ICS3U")!;
 

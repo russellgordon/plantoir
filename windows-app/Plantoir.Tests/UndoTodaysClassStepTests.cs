@@ -50,7 +50,7 @@ public sealed class UndoTodaysClassStepTests : IDisposable
         new(Folder, new FakeLauncher())
         {
             Surface = AssistSurface.Menu,
-            UndoList = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null),
+            UndoList = new UndoForThisProcess(ListFolder, null),
             UndoSeams = seams,
         };
 

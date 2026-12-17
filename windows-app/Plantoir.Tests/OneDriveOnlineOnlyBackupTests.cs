@@ -180,7 +180,7 @@ public sealed class OneDriveOnlineOnlyBackupTests : IDisposable
 
     private UndoJournal Journal() =>
         new(Path.Combine(_root, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: true, memory: _memory, readRetry: TimeSpan.Zero);
+            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), memory: _memory, readRetry: TimeSpan.Zero);
 
     private static string RepoRoot
     {

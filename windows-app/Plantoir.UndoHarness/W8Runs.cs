@@ -80,7 +80,7 @@ internal static class W8Runs
     {
         int failures = 0;
         int total = 0;
-        foreach (UndoMode mode in new[] { UndoMode.Shadow, UndoMode.Live })
+        foreach (UndoMode mode in new[] { UndoMode.Live })
         {
             foreach ((string work, string first, string last) in new[] { ("step", "afterBegin", "beforeApplied"), ("undo", "afterUndoing", "beforeUndone"), ("redo", "afterRedoing", "beforeRedone") })
             {
@@ -167,7 +167,7 @@ internal static class W8Runs
         Console.WriteLine("STARTED");
         Console.Out.Flush();
         UndoForThisProcess list = List(run, Enum.Parse<UndoMode>(mode));
-        var door = new UndoDoor(list.Journal, list.Mode, list.Maintainers, StopAt(point));
+        var door = new UndoDoor(list.Journal, list.Maintainers, StopAt(point));
         UndoOutcome outcome = work switch
         {
             "undo" => door.Undo(),

@@ -66,10 +66,10 @@ public sealed partial class UndoStoppedStepTests : IDisposable
         LayOutTheCourse();
     }
 
-    private UndoForThisProcess List(UndoMode mode = UndoMode.Live, Action<UndoTrailLine>? trail = null) => new(ListFolder, mode, trail);
+    private UndoForThisProcess List(UndoMode mode = Action<UndoTrailLine>? trail = null) => new(ListFolder, mode, trail);
 
     private static UndoDoor Door(UndoForThisProcess list, UndoSeams? seams = null, TimeSpan? finishWait = null) =>
-        new(list.Journal, list.Mode, list.Maintainers, seams: seams, finishWait: finishWait, trail: list.Trail);
+        new(list.Journal, list.Maintainers, seams: seams, finishWait: finishWait, trail: list.Trail);
 
     private Course TheCourse() => new("ICS3U", CourseFolder, CourseConfiguration.Load(ConfigPath));
 
@@ -426,7 +426,7 @@ public sealed partial class UndoStoppedStepTests : IDisposable
             PutBackFailsAt = index =>
             {
                 holder ??= new AnotherHolder(new UndoJournal(ListFolder, TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-                                                             _ => true, isLive: true, memory: new UndoProcessMemory()));
+                                                             _ => true, memory: new UndoProcessMemory()));
                 return true;
             },
         };

@@ -77,7 +77,7 @@ public sealed class UndoUnchangedFileSkipTests : IDisposable
         var workspace = new AssistWorkspace(folder, new FakeLauncher(), undo: new UndoHistory())
         {
             Surface = AssistSurface.Menu,
-            UndoList = new UndoForThisProcess(listFolder, UndoMode.Shadow, null),
+            UndoList = new UndoForThisProcess(listFolder, null),
         };
         string outside = Path.Combine(_root, "outside.md");
         File.WriteAllText(outside, "beside the working folder\n");
