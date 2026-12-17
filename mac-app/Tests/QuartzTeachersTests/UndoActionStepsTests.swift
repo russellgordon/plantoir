@@ -819,38 +819,22 @@ final class UndoActionStepsTests: XCTestCase {
         XCTAssertEqual(try later.read().records[1]?.phase, .rolledBack)
     }
 
-    /// A list that cannot be written changes nothing about a daily action
-    /// in shadow: the same pages and the same answer as with one that can.
-    func testAListThatCannotBeWrittenChangesNothingAboutAnAction() async throws {
-        let well: AssistFixture.Made = try section(surface: .local)
-        let wellList: URL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("undo-well-\(UUID().uuidString)", isDirectory: true)
-        listFolders.append(wellList)
-        UndoJournalLocation.folderOverride = wellList
-        let saidWell: AssistToolOutcome = await AssistFixture.run("add_classes", with: ["unit": 2, "howMany": 2], on: well.runner)
-
+    /// One mode (M0): a list that cannot be written refuses a daily action
+    /// before anything changes: no page is made or changed, and the answer
+    /// is not the one a recorded action gives.
+    func testAListThatCannotBeWrittenRefusesAnActionAndChangesNothing() async throws {
         let broken: AssistFixture.Made = try section(surface: .local)
         let brokenList: URL = FileManager.default.temporaryDirectory
             .appendingPathComponent("undo-broken-\(UUID().uuidString)")
         listFolders.append(brokenList)
         try Data("a file, not a folder".utf8).write(to: brokenList)
         UndoJournalLocation.folderOverride = brokenList.appendingPathComponent("undo", isDirectory: true)
+        let pagesBefore: [String: Data] = UndoActionStepsTests.pages(of: broken.course)
+
         let saidBroken: AssistToolOutcome = await AssistFixture.run("add_classes", with: ["unit": 2, "howMany": 2], on: broken.runner)
 
-        XCTAssertEqual(saidBroken.summary, saidWell.summary)
-        XCTAssertEqual(saidBroken.detail, saidWell.detail)
-        let wellPages: [String: Data] = UndoActionStepsTests.pages(of: well.course)
-        let brokenPages: [String: Data] = UndoActionStepsTests.pages(of: broken.course)
-        var differing: [String] = []
-        for (path, data) in wellPages where brokenPages[path] != data {
-            differing.append(path + ": " + (String(data: brokenPages[path] ?? Data(), encoding: .utf8) ?? "?")
-                             + " | " + (String(data: data, encoding: .utf8) ?? "?"))
-        }
-        for (path, _) in brokenPages where wellPages[path] == nil {
-            differing.append(path + ": only with the broken list")
-        }
-        differing.sort()
-        XCTAssertEqual(differing, [])
+        XCTAssertFalse(saidBroken.summary.hasPrefix("Added"), saidBroken.summary)
+        XCTAssertEqual(UndoActionStepsTests.pages(of: broken.course), pagesBefore, "a page changed with no step")
     }
 
     // MARK: - Tests: reading through the plan

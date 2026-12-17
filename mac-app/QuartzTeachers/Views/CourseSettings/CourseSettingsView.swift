@@ -1458,7 +1458,7 @@ struct CourseSettingsView: View {
         }
         // The step is made, so the rename is whole: its record goes, and an
         // earlier run's record of another folder is left as it was.
-        record.renameIsWhole()
+        record.renameIsWhole(movedSomething: outcome.foldersMoved > 0)
         ActivityTrail.note(
             .folderRenamed,
             "renamed the folder " + oldName + " to " + newName + " in " + course.code

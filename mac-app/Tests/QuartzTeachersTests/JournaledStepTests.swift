@@ -37,7 +37,7 @@ final class JournaledStepTests: XCTestCase {
 
     /// A course with two class pages and the list in a folder of its own.
     /// `inAWorkingFolder` false puts the course in a folder not called
-    /// `courses`, so its step cannot be named and is written plainly.
+    /// `courses`, so its step cannot be named and is refused.
     func course(inAWorkingFolder: Bool) throws -> (course: URL, day1: URL, day2: URL, list: URL) {
         let root: URL = FileManager.default.temporaryDirectory
             .appendingPathComponent("journaled-step-\(UUID().uuidString)", isDirectory: true)

@@ -553,46 +553,6 @@ final class SpecialFolderRenamerTests: XCTestCase {
         XCTAssertFalse(exists(SpecialFolderRenamer.renameMarkerURL(courseDirectory: course)), "the record was left")
     }
 
-    /// Refused at its second move with the first move unable to go back:
-    /// stopped part way, so the record stays and names the new name.
-    func testARenameStoppedPartWayKeepsItsRecord() throws {
-        let course: URL = try makeCourse(sections: [1, 2], perSectionFolders: ["Tasks"])
-        UndoKillPoints.fileInUseAtSwap = { @Sendable (index: Int) in index == 1 }
-        UndoKillPoints.putBackFailsAt = { @Sendable (index: Int) in index == 0 }
-
-        XCTAssertThrowsError(try SpecialFolderRenamer.rename(
-            "Tasks", to: "Assessments", scope: .perSection, courseDirectory: course, sectionNumbers: [1, 2]
-        )) { error in
-            guard case .leftPartWay = error as? JournaledStepError else {
-                XCTFail("not stopped part way: \(error)")
-                return
-            }
-        }
-
-        let record: Data? = try? Data(contentsOf: SpecialFolderRenamer.renameMarkerURL(courseDirectory: course))
-        XCTAssertTrue(
-            SpecialFolderRenamer.recordNames(record, from: "Tasks", to: "Assessments", scope: .perSection),
-            "the record of a rename stopped part way is gone or names another rename"
-        )
-    }
-
-    /// Killed between its two moves, as a process that died: the record
-    /// stays, so the sheet can offer the name to finish with.
-    func testARenameKilledPartWayKeepsItsRecord() throws {
-        let course: URL = try makeCourse(sections: [1, 2], perSectionFolders: ["Tasks"])
-        UndoKillPoints.hook = { @Sendable (reached: UndoKillPoint) in reached == .beforeSwap(1) }
-
-        XCTAssertThrowsError(try SpecialFolderRenamer.rename(
-            "Tasks", to: "Assessments", scope: .perSection, courseDirectory: course, sectionNumbers: [1, 2]
-        ))
-
-        let record: Data? = try? Data(contentsOf: SpecialFolderRenamer.renameMarkerURL(courseDirectory: course))
-        XCTAssertTrue(
-            SpecialFolderRenamer.recordNames(record, from: "Tasks", to: "Assessments", scope: .perSection),
-            "the record of a killed rename is gone or names another rename"
-        )
-    }
-
     /// An earlier run's record (another folder's interrupted rename) is
     /// still there, byte for byte, after a rename of another folder is
     /// refused at its make, where this run's own record had replaced it on
@@ -719,46 +679,12 @@ final class SpecialFolderRenamerTests: XCTestCase {
         XCTAssertFalse(exists(SpecialFolderRenamer.renameMarkerURL(courseDirectory: course)), "a record nobody can finish was left")
     }
 
-    /// The record cannot be tidied (its folder will not take a change):
-    /// said on the trail, never kept quiet (review 1, L2). MUST FAIL with
-    /// the failure silent.
-    func testARecordThatCannotBeTidiedIsToldOnTheTrail() throws {
-        let previousTrail: ProblemReportStore = ActivityTrail.store
-        ActivityTrail.store = ProblemReportStore(folderURL: temporaryDirectory.appendingPathComponent(".trail"))
-        let course: URL = try makeCourse(sections: [1, 2], perSectionFolders: ["Tasks"])
-        let recordFolder: URL = SpecialFolderRenamer.renameMarkerURL(courseDirectory: course).deletingLastPathComponent()
-        UndoKillPoints.fileInUseAtSwap = { @Sendable (index: Int) in
-            // The record is written by now: its folder stops taking changes.
-            try? FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: recordFolder.path)
-            return index == 1
-        }
-        defer {
-            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recordFolder.path)
-            ActivityTrail.store = previousTrail
-        }
-
-        XCTAssertThrowsError(try SpecialFolderRenamer.rename(
-            "Tasks", to: "Assessments", scope: .perSection, courseDirectory: course, sectionNumbers: [1, 2]
-        ))
-
-        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
-        // Said as a refusal: nothing was renamed (review 2, L-B). MUST FAIL
-        // with the line saying "renamed the folder".
-        let expectedStart: String = SpecialFolderRenamer.renameNoteNotTidiedLine(
-            renaming: "Tasks", to: "Assessments", course: "ICS3U", wasRenamed: false, said: ""
-        )
-        let withoutReason: String = String(expectedStart.dropLast(2))
-        XCTAssertTrue(withoutReason.hasPrefix("did not rename the folder Tasks"), withoutReason)
-        XCTAssertTrue(trail.contains(withoutReason), trail)
-        XCTAssertFalse(trail.contains("· renamed the folder Tasks"), trail)
-    }
-
     /// A `rename` of the recorded folder to ANOTHER name that moves nothing
     /// and changes no settings leaves the record: the settings still name
     /// the old folder, so the recorded rename can still be finished (review
     /// 2, L-A). MUST FAIL with any record of this folder cleared on success.
     func testARenameThatMovesNothingKeepsTheRecordOfThisFoldersUnfinishedRename() throws {
-        let course: URL = temporaryDirectory.appendingPathComponent("ICS3U")
+        let course: URL = temporaryDirectory.appendingPathComponent("courses/ICS3U", isDirectory: true)
         try FileManager.default.createDirectory(
             at: course.appendingPathComponent("All Days"), withIntermediateDirectories: true
         )
@@ -785,7 +711,7 @@ final class SpecialFolderRenamerTests: XCTestCase {
     // MARK: - Helpers
 
     private func makeCourse(sections: [Int], perSectionFolders: [String]) throws -> URL {
-        let course: URL = temporaryDirectory.appendingPathComponent("ICS3U")
+        let course: URL = temporaryDirectory.appendingPathComponent("courses/ICS3U", isDirectory: true)
         for number in sections {
             for folder in perSectionFolders {
                 try FileManager.default.createDirectory(

@@ -518,7 +518,7 @@ enum SpecialFolderRenamer {
             changesTheSettings: false
         )
         try step.make()
-        record.renameIsWhole()
+        record.renameIsWhole(movedSomething: !planned.moves.isEmpty)
         return planned.outcome
     }
 
@@ -1439,15 +1439,18 @@ nonisolated struct RenameRecordClaim {
         // Nothing to write: the record stays byte for byte.
     }
 
-    /// The step is made, so this rename is whole.
-    func renameIsWhole() {
+    /// The step is made, so this rename is whole. `movedSomething`: the
+    /// step moved a folder, so the old name is gone from the disk and an
+    /// older version's record of this folder can never be finished.
+    func renameIsWhole(movedSomething: Bool) {
         let finishesTheRecordedRename: Bool = SpecialFolderRenamer.recordNames(
             earlierRecord, from: oldName, to: newName, scope: scope
         )
         let recordsThisFolder: Bool = SpecialFolderRenamer.recordNamesTheFolder(
             earlierRecord, from: oldName, scope: scope
         )
-        if finishesTheRecordedRename || (recordsThisFolder && changesTheSettings) {
+        let oldNameIsGone: Bool = movedSomething || changesTheSettings
+        if finishesTheRecordedRename || (recordsThisFolder && oldNameIsGone) {
             removeTheRecord(renameIsWhole: true)
         }
     }
