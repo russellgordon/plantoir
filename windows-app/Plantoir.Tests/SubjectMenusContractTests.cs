@@ -19,6 +19,10 @@ public class SubjectMenusContractTests
     {
         var named = Rule["items"]!.AsArray().Select(n => n!.ToString()).ToList();
         var here = Enum.GetValues<SubjectMenuRules.Item>().Select(SubjectMenuRules.ContractName).ToList();
+        // An item the contract withdrew that this app still has (the mac's
+        // u7-21: Undo Last Change and Undo Getting Ready) is left out here.
+        var stillHere = NamedGapLedger.StillHereAfterTheContractWithdrewIt(NamedGapLedger.SubjectMenuItemsStillHere, named, here);
+        here = here.Where(name => !stillHere.Contains(name)).ToList();
         // An item this app's menus do not have yet (the reference shelf's
         // groups, #827) is held open by name; the rest are the same names in
         // the same order, as before.
@@ -51,6 +55,10 @@ public class SubjectMenusContractTests
         // A situation this app cannot be in yet (a deployed folder shown in
         // the browser, #889) is held open by name; the rest as before.
         var deferred = NamedGapLedger.GapsIn(NamedGapLedger.SubjectMenuSituationKeys, keys, properties);
+        // A situation the contract withdrew that this app still reads (the
+        // mac's u7-21) is left out of this app's properties.
+        var stillHere = NamedGapLedger.StillHereAfterTheContractWithdrewIt(NamedGapLedger.SubjectMenuSituationKeysStillHere, keys, properties);
+        properties = properties.Where(name => !stillHere.Contains(name)).ToList();
         Assert.Equal(keys.Where(k => !deferred.Contains(k)).OrderBy(k => k), properties);
 
         var fresh = new SubjectMenuRules.Situation();
@@ -143,7 +151,10 @@ public class SubjectMenusContractTests
         foreach (string key in overrides.Select(pair => pair.Key))
             Assert.True(Rule["situationDefaults"]![key] is not null, $"a case names the situation key {key}, which situationDefaults does not");
 
-        bool Flag(string key) => merged[key]!.GetValue<bool>();
+        // A key the contract withdrew (the mac's u7-21) is false in every
+        // case; any other key missing is still an error.
+        var withdrawn = NamedGapLedger.KeysHeldIn(NamedGapLedger.SubjectMenuSituationKeysStillHere);
+        bool Flag(string key) => withdrawn.Contains(key) && !merged.ContainsKey(key) ? false : merged[key]!.GetValue<bool>();
         string rowName = merged["row"]!.ToString();
         var row = Enum.GetValues<SubjectMenuRules.Row>().Single(r => SubjectMenuRules.ContractName(r) == rowName);
         var blocked = merged["reviseBlocked"]!.AsArray()

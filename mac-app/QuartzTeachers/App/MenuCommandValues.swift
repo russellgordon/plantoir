@@ -68,9 +68,8 @@ struct SectionSiteCommands: Equatable {
     var deployedFolderReady: Bool = false
     var deployedFolderShown: Bool = false
 
-    /// The assistant's functions (#457 batch B): Undo Last Change's target is
-    /// this section, and one of them is running on it.
-    var lastChangeIsHere: Bool = false
+    /// The assistant's functions (#457 batch B): one of them is running on
+    /// this section.
     var verbIsRunning: Bool = false
 
     /// Where a press of Preview opens by default (#504) — Settings ▸ Preview,
@@ -95,7 +94,6 @@ struct SectionSiteCommands: Equatable {
             && left.previewIsShowing == right.previewIsShowing
             && left.deployedFolderReady == right.deployedFolderReady
             && left.deployedFolderShown == right.deployedFolderShown
-            && left.lastChangeIsHere == right.lastChangeIsHere
             && left.verbIsRunning == right.verbIsRunning
             && left.previewOpensAt == right.previewOpensAt
     }
@@ -174,7 +172,6 @@ enum MenuSituation {
             situation.previewIsRunning = site.previewIsRunning
             situation.deployedFolderReady = site.deployedFolderReady
             situation.deployedFolderShown = site.deployedFolderShown
-            situation.lastChangeIsHere = site.lastChangeIsHere
             situation.verbIsRunning = site.verbIsRunning
         }
         if let previewController {

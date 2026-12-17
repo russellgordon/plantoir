@@ -141,8 +141,8 @@ final class AssistAgent {
 
     /// Whether the previous turn in this window was an Undo (#899 u7-16):
     /// "put it back" said straight after one is Edit ▸ Redo. Set by the turn
-    /// that ran `undo_last_change`, cleared at the start of every other
-    /// turn; no timer.
+    /// that ran `undo_last_change` and moved a step, cleared at the start of
+    /// every other turn; no timer.
     private(set) var previousTurnWasAnUndo: Bool = false
 
     /// Where the record of each turn is written. Replaceable so a test can
@@ -1683,7 +1683,8 @@ final class AssistAgent {
         activity = .running(toolName: call.function.name)
         let outcome: AssistToolOutcome = await tools.run(call: call)
         if call.function.name == "undo_last_change" {
-            previousTurnWasAnUndo = true
+            // Only an Undo that moved a step (the review of u7-16, LOW 1).
+            previousTurnWasAnUndo = tools.theLastUndoMovedAStep
         }
 
         entries.append(Entry(

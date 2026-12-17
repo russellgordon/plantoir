@@ -212,6 +212,12 @@ final class AssistToolRunner {
     /// undo (Round 27 number 5), and Section ▸ Undo Last Change its own.
     @ObservationIgnored var editUndoFromThisWindow: (@MainActor (UndoDirection) async -> EditUndoForTheWindow)?
 
+    /// Whether the newest `undo_last_change` run through the window's Edit ▸
+    /// Undo moved a step (the review of u7-16, LOW 1): only then is "put it
+    /// back" straight after it Edit ▸ Redo. False for a greyed or refused
+    /// Undo, and on every other surface.
+    @ObservationIgnored private(set) var theLastUndoMovedAStep: Bool = false
+
     // MARK: - Computed properties
 
     /// The section of the change `undo_last_change` would take back next, or
@@ -645,8 +651,13 @@ final class AssistToolRunner {
         case "undo_last_change":
             // The built-in assistant's "undo that" is Edit ▸ Undo on its
             // window's working folder (#899 u7-16, ruling 15 as replaced).
+            theLastUndoMovedAStep = false
             if surface == .local, let editUndo = editUndoFromThisWindow {
-                return Self.outcome(ofTheWindows: await editUndo(UndoDirection.backward), direction: UndoDirection.backward)
+                let answer: EditUndoForTheWindow = await editUndo(UndoDirection.backward)
+                if case .moved = answer {
+                    theLastUndoMovedAStep = true
+                }
+                return Self.outcome(ofTheWindows: answer, direction: UndoDirection.backward)
             }
             return await undoLastChange()
         case "deploy_section":

@@ -41,10 +41,6 @@
    "mac": "Section \u25b8 Publish Class for a Date\u2026",
    "windows": null
   },
-  "undoLastChange": {
-   "mac": "Section \u25b8 Undo Last Change",
-   "windows": null
-  },
   "addClass": {
    "mac": "Classes \u25b8 Add Class\u2026",
    "windows": null
@@ -91,10 +87,6 @@
   },
   "getReadyForStartOfYear": {
    "mac": "Classes \u25b8 Get Ready for the Start of the Year\u2026",
-   "windows": null
-  },
-  "undoGettingReady": {
-   "mac": "Section \u25b8 Undo Getting Ready for the Start of the Year\u2026",
    "windows": null
   },
   "publishPagesThatLinksLeadTo": {

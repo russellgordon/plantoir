@@ -4,7 +4,7 @@ import Observation
 /// The assistant's functions, run from the Section menu (#457 batch B).
 ///
 /// Publish Pages…, Hide Pages…, Publish Class for a Date…, Rebuild Preview,
-/// Undo Last Change, Add Class… (Add Next Class until #897; it also adds a
+/// Add Class… (Add Next Class until #897; it also adds a
 /// class in a new unit or as a copy of one), Re-date Classes… and Make Room
 /// for Classes… are the assistant's tools, and they were reachable ONLY through
 /// the assistant — so a teacher who declined its download could not publish
@@ -23,8 +23,9 @@ import Observation
 ///
 /// **One per window, and it keeps its undo list.** Held by the window's
 /// `WorkspaceModel` (`sectionVerbs(for:)`) and made the first time an item
-/// is used, so Undo Last Change takes back the last change made from the
-/// menu in THIS window. The assistant's window keeps its own list.
+/// is used. Edit ▸ Undo takes back a change made from the menu (#899
+/// u7-21: Section ▸ Undo Last Change is gone); the runner's own list is
+/// read only to tell "carried out" from "changed nothing".
 /// REJECTED: a runner per action (no undo at all); sharing the assistant
 /// window's runner (a larger refactor, and a teacher with no assistant has
 /// no window for it to live in). Rebuilt when the window opens another
@@ -59,9 +60,9 @@ final class SectionVerbs {
     /// greys its verbs while one runs (`SubjectMenuRules.Situation.verbIsRunning`).
     private(set) var running: SubjectMenuRules.Item?
 
-    /// The section the last change made from the menu was made in — what
-    /// Undo Last Change would take back. Read off the runner after every
-    /// item, because the runner's history is not observed.
+    /// The section the last change made from the menu was made in, read
+    /// off the runner after every item, because the runner's history is
+    /// not observed: a move of it means the item carried something out.
     private(set) var lastChange: SectionKey?
 
     // MARK: - Computed properties
@@ -137,11 +138,7 @@ final class SectionVerbs {
         // "took part of the last change back", ruling L2 on #531).
         let undoListMoved: Bool = changesAfter != changesBefore || before != lastChange
         var ending: String = "changed nothing"
-        if item == .undoLastChange {
-            ending = SectionVerbs.undoEnding(
-                undoListMoved: undoListMoved, wroteWithNoNewUndoEntry: writesAfter != writesBefore
-            )
-        } else if undoListMoved || writesAfter != writesBefore {
+        if undoListMoved || writesAfter != writesBefore {
             ending = "carried out"
         } else if item == .rebuildPreview {
             let rebuilding: String = AssistWording.previewIsRebuilding(course: courseCode, section: String(sectionNumber))
@@ -183,14 +180,6 @@ final class SectionVerbs {
             return nil
         }
         return SectionKey(courseCode: pending.courseCode, sectionNumber: pending.sectionNumber)
-    }
-
-    /// Whether Undo Last Change would act on this section.
-    func lastChangeIsIn(courseCode: String, sectionNumber: Int) -> Bool {
-        guard let lastChange else {
-            return false
-        }
-        return lastChange.courseCode.lowercased() == courseCode.lowercased() && lastChange.sectionNumber == sectionNumber
     }
 
     // MARK: - The trail

@@ -1,0 +1,68 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            showCourse(course, judgedFolderPath ?? judged.workingFolderPath, chosenIn)\n",
+    "replace": "            showCourse(course, judgedFolderPath ?? judged.workingFolderPath, windowChosenIn())\n",
+    "classes": [
+      "UndoDeployOfferWiringTests"
+    ],
+    "mustFail": "testTheWindowIsTheOneUndoWasChosenIn",
+    "what": "the window the course is shown in read after the move"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            offerToDeploy(outcome, before, judgedFolderPath ?? judged.workingFolderPath, chosenIn)\n",
+    "replace": "            offerToDeploy(outcome, before, judgedFolderPath ?? judged.workingFolderPath, windowChosenIn())\n",
+    "classes": [
+      "UndoDeployOfferWiringTests"
+    ],
+    "mustFail": "testTheWindowIsTheOneUndoWasChosenIn",
+    "what": "the window the offer goes to read after the move"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistAgent.swift",
+    "find": "            previousTurnWasAnUndo = tools.theLastUndoMovedAStep\n",
+    "replace": "            previousTurnWasAnUndo = true\n",
+    "classes": [
+      "AssistUndoIsEditUndoTests"
+    ],
+    "mustFail": "testPutItBackAfterAnUndoThatMovedNothingGoesToTheModel",
+    "what": "every Undo turn counts, moved or not"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+    "find": "                if case .moved = answer {\n                    theLastUndoMovedAStep = true\n",
+    "replace": "                if case .moved = answer {\n                    theLastUndoMovedAStep = true\n                } else {\n                    theLastUndoMovedAStep = true\n",
+    "classes": [
+      "AssistUndoIsEditUndoTests"
+    ],
+    "mustFail": "testPutItBackAfterAnUndoThatMovedNothingGoesToTheModel",
+    "what": "a greyed or refused Undo recorded as moved"
+  },
+  {
+    "row": 5,
+    "file": "contracts/shared-rules.json",
+    "find": "      \"rebuildPreview\",\n      \"addClass\",\n",
+    "replace": "      \"rebuildPreview\",\n      \"undoLastChange\",\n      \"addClass\",\n",
+    "classes": [
+      "SubjectMenuLayoutTests"
+    ],
+    "mustFail": "testTheSectionMenuHasNoUndoItemsOfItsOwn",
+    "what": "Undo Last Change back in the contract's items"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/Tests/Goldens/menu-bar.txt",
+    "find": "  Publish Pages That Links Lead To…\n  ----\n",
+    "replace": "  Publish Pages That Links Lead To…\n  Undo Last Change\n  ----\n",
+    "classes": [
+      "MenuBarTreeTests"
+    ],
+    "mustFail": "testTheMenuBarMatchesTheGolden",
+    "what": "the golden still lists Section ▸ Undo Last Change"
+  }
+]

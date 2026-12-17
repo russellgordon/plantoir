@@ -406,7 +406,7 @@ final class UndoMenuFrontFolderTests: XCTestCase {
                 return await UndoLeaseTaking.move(direction, in: journal, named: named, resolveRoot: roots)
             },
             typing: { (_: UndoDirection) in },
-            showCourse: { (_: String?, _: String?) in },
+            showCourse: { (_: String?, _: String?, _: WorkspaceModel?) in },
             say: { (_: String) in }
         )
         await model.choose(.backward)

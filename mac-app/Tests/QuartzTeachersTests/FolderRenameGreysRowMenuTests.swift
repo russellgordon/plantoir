@@ -53,7 +53,6 @@ final class FolderRenameGreysRowMenuTests: XCTestCase {
 
         let identifiers: [String] = [
             "\"startOfYear-\\(course.code)-section\\(sectionNumber)\"",
-            "\"startOfYearUndo-\\(course.code)-section\\(sectionNumber)\"",
             "\"linksChecklist-\\(course.code)-section\\(sectionNumber)\"",
         ]
         for identifier in identifiers {

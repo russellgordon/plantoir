@@ -86,7 +86,6 @@ nonisolated enum SubjectMenuRules {
         case scheduleDeploy
         case cancelScheduledDeploy
         case getReadyForTheStartOfTheYear
-        case undoGettingReady
         case publishPagesLinksLeadTo
         case sectionReviseWithClaude
         case sectionReviseWithCodex
@@ -102,7 +101,6 @@ nonisolated enum SubjectMenuRules {
         case hidePages
         case publishClassForADate
         case rebuildPreview
-        case undoLastChange
         /// Add Class… (#897): one item, whose sheet asks HOW the class is
         /// added (`AddClassWay`): the next class in this unit (what Add Next
         /// Class did, the item it replaces), in a new unit, or as a copy of a
@@ -172,8 +170,6 @@ nonisolated enum SubjectMenuRules {
         var folderRenameUnderWay: Bool = false
         /// The selected section has a deploy scheduled.
         var hasSchedule: Bool = false
-        /// The selected section holds a start-of-the-year undo (#96).
-        var hasStartOfYearUndo: Bool = false
         /// The selected section's last build left a links checklist (#379).
         var hasLinksOffer: Bool = false
         /// Revise items greyed for a reason (#458).
@@ -193,9 +189,6 @@ nonisolated enum SubjectMenuRules {
         /// showing. Rebuild Preview is live only then (Russell's decision 5
         /// on batch B's plan: otherwise it is Preview under a second name).
         var previewIsRunning: Bool = false
-        /// The last change the Section menu made in this window was made in
-        /// the selected section, so Undo Last Change would act on it.
-        var lastChangeIsHere: Bool = false
         /// One of the assistant's functions is running on the selected
         /// section — from this window's menu, from another window's, or in
         /// the assistant's own window (#457's plan review, note 14).
@@ -403,9 +396,6 @@ nonisolated enum SubjectMenuRules {
             // the click stays as the backstop.
             if isLive && !situation.deploying && !situation.folderRenameUnderWay {
                 enabled.insert(.getReadyForTheStartOfTheYear)
-                if situation.hasStartOfYearUndo {
-                    enabled.insert(.undoGettingReady)
-                }
                 if situation.hasLinksOffer {
                     enabled.insert(.publishPagesLinksLeadTo)
                 }
@@ -444,9 +434,6 @@ nonisolated enum SubjectMenuRules {
                 enabled.insert(.makeRoomForClasses)
                 enabled.insert(.classDates)
                 enabled.insert(.rollOverToANewYear)
-                if situation.lastChangeIsHere {
-                    enabled.insert(.undoLastChange)
-                }
             }
             if situation.previewIsRunning && situation.previewButtonEnabled && !situation.verbIsRunning {
                 enabled.insert(.rebuildPreview)
