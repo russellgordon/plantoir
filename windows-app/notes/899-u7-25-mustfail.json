@@ -1,0 +1,134 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            if let sentence = EditUndoWording.whatToSay(outcome, direction, judged: judged) {\n                say(sentence)\n",
+    "replace": "            if let sentence = EditUndoWording.whatToSay(outcome, direction, judged: judged) {\n                _ = sentence\n",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testChangedSinceSaysRoundTwentyOneNumberOne",
+    "what": "nothing said for a refused Undo (item 1)"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "                return sentence + \"\\n\\n\" + earlierChangesGone\n",
+    "replace": "                return sentence\n",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testChangedSinceSaysRoundTwentyOneNumberOne",
+    "what": "the second paragraph left out when the list was cleared (item 1)"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            if clearedTheList {\n                return sentence + ",
+    "replace": "            if true {\n                return sentence + ",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testARedoRefusedForAChangeSinceSaysNoSecondParagraph",
+    "what": "the second paragraph said when the list was kept (item 1)"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            return stillWorking(direction, action: action, course: course)\n",
+    "replace": "            return nil\n",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testAnotherChangeUnderWaySaysRoundTwentyOneNumberTwo",
+    "what": "nothing said while another change is under way (item 1)"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            return listUnreadable(direction, action: action)\n",
+    "replace": "            return nil\n",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testTheListUnreadableSaysRoundTwentyOneNumberThree",
+    "what": "nothing said when the list cannot be read (item 1)"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            if let reason = EditUndoWording.reason(of: outcome) {\n",
+    "replace": "            if let reason = Optional<String>.none {\n",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testEveryRefusalLeavesOneLineAndGreyedOutcomesNone",
+    "what": "no trail line for a refused Undo (item 4)"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "                guard let closedOutcome else {\n",
+    "replace": "                guard let closedOutcome = closedOutcome ?? Optional(UndoOutcome.notAvailable) else {\n",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testObsidianStillOpenMovesNothingAndSaysTheRuledWords",
+    "what": "Obsidian still open says nothing (item 2)"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "        if stopIfStillRunning && calls.isStillRunning() {\n",
+    "replace": "        if false && stopIfStillRunning && calls.isStillRunning() {\n",
+    "classes": [
+      "UndoObsidianHoldTests"
+    ],
+    "mustFail": "testAnUndoWithObsidianStillRunningTakesNoAct",
+    "what": "the move taken with Obsidian still running (item 2)"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "        stopIfStillRunning: Bool = false,\n",
+    "replace": "        stopIfStillRunning: Bool = true,\n",
+    "classes": [
+      "UndoObsidianHoldTests"
+    ],
+    "mustFail": "testTheForwardRenameGoesOnAfterTheQuitAsBefore",
+    "what": "the forward rename's behaviour changed (item 2)"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            showCourse(course, judgedFolderPath ?? judged.workingFolderPath)\n",
+    "replace": "            showCourse(course, menuState.judgedFolderPath ?? judged.workingFolderPath)\n",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testTheFolderRefreshedIsTheOneJudgedBeforeTheMove",
+    "what": "the folder read after the move (item 3)"
+  },
+  {
+    "row": 11,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "    static let earlierChangesGone: String = \"Earlier changes can no longer be undone. To",
+    "replace": "    static let earlierChangesGone: String = \"Earlier changes can no longer be undone! To",
+    "classes": [
+      "UndoSweepFindingsTests"
+    ],
+    "mustFail": "testTheUndoLinesSentencesAreTheContracts",
+    "what": "a Swift copy of a ruled sentence changed (item 1)"
+  },
+  {
+    "row": 12,
+    "file": "mac-app/QuartzTeachers/Scripting/ActivityTrail.swift",
+    "find": "        case undoOrRedoRefused = \"undo or redo refused\"\n",
+    "replace": "        case undoOrRedoRefused = \"undo or redo was refused\"\n",
+    "classes": [
+      "SharedRulesContractTests"
+    ],
+    "mustFail": "testTheTrailRecordsEveryEventTheContractRequires",
+    "what": "the trail event not the contract's (item 4)"
+  }
+]
