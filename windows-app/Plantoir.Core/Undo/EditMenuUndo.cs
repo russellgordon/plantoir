@@ -24,11 +24,12 @@ public sealed class EditMenuItemShown
 /// <summary>What a choice of Edit ▸ Undo or Redo did, for the window: whether the step moved, and its folder, course and section.</summary>
 public sealed record EditMenuChoice(bool MovedTheStep, bool ActedOnTheTextBox, string? WorkingFolder, string? Course, long? Section)
 {
-    /// <summary>Obsidian was still running after the yes and nothing moved: the ruled title (Round 28 number 4); null otherwise.</summary>
-    public string? ObsidianDidNotCloseTitle { get; init; }
-
-    /// <summary>The ruled sentence for that refusal; null when nothing was refused so, or when its words are not ruled (parked, #949 E1e).</summary>
-    public string? ObsidianDidNotCloseText { get; init; }
+    /// <summary>
+    /// Nothing moved and the reason has ruled words (#949 E3: a change since,
+    /// still working, the list unreadable; Round 28 number 4, Obsidian did not
+    /// close): the dialog's title and message, kept apart; null says nothing.
+    /// </summary>
+    public EditUndoSaid? Said { get; init; }
 }
 
 /// <summary>
@@ -110,16 +111,10 @@ public sealed class EditMenuUndo
     {
         EditUndoChoice choice = await _menu.Choose(backward, shown.Item, focused, _trail);
         UndoMenuJudged? moved = choice.Moved;
-        var shownChoice = new EditMenuChoice(choice.MovedTheStep, choice.ActedOnTheTextBox, choice.WorkingFolder, moved?.Course, moved?.Section);
-        if (choice.ObsidianDidNotClose is { } question)
+        return new EditMenuChoice(choice.MovedTheStep, choice.ActedOnTheTextBox, choice.WorkingFolder, moved?.Course, moved?.Section)
         {
-            shownChoice = shownChoice with
-            {
-                ObsidianDidNotCloseTitle = UndoObsidianHold.DidNotCloseTitle,
-                ObsidianDidNotCloseText = UndoObsidianHold.DidNotCloseText(question),
-            };
-        }
-        return shownChoice;
+            Said = choice.Said,
+        };
     }
 
     /// <summary>The window's Obsidian half as the menu's: the question's ruled words (<see cref="UndoObsidianHold"/>) put together here.</summary>

@@ -117,11 +117,13 @@ internal static class UndoObsidianHold
 
     /// <summary>
     /// What is said when Obsidian was still running after the wait
-    /// (<see cref="HeldKind.ObsidianDidNotClose"/>), for Undo or Redo of Rename
-    /// Course (Round 28 number 4); null for the other questions, which have no
-    /// ruled words yet.
+    /// (<see cref="HeldKind.ObsidianDidNotClose"/>): for Undo or Redo of Rename
+    /// Course the ruled sentence (Round 28 number 4); for the steps that take a
+    /// course's folder away, the same sentence with the action's own name, as
+    /// the mac built it (no ruled words of their own: parked, the mac's u7-25
+    /// and #949 E3).
     /// </summary>
-    internal static string? DidNotCloseText(Question question)
+    internal static string DidNotCloseText(Question question)
     {
         switch (question)
         {
@@ -130,7 +132,26 @@ internal static class UndoObsidianHold
             case Question.RedoRenameCourse:
                 return "Plantoir did not redo Rename Course, because Obsidian is still open. Close Obsidian, then choose Edit > Redo again.";
             default:
-                return null;
+                return "Plantoir did not undo " + ActionName(question) + ", because Obsidian is still open. Close Obsidian, then choose Edit > Undo again.";
+        }
+    }
+
+    /// <summary>The action a question is about, as its item names it (the mac's <c>actionName(of:)</c>).</summary>
+    internal static string ActionName(Question question)
+    {
+        switch (question)
+        {
+            case Question.UndoRenameCourse:
+            case Question.RedoRenameCourse:
+                return "Rename Course";
+            case Question.UndoNewCourse:
+                return "New Course";
+            case Question.UndoInstallExampleCourse:
+                return "Install Example Course";
+            case Question.UndoImportForReference:
+                return "Import for Reference";
+            default:
+                return "Keep a Copy for Reference";
         }
     }
 

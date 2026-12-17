@@ -137,7 +137,7 @@ internal static class UndoLeaseTaking
         UndoMenuJudged judged = UndoMenuReading.WithHolds(door.JudgeForTheMenu(backward), UndoHoldsInThisCopy.Now());
         AfterTheJudging?.Invoke();
         // Another step newest now: nothing moves (u7-14c item 4).
-        if (judged.Seq is { } seq && seq != namedSeq) return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
+        if (judged.Seq is { } seq && seq != namedSeq) return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay) { NotTheNamedStep = true };
         // Taken between the menu and the choice: the backstop.
         if (judged.IsHeldElsewhere) return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
         UndoStepLease? lease = judged.Seq == namedSeq ? judged.Lease : null;
