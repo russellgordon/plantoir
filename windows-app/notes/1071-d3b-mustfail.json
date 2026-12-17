@@ -1,0 +1,68 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Scripting/MultiDestinationDeployRunner.swift",
+    "find": "                if workingFolder != nil && !maker.appendsNothing {\n",
+    "replace": "                if false {\n",
+    "classes": [
+      "UndoDeployPreflightTests"
+    ],
+    "mustFail": "testTheBuildIsGivenTheFlagAndAReportFileInTheBuildsFolder",
+    "what": "flag not passed to the deploy's build"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Scripting/MultiDestinationDeployRunner.swift",
+    "find": "                plannedSettings = try PreviewSettingsStep.plan(report, reads: reads, in: course, into: step)\n",
+    "replace": "                _ = PreviewSettingsStep.land(report, in: course, by: UndoStepMaker.sheet(PreviewSettingsStep.actionKey))\n",
+    "classes": [
+      "UndoDeployPreflightTests"
+    ],
+    "mustFail": "testTheReportLandsAsOpsOfTheDeploysStep",
+    "what": "the report landed as a separate step"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/PreviewSettingsStep.swift",
+    "find": "            guard let read = try? Data(contentsOf: url), sha256Hex(read) == page.readSha,\n",
+    "replace": "            guard let read = try? Data(contentsOf: url),\n",
+    "classes": [
+      "UndoDeployPreflightTests"
+    ],
+    "mustFail": "testAPageChangedDuringTheUploadDropsTheReportsPart",
+    "what": "a page changed during the upload lands anyway"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Scripting/MultiDestinationDeployRunner.swift",
+    "find": "        guard outcome.anySucceeded, let workingFolder else {\n",
+    "replace": "        guard let workingFolder else {\n",
+    "classes": [
+      "UndoDeployPreflightTests"
+    ],
+    "mustFail": "testNoLegSucceededLandsNothing",
+    "what": "landed with no leg that succeeded"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Scripting/MultiDestinationDeployRunner.swift",
+    "find": "            landedSentences = report.console\n",
+    "replace": "            landedSentences = []\n",
+    "classes": [
+      "UndoDeployPreflightTests"
+    ],
+    "mustFail": "testTheConsoleSentencesShowWhenTheStepIsMade",
+    "what": "the console sentences not shown after the step"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Scripting/MultiDestinationDeployRunner.swift",
+    "find": "                if workingFolder != nil && !maker.appendsNothing {\n",
+    "replace": "                if workingFolder != nil {\n",
+    "classes": [
+      "UndoDeployPreflightTests"
+    ],
+    "mustFail": "testAnOutsideAssistantsBuildIsNotGivenTheFlag",
+    "what": "an outside assistant's build given the flag"
+  }
+]

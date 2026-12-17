@@ -55,6 +55,14 @@ class MultiDestinationDeployRunner {
     // MARK: - Stored properties
 
     var legs: [Leg] = []
+
+    /// The report this run's build handed over instead of writing its
+    /// preflight's changes in the course (#1071 D3b), read and checked as a
+    /// preview's is, held until the legs finish: it lands in the deploy's
+    /// step or not at all. Nil when the build was skipped, gave no report,
+    /// or the report did not read.
+    var heldPreflightReport: PreviewSettingsStep.Report?
+
     var currentLegIndex: Int = 0
     var isRunning: Bool = false
     var startedAt: Date?
@@ -288,6 +296,7 @@ class MultiDestinationDeployRunner {
             legs.append(Leg(destination: destination))
         }
         currentLegIndex = 0
+        heldPreflightReport = nil
         isRunning = true
         startedAt = Date()
         wasCancelled = false
@@ -353,12 +362,29 @@ class MultiDestinationDeployRunner {
             let buildsFirst: Bool = index == 0 && buildReason != nil
             if buildsFirst {
                 runner.milestones = MultiDestinationDeployRunner.buildAndDeployMilestones(forDestinationType: destination.type)
+                var buildArguments: [String] = MultiDestinationDeployRunner.buildArguments(
+                    courseCode: course.code, sectionNumber: sectionNumber, unattended: unattended,
+                    forADeploy: true
+                )
+                // The build reports its preflight's changes instead of
+                // writing them, in a file of this run's own in the builds
+                // folder, as a preview's does; they land in the deploy's
+                // step when the legs finish (#1071 D3b). An outside
+                // assistant's deploy is no step (Round 27), so its build
+                // writes them as before.
+                if workingFolder != nil && !maker.appendsNothing {
+                    let reportFile: URL = PreviewSettingsStep.newReportFile(forWorkingFolder: workingDirectory)
+                    runner.preflightReportFile = reportFile
+                    runner.answersThePreflightLater = true
+                    runner.whenPreflightReports = { [weak self] (line: String) -> [String]? in
+                        self?.heldPreflightReport = PreviewSettingsStep.report(line: line, file: reportFile)
+                        return nil
+                    }
+                    buildArguments = PreviewSettingsStep.appPreviewArguments(buildArguments, reportFile: reportFile)
+                }
                 runner.run(
                     scriptNamed: "preview.sh",
-                    arguments: MultiDestinationDeployRunner.buildArguments(
-                        courseCode: course.code, sectionNumber: sectionNumber, unattended: unattended,
-                        forADeploy: true
-                    ),
+                    arguments: buildArguments,
                     workingDirectory: workingDirectory
                 )
                 if runner.launchProblem != nil {
@@ -485,6 +511,16 @@ class MultiDestinationDeployRunner {
         fragmentsBefore: Set<String>,
         keptPlaces: [Int: URL]
     ) async {
+        // The build's report is answered once, here, whatever happens:
+        // shown only when it landed (#1071 D3b).
+        let report: PreviewSettingsStep.Report? = heldPreflightReport
+        heldPreflightReport = nil
+        var landedSentences: [String]?
+        defer {
+            if let buildRunner = legs.first?.runner {
+                buildRunner.answerTheHeldPreflight(landedSentences)
+            }
+        }
         guard outcome.anySucceeded, let workingFolder else {
             recordWhatWentOut(course: course, sectionNumber: sectionNumber, fingerprint: fingerprint)
             removeKeptPlaces(keptPlaces, exceptThoseNamedIn: [])
@@ -543,6 +579,24 @@ class MultiDestinationDeployRunner {
             step.write(bytes, to: SectionPublishState.stampURL(courseDirectory: course.directoryURL, sectionNumber: sectionNumber))
             stampPlanned = true
         }
+        // The build's report, last, through the same door, compared on the
+        // bytes the plan is built from (#1071 D3b). A page or the settings
+        // changed since the build (the teacher typed during the upload):
+        // the report's part is dropped and the deploy is still a step; the
+        // next build reports it again.
+        var plannedSettings: CourseConfiguration.PlannedWrite?
+        var reportPlanned: Bool = false
+        if let report, !(report.members.isEmpty && report.pages.isEmpty),
+           let reads = PreviewSettingsStep.comparedReads(of: report, in: course) {
+            do {
+                plannedSettings = try PreviewSettingsStep.plan(report, reads: reads, in: course, into: step)
+                reportPlanned = true
+            } catch {
+                // The settings did not read as JSON: nothing of the report
+                // was planned (`planRecordOnDisk` throws before it plans).
+                reportPlanned = false
+            }
+        }
         do {
             try await step.makeOffTheMainActor()
         } catch {
@@ -569,6 +623,12 @@ class MultiDestinationDeployRunner {
         removeKeptPlaces(keptPlaces, exceptThoseNamedIn: recordedKeptPlaces)
         if stampPlanned {
             noteWhatWentOut(course: course, sectionNumber: sectionNumber, recorded: true)
+        }
+        if let report, reportPlanned {
+            if let plannedSettings {
+                course.configuration.finishRecord(plannedSettings, PreviewSettingsStep.settingsChange(of: report))
+            }
+            landedSentences = report.console
         }
     }
 
