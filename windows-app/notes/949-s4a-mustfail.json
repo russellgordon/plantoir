@@ -1,93 +1,149 @@
 [
- {
-  "name": "1 the unsettled restore not greying",
-  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
-  "old": "        if (unsettled) return false;\n",
-  "new": "",
-  "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.EveryWholeCourseCaseJudgesAsTheContractSays"
- },
- {
-  "name": "2 leftOut's zip not checked on Undo",
-  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
-  "old": "            return leftOutZip is null || leftOutZip == UndoHeldByAnswer.Available;\n",
-  "new": "            return true;\n",
-  "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.EveryWholeCourseCaseJudgesAsTheContractSays"
- },
- {
-  "name": "3 Redo checks before's zip (a section of the safety archive opened)",
-  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
-  "old": "        return listing == ListingNow.Before && afterZip == UndoHeldByAnswer.Available;\n",
-  "new": "        return listing == ListingNow.Before && afterZip == UndoHeldByAnswer.Available && beforeZip == UndoHeldByAnswer.Available;\n",
-  "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.EveryWholeCourseCaseJudgesAsTheContractSays"
- },
- {
-  "name": "4 a section path read as a course",
-  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
-  "old": "        return parts.Length == 2 && parts[0] == \"courses\" && parts[1].Length > 0;\n",
-  "new": "        return parts.Length >= 2 && parts[0] == \"courses\" && parts[1].Length > 0;\n",
-  "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.AnythingOffTheShapeIsUnreadable"
- },
- {
-  "name": "5 a side with another key read",
-  "file": "windows-app/Plantoir.Core/Undo/UndoFormat.cs",
-  "old": "            if (property.Name is not (\"zip\" or \"identity\" or \"inZip\" or \"listingSha\")) return null;\n",
-  "new": "",
-  "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.AnythingOffTheShapeIsUnreadable"
- },
- {
-  "name": "6 blobs not held to the two listings",
-  "file": "windows-app/Plantoir.Core/Undo/UndoFormat.cs",
-  "old": "                return sides.SetEquals(listedBlobs) && listedBlobs.Count == sides.Count;\n",
-  "new": "                return true;\n",
-  "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.AnythingOffTheShapeIsUnreadable"
- },
- {
-  "name": "7 leftOut read on another kind",
-  "file": "windows-app/Plantoir.Core/Undo/UndoFormat.cs",
-  "old": "            contentsLeftOut = kind == UndoOp.ReplaceContents ? ReadLeftOut(contentsLeftOutElement) : null;\n            if (contentsLeftOut is null) readable = false;\n",
-  "new": "            contentsLeftOut = ReadLeftOut(contentsLeftOutElement);\n",
-  "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.LeftOutOrAddOnsOnAnotherKindIsUnreadable"
- },
- {
-  "name": "8 kept-in-place items listed (any edit in .obsidian greys Undo)",
-  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
-  "old": "        if (RestoreSwap.KeptInPlace.Contains(parts[0])) return false;\n",
-  "new": "",
-  "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.TheListingLeavesOutWhatARestoreNeverMoves"
- },
- {
-  "name": "9 items made again listed",
-  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
-  "old": "            if (RestoreSwap.LeftOutNamesMadeAgain.Contains(part)) return false;\n",
-  "new": "",
-  "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.TheListingLeavesOutWhatARestoreNeverMoves"
- },
- {
-  "name": "10 after's zip pruned while the step is on the list",
-  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
-  "old": "        if (op.ContentsAfter is { } after) named.Add(Path.GetFullPath(UndoDoor.FullPath(root, after.Zip)));\n",
-  "new": "",
-  "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.TheZipsTheOpNamesAreHeld"
- },
- {
-  "name": "11 leftOut's zip kept after its step leaves",
-  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
-  "old": "            try { File.Delete(UndoDoor.FullPath(root, zip)); }\n",
-  "new": "            try { }\n",
-  "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.LeftOutsZipGoesWhenItsStepLeaves"
- },
- {
-  "name": "12 a backup outside the held place deleted with the step",
-  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
-  "old": "            if (!UndoHeldByZip.IsInTheHeldPlace(zip)) continue;\n",
-  "new": "",
-  "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.LeftOutsZipGoesWhenItsStepLeaves"
- },
- {
-  "name": "13 the zip's identity not checked on Undo (any file at the path)",
-  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
-  "old": "            if (listing != ListingNow.After || beforeZip != UndoHeldByAnswer.Available) return false;\n",
-  "new": "            if (listing != ListingNow.After || beforeZip == UndoHeldByAnswer.ZipGone) return false;\n",
-  "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.EveryWholeCourseCaseJudgesAsTheContractSays"
- }
+  {
+    "name": "1 the unsettled restore not greying",
+    "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+    "old": "        if (unsettled) return false;\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.EveryWholeCourseCaseJudgesAsTheContractSays"
+  },
+  {
+    "name": "2 leftOut's zip not checked on Undo",
+    "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+    "old": "            return leftOutZip is null || leftOutZip == UndoHeldByAnswer.Available;\n",
+    "new": "            return true;\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.EveryWholeCourseCaseJudgesAsTheContractSays"
+  },
+  {
+    "name": "3 Redo checks before's zip (a section of the safety archive opened)",
+    "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+    "old": "        return listing == ListingNow.Before && afterZip == UndoHeldByAnswer.Available;\n",
+    "new": "        return listing == ListingNow.Before && afterZip == UndoHeldByAnswer.Available && beforeZip == UndoHeldByAnswer.Available;\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.EveryWholeCourseCaseJudgesAsTheContractSays"
+  },
+  {
+    "name": "4 a section path read as a course",
+    "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+    "old": "        return parts.Length == 2 && parts[0] == \"courses\" && parts[1].Length > 0;\n",
+    "new": "        return parts.Length >= 2 && parts[0] == \"courses\" && parts[1].Length > 0;\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.AnythingOffTheShapeIsUnreadable"
+  },
+  {
+    "name": "5 a side with another key read",
+    "file": "windows-app/Plantoir.Core/Undo/UndoFormat.cs",
+    "old": "            if (property.Name is not (\"zip\" or \"identity\" or \"inZip\" or \"listingSha\")) return null;\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.AnythingOffTheShapeIsUnreadable"
+  },
+  {
+    "name": "6 blobs not held to the two listings",
+    "file": "windows-app/Plantoir.Core/Undo/UndoFormat.cs",
+    "old": "                return sides.SetEquals(listedBlobs) && listedBlobs.Count == sides.Count;\n",
+    "new": "                return true;\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.AnythingOffTheShapeIsUnreadable"
+  },
+  {
+    "name": "7 leftOut read on another kind",
+    "file": "windows-app/Plantoir.Core/Undo/UndoFormat.cs",
+    "old": "            contentsLeftOut = kind == UndoOp.ReplaceContents ? ReadLeftOut(contentsLeftOutElement) : null;\n            if (contentsLeftOut is null) readable = false;\n",
+    "new": "            contentsLeftOut = ReadLeftOut(contentsLeftOutElement);\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.LeftOutOrAddOnsOnAnotherKindIsUnreadable"
+  },
+  {
+    "name": "8 kept-in-place items listed (any edit in .obsidian greys Undo)",
+    "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+    "old": "        if (RestoreSwap.KeptInPlace.Contains(parts[0])) return false;\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.TheListingLeavesOutWhatARestoreNeverMoves"
+  },
+  {
+    "name": "9 items made again listed",
+    "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+    "old": "            if (RestoreSwap.LeftOutNamesMadeAgain.Contains(part)) return false;\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.TheListingLeavesOutWhatARestoreNeverMoves"
+  },
+  {
+    "name": "10 after's zip pruned while the step is on the list",
+    "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+    "old": "        if (op.ContentsAfter is { } after) named.Add(Path.GetFullPath(UndoDoor.FullPath(root, after.Zip)));\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.TheZipsTheOpNamesAreHeld"
+  },
+  {
+    "name": "11 leftOut's zip kept after its step leaves",
+    "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+    "old": "            try { File.Delete(UndoDoor.FullPath(root, zip)); }\n",
+    "new": "            try { }\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.LeftOutsZipGoesWhenItsStepLeaves"
+  },
+  {
+    "name": "12 a backup outside the held place deleted with the step",
+    "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+    "old": "            if (!UndoHeldByZip.IsInTheHeldPlace(zip)) continue;\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.LeftOutsZipGoesWhenItsStepLeaves"
+  },
+  {
+    "name": "13 the zip's identity not checked on Undo (any file at the path)",
+    "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+    "old": "            if (listing != ListingNow.After || beforeZip != UndoHeldByAnswer.Available) return false;\n",
+    "new": "            if (listing != ListingNow.After || beforeZip == UndoHeldByAnswer.ZipGone) return false;\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.EveryWholeCourseCaseJudgesAsTheContractSays"
+  },
+  {
+    "name": "14 leftOut not laid over the staging",
+    "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+    "old": "                ZipFile.ExtractToDirectory(leftOut, target, overwriteFiles: true);\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.UndoAndRedoReplaceTheContentsInPlace"
+  },
+  {
+    "name": "15 the listing not checked before the first move",
+    "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+    "old": "                if (staged is null || ListingSha(staged) != side.ListingSha) throw new RestoreSwap.Failure.Unreadable(ContentsDifferReason);\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.ContentsThatListDifferentlyMoveNothing"
+  },
+  {
+    "name": "16 the door's 1c greying gone",
+    "file": "windows-app/Plantoir.Core/Undo/UndoDoor.cs",
+    "old": "        if (!UndoReplaceContents.IsAvailable(record.Step, root, backward)) return new UndoOutcome(UndoOutcomeKind.NotAvailable);\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.AChangeSinceOrAZipGoneGreysItsDirection"
+  },
+  {
+    "name": "17 the menu's greying gone",
+    "file": "windows-app/Plantoir.Core/Undo/UndoMenuAnswer.cs",
+    "old": "        if (!UndoReplaceContents.IsAvailable(step, root, backward)) return UndoMenuJudged.GreyedPlain(backward);\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.AChangeSinceOrAZipGoneGreysItsDirection"
+  },
+  {
+    "name": "18 recovery judges before settling",
+    "file": "windows-app/Plantoir.Core/Undo/UndoRecovery.cs",
+    "old": "            if (UndoReplaceContents.HoldsOne(record.Step)) UndoReplaceContents.SettleTheCourses(record.Step, root, writer);\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.AKilledUndoIsSettledFirstThenJudged"
+  },
+  {
+    "name": "19 the door never moves the contents",
+    "file": "windows-app/Plantoir.Core/Undo/UndoDoor.cs",
+    "old": "                UndoReplaceContents.Perform(op, backward, root, stepId);\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.UndoAndRedoReplaceTheContentsInPlace"
+  },
+  {
+    "name": "20 recovery's state by listing gone",
+    "file": "windows-app/Plantoir.Core/Undo/UndoCheck.cs",
+    "old": "                return UndoReplaceContents.StateOf(op, root);   // by the course's listing (#949 S4a)\n",
+    "new": "                return UndoOpState.Neither;\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.AKilledUndoIsSettledFirstThenJudged"
+  },
+  {
+    "name": "21 the settle sets aside the restore's own step",
+    "file": "windows-app/Plantoir.Core/Undo/UndoRestoreSetAside.cs",
+    "old": "            if (record.Seq == exceptStep) continue;\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.AKilledUndoIsSettledFirstThenJudged"
+  }
 ]

@@ -23,6 +23,26 @@ Brief: `vm-tools/briefs/2026-12-17-win-S4a-a-courses-contents-replaced-in-place.
 - Test 13 failed because `RestoreSwap.HoldTheCourse` is a named mutex, which the thread that holds it may take again: the test's own hold let the restore go ahead. Fixed in the test (the other restore holds on a thread of its own), ffb08b101. The product is not changed: two restores of one course on one thread at once cannot happen.
 - Not started by this writer: everything under "Not done" above (the move, RestoreSettle in recovery, wholeOps, the greying, done-items 2 and 3).
 
+## Third writer (from 18:37, hard stop 20:37): the move
+
+- Tests first f01647ed5: `UndoReplaceContentsTests` 9 to 12 (Undo and Redo in place with leftOut, through the door and the menu; a change since or a zip gone greys its direction; staged contents that list differently move nothing; a killed Undo at k = 0, 1 and at done settled first, then judged). Red at runtime, not by build (they use only APIs that were there).
+- `RestoreSwap.Restore`: `journalStep` (written on the record) and `Hooks.CheckPayload` (the unpacked course after its settings are read, before its pictures).
+- `UndoReplaceContents.Perform`: the side's zip by `RestoreSwap.Restore`, the other zip as its archive when still that very zip; leftOut unzipped over the staging (Undo; beside the payload when `inZip` names it), add-ons by `ObsidianFigureAddOns.PutBack`, the listing checked in `BeforeTheSwap`, all before the first move. No new safety archive. `PutBack` the other way, newest first. `StateOf` by the listing (recovery, through `UndoCheck.WholeStateOf`).
+- Door: 1c `IsAvailable(step)` before the unzip; 3b the contents moved after the `undoing` line and before the swap; a stop part way or a put-back that fails leaves the step in flight (`Abandon`), otherwise closed failed and greyed; a swap refused puts the contents back first. `UndoCheck.Plan` skips the op. The menu greys through the same `IsAvailable`.
+- Recovery: `SettleTheCourses` (RestoreSettle, onlyCourse, `Seams.HeldList` = the writer) before the step is settled; the settle's set-aside runs in the held lock and never sets aside the record's own step (`UndoRestoreSetAside.SeqOfJournalStep`, `SetAsideSteps(exceptStep)`).
+- wholeOps: already held, `IsWhole` includes the kind and `WholeOpsStandAlone` reads every op's path; no code changed, no test added.
+- Must-fail rows 14 to 21 added (21 rows in all), not run. Row 21 bites only when the test's working folder has its folder-id (made by the door's begin); if it does not fail, that is why.
+
+### Not done
+
+- Recovery's put-back of a mixed step's contents (the mac's `UndoRecovery` 1254: a two-op step killed between the course and the other op); no two-op tests (the mac's 9 and 10). The door's put-back is built, untested.
+- The mac's test 11 (a small backup's pictures on Redo) not copied.
+- A held-place archive: `RestoreSwap.ArchiveNamed` resolves a record's archive in Backups only, so a settle finishing an Undo whose other zip is in the held place keeps more than needed (never less).
+
+### Set aside (added)
+
+- The Undo's own restore discards no built sites first (the mac's `justBeforeTheSwap`): a preview built before shows the old pages until the next build. Trail: none.
+
 ## Tests
 
 `UndoReplaceContentsTests` (new, 8 tests, one a theory of 10): tests-first cf210fd07, red by build (`UndoReplaceContents`, `UndoOp.ContentsBefore` absent). VM A at ae17447ab (the code commit): 13 classes, 549 passed of 551, 1 skipped, 1 failed (`UndoWriterScanTests`: the new file's one delete not counted; fixed in the next commit). The run at the head (ea4709de8, the 13 plus `UndoRestoreFromArchivedStepTests` and `UndoRemoveCourseStepTests`) gave no RUN_DONE in 45 minutes: stopped, VM A parked, lock freed. The head is NOT proven; the S3 review commit's tests 12 to 14 have never run.

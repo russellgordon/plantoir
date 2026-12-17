@@ -386,7 +386,7 @@ public sealed class UndoReplaceContentsTests : IDisposable
     {
         UndoJournal journal = Journal();
         MakeTheStep(journal, withLeftOut: true);
-        long folderNumber = UndoFileIdentity.ReadingAt(Course).Identity!.FileNumber;
+        ulong folderNumber = UndoFileIdentity.ReadingAt(Course).Identity!.FileNumber;
         Assert.True(new UndoDoor(journal).JudgeForTheMenu(true).IsEnabled);
         Assert.Equal(UndoOutcomeKind.Undone, new UndoDoor(journal).Undo().Kind);
         var expectedBefore = new Dictionary<string, string>(ContentsBefore) { [LeftOutPage] = "left out\n" };
