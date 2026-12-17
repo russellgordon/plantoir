@@ -80,6 +80,35 @@ final class JournaledStepTests: XCTestCase {
         return names
     }
 
+    // MARK: - Tests: a page that cannot be named
+
+    /// A page that cannot be named inside the working folder (a course
+    /// folder that is a link to somewhere outside it): the change is
+    /// refused before anything moves, and #1083's line says so, with the
+    /// action's key and no path (Round 30). MUST FAIL with no line written.
+    func testAPageThatCannotBeNamedWritesTheActionMetAnErrorLine() throws {
+        let made = try course(inAWorkingFolder: false)
+        let previousTrail: ProblemReportStore = ActivityTrail.store
+        ActivityTrail.store = ProblemReportStore(folderURL: made.list.deletingLastPathComponent().appendingPathComponent("trail"))
+        defer { ActivityTrail.store = previousTrail }
+        let step: JournaledStep = step(for: made.course)
+        let day1Text: String = try String(contentsOf: made.day1, encoding: .utf8)
+        step.write(published(day1Text), to: made.day1)
+
+        XCTAssertThrowsError(try step.make()) { error in
+            XCTAssertEqual(error as? JournaledStepError, JournaledStepError.couldNotRecordTheStep)
+        }
+
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        let line: String = ActivityTrail.actionMetAnErrorLine(
+            action: JournaledStep.recordingAChange, step: JournaledStep.namingAPageInTheWorkingFolder,
+            about: "publishPages", errorKind: nil, next: "The change is left as it was."
+        )
+        XCTAssertTrue(trail.contains("ICS3U/1 · " + line), trail)
+        XCTAssertFalse(trail.contains("somewhere else"), "no path on the trail")
+        XCTAssertEqual(try String(contentsOf: made.day1, encoding: .utf8), day1Text, "nothing written")
+    }
+
     // MARK: - Tests: a file changed between planning and making
 
     /// A page an action planned, edited by another program (Obsidian)
