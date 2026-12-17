@@ -157,7 +157,7 @@ public sealed class UndoDeployOfferTests
         await UndoDeployOffer.OfferInTheChosenWindow(new UndoDeployDecision("ICS3U", [1], true), Folder, window, lines.Add);
         Assert.Empty(window.Pressed);
         UndoTrailLine line = Assert.Single(lines);
-        Assert.DoesNotContain("chose", line.Words);
+        Assert.DoesNotContain("the teacher chose", line.Words);
         Assert.EndsWith("the dialog could not be shown, so nothing was chosen", line.Words);
     }
 
