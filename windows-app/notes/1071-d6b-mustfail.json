@@ -1,0 +1,112 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+    "find": "                return .renameTheCopyIntoTheHeldPlace\n",
+    "replace": "                return .notAnExchange\n",
+    "classes": [
+      "UndoDeployFolderAndFirstTests"
+    ],
+    "mustFail": "testAnUndoCutAfterTheFirstRenameIsFinishedAndNothingIsLost",
+    "what": "a cut-off exchange's held copy is never renamed in"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+    "find": "                try manager.copyItem(at: first, to: secondCopy)\n",
+    "replace": "                try manager.moveItem(at: first, to: secondCopy)\n",
+    "classes": [
+      "UndoDeployFolderAndFirstTests"
+    ],
+    "mustFail": "testAnUndoCutAfterTheCopiesOnASecondDiskGoesInNextTime",
+    "what": "the destination's file is moved, not copied, before the renames (D4b's cut-short file)"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+    "find": "            let atKept: Holding = settled.kept\n",
+    "replace": "            let atKept: Holding = holding(at: keptURL)\n",
+    "classes": [
+      "UndoDeployFolderAndFirstTests"
+    ],
+    "mustFail": "testAnUndoCutAfterTheFirstRenameIsFinishedAndNothingIsLost",
+    "what": "the menu judges a cut-off exchange as changed since"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+    "find": "            noteTheLeftoversRepaired(repaired)\n",
+    "replace": "",
+    "classes": [
+      "UndoDeployFolderAndFirstTests"
+    ],
+    "mustFail": "testAnUndoCutAfterTheFirstRenameIsFinishedAndNothingIsLost",
+    "what": "no trail line when a leftover is repaired"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+    "find": "            try? FileManager.default.removeItem(at: folder.appendingPathComponent(\".DS_Store\"))\n",
+    "replace": "",
+    "classes": [
+      "UndoDeployFolderAndFirstTests"
+    ],
+    "mustFail": "testAnAddedFolderOpenedInFinderStillGoes",
+    "what": "a lone .DS_Store keeps an added folder after Undo"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoScheduledDeployRun.swift",
+    "find": "                    step.recordAlreadyMade(op)\n",
+    "replace": "",
+    "classes": [
+      "UndoScheduledDeployRunStepTests"
+    ],
+    "mustFail": "testAFolderLegOfTheRunIsRecordedAsAnAppDeploysIs",
+    "what": "a scheduled run's folder leg records no op"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoScheduledDeployRun.swift",
+    "find": "            removeKeptPlaces(folderLegs, exceptThoseNamedIn: recordedKeptPlaces)\n",
+    "replace": "",
+    "classes": [
+      "UndoScheduledDeployRunStepTests"
+    ],
+    "mustFail": "testAFolderLegOfTheRunIsRecordedAsAnAppDeploysIs",
+    "what": "a held folder no op names is left behind"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoScheduledDeployRun.swift",
+    "find": "            landTheReport(report, courseDirectory: courseDirectory, courseCode: courseCode, section: section, into: step)\n",
+    "replace": "",
+    "classes": [
+      "UndoScheduledDeployRunStepTests"
+    ],
+    "mustFail": "testTheBuildsReportLandsInTheRunsStep",
+    "what": "the build's report does not land in the run's step"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Models/ScheduledDeploy.swift",
+    "find": "                keepReplacedIn: keepReplacedIn\n",
+    "replace": "                keepReplacedIn: nil\n",
+    "classes": [
+      "UndoScheduledDeployRunStepTests"
+    ],
+    "mustFail": "testTheRunsWrapperKeepsWhatAFolderLegReplacesAndReportsTheBuild",
+    "what": "the run's wrapper keeps nothing a folder leg replaced"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/Models/ScheduledDeploy.swift",
+    "find": "            buildLine += \" \\(shellQuoted(PreviewSettingsStep.reportFlag)) \\(shellQuoted(buildReportFile.path))\"\n",
+    "replace": "",
+    "classes": [
+      "UndoScheduledDeployRunStepTests"
+    ],
+    "mustFail": "testTheRunsWrapperKeepsWhatAFolderLegReplacesAndReportsTheBuild",
+    "what": "the run's build is not given the report file"
+  }
+]

@@ -90,13 +90,13 @@
   {
     "row": 9,
     "file": "mac-app/QuartzTeachers/Models/Undo/JournaledWrite.swift",
-    "find": "            if record.step.setsTheScheduledDeploy(job) {\n                newest = record\n",
-    "replace": "            if newest == nil && record.step.setsTheScheduledDeploy(job) {\n                newest = record\n",
+    "find": "        for record in leaving {\n            try writer.append(UndoEventLine(seq: record.step.seq, event: .scheduleRan, job: job))\n",
+    "replace": "        for record in leaving.suffix(1) {\n            try writer.append(UndoEventLine(seq: record.step.seq, event: .scheduleRan, job: job))\n",
     "classes": [
       "UndoScheduledDeployRunStepTests"
     ],
-    "mustFail": "testTheReplacingStepIsTheOneThatLeaves",
-    "what": "the oldest step that set the job leaves, not the replacing one"
+    "mustFail": "testEveryDoneSchedulingStepOfTheJobLeaves",
+    "what": "only the newest step that set the job leaves; the replaced one stays (D6 review MEDIUM 1)"
   },
   {
     "row": 10,

@@ -48,7 +48,7 @@ enum PreviewSettingsStep {
     static let markerPrefix: String = "PLANTOIR_PREFLIGHT_CHANGES:"
 
     /// What `preview.sh` passes through to the build, followed by the file.
-    static let reportFlag: String = "--report-preflight-changes"
+    nonisolated static let reportFlag: String = "--report-preflight-changes"
 
     /// The start of a report file's name in the builds folder. Hidden, and
     /// never a course code, so `BuildOutputLocation`'s sweep of builds for
@@ -163,7 +163,7 @@ enum PreviewSettingsStep {
     /// folder: outside the course and the working folder, and mounted at
     /// the same path in the container, so the build writes where the app
     /// reads. `preview.sh` makes the folder before the build runs.
-    static func newReportFile(forWorkingFolder workingFolderURL: URL) -> URL {
+    nonisolated static func newReportFile(forWorkingFolder workingFolderURL: URL) -> URL {
         let builds: URL = BuildOutputLocation.buildsFolder(forWorkingFolder: workingFolderURL)
         return builds.appendingPathComponent(reportFilePrefix + UUID().uuidString + ".json")
     }
