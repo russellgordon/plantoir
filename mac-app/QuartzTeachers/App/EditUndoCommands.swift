@@ -239,6 +239,12 @@ final class EditUndoCommandsModel {
     /// didn’t close").
     @ObservationIgnored let sayTitled: @MainActor (_ title: String, _ message: String) -> Void
 
+    /// STUB (u7-15 tests first).
+    @ObservationIgnored let readBeforeTheMove: @MainActor (UndoJudgedStep, UndoJournal, String?) async -> UndoDeployOffer.Before?
+
+    /// STUB (u7-15 tests first).
+    @ObservationIgnored let offerToDeploy: @MainActor (UndoOutcome, UndoDeployOffer.Before?, String?) -> Void
+
     @ObservationIgnored private var listening: Task<Void, Never>?
 
     /// Each window's first responder, watched from the first time it
@@ -274,7 +280,11 @@ final class EditUndoCommandsModel {
         closingObsidian: @escaping @MainActor (UndoObsidianHold.Request, @escaping @MainActor () async -> UndoOutcome) async -> UndoOutcome? = { (_: UndoObsidianHold.Request, act: @escaping @MainActor () async -> UndoOutcome) async -> UndoOutcome? in
             return await act()
         },
-        sayTitled: @escaping @MainActor (_ title: String, _ message: String) -> Void = { (_: String, _: String) in }
+        sayTitled: @escaping @MainActor (_ title: String, _ message: String) -> Void = { (_: String, _: String) in },
+        readBeforeTheMove: @escaping @MainActor (UndoJudgedStep, UndoJournal, String?) async -> UndoDeployOffer.Before? = { (_: UndoJudgedStep, _: UndoJournal, _: String?) async -> UndoDeployOffer.Before? in
+            return nil
+        },
+        offerToDeploy: @escaping @MainActor (UndoOutcome, UndoDeployOffer.Before?, String?) -> Void = { (_: UndoOutcome, _: UndoDeployOffer.Before?, _: String?) in }
     ) {
         self.menuState = menuState
         self.focus = focus
@@ -286,6 +296,8 @@ final class EditUndoCommandsModel {
         self.askToCloseObsidian = askToCloseObsidian
         self.closingObsidian = closingObsidian
         self.sayTitled = sayTitled
+        self.readBeforeTheMove = readBeforeTheMove
+        self.offerToDeploy = offerToDeploy
     }
 
     // MARK: - Functions

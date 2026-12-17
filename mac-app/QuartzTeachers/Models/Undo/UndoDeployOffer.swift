@@ -81,6 +81,16 @@ nonisolated enum UndoDeployOffer {
         let message: String
     }
 
+    /// What Edit ▸ Undo reads before the move (#899 u7-15): the step the
+    /// item named, and its pages' texts as they stood.
+    struct Before: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        let step: UndoStep
+        let pageTexts: [String: String?]
+    }
+
     /// The action key of a deploy's own step (#1071): never offers.
     static let deployActionKey: String = "deploySection"
 

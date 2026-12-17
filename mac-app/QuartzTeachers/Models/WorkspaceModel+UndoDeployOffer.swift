@@ -9,6 +9,16 @@ extension WorkspaceModel {
 
     // MARK: - Functions
 
+    /// STUB (u7-15 tests first).
+    static func offerToDeployAfterTheMove(
+        _ outcome: UndoOutcome,
+        before: UndoDeployOffer.Before?,
+        folderPath: String?,
+        chosenIn chosen: WorkspaceModel?,
+        in models: [WorkspaceModel] = windowModels
+    ) {
+    }
+
     /// After a live Undo or Redo of `step`: works out which sections'
     /// websites now show what the move took back, and offers or notes it.
     /// Nothing for a move that did not go ahead.
