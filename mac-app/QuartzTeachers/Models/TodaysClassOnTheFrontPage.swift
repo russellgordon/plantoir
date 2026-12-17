@@ -247,7 +247,7 @@ enum TodaysClassOnTheFrontPage {
         // up, unawaited (#899, ruling 8 on U1's third round; the first review
         // of U3a, LOW 6).
         Task {
-            await JournaledStep.readTheListAhead()
+            await JournaledStep.readTheListAhead(forWorkingFolderAt: course.workingFolderURL)
         }
         return Offer(
             classTitle: decision.todaysClass,

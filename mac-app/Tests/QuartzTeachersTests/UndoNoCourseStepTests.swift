@@ -48,13 +48,11 @@ final class UndoNoCourseStepTests: XCTestCase {
         try FileManager.default.createDirectory(at: outsideFolder, withIntermediateDirectories: true)
         try Data(UndoNoCourseStepTests.shelfText.utf8).write(to: shelfURL)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
         ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent(".trail"))
     }
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         UndoTrailHook.couldNotRecordLine = previousHook
         ActivityTrail.store = previousTrail
         try? FileManager.default.removeItem(at: listFolder)
@@ -165,51 +163,4 @@ final class UndoNoCourseStepTests: XCTestCase {
         XCTAssertEqual(try noYearGroupName(at: shelfURL), "Example courses")
     }
 
-    /// In shadow, with a list that cannot be written (a FILE where its
-    /// folder would go): the change is still made, and its one trail line
-    /// names no course. MUST FAIL with a placeholder course on the line.
-    func testInShadowAListThatCannotBeWrittenStillMakesTheChangeAndTheLineNamesNoCourse() throws {
-        JournaledStep.modeOverride = .shadow
-        let blocked: URL = listFolder.deletingLastPathComponent().appendingPathComponent("undo-no-course-blocked-\(UUID().uuidString)")
-        try Data("a file, not a folder".utf8).write(to: blocked)
-        defer {
-            try? FileManager.default.removeItem(at: blocked)
-        }
-        UndoJournalLocation.folderOverride = blocked.appendingPathComponent("undo", isDirectory: true)
-        let caught: TrailCatch = catchTheTrail()
-
-        XCTAssertNoThrow(try shelfStep(at: shelfURL).make())
-
-        XCTAssertEqual(try noYearGroupName(at: shelfURL), "Example courses")
-        XCTAssertEqual(caught.courses, [""], caught.lines.joined(separator: "\n"))
-        XCTAssertEqual(caught.changes, [.wentAhead])
-        XCTAssertTrue(
-            caught.lines.first?.hasPrefix("the undo list could not record renameReferenceGroup") ?? false,
-            caught.lines.joined(separator: "\n")
-        )
-    }
-
-    /// A file planned outside the working folder cannot be named in a step:
-    /// live, the step refuses and the file is unchanged; in shadow it is
-    /// written plainly with its one trail line, which names no course. MUST
-    /// FAIL with the working folder worked out as the given folder's
-    /// grandparent (which holds the outside file).
-    func testAFileOutsideTheWorkingFolderRefusesLiveAndIsWrittenPlainlyInShadow() throws {
-        let outsideURL: URL = outsideFolder.appendingPathComponent("reference-shelf.json")
-        try Data(UndoNoCourseStepTests.shelfText.utf8).write(to: outsideURL)
-
-        XCTAssertThrowsError(try shelfStep(at: outsideURL).make()) { error in
-            XCTAssertEqual(error as? JournaledStepError, .couldNotRecordTheStep)
-        }
-        XCTAssertNil(try noYearGroupName(at: outsideURL), "live, nothing is written")
-        XCTAssertEqual(try journal().read().records.count, 0)
-
-        JournaledStep.modeOverride = .shadow
-        let caught: TrailCatch = catchTheTrail()
-        XCTAssertNoThrow(try shelfStep(at: outsideURL).make())
-        XCTAssertEqual(try noYearGroupName(at: outsideURL), "Example courses")
-        XCTAssertEqual(caught.courses, [""], caught.lines.joined(separator: "\n"))
-        XCTAssertEqual(caught.changes, [.wentAhead])
-        XCTAssertEqual(try journal().read().records.count, 0)
-    }
 }

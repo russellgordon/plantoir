@@ -54,13 +54,11 @@ final class UndoTakeInTreeTests: XCTestCase {
             .appendingPathComponent("undo-take-in-\(unique)", isDirectory: true)
         try FileManager.default.createDirectory(at: coursesFolder, withIntermediateDirectories: true)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
         ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent(".trail"))
     }
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         UndoTrailHook.couldNotRecordLine = nil
         ActivityTrail.store = previousTrail
         try? FileManager.default.removeItem(at: listFolder)
@@ -296,29 +294,4 @@ final class UndoTakeInTreeTests: XCTestCase {
 
     // MARK: - Shadow
 
-    /// 7. With the switch off, a list that cannot be written still takes the
-    /// folder in (the rename alone), with one trail line saying it went
-    /// ahead (`rule.shadow`).
-    func testInShadowAListThatCannotBeWrittenStillTakesTheFolderIn() throws {
-        JournaledStep.modeOverride = .shadow
-        let broken: URL = listFolder.appendingPathComponent("broken", isDirectory: true)
-        try FileManager.default.createDirectory(at: broken, withIntermediateDirectories: true)
-        try Data("not a folder".utf8).write(to: broken.appendingPathComponent("undo"))
-        UndoJournalLocation.folderOverride = broken.appendingPathComponent("undo", isDirectory: true)
-        var lines: [UndoUnrecordedChange] = []
-        UndoTrailHook.couldNotRecordLine = { _, _, _, change, _ in
-            lines.append(change)
-        }
-        let files: [String: Data] = try buildTheStagedFolder()
-        let stagedInode: Int = try inode(of: staged)
-        let step: JournaledStep = newStep()
-
-        try step.takeInTree(from: staged, at: place)
-        try step.make()
-
-        XCTAssertEqual(try filesInside(place), files)
-        XCTAssertEqual(try inode(of: place), stagedInode, "taken in by anything but a rename")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: staged.path))
-        XCTAssertEqual(lines, [.wentAhead])
-    }
 }

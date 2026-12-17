@@ -2,13 +2,11 @@ import Foundation
 
 /// Recovery at every launch (#899 u7-10, U7c with U7e): when Plantoir
 /// starts, before the Edit menu can offer anything, the list's recovery
-/// runs once over the whole list, in the mode the switch says, off the main
-/// actor. It settles every step a process that is gone left in flight: a
-/// page write, a replacement pair (u7-7a), a section restore (u7-6b) and
-/// every other kind recovery knows. Live, it repairs (`UndoRecovery.
-/// recoverAndRederive`, the re-derivation of what it settled included); in
-/// shadow it only records what it found and never writes into a working
-/// folder (`UndoMode.shadow`).
+/// runs once over the whole list, off the main actor. It settles every step
+/// a process that is gone left in flight: a page write, a replacement pair
+/// (u7-7a), a section restore (u7-6b) and every other kind recovery knows,
+/// and repairs (`UndoRecovery.recoverAndRederive`, the re-derivation of
+/// what it settled included).
 ///
 /// Before this, a step a crash left in flight waited for the next action
 /// that took the list's lock. The menu reads `hasRun` before it offers
@@ -42,6 +40,12 @@ enum UndoLaunchRecovery {
     /// it runs. One at a time.
     private static var settlingStepsLeftHere: Task<Void, Never>? = nil
 
+    /// How many steps this process's recoveries of a working folder (this
+    /// launch's, and each settle of steps left here) have settled so far
+    /// (#899 u7-10c): a reading that waited for one reads the folder again
+    /// only when this has grown meanwhile.
+    private(set) static var settledSoFar: Int = 0
+
     // MARK: - Computed properties
 
     /// Whether this launch's recovery has been started.
@@ -58,8 +62,8 @@ enum UndoLaunchRecovery {
 
     // MARK: - Functions
 
-    /// The call `applicationDidFinishLaunching` makes: the app's own list,
-    /// in the switch's mode. Nothing at all under the test host.
+    /// The call `applicationDidFinishLaunching` makes: the app's own list.
+    /// Nothing at all under the test host.
     static func startAtLaunch(isRunningTests: Bool = WorkspaceModel.isRunningTests) {
         if isRunningTests {
             return
@@ -68,9 +72,11 @@ enum UndoLaunchRecovery {
         // its step was made (#899 u7-18's LOW): `UndoReach` reads the list
         // `RecentWorkingFolders.shared` publishes once it is built.
         _ = RecentWorkingFolders.shared
+        // Every list on disk (#899 M1): each working folder's and the
+        // no-folder list, one after another, each in its own lock.
         UndoLaunchRecovery.start(
-            journal: UndoJournalLocation.standardJournal(),
-            mode: UndoSwitch.currentMode,
+            journals: UndoJournalLocation.everyList(),
+            removingLongUnused: true,
             resolveRoot: { folder in
                 return UndoReach.root(for: folder)
             }
@@ -82,7 +88,21 @@ enum UndoLaunchRecovery {
     @discardableResult
     static func start(
         journal: UndoJournal,
-        mode: UndoMode,
+        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
+    ) -> Task<Void, Never> {
+        return start(journals: [journal], resolveRoot: resolveRoot)
+    }
+
+    /// Starts recovery over each of `journals` in turn, once (#899 M1: one
+    /// list per working folder). A list whose lock cannot be had now is
+    /// left for its next action's recovery and holds up no other list.
+    ///
+    /// `removingLongUnused` first removes each list long unused
+    /// (`UndoListsLongUnused`), as the app's launch does.
+    @discardableResult
+    static func start(
+        journals: [UndoJournal],
+        removingLongUnused: Bool = false,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
     ) -> Task<Void, Never> {
         if let running {
@@ -90,7 +110,14 @@ enum UndoLaunchRecovery {
         }
         owedAtThisLaunch = true
         let task: Task<Void, Never> = Task { @MainActor in
-            await UndoLaunchRecovery.recover(journal, mode: mode, resolveRoot: resolveRoot)
+            var listsLeft: [UndoJournal] = journals
+            if removingLongUnused {
+                listsLeft = await UndoLaunchRecovery.keepingOnlyListsInUse(journals)
+            }
+            for journal in listsLeft {
+                let settled: Int = await UndoLaunchRecovery.recover(journal, resolveRoot: resolveRoot)
+                UndoLaunchRecovery.settledSoFar += settled
+            }
             UndoLaunchRecovery.hasRun = true
         }
         // A reading waiting for the start goes on only once this returns
@@ -108,6 +135,13 @@ enum UndoLaunchRecovery {
     /// Returns once this launch's recovery has run; at once when it has,
     /// or when none is owed (under the test host). A recovery owed and not
     /// yet started is waited for from its start.
+    ///
+    /// Never called from code the assistant's server runs (#899 u7-10c):
+    /// that process owes a recovery (`owedAtThisLaunch` is true there too)
+    /// and never starts one, so it would wait for good. Work that must not
+    /// start in a section recovery is moving waits for the recovery's
+    /// leases instead (`UndoRecoveryLeases`, read through
+    /// `CourseActivity.untilNoUndoMoveMeets`), which end when it does.
     static func untilItHasRun() async {
         if hasRun || !owedAtThisLaunch {
             return
@@ -147,10 +181,11 @@ enum UndoLaunchRecovery {
         if !opening {
             return nil
         }
-        let journal: UndoJournal = UndoJournalLocation.standardJournal()
         guard let folderID = FolderIdentityFile.existingIdentifier(forWorkingFolder: root) else {
             return nil
         }
+        // Only this folder's own list holds its steps (#899 M1).
+        let journal: UndoJournal = UndoJournalLocation.journal(forWorkingFolderID: folderID)
         if !UndoStepsLeftHere.holdsAny(in: journal) {
             return nil
         }
@@ -163,43 +198,44 @@ enum UndoLaunchRecovery {
             return nil
         }
         let task: Task<Void, Never> = Task { @MainActor in
-            await UndoLaunchRecovery.settleStepsLeftHere(journal, resolveRoot: resolveRoot)
+            let settled: Int = await UndoRecoveryLeases.recoverHolding(
+                journal, resolveRoot: resolveRoot, settlingStepsLeftHere: true
+            )
+            UndoLaunchRecovery.settledSoFar += settled
             UndoLaunchRecovery.settlingStepsLeftHere = nil
         }
         settlingStepsLeftHere = task
         return task
     }
 
-    /// The steps left part way here, settled off the main actor under the
-    /// list's lock, then re-derived as launch recovery's are.
-    @concurrent
-    nonisolated static func settleStepsLeftHere(
-        _ journal: UndoJournal,
-        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
-    ) async {
-        await UndoRecovery.recoverAndRederive(journal, resolveRoot: resolveRoot, settlingStepsLeftHere: true)
-    }
-
-    /// Recovery itself, off the main actor. Live: under the list's lock,
-    /// then each settled step's re-derivation with the lock released.
-    /// Shadow: under the lock, recorded only. A list that cannot be locked
-    /// now is left for the next action's recovery, as always.
+    /// Recovery itself, off the main actor: under the list's lock, then each
+    /// settled step's re-derivation with the lock released. A list that
+    /// cannot be locked now is left for the next action's recovery, as
+    /// always.
+    ///
+    /// Each step it may move is held by its lease while it runs, as an Undo
+    /// holds its own (`UndoRecoveryLeases`). Returns how many steps it
+    /// settled in a working folder.
+    @discardableResult
     @concurrent
     nonisolated static func recover(
         _ journal: UndoJournal,
-        mode: UndoMode,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
-    ) async {
-        if mode == .live {
-            await UndoRecovery.recoverAndRederive(journal, resolveRoot: resolveRoot)
-            return
+    ) async -> Int {
+        return await UndoRecoveryLeases.recoverHolding(journal, resolveRoot: resolveRoot)
+    }
+
+    /// Removes, off the main actor, each of `journals` long unused, and
+    /// answers the rest.
+    @concurrent
+    nonisolated static func keepingOnlyListsInUse(_ journals: [UndoJournal]) async -> [UndoJournal] {
+        var kept: [UndoJournal] = []
+        for journal in journals {
+            if !UndoListsLongUnused.removeIfLongUnused(journal) {
+                kept.append(journal)
+            }
         }
-        // Remembered as every shadow caller's is, so a lock shadow gave up
-        // on costs the next shadow attempt no wait (the review of u7-8 to
-        // u7-10, C-L2).
-        _ = try? journal.withLock(inShadow: true) { writer -> [UndoRecoveryResult] in
-            return UndoRecovery.run(writer, mode: .shadow, resolveRoot: resolveRoot)
-        }
+        return kept
     }
 
     /// For tests: this launch owes a recovery not yet started, as the app
@@ -219,6 +255,89 @@ enum UndoLaunchRecovery {
         for continuation in waiting {
             continuation.resume()
         }
+    }
+}
+
+/// A live recovery as the app runs it (#899 u7-10c, LOW 2 of the sweep of
+/// window int28): each step it may move is held by the step's lease for as
+/// long as it runs, through `CourseActivity` and so `WorkLeaseRegistry`,
+/// exactly as an Undo holds its own (`UndoLeaseTaking`). So a Deploy,
+/// Preview or Back Up Now of a section recovery is putting back greys or
+/// waits by what u7-12b built, and another program sees the lease file.
+/// Recovery never waits for work itself: it settles, as before.
+@MainActor
+enum UndoRecoveryLeases {
+
+    // MARK: - Functions
+
+    /// Takes the lease of every step this recovery may move, runs it off
+    /// the main actor, and lets every lease go when it has ended. Returns
+    /// how many steps it settled.
+    @discardableResult
+    static func recoverHolding(
+        _ journal: UndoJournal,
+        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?,
+        places: UndoExternalPlaces = UndoAppPreferences(),
+        settlingStepsLeftHere: Bool = false
+    ) async -> Int {
+        let leases: [UndoStepLease] = await leasesOfWhatItMayMove(
+            journal, resolveRoot: resolveRoot, settlingStepsLeftHere: settlingStepsLeftHere
+        )
+        for lease in leases {
+            CourseActivity.beginUndoMove(lease)
+        }
+        let settled: Int = await UndoRecovery.recoverAndRederive(
+            journal, resolveRoot: resolveRoot, places: places, settlingStepsLeftHere: settlingStepsLeftHere
+        )
+        for lease in leases {
+            CourseActivity.endUndoMove(lease)
+        }
+        return settled
+    }
+
+    /// The leases of the steps recovery may move, read from the list
+    /// without its lock, off the main actor: each step in flight whose
+    /// process is gone (or, settling the steps left here, one this process
+    /// left part way), and each step on the list that restores a course
+    /// while that course's folder holds a restore not yet settled. One
+    /// lease per section or course.
+    @concurrent
+    nonisolated static func leasesOfWhatItMayMove(
+        _ journal: UndoJournal,
+        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?,
+        settlingStepsLeftHere: Bool
+    ) async -> [UndoStepLease] {
+        guard let fold = try? journal.read() else {
+            return []
+        }
+        var leases: [UndoStepLease] = []
+        for record in fold.stepsOnTheList where record.isReadable {
+            var mayMove: Bool = false
+            if record.phase.isInFlight, let process = record.process {
+                if !journal.processIsAlive(process) {
+                    mayMove = true
+                } else if settlingStepsLeftHere && UndoStepsLeftHere.holds(record.step.seq, in: journal) {
+                    mayMove = true
+                }
+            }
+            let restoresACourse: Bool = UndoReplaceContents.holdsOne(record.step) || UndoRestoreBackupStep.isAnArrival(record.step)
+            if restoresACourse, let root = UndoCheck.root(of: record.step, resolveRoot: resolveRoot) {
+                let restoring: URL = RestoreSwap.restoringFolder(root.appendingPathComponent("courses", isDirectory: true))
+                if FileManager.default.fileExists(atPath: restoring.path) {
+                    mayMove = true
+                }
+            }
+            if !mayMove {
+                continue
+            }
+            guard let lease = UndoStepLease.of(record.step, resolveRoot: resolveRoot) else {
+                continue
+            }
+            if !leases.contains(lease) {
+                leases.append(lease)
+            }
+        }
+        return leases
     }
 }
 
@@ -290,5 +409,98 @@ nonisolated enum UndoStepsLeftHere {
         }
         keys = kept
         lock.unlock()
+    }
+}
+
+/// A working folder's list with nothing left in it, removed whole at
+/// launch (#899 M1): a folder never opened again would otherwise keep its
+/// list, and the content its last steps stored, for ever. A list goes only
+/// when it keeps no step at all (none on the list, none in flight) and
+/// nothing in it was written in the last sixty days (the thirty days a step
+/// is kept and the thirty of grace a segment holding an unreadable line is
+/// kept after it, `UndoFold.deletionGraceDays`), by its newest line's own
+/// time or, with no line, its files' modification times; never while the
+/// clock is behind the list. Checked and removed inside the list's own
+/// lock, by its explicit path; a list that cannot be locked now is left for
+/// the next launch.
+nonisolated enum UndoListsLongUnused {
+
+    // MARK: - Computed properties
+
+    static var daysUnused: Int {
+        return UndoSwitch.daysKept + UndoFold.deletionGraceDays
+    }
+
+    // MARK: - Functions
+
+    /// Removes each of `lists` that is long unused; answers how many went.
+    @discardableResult
+    static func removeEach(of lists: [UndoJournal]) -> Int {
+        var removed: Int = 0
+        for list in lists {
+            if removeIfLongUnused(list) {
+                removed += 1
+            }
+        }
+        return removed
+    }
+
+    static func removeIfLongUnused(_ list: UndoJournal) -> Bool {
+        var removed: Bool = false
+        do {
+            try list.withLock(waitingAtMost: 0) { writer in
+                if !isLongUnused(writer.fold, in: list) {
+                    return
+                }
+                UndoFoldCache.forget(list.folderURL)
+                try FileManager.default.removeItem(at: list.folderURL)
+                removed = true
+            }
+        } catch {
+            return false
+        }
+        return removed
+    }
+
+    static func isLongUnused(_ fold: UndoFold, in list: UndoJournal) -> Bool {
+        if !fold.stepsOnTheList.isEmpty || !fold.inFlight.isEmpty {
+            return false
+        }
+        var newest: Date? = fold.newestWrittenAt
+        if newest == nil {
+            newest = newestModification(under: list.folderURL)
+        }
+        guard let newest else {
+            return false
+        }
+        let now: Date = list.now()
+        if newest > now {
+            return false
+        }
+        return now.timeIntervalSince(newest) > Double(daysUnused) * 86_400
+    }
+
+    /// The newest modification time of the list's own files (its lock
+    /// left out: taking it is no use of the list).
+    static func newestModification(under folder: URL) -> Date? {
+        guard let walker = FileManager.default.enumerator(
+            at: folder, includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey]
+        ) else {
+            return nil
+        }
+        var newest: Date? = nil
+        while let item = walker.nextObject() as? URL {
+            if item.lastPathComponent == ".lock" {
+                continue
+            }
+            let values: URLResourceValues? = try? item.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey])
+            guard let values, values.isRegularFile == true, let modified = values.contentModificationDate else {
+                continue
+            }
+            if newest == nil || modified > newest! {
+                newest = modified
+            }
+        }
+        return newest
     }
 }

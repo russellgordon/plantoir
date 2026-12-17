@@ -98,7 +98,7 @@ nonisolated enum UndoStoppedStep {
                 var swapRefused: Bool = false
                 var leftFor: UndoRefusal? = nil
                 let result: UndoRecoveryResult? = UndoRecovery.settle(
-                    record, root: root, writer: writer, mode: .live, places: places,
+                    record, root: root, writer: writer, places: places,
                     swapRefused: &swapRefused, leftFor: &leftFor
                 )
                 guard let result else {
@@ -120,6 +120,16 @@ nonisolated enum UndoStoppedStep {
             // Back, which takes the lock again, can succeed.
             return .couldNotFinish(seq: seq)
         }
+    }
+
+    /// Put It Back for step `seq` of the working folder at `root`: on that
+    /// folder's own list (#899 M1). A folder with no identifier has no list,
+    /// so no step to put back.
+    static func putBackAtOnce(seq: Int, inWorkingFolderAt root: URL) -> UndoPutBackVerdict {
+        guard let journal = UndoJournalLocation.existingJournal(forWorkingFolderAt: root) else {
+            return .couldNotPutBack
+        }
+        return putBackAtOnce(seq: seq, in: journal)
     }
 
     /// Put It Back: writes what step `seq` changed back to what it held

@@ -42,7 +42,6 @@ final class UndoDeleteArchiveStepTests: XCTestCase {
         FileManager.default.createFile(atPath: root.appendingPathComponent("preview.sh").path, contents: Data())
         UndoJournalLocation.folderOverride = scratchURL.appendingPathComponent("undo", isDirectory: true)
         UndoTrashLocation.override = UndoFixtureTrash(folder: trashFolder)
-        JournaledStep.modeOverride = .live
         previousStore = ActivityTrail.store
         ActivityTrail.store = ProblemReportStore(folderURL: scratchURL.appendingPathComponent("trail", isDirectory: true))
     }
@@ -51,7 +50,6 @@ final class UndoDeleteArchiveStepTests: XCTestCase {
         ActivityTrail.store = previousStore
         UndoJournalLocation.folderOverride = nil
         UndoTrashLocation.override = nil
-        JournaledStep.modeOverride = nil
         try? FileManager.default.removeItem(at: scratchURL)
     }
 

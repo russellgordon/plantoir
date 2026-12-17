@@ -120,10 +120,7 @@ nonisolated enum JournaledWriteOutcome: Equatable, Sendable {
     /// Recorded and made.
     case applied(seq: Int)
 
-    /// Made, but not recorded: shadow mode, and the list could not be written.
-    case appliedWithoutARecord
-
-    /// Live mode, and the list could not be written: nothing was changed.
+    /// The list could not be written: nothing was changed.
     case couldNotRecordTheStep
 
     /// Live mode, and a step that keeps a file true by a rule was left part
@@ -202,14 +199,8 @@ nonisolated enum UndoRefusal: Equatable, Sendable {
     case notReadable
 }
 
-/// The one door every write into a working folder goes through once the
-/// switch is on (plan 3.3): it records the step, then makes the change.
-///
-/// In U1 only the trace replayer and the tests make changes through it; the
-/// actions themselves are wired by U3 to U6. The one action recorded today is
-/// publishing and hiding pages, and that goes through `beginInShadow` and
-/// `finishInShadow` beside the action's own writes, because the action's
-/// writes must not change while the list is off.
+/// The one door every write into a working folder goes through (plan 3.3):
+/// it records the step, then makes the change.
 nonisolated enum JournaledWrite {
 
     // MARK: - Functions
@@ -261,8 +252,7 @@ nonisolated enum JournaledWrite {
     /// only when all are written (`UndoSwap`).
     static func perform(
         _ draft: UndoStepDraft,
-        in journal: UndoJournal,
-        mode: UndoMode
+        in journal: UndoJournal
     ) -> JournaledWriteOutcome {
         let ops: [UndoOp] = ops(for: draft)
         var hasContentOp: Bool = false
@@ -287,36 +277,17 @@ nonisolated enum JournaledWrite {
 
         let seq: Int
         do {
-            seq = try begin(draft, ops: ops, in: journal, mode: mode)
-        } catch UndoJournalError.notTheNewestStep where mode == .live {
+            seq = try begin(draft, ops: ops, in: journal)
+        } catch UndoJournalError.notTheNewestStep {
             return .anotherChangeIsUnderWay
         } catch {
-            if mode == .live {
-                UndoTrailHook.couldNotRecord(draft: draft, change: .nothingWasChanged, problem: error)
-                if UndoTrailHook.listWasHeldByAnotherChange(error) {
-                    // The list's lock is held by another change still being
-                    // made: the teacher is told so (#899 u7-22, Round 15).
-                    return .theListIsBusy
-                }
-                return .couldNotRecordTheStep
+            UndoTrailHook.couldNotRecord(draft: draft, change: .nothingWasChanged, problem: error)
+            if UndoTrailHook.listWasHeldByAnotherChange(error) {
+                // The list's lock is held by another change still being
+                // made: the teacher is told so (#899 u7-22, Round 15).
+                return .theListIsBusy
             }
-            // Shadow: the change goes ahead exactly as it would have, all
-            // of it or none, its staged names noted so a kill part way
-            // leaves nothing of Plantoir's in the course for long. The trail
-            // line says what then happened (the U3 sweep, finding 2).
-            switch UndoShadowStaging.swap(targets, noting: journal) {
-            case .swapped:
-                UndoTrailHook.couldNotRecord(draft: draft, change: .wentAhead, problem: error)
-                return .appliedWithoutARecord
-            case .refused(let refusal):
-                UndoTrailHook.couldNotRecord(draft: draft, change: .nothingWasChanged, problem: error)
-                return .refused(refusal)
-            case .notPutBack(let refusal, let keptOriginals):
-                UndoTrailHook.couldNotRecord(draft: draft, change: .stoppedPartWay, problem: error)
-                return .leftPartWay(refusal, keptOriginals: keptOriginals)
-            case .stoppedByATest:
-                return .stoppedByATest
-            }
+            return .couldNotRecordTheStep
         }
 
         if UndoKillPoints.stopsHere(.afterBegin) {
@@ -325,16 +296,14 @@ nonisolated enum JournaledWrite {
 
         switch UndoSwap.swap(targets, label: "\(seq)-apply", root: draft.workingFolderURL) {
         case .refused(let refusal):
-            finish(seq: seq, with: .failed, phase: .begin, reason: "refused", in: journal, mode: mode)
+            finish(seq: seq, with: .failed, phase: .begin, reason: "refused", in: journal)
             return .refused(refusal)
         case .notPutBack(let refusal, let keptOriginals):
             // Left IN FLIGHT, never `failed`: a page may be new with its
             // original beside it, so recovery settles it from the content
             // once this process is gone, or when this one next opens its
             // working folder (`undo.rule.recovery`, #899 u7-10b).
-            if mode == .live {
-                UndoStepsLeftHere.note(seq, in: journal)
-            }
+            UndoStepsLeftHere.note(seq, in: journal)
             return .leftPartWay(refusal, keptOriginals: keptOriginals)
         case .stoppedByATest:
             return .stoppedByATest
@@ -345,7 +314,7 @@ nonisolated enum JournaledWrite {
         if UndoKillPoints.stopsHere(.beforeApplied) {
             return .stoppedByATest
         }
-        finish(seq: seq, with: .applied, phase: nil, reason: nil, in: journal, mode: mode)
+        finish(seq: seq, with: .applied, phase: nil, reason: nil, in: journal)
         return .applied(seq: seq)
     }
 
@@ -356,14 +325,20 @@ nonisolated enum JournaledWrite {
     static func begin(
         _ draft: UndoStepDraft,
         ops: [UndoOp],
-        in journal: UndoJournal,
-        mode: UndoMode
+        in journal: UndoJournal
     ) throws -> Int {
+        var pathsNamed: [String] = []
+        for change in draft.changes {
+            pathsNamed.append(change.relativePath)
+        }
+        if !UndoOneWorkingFolder.namesOnlyPathsInside(ops: ops, paths: pathsNamed) {
+            throw UndoJournalError.namesTwoWorkingFolders
+        }
         let folderID: String = try FolderIdentityFile.identifier(forWorkingFolder: draft.workingFolderURL)
-        let wait: Double = mode == .live ? UndoSwitch.lockWaitSeconds : UndoSwitch.shadowLockWaitSeconds
-        return try journal.withLock(waitingAtMost: wait, inShadow: mode == .shadow) { writer in
-            UndoRecovery.run(writer, mode: mode, trySwapsNow: false, resolveRoot: UndoReach.root)
-            if mode == .live, let waiting = UndoRecovery.deadStepThatKeepsAFileTrue(writer, course: draft.course) {
+        let wait: Double = UndoSwitch.lockWaitSeconds
+        return try journal.withLock(waitingAtMost: wait) { writer in
+            UndoRecovery.run(writer, trySwapsNow: false, resolveRoot: UndoReach.root)
+            if let waiting = UndoRecovery.deadStepThatKeepsAFileTrue(writer, course: draft.course) {
                 throw UndoJournalError.notTheNewestStep(waiting)
             }
             var wholeFilePaths: Set<String> = []
@@ -409,23 +384,22 @@ nonisolated enum JournaledWrite {
         with event: UndoEventKind,
         phase: UndoPhase?,
         reason: String?,
-        in journal: UndoJournal,
-        mode: UndoMode
+        in journal: UndoJournal
     ) {
         // Longer than a begin waits: a step left unfinished holds Undo back
         // until its process has gone and recovery settles it.
-        let wait: Double = mode == .live ? UndoSwitch.finishWaitSeconds : UndoSwitch.shadowLockWaitSeconds
+        let wait: Double = UndoSwitch.finishWaitSeconds
         let closing: UndoEventLine = UndoEventLine(seq: seq, event: event, phase: phase, reason: reason)
         do {
-            try journal.withLock(waitingAtMost: wait, inShadow: mode == .shadow) { writer in
+            try journal.withLock(waitingAtMost: wait) { writer in
                 if event == .applied {
                     JournaledWrite.dropTheRedoBranch(below: seq, writer)
                 }
                 try writer.append(closing)
                 // Recovery before the prune, in this hold (the Windows
                 // recovery review's 14).
-                UndoRecovery.run(writer, mode: mode, trySwapsNow: false, resolveRoot: UndoReach.root)
-                UndoPruning.prune(writer, mode: mode)
+                UndoRecovery.run(writer, trySwapsNow: false, resolveRoot: UndoReach.root)
+                UndoPruning.prune(writer)
             }
         } catch {
             UndoFoldCache.keepPendingClosing(closing, for: journal.folderURL)
@@ -451,15 +425,11 @@ nonisolated enum JournaledWrite {
     /// step expects. The kinds U1 writes keep `perform`, which works their
     /// ops out from the files' before and after.
     ///
-    /// U2 adds the door; the actions that will use it (a rollover's marker
-    /// moves, New Course's tree, a preference) are wired by U3 and U4, and
-    /// how a shadow step of these kinds is recorded beside an action's own
-    /// writes is settled there. Here a list that cannot be written refuses
-    /// the step before anything changes, in either mode.
+    /// A list that cannot be written refuses the step before anything
+    /// changes.
     static func perform(
         ops draft: UndoOpsDraft,
         in journal: UndoJournal,
-        mode: UndoMode,
         places: UndoExternalPlaces = UndoAppPreferences()
     ) -> JournaledWriteOutcome {
         var hasContentOp: Bool = false
@@ -489,13 +459,13 @@ nonisolated enum JournaledWrite {
         }
         let seq: Int
         do {
-            seq = try beginOps(draft, in: journal, mode: mode, places: places)
-        } catch UndoJournalError.notTheNewestStep where mode == .live {
+            seq = try beginOps(draft, in: journal, places: places)
+        } catch UndoJournalError.notTheNewestStep {
             return .anotherChangeIsUnderWay
         } catch let changed as UndoBlobFileChanged {
             return .refused(.changedSince(firstPath: changed.place, others: 0))
         } catch {
-            if mode == .live && UndoTrailHook.listWasHeldByAnotherChange(error) {
+            if UndoTrailHook.listWasHeldByAnotherChange(error) {
                 return .theListIsBusy
             }
             return .couldNotRecordTheStep
@@ -508,7 +478,7 @@ nonisolated enum JournaledWrite {
             draft.ops, direction: .forward, root: root, journal: journal, places: places, takingIn: draft.takenIn
         )
         guard case .ready(let targets, let recomputes, _) = plan else {
-            finish(seq: seq, with: .failed, phase: .begin, reason: "refused", in: journal, mode: mode)
+            finish(seq: seq, with: .failed, phase: .begin, reason: "refused", in: journal)
             if case .refused(let refusal) = plan {
                 return .refused(refusal)
             }
@@ -518,23 +488,21 @@ nonisolated enum JournaledWrite {
         }
         switch UndoSwap.swap(targets, label: "\(seq)-apply", places: places, root: draft.workingFolderURL) {
         case .refused(let refusal):
-            finish(seq: seq, with: .failed, phase: .begin, reason: "refused", in: journal, mode: mode)
+            finish(seq: seq, with: .failed, phase: .begin, reason: "refused", in: journal)
             return .refused(refusal)
         case .notPutBack(let refusal, let keptOriginals):
             // A one-file JSON step (a Course Settings field, Set School
             // Year) is judged at once by content and closed, as recovery
             // would close it, so nothing is left in flight while the app is
             // open (#899, Russell's ruling of 2026-11-26).
-            if mode == .live && UndoStoppedStep.isOneFileJSONStep(draft.ops) {
+            if UndoStoppedStep.isOneFileJSONStep(draft.ops) {
                 return JournaledWrite.closedAtOnce(seq: seq, refusal: refusal, in: journal, places: places)
             }
             // Left IN FLIGHT, never `failed`: a page may be new with its
             // original beside it, so recovery settles it from the content
             // once this process is gone, or when this one next opens its
             // working folder (`undo.rule.recovery`, #899 u7-10b).
-            if mode == .live {
-                UndoStepsLeftHere.note(seq, in: journal)
-            }
+            UndoStepsLeftHere.note(seq, in: journal)
             return .leftPartWay(refusal, keptOriginals: keptOriginals)
         case .stoppedByATest:
             return .stoppedByATest
@@ -547,7 +515,7 @@ nonisolated enum JournaledWrite {
         // Re-derived by the caller once this answers
         // (`performAndRederive(ops:)`), outside the lock.
         _ = recomputes
-        finish(seq: seq, with: .applied, phase: nil, reason: nil, in: journal, mode: mode)
+        finish(seq: seq, with: .applied, phase: nil, reason: nil, in: journal)
         return .applied(seq: seq)
     }
 
@@ -643,26 +611,19 @@ nonisolated enum JournaledWrite {
     }
 
     /// `perform(ops:)`, then the re-derivation of the step's `recompute`
-    /// files, awaited outside the lock (`UndoMaintainers`). In shadow too:
-    /// the door made the change itself, so it keeps the files a rule keeps
-    /// true itself (the hard review of U2b, LOW c).
+    /// files, awaited outside the lock (`UndoMaintainers`).
     @concurrent
     static func performAndRederive(
         ops draft: UndoOpsDraft,
         in journal: UndoJournal,
-        mode: UndoMode,
         places: UndoExternalPlaces = UndoAppPreferences()
     ) async -> JournaledWriteOutcome {
         // A step that died part way and keeps a file true by a rule is
         // settled AND re-derived first: the recovery inside the begin below
         // leaves such a step for this one (the second hard review, MEDIUM 1).
-        if mode == .live {
-            await UndoRecovery.recoverAndRederive(journal, resolveRoot: { folder in UndoReach.root(for: folder) }, places: places)
-        }
-        let outcome: JournaledWriteOutcome = perform(ops: draft, in: journal, mode: mode, places: places)
+        await UndoRecovery.recoverAndRederive(journal, resolveRoot: { folder in UndoReach.root(for: folder) }, places: places)
+        let outcome: JournaledWriteOutcome = perform(ops: draft, in: journal, places: places)
         if case .applied = outcome, let root = draft.workingFolderURL {
-            await UndoMaintainers.rederive(draft.ops, root: root)
-        } else if case .appliedWithoutARecord = outcome, let root = draft.workingFolderURL {
             await UndoMaintainers.rederive(draft.ops, root: root)
         }
         return outcome
@@ -673,18 +634,20 @@ nonisolated enum JournaledWrite {
     static func beginOps(
         _ draft: UndoOpsDraft,
         in journal: UndoJournal,
-        mode: UndoMode,
         places: UndoExternalPlaces = UndoAppPreferences()
     ) throws -> Int {
+        if !UndoOneWorkingFolder.namesOnlyPathsInside(ops: draft.ops, paths: []) {
+            throw UndoJournalError.namesTwoWorkingFolders
+        }
         var folder: UndoWorkingFolder? = nil
         if let url = draft.workingFolderURL {
             let folderID: String = try FolderIdentityFile.identifier(forWorkingFolder: url)
             folder = UndoWorkingFolder(id: folderID, pathAtTheTime: draft.workingFolderPath ?? url.path)
         }
-        let wait: Double = mode == .live ? UndoSwitch.lockWaitSeconds : UndoSwitch.shadowLockWaitSeconds
-        return try journal.withLock(waitingAtMost: wait, inShadow: mode == .shadow) { writer in
-            UndoRecovery.run(writer, mode: mode, trySwapsNow: false, resolveRoot: UndoReach.root, places: places)
-            if mode == .live, let waiting = UndoRecovery.deadStepThatKeepsAFileTrue(writer, course: draft.course) {
+        let wait: Double = UndoSwitch.lockWaitSeconds
+        return try journal.withLock(waitingAtMost: wait) { writer in
+            UndoRecovery.run(writer, trySwapsNow: false, resolveRoot: UndoReach.root, places: places)
+            if let waiting = UndoRecovery.deadStepThatKeepsAFileTrue(writer, course: draft.course) {
                 throw UndoJournalError.notTheNewestStep(waiting)
             }
             for blob in draft.blobs {
@@ -734,83 +697,6 @@ nonisolated enum JournaledWrite {
         }
     }
 
-    // MARK: - Shadow recording beside an action's own writes
-
-    /// Writes the `begin` of a step whose change the ACTION will make itself.
-    /// Never throws and never blocks for long: while the switch is off, a
-    /// list that cannot be written leaves a trail line and nothing else.
-    static func beginInShadow(_ draft: UndoStepDraft, in journal: UndoJournal) -> UndoShadowTicket? {
-        let ops: [UndoOp] = ops(for: draft)
-        var hasContentOp: Bool = false
-        for op in ops where op.knownKind != .recompute {
-            hasContentOp = true
-        }
-        if !hasContentOp {
-            return nil
-        }
-        do {
-            let seq: Int = try begin(draft, ops: ops, in: journal, mode: .shadow)
-            return UndoShadowTicket(seq: seq, draft: draft)
-        } catch {
-            UndoTrailHook.couldNotRecord(draft: draft, change: .wentAhead, problem: error)
-            return nil
-        }
-    }
-
-    /// Closes a shadow step with what the action actually wrote: for each
-    /// file it wrote, the bytes it left (nil: removed). When that is exactly
-    /// what was recorded, the step is `applied`; otherwise it is `failed`
-    /// with a reason and leaves the list, because a record that differs from
-    /// the change would undo the wrong thing. Writes nothing into the working
-    /// folder in any case. A nil `actuallyWritten` means the action stopped.
-    ///
-    /// Only what was WRITTEN is compared, not what each file held before: the
-    /// record's before is the disk's own bytes, while an action may have read
-    /// the file through `String(contentsOf:)`, which drops a byte-order mark
-    /// (measured), and so remember a different before for the same file.
-    static func finishInShadow(
-        _ ticket: UndoShadowTicket?,
-        actuallyWritten: [String: Data?]?,
-        in journal: UndoJournal
-    ) {
-        guard let ticket else {
-            return
-        }
-        guard let actuallyWritten else {
-            finish(seq: ticket.seq, with: .failed, phase: .begin, reason: "actionStopped", in: journal, mode: .shadow)
-            return
-        }
-        if wroteWhatWasRecorded(ticket.draft.changes, actuallyWritten) {
-            finish(seq: ticket.seq, with: .applied, phase: nil, reason: nil, in: journal, mode: .shadow)
-            return
-        }
-        finish(seq: ticket.seq, with: .failed, phase: .begin, reason: "differedFromTheRecord", in: journal, mode: .shadow)
-        UndoTrailHook.couldNotRecord(
-            draft: ticket.draft, change: .wentAhead, problem: UndoShadowMismatch.differedFromTheRecord
-        )
-    }
-
-    /// Whether the files written, and what each was left holding, are the
-    /// ones the record says.
-    static func wroteWhatWasRecorded(_ recorded: [UndoFileChange], _ written: [String: Data?]) -> Bool {
-        var recordedAfter: [String: Data?] = [:]
-        for change in recorded where change.before != change.after {
-            recordedAfter[change.relativePath] = change.after
-        }
-        if recordedAfter.count != written.count {
-            return false
-        }
-        for (path, after) in written {
-            guard let expected = recordedAfter[path] else {
-                return false
-            }
-            if expected != after {
-                return false
-            }
-        }
-        return true
-    }
-
     // MARK: - The trace replayer's writer
 
     /// A page's text with one top-level key's entry set to `line`: the entry
@@ -853,21 +739,6 @@ nonisolated enum JournaledWrite {
         lines.insert(replacement, at: layout.openIndex + 1)
         return lines.joined(separator: "\n")
     }
-}
-
-/// A shadow step written down, waiting for the action to finish.
-nonisolated struct UndoShadowTicket: Sendable {
-
-    // MARK: - Stored properties
-
-    let seq: Int
-
-    let draft: UndoStepDraft
-}
-
-/// Why a shadow step was not kept.
-nonisolated enum UndoShadowMismatch: Error {
-    case differedFromTheRecord
 }
 
 /// Text from bytes and back, exactly.
@@ -1350,11 +1221,8 @@ nonisolated enum UndoKillPoints {
 /// What became of a change the list could not record, as the
 /// `undo could not record a step` line says it: written only once that is
 /// known, never before the write that can still refuse (the U3 sweep,
-/// finding 2: the line said "The change went ahead" before a shadow swap
-/// that refused, always for a page that is a link).
+/// finding 2).
 nonisolated enum UndoUnrecordedChange: Equatable, Sendable {
-    /// Made, all of it, without a record (switch off).
-    case wentAhead
     /// Refused before anything changed.
     case nothingWasChanged
     /// Refused part way: some files hold the new content, what each held
@@ -1471,22 +1339,6 @@ nonisolated enum UndoTrailHook {
         couldNotRecordLine?("step \(seq)", "", nil, change, UndoTrailHook.word(for: problem))
     }
 
-    /// The line for a change made without a record, by how the write went.
-    static func couldNotRecord(
-        action: String, course: String, section: Int?, why: String, after outcome: () throws -> Void
-    ) throws {
-        do {
-            try outcome()
-        } catch JournaledStepError.leftPartWay(let refusal, let fileName, let keptOriginals) {
-            couldNotRecordLine?(action, course, section, .stoppedPartWay, why)
-            throw JournaledStepError.leftPartWay(refusal, fileName: fileName, keptOriginals: keptOriginals)
-        } catch {
-            couldNotRecordLine?(action, course, section, .nothingWasChanged, why)
-            throw error
-        }
-        couldNotRecordLine?(action, course, section, .wentAhead, why)
-    }
-
     /// Whether a step could not begin because the list's lock is held by
     /// another change still being made (#899 u7-22): nothing was written.
     static func listWasHeldByAnotherChange(_ error: Error) -> Bool {
@@ -1517,164 +1369,54 @@ nonisolated enum UndoTrailHook {
                 return "the list had moved on"
             case .identifierBeingMade:
                 return "the working folder's identifier was being made"
+            case .namesTwoWorkingFolders:
+                return "the change named a place outside its working folder"
             }
-        }
-        if problem is UndoShadowMismatch {
-            return "what was written differed from what was recorded"
         }
         return "the list could not be written"
     }
 }
 
-/// The staged names of a swap made in SHADOW without the list: the door's
-/// fallback when the list cannot take the step (`JournaledWrite.perform`),
-/// and `JournaledStep.writePlainly` for a step that cannot be named. No
-/// `begin` names their files, so recovery's tidy of a closed step cannot
-/// find them (the first review of U3a, LOW 8). Each swap has a label of its
-/// own (`shadow-<pid>-<id>`), and before staging its targets are noted in
-/// `shadow-staged/` in the list's folder under this process. The note goes
-/// when the swap has finished or was refused whole; it stays when the swap
-/// was stopped or could not be put back. A note whose process is gone is
-/// tidied by the next recovery (under the lock, before every step) and the
-/// next read ahead: its `-new` files are removed, and so is a kept `-orig`
-/// whose page holds the same bytes; a kept original that differs from its
-/// page is the only copy of what the page held and stays beside it (the
-/// second review of U3a, MEDIUM c). The teacher's files are left exactly as
-/// the process left them, as shadow recovery leaves them
-/// (`undo.rule.recovery`).
-///
-/// When the list's folder cannot take the note (the list unwritable, the
-/// disk full), the swap still goes ahead untracked, as the action must, and
-/// what a kill leaves of it is not found again. A note is a few hundred
-/// bytes and is written once per such swap, which is rare: a step that
-/// cannot be named, or a list that could not take it.
-nonisolated enum UndoShadowStaging {
-
-    // MARK: - Stored properties
-
-    /// The start of every such swap's label: its staged names end
-    /// `-shadow-<pid>-<id>-new` and `-orig`.
-    static let labelPrefix: String = "shadow"
-
-    /// The folder in the list's folder that holds the notes.
-    static let folderName: String = "shadow-staged"
-
-    // MARK: - Types
-
-    /// One swap's targets and label, under the process that made it.
-    struct Note: Codable, Equatable {
-
-        // MARK: - Stored properties
-
-        let process: UndoProcess
-
-        /// The swap's own label (the second review of U3a, LOW 2: one label
-        /// shared by every process let a dead process's note remove a LIVE
-        /// process's staged or kept files for the same page).
-        let label: String
-
-        /// Each target's absolute path.
-        let targets: [String]
-    }
+/// A step belongs to ONE working folder (#899 M1, DESIGN section 5): every
+/// path it names is inside that folder, relative to the folder that holds
+/// `courses/`, so the step is on that folder's list alone. A path that
+/// starts at the top of the disk or climbs out with `..` would name a
+/// second folder; the draft is refused before anything is written.
+/// `external` targets and the Trash's `resultingPath` are outside every
+/// working folder by design and are not read here.
+nonisolated enum UndoOneWorkingFolder {
 
     // MARK: - Functions
 
-    /// A label no other swap has: this process and a fresh id.
-    static func newLabel(for journal: UndoJournal) -> String {
-        let id: String = String(UUID().uuidString.prefix(8)).lowercased()
-        return "\(labelPrefix)-\(journal.process.pid)-\(id)"
+    static func namesOnlyPathsInside(ops: [UndoOp], paths: [String]) -> Bool {
+        var named: [String] = paths
+        for op in ops {
+            if let path = op.path {
+                named.append(path)
+            }
+            if let from = op.from {
+                named.append(from)
+            }
+            if let to = op.to {
+                named.append(to)
+            }
+        }
+        for path in named {
+            if !isInsideTheFolder(path) {
+                return false
+            }
+        }
+        return true
     }
 
-    /// `UndoSwap.swap` under a label of its own, noted first. A swap a test
-    /// stopped keeps its note, as a process that died there would; so does
-    /// one that could not be put back (`notPutBack`, the second review of
-    /// U3a, MEDIUM c), so its leftovers are found once this process is gone,
-    /// and the kept originals among them are kept (`tidyLeftovers`).
-    /// `places` are where an external op of the swap is set (U3b's
-    /// rollover, a step with moves and a deploy set for later).
-    static func swap(
-        _ targets: [UndoSwapTarget], noting journal: UndoJournal, places: UndoExternalPlaces = UndoAppPreferences()
-    ) -> UndoSwapResult {
-        let label: String = newLabel(for: journal)
-        let noteURL: URL? = writeNote(for: targets, label: label, in: journal)
-        let result: UndoSwapResult = UndoSwap.swap(targets, label: label, places: places)
-        switch result {
-        case .stoppedByATest, .notPutBack:
-            return result
-        case .swapped, .refused:
-            if let noteURL {
-                try? FileManager.default.removeItem(at: noteURL)
-            }
-            return result
+    static func isInsideTheFolder(_ path: String) -> Bool {
+        if path.hasPrefix("/") || path.hasPrefix("~") {
+            return false
         }
-    }
-
-    /// The note's place, or nil when it could not be written.
-    static func writeNote(for targets: [UndoSwapTarget], label: String, in journal: UndoJournal) -> URL? {
-        var paths: [String] = []
-        // The place String each target is made on, so the note names it
-        // with its bytes (#899 U4d-0b; `standardizedFileURL` re-spelled é).
-        for target in targets {
-            paths.append(target.place)
+        let parts: [Substring] = path.split(separator: "/", omittingEmptySubsequences: false)
+        for part in parts where part == ".." {
+            return false
         }
-        let folder: URL = journal.folderURL.appendingPathComponent(folderName, isDirectory: true)
-        let noteURL: URL = folder.appendingPathComponent("\(label).json")
-        do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let data: Data = try JSONEncoder().encode(Note(process: journal.process, label: label, targets: paths))
-            try data.write(to: noteURL, options: .atomic)
-            return noteURL
-        } catch {
-            return nil
-        }
-    }
-
-    /// Removes the staged files every note of a process that is gone names,
-    /// then the note, keeping a kept original that is the only copy of its
-    /// page's earlier content. A note whose staged file could not be removed
-    /// (held, made immutable) is kept for the next tidy. Returns how many
-    /// staged files were removed.
-    @discardableResult
-    static func tidyLeftovers(of journal: UndoJournal) -> Int {
-        let folder: URL = journal.folderURL.appendingPathComponent(folderName, isDirectory: true)
-        guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else {
-            return 0
-        }
-        var removed: Int = 0
-        for name in names where name.hasSuffix(".json") {
-            let noteURL: URL = folder.appendingPathComponent(name)
-            guard let data = try? Data(contentsOf: noteURL),
-                  let note = try? JSONDecoder().decode(Note.self, from: data) else {
-                continue
-            }
-            if journal.processIsAlive(note.process) {
-                continue
-            }
-            var everyOneGone: Bool = true
-            for path in note.targets {
-                let target: URL = UndoPlacePath.url(forPath: path)
-                for role in ["new", "orig"] {
-                    let stagedURL: URL = UndoSwap.besideURL(for: target, label: note.label, role: role)
-                    if UndoItem.read(at: stagedURL) == .absent {
-                        continue
-                    }
-                    // A kept original that differs from its page is the only
-                    // copy of what the page held: kept, never tidied away
-                    // (the second review of U3a, MEDIUM c).
-                    if role == "orig" && !UndoSwap.isACopyOfItsPlace(stagedURL, place: target) {
-                        continue
-                    }
-                    if UndoSwap.removeStaged(stagedURL) {
-                        removed += 1
-                    } else {
-                        everyOneGone = false
-                    }
-                }
-            }
-            if everyOneGone {
-                try? FileManager.default.removeItem(at: noteURL)
-            }
-        }
-        return removed
+        return true
     }
 }

@@ -2,12 +2,9 @@ import XCTest
 @testable import QuartzTeachers
 
 /// The one action U1 records: publishing and hiding pages
-/// (`AssistToolRunner.carryOut`), written to the app-wide list in SHADOW
-/// beside today's history (#899).
-///
-/// What matters most is what must NOT change: the teacher's action, its
-/// result, its sentences, the built-in assistant's own undo. A list that
-/// cannot be written must leave all of that exactly as it is (plan 4.9).
+/// (`AssistToolRunner.carryOut`), written to the app-wide list beside
+/// today's history (#899). A list that cannot be written refuses the action
+/// before anything changes (one mode since M0, Round 25 number 2).
 @MainActor
 final class UndoShadowPublishTests: XCTestCase {
 
@@ -77,7 +74,7 @@ final class UndoShadowPublishTests: XCTestCase {
     /// A publish leaves one step on the list, applied, with a line op for the
     /// page and the front page as a recompute: and the window's own history
     /// gains its entry exactly as before.
-    func testAPublishIsRecordedInShadow() async throws {
+    func testAPublishIsRecorded() async throws {
         let course: (made: AssistFixture.Made, list: URL) = try makeCourse(surface: .local, writableList: true)
         let outcome: AssistToolOutcome = await AssistFixture.run(
             "publish_pages", with: ["pages": ["Unit 1, Day 1"]], on: course.made.runner
@@ -115,46 +112,27 @@ final class UndoShadowPublishTests: XCTestCase {
         XCTAssertTrue(madeBy.hasPrefix("outsideAssistant::"), madeBy)
     }
 
-    /// THE guard of plan 4.9: with a list that cannot be written, the same
-    /// publish gives the same answer, the same pages and the same history as
-    /// with one that can, and leaves one trail line saying the change went
-    /// ahead. Run for both directions, publish then hide.
-    func testAListThatCannotBeWrittenChangesNothingAboutTheAction() async throws {
-        let working: (made: AssistFixture.Made, list: URL) = try makeCourse(surface: .local, writableList: true)
-        let publishedWell: AssistToolOutcome = await AssistFixture.run(
-            "publish_pages", with: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]], on: working.made.runner
-        )
-        let hiddenWell: AssistToolOutcome = await AssistFixture.run(
-            "unpublish_pages", with: ["pages": ["Unit 1, Day 2"]], on: working.made.runner
-        )
-        let wellTexts: [String] = try pageTexts(in: working.made.course)
-        let wellChanges: Int = working.made.runner.changeCount
-        XCTAssertEqual(trailLines(), [])
-
+    /// One mode (M0): with a list that cannot be written, a publish and a
+    /// hide are refused before anything changes, the window's history gains
+    /// nothing, and each leaves one trail line saying nothing was changed.
+    /// MUST FAIL with the plain write restored (the change made unrecorded).
+    func testAListThatCannotBeWrittenRefusesTheActionAndChangesNothing() async throws {
         let broken: (made: AssistFixture.Made, list: URL) = try makeCourse(surface: .local, writableList: false)
-        let publishedBroken: AssistToolOutcome = await AssistFixture.run(
+        let textsBefore: [String] = try pageTexts(in: broken.made.course)
+        _ = await AssistFixture.run(
             "publish_pages", with: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]], on: broken.made.runner
         )
-        let hiddenBroken: AssistToolOutcome = await AssistFixture.run(
+        _ = await AssistFixture.run(
             "unpublish_pages", with: ["pages": ["Unit 1, Day 2"]], on: broken.made.runner
         )
 
-        XCTAssertEqual(publishedBroken.summary, publishedWell.summary)
-        XCTAssertEqual(publishedBroken.detail, publishedWell.detail)
-        XCTAssertEqual(hiddenBroken.summary, hiddenWell.summary)
-        XCTAssertEqual(hiddenBroken.detail, hiddenWell.detail)
-        XCTAssertEqual(try pageTexts(in: broken.made.course), wellTexts)
-        XCTAssertEqual(broken.made.runner.changeCount, wellChanges)
-
+        XCTAssertEqual(try pageTexts(in: broken.made.course), textsBefore, "a page changed with no record")
+        XCTAssertEqual(broken.made.runner.changeCount, 0)
         let lines: [String] = trailLines()
-        XCTAssertEqual(lines.count, 2, lines.joined(separator: "\n"))
+        XCTAssertFalse(lines.isEmpty)
         for line in lines {
-            XCTAssertTrue(line.contains("The change went ahead"), line)
+            XCTAssertTrue(line.contains("Nothing was changed."), line)
         }
-
-        // And the window's own undo still takes the hide back.
-        let undone: AssistToolOutcome = await AssistFixture.run("undo_last_change", with: [:], on: broken.made.runner)
-        XCTAssertEqual(broken.made.runner.changeCount, wellChanges - 1, undone.detail)
     }
 
     /// The built-in assistant's undo neither reads nor writes the list in U1:
@@ -173,18 +151,8 @@ final class UndoShadowPublishTests: XCTestCase {
         XCTAssertEqual(course.made.runner.changeCount, 0)
     }
 
-    /// The switch is off: nothing is offered from the list.
-    func testTheSwitchIsOff() {
-        XCTAssertFalse(UndoSwitch.undoJournalIsLive)
-        XCTAssertEqual(UndoSwitch.currentMode, .shadow)
-    }
-
     /// The trail lines name codes and counts, never a page.
     func testTheTrailLinesSayWhatHappened() {
-        XCTAssertEqual(
-            UndoTrail.couldNotRecordLine(action: "publishPages", course: "ICS3U", section: 1, change: .wentAhead, why: "the list was busy"),
-            "ICS3U/1 · the undo list could not record publishPages: the list was busy. The change went ahead (the list is not in use yet)."
-        )
         XCTAssertEqual(
             UndoTrail.couldNotRecordLine(action: "publishPages", course: "ICS3U", section: 1, change: .nothingWasChanged, why: "a file it writes cannot be named in a step"),
             "ICS3U/1 · the undo list could not record publishPages: a file it writes cannot be named in a step. Nothing was changed."

@@ -60,7 +60,6 @@ final class UndoCourseListingTests: XCTestCase {
             .appendingPathComponent("undo-course-listing-\(unique)", isDirectory: true)
         try FileManager.default.createDirectory(at: coursesFolder, withIntermediateDirectories: true)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
         ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent(".trail"))
     }
 
@@ -71,7 +70,6 @@ final class UndoCourseListingTests: XCTestCase {
         lockedOut = []
         UndoKillPoints.hook = nil
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         ActivityTrail.store = previousTrail
         try? FileManager.default.removeItem(at: listFolder)
         try? FileManager.default.removeItem(at: root)

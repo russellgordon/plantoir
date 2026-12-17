@@ -339,7 +339,7 @@ nonisolated enum UndoContractReplay {
                     let changes: [UndoFileChange] = UndoContractReplay.changes(setting: edits, in: root)
                     let outcome: JournaledWriteOutcome = JournaledWrite.perform(
                         draft(changes: changes, root: root, action: string(call["action"]) ?? "publishPages"),
-                        in: journal, mode: .live
+                        in: journal
                     )
                     if expect == "applied" {
                         if outcome != .applied(seq: int(call["seq"]) ?? -1) {
@@ -384,7 +384,7 @@ nonisolated enum UndoContractReplay {
                     let op: UndoOp = UndoOp.moveFile(from: from, to: string(call["to"]) ?? "", sha: UndoHash.sha256(of: content))
                     let outcome: JournaledWriteOutcome = JournaledWrite.perform(
                         ops: UndoContractKinds.draft(ops: [op], blobs: [], root: root, action: "movePage"),
-                        in: journal, mode: .live
+                        in: journal
                     )
                     if outcome != .applied(seq: int(call["seq"]) ?? -1) {
                         failures.append("\(where_): move came to \(outcome), not applied \(int(call["seq"]) ?? -1)")
@@ -1081,7 +1081,7 @@ nonisolated enum UndoContractReplay {
             func oneStep(folderRoot: URL, path: String, daysAgo: Int) {
                 let outcome: JournaledWriteOutcome = JournaledWrite.perform(
                     draft(changes: flip(in: folderRoot, at: path), root: folderRoot, action: "publishPages"),
-                    in: journal(daysAgo: daysAgo), mode: .live
+                    in: journal(daysAgo: daysAgo)
                 )
                 if case .applied = outcome {
                     last = "applied"
@@ -1093,7 +1093,7 @@ nonisolated enum UndoContractReplay {
             func beginHeld() throws {
                 let change: [UndoFileChange] = flip(in: root, at: pagePath)
                 let heldDraft: UndoStepDraft = draft(changes: change, root: root, action: "publishPages")
-                held.seq = try JournaledWrite.begin(heldDraft, ops: JournaledWrite.ops(for: heldDraft), in: journal(), mode: .live)
+                held.seq = try JournaledWrite.begin(heldDraft, ops: JournaledWrite.ops(for: heldDraft), in: journal())
                 held.change = change.first
             }
 
@@ -1283,7 +1283,7 @@ nonisolated enum UndoContractReplay {
                     let deadDraft: UndoStepDraft = draft(changes: change, root: rootB, action: "publishPages")
                     let moment: Date = Date().addingTimeInterval(clockDays * 86_400)
                     let dying: UndoJournal = UndoJournal(folderURL: place.journalFolder, process: goneProcess, now: { moment })
-                    _ = try JournaledWrite.begin(deadDraft, ops: JournaledWrite.ops(for: deadDraft), in: dying, mode: .live)
+                    _ = try JournaledWrite.begin(deadDraft, ops: JournaledWrite.ops(for: deadDraft), in: dying)
                 } else if value == "moveFolder:B" {
                     try FileManager.default.moveItem(at: rootB, to: rootBAway)
                 } else if value == "restoreFolder:B" {
@@ -1322,8 +1322,6 @@ nonisolated enum UndoContractReplay {
                     try journal().withLock { writer in
                         try writer.append(UndoEventLine(seq: writer.fold.highestSeq, event: .cleared, reason: reason))
                     }
-                } else if value == "goLive" {
-                    try journal().clearTheListAsTheSwitchGoesLive()
                 } else if value == "wholeFileStep" {
                     // p1's publish line flipped AND a line added to its body:
                     // one writeFile op, whose content is a blob.
@@ -1333,7 +1331,7 @@ nonisolated enum UndoContractReplay {
                         wholeFile.append(UndoFileChange(relativePath: change.relativePath, before: change.before, after: after))
                     }
                     let outcome: JournaledWriteOutcome = JournaledWrite.perform(
-                        draft(changes: wholeFile, root: root, action: "publishPages"), in: journal(), mode: .live
+                        draft(changes: wholeFile, root: root, action: "publishPages"), in: journal()
                     )
                     if case .applied = outcome {
                         last = "applied"
@@ -1452,7 +1450,7 @@ nonisolated enum UndoContractReplay {
                         both.append(UndoFileChange(relativePath: path, before: before, after: Data("What the step left in \(path).\n".utf8)))
                     }
                     let outcome: JournaledWriteOutcome = JournaledWrite.perform(
-                        draft(changes: both, root: root, action: "publishPages"), in: journal(), mode: .live
+                        draft(changes: both, root: root, action: "publishPages"), in: journal()
                     )
                     if case .applied = outcome {
                         last = "applied"
@@ -1501,7 +1499,7 @@ nonisolated enum UndoContractReplay {
                 } else if value == "finish:held" {
                     if let change = held.change {
                         try (change.after ?? Data()).write(to: root.appendingPathComponent(change.relativePath))
-                        JournaledWrite.finish(seq: held.seq, with: .applied, phase: nil, reason: nil, in: journal(), mode: .live)
+                        JournaledWrite.finish(seq: held.seq, with: .applied, phase: nil, reason: nil, in: journal())
                     } else {
                         failures.append("stackCases '\(name)': no step was held to finish")
                     }
@@ -1781,7 +1779,7 @@ nonisolated enum UndoContractReplay {
     static let goneProcess: UndoProcess = UndoProcess(host: "", pid: 2_000_000_001, name: "gone", started: "1.000000")
 
     static let recoveryKeys: Set<String> = [
-        "name", "work", "stopAt", "mode", "processAlive", "files", "phase", "head", "undo",
+        "name", "work", "stopAt", "processAlive", "files", "phase", "head", "undo",
         "handEdit", "cleared", "pathsNamed", "moveFolderBeforeRecovery", "wholeFile",
         "contentRemovedBeforeRecovery", "fileInUseDuringRecovery", "anotherStepInFlight", "stepInFlight",
         "afterAnOrdinaryStep", "withAMove", "deployBeforeRecovery", "markers", "rederived", "why",
@@ -1825,7 +1823,7 @@ nonisolated enum UndoContractReplay {
                 try write(beforeText.replacingOccurrences(of: "title: A", with: "title: C"), to: third, in: root)
                 let heldChanges: [UndoFileChange] = changes(setting: [(path: third, key: "publish", line: "publish: true")], in: root)
                 let heldDraft: UndoStepDraft = draft(changes: heldChanges, root: root, action: "publishPages")
-                heldSeq = try JournaledWrite.begin(heldDraft, ops: JournaledWrite.ops(for: heldDraft), in: UndoJournal(folderURL: place.journalFolder), mode: .live)
+                heldSeq = try JournaledWrite.begin(heldDraft, ops: JournaledWrite.ops(for: heldDraft), in: UndoJournal(folderURL: place.journalFolder))
                 heldChange = heldChanges.first
             }
             let workSeq: Int = heldSeq + 1
@@ -1836,7 +1834,6 @@ nonisolated enum UndoContractReplay {
                 process: goneProcess,
                 processIsAlive: { process in process.pid != 2_000_000_001 || alive }
             )
-            let mode: UndoMode = string(testCase["mode"]) == "shadow" ? .shadow : .live
             let work: String = string(testCase["work"]) ?? "step"
             let stopAt: UndoKillPoint = killPoint(named: string(testCase["stopAt"]) ?? "")
             let edits: [(path: String, key: String, line: String)] = [
@@ -1923,7 +1920,7 @@ nonisolated enum UndoContractReplay {
                     return made == UndoContractKinds.word(.stoppedByATest) ? .stoppedByATest : .changedNothing
                 }
                 if !withAMove && !withATree && !withAPreference && !withAMovedFolder {
-                    return JournaledWrite.perform(stepDraft, in: dying, mode: mode)
+                    return JournaledWrite.perform(stepDraft, in: dying)
                 }
                 var ops: [UndoOp] = []
                 var blobs: [Data] = []
@@ -1962,7 +1959,7 @@ nonisolated enum UndoContractReplay {
                     ops.append(UndoOp.recompute(path: "courses/TST1O/Section 1/index.md", maintainer: "sectionFrontPage", section: 1))
                 }
                 let opsDraft: UndoOpsDraft = UndoContractKinds.draft(ops: ops, blobs: blobs, root: root, action: "rollOver")
-                return JournaledWrite.perform(ops: opsDraft, in: dying, mode: mode, places: places)
+                return JournaledWrite.perform(ops: opsDraft, in: dying, places: places)
             }
             if withAMove || withATree {
                 try write(UndoContractKinds.oldMarker, to: UndoContractKinds.markerFrom, in: root)
@@ -2228,19 +2225,19 @@ nonisolated enum UndoContractReplay {
                 let next: UndoOp = UndoOp.moveFile(from: otherPage, to: otherPage + ".moved", sha: UndoHash.sha256(of: content))
                 _ = await JournaledWrite.performAndRederive(
                     ops: UndoContractKinds.draft(ops: [next], blobs: [], root: root, action: "rollOver"),
-                    in: survivor, mode: .live, places: places
+                    in: survivor, places: places
                 )
             } else if recoveredBy == "anOrdinaryWrite" {
                 // A write through U1's door, whose recovery cannot re-derive:
                 // it refuses while the step waits for one that will.
                 let onPage: String = string(testCase["ordinaryWriteOn"]) == "first" ? first : otherPage
                 let thirdChanges: [UndoFileChange] = changes(setting: [(path: onPage, key: "title", line: "title: Written over")], in: root)
-                let written: JournaledWriteOutcome = JournaledWrite.perform(draft(changes: thirdChanges, root: root, action: "publishPages"), in: survivor, mode: .live)
+                let written: JournaledWriteOutcome = JournaledWrite.perform(draft(changes: thirdChanges, root: root, action: "publishPages"), in: survivor)
                 let word: String = written == .anotherChangeIsUnderWay ? "anotherChangeIsUnderWay" : (written == .changedNothing ? "changedNothing" : "\(written)")
                 if let wanted = string(testCase["nextWrite"]), wanted != word {
                     failures.append("recoveryCases '\(name)': the ordinary write came to \(word), not \(wanted)")
                 }
-            } else if mode == .live {
+            } else {
                 // As the app recovers: under the lock, then the re-derivation
                 // of what it settled, awaited outside it.
                 if testCase["recoveryStopsAfterTheTidy"] as? Bool == true {
@@ -2273,10 +2270,6 @@ nonisolated enum UndoContractReplay {
                     }
                 }
                 await UndoRecovery.recoverAndRederive(survivor, resolveRoot: { _ in reachable ? root : nil }, places: places)
-            } else {
-                try survivor.withLock { writer in
-                    UndoRecovery.run(writer, mode: mode, resolveRoot: resolveRoot)
-                }
             }
             UndoKillPoints.fileInUseAtSwap = nil
             let rederivedByRecovery: Int = takeTheRederived().count
@@ -2364,7 +2357,7 @@ nonisolated enum UndoContractReplay {
             }
             if let heldChange {
                 try (heldChange.after ?? Data()).write(to: root.appendingPathComponent(heldChange.relativePath))
-                JournaledWrite.finish(seq: heldSeq, with: .applied, phase: nil, reason: nil, in: UndoJournal(folderURL: place.journalFolder), mode: .live)
+                JournaledWrite.finish(seq: heldSeq, with: .applied, phase: nil, reason: nil, in: UndoJournal(folderURL: place.journalFolder))
             }
 
             if plainPageMoveCall != nil {
@@ -2449,7 +2442,7 @@ nonisolated enum UndoContractReplay {
                 let third: String = "courses/TST1O/Section 1/Classes/C.md"
                 try write(beforeText.replacingOccurrences(of: "title: A", with: "title: C"), to: third, in: root)
                 let thirdChanges: [UndoFileChange] = changes(setting: [(path: third, key: "publish", line: "publish: true")], in: root)
-                _ = JournaledWrite.perform(draft(changes: thirdChanges, root: root, action: "publishPages"), in: survivor, mode: .live)
+                _ = JournaledWrite.perform(draft(changes: thirdChanges, root: root, action: "publishPages"), in: survivor)
                 let stands: String = (try survivor.read()).records[workSeq]?.phase.rawValue ?? "missing"
                 if stands != wanted {
                     failures.append("recoveryCases '\(name)': after an ordinary step the step is \(stands), not \(wanted)")
@@ -2481,7 +2474,7 @@ nonisolated enum UndoContractReplay {
                     }
                 }
             }
-            if mode == .live && !alive && reachable && testCase["keptAside"] as? Bool != true && keptBeside == nil
+            if !alive && reachable && testCase["keptAside"] as? Bool != true && keptBeside == nil
                 && testCase["keptOriginalUnreadable"] as? Bool != true && staysBeside(root) {
                 failures.append("recoveryCases '\(name)': recovery left a staged file beside a page")
             }
@@ -2654,7 +2647,7 @@ nonisolated enum UndoContractReplay {
                     }
                 }
             }
-            _ = JournaledWrite.perform(draft(changes: stepChanges, root: root, action: "publishPages"), in: journal, mode: .live)
+            _ = JournaledWrite.perform(draft(changes: stepChanges, root: root, action: "publishPages"), in: journal)
             let handEdit: String = string(testCase["handEdit"]) ?? ""
             var edited: [Int] = []
             var frontMatterRemoved: [Int] = []
@@ -2781,7 +2774,7 @@ nonisolated enum UndoContractReplay {
             let line: String = made % 2 == 0 ? "publish: true" : "publish: false"
             let outcome: JournaledWriteOutcome = JournaledWrite.perform(
                 draft(changes: changes(setting: [(path: page, key: "publish", line: line)], in: root), root: root, action: "publishPages"),
-                in: journal, mode: .live
+                in: journal
             )
             if case .applied(let seq) = outcome {
                 numbers.append(seq)
@@ -2838,7 +2831,7 @@ nonisolated enum UndoContractReplay {
         let page: String = "courses/TST1O/Section 1/Classes/T.md"
         try write("---\ntitle: T\npublish: false\n---\n", to: page, in: root)
         let journal: UndoJournal = UndoJournal(folderURL: place.journalFolder)
-        _ = JournaledWrite.perform(draft(changes: changes(setting: [(path: page, key: "publish", line: "publish: true")], in: root), root: root, action: "publishPages"), in: journal, mode: .live)
+        _ = JournaledWrite.perform(draft(changes: changes(setting: [(path: page, key: "publish", line: "publish: true")], in: root), root: root, action: "publishPages"), in: journal)
         let before: UndoFold = try journal.read()
 
         let segment: URL = journal.segmentURL(number: 1)
@@ -2853,7 +2846,7 @@ nonisolated enum UndoContractReplay {
         }
         let outcome: JournaledWriteOutcome = JournaledWrite.perform(
             draft(changes: changes(setting: [(path: page, key: "publish", line: "publish: false")], in: root), root: root, action: "hidePages"),
-            in: journal, mode: .live
+            in: journal
         )
         if outcome != .applied(seq: 2) {
             failures.append("the next writer came to \(outcome), not step 2")
@@ -2892,31 +2885,12 @@ nonisolated enum UndoContractReplay {
         let edits: [(path: String, key: String, line: String)] = [(path: page, key: "publish", line: "publish: true")]
         let before: String? = hash(of: page, in: root)
 
-        let live: JournaledWriteOutcome = JournaledWrite.perform(draft(changes: changes(setting: edits, in: root), root: root, action: "publishPages"), in: blocked, mode: .live)
+        let live: JournaledWriteOutcome = JournaledWrite.perform(draft(changes: changes(setting: edits, in: root), root: root, action: "publishPages"), in: blocked)
         if live != .couldNotRecordTheStep {
             failures.append("live: \(live), not couldNotRecordTheStep")
         }
         if hash(of: page, in: root) != before {
             failures.append("live: the page changed although the step was not recorded")
-        }
-
-        var trailLines: Int = 0
-        let previousHook: ((String, String, Int?, UndoUnrecordedChange, String) -> Void)? = UndoTrailHook.couldNotRecordLine
-        UndoTrailHook.couldNotRecordLine = { _, _, _, change, _ in
-            if change == .wentAhead {
-                trailLines += 1
-            }
-        }
-        let shadow: JournaledWriteOutcome = JournaledWrite.perform(draft(changes: changes(setting: edits, in: root), root: root, action: "publishPages"), in: blocked, mode: .shadow)
-        UndoTrailHook.couldNotRecordLine = previousHook
-        if shadow != .appliedWithoutARecord {
-            failures.append("shadow: \(shadow), not appliedWithoutARecord")
-        }
-        if hash(of: page, in: root) == before {
-            failures.append("shadow: the page did not change")
-        }
-        if trailLines != 1 {
-            failures.append("shadow: \(trailLines) trail lines, not 1")
         }
         return failures
     }

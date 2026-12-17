@@ -1175,17 +1175,23 @@ struct SidebarView: View {
         let renamingTheCourse: Bool = workspace.courseRenameTarget(course.code) != nil
         // And while the course is being restored (#899 u7-23).
         let restoring: Bool = workspace.isBeingRestored(course.code)
+        // And while its Unit word is being renamed (#899 u7-19c).
+        let renamingTheWord: Bool = workspace.isRenamingItsUnitWord(course.code)
         Button(CopyPageWording.menuItem, systemImage: "doc.on.doc") {
             select(row)
             copyPageCourse = course
         }
         .disabled(renaming || restoring)
+        .disabled(renamingTheWord)
         .accessibilityIdentifier("copyAPage-\(course.code)")
         if renaming {
             Text(SidebarView.renameMenuReason(renamingTheCourse: renamingTheCourse))
         }
         if restoring {
             Text(CourseActivity.availableOnceTheCourseIsRestored)
+        }
+        if renamingTheWord && !renaming && !restoring {
+            Text(CourseActivity.availableOnceTheUnitWordIsRenamed)
         }
     }
 
@@ -1232,13 +1238,18 @@ struct SidebarView: View {
     /// The rename is asked first, as the course row's own hold reason asks
     /// it (`CourseActivity.structuralHoldReason`).
     static func whyTheStartOfYearGroupWaits(
-        renaming: Bool, renamingTheCourse: Bool = false, restoring: Bool = false, deploying: Bool
+        renaming: Bool, renamingTheCourse: Bool = false, restoring: Bool = false,
+        renamingTheUnitWord: Bool = false, deploying: Bool
     ) -> String? {
         if renaming {
             return renameMenuReason(renamingTheCourse: renamingTheCourse)
         }
         if restoring {
             return CourseActivity.availableOnceTheCourseIsRestored
+        }
+        // A Rename Unit Word of the course (#899 u7-19c, Round 19 number 1).
+        if renamingTheUnitWord {
+            return CourseActivity.availableOnceTheUnitWordIsRenamed
         }
         if deploying {
             return CourseActivity.availableOnceDeployCompleted
@@ -1267,6 +1278,7 @@ struct SidebarView: View {
             renaming: workspace.isRenamingAFolder(course.code),
             renamingTheCourse: workspace.courseRenameTarget(course.code) != nil,
             restoring: workspace.isBeingRestored(course.code),
+            renamingTheUnitWord: workspace.isRenamingItsUnitWord(course.code),
             deploying: isBeingDeployed(course)
         )
         let row: SidebarSelection = SidebarSelection.section(course.code, sectionNumber)
@@ -2145,6 +2157,17 @@ struct SidebarView: View {
         }
     }
 
+    /// Add Section's refusal while the course's Unit word is being renamed
+    /// (#899 u7-19d, Round 23 number 2's sentence), naming the section the
+    /// sheet would have offered.
+    static func addSectionWaitsForTheUnitWord(_ course: Course) -> String {
+        return RefusedForAnotherChange.said(RefusedForAnotherChange.addSection(
+            section: SectionAdder.suggestedNumber(existing: course.sectionNumbers),
+            course: course.displayCode,
+            listIsBusy: false
+        ))
+    }
+
     /// Add Section…, from the context menu or Course ▸ Add Section….
     func addSection(to course: Course) {
         // Asked again at the click (#458): a session can start between the
@@ -2153,7 +2176,8 @@ struct SidebarView: View {
             courseCode: course.code,
             act: "add the section",
             whenBusy: "\(course.code) is previewing or deploying right now. "
-                + "Stop that first, then add the section."
+                + "Stop that first, then add the section.",
+            whenTheUnitWordIsRenamed: SidebarView.addSectionWaitsForTheUnitWord(course)
         ) {
             addSectionRefusal = refusal
             return

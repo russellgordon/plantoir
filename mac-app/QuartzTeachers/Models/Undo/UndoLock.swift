@@ -19,22 +19,11 @@ import Foundation
 /// with a pause, which starved waiters (8 processes making 200 steps each:
 /// 663 of 1,600 gave up), and a pause that grew to a tenth of a second,
 /// which was worse.
-///
-/// **In shadow** a wait is a tenth of the live one, and once a shadow wait
-/// has run out in this process (a holder that has stopped), later shadow
-/// attempts only try once, without waiting, until the lock is next taken:
-/// a stuck outside-assistant process can cost one publish a short wait, not
-/// every publish.
 nonisolated final class UndoLock {
 
     // MARK: - Stored properties
 
     private var descriptor: Int32
-
-    /// Folders whose lock a shadow wait last gave up on.
-    nonisolated(unsafe) private static var shadowGaveUp: Set<String> = []
-
-    private static let guardLock: NSLock = NSLock()
 
     /// For tests: called on the waiting thread as a blocking wait for the
     /// lock begins (`UndoMainActorNeverWaitsTests`).
@@ -49,8 +38,7 @@ nonisolated final class UndoLock {
     // MARK: - Functions
 
     /// Takes the lock, waiting at most `seconds`.
-    static func take(at url: URL, waitingAtMost seconds: Double, inShadow: Bool = false) throws -> UndoLock {
-        let key: String = url.standardizedFileURL.path
+    static func take(at url: URL, waitingAtMost seconds: Double) throws -> UndoLock {
         let descriptor: Int32 = url.withUnsafeFileSystemRepresentation { path in
             guard let path else {
                 return -1
@@ -61,13 +49,9 @@ nonisolated final class UndoLock {
             throw UndoJournalError.couldNotOpenTheLock(errno)
         }
         if UndoLock.tryOnce(descriptor) {
-            UndoLock.noteTaken(key)
             return UndoLock(descriptor: descriptor)
         }
-        var wait: Double = seconds
-        if inShadow && UndoLock.shadowHasGivenUp(key) {
-            wait = 0
-        }
+        let wait: Double = seconds
         if wait <= 0 {
             close(descriptor)
             throw UndoJournalError.lockBusy
@@ -79,13 +63,7 @@ nonisolated final class UndoLock {
         thread.start()
         UndoLock.aWaitBegins?()
         if request.waitForGrant(until: Date().addingTimeInterval(wait)) {
-            UndoLock.noteTaken(key)
             return UndoLock(descriptor: descriptor)
-        }
-        if inShadow {
-            guardLock.lock()
-            shadowGaveUp.insert(key)
-            guardLock.unlock()
         }
         throw UndoJournalError.lockBusy
     }
@@ -96,19 +74,6 @@ nonisolated final class UndoLock {
             result = flock(descriptor, LOCK_EX | LOCK_NB)
         }
         return result == 0
-    }
-
-    static func noteTaken(_ key: String) {
-        guardLock.lock()
-        shadowGaveUp.remove(key)
-        guardLock.unlock()
-    }
-
-    static func shadowHasGivenUp(_ key: String) -> Bool {
-        guardLock.lock()
-        let gaveUp: Bool = shadowGaveUp.contains(key)
-        guardLock.unlock()
-        return gaveUp
     }
 
     func release() {

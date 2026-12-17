@@ -34,7 +34,6 @@ final class UndoRenameCourseStepTests: XCTestCase {
         listFolder = root.appendingPathComponent("list", isDirectory: true)
         try FileManager.default.createDirectory(at: root.appendingPathComponent("courses"), withIntermediateDirectories: true)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
         BuildOutputLocation.buildsRootOverride = root.appendingPathComponent("builds")
         ScheduledDeploy.launchAgentsDirectoryOverride = root.appendingPathComponent("LaunchAgents")
         ScheduledDeploy.scheduledScriptsDirectoryOverride = root.appendingPathComponent("scheduled")
@@ -47,7 +46,6 @@ final class UndoRenameCourseStepTests: XCTestCase {
         CourseActivity.reset()
         FolderRenameRun.quitIsGoingAhead = false
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         BuildOutputLocation.buildsRootOverride = nil
         ScheduledDeploy.launchAgentsDirectoryOverride = nil
         ScheduledDeploy.scheduledScriptsDirectoryOverride = nil

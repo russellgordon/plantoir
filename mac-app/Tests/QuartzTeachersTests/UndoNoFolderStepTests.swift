@@ -40,12 +40,10 @@ final class UndoNoFolderStepTests: XCTestCase {
         store = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         store.set("before", forKey: UndoNoFolderStepTests.key)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
     }
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         UndoKillPoints.hook = nil
         UndoTrailHook.couldNotRecordLine = previousHook
         store.removePersistentDomain(forName: suiteName)
@@ -175,11 +173,6 @@ final class UndoNoFolderStepTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL.path), "nothing is written")
         XCTAssertEqual(store.string(forKey: UndoNoFolderStepTests.key), "before", "the preference is not set")
         XCTAssertEqual(try journal().read().records.count, 0, "nothing goes on the list")
-
-        JournaledStep.modeOverride = .shadow
-        XCTAssertThrowsError(try step.make(), "refused in shadow too: a programming error, never written plainly")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL.path))
-        XCTAssertEqual(store.string(forKey: UndoNoFolderStepTests.key), "before")
     }
 
     /// A no-folder step whose process died after its begin is settled by
@@ -208,30 +201,4 @@ final class UndoNoFolderStepTests: XCTestCase {
         XCTAssertEqual(try journal().read().records[2]?.phase, .done)
     }
 
-    /// In shadow, with a list that cannot be written (a FILE where its
-    /// folder would go): the store still holds the new value, and one trail
-    /// line says the step could not be recorded.
-    func testInShadowAListThatCannotBeWrittenStillSetsThePreference() throws {
-        JournaledStep.modeOverride = .shadow
-        let blocked: URL = listFolder.deletingLastPathComponent()
-            .appendingPathComponent("undo-no-folder-blocked-\(UUID().uuidString)")
-        try Data("a file, not a folder".utf8).write(to: blocked)
-        defer {
-            try? FileManager.default.removeItem(at: blocked)
-        }
-        UndoJournalLocation.folderOverride = blocked.appendingPathComponent("undo", isDirectory: true)
-        var lines: [String] = []
-        var changes: [UndoUnrecordedChange] = []
-        UndoTrailHook.couldNotRecordLine = { action, course, section, change, why in
-            lines.append(UndoTrail.couldNotRecordLine(action: action, course: course, section: section, change: change, why: why))
-            changes.append(change)
-        }
-
-        XCTAssertNoThrow(try preferenceStep().make())
-
-        XCTAssertEqual(store.string(forKey: UndoNoFolderStepTests.key), "after")
-        XCTAssertEqual(lines.count, 1, lines.joined(separator: "\n"))
-        XCTAssertEqual(changes, [.wentAhead])
-        XCTAssertTrue(lines.first?.hasPrefix("the undo list could not record changeSetting") ?? false, lines.joined(separator: "\n"))
-    }
 }

@@ -99,6 +99,10 @@ enum ReferenceReplacer {
         case backupIsIncomplete(course: String, folder: String)
         case couldNotReplace(course: String)
         case couldNotPutBackYet(course: String)
+        /// Refused because the Undo list was held by another change (#899
+        /// u7-24, Round 23 number 3): nothing was changed. `listIsBusy`
+        /// when Plantoir cannot tell which course the other change is to.
+        case anotherChangeIsUnderWay(course: String, listIsBusy: Bool)
 
         // MARK: - Computed properties
 
@@ -120,6 +124,10 @@ enum ReferenceReplacer {
                 return ReferenceReplaceWording.couldNotReplace(course: course)
             case .couldNotPutBackYet(let course):
                 return ReferenceReplaceWording.couldNotPutBackYet(course: course)
+            case .anotherChangeIsUnderWay(let course, let listIsBusy):
+                return RefusedForAnotherChange.said(
+                    RefusedForAnotherChange.replaceReferenceCourse(course: course, listIsBusy: listIsBusy)
+                )
             }
         }
 
@@ -143,6 +151,9 @@ enum ReferenceReplacer {
                 return "couldNotReplace"
             case .couldNotPutBackYet:
                 return "couldNotPutBackYet"
+            case .anotherChangeIsUnderWay:
+                // `undo.wording.refusedForAnotherChange` in shared-rules.json.
+                return "replaceReferenceCourse"
             }
         }
     }
@@ -695,16 +706,21 @@ enum ReferenceReplacer {
             // Refused because the list was held by another change (u7-22):
             // the replace's own sentence, its line saying the list was held,
             // never naming another change.
-            var detail: String = error.localizedDescription
+            // Round 23 number 3 (#899 u7-24): the ruled sentence, told by type,
+            // naming the course as the sidebar shows it, as the flow's other
+            // refusals do.
             if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
-                detail = "the Undo list was held"
+                throw ReferenceReplacer.givingUp(
+                    .anotherChangeIsUnderWay(course: course, listIsBusy: RefusedForAnotherChange.listIsBusy(error)),
+                    asked: asked, group: group, stagingURL: stagingURL, world: world, detail: "the Undo list was held"
+                )
             }
+            let detail: String = error.localizedDescription
             throw ReferenceReplacer.givingUp(
                 .couldNotReplace(course: course), asked: asked, group: group, stagingURL: stagingURL,
                 world: world, detail: detail
             )
         }
-        CourseArchiver.leaveNoLeftOutZipWithoutAList(step, leftOutZip: heldZip)
         // The old course's folder is gone once nothing of this place is
         // left beside it under the swap's staged names.
         var asideIsGone: Bool = true
@@ -1190,6 +1206,8 @@ enum ReferenceReplacer {
         switch problem {
         case .notOnTheShelf(let named), .busy(let named), .folderBeingRenamed(let named), .openInObsidian(let named),
              .couldNotBackUp(let named), .couldNotReplace(let named), .couldNotPutBackYet(let named):
+            course = named
+        case .anotherChangeIsUnderWay(let named, _):
             course = named
         case .backupIsIncomplete(let named, _):
             course = named

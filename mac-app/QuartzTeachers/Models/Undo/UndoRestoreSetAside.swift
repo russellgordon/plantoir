@@ -147,8 +147,7 @@ nonisolated enum UndoRestoreSetAside {
         inside replaced: [String],
         workingFolderRoot: URL,
         course: String,
-        journal: UndoJournal,
-        mode: UndoMode = UndoSwitch.currentMode,
+        journal: UndoJournal? = nil,
         keeping ownStep: () -> Int? = { () -> Int? in
             return nil
         },
@@ -159,17 +158,19 @@ nonisolated enum UndoRestoreSetAside {
             _ = swap()
             return []
         }
+        // The working folder's own list (#899 M1), unless a test names one.
+        let list: UndoJournal = journal ?? UndoJournalLocation.journal(forWorkingFolderID: workingFolderID)
         var swapRan: Bool = false
         var replacedFiles: Bool = false
         var setAside: [Int] = []
         do {
-            try journal.withLock(waitingAtMost: UndoSwitch.finishWaitSeconds, inShadow: mode == .shadow) { writer in
+            try list.withLock(waitingAtMost: UndoSwitch.finishWaitSeconds) { writer in
                 swapRan = true
                 replacedFiles = swap()
                 if replacedFiles {
                     setAside = try setAsideSteps(
                         inside: replaced, workingFolderID: workingFolderID, root: workingFolderRoot,
-                        course: course, mode: mode, writer: writer, except: ownStep()
+                        course: course, writer: writer, except: ownStep()
                     )
                 }
             }
@@ -201,19 +202,19 @@ nonisolated enum UndoRestoreSetAside {
     static func setAsideAfterASettledRestore(
         course: String,
         coursesDirectoryURL: URL,
-        journal: UndoJournal = UndoJournalLocation.standardJournal(),
-        mode: UndoMode = UndoSwitch.currentMode,
+        journal: UndoJournal? = nil,
         except ownStep: Int? = nil
     ) {
         let root: URL = coursesDirectoryURL.deletingLastPathComponent()
         guard let workingFolderID = FolderIdentityFile.existingIdentifier(forWorkingFolder: root) else {
             return
         }
+        let list: UndoJournal = journal ?? UndoJournalLocation.journal(forWorkingFolderID: workingFolderID)
         do {
-            try journal.withLock(waitingAtMost: UndoSwitch.finishWaitSeconds, inShadow: mode == .shadow) { writer in
+            try list.withLock(waitingAtMost: UndoSwitch.finishWaitSeconds) { writer in
                 _ = try setAsideSteps(
                     inside: ["courses/" + course], workingFolderID: workingFolderID, root: root,
-                    course: course, mode: mode, writer: writer, except: ownStep
+                    course: course, writer: writer, except: ownStep
                 )
             }
         } catch {
@@ -238,7 +239,7 @@ nonisolated enum UndoRestoreSetAside {
         do {
             _ = try setAsideSteps(
                 inside: ["courses/" + course], workingFolderID: workingFolderID, root: root,
-                course: course, mode: .live, writer: writer, except: ownStep
+                course: course, writer: writer, except: ownStep
             )
         } catch {
             UndoTrailHook.setAsideByARestoreLine?(course, nil, .begin, 0, 0, false)
@@ -270,7 +271,6 @@ nonisolated enum UndoRestoreSetAside {
         workingFolderID: String,
         root: URL,
         course: String,
-        mode: UndoMode,
         writer: UndoJournalWriter,
         except ownStep: Int? = nil
     ) throws -> [Int] {
@@ -310,16 +310,14 @@ nonisolated enum UndoRestoreSetAside {
                 )
             }
             touched.append(record.step.seq)
-            if mode == .live {
-                // The ops set aside now: none naming a file still judged
-                // or one an earlier restore set aside.
-                var notNow: [String] = stillJudged
-                for path in record.setAsidePaths where !notNow.contains(path) {
-                    notNow.append(path)
-                }
-                let theOpsSetAside: UndoStep = stepWithout(notNow, record.step)
-                _ = UndoRecovery.tidyStagedFiles(of: theOpsSetAside, root: root, keepingOnlyCopies: true)
+            // The ops set aside now: none naming a file still judged
+            // or one an earlier restore set aside.
+            var notNow: [String] = stillJudged
+            for path in record.setAsidePaths where !notNow.contains(path) {
+                notNow.append(path)
             }
+            let theOpsSetAside: UndoStep = stepWithout(notNow, record.step)
+            _ = UndoRecovery.tidyStagedFiles(of: theOpsSetAside, root: root, keepingOnlyCopies: true)
             if stillJudged.isEmpty {
                 UndoRefusedSwaps.forget(UndoRefusedSwaps.key(for: record, in: writer.journal))
             }

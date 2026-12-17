@@ -589,7 +589,7 @@ final class SectionVerbSheetModel: Identifiable {
         // actor: the list is read off it while the question is up (#899,
         // ruling 8 on U1's third round; the first review of U3a, LOW 6).
         Task {
-            await JournaledStep.readTheListAhead()
+            await JournaledStep.readTheListAhead(forWorkingFolderAt: course.workingFolderURL)
         }
     }
 

@@ -1,0 +1,112 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "        let webViewHasFocus: Bool = isInsideAWebView(firstResponder)\n",
+    "replace": "        let webViewHasFocus: Bool = false\n",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testAWebViewKeepsItsOwnUndo",
+    "what": "item 1 (HIGH 1): a web view with focus gives no typing titles, so its typing cannot be undone"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            NSMenu.didBeginTrackingNotification,\n            NSNotification.Name.NSUndoManagerDidCloseUndoGroup,\n",
+    "replace": "            NSMenu.didBeginTrackingNotification,\n",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testFocusMovingAndWebTypingRedrawTheItems",
+    "what": "item 1: typing in a web view does not redraw the items"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            MainActor.assumeIsolated {\n                self?.focusChanges += 1\n            }\n",
+    "replace": "            MainActor.assumeIsolated {\n            }\n",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testFocusMovingAndWebTypingRedrawTheItems",
+    "what": "item 2 (LOW 8): focus moving with nothing typed does not redraw the items"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+    "find": "                    if direction == .backward {\n                        return fromCourse\n",
+    "replace": "                    if false {\n                        return fromCourse\n",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testTheCourseShownIsTheCourseAsItIsNowCalled",
+    "what": "item 2 (LOW 6): after Undo Rename Course the new code is selected, a course not in the list"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+    "find": "                if op.kind == UndoOpKind.createTree.rawValue && direction == .backward {\n",
+    "replace": "                if false {\n",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testTheCourseShownIsTheCourseAsItIsNowCalled",
+    "what": "item 2 (LOW 6): after Undo New Course the gone course is selected"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+    "find": "        if classNoun == .meeting {\n",
+    "replace": "        if false {\n",
+    "classes": [
+      "UndoMenuAnswerTests"
+    ],
+    "mustFail": "testTheTitleFollowsTheCoursesClassWord",
+    "what": "item 5 (Round 20 number 3): a club's step titled Add Class, not Add Meeting"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+    "find": "UndoMenuTitles.Entry(actionKey: \"repairSiteHealth\", name: \"Repair\")",
+    "replace": "UndoMenuTitles.Entry(actionKey: \"repairSiteHealth\", name: nil)",
+    "classes": [
+      "UndoMenuAnswerTests"
+    ],
+    "mustFail": "testOnlyASettingsChangeIsPlain",
+    "what": "item 5 (Round 20): a step other than a Settings change left on plain Undo"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "        let webViewHasTypingHistory: Bool = webViewHasFocus && (undoTitle != nil || redoTitle != nil)\n",
+    "replace": "        let webViewHasTypingHistory: Bool = webViewHasFocus\n",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testAWebViewWithNoTypingLeavesTheItemsToTheList",
+    "what": "review MEDIUM 1: a click in the preview greys Edit > Undo"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "        let webViewHasTypingHistory: Bool = webViewHasFocus && (undoTitle != nil || redoTitle != nil)\n",
+    "replace": "        let webViewHasTypingHistory: Bool = webViewHasFocus && undoTitle != nil\n",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testAWebViewThatCanOnlyRedoKeepsBothItems",
+    "what": "sweep int31 item 1: a web view that can only redo lets Command-Z reach a course step"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+    "find": "            let plural: String = name.replacingOccurrences(of: \"Classes\", with: \"Meetings\")\n",
+    "replace": "            let plural: String = name\n",
+    "classes": [
+      "UndoMenuAnswerTests"
+    ],
+    "mustFail": "testTheTitleFollowsTheCoursesClassWord",
+    "what": "review LOW 2: a Classes name read through course_config.json not made plural"
+  }
+]

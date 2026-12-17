@@ -1,0 +1,112 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/SectionAdder.swift",
+    "find": "        if CourseActivity.longChangeHoldReason(folderPath: course.workingFolderPath, courseCode: course.code) != nil {\n",
+    "replace": "        if false {\n",
+    "classes": [
+      "UnitWordRenameHoldsTests"
+    ],
+    "mustFail": "testAddSectionIsRefusedWhileTheWordIsRenamed",
+    "what": "item 1: Add Section's add not asking (the sheet's click)"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Views/Wizard/AddSectionSheet.swift",
+    "find": "        return CourseActivity.longChangeHoldReason(folderPath: course.workingFolderPath, courseCode: course.code)\n    }\n",
+    "replace": "        return nil\n    }\n",
+    "classes": [
+      "UnitWordRenameHoldsTests"
+    ],
+    "mustFail": "testTheAddSectionSheetSaysWhyItWaits",
+    "what": "item 1: the sheet's Add Section not greyed, no reason line"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "        if let whenTheUnitWordIsRenamed,\n           CourseActivity.courseIsRenamingItsUnitWord(folderPath: workspacePath, courseCode: courseCode) {\n",
+    "replace": "        if let whenTheUnitWordIsRenamed, false {\n",
+    "classes": [
+      "UnitWordRenameHoldsTests"
+    ],
+    "mustFail": "testAddSectionIsRefusedAtTheMenuClick",
+    "what": "item 1: structuralRefusal not asking the rename (the menu's click)"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+    "find": "        let course: Course = located.course\n        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {\n",
+    "replace": "        let course: Course = located.course\n        if text(\"unit\", in: arguments).lowercased() != \"next\" && text(\"duplicate\", in: arguments).isEmpty {\n            return nil\n        }\n        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {\n",
+    "classes": [
+      "UnitWordRenameHoldsTests"
+    ],
+    "mustFail": "testTheChatRefusesThePlainNextClassWhileTheWordIsRenamed",
+    "what": "item 2: the new-unit-or-copy gate above the claim"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistSectionRestore.swift",
+    "find": "        return CourseActivity.longChangeHoldReason(\n            folderPath: coursesDirectoryURL.deletingLastPathComponent().path, courseCode: courseCode\n        )\n",
+    "replace": "        return nil\n",
+    "classes": [
+      "UnitWordRenameHoldsTests"
+    ],
+    "mustFail": "testPutBackSaysWhyItWaits",
+    "what": "item 3: Put Back's reason line gone"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift",
+    "find": "        if course.isRenamingItsUnitWord {\n            return false\n        }\n",
+    "replace": "",
+    "classes": [
+      "UnitWordRenameHoldsTests"
+    ],
+    "mustFail": "testWhileTheWordIsRenamedEverythingARenameGreysIsGreyed",
+    "what": "item 4: u7-19c row 7 again, its test now aimed (an unsaved edit): Save not greyed"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "        if hold == UndoObsidianHold.Answer.notTheNamedStep {\n            await menuState.refresh()\n            return\n        }\n",
+    "replace": "",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testAnotherStepNewestAsksNothingAndMovesNothing",
+    "what": "item 5 (u7-14c MEDIUM 1): another step newest goes on to the move"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            let holdAfterYes: UndoObsidianHold.Answer = await obsidianCheck(direction, named)\n",
+    "replace": "            let holdAfterYes: UndoObsidianHold.Answer = hold\n",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testAfterYesAnotherStepNewestDoesNotQuitObsidian",
+    "what": "item 5 (u7-14c MEDIUM 1): not judged again after yes"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoObsidianHold.swift",
+    "find": "        if let named, record.step.seq != named {\n            return .notTheNamedStep\n        }\n",
+    "replace": "",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testTheHoldJudgesOnlyTheNamedStep",
+    "what": "item 5 (u7-14c MEDIUM 1): the hold judges the newest, not the named step"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "        if choosing {\n            return\n        }\n        choosing = true\n",
+    "replace": "",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testASecondPressWhileTheFirstRunsDoesNothing",
+    "what": "item 5 (u7-14c LOW 2): no guard on a choice under way"
+  }
+]

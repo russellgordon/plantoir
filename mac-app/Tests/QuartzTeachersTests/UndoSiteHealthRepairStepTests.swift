@@ -55,7 +55,6 @@ final class UndoSiteHealthRepairStepTests: XCTestCase {
 
     override func setUp() async throws {
         previousTrail = ActivityTrail.store
-        JournaledStep.modeOverride = .live
         let unique: String = UUID().uuidString
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("undo-site-health-\(unique)", isDirectory: true)
@@ -71,7 +70,6 @@ final class UndoSiteHealthRepairStepTests: XCTestCase {
     override func tearDown() async throws {
         SiteHealthRepair.afterThePlan = nil
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         ActivityTrail.store = previousTrail
         for folder in madeFolders {
             try? FileManager.default.removeItem(at: folder)

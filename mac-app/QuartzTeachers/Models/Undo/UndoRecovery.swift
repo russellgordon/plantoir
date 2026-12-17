@@ -18,9 +18,6 @@ import Foundation
 ///   and a trail line is written. The journal never says done or failed
 ///   for a step that is half applied (the core review's I1).
 ///
-/// In SHADOW nothing is written into a working folder: the outcome is
-/// recorded and the files are left as the action left them.
-///
 /// Recovery's own repair is made inside the lock: the one exception to
 /// "never while a change is applied", so two processes cannot repair the
 /// same step at once. It is rare (a crash) and bounded by the step's size.
@@ -70,7 +67,6 @@ nonisolated enum UndoRecovery {
     @discardableResult
     static func run(
         _ writer: UndoJournalWriter,
-        mode: UndoMode,
         trySwapsNow: Bool = true,
         resolveRoot: (UndoWorkingFolder) -> URL?,
         places: UndoExternalPlaces = UndoAppPreferences(),
@@ -82,28 +78,26 @@ nonisolated enum UndoRecovery {
         let now: Date = writer.journal.now()
         // A folder held by a zip (#899 u7-2), unzipped beside its place by an
         // Undo or a Redo killed before its rename: the unzip folder goes,
-        // the place is never touched. Live only. Never one a live process
+        // the place is never touched. Never one a live process
         // is using (u7-11, C-L1 of the review of u7-8 to u7-10).
-        if mode == .live {
-            for record in writer.fold.stepsOnTheList where record.isReadable {
-                var holdsAZip: Bool = false
-                for op in record.step.ops where op.heldBy != nil {
-                    holdsAZip = true
-                }
-                if holdsAZip, let root = UndoCheck.root(of: record.step, resolveRoot: resolveRoot) {
-                    UndoHeldByZip.tidyWhatNoLiveProcessIsUsing(
-                        record.step, root: root, processIsAlive: writer.journal.processIsAlive
-                    )
-                }
-                // A course whose contents a step replaced in place (#899
-                // u7-5a): an unfinished restore of it is settled by
-                // `RestoreSettle` before anything judges the step.
-                // So is an arrival from Backups (u7-5c), whose one move a
-                // settle may put back.
-                let restoresACourse: Bool = UndoReplaceContents.holdsOne(record.step) || UndoRestoreBackupStep.isAnArrival(record.step)
-                if restoresACourse, let root = UndoCheck.root(of: record.step, resolveRoot: resolveRoot) {
-                    UndoReplaceContents.settleTheCourses(of: record.step, root: root, writer: writer)
-                }
+        for record in writer.fold.stepsOnTheList where record.isReadable {
+            var holdsAZip: Bool = false
+            for op in record.step.ops where op.heldBy != nil {
+                holdsAZip = true
+            }
+            if holdsAZip, let root = UndoCheck.root(of: record.step, resolveRoot: resolveRoot) {
+                UndoHeldByZip.tidyWhatNoLiveProcessIsUsing(
+                    record.step, root: root, processIsAlive: writer.journal.processIsAlive
+                )
+            }
+            // A course whose contents a step replaced in place (#899
+            // u7-5a): an unfinished restore of it is settled by
+            // `RestoreSettle` before anything judges the step.
+            // So is an arrival from Backups (u7-5c), whose one move a
+            // settle may put back.
+            let restoresACourse: Bool = UndoReplaceContents.holdsOne(record.step) || UndoRestoreBackupStep.isAnArrival(record.step)
+            if restoresACourse, let root = UndoCheck.root(of: record.step, resolveRoot: resolveRoot) {
+                UndoReplaceContents.settleTheCourses(of: record.step, root: root, writer: writer)
             }
         }
         for record in writer.fold.inFlight {
@@ -138,7 +132,7 @@ nonisolated enum UndoRecovery {
             // (`recoverAndRederive`); a recovery run inside another write's
             // lock, which drops its results, leaves it in flight for that
             // one (the second hard review of U2b, MEDIUM 1).
-            if leavingStepsThatRederive && mode == .live && UndoRecovery.keepsAFileTrue(record.step) {
+            if leavingStepsThatRederive && UndoRecovery.keepsAFileTrue(record.step) {
                 continue
             }
             let key: String = UndoRefusedSwaps.key(for: record, in: writer.journal)
@@ -147,7 +141,7 @@ nonisolated enum UndoRecovery {
             }
             var swapRefused: Bool = false
             var leftFor: UndoRefusal? = nil
-            if let result = settle(record, root: root, writer: writer, mode: mode, places: places, swapRefused: &swapRefused, leftFor: &leftFor) {
+            if let result = settle(record, root: root, writer: writer, places: places, swapRefused: &swapRefused, leftFor: &leftFor) {
                 UndoRefusedSwaps.forget(key)
                 results.append(result)
             } else if swapRefused {
@@ -157,17 +151,7 @@ nonisolated enum UndoRecovery {
                 }
             }
         }
-        // In shadow too, since U3: a shadow step is now staged beside its
-        // pages like a live one, so one closed interrupted would otherwise
-        // leave its dot-files in the course until the switch flips. Shadow
-        // removes only the journal's own staged FILES, never a folder set
-        // aside (steps that make or take out folders are left to a live
-        // recovery; a step that moves them whole sets none aside, U4b), so
-        // it still writes nothing of the teacher's.
-        tidyClosedSteps(writer, resolveRoot: resolveRoot, onlyStepsOfFiles: mode == .shadow, mode: mode)
-        // And what a shadow swap without the list left when its process
-        // died (`UndoShadowStaging`; the first review of U3a, LOW 8).
-        UndoShadowStaging.tidyLeftovers(of: writer.journal)
+        tidyClosedSteps(writer, resolveRoot: resolveRoot)
         return results
     }
 
@@ -175,18 +159,23 @@ nonisolated enum UndoRecovery {
     /// re-derivation of every step it settled (`UndoMaintainers`). The
     /// runner is awaited on its own actor, so the main actor is never
     /// blocked while the lock is held, and the lock never waits on it.
+    ///
+    /// Returns how many steps it settled (none left alone), so a reading
+    /// that waited for it reads the folder again only when it settled
+    /// something (#899 u7-10c).
+    @discardableResult
     @concurrent
     static func recoverAndRederive(
         _ journal: UndoJournal,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?,
         places: UndoExternalPlaces = UndoAppPreferences(),
         settlingStepsLeftHere: Bool = false
-    ) async {
+    ) async -> Int {
         var settled: [UndoRecoveryResult] = []
         do {
             settled = try journal.withLock { writer -> [UndoRecoveryResult] in
                 let results: [UndoRecoveryResult] = UndoRecovery.run(
-                    writer, mode: .live, resolveRoot: resolveRoot, places: places,
+                    writer, resolveRoot: resolveRoot, places: places,
                     leavingStepsThatRederive: false, settlingStepsLeftHere: settlingStepsLeftHere
                 )
                 if settlingStepsLeftHere {
@@ -195,11 +184,14 @@ nonisolated enum UndoRecovery {
                 return results
             }
         } catch {
-            return
+            return 0
         }
+        var settledCount: Int = 0
         for result in settled where result.outcome != .leftAlone {
+            settledCount += 1
             await UndoMaintainers.rederive(stepNumbered: result.seq, in: journal, resolveRoot: resolveRoot)
         }
+        return settledCount
     }
 
     /// Removes the staged files of every step closed `interrupted` that this
@@ -207,20 +199,15 @@ nonisolated enum UndoRecovery {
     /// tidied once per process, a few folder listings for the rare step that
     /// was closed; one whose file could not be removed (held, or made
     /// immutable) is looked for again at the next lock. A kept original
-    /// that differs from its page is kept, live and in shadow: the step is
+    /// that differs from its page is kept: the step is
     /// closed, so nothing will put its page back from the list, whose
     /// content for it is pruned with it (the third review of U3a, LOW 1).
     static func tidyClosedSteps(
         _ writer: UndoJournalWriter,
-        resolveRoot: (UndoWorkingFolder) -> URL?,
-        onlyStepsOfFiles: Bool = false,
-        mode: UndoMode = .live
+        resolveRoot: (UndoWorkingFolder) -> URL?
     ) {
         for seq in writer.fold.orderedSeqs {
             guard let record = writer.fold.records[seq], record.phase == .interrupted else {
-                continue
-            }
-            if onlyStepsOfFiles && !UndoRecovery.changesOnlyFilesAndMoves(record.step) {
                 continue
             }
             let key: String = writer.journal.folderURL.standardizedFileURL.path + "#" + String(seq)
@@ -239,7 +226,7 @@ nonisolated enum UndoRecovery {
             // A page the step removed or moved away, kept only in its hidden
             // original because something else now holds its place, is kept
             // under a visible name beside it first (kept-original-named).
-            let pagesNamed: Bool = mode != .live || UndoRecovery.keepPagesWhosePlaceIsTaken(of: record.step, root: root)
+            let pagesNamed: Bool = UndoRecovery.keepPagesWhosePlaceIsTaken(of: record.step, root: root)
             if !tidyStagedFiles(of: record.step, root: root, keepingOnlyCopies: true) || !pagesNamed {
                 // Something held or locked: looked for again at the next lock.
                 continue
@@ -248,42 +235,6 @@ nonisolated enum UndoRecovery {
             tidied.insert(key)
             tidiedLock.unlock()
         }
-    }
-
-    /// Whether every op of the step changes a file in place (`writeFile`,
-    /// `editLine`, `replaceText`, `editJSON`) or is a `recompute`: nothing
-    /// it stages is a folder or a moved item.
-    /// Whether a step changes only files and moves files or folders whole
-    /// (U4b: Rename folder): the steps whose staged files shadow tidies. A
-    /// move sets nothing aside, so all its tidy removes is the step's own
-    /// staged files beside its pages, at each page's place and, for a page a
-    /// move carries, at its place before the move; a kept original that
-    /// differs from its page stays (part four's review, L3: with the switch
-    /// off a killed rename's dot-files stayed until the switch flipped).
-    /// A step that makes or takes out a folder, or stands apart, is still
-    /// left to a live recovery.
-    static func changesOnlyFilesAndMoves(_ step: UndoStep) -> Bool {
-        for op in step.ops {
-            switch op.knownKind {
-            case .writeFile, .editLine, .replaceText, .editJSON, .recompute, .storeHeld, .move:
-                continue
-            default:
-                return false
-            }
-        }
-        return true
-    }
-
-    static func changesOnlyFiles(_ step: UndoStep) -> Bool {
-        for op in step.ops {
-            switch op.knownKind {
-            case .writeFile, .editLine, .replaceText, .editJSON, .recompute, .storeHeld:
-                continue
-            default:
-                return false
-            }
-        }
-        return true
     }
 
     /// Every staged file a step's apply, undo, redo or recovery left beside
@@ -1045,7 +996,6 @@ nonisolated enum UndoRecovery {
         _ record: UndoStepRecord,
         root: URL,
         writer: UndoJournalWriter,
-        mode: UndoMode,
         places: UndoExternalPlaces = UndoAppPreferences(),
         swapRefused: inout Bool,
         leftFor: inout UndoRefusal?
@@ -1073,25 +1023,23 @@ nonisolated enum UndoRecovery {
             return nil
         }
         let urls: [URL] = UndoRecovery.placesStagedBeside(of: step, root: root)
-        if mode == .live {
-            UndoRecovery.finishTheTakeOutOfAReplacementPair(
-                of: step, label: label, phase: phase, root: root, journal: writer.journal
-            )
-            // Before the plan is known to settle, every kept original that
-            // differs from its page stays, even one whose bytes the list
-            // gives (the Windows recovery review's 15; the first review of
-            // U3c, LOW 1: a page the list holds may still be left part way
-            // and the list cleared when ANOTHER page cannot be put back, and
-            // then the kept original is the only copy). Those the list holds
-            // are tidied only once the step has settled, below.
-            UndoSwap.tidyLeftovers(
-                label: label, beside: urls, asideListings: asideListings(of: step, root: root),
-                onAside: { found in UndoRecovery.noteAnAsideFolder(found, of: step, root: root, journal: writer.journal) },
-                root: root, keepingOnlyCopies: true
-            )
-            if UndoKillPoints.stopsHere(.afterRecoveryTidied) {
-                return nil
-            }
+        UndoRecovery.finishTheTakeOutOfAReplacementPair(
+            of: step, label: label, phase: phase, root: root, journal: writer.journal
+        )
+        // Before the plan is known to settle, every kept original that
+        // differs from its page stays, even one whose bytes the list
+        // gives (the Windows recovery review's 15; the first review of
+        // U3c, LOW 1: a page the list holds may still be left part way
+        // and the list cleared when ANOTHER page cannot be put back, and
+        // then the kept original is the only copy). Those the list holds
+        // are tidied only once the step has settled, below.
+        UndoSwap.tidyLeftovers(
+            label: label, beside: urls, asideListings: asideListings(of: step, root: root),
+            onAside: { found in UndoRecovery.noteAnAsideFolder(found, of: step, root: root, journal: writer.journal) },
+            root: root, keepingOnlyCopies: true
+        )
+        if UndoKillPoints.stopsHere(.afterRecoveryTidied) {
+            return nil
         }
 
         // Which state the work was moving FROM, and TO.
@@ -1179,7 +1127,7 @@ nonisolated enum UndoRecovery {
         } else {
             // Put back every file that took effect and can be verified.
             var putBack: Int = 0
-            if mode == .live && !endPaths.isEmpty {
+            if !endPaths.isEmpty {
                 var opsToPutBack: [UndoOp] = []
                 for op in step.ops {
                     if op.knownKind != .recompute && endPaths.contains(op.placeName) {
@@ -1318,24 +1266,15 @@ nonisolated enum UndoRecovery {
                 }
                 putBack += targets.count
             }
-            if inTheWay.isEmpty && mode == .live {
+            if inTheWay.isEmpty {
                 outcome = .rolledBack(files: putBack)
                 events.append(UndoEventLine(seq: step.seq, event: .rolledBack, phase: phase, reason: "partlyTookEffect"))
                 UndoTrailHook.rolledBackLine?(step.course ?? "", step.section, phase, putBack)
-            } else if inTheWay.isEmpty {
-                // Shadow: recorded, never repaired.
-                outcome = .leftAlone
-                events.append(UndoEventLine(seq: step.seq, event: .interrupted, phase: phase, reason: "partlyTookEffect", paths: pathsOnly(Array(endPaths).sorted())))
-                events.append(UndoEventLine(seq: step.seq, event: .cleared, reason: UndoClearing.interrupted.rawValue))
             } else {
                 outcome = .interrupted(filesInTheWay: inTheWay.count, filesPutBack: putBack)
                 events.append(UndoEventLine(seq: step.seq, event: .interrupted, phase: phase, reason: "changedByHand", paths: pathsOnly(inTheWay)))
                 events.append(UndoEventLine(seq: step.seq, event: .cleared, reason: UndoClearing.interrupted.rawValue))
-                if mode == .live {
-                    // In shadow nothing was put back and nothing offered was
-                    // cleared: the journal holds the outcome, the trail does not.
-                    UndoTrailHook.interruptedLine?(step.course ?? "", step.section, phase, putBack, inTheWay.count)
-                }
+                UndoTrailHook.interruptedLine?(step.course ?? "", step.section, phase, putBack, inTheWay.count)
             }
         }
         if !setAside.isEmpty {
@@ -1345,31 +1284,29 @@ nonisolated enum UndoRecovery {
             return nil
         }
         // Settled (made, nothing taken effect, or put back): its kept
-        // originals are needed no more. An `interrupted` or shadow outcome
+        // originals are needed no more. An `interrupted` outcome
         // keeps them (`tidyClosedSteps`, keeping only copies).
         switch outcome {
         case .completed, .nothingTookEffect, .rolledBack:
-            if mode == .live {
-                // Except a kept original whose bytes the list does not hold
-                // (an edit that raced the swap): the only copy of it, kept
-                // beside its page and named on the trail (the third review
-                // of U3a, LOW 1).
-                let listHolds: (URL, URL) -> Bool = UndoRecovery.listHolds(step, root: root, from: writer.journal)
-                UndoSwap.tidyLeftovers(
-                    label: label, beside: urls, root: root, keepingOnlyCopies: true,
-                    unlessTheListHolds: listHolds, keepingCopiesHolding: keptNotTaken
+            // Except a kept original whose bytes the list does not hold
+            // (an edit that raced the swap): the only copy of it, kept
+            // beside its page and named on the trail (the third review
+            // of U3a, LOW 1).
+            let listHolds: (URL, URL) -> Bool = UndoRecovery.listHolds(step, root: root, from: writer.journal)
+            UndoSwap.tidyLeftovers(
+                label: label, beside: urls, root: root, keepingOnlyCopies: true,
+                unlessTheListHolds: listHolds, keepingCopiesHolding: keptNotTaken
+            )
+            UndoSwap.tidyLeftovers(
+                label: label + "-recover", beside: urls, root: root, keepingOnlyCopies: true,
+                unlessTheListHolds: listHolds, keepingCopiesHolding: keptNotTaken
+            )
+            let kept: [String] = UndoRecovery.keptOriginalsLeft(of: step, root: root)
+            if !kept.isEmpty {
+                UndoTrailHook.keptAnOriginalLine?(
+                    step.course ?? "", step.section, phase, kept,
+                    UndoRecovery.keptOriginalsOfWhatWasRecorded(kept, of: step, root: root)
                 )
-                UndoSwap.tidyLeftovers(
-                    label: label + "-recover", beside: urls, root: root, keepingOnlyCopies: true,
-                    unlessTheListHolds: listHolds, keepingCopiesHolding: keptNotTaken
-                )
-                let kept: [String] = UndoRecovery.keptOriginalsLeft(of: step, root: root)
-                if !kept.isEmpty {
-                    UndoTrailHook.keptAnOriginalLine?(
-                        step.course ?? "", step.section, phase, kept,
-                        UndoRecovery.keptOriginalsOfWhatWasRecorded(kept, of: step, root: root)
-                    )
-                }
             }
         case .interrupted, .leftAlone:
             break
@@ -1481,11 +1418,9 @@ nonisolated enum UndoPruning {
     /// newer step. A step a running process holds stops the run. A step this
     /// version cannot read is pruned like any other once past the limits.
     /// Then it deletes the content and old segments nothing kept can need.
-    /// Inside the lock only, and never failing a caller. In shadow it writes
-    /// nothing into a working folder.
+    /// Inside the lock only, and never failing a caller.
     static func prune(
         _ writer: UndoJournalWriter,
-        mode: UndoMode = .live,
         resolveRoot: (UndoWorkingFolder) -> URL? = UndoReach.root
     ) {
         // Recovery runs before every prune, in the same hold (the Windows
@@ -1536,7 +1471,7 @@ nonisolated enum UndoPruning {
                 // Closed unsettled: a kept original that is the only copy of
                 // its page's earlier content stays (the Windows recovery
                 // review's 14).
-                if mode == .live, let folder = record.step.workingFolder, let root = resolveRoot(folder) {
+                if let folder = record.step.workingFolder, let root = resolveRoot(folder) {
                     UndoRecovery.tidyStagedFiles(of: record.step, root: root, keepingOnlyCopies: true)
                 }
                 UndoRefusedSwaps.forget(UndoRefusedSwaps.key(for: record, in: writer.journal))
@@ -1554,9 +1489,7 @@ nonisolated enum UndoPruning {
             remaining -= 1
         }
         deleteUnneededContent(writer)
-        if mode == .live {
-            releaseUnneededHolds(writer, resolveRoot: resolveRoot)
-        }
+        releaseUnneededHolds(writer, resolveRoot: resolveRoot)
         deleteUnneededSegments(writer, now: now, trustTheClock: trustTheClock)
     }
 
@@ -1565,9 +1498,7 @@ nonisolated enum UndoPruning {
     /// cleared, dropped or failed alike, released together with that
     /// content, and never while the step is on the list. A step this
     /// version cannot read keeps its hold (its 61 days are the backstop),
-    /// and so does one whose working folder cannot be reached now. Live
-    /// only: in shadow the prune writes nothing into a working folder, and
-    /// a hold ends by its own 61 days. It runs at EVERY prune, not once:
+    /// and so does one whose working folder cannot be reached now. It runs at EVERY prune, not once:
     /// each off-list step still in the list's files is released again
     /// (removing a list already gone is nothing), so a working folder that
     /// could not be reached is tried again at the next prune.

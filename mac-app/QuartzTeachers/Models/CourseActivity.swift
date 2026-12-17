@@ -140,6 +140,19 @@ enum CourseActivity {
         var renamingCourseTo: String? = nil
     }
 
+    /// A Rename Unit Word under way on one course (#899 u7-19b), from any
+    /// window: the one signal every window, the assistant and another
+    /// program read while the word is renamed, live or shadow, as
+    /// `FolderRenameRecord` is for a Rename folder. Taken before the
+    /// rename's plan and let go on every way out of it. It writes a
+    /// course-wide `build` lease (`WorkLeaseRegistry.reconcile`), so another
+    /// program's build of the course declines meanwhile.
+    struct UnitWordRenameClaim: Equatable {
+        let folderPath: String
+        let courseCode: String
+        let owner: UUID
+    }
+
     /// The backing store is observable for the same reason as
     /// `PreviewLeases.Store`: views reading `courseIsBusy` must
     /// re-render the moment a publish begins or ends.
@@ -153,6 +166,8 @@ enum CourseActivity {
         var activePlanWork: [PlanWorkRecord] = []
         var activeRestores: [RestoreRecord] = []
         var activeFolderRenames: [FolderRenameRecord] = []
+        /// Every Rename Unit Word under way (#899 u7-19b).
+        var activeUnitWordRenames: [UnitWordRenameClaim] = []
         /// The lease each Undo or Redo running now holds (#899 u7-12).
         var activeUndoMoves: [UndoStepLease] = []
         /// Whoever waits for an Undo or Redo of their section to end (#899 u7-12b).
@@ -226,6 +241,48 @@ enum CourseActivity {
     static func courseIsBeingRestored(folderPath: String, courseCode: String) -> Bool {
         for restore in store.activeRestores {
             if restore.courseCode == courseCode && FolderIdentity.isSameFolder(restore.folderPath, folderPath) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// The Rename Unit Words under way now, in any window (#899 u7-19b).
+    static var activeUnitWordRenames: [UnitWordRenameClaim] {
+        return store.activeUnitWordRenames
+    }
+
+    /// Records that a Rename Unit Word of the course has begun, and returns
+    /// its claim, or nil when one is already under way for the course, in
+    /// any window: one rename of the word at a time per course.
+    static func beginUnitWordRename(folderPath: String, courseCode: String) -> UnitWordRenameClaim? {
+        if courseIsRenamingItsUnitWord(folderPath: folderPath, courseCode: courseCode) {
+            return nil
+        }
+        let claim: UnitWordRenameClaim = UnitWordRenameClaim(folderPath: folderPath, courseCode: courseCode, owner: UUID())
+        store.activeUnitWordRenames.append(claim)
+        WorkLeaseRegistry.reconcile()
+        return claim
+    }
+
+    /// Records that a Rename Unit Word has ended, however it ended. Safe to
+    /// call twice.
+    static func endUnitWordRename(_ claim: UnitWordRenameClaim) {
+        var remaining: [UnitWordRenameClaim] = []
+        for existing in store.activeUnitWordRenames {
+            if existing.owner != claim.owner {
+                remaining.append(existing)
+            }
+        }
+        store.activeUnitWordRenames = remaining
+        WorkLeaseRegistry.reconcile()
+    }
+
+    /// Whether a Rename Unit Word of this course is under way, in any window
+    /// (#899 u7-19b).
+    static func courseIsRenamingItsUnitWord(folderPath: String, courseCode: String) -> Bool {
+        for rename in store.activeUnitWordRenames {
+            if rename.courseCode == courseCode && FolderIdentity.isSameFolder(rename.folderPath, folderPath) {
                 return true
             }
         }
@@ -373,6 +430,13 @@ enum CourseActivity {
     /// `undo.wording.restoreCourseUnderWayMenuReason`), said under every item
     /// a Rename Course of it would grey.
     static let availableOnceTheCourseIsRestored: String = "Available once the course restore has finished"
+
+    /// The menu-length reason while the course's Unit word is being renamed
+    /// (#899 u7-19c, Round 19 number 1;
+    /// `undo.wording.unitWordRenameUnderWayMenuReason`), said under every
+    /// item a Rename folder of it would grey, and under Restore Whole Course,
+    /// Rename Course and the assistant's Put Back.
+    static let availableOnceTheUnitWordIsRenamed: String = "Available once the Unit word has been renamed"
 
     /// Every course code a Rename Course holds right now, old and new (#899
     /// pm-5), behind a lock because the refusal's sentence
@@ -944,18 +1008,8 @@ enum CourseActivity {
         revisedElsewhere: Bool? = nil,
         revisingAssistant: String? = nil
     ) -> String? {
-        // A Rename folder moves folders inside the course and rewrites its
-        // settings (#899 U4b): no Rename Course, Add Section, archive or
-        // restore meanwhile, from any window.
-        if courseIsRenamingAFolder(folderPath: folderPath, courseCode: courseCode) {
-            return renameUnderWayMenuReason(folderPath: folderPath, courseCode: courseCode)
-        }
-        // A restore of the whole course from a backup, in any window (#899
-        // u7-23, Round 16 ruling 1): it greys what a rename greys. A rename
-        // and a restore never both hold one course: each refuses the other
-        // (`FolderRenameRun`, `WholeCourseRestore.refusal`).
-        if courseIsBeingRestored(folderPath: folderPath, courseCode: courseCode) {
-            return availableOnceTheCourseIsRestored
+        if let longChange = longChangeHoldReason(folderPath: folderPath, courseCode: courseCode) {
+            return longChange
         }
         if let busy = busyDescription(folderPath: folderPath, courseCode: courseCode) {
             return busy
@@ -970,6 +1024,33 @@ enum CourseActivity {
         }
         if let named = CourseActivity.revisingAssistant(folderPath: folderPath, courseCode: courseCode) {
             return AssistWording.availableOnceYouFinishRevising(with: named)
+        }
+        return nil
+    }
+
+    /// The reason line of one of the long changes that hold a course, in
+    /// any window, or nil: a Rename folder or Rename Course, a restore of the
+    /// whole course, or a rename of its Unit word. Everything a rename greys
+    /// is greyed while one holds (#899 Round 16 ruling 1, Round 19 number 1),
+    /// Add Section's sheet among them (u7-19d).
+    static func longChangeHoldReason(folderPath: String, courseCode: String) -> String? {
+        // A Rename folder moves folders inside the course and rewrites its
+        // settings (#899 U4b): no Rename Course, Add Section, archive or
+        // restore meanwhile, from any window.
+        if courseIsRenamingAFolder(folderPath: folderPath, courseCode: courseCode) {
+            return renameUnderWayMenuReason(folderPath: folderPath, courseCode: courseCode)
+        }
+        // A restore of the whole course from a backup, in any window (#899
+        // u7-23, Round 16 ruling 1): it greys what a rename greys. A rename
+        // and a restore never both hold one course: each refuses the other
+        // (`FolderRenameRun`, `WholeCourseRestore.refusal`).
+        if courseIsBeingRestored(folderPath: folderPath, courseCode: courseCode) {
+            return availableOnceTheCourseIsRestored
+        }
+        // A Rename Unit Word of the course, in any window (#899 u7-19c,
+        // Round 19 number 1): it greys what a Rename folder greys.
+        if courseIsRenamingItsUnitWord(folderPath: folderPath, courseCode: courseCode) {
+            return availableOnceTheUnitWordIsRenamed
         }
         return nil
     }
@@ -1031,6 +1112,7 @@ enum CourseActivity {
         store.activePlanWork = []
         store.activeRestores = []
         store.activeFolderRenames = []
+        store.activeUnitWordRenames = []
         store.activeUndoMoves = []
         let undoWaiters: [CheckedContinuation<Void, Never>] = store.undoMoveWaiters
         store.undoMoveWaiters = []

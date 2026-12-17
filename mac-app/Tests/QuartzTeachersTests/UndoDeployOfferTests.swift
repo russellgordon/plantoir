@@ -74,8 +74,7 @@ final class UndoDeployOfferTests: XCTestCase {
         let decision: UndoDeployOffer.Decision = UndoDeployOffer.decide(
             step: UndoDeployOfferTests.step(path: UndoDeployOfferTests.dayOne),
             pages: UndoDeployOfferTests.publishUndone(),
-            sections: [UndoDeployOfferTests.section(1, UndoDeployOfferTests.record(showing: ["section1/Day 1"]))],
-            journalIsLive: true
+            sections: [UndoDeployOfferTests.section(1, UndoDeployOfferTests.record(showing: ["section1/Day 1"]))]
         )
         XCTAssertEqual(decision, .offer(section: 1))
         let pressed: Pressed = Pressed()
@@ -94,8 +93,7 @@ final class UndoDeployOfferTests: XCTestCase {
         let decision: UndoDeployOffer.Decision = UndoDeployOffer.decide(
             step: UndoDeployOfferTests.step(path: UndoDeployOfferTests.dayOne),
             pages: UndoDeployOfferTests.publishUndone(),
-            sections: [UndoDeployOfferTests.section(1, UndoDeployOfferTests.record(showing: []))],
-            journalIsLive: true
+            sections: [UndoDeployOfferTests.section(1, UndoDeployOfferTests.record(showing: []))]
         )
         XCTAssertEqual(decision, .nothing)
     }
@@ -108,8 +106,7 @@ final class UndoDeployOfferTests: XCTestCase {
                 textBeforeTheMove: UndoDeployOfferTests.visibleText,
                 textAfterTheMove: UndoDeployOfferTests.visibleText + "More.\n"
             )],
-            sections: [UndoDeployOfferTests.section(1, UndoDeployOfferTests.record(showing: ["section1/Day 1"]))],
-            journalIsLive: true
+            sections: [UndoDeployOfferTests.section(1, UndoDeployOfferTests.record(showing: ["section1/Day 1"]))]
         )
         XCTAssertEqual(decision, .nothing)
     }
@@ -118,35 +115,22 @@ final class UndoDeployOfferTests: XCTestCase {
         let unlisted: UndoDeployOffer.Decision = UndoDeployOffer.decide(
             step: UndoDeployOfferTests.step(path: UndoDeployOfferTests.dayOne),
             pages: UndoDeployOfferTests.publishUndone(),
-            sections: [UndoDeployOfferTests.section(1, nil)],
-            journalIsLive: true
+            sections: [UndoDeployOfferTests.section(1, nil)]
         )
         XCTAssertEqual(unlisted, .nothing)
         let unreadable: UndoDeployOffer.Decision = UndoDeployOffer.decide(
             step: UndoDeployOfferTests.step(path: UndoDeployOfferTests.dayOne),
             pages: UndoDeployOfferTests.publishUndone(),
-            sections: [UndoDeployOfferTests.section(1, [UndoWebsite.Fragment(name: "20261201T120000Z-netlify.json", places: nil)])],
-            journalIsLive: true
+            sections: [UndoDeployOfferTests.section(1, [UndoWebsite.Fragment(name: "20261201T120000Z-netlify.json", places: nil)])]
         )
         XCTAssertEqual(unreadable, .nothing)
-    }
-
-    func testNoOfferWhileTheListIsInShadow() {
-        let decision: UndoDeployOffer.Decision = UndoDeployOffer.decide(
-            step: UndoDeployOfferTests.step(path: UndoDeployOfferTests.dayOne),
-            pages: UndoDeployOfferTests.publishUndone(),
-            sections: [UndoDeployOfferTests.section(1, UndoDeployOfferTests.record(showing: ["section1/Day 1"]))],
-            journalIsLive: false
-        )
-        XCTAssertEqual(decision, .nothing)
     }
 
     func testNoOfferForADeploysOwnStep() {
         let decision: UndoDeployOffer.Decision = UndoDeployOffer.decide(
             step: UndoDeployOfferTests.step(actionKey: "deploySection", path: UndoDeployOfferTests.dayOne),
             pages: UndoDeployOfferTests.publishUndone(),
-            sections: [UndoDeployOfferTests.section(1, UndoDeployOfferTests.record(showing: ["section1/Day 1"]))],
-            journalIsLive: true
+            sections: [UndoDeployOfferTests.section(1, UndoDeployOfferTests.record(showing: ["section1/Day 1"]))]
         )
         XCTAssertEqual(decision, .nothing)
     }
@@ -196,8 +180,7 @@ final class UndoDeployOfferTests: XCTestCase {
                 textBeforeTheMove: UndoDeployOfferTests.hiddenText,
                 textAfterTheMove: UndoDeployOfferTests.visibleText
             )],
-            sections: [UndoDeployOfferTests.section(1, UndoDeployOfferTests.record(showing: []))],
-            journalIsLive: true
+            sections: [UndoDeployOfferTests.section(1, UndoDeployOfferTests.record(showing: []))]
         )
         XCTAssertEqual(decision, .offer(section: 1))
         let pressed: Pressed = Pressed()
@@ -221,8 +204,7 @@ final class UndoDeployOfferTests: XCTestCase {
             sections: [
                 UndoDeployOfferTests.section(1, UndoDeployOfferTests.record(showing: ["shared/Day 1"])),
                 UndoDeployOfferTests.section(2, UndoDeployOfferTests.record(showing: ["shared/Day 1"])),
-            ],
-            journalIsLive: true
+            ]
         )
         XCTAssertEqual(decision, .severalSections([1, 2]))
         let pressed: Pressed = Pressed()
@@ -249,8 +231,7 @@ final class UndoDeployOfferTests: XCTestCase {
             sections: [
                 UndoDeployOfferTests.section(1, UndoDeployOfferTests.record(showing: ["section1/Day 1"])),
                 UndoDeployOfferTests.section(2, UndoDeployOfferTests.record(showing: ["section2/Day 1"])),
-            ],
-            journalIsLive: true
+            ]
         )
         XCTAssertEqual(decision, .nothing)
     }
@@ -268,8 +249,7 @@ final class UndoDeployOfferTests: XCTestCase {
             sections: [
                 UndoDeployOfferTests.section(1, UndoDeployOfferTests.record(showing: [])),
                 UndoDeployOfferTests.section(2, UndoDeployOfferTests.record(showing: ["section2/Day 1"])),
-            ],
-            journalIsLive: true
+            ]
         )
         XCTAssertEqual(decision, .offer(section: 1))
     }
@@ -318,7 +298,7 @@ final class UndoDeployOfferTests: XCTestCase {
                 actionKey: testCase["actionKey"] as? String ?? "publishPage", opKind: opKind, path: firstPath
             )
             let decision: UndoDeployOffer.Decision = UndoDeployOffer.decide(
-                step: step, pages: pages, sections: sections, journalIsLive: testCase["live"] as? Bool == true
+                step: step, pages: pages, sections: sections
             )
             let offers: [Int] = testCase["offers"] as? [Int] ?? []
             XCTAssertEqual(decision.sections, offers, name)

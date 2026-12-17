@@ -64,16 +64,17 @@ nonisolated struct UndoHoldsInThisCopy: Equatable, Sendable {
 
     // MARK: - Functions
 
-    /// Every preview, preview build, deploy, whole-course restore, copy of a
-    /// course being zipped, rename,
-    /// working in-app assistant and Undo or Redo of this copy, now.
+    /// Every preview build, deploy, whole-course restore, copy of a course
+    /// being zipped, rename (Rename Course, Rename folder, Rename Unit
+    /// Word), working in-app assistant and Undo or Redo of this copy, now.
+    /// A preview that is up and only being looked at is not among them
+    /// (#899 M4, Round 26): it serves pages already built and reads none of
+    /// the course's files until the teacher asks for it again, so settings
+    /// changed in one window can be undone from a second one previewing.
     /// `excluding` is the lease an Undo has just taken, left out once, so
     /// the look after taking does not find the Undo itself.
     @MainActor static func now(excluding: UndoStepLease? = nil) -> UndoHoldsInThisCopy {
         var found: UndoHoldsInThisCopy = UndoHoldsInThisCopy()
-        for preview in PreviewLeases.active {
-            found.add(preview.folderPath, preview.courseCode, preview.sectionNumber)
-        }
         for build in CourseActivity.activePreviewBuilds {
             found.add(build.folderPath, build.courseCode, build.sectionNumber)
         }
@@ -92,6 +93,11 @@ nonisolated struct UndoHoldsInThisCopy: Equatable, Sendable {
         // A Rename Course holds a record for each code, old and new; a
         // Rename folder one for its course.
         for rename in CourseActivity.store.activeFolderRenames {
+            found.add(rename.folderPath, rename.courseCode, nil)
+        }
+        // A Rename Unit Word holds its course (#899 M2, the sweep of tree
+        // 31, item 5), as its claim bars the course's other changes.
+        for rename in CourseActivity.store.activeUnitWordRenames {
             found.add(rename.folderPath, rename.courseCode, nil)
         }
         if let assistant = AssistActivity.active,
@@ -125,12 +131,12 @@ nonisolated enum UndoLeaseCheck {
     // MARK: - Functions
 
     /// True when `lease` is held by this copy's own work (`inThisCopy`) or
-    /// by another live program's lease file of any kind.
+    /// by another live program's lease file of any kind but a preview.
     static func isHeld(_ lease: UndoStepLease, inThisCopy: UndoHoldsInThisCopy, ownPID: Int32 = getpid()) -> Bool {
         for work in inThisCopy.held where lease.meets(folderPath: work.folderPath, courseCode: work.courseCode, section: work.section) {
             return true
         }
-        // Another program's lease of any kind: a build, a preview, a deploy,
+        // Another program's lease of any kind but a preview: a build, a deploy,
         // or an assistant's session (which names no sections, so it holds
         // the whole course). One that names no sections holds every one.
         let coursesDirectory: URL = URL(fileURLWithPath: lease.folderPath, isDirectory: true)
@@ -139,6 +145,11 @@ nonisolated enum UndoLeaseCheck {
             courseCode: lease.courseCode, coursesDirectory: coursesDirectory, ownPID: ownPID
         )
         for holding in holdings where holding.holds(section: lease.section) {
+            // A preview only up holds nothing, there as here (#899 M4); its
+            // build is a build lease.
+            if holding.kind.lowercased() == WorkLeaseFiles.previewKind {
+                continue
+            }
             return true
         }
         return false
@@ -162,10 +173,16 @@ enum UndoLeaseTaking {
     static func move(
         _ direction: UndoDirection,
         in journal: UndoJournal,
+        named: UndoJudgedStep = .notJudged,
         ownPID: Int32 = getpid(),
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
         places: UndoExternalPlaces = UndoAppPreferences()
     ) async -> UndoOutcome {
+        // 0. Recovery first, holding what it moves (#899 u7-10c, LOW 1):
+        // a dead process's newest step is settled before the judging, so
+        // the step judged is the step the move finds, and its lease is the
+        // one taken.
+        await UndoRecoveryLeases.recoverHolding(journal, resolveRoot: resolveRoot, places: places)
         // 1. What the menu would answer now, judged off the main actor.
         let answer: UndoAvailability = await judge(
             direction, in: journal, inThisCopy: UndoHoldsInThisCopy.now(), ownPID: ownPID, resolveRoot: resolveRoot
@@ -173,15 +190,24 @@ enum UndoLeaseTaking {
         if let afterTheJudging {
             afterTheJudging()
         }
+        // The step the menu named alone (#899 u7-14c, MEDIUM 4): when the
+        // newest step is another, nothing moves and the menu is read again,
+        // so the teacher chooses from a true title.
+        if case .numbered(let namedSeq) = named, case .step(let record) = answer, record.step.seq != namedSeq {
+            return .anotherChangeIsUnderWay
+        }
         var lease: UndoStepLease? = nil
+        var judged: UndoJudgedStep = .noStep
         switch answer {
         case .heldElsewhere:
             // Taken between the menu and the choice: the backstop.
             return .anotherChangeIsUnderWay
         case .step(let record):
             lease = UndoStepLease.of(record.step, resolveRoot: resolveRoot)
+            judged = .numbered(record.step.seq)
         default:
-            // Nothing to take: the move gives its own answer.
+            // Nothing to take: the move gives its own answer, and finds
+            // no step either, or answers that another change is under way.
             lease = nil
         }
         // 2. Take, then look again with nothing awaited between but the read.
@@ -194,12 +220,13 @@ enum UndoLeaseTaking {
                 return .anotherChangeIsUnderWay
             }
         }
-        // 3. The move, and the lease let go however it ended.
+        // 3. The move of the step judged alone, and the lease let go
+        // however it ended.
         let outcome: UndoOutcome
         if direction == .backward {
-            outcome = await journal.undoNewestAndRederive(resolveRoot: resolveRoot, places: places)
+            outcome = await journal.undoNewestAndRederive(judged: judged, resolveRoot: resolveRoot, places: places)
         } else {
-            outcome = await journal.redoNewestAndRederive(resolveRoot: resolveRoot, places: places)
+            outcome = await journal.redoNewestAndRederive(judged: judged, resolveRoot: resolveRoot, places: places)
         }
         if let lease {
             CourseActivity.endUndoMove(lease)

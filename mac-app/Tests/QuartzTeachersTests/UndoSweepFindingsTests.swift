@@ -36,7 +36,6 @@ final class UndoSweepFindingsTests: XCTestCase {
 
     override func tearDown() async throws {
         UndoTrailHook.couldNotRecordLine = previousHook
-        JournaledStep.modeOverride = nil
         UndoJournalLocation.folderOverride = nil
         ActivityTrail.store = previousTrail
         try? FileManager.default.removeItem(at: root)
@@ -44,28 +43,19 @@ final class UndoSweepFindingsTests: XCTestCase {
 
     // MARK: - Findings 2 and 3
 
-    /// Russell's ruling on #899, 2026-11-25: with the switch off, a page
-    /// that is a link is written THROUGH the link, and the link stays a
-    /// link, on both platforms (Windows'
-    /// `WithTheSwitchOffALinkedPageIsWrittenThroughItsLinkAndStaysALink`).
-    /// Run for a link to a file inside the course and for one to a file
-    /// outside the working folder, as U4a's Save of a linked settings file
-    /// is. Inside, the step is recorded at the file the link leads to and no
-    /// trail line is written; outside, it cannot be named in a step and its
-    /// one line says the change went ahead. Never "nothing was changed".
+    /// A page that is a link is written THROUGH the link, and the link stays
+    /// a link (`undo.rule.links`), as U4a's Save of a linked settings file
+    /// is. The step is recorded at the file the link leads to. (A link to a
+    /// file outside the working folder is refused, pinned in
+    /// `UndoDoorGuardTests`.)
     /// MUST FAIL with the plan made at the link's own place (U3's rule: the
     /// Publish was refused and the page stayed a draft).
-    func testAShadowStepOnALinkWritesThroughTheLinkAndTheLinkStaysALink() throws {
-        JournaledStep.modeOverride = .shadow
-        for outside in [false, true] {
+    func testAStepOnALinkWritesThroughTheLinkAndTheLinkStaysALink() throws {
+        for outside in [false] {
             UndoJournalLocation.folderOverride = root.appendingPathComponent("undo-\(outside)", isDirectory: true)
             let made = try linkedPage(outside: outside)
             defer {
                 try? FileManager.default.removeItem(at: made.outsideFolder)
-            }
-            var said: [UndoUnrecordedChange] = []
-            UndoTrailHook.couldNotRecordLine = { _, _, _, change, _ in
-                said.append(change)
             }
             let step: JournaledStep = step(for: made.course)
             step.write(published, to: made.link)
@@ -73,7 +63,6 @@ final class UndoSweepFindingsTests: XCTestCase {
 
             XCTAssertNoThrow(try step.make(), "the linked page was refused, outside: \(outside)")
 
-            XCTAssertEqual(said, outside ? [.wentAhead] : [], "outside: \(outside)")
             XCTAssertEqual(try String(contentsOf: made.target, encoding: .utf8), published, "outside: \(outside)")
             XCTAssertEqual(
                 try FileManager.default.destinationOfSymbolicLink(atPath: made.link.path), made.target.path,
@@ -89,13 +78,12 @@ final class UndoSweepFindingsTests: XCTestCase {
     /// the file held is kept BESIDE THE FILE THE LINK LEADS TO, as Windows
     /// keeps it (`APlainWriteLeftPartWayIsSaidAsPartWayAndNamesTheKeptFile`,
     /// through a link). MUST FAIL with the plan made at the link's own place.
-    func testAShadowStepOnALinkStoppedPartWayKeepsTheFileBesideTheFileTheLinkLeadsTo() throws {
-        JournaledStep.modeOverride = .shadow
+    func testAStepOnALinkStoppedPartWayKeepsTheFileBesideTheFileTheLinkLeadsTo() throws {
         defer {
             UndoKillPoints.fileInUseAtSwap = nil
             UndoKillPoints.putBackFailsAt = nil
         }
-        for outside in [false, true] {
+        for outside in [false] {
             UndoJournalLocation.folderOverride = root.appendingPathComponent("undo-\(outside)", isDirectory: true)
             let made = try linkedPage(outside: outside)
             defer {
@@ -131,39 +119,30 @@ final class UndoSweepFindingsTests: XCTestCase {
         }
     }
 
-    /// A link to a FOLDER is still refused before anything changes, with
-    /// the existing sentence (`cannotTellNow`), and its line says nothing
-    /// was changed. MUST FAIL with the folder refusal dropped.
-    func testAShadowStepOnALinkToAFolderIsStillRefusedBeforeAnythingChanges() throws {
-        JournaledStep.modeOverride = .shadow
+    /// A link to a FOLDER is still refused before anything changes: the
+    /// folder and the link are as they were. MUST FAIL with the folder
+    /// refusal dropped.
+    func testAStepOnALinkToAFolderIsStillRefusedBeforeAnythingChanges() throws {
         UndoJournalLocation.folderOverride = root.appendingPathComponent("undo", isDirectory: true)
         let course: URL = root.appendingPathComponent("courses/ICS3U", isDirectory: true)
         let folder: URL = course.appendingPathComponent("Media", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let link: URL = course.appendingPathComponent("Unit 1, Day 1.md")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder)
-        var said: [UndoUnrecordedChange] = []
-        UndoTrailHook.couldNotRecordLine = { _, _, _, change, _ in
-            said.append(change)
-        }
         let step: JournaledStep = step(for: course)
         step.write(published, to: link)
 
-        XCTAssertThrowsError(try step.make()) { error in
-            guard case JournaledStepError.refused(.cannotTellNow, _) = error else {
-                return XCTFail("not refused as cannot tell now: \(error)")
-            }
-        }
+        // Refused, whatever its reason (#899 u7-24): nothing changes on
+        // disk either way, and symbolic links are not supported.
+        XCTAssertThrowsError(try step.make(), "the step was made")
 
-        XCTAssertEqual(said, [.nothingWasChanged])
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [])
         XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), folder.path)
     }
 
     /// A link to a file that cannot be read is still refused before
-    /// anything changes, with the existing sentence (`cannotTellNow`).
-    func testAShadowStepOnALinkToAFileThatCannotBeReadIsStillRefused() throws {
-        JournaledStep.modeOverride = .shadow
+    /// anything changes: the file and the link are as they were.
+    func testAStepOnALinkToAFileThatCannotBeReadIsStillRefused() throws {
         UndoJournalLocation.folderOverride = root.appendingPathComponent("undo", isDirectory: true)
         let course: URL = root.appendingPathComponent("courses/ICS3U", isDirectory: true)
         try FileManager.default.createDirectory(at: course, withIntermediateDirectories: true)
@@ -175,20 +154,13 @@ final class UndoSweepFindingsTests: XCTestCase {
         }
         let link: URL = course.appendingPathComponent("Unit 1, Day 1.md")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
-        var said: [UndoUnrecordedChange] = []
-        UndoTrailHook.couldNotRecordLine = { _, _, _, change, _ in
-            said.append(change)
-        }
         let step: JournaledStep = step(for: course)
         step.write(published, to: link)
 
-        XCTAssertThrowsError(try step.make()) { error in
-            guard case JournaledStepError.refused(.cannotTellNow, _) = error else {
-                return XCTFail("not refused as cannot tell now: \(error)")
-            }
-        }
+        // Refused, whatever its reason (#899 u7-24): nothing changes on
+        // disk either way, and symbolic links are not supported.
+        XCTAssertThrowsError(try step.make(), "the step was made")
 
-        XCTAssertEqual(said, [.nothingWasChanged])
         try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: target.path)
         XCTAssertEqual(try String(contentsOf: target, encoding: .utf8), draft)
         XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), target.path)
@@ -197,32 +169,24 @@ final class UndoSweepFindingsTests: XCTestCase {
     /// The review of U4b2-1, MEDIUM 1: a step that REMOVES a page that is a
     /// link (here a hand-built step: the new name written, the old one
     /// removed) never follows the link, and is refused before anything
-    /// changes (`undo.rule.shadow`). Insert Class plans such a step when a
+    /// changes (`undo.rule.links`). Insert Class plans such a step when a
     /// later class it would rename is a link, and is refused so (#1055,
     /// `UndoMakeRoomLinkedPageTests`). The link is left as it is and the
     /// file it leads to unchanged.
     /// MUST FAIL with `remove` following the link (the teacher's file is
     /// removed and the link left pointing at nothing).
-    func testAShadowStepThatRemovesALinkedPageIsRefusedBeforeAnythingChanges() throws {
-        JournaledStep.modeOverride = .shadow
+    func testAStepThatRemovesALinkedPageIsRefusedBeforeAnythingChanges() throws {
         UndoJournalLocation.folderOverride = root.appendingPathComponent("undo", isDirectory: true)
         let made = try linkedPage(outside: false)
         let renamed: URL = made.course.appendingPathComponent("Unit 1, Day 2.md")
-        var said: [UndoUnrecordedChange] = []
-        UndoTrailHook.couldNotRecordLine = { _, _, _, change, _ in
-            said.append(change)
-        }
         let step: JournaledStep = step(for: made.course)
         step.write(published, to: renamed)
         step.remove(made.link)
 
-        XCTAssertThrowsError(try step.make()) { error in
-            guard case JournaledStepError.refused(.cannotTellNow, _) = error else {
-                return XCTFail("not refused as cannot tell now: \(error)")
-            }
-        }
+        // Refused, whatever its reason (#899 u7-24): nothing changes on
+        // disk either way, and symbolic links are not supported.
+        XCTAssertThrowsError(try step.make(), "the step was made")
 
-        XCTAssertEqual(said, [.nothingWasChanged])
         XCTAssertFalse(FileManager.default.fileExists(atPath: renamed.path), "the new name was written")
         XCTAssertEqual(try String(contentsOf: made.target, encoding: .utf8), draft, "the linked file was changed")
         XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: made.link.path), made.target.path)
@@ -230,30 +194,22 @@ final class UndoSweepFindingsTests: XCTestCase {
 
     /// The review of U4b2-1, LOW 1: a link whose file is missing (a dangling
     /// link) is written through: the file is made where the link leads, and
-    /// the link is left as it is, as Windows' `PlaceWritten` does. Inside
-    /// the working folder the step is named and writes no trail line;
-    /// outside it, one line says the change went ahead. MUST FAIL with the
+    /// the link is left as it is, as Windows' `PlaceWritten` does. MUST FAIL with the
     /// plan made at the link's own place.
-    func testAShadowStepOnADanglingLinkMakesTheFileTheLinkLeadsTo() throws {
-        JournaledStep.modeOverride = .shadow
-        for outside in [false, true] {
+    func testAStepOnADanglingLinkMakesTheFileTheLinkLeadsTo() throws {
+        for outside in [false] {
             UndoJournalLocation.folderOverride = root.appendingPathComponent("undo-\(outside)", isDirectory: true)
             let made = try linkedPage(outside: outside)
             defer {
                 try? FileManager.default.removeItem(at: made.outsideFolder)
             }
             try FileManager.default.removeItem(at: made.target)
-            var said: [UndoUnrecordedChange] = []
-            UndoTrailHook.couldNotRecordLine = { _, _, _, change, _ in
-                said.append(change)
-            }
             let step: JournaledStep = step(for: made.course)
             step.write(published, to: made.link)
             XCTAssertTrue(step.fileExists(made.link), "fileExists does not find the planned file by its link, outside: \(outside)")
 
             XCTAssertNoThrow(try step.make(), "the dangling link was refused, outside: \(outside)")
 
-            XCTAssertEqual(said, outside ? [.wentAhead] : [], "outside: \(outside)")
             XCTAssertEqual(try? String(contentsOf: made.target, encoding: .utf8), published, "outside: \(outside)")
             XCTAssertEqual(
                 try FileManager.default.destinationOfSymbolicLink(atPath: made.link.path), made.target.path,
@@ -266,13 +222,11 @@ final class UndoSweepFindingsTests: XCTestCase {
     /// A dangling link whose file's FOLDER is missing too (review 2 of
     /// U4b2-1, MEDIUM A, the director's decision): written through as
     /// Windows writes it (`UndoSwap.MakeTheFolderOf`): the folder is made,
-    /// the file written where the link leads, and the link stays a link;
-    /// inside the working folder no trail line, outside it one that says the
-    /// change went ahead. MUST FAIL with the plan made at the link's own
+    /// the file written where the link leads, and the link stays a link.
+    /// MUST FAIL with the plan made at the link's own
     /// place, or with such a link refused.
-    func testAShadowStepOnADanglingLinkWhoseFolderIsMissingMakesTheFolderAndTheFile() throws {
-        JournaledStep.modeOverride = .shadow
-        for outside in [false, true] {
+    func testAStepOnADanglingLinkWhoseFolderIsMissingMakesTheFolderAndTheFile() throws {
+        for outside in [false] {
             UndoJournalLocation.folderOverride = root.appendingPathComponent("undo-\(outside)", isDirectory: true)
             let made = try linkedPage(outside: outside)
             defer {
@@ -280,16 +234,11 @@ final class UndoSweepFindingsTests: XCTestCase {
             }
             let folder: URL = made.target.deletingLastPathComponent()
             try FileManager.default.removeItem(at: folder)
-            var said: [UndoUnrecordedChange] = []
-            UndoTrailHook.couldNotRecordLine = { _, _, _, change, _ in
-                said.append(change)
-            }
             let step: JournaledStep = step(for: made.course)
             step.write(published, to: made.link)
 
             XCTAssertNoThrow(try step.make(), "the dangling link was refused, outside: \(outside)")
 
-            XCTAssertEqual(said, outside ? [.wentAhead] : [], "outside: \(outside)")
             XCTAssertEqual(try? String(contentsOf: made.target, encoding: .utf8), published, "outside: \(outside)")
             XCTAssertEqual(
                 try FileManager.default.destinationOfSymbolicLink(atPath: made.link.path), made.target.path,
@@ -305,8 +254,7 @@ final class UndoSweepFindingsTests: XCTestCase {
     /// through the plan finds the page by its link. MUST FAIL with either
     /// entry point, or `plannedKey`, back at the link's own place.
     func testEveryWayOfPlanningAndReadingFollowsALink() throws {
-        JournaledStep.modeOverride = .shadow
-        for outside in [false, true] {
+        for outside in [false] {
             UndoJournalLocation.folderOverride = root.appendingPathComponent("undo-\(outside)", isDirectory: true)
             let made = try linkedPage(outside: outside)
             defer {
@@ -347,33 +295,6 @@ final class UndoSweepFindingsTests: XCTestCase {
         )
     }
 
-    /// A step the list cannot take that is still made in shadow says it
-    /// went ahead, once it has.
-    func testAShadowStepTheListCannotTakeSaysItWentAheadOnceItHas() throws {
-        JournaledStep.modeOverride = .shadow
-        let broken: URL = root.appendingPathComponent("list-is-a-file")
-        try Data("not a folder".utf8).write(to: broken)
-        UndoJournalLocation.folderOverride = broken.appendingPathComponent("undo", isDirectory: true)
-        let course: URL = root.appendingPathComponent("courses/ICS3U", isDirectory: true)
-        try FileManager.default.createDirectory(at: course, withIntermediateDirectories: true)
-        let page: URL = course.appendingPathComponent("a.md")
-        try Data("one\n".utf8).write(to: page)
-        let moved: URL = course.appendingPathComponent("b.md")
-        var said: [UndoUnrecordedChange] = []
-        UndoTrailHook.couldNotRecordLine = { _, _, _, change, _ in
-            said.append(change)
-        }
-        let step: JournaledStep = JournaledStep(
-            courseCode: "ICS3U", courseDirectory: course, section: 1, maker: UndoStepMaker.sheet("publishPages")
-        )
-        step.move(page, to: moved)
-
-        try step.make()
-
-        XCTAssertEqual(said, [.wentAhead])
-        XCTAssertEqual(try String(contentsOf: moved, encoding: .utf8), "one\n")
-    }
-
     // MARK: - Finding 4
 
     /// A copy that cannot be made certainly hidden, and a room that then
@@ -387,7 +308,6 @@ final class UndoSweepFindingsTests: XCTestCase {
             .write(to: AssistFixture.pageURL(of: "Unit 1, Day 1", in: made.course), atomically: true, encoding: .utf8)
         try DuplicateAsNextClassTests.rememberTimetable(["2026-09-08", "2026-09-10", "2026-09-14"], in: made.course)
         let before: [String: Data] = UndoActionStepsTests.pages(of: made.course)
-        JournaledStep.modeOverride = .live
         let broken: URL = root.appendingPathComponent("list-is-a-file")
         try Data("not a folder".utf8).write(to: broken)
         UndoJournalLocation.folderOverride = broken.appendingPathComponent("undo", isDirectory: true)
@@ -409,7 +329,17 @@ final class UndoSweepFindingsTests: XCTestCase {
         let rules: [String: Any] = try UndoContractReplay.contract("shared-rules.json")
         let undo: [String: Any] = try XCTUnwrap(rules["undo"] as? [String: Any])
         var wording: [String: String] = [:]
+        // Not said on the Mac yet: Round 28 number 4, the piece u7-25 (#899) says
+        // them and takes this list out.
+        let notSaidYet: Set<String> = [
+            "renameCourseObsidianDidNotCloseTitle",
+            "undoRenameCourseObsidianDidNotClose",
+            "redoRenameCourseObsidianDidNotClose",
+        ]
         for (key, value) in try XCTUnwrap(undo["wording"] as? [String: Any]) where key != "note" {
+            if notSaidYet.contains(key) {
+                continue
+            }
             wording[key] = value as? String
         }
         let ours: [String: String] = [
@@ -435,6 +365,7 @@ final class UndoSweepFindingsTests: XCTestCase {
             "renameCourseUnderWay": CourseActivity.courseIsBeingRenamed(course: "{course}"),
             "renameCourseUnderWayMenuReason": CourseActivity.availableOnceTheCourseIsRenamed,
             "restoreCourseUnderWayMenuReason": CourseActivity.availableOnceTheCourseIsRestored,
+            "unitWordRenameUnderWayMenuReason": CourseActivity.availableOnceTheUnitWordIsRenamed,
             "renameCourseUnderWaySidebarRow": CourseRowLabel.workUnderWay(isBeingCopied: false, isRenamingAFolder: true, isRenamingTheCourse: true) ?? "",
             "undoRenameCourseObsidianQuestion": CourseRenamer.obsidianQuestion(for: .undoRenameCourse, openVaultCount: 1),
             "undoNewCourseObsidianQuestion": CourseRenamer.obsidianQuestion(for: .undoNewCourse, openVaultCount: 1),

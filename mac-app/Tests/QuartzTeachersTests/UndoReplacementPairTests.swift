@@ -85,7 +85,6 @@ final class UndoReplacementPairTests: XCTestCase {
             .appendingPathComponent("undo-replacement-pair-\(unique)", isDirectory: true)
         try FileManager.default.createDirectory(at: coursesFolder, withIntermediateDirectories: true)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
         ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent(".trail"))
     }
 
@@ -93,7 +92,6 @@ final class UndoReplacementPairTests: XCTestCase {
         UndoKillPoints.hook = nil
         UndoKillPoints.fileInUseAtSwap = nil
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         ActivityTrail.store = previousTrail
         ReferenceLock.clearLock(at: root)
         try? FileManager.default.removeItem(at: listFolder)
@@ -238,7 +236,7 @@ final class UndoReplacementPairTests: XCTestCase {
             action: "replaceReferenceCourse"
         )
         draft.takenIn[UndoReplacementPairTests.placePath] = newFolder
-        let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal(), mode: .live)
+        let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal())
         try? FileManager.default.removeItem(at: staging)
         guard case .applied = outcome else {
             XCTFail("the pair was not made: \(outcome)")
@@ -284,7 +282,7 @@ final class UndoReplacementPairTests: XCTestCase {
     func recover() throws {
         let workingRoot: URL = root
         try dyingJournal().withLock { writer in
-            _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in workingRoot })
+            _ = UndoRecovery.run(writer, resolveRoot: { _ in workingRoot })
         }
     }
 

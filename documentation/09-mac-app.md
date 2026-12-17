@@ -20934,7 +20934,76 @@ block, an unelevated process listens there, and a loopback-only listener
 raises no firewall prompt. `12-windows-app.md` → "A deployed folder opened
 in the browser (#889, the mac's #850)".
 
-## Undo and Redo: one list for the app (#899)
+## Undo and Redo: one list for each working folder (#899)
+
+**One list per working folder (#899 M1, Round 24).** Each working folder
+has its own list, as each document has its own in a word processor: a whole
+list of the one format, with its own lock, `computer-id`, segments and
+content, at `~/Library/Application Support/Plantoir/undo/folders/<folder
+id>/`, keyed by the folder's `courses/.internal/folder-id`; a step with no
+working folder (an app Settings change) is on `undo/no-folder/`.
+`UndoJournalLocation` answers the list for a folder
+(`standardJournal(forWorkingFolderAt:)`, which makes the folder id as a
+step's begin does; `existingJournal(forWorkingFolderAt:)` for a reading,
+which never makes one), and every writer passes the folder it acts on. So
+a step, Undo, Redo, pruning and clearing in one folder never cuts, bars,
+clears, prunes or waits for another's: 50 steps and 30 days are per folder,
+and the lock is per list. Launch recovery runs over every list in turn. A
+draft naming a path outside its one folder (`..`, or from the top of the
+disk) is refused before anything is written (`UndoOneWorkingFolder`).
+Rejected: one list read per folder, which would need a per-folder redo cut,
+clearing, barrier and prune inside one file. No lease or hold name is built
+from a step number outside the folder: the store's holds,
+`undo-<computer id>-<seq>`, are in the folder's own store and the
+`computer-id` is the list's. What follows says "the list"; read it as the
+folder's list.
+
+**The Edit menu reads the front window's folder's list (#899 M2).**
+`UndoMenuState` reads the list of the front window's working folder only:
+the topmost window in `NSApp.orderedWindows` that has a folder open
+(`UndoMenuState.frontmost`), so with the Settings window in front the
+folder window behind it is read, the folder a Settings change joins; with
+no folder window, the no-folder list. The answer keeps the folder it was
+judged for and the list (`judgedFolderPath`, `judgedJournal`), and is shown
+only while that folder is still the front one; another folder brought
+forward shows plain greyed items until its own answer is ready, never the
+first folder's step. The Undo or Redo chosen moves a step of that list
+alone, and the Obsidian question is asked of it. " (ICS3U)" now names only
+another course of the same folder. Two more refresh points: a window's
+working folder changing (`UndoMenuReading.frontFolderChanged`), and
+anything `UndoHoldsInThisCopy.now()` reads beginning or ending (a preview
+stopped, a deploy finished), seen with `withObservationTracking` over the
+observable stores it reads, never a timer; only the newest watch asks for a
+refresh. A Rename Unit Word now holds its course there too
+(`undo.holdCases`). Each Undo or Redo of the menu that moves the step it
+named leaves one trail line, `undid or redid a change` ("ICS3U/1 · Undo
+Publish Pages from the Edit menu"). Rejected: judging every open folder's
+list at each refresh (work for lists nobody is looking at); reading
+`isMainWindow`, which is the Settings window when it is in front.
+
+**Every window on the folder shows an Undo's result (#899 M4, Round 26).**
+When Edit ▸ Undo or Redo moves a step, `WorkspaceModel.showTheResult`
+runs once: every open window on the folder the list belongs to reads what
+a folder reload reads (`reloadCourses(keepingUnsavedEdits: true)`: the
+sidebar, courses and sections, each course's settings, and so the page on
+screen), and a course whose Course Settings hold edits nobody saved keeps
+its own object, re-based on the file (`CourseConfiguration.rebaseOnTheFile`:
+each key typed there stays, every other key and the section list take the
+file, by the per-key rule a Save writes with, #265). The step's course, as it is
+now called, is selected only in the window the teacher is in
+(`UndoMenuState.frontmostWindowModel`, the menu's own rule); a selection
+naming a course the step took away names nothing. No window is ordered
+forward, and the preview is not rebuilt (Russell: "Refresh can happen
+manually"). The Planning tab reads its files again when
+`undoResultsShown` moves. One refresh for every kind of step, never one
+per kind, so a kind added later is covered. A preview that is up and only
+being looked at no longer holds a step, in this copy or another program
+(a `preview` lease): it serves pages already built and reads none of the
+course's files, so Round 26's example (settings changed in one window,
+undone from a second one previewing) is not greyed; a preview being built
+still holds its section (`undo.holdCases`). The end of a turn of the
+built-in assistant redraws the menu already: the agent's `activity` is
+observable and is read inside the holds' watch (a test pins it).
 
 Russell's rulings on #899 make Undo and Redo ONE list for the whole app:
 every change made through Plantoir (a menu, a sheet, the wizard, the
@@ -20942,11 +21011,11 @@ built-in assistant's window, an outside assistant calling Plantoir's
 tools) is one step on it, strictly linear (ruling 9), kept across quits
 for the last 50 steps and 30 days, counted across the app (rulings 3 and
 5). The plan is the director's `plans/899-plan-final.md`; it is built in
-seven pieces, U1 to U7, each merged on its own behind one constant,
-`UndoSwitch.undoJournalIsLive`, which stays **off** until U7. While it is
-off the list is written in SHADOW: steps are recorded and never offered.
-Section ▸ Undo Last Change, Undo Getting Ready and the built-in assistant's
-own "undo that" work exactly as before, and no Edit ▸ Undo item exists.
+seven pieces, U1 to U7. There is one mode, and it is live: every step is
+recorded and offered, and an action whose step cannot be recorded is refused
+before anything changes (#899 M0, Round 25 number 2; the record-only
+"shadow" mode and its switch, `undoJournalIsLive`, are gone, and what
+follows about them is history).
 
 This section is U1, the journal core: the format, the lock, the
 write-ahead rule, recovery, the content check and the staged swap. The
@@ -21584,33 +21653,9 @@ number in the journal when it is written, whatever cleared it (the contract
 review found the first version wrote the refused step's number for a
 refusal and the highest for a deploy).
 
-**Steps recorded in shadow are never offered** (the director's ruling 1 on
-the third round). A shadow list has gaps by design: most writers are
-journaled only from U3 to U6, and a shadow begin that misses its 50 ms wait
-is dropped (579 and 986 of 1,600 with 8 processes at once). So the flip of
-the switch in U7 writes one `cleared` line, reason `wentLive`, before
-anything is offered (`UndoJournal.clearTheListAsTheSwitchGoesLive`), and the
-list starts empty. **Rejected:** offering them as they stand (the core
-review of the second round: the first Undo after the update could take back
-a publish from three weeks ago and leave the teacher's newest change, which
-nobody recorded, standing, and the content check passes whenever that page
-was not touched since); pruning them one by one (more lines, the same
-result).
-
-**A process still in shadow after the flip is not settled yet**
-(`undo.knownLimits.shadowProcessAfterTheFlip`, found by the Fable sweep of
-U1). An outside-assistant session that outlives an update runs the older
-build, switch off, and goes on writing shadow steps into the same list,
-which a live reader cannot tell from live ones. Measured standalone: after
-`goLive` and one live step, a shadow-mode step became the head the live app
-offered, and Undo took it back past a newer change the shadow process never
-recorded; and a live two-page step killed after its first swap, when the
-first process to take the lock was in shadow, was closed `interrupted`
-with one page published and the other not, both staged files left and no
-trail line. No v1 line changes for it; U7 picks one of two ways out before
-Windows ships anything (`undo.laterPieces.U7`): the shadow list in a folder
-of its own (`undo-shadow/`, the cheaper), or a key on every shadow begin
-that live readers never offer.
+**No switch goes live and no list is cleared for it** (#899 M0): no
+released version wrote steps, so the list starts empty, and a `cleared` line
+of reason `wentLive` is still read, though no version writes one.
 
 **An Undo refused for missing content clears the list too**, once it has
 said so (held question M9 on the second reviews; built as recommended behind
@@ -24581,6 +24626,14 @@ Replace Reference Course keeps the course's name, so the old course leaves `cour
 ### u7-12: an Undo takes its step's lease
 
 An Undo or Redo of a step takes, for as long as it runs, the lease its step's `holds` names (`UndoStepLease.of`: `section`, that section of the step's course; `course`, the whole course; a step with no course, none), through `CourseActivity.beginUndoMove`/`endUndoMove`, so `WorkLeaseRegistry.reconcile` writes it as a `build` lease of the section (or course-wide) that other programs read, and lets it go however the move ends. `UndoJournal.availability(_:inThisCopy:)` answers `heldElsewhere(step)` (greyed, the title still naming the step) while anything else holds that lease: another program's lease of any kind that holds the section (one naming no sections holds them all, so an outside assistant's `assist` lease holds the course), or this copy's preview, preview build, deploy, working in-app assistant, whole-course restore, Rename Course or Rename folder, or another Undo of it (`UndoHoldsInThisCopy.now()`, read on the main actor). `UndoLeaseTaking.move` is the app's entry: it judges off the main actor, takes, looks again, and answers a lease taken between the menu and the choice with today's `anotherChangeIsUnderWay` (the backstop, never the path). Rows: `shared-rules.json` → `undo.holdCases`, replayed by `UndoHoldsTheLeaseTests`; Windows holds every row by name (`NamedGapLedger.UndoHoldCases`, `Reason899U7_12`).
+
+### u7-13: what Edit ▸ Undo and Redo say
+
+One value (`UndoMenuAnswers`, `Models/Undo/UndoMenuAnswer.swift`) says what Edit ▸ Undo and Edit ▸ Redo show for the front window: enabled or greyed, and the title. `UndoMenuReading.answers` computes it off the main actor (`@concurrent`) from the list's availability and the very checks an Undo makes before it moves (`UndoCheck.plan` with nothing taken in, a held zip by identity alone, `UndoReplaceContents.isAvailable`), writing nothing. Greyed and plain for nothing, a step it cannot read, a folder it cannot reach, a step under way, or anything the move would call not available (ruling 10); greyed and titled for a lease held elsewhere (u7-12) and for anything changed since (round 4); otherwise enabled and titled, with " (CODE)" for another course or window (ruling 11). Titles are one table by action key (`UndoMenuTitles`, `shared-rules.json` → `undo.menuTitleCases`, each row saying which ruling gave it; Round 20 named every step, so none is derived or parked). `UndoMenuState` (`Models/UndoMenuState.swift`, `@Observable`, main actor) keeps the last answer and asks again at the refresh points only: `UndoMenuReading.listChanged`, posted when a hold of the list's lock wrote a line (every step, Undo and Redo of this copy), `NSApplication.didBecomeActiveNotification` and `NSWindow.didBecomeMainNotification`; an older answer never replaces a newer one. `EditUndoCommandsModel` (u7-14) owns it and wires the menu; M2 below says which list it reads. Rejected: computing on the main actor when the menu opens (`menuNeedsUpdate`), which reads the head step's files under the teacher's click; a timer, which polls.
+
+### u7-19: live, a rename writes no rename record
+
+Live, Rename Folder and Rename Unit Word write no rename record (`courses/.internal/renames/`): a rename killed part way is one step on the list, and the list's recovery, at the next launch or the next step, leaves it whole before or whole after, the per-section rename killed between its sections included. `RenameRecordClaim` and `UnitWordRenameRecordClaim` read the mode once (`JournaledStep.modeOverride ?? UndoSwitch.currentMode`) and write the record only in shadow (`writesTheRecord`), where recovery repairs nothing and the record still finishes the rename as before. The record and both claims go with shadow mode (u7-21; scan reason `waitsFor: U7n`). Rename Course never had a record.
 
 ## Settings ▸ Other Assistants: setting up Claude Code, Codex or GitHub Copilot (#855)
 

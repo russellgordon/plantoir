@@ -75,7 +75,7 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
             let draft: UndoOpsDraft = UndoContractKinds.draft(ops: [op], blobs: [], root: nil, action: "setPreference")
             let places: UndoMemoryPlaces = UndoMemoryPlaces()
             XCTAssertTrue(places.write("preference:aPreference", .string("before")))
-            XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, mode: .live, places: places), .applied(seq: 1))
+            XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, places: places), .applied(seq: 1))
             return (journal, root)
         }
         try UndoContractReplay.write("Line one: old.\n", to: "courses/TST1O/notes.md", in: root)
@@ -92,7 +92,7 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
             ops: [op],
             blobs: []
         )
-        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, mode: .live), .applied(seq: 1))
+        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal), .applied(seq: 1))
         return (journal, root)
     }
 
@@ -134,6 +134,8 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
             let section: Int = holder["section"] as? Int ?? 0
             if what == "preview" {
                 previews.append(try PreviewLeases.lease(folderPath: root.path, courseCode: "TST1O", sectionNumber: section))
+            } else if what == "previewBuild" {
+                CourseActivity.beginPreviewBuild(folderPath: root.path, courseCode: "TST1O", sectionNumber: section)
             } else if what == "deploy" {
                 CourseActivity.beginPublish(folderPath: root.path, courseCode: "TST1O", sectionNumber: section)
             } else if what == "assistantWorking" {
@@ -147,6 +149,8 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
                 CourseActivity.beginRestore(folderPath: root.path, courseCode: "TST1O")
             } else if what == "backup" {
                 CourseActivity.beginCopy(folderPath: root.path, courseCode: "TST1O")
+            } else if what == "renameUnitWord" {
+                XCTAssertNotNil(CourseActivity.beginUnitWordRename(folderPath: root.path, courseCode: "TST1O"))
             } else {
                 XCTFail("no holder '" + what + "'")
             }
@@ -318,6 +322,19 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
         XCTAssertFalse(thisProcessHoldsALease(root: root))
     }
 
+    /// A move told to act on a step that is no longer the newest moves
+    /// nothing, and the step the list has is still there to move (#899
+    /// u7-14c, MEDIUM 4). MUST FAIL with the newest step undone.
+    func testAMoveNamedForAnotherStepMovesNothing() async throws {
+        let made = try makeStep(["course": "TST1O", "section": 1, "holds": "section"], named: "named")
+        let root: URL = made.root
+        let stale: UndoOutcome = await UndoLeaseTaking.move(.backward, in: made.journal, named: UndoJudgedStep.numbered(7), resolveRoot: { _ in root }, places: UndoMemoryPlaces())
+        XCTAssertEqual(stale, UndoOutcome.anotherChangeIsUnderWay)
+        XCTAssertFalse(thisProcessHoldsALease(root: root))
+        let named: UndoOutcome = await UndoLeaseTaking.move(.backward, in: made.journal, named: UndoJudgedStep.numbered(1), resolveRoot: { _ in root }, places: UndoMemoryPlaces())
+        XCTAssertEqual(named, UndoOutcome.undone(seq: 1))
+    }
+
     /// A course step's Undo holds every section while it runs.
     func testACourseStepsUndoHoldsTheWholeCourse() async throws {
         let made = try makeStep(["course": "TST1O", "holds": "course"], named: "course")
@@ -336,16 +353,37 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
         XCTAssertEqual(otherSection.all, [true])
     }
 
-    /// A preview of section 1 in this copy greys a section 1 step, and a
-    /// preview of section 2 does not (named, so a red one says which).
-    func testThisCopysPreviewOfTheSectionHoldsItAndASiblingsDoesNot() throws {
+    /// A preview of section 1 in this copy that is only up holds no step
+    /// (#899 M4, Round 26: settings changed in one window are undone from a
+    /// second window that is previewing), and a preview of section 1 being
+    /// built does; a build of section 2 does not (named, so a red one says
+    /// which). MUST FAIL with this copy's previews counted as holds.
+    func testThisCopysPreviewUpHoldsNothingAndItsBuildHoldsTheSection() throws {
         let made = try makeStep(["course": "TST1O", "section": 1, "holds": "section"], named: "sibling")
         let root: URL = made.root
-        try hold([["by": "thisCopy", "what": "preview", "section": 2]], root: root)
-        XCTAssertTrue(isAStep(made.journal.availability(.backward, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in root })))
         try hold([["by": "thisCopy", "what": "preview", "section": 1]], root: root)
+        XCTAssertTrue(isAStep(made.journal.availability(.backward, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in root })))
+        let course = try makeStep(["course": "TST1O", "section": NSNull(), "holds": "course"], named: "coursewide")
+        let courseRoot: URL = course.root
+        try hold([["by": "thisCopy", "what": "preview", "section": 1]], root: courseRoot)
+        XCTAssertTrue(isAStep(course.journal.availability(.backward, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in courseRoot })))
+        try hold([["by": "thisCopy", "what": "previewBuild", "section": 2]], root: root)
+        XCTAssertTrue(isAStep(made.journal.availability(.backward, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in root })))
+        try hold([["by": "thisCopy", "what": "previewBuild", "section": 1]], root: root)
         let answer: UndoAvailability = made.journal.availability(.backward, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in root })
         XCTAssertFalse(isAStep(answer))
+    }
+
+    /// Another program's preview that is only up holds no step; its build
+    /// of the section does (#899 M4). MUST FAIL with a preview lease file
+    /// counted as a hold.
+    func testAnotherProgramsPreviewUpHoldsNothing() throws {
+        let made = try makeStep(["course": "TST1O", "section": 1, "holds": "section"], named: "otherpreview")
+        let root: URL = made.root
+        try writeLeaseOfAnotherProgram(kind: WorkLeaseFiles.previewKind, sections: [1], root: root)
+        XCTAssertTrue(isAStep(made.journal.availability(.backward, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in root })))
+        try writeLeaseOfAnotherProgram(kind: WorkLeaseFiles.buildKind, sections: [1], root: root)
+        XCTAssertFalse(isAStep(made.journal.availability(.backward, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in root })))
     }
 
     /// A step with no course is never held.
@@ -354,5 +392,78 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
         let root: URL = made.root
         try hold([["by": "thisCopy", "what": "renameCourse"]], root: root)
         XCTAssertTrue(isAStep(made.journal.availability(.backward, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in root })))
+    }
+}
+
+/// #899 u7-10c, LOW 1 of the sweep of window int28: an Undo runs recovery
+/// before it judges, so the step it judged is the step it moves, and the
+/// list's move answers that another change is under way for any other.
+extension UndoHoldsTheLeaseTests {
+
+    // MARK: - Functions: helpers
+
+    /// A second change of TST1O section 1's notes, as the contract replay
+    /// draws a page change: `new` becomes `newer`.
+    func aSecondChange(root: URL) throws -> UndoStepDraft {
+        let notes: URL = root.appendingPathComponent("courses/TST1O/notes.md")
+        let before: Data = try Data(contentsOf: notes)
+        let after: Data = Data("Line one: newer.\n".utf8)
+        let change: UndoFileChange = UndoFileChange(relativePath: "courses/TST1O/notes.md", before: before, after: after)
+        return UndoContractReplay.draft(changes: [change], root: root, action: "editPage")
+    }
+
+    func notes(in root: URL) -> String {
+        let data: Data = (try? Data(contentsOf: root.appendingPathComponent("courses/TST1O/notes.md"))) ?? Data()
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    // MARK: - Functions: tests
+
+    /// The newest step is a dead process's, begun and never finished: the
+    /// judging alone would say "another change is under way". Recovery runs
+    /// first, settles it, and the Undo of the step under it holds that
+    /// step's section while it moves. MUST FAIL with recovery left to the
+    /// move, after a judging that took no lease.
+    func testAnUndoAfterADeadProcesssStepHoldsItsSection() async throws {
+        let made = try makeStep(["course": "TST1O", "section": 1, "holds": "section"], named: "dead-newest")
+        let root: URL = made.root
+        let courses: URL = root.appendingPathComponent("courses", isDirectory: true)
+        let dying: UndoJournal = UndoJournal(folderURL: made.journal.folderURL, process: UndoContractReplay.goneProcess)
+        let draft: UndoStepDraft = try aSecondChange(root: root)
+        _ = try JournaledWrite.begin(draft, ops: JournaledWrite.ops(for: draft), in: dying)
+        let sectionOne: UndoLeaseSeen = UndoLeaseSeen()
+        UndoKillPoints.hook = { point in
+            if point == .afterTheCheck {
+                let holdings: [WorkLeaseFiles.Holding] = WorkLeaseFiles.heldElsewhere(courseCode: "TST1O", coursesDirectory: courses, ownPID: 0)
+                sectionOne.record(WorkLeaseFiles.blocking(among: holdings, asker: .aBuild, claim: nil, section: 1) != nil)
+            }
+            return false
+        }
+
+        let outcome: UndoOutcome = await UndoLeaseTaking.move(.backward, in: made.journal, resolveRoot: { _ in root }, places: UndoMemoryPlaces())
+
+        XCTAssertEqual(outcome, .undone(seq: 1))
+        XCTAssertEqual(sectionOne.all, [true], "the Undo moved section 1 holding its lease")
+        XCTAssertFalse(thisProcessHoldsALease(root: root))
+    }
+
+    /// A step made between the judging and the move: the move finds a step
+    /// other than the one judged, takes nothing of it, and answers that
+    /// another change is under way. MUST FAIL with the newer step undone
+    /// under the older one's judging.
+    func testAStepMadeAfterTheJudgingIsNotUndone() async throws {
+        let made = try makeStep(["course": "TST1O", "section": 1, "holds": "section"], named: "made-after")
+        let root: URL = made.root
+        let draft: UndoStepDraft = try aSecondChange(root: root)
+        let journal: UndoJournal = made.journal
+        UndoLeaseTaking.afterTheJudging = {
+            XCTAssertEqual(JournaledWrite.perform(draft, in: journal), .applied(seq: 2))
+        }
+
+        let outcome: UndoOutcome = await UndoLeaseTaking.move(.backward, in: made.journal, resolveRoot: { _ in root }, places: UndoMemoryPlaces())
+
+        XCTAssertEqual(outcome, .anotherChangeIsUnderWay)
+        XCTAssertEqual(notes(in: root), "Line one: newer.\n", "the newer step is left as it was made")
+        XCTAssertFalse(thisProcessHoldsALease(root: root))
     }
 }

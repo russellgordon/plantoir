@@ -1,0 +1,101 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+  "find": "        guard let root = UndoCheck.root(of: step, resolveRoot: resolveRoot) else {\n            return .notAvailable",
+  "replace": "        guard let root = UndoCheck.root(of: step, resolveRoot: resolveRoot) else {\n            return .changedSince",
+  "classes": [
+   "UndoMenuAnswerTests"
+  ],
+  "mustFail": "testEveryMenuAnswerCase",
+  "why": "unreachable folder shows the step's name (ruling 10)"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+  "find": "        if case .changedSince = refusal {\n            return .changedSince",
+  "replace": "        if case .changedSince = refusal {\n            return .goesAhead",
+  "classes": [
+   "UndoMenuAnswerTests"
+  ],
+  "mustFail": "testEveryMenuAnswerCase",
+  "why": "a page changed since is offered (round 4)"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+  "find": "        return UndoMenuAnswer(isEnabled: isEnabled, title: title + \" (\" + course + \")\")\n",
+  "replace": "        return UndoMenuAnswer(isEnabled: isEnabled, title: title)\n",
+  "classes": [
+   "UndoMenuAnswerTests"
+  ],
+  "mustFail": "testEveryMenuAnswerCase",
+  "why": "the course is not named for another course or window (ruling 11)"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+  "find": "name: \"Install Example Course\"",
+  "replace": "name: \"Install the Example Course\"",
+  "classes": [
+   "UndoMenuAnswerTests"
+  ],
+  "mustFail": "testEveryMenuTitleCase",
+  "why": "a ruled title's words changed (2026-12-11 ruling 5)"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+  "find": "        UndoMenuTitles.Entry(actionKey: \"deploySection\", name: \"Deploy\"),\n",
+  "replace": "",
+  "classes": [
+   "UndoMenuAnswerTests"
+  ],
+  "mustFail": "testEveryActionKeyHasATitle",
+  "why": "an action key with no title passes"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+  "find": "    @concurrent\n    static func answers(\n        journal: UndoJournal,\n        inThisCopy: UndoHoldsInThisCopy,\n        front: UndoMenuFront,",
+  "replace": "    @MainActor\n    static func answers(\n        journal: UndoJournal,\n        inThisCopy: UndoHoldsInThisCopy,\n        front: UndoMenuFront,",
+  "classes": [
+   "UndoMenuAnswerTests"
+  ],
+  "mustFail": "testTheAnswerIsComputedOffTheMainActor",
+  "why": "the answer is computed on the main actor"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+  "find": "        case .heldElsewhere(let record):\n            return UndoMenuJudgedAnswer.titled(direction, of: record.step, isEnabled: false",
+  "replace": "        case .heldElsewhere(let record):\n            return UndoMenuJudgedAnswer.titled(direction, of: record.step, isEnabled: true",
+  "classes": [
+   "UndoMenuAnswerTests"
+  ],
+  "mustFail": "testEveryMenuAnswerCase",
+  "why": "a step held elsewhere is offered (u7-12)"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+  "find": "            NSApplication.didBecomeActiveNotification,\n",
+  "replace": "",
+  "classes": [
+   "UndoMenuAnswerTests"
+  ],
+  "mustFail": "testBecomingActiveRefreshes",
+  "why": "becoming the active app is not a refresh point"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoJournal.swift",
+  "find": "            wroteALine = writer.hasWritten\n",
+  "replace": "            wroteALine = false\n",
+  "classes": [
+   "UndoMenuAnswerTests"
+  ],
+  "mustFail": "testAnUndoRefreshes",
+  "why": "a change to the list is not a refresh point"
+ }
+]

@@ -99,17 +99,25 @@ nonisolated final class UndoJournal: @unchecked Sendable {
     @discardableResult
     func withLock<Result>(
         waitingAtMost seconds: Double = UndoSwitch.lockWaitSeconds,
-        inShadow: Bool = false,
         _ body: (UndoJournalWriter) throws -> Result
     ) throws -> Result {
         try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
-        let lock: UndoLock = try UndoLock.take(at: lockFileURL, waitingAtMost: seconds, inShadow: inShadow)
+        // Once the lock is given back after a line was written, the Edit
+        // menu's answer is asked for again (#899 u7-13).
+        var wroteALine: Bool = false
+        defer {
+            if wroteALine {
+                UndoMenuReading.postListChanged()
+            }
+        }
+        let lock: UndoLock = try UndoLock.take(at: lockFileURL, waitingAtMost: seconds)
         defer {
             lock.release()
         }
         try cutTornLastLine()
         let writer: UndoJournalWriter = UndoJournalWriter(journal: self, fold: try read())
         defer {
+            wroteALine = writer.hasWritten
             writer.close()
         }
         let pendingClosings: [UndoEventLine] = UndoFoldCache.takePendingClosings(for: folderURL)
@@ -637,6 +645,13 @@ nonisolated final class UndoJournalWriter {
 
     private var wroteSomething: Bool = false
 
+    // MARK: - Computed properties
+
+    /// Whether this hold of the lock has written a line.
+    var hasWritten: Bool {
+        return wroteSomething
+    }
+
     // MARK: - Initializer
 
     init(journal: UndoJournal, fold: UndoFold) {
@@ -894,6 +909,10 @@ nonisolated enum UndoJournalError: Error, Equatable {
     /// A read of the list itself failed (a failing disk, a network home
     /// that dropped mid-read): the list is unreadable for this attempt.
     case couldNotRead
+    /// A step's draft names a path outside its one working folder (#899
+    /// M1): a step belongs to one folder's list, so it is refused before
+    /// anything is written.
+    case namesTwoWorkingFolders
 }
 
 /// The one way the list's own files are read (the Fable sweep of U1, F4).
@@ -901,9 +920,8 @@ nonisolated enum UndoJournalError: Error, Equatable {
 /// `FileHandle.read(upToCount:)` throws on a read error, where the legacy
 /// `readData(ofLength:)` raises an Objective-C exception that Swift cannot
 /// catch, which would end the app inside Publish. A throw here makes the
-/// list unreadable for this attempt: a step in shadow goes ahead without a
-/// record, and a live step, Undo or Redo is refused before anything
-/// changes.
+/// list unreadable for this attempt: a step, Undo or Redo is refused
+/// before anything changes.
 nonisolated enum UndoFileReads {
 
     // MARK: - Functions

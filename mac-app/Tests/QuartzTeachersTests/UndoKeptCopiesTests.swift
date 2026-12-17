@@ -64,7 +64,7 @@ final class UndoKeptCopiesTests: XCTestCase {
             relativePath: UndoKeptCopiesTests.pagePath, before: UndoKeptCopiesTests.before, after: UndoKeptCopiesTests.after
         )
         let outcome: JournaledWriteOutcome = JournaledWrite.perform(
-            UndoContractReplay.draft(changes: [change], root: root, action: "publishPages"), in: journal(), mode: .live
+            UndoContractReplay.draft(changes: [change], root: root, action: "publishPages"), in: journal()
         )
         XCTAssertEqual(outcome, .applied(seq: 1))
         let ops: [UndoOp] = try XCTUnwrap(try journal().read().records[1]).step.ops
@@ -263,7 +263,7 @@ final class UndoKeptCopiesTests: XCTestCase {
             UndoFileChange(relativePath: secondPath, before: secondBefore, after: secondAfter),
         ]
         let outcome: JournaledWriteOutcome = JournaledWrite.perform(
-            UndoContractReplay.draft(changes: changes, root: root, action: "publishPages"), in: journal(), mode: .live
+            UndoContractReplay.draft(changes: changes, root: root, action: "publishPages"), in: journal()
         )
         XCTAssertEqual(outcome, .applied(seq: 1))
         // The two blobs that are taken away live in different folders of
@@ -331,7 +331,7 @@ final class UndoKeptCopiesTests: XCTestCase {
             UndoFileChange(relativePath: secondPath, before: secondBefore, after: secondAfter),
         ]
         let outcome: JournaledWriteOutcome = JournaledWrite.perform(
-            UndoContractReplay.draft(changes: changes, root: root, action: "publishPages"), in: journal(), mode: .live
+            UndoContractReplay.draft(changes: changes, root: root, action: "publishPages"), in: journal()
         )
         XCTAssertEqual(outcome, .applied(seq: 1))
         XCTAssertNotEqual(

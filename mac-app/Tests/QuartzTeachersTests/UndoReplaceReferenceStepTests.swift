@@ -62,7 +62,6 @@ final class UndoReplaceReferenceStepTests: XCTestCase {
         ReferenceLock.lock(courseDirectory: oldURL)
         ActivityTrail.store = ProblemReportStore(folderURL: rootURL.appendingPathComponent("trail"))
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
         BuildOutputLocation.buildsRootOverride = rootURL.appendingPathComponent("builds")
     }
 
@@ -72,7 +71,6 @@ final class UndoReplaceReferenceStepTests: XCTestCase {
         UndoKillPoints.putBackFailsAt = nil
         CourseActivity.reset()
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         BuildOutputLocation.buildsRootOverride = nil
         ReferenceStaging.claimedStagingKeys = []
         ActivityTrail.store = previousTrail
@@ -108,7 +106,7 @@ final class UndoReplaceReferenceStepTests: XCTestCase {
         let survivor: UndoJournal = UndoJournal(folderURL: listFolder, processIsAlive: { _ in false })
         let root: URL = workingFolderURL
         try survivor.withLock { writer in
-            _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in root })
+            _ = UndoRecovery.run(writer, resolveRoot: { _ in root })
         }
         ReferenceReplacer.finishingFoldersTakenOut = nil
         ReferenceReplacer.sweepLeftovers(inCoursesDirectory: coursesDirectoryURL)
@@ -321,30 +319,6 @@ final class UndoReplaceReferenceStepTests: XCTestCase {
 
         XCTAssertEqual(whatThePlaceHolds(), "new")
         XCTAssertTrue(everyPageIsLocked(oldURL), "the new course is locked whole")
-        XCTAssertEqual(coursesFolderNames(), ["ICS3U", "ICS3U-2025"], "nothing beside the place")
-    }
-
-    /// 1b. In shadow, with a list that cannot take the step (its lock held
-    /// elsewhere), Replace still happens, all or none, with no record: the
-    /// old course is taken out before the new one is renamed into the place
-    /// it leaves free, so the place ends holding the new course whole and
-    /// nothing is left beside it (#899 u7-11's rider: must-fail row 7 of
-    /// u7-7b's lows, re-aimed here). MUST FAIL with the take-in before the
-    /// take-out in the swap made without a record.
-    func testReplaceWithoutARecordInShadowLeavesTheNewCourseWhole() async throws {
-        JournaledStep.modeOverride = .shadow
-        try FileManager.default.createDirectory(at: listFolder, withIntermediateDirectories: true)
-        let holder: UndoLock = try UndoLock.take(at: journal().lockFileURL, waitingAtMost: 1)
-        do {
-            try await replace()
-        } catch {
-            holder.release()
-            throw error
-        }
-        holder.release()
-
-        XCTAssertEqual(try steps().count, 0, "no record: the list could not take the step")
-        XCTAssertEqual(whatThePlaceHolds(), "new", "the new course is at the place, whole")
         XCTAssertEqual(coursesFolderNames(), ["ICS3U", "ICS3U-2025"], "nothing beside the place")
     }
 
@@ -619,7 +593,6 @@ final class UndoReplaceReferenceStepTests: XCTestCase {
         let root: URL = workingFolderURL
         let recovery: Task<Void, Never> = UndoLaunchRecovery.start(
             journal: UndoJournal(folderURL: listFolder, processIsAlive: { _ in false }),
-            mode: .live,
             resolveRoot: { _ in root }
         )
 
@@ -674,5 +647,35 @@ final class UndoReplaceReferenceStepTests: XCTestCase {
         XCTAssertEqual(coursesFolderNames(), ["ICS3U", "ICS3U-2025"], "nothing left beside the place")
         XCTAssertEqual(whatThePlaceHolds(), "new")
         XCTAssertTrue(everyPageIsLocked(oldURL))
+    }
+
+    // MARK: - Functions: refused for another change (#899 u7-24, Round 23 number 3)
+
+    /// Replace with the list held by another change says Round 23's
+    /// sentence, then "Wait a moment…", and the old course stays as it was.
+    /// The reference course's folder is "ICS3U-2025" and its recorded code
+    /// "ICS3U": the sentence names the code, as the sidebar shows it.
+    /// MUST FAIL with the old "could not be replaced. It is as it was.", or
+    /// with the folder's name.
+    func testAReplaceWithTheListHeldSaysItsSentence() async throws {
+        try FileManager.default.createDirectory(at: listFolder, withIntermediateDirectories: true)
+        let lockURL: URL = UndoJournal(folderURL: listFolder).lockFileURL
+        let descriptor: Int32 = open(lockURL.path, O_RDWR | O_CREAT | O_CLOEXEC, 0o644)
+        XCTAssertEqual(flock(descriptor, LOCK_EX | LOCK_NB), 0, "the test holds the list's lock")
+        defer { close(descriptor) }
+
+        do {
+            try await replace()
+            XCTFail("the replace went ahead")
+        } catch {
+            XCTAssertEqual(
+                error.localizedDescription,
+                RefusedForAnotherChange.said(RefusedForAnotherChange.replaceReferenceCourse(course: "ICS3U", listIsBusy: true))
+            )
+        }
+        XCTAssertEqual(whatThePlaceHolds(), "old")
+        XCTAssertEqual(ReferenceReplacer.courseOnTheShelf(
+            folderName: "ICS3U-2025", coursesDirectoryURL: coursesDirectoryURL
+        )?.displayCode, "ICS3U", "the fixture's code differs from its folder")
     }
 }

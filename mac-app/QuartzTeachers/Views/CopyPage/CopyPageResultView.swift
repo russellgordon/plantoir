@@ -67,12 +67,13 @@ struct CopyPageResultView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            ForEach(outcome.skipped.indices, id: \.self) { index in
-                Text(CopyPageSheet.sentence(
-                    for: outcome.skipped[index], couldNotBeRemoved: outcome.couldNotBeRemoved
-                ))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            let skipLines: [String] = CopyPageResultView.skipLines(
+                for: outcome.skipped, couldNotBeRemoved: outcome.couldNotBeRemoved
+            )
+            ForEach(skipLines.indices, id: \.self) { index in
+                Text(skipLines[index])
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if !outcome.sourceSettingsUnreadable.isEmpty {
                 Text(CopyPageWording.theSourcesSettingsCouldNotBeRead(
@@ -89,6 +90,36 @@ struct CopyPageResultView: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    // MARK: - Functions
+
+    /// One line per skipped page. A page refused because another change is
+    /// still being made reads as its first paragraph only; those come first,
+    /// then "Wait a moment for it to finish, then try again." once, then the
+    /// other skips in order (#899 u7-24, Round 23 number 1).
+    static func skipLines(for skipped: [CopySkip], couldNotBeRemoved: [String]) -> [String] {
+        // The refused pages first, the wait straight after them, then every
+        // other skip in its order, so "it" follows the sentences it is about.
+        var refusedLines: [String] = []
+        var otherLines: [String] = []
+        for skip in skipped {
+            if skip.reason == .anotherChangeIsStillBeingMade {
+                refusedLines.append(RefusedForAnotherChange.copyPage(
+                    page: skip.name, course: skip.courseCode, listIsBusy: skip.listIsBusy
+                ))
+            } else {
+                otherLines.append(CopyPageSheet.sentence(for: skip, couldNotBeRemoved: couldNotBeRemoved))
+            }
+        }
+        var lines: [String] = refusedLines
+        if !refusedLines.isEmpty {
+            lines.append(RefusedForAnotherChange.waitAMoment)
+        }
+        for line in otherLines {
+            lines.append(line)
+        }
+        return lines
     }
 
     // MARK: - Body

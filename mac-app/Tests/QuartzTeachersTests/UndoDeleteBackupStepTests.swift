@@ -44,14 +44,12 @@ final class UndoDeleteBackupStepTests: XCTestCase {
         FileManager.default.createFile(atPath: root.appendingPathComponent("preview.sh").path, contents: Data())
         UndoJournalLocation.folderOverride = scratchURL.appendingPathComponent("undo", isDirectory: true)
         UndoTrashLocation.override = UndoFixtureTrash(folder: trashFolder)
-        JournaledStep.modeOverride = .live
     }
 
     override func tearDown() async throws {
         _ = await SharedMediaSweeping.lastStarted?.value
         UndoJournalLocation.folderOverride = nil
         UndoTrashLocation.override = nil
-        JournaledStep.modeOverride = nil
         try? FileManager.default.removeItem(at: scratchURL)
     }
 
@@ -417,22 +415,6 @@ final class UndoDeleteBackupStepTests: XCTestCase {
             try reasonLeft(choosing: 3),
             "Another change was still being saved, so the backups were left where they were. Try Delete 2 Backups again in a moment."
         )
-    }
-
-    /// (12) Shadow mode: a list that cannot take the step never makes the
-    /// delete fail (`UndoMode.shadow`'s promise, #899 U5b review, LOW 2).
-    func testInShadowAListThatCannotTakeTheStepNeverStopsTheDelete() throws {
-        let zip: URL = try makeBackup(named: UndoDeleteBackupStepTests.firstName)
-        try blockTheUndoList()
-        JournaledStep.modeOverride = .shadow
-        let model: WorkspaceModel = openModel()
-        model.requestDeleteBackup(try item(named: UndoDeleteBackupStepTests.firstName, in: model))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: zip.path))
-        XCTAssertTrue(FileManager.default.fileExists(
-            atPath: trashFolder.appendingPathComponent(UndoDeleteBackupStepTests.firstName).path
-        ), "in the Trash, as without a list")
-        XCTAssertNil(model.backupProblem)
-        XCTAssertFalse(listed(UndoDeleteBackupStepTests.firstName, in: model))
     }
 
     /// (13) Three backups in one step, one of them since emptied from the

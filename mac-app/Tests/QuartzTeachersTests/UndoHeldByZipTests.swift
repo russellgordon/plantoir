@@ -66,14 +66,12 @@ final class UndoHeldByZipTests: XCTestCase {
             .appendingPathComponent("undo-held-by-zip-\(unique)", isDirectory: true)
         try FileManager.default.createDirectory(at: coursesFolder, withIntermediateDirectories: true)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
         ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent(".trail"))
     }
 
     override func tearDown() async throws {
         UndoKillPoints.hook = nil
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         ActivityTrail.store = previousTrail
         try? FileManager.default.removeItem(at: listFolder)
         try? FileManager.default.removeItem(at: root)
@@ -185,7 +183,7 @@ final class UndoHeldByZipTests: XCTestCase {
             try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
             try FileManager.default.moveItem(at: place, to: staging.appendingPathComponent("TST1O"))
             draft.takenIn[UndoHeldByZipTests.placePath] = staging.appendingPathComponent("TST1O")
-            let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal(), mode: .live)
+            let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal())
             try? FileManager.default.removeItem(at: staging)
             guard case .applied = outcome else {
                 XCTFail("the restore step was not made: \(outcome)")
@@ -193,7 +191,7 @@ final class UndoHeldByZipTests: XCTestCase {
             }
             assertTheCourseIsThere()
         } else {
-            let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal(), mode: .live)
+            let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal())
             guard case .applied = outcome else {
                 XCTFail("the remove step was not made: \(outcome)")
                 return zipURL
@@ -266,7 +264,7 @@ final class UndoHeldByZipTests: XCTestCase {
             case "recover":
                 let workingRoot: URL = root
                 try journal().withLock { writer in
-                    _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in workingRoot })
+                    _ = UndoRecovery.run(writer, resolveRoot: { _ in workingRoot })
                 }
             case "pruneBackups":
                 for daysAgo in 1...6 {
@@ -410,7 +408,7 @@ final class UndoHeldByZipTests: XCTestCase {
         let workingRoot: URL = root
         let whileItLives: UndoJournal = UndoJournal(folderURL: listFolder, processIsAlive: { _ in true })
         try whileItLives.withLock { writer in
-            _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in workingRoot })
+            _ = UndoRecovery.run(writer, resolveRoot: { _ in workingRoot })
         }
         XCTAssertEqual(leftBesideThePlace, leftByTheUnzip, "the live process's unzip is left as it is")
 
@@ -418,7 +416,7 @@ final class UndoHeldByZipTests: XCTestCase {
             folderURL: listFolder, processIsAlive: { process in process.pid != other.pid }
         )
         try onceItIsGone.withLock { writer in
-            _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in workingRoot })
+            _ = UndoRecovery.run(writer, resolveRoot: { _ in workingRoot })
         }
         XCTAssertEqual(leftBesideThePlace, [], "nothing beside the place once its process is gone")
         assertTheCourseIsAbsent()

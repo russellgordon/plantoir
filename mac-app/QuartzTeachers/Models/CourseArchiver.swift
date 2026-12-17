@@ -71,13 +71,17 @@ enum CourseArchiver {
     static func pruneBackups(
         forCourseCode courseCode: String,
         coursesDirectoryURL: URL,
-        undoJournal: UndoJournal = UndoJournalLocation.standardJournal()
+        undoJournal: UndoJournal? = nil
     ) {
         // A zip a step on the Undo list names (#899 u7-2, `heldBy`) holds
         // that step's folder: never pruned while the step is on the list.
-        let heldByTheList: Set<String> = UndoHeldByZip.zipsNamedOnTheList(
-            undoJournal, root: coursesDirectoryURL.deletingLastPathComponent()
-        )
+        // The list is the working folder's own (#899 M1); a folder with no
+        // identifier has never had a step, so nothing on a list holds a zip.
+        let root: URL = coursesDirectoryURL.deletingLastPathComponent()
+        var heldByTheList: Set<String> = []
+        if let list = undoJournal ?? UndoJournalLocation.existingJournal(forWorkingFolderAt: root) {
+            heldByTheList = UndoHeldByZip.zipsNamedOnTheList(list, root: root)
+        }
         let backupsURL: URL = coursesDirectoryURL
             .appendingPathComponent("_backups")
             .appendingPathComponent(courseCode)
@@ -273,7 +277,6 @@ enum CourseArchiver {
             throw error
         }
         shelfLock.release()
-        CourseArchiver.leaveNoLeftOutZipWithoutAList(step, leftOutZip: leftOutZip)
         if shelfWillChange {
             ReferenceShelfStore.announceChange(inCoursesDirectory: coursesDirectoryURL)
         }
@@ -355,7 +358,6 @@ enum CourseArchiver {
             CourseArchiver.letGoOfLeftOut(leftOutZip, after: error)
             throw error
         }
-        CourseArchiver.leaveNoLeftOutZipWithoutAList(step, leftOutZip: leftOutZip)
 
         // This section's built website goes with it, for the same reason the
         // whole course's does: a section restored later carries the timestamps
@@ -543,19 +545,6 @@ enum CourseArchiver {
     /// Deletes a held zip whose step was not made (refused, or the list not
     /// written). A step a test stopped part way, or one left part way, may
     /// be on the list, and recovery needs its zip: kept.
-    /// While Undo is not live, no list holds the step, so nothing would
-    /// ever release the zip of what the archive left out: it is deleted at
-    /// once, the same seam as Restore from Archived's held archive
-    /// (`CourseRestorer.leaveNoHeldArchiveWithoutAList`; u7-21 removes both).
-    nonisolated static func leaveNoLeftOutZipWithoutAList(_ step: JournaledStep, leftOutZip: URL?) {
-        guard let leftOutZip else {
-            return
-        }
-        if step.mode != .live {
-            try? FileManager.default.removeItem(at: leftOutZip)
-        }
-    }
-
     nonisolated static func letGoOfLeftOut(_ heldZip: URL?, after error: Error) {
         guard let heldZip else {
             return

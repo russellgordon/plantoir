@@ -36,7 +36,6 @@ final class UndoMainActorNeverWaitsTests: XCTestCase {
     override func tearDown() async throws {
         UndoLock.aWaitBegins = nil
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         for folder in folders {
             try? FileManager.default.removeItem(at: folder)
         }
@@ -66,8 +65,7 @@ final class UndoMainActorNeverWaitsTests: XCTestCase {
     /// list's lock is held elsewhere, and gives back what happened, in
     /// order: the main-actor probe scheduled once the step is waiting
     /// ("probe"), and the step's own answer ("made", or "refused").
-    func makeAStepWhileTheLockIsHeld(mode: UndoMode) async throws -> (happened: [String], page: String) {
-        JournaledStep.modeOverride = mode
+    func makeAStepWhileTheLockIsHeld() async throws -> (happened: [String], page: String) {
         let made: (course: URL, page: URL) = try course()
         let step: JournaledStep = JournaledStep(
             courseCode: "ICS3U", courseDirectory: made.course, section: 1, maker: UndoStepMaker.sheet("publishPages")
@@ -75,7 +73,7 @@ final class UndoMainActorNeverWaitsTests: XCTestCase {
         step.write("---\ntitle: Unit 1, Day 1\npublish: true\n---\nOne.\n", to: made.page)
 
         let holder: UndoLock = try UndoLock.take(
-            at: UndoJournalLocation.standardJournal().lockFileURL, waitingAtMost: 1
+            at: UndoJournalLocation.theOneListOfATest().lockFileURL, waitingAtMost: 1
         )
         let waiting: XCTestExpectation = expectation(description: "the step is waiting for the lock")
         waiting.assertForOverFulfill = false
@@ -117,22 +115,14 @@ final class UndoMainActorNeverWaitsTests: XCTestCase {
     /// (the blocking `make()`): the window is held for the whole wait, and
     /// the probe runs only after the step gave up.
     func testLiveTheWindowAnswersWhileAStepWaitsForTheLock() async throws {
-        let outcome: (happened: [String], page: String) = try await makeAStepWhileTheLockIsHeld(mode: .live)
+        let outcome: (happened: [String], page: String) = try await makeAStepWhileTheLockIsHeld()
 
         XCTAssertEqual(outcome.happened, ["probe", "made"], "the probe ran before the grant, then the step was made")
         XCTAssertTrue(outcome.page.contains("publish: true"), "the step's change went in")
-        let records: Int = try UndoJournalLocation.standardJournal().read().records.count
+        let records: Int = try UndoJournalLocation.theOneListOfATest().read().records.count
         XCTAssertEqual(records, 1, "one step on the list")
     }
 
-    /// 2. Shadow, the same form: its short wait is never on the main actor
-    /// either, so nothing differs at the switch. MUST FAIL as test 1.
-    func testShadowTheWindowAnswersWhileAStepWaitsForTheLock() async throws {
-        let outcome: (happened: [String], page: String) = try await makeAStepWhileTheLockIsHeld(mode: .shadow)
-
-        XCTAssertEqual(outcome.happened, ["probe", "made"], "the probe ran before the grant, then the step was made")
-        XCTAssertTrue(outcome.page.contains("publish: true"), "the step's change went in")
-    }
 }
 
 /// u7-11b-1 of #899: the same probe for any main-actor action that makes a
@@ -151,7 +141,7 @@ extension UndoMainActorNeverWaitsTests {
         _ action: @escaping @MainActor () async throws -> Void
     ) async throws -> [String] {
         let holder: UndoLock = try UndoLock.take(
-            at: UndoJournalLocation.standardJournal().lockFileURL, waitingAtMost: 1
+            at: UndoJournalLocation.theOneListOfATest().lockFileURL, waitingAtMost: 1
         )
         let waiting: XCTestExpectation = test.expectation(description: "the step is waiting for the lock")
         waiting.assertForOverFulfill = false

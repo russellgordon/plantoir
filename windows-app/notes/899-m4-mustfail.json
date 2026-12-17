@@ -1,0 +1,134 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "            if !FolderIdentity.isSameFolder(shownPath, folderPath) {\n",
+    "replace": "            if model !== chosen || !FolderIdentity.isSameFolder(shownPath, folderPath) {\n",
+    "classes": [
+      "UndoEveryWindowShowsItTests"
+    ],
+    "mustFail": "testAnUndoChosenInBShowsTheOldSettingsInA",
+    "what": "only the chosen window read again"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "            model.reloadCourses(keepingUnsavedEdits: true)\n",
+    "replace": "            model.reloadCourses()\n",
+    "classes": [
+      "UndoEveryWindowShowsItTests"
+    ],
+    "mustFail": "testUnsavedEditsInTheOtherWindowAreKept",
+    "what": "the reload made over unsaved Course Settings edits"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "        for model in models {\n            guard let shownPath = model.undoMenuFolderPath else {\n",
+    "replace": "        for model in models.prefix(1) {\n            guard let shownPath = model.undoMenuFolderPath else {\n",
+    "classes": [
+      "UndoEveryWindowShowsItTests"
+    ],
+    "mustFail": "testAnUndoOfAddSectionShowsInBothSidebars",
+    "what": "the other window on the folder skipped"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "            model.undoResultsShown += 1\n",
+    "replace": "            model.undoResultsShown += 1\n            model.window?.makeKeyAndOrderFront(nil)\n",
+    "classes": [
+      "UndoEveryWindowShowsItTests"
+    ],
+    "mustFail": "testNoWindowIsBroughtForward",
+    "what": "a window on the folder brought forward"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "            if model === chosen, let course {\n",
+    "replace": "            if let course {\n",
+    "classes": [
+      "UndoEveryWindowShowsItTests"
+    ],
+    "mustFail": "testTheCourseIsSelectedOnlyInTheChosenWindow",
+    "what": "the course selected in every window"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "            model.undoResultsShown += 1\n",
+    "replace": "            model.undoResultsShown += 1\n            CourseActivity.beginPreviewBuild(folderPath: folderPath, courseCode: course ?? \"ICS3U\", sectionNumber: 1)\n",
+    "classes": [
+      "UndoEveryWindowShowsItTests"
+    ],
+    "mustFail": "testThePreviewIsNotRebuilt",
+    "what": "a preview build begun"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "            model.undoResultsShown += 1\n",
+    "replace": "",
+    "classes": [
+      "UndoEveryWindowShowsItTests"
+    ],
+    "mustFail": "testEveryWindowOnTheFolderIsToldAndNoOther",
+    "what": "the Planning tab never told"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoStepLease.swift",
+    "find": "        for build in CourseActivity.activePreviewBuilds {\n",
+    "replace": "        for preview in PreviewLeases.active {\n            found.add(preview.folderPath, preview.courseCode, preview.sectionNumber)\n        }\n        for build in CourseActivity.activePreviewBuilds {\n",
+    "classes": [
+      "UndoHoldsTheLeaseTests"
+    ],
+    "mustFail": "testThisCopysPreviewUpHoldsNothingAndItsBuildHoldsTheSection",
+    "what": "this copy's preview only up counted as a hold (also testEveryHoldCaseAnswersAsTheContractSays)"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoStepLease.swift",
+    "find": "            if holding.kind.lowercased() == WorkLeaseFiles.previewKind {\n",
+    "replace": "            if false {\n",
+    "classes": [
+      "UndoHoldsTheLeaseTests"
+    ],
+    "mustFail": "testAnotherProgramsPreviewUpHoldsNothing",
+    "what": "another program's preview lease counted as a hold (also testEveryHoldCaseAnswersAsTheContractSays)"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            showCourse(course, menuState.judgedFolderPath ?? judged.workingFolderPath)\n",
+    "replace": "            showCourse(course, nil)\n",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testTheResultIsShownInTheFrontFolder",
+    "what": "no folder handed on to show the result in"
+  },
+  {
+    "row": 11,
+    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+    "find": "        withObservationTracking {\n            holds = holdsInThisCopy()\n        } onChange:",
+    "replace": "        holds = holdsInThisCopy()\n        withObservationTracking {\n        } onChange:",
+    "classes": [
+      "UndoMenuFrontFolderTests"
+    ],
+    "mustFail": "testTheEndOfAnAssistantTurnRedrawsTheMenu",
+    "what": "the holds (the assistant's work among them) read where Observation cannot see them"
+  },
+  {
+    "row": 12,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "                try? course.configuration.rebaseOnTheFile(url: course.configFileURL)\n",
+    "replace": "                _ = course\n",
+    "classes": [
+      "UndoEveryWindowShowsItTests"
+    ],
+    "mustFail": "testAnUnsavedEditOfAnotherKeyIsKeptAndTheUndoIsShown",
+    "what": "a window with unsaved Course Settings edits keeps its whole old copy (also testAnUndoOfAddSectionShowsInAWindowWithUnsavedEdits)"
+  }
+]

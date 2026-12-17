@@ -98,13 +98,11 @@ final class UndoReplaceContentsTests: XCTestCase {
             .appendingPathComponent("undo-replace-contents-\(unique)", isDirectory: true)
         try FileManager.default.createDirectory(at: coursesFolder, withIntermediateDirectories: true)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
         ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent(".trail"))
     }
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         UndoKillPoints.fileInUseAtSwap = nil
         ActivityTrail.store = previousTrail
         try? FileManager.default.removeItem(at: listFolder)
@@ -265,13 +263,13 @@ final class UndoReplaceContentsTests: XCTestCase {
             blobs.append(pageAfter)
         }
         let draft: UndoOpsDraft = UndoContractKinds.draft(ops: ops, blobs: blobs, root: root, action: "restoreBackup")
-        let seq: Int = try JournaledWrite.beginOps(draft, in: journal(), mode: .live)
+        let seq: Int = try JournaledWrite.beginOps(draft, in: journal())
         let stepID: String = "\(try journal().computerID())-\(seq)"
         try UndoReplaceContents.perform(op, direction: .forward, root: root, journalStep: stepID)
         if withAnotherPage {
             try write([UndoReplaceContentsTests.otherPagePath: UndoReplaceContentsTests.otherPageAfter], into: root)
         }
-        JournaledWrite.finish(seq: seq, with: .applied, phase: nil, reason: nil, in: journal(), mode: .live)
+        JournaledWrite.finish(seq: seq, with: .applied, phase: nil, reason: nil, in: journal())
         XCTAssertEqual(contentsOfThePlace().keys.sorted(), expected(contentsAfterFor(smallBackup: smallBackup), withLeftOut: false).keys.sorted(),
                        "the step's own forward move put the backup in")
         return (seq: seq, op: op)
@@ -435,7 +433,7 @@ final class UndoReplaceContentsTests: XCTestCase {
             let reachedDone: Bool = k == lastMoveCount + 1
             lastMoveCount = try leaveAStoppedUndo(seq: made.seq, op: made.op, movesMade: reachedDone ? Int.max : k, done: reachedDone)
             try journal().withLock { writer in
-                _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in self.root })
+                _ = UndoRecovery.run(writer, resolveRoot: { _ in self.root })
             }
             let now: [String: String] = contentsOfThePlace()
             let restoring: URL = RestoreSwap.restoringFolder(coursesFolder)
@@ -477,7 +475,7 @@ final class UndoReplaceContentsTests: XCTestCase {
                 try write([UndoReplaceContentsTests.otherPagePath: UndoReplaceContentsTests.otherPageBefore], into: root)
             }
             try journal().withLock { writer in
-                _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in self.root })
+                _ = UndoRecovery.run(writer, resolveRoot: { _ in self.root })
             }
             if point == "after the page" {
                 XCTAssertEqual(contentsOfThePlace(), UndoReplaceContentsTests.contentsBefore, point)

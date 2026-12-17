@@ -46,12 +46,10 @@ final class UndoDeployLaterStepTests: XCTestCase {
         ScheduledDeploy.scheduledScriptsDirectoryOverride = scratch.appendingPathComponent("scheduled", isDirectory: true)
         ActivityTrail.store = ProblemReportStore(folderURL: scratch.appendingPathComponent("trail", isDirectory: true))
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
     }
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         ScheduledDeploy.launchAgentsDirectoryOverride = nil
         ScheduledDeploy.scheduledScriptsDirectoryOverride = nil
         ActivityTrail.store = previousTrail

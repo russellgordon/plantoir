@@ -159,7 +159,16 @@ public sealed class UndoActionStepTests : IDisposable
             if ((string?)row!["event"] == "undo could not record a step") example = (string?)row["line"];
         }
         Assert.NotNull(example);
-        Assert.Equal(example, "ICS3U/1 · " + UndoTrail.CouldNotRecordWords("publishPages", "the list was busy", UndoUnrecordedChange.WentAhead));
+        // Since the mac's M0 (#899, one mode) the line says nothing was
+        // changed; held here in the shadow words until W0 (NamedGapLedger),
+        // and while held it must still differ.
+        string here = "ICS3U/1 · " + UndoTrail.CouldNotRecordWords("publishPages", "the list was busy", UndoUnrecordedChange.WentAhead);
+        NamedGapLedger.StillNamed(NamedGapLedger.TrailLineSaidDifferently,
+            rules["activityTrail"]!["mustRecord"]!.AsArray().Select(e => (string)e!["event"]!));
+        if (NamedGapLedger.Holding(NamedGapLedger.TrailLineSaidDifferently, "undo could not record a step") is { } owed)
+            Assert.False(example == here, NamedGapLedger.ClosedMessage(owed));
+        else
+            Assert.Equal(example, here);
     }
 
     [Fact]

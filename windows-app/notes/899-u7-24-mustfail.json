@@ -1,0 +1,123 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift",
+    "find": "        if !RefusedForAnotherChange.isAnotherChangeUnderWay(error) {\n            return nil\n        }\n        return RefusedForAnotherChange.said(RefusedForAnotherChange.renameFolder(",
+    "replace": "        if true {\n            return nil\n        }\n        return RefusedForAnotherChange.said(RefusedForAnotherChange.renameFolder(",
+    "classes": [
+      "RefusedForAnotherChangeTests"
+    ],
+    "mustFail": "testRenamingASpecialFolderSaysItsSentence",
+    "what": "Rename folder refused for another change says the old Nothing was changed sentence"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift",
+    "find": "            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {\n                saveProblem = RefusedForAnotherChange.said(RefusedForAnotherChange.saveCourseSettings(",
+    "replace": "            if false {\n                saveProblem = RefusedForAnotherChange.said(RefusedForAnotherChange.saveCourseSettings(",
+    "classes": [
+      "RefusedForAnotherChangeTests"
+    ],
+    "mustFail": "testCourseSettingsSaveSaysItsSentence",
+    "what": "Course Settings' Save refused for another change says Could not save"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+    "find": "                if !rolling && RefusedForAnotherChange.isAnotherChangeUnderWay(error) {",
+    "replace": "                if false {",
+    "classes": [
+      "RefusedForAnotherChangeTests"
+    ],
+    "mustFail": "testReDatingClassesSaysItsSentence",
+    "what": "re-date refused for another change says Nothing was changed"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+    "find": "                // (#899 u7-24, Round 27 number 2): its own sentence.\n                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {",
+    "replace": "                // (#899 u7-24, Round 27 number 2): its own sentence.\n                if false {",
+    "classes": [
+      "RefusedForAnotherChangeTests"
+    ],
+    "mustFail": "testMakingRoomForClassesSaysItsSentence",
+    "what": "make room refused for another change says Nothing was changed"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/RefusedForAnotherChange.swift",
+    "find": "        return \"Room for new \\(noun.plural) could not be made in Section \\(section) \"",
+    "replace": "        return \"Room for new classes could not be made in Section \\(section) \"",
+    "classes": [
+      "RefusedForAnotherChangeTests"
+    ],
+    "mustFail": "testTheReDateAndMakeRoomSentencesSayTheCoursesWord",
+    "what": "a club told classes, not meetings"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceReplacer.swift",
+    "find": "            // Round 23 number 3 (#899 u7-24): the ruled sentence, told by type,\n            // naming the course as the sidebar shows it, as the flow's other\n            // refusals do.\n            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {",
+    "replace": "            // Round 23 number 3 (#899 u7-24): the ruled sentence, told by type,\n            // naming the course as the sidebar shows it, as the flow's other\n            // refusals do.\n            if false {",
+    "classes": [
+      "UndoReplaceReferenceStepTests"
+    ],
+    "mustFail": "testAReplaceWithTheListHeldSaysItsSentence",
+    "what": "Replace Reference Course refused for another change says the old could-not-replace sentence"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Views/CopyPage/CopyPageResultView.swift",
+    "find": "        var lines: [String] = refusedLines\n        if !refusedLines.isEmpty {\n            lines.append(RefusedForAnotherChange.waitAMoment)\n        }\n",
+    "replace": "        var lines: [String] = []\n        for line in refusedLines {\n            lines.append(RefusedForAnotherChange.said(line))\n        }\n",
+    "classes": [
+      "RefusedForAnotherChangeTests"
+    ],
+    "mustFail": "testCopyAPageSeveralRefusedListsThemThenSaysWaitOnce",
+    "what": "Copy a Page: the wait said after every refused page"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift",
+    "find": "        if course.isBeingRestored {\n            return CourseActivity.availableOnceTheCourseIsRestored\n        }\n        return nil\n    }\n\n    /// The reason line under the Unit word",
+    "replace": "        return nil\n    }\n\n    /// The reason line under the Unit word",
+    "classes": [
+      "RefusedForAnotherChangeTests"
+    ],
+    "mustFail": "testTheUnitWordsRenameWaitsForARenameOrARestoreOfTheCourse",
+    "what": "the Unit word's Rename left free while the course is restored"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift",
+    "find": ".disabled(configuration.classPageNaming.isNumbered || unitWordRenameWaits != nil)",
+    "replace": ".disabled(configuration.classPageNaming.isNumbered)",
+    "classes": [
+      "RefusedForAnotherChangeTests"
+    ],
+    "mustFail": "testTheUnitWordsRenameButtonIsGreyedByItsReason",
+    "what": "the Unit word's Rename button not greyed by its reason"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift",
+    "find": "        record.renameIsWhole(movedSomething: outcome.foldersMoved > 0)\n",
+    "replace": "",
+    "classes": [
+      "UndoRenameFolderStepTests"
+    ],
+    "mustFail": "testAFolderV193LeftHalfRenamedIsFinishedFromItsRecord",
+    "what": "review m0b LOW 1: renameFolder not asking renameIsWhole to clear v1.9.3's record"
+  },
+  {
+    "row": 11,
+    "file": "mac-app/QuartzTeachers/Models/ReferenceReplacer.swift",
+    "find": "                    .anotherChangeIsUnderWay(course: course, listIsBusy: RefusedForAnotherChange.listIsBusy(error)),",
+    "replace": "                    .anotherChangeIsUnderWay(course: asked.folderName, listIsBusy: RefusedForAnotherChange.listIsBusy(error)),",
+    "classes": [
+      "UndoReplaceReferenceStepTests"
+    ],
+    "mustFail": "testAReplaceWithTheListHeldSaysItsSentence",
+    "what": "review u7-24 MEDIUM 1: Replace's busy refusal names the folder (ICS3U-2025), not the course code the sidebar shows"
+  }
+]

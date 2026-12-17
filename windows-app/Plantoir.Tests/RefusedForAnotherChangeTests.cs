@@ -84,6 +84,8 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
         foreach (JsonProperty key in refused.EnumerateObject())
         {
             if (key.Name is "note" or "whenTheListIsBusy") continue;
+            // Not said on Windows yet: the copies of the mac's #899 u7-19b (addClass) and u7-24 (replaceReferenceCourse) say them, held by Reason899U7_22.
+            if (key.Name is "addClass" or "replaceReferenceCourse") continue;
             contract[key.Name] = key.Value.GetString()!;
         }
         string N(string sentence) => sentence.Replace("Section 0", "Section {N}");

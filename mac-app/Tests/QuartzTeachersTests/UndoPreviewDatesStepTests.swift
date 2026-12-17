@@ -82,7 +82,6 @@ final class UndoPreviewDatesStepTests: XCTestCase {
 
     override func setUp() async throws {
         previousTrail = ActivityTrail.store
-        JournaledStep.modeOverride = .live
         let unique: String = UUID().uuidString
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("undo-preview-dates-\(unique)", isDirectory: true)
@@ -102,7 +101,6 @@ final class UndoPreviewDatesStepTests: XCTestCase {
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         PreviewSettingsStep.afterTheReadsAreCompared = nil
         ActivityTrail.store = previousTrail
         for folder in madeFolders {

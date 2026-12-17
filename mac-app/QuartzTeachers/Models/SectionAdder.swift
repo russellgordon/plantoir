@@ -31,9 +31,14 @@ enum SectionAdder {
     enum Problem: LocalizedError {
         case sectionAlreadyListed(String, Int)
         case folderInTheWay(String, Int)
+        case anotherChangeIsUnderWay(String, Int)
 
         var errorDescription: String? {
             switch self {
+            case .anotherChangeIsUnderWay(let displayCode, let number):
+                return RefusedForAnotherChange.said(RefusedForAnotherChange.addSection(
+                    section: number, course: displayCode, listIsBusy: false
+                ))
             case .sectionAlreadyListed(let code, let number):
                 return "Section \(number) of \(code) already exists."
             case .folderInTheWay(let code, let number):
@@ -65,6 +70,14 @@ enum SectionAdder {
         // course's folders. A course kept for reference does not gain one.
         if course.isKeptForReference {
             throw ReferenceCourseIsFrozen(displayCode: course.displayCode)
+        }
+        // A Rename folder, a restore of the whole course or a rename of its
+        // Unit word, in any window (#899 u7-19d, Round 19 number 1): the
+        // sheet's Add Section is greyed meanwhile, and refused here when the
+        // click beat the grey, since the new section would copy a tree and
+        // settings that change under it.
+        if CourseActivity.longChangeHoldReason(folderPath: course.workingFolderPath, courseCode: course.code) != nil {
+            throw Problem.anotherChangeIsUnderWay(course.displayCode, sectionNumber)
         }
         if course.sectionNumbers.contains(sectionNumber) {
             throw Problem.sectionAlreadyListed(course.code, sectionNumber)

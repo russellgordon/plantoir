@@ -1,0 +1,101 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoAppSeams.swift",
+    "find": "        return foldersURL.appendingPathComponent(id.lowercased(), isDirectory: true)\n",
+    "replace": "        return foldersURL.appendingPathComponent(\"one-list-for-the-app\", isDirectory: true)\n",
+    "classes": [
+      "UndoListPerFolderTests"
+    ],
+    "mustFail": "testAStepInOneFolderLeavesAnotherFoldersRedo",
+    "what": "one list for the app: B's step cuts A's redo"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoAppSeams.swift",
+    "find": "        return foldersURL.appendingPathComponent(id.lowercased(), isDirectory: true)\n",
+    "replace": "        return foldersURL.appendingPathComponent(\"one-list-for-the-app\", isDirectory: true)\n",
+    "classes": [
+      "UndoListPerFolderTests"
+    ],
+    "mustFail": "testAnUnreadableLineInOneFolderDoesNotBarAnother",
+    "what": "one list for the app: A's unreadable line bars B's Undo"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoAppSeams.swift",
+    "find": "        return foldersURL.appendingPathComponent(id.lowercased(), isDirectory: true)\n",
+    "replace": "        return foldersURL.appendingPathComponent(\"one-list-for-the-app\", isDirectory: true)\n",
+    "classes": [
+      "UndoListPerFolderTests"
+    ],
+    "mustFail": "testARefusedUndoThatClearsOneFolderLeavesAnother",
+    "what": "one list for the app: clearing A's list takes B's step"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoAppSeams.swift",
+    "find": "        return foldersURL.appendingPathComponent(id.lowercased(), isDirectory: true)\n",
+    "replace": "        return foldersURL.appendingPathComponent(\"one-list-for-the-app\", isDirectory: true)\n",
+    "classes": [
+      "UndoListPerFolderTests"
+    ],
+    "mustFail": "testFiftyOneStepsInOneFolderPruneNoneOfAnother",
+    "what": "one list for the app: B's 51 steps prune A's"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoAppSeams.swift",
+    "find": "        return foldersURL.appendingPathComponent(id.lowercased(), isDirectory: true)\n",
+    "replace": "        return foldersURL.appendingPathComponent(\"one-list-for-the-app\", isDirectory: true)\n",
+    "classes": [
+      "UndoListPerFolderTests"
+    ],
+    "mustFail": "testAStepInOneFolderNeverWaitsForAnothersLock",
+    "what": "one lock for the app: B's step waits for A's lock and is refused as busy"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoLaunchRecovery.swift",
+    "find": "            for journal in listsLeft {\n",
+    "replace": "            for journal in listsLeft.prefix(1) {\n",
+    "classes": [
+      "UndoListPerFolderTests"
+    ],
+    "mustFail": "testLaunchRecoverySettlesADeadStepInEachFoldersList",
+    "what": "launch recovery over one list only: B's dead step stays in flight"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoLaunchRecovery.swift",
+    "find": "                if !isLongUnused(writer.fold, in: list) {\n",
+    "replace": "                if true {\n",
+    "classes": [
+      "UndoListPerFolderTests"
+    ],
+    "mustFail": "testAListLongUnusedIsRemovedAndAListInUseStays",
+    "what": "no removal: a list long unused stays for ever"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoLaunchRecovery.swift",
+    "find": "        if !fold.stepsOnTheList.isEmpty || !fold.inFlight.isEmpty {\n            return false\n        }\n",
+    "replace": "",
+    "classes": [
+      "UndoListPerFolderTests"
+    ],
+    "mustFail": "testAListLongUnusedIsRemovedAndAListInUseStays",
+    "what": "removal by age alone: a list that keeps a step is removed"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledWrite.swift",
+    "find": "        if !UndoOneWorkingFolder.namesOnlyPathsInside(ops: ops, paths: pathsNamed) {\n            throw UndoJournalError.namesTwoWorkingFolders\n        }\n",
+    "replace": "",
+    "classes": [
+      "UndoListPerFolderTests"
+    ],
+    "mustFail": "testADraftNamingTwoWorkingFoldersIsRefused",
+    "what": "no guard in JournaledWrite.begin: a draft naming a second folder's path is written"
+  }
+]

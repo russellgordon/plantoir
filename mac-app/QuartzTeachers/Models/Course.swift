@@ -24,6 +24,12 @@ class Course: Identifiable {
         return directoryURL.deletingLastPathComponent().deletingLastPathComponent().path
     }
 
+    /// The working folder this course sits in, as a URL: whose Undo list a
+    /// step in the course is on (#899 M1).
+    var workingFolderURL: URL {
+        return directoryURL.deletingLastPathComponent().deletingLastPathComponent()
+    }
+
     /// Whether a Rename folder is under way for this course, in ANY window
     /// (#899 U4b): read from `CourseActivity`, because each window holds its
     /// own copy of the course. Its plan, check and swap run off the main
@@ -39,6 +45,13 @@ class Course: Identifiable {
     /// (#899 u7-23): what a rename greys is greyed meanwhile.
     var isBeingRestored: Bool {
         return CourseActivity.courseIsBeingRestored(folderPath: workingFolderPath, courseCode: code)
+    }
+
+    /// Whether this course's Unit word is being renamed, in any window
+    /// (#899 u7-19c, Round 19 number 1): what a Rename folder greys is
+    /// greyed meanwhile.
+    var isRenamingItsUnitWord: Bool {
+        return CourseActivity.courseIsRenamingItsUnitWord(folderPath: workingFolderPath, courseCode: code)
     }
 
     /// Whether an Undo or Redo is moving this course, or a section of it, in

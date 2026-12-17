@@ -129,10 +129,18 @@ struct CourseSettingsView: View {
                                 isRenamingUnitWord = true
                             }
                             // A numbered course's word is part of the
-                            // vocabulary chosen in the wizard (#267).
-                            .disabled(configuration.classPageNaming.isNumbered)
+                            // vocabulary chosen in the wizard (#267); and
+                            // greyed while the course is being renamed or
+                            // restored (#899 u7-24, Round 23 number 4).
+                            .disabled(configuration.classPageNaming.isNumbered || unitWordRenameWaits != nil)
                             .accessibilityIdentifier("renameUnitWordButton")
                         }
+                    }
+                    if !configuration.classPageNaming.isNumbered, let unitWordRenameWaits {
+                        Text(unitWordRenameWaits)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("unitWordRenameWaits")
                     }
                     Text(UnitWordRenameWording.rowCaption(naming: configuration.classPageNaming))
                         .font(.callout)
@@ -447,6 +455,12 @@ struct CourseSettingsView: View {
                         .foregroundStyle(.secondary)
                         .font(.callout)
                         .accessibilityIdentifier("saveWaitsForTheRestore")
+                } else if course.isRenamingItsUnitWord && course.configuration.hasUnsavedChanges {
+                    // And while its Unit word is being renamed (#899 u7-19c).
+                    Text(CourseActivity.availableOnceTheUnitWordIsRenamed)
+                        .foregroundStyle(.secondary)
+                        .font(.callout)
+                        .accessibilityIdentifier("saveWaitsForTheUnitWordRename")
                 } else if saveIsHeldBack, let holdingProblem {
                     // It stops Save, so the stopping red and its symbol (#994).
                     StatusColour.blocking.sentence(CourseSettingsWording.saveHeldBack(reason: holdingProblem.sentence))
@@ -511,7 +525,7 @@ struct CourseSettingsView: View {
             // Start the How I Teach Page… makes a step on the main actor:
             // the list is read off it while the settings are open (#899,
             // ruling 8 on U1's third round; the first review of U3a, LOW 6).
-            await JournaledStep.readTheListAhead()
+            await JournaledStep.readTheListAhead(forWorkingFolderAt: course.workingFolderURL)
         }
         .onChange(of: controlActiveState) { oldState, newState in
             if newState == .key {
@@ -652,6 +666,11 @@ struct CourseSettingsView: View {
         // its swap would be refused or would race it. Nor while the course
         // is being restored (#899 u7-23), which replaces that file.
         if course.isRenamingAFolder || course.isBeingRestored {
+            return false
+        }
+        // Nor while its Unit word is being renamed (#899 u7-19c), whose
+        // step rewrites that file too.
+        if course.isRenamingItsUnitWord {
             return false
         }
         // Nor for the moment an Undo is moving the course (#899 u7-12b).
@@ -903,14 +922,39 @@ struct CourseSettingsView: View {
         } catch {
             // A refusal never names the file to a teacher (#899, the
             // settings sweep's LOW A2): it is the course's settings file
-            // every time, and the trail keeps the full sentence.
-            if case .refused? = error as? JournaledStepError {
+            // every time, and the trail keeps the full sentence. Refused
+            // because the list was held by another change: Round 27's
+            // sentence (#899 u7-24), told by type.
+            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                saveProblem = RefusedForAnotherChange.said(RefusedForAnotherChange.saveCourseSettings(
+                    course: course.displayCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                ))
+            } else if case .refused? = error as? JournaledStepError {
                 saveProblem = "Could not save: " + JournaledStepError.notMade.localizedDescription
             } else {
                 saveProblem = "Could not save: \(error.localizedDescription)"
             }
             ActivityTrail.note(.settingsCouldNotBeSaved, "could not save the settings for " + course.code + " — " + error.localizedDescription)
         }
+    }
+
+    /// Why the Unit word's "Rename…" is greyed, or nil when it is not
+    /// (#899 u7-24, Round 23 number 4): while the course, or a folder in
+    /// it, is being renamed, the rename's line; while it is being restored,
+    /// the restore's; the other controls' words.
+    static func whyTheUnitWordRenameWaits(course: Course) -> String? {
+        if course.isRenamingAFolder {
+            return whySaveWaitsForTheRename(folderPath: course.workingFolderPath, courseCode: course.code)
+        }
+        if course.isBeingRestored {
+            return CourseActivity.availableOnceTheCourseIsRestored
+        }
+        return nil
+    }
+
+    /// The reason line under the Unit word's "Rename…", read where it renders.
+    var unitWordRenameWaits: String? {
+        return CourseSettingsView.whyTheUnitWordRenameWaits(course: course)
     }
 
     /// The line beside the greyed Save while a rename holds the course: the
@@ -948,7 +992,7 @@ struct CourseSettingsView: View {
     /// when that fails too.
     static func putBack(_ offer: SettingPutBackOffer, course: Course) -> String? {
         let verdict: UndoPutBackVerdict = UndoStoppedStep.putBackAtOnce(
-            seq: offer.seq, in: UndoJournalLocation.standardJournal()
+            seq: offer.seq, inWorkingFolderAt: course.workingFolderURL
         )
         try? course.configuration.replaceWithTheFile(url: course.configFileURL)
         ActivityTrail.note(
@@ -977,7 +1021,7 @@ struct CourseSettingsView: View {
             return nil
         case .putItBack:
             let verdict: UndoPutBackVerdict = UndoStoppedStep.putBackAtOnce(
-                seq: offer.seq, in: UndoJournalLocation.standardJournal()
+                seq: offer.seq, inWorkingFolderAt: course.workingFolderURL
             )
             try? course.configuration.replaceWithTheFile(url: course.configFileURL)
             ActivityTrail.note(
@@ -1242,6 +1286,10 @@ struct CourseSettingsView: View {
         if course.isBeingRestored {
             return CourseActivity.availableOnceTheCourseIsRestored
         }
+        // And while its Unit word is being renamed (#899 u7-19c).
+        if course.isRenamingItsUnitWord {
+            return CourseActivity.availableOnceTheUnitWordIsRenamed
+        }
         // A copy of the course being zipped (#351), a backup or the archive
         // before a removal or restore: the same, naming the copy (part
         // seven's review, L1).
@@ -1273,6 +1321,19 @@ struct CourseSettingsView: View {
         return CourseActivity.folderRenameIsSwapping(
             folderPath: course.workingFolderPath, courseCode: course.code
         )
+    }
+
+    /// A rename refused because the Undo list is held by another change
+    /// (#899 u7-24, Round 27 number 2): its two paragraphs, the folder named
+    /// as the sidebar shows it before the rename; nil for any other refusal.
+    /// Told by type, never by text.
+    func refusedForAnotherChange(_ error: Error, renaming oldName: String) -> String? {
+        if !RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+            return nil
+        }
+        return RefusedForAnotherChange.said(RefusedForAnotherChange.renameFolder(
+            folder: oldName, course: course.displayCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+        ))
     }
 
     /// Renames the folder on disk, relinks the pages that named it and
@@ -1320,11 +1381,10 @@ struct CourseSettingsView: View {
             )
         }
         var attempts: Int = 0
-        // The rename record is this run's only while this run is unfinished,
-        // and an earlier run's record (another folder's interrupted rename,
-        // or the one this run finishes) is never cleared by a refusal (the
-        // final sweep, L4; U4b2-3). Read once, before the loop writes it.
-        var record: RenameRecordClaim = RenameRecordClaim(
+        // A record an older version left (another folder's interrupted
+        // rename, or the one this run finishes) is never cleared by a
+        // refusal (the final sweep, L4; U4b2-3). Read once, before the loop.
+        let record: RenameRecordClaim = RenameRecordClaim(
             from: oldName, to: newName, scope: scope, courseDirectory: courseDirectory,
             changesTheSettings: true
         )
@@ -1350,7 +1410,7 @@ struct CourseSettingsView: View {
                     renaming: oldName, said: CancellationError().localizedDescription
                 ))
             } catch let refused as JournaledStepError {
-                return .failed(SpecialFolderRenamer.nothingWasChanged(
+                return .failed(refusedForAnotherChange(refused, renaming: oldName) ?? SpecialFolderRenamer.nothingWasChanged(
                     renaming: oldName, said: refused.localizedDescription
                 ))
             } catch {
@@ -1364,6 +1424,9 @@ struct CourseSettingsView: View {
             do {
                 plannedSettings = try course.configuration.planRecordOnDisk(change, at: course.configFileURL, into: step)
             } catch {
+                if let said = refusedForAnotherChange(error, renaming: oldName) {
+                    return .failed(said)
+                }
                 return .failed(SpecialFolderRenamer.nothingWasChanged(
                     renaming: oldName, said: error.localizedDescription
                 ))
@@ -1380,12 +1443,8 @@ struct CourseSettingsView: View {
                     renaming: oldName, said: CancellationError().localizedDescription
                 ))
             }
-            // Recorded BEFORE the step is made, so that a rename killed part
-            // way can be recognised and finished: with the switch off, recovery
-            // records and repairs nothing (`interruptedRenameTarget`).
-            if !planned.moves.isEmpty {
-                record.renameIsStarting(moving: planned.moves, sectionNumbers: sectionNumbers)
-            }
+            // No record is written (#899 u7-19, M0): the list's recovery
+            // settles a killed rename.
             do {
                 // The check and the swap read and hash every file in each
                 // moved folder: OFF the main actor, so the window stays live
@@ -1402,10 +1461,7 @@ struct CourseSettingsView: View {
                 // plan and the make (a build's preflight, Obsidian): planned
                 // again from the disk as it is then, as Save does.
                 // Nothing was changed (a refusal comes only once everything
-                // is put back), so the record goes before the re-plan, which
-                // may itself be refused (part four's review, L2); the next
-                // make writes it again. Put back as it was before this run.
-                record.nothingWasChanged()
+                // is put back).
                 attempts += 1
                 continue
             } catch let partWay as JournaledStepError {
@@ -1421,8 +1477,7 @@ struct CourseSettingsView: View {
                     // new name, on the sheet (U4b2-6).
                     // Each part-way ending leaves its line on the trail BEFORE
                     // it returns (the final sweep, M1): these are the states
-                    // somebody will be asked to explain next week. The record
-                    // stays, as a stopped rename's does.
+                    // somebody will be asked to explain next week.
                     let left: SpecialFolderRenamer.LeftAtTheNewName = SpecialFolderRenamer.foldersAtTheirNewName(
                         renaming: oldName, to: newName, scope: scope,
                         courseDirectory: courseDirectory, sectionNumbers: sectionNumbers,
@@ -1449,17 +1504,19 @@ struct CourseSettingsView: View {
                     return .couldNotFinish(SettingPutBackOffer(seq: seq, setting: "folder name", valueBefore: oldName))
                 }
                 if case .stoppedByATest = partWay {
-                    // A process that died here leaves its record, as a kill does.
                     return .failed(SpecialFolderRenamer.nothingWasChanged(
                         renaming: oldName, said: partWay.localizedDescription
                     ))
                 }
-                record.stepWasNotMade(partWay)
+                // Refused because the list was held by another change
+                // (#899 u7-24, Round 27 number 2): its own sentence.
+                if let said = refusedForAnotherChange(partWay, renaming: oldName) {
+                    return .failed(said)
+                }
                 return .failed(SpecialFolderRenamer.nothingWasChanged(
                     renaming: oldName, said: partWay.localizedDescription
                 ))
             } catch {
-                record.nothingWasChanged()
                 return .failed(SpecialFolderRenamer.nothingWasChanged(
                     renaming: oldName, said: error.localizedDescription
                 ))
@@ -1470,7 +1527,7 @@ struct CourseSettingsView: View {
         }
         // The step is made, so the rename is whole: its record goes, and an
         // earlier run's record of another folder is left as it was.
-        record.renameIsWhole()
+        record.renameIsWhole(movedSomething: outcome.foldersMoved > 0)
         ActivityTrail.note(
             .folderRenamed,
             "renamed the folder " + oldName + " to " + newName + " in " + course.code

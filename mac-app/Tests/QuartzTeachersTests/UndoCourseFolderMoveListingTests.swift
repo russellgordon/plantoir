@@ -45,7 +45,6 @@ final class UndoCourseFolderMoveListingTests: XCTestCase {
         listFolder = root.appendingPathComponent("list", isDirectory: true)
         try FileManager.default.createDirectory(at: coursesURL, withIntermediateDirectories: true)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
         BuildOutputLocation.buildsRootOverride = root.appendingPathComponent("builds")
         ScheduledDeploy.launchAgentsDirectoryOverride = root.appendingPathComponent("LaunchAgents")
         ScheduledDeploy.scheduledScriptsDirectoryOverride = root.appendingPathComponent("scheduled")
@@ -55,7 +54,6 @@ final class UndoCourseFolderMoveListingTests: XCTestCase {
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         BuildOutputLocation.buildsRootOverride = nil
         ScheduledDeploy.launchAgentsDirectoryOverride = nil
         ScheduledDeploy.scheduledScriptsDirectoryOverride = nil

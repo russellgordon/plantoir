@@ -116,7 +116,7 @@ nonisolated enum UndoContractKinds {
             try UndoContractReplay.write("page\n", to: from, in: root)
         }
         let op: UndoOp = UndoOp.moveFile(from: from, to: to, sha: UndoHash.sha256(of: Data("page\n".utf8)))
-        return word(JournaledWrite.perform(ops: draft(ops: [op], blobs: [], root: root, action: "rollOver"), in: journal, mode: .live, places: places))
+        return word(JournaledWrite.perform(ops: draft(ops: [op], blobs: [], root: root, action: "rollOver"), in: journal, places: places))
     }
 
     /// Review 1 of U4b2-10: media (a.md, b.md and an empty folder sub,
@@ -155,7 +155,7 @@ nonisolated enum UndoContractKinds {
             blobs.append(content)
         }
         return word(JournaledWrite.perform(
-            ops: draft(ops: ops, blobs: blobs, root: root, action: "renameFolder"), in: journal, mode: .live, places: places
+            ops: draft(ops: ops, blobs: blobs, root: root, action: "renameFolder"), in: journal, places: places
         ))
     }
 
@@ -200,7 +200,7 @@ nonisolated enum UndoContractKinds {
             }
             let content: String = text(at: markerFrom, in: root) ?? ""
             let op: UndoOp = UndoOp.moveFile(from: markerFrom, to: markerTo, sha: UndoHash.sha256(of: Data(content.utf8)))
-            return word(JournaledWrite.perform(ops: draft(ops: [op], blobs: [], root: root, action: "rollOver"), in: journal, mode: .live, places: places))
+            return word(JournaledWrite.perform(ops: draft(ops: [op], blobs: [], root: root, action: "rollOver"), in: journal, places: places))
         case "rollOverOntoANewWebsite":
             // U3b: one step of the year's setting and the marker moved aside
             // as a `moveApart`, which stands apart from the rest of its step.
@@ -213,7 +213,7 @@ nonisolated enum UndoContractKinds {
             let content: String = text(at: markerFrom, in: root) ?? ""
             let year: UndoOp = UndoOp.editJSON(path: settings, keyPath: ["school_year"], before: .string("2025-2026"), after: .string("2026-2027"))
             let marker: UndoOp = UndoOp.moveFileApart(from: markerFrom, to: markerTo, sha: UndoHash.sha256(of: Data(content.utf8)))
-            return word(JournaledWrite.perform(ops: draft(ops: [year, marker], blobs: [], root: root, action: "rollOver"), in: journal, mode: .live, places: places))
+            return word(JournaledWrite.perform(ops: draft(ops: [year, marker], blobs: [], root: root, action: "rollOver"), in: journal, places: places))
         case "rollOverOntoNewWebsitesOnTwoHosts":
             // U3b, records as a group: the year's setting and BOTH hosts'
             // markers moved aside, each a `moveApart`, in one step.
@@ -229,7 +229,7 @@ nonisolated enum UndoContractKinds {
             let year: UndoOp = UndoOp.editJSON(path: settings, keyPath: ["school_year"], before: .string("2025-2026"), after: .string("2026-2027"))
             let netlify: UndoOp = UndoOp.moveFileApart(from: markerFrom, to: markerTo, sha: UndoHash.sha256(of: Data(oldMarker.utf8)))
             let cloudflare: UndoOp = UndoOp.moveFileApart(from: cloudflareFrom, to: cloudflareTo, sha: UndoHash.sha256(of: Data(cloudflareMarker.utf8)))
-            return word(JournaledWrite.perform(ops: draft(ops: [year, netlify, cloudflare], blobs: [], root: root, action: "rollOver"), in: journal, mode: .live, places: places))
+            return word(JournaledWrite.perform(ops: draft(ops: [year, netlify, cloudflare], blobs: [], root: root, action: "rollOver"), in: journal, places: places))
         case "rollOverTurningOffASchedule":
             // U3b: the year's setting and the section's deploy set for later
             // turned off (`external` on `scheduledDeploy:`), in one step.
@@ -239,7 +239,7 @@ nonisolated enum UndoContractKinds {
             _ = places.write(schedule, scheduleValue)
             let year: UndoOp = UndoOp.editJSON(path: settings, keyPath: ["school_year"], before: .string("2025-2026"), after: .string("2026-2027"))
             let off: UndoOp = UndoOp.external(target: schedule, before: scheduleValue, after: nil)
-            return word(JournaledWrite.perform(ops: draft(ops: [year, off], blobs: [], root: root, action: "rollOver"), in: journal, mode: .live, places: places))
+            return word(JournaledWrite.perform(ops: draft(ops: [year, off], blobs: [], root: root, action: "rollOver"), in: journal, places: places))
         case "rollOverSettingALeftoverAside":
             // U3b, the review of U3b's fixes, LOW 3: the year, the record as
             // a `moveApart`, and a leftover no deploy reads as a `setAside`.
@@ -255,7 +255,7 @@ nonisolated enum UndoContractKinds {
             let year: UndoOp = UndoOp.editJSON(path: settings, keyPath: ["school_year"], before: .string("2025-2026"), after: .string("2026-2027"))
             let marker: UndoOp = UndoOp.moveFileApart(from: markerFrom, to: markerTo, sha: UndoHash.sha256(of: Data(oldMarker.utf8)))
             let aside: UndoOp = UndoOp.setFileAside(from: leftoverFrom, to: leftoverTo, sha: UndoHash.sha256(of: Data(leftover.utf8)))
-            return word(JournaledWrite.perform(ops: draft(ops: [year, marker, aside], blobs: [], root: root, action: "rollOver"), in: journal, mode: .live, places: places))
+            return word(JournaledWrite.perform(ops: draft(ops: [year, marker, aside], blobs: [], root: root, action: "rollOver"), in: journal, places: places))
         case "removeTheKeptLeftover":
             try? FileManager.default.removeItem(at: root.appendingPathComponent(leftoverTo))
             return nil
@@ -287,7 +287,7 @@ nonisolated enum UndoContractKinds {
             let listing: UndoTreeListing = UndoTreeListing(folders: ["sub"], files: files)
             blobs.append(listing.data)
             let op: UndoOp = UndoOp.tree(.createTree, path: extraFolder, listing: listing)
-            return word(JournaledWrite.perform(ops: draft(ops: [op], blobs: blobs, root: root, action: "newFolder"), in: journal, mode: .live, places: places))
+            return word(JournaledWrite.perform(ops: draft(ops: [op], blobs: blobs, root: root, action: "newFolder"), in: journal, places: places))
         case "addAFileToTheFolder":
             try UndoContractReplay.write("C\n", to: extraFolder + "/c.md", in: root)
             return nil
@@ -302,7 +302,7 @@ nonisolated enum UndoContractKinds {
             let op: UndoOp = UndoOp.tree(.removeTree, path: extraFolder, listing: listing)
             // The door makes the change itself: the folder is taken out
             // by the same staged swap that later puts it back.
-            return word(JournaledWrite.perform(ops: draft(ops: [op], blobs: blobs, root: root, action: "removeFolder"), in: journal, mode: .live, places: places))
+            return word(JournaledWrite.perform(ops: draft(ops: [op], blobs: blobs, root: root, action: "removeFolder"), in: journal, places: places))
         case "editTheSettings":
             if text(at: settings, in: root) == nil {
                 try UndoContractReplay.write("{\n  \"course_name\" : \"Test\",\n  \"school_year\" : \"2025-2026\"\n}\n", to: settings, in: root)
@@ -317,7 +317,7 @@ nonisolated enum UndoContractKinds {
                 }
             }
             let op: UndoOp = UndoOp.editJSON(path: settings, keyPath: ["school_year"], before: before, after: after)
-            return word(JournaledWrite.perform(ops: draft(ops: [op], blobs: [], root: root, action: "setSchoolYear"), in: journal, mode: .live, places: places))
+            return word(JournaledWrite.perform(ops: draft(ops: [op], blobs: [], root: root, action: "setSchoolYear"), in: journal, places: places))
         case "editTheSettingsByHand":
             let url: URL = root.appendingPathComponent(settings)
             try? FileManager.default.removeItem(at: url)
@@ -333,7 +333,7 @@ nonisolated enum UndoContractKinds {
                 path: notes, before: isNew ? "new" : "old", after: isNew ? "old" : "new",
                 contextBefore: "Line one: ", contextAfter: ".\n"
             )
-            return word(JournaledWrite.perform(ops: draft(ops: [op], blobs: [], root: root, action: "editPage"), in: journal, mode: .live, places: places))
+            return word(JournaledWrite.perform(ops: draft(ops: [op], blobs: [], root: root, action: "editPage"), in: journal, places: places))
         case "setAPreference":
             var before: UndoJSON? = nil
             var after: UndoJSON = .string("b")
@@ -344,7 +344,7 @@ nonisolated enum UndoContractKinds {
                 }
             }
             let op: UndoOp = UndoOp.external(target: preference, before: before, after: after)
-            return word(JournaledWrite.perform(ops: draft(ops: [op], blobs: [], root: nil, action: "setPreference"), in: journal, mode: .live, places: places))
+            return word(JournaledWrite.perform(ops: draft(ops: [op], blobs: [], root: nil, action: "setPreference"), in: journal, places: places))
         case "changeThePreferenceByHand":
             _ = places.write(preference, .string("z"))
             return nil
@@ -353,7 +353,7 @@ nonisolated enum UndoContractKinds {
                 try UndoContractReplay.write("page\n", to: asidePage, in: root)
             }
             let op: UndoOp = UndoOp.moveFile(from: asidePage, to: asidePageMoved, sha: UndoHash.sha256(of: Data("page\n".utf8)))
-            return word(JournaledWrite.perform(ops: draft(ops: [op], blobs: [], root: root, action: "rollOver"), in: journal, mode: .live, places: places))
+            return word(JournaledWrite.perform(ops: draft(ops: [op], blobs: [], root: root, action: "rollOver"), in: journal, places: places))
         case "linkItsOldFolderOutside":
             // The folder the page was moved out of, replaced by a link to a
             // folder outside the working folder (the second hard review of
@@ -384,7 +384,7 @@ nonisolated enum UndoContractKinds {
             let edit: UndoOp = UndoOp.replaceText(
                 path: renamedFolder + "/a.md", before: "old", after: "new", contextBefore: "Line one: ", contextAfter: ".\n"
             )
-            return word(JournaledWrite.perform(ops: draft(ops: [move, edit], blobs: [], root: root, action: "renameFolder"), in: journal, mode: .live, places: places))
+            return word(JournaledWrite.perform(ops: draft(ops: [move, edit], blobs: [], root: root, action: "renameFolder"), in: journal, places: places))
         case "moveAFolderWithAFileMadeInANewFolderInside":
             // U4b2-10: one step, the folder moved, a page inside it edited,
             // and a file made in a folder that was not there, both named at
@@ -405,7 +405,7 @@ nonisolated enum UndoContractKinds {
             let made: UndoOp = UndoOp.writeFile(path: madeFolderFile, beforeSha: nil, afterSha: UndoHash.sha256(of: madeContent))
             return word(JournaledWrite.perform(
                 ops: draft(ops: [move, edit, made], blobs: [madeContent], root: root, action: "renameFolder"),
-                in: journal, mode: .live, places: places
+                in: journal, places: places
             ))
         case "moveAFolderHoldingAnEmptyFolderAndMakingAFolderInIt":
             // Review 1 of U4b2-10, MEDIUM 1 (a): the content's own empty
@@ -441,7 +441,7 @@ nonisolated enum UndoContractKinds {
             let edit: UndoOp = UndoOp.replaceText(
                 path: caseOnlyTo + "/a.md", before: "old", after: "new", contextBefore: "Line one: ", contextAfter: ".\n"
             )
-            return word(JournaledWrite.perform(ops: draft(ops: [move, edit], blobs: [], root: root, action: "renameFolder"), in: journal, mode: .live, places: places))
+            return word(JournaledWrite.perform(ops: draft(ops: [move, edit], blobs: [], root: root, action: "renameFolder"), in: journal, places: places))
         case "spellTheFolderAnotherWay":
             let listed: URL = root.appendingPathComponent(caseOnlyFolderSpelling(in: root) ?? caseOnlyTo)
             // rename(2), as a Finder rename does: one item, a new spelling.
@@ -463,7 +463,7 @@ nonisolated enum UndoContractKinds {
                 UndoOp.writeFile(path: classPage(3), beforeSha: UndoHash.sha256(of: three), afterSha: nil),
                 UndoOp.writeFile(path: classPage(5), beforeSha: nil, afterSha: UndoHash.sha256(of: five)),
             ]
-            return word(JournaledWrite.perform(ops: draft(ops: ops, blobs: [three, five], root: root, action: "insertClass"), in: journal, mode: .live, places: places))
+            return word(JournaledWrite.perform(ops: draft(ops: ops, blobs: [three, five], root: root, action: "insertClass"), in: journal, places: places))
         case "addAFileInsideTheMovedFolder":
             try UndoContractReplay.write("C\n", to: renamedFolder + "/c.md", in: root)
             return nil
@@ -512,12 +512,9 @@ nonisolated enum UndoContractKinds {
         let url: URL = root.appendingPathComponent(shelf)
         let read: Data = try Data(contentsOf: url)
         let folderBefore: URL? = UndoJournalLocation.folderOverride
-        let modeBefore: UndoMode? = JournaledStep.modeOverride
         UndoJournalLocation.folderOverride = journal.folderURL
-        JournaledStep.modeOverride = .live
         defer {
             UndoJournalLocation.folderOverride = folderBefore
-            JournaledStep.modeOverride = modeBefore
         }
         let step: JournaledStep = JournaledStep(workingFolder: root, maker: UndoStepMaker(madeBy: "menu", action: "renameReferenceGroup"))
         step.editJSON(
