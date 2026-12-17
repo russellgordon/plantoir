@@ -1,6 +1,6 @@
 # #949 E5 (Windows): "undo that" and "redo that" in the assistant window are Edit > Undo and Redo
 
-Branch `issue/949-e5-undo-that-is-edit-undo` from E6's head e9ec14cda. Started 13:10; hard stop 15:25 (110 minutes, plus 25 for E6's review fixes).
+Branch `issue/949-e5-undo-that-is-edit-undo` from E6's head e9ec14cda. Started 13:10; hard stop 15:15 (100 minutes as the brief set, plus 25 for E6's review fixes).
 
 ## What changed
 - First, the review LOWs: E4's 1, 2, 3, 5, 6 (4 kept: Revert behaves the same) and E3c's 2 and 4; then E6's review (MEDIUM 1 and 2, LOW 1 to 3; see E6's notes).
@@ -19,7 +19,14 @@ Branch `issue/949-e5-undo-that-is-edit-undo` from E6's head e9ec14cda. Started 1
 - Microsoft's guidance: nothing a teacher sees is a new control; the words are ruled. Not read live.
 
 ## Question for Russell
-- After "undo that", if he answers Cancel to the Obsidian question, the assistant window says nothing. Should it say something?
+- Settled by Round 37 number 3 (see the review fixes below).
+
+## Review fixes (2026-12-17, the E8 writer)
+- MEDIUM 1: `UndoFromTheAssistantWindow` is greyed (the nothing line) while a dialog is open in the window, before anything is judged (`UndoThatIsGreyedWhileADialogIsOpen`).
+- MEDIUM 2: the window's Undo returns `AssistEditUndoAnswer(Reply, MovedTheStep)`; the runner's `TheLastUndoMovedAStep` alone sets "put it back" as a Redo (`PutItBackGoesToTheModelAfterAnUndoThatMovedNothing`).
+- LOW 1: Cancel at the Obsidian question says Round 37 number 3 (`EditUndoCancelled`, `EditRedoCancelled`, in `WindowsOnlyWording`); a step gone or greyed when judged again (overtaken, not the named step, not available, nothing to undo or redo) says the nothing line. Still blank, for piece E3d: a refusal because a file is in use (`FileIsInUse`) or cannot be told now (`CannotTellNow`).
+- LOW 2: comments back above their own code. LOW 3: notes. LOW 4: `TheModelIsShownTheSameWithOrWithoutEditUndo` compares the model's messages and tools with and without the window's Undo wired in, in place of a hash. LOW 5: kept in `WindowsOnlyWording`, as the review accepts.
+- Must-fail rows 8 to 11 added to `vm-tools/guest/949-e5-mustfail.json`.
 
 ## Set aside
 - The assistant window's folder with no main window that can be opened (`MainWindowForBuilds` null): it says the nothing-to-undo line. No trail line shows it.

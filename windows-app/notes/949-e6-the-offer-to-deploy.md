@@ -61,9 +61,6 @@ Must-fail: `vm-tools/guest/949-e6-mustfail.json`, 8 rows (not run by the writer)
 - The chosen window pointed at another working folder while the Undo ran: no
   dialog and no trail line (as the mac). Trail line that shows it: "undid or
   redid a change" with no "undo offered to deploy" after it.
-- Deploy chosen after the section's Deploy became greyed while the dialog was
-  up: nothing is pressed; the answer line still reads "chose Deploy". Trail
-  line: "undo offered to deploy … chose Deploy" with no deploy line after it.
 
 ## E6's review fixes (2026-12-17, in E5's branch)
 

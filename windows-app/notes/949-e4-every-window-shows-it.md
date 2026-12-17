@@ -60,7 +60,7 @@ existing page reads its file again in place, as Revert already does.
 
 ## Tests
 
-`UndoEveryWindowShowsItTests` (new, 17; 18 with E5's review LOWs): the mac's ten cases plus the section
+`UndoEveryWindowShowsItTests` (new, 17; 18 with E4's review LOWs): the mac's ten cases plus the section
 selected in the chosen window, the folder matched by `WorkingFolder.Comparer`,
 a section taken away, the chosen window moved mid-Undo (sweep 32 LOW 3), and
 the two notice-thread cases. `EditMenuWindowTests`' source test now asks for
