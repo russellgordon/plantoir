@@ -37,6 +37,15 @@ nonisolated protocol UndoWebsiteHost: Sendable {
     /// or nil when it could not. Netlify's upload is a draft that
     /// `makeLive` makes live; Cloudflare Pages' is live at once.
     func standIn(destination: String, site: String, page: UndoOnePage) -> String?
+
+    /// #1071 D4e: `standIn`, awaited without holding a thread (D4d's
+    /// review, LOW 4): Netlify's draft, uploaded before the list's lock.
+    func standInAhead(destination: String, site: String, page: UndoOnePage) async -> String?
+
+    /// #1071 D4e: the version live on `site` when it carries the one page's
+    /// message (`UndoOnePage.cloudflareMessage`), or nil. Cloudflare Pages
+    /// only: how a recovery knows a one page whose upload no line names.
+    func onePageLive(destination: String, site: String) async -> String?
 }
 
 nonisolated extension UndoWebsiteHost {
@@ -49,6 +58,14 @@ nonisolated extension UndoWebsiteHost {
 
     func liveAhead(destination: String, site: String) async -> UndoWebsiteLive {
         return live(destination: destination, site: site)
+    }
+
+    func standInAhead(destination: String, site: String, page: UndoOnePage) async -> String? {
+        return standIn(destination: destination, site: site, page: page)
+    }
+
+    func onePageLive(destination: String, site: String) async -> String? {
+        return nil
     }
 }
 
@@ -121,6 +138,20 @@ nonisolated struct UndoWebsiteReadAheadHost: UndoWebsiteHost, Sendable {
         }
         return made
     }
+
+    func standInAhead(destination: String, site: String, page: UndoOnePage) async -> String? {
+        let made: String? = await base.standInAhead(destination: destination, site: site, page: page)
+        if let made, destination != "netlify" {
+            readings.note(destination, site, UndoWebsiteLive.version(made))
+        } else if made == nil {
+            readings.note(destination, site, nil)
+        }
+        return made
+    }
+
+    func onePageLive(destination: String, site: String) async -> String? {
+        return await base.onePageLive(destination: destination, site: site)
+    }
 }
 
 /// #1071 D4d: the one page an Undo of a section's first deploy puts in
@@ -134,6 +165,10 @@ nonisolated struct UndoOnePage: Sendable {
 
     /// The sentence every address shows, and the tab's title.
     static let sentence: String = "This class website is not available right now."
+
+    /// #1071 D4e: the message the one page carries on Cloudflare Pages
+    /// (`deploy.py`'s ONE_PAGE_COMMIT_MESSAGE, letter for letter).
+    static let cloudflareMessage: String = "Plantoir one page"
 
     /// The files the page is: the address asked for, and every other.
     static let fileNames: [String] = ["index.html", "404.html"]
@@ -222,7 +257,7 @@ nonisolated final class UndoStandIns: @unchecked Sendable {
 
     private var made: [String: UndoJSON] = [:]
 
-    private var firstDeploys: [String: (folder: URL, site: String)] = [:]
+    private var firstDeploys: [String: (folder: URL, site: String, version: String)] = [:]
 
     /// Writes the line at a live upload (Cloudflare Pages), set by the
     /// move before its swap.
@@ -287,13 +322,13 @@ nonisolated final class UndoStandIns: @unchecked Sendable {
     }
 
     /// A first deploy's working folder, and the site its op names.
-    func noteFirstDeploy(_ target: String, folder: URL, site: String) {
+    func noteFirstDeploy(_ target: String, folder: URL, site: String, version: String) {
         guardLock.lock()
-        firstDeploys[target] = (folder, site)
+        firstDeploys[target] = (folder, site, version)
         guardLock.unlock()
     }
 
-    func firstDeploy(_ target: String) -> (folder: URL, site: String)? {
+    func firstDeploy(_ target: String) -> (folder: URL, site: String, version: String)? {
         guardLock.lock()
         defer {
             guardLock.unlock()
@@ -452,12 +487,12 @@ nonisolated struct UndoMovePlaces: UndoExternalPlaces, Sendable {
                   let stepFolder = step.workingFolder, let workingFolder = UndoReach.root(for: stepFolder) else {
                 continue
             }
-            standIns.noteFirstDeploy(target, folder: workingFolder, site: named.site)
+            standIns.noteFirstDeploy(target, folder: workingFolder, site: named.site, version: named.version)
             let showsThisDeploy: Bool = readings.reading(destination, named.site) == UndoWebsiteLive.version(named.version)
             if !standingIn || destination != "netlify" || !showsThisDeploy || standIns.draft(target) != nil {
                 continue
             }
-            guard let version = uploadTheOnePage(target, destination: destination, site: named.site) else {
+            guard let version = await uploadTheOnePageAhead(target, destination: destination, site: named.site) else {
                 continue
             }
             standIns.noteDraft(target, UndoWebsitePlace.version(version, site: named.site, destination: destination))
@@ -479,6 +514,38 @@ nonisolated struct UndoMovePlaces: UndoExternalPlaces, Sendable {
         return hostInsideTheLock.standIn(destination: destination, site: site, page: page)
     }
 
+    /// `uploadTheOnePage`, awaited without holding a thread (Netlify's
+    /// draft, before the list's lock).
+    func uploadTheOnePageAhead(_ target: String, destination: String, site: String) async -> String? {
+        guard let firstDeploy = standIns.firstDeploy(target),
+              let page = UndoOnePage(target: target, workingFolder: firstDeploy.folder) else {
+            return nil
+        }
+        defer {
+            UndoOnePage.remove(page.folder)
+        }
+        if !page.make() {
+            return nil
+        }
+        return await hostInsideTheLock.standInAhead(destination: destination, site: site, page: page)
+    }
+
+    /// #1071 D4e: Cloudflare Pages' upload is the swap, so when the
+    /// launcher's run gave no version the website is read again, still
+    /// under the section's lease: if it no longer shows the deploy, nothing
+    /// but the one page can have replaced it (D4d's review, MEDIUM 1 (b)).
+    func theOnePageLiveAfterAnUnansweredUpload(_ target: String, destination: String) -> String? {
+        guard let firstDeploy = standIns.firstDeploy(target) else {
+            return nil
+        }
+        let live: UndoWebsiteLive = website.live(destination: destination, site: firstDeploy.site)
+        guard case .version(let id) = live, id != firstDeploy.version else {
+            return nil
+        }
+        readings.note(destination, firstDeploy.site, live)
+        return id
+    }
+
     /// A first deploy's website set to its one page (#1071 D4d): Netlify's
     /// draft made live; Cloudflare Pages' uploaded now, live at once, and
     /// its line written at the upload.
@@ -493,8 +560,14 @@ nonisolated struct UndoMovePlaces: UndoExternalPlaces, Sendable {
             standIns.noteMade(target, draft)
             return true
         }
-        guard let site = standIns.firstDeploy(target)?.site,
-              let version = uploadTheOnePage(target, destination: destination, site: site) else {
+        guard let site = standIns.firstDeploy(target)?.site else {
+            return false
+        }
+        var made: String? = uploadTheOnePage(target, destination: destination, site: site)
+        if made == nil {
+            made = theOnePageLiveAfterAnUnansweredUpload(target, destination: destination)
+        }
+        guard let version = made else {
             return false
         }
         standIns.uploaded(target, UndoWebsitePlace.version(version, site: site, destination: destination))
@@ -570,11 +643,6 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
     /// roll-back).
     static let requestSeconds: Double = 10
 
-    /// #1071 D4d: the cap on the whole of a one-page upload by the launcher
-    /// (its container started, the page sent), after which the host counts
-    /// as not answering. Cloudflare Pages' runs inside the swap.
-    static let standInSeconds: Double = 120
-
     /// A session of its own: nothing cached (LOW 2), the cap on the whole
     /// request as well as on each wait.
     static let session: URLSession = {
@@ -639,13 +707,41 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
         return answer.status >= 200 && answer.status <= 299
     }
 
-    /// Where the live version of `site` is read, or nil with no account.
     /// #1071 D4d: the one page uploaded by the working folder's own
     /// launcher, `deploy.sh <course> <section> --non-interactive --target
     /// <host> --one-page <folder>`, which reads the token from the Keychain
     /// itself; the version read from its `PLANTOIR_DEPLOY_REPLACED:` line.
-    /// Off the main actor; the run is ended past `standInSeconds`.
+    /// #1071 D4e: never abandoned (D4d's review, MEDIUM 1): the run is
+    /// waited for until every part of it that holds its output has ended,
+    /// so the page's folder is never removed while the upload may read it.
+    /// Blocks the caller's thread (the swap's, never the main actor's).
     func standIn(destination: String, site: String, page: UndoOnePage) -> String? {
+        let finish: UndoStandInOutput = UndoStandInOutput()
+        startTheLauncher(destination: destination, page: page, whenDone: { (result: (text: String, status: Int32)?) in
+            finish.finish(result)
+        })
+        return answer(finish.waitForTheEnd(), destination: destination, site: site)
+    }
+
+    /// `standIn`, awaited without holding a thread (D4d's review, LOW 4).
+    func standInAhead(destination: String, site: String, page: UndoOnePage) async -> String? {
+        let result: (text: String, status: Int32)? = await withCheckedContinuation {
+            (continuation: CheckedContinuation<(text: String, status: Int32)?, Never>) in
+            startTheLauncher(destination: destination, page: page, whenDone: { (result: (text: String, status: Int32)?) in
+                continuation.resume(returning: result)
+            })
+        }
+        return answer(result, destination: destination, site: site)
+    }
+
+    /// Starts the launcher; `whenDone` is called once, with its whole
+    /// output and exit status, when its output has ended and it has exited
+    /// (nil: it could not be started). Its output is read on one path only
+    /// (D4d's review, LOW 3).
+    func startTheLauncher(
+        destination: String, page: UndoOnePage,
+        whenDone: @escaping @Sendable ((text: String, status: Int32)?) -> Void
+    ) {
         let launcher: URL = page.workingFolder.appendingPathComponent("deploy.sh")
         var arguments: [String] = [launcher.path, page.courseCode, String(page.section), "--non-interactive", "--target"]
         if destination == "netlify" {
@@ -669,35 +765,99 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         process.standardInput = FileHandle.nullDevice
-        let ended: UndoStandInOutput = UndoStandInOutput()
-        process.terminationHandler = { (_: Process) in
-            ended.end()
+        let collected: UndoStandInRun = UndoStandInRun(whenDone: whenDone)
+        process.terminationHandler = { (ended: Process) in
+            collected.exited(ended.terminationStatus)
         }
         do {
             try process.run()
         } catch {
+            collected.couldNotStart()
+            return
+        }
+        // Only the launcher and what it starts hold the output's writing
+        // end, so its end is reached when the last of them lets go.
+        try? output.fileHandleForWriting.close()
+        let reading: FileHandle = output.fileHandleForReading
+        // One reader, on a thread of its own (no pool thread is held).
+        Thread.detachNewThread {
+            let data: Data = reading.readDataToEndOfFile()
+            collected.append(data)
+            collected.append(Data())
+        }
+    }
+
+    /// The version the launcher's run made, from its line; its refusal,
+    /// if it gave one, written to the support log (D4d's review, LOW 1).
+    func answer(_ result: (text: String, status: Int32)?, destination: String, site: String) -> String? {
+        guard let result else {
             return nil
         }
-        let collected: UndoStandInOutput = UndoStandInOutput()
-        output.fileHandleForReading.readabilityHandler = { (handle: FileHandle) in
-            collected.append(handle.availableData)
+        if let refusal = UndoWebsiteHostOverHTTPS.refusal(inOutput: result.text) {
+            let line: String = ActivityTrail.actionMetAnErrorLine(
+                action: "Undo", step: "uploading the one page", about: destination, errorKind: nil, next: refusal
+            )
+            ActivityTrail.note(.actionMetAnError, line)
         }
-        if !ended.waitForTheEnd(seconds: UndoWebsiteHostOverHTTPS.standInSeconds) {
-            process.terminate()
-            output.fileHandleForReading.readabilityHandler = nil
+        if result.status != 0 {
             return nil
         }
-        output.fileHandleForReading.readabilityHandler = nil
-        collected.append(output.fileHandleForReading.readDataToEndOfFile())
-        if process.terminationStatus != 0 {
-            return nil
-        }
-        for line in collected.text().components(separatedBy: "\n") {
+        for line in result.text.components(separatedBy: "\n") {
             guard let replaced = UndoDeployRecord.replaced(inLine: line), replaced.destination == destination,
                   replaced.site == site, let after = replaced.after, !after.isEmpty else {
                 continue
             }
             return after
+        }
+        return nil
+    }
+
+    /// #1071 D4e: the live version, when it is the one page (by its message).
+    func onePageLive(destination: String, site: String) async -> String? {
+        guard destination != "netlify", let token = token(for: destination),
+              let address = liveAddress(destination: destination, site: site),
+              let request = request("GET", address, token: token) else {
+            return nil
+        }
+        guard let (data, response) = try? await UndoWebsiteHostOverHTTPS.session.data(for: request),
+              let http = response as? HTTPURLResponse, http.statusCode >= 200, http.statusCode <= 299 else {
+            return nil
+        }
+        return UndoWebsiteHostOverHTTPS.onePageVersion(in: data)
+    }
+
+    /// Where the live version of `site` is read, or nil with no account.
+    /// #1071 D4e: the live deployment's id in Cloudflare's answer about a
+    /// project, when it carries the one page's message.
+    static func onePageVersion(in data: Data) -> String? {
+        guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let result = object["result"] as? [String: Any],
+              let canonical = result["canonical_deployment"] as? [String: Any],
+              let id = canonical["id"] as? String, !id.isEmpty,
+              let trigger = canonical["deployment_trigger"] as? [String: Any],
+              let metadata = trigger["metadata"] as? [String: Any],
+              let message = metadata["commit_message"] as? String else {
+            return nil
+        }
+        if message.trimmingCharacters(in: .whitespacesAndNewlines) != UndoOnePage.cloudflareMessage {
+            return nil
+        }
+        return id
+    }
+
+    /// #1071 D4e: the launcher's own refusal (its "❌" line), for the
+    /// support log, with any path left out.
+    static func refusal(inOutput output: String) -> String? {
+        for line in output.components(separatedBy: "\n") {
+            guard line.hasPrefix("❌") else {
+                continue
+            }
+            let words: String = line.dropFirst().trimmingCharacters(in: .whitespaces)
+            // A path is never written to the log: the sentence ends before it.
+            if let pathStarts = words.range(of: " at /") {
+                return String(words[words.startIndex..<pathStarts.lowerBound]) + "."
+            }
+            return words
         }
         return nil
     }
@@ -892,52 +1052,105 @@ nonisolated final class UndoWebsiteAnswerBox: @unchecked Sendable {
     }
 }
 
-/// #1071 D4d: what the launcher printed during a one-page upload.
+/// #1071 D4e: one launcher run's output and exit status, handed on once,
+/// when both its output has ended and it has exited.
+nonisolated final class UndoStandInRun: @unchecked Sendable {
+
+    // MARK: - Stored properties
+
+    private let guardLock: NSLock = NSLock()
+
+    private var bytes: Data = Data()
+
+    private var outputEnded: Bool = false
+
+    private var status: Int32? = nil
+
+    private var handedOn: Bool = false
+
+    private let whenDone: @Sendable ((text: String, status: Int32)?) -> Void
+
+    // MARK: - Initializer
+
+    init(whenDone: @escaping @Sendable ((text: String, status: Int32)?) -> Void) {
+        self.whenDone = whenDone
+    }
+
+    // MARK: - Functions
+
+    /// The output; an empty chunk is its end.
+    func append(_ data: Data) {
+        guardLock.lock()
+        if data.isEmpty {
+            outputEnded = true
+        } else {
+            bytes.append(data)
+        }
+        guardLock.unlock()
+        handOnIfDone()
+    }
+
+    func exited(_ exitStatus: Int32) {
+        guardLock.lock()
+        status = exitStatus
+        guardLock.unlock()
+        handOnIfDone()
+    }
+
+    func couldNotStart() {
+        guardLock.lock()
+        let first: Bool = !handedOn
+        handedOn = true
+        guardLock.unlock()
+        if first {
+            whenDone(nil)
+        }
+    }
+
+    private func handOnIfDone() {
+        guardLock.lock()
+        var result: (text: String, status: Int32)? = nil
+        if !handedOn, outputEnded, let status {
+            handedOn = true
+            result = (String(decoding: bytes, as: UTF8.self), status)
+        }
+        guardLock.unlock()
+        if let result {
+            whenDone(result)
+        }
+    }
+}
+
+/// #1071 D4d: a launcher run's result, waited for by a thread that may
+/// block (the swap's). No cap (#1071 D4e): the run is never abandoned.
 nonisolated final class UndoStandInOutput: @unchecked Sendable {
 
     // MARK: - Stored properties
 
     private let condition: NSCondition = NSCondition()
 
-    private var bytes: Data = Data()
+    private var result: (text: String, status: Int32)? = nil
 
     private var ended: Bool = false
 
     // MARK: - Functions
 
-    func append(_ data: Data) {
+    func finish(_ finished: (text: String, status: Int32)?) {
         condition.lock()
-        bytes.append(data)
-        condition.unlock()
-    }
-
-    func text() -> String {
-        condition.lock()
-        defer {
-            condition.unlock()
-        }
-        return String(decoding: bytes, as: UTF8.self)
-    }
-
-    func end() {
-        condition.lock()
+        result = finished
         ended = true
         condition.signal()
         condition.unlock()
     }
 
-    /// False when the run had not ended by the cap.
-    func waitForTheEnd(seconds: Double) -> Bool {
-        let deadline: Date = Date().addingTimeInterval(seconds)
+    func waitForTheEnd() -> (text: String, status: Int32)? {
         condition.lock()
         defer {
             condition.unlock()
         }
         while !ended {
-            if !condition.wait(until: deadline) {
-                return ended
-            }
+            condition.wait()
         }
-        return true
+        return result
     }
 }

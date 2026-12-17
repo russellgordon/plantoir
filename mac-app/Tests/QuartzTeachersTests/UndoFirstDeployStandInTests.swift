@@ -19,6 +19,13 @@ nonisolated final class StandInWebsiteHost: UndoWebsiteHost, @unchecked Sendable
 
     private var made: Int = 0
 
+    /// #1071 D4e: Cloudflare's upload goes live but the launcher's answer
+    /// is lost (it outlived the run, or its line was not read).
+    private var answersNothing: Bool = false
+
+    /// #1071 D4e: the versions live that carry the one page's message.
+    private var marked: Set<String> = []
+
     // MARK: - Functions
 
     func show(_ destination: String, _ site: String, _ live: UndoWebsiteLive) {
@@ -42,6 +49,33 @@ nonisolated final class StandInWebsiteHost: UndoWebsiteHost, @unchecked Sendable
             guardLock.unlock()
         }
         return uploads
+    }
+
+    func loseTheAnswer() {
+        guardLock.lock()
+        answersNothing = true
+        guardLock.unlock()
+    }
+
+    func mark(_ version: String) {
+        guardLock.lock()
+        marked.insert(version)
+        guardLock.unlock()
+    }
+
+    func onePageLive(destination: String, site: String) async -> String? {
+        return markedVersionLive(destination, site)
+    }
+
+    func markedVersionLive(_ destination: String, _ site: String) -> String? {
+        guardLock.lock()
+        defer {
+            guardLock.unlock()
+        }
+        guard case .version(let id) = shows[destination + "/" + site] ?? UndoWebsiteLive.nothing, marked.contains(id) else {
+            return nil
+        }
+        return id
     }
 
     func everyCall() -> [String] {
@@ -88,6 +122,10 @@ nonisolated final class StandInWebsiteHost: UndoWebsiteHost, @unchecked Sendable
         uploads.append(files)
         if destination != "netlify" {
             shows[destination + "/" + site] = UndoWebsiteLive.version(version)
+            marked.insert(version)
+            if answersNothing {
+                return nil
+            }
         }
         return version
     }
@@ -351,5 +389,89 @@ final class UndoFirstDeployStandInTests: XCTestCase {
             }
             XCTAssertEqual(record.stoodIn, wanted, "\(name): stoodIn")
         }
+    }
+
+    // MARK: - #1071 D4e: the one page is recorded
+
+    /// A Cloudflare upload whose answer is lost still went live: the
+    /// website is read again under the lease, and what it shows is named
+    /// as the one page on the line at the upload and on `undone`.
+    func testACloudflareUploadWhoseAnswerIsLostIsReadBackAndRecorded() async throws {
+        try makeAFirstDeploy(to: "cloudflare_pages")
+        host.loseTheAnswer()
+        let undone: UndoOutcome = await move(.backward)
+        guard case .undone = undone else {
+            XCTFail("the page went live, so the first deploy is undone: \(undone)")
+            return
+        }
+        let stood: UndoJSON = version("cloudflare_pages", "one-page-1")
+        XCTAssertEqual(try linesOf(.undoing).last?.stoodIn, [target("cloudflare_pages"): stood])
+        XCTAssertEqual(try linesOf(.undone).first?.stoodIn, [target("cloudflare_pages"): stood])
+        XCTAssertTrue(buildsFolderHoldsNoPage())
+    }
+
+    /// A cut-off Cloudflare Undo with no line naming its page (Plantoir was
+    /// stopped mid-upload): recovery knows the page by its message.
+    func testACutOffCloudflareUndoIsKnownByTheOnePagesMessage() async throws {
+        try makeAFirstDeploy(to: "cloudflare_pages")
+        let list: UndoJournal = journal()
+        let gone: UndoProcess = UndoProcess(host: "elsewhere", pid: 999_999, name: "Plantoir", started: "never")
+        try list.withLock { (writer: UndoJournalWriter) in
+            try writer.append(UndoEventLine(seq: 1, event: .undoing, process: gone))
+            try writer.sync()
+        }
+        host.show("cloudflare_pages", "s-1", .version("one-page-7"))
+        let unmarked: [String: UndoJSON] = await UndoWebsiteRecovery.onePagesLiveByTheirMessage(list, host: host)
+        XCTAssertEqual(unmarked, [:], "a version without the message is not the one page")
+        host.mark("one-page-7")
+        let known: [String: UndoJSON] = await UndoWebsiteRecovery.onePagesLiveByTheirMessage(list, host: host)
+        XCTAssertEqual(known, [target("cloudflare_pages"): version("cloudflare_pages", "one-page-7")])
+    }
+
+    /// Cloudflare's answer names the live deployment's message; only the
+    /// one page's is taken.
+    func testTheOnePagesMessageIsReadFromCloudflaresAnswer() throws {
+        XCTAssertEqual(UndoOnePage.cloudflareMessage, "Plantoir one page")
+        func answer(_ message: String) -> Data {
+            let text: String = "{\"result\":{\"canonical_deployment\":{\"id\":\"dep-1\",\"deployment_trigger\":"
+                + "{\"metadata\":{\"commit_message\":\"" + message + "\"}}}}}"
+            return Data(text.utf8)
+        }
+        XCTAssertEqual(UndoWebsiteHostOverHTTPS.onePageVersion(in: answer("Plantoir one page")), "dep-1")
+        XCTAssertNil(UndoWebsiteHostOverHTTPS.onePageVersion(in: answer("Week 3 notes")))
+    }
+
+    /// The launcher's own refusal is taken for the support log, without a
+    /// path.
+    func testTheLaunchersRefusalIsTakenWithoutAPath() {
+        let output: String = "Starting...\n❌ Cloudflare token missing. Nothing was uploaded.\n Details: x\n"
+        XCTAssertEqual(UndoWebsiteHostOverHTTPS.refusal(inOutput: output), "Cloudflare token missing. Nothing was uploaded.")
+        XCTAssertEqual(UndoWebsiteHostOverHTTPS.refusal(inOutput: "❌ No page to upload at /Users/x/page. Nothing was uploaded.\n"),
+                       "No page to upload.")
+        XCTAssertNil(UndoWebsiteHostOverHTTPS.refusal(inOutput: "all fine\n"))
+    }
+
+    /// The real host waits for every holder of the launcher's output, so a
+    /// part that outlives the launcher still reads the page, and its line
+    /// is read whole. The launcher is a stand-in script; no host is reached.
+    func testTheRealHostWaitsForTheWholeUploadBeforeThePageGoes() async throws {
+        let launcher: String = """
+        #!/bin/bash
+        page="${@: -1}"
+        ( cat "$page/index.html" > "$PWD/seen.html"
+          echo 'PLANTOIR_DEPLOY_REPLACED: {"destination":"cloudflare_pages","project":"s-1","before":"d-new","after":"one-page-r"}' ) &
+        exit 0
+        """
+        try launcher.write(to: root.appendingPathComponent("deploy.sh"), atomically: true, encoding: .utf8)
+        let page: UndoOnePage = try XCTUnwrap(UndoOnePage(target: target("cloudflare_pages"), workingFolder: root))
+        XCTAssertTrue(page.make())
+        defer {
+            UndoOnePage.remove(page.folder)
+        }
+        let real: UndoWebsiteHostOverHTTPS = UndoWebsiteHostOverHTTPS(cloudflareAccountID: "")
+        let made: String? = await real.standInAhead(destination: "cloudflare_pages", site: "s-1", page: page)
+        XCTAssertEqual(made, "one-page-r")
+        let seen: String = try String(contentsOf: root.appendingPathComponent("seen.html"), encoding: .utf8)
+        XCTAssertTrue(seen.contains(UndoOnePage.sentence))
     }
 }

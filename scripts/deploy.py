@@ -822,7 +822,8 @@ def oversized_for_cloudflare(public_dir: Path) -> list[tuple[str, int]]:
     too_big.sort(key=lambda pair: pair[1], reverse=True)
     return too_big
 
-def deploy_to_cloudflare(public_dir: Path, project_name: str, token: str, account_id: str):
+def deploy_to_cloudflare(public_dir: Path, project_name: str, token: str, account_id: str,
+                         commit_message: str = ""):
     """
     Hand the built folder to Cloudflare's own CLI. The upload protocol is a
     multi-stage, undocumented one (BLAKE3 asset hashing, a short-lived upload
@@ -854,6 +855,10 @@ def deploy_to_cloudflare(public_dir: Path, project_name: str, token: str, accoun
         # ask about the "dirty" working directory.
         "--commit-dirty=true",
     ]
+    # #1071 D4e: Plantoir's one page carries a fixed message, so a recovery
+    # after Plantoir was stopped mid-upload can tell it is the one page live.
+    if commit_message:
+        cmd.append(f"--commit-message={commit_message}")
     # wrangler says which deployment it made in its machine-readable output
     # file (#1071 D1); the file is read and removed once wrangler is done.
     output_handle, output_path = tempfile.mkstemp(prefix="wrangler-", suffix=".json")
@@ -1492,6 +1497,10 @@ def deploys_to_cloudflare(course_dir: Path) -> bool:
 ONE_PAGE_NO_SITE = ("This section has no website on {host} yet, so there is no class site "
                     "for one page to stand in for. Nothing was uploaded.")
 
+# #1071 D4e: the message Plantoir's one page carries on Cloudflare Pages
+# (the app's UndoOnePage.cloudflareMessage says the same, letter for letter).
+ONE_PAGE_COMMIT_MESSAGE = "Plantoir one page"
+
 def upload_one_page(folder: Path, course_dir: Path, section_dir: Path, section: str, target: str) -> None:
     """#1071 D4c: upload `folder` (Plantoir's one page, made by the app) to
     the website this section's record names, through the same upload a
@@ -1518,7 +1527,13 @@ def upload_one_page(folder: Path, course_dir: Path, section_dir: Path, section: 
         account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID") or discover_cloudflare_account(token)
         project_name = marker["name"]
         before = cloudflare_live_deployment(token, account_id, project_name)
-        after = deploy_to_cloudflare(folder, project_name, token, account_id)
+        try:
+            after = deploy_to_cloudflare(folder, project_name, token, account_id,
+                                         commit_message=ONE_PAGE_COMMIT_MESSAGE)
+        except Exception as e:
+            print("❌ The page could not be uploaded to Cloudflare.")
+            print(f" Details: {e}")
+            sys.exit(1)
         if not after:
             print("❌ Cloudflare did not say which version it made. Nothing more was done.")
             sys.exit(1)
@@ -1538,14 +1553,19 @@ def upload_one_page(folder: Path, course_dir: Path, section_dir: Path, section: 
     try:
         made = create_delta_deploy(site_id, token, folder, draft=True, async_req=False)
         deploy_id = made.get("id")
-        _upload_required_files(deploy_id, token, folder, made.get("required") or [],
-                               made.get("_sha_to_pairs") or {})
     except Exception as e:
         print("❌ The page could not be uploaded to Netlify.")
         print(f" Details: {e}")
         sys.exit(1)
     if not deploy_id:
         print("❌ Netlify did not say which version it made. Nothing more was done.")
+        sys.exit(1)
+    try:
+        _upload_required_files(deploy_id, token, folder, made.get("required") or [],
+                               made.get("_sha_to_pairs") or {})
+    except Exception as e:
+        print("❌ The page could not be uploaded to Netlify.")
+        print(f" Details: {e}")
         sys.exit(1)
     print_what_the_deploy_replaced({"destination": "netlify", "site": site_id, "before": before,
                                     "beforeCreated": before_created, "after": deploy_id})

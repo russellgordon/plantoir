@@ -2739,9 +2739,19 @@ nonisolated extension UndoJournal {
             let list: UndoJournal = self
             let owner: UndoProcess = process
             moving.standIns.writeAtTheUpload({ (stoodIn: [String: UndoJSON]) in
-                _ = try? list.withLock(waitingAtMost: UndoSwitch.finishWaitSeconds) { (writer: UndoJournalWriter) in
-                    try writer.append(UndoEventLine(seq: seq, event: .undoing, process: owner, stoodIn: stoodIn))
-                    try writer.sync()
+                do {
+                    _ = try list.withLock(waitingAtMost: UndoSwitch.finishWaitSeconds) { (writer: UndoJournalWriter) in
+                        try writer.append(UndoEventLine(seq: seq, event: .undoing, process: owner, stoodIn: stoodIn))
+                        try writer.sync()
+                    }
+                } catch {
+                    // Round 30 (D4d's review, LOW 2): never swallowed; the
+                    // `undone` line still names the one page.
+                    let line: String = ActivityTrail.actionMetAnErrorLine(
+                        action: "Undo", step: "naming the one page at its upload", about: nil,
+                        errorKind: ActivityTrail.errorKind(error), next: "The undone line names it instead."
+                    )
+                    ActivityTrail.note(.actionMetAnError, line)
                 }
             })
         }
