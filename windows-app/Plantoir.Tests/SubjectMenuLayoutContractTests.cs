@@ -60,7 +60,12 @@ public class SubjectMenuLayoutContractTests
             // #990, Russell, 2026-11-20 evening: Meetings in a club.
             Assert.Equal(menu["titleForAMeeting"]!.ToString(), SubjectMenuLayout.Title(here, ClassNoun.Meeting));
             var expected = ExpectedHere(menu);
-            var actual = Here(here);
+            // An item the contract withdrew that this app still draws (the
+            // mac's u7-21) is left out of what is drawn; a group left empty
+            // by it is no group.
+            var withdrawn = NamedGapLedger.KeysHeldIn(NamedGapLedger.SubjectMenuItemsStillHere);
+            var actual = Here(here).Select(group => group.Where(name => !withdrawn.Contains(name)).ToList())
+                .Where(group => group.Count > 0).ToList();
             Assert.True(expected.Count == actual.Count && expected.Zip(actual).All(pair => pair.First.SequenceEqual(pair.Second)),
                 $"{menu["menu"]}: expected {Describe(expected)}, drawn {Describe(actual)}");
         }

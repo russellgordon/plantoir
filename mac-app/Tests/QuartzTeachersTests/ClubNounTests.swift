@@ -422,28 +422,6 @@ final class ClubNounTests: XCTestCase {
         )
     }
 
-    /// Undo Last Change's "nothing to undo", from the menu on a club's
-    /// section, names the menus as the club's menu bar titles them (#1027:
-    /// named from the selected section's course, like the rest). MUST FAIL
-    /// with the sentence read in the ordinary noun.
-    func testNothingToUndoOnAClubsSectionNamesTheMeetingsMenu() async throws {
-        let club = try makeClub(noun: .meeting)
-        let previousTrail: ProblemReportStore = ActivityTrail.store
-        ActivityTrail.store = ProblemReportStore(folderURL: club.root.appendingPathComponent("trail"))
-        defer {
-            ActivityTrail.store = previousTrail
-            SectionMenuActivity.reset()
-            try? FileManager.default.removeItem(at: club.root)
-        }
-        let verbs: SectionVerbs = SectionVerbs(folderPath: club.root.path, siteWork: StubSiteWork())
-        let nothing: AssistToolOutcome = await verbs.perform(
-            SectionVerbs.undoLastChange(), item: .undoLastChange, courseCode: club.course.code, sectionNumber: 1
-        )
-        XCTAssertEqual(nothing.summary, AssistWording.nothingToUndoFromTheMenu(noun: .meeting))
-        XCTAssertTrue(nothing.summary.contains("the Section or Meetings menu"), nothing.summary)
-        XCTAssertFalse(saysClass(nothing.summary), nothing.summary)
-    }
-
     // MARK: - What the window offers a club
 
     /// The sentence the declined-dates answer tells a club to say is one the

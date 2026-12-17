@@ -1,0 +1,56 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoFormat.swift",
+    "find": "[\"preference\", UndoOp.scheduledDeployFamily, UndoDeployStep.family]",
+    "replace": "[\"preference\", UndoOp.scheduledDeployFamily]",
+    "classes": ["UndoWebsiteOpFormatTests"],
+    "mustFail": "testAWebsiteOpRoundTrips",
+    "what": "the website family unreadable"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoFormat.swift",
+    "find": "        try container.encodeIfPresent(added, forKey: .added)\n",
+    "replace": "",
+    "classes": ["UndoWebsiteOpFormatTests"],
+    "mustFail": "testTheFolderOpRoundTripsWithItsAddedList",
+    "what": "the folder op's added list dropped on writing"
+  },
+  {
+    "row": 3,
+    "file": "contracts/shared-rules.json",
+    "find": "so the website still shows this deploy. Nothing in your course was changed.\"",
+    "replace": "so the website still shows this deploy. Nothing in the course was changed.\"",
+    "classes": ["UndoWebsiteOpFormatTests"],
+    "mustFail": "testTheWordsAreRussellsLetterForLetter",
+    "what": "a word changed in the host alert"
+  },
+  {
+    "row": 4,
+    "file": "contracts/shared-rules.json",
+    "find": "\"clearsTheList\": false,",
+    "replace": "\"clearsTheList\": true,",
+    "classes": ["UndoWebsiteOpFormatTests"],
+    "mustFail": "testTheWordsAreRussellsLetterForLetter",
+    "what": "the host-failure alert marked as clearing the list"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoFold.swift",
+    "find": "guard record.phase == .done, let job = event.job, record.step.setsTheScheduledDeploy(job) else {",
+    "replace": "guard record.phase == .done else {",
+    "classes": ["UndoWebsiteOpFormatTests"],
+    "mustFail": "testAScheduleRanLineTakesOnlyThatStepOffTheList",
+    "what": "a scheduleRan line takes any done step off the list"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployStep.swift",
+    "find": "            if before == .string(unknownBefore) {\n                return .changedSince\n            }\n            return .canUndo\n",
+    "replace": "            return .canUndo\n",
+    "classes": ["UndoWebsiteOpFormatTests"],
+    "mustFail": "testTheContractReplaysThroughSwiftsReaders",
+    "what": "a before that could not be read is undone"
+  }
+]

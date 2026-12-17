@@ -33,8 +33,6 @@ nonisolated enum StartOfYearWording {
 
     static let menuItem: String = "Get Ready for the Start of the Year…"
 
-    static let undoMenuItem: String = "Undo Getting Ready for the Start of the Year…"
-
     // MARK: - The sheet, before
 
     static func sheetTitle(course: String, section: String) -> String {

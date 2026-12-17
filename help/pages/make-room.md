@@ -56,7 +56,7 @@ Students see none of this until the section is next deployed.
 
 ## The way back is the backup
 
-{{menu:undoLastChange}} does not take this back, because other classes move. The copy of the course that Plantoir saves before it makes room is in its list of backups. Restore that copy to put the course back as it was. See [Back up a course and restore it](page:backups).
+Choose {{menu:editUndo}} to take this back. The copy of the course that Plantoir saves before it makes room is also in its list of backups. Restore that copy to put the course back as it was. See [Back up a course and restore it](page:backups).
 
 ## If it does not work
 

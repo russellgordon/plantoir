@@ -53,6 +53,10 @@ nonisolated struct UndoEventLine: Codable, Equatable, Sendable {
     /// passes over a step already moved.
     var movedFrom: String?
 
+    /// `scheduleRan` (#1071 D2): the label of the deploy set for later that
+    /// has run, which the step named by `seq` set.
+    var job: String?
+
     // MARK: - Initializer
 
     init(
@@ -64,7 +68,8 @@ nonisolated struct UndoEventLine: Codable, Equatable, Sendable {
         phase: UndoPhase? = nil,
         reason: String? = nil,
         paths: [String]? = nil,
-        movedFrom: String? = nil
+        movedFrom: String? = nil,
+        job: String? = nil
     ) {
         self.v = UndoJournal.formatVersion
         self.seq = seq
@@ -78,6 +83,7 @@ nonisolated struct UndoEventLine: Codable, Equatable, Sendable {
         self.reason = reason
         self.paths = paths
         self.movedFrom = movedFrom
+        self.job = job
     }
 
     // MARK: - Functions
@@ -235,6 +241,11 @@ nonisolated enum UndoEventKind: String, Sendable, CaseIterable {
     /// where it stands and its other files are judged as before.
     /// Named apart from the `setAside` op kind (U3b), which it is not.
     case filesReplacedByARestore
+    /// A deploy set for later has run (#1071 D2, Round 9 Q4): the step that
+    /// set it (`seq`, its job's label in `job`) leaves the list, nothing
+    /// shown, when it is done and sets `scheduledDeploy:<job>`; ignored
+    /// otherwise.
+    case scheduleRan
 }
 
 /// What a `failed`, `rolledBack` or `interrupted` event ended.
@@ -633,6 +644,30 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
     /// `undo-<computer id>-<seq>.json`.
     var listName: String?
 
+    /// `external` on a `website:` target (#1071 D2): when the version live
+    /// before the deploy was made (Netlify only), UTC, ISO 8601.
+    var beforeCreated: String?
+
+    /// `folderDeploy` (#1071 D2): the folder the deploy copied the website
+    /// into, an absolute path outside every working folder.
+    var destination: String?
+
+    /// `folderDeploy`: where the files the deploy replaced or removed are
+    /// kept, inside the working folder, in the held place.
+    var keptIn: String?
+
+    /// `folderDeploy`: every file kept in `keptIn`, by its path inside the
+    /// destination, and its SHA-256.
+    var keptFiles: [String: String]?
+
+    /// `folderDeploy`: every file the deploy wrote, by its path inside the
+    /// destination, and its SHA-256.
+    var written: [String: String]?
+
+    /// `folderDeploy`: what the deploy added, files then folders deepest
+    /// first, as `deploy.sh` printed them (D1).
+    var added: [String]?
+
     /// False when this version cannot read the op. Never written.
     var isReadable: Bool = true
 
@@ -645,7 +680,7 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
     /// preferences; `scheduledDeploy:<label>` (U3b) is a deploy set for
     /// later, its LaunchAgent and the script it runs. Any other makes the op
     /// unreadable.
-    static let externalTargetsThisVersionKnows: Set<String> = ["preference", UndoOp.scheduledDeployFamily]
+    static let externalTargetsThisVersionKnows: Set<String> = ["preference", UndoOp.scheduledDeployFamily, UndoDeployStep.family]
 
     /// The family of a deploy set for later (`scheduledDeploy:<label>`).
     static let scheduledDeployFamily: String = "scheduledDeploy"
@@ -679,6 +714,12 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         case leftOut
         case addOns
         case outside
+        case beforeCreated
+        case destination
+        case keptIn
+        case keptFiles
+        case written
+        case added
         // Read only to say the op cannot be read: a later piece's meaning.
         case element
     }
@@ -781,6 +822,28 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
                 readable = false
             }
         }
+        // `beforeCreated` (#1071 D2): on an `external` op alone; the
+        // folder deploy's keys on a `folderDeploy` alone.
+        if container.contains(.beforeCreated) {
+            if kind == UndoOpKind.external.rawValue {
+                beforeCreated = UndoLenient.string(container, .beforeCreated, &readable)
+            } else {
+                readable = false
+            }
+        }
+        let foldersKeys: [CodingKeys] = [.destination, .keptIn, .keptFiles, .written, .added]
+        for folderKey in foldersKeys where container.contains(folderKey) {
+            if kind != UndoOpKind.folderDeploy.rawValue {
+                readable = false
+            }
+        }
+        if kind == UndoOpKind.folderDeploy.rawValue {
+            destination = UndoLenient.string(container, .destination, &readable)
+            keptIn = UndoLenient.string(container, .keptIn, &readable)
+            keptFiles = UndoLenient.value([String: String].self, container, .keptFiles, &readable)
+            written = UndoLenient.value([String: String].self, container, .written, &readable)
+            added = UndoLenient.value([String].self, container, .added, &readable)
+        }
         isReadable = readable && UndoOp.shapeIsKnown(self)
     }
 
@@ -846,6 +909,12 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         try container.encodeIfPresent(leftOut, forKey: .leftOut)
         try container.encodeIfPresent(addOns, forKey: .addOns)
         try container.encodeIfPresent(outside, forKey: .outside)
+        try container.encodeIfPresent(beforeCreated, forKey: .beforeCreated)
+        try container.encodeIfPresent(destination, forKey: .destination)
+        try container.encodeIfPresent(keptIn, forKey: .keptIn)
+        try container.encodeIfPresent(keptFiles, forKey: .keptFiles)
+        try container.encodeIfPresent(written, forKey: .written)
+        try container.encodeIfPresent(added, forKey: .added)
     }
 
     // MARK: - Computed properties
@@ -931,7 +1000,7 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
             return false
         }
         return kind == .move || kind == .moveApart || kind == .setAside || kind == .createTree || kind == .removeTree
-            || kind == .external || kind == .trash
+            || kind == .external || kind == .trash || kind == .folderDeploy
     }
 
     /// Whether an undo or a redo that finds this op changed since leaves it
@@ -1135,7 +1204,15 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
             if name.isEmpty || !UndoOp.externalTargetsThisVersionKnows.contains(family) {
                 return false
             }
+            if family == UndoDeployStep.family {
+                return UndoDeployStep.shapeIsKnown(op)
+            }
+            if op.beforeCreated != nil {
+                return false
+            }
             return op.valueBefore != nil || op.valueAfter != nil
+        case .folderDeploy:
+            return UndoDeployStep.folderShapeIsKnown(op)
         case .storeHeld:
             // No path, no blobs (the pictures are the store's), nothing of
             // another kind's; the store's own folder and an Undo list name.
@@ -1220,7 +1297,7 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
             return true
         case .replaceContents:
             return UndoOp.replaceContentsShapeIsKnown(op)
-        case .move, .moveApart, .setAside, .external, .storeHeld:
+        case .move, .moveApart, .setAside, .external, .storeHeld, .folderDeploy:
             return false
         }
     }
@@ -1464,6 +1541,11 @@ nonisolated enum UndoOpKind: String, Sendable {
     /// another, the folder itself never moved (it is Obsidian's vault);
     /// moved only by `RestoreSwap.restore` (`UndoReplaceContents`).
     case replaceContents
+    /// #1071 D2: a deploy's folder leg, outside every working folder: the
+    /// files it added taken away and the files it replaced or removed put
+    /// back from where they are kept in the held place (Undo), or the
+    /// reverse (Redo). Read now; performed from D4b.
+    case folderDeploy
 }
 
 /// Reading a field without throwing: absent and null are nil; a value of

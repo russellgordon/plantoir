@@ -1601,7 +1601,7 @@ class ContractCaseTests(unittest.TestCase):
         # the director's rulings 1 and 3 on U1's third round added the flip
         # of the switch and an Undo refused for missing content. A reader
         # never checks the reason (stackCases: a reason no reader knows).
-        self.assertEqual(shared_undo()["clearReasons"], ["changedSince", "interrupted", "contentMissing", "wentLive"])
+        self.assertEqual(shared_undo()["clearReasons"], ["changedSince", "interrupted", "contentMissing", "wentLive", "handedOver"])
 
     def test_deployed_cases(self):
         # A reference of undo.rule.deployed, written from the words alone,
@@ -1618,7 +1618,7 @@ class ContractCaseTests(unittest.TestCase):
         events = set(journal["events"])
         self.assertEqual(events, {"begin", "applied", "rolledBack", "interrupted", "undoing", "undone",
                                   "redoing", "redone", "failed", "dropped", "pruned", "cleared", "note",
-                                  "filesReplacedByARestore"})
+                                  "filesReplacedByARestore", "scheduleRan"})
 
     def test_files_replaced_by_a_restore_folds_as_the_contracts_row_says(self):
         with open(REPO / "contracts" / "file-formats.json", encoding="utf-8") as handle:

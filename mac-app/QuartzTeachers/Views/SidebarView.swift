@@ -1267,8 +1267,8 @@ struct SidebarView: View {
         return CourseActivity.availableOnceTheFolderIsRenamed
     }
 
-    /// "Get Ready for the Start of the Year…", and its undo while one is
-    /// held (#96).
+    /// "Get Ready for the Start of the Year…" (#96); its undo is Edit ▸
+    /// Undo (#899 u7-21).
     @ViewBuilder
     func startOfYearItems(course: Course, sectionNumber: Int) -> some View {
         // Read where the row renders, as the deploy always was: the
@@ -1288,17 +1288,6 @@ struct SidebarView: View {
         }
         .disabled(reason != nil)
         .accessibilityIdentifier("startOfYear-\(course.code)-section\(sectionNumber)")
-        if let folder = workspace.workspaceURL,
-           StartOfYearUndoRegistry.shared.entry(
-               folderPath: folder.path, courseCode: course.code, sectionNumber: sectionNumber
-           ) != nil {
-            Button(StartOfYearWording.undoMenuItem, systemImage: "arrow.uturn.backward") {
-                select(row)
-                startOfYearRequest = StartOfYearRequest(course: course, sectionNumber: sectionNumber, mode: .undo)
-            }
-            .disabled(reason != nil)
-            .accessibilityIdentifier("startOfYearUndo-\(course.code)-section\(sectionNumber)")
-        }
         // The links checklist, on demand (#379): whenever the last build left
         // an offer. A course kept for reference never has one.
         if LinksChecklistOffer.read(courseDirectory: course.directoryURL, section: sectionNumber) != nil {
@@ -2269,10 +2258,7 @@ struct SidebarView: View {
                 blocked.insert(.localAssistant)
             }
             situation.reviseBlocked = blocked
-            if let sectionNumber, let folder = workspace.workspaceURL {
-                situation.hasStartOfYearUndo = StartOfYearUndoRegistry.shared.entry(
-                    folderPath: folder.path, courseCode: course.code, sectionNumber: sectionNumber
-                ) != nil
+            if let sectionNumber {
                 if !course.isKeptForReference {
                     situation.hasLinksOffer = LinksChecklistOffer.read(
                         courseDirectory: course.directoryURL, section: sectionNumber
@@ -2395,10 +2381,6 @@ struct SidebarView: View {
             if let course, let sectionNumber {
                 startOfYearRequest = StartOfYearRequest(course: course, sectionNumber: sectionNumber, mode: .getReady)
             }
-        case .undoGettingReady:
-            if let course, let sectionNumber {
-                startOfYearRequest = StartOfYearRequest(course: course, sectionNumber: sectionNumber, mode: .undo)
-            }
         case .publishPagesLinksLeadTo:
             if let course, let sectionNumber {
                 openTheLinksChecklist(course: course, sectionNumber: sectionNumber)
@@ -2406,7 +2388,7 @@ struct SidebarView: View {
         case .openWorkingFolder, .openRecent, .newCourse, .importCoursesForReference, .restoreFromArchive, .reloadCourses,
              .saveCourseSettings, .revertCourseSettings, .courseReviseWithLocalAssistant,
              .preview, .deploy, .openInBrowser, .stopShowingDeployedFolder, .back, .forward, .reloadPage,
-             .publishPages, .hidePages, .publishClassForADate, .rebuildPreview, .undoLastChange,
+             .publishPages, .hidePages, .publishClassForADate, .rebuildPreview,
              .addClass,
              .reDateClasses, .makeRoomForClasses, .classDates, .rollOverToANewYear:
             // Not the sidebar's: File, Course Settings and the section

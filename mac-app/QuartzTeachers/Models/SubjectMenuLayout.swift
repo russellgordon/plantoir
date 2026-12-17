@@ -42,15 +42,14 @@ nonisolated enum SubjectMenuLayout {
 
     /// Section ▸, group by group. A separator goes between groups.
     ///
-    /// The two Undo items stay here, last in the publishing group, until
-    /// #899 U7 folds them into Edit ▸ Undo. Change Deploy Time… (#525) will
+    /// No Undo items of its own: Edit ▸ Undo takes back a change made from
+    /// any menu (#899 u7-21). Change Deploy Time… (#525) will
     /// go between Schedule Deploy… and Remove Scheduled Deploy
     /// (`subjectMenus.layout.reservedPlaces`).
     static let sectionGroups: [[Entry]] = [
         [.item(.preview), .item(.rebuildPreview), .item(.openInBrowser), .item(.stopShowingDeployedFolder)],
         [
             .item(.publishClassForADate), .item(.publishPages), .item(.hidePages), .item(.publishPagesLinksLeadTo),
-            .item(.undoLastChange), .item(.undoGettingReady),
         ],
         [.item(.deploy), .item(.scheduleDeploy), .item(.cancelScheduledDeploy)],
         [.submenu(.sectionReviseWith)],

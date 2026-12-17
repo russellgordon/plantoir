@@ -230,8 +230,9 @@ final class EditUndoCommandsModel {
     @ObservationIgnored let typing: @MainActor (UndoDirection) -> Void
 
     /// Shows the step's working folder with the course as it is now called
-    /// selected, or none when it is gone, and the folder's path.
-    @ObservationIgnored let showCourse: @MainActor (_ course: String?, _ folderPath: String?) -> Void
+    /// selected, or none when it is gone, and the folder's path, in the
+    /// window Undo was chosen in (read at the choice, `windowChosenIn`).
+    @ObservationIgnored let showCourse: @MainActor (_ course: String?, _ folderPath: String?, _ chosenIn: WorkspaceModel?) -> Void
 
     /// Says one of the contract's sentences once.
     @ObservationIgnored let say: @MainActor (String) -> Void
@@ -260,9 +261,15 @@ final class EditUndoCommandsModel {
     @ObservationIgnored let readBeforeTheMove: @MainActor (UndoJudgedStep, UndoJournal, String?) async -> UndoDeployOffer.Before?
 
     /// After a move: the offer to deploy, from what was read before it,
-    /// and the folder the list belongs to (#899 u7-15,
-    /// `WorkspaceModel.offerToDeployAfterTheMove`).
-    @ObservationIgnored let offerToDeploy: @MainActor (UndoOutcome, UndoDeployOffer.Before?, String?) -> Void
+    /// the folder the list belongs to, and the window Undo was chosen in
+    /// (#899 u7-15, `WorkspaceModel.offerToDeployAfterTheMove`).
+    @ObservationIgnored let offerToDeploy: @MainActor (UndoOutcome, UndoDeployOffer.Before?, String?, WorkspaceModel?) -> Void
+
+    /// The window the teacher is in, read when Undo or Redo is chosen,
+    /// before any question or move: a window brought forward meanwhile is
+    /// not the one the course is shown in or the offer goes to (the review
+    /// of u7-15, LOW 1).
+    @ObservationIgnored let windowChosenIn: @MainActor () -> WorkspaceModel?
 
     @ObservationIgnored private var listening: Task<Void, Never>?
 
@@ -292,7 +299,7 @@ final class EditUndoCommandsModel {
         focus: @escaping @MainActor () -> EditUndoFocus,
         move: @escaping @Sendable (UndoDirection, UndoJudgedStep, UndoJournal) async -> UndoOutcome,
         typing: @escaping @MainActor (UndoDirection) -> Void,
-        showCourse: @escaping @MainActor (_ course: String?, _ folderPath: String?) -> Void,
+        showCourse: @escaping @MainActor (_ course: String?, _ folderPath: String?, _ chosenIn: WorkspaceModel?) -> Void,
         say: @escaping @MainActor (String) -> Void,
         obsidianCheck: @escaping @MainActor (UndoDirection, UndoJudgedStep, UndoJournal) async -> UndoObsidianHold.Answer = { (_: UndoDirection, _: UndoJudgedStep, _: UndoJournal) async -> UndoObsidianHold.Answer in
             return UndoObsidianHold.Answer.noQuestion
@@ -307,7 +314,10 @@ final class EditUndoCommandsModel {
         readBeforeTheMove: @escaping @MainActor (UndoJudgedStep, UndoJournal, String?) async -> UndoDeployOffer.Before? = { (_: UndoJudgedStep, _: UndoJournal, _: String?) async -> UndoDeployOffer.Before? in
             return nil
         },
-        offerToDeploy: @escaping @MainActor (UndoOutcome, UndoDeployOffer.Before?, String?) -> Void = { (_: UndoOutcome, _: UndoDeployOffer.Before?, _: String?) in }
+        offerToDeploy: @escaping @MainActor (UndoOutcome, UndoDeployOffer.Before?, String?, WorkspaceModel?) -> Void = { (_: UndoOutcome, _: UndoDeployOffer.Before?, _: String?, _: WorkspaceModel?) in },
+        windowChosenIn: @escaping @MainActor () -> WorkspaceModel? = { () -> WorkspaceModel? in
+            return nil
+        }
     ) {
         self.menuState = menuState
         self.focus = focus
@@ -321,6 +331,7 @@ final class EditUndoCommandsModel {
         self.sayTitled = sayTitled
         self.readBeforeTheMove = readBeforeTheMove
         self.offerToDeploy = offerToDeploy
+        self.windowChosenIn = windowChosenIn
     }
 
     // MARK: - Functions
@@ -344,11 +355,11 @@ final class EditUndoCommandsModel {
             typing: { (direction: UndoDirection) in
                 EditUndoCommandsModel.sendToTheFocusedField(direction)
             },
-            showCourse: { (course: String?, folderPath: String?) in
+            showCourse: { (course: String?, folderPath: String?, chosenIn: WorkspaceModel?) in
                 // Every window on the folder shows the result; the course is
-                // selected in the window the teacher is in (#899 M4).
+                // selected in the window Undo was chosen in (#899 M4).
                 WorkspaceModel.showTheResult(
-                    ofStepInFolderAt: folderPath, course: course, chosenIn: UndoMenuState.frontmostWindowModel()
+                    ofStepInFolderAt: folderPath, course: course, chosenIn: chosenIn
                 )
             },
             say: { (sentence: String) in
@@ -392,12 +403,15 @@ final class EditUndoCommandsModel {
             readBeforeTheMove: { (named: UndoJudgedStep, journal: UndoJournal, folderPath: String?) async -> UndoDeployOffer.Before? in
                 return await EditUndoCommandsModel.readBefore(named, in: journal, folderPath: folderPath)
             },
-            offerToDeploy: { (outcome: UndoOutcome, before: UndoDeployOffer.Before?, folderPath: String?) in
+            offerToDeploy: { (outcome: UndoOutcome, before: UndoDeployOffer.Before?, folderPath: String?, chosenIn: WorkspaceModel?) in
                 // The window Undo was chosen in, the one the course was just
                 // shown in (#899 M4); the alert and its Deploy are its own.
                 WorkspaceModel.offerToDeployAfterTheMove(
-                    outcome, before: before, folderPath: folderPath, chosenIn: UndoMenuState.frontmostWindowModel()
+                    outcome, before: before, folderPath: folderPath, chosenIn: chosenIn
                 )
+            },
+            windowChosenIn: { () -> WorkspaceModel? in
+                return UndoMenuState.frontmostWindowModel()
             }
         )
         EditUndoCommandsModel.theApp = model
@@ -547,6 +561,9 @@ final class EditUndoCommandsModel {
             choosing = false
         }
         let chosen: EditUndoItem = item(direction)
+        // The window Undo was chosen in, read now, before the Obsidian
+        // question or the move (the review of u7-15, LOW 1).
+        let chosenIn: WorkspaceModel? = windowChosenIn()
         if chosen.route == .typing {
             typing(direction)
             return
@@ -567,7 +584,7 @@ final class EditUndoCommandsModel {
             judged = menuState.judged.undo
         }
         let result: EditUndoForTheWindow = await moveTheJudgedStep(
-            direction, judged: judged, journal: journal, judgedFolderPath: judgedFolderPath, title: chosen.title
+            direction, judged: judged, journal: journal, judgedFolderPath: judgedFolderPath, title: chosen.title, chosenIn: chosenIn
         )
         if case .refused(let words) = result {
             sayTitled(words.title, words.message)
@@ -584,7 +601,8 @@ final class EditUndoCommandsModel {
         judged: UndoMenuJudgedAnswer,
         journal: UndoJournal,
         judgedFolderPath: String?,
-        title: String
+        title: String,
+        chosenIn: WorkspaceModel?
     ) async -> EditUndoForTheWindow {
         // The step the item named is the one the move may act on (u7-14c).
         var named: UndoJudgedStep = UndoJudgedStep.noStep
@@ -690,7 +708,7 @@ final class EditUndoCommandsModel {
             if judged.course != nil {
                 course = judged.courseAfterTheMove
             }
-            showCourse(course, judgedFolderPath ?? judged.workingFolderPath)
+            showCourse(course, judgedFolderPath ?? judged.workingFolderPath, chosenIn)
         }
         if !startsAtTheNextLogin.isEmpty {
             say(AssistWording.undoScheduleStartsAtTheNextLogin)
@@ -698,7 +716,7 @@ final class EditUndoCommandsModel {
         if moved {
             // The offer to deploy (#899 u7-15): `afterUndoMove` once, after
             // the course is shown, in the window Undo was chosen in.
-            offerToDeploy(outcome, before, judgedFolderPath ?? judged.workingFolderPath)
+            offerToDeploy(outcome, before, judgedFolderPath ?? judged.workingFolderPath, chosenIn)
         }
         await menuState.refresh()
         if moved {
@@ -723,6 +741,9 @@ final class EditUndoCommandsModel {
         defer {
             choosing = false
         }
+        // The folder window behind the assistant's, read at the choice (the
+        // review of u7-16, LOW 2).
+        let chosenIn: WorkspaceModel? = windowChosenIn()
         let fresh: UndoMenuFolderAnswer = await UndoMenuReading.judgedAnswers(
             ofFolder: folderPath,
             listOfFolder: menuState.listOfFolder,
@@ -743,7 +764,7 @@ final class EditUndoCommandsModel {
         // course in front.
         let front: UndoMenuFront = UndoMenuFront(workingFolderPath: folderPath, courseCode: courseCode)
         let title: String = judged.shown(front: front).title
-        return await moveTheJudgedStep(direction, judged: judged, journal: journal, judgedFolderPath: folderPath, title: title)
+        return await moveTheJudgedStep(direction, judged: judged, journal: journal, judgedFolderPath: folderPath, title: title, chosenIn: chosenIn)
     }
 
     /// One line on the activity trail for an Undo or Redo of the menu that

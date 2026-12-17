@@ -260,7 +260,6 @@ final class StartOfYearTests: XCTestCase {
         let wording: [String: String] = try XCTUnwrap(rules["wording"] as? [String: String])
         let ours: [String: String] = [
             "menuItem": StartOfYearWording.menuItem,
-            "undoMenuItem": StartOfYearWording.undoMenuItem,
             "sheetTitle": StartOfYearWording.sheetTitle(course: "{course}", section: "{section}"),
             "intro": StartOfYearWording.intro(first: "{first}", noun: "{noun}"),
             "classesHeading": StartOfYearWording.classesHeading(classes: "{classes}"),

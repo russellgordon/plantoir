@@ -83,7 +83,7 @@ With the question, the assistant says:
 
 Type Undo that. The assistant takes back its last change.
 
-The assistant's undo list is its own. It is separate from {{menu:undoLastChange}}, which takes back a change made from the Section or Classes menu.
+Undo that does what {{menu:editUndo}} does. It takes back the newest change in this working folder, whether you made it from a menu or with the assistant.
 
 ## Settings for the assistant
 

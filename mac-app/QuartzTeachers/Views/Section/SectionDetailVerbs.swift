@@ -48,12 +48,6 @@ extension SectionDetailView {
         return AssistActivity.isWorking(folderPath: folder.path, courseCode: course.code, sectionNumber: sectionNumber)
     }
 
-    /// Undo Last Change would act on this section: the last change made from
-    /// the menu in this window was made here.
-    var lastMenuChangeIsHere: Bool {
-        return workspace.sectionVerbsIfMade?.lastChangeIsIn(courseCode: course.code, sectionNumber: sectionNumber) ?? false
-    }
-
     /// Something is already on this window that a sheet may not go over.
     var somethingIsUpOnThisWindow: Bool {
         return verbSheet != nil || linksChecklist != nil || previewAlertIsUp || healthDialog != nil
@@ -124,9 +118,6 @@ extension SectionDetailView {
         if let folder = workspace.workspaceURL,
            CourseActivity.coursePublishIsRunning(folderPath: folder.path, courseCode: course.code) {
             return false
-        }
-        if item == .undoLastChange {
-            return lastMenuChangeIsHere
         }
         return true
     }
@@ -217,8 +208,6 @@ extension SectionDetailView {
             )
             model.rollOver = RollOverFromTheMenu.choice(forSection: sectionNumber, in: course, today: CalendarDay.today())
             verbSheet = model
-        case .undoLastChange:
-            runAtOnce(SectionVerbs.undoLastChange(), item: item, verbs: verbs, title: AssistWording.menuUndoLastChangeTitle)
         case .rebuildPreview:
             runAtOnce(SectionVerbs.rebuildPreview(course: course.code, section: sectionNumber), item: item, verbs: verbs,
                       title: AssistWording.menuRebuildPreviewTitle)

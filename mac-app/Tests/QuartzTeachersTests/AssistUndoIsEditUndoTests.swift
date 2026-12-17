@@ -70,7 +70,7 @@ final class AssistUndoIsEditUndoTests: XCTestCase {
             typing: { (direction: UndoDirection) in
                 seen.typing.append(direction)
             },
-            showCourse: { (course: String?, folderPath: String?) in
+            showCourse: { (course: String?, folderPath: String?, _: WorkspaceModel?) in
                 seen.coursesShown.append(course ?? "(none)")
                 seen.foldersShown.append(folderPath ?? "(none)")
             },
@@ -235,6 +235,26 @@ final class AssistUndoIsEditUndoTests: XCTestCase {
         await agent.say("Put it back")
         XCTAssertEqual(directions.seen, [.backward, .forward])
         XCTAssertEqual(userMessages(in: agent), 0, "the model was asked")
+    }
+
+    /// "Put it back" after an Undo that moved nothing (greyed, or a
+    /// refusal) goes to the model (the review of u7-16, LOW 1). MUST FAIL
+    /// with every Undo turn counting, moved or not.
+    func testPutItBackAfterAnUndoThatMovedNothingGoesToTheModel() async throws {
+        let greyed: DirectionsSeen = DirectionsSeen()
+        let agent: AssistAgent = try anAgent(directions: greyed, answer: EditUndoForTheWindow.greyed)
+        await agent.say("Undo that")
+        await agent.say("Put it back")
+        XCTAssertEqual(greyed.seen, [.backward])
+        XCTAssertEqual(userMessages(in: agent), 1)
+
+        let refused: DirectionsSeen = DirectionsSeen()
+        let words: EditUndoMessage = EditUndoMessage(title: "", message: "Not now.")
+        let refusing: AssistAgent = try anAgent(directions: refused, answer: EditUndoForTheWindow.refused(words))
+        await refusing.say("Undo that")
+        await refusing.say("Put it back")
+        XCTAssertEqual(refused.seen, [.backward])
+        XCTAssertEqual(userMessages(in: refusing), 1)
     }
 
     /// "Put it back" at any other time goes to the model: as the first

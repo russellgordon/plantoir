@@ -55,10 +55,9 @@ Nothing has been sent to students by these steps. Hiding a page changes your cou
 
 ## Put it back
 
-1. Select Section 2 and choose {{menu:undoLastChange}}. Unit 5, Day 17 is published in Section 2 again, and Section 2's front page shows it again.
+1. Choose {{menu:editUndo}}. Unit 5, Day 17 is published in Section 2 again, and Section 2's front page shows it again.
 
 ## If it does not work
 
-- **{{menu:undoLastChange}} is greyed.** It is live only when the last change from the Section or Classes menu in this window was in the selected section. Select Section 2 and look again. [Show or hide pages for a section](page:publish-pages) lists the other times it is greyed.
 - **A page was not put back.** Undo leaves alone a page that has been edited since the change, and says so.
 - **The section had already been deployed.** Undo does not change a website that students can already see. Deploy the section again when you want that website to match.

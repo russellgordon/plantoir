@@ -33,7 +33,6 @@ final class SubjectMenuRulesTests: XCTestCase {
         situation.deploying = try XCTUnwrap(merged["deploying"] as? Bool)
         situation.folderRenameUnderWay = try XCTUnwrap(merged["folderRenameUnderWay"] as? Bool)
         situation.hasSchedule = try XCTUnwrap(merged["hasSchedule"] as? Bool)
-        situation.hasStartOfYearUndo = try XCTUnwrap(merged["hasStartOfYearUndo"] as? Bool)
         situation.hasLinksOffer = try XCTUnwrap(merged["hasLinksOffer"] as? Bool)
         var blocked: Set<SubjectMenuRules.ReviseTarget> = []
         for name in try XCTUnwrap(merged["reviseBlocked"] as? [String]) {
@@ -47,7 +46,6 @@ final class SubjectMenuRulesTests: XCTestCase {
         situation.deployButtonEnabled = try XCTUnwrap(merged["deployButtonEnabled"] as? Bool)
         situation.previewIsShowing = try XCTUnwrap(merged["previewIsShowing"] as? Bool)
         situation.previewIsRunning = try XCTUnwrap(merged["previewIsRunning"] as? Bool)
-        situation.lastChangeIsHere = try XCTUnwrap(merged["lastChangeIsHere"] as? Bool)
         situation.verbIsRunning = try XCTUnwrap(merged["verbIsRunning"] as? Bool)
         situation.canGoBack = try XCTUnwrap(merged["canGoBack"] as? Bool)
         situation.canGoForward = try XCTUnwrap(merged["canGoForward"] as? Bool)

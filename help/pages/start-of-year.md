@@ -64,10 +64,14 @@ From now on, each class you publish needs the pages it uses published with it. {
 
 ## Undo it
 
-1. Choose {{menu:undoGettingReady}}. A sheet lists the pages that would go back to how they were. The finished sheet from the steps above also has an {{control:startOfYearUndo}} button.
+Choose {{menu:editUndo}}. The pages go back to how they were.
+
+The finished sheet from the steps above also has an {{control:startOfYearUndo}} button:
+
+1. Press {{control:startOfYearUndo}}. A sheet lists the pages that would go back to how they were.
 2. Press {{control:putThemBack}}. A page that was changed after you got the section ready stays as it is, and the sheet names it.
 
-This undo is separate from {{menu:undoLastChange}}. Plantoir holds one for each section, and it ends at the first of these:
+That button's undo ends at the first of these:
 
 - the section is next deployed, a scheduled deploy included;
 - a page of the section is next published or put into draft;
@@ -86,5 +90,4 @@ After that, the backup made before the change is the way back. See [Back up a co
 - **The sheet says the course is being deployed.** Nothing is changed. Try again when the deploy has finished.
 - **The list changed while you were reading it.** Nothing is changed, and the sheet shows the list as it now stands. Read it again.
 - **The sheet says the change stopped part way.** Some classes may be changed and some not. Choose Restore Course to put the whole course back from the backup made before the change, or Leave As It Is to keep the course as it now stands.
-- **{{menu:undoGettingReady}} is greyed.** No undo is held for this section. The backup is the way back.
 - **You are looking for Set School Year.** That command belongs to courses kept for reference. See [Set the school year of a reference course](page:school-year).

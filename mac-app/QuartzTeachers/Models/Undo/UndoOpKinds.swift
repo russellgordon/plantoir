@@ -1461,6 +1461,10 @@ nonisolated extension UndoCheck {
             return present ? .before : .after
         case .trash:
             return UndoCheck.trashState(of: op, root: root)
+        case .folderDeploy:
+            // Read since #1071 D2, judged from D4b: until then a step that
+            // holds one can never be undone or redone by a guess.
+            return .cannotTell
         case .external:
             guard let target = op.target else {
                 return .neither

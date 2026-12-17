@@ -275,6 +275,19 @@ internal static class NamedGapLedger
     /// </summary>
     internal const string SubjectMenuItemsUnderAnOlderName = "shared-rules.json → subjectMenus.items (said under an older name here)";
 
+    // Wired in by the mac's u7-21 for #899 (2026-12-17): the contract
+    // WITHDREW these, and this app still has them until its own copy of
+    // u7-21 takes them out. Checked by StillHereAfterTheContractWithdrewIt.
+
+    /// <summary><c>shared-rules.json</c> → <c>subjectMenus.items</c>, by item name: an item the contract withdrew that this app still has (<c>SubjectMenusContractTests</c>, <c>SubjectMenuLayoutContractTests</c>).</summary>
+    internal const string SubjectMenuItemsStillHere = "shared-rules.json → subjectMenus.items (withdrawn there, still here)";
+
+    /// <summary><c>shared-rules.json</c> → <c>subjectMenus.situationKeys</c>, by key: a situation the contract withdrew that this app still reads; a case cannot name it, so it is false in every case (<c>SubjectMenusContractTests</c>).</summary>
+    internal const string SubjectMenuSituationKeysStillHere = "shared-rules.json → subjectMenus.situationKeys (withdrawn there, still here)";
+
+    /// <summary><c>shared-rules.json</c> → <c>startOfYear.wording</c>, by key: a sentence the contract withdrew that this app still says (<c>StartOfYearTests.EverySentenceIsTheContracts</c>).</summary>
+    internal const string StartOfYearWordingStillHere = "shared-rules.json → startOfYear.wording (withdrawn there, still here)";
+
     /// <summary>
     /// <c>app-rules.json</c> → <c>credentialRequests.requests</c>, by <c>name</c>: a
     /// request this app has whose <c>explanation</c> or <c>steps</c> it says in
@@ -610,6 +623,8 @@ internal static class NamedGapLedger
     private const string Reason899M6 = "the mac's M6 for #899 (2026-12-16, Round 27 number 1): the assistant window's Restore Section N acts at once with no question first and is ONE Undo step (\"Undo Restore Section\"), so its button reads \"Restore Section 2\" with no ellipsis and the sentence that names it, restoreSectionPutsItBack, names it so; Windows' assistant window still asks first, so its sentence keeps the ellipsis until its copy of M6";
     private const string Reason899M6HandOver = "the mac's M6 for #899 (2026-12-16, Round 30, carrying M5's set-aside cases): when steps made with no working folder open join the list of the folder just opened, one trail line says how many and their action keys; Windows has no no-folder list until W5, so the event is held until then";
     // the Windows copy of U7
+    private const string Reason1071D2 = "the mac's #1071 D2 (2026-12-17): the Undo list's format holds a deploy (shared-rules.json -> undo.deployStep): the external family website, the op kind folderDeploy, the scheduleRan line that takes a Schedule Deploy step off the list when its deploy runs (fold row done -> ranOut), the website check and greyed rows and the deploySection step shapes; Windows reads none of it until its copy of #1071 (with Reason899U7's Undo copy)";
+    private const string Reason899U7_21 = "the mac's u7-21 for #899 (2026-12-17): Section > Undo Last Change and Section > Undo Getting Ready for the Start of the Year leave the Section menu and the row's context menu, because Edit > Undo takes back a change made from any menu, Get Ready among them (the shape of 2026-11-13); the contract's subjectMenus drops both items, their place in the layout and the situation keys lastChangeIsHere and hasStartOfYearUndo, and startOfYear.wording drops undoMenuItem; Windows takes them out in its own copy of u7-21, once its Edit > Undo is built, so each is held here as still present";
     private const string Reason899U7 = "the mac's u7-9 for #899 (2026-12-13): setting a deploy for later (scheduleDeploy, made by the sheet or either assistant) and cancelling one (cancelScheduledDeploy, made by the menu or either assistant) are each ONE section step whose one op is the external target scheduledDeploy:<label>, standing apart: a set from not set (or, setting the section again, from the earlier job) to the new job, a cancel from the job to not set; Undo puts the schedule back as it was (a job whose moment has passed is left apart and named), Redo does it again; a step of external ops alone names no file (undo-action-steps.json's scheduleDeploy, scheduleDeployReplacing and cancelScheduledDeploy, whose traces have no hashed path and no hand edit); Windows' copy of U7 makes its Task Scheduler task the same step and replays these (documentation 12); until then this replay makes no such step";
     // the Windows copy of U6
     private const string Reason899U6 = "the mac's U6a for #899 (2026-12-12): after a live Undo that leaves ONE section's website showing what was undone (rule.deployed answers offerToDeploy for that section alone; a page inside section<N>/ is asked of section N only, any other page of every section), one alert in Russell's words (shared-rules.json -> undo.deployOffer: title, message, Deploy the default and Cancel), Deploy pressing that section's own Deploy and Cancel changing nothing, each answer a trail line 'undo offered to deploy'; noOffer, cannotTell, a shadow step and a deploy's own step (action key deploySection) offer nothing; a Redo, and one move that leaves two or more sections out of step, write the trail line only; Windows' copy of U6 builds it as a ContentDialog (Deploy primary, Cancel close) and replays these cases (documentation 12); until then nothing here offers; and the mac's u7-15 (2026-12-16): Edit > Undo shows the alert in the window Undo was chosen in, Deploy selecting that section there (as a click on its row) and starting its deploy as its Deploy button does, no alert when that section's Deploy is greyed (trail line only); With deploys on the list (#1071), the offer is reached only when the deploy that carried the change is not on this computer's list: one typed in Terminal, or one made on another computer that shares the working folder.";
@@ -885,6 +900,9 @@ internal static class NamedGapLedger
         // held by name, and their traces (action-283 to action-300) too;
         // positional, re-checked after each make_undo_traces.py.
         Owed(UndoActionStepsOnWindows, 899, V200, Reason899U7, "scheduleDeploy", "scheduleDeployReplacing", "cancelScheduledDeploy"),
+        Owed(SubjectMenuItemsStillHere, 899, V200, Reason899U7_21, "undoGettingReady", "undoLastChange"),
+        Owed(SubjectMenuSituationKeysStillHere, 899, V200, Reason899U7_21, "hasStartOfYearUndo", "lastChangeIsHere"),
+        Owed(StartOfYearWordingStillHere, 899, V200, Reason899U7_21, "undoMenuItem"),
         Owed(UndoStepCases, 899, V200, Reason899U7,
              "a deploy set for later is one step: Undo takes the job away",
              "a cancelled deploy for later is one step: Undo sets the job again while its moment is ahead",
@@ -1054,6 +1072,11 @@ internal static class NamedGapLedger
              "a step undone whose page was changed since: Redo greyed, its title naming the step",
              "a redo refused and dropped: Redo greyed and plain (ruling 20)",
              "an action key Round 20 named: Add Folder, enabled"),
+        // #1071 D2 (2026-12-17): the scheduleRan line's fold row (a Schedule Deploy step leaves the list when its deploy runs); Windows' copy of #1071 D6 folds it.
+        Owed(UndoFoldMoves, 1071, V200, Reason1071D2,
+             "done, holding an external op that sets scheduledDeploy:<job> --scheduleRan (with that job)--> ranOut (off the list, nothing shown)"),
+        // #1071 D2: undo.websiteCheckCases, undo.websiteReachCases and undo.deployStepCases are read by no Windows replay yet; held whole under Reason1071D2.
+        // #1071 D2: the external family website and the op kind folderDeploy are unknown to Windows' reader (an unreadable op, a barrier) until its copy of #1071.
         // #899 u7-13 (2026-12-16): each step's Undo and Redo title; the Windows copy of u7-13 names them.
         Owed(UndoMenuTitleCases, 899, V200, Reason899U7_13,
              "newCourse",
@@ -1197,6 +1220,36 @@ internal static class NamedGapLedger
 
     /// <summary>Every entry, for <c>NamedGapLedgerTests</c>.</summary>
     internal static IReadOnlyList<Entry> All => Entries;
+
+    /// <summary>
+    /// The other direction of <see cref="GapsIn(string, IEnumerable{string}, IEnumerable{string})"/>,
+    /// for a key the contract WITHDREW that this app still has (the mac's
+    /// u7-21): every entry under <paramref name="area"/> must be gone from the
+    /// contract (else delete it: the contract has it again) and still here
+    /// (else delete it: this app took it out). Returns the keys the caller
+    /// leaves out of what this app has before it compares.
+    /// </summary>
+    internal static IReadOnlyCollection<string> StillHereAfterTheContractWithdrewIt(
+        string area,
+        IEnumerable<string> namedByTheContract,
+        IEnumerable<string> implementedHere)
+    {
+        var contract = namedByTheContract.ToHashSet(StringComparer.Ordinal);
+        var here = implementedHere.ToHashSet(StringComparer.Ordinal);
+        var mine = Entries.Where(entry => entry.Area == area).ToList();
+        foreach (var entry in mine)
+        {
+            Assert.False(contract.Contains(entry.Key),
+                $"{entry.Area} → \"{entry.Key}\" is in the contract again: delete its entry in NamedGapLedger (#{entry.Issue}).");
+            Assert.True(here.Contains(entry.Key),
+                $"{entry.Area} → \"{entry.Key}\" is gone from this app too: delete its entry in NamedGapLedger (#{entry.Issue}).");
+        }
+        return mine.Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>The keys held under <paramref name="area"/>, unchecked; the fact that reads the whole list checks them.</summary>
+    internal static IReadOnlySet<string> KeysHeldIn(string area) =>
+        Entries.Where(entry => entry.Area == area).Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>
     /// The entry holding <paramref name="key"/> open under <paramref name="area"/>,

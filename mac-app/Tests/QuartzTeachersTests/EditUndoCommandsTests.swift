@@ -134,7 +134,7 @@ final class EditUndoCommandsTests: XCTestCase {
             typing: { (direction: UndoDirection) in
                 seen.typing.append(direction)
             },
-            showCourse: { (course: String?, folderPath: String?) in
+            showCourse: { (course: String?, folderPath: String?, _: WorkspaceModel?) in
                 seen.coursesShown.append(course ?? "(none)")
                 seen.foldersShown.append(folderPath ?? "(none)")
             },
@@ -593,7 +593,7 @@ final class EditUndoCommandsTests: XCTestCase {
                 return UndoOutcome.undone(seq: 1)
             },
             typing: { (_: UndoDirection) in },
-            showCourse: { (_: String?, folderPath: String?) in
+            showCourse: { (_: String?, folderPath: String?, _: WorkspaceModel?) in
                 seen.foldersShown.append(folderPath ?? "(none)")
             },
             say: { (_: String) in }

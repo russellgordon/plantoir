@@ -130,6 +130,29 @@ final class SubjectMenuLayoutTests: XCTestCase {
         }
     }
 
+    /// Section ▸ Undo Last Change and Section ▸ Undo Getting Ready for the
+    /// Start of the Year are gone: Edit ▸ Undo does both (#899 u7-21, the
+    /// shape of 2026-11-13). Neither is an item, in the Mac's menus or the
+    /// contract's. MUST FAIL with either item back in the Section menu.
+    func testTheSectionMenuHasNoUndoItemsOfItsOwn() throws {
+        let gone: [String] = ["undoLastChange", "undoGettingReady"]
+        for name in gone {
+            XCTAssertNil(SubjectMenuRules.Item(rawValue: name), "\(name) is still an item")
+        }
+        var sectionNames: [String] = []
+        for group in SubjectMenuLayoutTests.macGroups(of: .section) {
+            for name in group {
+                sectionNames.append(name)
+            }
+        }
+        let contract: [String: Any] = try SharedRulesContractTests.section("subjectMenus")
+        let items: [String] = try XCTUnwrap(contract["items"] as? [String])
+        for name in gone {
+            XCTAssertFalse(sectionNames.contains(name), "\(name) is still in the Section menu")
+            XCTAssertFalse(items.contains(name), "\(name) is still in the contract's items")
+        }
+    }
+
     /// Every entry names an item of `subjectMenus.items` or a submenu, and
     /// no item is in two places; Change Deploy Time… (#525) is reserved
     /// between Schedule Deploy… and Remove Scheduled Deploy, and is no item
@@ -300,7 +323,6 @@ final class SubjectMenuLayoutTests: XCTestCase {
         XCTAssertEqual(SectionVerbs.menuPath(of: .makeRoomForClasses, noun: .class), "Classes ▸ Make Room for Classes…")
         XCTAssertEqual(SectionVerbs.menuPath(of: .rollOverToANewYear, noun: .class), "Classes ▸ Roll Over to a New Year…")
         XCTAssertEqual(SectionVerbs.menuPath(of: .publishPages, noun: .class), "Section ▸ Publish Pages…")
-        XCTAssertEqual(SectionVerbs.menuPath(of: .undoLastChange, noun: .class), "Section ▸ Undo Last Change")
         XCTAssertEqual(SectionVerbs.menuPath(of: .rebuildPreview, noun: .class), "Section ▸ Rebuild Preview")
         // A club's trail names its menus as its menu bar does (#990, 2026-11-20 evening).
         XCTAssertEqual(SectionVerbs.menuPath(of: .makeRoomForClasses, noun: .meeting), "Meetings ▸ Make Room for Meetings…")
