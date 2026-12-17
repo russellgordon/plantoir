@@ -34,11 +34,11 @@ public sealed class EditMenuWindowTests : IDisposable
         int course = xaml.IndexOf("x:Name=\"CourseMenu\"", StringComparison.Ordinal);
         Assert.True(file >= 0 && edit > file && course > edit, "Edit between File and Course");
 
+        string editMenu = AppFile("MainWindow.EditMenu.cs");
+        Assert.Contains("\"editUndo\", null, Key(VirtualKey.Z, VirtualKeyModifiers.Control, \"Ctrl+Z\")", editMenu);
+        Assert.Contains("\"editRedo\", null, Key(VirtualKey.Y, VirtualKeyModifiers.Control, \"Ctrl+Y\")", editMenu);
         string menus = AppFile("MainWindow.Menus.cs");
-        Assert.Contains("\"editUndo\"", menus);
-        Assert.Contains("Key(VirtualKey.Z, VirtualKeyModifiers.Control, \"Ctrl+Z\")", menus);
-        Assert.Contains("\"editRedo\"", menus);
-        Assert.Contains("Key(VirtualKey.Y, VirtualKeyModifiers.Control, \"Ctrl+Y\")", menus);
+        Assert.Contains("BuildEditMenu();", menus);
         Assert.Contains("FileMenu, EditMenu, CourseMenu", menus);
     }
 
@@ -117,7 +117,7 @@ public sealed class EditMenuWindowTests : IDisposable
     public void TheWindowShowsTheResultKeepingUnsavedEdits()
     {
         string edit = AppFile("MainWindow.EditMenu.cs");
-        Assert.Contains("Workspace.Reload(keepingUnsavedEditsOf:", edit);
+        Assert.Contains("Workspace.ReloadKeepingUnsavedEdits(Workspace.Courses);", edit);
         Assert.Contains("new SidebarSelection.CourseItem(", edit);
         string model = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "ViewModels", "WorkspaceViewModel.cs"));
         Assert.Contains("CourseRereading.KeepingUnsavedEdits(", model);

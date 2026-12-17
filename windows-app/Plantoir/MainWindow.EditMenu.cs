@@ -142,7 +142,7 @@ public sealed partial class MainWindow
     {
         if (choice.WorkingFolder is null || Workspace.WorkspacePath is not { } shownFolder) return;
         if (!WorkingFolder.Comparer.Equals(choice.WorkingFolder, shownFolder)) return;
-        Workspace.Reload(keepingUnsavedEditsOf: Workspace.Courses);
+        Workspace.ReloadKeepingUnsavedEdits(Workspace.Courses);
         if (choice.Course is not { } code) return;
         Course? course = Workspace.Courses.FirstOrDefault(c => c.Code == code);
         if (course is null) return;
