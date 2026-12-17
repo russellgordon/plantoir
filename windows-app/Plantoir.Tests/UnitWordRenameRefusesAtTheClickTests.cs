@@ -188,8 +188,10 @@ public sealed class UnitWordRenameRefusesAtTheClickTests : IDisposable
 
         var lines = await agent.Say("Add the next class", CancellationToken.None);
 
-        Assert.Empty(tools.Calls);
-        Assert.False(agent.IsAwaitingApproval, "a plan went up during the rename");
-        Assert.Contains(lines, line => line.Text == Sentence("addClass"));
+        string seen = string.Join(" | ", lines.Select(line => line.Speaker + ": " + line.Text))
+                      + " || calls: " + string.Join(",", tools.Calls.Select(call => call.Name));
+        Assert.True(tools.Calls.Count == 0, seen);
+        Assert.False(agent.IsAwaitingApproval, "a plan went up during the rename: " + seen);
+        Assert.True(lines.Any(line => line.Text == Sentence("addClass")), seen);
     }
 }
