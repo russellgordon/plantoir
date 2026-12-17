@@ -551,24 +551,12 @@ class MultiDestinationDeployRunner {
                 }
                 continue
             }
-            if let op = UndoDeployRecord.websiteOp(courseCode: course.code, section: sectionNumber, replaced: replaced) {
-                step.recordAlreadyMade(op)
-            }
+            UndoDeployRecord.recordTheWebsite(into: step, courseCode: course.code, section: sectionNumber, replaced: replaced)
         }
-        let fragmentFolder: URL = UndoDeployRecord.fragmentFolder(
-            courseDirectory: course.directoryURL, section: sectionNumber
+        UndoDeployRecord.recordTheMadeFragments(
+            into: step, courseDirectory: course.directoryURL, section: sectionNumber,
+            workingFolder: workingFolder, before: fragmentsBefore
         )
-        var madeFragments: [String] = Array(UndoDeployRecord.fragmentNames(in: fragmentFolder).subtracting(fragmentsBefore))
-        madeFragments.sort()
-        for name in madeFragments {
-            let url: URL = fragmentFolder.appendingPathComponent(name)
-            guard let bytes = try? Data(contentsOf: url),
-                  let path = UndoFolderPlaces.relativePath(of: url, under: workingFolder) else {
-                continue
-            }
-            let op: UndoOp = UndoOp.writeFile(path: path, beforeSha: nil, afterSha: UndoHash.sha256(of: bytes))
-            step.recordAlreadyMade(op, blobs: [bytes])
-        }
         var destinations: [String] = []
         for leg in legs where leg.succeeded {
             destinations.append(leg.destination.type)
@@ -596,6 +584,9 @@ class MultiDestinationDeployRunner {
                 // was planned (`planRecordOnDisk` throws before it plans).
                 reportPlanned = false
             }
+        }
+        if let report, !(report.members.isEmpty && report.pages.isEmpty), !reportPlanned {
+            noteTheReportWasDropped(course: course, sectionNumber: sectionNumber)
         }
         do {
             try await step.makeOffTheMainActor()
@@ -636,7 +627,7 @@ class MultiDestinationDeployRunner {
     /// list not written, busy or with a step under way, or the change not
     /// made. A step that could not finish or was left part way is on the
     /// list and holds what it planned.
-    static func theDoorChangedNothing(_ error: Error) -> Bool {
+    nonisolated static func theDoorChangedNothing(_ error: Error) -> Bool {
         guard let stepError = error as? JournaledStepError else {
             return true
         }
@@ -660,8 +651,32 @@ class MultiDestinationDeployRunner {
                   keptPlace.lastPathComponent.hasPrefix(UndoDeployRecord.keptFolderPrefix) else {
                 continue
             }
-            try? FileManager.default.removeItem(at: keptPlace)
+            do {
+                try FileManager.default.removeItem(at: keptPlace)
+            } catch {
+                // Round 30 (review of u7-26, LOW 1): never swallowed; no
+                // path is written.
+                let line: String = ActivityTrail.actionMetAnErrorLine(
+                    action: JournaledStep.recordingAChange, step: "removing a deploy's kept folder",
+                    about: UndoDeployOffer.deployActionKey, errorKind: ActivityTrail.errorKind(error),
+                    next: "The folder is left as it was."
+                )
+                ActivityTrail.note(.actionMetAnError, line)
+            }
         }
+    }
+
+    /// The trail line for a build's report whose part was dropped from the
+    /// deploy's step (review of D3b, LOW 1): a page or the settings changed
+    /// during the upload, or the settings did not read. The deploy is still
+    /// a step.
+    func noteTheReportWasDropped(course: Course, sectionNumber: Int) {
+        let line: String = ActivityTrail.actionMetAnErrorLine(
+            action: JournaledStep.recordingAChange, step: "recording the folders and folder notes the build found",
+            about: UndoDeployOffer.deployActionKey, errorKind: nil,
+            next: "A page or the settings changed during the upload; the next build finds them again."
+        )
+        ActivityTrail.note(.actionMetAnError, line, course: course.code, section: sectionNumber)
     }
 
     /// The trail line for a leg that succeeded with no line saying what it

@@ -313,6 +313,11 @@ final class UndoDeployPreflightTests: XCTestCase {
         let settings: CourseConfiguration = try CourseConfiguration(contentsOf: configURL)
         XCTAssertFalse(settings.perSectionFolders.contains("Unit 1"))
         XCTAssertFalse(console(of: runner).contains(UndoDeployPreflightTests.consoleSentence))
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        XCTAssertTrue(
+            trail.contains("recording the folders and folder notes the build found"),
+            "review of D3b, LOW 1: the dropped part is said on the trail"
+        )
     }
 
     /// (4) Every leg failed: nothing lands, no step, the report file gone.
