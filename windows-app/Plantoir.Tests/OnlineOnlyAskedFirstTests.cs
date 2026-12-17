@@ -299,7 +299,9 @@ public sealed class OnlineOnlyAskedFirstTests : IDisposable
             UndoObsidianHold.DidNotCloseText(UndoObsidianHold.Question.UndoRenameCourse));
         Assert.Equal("Plantoir did not redo Rename Course, because Obsidian is still open. Close Obsidian, then choose Edit > Redo again.",
             UndoObsidianHold.DidNotCloseText(UndoObsidianHold.Question.RedoRenameCourse));
-        Assert.Null(UndoObsidianHold.DidNotCloseText(UndoObsidianHold.Question.UndoNewCourse));
+        // The kin of Rename Course: the mac's parked pattern with the action's own name (#949 E3).
+        Assert.Equal("Plantoir did not undo New Course, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again.",
+            UndoObsidianHold.DidNotCloseText(UndoObsidianHold.Question.UndoNewCourse));
     }
 
     // ---- Functions: the interface, as source text --------------------------------------
