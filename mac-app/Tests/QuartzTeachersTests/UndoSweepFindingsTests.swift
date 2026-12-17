@@ -329,7 +329,17 @@ final class UndoSweepFindingsTests: XCTestCase {
         let rules: [String: Any] = try UndoContractReplay.contract("shared-rules.json")
         let undo: [String: Any] = try XCTUnwrap(rules["undo"] as? [String: Any])
         var wording: [String: String] = [:]
+        // Not said on the Mac yet: Round 28 number 4, the piece u7-25 (#899) says
+        // them and takes this list out.
+        let notSaidYet: Set<String> = [
+            "renameCourseObsidianDidNotCloseTitle",
+            "undoRenameCourseObsidianDidNotClose",
+            "redoRenameCourseObsidianDidNotClose",
+        ]
         for (key, value) in try XCTUnwrap(undo["wording"] as? [String: Any]) where key != "note" {
+            if notSaidYet.contains(key) {
+                continue
+            }
             wording[key] = value as? String
         }
         let ours: [String: String] = [
