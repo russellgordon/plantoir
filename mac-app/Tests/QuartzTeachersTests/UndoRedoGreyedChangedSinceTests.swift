@@ -18,6 +18,11 @@ nonisolated final class HeldWebsiteHost: UndoWebsiteHost, @unchecked Sendable {
 
     private var waiting: CheckedContinuation<Void, Never>? = nil
 
+    /// Whether the held reading has been read and is waiting.
+    private var holding: Bool = false
+
+    private var waitingForTheHold: CheckedContinuation<Void, Never>? = nil
+
     // MARK: - Initializer
 
     init(base: FakeWebsiteHost) {
@@ -44,6 +49,21 @@ nonisolated final class HeldWebsiteHost: UndoWebsiteHost, @unchecked Sendable {
         return read
     }
 
+    /// Returns once the first reading has been read and is held, so a test
+    /// knows what it read before it changes the website.
+    func untilHeld() async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            guardLock.lock()
+            if holding {
+                guardLock.unlock()
+                continuation.resume()
+                return
+            }
+            waitingForTheHold = continuation
+            guardLock.unlock()
+        }
+    }
+
     /// Lets the held reading answer.
     func release() {
         guardLock.lock()
@@ -68,13 +88,18 @@ nonisolated final class HeldWebsiteHost: UndoWebsiteHost, @unchecked Sendable {
 
     private func park(_ continuation: CheckedContinuation<Void, Never>) {
         guardLock.lock()
+        holding = true
+        let watcher: CheckedContinuation<Void, Never>? = waitingForTheHold
+        waitingForTheHold = nil
         if released {
             guardLock.unlock()
+            watcher?.resume()
             continuation.resume()
             return
         }
         waiting = continuation
         guardLock.unlock()
+        watcher?.resume()
     }
 }
 
@@ -207,8 +232,12 @@ extension UndoDeployGreyedTests {
         host.show("netlify", "3f1c", UndoWebsiteLive.version("67later"))
         let held: HeldWebsiteHost = HeldWebsiteHost(base: host)
         let state: UndoMenuState = try menuState(asking: held)
-        // Asked, read "changed", held before it answers.
+        // Asked, read "changed", held before it answers. Wait until the
+        // reading is taken: the asking runs on its own, so without this the
+        // website could be changed back before it reads (the director's
+        // proof of row 2, 2026-12-17).
         await state.refresh()
+        await held.untilHeld()
         // Meanwhile the website shows the Undo's version again, and the
         // teacher redoes and undoes the deploy: the list's state moves on.
         host.show("netlify", "3f1c", UndoWebsiteLive.version("5a9e01"))
@@ -290,5 +319,94 @@ extension UndoDeployGreyedTests {
         )
         XCTAssertEqual(result, EditUndoForTheWindow.greyed)
         XCTAssertEqual(host.rollBacks(), rollBacksBefore)
+    }
+
+    // MARK: - Tests (the D7 review's three LOWs)
+
+    /// (D7-11) Plantoir comes to the front with no Redo Deploy in front
+    /// (here, no working folder): the folder's Redo Deploy is asked again
+    /// when it is in front once more, not passed over.
+    func testComingToTheFrontIsKeptUntilTheRedoIsInFront() async throws {
+        try await deployAndUndo()
+        let list: UndoJournal = try journal()
+        let workingFolder: URL = root
+        let folderPath: String? = UndoMenuFront.canonicalFolderPath(of: workingFolder)
+        var front: UndoMenuFront = UndoMenuFront(workingFolderPath: folderPath, courseCode: "ICS3U")
+        let website: FakeWebsiteHost = host
+        let state: UndoMenuState = UndoMenuState(
+            listOfFolder: { (path: String?) -> UndoJournal? in
+                if path == nil {
+                    return nil
+                }
+                return list
+            },
+            frontWindow: { front },
+            holdsInThisCopy: { UndoHoldsInThisCopy.nothing },
+            resolveRoot: { _ in workingFolder },
+            deployFacts: facts.facts,
+            redoHost: { () -> UndoWebsiteHost? in
+                return website
+            }
+        )
+        let before: Int = liveReadings()
+        await state.refresh()
+        await state.hostAnswered()
+        XCTAssertEqual(liveReadings(), before + 1)
+        XCTAssertTrue(state.answers.redo.isEnabled)
+        // Away: the website is changed; Plantoir comes back with no folder in front.
+        host.show("netlify", "3f1c", UndoWebsiteLive.version("67later"))
+        front = UndoMenuFront.noWindow
+        state.noteCameToTheFront()
+        await state.refresh()
+        await state.hostAnswered()
+        // The folder's window comes to the front.
+        front = UndoMenuFront(workingFolderPath: folderPath, courseCode: "ICS3U")
+        await state.refresh()
+        await state.hostAnswered()
+        XCTAssertEqual(liveReadings(), before + 2, "asked again once the Redo Deploy was in front")
+        XCTAssertFalse(state.answers.redo.isEnabled)
+        XCTAssertEqual(state.answers.redo.reason, changedSinceLine)
+    }
+
+    /// (D7-12) A finished asking is not kept.
+    func testAFinishedAskingIsNotKept() async throws {
+        try await deployAndUndo()
+        let state: UndoMenuState = try menuState(asking: host)
+        await state.refresh()
+        let refreshedByTheAnswer: XCTestExpectation = expectation(description: "the answer refreshed the menu")
+        refreshedByTheAnswer.assertForOverFulfill = false
+        state.answered = {
+            refreshedByTheAnswer.fulfill()
+        }
+        await fulfillment(of: [refreshedByTheAnswer], timeout: 30)
+        state.answered = nil
+        XCTAssertEqual(state.askingsUnanswered, 0)
+    }
+
+    /// (D7-13) Two askings for one Redo in flight: the older one, landing
+    /// last, does not overwrite the newer answer.
+    func testAnOlderAskingLandingLastIsDropped() async throws {
+        try await deployAndUndo()
+        host.show("netlify", "3f1c", UndoWebsiteLive.version("67later"))
+        let held: HeldWebsiteHost = HeldWebsiteHost(base: host)
+        let state: UndoMenuState = try menuState(asking: held)
+        await state.refresh()
+        await held.untilHeld()
+        // Put back before Plantoir comes to the front: the newer asking reads it.
+        host.show("netlify", "3f1c", UndoWebsiteLive.version("5a9e01"))
+        state.noteCameToTheFront()
+        await state.refresh()
+        let newerAnswered: XCTestExpectation = expectation(description: "the newer asking answered")
+        newerAnswered.assertForOverFulfill = false
+        state.answered = {
+            newerAnswered.fulfill()
+        }
+        await fulfillment(of: [newerAnswered], timeout: 30)
+        state.answered = nil
+        held.release()
+        await state.hostAnswered()
+        await state.refresh()
+        XCTAssertTrue(state.answers.redo.isEnabled, "the older answer landed last and was dropped")
+        XCTAssertNil(state.answers.redo.reason)
     }
 }
