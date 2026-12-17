@@ -20,5 +20,16 @@
     ],
     "mustFail": "testAFolderLegThatKeptAndFailedLeavesNothingKept",
     "what": "a failed folder leg's kept folder left behind"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "        if focus().sheetOrAlertIsOpen {\n            return EditUndoForTheWindow.greyed\n        }\n",
+    "replace": "",
+    "classes": [
+      "AssistUndoIsEditUndoTests"
+    ],
+    "mustFail": "testASheetOpenGreysTheWindowsUndo",
+    "what": "\"undo that\" moves a step while a sheet is open"
   }
 ]
