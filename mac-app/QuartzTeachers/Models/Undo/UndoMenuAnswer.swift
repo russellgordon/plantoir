@@ -83,13 +83,19 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
     /// the move may act on (#899 u7-14c, MEDIUM 4).
     let seq: Int?
 
+    /// The course as it is called once the step has moved (the review of
+    /// u7-14, LOW 6): after Undo Rename Course its old code, after Undo New
+    /// Course none (it is gone), otherwise `course`.
+    let courseAfterTheMove: String?
+
     // MARK: - Computed properties
 
     /// Greyed and plain.
     static func greyedPlain(_ direction: UndoDirection) -> UndoMenuJudgedAnswer {
         return UndoMenuJudgedAnswer(
             isEnabled: false, title: UndoMenuTitles.word(direction), course: nil,
-            hasWorkingFolder: false, workingFolderID: nil, workingFolderPath: nil, seq: nil
+            hasWorkingFolder: false, workingFolderID: nil, workingFolderPath: nil, seq: nil,
+            courseAfterTheMove: nil
         )
     }
 
@@ -119,8 +125,50 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
             hasWorkingFolder: step.workingFolder != nil,
             workingFolderID: step.workingFolder?.id,
             workingFolderPath: path,
-            seq: step.seq
+            seq: step.seq,
+            courseAfterTheMove: courseAfter(direction, of: step)
         )
+    }
+
+    /// The step's course as it is called after `direction`'s move: a course
+    /// folder moved (Rename Course) is the folder's name at that end; a
+    /// course folder made (New Course) is gone after Undo, one removed
+    /// (Remove Course) is gone after Redo; any other step, its own course.
+    static func courseAfter(_ direction: UndoDirection, of step: UndoStep) -> String? {
+        guard let course = step.course else {
+            return nil
+        }
+        let ownFolder: String = "courses/" + course
+        for op in step.ops {
+            if op.kind == UndoOpKind.move.rawValue, let from = op.from, let to = op.to {
+                let fromCourse: String? = courseFolderName(from)
+                let toCourse: String? = courseFolderName(to)
+                if let fromCourse, let toCourse, toCourse.uppercased() == course.uppercased() {
+                    if direction == .backward {
+                        return fromCourse
+                    }
+                    return toCourse
+                }
+            }
+            if op.path?.uppercased() == ownFolder.uppercased() {
+                if op.kind == UndoOpKind.createTree.rawValue && direction == .backward {
+                    return nil
+                }
+                if op.kind == UndoOpKind.removeTree.rawValue && direction == .forward {
+                    return nil
+                }
+            }
+        }
+        return course
+    }
+
+    /// "ICS3U" for "courses/ICS3U"; nil for any other path.
+    static func courseFolderName(_ path: String) -> String? {
+        let parts: [Substring] = path.split(separator: "/", omittingEmptySubsequences: false)
+        if parts.count == 2 && parts[0] == "courses" && !parts[1].isEmpty {
+            return String(parts[1])
+        }
+        return nil
     }
 
     /// As the menu shows it with `front` in front, the one rule the app and

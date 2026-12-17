@@ -1,6 +1,7 @@
 import AppKit
 import Observation
 import SwiftUI
+import WebKit
 
 /// Edit ▸ Undo (⌘Z) and Edit ▸ Redo (⇧⌘Z) for the one list (#899 u7-14,
 /// U7g, #989). Apple's "Undo and redo": "Place undo and redo commands in the
@@ -11,8 +12,9 @@ import SwiftUI
 /// The items exist only in live mode (`EditUndoMode`): with the switch off
 /// the Edit menu is the system's own, exactly as before. In live mode they
 /// replace the system's group, so the case the system used to cover is built
-/// back here: while a text field has focus they undo and redo typing in
-/// that field (Russell, #989: "Typing in a text field keeps its own undo."),
+/// back here: while a text field or a web view has focus they undo and redo
+/// typing in it (Russell, #989: "Typing in a text field keeps its own
+/// undo."; a web view's text boxes the same, #899 u7-14d),
 /// and while a sheet or an alert is open the list's items are greyed
 /// (2026-11-19 ruling 1). The keys belong to these visible items; nothing
 /// else catches them.
@@ -108,7 +110,9 @@ nonisolated struct EditUndoFocus: Equatable, Sendable {
     /// A sheet or an alert is open (2026-11-19 ruling 1).
     let sheetOrAlertIsOpen: Bool
 
-    /// A text field has focus.
+    /// A text field, or a web view (the website preview's search box, the
+    /// code runner's text area and input box), has focus: typing keeps its
+    /// own undo (#899 u7-14d, HIGH 1).
     let textFieldHasFocus: Bool
 
     /// The field's own titles ("Undo Typing"), nil when it has nothing to
@@ -152,12 +156,31 @@ nonisolated struct EditUndoFocus: Equatable, Sendable {
     static func now() -> EditUndoFocus {
         let keyWindow: NSWindow? = NSApp.keyWindow
         let sheetOpen: Bool = sheetOrAlertIsOpen(keyWindow: keyWindow, modalWindow: NSApp.modalWindow, everyWindow: NSApp.windows)
-        guard let textView = keyWindow?.firstResponder as? NSTextView, textView.isEditable else {
+        return reading(firstResponder: keyWindow?.firstResponder, sheetOrAlertIsOpen: sheetOpen)
+    }
+
+    /// What `firstResponder` holds. An editable `NSTextView` (every text
+    /// field's field editor) or anything inside a `WKWebView` is typing,
+    /// titled by its own undo manager. Measured in a real window (#899
+    /// u7-14d): with a page's `<textarea>` or `<input>` focused, the first
+    /// responder is the `WKWebView` itself, its undo manager is the window's,
+    /// typing makes "Undo Typing" and "Redo Typing", and `undo:` sent down
+    /// the chain undoes it; with nothing typed it can undo nothing.
+    @MainActor
+    static func reading(firstResponder: NSResponder?, sheetOrAlertIsOpen sheetOpen: Bool) -> EditUndoFocus {
+        var typingHasFocus: Bool = false
+        if let textView = firstResponder as? NSTextView, textView.isEditable {
+            typingHasFocus = true
+        }
+        if isInsideAWebView(firstResponder) {
+            typingHasFocus = true
+        }
+        guard typingHasFocus, let responder = firstResponder else {
             return EditUndoFocus(sheetOrAlertIsOpen: sheetOpen, textFieldHasFocus: false, typingUndoTitle: nil, typingRedoTitle: nil)
         }
         var undoTitle: String? = nil
         var redoTitle: String? = nil
-        if let manager = textView.undoManager {
+        if let manager = responder.undoManager {
             if manager.canUndo {
                 undoTitle = manager.undoMenuItemTitle
             }
@@ -166,6 +189,19 @@ nonisolated struct EditUndoFocus: Equatable, Sendable {
             }
         }
         return EditUndoFocus(sheetOrAlertIsOpen: sheetOpen, textFieldHasFocus: true, typingUndoTitle: undoTitle, typingRedoTitle: redoTitle)
+    }
+
+    /// Whether `responder` is a `WKWebView` or a view inside one.
+    @MainActor
+    static func isInsideAWebView(_ responder: NSResponder?) -> Bool {
+        var view: NSView? = responder as? NSView
+        while let current = view {
+            if current is WKWebView {
+                return true
+            }
+            view = current.superview
+        }
+        return false
     }
 }
 
@@ -192,8 +228,9 @@ final class EditUndoCommandsModel {
     /// The focused text field's own undo or redo.
     @ObservationIgnored let typing: @MainActor (UndoDirection) -> Void
 
-    /// Shows the step's course: its code and its working folder's path.
-    @ObservationIgnored let showCourse: @MainActor (_ course: String, _ folderPath: String?) -> Void
+    /// Shows the step's working folder with the course as it is now called
+    /// selected, or none when it is gone, and the folder's path.
+    @ObservationIgnored let showCourse: @MainActor (_ course: String?, _ folderPath: String?) -> Void
 
     /// Says one of the contract's sentences once.
     @ObservationIgnored let say: @MainActor (String) -> Void
@@ -213,6 +250,16 @@ final class EditUndoCommandsModel {
 
     @ObservationIgnored private var listening: Task<Void, Never>?
 
+    /// Each window's first responder, watched from the first time it
+    /// becomes key, so focus moving with nothing typed redraws the items
+    /// (the review of u7-14, LOW 8).
+    @ObservationIgnored private var firstResponderWatches: [ObjectIdentifier: NSKeyValueObservation] = [:]
+
+    @ObservationIgnored private var becameKeyObserver: (any NSObjectProtocol)?
+
+    /// Each watched window's close, which ends its watch.
+    @ObservationIgnored private var windowCloseObservers: [ObjectIdentifier: any NSObjectProtocol] = [:]
+
     /// Set while one choice of Undo or Redo runs (#899 u7-19d): a second
     /// press meanwhile, such as a quick double Command-Z while the first
     /// waits on its Obsidian check, does nothing.
@@ -225,7 +272,7 @@ final class EditUndoCommandsModel {
         focus: @escaping @MainActor () -> EditUndoFocus,
         move: @escaping @Sendable (UndoDirection, UndoJudgedStep) async -> UndoOutcome,
         typing: @escaping @MainActor (UndoDirection) -> Void,
-        showCourse: @escaping @MainActor (_ course: String, _ folderPath: String?) -> Void,
+        showCourse: @escaping @MainActor (_ course: String?, _ folderPath: String?) -> Void,
         say: @escaping @MainActor (String) -> Void,
         obsidianCheck: @escaping @MainActor (UndoDirection, UndoJudgedStep) async -> UndoObsidianHold.Answer = { (_: UndoDirection, _: UndoJudgedStep) async -> UndoObsidianHold.Answer in
             return UndoObsidianHold.Answer.noQuestion
@@ -271,7 +318,7 @@ final class EditUndoCommandsModel {
             typing: { (direction: UndoDirection) in
                 EditUndoCommandsModel.sendToTheFocusedField(direction)
             },
-            showCourse: { (course: String, folderPath: String?) in
+            showCourse: { (course: String?, folderPath: String?) in
                 EditUndoCommandsModel.showTheCourse(course, inFolderAt: folderPath)
             },
             say: { (sentence: String) in
@@ -314,8 +361,11 @@ final class EditUndoCommandsModel {
 
     /// Every moment the key window's focus may have changed: a text field
     /// begins or ends editing or is typed in, a window becomes or stops being
-    /// key, a sheet begins or ends, or a menu begins tracking (the menu
-    /// opening, the review of u7-10c, LOW 4).
+    /// key, a sheet begins or ends, a menu begins tracking (the menu
+    /// opening, the review of u7-10c, LOW 4), or what an undo manager can
+    /// undo changes (typing in a web view posts no text notification, #899
+    /// u7-14d). A first responder changing is watched apart
+    /// (`watchFirstResponder`).
     nonisolated static var focusPoints: [Notification.Name] {
         return [
             NSText.didBeginEditingNotification,
@@ -325,7 +375,10 @@ final class EditUndoCommandsModel {
             NSWindow.didResignKeyNotification,
             NSWindow.willBeginSheetNotification,
             NSWindow.didEndSheetNotification,
-            NSMenu.didBeginTrackingNotification
+            NSMenu.didBeginTrackingNotification,
+            NSNotification.Name.NSUndoManagerDidCloseUndoGroup,
+            NSNotification.Name.NSUndoManagerDidUndoChange,
+            NSNotification.Name.NSUndoManagerDidRedoChange
         ]
     }
 
@@ -343,6 +396,50 @@ final class EditUndoCommandsModel {
                 self.focusChanges += 1
             }
         }
+        becameKeyObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didBecomeKeyNotification, object: nil, queue: OperationQueue.main
+        ) { [weak self] (notification: Notification) in
+            guard let window = notification.object as? NSWindow else {
+                return
+            }
+            MainActor.assumeIsolated {
+                self?.watchFirstResponder(of: window)
+            }
+        }
+        if let keyWindow = NSApp.keyWindow {
+            watchFirstResponder(of: keyWindow)
+        }
+    }
+
+    /// Draws the items again whenever `window`'s first responder changes;
+    /// once per window.
+    func watchFirstResponder(of window: NSWindow) {
+        let key: ObjectIdentifier = ObjectIdentifier(window)
+        if firstResponderWatches[key] != nil {
+            return
+        }
+        let watch: NSKeyValueObservation = window.observe(\.firstResponder, options: [.new]) { [weak self] (_: NSWindow, _: NSKeyValueObservedChange<NSResponder?>) in
+            MainActor.assumeIsolated {
+                self?.focusChanges += 1
+            }
+        }
+        firstResponderWatches[key] = watch
+        windowCloseObservers[key] = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification, object: window, queue: OperationQueue.main
+        ) { [weak self] (_: Notification) in
+            MainActor.assumeIsolated {
+                self?.stopWatching(key)
+            }
+        }
+    }
+
+    /// Ends one window's watch, when it closes.
+    private func stopWatching(_ key: ObjectIdentifier) {
+        firstResponderWatches[key] = nil
+        if let observer = windowCloseObservers[key] {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        windowCloseObservers[key] = nil
     }
 
     /// ⌘Z for Undo, ⇧⌘Z for Redo.
@@ -471,9 +568,10 @@ final class EditUndoCommandsModel {
             // than the one the item named shows none.
             moved = false
         }
-        if moved, let course = judged.course {
-            // Ruling 11: "Plantoir shows that course afterwards."
-            showCourse(course, judged.workingFolderPath)
+        if moved && judged.course != nil {
+            // Ruling 11: "Plantoir shows that course afterwards.", as it is
+            // now called (the review of u7-14, LOW 6).
+            showCourse(judged.courseAfterTheMove, judged.workingFolderPath)
         }
         if !startsAtTheNextLogin.isEmpty {
             say(AssistWording.undoScheduleStartsAtTheNextLogin)
@@ -551,10 +649,12 @@ final class EditUndoCommandsModel {
         NSApp.sendAction(action, to: nil, from: nil)
     }
 
-    /// The window on the step's working folder, brought to the front with
-    /// the step's course selected; when no window has that folder open,
-    /// nothing is shown (the review of u7-14, LOW 5, waits for PARKED 18).
-    static func showTheCourse(_ course: String, inFolderAt folderPath: String?) {
+    /// The window on the step's working folder, its courses read again,
+    /// brought to the front with the course as it is now called selected,
+    /// or none when that course is gone (the review of u7-14, LOW 6); when no
+    /// window has that folder open, nothing is shown (the review of u7-14,
+    /// LOW 5, waits for PARKED 18).
+    static func showTheCourse(_ course: String?, inFolderAt folderPath: String?) {
         var chosen: WorkspaceModel? = nil
         for model in WorkspaceModel.windowModels {
             if folderPath != nil && model.undoMenuFolderPath == folderPath {
@@ -565,12 +665,39 @@ final class EditUndoCommandsModel {
         guard let chosen else {
             return
         }
-        var code: String = course
-        for candidate in chosen.courses where candidate.code.uppercased() == course.uppercased() {
-            code = candidate.code
+        chosen.reloadCourses()
+        var code: String? = nil
+        if let course {
+            for candidate in chosen.courses where candidate.code.uppercased() == course.uppercased() {
+                code = candidate.code
+            }
         }
-        chosen.selection = SidebarSelection.course(code)
+        if let code {
+            chosen.selection = SidebarSelection.course(code)
+        } else if !selectionIsListed(chosen.selection, in: chosen.courses) {
+            // The course is gone: a selection that named it names nothing;
+            // one on another course stays.
+            chosen.selection = nil
+        }
         chosen.window?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Whether `selection` names a course or a section of one of `courses`;
+    /// any other selection (an archive, a backup) counts as listed.
+    static func selectionIsListed(_ selection: SidebarSelection?, in courses: [Course]) -> Bool {
+        var code: String? = nil
+        switch selection {
+        case .course(let selectedCode):
+            code = selectedCode
+        case .section(let selectedCode, _):
+            code = selectedCode
+        default:
+            return true
+        }
+        for course in courses where course.code == code {
+            return true
+        }
+        return false
     }
 
     /// One of the contract's sentences, said once in an alert: its first

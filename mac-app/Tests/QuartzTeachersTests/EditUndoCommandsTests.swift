@@ -409,8 +409,15 @@ final class EditUndoCommandsTests: XCTestCase {
         }
         XCTAssertTrue(made.window.makeFirstResponder(made.webView))
         let manager: UndoManager = try XCTUnwrap(made.webView.undoManager)
-        manager.registerUndo(withTarget: made.webView) { (_: WKWebView) in }
+        manager.groupsByEvent = false
+        manager.beginUndoGrouping()
+        // The typing's undo registers its own redo, as the web view's does.
+        manager.registerUndo(withTarget: made.webView) { (webView: WKWebView) in
+            manager.registerUndo(withTarget: webView) { (_: WKWebView) in }
+            manager.setActionName("Typing")
+        }
         manager.setActionName("Typing")
+        manager.endUndoGrouping()
         let focus: EditUndoFocus = EditUndoFocus.reading(firstResponder: made.window.firstResponder, sheetOrAlertIsOpen: false)
         XCTAssertEqual(focus, EditUndoFocus(sheetOrAlertIsOpen: false, textFieldHasFocus: true, typingUndoTitle: "Undo Typing", typingRedoTitle: nil))
         manager.undo()
