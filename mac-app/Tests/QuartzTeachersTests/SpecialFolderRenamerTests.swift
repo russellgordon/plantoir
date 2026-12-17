@@ -936,41 +936,6 @@ final class SpecialFolderRenamerTests: XCTestCase {
         XCTAssertFalse(ending.sentence.contains("was not renamed"), ending.sentence)
     }
 
-    /// Review 2 of U4b2-5, L2: a start run after a record without `moved`
-    /// carries the earlier run's possible places forward as `mayHaveMoved`,
-    /// so a third run still says it cannot tell. MUST FAIL with the record
-    /// this run writes holding only its own moves.
-    func testAStartRunAfterARecordWithoutItsPlacesCarriesThemForward() throws {
-        let course: URL = temporaryDirectory.appendingPathComponent("courses/ICS3U")
-        try FileManager.default.createDirectory(
-            at: course.appendingPathComponent("section1/Assessments"), withIntermediateDirectories: true
-        )
-        try FileManager.default.createDirectory(
-            at: course.appendingPathComponent("section2/Tasks"), withIntermediateDirectories: true
-        )
-        _ = try windowsRecord(from: "Tasks", to: "Assessments", scope: "per_section", in: course)
-        var claim: RenameRecordClaim = RenameRecordClaim(
-            from: "Tasks", to: "Assessments", scope: .perSection, courseDirectory: course, changesTheSettings: true
-        )
-        let move: FolderRenamePlan.Move = FolderRenamePlan.Move(
-            from: course.appendingPathComponent("section2/Tasks"),
-            to: course.appendingPathComponent("section2/Assessments"), listingSha: ""
-        )
-
-        claim.renameIsStarting(moving: [move], sectionNumbers: [1, 2])
-
-        let written: Data = try Data(contentsOf: SpecialFolderRenamer.renameMarkerURL(courseDirectory: course))
-        let note: SpecialFolderRenamer.RenameRecordNote = try XCTUnwrap(SpecialFolderRenamer.readRenameRecord(written))
-        XCTAssertEqual(note.moved, ["section2/Assessments"])
-        XCTAssertEqual(note.mayHaveMoved, ["section1/Assessments"])
-        let third: SpecialFolderRenamer.LeftAtTheNewName = SpecialFolderRenamer.foldersAtTheirNewName(
-            renaming: "Tasks", to: "Assessments", scope: .perSection, courseDirectory: course, sectionNumbers: [1, 2],
-            planned: [], earlierRecord: written
-        )
-        XCTAssertEqual(third.places, [])
-        XCTAssertEqual(third.cannotTellWhose, ["section1/Assessments"])
-    }
-
     /// Review 2 of U4b2-5, L3: a place holding a line break is one place.
     /// MUST FAIL with the places joined into one string by line breaks.
     func testAPlaceWithALineBreakInItsNameIsOnePlace() throws {

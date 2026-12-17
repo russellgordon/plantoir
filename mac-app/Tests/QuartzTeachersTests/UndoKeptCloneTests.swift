@@ -52,13 +52,11 @@ final class UndoKeptCloneTests: XCTestCase {
             .appendingPathComponent("undo-kept-clone-\(unique)", isDirectory: true)
         try FileManager.default.createDirectory(at: coursesFolder, withIntermediateDirectories: true)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
         ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent(".trail"))
     }
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         UndoKillPoints.cloneIntoTheStoreRefused = nil
         ActivityTrail.store = previousTrail
         unlockEverything(under: root)

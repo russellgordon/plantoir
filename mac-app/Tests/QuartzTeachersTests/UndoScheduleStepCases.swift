@@ -27,12 +27,10 @@ enum UndoScheduleStepCases {
         let previousAgents: URL? = ScheduledDeploy.launchAgentsDirectoryOverride
         let previousScripts: URL? = ScheduledDeploy.scheduledScriptsDirectoryOverride
         let previousList: URL? = UndoJournalLocation.folderOverride
-        let previousMode: UndoMode? = JournaledStep.modeOverride
         defer {
             ScheduledDeploy.launchAgentsDirectoryOverride = previousAgents
             ScheduledDeploy.scheduledScriptsDirectoryOverride = previousScripts
             UndoJournalLocation.folderOverride = previousList
-            JournaledStep.modeOverride = previousMode
         }
         for testCase in cases {
             let kind: String = UndoContractReplay.string(testCase["step"]) ?? ""
@@ -58,7 +56,6 @@ enum UndoScheduleStepCases {
         ScheduledDeploy.launchAgentsDirectoryOverride = agents
         ScheduledDeploy.scheduledScriptsDirectoryOverride = folder.appendingPathComponent("scheduled", isDirectory: true)
         UndoJournalLocation.folderOverride = list
-        JournaledStep.modeOverride = .live
         try "#!/usr/bin/env bash\nexit 0\n".write(
             to: root.appendingPathComponent(DeployCommand.scriptName), atomically: true, encoding: .utf8
         )

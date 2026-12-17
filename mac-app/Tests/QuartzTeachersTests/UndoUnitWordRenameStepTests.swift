@@ -60,7 +60,6 @@ final class UndoUnitWordRenameStepTests: XCTestCase {
 
     override func setUp() async throws {
         previousTrail = ActivityTrail.store
-        JournaledStep.modeOverride = .live
         try freshStart()
     }
 
@@ -69,7 +68,6 @@ final class UndoUnitWordRenameStepTests: XCTestCase {
         UndoKillPoints.beforeTheRename = nil
         UndoKillPoints.hook = nil
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         ActivityTrail.store = previousTrail
         for folder in madeFolders {
             try? FileManager.default.removeItem(at: folder)
@@ -442,50 +440,6 @@ final class UndoUnitWordRenameStepTests: XCTestCase {
     }
 
     // MARK: - 4: the record
-
-    /// 4. In shadow (the switch off), the record is on disk while the step is made (seen from inside the
-    /// door's swap) and gone once the rename is whole. MUST FAIL with the
-    /// record cleared before the step is made.
-    func testTheRecordIsThereWhileTheStepIsMadeAndGoneAfter() async throws {
-        JournaledStep.modeOverride = .shadow
-        let course: Course = try buildCourse()
-        let record: URL = recordURL
-        var seenWhileMaking: [Bool] = []
-        UndoKillPoints.beforeTheRename = { _, _ in
-            seenWhileMaking.append(FileManager.default.fileExists(atPath: record.path))
-        }
-
-        try await renameTheWord("Unit", to: "Module", in: course)
-
-        XCTAssertFalse(seenWhileMaking.isEmpty, "the step was not made through the door")
-        XCTAssertFalse(seenWhileMaking.contains(false), "the record was gone while the step was being made")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: record.path), "the record outlived a whole rename")
-    }
-
-    /// 4b. In shadow, a run killed between the record and the step (the step begun,
-    /// nothing swapped) leaves the record, and `interruptedRenameTarget`
-    /// reads it as today: no page is spelled the new way, so it is not
-    /// believed and is cleared.
-    func testARunKilledBeforeTheStepLeavesTheRecordReadAsToday() async throws {
-        JournaledStep.modeOverride = .shadow
-        let course: Course = try buildCourse()
-        UndoKillPoints.hook = { point in
-            return point == .afterBegin
-        }
-
-        do {
-            try await renameTheWord("Unit", to: "Module", in: course)
-            XCTFail("the kill did not stop the rename")
-        } catch {
-        }
-        UndoKillPoints.hook = nil
-        XCTAssertTrue(FileManager.default.fileExists(atPath: recordURL.path), "a killed run's record was not kept")
-        XCTAssertTrue(exists("section1/All Classes/Unit 1, Day 1.md"))
-        XCTAssertNil(UnitWordRenamer.interruptedRenameTarget(in: course, clearingAStaleRecord: false))
-        XCTAssertTrue(FileManager.default.fileExists(atPath: recordURL.path), "judging without clearing cleared it")
-        XCTAssertNil(UnitWordRenamer.interruptedRenameTarget(in: course))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: recordURL.path), "a record no page agrees with was kept")
-    }
 
     /// 4c. Live, the list alone settles a stopped rename (#899 u7-19): no
     /// rename record is on disk while the step is made, nor after it. MUST

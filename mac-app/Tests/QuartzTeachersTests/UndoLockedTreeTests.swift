@@ -54,7 +54,6 @@ final class UndoLockedTreeTests: XCTestCase {
             .appendingPathComponent("undo-locked-tree-\(unique)", isDirectory: true)
         try FileManager.default.createDirectory(at: coursesFolder, withIntermediateDirectories: true)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
         ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent(".trail"))
     }
 
@@ -62,7 +61,6 @@ final class UndoLockedTreeTests: XCTestCase {
         UndoKillPoints.hook = nil
         UndoKillPoints.fileInUseAtSwap = nil
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         ActivityTrail.store = previousTrail
         // Every flag this test set, on every path, before anything is removed.
         ReferenceLock.clearLock(at: root)

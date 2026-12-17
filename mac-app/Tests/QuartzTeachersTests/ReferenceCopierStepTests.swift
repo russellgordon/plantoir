@@ -19,10 +19,8 @@ extension ReferenceCopierTests {
     func useAListOfItsOwn() -> URL {
         let listFolder: URL = workingFolderURL.deletingLastPathComponent().appendingPathComponent("list", isDirectory: true)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
         addTeardownBlock {
             UndoJournalLocation.folderOverride = nil
-            JournaledStep.modeOverride = nil
             ReferenceShelfStore.lockTakenHook = nil
         }
         return listFolder

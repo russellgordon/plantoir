@@ -39,7 +39,6 @@ final class RefusedForAnotherChangeTests: XCTestCase {
             .appendingPathComponent("refused-for-another-list-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: coursesURL, withIntermediateDirectories: true)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
         previousTrail = ActivityTrail.store
         ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent("trail"))
         BuildOutputLocation.buildsRootOverride = root.appendingPathComponent("builds")
@@ -53,7 +52,6 @@ final class RefusedForAnotherChangeTests: XCTestCase {
         ActivityTrail.store = previousTrail
         CourseActivity.reset()
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         BuildOutputLocation.buildsRootOverride = nil
         ScheduledDeploy.launchAgentsDirectoryOverride = nil
         ScheduledDeploy.scheduledScriptsDirectoryOverride = nil

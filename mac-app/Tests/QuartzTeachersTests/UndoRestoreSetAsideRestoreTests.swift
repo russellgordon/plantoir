@@ -20,12 +20,10 @@ final class UndoRestoreSetAsideRestoreTests: XCTestCase {
         listFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("undo-restore-set-aside-\(UUID().uuidString)", isDirectory: true)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
     }
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         UndoKillPoints.hook = nil
         try? FileManager.default.removeItem(at: listFolder)
     }

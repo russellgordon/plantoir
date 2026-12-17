@@ -42,7 +42,6 @@ final class UndoActionStepsTests: XCTestCase {
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         UndoKillPoints.hook = nil
         UndoKillPoints.beforeTheRename = nil
         UndoKillPoints.stagingWriteFailsAt = nil
@@ -802,13 +801,11 @@ final class UndoActionStepsTests: XCTestCase {
         listFolders.append(list)
         UndoJournalLocation.folderOverride = list
         let before: [String: Data] = UndoActionStepsTests.pages(of: made.course)
-        JournaledStep.modeOverride = .live
         UndoKillPoints.hook = { point in point == .beforeSwap(2) }
         let said: AssistToolOutcome = await AssistFixture.run(
             "make_room_for_classes", with: ["unit": 1, "atDay": 2], on: made.runner
         )
         UndoKillPoints.hook = nil
-        JournaledStep.modeOverride = nil
         XCTAssertNotEqual(UndoActionStepsTests.pages(of: made.course), before, "the kill came before any swap: \(said.summary)")
         let fold: UndoFold = try UndoJournal(folderURL: list).read()
         let step: UndoStepRecord = try XCTUnwrap(fold.records[1])
@@ -820,42 +817,6 @@ final class UndoActionStepsTests: XCTestCase {
         XCTAssertEqual(UndoActionStepsTests.pages(of: made.course), before, "recovery did not put the step back whole")
         XCTAssertFalse(UndoContractReplay.staysBeside(made.root), "a staged file was left in the course")
         XCTAssertEqual(try later.read().records[1]?.phase, .rolledBack)
-    }
-
-    /// A kill in SHADOW (the switch off, today), Add Classes between its two
-    /// new pages: recovery never writes the teacher's files, so they stay as
-    /// the process left them, the step is recorded interrupted and the list
-    /// cleared, and the journal's own staged files are removed (U3's change
-    /// to `rule.recovery`). MUST FAIL on the recovery before U3, which left
-    /// the dot-files in the course until a live recovery.
-    func testAShadowStepKilledPartWayLeavesNothingOfTheJournalsInTheCourse() async throws {
-        let made: AssistFixture.Made = try section(surface: .local)
-        let list: URL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("undo-killed-shadow-\(UUID().uuidString)", isDirectory: true)
-        listFolders.append(list)
-        UndoJournalLocation.folderOverride = list
-        UndoKillPoints.hook = { point in point == .beforeSwap(1) }
-        _ = await AssistFixture.run("add_classes", with: ["unit": 2, "howMany": 2], on: made.runner)
-        UndoKillPoints.hook = nil
-        var left: [String: Data] = [:]
-        var stagedBeforeRecovery: Int = 0
-        for (path, data) in UndoActionStepsTests.pages(of: made.course) {
-            if path.contains(UndoSwap.stagedMarker) {
-                stagedBeforeRecovery += 1
-                continue
-            }
-            left[path] = data
-        }
-        XCTAssertGreaterThan(stagedBeforeRecovery, 0, "the kill left nothing staged, so this proves nothing")
-
-        let later: UndoJournal = UndoJournal(folderURL: list, processIsAlive: { _ in false })
-        try later.withLock(waitingAtMost: 2, inShadow: true) { writer in
-            UndoRecovery.run(writer, mode: .shadow, trySwapsNow: true, resolveRoot: { _ in made.root })
-        }
-
-        XCTAssertEqual(UndoActionStepsTests.pages(of: made.course), left, "shadow recovery wrote into the course")
-        XCTAssertFalse(UndoContractReplay.staysBeside(made.root), "a staged file was left in the course")
-        XCTAssertEqual(try later.read().records[1]?.phase, .interrupted)
     }
 
     /// A list that cannot be written changes nothing about a daily action
@@ -1799,7 +1760,7 @@ final class UndoActionStepsTests: XCTestCase {
                     )
                     let outcome: JournaledWriteOutcome
                     if moveOps.isEmpty && memberOps.isEmpty && treeOps.isEmpty && folderMoveOps.isEmpty && externalOps.isEmpty {
-                        outcome = JournaledWrite.perform(draft, in: journal, mode: .live)
+                        outcome = JournaledWrite.perform(draft, in: journal)
                     } else {
                         // U3b: a step with moves goes through the door that
                         // takes every kind, as `JournaledStep` makes it.
@@ -1861,7 +1822,7 @@ final class UndoActionStepsTests: XCTestCase {
                                 workingFolderPath: root.path, course: "ICS3U", section: 1, actionClass: "A",
                                 holds: "section", ops: ops, blobs: blobs
                             ),
-                            in: journal, mode: .live, places: places
+                            in: journal, places: places
                         )
                     }
                     if expect == "applied" {

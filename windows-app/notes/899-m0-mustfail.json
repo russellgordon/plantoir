@@ -1,0 +1,68 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+    "find": "        let outcome: JournaledWriteOutcome = JournaledWrite.perform(draft, in: journal)\n",
+    "replace": "        let outcome: JournaledWriteOutcome = JournaledWrite.perform(draft, in: journal)\n        if case .couldNotRecordTheStep = outcome {\n            for change in changes {\n                if let after = change.after {\n                    try? after.write(to: root.appendingPathComponent(change.relativePath))\n                }\n            }\n        }\n",
+    "classes": [
+      "UndoCourseSettingsStepTests"
+    ],
+    "mustFail": "testAListThatCannotBeWrittenRefusesTheSaveAndTheFileIsUnchanged",
+    "what": "the plain write restored: a save the list cannot take is written unrecorded"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoTrashOp.swift",
+    "find": "            result.outcome = .couldNotRecordTheStep\n            return result\n        }\n        result.failed = failed\n",
+    "replace": "            for path in candidates {\n                _ = try? trashing.moveToTrash(URL(fileURLWithPath: UndoPlacePath.join(root: root.path, relative: path)))\n            }\n            result.outcome = .couldNotRecordTheStep\n            return result\n        }\n        result.failed = failed\n",
+    "classes": [
+      "UndoDeleteBackupStepTests"
+    ],
+    "mustFail": "testAStepThatCannotBeWrittenDownSaysSoAndHowToRecover",
+    "what": "the trash door's shadow path restored: the backup is trashed with no step"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoLaunchRecovery.swift",
+    "find": "        return await UndoRecoveryLeases.recoverHolding(journal, resolveRoot: resolveRoot)\n",
+    "replace": "        return 0\n",
+    "classes": [
+      "UndoLaunchRecoveryTests"
+    ],
+    "mustFail": "testADeadProcesssStepIsSettledAtLaunchLive",
+    "what": "launch recovery skips the step (as shadow left steps of files and moves)"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoSwitch.swift",
+    "find": "nonisolated enum UndoSwitch {\n",
+    "replace": "nonisolated enum UndoMode {\n    case live\n    case shadow\n}\n\nnonisolated enum UndoSwitch {\n",
+    "classes": [
+      "UndoWriterScanTests"
+    ],
+    "mustFail": "testNoRecordOnlyModeIsLeftInTheUndoCode",
+    "what": "the shadow case put back"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+    "find": "            shelfLock.release()\n            // The rename records and the reference lock, as after the swap's\n",
+    "replace": "            shelfLock.release()\n            try? FileManager.default.removeItem(at: heldZipURL)\n            // The rename records and the reference lock, as after the swap's\n",
+    "classes": [
+      "UndoRestoreFromArchivedStepTests"
+    ],
+    "mustFail": "testRestoreIsOneStepHeldByItsArchive",
+    "what": "the old delete: the held archive deleted after the step"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/SpecialFolderRenamer.swift",
+    "find": "            changesTheSettings: false\n        )\n        try step.make()\n",
+    "replace": "            changesTheSettings: false\n        )\n        SpecialFolderRenamer.recordRenameStarting(from: oldName, to: newName, scope: scope, courseDirectory: courseDirectory)\n        try step.make()\n",
+    "classes": [
+      "UndoRenameFolderStepTests"
+    ],
+    "mustFail": "testLiveARenameWritesNoRenameRecordWhileItIsMade",
+    "what": "the shadow-only rename record written again"
+  }
+]

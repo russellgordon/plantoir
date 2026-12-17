@@ -67,7 +67,7 @@ final class UndoMenuAnswerTests: XCTestCase {
             let op: UndoOp = UndoOp.external(target: "preference:aPreference", before: .string("before"), after: .string("after"))
             let draft: UndoOpsDraft = UndoContractKinds.draft(ops: [op], blobs: [], root: nil, action: action)
             XCTAssertTrue(places.write("preference:aPreference", .string("before")))
-            XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, mode: .live, places: places), .applied(seq: 1))
+            XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, places: places), .applied(seq: 1))
             return (journal, root)
         }
         try UndoContractReplay.write("Line one: old.\n", to: "courses/TST1O/notes.md", in: root)
@@ -84,7 +84,7 @@ final class UndoMenuAnswerTests: XCTestCase {
             ops: [op],
             blobs: []
         )
-        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal, mode: .live), .applied(seq: 1))
+        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: journal), .applied(seq: 1))
         return (journal, root)
     }
 

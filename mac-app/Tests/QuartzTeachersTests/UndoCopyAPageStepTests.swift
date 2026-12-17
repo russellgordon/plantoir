@@ -40,14 +40,12 @@ final class UndoCopyAPageStepTests: XCTestCase {
 
     override func setUp() async throws {
         previousTrail = ActivityTrail.store
-        JournaledStep.modeOverride = .live
         try freshStart()
     }
 
     override func tearDown() async throws {
         CoursePageCopier.beforeTheStepIsMade = nil
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         ActivityTrail.store = previousTrail
         for folder in madeFolders {
             ReferenceLock.unlock(courseDirectory: folder)

@@ -73,7 +73,6 @@ final class UndoLaunchRecoveryTests: XCTestCase {
         listenedToTheSetAside = false
         setAsideHookBefore = nil
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         for fixture in fixtures {
             fixture.tearDown()
         }
@@ -107,7 +106,7 @@ final class UndoLaunchRecoveryTests: XCTestCase {
 
     /// Two pages published by a process that then died after the first
     /// page's swap: the first new, the second as it was, the step in flight.
-    func leaveAStepInFlight(mode: UndoMode) throws {
+    func leaveAStepInFlight() throws {
         var edits: [(path: String, key: String, line: String)] = []
         for path in UndoLaunchRecoveryTests.pages {
             let pageURL: URL = root.appendingPathComponent(path)
@@ -125,7 +124,7 @@ final class UndoLaunchRecoveryTests: XCTestCase {
         let draft: UndoStepDraft = UndoContractReplay.draft(changes: changes, root: root, action: "publishPages")
         let dying: UndoJournal = UndoJournal(folderURL: listFolder, process: UndoContractReplay.goneProcess)
         UndoKillPoints.hook = { point in point == .beforeSwap(1) }
-        let outcome: JournaledWriteOutcome = JournaledWrite.perform(draft, in: dying, mode: mode)
+        let outcome: JournaledWriteOutcome = JournaledWrite.perform(draft, in: dying)
         UndoKillPoints.hook = nil
         XCTAssertEqual(outcome, .stoppedByATest)
         XCTAssertEqual(page(0), after[UndoLaunchRecoveryTests.pages[0]], "the first page was swapped")
@@ -162,27 +161,14 @@ final class UndoLaunchRecoveryTests: XCTestCase {
     /// 1. Live: the dead process's step is settled at launch: the first
     /// page put back, nothing in flight. MUST FAIL with no launch recovery.
     func testADeadProcesssStepIsSettledAtLaunchLive() async throws {
-        try leaveAStepInFlight(mode: .live)
+        try leaveAStepInFlight()
 
-        await UndoLaunchRecovery.start(journal: theNextLaunchsList(), mode: .live, resolveRoot: resolve()).value
+        await UndoLaunchRecovery.start(journal: theNextLaunchsList(), resolveRoot: resolve()).value
 
         XCTAssertEqual(page(0), before[UndoLaunchRecoveryTests.pages[0]], "the first page is put back")
         XCTAssertEqual(page(1), before[UndoLaunchRecoveryTests.pages[1]])
         XCTAssertEqual(try theNextLaunchsList().read().inFlight.count, 0, "nothing left in flight")
         XCTAssertEqual(try phaseOfTheStep(), .rolledBack)
-    }
-
-    /// 2. Shadow: recorded, and no page written. MUST FAIL with recovery
-    /// run live while the switch is off.
-    func testInShadowItIsRecordedAndNoPageIsWritten() async throws {
-        try leaveAStepInFlight(mode: .shadow)
-
-        await UndoLaunchRecovery.start(journal: theNextLaunchsList(), mode: .shadow, resolveRoot: resolve()).value
-
-        XCTAssertEqual(page(0), after[UndoLaunchRecoveryTests.pages[0]], "no page written: the first stays as the step left it")
-        XCTAssertEqual(page(1), before[UndoLaunchRecoveryTests.pages[1]])
-        XCTAssertEqual(try theNextLaunchsList().read().inFlight.count, 0, "what it found is recorded")
-        XCTAssertEqual(try phaseOfTheStep(), .interrupted)
     }
 
     // MARK: - Functions: 3, the flag the menu reads
@@ -191,10 +177,10 @@ final class UndoLaunchRecoveryTests: XCTestCase {
     /// step is still in flight while it is false. MUST FAIL with the flag
     /// set before recovery.
     func testTheFlagTurnsTrueOnlyAfterRecovery() async throws {
-        try leaveAStepInFlight(mode: .live)
+        try leaveAStepInFlight()
         XCTAssertFalse(UndoLaunchRecovery.hasRun)
 
-        let task: Task<Void, Never> = UndoLaunchRecovery.start(journal: theNextLaunchsList(), mode: .live, resolveRoot: resolve())
+        let task: Task<Void, Never> = UndoLaunchRecovery.start(journal: theNextLaunchsList(), resolveRoot: resolve())
         XCTAssertTrue(UndoLaunchRecovery.isStarted)
         XCTAssertFalse(UndoLaunchRecovery.hasRun, "true before recovery ran")
         XCTAssertEqual(try theNextLaunchsList().read().inFlight.count, 1)
@@ -202,7 +188,7 @@ final class UndoLaunchRecoveryTests: XCTestCase {
         await UndoLaunchRecovery.untilItHasRun()
         XCTAssertTrue(UndoLaunchRecovery.hasRun)
         XCTAssertEqual(try theNextLaunchsList().read().inFlight.count, 0, "the flag is true and the step is settled")
-        let again: Task<Void, Never> = UndoLaunchRecovery.start(journal: theNextLaunchsList(), mode: .live, resolveRoot: resolve())
+        let again: Task<Void, Never> = UndoLaunchRecovery.start(journal: theNextLaunchsList(), resolveRoot: resolve())
         XCTAssertEqual(again, task, "once per launch")
     }
 
@@ -233,7 +219,7 @@ final class UndoLaunchRecoveryTests: XCTestCase {
     /// and says content it needs is missing, in the contract's words, never
     /// that files were changed by hand. MUST FAIL with the old words.
     func testCouldNotPutBackSaysContentWasMissingNeverChangedByHand() async throws {
-        try leaveAStepInFlight(mode: .live)
+        try leaveAStepInFlight()
         try FileManager.default.removeItem(at: theNextLaunchsList().contentFolderURL)
         for staged in UndoContractKinds.stagedLeftovers(in: root) where staged.hasSuffix("-orig") {
             let keptURL: URL = root.appendingPathComponent(staged)
@@ -241,7 +227,7 @@ final class UndoLaunchRecoveryTests: XCTestCase {
         }
         listenToTheTrail()
 
-        await UndoLaunchRecovery.start(journal: theNextLaunchsList(), mode: .live, resolveRoot: resolve()).value
+        await UndoLaunchRecovery.start(journal: theNextLaunchsList(), resolveRoot: resolve()).value
 
         XCTAssertEqual(try phaseOfTheStep(), .interrupted)
         XCTAssertEqual(linesSaid.count, 1, "\(linesSaid)")
@@ -287,12 +273,12 @@ final class UndoLaunchRecoveryTests: XCTestCase {
     /// ruling of 2026-11-20 15:20), closes the step changed by hand, and no
     /// page is lost: the edit stays, and so does the second page.
     func testAPageChangedByHandWhileItsKeptOriginalWaitsIsNeverLost() async throws {
-        try leaveAStepInFlight(mode: .live)
+        try leaveAStepInFlight()
         let edited: Data = (after[UndoLaunchRecoveryTests.pages[0]] ?? Data()) + Data("Edited in Obsidian.\n".utf8)
         try edited.write(to: root.appendingPathComponent(UndoLaunchRecoveryTests.pages[0]))
         listenToTheTrail()
 
-        await UndoLaunchRecovery.start(journal: theNextLaunchsList(), mode: .live, resolveRoot: resolve()).value
+        await UndoLaunchRecovery.start(journal: theNextLaunchsList(), resolveRoot: resolve()).value
 
         XCTAssertEqual(page(0), edited, "the hand edit is kept")
         XCTAssertEqual(page(1), before[UndoLaunchRecoveryTests.pages[1]])
@@ -348,7 +334,6 @@ extension UndoLaunchRecoveryTests {
         let previousList: URL? = UndoJournalLocation.folderOverride
         let restoreList: URL = listFolder.appendingPathComponent("the-restore", isDirectory: true)
         UndoJournalLocation.folderOverride = restoreList
-        JournaledStep.modeOverride = .live
         let fixture: WholeCourseFixture = try WholeCourseFixture()
         fixtures.append(fixture)
         let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
@@ -452,7 +437,7 @@ extension UndoLaunchRecoveryTests {
         let heard: LinesSaid = listenToTheSetAside()
         let began: Date = Date()
 
-        await UndoLaunchRecovery.recover(theListAfterTheKill(killed.list), mode: .live, resolveRoot: { _ in killed.root })
+        await UndoLaunchRecovery.recover(theListAfterTheKill(killed.list), resolveRoot: { _ in killed.root })
 
         let waited: TimeInterval = Date().timeIntervalSince(began)
         XCTAssertLessThan(waited, UndoSwitch.finishWaitSeconds, "recovery waited for the lock it holds")
@@ -477,7 +462,7 @@ extension UndoLaunchRecoveryTests {
         let killed = try await aRestoreKilled(at: "remove the old copy")
         UndoJournalLocation.folderOverride = killed.list
         let recovery: Task<Void, Never> = UndoLaunchRecovery.start(
-            journal: theListAfterTheKill(killed.list), mode: .live, resolveRoot: { _ in killed.root }
+            journal: theListAfterTheKill(killed.list), resolveRoot: { _ in killed.root }
         )
 
         let workspace: WorkspaceModel = aWindowOpened(on: killed.root)
@@ -504,7 +489,7 @@ extension UndoLaunchRecoveryTests {
         let killed = try await aRestoreKilled(at: "the second move")
         UndoJournalLocation.folderOverride = killed.list
         let recovery: Task<Void, Never> = UndoLaunchRecovery.start(
-            journal: theListAfterTheKill(killed.list), mode: .live, resolveRoot: { _ in killed.root }
+            journal: theListAfterTheKill(killed.list), resolveRoot: { _ in killed.root }
         )
 
         let workspace: WorkspaceModel = aWindowOpened(on: killed.root)
@@ -536,7 +521,7 @@ extension UndoLaunchRecoveryTests {
         XCTAssertNotNil(workspace.readingAfterRecovery, "the reading reads again after recovery")
 
         let recovery: Task<Void, Never> = UndoLaunchRecovery.start(
-            journal: theListAfterTheKill(killed.list), mode: .live, resolveRoot: { _ in killed.root }
+            journal: theListAfterTheKill(killed.list), resolveRoot: { _ in killed.root }
         )
         await recovery.value
         await workspace.readingAfterRecovery?.value
@@ -576,7 +561,7 @@ extension UndoLaunchRecoveryTests {
         let killed = try await aRestoreKilled(at: "remove the old copy")
         UndoJournalLocation.folderOverride = killed.list
         await UndoLaunchRecovery.start(
-            journal: theListAfterTheKill(killed.list), mode: .live, resolveRoot: { _ in killed.root }
+            journal: theListAfterTheKill(killed.list), resolveRoot: { _ in killed.root }
         ).value
 
         let workspace: WorkspaceModel = aWindowOpened(on: killed.root)
@@ -622,7 +607,7 @@ extension UndoLaunchRecoveryTests {
         XCTAssertTrue(course.configuration.hasUnsavedChanges)
 
         await UndoLaunchRecovery.start(
-            journal: theListAfterTheKill(killed.list), mode: .live, resolveRoot: { _ in killed.root }
+            journal: theListAfterTheKill(killed.list), resolveRoot: { _ in killed.root }
         ).value
         await workspace.readingAfterRecovery?.value
 
@@ -635,37 +620,17 @@ extension UndoLaunchRecoveryTests {
 
     // MARK: - Functions: 12 and 13, LOW 3, a second reading only when needed
 
-    /// 12. The switch off: shadow recovery records a dead step and settles
-    /// nothing in the folder, and no restore was left unsettled, so the
-    /// folder is read once: the course the window shows is the one the
-    /// first reading made. MUST FAIL with a second reading at every launch.
-    func testWithTheSwitchOffTheFolderIsReadOnce() async throws {
-        try aCourseInTheFolder()
-        try leaveAStepInFlight(mode: .shadow)
-        UndoJournalLocation.folderOverride = listFolder
-        UndoLaunchRecovery.oweARecoveryForATest()
-        let workspace: WorkspaceModel = aWindowOpened(on: root)
-        let first: Course = try XCTUnwrap(WholeCourseRestoreDoorTests.course("TST1O", in: workspace))
-
-        await UndoLaunchRecovery.start(journal: theNextLaunchsList(), mode: .shadow, resolveRoot: resolve()).value
-        await workspace.readingAfterRecovery?.value
-
-        XCTAssertEqual(try phaseOfTheStep(), .interrupted, "shadow recorded what it found")
-        let shown: Course = try XCTUnwrap(WholeCourseRestoreDoorTests.course("TST1O", in: workspace))
-        XCTAssertTrue(shown === first, "no second reading")
-    }
-
     /// 13. Live, recovery puts a dead step back: the folder is read again
     /// once it has ended.
     func testALiveRecoveryThatSettlesAStepReadsTheFolderAgain() async throws {
         try aCourseInTheFolder()
-        try leaveAStepInFlight(mode: .live)
+        try leaveAStepInFlight()
         UndoJournalLocation.folderOverride = listFolder
         UndoLaunchRecovery.oweARecoveryForATest()
         let workspace: WorkspaceModel = aWindowOpened(on: root)
         let first: Course = try XCTUnwrap(WholeCourseRestoreDoorTests.course("TST1O", in: workspace))
 
-        await UndoLaunchRecovery.start(journal: theNextLaunchsList(), mode: .live, resolveRoot: resolve()).value
+        await UndoLaunchRecovery.start(journal: theNextLaunchsList(), resolveRoot: resolve()).value
         await workspace.readingAfterRecovery?.value
 
         XCTAssertEqual(try phaseOfTheStep(), .rolledBack)
@@ -687,7 +652,7 @@ extension UndoLaunchRecoveryTests {
             CourseActivity.reset()
             WorkLeaseRegistry.reconcile()
         }
-        try leaveAStepInFlight(mode: .live)
+        try leaveAStepInFlight()
         let rolledBackLineBefore: ((String, Int?, UndoPhase, Int) -> Void)? = UndoTrailHook.rolledBackLine
         addTeardownBlock { @MainActor in
             UndoTrailHook.rolledBackLine = rolledBackLineBefore
@@ -701,7 +666,7 @@ extension UndoLaunchRecoveryTests {
             sectionTwo.record(WorkLeaseFiles.blocking(among: holdings, asker: .aBuild, claim: nil, section: 2) != nil)
         }
 
-        await UndoLaunchRecovery.start(journal: theNextLaunchsList(), mode: .live, resolveRoot: resolve()).value
+        await UndoLaunchRecovery.start(journal: theNextLaunchsList(), resolveRoot: resolve()).value
 
         XCTAssertEqual(try phaseOfTheStep(), .rolledBack)
         XCTAssertEqual(sectionOne.all, [true], "section 1 is held while recovery moves it")

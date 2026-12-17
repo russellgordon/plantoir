@@ -44,12 +44,10 @@ final class UndoRestoreSectionStepTests: XCTestCase {
         listFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("undo-restore-section-list-\(UUID().uuidString)", isDirectory: true)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
     }
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         for fixture in fixtures {
             fixture.tearDown()
         }
@@ -524,7 +522,7 @@ final class UndoRestoreSectionStepTests: XCTestCase {
                 folderURL: killed.appendingPathComponent("list"), process: gone, processIsAlive: { _ in false }
             )
             try killedList.withLock { writer in
-                _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in killedRoot })
+                _ = UndoRecovery.run(writer, resolveRoot: { _ in killedRoot })
             }
             let killedCourse: [String: Data] = try OneSectionFixture.snapshot(of: killedCourses.appendingPathComponent("ICS3U"))
             let restoredNow: [String: Data] = try OneSectionFixture.snapshot(of: made.fixture.courseURL)

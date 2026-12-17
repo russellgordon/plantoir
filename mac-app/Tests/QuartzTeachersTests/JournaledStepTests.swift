@@ -19,7 +19,6 @@ final class JournaledStepTests: XCTestCase {
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         UndoKillPoints.hook = nil
         UndoKillPoints.beforeTheRename = nil
         UndoKillPoints.putBackFailsAt = nil
@@ -147,9 +146,8 @@ final class JournaledStepTests: XCTestCase {
     // MARK: - Tests: a step that cannot be named is all or none
 
     /// A course outside a working folder, one of whose two files cannot be
-    /// written: nothing is written, so "Nothing was changed" is true. MUST
-    /// FAIL on U3a's first-round `writePlainly`, which wrote the first file
-    /// and then stopped at the second.
+    /// written: the step cannot be named, so it is refused and nothing is
+    /// written (one mode since M0).
     func testAStepWrittenPlainlyWritesAllOrNone() throws {
         let made = try course(inAWorkingFolder: false)
         let otherFolder: URL = made.course.appendingPathComponent("Concepts", isDirectory: true)
@@ -170,76 +168,6 @@ final class JournaledStepTests: XCTestCase {
         XCTAssertEqual(stagedNames(under: made.course), [])
     }
 
-    /// And when every file can be written, every file is, as before.
-    func testAStepWrittenPlainlyWritesEveryFile() throws {
-        let made = try course(inAWorkingFolder: false)
-        let day1Text: String = try String(contentsOf: made.day1, encoding: .utf8)
-        let day2Text: String = try String(contentsOf: made.day2, encoding: .utf8)
-        let step: JournaledStep = step(for: made.course)
-        step.write(published(day1Text), to: made.day1)
-        step.write(published(day2Text), to: made.day2)
-        try step.make()
-        XCTAssertEqual(try String(contentsOf: made.day1, encoding: .utf8), published(day1Text))
-        XCTAssertEqual(try String(contentsOf: made.day2, encoding: .utf8), published(day2Text))
-        XCTAssertEqual(stagedNames(under: made.course), [])
-        XCTAssertEqual(UndoShadowStaging.tidyLeftovers(of: UndoJournal(folderURL: made.list)), 0)
-        let notes: [String] = (try? FileManager.default.contentsOfDirectory(
-            atPath: made.list.appendingPathComponent(UndoShadowStaging.folderName).path
-        )) ?? []
-        XCTAssertEqual(notes, [], "a finished swap left its note")
-    }
-
-    // MARK: - Tests: a shadow swap without the list, killed part way
-
-    /// A step written plainly, killed between its two swaps: the staged
-    /// files are left beside the pages, as a process that died there leaves
-    /// them. The next recovery, once that process is gone, removes the
-    /// staged new content and writes nothing of the teacher's: the pages
-    /// stay as the process left them. The first page's kept original is
-    /// the only copy of what it held and stays beside it (the second review
-    /// of U3a, MEDIUM c). MUST FAIL with `UndoShadowStaging.tidyLeftovers`
-    /// taken out of recovery (U3a's first round never tidied a `shadow`
-    /// swap's files), and with the kept original tidied away.
-    func testAShadowSwapWithoutTheListKilledPartWayIsTidiedByTheNextRecovery() throws {
-        let made = try course(inAWorkingFolder: false)
-        let day1Text: String = try String(contentsOf: made.day1, encoding: .utf8)
-        let day2Text: String = try String(contentsOf: made.day2, encoding: .utf8)
-        let step: JournaledStep = step(for: made.course)
-        step.write(published(day1Text), to: made.day1)
-        step.write(published(day2Text), to: made.day2)
-        UndoKillPoints.hook = { point in point == .beforeSwap(1) }
-        XCTAssertThrowsError(try step.make()) { error in
-            XCTAssertEqual(error as? JournaledStepError, .stoppedByATest)
-        }
-        UndoKillPoints.hook = nil
-        XCTAssertFalse(stagedNames(under: made.course).isEmpty, "the kill left nothing staged, so this proves nothing")
-        let leftByTheProcess: [String] = [
-            try String(contentsOf: made.day1, encoding: .utf8), try String(contentsOf: made.day2, encoding: .utf8),
-        ]
-
-        // This process's own note is never tidied while it is running.
-        XCTAssertEqual(UndoShadowStaging.tidyLeftovers(of: UndoJournal(folderURL: made.list)), 0)
-        XCTAssertFalse(stagedNames(under: made.course).isEmpty)
-
-        let later: UndoJournal = UndoJournal(folderURL: made.list, processIsAlive: { _ in false })
-        try later.withLock(waitingAtMost: 2, inShadow: true) { writer in
-            UndoRecovery.run(writer, mode: .shadow, trySwapsNow: true, resolveRoot: { _ in nil })
-        }
-        let left: [String] = stagedNames(under: made.course)
-        XCTAssertEqual(left.count, 1, "the staged new content was left, or the original tidied away: \(left)")
-        XCTAssertTrue((left.first ?? "").hasSuffix("-orig"), "\(left)")
-        let keptURL: URL = made.course.appendingPathComponent(left.first ?? "?")
-        XCTAssertEqual(try String(contentsOf: keptURL, encoding: .utf8), day1Text, "the kept original is not what the page held")
-        XCTAssertEqual(
-            [try String(contentsOf: made.day1, encoding: .utf8), try String(contentsOf: made.day2, encoding: .utf8)],
-            leftByTheProcess, "recovery wrote into the course"
-        )
-        let notes: [String] = (try? FileManager.default.contentsOfDirectory(
-            atPath: made.list.appendingPathComponent(UndoShadowStaging.folderName).path
-        )) ?? []
-        XCTAssertEqual(notes, [], "the dead process's note was kept")
-    }
-
     // MARK: - Tests: the swap itself
 
     /// Another program edits a page IN PLACE between the swap's re-read and
@@ -253,7 +181,6 @@ final class JournaledStepTests: XCTestCase {
     /// all, away and left the page new.
     func testAnEditThatRacesTheSwapIsPutBackAndTheSwapRefused() throws {
         let made = try course(inAWorkingFolder: true)
-        JournaledStep.modeOverride = .live
         let day1Text: String = try String(contentsOf: made.day1, encoding: .utf8)
         let day2Text: String = try String(contentsOf: made.day2, encoding: .utf8)
         let step: JournaledStep = step(for: made.course)
@@ -296,7 +223,6 @@ final class JournaledStepTests: XCTestCase {
     /// never looked at it and the page stayed new.
     func testAReversalThatCannotCompleteLeavesTheStepForRecovery() async throws {
         let made = try course(inAWorkingFolder: true)
-        JournaledStep.modeOverride = .live
         let day1Text: String = try String(contentsOf: made.day1, encoding: .utf8)
         let day2Text: String = try String(contentsOf: made.day2, encoding: .utf8)
         let step: JournaledStep = step(for: made.course)
@@ -311,7 +237,6 @@ final class JournaledStepTests: XCTestCase {
         }
         UndoKillPoints.fileInUseAtSwap = nil
         UndoKillPoints.putBackFailsAt = nil
-        JournaledStep.modeOverride = nil
         XCTAssertEqual(try String(contentsOf: made.day1, encoding: .utf8), published(day1Text), "the put-back did not fail, so this proves nothing")
         XCTAssertEqual(try UndoJournal(folderURL: made.list).read().records[1]?.phase, .begun, "the step was closed, not left for recovery")
 
@@ -326,83 +251,6 @@ final class JournaledStepTests: XCTestCase {
 
     // MARK: - Tests: a reversal that cannot complete, in SHADOW
 
-    /// Every teacher today runs in shadow. A reversal that cannot complete
-    /// there (the second review of U3a, MEDIUM): the step is refused PART
-    /// WAY, naming the kept original; the first page holds the new content
-    /// and its earlier content is kept beside it. At the next recovery, once
-    /// this process is gone, shadow closes the step `interrupted`, removes
-    /// the staged NEW content, and KEEPS the original, the only copy of what
-    /// the page held. MUST FAIL with `tidyClosedSteps` tidying every staged
-    /// name (the second round's code deleted the original).
-    func testInShadowAReversalThatCannotCompleteKeepsTheOriginal() throws {
-        let made = try course(inAWorkingFolder: true)
-        let day1Text: String = try String(contentsOf: made.day1, encoding: .utf8)
-        let day2Text: String = try String(contentsOf: made.day2, encoding: .utf8)
-        let step: JournaledStep = step(for: made.course)
-        step.write(published(day1Text), to: made.day1)
-        step.write(published(day2Text), to: made.day2)
-        UndoKillPoints.fileInUseAtSwap = { index in index == 1 }
-        UndoKillPoints.putBackFailsAt = { index in index == 0 }
-        var kept: [String] = []
-        XCTAssertThrowsError(try step.make()) { error in
-            guard case JournaledStepError.leftPartWay(.fileIsInUse, _, let keptOriginals) = error else {
-                return XCTFail("not refused part way: \(error)")
-            }
-            kept = keptOriginals
-            XCTAssertTrue(error.localizedDescription.contains(keptOriginals.first ?? "?"), error.localizedDescription)
-        }
-        UndoKillPoints.fileInUseAtSwap = nil
-        UndoKillPoints.putBackFailsAt = nil
-        XCTAssertEqual(kept.count, 1)
-        let keptURL: URL = made.day1.deletingLastPathComponent().appendingPathComponent(kept.first ?? "?")
-        XCTAssertEqual(try String(contentsOf: made.day1, encoding: .utf8), published(day1Text))
-        XCTAssertEqual(try String(contentsOf: keptURL, encoding: .utf8), day1Text)
-        XCTAssertEqual(try UndoJournal(folderURL: made.list).read().records[1]?.phase, .begun)
-
-        let root: URL = made.course.deletingLastPathComponent().deletingLastPathComponent()
-        let later: UndoJournal = UndoJournal(folderURL: made.list, processIsAlive: { _ in false })
-        try later.withLock(waitingAtMost: 2, inShadow: true) { writer in
-            UndoRecovery.run(writer, mode: .shadow, trySwapsNow: true, resolveRoot: { _ in root })
-        }
-        XCTAssertEqual(try later.read().records[1]?.phase, .interrupted)
-        XCTAssertEqual(try String(contentsOf: keptURL, encoding: .utf8), day1Text, "the only copy of the page's earlier content was tidied away")
-        XCTAssertEqual(stagedNames(under: made.course).count, 1, "\(stagedNames(under: made.course))")
-        XCTAssertEqual(try String(contentsOf: made.day1, encoding: .utf8), published(day1Text), "shadow recovery wrote into the course")
-        XCTAssertEqual(try String(contentsOf: made.day2, encoding: .utf8), day2Text)
-    }
-
-    /// The same without the list (a step that cannot be named): the swap's
-    /// note is KEPT (MEDIUM c), so once this process is gone the next tidy
-    /// finds the staged new content and removes it, and keeps the original.
-    /// MUST FAIL with the note dropped on `notPutBack` (the staged new
-    /// content is then never found).
-    func testInShadowWithoutTheListAReversalThatCannotCompleteKeepsItsNote() throws {
-        let made = try course(inAWorkingFolder: false)
-        let day1Text: String = try String(contentsOf: made.day1, encoding: .utf8)
-        let day2Text: String = try String(contentsOf: made.day2, encoding: .utf8)
-        let step: JournaledStep = step(for: made.course)
-        step.write(published(day1Text), to: made.day1)
-        step.write(published(day2Text), to: made.day2)
-        UndoKillPoints.fileInUseAtSwap = { index in index == 1 }
-        UndoKillPoints.putBackFailsAt = { index in index == 0 }
-        var kept: [String] = []
-        XCTAssertThrowsError(try step.make()) { error in
-            guard case JournaledStepError.leftPartWay(_, _, let keptOriginals) = error else {
-                return XCTFail("not refused part way: \(error)")
-            }
-            kept = keptOriginals
-        }
-        UndoKillPoints.fileInUseAtSwap = nil
-        UndoKillPoints.putBackFailsAt = nil
-        XCTAssertEqual(stagedNames(under: made.course).count, 2, "the new content of the second page was not left staged")
-        let removed: Int = UndoShadowStaging.tidyLeftovers(of: UndoJournal(folderURL: made.list, processIsAlive: { _ in false }))
-        XCTAssertEqual(removed, 1)
-        let keptURL: URL = made.day1.deletingLastPathComponent().appendingPathComponent(kept.first ?? "?")
-        XCTAssertEqual(try String(contentsOf: keptURL, encoding: .utf8), day1Text, "the original was tidied away")
-        XCTAssertEqual(stagedNames(under: made.course), ["section1/All Classes/" + (kept.first ?? "?")])
-        XCTAssertEqual(try String(contentsOf: made.day2, encoding: .utf8), day2Text)
-    }
-
     // MARK: - Tests: recovery and pruning keep what has not settled
 
     /// A live step killed between its swaps whose content the list no
@@ -415,7 +263,6 @@ final class JournaledStepTests: XCTestCase {
     /// as before.
     func testRecoveryTidiesNoOnlyCopyBeforeItKnowsTheStepSettles() throws {
         let made = try course(inAWorkingFolder: true)
-        JournaledStep.modeOverride = .live
         let day1Text: String = try String(contentsOf: made.day1, encoding: .utf8)
         let day2Text: String = try String(contentsOf: made.day2, encoding: .utf8)
         let step: JournaledStep = step(for: made.course)
@@ -424,15 +271,14 @@ final class JournaledStepTests: XCTestCase {
         UndoKillPoints.hook = { point in point == .beforeSwap(1) }
         XCTAssertThrowsError(try step.make())
         UndoKillPoints.hook = nil
-        JournaledStep.modeOverride = nil
         XCTAssertEqual(try String(contentsOf: made.day1, encoding: .utf8), "Rewritten whole.\n")
         try FileManager.default.removeItem(at: made.list.appendingPathComponent("content", isDirectory: true))
 
         let root: URL = made.course.deletingLastPathComponent().deletingLastPathComponent()
         let later: UndoJournal = UndoJournal(folderURL: made.list, processIsAlive: { _ in false })
         UndoKillPoints.hook = { point in point == .afterRecoveryTidied }
-        try later.withLock(waitingAtMost: 2, inShadow: false) { writer in
-            UndoRecovery.run(writer, mode: .live, trySwapsNow: true, resolveRoot: { _ in root })
+        try later.withLock(waitingAtMost: 2) { writer in
+            UndoRecovery.run(writer, trySwapsNow: true, resolveRoot: { _ in root })
         }
         UndoKillPoints.hook = nil
         XCTAssertEqual(try later.read().records[1]?.phase, .begun, "recovery went past the tidy, so this proves nothing")
@@ -452,7 +298,6 @@ final class JournaledStepTests: XCTestCase {
     /// could still settle it. MUST FAIL without the guard in `prune`.
     func testPruningRefusesWithoutRecoveryInTheSameHold() throws {
         let made = try course(inAWorkingFolder: true)
-        JournaledStep.modeOverride = .live
         let day1Text: String = try String(contentsOf: made.day1, encoding: .utf8)
         let first: JournaledStep = step(for: made.course)
         first.write(published(day1Text), to: made.day1)
@@ -467,35 +312,12 @@ final class JournaledStepTests: XCTestCase {
             next.write(text, to: day2)
             try next.make()
         }
-        JournaledStep.modeOverride = nil
         let later: UndoJournal = UndoJournal(folderURL: made.list, processIsAlive: { _ in false })
         XCTAssertEqual(try later.read().records[1]?.phase, .begun)
-        try later.withLock(waitingAtMost: 2, inShadow: false) { writer in
-            UndoPruning.prune(writer, mode: .live, resolveRoot: { _ in nil })
+        try later.withLock(waitingAtMost: 2) { writer in
+            UndoPruning.prune(writer, resolveRoot: { _ in nil })
         }
         XCTAssertEqual(try later.read().records[1]?.phase, .begun, "pruned without a recovery in the same hold")
-    }
-
-    /// A dead process's note never removes what another swap staged beside
-    /// the same page: every shadow swap has a label of its own (the second
-    /// review of U3a, LOW 2; one label shared by every process let a dead
-    /// note's tidy take a running swap's staged file). MUST FAIL with every
-    /// swap labelled `shadow`.
-    func testADeadProcesssNoteLeavesAnotherSwapsStagedFiles() throws {
-        let made = try course(inAWorkingFolder: false)
-        let journal: UndoJournal = UndoJournal(folderURL: made.list)
-        let target: UndoSwapTarget = UndoSwapTarget(
-            url: made.day1, relativePath: made.day1.lastPathComponent, expected: nil, replacement: Data("new".utf8)
-        )
-        let deadLabel: String = UndoShadowStaging.newLabel(for: journal)
-        XCTAssertNotNil(UndoShadowStaging.writeNote(for: [target], label: deadLabel, in: journal))
-        let runningLabel: String = UndoShadowStaging.newLabel(for: journal)
-        let running: URL = UndoSwap.besideURL(for: made.day1, label: runningLabel, role: "new")
-        try Data("staged by a swap still running".utf8).write(to: running)
-
-        let removed: Int = UndoShadowStaging.tidyLeftovers(of: UndoJournal(folderURL: made.list, processIsAlive: { _ in false }))
-        XCTAssertEqual(removed, 0)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: running.path), "the dead note's tidy removed another swap's staged file")
     }
 
     /// A class page that is a symbolic link at `name` in the class folder,

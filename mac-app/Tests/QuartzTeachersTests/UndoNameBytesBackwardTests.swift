@@ -66,7 +66,7 @@ final class UndoNameBytesBackwardTests: XCTestCase {
         let root: URL = bytes.root
         let survivor: UndoJournal = UndoJournal(folderURL: bytes.listFolder, processIsAlive: { _ in false })
         try survivor.withLock { writer in
-            UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in root })
+            UndoRecovery.run(writer, resolveRoot: { _ in root })
         }
     }
 
@@ -261,44 +261,4 @@ final class UndoNameBytesBackwardTests: XCTestCase {
 
     // MARK: - 7: the shadow note
 
-    /// 7. A step with no record killed mid-step: its note names the place
-    /// with its bytes, the staged file beside it carries them, and the tidy
-    /// after this process is gone finishes onto the page as named. MUST
-    /// FAIL with the note recording `standardizedFileURL.path`.
-    func testTheShadowNoteNamesThePlaceAsGiven() throws {
-        for spelling in Spelling.allCases {
-            try bytes.freshStart()
-            JournaledStep.modeOverride = .shadow
-            let name: String = "caf" + spelling.e + ".md"
-            let pagePath: String = coursePath + "/" + name
-            try bytes.makeFileRaw(atPath: pagePath, Data("old\n".utf8))
-            let step: JournaledStep = bytes.newStep()
-            step.write(Data("new\n".utf8), to: bytes.place(pagePath))
-            UndoKillPoints.hook = { point in
-                return point == .beforeSwap(0)
-            }
-            try? step.makeWithoutARecord()
-            UndoKillPoints.hook = nil
-
-            let noteFolder: String = bytes.listFolder.path + "/" + UndoShadowStaging.folderName
-            let noteNames: [String] = try FileManager.default.contentsOfDirectory(atPath: noteFolder)
-            XCTAssertEqual(noteNames.count, 1)
-            let noteData: Data = try Data(contentsOf: URL(fileURLWithPath: noteFolder + "/" + (noteNames.first ?? "")))
-            let note: UndoShadowStaging.Note = try JSONDecoder().decode(UndoShadowStaging.Note.self, from: noteData)
-            bytes.assertBytes(note.targets.first, equal: pagePath)
-            var stagedBesideIt: Bool = false
-            let stagedStart: [UInt8] = Array(("." + name + UndoSwap.stagedMarker).utf8)
-            for entry in bytes.names(inFolderAt: coursePath) {
-                if entry.starts(with: stagedStart) {
-                    stagedBesideIt = true
-                }
-            }
-            XCTAssertTrue(stagedBesideIt, "the staged file beside the page carries its bytes")
-
-            let gone: UndoJournal = UndoJournal(folderURL: bytes.listFolder, processIsAlive: { _ in false })
-            XCTAssertEqual(UndoShadowStaging.tidyLeftovers(of: gone), 1)
-            XCTAssertEqual(bytes.names(inFolderAt: coursePath).count, 3, "only `.`, `..` and the page")
-            bytes.assertLists(name, inFolderAt: coursePath)
-        }
-    }
 }

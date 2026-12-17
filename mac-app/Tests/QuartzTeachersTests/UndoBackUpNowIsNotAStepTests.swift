@@ -53,7 +53,6 @@ final class UndoBackUpNowIsNotAStepTests: XCTestCase {
         try FileManager.default.createDirectory(at: backupsURL, withIntermediateDirectories: true)
         UndoJournalLocation.folderOverride = listFolder
         UndoTrashLocation.override = UndoFixtureTrash(folder: trashFolder)
-        JournaledStep.modeOverride = .live
     }
 
     override func tearDown() async throws {
@@ -61,7 +60,6 @@ final class UndoBackUpNowIsNotAStepTests: XCTestCase {
         runner = nil
         UndoJournalLocation.folderOverride = nil
         UndoTrashLocation.override = nil
-        JournaledStep.modeOverride = nil
         CourseActivity.reset()
         try? FileManager.default.removeItem(at: listFolder)
         try? FileManager.default.removeItem(at: trashFolder)
@@ -141,8 +139,7 @@ final class UndoBackUpNowIsNotAStepTests: XCTestCase {
 
     /// Back Up Now with two steps on the list, in the mode given: the list
     /// is not touched, and the backup is made.
-    func checkBackUpNowLeavesTheListAsItWas(mode: UndoMode) async throws {
-        JournaledStep.modeOverride = mode
+    func checkBackUpNowLeavesTheListAsItWas() async throws {
         let model: WorkspaceModel = openModel()
         try putTwoStepsOnTheList(model)
         let numbersBefore: [Int] = try stepNumbers()
@@ -163,13 +160,8 @@ final class UndoBackUpNowIsNotAStepTests: XCTestCase {
     /// exactly as it was. MUST FAIL with Back Up Now recorded as a step, or
     /// a `cleared` line written.
     func testBackUpNowMakesNoStepAndClearsNothingLive() async throws {
-        try await checkBackUpNowLeavesTheListAsItWas(mode: .live)
+        try await checkBackUpNowLeavesTheListAsItWas()
         XCTAssertEqual(try stepNumbers().count, 2)
-    }
-
-    /// 2. Shadow (the switch off): the same.
-    func testBackUpNowMakesNoStepAndClearsNothingInShadow() async throws {
-        try await checkBackUpNowLeavesTheListAsItWas(mode: .shadow)
     }
 
     // MARK: - Functions: 3, the prune
@@ -243,6 +235,6 @@ final class UndoBackUpNowIsNotAStepTests: XCTestCase {
         let row: [String: Any] = try XCTUnwrap(rows.first)
         XCTAssertEqual(row["undo"] as? String, "noStep")
         XCTAssertEqual(row["listAfter"] as? String, "asItWas")
-        try await checkBackUpNowLeavesTheListAsItWas(mode: .live)
+        try await checkBackUpNowLeavesTheListAsItWas()
     }
 }

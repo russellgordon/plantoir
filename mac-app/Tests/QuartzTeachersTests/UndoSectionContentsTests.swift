@@ -102,13 +102,11 @@ final class UndoSectionContentsTests: XCTestCase {
             .appendingPathComponent("undo-section-contents-\(unique)", isDirectory: true)
         try FileManager.default.createDirectory(at: coursesFolder, withIntermediateDirectories: true)
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
         ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent(".trail"))
     }
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         ActivityTrail.store = previousTrail
         try? FileManager.default.removeItem(at: listFolder)
         try? FileManager.default.removeItem(at: root)
@@ -253,11 +251,11 @@ final class UndoSectionContentsTests: XCTestCase {
         let draft: UndoOpsDraft = UndoContractKinds.draft(
             ops: [op, line], blobs: [listingBefore.data, listingAfter.data], root: root, action: "restoreSection"
         )
-        let seq: Int = try JournaledWrite.beginOps(draft, in: journal(), mode: .live)
+        let seq: Int = try JournaledWrite.beginOps(draft, in: journal())
         let stepID: String = "\(try journal().computerID())-\(seq)"
         try UndoReplaceContents.perform(op, direction: .forward, root: root, journalStep: stepID)
         try write(["Outline.md": UndoSectionContentsTests.outline(UndoSectionContentsTests.lineAfter)], into: courseURL)
-        JournaledWrite.finish(seq: seq, with: .applied, phase: nil, reason: nil, in: journal(), mode: .live)
+        JournaledWrite.finish(seq: seq, with: .applied, phase: nil, reason: nil, in: journal())
         XCTAssertEqual(contentsOfTheCourse(), contentsAfter, "the step's own forward move put the backup's section in")
         return (seq: seq, op: op, line: line)
     }
@@ -454,7 +452,7 @@ final class UndoSectionContentsTests: XCTestCase {
                 label = "kill at move \(killAt)"
             }
             try journal().withLock { writer in
-                _ = UndoRecovery.run(writer, mode: .live, resolveRoot: { _ in self.root })
+                _ = UndoRecovery.run(writer, resolveRoot: { _ in self.root })
             }
             XCTAssertFalse(RestoreSettle.unsettledRecordExists(forCourse: "TST1O", coursesDirectoryURL: coursesFolder), label)
             let now: [String: String] = contentsOfTheCourse()

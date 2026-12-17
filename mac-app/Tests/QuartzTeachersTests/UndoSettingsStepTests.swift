@@ -36,12 +36,10 @@ final class UndoSettingsStepTests: XCTestCase {
         suiteName = "UndoSettingsStepTests-\(unique)"
         store = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         UndoJournalLocation.folderOverride = listFolder
-        JournaledStep.modeOverride = .live
     }
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
-        JournaledStep.modeOverride = nil
         UndoTrailHook.couldNotRecordLine = previousHook
         store.removePersistentDomain(forName: suiteName)
         try? FileManager.default.removeItem(at: listFolder)
@@ -504,30 +502,4 @@ final class UndoSettingsStepTests: XCTestCase {
         XCTAssertTrue(source.contains("settings.obsidianFigureAddOns = .no"), "Not Now, Don't Ask Again is a step through the setting")
     }
 
-    /// With the switch off and a list that cannot be written, the choice
-    /// still changes and is remembered.
-    func testInShadowAListThatCannotBeWrittenStillRemembersTheChoice() throws {
-        JournaledStep.modeOverride = .shadow
-        let blocked: URL = listFolder.deletingLastPathComponent()
-            .appendingPathComponent("undo-settings-blocked-\(UUID().uuidString)")
-        try Data("a file, not a folder".utf8).write(to: blocked)
-        defer {
-            try? FileManager.default.removeItem(at: blocked)
-        }
-        UndoJournalLocation.folderOverride = blocked.appendingPathComponent("undo", isDirectory: true)
-        var lines: Int = 0
-        UndoTrailHook.couldNotRecordLine = { _, _, _, _, _ in
-            lines += 1
-        }
-
-        let settings: AppSettings = AppSettings(defaults: store)
-        settings.asksBeforeStoppingADeploy = false
-        settings.cloudflareAccountID = "0123"
-        settings.commitCloudflareAccountID()
-
-        XCTAssertFalse(settings.asksBeforeStoppingADeploy)
-        XCTAssertEqual(store.object(forKey: AppSettings.asksBeforeStoppingADeployKey) as? Bool, false)
-        XCTAssertEqual(store.string(forKey: AppSettings.cloudflareAccountIDKey), "0123")
-        XCTAssertEqual(lines, 2, "one trail line per step that could not be recorded")
-    }
 }

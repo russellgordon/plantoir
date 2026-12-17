@@ -177,7 +177,7 @@ enum UndoCoreChecks {
         let changesB: [UndoFileChange] = UndoContractReplay.changes(setting: [(path: pageB, key: "publish", line: "publish: true")], in: b.root)
         let draftB: UndoStepDraft = UndoContractReplay.draft(changes: changesB, root: b.root, action: "publishPages")
         let dying: UndoJournal = UndoJournal(folderURL: a.journalFolder, process: UndoContractReplay.goneProcess)
-        let seq: Int = try JournaledWrite.begin(draftB, ops: JournaledWrite.ops(for: draftB), in: dying, mode: .live)
+        let seq: Int = try JournaledWrite.begin(draftB, ops: JournaledWrite.ops(for: draftB), in: dying)
         let staged: URL = UndoSwap.besideURL(for: b.root.appendingPathComponent(pageB), label: "\(seq)-apply", role: "new")
         try Data("half of a swap".utf8).write(to: staged)
 
@@ -217,11 +217,11 @@ enum UndoCoreChecks {
         let seventyDaysAgo: Date = Date().addingTimeInterval(-70 * 86_400)
         let then: UndoJournal = UndoJournal(folderURL: folder, now: { seventyDaysAgo })
         let oldStep: [UndoFileChange] = UndoContractReplay.changes(setting: [(path: "p.md", key: "publish", line: "publish: true")], in: place.root)
-        _ = JournaledWrite.perform(UndoContractReplay.draft(changes: oldStep, root: place.root, action: "publishPages"), in: then, mode: .live)
+        _ = JournaledWrite.perform(UndoContractReplay.draft(changes: oldStep, root: place.root, action: "publishPages"), in: then)
         // Segment 3: a step today, whose finish prunes.
         try Data().write(to: journal.segmentURL(number: 3))
         let newStep: [UndoFileChange] = UndoContractReplay.changes(setting: [(path: "p.md", key: "publish", line: "publish: false")], in: place.root)
-        _ = JournaledWrite.perform(UndoContractReplay.draft(changes: newStep, root: place.root, action: "publishPages"), in: journal, mode: .live)
+        _ = JournaledWrite.perform(UndoContractReplay.draft(changes: newStep, root: place.root, action: "publishPages"), in: journal)
         let left: [Int] = try journal.segmentNumbers()
         if left != [3] {
             failures.append("the segments left are \(left), not [3]")
@@ -258,7 +258,7 @@ enum UndoCoreChecks {
         UndoKillPoints.stagingWriteFailsAt = { index in index == 1 }
         let changes: [UndoFileChange] = UndoContractReplay.changes(setting: edits, in: place.root)
         let outcome: JournaledWriteOutcome = JournaledWrite.perform(
-            UndoContractReplay.draft(changes: changes, root: place.root, action: "publishPages"), in: journal, mode: .live
+            UndoContractReplay.draft(changes: changes, root: place.root, action: "publishPages"), in: journal
         )
         UndoKillPoints.stagingWriteFailsAt = nil
         if outcome != .refused(.couldNotWrite(path: pages[1])) {
@@ -301,7 +301,7 @@ enum UndoCoreChecks {
         // Reading on from a warm fold, and reading whole.
         let back: [UndoFileChange] = UndoContractReplay.changes(setting: [(path: page, key: "publish", line: "publish: false")], in: place.root)
         let second: JournaledWriteOutcome = JournaledWrite.perform(
-            UndoContractReplay.draft(changes: back, root: place.root, action: "publishPages"), in: journal, mode: .live
+            UndoContractReplay.draft(changes: back, root: place.root, action: "publishPages"), in: journal
         )
         if second != .applied(seq: 2) {
             failures.append("the second step came to \(second), not applied as step 2")
@@ -329,7 +329,7 @@ enum UndoCoreChecks {
         let pageBefore: String? = UndoContractReplay.hash(of: page, in: place.root)
         let flip: [UndoFileChange] = UndoContractReplay.changes(setting: [(path: page, key: "publish", line: "publish: true")], in: place.root)
         let live: JournaledWriteOutcome = JournaledWrite.perform(
-            UndoContractReplay.draft(changes: flip, root: place.root, action: "publishPages"), in: journal, mode: .live
+            UndoContractReplay.draft(changes: flip, root: place.root, action: "publishPages"), in: journal
         )
         if live != .couldNotRecordTheStep {
             failures.append("a live step came to \(live), not couldNotRecordTheStep")
@@ -345,17 +345,6 @@ enum UndoCoreChecks {
         }
         if UndoContractReplay.hash(of: page, in: place.root) != pageBefore {
             failures.append("an undo changed the page")
-        }
-
-        // A step in shadow goes ahead as it would have.
-        let shadow: JournaledWriteOutcome = JournaledWrite.perform(
-            UndoContractReplay.draft(changes: flip, root: place.root, action: "publishPages"), in: journal, mode: .shadow
-        )
-        if shadow != .appliedWithoutARecord {
-            failures.append("a step in shadow came to \(shadow), not appliedWithoutARecord")
-        }
-        if UndoContractReplay.hash(of: page, in: place.root) == pageBefore {
-            failures.append("a step in shadow did not change the page")
         }
 
         // Once reads work again, the list is as it was: two steps.
@@ -408,7 +397,7 @@ enum UndoCoreChecks {
         let pageBefore: String? = UndoContractReplay.hash(of: page, in: place.root)
         let flip: [UndoFileChange] = UndoContractReplay.changes(setting: [(path: page, key: "publish", line: "publish: true")], in: place.root)
         let live: JournaledWriteOutcome = JournaledWrite.perform(
-            UndoContractReplay.draft(changes: flip, root: place.root, action: "publishPages"), in: journal, mode: .live
+            UndoContractReplay.draft(changes: flip, root: place.root, action: "publishPages"), in: journal
         )
         if live != .couldNotRecordTheStep {
             failures.append("a live step came to \(live), not couldNotRecordTheStep")
@@ -447,7 +436,7 @@ enum UndoCoreChecks {
         }
         try UndoContractReplay.write(before, to: page, in: place.root)
         let made: JournaledWriteOutcome = JournaledWrite.perform(
-            UndoContractReplay.draft(changes: [change], root: place.root, action: "publishPages"), in: journal, mode: .live
+            UndoContractReplay.draft(changes: [change], root: place.root, action: "publishPages"), in: journal
         )
         if made != .applied(seq: 1) {
             failures.append("the step came to \(made)")
@@ -493,7 +482,7 @@ enum UndoCoreChecks {
         UndoKillPoints.openFails = { url in url.lastPathComponent == "folder-id" }
         let flip: [UndoFileChange] = UndoContractReplay.changes(setting: [(path: page, key: "publish", line: "publish: true")], in: place.root)
         let live: JournaledWriteOutcome = JournaledWrite.perform(
-            UndoContractReplay.draft(changes: flip, root: place.root, action: "publishPages"), in: journal, mode: .live
+            UndoContractReplay.draft(changes: flip, root: place.root, action: "publishPages"), in: journal
         )
         if live != .couldNotRecordTheStep {
             failures.append("a live step came to \(live), not couldNotRecordTheStep")
@@ -538,7 +527,7 @@ enum UndoCoreChecks {
             let journal: UndoJournal = UndoJournal(folderURL: place.journalFolder)
             let outcome: JournaledWriteOutcome = JournaledWrite.perform(
                 UndoContractReplay.draft(changes: UndoContractReplay.changes(setting: edits, in: place.root), root: place.root, action: "publishPages"),
-                in: journal, mode: .live
+                in: journal
             )
             UndoKillPoints.keepingTheOriginalFails = nil
             var word: String = "\(outcome)"
