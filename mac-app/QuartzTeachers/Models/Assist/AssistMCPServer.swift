@@ -387,12 +387,14 @@ enum AssistMCPServer {
     }
 
     /// What a session is told about this working folder before it does
-    /// anything — or nil when there is nothing to say.
+    /// anything.
     ///
-    /// Two things are described, each only when there is something to say:
-    /// reference courses, and which live courses have a How I Teach page
-    /// (#209). Everything else a session needs it can ask for, and a briefing
-    /// that restates the obvious is one that gets skimmed.
+    /// Always, first: back up a course before the first change to it
+    /// (#899 M9, Round 27 number 5). Then two things, each only when there is
+    /// something to say: reference courses, and which live courses have a
+    /// How I Teach page (#209). Everything else a session needs it can ask
+    /// for, and a briefing that restates the obvious is one that gets
+    /// skimmed.
     static func instructions(for runner: AssistToolRunner) -> String? {
         let described: [String] = runner.referenceCourseBriefingLines()
         // Each LIVE course whose How I Teach page exists (#209) — the case
@@ -400,15 +402,12 @@ enum AssistMCPServer {
         // Nothing for a course without one, so a folder with neither still
         // sends nothing at all (`howITeachPage.briefingInInstructions`).
         let withAPage: [String] = runner.coursesWithAHowITeachPage()
-        var paragraphs: [String] = []
+        var paragraphs: [String] = [AssistWording.backUpBeforeTheFirstChange]
         if let reference = referenceCourseParagraph(described) {
             paragraphs.append(reference)
         }
         if !withAPage.isEmpty {
             paragraphs.append(AssistWording.howITeachBriefing(courses: withAPage))
-        }
-        if paragraphs.isEmpty {
-            return nil
         }
         return paragraphs.joined(separator: "\n\n")
     }

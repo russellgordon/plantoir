@@ -503,9 +503,10 @@ final class HowITeachTests: XCTestCase {
     }
 
     func testTheSessionBriefingNamesTheCoursesWithAPage() throws {
-        // One live course, no page, no reference course: nothing to say.
+        // One live course, no page, no reference course: only the back-up
+        // sentence (#899 M9).
         try prepare(surface: .mcp)
-        XCTAssertNil(AssistMCPServer.instructions(for: runner))
+        XCTAssertEqual(AssistMCPServer.instructions(for: runner), AssistWording.backUpBeforeTheFirstChange)
 
         try "Mine.\n".write(to: pageURL, atomically: true, encoding: .utf8)
         let told: String = try XCTUnwrap(AssistMCPServer.instructions(for: runner))

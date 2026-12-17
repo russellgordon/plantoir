@@ -100,16 +100,12 @@ final class UndoShadowPublishTests: XCTestCase {
         XCTAssertEqual(trailLines(), [])
     }
 
-    /// The menu and an outside assistant are named as themselves.
+    /// The menu is named as itself. (An outside assistant's change is no
+    /// step: `UndoOutsideAssistantOffTheStackTests`.)
     func testWhoMadeItIsTheSurface() async throws {
         let menu: (made: AssistFixture.Made, list: URL) = try makeCourse(surface: .menu, writableList: true)
         _ = await AssistFixture.run("publish_pages", with: ["pages": ["Unit 1, Day 1"]], on: menu.made.runner)
         XCTAssertEqual(try UndoJournal(folderURL: menu.list).read().records[1]?.step.madeBy, "menu")
-
-        let outside: (made: AssistFixture.Made, list: URL) = try makeCourse(surface: .mcp, writableList: true)
-        _ = await AssistFixture.run("publish_pages", with: ["pages": ["Unit 1, Day 1"]], on: outside.made.runner)
-        let madeBy: String = try XCTUnwrap(try UndoJournal(folderURL: outside.list).read().records[1]?.step.madeBy ?? nil)
-        XCTAssertTrue(madeBy.hasPrefix("outsideAssistant::"), madeBy)
     }
 
     /// One mode (M0): with a list that cannot be written, a publish and a
