@@ -63,8 +63,11 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
     }
 
     /// <summary>The list's lock, held as another change holds it, from another process's memory.</summary>
-    private static UndoLock HoldTheList(UndoForThisProcess list) =>
-        UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, false, new UndoProcessMemory());
+    private static UndoLock HoldTheList(UndoForThisProcess list)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(list.Journal.LockPath)!);
+        return UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, false, new UndoProcessMemory());
+    }
 
     // ---- Functions: the words --------------------------------------------------------
 
