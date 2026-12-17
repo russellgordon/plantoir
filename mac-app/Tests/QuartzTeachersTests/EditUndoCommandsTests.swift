@@ -26,6 +26,27 @@ final class EditUndoSeen {
     var focus: EditUndoFocus = EditUndoFocus.nothing
 
     var outcome: UndoOutcome = UndoOutcome.undone(seq: 1)
+
+    /// The Obsidian check's answers, one per check in order; the last
+    /// stays once the others are used (#899 u7-19d).
+    var obsidianAnswers: [UndoObsidianHold.Answer] = []
+
+    /// The model, for a seam that presses the item again (#899 u7-19d).
+    weak var model: EditUndoCommandsModel?
+
+    /// Whether the question presses Undo again while it is up, once.
+    var pressAgainWhileAsking: Bool = false
+
+    // MARK: - Functions
+
+    /// The check's next answer, recorded.
+    func nextObsidianAnswer() -> UndoObsidianHold.Answer {
+        obsidianEvents.append("check")
+        if obsidianAnswers.count > 1 {
+            return obsidianAnswers.removeFirst()
+        }
+        return obsidianAnswers.first ?? UndoObsidianHold.Answer.noQuestion
+    }
 }
 
 /// A move the test answers, counted, off the main actor.
@@ -155,25 +176,31 @@ final class EditUndoCommandsTests: XCTestCase {
 
     /// The model over `aModel`'s step whose Obsidian check asks to close
     /// Obsidian first, answered `yes` (#899 u7-14c, HIGH 2).
-    func anObsidianModel(named name: String, seen: EditUndoSeen, yes: Bool) async throws -> EditUndoCommandsModel {
+    func anObsidianModel(
+        named name: String, seen: EditUndoSeen, yes: Bool, answers: [UndoObsidianHold.Answer]? = nil
+    ) async throws -> EditUndoCommandsModel {
         let plain: EditUndoCommandsModel = try await aModel(named: name, seen: seen)
         let request: UndoObsidianHold.Request = UndoObsidianHold.Request(
             question: UndoObsidianHold.Question.undoNewCourse, from: "/scratch/courses/TST1O",
             after: UndoObsidianHold.FolderAfter.takenOut, openVaultPaths: ["/scratch/courses/TST1O"]
         )
-        return EditUndoCommandsModel(
+        seen.obsidianAnswers = answers ?? [UndoObsidianHold.Answer.closeObsidianFirst(request)]
+        let model: EditUndoCommandsModel = EditUndoCommandsModel(
             menuState: plain.menuState,
             focus: plain.focus,
             move: plain.move,
             typing: plain.typing,
             showCourse: plain.showCourse,
             say: plain.say,
-            obsidianCheck: { (_: UndoDirection) async -> UndoObsidianHold.Answer in
-                seen.obsidianEvents.append("check")
-                return UndoObsidianHold.Answer.closeObsidianFirst(request)
+            obsidianCheck: { (_: UndoDirection, _: UndoJudgedStep) async -> UndoObsidianHold.Answer in
+                return seen.nextObsidianAnswer()
             },
             askToCloseObsidian: { (_: UndoObsidianHold.Request, direction: UndoDirection) async -> Bool in
                 seen.obsidianEvents.append(direction == .backward ? "ask undo" : "ask redo")
+                if seen.pressAgainWhileAsking {
+                    seen.pressAgainWhileAsking = false
+                    await seen.model?.choose(.backward)
+                }
                 return yes
             },
             closingObsidian: { (_: UndoObsidianHold.Request, act: @escaping @MainActor () async -> UndoOutcome) async -> UndoOutcome in
@@ -183,6 +210,8 @@ final class EditUndoCommandsTests: XCTestCase {
                 return outcome
             }
         )
+        seen.model = model
+        return model
     }
 
     /// Obsidian holding the course: the question comes before the move, and
@@ -204,8 +233,72 @@ final class EditUndoCommandsTests: XCTestCase {
         let seen: EditUndoSeen = EditUndoSeen()
         let model: EditUndoCommandsModel = try await anObsidianModel(named: "obsidian-yes", seen: seen, yes: true)
         await model.choose(.backward)
-        XCTAssertEqual(seen.obsidianEvents, ["check", "ask undo", "quit", "move", "reopen"])
+        XCTAssertEqual(seen.obsidianEvents, ["check", "ask undo", "check", "quit", "move", "reopen"])
         XCTAssertEqual(seen.coursesShown, ["TST1O"])
+    }
+
+    /// The check finds a step other than the one the item named newest now
+    /// (another program's change landed): nothing is asked, Obsidian is not
+    /// quit, nothing moves (#899 u7-19d, the review of u7-14c, MEDIUM 1).
+    /// MUST FAIL with the choice going on past that answer.
+    func testAnotherStepNewestAsksNothingAndMovesNothing() async throws {
+        let seen: EditUndoSeen = EditUndoSeen()
+        let model: EditUndoCommandsModel = try await anObsidianModel(
+            named: "obsidian-another", seen: seen, yes: true,
+            answers: [UndoObsidianHold.Answer.notTheNamedStep]
+        )
+        await model.choose(.backward)
+        XCTAssertEqual(seen.obsidianEvents, ["check"])
+        XCTAssertEqual(seen.moves, [])
+        XCTAssertEqual(seen.coursesShown, [])
+    }
+
+    /// Yes to the question, but another step became newest while it was
+    /// open: judged once more, Obsidian is not quit and nothing moves
+    /// (#899 u7-19d). MUST FAIL with no judging after yes.
+    func testAfterYesAnotherStepNewestDoesNotQuitObsidian() async throws {
+        let seen: EditUndoSeen = EditUndoSeen()
+        let request: UndoObsidianHold.Request = UndoObsidianHold.Request(
+            question: UndoObsidianHold.Question.undoNewCourse, from: "/scratch/courses/TST1O",
+            after: UndoObsidianHold.FolderAfter.takenOut, openVaultPaths: ["/scratch/courses/TST1O"]
+        )
+        let model: EditUndoCommandsModel = try await anObsidianModel(
+            named: "obsidian-after-yes", seen: seen, yes: true,
+            answers: [UndoObsidianHold.Answer.closeObsidianFirst(request), UndoObsidianHold.Answer.notTheNamedStep]
+        )
+        await model.choose(.backward)
+        XCTAssertEqual(seen.obsidianEvents, ["check", "ask undo", "check"])
+        XCTAssertEqual(seen.moves, [])
+    }
+
+    /// The hold's real check is about the step the item named: a list whose
+    /// newest step is another answers `notTheNamedStep`, and the named step
+    /// itself is judged as before (#899 u7-19d). MUST FAIL with the named
+    /// step not compared.
+    func testTheHoldJudgesOnlyTheNamedStep() async throws {
+        let places: UndoMemoryPlaces = UndoMemoryPlaces()
+        let made = try maker.makeStep(action: "addSection", course: "TST1O", holds: "section", named: "hold-named", places: places)
+        let another: UndoObsidianHold.Answer = await EditUndoCommandsModel.obsidianAnswer(
+            .backward, in: made.journal, openVaultPaths: ["/elsewhere"], named: UndoJudgedStep.numbered(2)
+        )
+        XCTAssertEqual(another, UndoObsidianHold.Answer.notTheNamedStep)
+        let itself: UndoObsidianHold.Answer = await EditUndoCommandsModel.obsidianAnswer(
+            .backward, in: made.journal, openVaultPaths: ["/elsewhere"], named: UndoJudgedStep.numbered(1)
+        )
+        XCTAssertEqual(itself, UndoObsidianHold.Answer.noQuestion)
+    }
+
+    /// A second Undo pressed while the first's question is up does nothing:
+    /// one question, one check (#899 u7-19d, the review of u7-14c, LOW 2).
+    /// MUST FAIL with no guard on a choice under way.
+    func testASecondPressWhileTheFirstRunsDoesNothing() async throws {
+        let seen: EditUndoSeen = EditUndoSeen()
+        seen.pressAgainWhileAsking = true
+        let model: EditUndoCommandsModel = try await anObsidianModel(named: "obsidian-twice", seen: seen, yes: false)
+        await model.choose(.backward)
+        XCTAssertEqual(seen.obsidianEvents, ["check", "ask undo"])
+        XCTAssertEqual(seen.moves, [])
+        XCTAssertFalse(model.choosing, "the guard was left set")
     }
 
     /// A deploy set for later that starts only at the next login is said

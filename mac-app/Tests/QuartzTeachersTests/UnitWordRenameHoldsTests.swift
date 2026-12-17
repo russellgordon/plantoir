@@ -160,6 +160,9 @@ final class UnitWordRenameHoldsTests: XCTestCase {
         )
         let form: CourseSettingsView = CourseSettingsView(course: course, session: CourseSettingsSession())
         XCTAssertEqual(form.folderRenameProblem("Concepts", to: "Ideas", scope: FolderScope.shared), reason, "Rename Folder")
+        // An unsaved edit, so Save would be enabled but for the rename
+        // (u7-19d: with nothing to save it was greyed anyway).
+        course.configuration.courseName = "Computer Science, Renamed"
         XCTAssertFalse(form.saveIsEnabled, "Save")
         XCTAssertEqual(CopyPageSheet.whyTheSourceWaits(workspacePath: folderPath, source: course), reason)
         XCTAssertEqual(CopyPageSheet.whyTheDestinationWaits(workspacePath: folderPath, destination: course), reason)
@@ -170,6 +173,7 @@ final class UnitWordRenameHoldsTests: XCTestCase {
         XCTAssertFalse(workspace.longChangeIsUnderWay("ICS3U"))
         XCTAssertFalse(AssistSectionRestore.waitsForARename(courseCode: "ICS3U", coursesDirectoryURL: workspace.coursesDirectoryURL))
         XCTAssertNil(form.folderRenameProblem("Concepts", to: "Ideas", scope: FolderScope.shared))
+        XCTAssertTrue(form.saveIsEnabled, "Save with an unsaved edit, once the rename ends")
         XCTAssertNil(CopyPageSheet.whyTheSourceWaits(workspacePath: folderPath, source: course))
     }
 
@@ -261,6 +265,113 @@ final class UnitWordRenameHoldsTests: XCTestCase {
             try workspace.oneSectionRestoreRefusal(1, from: item),
             RefusedForAnotherChange.said(RefusedForAnotherChange.restoreSection(section: 1, course: "ICS3U", listIsBusy: false))
         )
+    }
+
+    // MARK: - Functions: u7-19d
+
+    /// Add Section while the word is renamed (the review of u7-19c, MEDIUM
+    /// 1): a sheet opened before the rename greys its Add Section with the
+    /// rename's line, its add is refused in Round 23 number 2's words and
+    /// makes no section folder. MUST FAIL with the add not asking.
+    func testAddSectionIsRefusedWhileTheWordIsRenamed() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let course: Course = try XCTUnwrap(WholeCourseRestoreDoorTests.course("ICS3U", in: workspace))
+        let number: Int = SectionAdder.suggestedNumber(existing: course.sectionNumbers)
+        let claim: CourseActivity.UnitWordRenameClaim = try holdTheRename(folderPath: try XCTUnwrap(workspace.workspaceURL?.path))
+
+        var sentence: String? = nil
+        do {
+            try SectionAdder.addSection(number, to: course)
+        } catch {
+            sentence = error.localizedDescription
+        }
+
+        XCTAssertEqual(
+            sentence,
+            "Section \(number) could not be added because another change to ICS3U is still being made.\n\n"
+                + "Wait a moment for it to finish, then try again."
+        )
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: course.sectionDirectoryURL(forSection: number).path),
+            "a section folder was made while the word was renamed"
+        )
+        CourseActivity.endUnitWordRename(claim)
+        XCTAssertNil(AddSectionSheet(course: course, onAdd: { (_: Int) in }).whyAddWaits)
+    }
+
+    /// The sheet's Add Section is greyed with the rename's line while it is
+    /// held. MUST FAIL with the sheet not asking.
+    func testTheAddSectionSheetSaysWhyItWaits() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let course: Course = try XCTUnwrap(WholeCourseRestoreDoorTests.course("ICS3U", in: workspace))
+        _ = try holdTheRename(folderPath: try XCTUnwrap(workspace.workspaceURL?.path))
+
+        XCTAssertEqual(AddSectionSheet(course: course, onAdd: { (_: Int) in }).whyAddWaits, reason)
+    }
+
+    /// Add Section… clicked from the menu while the word is renamed, the
+    /// menu not yet redrawn: refused at the click in Add Section's words.
+    /// MUST FAIL with `structuralRefusal` not asking the rename.
+    func testAddSectionIsRefusedAtTheMenuClick() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let course: Course = try XCTUnwrap(WholeCourseRestoreDoorTests.course("ICS3U", in: workspace))
+        let claim: CourseActivity.UnitWordRenameClaim = try holdTheRename(folderPath: try XCTUnwrap(workspace.workspaceURL?.path))
+        let sentence: String = SidebarView.addSectionWaitsForTheUnitWord(course)
+
+        let refusal: String? = workspace.structuralRefusal(
+            courseCode: "ICS3U", act: "add the section", whenBusy: "busy", whenTheUnitWordIsRenamed: sentence
+        )
+
+        XCTAssertEqual(refusal, sentence)
+        XCTAssertTrue(sentence.hasPrefix("Section "), sentence)
+        CourseActivity.endUnitWordRename(claim)
+        XCTAssertNil(workspace.structuralRefusal(
+            courseCode: "ICS3U", act: "add the section", whenBusy: "busy", whenTheUnitWordIsRenamed: sentence
+        ))
+    }
+
+    /// The chat's everyday "add the next class" (the current unit) and
+    /// "add two more days to Unit 1" while the word is renamed (the review
+    /// of u7-19c, MEDIUM 2): refused in Round 21 number 4's words, no page
+    /// written. MUST FAIL with the claim asked only for a new unit or a copy.
+    func testTheChatRefusesThePlainNextClassWhileTheWordIsRenamed() async throws {
+        let made = try AssistFixture.makeRunner(surface: .local)
+        try AssistFixture.write(page: "Unit 1, Day 1", publish: "true", body: "Day one", in: made.course)
+        let before: [String] = classPages(in: made.course)
+        _ = try holdTheRename(folderPath: made.course.workingFolderPath)
+        let said: String = RefusedForAnotherChange.said(
+            RefusedForAnotherChange.addClass(noun: .class, course: "ICS3U", listIsBusy: false)
+        )
+
+        let plain: AssistToolOutcome = await AssistFixture.run("add_next_class", with: [:], on: made.runner)
+        let days: AssistToolOutcome = await AssistFixture.run(
+            "add_next_class", with: ["unit": "1", "days": 2], on: made.runner
+        )
+
+        XCTAssertEqual(plain.summary, said)
+        XCTAssertEqual(days.summary, said)
+        XCTAssertEqual(classPages(in: made.course), before, "a page was written while the word was renamed")
+    }
+
+    /// Put Back's greyed button says why beside it (the review of u7-19c,
+    /// LOW 1, Round 19 number 1). MUST FAIL with no reason line.
+    func testPutBackSaysWhyItWaits() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let claim: CourseActivity.UnitWordRenameClaim = try holdTheRename(folderPath: fixture.rootURL.path)
+
+        XCTAssertEqual(
+            AssistSectionRestore.whyPutBackWaits(courseCode: "ICS3U", coursesDirectoryURL: fixture.coursesDirectoryURL),
+            reason
+        )
+        CourseActivity.endUnitWordRename(claim)
+        XCTAssertNil(AssistSectionRestore.whyPutBackWaits(courseCode: "ICS3U", coursesDirectoryURL: fixture.coursesDirectoryURL))
     }
 
     // MARK: - Functions: 4, the rider
