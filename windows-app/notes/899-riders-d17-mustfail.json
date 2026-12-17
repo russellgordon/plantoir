@@ -1,0 +1,57 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoRedoChangedSince.swift",
+    "find": "listFolder: journal.folderURL.standardizedFileURL.path, seq: seq, listState: fold.newestPosition\n",
+    "replace": "listFolder: journal.folderURL.standardizedFileURL.path, seq: seq, listState: nil\n",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testALateAnswerForAnotherStateChangesNothing",
+    "what": "D7 row 2 re-proved: the answer kept with the step alone, not the list's state (the test now waits until the held reading is taken)"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+    "find": "                askedTheHost.removeAll()\n",
+    "replace": "                _ = askedTheHost\n",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testComingToTheFrontIsKeptUntilTheRedoIsInFront",
+    "what": "coming to the front not kept for a folder not in front (replaces D7 row 3, whose line is gone)"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+    "find": "            self.askings[number] = nil\n",
+    "replace": "            _ = number\n",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testAFinishedAskingIsNotKept",
+    "what": "a finished asking kept for the whole session"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+    "find": "            if self.newestAskingFor[redo] != number {\n",
+    "replace": "            if false {\n",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testAnOlderAskingLandingLastIsDropped",
+    "what": "an older asking landing last overwrites the newer answer"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+    "find": "        askedTheHost.insert(redo)\n",
+    "replace": "        _ = redo\n",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testAskedOnceAndAgainWhenPlantoirComesToTheFront",
+    "what": "D7 row 4 re-proved: asked at every refresh, not once (now fails on the count instead of never ending: the same answer again no longer refreshes)"
+  }
+]
