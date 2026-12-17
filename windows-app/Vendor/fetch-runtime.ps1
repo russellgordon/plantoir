@@ -743,10 +743,16 @@ try {
     # sent to a file or a pipe Python writes it in the ANSI code page and
     # dies with UnicodeEncodeError ('charmap' cannot encode U+2705) - measured
     # 2026-10-28, the first full re-fetch run with its output to a log (#675).
-    & "$pyDir\python.exe" -X utf8 -c "import sys; sys.path.insert(0, r'$RepoRoot\scripts'); import setup_course; setup_course.ensure_quartz_explorer_anchor(); import build_site; sys.exit(0 if build_site.patch_overflow_list_ids(build_site.toolchain_paths.QUARTZ_DIR / 'quartz' / 'components' / 'OverflowList.tsx') else 1)"
+    & "$pyDir\python.exe" -X utf8 -c "import sys; sys.path.insert(0, r'$RepoRoot\scripts'); import setup_course; setup_course.ensure_quartz_explorer_anchor(); import build_site; sys.exit(0 if build_site.patch_overflow_list_ids(build_site.toolchain_paths.QUARTZ_DIR / 'quartz' / 'components' / 'OverflowList.tsx') and build_site.bake_page_list_order(build_site.toolchain_paths.QUARTZ_DIR / 'quartz' / 'components') else 1)"
     if ($LASTEXITCODE -ne 0) { throw "Baking the Quartz scaffold patches failed" }
     if (-not (Select-String -Path "$quartzDir\quartz\components\OverflowList.tsx" -SimpleMatch -CaseSensitive -Pattern 'CQ4T-OVERFLOW-IDS: v1' -Quiet)) {
         throw "OverflowList.tsx is missing the CQ4T-OVERFLOW-IDS: v1 marker - every page would change on every build"
+    }
+    if (-not (Select-String -Path "$quartzDir\quartz\components\PageList.tsx" -SimpleMatch -CaseSensitive -Pattern 'CQ4T-PAGE-LIST-ORDER: v1' -Quiet)) {
+        throw "PageList.tsx is missing the CQ4T-PAGE-LIST-ORDER: v1 marker - the Curriculum list would go by date and same-date pages would shuffle"
+    }
+    if (-not (Test-Path -LiteralPath "$quartzDir\quartz\components\curriculumListFolders.ts")) {
+        throw "curriculumListFolders.ts is missing - Quartz could not build PageList.tsx"
     }
     if (-not (Select-String -Path "$quartzDir\quartz.layout.ts" -Pattern 'CQ4T-OMIT-ANCHOR' -Quiet)) {
         throw "quartz.layout.ts is missing the CQ4T-OMIT-ANCHOR marker - hidden pages would publish"

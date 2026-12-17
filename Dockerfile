@@ -456,6 +456,12 @@ COPY contracts/ /opt/contracts/
 # copied; after contracts/ because build_site.py imports its readers.
 RUN python3 -c "import sys; sys.path.insert(0, '/opt/scripts'); import build_site; sys.exit(0 if build_site.patch_overflow_list_ids(build_site.toolchain_paths.QUARTZ_DIR / 'quartz' / 'components' / 'OverflowList.tsx') else 1)"  && grep -q 'CQ4T-OVERFLOW-IDS: v1' /opt/quartz/quartz/components/OverflowList.tsx
 
+# Bake the lists of pages' order (#1085 F2, #1086): a curriculum folder's
+# list by name, numbers as numbers; every other list newest first, two pages
+# with the same date by name, so the bytes are steady. The image lists no
+# curriculum folder; every build writes the course's own beside PageList.tsx.
+RUN python3 -c "import sys; sys.path.insert(0, '/opt/scripts'); import build_site; sys.exit(0 if build_site.bake_page_list_order(build_site.toolchain_paths.QUARTZ_DIR / 'quartz' / 'components') else 1)"  && grep -q 'CQ4T-PAGE-LIST-ORDER: v1' /opt/quartz/quartz/components/PageList.tsx && grep -q 'CQ4T-PAGE-LIST-ORDER: v1' /opt/quartz/quartz/components/curriculumListFolders.ts
+
 # --- Bake launcher scripts for export ---
 RUN mkdir -p /opt/export
 COPY setup.sh preview.sh deploy.sh /opt/export/

@@ -1,0 +1,107 @@
+[
+  {
+    "row": 1,
+    "file": "scripts/build_site.py",
+    "find": "                if _parse_created_value(post.get(\"created\")) is not None:\n                    continue\n",
+    "replace": "                continue\n",
+    "python": [
+      "scripts/test_steady_dates.py"
+    ],
+    "mustFail": "test_a_page_reached_through_another_takes_the_first_day_of_class",
+    "what": "a page reached only through another page keeps the day of the build",
+    "runsIn": "image",
+    "classes": [
+      "scripts/test_steady_dates.py"
+    ]
+  },
+  {
+    "row": 2,
+    "file": "scripts/build_site.py",
+    "find": "            _when_undated_pages_last_changed[file_path.resolve()] = file_path.stat().st_mtime\n",
+    "replace": "            pass\n",
+    "python": [
+      "scripts/test_steady_dates.py"
+    ],
+    "mustFail": "test_a_page_still_undated_takes_the_day_it_was_last_changed",
+    "what": "a page with no date and no dated class takes the day of the build",
+    "runsIn": "image",
+    "classes": [
+      "scripts/test_steady_dates.py"
+    ]
+  },
+  {
+    "row": 3,
+    "file": "scripts/build_site.py",
+    "find": "    if root not in fp.parents or not fp.is_file():\n",
+    "replace": "    if not fp.is_file():\n",
+    "python": [
+      "scripts/test_steady_dates.py"
+    ],
+    "mustFail": "test_only_pages_inside_the_build_copy_are_written",
+    "what": "the teacher's own page is written",
+    "runsIn": "image",
+    "classes": [
+      "scripts/test_steady_dates.py"
+    ]
+  },
+  {
+    "row": 4,
+    "file": "scripts/build_site.py",
+    "find": "        \"    (isInsideACurriculumFolder(fileData.slug)\\n\"\n",
+    "replace": "        \"    (false\\n\"\n",
+    "python": [
+      "scripts/test_page_list_order.py"
+    ],
+    "mustFail": "test_a_curriculum_folders_list_goes_by_name",
+    "what": "the Curriculum list goes by date again",
+    "runsIn": "host",
+    "classes": [
+      "scripts/test_page_list_order.py"
+    ]
+  },
+  {
+    "row": 5,
+    "file": "scripts/build_site.py",
+    "find": "        \"      if (byDate !== 0) {\\n\"\n        \"        return byDate\\n\"\n        \"      }\\n\", 1)\n",
+    "replace": "        \"      return byDate\\n\", 1)\n",
+    "python": [
+      "scripts/test_page_list_order.py"
+    ],
+    "mustFail": "test_two_pages_with_the_same_date_go_by_name",
+    "what": "two pages with the same date are left in the order they were read",
+    "runsIn": "host",
+    "classes": [
+      "scripts/test_page_list_order.py"
+    ]
+  },
+  {
+    "row": 6,
+    "file": "scripts/build_site.py",
+    "find": "      if (number1 !== number2) {\n        return number1 - number2\n      }\n",
+    "replace": "",
+    "python": [
+      "scripts/test_page_list_order.py"
+    ],
+    "mustFail": "test_names_go_in_order_numbers_as_numbers",
+    "what": "A1.10 sorts before A1.9",
+    "runsIn": "host",
+    "classes": [
+      "scripts/test_page_list_order.py"
+    ]
+  },
+  {
+    "row": 7,
+    "file": "scripts/build_site.py",
+    "find": "    bake_page_list_order(output_dir / \"quartz\" / \"components\")\n",
+    "replace": "",
+    "python": [
+      "scripts/test_page_list_order.py"
+    ],
+    "mustFail": "test_every_build_orders_the_sections_own_copy_by_the_declared_folders",
+    "what": "a reused build folder keeps Quartz's order",
+    "runsIn": "host",
+    "classes": [
+      "scripts/test_page_list_order.py"
+    ]
+  }
+]

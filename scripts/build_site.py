@@ -4230,9 +4230,12 @@ def _sync_non_class_pages_created(content_root: Path, first_class_dt: datetime) 
                 continue
             # A page a class links to directly is dated from that class
             # instead, by `_date_pages_from_their_classes`, which runs straight
-            # after this; one reached only through another page keeps its own.
+            # after this. One reached only through another page keeps a date
+            # of its own; without one it takes the first day of class, as its
+            # neighbours do, never the day of the build (#1085 F2).
             if fp in reachable_from_classes:
-                continue
+                if _parse_created_value(post.get("created")) is not None:
+                    continue
 
             total_non_class += 1
             curr_created = post.get("created")
@@ -4247,6 +4250,36 @@ def _sync_non_class_pages_created(content_root: Path, first_class_dt: datetime) 
                     pass
 
     return (updated, total_non_class)
+
+
+def _date_the_pages_still_undated(content_root: Path) -> int:
+    """
+    The last word on a page's date (#1085 F2): a build copy that still has
+    no `created` after the first-day and class dating takes the day the
+    teacher last changed the page (`process_frontmatter` noted it), never the
+    time of the build. Only the build's copy is written. Returns how many.
+    """
+    dated = 0
+    root = content_root.resolve()
+    for fp in sorted(_when_undated_pages_last_changed):
+        if root not in fp.parents or not fp.is_file():
+            continue
+        try:
+            post = frontmatter.load(fp)
+        except Exception:
+            continue
+        if _parse_created_value(post.get("created")) is not None:
+            continue
+        changed = datetime.fromtimestamp(_when_undated_pages_last_changed[fp], tz=timezone.utc)
+        post["created"] = _format_created_timestamp_from_dt(changed)
+        try:
+            _writable(fp)
+            with open(fp, "w", encoding="utf-8") as f:
+                f.write(frontmatter.dumps(post))
+            dated += 1
+        except Exception as e:
+            print(f"⚠️ Could not date {fp}: {e}")
+    return dated
 
 
 def _class_embed_target(line: str) -> str | None:
@@ -5988,6 +6021,12 @@ def _writable(path) -> None:
         pass
 
 
+# The build copies that had no date of their own when `process_frontmatter`
+# read them, with the teacher's file's modified time (#1085 F2): one build of
+# one section per process.
+_when_undated_pages_last_changed: dict = {}
+
+
 def process_frontmatter(file_path: Path, section_number: int):
     if file_path.suffix.lower() != ".md":
         return
@@ -6021,6 +6060,17 @@ def process_frontmatter(file_path: Path, section_number: int):
             post["publish"] = not _as_bool(post[legacy_key])
         elif "draft" in post:
             post["publish"] = not _as_bool(post["draft"])
+
+    # A page with no date of its own (#1085 F2): note the day the teacher
+    # last changed it, read HERE, while the build's copy still carries the
+    # teacher's file's modified time and before it is rewritten. Quartz would
+    # otherwise date it by the copy's birth, the time of the build, so every
+    # build changed it. `_date_the_pages_still_undated` uses it last.
+    if post.get("created") in (None, ""):
+        try:
+            _when_undated_pages_last_changed[file_path.resolve()] = file_path.stat().st_mtime
+        except OSError:
+            pass
 
     for key in list(post.keys()):
         if (re.match(r"publishForSection\d+", key) or re.match(r"draftSection\d+", key)
@@ -7758,6 +7808,189 @@ def patch_overflow_list_ids(tsx_path: Path) -> bool:
         return False
     print(f"✅ Gave the side lists steady labels in {tsx_path}")
     return True
+
+
+# The order of the lists of pages (#1085 F2, #1086). The ONE place that makes
+# this change, as `patch_overflow_list_ids` is for the side lists' labels:
+# every build over the section's copy, the Dockerfile over /opt/quartz,
+# fetch-runtime.ps1 over the Windows runtime.
+PAGE_LIST_ORDER_MARKER = "CQ4T-PAGE-LIST-ORDER: v1"
+CURRICULUM_LIST_FOLDERS_MODULE = "curriculumListFolders.ts"
+
+_STOCK_DATE_ORDER = (
+    "      // sort descending\n"
+    "      return getDate(cfg, f2)!.getTime() - getDate(cfg, f1)!.getTime()\n"
+)
+_STOCK_TITLE_ORDER = "    return f1Title.localeCompare(f2Title)\n"
+_STOCK_SORTER = "  const sorter = sort ?? byDateAndAlphabetical(cfg)\n"
+_STOCK_LAST_IMPORT = 'import { GlobalConfiguration } from "../cfg"\n'
+
+_PAGE_LIST_BY_NAME = r'''
+// CQ4T-PAGE-LIST-ORDER: v1: a curriculum folder's list, and a folder's
+// inside one, is in order of name, numbers as numbers (A1, A1.1, A1.2, ...,
+// A1.9, A1.10, A2), whatever the dates. Every other list is newest first,
+// and two pages with the same date are in order of name, so the order never
+// depends on the order the pages were read.
+function nameOfPage(page: QuartzPluginData): string {
+  let slug = page.slug ?? ""
+  if (slug.endsWith("/index")) {
+    slug = slug.slice(0, slug.length - "/index".length)
+  }
+  if (slug.endsWith("/")) {
+    slug = slug.slice(0, slug.length - 1)
+  }
+  const segments = slug.split("/")
+  return segments[segments.length - 1].toLowerCase()
+}
+
+function compareNamesNumbersAsNumbers(name1: string, name2: string): number {
+  const parts1 = name1.split(/(\d+)/)
+  const parts2 = name2.split(/(\d+)/)
+  const count = Math.min(parts1.length, parts2.length)
+  for (let index = 0; index < count; index++) {
+    const part1 = parts1[index]
+    const part2 = parts2[index]
+    if (part1 === part2) {
+      continue
+    }
+    if (index % 2 === 1) {
+      const number1 = parseInt(part1, 10)
+      const number2 = parseInt(part2, 10)
+      if (number1 !== number2) {
+        return number1 - number2
+      }
+    }
+    return part1 < part2 ? -1 : 1
+  }
+  return parts1.length - parts2.length
+}
+
+function bySlug(f1: QuartzPluginData, f2: QuartzPluginData): number {
+  const slug1 = f1.slug ?? ""
+  const slug2 = f2.slug ?? ""
+  if (slug1 === slug2) {
+    return 0
+  }
+  return slug1 < slug2 ? -1 : 1
+}
+
+export const byNameNumbersAsNumbers: SortFn = (f1, f2) => {
+  const f1IsFolder = isFolderPath(f1.slug ?? "")
+  const f2IsFolder = isFolderPath(f2.slug ?? "")
+  if (f1IsFolder && !f2IsFolder) return -1
+  if (!f1IsFolder && f2IsFolder) return 1
+  const byName = compareNamesNumbersAsNumbers(nameOfPage(f1), nameOfPage(f2))
+  if (byName !== 0) {
+    return byName
+  }
+  return bySlug(f1, f2)
+}
+
+function isInsideACurriculumFolder(slug: string | undefined): boolean {
+  const topFolder = (slug ?? "").split("/")[0]
+  for (const folder of curriculumListFolders) {
+    if (folder === topFolder) {
+      return true
+    }
+  }
+  return false
+}
+'''
+
+
+def patch_page_list_order(tsx_path: Path) -> bool:
+    """
+    Order Quartz's lists of pages (#1085 F2, #1086): the list on a
+    curriculum folder's page, and on a folder's inside one, by name with
+    numbers as numbers; every other list newest first as before, two pages
+    with the same date by name, then by address, so the order never depends
+    on the order the pages were read. Which folders are curriculum folders
+    is the build's `curriculumListFolders.ts` beside it
+    (`write_curriculum_list_folders`).
+
+    Idempotent. True when the file carries the order; False (and said) when
+    it is missing or of a shape this does not know, which is left untouched.
+    """
+    if not tsx_path.exists():
+        print(f"⚠️ PageList.tsx not found at {tsx_path}: the lists of pages keep Quartz's order")
+        return False
+    src = tsx_path.read_text(encoding="utf-8")
+    if PAGE_LIST_ORDER_MARKER in src:
+        return True
+    for piece in (_STOCK_DATE_ORDER, _STOCK_TITLE_ORDER, _STOCK_SORTER, _STOCK_LAST_IMPORT):
+        if src.count(piece) != 1:
+            print(f"⚠️ Could not order the lists of pages in {tsx_path}: "
+                  "PageList.tsx is not the shape this build knows")
+            return False
+    new_src = src.replace(_STOCK_LAST_IMPORT, _STOCK_LAST_IMPORT
+                          + 'import { curriculumListFolders } from "./curriculumListFolders"\n'
+                          + _PAGE_LIST_BY_NAME, 1)
+    new_src = new_src.replace(_STOCK_DATE_ORDER,
+        "      // sort descending; the same date goes on to the name\n"
+        "      const byDate = getDate(cfg, f2)!.getTime() - getDate(cfg, f1)!.getTime()\n"
+        "      if (byDate !== 0) {\n"
+        "        return byDate\n"
+        "      }\n", 1)
+    new_src = new_src.replace(_STOCK_TITLE_ORDER,
+        "    if (f1Title !== f2Title) {\n"
+        "      return f1Title.localeCompare(f2Title)\n"
+        "    }\n"
+        "    return bySlug(f1, f2)\n", 1)
+    new_src = new_src.replace(_STOCK_SORTER,
+        "  const sorter =\n"
+        "    sort ??\n"
+        "    (isInsideACurriculumFolder(fileData.slug)\n"
+        "      ? byNameNumbersAsNumbers\n"
+        "      : byDateAndAlphabetical(cfg))\n", 1)
+    result = toolchain_paths.write_file(tsx_path, new_src.encode("utf-8"))
+    if result.returncode != 0:
+        print(f"❌ Could not write {tsx_path}: {result.stderr.decode()}")
+        return False
+    print(f"✅ Ordered the lists of pages in {tsx_path}")
+    return True
+
+
+def quartz_folder_slug(folder_name: str) -> str:
+    """A top-level folder's name as Quartz writes it in a page's address
+    (`sluggify` in quartz/util/path.ts)."""
+    slug = re.sub(r"\s", "-", folder_name)
+    slug = slug.replace("&", "-and-").replace("%", "-percent")
+    return slug.replace("?", "").replace("#", "")
+
+
+def write_curriculum_list_folders(components_dir: Path, folder_names: list) -> bool:
+    """
+    Write `curriculumListFolders.ts`: the curriculum folders whose lists go
+    by name (#1086), as the addresses Quartz gives them. With no names it
+    lists none, which is what the image and the Windows runtime carry.
+    Written only when it differs, so an unchanged course writes nothing.
+    """
+    lines = ["// " + PAGE_LIST_ORDER_MARKER + ": the curriculum folders whose lists go by name.",
+             "// Written by build_site.write_curriculum_list_folders on every build.",
+             "export const curriculumListFolders: string[] = ["]
+    for name in folder_names:
+        lines.append("  " + json.dumps(quartz_folder_slug(name)) + ",")
+    lines.append("]")
+    text = "\n".join(lines) + "\n"
+    target = components_dir / CURRICULUM_LIST_FOLDERS_MODULE
+    if target.exists() and target.read_text(encoding="utf-8") == text:
+        return True
+    result = toolchain_paths.write_file(target, text.encode("utf-8"))
+    if result.returncode != 0:
+        print(f"❌ Could not write {target}: {result.stderr.decode()}")
+        return False
+    return True
+
+
+def bake_page_list_order(components_dir: Path) -> bool:
+    """The image's and the Windows runtime's bake, and every build's: the
+    order, and a list of no curriculum folders until a build writes the
+    course's own."""
+    if not patch_page_list_order(components_dir / "PageList.tsx"):
+        return False
+    if (components_dir / CURRICULUM_LIST_FOLDERS_MODULE).exists():
+        return True
+    return write_curriculum_list_folders(components_dir, [])
 
 
 def patch_quartz_build_clean(build_ts_path: Path):
@@ -11386,6 +11619,10 @@ def build_section_site(
     # #1085 F1, ALWAYS: each side list's label from a counter, so a page
     # whose content did not change builds to the same bytes.
     patch_overflow_list_ids(output_dir / "quartz" / "components" / "OverflowList.tsx")
+    # #1085 F2 and #1086, ALWAYS: the lists of pages in a steady order, a
+    # curriculum folder's by name; the folders are written once the content
+    # is copied (`write_curriculum_list_folders`).
+    bake_page_list_order(output_dir / "quartz" / "components")
 
     install_patched_backlinks(output_dir)
     install_quartz_additions(output_dir)
@@ -11495,6 +11732,11 @@ def build_section_site(
     # title (#128) — known before anything else asks whether a page is a map.
     curriculum_folders_here = configured_curriculum_folders(config)
     coverage_plan = plan_coverage_maps(content_root, curriculum_folders_here)
+    # #1086: the list on each curriculum folder's page goes by name: the
+    # declared folders (#128), with the fallback the coverage map uses.
+    write_curriculum_list_folders(
+        output_dir / "quartz" / "components",
+        [folder.name for folder in _find_curriculum_folders(content_root, curriculum_folders_here)])
     coverage_titles_here = [title for _, title in coverage_plan]
     set_coverage_titles(coverage_titles_here)
 
@@ -11657,6 +11899,9 @@ def build_section_site(
         print(f"📆 The front page now carries the date of the class it shows ({dating['front_page']}).")
     print(f"📆 Dated {dating['site_pages']} page(s) from the first class that links to them.")
     announce_dated_pages(dating, course_code, section_number, console=report_console(page_changes))
+    still_undated = _date_the_pages_still_undated(content_root)
+    if still_undated:
+        print(f"📆 Dated {still_undated} page(s) with no date of their own from when they were last changed.")
     # A preview the app starts wrote none of it: the whole report in its file
     # and one line naming it, for the app to make as one step (#899 U4d-5b1,
     # U4d-P1).
