@@ -65,7 +65,7 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
 
     private UndoForThisProcess List() => new(ListFolder, _undoTrail.Add);
 
-    private Course TheCourse() => new ScheduledRunCourse(Folder).Read();
+    private Course TheCourse() => ScheduledRun.ReadCourse(Folder, "ICS3U")!;
 
     private string Remove(UndoForThisProcess list) => CourseArchiver.ArchiveAndRemoveCourse(TheCourse(), Courses, list);
 
