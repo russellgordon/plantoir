@@ -185,7 +185,9 @@ final class ExcludedItemsContractTests: XCTestCase {
     /// A one-section course with a real course_config.json, its folder
     /// lists' folders on disk and its file lists' pages there too.
     private static func makeCourse(in root: URL, from testCase: [String: Any]) throws -> Course {
-        let courseURL: URL = root.appendingPathComponent("ICS3U")
+        // Inside a working folder's `courses`, as every teacher's course is:
+        // a Save is a step, and a step is recorded in its working folder.
+        let courseURL: URL = root.appendingPathComponent("courses").appendingPathComponent("ICS3U")
         let sharedFolders: [String] = testCase["sharedFolders"] as? [String] ?? []
         let perSectionFolders: [String] = testCase["perSectionFolders"] as? [String] ?? []
         let sharedFiles: [String] = testCase["sharedFiles"] as? [String] ?? []
