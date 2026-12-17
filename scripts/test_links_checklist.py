@@ -38,7 +38,10 @@ if _sys.platform == "darwin" and _sys.argv[1:2] != ["--site"]:
         _sys.exit(77)
 # ---- end of runs in the image ----
 
+import contextlib
+import io
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -134,6 +137,70 @@ class OfferRuleTests(unittest.TestCase):
                     continue
                 self.assertIsNotNone(on_disk, "No offer file was written")
                 self.assertEqual(document, on_disk, "The file is not the offer")
+                rows = rows_by_place(document)
+                for place, expected in case.get("expect", {}).items():
+                    self.assertIn(place, rows, f"“{place}” is not offered")
+                    for key, value in expected.items():
+                        self.assertEqual(rows[place][key], value,
+                                         f"“{place}”: {key} is {rows[place][key]!r}, expected {value!r}")
+                for place in case.get("expectAbsent", []):
+                    self.assertNotIn(place, rows, f"“{place}” is offered and must not be")
+
+    def test_the_builds_own_order_offers_what_the_contract_says(self):
+        # #1085 F2: the build dates a page still undated from when it was last
+        # changed. Run in the order `build_section_site` itself has, that pass
+        # must not turn an undated class into a dated one for the checklist,
+        # which would write a made-up day into the teacher's own page.
+        source = (Path(__file__).resolve().parent / "build_site.py").read_text(encoding="utf-8")
+        start = source.index("def build_section_site(")
+        body = source[start:source.index("\ndef ", start + 1)]
+        steps = sorted([(body.index("_date_the_pages_still_undated(content_root)"), "date"),
+                        (body.index("_offer_the_links_checklist(content_root"), "offer")])
+        changed_at = 1764460800.0  # 30 November 2025, a day no case dates a class
+        # The contract's cases date every visible class; these two leave one
+        # undated, as a class page made in Obsidian is (#1085 F2's sweep).
+        undated_class = [
+            {"name": "an undated class claims nothing: the page is dated as the first class",
+             "pages": [
+                 {"path": "section1/All Classes/Unit 1, Day 1", "created": "2026-09-08T07:00:00.000+0000"},
+                 {"path": "section1/All Classes/Unit 1, Day 2", "links": ["How Loops Work"]},
+                 {"path": "Concepts/How Loops Work", "links": ["Loop Worksheet"]},
+                 {"path": "Exercises/Loop Worksheet", "visible": False}],
+             "expect": {"Exercises/Loop Worksheet": {"group": "notReachedByAClass", "claimedBy": None,
+                                                     "date": "2026-09-08", "why": "datedAsTheFirstClass"}}},
+            {"name": "no dated class: nothing is dated",
+             "pages": [
+                 {"path": "section1/All Classes/Unit 1, Day 1", "links": ["How Loops Work"]},
+                 {"path": "Concepts/How Loops Work", "links": ["Loop Worksheet"]},
+                 {"path": "Exercises/Loop Worksheet", "visible": False, "links": ["Deeper"]},
+                 {"path": "Exercises/Deeper", "visible": False}],
+             "expect": {"Exercises/Loop Worksheet": {"date": None, "why": "noClassToDateFrom"},
+                        "Exercises/Deeper": {"date": None, "why": "noClassToDateFrom"}}},
+        ]
+        for case in self.rule["cases"] + undated_class:
+            with self.subTest(case=case["name"]):
+                build_site._when_undated_pages_last_changed.clear()
+                self.addCleanup(build_site._when_undated_pages_last_changed.clear)
+                with tempfile.TemporaryDirectory() as temporary:
+                    course_folder = Path(temporary) / "TEST"
+                    content_root = Path(temporary) / "content"
+                    lay_out(case, course_folder, content_root)
+                    for copied in sorted(content_root.rglob("*.md")):
+                        os.utime(copied, (changed_at, changed_at))
+                        with contextlib.redirect_stdout(io.StringIO()):
+                            build_site.process_frontmatter(copied, 1)
+                    document = None
+                    for _, step in steps:
+                        if step == "date":
+                            with contextlib.redirect_stdout(io.StringIO()):
+                                build_site._date_the_pages_still_undated(content_root)
+                        else:
+                            document = build_site._offer_the_links_checklist(
+                                content_root, course_folder, "TEST", 1, False, "this-build",
+                                printer=lambda line: None)
+                if case.get("expectNoOffer"):
+                    self.assertIsNone(document, "An offer was made with nothing to offer")
+                    continue
                 rows = rows_by_place(document)
                 for place, expected in case.get("expect", {}).items():
                     self.assertIn(place, rows, f"“{place}” is not offered")
