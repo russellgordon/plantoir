@@ -1,0 +1,44 @@
+[
+  {
+    "name": "1 one choice written directly by Save() again",
+    "file": "windows-app/Plantoir.Core/Models/AppSettings.cs",
+    "old": "        if (!ChangeAsAStep(nameof(AssistantModelChoice), new Undo.UndoJson.Text(AssistantModelChoice), new Undo.UndoJson.Text(choice))) return false;\n",
+    "new": "        AssistantModelChoice = choice;\n        Save();\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoSettingsStepTests.EachChoiceIsOneStepOfItsPreference"
+  },
+  {
+    "name": "2 the store not followed after an Undo writes it",
+    "file": "windows-app/Plantoir.Core/Undo/UndoOpKinds.cs",
+    "old": "                running.FollowTheStore(name);\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoSettingsStepTests.UndoAndRedoAreShownAndMakeNoNewStep"
+  },
+  {
+    "name": "3 an off-the-list key put through the step",
+    "file": "windows-app/Plantoir.Core/Models/AppSettings.cs",
+    "old": "        [\"cloudflareAccountID\"] = nameof(CloudflareAccountId),\n",
+    "new": "        [\"cloudflareAccountID\"] = nameof(CloudflareAccountId),\n        [\"assistantPlansAccepted\"] = nameof(PlansAcceptedCount),\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoSettingsStepTests.TheContractTableHoldsTheSevenKeys"
+  },
+  {
+    "name": "4 a step for an unchanged value",
+    "file": "windows-app/Plantoir.Core/Models/AppSettings.cs",
+    "old": "        if (AssistantAsksBeforeChanging == asks) return false;\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoSettingsStepTests.AChoiceSetToWhatItIsMakesNoStep"
+  },
+  {
+    "name": "5 the frontmost window's folder not asked",
+    "file": "windows-app/Plantoir.Core/Models/AppSettings.cs",
+    "old": "        string? folder = FrontmostWorkingFolder();\n",
+    "new": "        string? folder = null;\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoSettingsStepTests.AChoiceJoinsTheFolderOfTheFrontmostWindow"
+  },
+  {
+    "name": "6 a refused step reported as a change",
+    "file": "windows-app/Plantoir.Core/Models/AppSettings.cs",
+    "old": "        catch (IOException)\n        {\n            return false;\n        }\n",
+    "new": "        catch (IOException)\n        {\n            return true;\n        }\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoSettingsStepTests.ARefusedStepLeavesTheStoredValueShown"
+  }
+]
