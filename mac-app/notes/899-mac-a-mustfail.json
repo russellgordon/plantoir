@@ -1,80 +1,102 @@
 [
- {
-  "row": 1,
-  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
-  "find": "                return couldNotGoAhead(refusal, direction, action: action)",
-  "replace": "                return nil",
-  "classes": [
-   "TheWordsApprovedOn1217Tests"
-  ],
-  "mustFail": "testAPageInUseSaysItCouldNotBeChanged",
-  "breaks": "a refusal other than a change since ends in silence"
- },
- {
-  "row": 2,
-  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
-  "find": "            if diskIsFull {\n                return diskFullParts(direction, action: action)\n            }\n",
-  "replace": "",
-  "classes": [
-   "TheWordsApprovedOn1217Tests"
-  ],
-  "mustFail": "testAFullDiskSaysThisMacsDiskIsFull",
-  "breaks": "a full disk says could not be changed"
- },
- {
-  "row": 3,
-  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
-  "find": "        if isTheCourseSettings(path) {\n            return settingsCouldNotBeChangedParts(direction, action: action)\n        }\n",
-  "replace": "",
-  "classes": [
-   "TheWordsApprovedOn1217Tests"
-  ],
-  "mustFail": "testTheCourseSettingsAreNamedAsThisCoursesSettings",
-  "breaks": "the settings file is not named as this course's settings"
- },
- {
-  "row": 4,
-  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
-  "find": "            if part.hasPrefix(\".\") {\n                return false\n            }\n",
-  "replace": "",
-  "classes": [
-   "TheWordsApprovedOn1217Tests"
-  ],
-  "mustFail": "testAFileThatIsNotAPageIsNeverNamed",
-  "breaks": "a hidden file is named"
- },
- {
-  "row": 5,
-  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
-  "find": "    static let diskFullDisk: String = \"this Mac's disk\"",
-  "replace": "    static let diskFullDisk: String = \"your Mac's disk\"",
-  "classes": [
-   "TheWordsApprovedOn1217Tests"
-  ],
-  "mustFail": "testAFullDiskSaysThisMacsDiskIsFull",
-  "breaks": "the Mac says your Mac's disk, not the approved this Mac's disk"
- },
- {
-  "row": 6,
-  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
-  "find": "                    stagingFoundTheDiskFull = failure == ENOSPC || failure == EDQUOT",
-  "replace": "                    stagingFoundTheDiskFull = false",
-  "classes": [
-   "TheWordsApprovedOn1217Tests"
-  ],
-  "mustFail": "testAFullDiskDuringTheStagingWriteIsReportedAsAFullDisk",
-  "breaks": "a full disk during the staging write is reported as could not be changed"
- },
- {
-  "row": 7,
-  "file": "mac-app/QuartzTeachers/Models/StartOfYear/StartOfYearWording.swift",
-  "find": "        return \"To take this back, choose Edit > Undo. After that, the backup “\\(backup)” is the way back.\"",
-  "replace": "        return \"You can undo this from this section's menu. After that, the backup “\\(backup)” is the way back.\"",
-  "classes": [
-   "TheWordsApprovedOn1217Tests",
-   "StartOfYearTests"
-  ],
-  "mustFail": "testGetReadysFinishedSheetPointsAtEditUndo",
-  "breaks": "Get Ready's finished sheet does not point at Edit > Undo"
- }
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "                return couldNotGoAhead(refusal, direction, action: action)",
+    "replace": "                return nil",
+    "classes": [
+      "TheWordsApprovedOn1217Tests"
+    ],
+    "mustFail": "testAPageInUseSaysItCouldNotBeChanged",
+    "breaks": "a refusal other than a change since ends in silence"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            if diskIsFull {\n                return diskFullParts(direction, action: action)\n            }\n",
+    "replace": "",
+    "classes": [
+      "TheWordsApprovedOn1217Tests"
+    ],
+    "mustFail": "testAFullDiskSaysThisMacsDiskIsFull",
+    "breaks": "a full disk says could not be changed"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "        if isTheCourseSettings(path) {\n            return settingsCouldNotBeChangedParts(direction, action: action)\n        }\n",
+    "replace": "",
+    "classes": [
+      "TheWordsApprovedOn1217Tests"
+    ],
+    "mustFail": "testTheCourseSettingsAreNamedAsThisCoursesSettings",
+    "breaks": "the settings file is not named as this course's settings"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            if part.hasPrefix(\".\") {\n                return false\n            }\n",
+    "replace": "",
+    "classes": [
+      "TheWordsApprovedOn1217Tests"
+    ],
+    "mustFail": "testAFileThatIsNotAPageIsNeverNamed",
+    "breaks": "a hidden file is named"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "    static let diskFullDisk: String = \"this Mac's disk\"",
+    "replace": "    static let diskFullDisk: String = \"your Mac's disk\"",
+    "classes": [
+      "TheWordsApprovedOn1217Tests"
+    ],
+    "mustFail": "testAFullDiskSaysThisMacsDiskIsFull",
+    "breaks": "the Mac says your Mac's disk, not the approved this Mac's disk"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+    "find": "                    stagingFoundTheDiskFull = failure == ENOSPC || failure == EDQUOT",
+    "replace": "                    stagingFoundTheDiskFull = false",
+    "classes": [
+      "TheWordsApprovedOn1217Tests"
+    ],
+    "mustFail": "testAFullDiskDuringTheStagingWriteIsReportedAsAFullDisk",
+    "breaks": "a full disk during the staging write is reported as could not be changed"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/StartOfYear/StartOfYearWording.swift",
+    "find": "        return \"To take this back, choose Edit > Undo. After that, the backup “\\(backup)” is the way back.\"",
+    "replace": "        return \"You can undo this from this section's menu. After that, the backup “\\(backup)” is the way back.\"",
+    "classes": [
+      "TheWordsApprovedOn1217Tests",
+      "StartOfYearTests"
+    ],
+    "mustFail": "testGetReadysFinishedSheetPointsAtEditUndo",
+    "breaks": "Get Ready's finished sheet does not point at Edit > Undo"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+    "find": "            return AssistToolOutcome.wrote(reply, detail: reply)",
+    "replace": "            return AssistToolOutcome.wrote(title, detail: title)",
+    "classes": [
+      "AssistUndoIsEditUndoTests"
+    ],
+    "mustFail": "testTheToolUndoesAStepTheMenuMade",
+    "breaks": "the window's reply to \"undo that\" is the bare item title, not Round 34's sentence"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+    "find": "            return AssistToolOutcome.refused(AssistWording.nothingToRedoInThisWorkingFolder)",
+    "replace": "            return AssistToolOutcome.refused(\"\")",
+    "classes": [
+      "AssistUndoIsEditUndoTests"
+    ],
+    "mustFail": "testAGreyedRedoMovesNothing",
+    "breaks": "\"redo that\" with nothing to redo ends in silence"
+  }
 ]

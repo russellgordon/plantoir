@@ -79,6 +79,9 @@ public class ContractTests
         Assert.Equal(wording["undid"]!.ToString(), AssistWording.Undid("{change}"));
         Assert.Equal(wording["undidPartly"]!.ToString(), AssistWording.UndidPartly("{change}", 2));
         Assert.Equal(wording["couldNotUndo"]!.ToString(), AssistWording.CouldNotUndo("{change}", 2));
+        // The assistant window's replies to "undo that" and "redo that" (#1090).
+        Assert.Equal(wording["editUndoDone"]!.ToString(), AssistWording.EditUndoDone("{title}"));
+        Assert.Equal(wording["editRedoDone"]!.ToString(), AssistWording.EditRedoDone("{title}"));
 
         // Both said straight to a teacher now that "back up this course" and
         // "what does publishing mean?" are fixed phrasings, matched in code.
@@ -578,10 +581,6 @@ public class ContractTests
     /// </summary>
     private static readonly Dictionary<string, string> WindowsOnlyWording = new(StringComparer.Ordinal)
     {
-        ["EditUndoDone"] = "Round 34 number 1 / Round 37 number 2 (#949 E5): the assistant window's reply to \"undo that\" or \"redo that\" as Edit > Undo or Redo; said here first, the mac adds it (#1090)",
-        ["EditRedoDone"] = "Round 34 number 1 / Round 37 number 2 (#949 E5): the assistant window's reply to \"undo that\" or \"redo that\" as Edit > Undo or Redo; said here first, the mac adds it (#1090)",
-        ["NothingToUndoInThisWorkingFolder"] = "Round 34 number 1 / Round 37 number 2 (#949 E5): the assistant window's reply to \"undo that\" or \"redo that\" as Edit > Undo or Redo; said here first, the mac adds it (#1090)",
-        ["NothingToRedoInThisWorkingFolder"] = "Round 34 number 1 / Round 37 number 2 (#949 E5): the assistant window's reply to \"undo that\" or \"redo that\" as Edit > Undo or Redo; said here first, the mac adds it (#1090)",
         ["EditUndoCancelled"] = "Round 37 number 3 (#949 E5's review): the assistant window's reply after Cancel at the Obsidian question; said here first, the mac adds it (#1090)",
         ["EditRedoCancelled"] = "Round 37 number 3 (#949 E5's review): the assistant window's reply after Cancel at the Obsidian question; said here first, the mac adds it (#1090)",
         ["DeployedToMultipleDestinations"] =

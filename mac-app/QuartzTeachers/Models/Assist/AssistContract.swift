@@ -63,6 +63,10 @@ enum AssistContract {
     /// Stands in for a change's own past-tense clause in the undo sentences.
     static let changePlaceholder: String = "{change}"
 
+    /// Stands in for the Edit menu item's own title in the window's replies
+    /// to "undo that" and "redo that" (#1090).
+    static let titlePlaceholder: String = "{title}"
+
     /// The page a teacher named, in the duplicate sentences.
     static let pagePlaceholder: String = "{page}"
 
@@ -420,6 +424,12 @@ enum AssistContract {
             "couldNotUndo": AssistWording.couldNotUndo(changePlaceholder, leftAlone: 2),
             "undoIsStillAvailable": AssistWording.undoIsStillAvailable,
             "nothingToUndo": AssistWording.nothingToUndo,
+            // The window's "undo that" and "redo that" are Edit > Undo and
+            // Redo (Round 34 number 1, Round 37 numbers 2 and 3; #1090).
+            "editUndoDone": AssistWording.editUndoDone(titlePlaceholder),
+            "editRedoDone": AssistWording.editRedoDone(titlePlaceholder),
+            "nothingToUndoInThisWorkingFolder": AssistWording.nothingToUndoInThisWorkingFolder,
+            "nothingToRedoInThisWorkingFolder": AssistWording.nothingToRedoInThisWorkingFolder,
             "startOfYearNeedsItsPlan": AssistWording.startOfYearNeedsItsPlan(course: course, section: section),
             "startOfYearPlanHasChanged": AssistWording.startOfYearPlanHasChanged(
                 course: course, section: section
@@ -1009,6 +1019,8 @@ enum AssistContract {
                         + "\"unpublished Unit 4, Day 23\". Never a bare count — the "
                         + "teacher asked about a class, not about a number of files.",
                 "leftAlone": "how many pages an undo could not put back, here 2",
+                "title": "the Edit menu item's own title for the step, as the menu drew it: "
+                       + "Undo Add Section, Redo Add Section",
                 "moment": "when a deploy already scheduled for the section was set for, "
                         + "written the way the scheduled card writes its own moment "
                         + "(day, date and time in this Mac's own style), e.g. "

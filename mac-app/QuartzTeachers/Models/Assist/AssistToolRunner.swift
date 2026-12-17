@@ -3062,22 +3062,25 @@ final class AssistToolRunner {
     }
 
     /// What the window shows for Edit ▸ Undo or Redo chosen from it: the
-    /// item's own title when the step moved, the menu's own words when it
+    /// approved reply naming the item's own title when the step moved
+    /// (Round 34 number 1, Round 37 number 2), the menu's own words when it
     /// refused (Round 21), and for a greyed item or a move that moved
-    /// nothing, the released "nothing to undo" sentence for an Undo
-    /// (PARKED, u7-16 notes: it speaks of this conversation) and nothing for
-    /// a Redo (PARKED: no ruled words).
+    /// nothing, that there is nothing to undo or redo in this working folder.
     static func outcome(ofTheWindows answer: EditUndoForTheWindow, direction: UndoDirection) -> AssistToolOutcome {
         switch answer {
         case .moved(let title):
-            return AssistToolOutcome.wrote(title, detail: title)
+            var reply: String = AssistWording.editRedoDone(title)
+            if direction == UndoDirection.backward {
+                reply = AssistWording.editUndoDone(title)
+            }
+            return AssistToolOutcome.wrote(reply, detail: reply)
         case .refused(let words):
             return AssistToolOutcome.refused(words.sentence)
         case .greyed, .movedNothing:
             if direction == UndoDirection.backward {
-                return AssistToolOutcome.refused(AssistWording.nothingToUndo)
+                return AssistToolOutcome.refused(AssistWording.nothingToUndoInThisWorkingFolder)
             }
-            return AssistToolOutcome.refused("")
+            return AssistToolOutcome.refused(AssistWording.nothingToRedoInThisWorkingFolder)
         }
     }
 

@@ -878,6 +878,27 @@ nonisolated enum AssistWording {
         "There is nothing on my undo list — I have not changed any pages in this conversation yet. "
         + "Anything older is in Plantoir's Backups list."
 
+    /// The window's reply after "undo that" moved a step (Round 34 number 1):
+    /// `title` is the Edit menu item's own title ("Undo Add Section").
+    static func editUndoDone(_ title: String) -> String {
+        return "Done: \(title). To put it back, say “redo that” or choose Edit > Redo."
+    }
+
+    /// The window's reply after "redo that" moved a step (Round 37 number 2):
+    /// `title` is the Edit menu item's own title ("Redo Add Section").
+    static func editRedoDone(_ title: String) -> String {
+        return "Done: \(title). To take it back again, say “undo that” or choose Edit > Undo."
+    }
+
+    /// "undo that" with nothing to undo in the window's working folder
+    /// (Round 34 number 1).
+    static let nothingToUndoInThisWorkingFolder: String =
+        "There is nothing to undo in this working folder right now. Anything older is in Plantoir's Backups list."
+
+    /// "redo that" with nothing to redo there (Round 34 number 1).
+    static let nothingToRedoInThisWorkingFolder: String =
+        "There is nothing to redo in this working folder right now."
+
     /// Said when a class page is created, because a teacher has to know
     /// whether the way out is "Undo that" or the Finder.
     ///

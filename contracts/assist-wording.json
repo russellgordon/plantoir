@@ -14,7 +14,8 @@
     "page" : "a page's title, e.g. Unit 3, Day 2 — the page being copied, or one a re-date moves",
     "pages" : "two or more names that match no page, each in curly quotes, joined with commas and a final \"or\" — at most three named and the rest counted: “Unit 9, Day 9” or “Unit 9, Day 10”; “a”, “b”, “c” or 2 others",
     "renaming" : "how many of those are also renamed, here 1 in the …AndLinksFollow key and 0 in the …KeepingTheirNames one",
-    "section" : "a section number, e.g. 1"
+    "section" : "a section number, e.g. 1",
+    "title" : "the Edit menu item's own title for the step, as the menu drew it: Undo Add Section, Redo Add Section"
   },
   "staysClass" : {
     "howITeachDraftingBrief" : "read only by the model: it is appended to a tool result's detail",
@@ -146,6 +147,8 @@
     "didNotFollowThat" : "I didn't follow that, so I haven't changed anything. Try saying it again in different words.",
     "duplicated" : "Duplicated “{page}” as “{copy}”.",
     "duplicatedFromTheMenu" : "Duplicated “{page}” as “{copy}”, dated 2026-09-14. The copy is hidden: write it, then publish it when it is ready.",
+    "editRedoDone" : "Done: {title}. To take it back again, say “undo that” or choose Edit > Undo.",
+    "editUndoDone" : "Done: {title}. To put it back, say “redo that” or choose Edit > Redo.",
     "everyDateIsSpokenFor" : "Every recorded date is spoken for, so another class cannot be dated until more dates are recorded.",
     "everyDateIsSpokenForForAMeeting" : "Every recorded date is spoken for, so another meeting cannot be dated until more dates are recorded.",
     "everyPageIsAlreadyOnItsDay" : "Every page in ICS3U Section 1 is already on the day it should be.",
@@ -322,7 +325,9 @@
     "notANumberedClassPage" : "“{page}” isn’t a numbered class page, so there is no next day for it to become.",
     "notANumberedClassPageForAMeeting" : "“{page}” isn’t a numbered meeting page, so there is no next day for it to become.",
     "nothingToDo" : "I am not sure what to do with that.",
+    "nothingToRedoInThisWorkingFolder" : "There is nothing to redo in this working folder right now.",
     "nothingToUndo" : "There is nothing on my undo list — I have not changed any pages in this conversation yet. Anything older is in Plantoir's Backups list.",
+    "nothingToUndoInThisWorkingFolder" : "There is nothing to undo in this working folder right now. Anything older is in Plantoir's Backups list.",
     "obsidianIsAlreadyOpening" : "Obsidian is already opening {course}. It will be on screen in a moment.",
     "obsidianIsNotOnThisMachine" : "Obsidian is not on this {machine}, so there is nothing to open the page in. Install it from obsidian.md, then ask again.",
     "obsidianOpensAfterTheQuestion" : "There is a question waiting in the {course} Section {section} window. Obsidian opens once you have answered it.",
