@@ -98,6 +98,11 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
     }
 
     override func tearDown() async throws {
+        UndoFolderDeploy.stopsAt = nil
+        if let mountedDisk {
+            detach(mountedDisk)
+        }
+        mountedDisk = nil
         XCTAssertEqual(host.everyCall(), [], "a folder deploy's Undo reaches no web host")
         CourseActivity.reset()
         PreviewLeases.reset()
@@ -109,6 +114,129 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
         try? FileManager.default.removeItem(at: root)
         try? FileManager.default.removeItem(at: listFolder)
         try? FileManager.default.removeItem(at: siteFolder)
+    }
+
+    // MARK: - A second disk (review of D4b, MEDIUM 1)
+
+    /// The small disk image this test made and attached, if any.
+    var mountedDisk: URL?
+
+    /// Moves the destination onto a small disk image of the test's own,
+    /// attached for this test and detached in `tearDown`, so the held place
+    /// (in the working folder) and the destination are on two disks.
+    func putTheDestinationOnASecondDisk() throws {
+        let image: URL = root.appendingPathComponent("second-disk.dmg")
+        let mountPoint: URL = root.appendingPathComponent("second-disk", isDirectory: true)
+        try FileManager.default.createDirectory(at: mountPoint, withIntermediateDirectories: true)
+        XCTAssertEqual(runTool("/usr/bin/hdiutil", ["create", "-size", "8m", "-fs", "HFS+", "-volname", "PlantoirTest", image.path]), 0)
+        XCTAssertEqual(runTool("/usr/bin/hdiutil", ["attach", "-nobrowse", "-noverify", "-mountpoint", mountPoint.path, image.path]), 0)
+        mountedDisk = mountPoint
+        let onTheDisk: URL = mountPoint.appendingPathComponent("site", isDirectory: true)
+        try FileManager.default.copyItem(at: siteFolder, to: onTheDisk)
+        try FileManager.default.removeItem(at: siteFolder)
+        siteFolder = onTheDisk
+        let diskOfTheSite: URL? = (try? onTheDisk.resourceValues(forKeys: [.volumeURLKey]))?.volume
+        let diskOfTheRoot: URL? = (try? root.resourceValues(forKeys: [.volumeURLKey]))?.volume
+        XCTAssertNotNil(diskOfTheSite)
+        XCTAssertNotEqual(diskOfTheSite?.standardizedFileURL.path, diskOfTheRoot?.standardizedFileURL.path, "two disks")
+    }
+
+    func detach(_ mountPoint: URL) {
+        _ = runTool("/usr/bin/hdiutil", ["detach", "-force", mountPoint.path])
+    }
+
+    func runTool(_ path: String, _ arguments: [String]) -> Int32 {
+        let process: Process = Process()
+        process.executableURL = URL(fileURLWithPath: path)
+        process.arguments = arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+        } catch {
+            return -1
+        }
+        process.waitUntilExit()
+        return process.terminationStatus
+    }
+
+    /// Every temporary copy an exchange left, anywhere in the destination
+    /// or the working folder.
+    func copiesLeft() -> [String] {
+        var result: [String] = []
+        for folder in [siteFolder, root] {
+            let walker = FileManager.default.enumerator(atPath: folder.path)
+            while let name = walker?.nextObject() as? String {
+                if (name as NSString).lastPathComponent.hasPrefix(UndoFolderDeploy.copyPrefix) {
+                    result.append(name)
+                }
+            }
+        }
+        return result
+    }
+
+    /// Stops the exchange of the destination's `index.html` once, at `stop`.
+    func stopOnce(at stop: UndoFolderDeploy.ExchangeStop) {
+        var stopped: Bool = false
+        UndoFolderDeploy.stopsAt = { (point: UndoFolderDeploy.ExchangeStop, file: URL) -> Bool in
+            if !stopped && point == stop && file.lastPathComponent == "index.html" {
+                stopped = true
+                return true
+            }
+            return false
+        }
+    }
+
+    /// An Undo cut off with both copies whole and nothing renamed, on a
+    /// destination on another disk: the next Undo goes in, the folder is
+    /// as before, and no copy is left (at D4b's head every later try was
+    /// refused).
+    func testAnUndoCutAfterTheCopiesOnASecondDiskGoesInNextTime() async throws {
+        try putTheDestinationOnASecondDisk()
+        siteBefore = files(under: siteFolder)
+        try await deploy()
+        stopOnce(at: .afterTheCopies)
+        try await choose(.backward)
+        UndoFolderDeploy.stopsAt = nil
+        said = []
+        try await choose(.backward)
+        XCTAssertEqual(said, [], "the second Undo goes in")
+        XCTAssertEqual(files(under: siteFolder), siteBefore, "the destination is exactly as before the deploy")
+        XCTAssertEqual(copiesLeft(), [], "no temporary copy is left")
+        XCTAssertNotNil(try redoCandidate())
+    }
+
+    /// An Undo cut off after the destination's rename and before the held
+    /// place's, on a second disk: the menu does not grey it, the next Undo
+    /// finishes it, nothing is cut short or lost, one trail line says so,
+    /// and Redo then puts the deploy back.
+    func testAnUndoCutAfterTheFirstRenameIsFinishedAndNothingIsLost() async throws {
+        try putTheDestinationOnASecondDisk()
+        siteBefore = files(under: siteFolder)
+        try await deploy()
+        let deployed: [String: Data] = files(under: siteFolder)
+        stopOnce(at: .afterTheFirstRename)
+        try await choose(.backward)
+        UndoFolderDeploy.stopsAt = nil
+        XCTAssertNotEqual(try undoJudged(), .changedSince, "a cut-off move is not a change since")
+        said = []
+        try await choose(.backward)
+        XCTAssertEqual(said, [], "the second Undo goes in")
+        XCTAssertEqual(files(under: siteFolder), siteBefore, "every replaced file is back whole")
+        XCTAssertEqual(copiesLeft(), [])
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        XCTAssertTrue(trail.contains("finishing a folder deploy's move that was cut off"), trail)
+        try await choose(.forward)
+        XCTAssertEqual(files(under: siteFolder), deployed, "Redo puts the deploy's files back whole")
+    }
+
+    /// Review of D4b, LOW 1: a folder the deploy added that the teacher
+    /// opened in Finder (a lone `.DS_Store`) still goes with Undo.
+    func testAnAddedFolderOpenedInFinderStillGoes() async throws {
+        try await deploy()
+        try Data("finder".utf8).write(to: siteFolder.appendingPathComponent("extra/deep/.DS_Store"))
+        try await choose(.backward)
+        XCTAssertFalse(exists("extra"), "the added folders are gone")
     }
 
     // MARK: - Helpers
