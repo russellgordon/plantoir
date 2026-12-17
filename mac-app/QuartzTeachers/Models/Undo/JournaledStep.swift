@@ -226,6 +226,17 @@ nonisolated final class JournaledStep {
     /// removes), in order.
     private(set) var plannedExternals: [UndoOp] = []
 
+    /// Each op the action already made outside the door (#1071 D3a), in
+    /// order (`recordAlreadyMade`).
+    private(set) var alreadyMade: [UndoOp] = []
+
+    /// #1071 D6: the deploy set for later whose run this step records; its
+    /// Schedule Deploy step leaves the list as this step is made.
+    var scheduledDeployThatRan: String?
+
+    /// The blobs `alreadyMade` names.
+    private var alreadyMadeBlobs: [Data] = []
+
     /// Where the step's `external` ops read and write: the app's
     /// preferences and, given the action's launchd runner, its deploys set
     /// for later (`UndoAppPlaces`).
@@ -290,7 +301,7 @@ nonisolated final class JournaledStep {
     var isEmpty: Bool {
         return plannedOrder.isEmpty && plannedMoves.isEmpty && plannedExternals.isEmpty && plannedTrees.isEmpty
             && plannedFolderMoves.isEmpty && plannedHeldRemovals.isEmpty && plannedHeldTakeIns.isEmpty
-            && plannedReplacements.isEmpty
+            && plannedReplacements.isEmpty && alreadyMade.isEmpty
     }
 
     /// Whether the step holds a move, an external op, a JSON file planned
@@ -299,7 +310,7 @@ nonisolated final class JournaledStep {
     var isMixed: Bool {
         return !plannedMoves.isEmpty || !plannedExternals.isEmpty || !plannedMembers.isEmpty || !plannedTrees.isEmpty
             || !plannedFolderMoves.isEmpty || !plannedHeldRemovals.isEmpty || !plannedHeldTakeIns.isEmpty
-            || !plannedReplacements.isEmpty
+            || !plannedReplacements.isEmpty || !alreadyMade.isEmpty
     }
 
     /// Whether anything planned names a path: a file, a move, a folder to
@@ -308,7 +319,7 @@ nonisolated final class JournaledStep {
     var plansAnythingThatNamesAPath: Bool {
         return !plannedOrder.isEmpty || !plannedMoves.isEmpty || !plannedTrees.isEmpty
             || !plannedFolderMoves.isEmpty || !recomputeURLs.isEmpty || !plannedHeldRemovals.isEmpty
-            || !plannedHeldTakeIns.isEmpty || !plannedReplacements.isEmpty
+            || !plannedHeldTakeIns.isEmpty || !plannedReplacements.isEmpty || !alreadyMade.isEmpty
     }
 
     /// The working folder: the one a step with no course was given, else
@@ -654,6 +665,18 @@ nonisolated final class JournaledStep {
         }
         plannedMoves.append((from: from, to: to, sha: UndoHash.sha256(of: data), kind: kind))
         return true
+    }
+
+    /// Records one op whose change the action has ALREADY made, outside
+    /// the door (#1071 D3a: a deploy's legs and the fragments its launcher
+    /// wrote), with the blobs it names. Written in the step's begin before
+    /// every planned op and never planned forward
+    /// (`UndoOpsDraft.opsAlreadyMade`).
+    func recordAlreadyMade(_ op: UndoOp, blobs: [Data] = []) {
+        alreadyMade.append(op)
+        for blob in blobs {
+            alreadyMadeBlobs.append(blob)
+        }
     }
 
     /// Plans one `external` op: the target set from `before` to `after`
@@ -1269,7 +1292,7 @@ nonisolated final class JournaledStep {
         if let root {
             workingFolderPath = FolderIdentity.canonicalPath(root.path)
         }
-        let draft: UndoOpsDraft = UndoOpsDraft(
+        var draft: UndoOpsDraft = UndoOpsDraft(
             action: action(changedFiles: changedFiles),
             madeBy: maker.madeBy,
             workingFolderURL: root,
@@ -1279,10 +1302,12 @@ nonisolated final class JournaledStep {
             actionClass: "A",
             holds: holds,
             ops: ops,
-            blobs: blobs,
+            blobs: blobs + alreadyMadeBlobs,
             blobFiles: blobFiles,
-            takenIn: takenIn
+            takenIn: takenIn,
+            opsAlreadyMade: alreadyMade
         )
+        draft.scheduledDeployThatRan = scheduledDeployThatRan
         // The step's own working folder's list, or the no-folder list for a
         // step with none (#899 M1).
         // A change that appends nothing: a list of its own (#899 M7).

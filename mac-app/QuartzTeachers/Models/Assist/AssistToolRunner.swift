@@ -2956,14 +2956,10 @@ final class AssistToolRunner {
     /// "undo that" behave differently for no reason a teacher could see, which
     /// is exactly the sort of difference that gets reported months later.
     private func undoLastChange() async -> AssistToolOutcome {
-        // The Section menu's undo is not a conversation (#457 batch B): its
-        // sentences are the `…FromTheMenu` twins, chosen here.
-        let fromTheMenu: Bool = surface == .menu
-        let nothingToUndo: String = fromTheMenu
-            ? AssistWording.nothingToUndoFromTheMenu(noun: classNoun(ofCourse: menuSelectedCourseCode ?? ""))
-            : AssistWording.nothingToUndo
-        let stillAvailable: String = fromTheMenu
-            ? AssistWording.undoIsStillAvailableFromTheMenu : AssistWording.undoIsStillAvailable
+        // No menu sends this any more (#899 u7-27): Edit ▸ Undo takes back a
+        // change made from a menu, so these are the outside assistants' words.
+        let nothingToUndo: String = AssistWording.nothingToUndo
+        let stillAvailable: String = AssistWording.undoIsStillAvailable
         if history.isEmpty {
             return AssistToolOutcome.refused(nothingToUndo)
         }
@@ -3016,11 +3012,6 @@ final class AssistToolRunner {
             var refusal: String = AssistWording.couldNotUndo(
                 result.whatHappened, leftAlone: result.skipped.count
             )
-            if fromTheMenu {
-                refusal = AssistWording.couldNotUndoFromTheMenu(
-                    result.whatHappened, leftAlone: result.skipped.count
-                )
-            }
             refusal += "\n\n" + listing(result.skipped)
             refusal += "\n\n" + stillAvailable
             return AssistToolOutcome.refused(refusal)
@@ -3033,9 +3024,6 @@ final class AssistToolRunner {
         var summary: String
         if answer == .undid {
             summary = AssistWording.undid(result.whatHappened)
-            if fromTheMenu {
-                summary = AssistWording.undidFromTheMenu(result.whatHappened)
-            }
         } else {
             // Some files went back and the entry stayed, so the depth did not
             // move (#531): counted as a write.
@@ -3043,11 +3031,6 @@ final class AssistToolRunner {
             summary = AssistWording.undidPartly(
                 result.whatHappened, leftAlone: result.skipped.count
             )
-            if fromTheMenu {
-                summary = AssistWording.undidPartlyFromTheMenu(
-                    result.whatHappened, leftAlone: result.skipped.count
-                )
-            }
         }
 
         var detail: String = summary
@@ -3566,11 +3549,14 @@ final class AssistToolRunner {
         }
 
         let result: AssistSiteWorkResult
+        // Who the deploy's step is made by (#1071 D3a): this conversation's
+        // assistant; an outside assistant's deploy appends nothing.
+        let deployMaker: UndoStepMaker = undoMaker(UndoDeployOffer.deployActionKey)
         if let window = sectionWindow(for: located.course, sectionNumber: located.sectionNumber) {
-            result = await window.deploy()
+            result = await window.deploy(deployMaker)
         } else {
             result = await siteWork.deploy(
-                course: located.course, sectionNumber: located.sectionNumber
+                course: located.course, sectionNumber: located.sectionNumber, maker: deployMaker
             )
         }
 

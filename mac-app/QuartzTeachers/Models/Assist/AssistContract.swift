@@ -771,19 +771,12 @@ enum AssistContract {
             // say in the first person. Rendered with the same literals as
             // their conversational originals, so the two can be read side by
             // side.
-            "undidFromTheMenu": AssistWording.undidFromTheMenu(changePlaceholder),
             "pagesAChangeCouldNotFinishFromTheMenu": AssistWording.pagesAChangeCouldNotFinishFromTheMenu(
                 AssistPublishPlan.listingAFew(["Unit 1, Day 3"]), count: 1
             ),
             "pagesAChangeCouldNotFinishFromTheMenuNamingSeveral": AssistWording.pagesAChangeCouldNotFinishFromTheMenu(
                 AssistPublishPlan.listingAFew(["Unit 1, Day 3", "Unit 1, Day 4"]), count: 2
             ),
-            "undidPartlyFromTheMenu": AssistWording.undidPartlyFromTheMenu(changePlaceholder, leftAlone: 2),
-            "couldNotUndoFromTheMenu": AssistWording.couldNotUndoFromTheMenu(changePlaceholder, leftAlone: 2),
-            "undoIsStillAvailableFromTheMenu": AssistWording.undoIsStillAvailableFromTheMenu,
-            "nothingToUndoFromTheMenu": AssistWording.nothingToUndoFromTheMenu(noun: .class),
-            // #1027: in a club, the menus as its menu bar titles them.
-            "nothingToUndoFromTheMeetingsMenu": AssistWording.nothingToUndoFromTheMenu(noun: .meeting),
             "changedWhileSavingACopyFromTheMenu": AssistWording.changedWhileSavingACopyFromTheMenu(
                 course: course, section: section
             ),
@@ -874,7 +867,6 @@ enum AssistContract {
             "menuSavingACopy": AssistWording.menuSavingACopy(course: course),
             "menuWorking": AssistWording.menuWorking,
             "menuRebuildPreviewTitle": AssistWording.menuRebuildPreviewTitle,
-            "menuUndoLastChangeTitle": AssistWording.menuUndoLastChangeTitle,
             // No longer the title of any Mac sheet since #897 replaced Add Next
             // Class with Add Class…. KEPT on purpose: Windows reads it
             // (AssistWording.Menu.cs) until it makes the same change, so it

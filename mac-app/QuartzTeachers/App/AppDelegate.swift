@@ -66,6 +66,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // runs once over the whole list, off the main
         // actor: every step a process that is gone left in flight is
         // settled (#899 u7-10). Not under the test host.
+        // Recovery reads a website an Undo Deploy cut off had set through
+        // the real hosts (#1071 D4a's review, MEDIUM 1); never under the
+        // test host.
+        if !WorkspaceModel.isRunningTests {
+            let accountKey: String = AppSettings.cloudflareAccountIDKey
+            UndoWebsiteRecovery.useHost { () -> UndoWebsiteHost in
+                let accountID: String = PlantoirDefaults.shared.string(forKey: accountKey) ?? ""
+                return UndoWebsiteHostOverHTTPS(cloudflareAccountID: accountID)
+            }
+        }
         UndoLaunchRecovery.startAtLaunch()
         OutsideAssistantPresence.shared.refresh()
         // The Preview button's title follows Option while it is held (#504).

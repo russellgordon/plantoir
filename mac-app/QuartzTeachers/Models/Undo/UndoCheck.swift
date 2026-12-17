@@ -257,6 +257,12 @@ nonisolated enum UndoCheck {
         var movingNow: Set<String> = []
         var stagedAtItsTurn: Set<String> = []
         var leadingTargets: [UndoSwapTarget] = []
+        // Each web host's leg to set, made before anything else of the step
+        // (#1071 D4a, `undo.deployStep.order`).
+        var websiteTargets: [UndoSwapTarget] = []
+        // Each folder destination's leg (#1071 D4b): after the web hosts'
+        // legs, before anything in the course.
+        var folderTargets: [UndoSwapTarget] = []
 
         for op in ordered {
             guard let kind = op.knownKind else {
@@ -292,6 +298,66 @@ nonisolated enum UndoCheck {
             if let placeLeavingTheFolder = UndoCheck.placeLeavingTheFolder(op, root: root) {
                 if !inTheWay.contains(placeLeavingTheFolder) {
                     inTheWay.append(placeLeavingTheFolder)
+                }
+                continue
+            }
+            if kind == .external, let target = op.target, UndoDeployStep.isWebsiteTarget(target) {
+                // A web host's leg (#1071 D4a): its live version read from
+                // the host first, judged by D2's rows; set FIRST in the swap
+                // (`undo.deployStep.order`).
+                if op.valueBefore == .null {
+                    // A first deploy: its Undo publishes the one-page
+                    // version (D4b); never guessed at here.
+                    return .refused(.notReadable)
+                }
+                guard let verdict = UndoCheck.websiteVerdict(of: op, target: target, direction: direction, places: places) else {
+                    // The host did not answer: refused, the list kept.
+                    if cannotTellPath == nil {
+                        cannotTellPath = target
+                    }
+                    continue
+                }
+                switch verdict {
+                case .alreadyBack, .alreadyRedone:
+                    continue
+                case .changedSince:
+                    if !inTheWay.contains(target) {
+                        inTheWay.append(target)
+                    }
+                    continue
+                case .canUndo, .canRedo:
+                    let wanted: UndoJSON? = direction == .backward ? op.valueBefore : op.valueAfter
+                    let expected: UndoJSON? = direction == .backward ? op.valueAfter : op.valueBefore
+                    websiteTargets.append(UndoSwapTarget(
+                        url: URL(fileURLWithPath: "/"),
+                        relativePath: target,
+                        change: .setExternal(target: target, expected: expected, value: wanted)
+                    ))
+                    continue
+                }
+            }
+            if kind == .folderDeploy {
+                // A folder destination's leg (#1071 D4b): every file the
+                // deploy wrote, replaced or removed judged where it is.
+                let destination: String = op.destination ?? ""
+                switch UndoFolderDeploy.verdict(op, direction: direction, root: root) {
+                case .alreadyThere:
+                    break
+                case .changedSince:
+                    if !inTheWay.contains(destination) {
+                        inTheWay.append(destination)
+                    }
+                case .cannotTell:
+                    // Its disk not connected: never judged changed since.
+                    if cannotTellPath == nil {
+                        cannotTellPath = destination
+                    }
+                case .canMove:
+                    folderTargets.append(UndoSwapTarget(
+                        url: URL(fileURLWithPath: destination, isDirectory: true),
+                        relativePath: destination,
+                        change: .folderDeploy(op: op, root: root, direction: direction)
+                    ))
                 }
                 continue
             }
@@ -476,8 +542,32 @@ nonisolated enum UndoCheck {
             return .refused(.contentMissing(path: missingContentPath))
         }
 
+        // The web hosts' legs first, in the step's op order both ways
+        // (#1071 D4a): a host that cannot be reached or turns the roll-back
+        // down stops the move before anything in the course is touched.
+        // `ordered` is already reversed for an Undo (the swap's own rule:
+        // the last op first), so reversing these legs again puts them back
+        // in the step's op order, which `undo.deployStep.order` asks for in
+        // both directions.
+        var targets: [UndoSwapTarget] = []
+        if direction == .backward {
+            var index: Int = websiteTargets.count - 1
+            while index >= 0 {
+                targets.append(websiteTargets[index])
+                index -= 1
+            }
+        } else {
+            for target in websiteTargets {
+                targets.append(target)
+            }
+        }
+        for target in folderTargets {
+            targets.append(target)
+        }
         // Going forward, a move that carries edits goes in before them.
-        var targets: [UndoSwapTarget] = leadingTargets
+        for target in leadingTargets {
+            targets.append(target)
+        }
         for path in pathsInOrder {
             let before: UndoItem = original[path] ?? .absent
             let after: UndoItem = working[path] ?? .absent
@@ -874,6 +964,9 @@ nonisolated enum UndoSwapChange: Equatable, Sendable {
     /// An external target set (nil: removed), which must still hold
     /// `expected`.
     case setExternal(target: String, expected: UndoJSON?, value: UndoJSON?)
+    /// A folder destination's files exchanged with the step's held place
+    /// (#1071 D4b, `UndoFolderDeploy`), judged again just before.
+    case folderDeploy(op: UndoOp, root: URL, direction: UndoDirection)
     /// A `trash` op's file renamed from `from` (an absolute path: the Trash
     /// place or its place in the working folder) onto the target, one
     /// rename that never replaces, re-checked as a pair first: the file
@@ -1187,6 +1280,11 @@ nonisolated enum UndoSwap {
                     if failsHere || !UndoPlacePath.renameExclusively(target.place, onto: from) {
                         everyOnePutBack = false
                     }
+                case .folderDeploy(let op, let folderRoot, let direction):
+                    let back: UndoDirection = direction == .backward ? .forward : .backward
+                    if failsHere || UndoFolderDeploy.move(op, direction: back, root: folderRoot) != nil {
+                        everyOnePutBack = false
+                    }
                 }
                 index -= 1
             }
@@ -1409,7 +1507,20 @@ nonisolated enum UndoSwap {
                     originals[index] = asideURL
                 }
             case .setExternal(let externalTarget, let expected, let value):
-                if !UndoCheck.externalMatches(places.read(externalTarget), expected) {
+                var found: UndoExternalReading = UndoExternalReading.cannotTell
+                let isAWebsite: Bool = UndoDeployStep.isWebsiteTarget(externalTarget)
+                if isAWebsite {
+                    // Read again just before it is set (#1071 D4a): from
+                    // what the move read before the list's lock was taken,
+                    // or after a roll-back of this move (MEDIUM 2 of its
+                    // review); the host only when nothing was read ahead.
+                    found = places.readWebsite(externalTarget, expecting: expected)
+                } else {
+                    found = places.read(externalTarget)
+                }
+                if isAWebsite && found == .cannotTell {
+                    refusal = .cannotTellNow(path: target.relativePath)
+                } else if !UndoCheck.externalMatches(found, expected) {
                     refusal = .changedSince(firstPath: target.relativePath, others: 0)
                 } else {
                     switch places.writeSaying(externalTarget, value) {
@@ -1430,6 +1541,18 @@ nonisolated enum UndoSwap {
                     leaveApart(target.relativePath)
                     leftApartAt.insert(index)
                     refusal = nil
+                }
+            case .folderDeploy(let op, let folderRoot, let direction):
+                // Judged once more, just before its files move.
+                switch UndoFolderDeploy.verdict(op, direction: direction, root: folderRoot) {
+                case .canMove, .alreadyThere:
+                    if let failed = UndoFolderDeploy.move(op, direction: direction, root: folderRoot) {
+                        refusal = .couldNotWrite(path: failed)
+                    }
+                case .changedSince(let path):
+                    refusal = .changedSince(firstPath: path, others: 0)
+                case .cannotTell:
+                    refusal = .cannotTellNow(path: target.relativePath)
                 }
             case .trashRename(let from, let op, let makesItsFolder):
                 // The pair once more, just before the rename (#899 U5a): that
@@ -1544,7 +1667,7 @@ nonisolated enum UndoSwap {
     /// folder, links resolved.
     static func staysInside(_ target: UndoSwapTarget, root: URL) -> Bool {
         switch target.change {
-        case .setExternal:
+        case .setExternal, .folderDeploy:
             return true
         case .moveHere(_, let fromPath, let op):
             return UndoPlaces.staysInside(root, fromPath, namedBy: op)

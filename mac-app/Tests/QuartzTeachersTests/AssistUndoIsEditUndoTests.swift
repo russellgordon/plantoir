@@ -136,7 +136,7 @@ final class AssistUndoIsEditUndoTests: XCTestCase {
         let seen: EditUndoSeen = EditUndoSeen()
         let menu = try await aMenu(named: "menu-step", seen: seen)
         let runner: AssistToolRunner = try aRunner(over: menu.model, folderPath: menu.folderPath)
-        let outcome: AssistToolOutcome = await runner.run(call: SectionVerbs.undoLastChange())
+        let outcome: AssistToolOutcome = await runner.run(call: SectionVerbs.call("undo_last_change", [:]))
         XCTAssertEqual(seen.moves, [.backward])
         XCTAssertEqual(seen.namedSteps, [UndoJudgedStep.numbered(1)])
         XCTAssertEqual(outcome.summary, "Undo Add Section")
@@ -154,6 +154,18 @@ final class AssistUndoIsEditUndoTests: XCTestCase {
         XCTAssertEqual(answer, EditUndoForTheWindow.moved(title: "Undo Add Section"))
         XCTAssertEqual(seen.typing, [])
         XCTAssertEqual(seen.moves, [.backward])
+    }
+
+    /// A sheet or alert is open in a folder window: "undo that" is greyed,
+    /// as Edit > Undo is (the ruling of 2026-11-19, number 1; sweep 33,
+    /// LOW 2). MUST FAIL with the sheet left unread on this path.
+    func testASheetOpenGreysTheWindowsUndo() async throws {
+        let seen: EditUndoSeen = EditUndoSeen()
+        seen.focus = EditUndoFocus(sheetOrAlertIsOpen: true, textFieldHasFocus: false, typingUndoTitle: nil, typingRedoTitle: nil)
+        let menu = try await aMenu(named: "sheet-open", seen: seen)
+        let answer: EditUndoForTheWindow = await menu.model.chooseFromTheAssistantWindow(.backward, folderPath: menu.folderPath, courseCode: "TST1O")
+        XCTAssertEqual(answer, EditUndoForTheWindow.greyed)
+        XCTAssertEqual(seen.moves, [])
     }
 
     /// The window's folder's list, not the front window's: another folder in
@@ -177,7 +189,7 @@ final class AssistUndoIsEditUndoTests: XCTestCase {
         let menu = try await aMenu(named: "greyed", seen: seen, reachable: false)
         XCTAssertFalse(menu.model.item(.backward).isEnabled, "the menu's Undo is greyed")
         let runner: AssistToolRunner = try aRunner(over: menu.model, folderPath: menu.folderPath)
-        let outcome: AssistToolOutcome = await runner.run(call: SectionVerbs.undoLastChange())
+        let outcome: AssistToolOutcome = await runner.run(call: SectionVerbs.call("undo_last_change", [:]))
         XCTAssertEqual(seen.moves, [])
         XCTAssertEqual(seen.saidTitled, [])
         XCTAssertEqual(outcome.summary, AssistWording.nothingToUndo)
@@ -197,7 +209,7 @@ final class AssistUndoIsEditUndoTests: XCTestCase {
         windowSeen.outcome = refusal
         let fromTheWindow = try await aMenu(named: "refused-window", seen: windowSeen)
         let runner: AssistToolRunner = try aRunner(over: fromTheWindow.model, folderPath: fromTheWindow.folderPath)
-        let outcome: AssistToolOutcome = await runner.run(call: SectionVerbs.undoLastChange())
+        let outcome: AssistToolOutcome = await runner.run(call: SectionVerbs.call("undo_last_change", [:]))
         XCTAssertEqual(windowSeen.saidTitled, [], "no alert over the window's own line")
         XCTAssertEqual(outcome.summary, menuSeen.saidTitled[0].replacingOccurrences(of: " | ", with: " "))
     }

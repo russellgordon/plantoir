@@ -55,6 +55,14 @@ class MultiDestinationDeployRunner {
     // MARK: - Stored properties
 
     var legs: [Leg] = []
+
+    /// The report this run's build handed over instead of writing its
+    /// preflight's changes in the course (#1071 D3b), read and checked as a
+    /// preview's is, held until the legs finish: it lands in the deploy's
+    /// step or not at all. Nil when the build was skipped, gave no report,
+    /// or the report did not read.
+    var heldPreflightReport: PreviewSettingsStep.Report?
+
     var currentLegIndex: Int = 0
     var isRunning: Bool = false
     var startedAt: Date?
@@ -268,7 +276,8 @@ class MultiDestinationDeployRunner {
         cloudflareAccountID: String,
         workingDirectory: URL,
         buildReason: BuildFreshness.RebuildReason?,
-        unattended: Bool = false
+        unattended: Bool = false,
+        maker: UndoStepMaker = UndoStepMaker.sheet(UndoDeployOffer.deployActionKey)
     ) async {
         // The backstop on the function that actually starts `deploy.sh`. Its
         // two callers — the Deploy button and the headless assistant path —
@@ -287,6 +296,7 @@ class MultiDestinationDeployRunner {
             legs.append(Leg(destination: destination))
         }
         currentLegIndex = 0
+        heldPreflightReport = nil
         isRunning = true
         startedAt = Date()
         wasCancelled = false
@@ -315,6 +325,16 @@ class MultiDestinationDeployRunner {
         /// direction.
         var publishedFingerprint: String?
 
+        // What the deploy's step records (#1071 D3a): the fragments there
+        // before the run, by name, and for each folder leg the place in the
+        // working folder's held place it keeps what it replaces in.
+        let workingFolder: URL? = JournaledStep.workingFolder(ofCourseAt: course.directoryURL)
+        let fragmentFolder: URL = UndoDeployRecord.fragmentFolder(
+            courseDirectory: course.directoryURL, section: sectionNumber
+        )
+        let fragmentsBefore: Set<String> = UndoDeployRecord.fragmentNames(in: fragmentFolder)
+        var keptPlaces: [Int: URL] = [:]
+
         for index in legs.indices {
             currentLegIndex = index
             let destination: CourseConfiguration.DeployDestination = legs[index].destination
@@ -342,12 +362,29 @@ class MultiDestinationDeployRunner {
             let buildsFirst: Bool = index == 0 && buildReason != nil
             if buildsFirst {
                 runner.milestones = MultiDestinationDeployRunner.buildAndDeployMilestones(forDestinationType: destination.type)
+                var buildArguments: [String] = MultiDestinationDeployRunner.buildArguments(
+                    courseCode: course.code, sectionNumber: sectionNumber, unattended: unattended,
+                    forADeploy: true
+                )
+                // The build reports its preflight's changes instead of
+                // writing them, in a file of this run's own in the builds
+                // folder, as a preview's does; they land in the deploy's
+                // step when the legs finish (#1071 D3b). An outside
+                // assistant's deploy is no step (Round 27), so its build
+                // writes them as before.
+                if workingFolder != nil && !maker.appendsNothing {
+                    let reportFile: URL = PreviewSettingsStep.newReportFile(forWorkingFolder: workingDirectory)
+                    runner.preflightReportFile = reportFile
+                    runner.answersThePreflightLater = true
+                    runner.whenPreflightReports = { [weak self] (line: String) -> [String]? in
+                        self?.heldPreflightReport = PreviewSettingsStep.report(line: line, file: reportFile)
+                        return nil
+                    }
+                    buildArguments = PreviewSettingsStep.appPreviewArguments(buildArguments, reportFile: reportFile)
+                }
                 runner.run(
                     scriptNamed: "preview.sh",
-                    arguments: MultiDestinationDeployRunner.buildArguments(
-                        courseCode: course.code, sectionNumber: sectionNumber, unattended: unattended,
-                        forADeploy: true
-                    ),
+                    arguments: buildArguments,
                     workingDirectory: workingDirectory
                 )
                 if runner.launchProblem != nil {
@@ -400,12 +437,18 @@ class MultiDestinationDeployRunner {
                 runner.milestones = MultiDestinationDeployRunner.deployOnlyMilestones(forDestinationType: destination.type)
             }
 
+            // Only a step on a real list ever removes what a leg kept, so an
+            // outside assistant's leg keeps nothing (review of D3a, MEDIUM 1).
+            if destination.type == "local_folder", let workingFolder, !maker.appendsNothing {
+                keptPlaces[index] = UndoDeployRecord.newKeptPlace(forWorkingFolder: workingFolder)
+            }
             let arguments: [String] = DeployCommand.arguments(
                 courseCode: course.code,
                 sectionNumber: sectionNumber,
                 destination: destination,
                 cloudflareAccountID: cloudflareAccountID,
-                unattended: unattended
+                unattended: unattended,
+                keepReplacedIn: keptPlaces[index]
             )
             runner.run(
                 scriptNamed: DeployCommand.scriptName,
@@ -433,7 +476,219 @@ class MultiDestinationDeployRunner {
             }
         }
 
-        recordWhatWentOut(course: course, sectionNumber: sectionNumber, fingerprint: publishedFingerprint)
+        await recordTheDeploysStep(
+            course: course,
+            sectionNumber: sectionNumber,
+            fingerprint: publishedFingerprint,
+            maker: maker,
+            workingFolder: workingFolder,
+            fragmentsBefore: fragmentsBefore,
+            keptPlaces: keptPlaces
+        )
+    }
+
+    /// Records the deploy as ONE step on the list of the section's own
+    /// working folder, once its last leg has finished (#1071 D3a,
+    /// `undo.deployStep`): one `website` op per web-host leg that succeeded,
+    /// from its `PLANTOIR_DEPLOY_REPLACED:` line; one `folderDeploy` op per
+    /// folder leg that succeeded and kept what it replaced; each
+    /// published-pages fragment the run made, as a made file; and, when
+    /// every destination succeeded, the publish stamp, written through the
+    /// door with the rest. Nothing when no leg succeeded. The list's lock is
+    /// taken only here, after the uploads, so a step the teacher makes while
+    /// a deploy runs sits below it. An outside assistant's maker appends
+    /// nothing (Round 27 numbers 3 and 5): its stamp still goes through the
+    /// door, on a list of its own.
+    ///
+    /// The site record a first deploy writes is never an op (Round 9 Q1:
+    /// the address is kept), and neither is a Cloudflare project remade.
+    func recordTheDeploysStep(
+        course: Course,
+        sectionNumber: Int,
+        fingerprint: String?,
+        maker: UndoStepMaker,
+        workingFolder: URL?,
+        fragmentsBefore: Set<String>,
+        keptPlaces: [Int: URL]
+    ) async {
+        // The build's report is answered once, here, whatever happens:
+        // shown only when it landed (#1071 D3b).
+        let report: PreviewSettingsStep.Report? = heldPreflightReport
+        heldPreflightReport = nil
+        var landedSentences: [String]?
+        defer {
+            if let buildRunner = legs.first?.runner {
+                buildRunner.answerTheHeldPreflight(landedSentences)
+            }
+        }
+        guard outcome.anySucceeded, let workingFolder else {
+            recordWhatWentOut(course: course, sectionNumber: sectionNumber, fingerprint: fingerprint)
+            removeKeptPlaces(keptPlaces, exceptThoseNamedIn: [])
+            return
+        }
+        var recordedKeptPlaces: Set<URL> = []
+        let step: JournaledStep = JournaledStep(
+            course: course, section: sectionNumber, maker: maker.making(UndoDeployOffer.deployActionKey)
+        )
+        for index in legs.indices where legs[index].succeeded {
+            let leg: Leg = legs[index]
+            var replaced: UndoDeployRecord.Replaced?
+            if let line = leg.runner.deployReplacedLines.last {
+                replaced = UndoDeployRecord.replaced(inLine: line)
+            }
+            guard let replaced else {
+                // Never expected: the launcher is the bundle's own, which
+                // prints the line after every leg that succeeded.
+                noteALegWithNoLine(leg, course: course, sectionNumber: sectionNumber)
+                continue
+            }
+            if leg.destination.type == "local_folder" {
+                if let keptPlace = keptPlaces[index], let op = UndoDeployRecord.folderOp(
+                    destinationPath: leg.destination.path, keptPlace: keptPlace, root: workingFolder, replaced: replaced
+                ) {
+                    step.recordAlreadyMade(op)
+                    recordedKeptPlaces.insert(keptPlace)
+                }
+                continue
+            }
+            UndoDeployRecord.recordTheWebsite(into: step, courseCode: course.code, section: sectionNumber, replaced: replaced)
+        }
+        UndoDeployRecord.recordTheMadeFragments(
+            into: step, courseDirectory: course.directoryURL, section: sectionNumber,
+            workingFolder: workingFolder, before: fragmentsBefore
+        )
+        var destinations: [String] = []
+        for leg in legs where leg.succeeded {
+            destinations.append(leg.destination.type)
+        }
+        var stampPlanned: Bool = false
+        if let fingerprint, outcome.allSucceeded,
+           let bytes = SectionPublishState.stampBytes(fingerprint: fingerprint, destinations: destinations) {
+            step.write(bytes, to: SectionPublishState.stampURL(courseDirectory: course.directoryURL, sectionNumber: sectionNumber))
+            stampPlanned = true
+        }
+        // The build's report, last, through the same door, compared on the
+        // bytes the plan is built from (#1071 D3b). A page or the settings
+        // changed since the build (the teacher typed during the upload):
+        // the report's part is dropped and the deploy is still a step; the
+        // next build reports it again.
+        var plannedSettings: CourseConfiguration.PlannedWrite?
+        var reportPlanned: Bool = false
+        if let report, !(report.members.isEmpty && report.pages.isEmpty),
+           let reads = PreviewSettingsStep.comparedReads(of: report, in: course) {
+            do {
+                plannedSettings = try PreviewSettingsStep.plan(report, reads: reads, in: course, into: step)
+                reportPlanned = true
+            } catch {
+                // The settings did not read as JSON: nothing of the report
+                // was planned (`planRecordOnDisk` throws before it plans).
+                reportPlanned = false
+            }
+        }
+        if let report, !(report.members.isEmpty && report.pages.isEmpty), !reportPlanned {
+            noteTheReportWasDropped(course: course, sectionNumber: sectionNumber)
+        }
+        do {
+            try await step.makeOffTheMainActor()
+        } catch {
+            // The deploy went out all the same: its stamp is written as it
+            // was before the list, so the window's " — Edited" is right,
+            // and the trail says the step could not be recorded.
+            let line: String = ActivityTrail.actionMetAnErrorLine(
+                action: JournaledStep.recordingAChange, step: "recording the deploy as a change Undo can take back",
+                about: UndoDeployOffer.deployActionKey, errorKind: ActivityTrail.errorKind(error),
+                next: "The website was deployed; Edit ▸ Undo does not list this deploy."
+            )
+            ActivityTrail.note(.actionMetAnError, line, course: course.code, section: sectionNumber)
+            // The stamp is written directly only when the door changed
+            // nothing; a step left in flight already holds it, and its
+            // kept folders (review of D3a, LOWs 2 and 3).
+            if MultiDestinationDeployRunner.theDoorChangedNothing(error) {
+                recordWhatWentOut(course: course, sectionNumber: sectionNumber, fingerprint: fingerprint)
+                removeKeptPlaces(keptPlaces, exceptThoseNamedIn: [])
+            } else {
+                removeKeptPlaces(keptPlaces, exceptThoseNamedIn: recordedKeptPlaces)
+            }
+            return
+        }
+        removeKeptPlaces(keptPlaces, exceptThoseNamedIn: recordedKeptPlaces)
+        if stampPlanned {
+            noteWhatWentOut(course: course, sectionNumber: sectionNumber, recorded: true)
+        }
+        if let report, reportPlanned {
+            if let plannedSettings {
+                course.configuration.finishRecord(plannedSettings, PreviewSettingsStep.settingsChange(of: report))
+            }
+            landedSentences = report.console
+        }
+    }
+
+    /// True for a door's answer that left nothing written: refused, the
+    /// list not written, busy or with a step under way, or the change not
+    /// made. A step that could not finish or was left part way is on the
+    /// list and holds what it planned.
+    nonisolated static func theDoorChangedNothing(_ error: Error) -> Bool {
+        guard let stepError = error as? JournaledStepError else {
+            return true
+        }
+        switch stepError {
+        case .refused, .couldNotRecordTheStep, .theListIsBusy, .anotherChangeIsUnderWay, .notMade,
+             .aStepWithNoWorkingFolderNamesAPath:
+            return true
+        case .couldNotFinish, .leftPartWay, .stoppedByATest:
+            return false
+        }
+    }
+
+    /// Removes each folder a leg kept what it replaced in that no recorded
+    /// `folderDeploy` op names (review of D3a, LOW 2): a leg that failed, a
+    /// line that did not match, a step the door refused. Nothing else would
+    /// ever remove it. Only a folder in the held place is removed.
+    func removeKeptPlaces(_ keptPlaces: [Int: URL], exceptThoseNamedIn recorded: Set<URL>) {
+        for (_, keptPlace) in keptPlaces where !recorded.contains(keptPlace) {
+            let parent: URL = keptPlace.deletingLastPathComponent()
+            guard parent.lastPathComponent == (UndoHeldByZip.heldPlace as NSString).lastPathComponent,
+                  keptPlace.lastPathComponent.hasPrefix(UndoDeployRecord.keptFolderPrefix) else {
+                continue
+            }
+            do {
+                try FileManager.default.removeItem(at: keptPlace)
+            } catch {
+                // Round 30 (review of u7-26, LOW 1): never swallowed; no
+                // path is written.
+                let line: String = ActivityTrail.actionMetAnErrorLine(
+                    action: JournaledStep.recordingAChange, step: "removing a deploy's kept folder",
+                    about: UndoDeployOffer.deployActionKey, errorKind: ActivityTrail.errorKind(error),
+                    next: "The folder is left as it was."
+                )
+                ActivityTrail.note(.actionMetAnError, line)
+            }
+        }
+    }
+
+    /// The trail line for a build's report whose part was dropped from the
+    /// deploy's step (review of D3b, LOW 1): a page or the settings changed
+    /// during the upload, or the settings did not read. The deploy is still
+    /// a step.
+    func noteTheReportWasDropped(course: Course, sectionNumber: Int) {
+        let line: String = ActivityTrail.actionMetAnErrorLine(
+            action: JournaledStep.recordingAChange, step: "recording the folders and folder notes the build found",
+            about: UndoDeployOffer.deployActionKey, errorKind: nil,
+            next: "A page or the settings changed during the upload; the next build finds them again."
+        )
+        ActivityTrail.note(.actionMetAnError, line, course: course.code, section: sectionNumber)
+    }
+
+    /// The trail line for a leg that succeeded with no line saying what it
+    /// replaced: the leg records nothing (#1071 D3a).
+    func noteALegWithNoLine(_ leg: Leg, course: Course, sectionNumber: Int) {
+        let line: String = ActivityTrail.actionMetAnErrorLine(
+            action: JournaledStep.recordingAChange, step: "reading what the deploy replaced",
+            about: UndoDeployOffer.deployActionKey, errorKind: nil,
+            next: "Edit ▸ Undo does not take back the deploy to "
+                + DeployCommand.destinationDescription(for: leg.destination) + "."
+        )
+        ActivityTrail.note(.actionMetAnError, line, course: course.code, section: sectionNumber)
     }
 
     /// Marks the section up to date, so its window stops saying
@@ -444,10 +699,8 @@ class MultiDestinationDeployRunner {
             return
         }
         var destinations: [String] = []
-        var names: [String] = []
         for leg in legs where leg.succeeded {
             destinations.append(leg.destination.type)
-            names.append(DeployCommand.destinationDescription(for: leg.destination))
         }
         let recorded: Bool = SectionPublishState.recordPublish(
             courseDirectory: course.directoryURL,
@@ -456,6 +709,16 @@ class MultiDestinationDeployRunner {
             destinations: destinations,
             rule: SectionPublishState.currentFingerprintRule
         )
+        noteWhatWentOut(course: course, sectionNumber: sectionNumber, recorded: recorded)
+    }
+
+    /// The trail's line for the stamp: written, or not (#1071 D3a moved it
+    /// out of `recordWhatWentOut`, so the deploy's step says it too).
+    func noteWhatWentOut(course: Course, sectionNumber: Int, recorded: Bool) {
+        var names: [String] = []
+        for leg in legs where leg.succeeded {
+            names.append(DeployCommand.destinationDescription(for: leg.destination))
+        }
         // The failure branch is recorded too, and matters MORE than the
         // success: the marker is derived, so a section that stayed
         // "Edited" because the stamp could not be written looks exactly

@@ -111,21 +111,15 @@ final class UndoFilesContractTests: XCTestCase {
                         }
                     }
                 }
-                let entriesBefore: Int = history.changes.count
                 let result: AssistUndoResult = history.undo()
                 XCTAssertEqual(result.restored.count, step["expectPutBack"] as? Int, "\(label): put back")
                 XCTAssertEqual(result.alreadyBack.count, step["expectAlreadyBack"] as? Int, "\(label): already back")
                 XCTAssertEqual(result.skipped.count, step["expectLeftAlone"] as? Int, "\(label): left alone")
                 XCTAssertEqual(history.changes.count, step["expectEntriesLeft"] as? Int, "\(label): changes left")
                 XCTAssertEqual(result.answer.rawValue, step["expectSentence"] as? String, "\(label): sentence")
-                // The runner counts a write with no new undo entry exactly
-                // when it answers undidPartly (`undoLastChange`); the Section
-                // menu's ending is read from that and from the list moving.
-                let ending: String = SectionVerbs.undoEnding(
-                    undoListMoved: history.changes.count != entriesBefore,
-                    wroteWithNoNewUndoEntry: result.answer == .undidPartly
-                )
-                XCTAssertEqual(ending, step["expectEnding"] as? String, "\(label): trail ending")
+                // No step names the Section menu's trail ending any more:
+                // that menu's Undo Last Change is gone (#899 u7-27).
+                XCTAssertNil(step["expectEnding"], "\(label): expectEnding was withdrawn with the menu's undo")
             }
         }
     }

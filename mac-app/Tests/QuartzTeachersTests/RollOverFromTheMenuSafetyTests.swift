@@ -48,7 +48,7 @@ final class RollOverFromTheMenuSafetyTests: XCTestCase {
         // The deploy that follows names a new website.
         try "{\"site_id\": \"this-year\"}".write(to: marker, atomically: true, encoding: .utf8)
 
-        _ = await made.runner.run(call: SectionVerbs.undoLastChange())
+        _ = await made.runner.run(call: SectionVerbs.call("undo_last_change", [:]))
         XCTAssertEqual(
             RollOverFromTheMenuSafetyTests.keptMarkers(in: folder), kept,
             "Undo Last Change must never delete last year's kept marker"
@@ -57,7 +57,7 @@ final class RollOverFromTheMenuSafetyTests: XCTestCase {
                        "the marker the deploy wrote is left alone")
 
         // A second press changes neither.
-        _ = await made.runner.run(call: SectionVerbs.undoLastChange())
+        _ = await made.runner.run(call: SectionVerbs.call("undo_last_change", [:]))
         XCTAssertEqual(RollOverFromTheMenuSafetyTests.keptMarkers(in: folder), kept)
     }
 
@@ -76,7 +76,7 @@ final class RollOverFromTheMenuSafetyTests: XCTestCase {
             call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "new", planning: false)
         )
         XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
-        _ = await made.runner.run(call: SectionVerbs.undoLastChange())
+        _ = await made.runner.run(call: SectionVerbs.call("undo_last_change", [:]))
         XCTAssertEqual(try String(contentsOf: marker, encoding: .utf8), "{\"site_id\": \"last-year\"}")
         XCTAssertEqual(RollOverFromTheMenuSafetyTests.keptMarkers(in: folder).count, 1)
     }

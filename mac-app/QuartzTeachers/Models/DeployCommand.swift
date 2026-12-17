@@ -50,7 +50,8 @@ enum DeployCommand {
         sectionNumber: Int,
         destination: CourseConfiguration.DeployDestination,
         cloudflareAccountID: String,
-        unattended: Bool = false
+        unattended: Bool = false,
+        keepReplacedIn: URL? = nil
     ) -> [String] {
         var arguments: [String] = [courseCode, String(sectionNumber)]
         // Before the destination, so every shape of deploy carries it in
@@ -68,6 +69,15 @@ enum DeployCommand {
             // path to the launcher and "/Users/x/Sites " is another folder
             // (GitHub issue #227).
             arguments.append(destination.path.trimmingCharacters(in: .whitespaces))
+            // Where the copy keeps every file it replaces or removes (#1071
+            // D1), so the deploy's step can put the folder back: a folder of
+            // its own in the working folder's held place, named by
+            // `MultiDestinationDeployRunner` for this deploy (D3a). Only a
+            // folder leg the app starts passes it; a web leg never does.
+            if let keepReplacedIn {
+                arguments.append("--keep-replaced-in")
+                arguments.append(keepReplacedIn.path)
+            }
             return arguments
         }
         if destination.type != "cloudflare_pages" {

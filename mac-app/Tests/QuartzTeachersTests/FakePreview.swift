@@ -100,7 +100,7 @@ final class FakePreview {
                 // order is the whole question: deploying while the preview is
                 // still up is what the button in the window will not let a
                 // teacher do.
-                deploy: { [weak self] in
+                deploy: { [weak self] (maker: UndoStepMaker) in
                     self?.events.append("deploy")
                     // A window that is already busy answers with a sentence
                     // rather than deploying. The event still fires: the

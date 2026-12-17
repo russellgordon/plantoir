@@ -203,6 +203,9 @@ enum UndoLaunchRecovery {
             )
             UndoLaunchRecovery.settledSoFar += settled
             UndoLaunchRecovery.settlingStepsLeftHere = nil
+            // A deploy's Undo cut off after its website was set: settled
+            // through the host in the background, awaited by no reading.
+            UndoWebsiteRecovery.startSettling(journal, resolveRoot: resolveRoot)
         }
         settlingStepsLeftHere = task
         return task
@@ -222,7 +225,12 @@ enum UndoLaunchRecovery {
         _ journal: UndoJournal,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
     ) async -> Int {
-        return await UndoRecoveryLeases.recoverHolding(journal, resolveRoot: resolveRoot)
+        let settled: Int = await UndoRecoveryLeases.recoverHolding(journal, resolveRoot: resolveRoot)
+        // A deploy's Undo cut off after its website was set (D4a's review,
+        // MEDIUM 1): through the host, in the background, so the launch and
+        // the first window wait for no host.
+        UndoWebsiteRecovery.startSettling(journal, resolveRoot: resolveRoot)
+        return settled
     }
 
     /// Removes, off the main actor, each of `journals` long unused, and

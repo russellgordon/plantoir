@@ -283,9 +283,6 @@ public class ContractTests
         // #489 (mac #457 batch B): the Section menu's twins and its dialog's
         // words, rendered with the contract's placeholders and the generator's
         // own example titles, counts and day (Monday, 2026-09-14).
-        Assert.Equal(wording["undidFromTheMenu"]!.ToString(), AssistWording.UndidFromTheMenu("{change}"));
-        Assert.Equal(wording["undidPartlyFromTheMenu"]!.ToString(), AssistWording.UndidPartlyFromTheMenu("{change}", 2));
-        Assert.Equal(wording["couldNotUndoFromTheMenu"]!.ToString(), AssistWording.CouldNotUndoFromTheMenu("{change}", 2));
         Assert.Equal(wording["changedWhileSavingACopyFromTheMenu"]!.ToString(),
                      AssistWording.ChangedWhileSavingACopyFromTheMenu("{course}", "{section}"));
         Assert.Equal(wording["pagesWhoseSettingsCannotBeAddedToFromTheMenu"]!.ToString(),
@@ -313,8 +310,6 @@ public class ContractTests
         Assert.Equal(wording["sectionIsChangingFromTheMenu"]!.ToString(), AssistWording.SectionIsChangingFromTheMenu("{course}", "{section}", ClassNoun.Class));
         Assert.Equal(wording["sectionIsChangingFromTheMeetingsMenu"]!.ToString(), AssistWording.SectionIsChangingFromTheMeetingsMenu("{course}", "{section}"));
         // #1027: named from the selected section's course, the Meetings menu in a club.
-        Assert.Equal(wording["nothingToUndoFromTheMenu"]!.ToString(), AssistWording.NothingToUndoFromTheMenu(ClassNoun.Class));
-        Assert.Equal(wording["nothingToUndoFromTheMeetingsMenu"]!.ToString(), AssistWording.NothingToUndoFromTheMeetingsMenu);
         Assert.Equal(wording["menuPublishPagesTitle"]!.ToString(), AssistWording.MenuPublishPagesTitle("{course}", "{section}"));
         Assert.Equal(wording["menuHidePagesTitle"]!.ToString(), AssistWording.MenuHidePagesTitle("{course}", "{section}"));
         Pair("menuPublishClassTitle", AssistWording.MenuPublishClassTitle("{course}", "{section}"),
@@ -544,8 +539,16 @@ public class ContractTests
                 $"WindowsOnlyWording names {name}, and assist-wording.json now carries it as a key: delete " +
                 "the entry so the walk compares it.");
         }
+        // A sentence the contract withdrew (the mac's u7-27) that this app
+        // still says: held by name, and checked to be gone there and here still.
+        var everyMemberAsAKey = typeof(AssistWording)
+            .GetMembers(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Select(member => char.ToLowerInvariant(member.Name[0]) + member.Name[1..]);
+        var withdrawnStillHere = NamedGapLedger.StillHereAfterTheContractWithdrewIt(
+            NamedGapLedger.AssistWordingStillHere, keys, everyMemberAsAKey);
         var keyless = members
             .Where(name => !keySet.Contains(char.ToLowerInvariant(name[0]) + name[1..]))
+            .Where(name => !withdrawnStillHere.Contains(char.ToLowerInvariant(name[0]) + name[1..]))
             .Where(name => !WindowsOnlyWording.ContainsKey(name))
             .ToList();
         Assert.True(keyless.Count == 0,

@@ -25,13 +25,6 @@ final class MenuVoiceTests: XCTestCase {
     /// rule — the first speaks as a conversation, the second never does — so
     /// a twin that drifts back into the first person fails here.
     static let twins: [(conversation: String, menu: String)] = [
-        ("undid", "undidFromTheMenu"),
-        ("undidPartly", "undidPartlyFromTheMenu"),
-        ("couldNotUndo", "couldNotUndoFromTheMenu"),
-        ("undoIsStillAvailable", "undoIsStillAvailableFromTheMenu"),
-        ("nothingToUndo", "nothingToUndoFromTheMenu"),
-        // #1027: the same sentence naming a club's menus.
-        ("nothingToUndo", "nothingToUndoFromTheMeetingsMenu"),
         ("changedWhileSavingACopy", "changedWhileSavingACopyFromTheMenu"),
         ("pagesWhoseSettingsCannotBeAddedTo", "pagesWhoseSettingsCannotBeAddedToFromTheMenu"),
         ("pagesWhoseSettingsCannotBeAddedToNamingSeveral", "pagesWhoseSettingsCannotBeAddedToFromTheMenuNamingSeveral"),
@@ -96,49 +89,6 @@ final class MenuVoiceTests: XCTestCase {
     }
 
     // MARK: - The runner chooses by surface
-
-    /// Undo Last Change, on each surface: the menu's twin from the menu, the
-    /// conversation's sentence in a conversation.
-    func testUndoSpeaksInTheVoiceOfWhoAsked() async throws {
-        for surface in [AssistToolRunner.Surface.menu, AssistToolRunner.Surface.local] {
-            let made = try AssistFixture.makeRunner(surface: surface)
-            defer {
-                try? FileManager.default.removeItem(at: made.root)
-            }
-            let nothing: AssistToolOutcome = await made.runner.run(call: SectionVerbs.undoLastChange())
-            try AssistFixture.write(page: "Unit 1, Day 1", publish: "false", body: "One.", in: made.course)
-            _ = await made.runner.run(call: SectionVerbs.publishPages(
-                course: "ICS3U", section: 1, names: ["section1/All Classes/Unit 1, Day 1"], planning: false
-            ))
-            let undone: AssistToolOutcome = await made.runner.run(call: SectionVerbs.undoLastChange())
-            if surface == .menu {
-                XCTAssertEqual(nothing.summary, AssistWording.nothingToUndoFromTheMenu(noun: .class))
-                XCTAssertTrue(undone.summary.hasPrefix("Undone."), undone.summary)
-                XCTAssertFalse(MenuVoiceTests.speaksAsAConversation(nothing.summary))
-                XCTAssertFalse(MenuVoiceTests.speaksAsAConversation(undone.summary), undone.summary)
-            } else {
-                XCTAssertEqual(nothing.summary, AssistWording.nothingToUndo)
-                XCTAssertTrue(undone.summary.contains("asked me to undo"), undone.summary)
-            }
-        }
-    }
-
-    /// An undo that can put nothing back, because the page was edited since:
-    /// the menu's refusal and its pointer to the menu item, never "ask me".
-    func testAnUndoThatPutsNothingBackSaysSoInTheMenusVoice() async throws {
-        let made = try AssistFixture.makeRunner(surface: .menu)
-        defer {
-            try? FileManager.default.removeItem(at: made.root)
-        }
-        try AssistFixture.write(page: "Unit 1, Day 1", publish: "false", body: "One.", in: made.course)
-        _ = await made.runner.run(call: SectionVerbs.publishPages(
-            course: "ICS3U", section: 1, names: ["section1/All Classes/Unit 1, Day 1"], planning: false
-        ))
-        try AssistFixture.write(page: "Unit 1, Day 1", publish: "true", body: "Edited since.", in: made.course)
-        let refused: AssistToolOutcome = await made.runner.run(call: SectionVerbs.undoLastChange())
-        XCTAssertTrue(refused.summary.contains(AssistWording.undoIsStillAvailableFromTheMenu), refused.summary)
-        XCTAssertFalse(MenuVoiceTests.speaksAsAConversation(refused.summary), refused.summary)
-    }
 
     /// A page the list offered and the press did not find, and a day with no
     /// class: the menu's sentences, naming the page as the teacher ticked it.

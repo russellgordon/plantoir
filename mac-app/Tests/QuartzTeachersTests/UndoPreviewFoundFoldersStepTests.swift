@@ -483,8 +483,12 @@ final class UndoPreviewFoundFoldersStepTests: XCTestCase {
         let deployRunner: String = try UndoPreviewFoundFoldersStepTests.sourceText(
             "mac-app/QuartzTeachers/Scripting/MultiDestinationDeployRunner.swift"
         )
-        XCTAssertFalse(deployRunner.contains(flag))
-        XCTAssertFalse(deployRunner.contains("appPreviewArguments"))
+        // Since #1071 D3b a deploy's build carries the flag too, through
+        // the same helper, and its report lands in the deploy's step
+        // (UndoDeployPreflightTests); the name of this test is kept for
+        // the rows that cite it.
+        XCTAssertTrue(deployRunner.contains("PreviewSettingsStep.appPreviewArguments(buildArguments, reportFile: reportFile)"),
+                      "a deploy's build passes the flag through the one helper")
     }
 
     // MARK: - 7: through the runner

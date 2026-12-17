@@ -252,7 +252,7 @@ final class ReferenceRefusalTests: XCTestCase {
     func testTheHeadlessDeployPathRefuses() async throws {
         try prepare()
         let work: AssistToolchainWork = AssistToolchainWork(workspace: workspace)
-        let result: AssistSiteWorkResult = await work.deploy(course: reference, sectionNumber: 1)
+        let result: AssistSiteWorkResult = await work.deploy(course: reference, sectionNumber: 1, maker: UndoStepMaker.sheet(UndoDeployOffer.deployActionKey))
         XCTAssertFalse(result.succeeded)
         XCTAssertEqual(result.message, expectedRefusal)
     }
@@ -456,7 +456,7 @@ final class ReferenceRefusalTests: XCTestCase {
         )
 
         let work: AssistToolchainWork = AssistToolchainWork(workspace: workspace)
-        let headless: AssistSiteWorkResult = await work.deploy(course: reference, sectionNumber: 1)
+        let headless: AssistSiteWorkResult = await work.deploy(course: reference, sectionNumber: 1, maker: UndoStepMaker.sheet(UndoDeployOffer.deployActionKey))
         XCTAssertFalse(headless.succeeded)
 
         XCTAssertNotNil(SectionDetailView.refusalForAReferenceCourse(reference))

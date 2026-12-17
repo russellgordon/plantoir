@@ -96,6 +96,10 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
     /// (#899 M3, the review of M2, LOW); its title stays plain.
     var settingKey: String? = nil
 
+    /// The step's action key, when the title names the step (#1071 D4a:
+    /// a deploy's result is its section shown).
+    var actionKey: String? = nil
+
     // MARK: - Computed properties
 
     /// Greyed and plain.
@@ -144,7 +148,8 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
             workingFolderPath: path,
             seq: step.seq,
             courseAfterTheMove: courseAfter(direction, of: step),
-            section: step.section
+            section: step.section,
+            actionKey: step.action?.key
         )
     }
 

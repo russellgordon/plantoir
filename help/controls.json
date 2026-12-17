@@ -337,13 +337,6 @@
    },
    "windows": null
   },
-  "undoLastChangeTitle": {
-   "label": "Undo last change",
-   "mac": {
-    "say": "assist-wording#wording.menuUndoLastChangeTitle"
-   },
-   "windows": null
-  },
   "linksNotNow": {
    "label": "Not Now",
    "mac": {
@@ -2486,6 +2479,48 @@
    "label": "Include what I typed to the local AI assistant",
    "mac": {
     "say": "shared-rules#problemReportDialog.includePromptsLabel"
+   },
+   "windows": null
+  },
+  "problemReportSavedTitle": {
+   "label": "Your report is saved",
+   "mac": {
+    "say": "shared-rules#problemReportDialog.wording.savedTitle"
+   },
+   "windows": null
+  },
+  "problemReportShowInFinderButton": {
+   "label": "Show in Finder",
+   "mac": {
+    "say": "shared-rules#problemReportDialog.wording.showInFinderButton"
+   },
+   "windows": null
+  },
+  "problemReportDoneButton": {
+   "label": "Done",
+   "mac": {
+    "say": "shared-rules#problemReportDialog.wording.doneButton"
+   },
+   "windows": null
+  },
+  "problemReportQuitUnexpectedlyTitle": {
+   "label": "Plantoir quit unexpectedly",
+   "mac": {
+    "say": "shared-rules#problemReportDialog.wording.quitUnexpectedlyTitle"
+   },
+   "windows": null
+  },
+  "problemReportForcedToQuitTitle": {
+   "label": "Plantoir was forced to quit",
+   "mac": {
+    "say": "shared-rules#problemReportDialog.wording.forcedToQuitTitle"
+   },
+   "windows": null
+  },
+  "problemReportNotNowButton": {
+   "label": "Not Now",
+   "mac": {
+    "say": "shared-rules#problemReportDialog.wording.notNowButton"
    },
    "windows": null
   },

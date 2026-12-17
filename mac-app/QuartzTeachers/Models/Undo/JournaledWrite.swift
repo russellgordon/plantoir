@@ -88,6 +88,28 @@ nonisolated struct UndoOpsDraft: Sendable {
     /// `storeHeld` op is recorded for them and their hold written inside
     /// the begin, before anything changes. Empty: none.
     var picturesToHold: Set<String> = []
+
+    /// Ops whose change the action made before its step, outside the door
+    /// (#1071 D3a: a deploy's legs, the website versions, the folder it
+    /// copied into and the fragments `deploy.py` wrote): written in the
+    /// begin before `ops`, vetted as they are, and never planned forward,
+    /// since what they name is already as their `after` says. Empty: none.
+    var opsAlreadyMade: [UndoOp] = []
+
+    /// #1071 D6: the label of the deploy set for later whose run this step
+    /// records. In the lock that writes this step's `applied`, the newest
+    /// step on the list that set that job leaves it by a `scheduleRan`
+    /// line (D2). Nil: none.
+    var scheduledDeployThatRan: String?
+
+    /// Every op the step's begin holds: those already made, then `ops`.
+    var allOps: [UndoOp] {
+        var result: [UndoOp] = opsAlreadyMade
+        for op in ops {
+            result.append(op)
+        }
+        return result
+    }
 }
 
 /// A blob stored from a file on the disk (#899 U4c-1): the SHA-256 its
@@ -384,7 +406,8 @@ nonisolated enum JournaledWrite {
         with event: UndoEventKind,
         phase: UndoPhase?,
         reason: String?,
-        in journal: UndoJournal
+        in journal: UndoJournal,
+        takingOffTheScheduleOf job: String? = nil
     ) {
         // Longer than a begin waits: a step left unfinished holds Undo back
         // until its process has gone and recovery settles it.
@@ -396,6 +419,9 @@ nonisolated enum JournaledWrite {
                     JournaledWrite.dropTheRedoBranch(below: seq, writer)
                 }
                 try writer.append(closing)
+                if event == .applied, let job {
+                    try JournaledWrite.takeOffTheScheduleThatRan(job, above: seq, writer)
+                }
                 // Recovery before the prune, in this hold (the Windows
                 // recovery review's 14).
                 UndoRecovery.run(writer, trySwapsNow: false, resolveRoot: UndoReach.root)
@@ -405,6 +431,22 @@ nonisolated enum JournaledWrite {
             UndoFoldCache.keepPendingClosing(closing, for: journal.folderURL)
             UndoTrailHook.couldNotFinish(seq: seq, event: event, problem: error)
         }
+    }
+
+    /// #1071 D6 (Round 9 Q4): the newest done step below `seq` that set
+    /// the deploy for later `job` leaves the list, with nothing shown. None
+    /// on the list (cleared, pruned, or set before the list): nothing.
+    static func takeOffTheScheduleThatRan(_ job: String, above seq: Int, _ writer: UndoJournalWriter) throws {
+        var newest: UndoStepRecord?
+        for record in writer.fold.stepsOnTheList where record.phase == .done && record.step.seq < seq {
+            if record.step.setsTheScheduledDeploy(job) {
+                newest = record
+            }
+        }
+        guard let newest else {
+            return
+        }
+        try writer.append(UndoEventLine(seq: newest.step.seq, event: .scheduleRan, job: job))
     }
 
     /// Drops every undone step below a step that has just taken effect.
@@ -433,7 +475,7 @@ nonisolated enum JournaledWrite {
         places: UndoExternalPlaces = UndoAppPreferences()
     ) -> JournaledWriteOutcome {
         var hasContentOp: Bool = false
-        for op in draft.ops where op.knownKind != .recompute {
+        for op in draft.allOps where op.knownKind != .recompute {
             hasContentOp = true
         }
         if !hasContentOp {
@@ -515,7 +557,10 @@ nonisolated enum JournaledWrite {
         // Re-derived by the caller once this answers
         // (`performAndRederive(ops:)`), outside the lock.
         _ = recomputes
-        finish(seq: seq, with: .applied, phase: nil, reason: nil, in: journal)
+        finish(
+            seq: seq, with: .applied, phase: nil, reason: nil, in: journal,
+            takingOffTheScheduleOf: draft.scheduledDeployThatRan
+        )
         return .applied(seq: seq)
     }
 
@@ -554,7 +599,7 @@ nonisolated enum JournaledWrite {
         let step: UndoStep = UndoStep(
             seq: 1, madeAt: UndoMoment.text(journal.now()), action: draft.action, madeBy: draft.madeBy,
             workingFolder: folder, course: draft.course, section: draft.section,
-            actionClass: draft.actionClass, holds: draft.holds, ops: draft.ops
+            actionClass: draft.actionClass, holds: draft.holds, ops: draft.allOps
         )
         guard let encoded = try? JSONEncoder().encode(step),
               let readBack = try? JSONDecoder().decode(UndoStep.self, from: encoded),
@@ -622,6 +667,10 @@ nonisolated enum JournaledWrite {
         // settled AND re-derived first: the recovery inside the begin below
         // leaves such a step for this one (the second hard review, MEDIUM 1).
         await UndoRecovery.recoverAndRederive(journal, resolveRoot: { folder in UndoReach.root(for: folder) }, places: places)
+        // A deploy's Undo cut off after its website was set: tried again at
+        // each change, through the host, in the background (D4a's review,
+        // MEDIUM 1).
+        UndoWebsiteRecovery.startSettling(journal, resolveRoot: { folder in UndoReach.root(for: folder) })
         let outcome: JournaledWriteOutcome = perform(ops: draft, in: journal, places: places)
         if case .applied = outcome, let root = draft.workingFolderURL {
             await UndoMaintainers.rederive(draft.ops, root: root)
@@ -636,7 +685,7 @@ nonisolated enum JournaledWrite {
         in journal: UndoJournal,
         places: UndoExternalPlaces = UndoAppPreferences()
     ) throws -> Int {
-        if !UndoOneWorkingFolder.namesOnlyPathsInside(ops: draft.ops, paths: []) {
+        if !UndoOneWorkingFolder.namesOnlyPathsInside(ops: draft.allOps, paths: []) {
             throw UndoJournalError.namesTwoWorkingFolders
         }
         var folder: UndoWorkingFolder? = nil
@@ -658,7 +707,7 @@ nonisolated enum JournaledWrite {
             }
             let seq: Int = writer.fold.highestSeq + 1
             let madeAt: Date = journal.now()
-            var ops: [UndoOp] = draft.ops
+            var ops: [UndoOp] = draft.allOps
             // The store's pictures are held before anything changes, under
             // the step's own number (#899 U5d); a hold that cannot be
             // written refuses the step, with nothing changed.

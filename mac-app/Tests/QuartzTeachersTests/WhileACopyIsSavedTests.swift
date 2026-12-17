@@ -164,7 +164,7 @@ final class WhileACopyIsSavedTests: XCTestCase {
         let rebuilt: AssistSiteWorkResult = await work.rebuildPreview(course: course, sectionNumber: 1, maker: UndoStepMaker.sheet(PreviewSettingsStep.actionKey))
         XCTAssertFalse(rebuilt.succeeded)
         XCTAssertEqual(rebuilt.message, AssistWording.courseIsBeingCopied(course: "ICS3U"))
-        let published: AssistSiteWorkResult = await work.deploy(course: course, sectionNumber: 1)
+        let published: AssistSiteWorkResult = await work.deploy(course: course, sectionNumber: 1, maker: UndoStepMaker.sheet(UndoDeployOffer.deployActionKey))
         XCTAssertFalse(published.succeeded)
         XCTAssertEqual(published.message, AssistWording.courseIsBeingCopied(course: "ICS3U"))
         XCTAssertTrue(CourseActivity.activePreviewBuilds.isEmpty)

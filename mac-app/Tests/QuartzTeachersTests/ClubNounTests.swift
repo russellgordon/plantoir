@@ -386,7 +386,7 @@ final class ClubNounTests: XCTestCase {
     /// club's menu bar does: where the ordinary twin says "Classes ▸ Class
     /// Dates…", the club's says "Meetings ▸ Meeting Dates…" (#1027). Walks
     /// every club key of the contract's wording, the `…ForAMeeting` keys and
-    /// the two `…MeetingsMenu` ones. MUST FAIL with a club sentence that
+    /// the `…MeetingsMenu` ones. MUST FAIL with a club sentence that
     /// points at "the Meetings menu" without the item's title, as before
     /// #1027.
     func testEveryClubSentenceNamesTheItemAsTheClubsMenuBarDoes() throws {
@@ -400,7 +400,7 @@ final class ClubNounTests: XCTestCase {
                 pairs.append((key, String(key.dropLast("FromTheMeetingsMenu".count)) + "FromTheMenu"))
             }
         }
-        XCTAssertTrue(pairs.contains { pair in pair.club == "nothingToUndoFromTheMeetingsMenu" })
+        XCTAssertTrue(pairs.contains { pair in pair.club == "sectionIsChangingFromTheMeetingsMenu" })
         var namesAnItem: Int = 0
         for pair in pairs {
             let club: String = try XCTUnwrap(wording[pair.club] as? String, pair.club)
@@ -417,9 +417,6 @@ final class ClubNounTests: XCTestCase {
             }
         }
         XCTAssertGreaterThanOrEqual(namesAnItem, 2)
-        XCTAssertEqual(
-            wording["nothingToUndoFromTheMeetingsMenu"] as? String, AssistWording.nothingToUndoFromTheMenu(noun: .meeting)
-        )
     }
 
     // MARK: - What the window offers a club

@@ -273,6 +273,50 @@ nonisolated enum UndoDeployStep {
         return nil
     }
 
+    /// The section number a `website:` target names (`section<N>`), or nil.
+    static func sectionNumber(ofTarget target: String) -> Int? {
+        if !isWebsiteTarget(target) {
+            return nil
+        }
+        let name: String = String(target.dropFirst(family.count + 1))
+        let parts: [Substring] = name.split(separator: "/", omittingEmptySubsequences: false)
+        if parts.count != 3 {
+            return nil
+        }
+        let sectionPart: String = String(parts[1])
+        let sectionPrefix: String = "section"
+        if !sectionPart.hasPrefix(sectionPrefix) {
+            return nil
+        }
+        return Int(String(sectionPart.dropFirst(sectionPrefix.count)))
+    }
+
+    /// An alert's title, and its message with the Next line as a separate
+    /// paragraph (Round 9 Q3; Round 12 R1), for the leg `target` names; nil
+    /// for a target that is not a website's. Redo has no changed-since
+    /// alert (it is greyed beforehand, Round 12 R1).
+    static func alertWords(_ alert: Alert, redo: Bool, target: String) -> (title: String, message: String)? {
+        guard let section = sectionNumber(ofTarget: target), let destination = destination(ofTarget: target),
+              webHosts.contains(destination) else {
+            return nil
+        }
+        var prefix: String = ""
+        switch alert {
+        case .changedSince:
+            if redo {
+                return nil
+            }
+            prefix = "undoChangedSince"
+        case .hostDidNotAnswer:
+            prefix = redo ? "redoNotAnswered" : "undoNotAnswered"
+        }
+        let host: String = hostName(destination)
+        let title: String = fill(words[prefix + "Title"] ?? "", number: section, host: host)
+        let message: String = fill(words[prefix + "Message"] ?? "", number: section, host: host)
+        let next: String = fill(words[prefix + "Next"] ?? "", number: section, host: host)
+        return (title, message + "\n\n" + next)
+    }
+
     /// The host's name as the words say it.
     static func hostName(_ destination: String) -> String {
         if destination == "netlify" {

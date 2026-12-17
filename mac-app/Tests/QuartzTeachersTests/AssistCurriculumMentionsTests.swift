@@ -208,11 +208,22 @@ final class AssistCurriculumMentionsTests: XCTestCase {
     /// Settings does it — the move, then the configuration the rename writes —
     /// and, read again, its expectation pages are still curriculum. This is
     /// the materialised key and the predicate working together.
+    /// Writes the course's settings file with `change` applied to it, as a
+    /// rename records itself on disk (the plain `recordOnDisk` went in
+    /// u7-26; the app plans it into a step, `planRecordOnDisk`).
+    static func rewriteSettings(_ change: ([String: Any]) -> [String: Any], at url: URL) throws {
+        let data: Data = try Data(contentsOf: url)
+        let values: [String: Any] = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let options: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        let written: Data = try JSONSerialization.data(withJSONObject: change(values), options: options)
+        try written.write(to: url, options: [.atomic])
+    }
+
     @MainActor
     func testRenamingTheCurriculumFolderKeepsItsPagesCurriculum() throws {
         let made = try makeRunner()
         defer { try? FileManager.default.removeItem(at: made.root) }
-        try made.course.configuration.recordOnDisk({ values in
+        try AssistCurriculumMentionsTests.rewriteSettings({ values in
             var changed: [String: Any] = values
             changed["shared_folders"] = ["Curriculum", "Concepts"]
             return changed
@@ -226,7 +237,7 @@ final class AssistCurriculumMentionsTests: XCTestCase {
             "Curriculum", to: "Expectations", scope: .shared,
             courseDirectory: before.directoryURL, sectionNumbers: before.configuration.sectionNumbers
         )
-        try before.configuration.recordOnDisk({ values in
+        try AssistCurriculumMentionsTests.rewriteSettings({ values in
             return SpecialFolderRenamer.renaming(
                 "Curriculum", to: "Expectations", scope: .shared, in: values,
                 foldersWithPages: withPages, foldersWithLetterFirstPages: withLetterFirstPages
@@ -556,7 +567,7 @@ final class AssistCurriculumMentionsTests: XCTestCase {
             return AssistSiteWorkResult(succeeded: true, message: "Rebuilt the preview.")
         }
 
-        func deploy(course: Course, sectionNumber: Int) async -> AssistSiteWorkResult {
+        func deploy(course: Course, sectionNumber: Int, maker: UndoStepMaker) async -> AssistSiteWorkResult {
             return AssistSiteWorkResult(succeeded: true, message: "Deployed.")
         }
     }

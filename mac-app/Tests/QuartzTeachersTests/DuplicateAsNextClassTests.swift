@@ -136,7 +136,7 @@ final class DuplicateAsNextClassTests: XCTestCase {
             XCTAssertEqual(after.count, before.count + 1, "\(name): one page is new")
 
             // One undo takes it away whole.
-            _ = await made.runner.run(call: SectionVerbs.undoLastChange())
+            _ = await made.runner.run(call: SectionVerbs.call("undo_last_change", [:]))
             XCTAssertEqual(DuplicateAsNextClassTests.everyPage(in: made.course), before, "\(name): the undo left something")
         }
     }

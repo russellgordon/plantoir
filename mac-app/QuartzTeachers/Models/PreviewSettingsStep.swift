@@ -33,7 +33,11 @@ import Foundation
 /// alone. The activity record's lines for those pages are held by
 /// `ScriptRunner` until this answers, and written whole only when the step
 /// was made; the console sentences are shown only then. A deploy's build
-/// never passes the flag (For #1071).
+/// the app starts passes the flag too (#1071 D3b): its report is held until
+/// the legs finish and lands as ops of the deploy's own step, not a step of
+/// its own; a page changed meanwhile drops the report's part, and a deploy
+/// with no leg that succeeded lands nothing. An outside assistant's deploy,
+/// which is no step, does not pass it.
 enum PreviewSettingsStep {
 
     // MARK: - Stored properties
@@ -121,6 +125,26 @@ enum PreviewSettingsStep {
         /// ("📆 Gave N …", the front page's title quoted), in its order;
         /// shown in the console once the step is made.
         var console: [String] = []
+    }
+
+    /// One page as read, and as it would be with the report's splice.
+    struct PageRead {
+
+        // MARK: - Stored properties
+
+        let url: URL
+        let read: Data
+        let planned: Data
+    }
+
+    /// Every file a report names, read once and compared with its
+    /// `readSha`: the bytes the plan is built from.
+    struct ComparedReads {
+
+        // MARK: - Stored properties
+
+        let pages: [PageRead]
+        let settingsRead: Data?
     }
 
     // MARK: - Functions
@@ -254,27 +278,94 @@ enum PreviewSettingsStep {
         return path.hasSuffix(".md")
     }
 
-    /// Lands the report a run's file carries, on the build's line: reads
-    /// the file once, compares its SHA-256 with the line's, removes it,
-    /// reads the report and lands it. The console sentences to show when
-    /// the step was made; nil, writing nothing, when it was not.
-    static func land(line: String, file: URL, in course: Course, by maker: UndoStepMaker) -> [String]? {
+    /// The report a run's file carries, on the build's line: reads the
+    /// file once, compares its SHA-256 with the line's, removes it, and
+    /// reads the report; nil when any of that fails (then nothing lands).
+    /// Shared by a preview, which lands it at once, and a deploy, which
+    /// holds it until its legs finish (#1071 D3b).
+    static func report(line: String, file: URL) -> Report? {
         guard let lineSha = sha256(inLine: line) else {
             return nil
         }
         let read: Data? = try? Data(contentsOf: file)
         // Outside every working folder, in the builds folder: not a course
-        // write. Removed whether or not it matches; the next preview
-        // reports again.
+        // write. Removed whether or not it matches; the next build reports
+        // again.
         try? FileManager.default.removeItem(at: file)
-        guard let bytes = read, sha256Hex(bytes) == lineSha,
-              let report = report(in: bytes) else {
+        guard let bytes = read, sha256Hex(bytes) == lineSha else {
+            return nil
+        }
+        return report(in: bytes)
+    }
+
+    /// Lands the report a run's file carries, on the build's line, as the
+    /// preview's own step. The console sentences to show when the step was
+    /// made; nil, writing nothing, when it was not.
+    static func land(line: String, file: URL, in course: Course, by maker: UndoStepMaker) -> [String]? {
+        guard let report = report(line: line, file: file) else {
             return nil
         }
         guard land(report, in: course, by: maker) else {
             return nil
         }
         return report.console
+    }
+
+    /// Reads every file `report` names once and compares it; nil when a
+    /// page or the settings no longer match what the build read, or a
+    /// splice does not fit (then nothing of the report lands).
+    static func comparedReads(of report: Report, in course: Course) -> ComparedReads? {
+        var pageReads: [PageRead] = []
+        for page in report.pages {
+            // Named through `UndoPlacePath` only, so the name keeps its bytes.
+            let url: URL = UndoPlacePath.url(root: course.directoryURL, relative: page.path)
+            guard let read = try? Data(contentsOf: url), sha256Hex(read) == page.readSha,
+                  let planned = page.spliced(into: read) else {
+                return nil
+            }
+            pageReads.append(PageRead(url: url, read: read, planned: planned))
+        }
+        var settingsRead: Data?
+        if !report.members.isEmpty {
+            guard let readSha = report.configReadSha,
+                  let read = try? Data(contentsOf: course.configFileURL),
+                  sha256Hex(read) == readSha else {
+                return nil
+            }
+            settingsRead = read
+        }
+        return ComparedReads(pages: pageReads, settingsRead: settingsRead)
+    }
+
+    /// The change a report makes to the settings: each member set to its
+    /// `after`.
+    static func settingsChange(of report: Report) -> ([String: Any]) -> [String: Any] {
+        let members: [MemberChange] = report.members
+        return { (values: [String: Any]) -> [String: Any] in
+            var changed: [String: Any] = values
+            for member in members {
+                changed[member.key] = member.after
+            }
+            return changed
+        }
+    }
+
+    /// Plans `report` into `step` from the bytes `reads` holds: the
+    /// settings as an `editJSON`, each page a write planned from its bytes.
+    /// The planned settings write, to finish once the step is made.
+    static func plan(
+        _ report: Report, reads: ComparedReads, in course: Course, into step: JournaledStep
+    ) throws -> CourseConfiguration.PlannedWrite? {
+        var planned: CourseConfiguration.PlannedWrite?
+        if let read = reads.settingsRead {
+            planned = try course.configuration.planRecordOnDisk(
+                settingsChange(of: report), at: course.configFileURL, read: read, into: step
+            )
+        }
+        for pageRead in reads.pages {
+            step.write(pageRead.planned, to: pageRead.url, plannedFrom: pageRead.read)
+        }
+        return planned
     }
 
     /// Lands `report` as ONE step (`holds: "course"`, no section), or
@@ -284,46 +375,15 @@ enum PreviewSettingsStep {
             return false
         }
         // Every file read once, and compared on those very bytes.
-        var pageReads: [(url: URL, read: Data, planned: Data)] = []
-        for page in report.pages {
-            // Named through `UndoPlacePath` only, so the name keeps its bytes.
-            let url: URL = UndoPlacePath.url(root: course.directoryURL, relative: page.path)
-            guard let read = try? Data(contentsOf: url), sha256Hex(read) == page.readSha,
-                  let planned = page.spliced(into: read) else {
-                return false
-            }
-            pageReads.append((url: url, read: read, planned: planned))
-        }
-        var settingsRead: Data?
-        if !report.members.isEmpty {
-            guard let readSha = report.configReadSha,
-                  let read = try? Data(contentsOf: course.configFileURL),
-                  sha256Hex(read) == readSha else {
-                return false
-            }
-            settingsRead = read
+        guard let reads = comparedReads(of: report, in: course) else {
+            return false
         }
         afterTheReadsAreCompared?()
 
-        let members: [MemberChange] = report.members
-        let change: ([String: Any]) -> [String: Any] = { values in
-            var changed: [String: Any] = values
-            for member in members {
-                changed[member.key] = member.after
-            }
-            return changed
-        }
         let step: JournaledStep = JournaledStep(course: course, section: nil, maker: maker, holds: "course")
         var planned: CourseConfiguration.PlannedWrite?
         do {
-            if let read = settingsRead {
-                planned = try course.configuration.planRecordOnDisk(
-                    change, at: course.configFileURL, read: read, into: step
-                )
-            }
-            for pageRead in pageReads {
-                step.write(pageRead.planned, to: pageRead.url, plannedFrom: pageRead.read)
-            }
+            planned = try plan(report, reads: reads, in: course, into: step)
             try step.make()
         } catch {
             // Nothing landed: a file changed since it was read, the list or
@@ -331,7 +391,7 @@ enum PreviewSettingsStep {
             return false
         }
         if let planned {
-            course.configuration.finishRecord(planned, change)
+            course.configuration.finishRecord(planned, settingsChange(of: report))
         }
         return true
     }
