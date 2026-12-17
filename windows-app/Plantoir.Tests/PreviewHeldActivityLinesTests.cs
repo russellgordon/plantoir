@@ -227,9 +227,11 @@ public sealed class PreviewHeldActivityLinesTests : IDisposable
         UndoForThisProcess list = List();
 
         var refusing = new HoldingLauncher(this, rightLine: false);
-        var refusedWorkspace = new AssistWorkspace(_root, refusing) { UndoList = list };
+        // The built-in assistant's rebuild: an outside assistant's change makes
+        // no step since W1 (Round 27 number 3), and the step is this test's subject.
+        var refusedWorkspace = new AssistWorkspace(_root, refusing) { UndoList = list, Surface = AssistSurface.LocalWindow };
         var made = new HoldingLauncher(this, rightLine: true);
-        var madeWorkspace = new AssistWorkspace(_root, made) { UndoList = list };
+        var madeWorkspace = new AssistWorkspace(_root, made) { UndoList = list, Surface = AssistSurface.LocalWindow };
         try
         {
             AssistResult refused = await refusedWorkspace.RebuildPreview("ICS3U", 1);

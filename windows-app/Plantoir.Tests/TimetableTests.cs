@@ -605,9 +605,12 @@ public class ReDateTests : IDisposable
         Material("Concepts/Variables.md", "2026-02-01");
         Material("Concepts/Loops.md", "2026-02-01");
         string list = Path.Combine(_folder, "state-undo");
+        // The built-in assistant's sync: an outside assistant's change makes no
+        // step since W1 (Round 27 number 3), and the step is this test's subject.
         var workspace = new AssistWorkspace(_folder, new FakeLauncher())
         {
             UndoList = new Plantoir.Core.Undo.UndoForThisProcess(list, null),
+            Surface = AssistSurface.LocalWindow,
         };
         var plan = workspace.PlanSyncDates("ICS3U", 1, new[] { "Unit 1, Day 1" });
         Assert.Equal(2, plan.Changing.Count());

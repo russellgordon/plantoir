@@ -1809,8 +1809,9 @@ public static class ActivityTrail
     internal static DateTime? MomentOf(string line)
     {
         if (line.Length < DateText.StampFormat.Length || !char.IsDigit(line[0])) return null;
-        if (DateTime.TryParseExact(line.Substring(0, DateText.StampFormat.Length), DateText.StampFormat,
-                System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime moment))
+        // The culture on the same line as the read (DateTextTests' rule, #144).
+        string stamp = line.Substring(0, DateText.StampFormat.Length);
+        if (DateTime.TryParseExact(stamp, DateText.StampFormat, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime moment))
         {
             return moment;
         }

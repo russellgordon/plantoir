@@ -481,7 +481,9 @@ public sealed class ObsidianFigureAddOnsTests : IDisposable
     {
         string name = c["name"]!.ToString();
         string caseRoot = Path.Combine(_root, (c["before"]?["plugins"]?.ToString() == "readOnly" ? "plantoir-581-acl-" : "v") + n);
-        string course = Path.Combine(caseRoot, "course");
+        // Inside a working folder's `courses`, as every teacher's course is:
+        // the pass is a step, recorded in its working folder (the mac's f0b3e8451).
+        string course = Path.Combine(caseRoot, "courses", "course");
         Directory.CreateDirectory(course);
         var (addOns, carried) = FakeAddOns(caseRoot, mismatched: c["carried"]?.ToString() == "mismatch");
         var needs = c["needs"]!.AsArray().Select(x => x!.ToString()).ToList();
@@ -858,7 +860,8 @@ public sealed class ObsidianFigureAddOnsTests : IDisposable
 
     private string NewCourse(string name)
     {
-        string course = Path.Combine(_root, "courses-" + Guid.NewGuid().ToString("N")[..6], name);
+        // Inside a working folder's `courses`, as every teacher's course is.
+        string course = Path.Combine(_root, "wf-" + Guid.NewGuid().ToString("N")[..6], "courses", name);
         Directory.CreateDirectory(course);
         return course;
     }

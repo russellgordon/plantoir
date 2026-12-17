@@ -59,7 +59,9 @@ public class SiteHealthRepairTests : IDisposable
 
     private Course MakeCourse(string copy = "")
     {
-        string courseDir = Path.Combine(_root, "courses" + copy, "ICS3U");
+        // Each copy in a working folder of its own, inside its `courses`, as
+        // every teacher's course is: a repair is a step, recorded there.
+        string courseDir = Path.Combine(_root, copy, "courses", "ICS3U");
         Directory.CreateDirectory(courseDir);
         File.WriteAllText(Path.Combine(courseDir, "course_config.json"), ConfigJson);
         return new Course("ICS3U", courseDir,

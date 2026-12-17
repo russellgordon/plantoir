@@ -1,0 +1,16 @@
+[
+ {
+  "name": "1 the Undo menu's class word read past the one reader of course_config.json",
+  "file": "windows-app/Plantoir.Core/Undo/UndoMenuAnswer.cs",
+  "old": "JsonNode.Parse(new StreamReader(new MemoryStream(CourseConfiguration.ReadBytes(settings).Data ?? Array.Empty<byte>())).ReadToEnd());",
+  "new": "JsonNode.Parse(File.ReadAllText(settings));",
+  "test": "FullyQualifiedName~Plantoir.Tests.CourseSettingsHeldFileTests.EveryReaderOfTheSettingsGoesThroughTheOneReader"
+ },
+ {
+  "name": "2 the trail's stamp read with the culture off the line that reads it",
+  "file": "windows-app/Plantoir.Core/Scripting/ActivityTrail.cs",
+  "old": "        if (DateTime.TryParseExact(stamp, DateText.StampFormat, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime moment))\n",
+  "new": "        if (DateTime.TryParseExact(stamp, DateText.StampFormat,\n                System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime moment))\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.DateTextTests.NoProductSourceRendersOrReadsAYearInTheMachinesCalendar"
+ }
+]
