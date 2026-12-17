@@ -128,7 +128,7 @@ final class PreviewWhileDeployingTests: XCTestCase {
     func testTheAssistantsWindowlessDeployWritesTheRecordTheWindowReads() throws {
         let deploy: String = try codeLines(
             of: "AssistSiteWork.swift",
-            from: "func deploy(course: Course, sectionNumber: Int) async -> AssistSiteWorkResult {",
+            from: "func deploy(course: Course, sectionNumber: Int, maker: UndoStepMaker) async -> AssistSiteWorkResult {",
             to: "\n    func "
         )
         XCTAssertTrue(deploy.contains("CourseActivity.beginPublish("))

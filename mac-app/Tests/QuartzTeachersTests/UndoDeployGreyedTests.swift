@@ -1,3 +1,4 @@
+import Network
 import XCTest
 @testable import QuartzTeachers
 
@@ -13,7 +14,8 @@ final class FakeDeployFacts: @unchecked Sendable {
 
     private var tokensGone: Set<String> = []
 
-    private var clock: Date = Date()
+    /// Fixed, a day after the earlier version was made, so no case runs out.
+    private var clock: Date = Date(timeIntervalSince1970: 1_796_169_600)
 
     private var askedOnTheMainThread: Bool = false
 
@@ -369,7 +371,7 @@ final class UndoDeployGreyedTests: XCTestCase {
         let offline: UndoDeployFacts = UndoDeployFacts(
             isConnected: { () -> Bool? in false },
             hasToken: { (_: String) -> Bool? in false },
-            now: { () -> Date in Date() }
+            now: { () -> Date in Date(timeIntervalSince1970: 1_796_169_600) }
         )
         XCTAssertNil(UndoDeployGreying.reason(of: folderStep, direction: .backward, facts: offline))
         let twoStep: UndoStep = try contractStep("two destinations")
@@ -520,5 +522,26 @@ final class UndoDeployGreyedTests: XCTestCase {
         let item: EditUndoItem = model.item(.backward)
         XCTAssertFalse(item.isEnabled)
         XCTAssertEqual(item.reason, "Connect to the internet to undo this deploy.")
+    }
+
+    /// (D5 review, MEDIUM 1) Under the test host the app's own facts never
+    /// read this Mac's Keychain, network or clock: each answers "cannot
+    /// tell", so a test that passes no facts is never greyed by them.
+    func testUnderTheTestHostTheAppsFactsKnowNothing() throws {
+        let appsFacts: UndoDeployFacts = UndoDeployFacts.live
+        XCTAssertNil(appsFacts.isConnected())
+        XCTAssertNil(appsFacts.hasToken("netlify"))
+        XCTAssertNil(appsFacts.hasToken("cloudflare_pages"))
+        XCTAssertNil(appsFacts.now())
+        let twoStep: UndoStep = try contractStep("two destinations")
+        XCTAssertNil(UndoDeployGreying.reason(of: twoStep, direction: .backward, facts: appsFacts))
+    }
+
+    /// (D5 review, MEDIUM 2) Only "no connection" greys: a path that would
+    /// connect on demand (an on-demand VPN) is "cannot tell", never offline.
+    func testOnlyNoConnectionReadsAsOffline() {
+        XCTAssertEqual(UndoDeployNetwork.connected(from: .satisfied), true)
+        XCTAssertEqual(UndoDeployNetwork.connected(from: .unsatisfied), false)
+        XCTAssertNil(UndoDeployNetwork.connected(from: .requiresConnection))
     }
 }
