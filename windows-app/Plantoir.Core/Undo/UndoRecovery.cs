@@ -1404,7 +1404,33 @@ internal static class UndoRecovery
         return new SettleAnswer(new UndoRecoveryResult(step.Seq, phase, outcome, step, root, putBack, inTheWay.Count), false, false);
     }
 
-    internal static JsonObject Interrupted(long seq, string phase, string reason, IReadOnlyList<string> paths)
+    /// <summary>The action every recovery error is said under (#1083).</summary>
+    internal const string LaunchRecovery = "launch recovery";
+    internal const string LockingTheUndoList = "locking the undo list";
+    internal const string ReadingTheUndoList = "reading the undo list";
+    internal const string ReadingAChangeThatStopped = "reading a change that stopped";
+    internal const string FindingTheWorkingFolder = "finding the working folder";
+    internal const string SettlingAChangeThatStopped = "settling a change that stopped";
+    internal const string RemovingAnUnusedList = "removing an unused list";
+    internal const string TriesAgain = "It tries again at the next opening.";
+    internal const string ChangeLeftAsItWas = "The change is left as it was.";
+    internal const string ListLeftAsItWas = "The list is left as it was.";
+
+    /// <summary>
+    /// Writes <c>action met an error</c> for an error recovery caught and
+    /// would otherwise drop (#1083, Round 30), once per <paramref name="onceKey"/>
+    /// in this process: the step's fixed words, the action's key, the kind of
+    /// error (type and HResult, never its message) and what happens next.
+    /// </summary>
+    internal static void SayAnError(Action<UndoTrailLine>? trail, UndoProcessMemory memory, string onceKey, string? course, long? section,
+                                    string step, string? about, Exception? error, string next)
+    {
+        if (trail is null || !memory.FirstTimeSaid(onceKey)) return;
+        string words = ActivityTrail.ActionMetAnErrorWords(LaunchRecovery, step, about, error is null ? null : ActivityTrail.ErrorKind(error), next);
+        trail(new UndoTrailLine(ActivityTrail.Event.ActionMetAnError, course, section, words));
+    }
+
+        internal static JsonObject Interrupted(long seq, string phase, string reason, IReadOnlyList<string> paths)
     {
         var named = new JsonArray();
         foreach (string path in paths) named.Add(path);

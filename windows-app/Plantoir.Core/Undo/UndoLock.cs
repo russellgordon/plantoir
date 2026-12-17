@@ -53,6 +53,13 @@ internal sealed class UndoProcessMemory
 {
     private readonly object _guard = new();
     private readonly Dictionary<string, List<System.Text.Json.Nodes.JsonObject>> _pendingClosings = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _errorsSaid = new(StringComparer.Ordinal);
+
+    /// <summary>True the first time <paramref name="key"/> is asked in this process (#1083: an error is said once per step per launch, never once per retry).</summary>
+    internal bool FirstTimeSaid(string key)
+    {
+        lock (_guard) return _errorsSaid.Add(key);
+    }
 
     /// <summary>The key a folder is remembered by: its full path, in upper case (Windows paths are not case sensitive).</summary>
     internal static string KeyOf(string folder) =>

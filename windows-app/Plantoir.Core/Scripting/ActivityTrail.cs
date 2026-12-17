@@ -355,6 +355,14 @@ public static class ActivityTrail
         /// </summary>
         UndoRefusedForAChangeLeftPartWay,
         /// <summary>
+        /// An error caught on the Undo, Redo or launch recovery paths that
+        /// used to be dropped (#1083, Round 30): the action, the step's fixed
+        /// words, the action's key, the kind of error by type and HResult, and
+        /// what Plantoir does next. Once per step per launch. Never page text,
+        /// a person's name, a token or the system's own sentence.
+        /// </summary>
+        ActionMetAnError,
+        /// <summary>
         /// The list could not take a daily action's step, or a file it writes
         /// cannot be named in one: the action's key, the course and section, a
         /// word for why, and what became of the change (#899 W7a). Never page text.
@@ -1070,6 +1078,7 @@ public static class ActivityTrail
         Event.UndoKeptWhatAPageHeld => "undo kept what a page held",
         Event.UndoKeptWhatItReplaced => "undo kept what it replaced",
         Event.UndoRefusedForAChangeLeftPartWay => "undo refused for a change left part way",
+        Event.ActionMetAnError => "action met an error",
         Event.UndoCouldNotRecordAStep => "undo could not record a step",
         Event.CourseRestoredFromABackup => "course restored from a backup",
         Event.AssistantEngineSaid => "assistant engine said",
@@ -1688,6 +1697,23 @@ public static class ActivityTrail
     /// <summary>The close line's words; the contract's <c>line</c> is this with reason "quit by the teacher".</summary>
     public static string ClosedLine(QuitConfirmation.ClosingReason reason, int processId) =>
         $"Plantoir closed — {QuitConfirmation.Words(reason)} · pid {processId}";
+
+    /// <summary>
+    /// The words of <c>action met an error</c> (#1083): <c>launch recovery met
+    /// an error locking the undo list: IOException 0x80070020. It tries again
+    /// at the next opening.</c> The action's key, when known, in brackets.
+    /// </summary>
+    internal static string ActionMetAnErrorWords(string action, string step, string? about, string? errorKind, string next)
+    {
+        string words = action + " met an error " + step;
+        if (!string.IsNullOrEmpty(about)) words += " (" + about + ")";
+        if (!string.IsNullOrEmpty(errorKind)) words += ": " + errorKind;
+        return words + ". " + next;
+    }
+
+    /// <summary>The kind of an error for a trail line: its type and HResult (<c>IOException 0x80070020</c>), never its message, which can carry the home folder.</summary>
+    internal static string ErrorKind(Exception error) =>
+        error.GetType().Name + " 0x" + error.HResult.ToString("X8", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>For tests: forget that this process wrote either line.</summary>
     internal static void ResetOpenAndCloseForTests(bool opened)

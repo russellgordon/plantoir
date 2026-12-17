@@ -33,7 +33,7 @@ namespace Plantoir.Core.Models;
 /// </summary>
 public static class BackupDeleter
 {
-    public sealed record Failure(BackupItem Item, string Problem);
+    public sealed record Failure(BackupItem Item, string Problem, string? Kind = null);
 
     public sealed record Outcome(
         IReadOnlyList<BackupItem> Deleted, IReadOnlyList<BackupItem> Kept, IReadOnlyList<Failure> Failed)

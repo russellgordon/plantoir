@@ -286,19 +286,28 @@ public class BackupDeleterTests
 
     /// <summary>A delete that deleted nothing leaves no "backups deleted" line, on either path.</summary>
     [Fact]
-    public void ADeleteThatDeletedNothingWritesNoLine()
+    public void ADeleteThatDeletedNothingWritesNoLineOnlyWhenNothingFailedOrWasGone()
     {
-        // "One line per delete, and none when nothing was deleted": both
-        // delete paths ask this (review L4) — a hold that appeared for every
-        // chosen backup between the confirmation and the delete writes nothing.
+        // Since #1083 (Round 30) a delete that deleted nothing is written too,
+        // with each file's kind of error; one that only kept backups for an
+        // open conversation is still the teacher's own choice and writes none.
         var a = Item("ICS3U_backup_2026-09-01_120000.zip");
         var kept = new BackupDeleter.Outcome(Array.Empty<BackupItem>(), new[] { a }, Array.Empty<BackupDeleter.Failure>());
         var failed = new BackupDeleter.Outcome(Array.Empty<BackupItem>(), Array.Empty<BackupItem>(),
-                                               new[] { new BackupDeleter.Failure(a, "in use") });
+                                               new[] { new BackupDeleter.Failure(a, "in use", "IOException 0x80070020") });
+        var gone = new BackupDeleter.Outcome(Array.Empty<BackupItem>(), Array.Empty<BackupItem>(), Array.Empty<BackupDeleter.Failure>())
+            { AlreadyGone = new[] { a } };
         Assert.False(BackupDeleter.WritesATrailLine(kept));
-        Assert.False(BackupDeleter.WritesATrailLine(failed));
+        Assert.True(BackupDeleter.WritesATrailLine(failed));
+        Assert.True(BackupDeleter.WritesATrailLine(gone));
         Assert.True(BackupDeleter.WritesATrailLine(
             new BackupDeleter.Outcome(new[] { a }, Array.Empty<BackupItem>(), Array.Empty<BackupDeleter.Failure>())));
+        Assert.Equal("could not move 1 backup of ICS3U " + BackupDeleteWording.ForWindows("to the Trash")
+                     + ": ICS3U_backup_2026-09-01_120000.zip: IOException 0x80070020", BackupDeleter.TrailLine(failed));
+        Assert.Equal("could not delete 1 backup of ICS3U: ICS3U_backup_2026-09-01_120000.zip: IOException 0x80070020",
+                     BackupDeleter.TrailLine(failed with { DeletedForGood = true }));
+        Assert.Equal("1 backup of ICS3U was already gone: ICS3U_backup_2026-09-01_120000.zip", BackupDeleter.TrailLine(gone));
+        Assert.DoesNotContain("in use", BackupDeleter.TrailLine(failed));
     }
 
     /// <summary>
