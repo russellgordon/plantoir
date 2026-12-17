@@ -291,26 +291,46 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
         XCTAssertEqual(files(under: siteFolder), siteBefore, "and a second Undo puts it back again")
     }
 
-    /// (3) A file the deploy added, changed since: the first alert, nothing
-    /// moved, the list cleared.
+    /// What the menu would answer for Undo of the newest step now.
+    func undoJudged() throws -> UndoMenuReading.Judged {
+        let step: UndoStep = try XCTUnwrap(try head()?.step)
+        let workingFolder: URL = root
+        return UndoMenuReading.judge(
+            step, direction: .backward, journal: try journal(),
+            resolveRoot: { _ in workingFolder }, places: UndoMovePlaces(website: host)
+        )
+    }
+
+    /// (3) A file the deploy added, changed since: Plantoir knows before
+    /// it is chosen, so Undo Deploy is greyed (`grey-out-before-refusing`,
+    /// as any step changed since is); chosen in the moment after the
+    /// reading, the first alert, nothing moved, the list cleared.
     func testAnAddedFileChangedSinceIsRefusedWithTheFirstAlert() async throws {
         try await deploy()
         try Data("changed by hand\n".utf8).write(to: siteFolder.appendingPathComponent("new.html"))
         let siteNow: [String: Data] = files(under: siteFolder)
-        try await choose(.backward)
-        XCTAssertEqual(said.first, "Section 1\u{2019}s website was changed after this deploy.", "\(said)")
+        XCTAssertEqual(try undoJudged(), .changedSince, "greyed: Plantoir knows beforehand")
+        let workingFolder: URL = root
+        let outcome: UndoOutcome = try journal().undoNewest(
+            resolveRoot: { _ in workingFolder }, places: UndoMovePlaces(website: host)
+        )
+        guard case .refused(let refusal, let clearedTheList) = outcome, case .changedSince = refusal else {
+            XCTFail("chosen anyway it is refused as changed since: \(outcome)")
+            return
+        }
+        XCTAssertTrue(clearedTheList, "the list is cleared")
+        XCTAssertNil(try head())
         XCTAssertEqual(files(under: siteFolder), siteNow, "nothing in the destination moved")
-        XCTAssertNil(try head(), "the list is cleared")
-        XCTAssertNil(try redoCandidate())
     }
 
-    /// The same for a file the deploy replaced, changed since.
+    /// The same for a file the deploy replaced, changed since: greyed.
     func testAReplacedFileChangedSinceIsRefusedWithTheFirstAlert() async throws {
         try await deploy()
         try Data("changed by hand\n".utf8).write(to: siteFolder.appendingPathComponent("lessons/one.html"))
         let siteNow: [String: Data] = files(under: siteFolder)
+        XCTAssertEqual(try undoJudged(), .changedSince, "greyed: Plantoir knows beforehand")
         try await choose(.backward)
-        XCTAssertEqual(said.first, "Section 1\u{2019}s website was changed after this deploy.", "\(said)")
+        XCTAssertEqual(said, [], "a greyed Undo does nothing")
         XCTAssertEqual(files(under: siteFolder), siteNow, "nothing in the destination moved")
     }
 
