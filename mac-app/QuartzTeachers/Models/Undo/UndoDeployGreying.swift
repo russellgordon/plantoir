@@ -50,7 +50,7 @@ nonisolated enum UndoDeployGreying {
     /// The line for `step` going `direction`, or nil when nothing known
     /// beforehand stops it (and for any step that is not a deploy).
     static func reason(of step: UndoStep, direction: UndoDirection, facts: UndoDeployFacts) -> String? {
-        if step.action?.key != UndoDeployOffer.deployActionKey || true {
+        if step.action?.key != UndoDeployOffer.deployActionKey {
             return nil
         }
         let redo: Bool = direction == .forward
