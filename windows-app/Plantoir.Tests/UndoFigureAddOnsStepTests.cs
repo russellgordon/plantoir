@@ -560,7 +560,7 @@ public sealed class UndoFigureAddOnsStepTests : IDisposable
     }
 
     /// <summary>
-    /// E9 4. The pass refused (the carried copy fails its pin): the answer is
+    /// E9 4. The pass refused (the carried copy is not there): the answer is
     /// one changeSetting step, and the hold is let go. MUST FAIL with the hold
     /// kept after a refused pass.
     /// </summary>
@@ -569,7 +569,8 @@ public sealed class UndoFigureAddOnsStepTests : IDisposable
     {
         UndoForThisProcess list = List();
         AppSettings settings = PressSettings(list);
-        var (world, course) = PressWorld(settings, mismatched: true);
+        var (world, course) = PressWorld(settings);
+        world.Carried = Path.Combine(_root, "no-carried-copy");
 
         await new ObsidianOpenRoute(world).OpenAsync(course, course.DirectoryPath);
 

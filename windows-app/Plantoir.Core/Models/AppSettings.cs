@@ -340,7 +340,8 @@ public sealed class AppSettings
     public FigureAddOnsHold HoldFigureAddOnsAnswer(ObsidianFigureAddOnsAnswer answer)
     {
         string stored = ObsidianFigureAddOnsAnswers.Stored(answer);
-        if (ObsidianFigureAddOns == stored) return FigureAddOnsHold.Nothing;
+        // Nothing to carry; tied to these settings, so a test's pass uses their list.
+        if (ObsidianFigureAddOns == stored) return new FigureAddOnsHold(this, stored, stored);
         var hold = new FigureAddOnsHold(this, ObsidianFigureAddOns, stored);
         _figureAddOnsHeld = hold;
         ObsidianFigureAddOns = stored;
