@@ -3909,14 +3909,17 @@ class WorkspaceModel {
         backupDeleteForGoodRequest = nil
         var deleted: [BackupItem] = []
         var failed: [(item: BackupItem, reason: String)] = []
+        var failedErrorKinds: [String: String] = [:]
         do {
             try FileManager.default.removeItem(at: item.fileURL)
             deleted.append(item)
         } catch {
             failed.append((item: item, reason: error.localizedDescription))
+            failedErrorKinds[item.fileURL.path] = ActivityTrail.errorKind(error)
         }
         var deletion: BackupDeletion = BackupDeletion(deleted: deleted, keptForTheAssistant: [], failed: failed)
         deletion.deletedForGood = true
+        deletion.failedErrorKinds = failedErrorKinds
         finishBackupDeletion(deletion, askedFor: 1, following: otherWindows)
         return deletion
     }
@@ -4152,6 +4155,15 @@ class WorkspaceModel {
         /// True for the delete a drive with no Trash asked about (#899
         /// U5b): the backup is gone for good, with no Undo step.
         var deletedForGood: Bool = false
+
+        /// The kind of error each of `failed` met, by its file's path
+        /// (`ActivityTrail.errorKind`), for the trail line only (#1083):
+        /// never the system's sentence, which can carry the home folder.
+        var failedErrorKinds: [String: String] = [:]
+
+        /// The backups already gone from the disk (deleted in the Finder):
+        /// nothing is said to the teacher, the trail names them (#1083).
+        var goneAlready: [BackupItem] = []
     }
 
     /// Deletes several backups (#242): every one that may go is moved to the
@@ -4190,6 +4202,7 @@ class WorkspaceModel {
         var kept: [BackupItem] = []
         var keptForASession: [BackupItem] = []
         var failed: [(item: BackupItem, reason: String)] = []
+        var failedErrorKinds: [String: String] = [:]
         var toTrash: [BackupItem] = []
         for item in items {
             if heldPaths.contains(WorkspaceModel.comparablePath(of: item)) {
@@ -4220,22 +4233,27 @@ class WorkspaceModel {
                     continue
                 }
                 failed.append((item: failure.item, reason: failure.error.localizedDescription))
+                failedErrorKinds[failure.item.fileURL.path] = ActivityTrail.errorKind(failure.error)
             }
         }
 
         // A backup already gone from the disk (deleted in the Finder) leaves
         // the list and nothing is said (#899 u7-19c, Round 27 item 6).
-        var goneAlready: Bool = false
+        // The trail names it all the same (#1083, Round 30).
+        var goneAlready: [BackupItem] = []
         var stillThere: [(item: BackupItem, reason: String)] = []
         for failure in failed {
             if FileManager.default.fileExists(atPath: failure.item.fileURL.path) {
                 stillThere.append(failure)
             } else {
-                goneAlready = true
+                goneAlready.append(failure.item)
             }
         }
         failed = stillThere
-        if goneAlready && deleted.isEmpty && failed.isEmpty && kept.isEmpty && keptForASession.isEmpty {
+        if !goneAlready.isEmpty && deleted.isEmpty && failed.isEmpty && kept.isEmpty && keptForASession.isEmpty {
+            var gone: BackupDeletion = BackupDeletion(deleted: [], keptForTheAssistant: [], failed: [])
+            gone.goneAlready = goneAlready
+            ActivityTrail.note(.backupsDeleted, WorkspaceModel.trailLine(for: gone))
             reloadCourses()
             if let coursesDirectoryURL {
                 WorkspaceModel.followBackupDeletion(
@@ -4245,10 +4263,12 @@ class WorkspaceModel {
             return BackupDeletion(deleted: [], keptForTheAssistant: [], failed: [])
         }
 
-        let deletion: BackupDeletion = BackupDeletion(
+        var deletion: BackupDeletion = BackupDeletion(
             deleted: deleted, keptForTheAssistant: kept, failed: failed,
             keptForAClaudeSession: keptForASession, sessionAssistants: sessionAssistants
         )
+        deletion.failedErrorKinds = failedErrorKinds
+        deletion.goneAlready = goneAlready
         finishBackupDeletion(deletion, askedFor: items.count, following: otherWindows)
         return deletion
     }
@@ -4263,7 +4283,8 @@ class WorkspaceModel {
         if !deletion.deleted.isEmpty, let coursesDirectoryURL {
             SharedMediaSweeping.start(coursesDirectoryURL: coursesDirectoryURL)
         }
-        if !deletion.deleted.isEmpty {
+        // A delete that deleted nothing is written too (#1083, Round 30).
+        if !deletion.deleted.isEmpty || !deletion.failed.isEmpty || !deletion.goneAlready.isEmpty {
             ActivityTrail.note(
                 .backupsDeleted,
                 WorkspaceModel.trailLine(for: deletion)
@@ -4502,34 +4523,78 @@ class WorkspaceModel {
     /// anything written on a page — so "my backup is gone" is answered
     /// precisely (the plan review's L2).
     static func trailLine(for deletion: BackupDeletion) -> String {
-        var courseCodes: [String] = []
-        var names: [String] = []
-        for item in deletion.deleted {
-            if !courseCodes.contains(item.courseCode) {
-                courseCodes.append(item.courseCode)
+        var clauses: [String] = []
+        if !deletion.deleted.isEmpty {
+            clauses.append(WorkspaceModel.deletedClause(for: deletion))
+        } else if !deletion.failed.isEmpty {
+            clauses.append(WorkspaceModel.notDeletedClause(for: deletion))
+        }
+        if !deletion.goneAlready.isEmpty {
+            let gone: [BackupItem] = deletion.goneAlready
+            let backups: String = (gone.count == 1 ? " backup of " : " backups of ")
+            let was: String = (gone.count == 1 ? " was already gone: " : " were already gone: ")
+            clauses.append("\(gone.count)" + backups + WorkspaceModel.courseCodes(of: gone) + was + WorkspaceModel.fileNames(of: gone))
+        }
+        return clauses.joined(separator: "; ")
+    }
+
+    /// The course codes of `items`, each once, in order, joined by commas.
+    static func courseCodes(of items: [BackupItem]) -> String {
+        var codes: [String] = []
+        for item in items {
+            if !codes.contains(item.courseCode) {
+                codes.append(item.courseCode)
             }
+        }
+        return codes.joined(separator: ", ")
+    }
+
+    /// The file names of `items`, joined by commas.
+    static func fileNames(of items: [BackupItem]) -> String {
+        var names: [String] = []
+        for item in items {
             names.append(item.fileURL.lastPathComponent)
         }
+        return names.joined(separator: ", ")
+    }
+
+    /// The clause of a delete that deleted nothing (#1083): which backups
+    /// were not moved, each with the kind of error it met.
+    static func notDeletedClause(for deletion: BackupDeletion) -> String {
+        var items: [BackupItem] = []
+        var named: [String] = []
+        for failure in deletion.failed {
+            items.append(failure.item)
+            var name: String = failure.item.fileURL.lastPathComponent
+            if let kind = deletion.failedErrorKinds[failure.item.fileURL.path] {
+                name += ": " + kind
+            }
+            named.append(name)
+        }
+        let count: Int = items.count
+        let backups: String = (count == 1 ? "backup" : "backups")
+        let codes: String = WorkspaceModel.courseCodes(of: items)
+        let opening: String = deletion.deletedForGood
+            ? "could not delete \(count) " + backups + " of " + codes
+            : "could not move \(count) " + backups + " of " + codes + " to the Trash"
+        return opening + ": " + named.joined(separator: ", ")
+    }
+
+    /// The clause of a delete that deleted something, as it always read.
+    static func deletedClause(for deletion: BackupDeletion) -> String {
         let count: Int = deletion.deleted.count
         let backups: String = (count == 1 ? "backup" : "backups")
+        let codes: String = WorkspaceModel.courseCodes(of: deletion.deleted)
         var line: String = deletion.deletedForGood
-            ? "deleted \(count) " + backups + " of " + courseCodes.joined(separator: ", ")
-            : "moved \(count) " + backups + " of " + courseCodes.joined(separator: ", ") + " to the Trash"
-        line += ": " + names.joined(separator: ", ")
+            ? "deleted \(count) " + backups + " of " + codes
+            : "moved \(count) " + backups + " of " + codes + " to the Trash"
+        line += ": " + WorkspaceModel.fileNames(of: deletion.deleted)
         if !deletion.keptForTheAssistant.isEmpty {
-            var keptNames: [String] = []
-            for item in deletion.keptForTheAssistant {
-                keptNames.append(item.fileURL.lastPathComponent)
-            }
-            line += "; kept " + keptNames.joined(separator: ", ")
+            line += "; kept " + WorkspaceModel.fileNames(of: deletion.keptForTheAssistant)
                 + ", which the open assistant conversation can restore from"
         }
         if !deletion.keptForAClaudeSession.isEmpty {
-            var keptNames: [String] = []
-            for item in deletion.keptForAClaudeSession {
-                keptNames.append(item.fileURL.lastPathComponent)
-            }
-            line += "; kept " + keptNames.joined(separator: ", ")
+            line += "; kept " + WorkspaceModel.fileNames(of: deletion.keptForAClaudeSession)
                 + ", which a "
                 + WorkspaceModel.assistantNamed(for: deletion.keptForAClaudeSession, from: deletion.sessionAssistants)
                 + " session still open made"

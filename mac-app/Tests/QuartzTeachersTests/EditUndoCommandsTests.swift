@@ -395,6 +395,34 @@ final class EditUndoCommandsTests: XCTestCase {
         return result
     }
 
+    /// #1083 Piece 1: a move that left files where they were (a rollover's
+    /// marker, a deploy whose moment has gone by) says how many on its
+    /// 'undid or redid a change' line; a move that left none says nothing
+    /// of it. MUST FAIL with the count left off.
+    func testAMoveThatLeftFilesApartSaysHowManyOnItsLine() async throws {
+        let cases: [(leftApart: [String], ending: String)] = [
+            (leftApart: ["courses/TST1O/a.md", "courses/TST1O/b.md"], ending: "from the Edit menu; 2 files left as they were"),
+            (leftApart: ["courses/TST1O/a.md"], ending: "from the Edit menu; 1 file left as it was"),
+            (leftApart: [], ending: "from the Edit menu")
+        ]
+        for item in cases {
+            let trailFolder: URL = scratch.appendingPathComponent("trail-" + UUID().uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(at: trailFolder, withIntermediateDirectories: true)
+            let previousStore: ProblemReportStore = ActivityTrail.store
+            ActivityTrail.store = ProblemReportStore(folderURL: trailFolder)
+            defer {
+                ActivityTrail.store = previousStore
+            }
+            let seen: EditUndoSeen = EditUndoSeen()
+            seen.outcome = UndoOutcome.undone(seq: 1, leftApart: item.leftApart)
+            let model: EditUndoCommandsModel = try await aModel(named: "apart-" + UUID().uuidString, seen: seen)
+            await model.choose(.backward)
+            let moved: [String] = lines(ActivityTrail.store.activityText(includingPrompts: false), containing: "from the Edit menu")
+            XCTAssertEqual(moved.count, 1, moved.description)
+            XCTAssertTrue(moved.first?.hasSuffix(item.ending) == true, moved.description)
+        }
+    }
+
     /// (1) Round 21 number 1: refused for a page changed since, the list
     /// cleared: the sentence, then the second paragraph, once; one trail
     /// line with the reason. MUST FAIL with nothing said.

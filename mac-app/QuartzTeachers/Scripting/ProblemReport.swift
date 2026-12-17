@@ -666,8 +666,14 @@ nonisolated struct ProblemReportStore {
     /// sequence. Two files, each half a story, forces whoever reads them to
     /// interleave by timestamp in their head.
     static let activityFileName: String = "activity.txt"
-    static let mostActivityLines: Int = 1200
-    static let keptActivityLines: Int = 600
+    /// The trail keeps the last 30 days (#1083, `activityTrail.lineShape.
+    /// trim`): a teacher reports within a unit. Counted back from the
+    /// newest line, so a clock set wrong once never empties it.
+    static let keptActivityDays: Int = 30
+    /// A backstop for a runaway writer, not the rule: past this many lines
+    /// the oldest go, down to `keptActivityLines`.
+    static let mostActivityLines: Int = 6000
+    static let keptActivityLines: Int = 4000
 
     /// Put at the top of the trail when the teacher's own sentences were
     /// left out. `problemReportTrail.promptsLeftOutNote` in the contract.
@@ -1074,12 +1080,76 @@ nonisolated struct ProblemReportStore {
     /// Trimming to HALF rather than to the limit on purpose: trimming to
     /// the limit would rewrite the whole file on every single line once it
     /// filled up, which for a file this size is work nobody asked for.
+    ///
+    /// First the days: once the oldest line is more than half a day past
+    /// `keptActivityDays` before the newest, every line older than that goes,
+    /// with the untimed lines of a turn written under it (half a day of slack,
+    /// so the file is rewritten at most twice a day, not on every line). Then
+    /// the line cap.
     static func trimmed(_ text: String) -> String {
         var lines: [String] = text.components(separatedBy: "\n")
-        if lines.count <= mostActivityLines {
+        var changed: Bool = false
+        let firstKept: Int = ProblemReportStore.firstLineWithinTheDays(lines)
+        if firstKept > 0 {
+            lines.removeFirst(firstKept)
+            changed = true
+        }
+        if lines.count > mostActivityLines {
+            lines.removeFirst(lines.count - keptActivityLines)
+            changed = true
+        }
+        if !changed {
             return text
         }
-        lines.removeFirst(lines.count - keptActivityLines)
         return lines.joined(separator: "\n")
+    }
+
+    /// The moment a trail line was written, read from its start
+    /// ("2026-08-16 15:28:55 · "), or nil for a line with none.
+    static func momentOf(_ line: String, using formatter: DateFormatter) -> Date? {
+        let stampLength: Int = 19
+        if line.utf8.count < stampLength {
+            return nil
+        }
+        let first: Character? = line.first
+        if first == nil || !(first?.isNumber ?? false) {
+            return nil
+        }
+        return formatter.date(from: String(line.prefix(stampLength)))
+    }
+
+    /// The index of the first line to keep by the day rule: 0 when nothing
+    /// is old enough to go, or when no line carries a time.
+    static func firstLineWithinTheDays(_ lines: [String]) -> Int {
+        let formatter: DateFormatter = ActivityTrail.formatter()
+        var newest: Date? = nil
+        var index: Int = lines.count - 1
+        while index >= 0 && newest == nil {
+            newest = ProblemReportStore.momentOf(lines[index], using: formatter)
+            index -= 1
+        }
+        guard let newest else {
+            return 0
+        }
+        let keptSeconds: Double = Double(keptActivityDays) * 86_400
+        let cutoff: Date = newest.addingTimeInterval(-keptSeconds)
+        let trimFrom: Date = newest.addingTimeInterval(-(keptSeconds + 43_200))
+        var oldest: Date? = nil
+        var position: Int = 0
+        while position < lines.count && oldest == nil {
+            oldest = ProblemReportStore.momentOf(lines[position], using: formatter)
+            position += 1
+        }
+        guard let oldest, oldest < trimFrom else {
+            return 0
+        }
+        var firstKept: Int = 0
+        while firstKept < lines.count {
+            if let moment = ProblemReportStore.momentOf(lines[firstKept], using: formatter), moment >= cutoff {
+                return firstKept
+            }
+            firstKept += 1
+        }
+        return firstKept
     }
 }
