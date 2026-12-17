@@ -985,7 +985,7 @@ final class WorkLeaseDecliningTests: XCTestCase {
         let pid: Int32 = try startTheOtherProgram()
         try writeOthersLease(kind: "build", pid: pid)
         let work: AssistToolchainWork = AssistToolchainWork(workspace: workspace)
-        let result: AssistSiteWorkResult = await work.deploy(course: course, sectionNumber: 1)
+        let result: AssistSiteWorkResult = await work.deploy(course: course, sectionNumber: 1, maker: UndoStepMaker.sheet(UndoDeployOffer.deployActionKey))
         XCTAssertFalse(result.succeeded)
         XCTAssertTrue(result.wasBuiltElsewhere)
         XCTAssertTrue(result.isAboutTheDestination, "The window raises it as its alert.")

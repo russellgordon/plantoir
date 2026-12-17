@@ -88,6 +88,22 @@ nonisolated struct UndoOpsDraft: Sendable {
     /// `storeHeld` op is recorded for them and their hold written inside
     /// the begin, before anything changes. Empty: none.
     var picturesToHold: Set<String> = []
+
+    /// Ops whose change the action made before its step, outside the door
+    /// (#1071 D3a: a deploy's legs, the website versions, the folder it
+    /// copied into and the fragments `deploy.py` wrote): written in the
+    /// begin before `ops`, vetted as they are, and never planned forward,
+    /// since what they name is already as their `after` says. Empty: none.
+    var opsAlreadyMade: [UndoOp] = []
+
+    /// Every op the step's begin holds: those already made, then `ops`.
+    var allOps: [UndoOp] {
+        var result: [UndoOp] = opsAlreadyMade
+        for op in ops {
+            result.append(op)
+        }
+        return result
+    }
 }
 
 /// A blob stored from a file on the disk (#899 U4c-1): the SHA-256 its
@@ -433,7 +449,7 @@ nonisolated enum JournaledWrite {
         places: UndoExternalPlaces = UndoAppPreferences()
     ) -> JournaledWriteOutcome {
         var hasContentOp: Bool = false
-        for op in draft.ops where op.knownKind != .recompute {
+        for op in draft.allOps where op.knownKind != .recompute {
             hasContentOp = true
         }
         if !hasContentOp {
@@ -554,7 +570,7 @@ nonisolated enum JournaledWrite {
         let step: UndoStep = UndoStep(
             seq: 1, madeAt: UndoMoment.text(journal.now()), action: draft.action, madeBy: draft.madeBy,
             workingFolder: folder, course: draft.course, section: draft.section,
-            actionClass: draft.actionClass, holds: draft.holds, ops: draft.ops
+            actionClass: draft.actionClass, holds: draft.holds, ops: draft.allOps
         )
         guard let encoded = try? JSONEncoder().encode(step),
               let readBack = try? JSONDecoder().decode(UndoStep.self, from: encoded),
@@ -636,7 +652,7 @@ nonisolated enum JournaledWrite {
         in journal: UndoJournal,
         places: UndoExternalPlaces = UndoAppPreferences()
     ) throws -> Int {
-        if !UndoOneWorkingFolder.namesOnlyPathsInside(ops: draft.ops, paths: []) {
+        if !UndoOneWorkingFolder.namesOnlyPathsInside(ops: draft.allOps, paths: []) {
             throw UndoJournalError.namesTwoWorkingFolders
         }
         var folder: UndoWorkingFolder? = nil
@@ -658,7 +674,7 @@ nonisolated enum JournaledWrite {
             }
             let seq: Int = writer.fold.highestSeq + 1
             let madeAt: Date = journal.now()
-            var ops: [UndoOp] = draft.ops
+            var ops: [UndoOp] = draft.allOps
             // The store's pictures are held before anything changes, under
             // the step's own number (#899 U5d); a hold that cannot be
             // written refuses the step, with nothing changed.

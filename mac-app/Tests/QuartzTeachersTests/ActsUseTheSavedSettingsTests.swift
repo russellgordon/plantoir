@@ -376,7 +376,7 @@ final class ActsUseTheSavedSettingsTests: XCTestCase {
 
         let window: String = try codeLines(of: "SectionDetailView.swift", from: "struct SectionDetailView", to: nil)
         XCTAssertTrue(
-            window.contains("deploy: { await deployAndWait(pressedByTheAssistant: true) }"),
+            window.contains("deploy: { maker in await deployAndWait(pressedByTheAssistant: true, maker: maker) }"),
             "the window controller the assistant presses no longer says it is the assistant"
         )
         let body: String = try codeLines(
@@ -395,7 +395,7 @@ final class ActsUseTheSavedSettingsTests: XCTestCase {
 
         let headless: String = try codeLines(
             of: "AssistSiteWork.swift",
-            from: "    func deploy(course: Course, sectionNumber: Int) async -> AssistSiteWorkResult {",
+            from: "    func deploy(course: Course, sectionNumber: Int, maker: UndoStepMaker) async -> AssistSiteWorkResult {",
             to: nil
         )
         XCTAssertEqual(

@@ -1,0 +1,90 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Scripting/MultiDestinationDeployRunner.swift",
+    "find": "                    step.recordAlreadyMade(op)\n                }\n                continue\n",
+    "replace": "                    let ownStep: JournaledStep = JournaledStep(course: course, section: sectionNumber, maker: maker.making(UndoDeployOffer.deployActionKey))\n                    ownStep.recordAlreadyMade(op)\n                    try? await ownStep.makeOffTheMainActor()\n                }\n                continue\n",
+    "classes": [
+      "UndoDeployStepTests"
+    ],
+    "mustFail": "testNetlifyAndAFolderAreOneStep",
+    "what": "a step per leg instead of one"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Scripting/MultiDestinationDeployRunner.swift",
+    "find": "        for index in legs.indices where legs[index].succeeded {\n",
+    "replace": "        for index in legs.indices where legs[index].isFinished {\n",
+    "classes": [
+      "UndoDeployStepTests"
+    ],
+    "mustFail": "testAFailedSecondLegLeavesOnlyTheFirst",
+    "what": "the failed leg's op kept"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Scripting/MultiDestinationDeployRunner.swift",
+    "find": "            legs[index].succeeded = deployed\n",
+    "replace": "            legs[index].succeeded = deployed || !runner.deployReplacedLines.isEmpty\n",
+    "classes": [
+      "UndoDeployStepTests"
+    ],
+    "mustFail": "testEveryLegFailedRecordsNothing",
+    "what": "a step when every leg failed"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistSiteWork.swift",
+    "find": "            unattended: true,\n            maker: maker\n",
+    "replace": "            unattended: true\n",
+    "classes": [
+      "UndoDeployStepTests"
+    ],
+    "mustFail": "testTheBuiltInAssistantsDeployIsTheSameStep",
+    "what": "the built-in assistant's deploy not its step"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Scripting/MultiDestinationDeployRunner.swift",
+    "find": "        let fragmentFolder: URL = UndoDeployRecord.fragmentFolder(\n            courseDirectory: course.directoryURL, section: sectionNumber\n        )\n        var madeFragments",
+    "replace": "        let fragmentFolder: URL = course.directoryURL.appendingPathComponent(\".netlify_sites\")\n        var madeFragments",
+    "classes": [
+      "UndoDeployStepTests"
+    ],
+    "mustFail": "testAFirstDeployRecordsNullBeforeAndNotTheSiteRecord",
+    "what": "the site record made an op"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Scripting/MultiDestinationDeployRunner.swift",
+    "find": "        var keptPlaces: [Int: URL] = [:]\n",
+    "replace": "        var keptPlaces: [Int: URL] = [:]\n        let heldAcrossTheUpload: UndoLock? = try? UndoLock.take(at: UndoJournalLocation.standardJournal(forWorkingFolderAt: workingFolder ?? course.directoryURL).lockFileURL, waitingAtMost: 1)\n        defer { heldAcrossTheUpload?.release() }\n",
+    "classes": [
+      "UndoDeployStepTests"
+    ],
+    "mustFail": "testAStepMadeDuringTheDeploySitsBelowIt",
+    "what": "the list's lock held across the upload"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Scripting/MultiDestinationDeployRunner.swift",
+    "find": "                unattended: unattended,\n                keepReplacedIn: keptPlaces[index]\n",
+    "replace": "                unattended: unattended\n",
+    "classes": [
+      "UndoDeployStepTests"
+    ],
+    "mustFail": "testTheFolderLegKeepsWhatItReplacesInTheHeldPlace",
+    "what": "the folder leg not given --keep-replaced-in"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+    "find": "                try? FileManager.default.removeItem(atPath: keptPath)\n",
+    "replace": "                _ = keptPath\n",
+    "classes": [
+      "UndoDeployStepTests"
+    ],
+    "mustFail": "testTheKeptFolderIsPrunedWithItsStep",
+    "what": "the kept folder left after its step leaves the list"
+  }
+]

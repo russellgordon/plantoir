@@ -105,7 +105,10 @@ final class SectionWindowControllers {
         /// can only be reported as "started". A teacher who is told a section
         /// is deployed, when the upload has three minutes left, will go and
         /// look at a site that is not there yet.
-        let deploy: () async -> AssistSiteWorkResult
+        ///
+        /// Given who the deploy's step is made by (#1071 D3a): the asking
+        /// assistant's maker.
+        let deploy: (UndoStepMaker) async -> AssistSiteWorkResult
 
         /// Ask the teacher, in this window, about classes dated after the
         /// next class (#475) — before the in-app assistant's deploy stops

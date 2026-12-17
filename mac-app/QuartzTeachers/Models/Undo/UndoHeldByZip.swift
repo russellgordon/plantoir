@@ -430,6 +430,13 @@ nonisolated enum UndoHeldByZip {
                     try? FileManager.default.removeItem(atPath: zipPath)
                 }
             }
+            // A deploy's folder leg keeps what it replaced in a folder of
+            // its own in the held place (#1071 D3a), made by `deploy.sh
+            // --keep-replaced-in` for that step alone: it goes with it.
+            if op.knownKind == .folderDeploy, let keptIn = op.keptIn, isInTheHeldPlace(keptIn) {
+                let keptPath: String = UndoPlacePath.join(root: root.path, relative: keptIn)
+                try? FileManager.default.removeItem(atPath: keptPath)
+            }
         }
     }
 

@@ -107,7 +107,7 @@ final class HeadlessDeployAnswersTests: XCTestCase {
     /// not `deployDidNotFinish`, which reads as something broken.
     func testAHeadlessDeployThatMeetsAQuestionSaysSo() async throws {
         let work: AssistToolchainWork = AssistToolchainWork(workspace: workspace)
-        let result: AssistSiteWorkResult = await work.deploy(course: course, sectionNumber: 1)
+        let result: AssistSiteWorkResult = await work.deploy(course: course, sectionNumber: 1, maker: UndoStepMaker.sheet(UndoDeployOffer.deployActionKey))
         XCTAssertFalse(result.succeeded)
         XCTAssertTrue(
             result.message.hasPrefix(AssistWording.deployNeedsAnAnswer(course: "ICS3U", section: "1")),
@@ -161,7 +161,7 @@ final class HeadlessDeployAnswersTests: XCTestCase {
     func testAHeadlessDeployWhoseBuildMeetsAQuestionSaysSo() async throws {
         try stubLaunchers(buildExits: 3, deployExits: 0)
         let work: AssistToolchainWork = AssistToolchainWork(workspace: workspace)
-        let result: AssistSiteWorkResult = await work.deploy(course: course, sectionNumber: 1)
+        let result: AssistSiteWorkResult = await work.deploy(course: course, sectionNumber: 1, maker: UndoStepMaker.sheet(UndoDeployOffer.deployActionKey))
         XCTAssertFalse(result.succeeded)
         XCTAssertEqual(result.message, AssistWording.deployNeedsAnAnswer(course: "ICS3U", section: "1"))
         XCTAssertEqual(wordsGiven(to: "deploy"), "", "nothing may be sent when the build did not finish")
@@ -181,7 +181,7 @@ final class HeadlessDeployAnswersTests: XCTestCase {
             + "echo \"\(laterDeploy)\"\necho \"   Nothing was changed.\"\nexit 1\n"
         try build.write(to: root.appendingPathComponent("preview.sh"), atomically: true, encoding: .utf8)
         let work: AssistToolchainWork = AssistToolchainWork(workspace: workspace)
-        let result: AssistSiteWorkResult = await work.deploy(course: course, sectionNumber: 1)
+        let result: AssistSiteWorkResult = await work.deploy(course: course, sectionNumber: 1, maker: UndoStepMaker.sheet(UndoDeployOffer.deployActionKey))
         XCTAssertFalse(result.succeeded)
         XCTAssertTrue(wordsGiven(to: "preview").contains("--build-only"), "the build leg must have run: " + wordsGiven(to: "preview"))
         XCTAssertEqual(wordsGiven(to: "deploy"), "", "nothing may be sent when the build was refused")
@@ -198,14 +198,14 @@ final class HeadlessDeployAnswersTests: XCTestCase {
         let refused: String = "#!/bin/bash\necho \"\(another)\"\necho \"   Nothing was changed.\"\nexit 1\n"
         try refused.write(to: root.appendingPathComponent("preview.sh"), atomically: true, encoding: .utf8)
         let work: AssistToolchainWork = AssistToolchainWork(workspace: workspace)
-        let refusedResult: AssistSiteWorkResult = await work.deploy(course: course, sectionNumber: 1)
+        let refusedResult: AssistSiteWorkResult = await work.deploy(course: course, sectionNumber: 1, maker: UndoStepMaker.sheet(UndoDeployOffer.deployActionKey))
         XCTAssertTrue(
             refusedResult.message.hasPrefix(AssistWording.deployRefusedWhileItsSectionDeploys(course: "ICS3U", section: "1")),
             refusedResult.message
         )
 
         try stubLaunchers(buildExits: 1, deployExits: 0)
-        let brokenResult: AssistSiteWorkResult = await work.deploy(course: course, sectionNumber: 1)
+        let brokenResult: AssistSiteWorkResult = await work.deploy(course: course, sectionNumber: 1, maker: UndoStepMaker.sheet(UndoDeployOffer.deployActionKey))
         XCTAssertTrue(
             brokenResult.message.hasPrefix(AssistWording.couldNotBuildBeforeDeploying(course: "ICS3U", section: "1")),
             brokenResult.message

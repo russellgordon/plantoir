@@ -268,7 +268,8 @@ class MultiDestinationDeployRunner {
         cloudflareAccountID: String,
         workingDirectory: URL,
         buildReason: BuildFreshness.RebuildReason?,
-        unattended: Bool = false
+        unattended: Bool = false,
+        maker: UndoStepMaker = UndoStepMaker.sheet(UndoDeployOffer.deployActionKey)
     ) async {
         // The backstop on the function that actually starts `deploy.sh`. Its
         // two callers — the Deploy button and the headless assistant path —
@@ -314,6 +315,16 @@ class MultiDestinationDeployRunner {
         /// hides a real edit, and this feature must not fail in that
         /// direction.
         var publishedFingerprint: String?
+
+        // What the deploy's step records (#1071 D3a): the fragments there
+        // before the run, by name, and for each folder leg the place in the
+        // working folder's held place it keeps what it replaces in.
+        let workingFolder: URL? = JournaledStep.workingFolder(ofCourseAt: course.directoryURL)
+        let fragmentFolder: URL = UndoDeployRecord.fragmentFolder(
+            courseDirectory: course.directoryURL, section: sectionNumber
+        )
+        let fragmentsBefore: Set<String> = UndoDeployRecord.fragmentNames(in: fragmentFolder)
+        var keptPlaces: [Int: URL] = [:]
 
         for index in legs.indices {
             currentLegIndex = index
@@ -400,12 +411,16 @@ class MultiDestinationDeployRunner {
                 runner.milestones = MultiDestinationDeployRunner.deployOnlyMilestones(forDestinationType: destination.type)
             }
 
+            if destination.type == "local_folder", let workingFolder {
+                keptPlaces[index] = UndoDeployRecord.newKeptPlace(forWorkingFolder: workingFolder)
+            }
             let arguments: [String] = DeployCommand.arguments(
                 courseCode: course.code,
                 sectionNumber: sectionNumber,
                 destination: destination,
                 cloudflareAccountID: cloudflareAccountID,
-                unattended: unattended
+                unattended: unattended,
+                keepReplacedIn: keptPlaces[index]
             )
             runner.run(
                 scriptNamed: DeployCommand.scriptName,
@@ -433,7 +448,126 @@ class MultiDestinationDeployRunner {
             }
         }
 
-        recordWhatWentOut(course: course, sectionNumber: sectionNumber, fingerprint: publishedFingerprint)
+        await recordTheDeploysStep(
+            course: course,
+            sectionNumber: sectionNumber,
+            fingerprint: publishedFingerprint,
+            maker: maker,
+            workingFolder: workingFolder,
+            fragmentsBefore: fragmentsBefore,
+            keptPlaces: keptPlaces
+        )
+    }
+
+    /// Records the deploy as ONE step on the list of the section's own
+    /// working folder, once its last leg has finished (#1071 D3a,
+    /// `undo.deployStep`): one `website` op per web-host leg that succeeded,
+    /// from its `PLANTOIR_DEPLOY_REPLACED:` line; one `folderDeploy` op per
+    /// folder leg that succeeded and kept what it replaced; each
+    /// published-pages fragment the run made, as a made file; and, when
+    /// every destination succeeded, the publish stamp, written through the
+    /// door with the rest. Nothing when no leg succeeded. The list's lock is
+    /// taken only here, after the uploads, so a step the teacher makes while
+    /// a deploy runs sits below it. An outside assistant's maker appends
+    /// nothing (Round 27 numbers 3 and 5): its stamp still goes through the
+    /// door, on a list of its own.
+    ///
+    /// The site record a first deploy writes is never an op (Round 9 Q1:
+    /// the address is kept), and neither is a Cloudflare project remade.
+    func recordTheDeploysStep(
+        course: Course,
+        sectionNumber: Int,
+        fingerprint: String?,
+        maker: UndoStepMaker,
+        workingFolder: URL?,
+        fragmentsBefore: Set<String>,
+        keptPlaces: [Int: URL]
+    ) async {
+        guard outcome.anySucceeded, let workingFolder else {
+            recordWhatWentOut(course: course, sectionNumber: sectionNumber, fingerprint: fingerprint)
+            return
+        }
+        let step: JournaledStep = JournaledStep(
+            course: course, section: sectionNumber, maker: maker.making(UndoDeployOffer.deployActionKey)
+        )
+        for index in legs.indices where legs[index].succeeded {
+            let leg: Leg = legs[index]
+            var replaced: UndoDeployRecord.Replaced?
+            if let line = leg.runner.deployReplacedLines.last {
+                replaced = UndoDeployRecord.replaced(inLine: line)
+            }
+            guard let replaced else {
+                // Never expected: the launcher is the bundle's own, which
+                // prints the line after every leg that succeeded.
+                noteALegWithNoLine(leg, course: course, sectionNumber: sectionNumber)
+                continue
+            }
+            if leg.destination.type == "local_folder" {
+                if let keptPlace = keptPlaces[index], let op = UndoDeployRecord.folderOp(
+                    destinationPath: leg.destination.path, keptPlace: keptPlace, root: workingFolder, replaced: replaced
+                ) {
+                    step.recordAlreadyMade(op)
+                }
+                continue
+            }
+            if let op = UndoDeployRecord.websiteOp(courseCode: course.code, section: sectionNumber, replaced: replaced) {
+                step.recordAlreadyMade(op)
+            }
+        }
+        let fragmentFolder: URL = UndoDeployRecord.fragmentFolder(
+            courseDirectory: course.directoryURL, section: sectionNumber
+        )
+        var madeFragments: [String] = Array(UndoDeployRecord.fragmentNames(in: fragmentFolder).subtracting(fragmentsBefore))
+        madeFragments.sort()
+        for name in madeFragments {
+            let url: URL = fragmentFolder.appendingPathComponent(name)
+            guard let bytes = try? Data(contentsOf: url),
+                  let path = UndoFolderPlaces.relativePath(of: url, under: workingFolder) else {
+                continue
+            }
+            let op: UndoOp = UndoOp.writeFile(path: path, beforeSha: nil, afterSha: UndoHash.sha256(of: bytes))
+            step.recordAlreadyMade(op, blobs: [bytes])
+        }
+        var destinations: [String] = []
+        for leg in legs where leg.succeeded {
+            destinations.append(leg.destination.type)
+        }
+        var stampPlanned: Bool = false
+        if let fingerprint, outcome.allSucceeded,
+           let bytes = SectionPublishState.stampBytes(fingerprint: fingerprint, destinations: destinations) {
+            step.write(bytes, to: SectionPublishState.stampURL(courseDirectory: course.directoryURL, sectionNumber: sectionNumber))
+            stampPlanned = true
+        }
+        do {
+            try await step.makeOffTheMainActor()
+        } catch {
+            // The deploy went out all the same: its stamp is written as it
+            // was before the list, so the window's " — Edited" is right,
+            // and the trail says the step could not be recorded.
+            let line: String = ActivityTrail.actionMetAnErrorLine(
+                action: JournaledStep.recordingAChange, step: "recording the deploy as a change Undo can take back",
+                about: UndoDeployOffer.deployActionKey, errorKind: ActivityTrail.errorKind(error),
+                next: "The website was deployed; Edit ▸ Undo does not list this deploy."
+            )
+            ActivityTrail.note(.actionMetAnError, line, course: course.code, section: sectionNumber)
+            recordWhatWentOut(course: course, sectionNumber: sectionNumber, fingerprint: fingerprint)
+            return
+        }
+        if stampPlanned {
+            noteWhatWentOut(course: course, sectionNumber: sectionNumber, recorded: true)
+        }
+    }
+
+    /// The trail line for a leg that succeeded with no line saying what it
+    /// replaced: the leg records nothing (#1071 D3a).
+    func noteALegWithNoLine(_ leg: Leg, course: Course, sectionNumber: Int) {
+        let line: String = ActivityTrail.actionMetAnErrorLine(
+            action: JournaledStep.recordingAChange, step: "reading what the deploy replaced",
+            about: UndoDeployOffer.deployActionKey, errorKind: nil,
+            next: "Edit ▸ Undo does not take back the deploy to "
+                + DeployCommand.destinationDescription(for: leg.destination) + "."
+        )
+        ActivityTrail.note(.actionMetAnError, line, course: course.code, section: sectionNumber)
     }
 
     /// Marks the section up to date, so its window stops saying
@@ -444,10 +578,8 @@ class MultiDestinationDeployRunner {
             return
         }
         var destinations: [String] = []
-        var names: [String] = []
         for leg in legs where leg.succeeded {
             destinations.append(leg.destination.type)
-            names.append(DeployCommand.destinationDescription(for: leg.destination))
         }
         let recorded: Bool = SectionPublishState.recordPublish(
             courseDirectory: course.directoryURL,
@@ -456,6 +588,16 @@ class MultiDestinationDeployRunner {
             destinations: destinations,
             rule: SectionPublishState.currentFingerprintRule
         )
+        noteWhatWentOut(course: course, sectionNumber: sectionNumber, recorded: recorded)
+    }
+
+    /// The trail's line for the stamp: written, or not (#1071 D3a moved it
+    /// out of `recordWhatWentOut`, so the deploy's step says it too).
+    func noteWhatWentOut(course: Course, sectionNumber: Int, recorded: Bool) {
+        var names: [String] = []
+        for leg in legs where leg.succeeded {
+            names.append(DeployCommand.destinationDescription(for: leg.destination))
+        }
         // The failure branch is recorded too, and matters MORE than the
         // success: the marker is derived, so a section that stayed
         // "Edited" because the stamp could not be written looks exactly

@@ -100,7 +100,8 @@ final class UndoDeployStepTests: XCTestCase {
 
     /// A stand-in `deploy.sh`: writes down the words it was given, then for
     /// its destination (`leg-<destination>.*` beside it) waits for a go file
-    /// if told to, exits non-zero if told to, else writes its fragment,
+    /// if told to, exits non-zero if told to (printing its line first, so
+    /// a failed leg's line is there to be wrongly read), else writes its fragment,
     /// makes the change to a folder destination (keeping what it replaces
     /// where `--keep-replaced-in` says), writes a site record if told to,
     /// and prints its line.
@@ -125,6 +126,7 @@ final class UndoDeployStepTests: XCTestCase {
         fi
         code=0
         [[ -f "$leg.exit" ]] && code="$(cat "$leg.exit")"
+        if [[ "$code" != "0" && -f "$leg.line" ]]; then cat "$leg.line"; echo; fi
         [[ "$code" == "0" ]] || exit "$code"
         if [[ "$dest" == "local_folder" ]]; then
           keptok=""
@@ -142,7 +144,7 @@ final class UndoDeployStepTests: XCTestCase {
           if [[ -n "$keptok" ]]; then k="\\"$kept\\""; else k=null; fi
           echo "PLANTOIR_DEPLOY_REPLACED: {\\"destination\\":\\"local_folder\\",\\"before\\":null,\\"after\\":null,\\"kept\\":$k,\\"added\\":[\\"new.html\\"]}"
         elif [[ -f "$leg.line" ]]; then
-          cat "$leg.line"
+          cat "$leg.line"; echo
         fi
         exit 0
         """
@@ -315,6 +317,8 @@ final class UndoDeployStepTests: XCTestCase {
 
     /// (4) Every leg fails: no step, the list unchanged.
     func testEveryLegFailedRecordsNothing() async throws {
+        try tell("netlify", "line", UndoDeployStepTests.netlifyLine)
+        try tell("cloudflare_pages", "line", UndoDeployStepTests.cloudflareLine)
         try tell("netlify", "exit", "1")
         try tell("cloudflare_pages", "exit", "1")
         try await deploy(to: [netlify, cloudflare])
